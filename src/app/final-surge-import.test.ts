@@ -118,4 +118,28 @@ describe('importFinalSurgeWorkouts', () => {
     importFinalSurgeWorkouts({ library: s.library, workouts: [item()], ftpW: 250 });
     expect(s.records.some((x) => x.id === 'mine')).toBe(true);
   });
+
+  it('preserves explicit power and cadence bands without ERG, and uses the power midpoint in ERG', () => {
+    const ranged = { ...item(), workout: { ...workout(), steps: [{
+      kind: 'steady' as const, durationS: 900,
+      target: { kind: 'ftp' as const, from: 0.7, to: 0.75 },
+      targetRange: true, cadenceRpm: 90, cadenceRpmTo: 95,
+    }] } };
+    const manual = setup();
+    importFinalSurgeWorkouts({ library: manual.library, workouts: [ranged], ftpW: 200, ergMode: false });
+    expect(manual.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.7, powerTo: 0.75, cadenceRpm: 90, cadenceRpmTo: 95 });
+    const erg = setup();
+    importFinalSurgeWorkouts({ library: erg.library, workouts: [ranged], ftpW: 200, ergMode: true });
+    expect(erg.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.725, cadenceRpm: 90, cadenceRpmTo: 95 });
+  });
+
+  it('converts absolute watt bands using the rider FTP when ERG is disabled', () => {
+    const ranged = { ...item(), workout: { ...workout(), steps: [{
+      kind: 'steady' as const, durationS: 240,
+      target: { kind: 'watts' as const, from: 180, to: 220 }, targetRange: true,
+    }] } };
+    const s = setup();
+    importFinalSurgeWorkouts({ library: s.library, workouts: [ranged], ftpW: 200, ergMode: false });
+    expect(s.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.9, powerTo: 1.1 });
+  });
 });
