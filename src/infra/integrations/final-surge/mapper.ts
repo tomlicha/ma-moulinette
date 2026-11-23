@@ -153,6 +153,7 @@ function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number)
   const to = Math.round(high ?? low ?? value);
   return { from, ...(from !== to ? { to } : {}) };
 }
+function targetRangeForKind(kind: StepKind): boolean { return kind === 'warmup' || kind === 'cooldown' || kind === 'ramp'; }
 function mapIntensity(value: unknown): StepKind {
   switch ((text(value) ?? 'ACTIVE').toUpperCase()) {
     case 'WARMUP': case 'WARM_UP': return 'warmup';
@@ -202,7 +203,11 @@ function expandSteps(rawSteps: unknown[], output: WorkoutStep[], warnings: strin
     const cadence = mapCadence(targets, warnings, stepNumber);
     const intensity = mapIntensity(get(raw, 'intensity', 'Intensity'));
     const kind: StepKind = intensity === 'free' || target.kind === 'free' ? (intensity === 'free' ? 'free' : intensity) : intensity;
-    output.push({ kind, durationS: duration, target, ...(target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
+    // Warmup/cooldown targets remain ramps (or fixed steps), not manual target bands.
+    const mappedTarget = targetRangeForKind(kind) && target.kind !== 'free' && target.from !== target.to
+      ? { ...target, from: (target.from + target.to) / 2, to: (target.from + target.to) / 2 }
+      : target;
+    output.push({ kind, durationS: duration, target: mappedTarget, ...(kind === 'steady' && target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
   }
 }
 
