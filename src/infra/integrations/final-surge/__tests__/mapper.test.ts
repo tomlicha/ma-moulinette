@@ -344,6 +344,10 @@ describe('Final Surge Workout Builder power_threshold format', () => {
     expect(result.workout.steps[26]).toMatchObject({
       durationS: 15, target: { kind: 'ftp', from: 1.15, to: 1.2 },
     });
-    expect(result.workout.warnings).toEqual([]);
+    expect(result.workout.warnings).toEqual([
+      'Un groupe de 1 répétitions a été déplié en étapes individuelles pour l’exécution.',
+      'Un groupe de 3 répétitions a été déplié en étapes individuelles pour l’exécution.',
+      'Un groupe de 6 répétitions a été déplié en étapes individuelles pour l’exécution.',
+    ]);
   });
 });
