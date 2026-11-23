@@ -254,3 +254,100 @@ describe('diagnoseFinalSurgeWorkout', () => {
     expect(diagnoseFinalSurgeWorkout(builder)).toEqual({ accepted: true, sport: 'Bike - Interval', stepCount: 4 });
   });
 });
+
+
+describe('Final Surge Workout Builder power_threshold format', () => {
+  const builder = {
+    target_options: [{
+      name: "3x3' FORCE+6X1'/1' +6X15\"/45' VO2",
+      sport: 'cycling',
+      target: 'power',
+      steps: [
+        { type: 'step', intensity: 'WARMUP', durationType: 'TIME', duration: '15:00', target: [
+          { targetType: 'power_threshold', targetLow: '70', targetHigh: '75' },
+          { targetType: 'cadence', targetLow: '90', targetHigh: '95' },
+        ] },
+        { type: 'repeat', repeats: 1, data: [
+          ...[90, 95, 100, 105].map((cadence) => ({ type: 'step', intensity: 'ACTIVE', durationType: 'TIME', duration: '1:00', target: [
+            { targetType: 'power_threshold', targetLow: '75', targetHigh: '80' },
+            { targetType: 'cadence', targetLow: String(cadence), targetHigh: String(cadence) },
+          ] })),
+        ] },
+        { type: 'step', intensity: 'ACTIVE', durationType: 'TIME', duration: '2:00', target: [
+          { targetType: 'power_threshold', targetLow: '50', targetHigh: '60' },
+          { targetType: 'open', targetOption: '', targetLow: '0', targetHigh: '0' },
+        ] },
+        { type: 'repeat', repeats: 3, data: [
+          { type: 'step', durationType: 'TIME', duration: '3:00', target: [
+            { targetType: 'power_threshold', targetLow: '85', targetHigh: '90' },
+            { targetType: 'cadence', targetLow: '60', targetHigh: '65' },
+          ] },
+          { type: 'step', durationType: 'TIME', duration: '1:00', target: [
+            { targetType: 'power_threshold', targetLow: '50', targetHigh: '60' },
+            { targetType: 'cadence', targetLow: '90', targetHigh: '95' },
+          ] },
+        ] },
+        { type: 'step', durationType: 'TIME', duration: '2:00', target: [
+          { targetType: 'power_threshold', targetLow: '50', targetHigh: '60' },
+          { targetType: 'cadence', targetLow: '90', targetHigh: '95' },
+        ] },
+        { type: 'repeat', repeats: 6, data: [
+          { type: 'step', durationType: 'TIME', duration: '1:00', target: [
+            { targetType: 'power_threshold', targetLow: '100', targetHigh: '105' },
+            { targetType: 'cadence', targetLow: '90', targetHigh: '95' },
+          ] },
+          { type: 'step', durationType: 'TIME', duration: '1:00', target: [
+            { targetType: 'power_threshold', targetLow: '45', targetHigh: '55' },
+            { targetType: 'cadence', targetLow: '90', targetHigh: '95' },
+          ] },
+        ] },
+        { type: 'step', durationType: 'TIME', duration: '2:00', target: [
+          { targetType: 'power_threshold', targetLow: '50', targetHigh: '60' },
+          { targetType: 'open', targetOption: '', targetLow: '0', targetHigh: '0' },
+        ] },
+        { type: 'repeat', repeats: 6, data: [
+          { type: 'step', durationType: 'TIME', duration: '00:15', target: [
+            { targetType: 'power_threshold', targetLow: '115', targetHigh: '120' },
+            { targetType: 'open', targetOption: '', targetLow: '0', targetHigh: '0' },
+          ] },
+          { type: 'step', durationType: 'TIME', duration: '00:45', target: [
+            { targetType: 'power_threshold', targetLow: '45', targetHigh: '55' },
+            { targetType: 'open', targetOption: '', targetLow: '0', targetHigh: '0' },
+          ] },
+        ] },
+        { type: 'step', intensity: 'COOLDOWN', durationType: 'TIME', duration: '5:00', target: [
+          { targetType: 'power_threshold', targetLow: '50', targetHigh: '60' },
+          { targetType: 'open', targetOption: '', targetLow: '0', targetHigh: '0' },
+        ] },
+      ],
+    }],
+  };
+
+  it('accepts and correctly maps the real Final Surge power_threshold targets and repeated steps', () => {
+    expect(diagnoseFinalSurgeWorkout(builder)).toEqual({
+      accepted: true, sport: 'cycling', stepCount: 39,
+    });
+
+    const result = mapFinalSurgeWorkout({ Title: '3x3 FORCE + VO2' }, builder);
+    expect(result.workout.steps).toHaveLength(39);
+    expect(result.workout.steps[0]).toMatchObject({
+      kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.725, to: 0.725 },
+      cadenceRpm: 90, cadenceRpmTo: 95,
+    });
+    expect(result.workout.steps[1]).toMatchObject({
+      kind: 'steady', durationS: 60, target: { kind: 'ftp', from: 0.75, to: 0.8 },
+      targetRange: true, cadenceRpm: 90,
+    });
+    expect(result.workout.steps[5]).toMatchObject({
+      durationS: 120, target: { kind: 'ftp', from: 0.5, to: 0.6 },
+    });
+    expect(result.workout.steps[26]).toMatchObject({
+      durationS: 15, target: { kind: 'ftp', from: 1.15, to: 1.2 },
+    });
+    expect(result.workout.warnings).toEqual([
+      "Un groupe de 1 répétitions a été déplié en étapes individuelles pour l'exécution.",
+      "Un groupe de 3 répétitions a été déplié en étapes individuelles pour l'exécution.",
+      "Un groupe de 6 répétitions a été déplié en étapes individuelles pour l'exécution.",
+    ]);
+  });
+});

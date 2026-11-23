@@ -104,7 +104,7 @@ function mapZoneIndex(rawTargets: unknown): number | undefined {
 function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: number): Target {
   const power = targetEntries(rawTargets).find((entry) => {
     const type = (firstText(entry, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase();
-    return type === 'power' || type === 'watts' || type === 'watt';
+    return type === 'power' || type === 'power_threshold' || type === 'watts' || type === 'watt';
   });
   if (!power) return { kind: 'free' };
   const { low, high } = numericPair(power);
@@ -243,7 +243,7 @@ export function isCyclingIntervalWorkout(builderPayload: unknown): boolean {
       const targets = targetEntries(rawTargets);
       const hasPowerTarget = targets.some((target) => {
         const targetType = (firstText(target, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase().replace(/[ _-]/g, '');
-        return ['power', 'watt', 'watts', 'ftp', 'percentftp', 'zone', 'zoneindex'].includes(targetType) || /zone\\s*index/i.test(firstText(target, 'targetOption', 'TargetOption') ?? '');
+        return ['power', 'powerthreshold', 'watt', 'watts', 'ftp', 'percentftp', 'zone', 'zoneindex'].includes(targetType) || /zone\\s*index/i.test(firstText(target, 'targetOption', 'TargetOption') ?? '');
       });
       const hasExplicitNoTarget = (Array.isArray(rawTargets) && targets.length === 0) || targets.some((target) => {
         const targetType = (firstText(target, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase().replace(/[ _-]/g, '');
