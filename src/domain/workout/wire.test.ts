@@ -21,9 +21,15 @@ describe('readWireWorkout', () => {
     expect(r).toEqual({ ...good, warnings: [] });
   });
 
-  it('conserve les plages cibles et les indices de zone synchronisés', () => {
-    const value = { ...good, steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.56, to: 0.755 }, targetRange: true, zoneIndex: 2 }] };
-    expect(readWireWorkout(value)?.steps[0]).toMatchObject({ targetRange: true, zoneIndex: 2 });
+  it('conserve les plages de puissance en FTP et en watts, les plages de cadence et les indices de zone', () => {
+    const value = { ...good, steps: [
+      { kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.56, to: 0.755 }, targetRange: true, zoneIndex: 2, cadenceRpm: 90, cadenceRpmTo: 95 },
+      { kind: 'steady', durationS: 600, target: { kind: 'watts', from: 180, to: 220 }, targetRange: true },
+    ] };
+    expect(readWireWorkout(value)?.steps).toMatchObject([
+      { targetRange: true, zoneIndex: 2, cadenceRpm: 90, cadenceRpmTo: 95 },
+      { targetRange: true, target: { kind: 'watts', from: 180, to: 220 } },
+    ]);
   });
 
   it("n'a besoin ni de description, ni de messages", () => {
