@@ -265,7 +265,7 @@ export interface FinalSurgeWorkoutDiagnostic {
 
 function countStructuredSteps(items: unknown[], depth = 0): number {
   if (depth > 8) return 0;
-  return items.reduce((count, item) => {
+  return items.reduce<number>((count, item) => {
     if (!isRecord(item)) return count;
     const type = (firstText(item, 'type', 'Type') ?? 'step').toLowerCase();
     if (type === 'repeat' || type === 'repetition') {
