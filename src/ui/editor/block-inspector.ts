@@ -135,7 +135,8 @@ export class BlockInspector {
     const actions = el('div', { className: 'actions' });
     if (b.type !== 'free') {
       const c = b.cadenceRpm;
-      actions.append(button(c ? `${c} rpm…` : 'Cadence…', () => this.c.openCadence(), 'secondary'));
+      const cadenceLabel = c === undefined ? 'Cadence…' : `${c}${b.cadenceRpmTo !== undefined ? `–${b.cadenceRpmTo}` : ''} rpm…`;
+      actions.append(button(cadenceLabel, () => this.c.openCadence(), 'secondary'));
       actions.lastElementChild!.setAttribute('title', 'Cadence cible du bloc (facultative)');
       actions.lastElementChild!.classList.add('act-cadence');
     }
