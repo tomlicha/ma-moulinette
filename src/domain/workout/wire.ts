@@ -33,7 +33,7 @@ function readStep(v: unknown): WorkoutStep | undefined {
   if (!target) return undefined;
   const step: WorkoutStep = { kind: v.kind as StepKind, durationS: v.durationS, target };
   if (v.targetRange !== undefined) {
-    if (v.targetRange !== true || target.kind !== 'ftp') return undefined;
+    if (v.targetRange !== true || target.kind === 'free') return undefined;
     step.targetRange = true;
   }
   if (v.zoneIndex !== undefined) {
@@ -43,6 +43,10 @@ function readStep(v: unknown): WorkoutStep | undefined {
   if (v.cadenceRpm !== undefined) {
     if (!num(v.cadenceRpm, 0, 250)) return undefined;
     step.cadenceRpm = v.cadenceRpm;
+  }
+  if (v.cadenceRpmTo !== undefined) {
+    if (!num(v.cadenceRpmTo, 0, 250) || step.cadenceRpm === undefined || v.cadenceRpmTo < step.cadenceRpm) return undefined;
+    step.cadenceRpmTo = v.cadenceRpmTo;
   }
   return step;
 }
