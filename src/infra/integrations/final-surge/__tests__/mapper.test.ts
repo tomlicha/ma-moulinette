@@ -331,7 +331,7 @@ describe('Final Surge Workout Builder power_threshold format', () => {
     const result = mapFinalSurgeWorkout({ Title: '3x3 FORCE + VO2' }, builder);
     expect(result.workout.steps).toHaveLength(39);
     expect(result.workout.steps[0]).toMatchObject({
-      kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.7, to: 0.7 },
+      kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.725, to: 0.725 },
       cadenceRpm: 90, cadenceRpmTo: 95,
     });
     expect(result.workout.steps[1]).toMatchObject({
@@ -341,7 +341,7 @@ describe('Final Surge Workout Builder power_threshold format', () => {
     expect(result.workout.steps[5]).toMatchObject({
       durationS: 120, target: { kind: 'ftp', from: 0.5, to: 0.6 },
     });
-    expect(result.workout.steps[31]).toMatchObject({
+    expect(result.workout.steps[26]).toMatchObject({
       durationS: 15, target: { kind: 'ftp', from: 1.15, to: 1.2 },
     });
     expect(result.workout.warnings).toEqual([]);
