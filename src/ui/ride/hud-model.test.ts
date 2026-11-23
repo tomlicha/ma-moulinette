@@ -254,4 +254,10 @@ describe('liftBanner', () => {
     expect(liftBanner({ ...lift, progress: 0.999 }).right).toBe('Gare céleste dans 1 s');
     expect(liftBanner({ ...lift, progress: 0 }).right).toBe('Gare céleste dans 40 s');
   });
+
+  it('affiche la plage de cadence dans les paliers à venir', () => {
+    const step = { ...st('steady', 60, 0.7, 0.75), targetRange: true, cadenceRpm: 90, cadenceRpmTo: 95 };
+    const first = upcoming([step], [], -1, 200).items[0]!;
+    expect(first.kind === 'step' && first.step).toMatchObject({ cadenceRpm: 90, cadenceRpmTo: 95 });
+  });
 });
