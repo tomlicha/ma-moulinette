@@ -68,21 +68,21 @@ describe('mapFinalSurgeWorkout', () => {
   });
 
 
-  it('maps a 95–105% FTP range to exactly 100% FTP ERG', () => {
+  it('preserves a 95–105% FTP band for ERG or manual-mode resolution at import', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Threshold' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', durationType: 'TIME', duration: '6:00', target: [{ targetType: 'power', targetOption: 'percentFTP', targetLow: 95, targetHigh: 105 }] },
     ] }] });
-    expect(result.workout.steps[0]).toMatchObject({ durationS: 360, target: { kind: 'ftp', from: 1, to: 1 } });
+    expect(result.workout.steps[0]).toMatchObject({ durationS: 360, target: { kind: 'ftp', from: 0.95, to: 1.05 }, targetRange: true });
   });
 
-  it('maps cadence ranges to their midpoint while preserving the duration', () => {
+  it('preserves cadence target bands while preserving the duration', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Cadence' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', durationType: 'TIME', duration: '3:30', target: [
         { targetType: 'power', targetOption: 'percentFTP', targetLow: 80, targetHigh: 80 },
         { targetType: 'cadence', targetLow: 85, targetHigh: 95 },
       ] },
     ] }] });
-    expect(result.workout.steps[0]).toMatchObject({ durationS: 210, cadenceRpm: 90, target: { kind: 'ftp', from: 0.8, to: 0.8 } });
+    expect(result.workout.steps[0]).toMatchObject({ durationS: 210, cadenceRpm: 85, cadenceRpmTo: 95, target: { kind: 'ftp', from: 0.8, to: 0.8 } });
   });
 
   it('skips malformed duration steps and reports a warning', () => {
@@ -208,7 +208,7 @@ describe('isCyclingIntervalWorkout', () => {
     expect(isCyclingIntervalWorkout(builder)).toBe(true);
     const mapped = mapFinalSurgeWorkout({ Title: 'Bike intervals' }, builder);
     expect(mapped.workout.steps).toHaveLength(3);
-    expect(mapped.workout.steps[0]?.target).toEqual({ kind: 'watts', from: 23, to: 23 });
+    expect(mapped.workout.steps[0]).toMatchObject({ target: { kind: 'watts', from: 12, to: 34 }, targetRange: true });
   });
 
   it('preserves explicit power and cadence bands instead of collapsing them to midpoints', () => {
