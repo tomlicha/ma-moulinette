@@ -11,6 +11,8 @@ export interface WorkoutStep {
   durationS: number;
   target: Target;
   cadenceRpm?: number;
+  /** Upper bound of a cadence target band; absent for a single cadence target. */
+  cadenceRpmTo?: number;
   /** Final Surge Zone Index (1–6), resolved with the importing rider's FTP. */
   zoneIndex?: number;
   /** True when from/to are a target band, not a linear ramp. */
