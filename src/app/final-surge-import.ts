@@ -11,7 +11,7 @@ export interface ImportResult { created: number; updated: number; unchanged: num
 
 function blocksFromWorkout(workout: Workout, ftpW: number, ergMode: boolean): EditorBlock[] {
   return workout.steps.map((step: WorkoutStep): EditorBlock => {
-    const cadenceRpm = step.cadenceRpm;
+    const cadence = { ...(step.cadenceRpm ? { cadenceRpm: step.cadenceRpm } : {}), ...(step.cadenceRpmTo !== undefined ? { cadenceRpmTo: step.cadenceRpmTo } : {}) };
     if (step.zoneIndex !== undefined) {
       const range = zoneRangesW(ftpW)[step.zoneIndex - 1];
       if (!range) return { type: 'free', durationS: step.durationS };
@@ -19,16 +19,21 @@ function blocksFromWorkout(workout: Workout, ftpW: number, ergMode: boolean): Ed
       const highW = range.toW ?? Math.round(ftpW * 1.5);
       const low = lowW / ftpW;
       const high = highW / ftpW;
-      return { type: 'steady', durationS: step.durationS, power: ergMode ? (low + high) / 2 : low, ...(!ergMode ? { powerTo: high } : {}), ...(cadenceRpm ? { cadenceRpm } : {}) };
+      return { type: 'steady', durationS: step.durationS, power: ergMode ? (low + high) / 2 : low, ...(!ergMode ? { powerTo: high } : {}), ...cadence };
+    }
+    if (step.targetRange && step.target.kind !== 'free') {
+      const from = step.target.kind === 'ftp' ? step.target.from : step.target.from / ftpW;
+      const to = step.target.kind === 'ftp' ? step.target.to : step.target.to / ftpW;
+      return { type: 'steady', durationS: step.durationS, power: ergMode ? (from + to) / 2 : from, ...(!ergMode ? { powerTo: to } : {}), ...cadence };
     }
     if (step.kind === 'warmup' || step.kind === 'cooldown' || step.kind === 'ramp') {
       const from = step.target.kind === 'ftp' ? step.target.from : step.target.kind === 'watts' ? step.target.from / ftpW : 0.5;
       const to = step.target.kind === 'ftp' ? step.target.to : step.target.kind === 'watts' ? step.target.to / ftpW : from;
-      return { type: step.kind, durationS: step.durationS, from, to, ...(cadenceRpm ? { cadenceRpm } : {}) };
+      return { type: step.kind, durationS: step.durationS, from, to, ...cadence };
     }
     if (step.target.kind === 'free') return { type: 'free', durationS: step.durationS };
     const from = step.target.kind === 'ftp' ? step.target.from : step.target.from / ftpW;
-    return { type: 'steady', durationS: step.durationS, power: from, ...(cadenceRpm ? { cadenceRpm } : {}) };
+    return { type: 'steady', durationS: step.durationS, power: from, ...cadence };
   });
 }
 
