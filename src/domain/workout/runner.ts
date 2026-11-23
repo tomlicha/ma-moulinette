@@ -20,6 +20,8 @@ export interface WorkoutState {
   targetW?: number;
   /** Plage de puissance à suivre manuellement, sans engager l'ERG. */
   targetRangeW?: { fromW: number; toW: number };
+  /** Cadence interval to follow manually. */
+  targetCadenceRangeRpm?: { fromRpm: number; toRpm: number };
   next?: WorkoutStep;
   nextTargetW?: number;
   elapsedS: number;
@@ -85,6 +87,10 @@ export class WorkoutRunner {
       targetRangeW: !done && step.targetRange && step.target.kind !== 'free' ? {
         fromW: Math.round((step.target.kind === 'ftp' ? step.target.from * this.ftpW : step.target.from) * this.intensity),
         toW: Math.round((step.target.kind === 'ftp' ? step.target.to * this.ftpW : step.target.to) * this.intensity),
+      } : undefined,
+      targetCadenceRangeRpm: !done && step.cadenceRpmTo !== undefined ? {
+        fromRpm: step.cadenceRpm ?? step.cadenceRpmTo,
+        toRpm: step.cadenceRpmTo,
       } : undefined,
       next,
       nextTargetW: next ? targetWatts(next, 0, this.ftpW, this.intensity) : undefined,
