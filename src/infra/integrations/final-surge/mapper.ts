@@ -88,6 +88,19 @@ function midpoint(low: number | undefined, high: number | undefined): number | u
   if (high === undefined) return low;
   return (low + high) / 2;
 }
+function mapZoneIndex(rawTargets: unknown): number | undefined {
+  for (const entry of targetEntries(rawTargets)) {
+    const type = (firstText(entry, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase().replace(/[ _-]/g, '');
+    const option = (firstText(entry, 'targetOption', 'TargetOption', 'unit', 'Unit') ?? '').toLowerCase();
+    if (type === 'zone' || type === 'zoneindex' || /zone\s*index/.test(option) || option.includes('zoneindex')) {
+      const { low, high } = numericPair(entry);
+      const encoded = option.match(/zone\s*index\s*([1-6])/i)?.[1];
+      const value = low ?? high ?? (encoded ? Number(encoded) : undefined);
+      if (value !== undefined && Number.isInteger(value) && value >= 1 && value <= 6 && (high === undefined || high === value)) return value;
+    }
+  }
+  return undefined;
+}
 function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: number): Target {
   const power = targetEntries(rawTargets).find((entry) => {
     const type = (firstText(entry, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase();
@@ -111,23 +124,20 @@ function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: num
     warnings.push(`Étape ${stepNumber} : unité de cible de puissance inconnue (${descriptor || 'non précisée'}), consigne laissée libre.`);
     return { kind: 'free' };
   }
-  if (low !== undefined && high !== undefined && low !== high) {
-    const unitLabel = isPercent ? '% FTP' : 'W';
-    const displayPower = (number: number): number => isPercent && number <= 3 ? number * 100 : number;
-    const format = (number: number): string => String(Number(number.toFixed(2)));
-    warnings.push(`Étape ${stepNumber} : la plage de puissance ${format(displayPower(low))}–${format(displayPower(high))} ${unitLabel} est ramenée à son point milieu (${format(displayPower(value))} ${unitLabel}) pour produire une consigne ERG fixe.`);
-  }
+  const from = low ?? high ?? value;
+  const to = high ?? low ?? value;
   if (isPercent) {
-    const fraction = value > 3 ? value / 100 : value;
-    if (fraction <= 0 || fraction > 3) {
+    const fractionFrom = from > 3 ? from / 100 : from;
+    const fractionTo = to > 3 ? to / 100 : to;
+    if (fractionFrom <= 0 || fractionTo <= 0 || fractionFrom > 3 || fractionTo > 3) {
       warnings.push(`Étape ${stepNumber} : pourcentage FTP hors limites, consigne laissée libre.`);
       return { kind: 'free' };
     }
-    return { kind: 'ftp', from: fraction, to: fraction };
+    return { kind: 'ftp', from: fractionFrom, to: fractionTo };
   }
-  return { kind: 'watts', from: value, to: value };
+  return { kind: 'watts', from, to };
 }
-function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number): number | undefined {
+function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number): { from: number; to?: number } | undefined {
   const cadence = targetEntries(rawTargets).find((entry) => {
     const type = (firstText(entry, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase();
     return type === 'cadence' || type === 'rpm';
@@ -139,9 +149,11 @@ function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number)
     warnings.push(`Étape ${stepNumber} : cible de cadence non reconnue.`);
     return undefined;
   }
-  if (low !== undefined && high !== undefined && low !== high) warnings.push(`Étape ${stepNumber} : la plage de cadence ${low}–${high} est ramenée à ${Math.round(value)} tr/min.`);
-  return Math.round(value);
+  const from = Math.round(low ?? high ?? value);
+  const to = Math.round(high ?? low ?? value);
+  return { from, ...(from !== to ? { to } : {}) };
 }
+function targetRangeForKind(kind: StepKind): boolean { return kind === 'warmup' || kind === 'cooldown' || kind === 'ramp'; }
 function mapIntensity(value: unknown): StepKind {
   switch ((text(value) ?? 'ACTIVE').toUpperCase()) {
     case 'WARMUP': case 'WARM_UP': return 'warmup';
@@ -186,18 +198,23 @@ function expandSteps(rawSteps: unknown[], output: WorkoutStep[], warnings: strin
     if (!duration) { warnings.push(`Étape ${output.length + 1} : durée absente ou invalide; étape ignorée.`); continue; }
     const targets = get(raw, 'target', 'Target', 'targets', 'Targets');
     const stepNumber = output.length + 1;
-    const target = mapPowerTarget(targets, warnings, stepNumber);
-    const cadenceRpm = mapCadence(targets, warnings, stepNumber);
+    const zoneIndex = mapZoneIndex(targets);
+    const target = zoneIndex === undefined ? mapPowerTarget(targets, warnings, stepNumber) : { kind: 'free' as const };
+    const cadence = mapCadence(targets, warnings, stepNumber);
     const intensity = mapIntensity(get(raw, 'intensity', 'Intensity'));
     const kind: StepKind = intensity === 'free' || target.kind === 'free' ? (intensity === 'free' ? 'free' : intensity) : intensity;
-    output.push({ kind, durationS: duration, target, ...(cadenceRpm !== undefined ? { cadenceRpm } : {}) });
+    // Warmup/cooldown targets remain ramps (or fixed steps), not manual target bands.
+    const mappedTarget = targetRangeForKind(kind) && target.kind !== 'free' && target.from !== target.to
+      ? { ...target, from: (target.from + target.to) / 2, to: (target.from + target.to) / 2 }
+      : target;
+    output.push({ kind, durationS: duration, target: mappedTarget, ...( ['steady', 'on', 'off'].includes(kind) && target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
   }
 }
 
 
 /**
- * N'accepte que les séances cyclistes dont chaque étape chronométrée possède
- * explicitement une cible de puissance ou FTP. Les valeurs ne sont pas filtrées.
+ * Accepte les séances cyclistes dont chaque étape chronométrée possède une
+ * cible de puissance/FTP ou est explicitement libre (« No Target »).
  */
 export function isCyclingIntervalWorkout(builderPayload: unknown): boolean {
   const builder = unwrapBuilder(builderPayload);
@@ -222,11 +239,18 @@ export function isCyclingIntervalWorkout(builderPayload: unknown): boolean {
       if (type !== 'step' && type !== 'workoutstep') return false;
       const durationType = (firstText(item, 'durationType', 'DurationType') ?? 'TIME').toUpperCase();
       if (durationType !== 'TIME' || !parseDurationSeconds(get(item, 'duration', 'Duration', 'durationS', 'DurationS'))) return false;
-      const targets = targetEntries(get(item, 'target', 'Target', 'targets', 'Targets'));
-      return targets.some((target) => {
-        const targetType = (firstText(target, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase();
-        return ['power', 'watt', 'watts', 'ftp', 'percentftp'].includes(targetType);
+      const rawTargets = get(item, 'target', 'Target', 'targets', 'Targets');
+      const targets = targetEntries(rawTargets);
+      const hasPowerTarget = targets.some((target) => {
+        const targetType = (firstText(target, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase().replace(/[ _-]/g, '');
+        return ['power', 'watt', 'watts', 'ftp', 'percentftp', 'zone', 'zoneindex'].includes(targetType) || /zone\\s*index/i.test(firstText(target, 'targetOption', 'TargetOption') ?? '');
       });
+      const hasExplicitNoTarget = (Array.isArray(rawTargets) && targets.length === 0) || targets.some((target) => {
+        const targetType = (firstText(target, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase().replace(/[ _-]/g, '');
+        const targetOption = (firstText(target, 'targetOption', 'TargetOption', 'unit', 'Unit') ?? '').toLowerCase().replace(/[ _-]/g, '');
+        return ['none', 'notarget', 'free'].includes(targetType) || ['none', 'notarget', 'free'].includes(targetOption);
+      });
+      return hasPowerTarget || hasExplicitNoTarget;
     });
   };
   return hasPowerTargetOnEveryStep(readSteps(selected));

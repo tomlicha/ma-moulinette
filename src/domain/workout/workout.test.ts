@@ -148,6 +148,13 @@ describe('déroulement', () => {
     expect(s).toMatchObject({ stepIndex: 2, targetW: 110 });
   });
 
+  it('ne commande pas le milieu dune plage sans ERG et expose ses deux bornes en watts', () => {
+    const workout = { name: 'Zone 2', steps: [{ kind: 'steady' as const, durationS: 600, target: { kind: 'ftp' as const, from: 0.56, to: 0.755 }, targetRange: true }], messages: [], warnings: [] };
+    const state = new WorkoutRunner(workout, 200).state();
+    expect(state.targetW).toBeUndefined();
+    expect(state.targetRangeW).toEqual({ fromW: 112, toW: 151 });
+  });
+
   it("n'a pas de consigne sur le palier libre, et termine proprement", () => {
     const r = new WorkoutRunner(w, 200);
     expect(r.advance(1100).targetW).toBeUndefined(); // dans le FreeRide (1080 à 1140 s)
@@ -211,6 +218,14 @@ describe('profil de séance', () => {
     expect(shapes.map((s) => s.zone)).toEqual(['z2', 'z5', 'z1', 'z5', 'z1', 'z5', 'z1', 'z5', 'z1', 'z4', 'free', 'z1']);
   });
 
+  it('dessine une cible sans ERG comme une bande entre ses deux bornes', () => {
+    const workout = { name: 'Zone 2', steps: [{ kind: 'steady' as const, durationS: 600, target: { kind: 'ftp' as const, from: 0.56, to: 0.755 }, targetRange: true }], messages: [], warnings: [] };
+    const shape = profileShapes(workout, 200, 600, 100)[0]!;
+    expect(shape.zone).toBe('z2');
+    expect(shape.d).not.toMatch(/L0 100/);
+    expect(profileShapes(workout, 200, 600, 100)).toHaveLength(1);
+  });
+
   it('classe les zones aux bornes usuelles', () => {
     expect([0.5, 0.6, 0.8, 1.0, 1.1, 1.5].map(zoneOf)).toEqual(['z1', 'z2', 'z3', 'z4', 'z5', 'z6']);
   });
@@ -226,5 +241,13 @@ describe('WorkoutRunner.seek', () => {
     // revenir en arrière est permis (l'horloge extérieure a le dernier mot)
     expect(r.seek(100).done).toBe(false);
     expect(r.state().stepIndex).toBe(new WorkoutRunner(w, 250).seek(100).stepIndex);
+  });
+
+  it('exposes the full cadence range for manual execution', () => {
+    const workout = { name: 'Cadence', steps: [{
+      kind: 'steady' as const, durationS: 600, target: { kind: 'ftp' as const, from: 0.7, to: 0.75 },
+      targetRange: true, cadenceRpm: 90, cadenceRpmTo: 95,
+    }], messages: [], warnings: [] };
+    expect(new WorkoutRunner(workout, 200).state().targetCadenceRangeRpm).toEqual({ fromRpm: 90, toRpm: 95 });
   });
 });

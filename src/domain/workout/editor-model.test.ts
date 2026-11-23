@@ -33,6 +33,15 @@ describe('blocs de l\'éditeur', () => {
     expect(validateBlocks(ALL.map(defaultBlock))).toEqual([]);
   });
 
+  it('préserve une plage cible dans un palier éditable et la traite comme une bande, pas une rampe', () => {
+    const block: EditorBlock = { type: 'steady', durationS: 600, power: 0.56, powerTo: 0.755 };
+    const workout = blocksToWorkout('Zone 2', undefined, [block]);
+    expect(workout.steps[0]).toMatchObject({ targetRange: true, target: { kind: 'ftp', from: 0.56, to: 0.755 } });
+    expect(workoutStats(workout, 200).avgW).toBe(132);
+    expect(workoutToBlocks(workout, 200).blocks).toEqual([block]);
+    expect(validateBlocks([block])).toEqual([]);
+  });
+
   it('déplie les intervalles et calcule les durées', () => {
     const w = blocksToWorkout('  ', undefined, sample);
     expect(w.name).toBe('Séance sans nom');
@@ -138,5 +147,12 @@ describe('bibliothèque', () => {
     expect(new WorkoutLibrary(store).list()).toEqual([]);
     store.setItem('mamoulinette.workouts', JSON.stringify([{ id: 'x', name: 'ok', blocks: [], updatedAt: 1 }, { nimporte: 'quoi' }]));
     expect(new WorkoutLibrary(store).list().map((w) => w.id)).toEqual(['x']);
+  });
+
+  it('conserve une plage de cadence dans le modèle éditable', () => {
+    const block: EditorBlock = { type: 'steady', durationS: 600, power: 0.7, powerTo: 0.75, cadenceRpm: 90, cadenceRpmTo: 95 };
+    const workout = blocksToWorkout('Cadence', undefined, [block]);
+    expect(workout.steps[0]).toMatchObject({ cadenceRpm: 90, cadenceRpmTo: 95 });
+    expect(workoutToBlocks(workout, 200).blocks).toEqual([block]);
   });
 });
