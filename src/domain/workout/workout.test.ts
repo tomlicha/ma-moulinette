@@ -242,4 +242,12 @@ describe('WorkoutRunner.seek', () => {
     expect(r.seek(100).done).toBe(false);
     expect(r.state().stepIndex).toBe(new WorkoutRunner(w, 250).seek(100).stepIndex);
   });
+
+  it('exposes the full cadence range for manual execution', () => {
+    const workout = { name: 'Cadence', steps: [{
+      kind: 'steady' as const, durationS: 600, target: { kind: 'ftp' as const, from: 0.7, to: 0.75 },
+      targetRange: true, cadenceRpm: 90, cadenceRpmTo: 95,
+    }], messages: [], warnings: [] };
+    expect(new WorkoutRunner(workout, 200).state().targetCadenceRangeRpm).toEqual({ fromRpm: 90, toRpm: 95 });
+  });
 });
