@@ -48,6 +48,54 @@ describe('Final Surge integration routes', () => {
     expect(app.stored).toBeUndefined();
   });
 
+  it('reports when WorkoutList returned no planned workouts', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('/login')) return Response.json({ success: true, data: { token: 'session-token', user_key: 'athlete-key' } });
+      if (String(input).includes('/WorkoutList?')) return Response.json({ data: [] });
+      throw new Error('Unexpected Final Surge request');
+    }) as typeof fetch;
+    const app = setup(fetchImpl);
+    await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+    const response = await app.handler(post('workouts', { startDate: '2026-11-23', endDate: '2026-12-06' }));
+    expect(await response?.json()).toMatchObject({
+      workouts: [], errors: [],
+      diagnostics: {
+        requestedRange: { startDate: '2026-11-23', endDate: '2026-12-06' },
+        listedCount: 0,
+        workouts: [],
+      },
+    });
+  });
+
+  it('explains why a listed workout was filtered out by the cycling interval check', async () => {
+    const fetchImpl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/login')) return Response.json({ success: true, data: { token: 'session-token', user_key: 'athlete-key' } });
+      if (url.includes('/WorkoutList?')) return Response.json({ data: [
+        { WorkoutKey: 'wk-running', Title: 'Run session', WorkoutDay: '2026-11-24' },
+      ] });
+      if (url.includes('/WorkoutBuilderGet?')) return Response.json({ data: { target_options: [{
+        sport: 'running', steps: [
+          { type: 'step', durationType: 'TIME', duration: '5:00', target: [{ targetType: 'pace', targetLow: 4, targetHigh: 5 }] },
+        ],
+      }] } });
+      throw new Error('Unexpected Final Surge request');
+    }) as typeof fetch;
+    const app = setup(fetchImpl);
+    await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+    const response = await app.handler(post('workouts', { startDate: '2026-11-23', endDate: '2026-12-06' }));
+    expect(await response?.json()).toMatchObject({
+      workouts: [], errors: [],
+      diagnostics: {
+        listedCount: 1,
+        workouts: [{
+          name: 'Run session', workoutKey: 'wk-running', scheduledDate: '2026-11-24',
+          status: 'rejected', reason: 'non-cycling-sport', sport: 'running', stepCount: 1,
+        }],
+      },
+    });
+  });
+
   it('rejects invalid dates before contacting Final Surge', async () => {
     let calls = 0;
     const app = setup((async () => { calls++; return Response.json({}); }) as typeof fetch);
