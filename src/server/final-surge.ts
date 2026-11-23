@@ -1,4 +1,4 @@
-import { FinalSurgeAuthenticationError, FinalSurgeClient, isCyclingIntervalWorkout, mapFinalSurgeWorkout, type FinalSurgeRecord } from '../infra/integrations/final-surge/index.ts';
+import { FinalSurgeAuthenticationError, FinalSurgeClient, diagnoseFinalSurgeWorkout, mapFinalSurgeWorkout, type FinalSurgeRecord } from '../infra/integrations/final-surge/index.ts';
 import type { User } from './accounts.ts';
 
 export interface FinalSurgeCredentials { email: string; password: string }
@@ -89,21 +89,70 @@ export function createFinalSurge(accounts: Accounts, store: FinalSurgeStore, sec
         const summaries = await client.listWorkouts({ startDate: body.startDate, endDate: body.endDate });
         const workouts: ReturnType<typeof mapFinalSurgeWorkout>[] = [];
         const errors: string[] = [];
+        const diagnostics: Array<{
+          name: string;
+          workoutKey?: string;
+          scheduledDate?: string;
+          status: 'accepted' | 'rejected' | 'error';
+          reason?: string;
+          sport?: string;
+          stepCount: number;
+        }> = [];
         for (const summary of summaries) {
           const key = summary.WorkoutKey ?? summary.workoutKey ?? summary.workout_key ?? summary.WorkoutId ?? summary.Key ?? summary.key ?? summary.Id ?? summary.id;
-          if ((typeof key !== 'string' && typeof key !== 'number') || !String(key).trim()) { errors.push('Une séance sans identifiant a été ignorée.'); continue; }
+          const nameValue = summary.Title ?? summary.title ?? summary.Name ?? summary.name;
+          const name = typeof nameValue === 'string' && nameValue.trim() ? nameValue.trim() : 'Séance sans nom';
+          const dateValue = summary.WorkoutDay ?? summary.workoutDay ?? summary.Date ?? summary.date ?? summary.ScheduledDate;
+          const scheduledDate = typeof dateValue === 'string' ? dateValue.slice(0, 10) : undefined;
+          if ((typeof key !== 'string' && typeof key !== 'number') || !String(key).trim()) {
+            errors.push('Une séance sans identifiant a été ignorée.');
+            diagnostics.push({ name, ...(scheduledDate ? { scheduledDate } : {}), status: 'error', reason: 'missing-workout-key', stepCount: 0 });
+            continue;
+          }
           const workoutKey = String(key);
           try {
             const builder = await client.getStructuredWorkout(workoutKey);
-            // La liste calendrier mélange les sports et les séances libres. On ne garde
-            // que les entraînements vélo explicitement structurés avec des intervalles.
-            if (!isCyclingIntervalWorkout(builder)) continue;
+            const diagnostic = diagnoseFinalSurgeWorkout(builder);
+            if (!diagnostic.accepted) {
+              diagnostics.push({
+                name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}),
+                status: 'rejected', reason: diagnostic.reason,
+                ...(diagnostic.sport ? { sport: diagnostic.sport } : {}),
+                stepCount: diagnostic.stepCount,
+              });
+              continue;
+            }
             const mapped = mapFinalSurgeWorkout(summary as FinalSurgeRecord, builder);
-            if (mapped.workout.steps.length) workouts.push(mapped);
-            else errors.push(`${mapped.workout.name} : structure d'intervalles vélo illisible.`);
-          } catch { errors.push('Une séance n’a pas pu être lue.'); }
+            if (mapped.workout.steps.length) {
+              workouts.push(mapped);
+              diagnostics.push({
+                name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}),
+                status: 'accepted', ...(diagnostic.sport ? { sport: diagnostic.sport } : {}),
+                stepCount: diagnostic.stepCount,
+              });
+            } else {
+              errors.push(`${mapped.workout.name} : structure d'intervalles vélo illisible.`);
+              diagnostics.push({
+                name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}),
+                status: 'rejected', reason: 'mapper-produced-no-steps',
+                ...(diagnostic.sport ? { sport: diagnostic.sport } : {}),
+                stepCount: diagnostic.stepCount,
+              });
+            }
+          } catch {
+            errors.push('Une séance n’a pas pu être lue.');
+            diagnostics.push({ name, workoutKey, ...(scheduledDate ? { scheduledDate } : {}), status: 'error', reason: 'builder-fetch-failed', stepCount: 0 });
+          }
         }
-        return json({ workouts, errors });
+        return json({
+          workouts,
+          errors,
+          diagnostics: {
+            requestedRange: { startDate: body.startDate, endDate: body.endDate },
+            listedCount: summaries.length,
+            workouts: diagnostics,
+          },
+        });
       } catch (error) {
         if (error instanceof FinalSurgeAuthenticationError) return json({ error: 'final_surge_authentication_failed' }, 401);
         return json({ error: error instanceof Error ? error.message : 'final_surge_sync_failed' }, 502);
