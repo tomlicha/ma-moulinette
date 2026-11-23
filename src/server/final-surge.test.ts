@@ -67,12 +67,12 @@ describe('Final Surge integration routes', () => {
     });
   });
 
-  it('explains why a listed workout was filtered out by the cycling interval check', async () => {
+  it('excludes non-cycling workouts from the cycling import diagnostics', async () => {
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/login')) return Response.json({ success: true, data: { token: 'session-token', user_key: 'athlete-key' } });
       if (url.includes('/WorkoutList?')) return Response.json({ data: [
-        { WorkoutKey: 'wk-running', Title: 'Run session', WorkoutDay: '2026-11-24' },
+        { WorkoutKey: 'wk-other-sport', Title: 'Other sport', WorkoutDay: '2026-11-24' },
       ] });
       if (url.includes('/WorkoutBuilderGet?')) return Response.json({ data: { target_options: [{
         sport: 'running', steps: [
@@ -89,8 +89,8 @@ describe('Final Surge integration routes', () => {
       diagnostics: {
         listedCount: 1,
         workouts: [{
-          name: 'Run session', workoutKey: 'wk-running', scheduledDate: '2026-11-24',
-          status: 'rejected', reason: 'non-cycling-sport', sport: 'running', stepCount: 1,
+          name: 'Other sport', workoutKey: 'wk-other-sport', scheduledDate: '2026-11-24',
+          status: 'rejected', reason: 'no-cycling-option', stepCount: 0,
         }],
       },
     });
