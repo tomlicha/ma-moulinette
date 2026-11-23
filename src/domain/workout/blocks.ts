@@ -5,8 +5,8 @@ import { targetWatts, totalDurationS, type Workout, type WorkoutStep } from './m
  * de répétitions. Les puissances sont des fractions de FTP (0,9 = 90 %), comme dans les fichiers .zwo.
  */
 export type EditorBlock =
-  | { type: 'warmup' | 'cooldown' | 'ramp'; durationS: number; from: number; to: number; cadenceRpm?: number }
-  | { type: 'steady'; durationS: number; power: number; powerTo?: number; cadenceRpm?: number }
+  | { type: 'warmup' | 'cooldown' | 'ramp'; durationS: number; from: number; to: number; cadenceRpm?: number; cadenceRpmTo?: number }
+  | { type: 'steady'; durationS: number; power: number; powerTo?: number; cadenceRpm?: number; cadenceRpmTo?: number }
   | {
       type: 'intervals';
       repeat: number;
@@ -57,9 +57,9 @@ export function blockSteps(b: EditorBlock): WorkoutStep[] {
     case 'warmup':
     case 'cooldown':
     case 'ramp':
-      return [{ kind: b.type, durationS: b.durationS, target: ftp(b.from, b.to), cadenceRpm: b.cadenceRpm }];
+      return [{ kind: b.type, durationS: b.durationS, target: ftp(b.from, b.to), cadenceRpm: b.cadenceRpm, cadenceRpmTo: b.cadenceRpmTo }];
     case 'steady':
-      return [{ kind: 'steady', durationS: b.durationS, target: ftp(b.power, b.powerTo ?? b.power), ...(b.powerTo !== undefined ? { targetRange: true } : {}), cadenceRpm: b.cadenceRpm }];
+      return [{ kind: 'steady', durationS: b.durationS, target: ftp(b.power, b.powerTo ?? b.power), ...(b.powerTo !== undefined ? { targetRange: true } : {}), cadenceRpm: b.cadenceRpm, cadenceRpmTo: b.cadenceRpmTo }];
     case 'intervals':
       return Array.from({ length: b.repeat }, () => [
         { kind: 'on' as const, durationS: b.onS, target: ftp(b.onPower), cadenceRpm: b.cadenceRpm },
@@ -162,7 +162,7 @@ export function toZwo(name: string, description: string | undefined, blocks: Edi
 }
 
 const sameTarget = (a: WorkoutStep, b: WorkoutStep) =>
-  a.durationS === b.durationS && a.cadenceRpm === b.cadenceRpm && JSON.stringify(a.target) === JSON.stringify(b.target);
+  a.durationS === b.durationS && a.cadenceRpm === b.cadenceRpm && a.cadenceRpmTo === b.cadenceRpmTo && JSON.stringify(a.target) === JSON.stringify(b.target);
 
 /**
  * Reconstitue des blocs éditables à partir d'une séance lue dans un fichier. Les paires effort/récupération
@@ -205,11 +205,11 @@ export function workoutToBlocks(w: Workout, ftpW: number): { blocks: EditorBlock
       if (s.kind === 'max') warnings.push('Effort maximal converti en bloc libre.');
       blocks.push({ type: 'free', durationS: s.durationS });
     } else if (s.kind === 'warmup' || s.kind === 'cooldown') {
-      blocks.push({ type: s.kind, durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm });
+      blocks.push({ type: s.kind, durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
     } else if (s.targetRange) {
-      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], powerTo: p[1], cadenceRpm: s.cadenceRpm });
+      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], powerTo: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
     } else if (p[0] === p[1]) {
-      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], cadenceRpm: s.cadenceRpm });
+      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
     } else {
       blocks.push({ type: 'ramp', durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm });
     }
