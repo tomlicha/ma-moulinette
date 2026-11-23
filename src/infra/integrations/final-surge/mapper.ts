@@ -207,7 +207,7 @@ function expandSteps(rawSteps: unknown[], output: WorkoutStep[], warnings: strin
     const mappedTarget = targetRangeForKind(kind) && target.kind !== 'free' && target.from !== target.to
       ? { ...target, from: (target.from + target.to) / 2, to: (target.from + target.to) / 2 }
       : target;
-    output.push({ kind, durationS: duration, target: mappedTarget, ...(kind === 'steady' && target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
+    output.push({ kind, durationS: duration, target: mappedTarget, ...( ['steady', 'on', 'off'].includes(kind) && target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
   }
 }
 
