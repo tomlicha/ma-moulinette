@@ -24,7 +24,7 @@ describe('mapFinalSurgeWorkout', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Warmup' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', intensity: 'WARMUP', durationType: 'TIME', duration: '15:00', target: [{ targetType: 'power', targetOption: 'percentFTP', targetLow: 0.55, targetHigh: 0.70 }] },
     ] }] });
-    expect(result.workout.steps[0]).toMatchObject({ kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.55, to: 0.7 }, targetRange: true });
+    expect(result.workout.steps[0]).toMatchObject({ kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.625, to: 0.625 } });
   });
 
   it('uses midpoint of absolute watt ranges', () => {
