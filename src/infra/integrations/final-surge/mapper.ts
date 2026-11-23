@@ -255,6 +255,52 @@ export function isCyclingIntervalWorkout(builderPayload: unknown): boolean {
   };
   return hasPowerTargetOnEveryStep(readSteps(selected));
 }
+
+export interface FinalSurgeWorkoutDiagnostic {
+  accepted: boolean;
+  reason?: 'builder-structure-unrecognized' | 'no-cycling-option' | 'no-structured-steps' | 'unsupported-step-or-target';
+  sport?: string;
+  stepCount: number;
+}
+
+function countStructuredSteps(items: unknown[], depth = 0): number {
+  if (depth > 8) return 0;
+  return items.reduce<number>((count, item) => {
+    if (!isRecord(item)) return count;
+    const type = (firstText(item, 'type', 'Type') ?? 'step').toLowerCase();
+    if (type === 'repeat' || type === 'repetition') {
+      const children = get(item, 'data', 'Data', 'steps', 'Steps');
+      const rawRepeats = get(item, 'repeats', 'repeat', 'Repeat', 'count', 'Count');
+      const repeats = typeof rawRepeats === 'number' ? Math.floor(rawRepeats) : Number(rawRepeats);
+      return count + (Number.isInteger(repeats) && repeats > 0 && Array.isArray(children)
+        ? repeats * countStructuredSteps(children, depth + 1)
+        : 0);
+    }
+    return count + (type === 'step' || type === 'workoutstep' ? 1 : 0);
+  }, 0);
+}
+
+/** Explains why the current import filter accepts or rejects a Workout Builder payload. */
+export function diagnoseFinalSurgeWorkout(builderPayload: unknown): FinalSurgeWorkoutDiagnostic {
+  const builder = unwrapBuilder(builderPayload);
+  if (!builder) return { accepted: false, reason: 'builder-structure-unrecognized', stepCount: 0 };
+
+  const selected = selectWorkoutOption(builder);
+  // Only inspect cycling options: other sports are outside this import scope.
+  if (!selected) return { accepted: false, reason: 'no-cycling-option', stepCount: 0 };
+
+  const sport = firstText(selected, 'sport', 'Sport', 'type', 'Type');
+  const steps = readSteps(selected);
+  const stepCount = countStructuredSteps(steps);
+  if (!steps.length) {
+    return { accepted: false, reason: 'no-structured-steps', ...(sport ? { sport } : {}), stepCount };
+  }
+  if (!isCyclingIntervalWorkout(builderPayload)) {
+    return { accepted: false, reason: 'unsupported-step-or-target', ...(sport ? { sport } : {}), stepCount };
+  }
+  return { accepted: true, ...(sport ? { sport } : {}), stepCount };
+}
+
 /** Convert a calendar summary and Workout Builder payload to Ma Moulinette's Workout model. */
 export function mapFinalSurgeWorkout(summary: FinalSurgeRecord, builderPayload: unknown, options: FinalSurgeMapperOptions = {}): MappedFinalSurgeWorkout {
   const warnings: string[] = [];

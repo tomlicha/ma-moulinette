@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCyclingIntervalWorkout, mapFinalSurgeWorkout } from '../mapper.ts';
+import { diagnoseFinalSurgeWorkout, isCyclingIntervalWorkout, mapFinalSurgeWorkout } from '../mapper.ts';
 
 const power = (value: number) => [{ targetType: 'power', targetOption: 'percentFTP', targetLow: value, targetHigh: value }];
 
@@ -222,5 +222,35 @@ describe('isCyclingIntervalWorkout', () => {
       target: { kind: 'ftp', from: 0.7, to: 0.75 }, targetRange: true,
       cadenceRpm: 90, cadenceRpmTo: 95,
     });
+  });
+});
+
+
+describe('diagnoseFinalSurgeWorkout', () => {
+  it('ignores non-cycling options without inspecting their workout structure', () => {
+    const diagnostic = diagnoseFinalSurgeWorkout({ target_options: [{ sport: 'running', steps: [
+      { type: 'step', durationType: 'TIME', duration: '5:00', target: power(90) },
+    ] }] });
+    expect(diagnostic).toEqual({ accepted: false, reason: 'no-cycling-option', stepCount: 0 });
+  });
+
+  it('reports unsupported cycling targets without changing the existing filter decision', () => {
+    const builder = { target_options: [{ sport: 'cycling', steps: [
+      { type: 'step', durationType: 'TIME', duration: '10:00', target: [{ targetType: 'heartRate', targetLow: 120, targetHigh: 130 }] },
+    ] }] };
+    expect(diagnoseFinalSurgeWorkout(builder)).toEqual({
+      accepted: false, reason: 'unsupported-step-or-target', sport: 'cycling', stepCount: 1,
+    });
+    expect(isCyclingIntervalWorkout(builder)).toBe(false);
+  });
+
+  it('reports accepted cycling workouts and their step count', () => {
+    const builder = { target_options: [{ sport: 'Bike - Interval', steps: [
+      { type: 'step', durationType: 'TIME', duration: '10:00', target: power(60) },
+      { type: 'repeat', repeats: 3, data: [
+        { type: 'step', durationType: 'TIME', duration: '1:00', target: power(100) },
+      ] },
+    ] }] };
+    expect(diagnoseFinalSurgeWorkout(builder)).toEqual({ accepted: true, sport: 'Bike - Interval', stepCount: 4 });
   });
 });
