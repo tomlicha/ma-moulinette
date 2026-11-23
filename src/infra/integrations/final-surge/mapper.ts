@@ -124,23 +124,20 @@ function mapPowerTarget(rawTargets: unknown, warnings: string[], stepNumber: num
     warnings.push(`Étape ${stepNumber} : unité de cible de puissance inconnue (${descriptor || 'non précisée'}), consigne laissée libre.`);
     return { kind: 'free' };
   }
-  if (low !== undefined && high !== undefined && low !== high) {
-    const unitLabel = isPercent ? '% FTP' : 'W';
-    const displayPower = (number: number): number => isPercent && number <= 3 ? number * 100 : number;
-    const format = (number: number): string => String(Number(number.toFixed(2)));
-    warnings.push(`Étape ${stepNumber} : la plage de puissance ${format(displayPower(low))}–${format(displayPower(high))} ${unitLabel} est ramenée à son point milieu (${format(displayPower(value))} ${unitLabel}) pour produire une consigne ERG fixe.`);
-  }
+  const from = low ?? high ?? value;
+  const to = high ?? low ?? value;
   if (isPercent) {
-    const fraction = value > 3 ? value / 100 : value;
-    if (fraction <= 0 || fraction > 3) {
+    const fractionFrom = from > 3 ? from / 100 : from;
+    const fractionTo = to > 3 ? to / 100 : to;
+    if (fractionFrom <= 0 || fractionTo <= 0 || fractionFrom > 3 || fractionTo > 3) {
       warnings.push(`Étape ${stepNumber} : pourcentage FTP hors limites, consigne laissée libre.`);
       return { kind: 'free' };
     }
-    return { kind: 'ftp', from: fraction, to: fraction };
+    return { kind: 'ftp', from: fractionFrom, to: fractionTo };
   }
-  return { kind: 'watts', from: value, to: value };
+  return { kind: 'watts', from, to };
 }
-function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number): number | undefined {
+function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number): { from: number; to?: number } | undefined {
   const cadence = targetEntries(rawTargets).find((entry) => {
     const type = (firstText(entry, 'targetType', 'TargetType', 'type', 'Type') ?? '').toLowerCase();
     return type === 'cadence' || type === 'rpm';
@@ -152,8 +149,9 @@ function mapCadence(rawTargets: unknown, warnings: string[], stepNumber: number)
     warnings.push(`Étape ${stepNumber} : cible de cadence non reconnue.`);
     return undefined;
   }
-  if (low !== undefined && high !== undefined && low !== high) warnings.push(`Étape ${stepNumber} : la plage de cadence ${low}–${high} est ramenée à ${Math.round(value)} tr/min.`);
-  return Math.round(value);
+  const from = Math.round(low ?? high ?? value);
+  const to = Math.round(high ?? low ?? value);
+  return { from, ...(from !== to ? { to } : {}) };
 }
 function mapIntensity(value: unknown): StepKind {
   switch ((text(value) ?? 'ACTIVE').toUpperCase()) {
@@ -201,10 +199,10 @@ function expandSteps(rawSteps: unknown[], output: WorkoutStep[], warnings: strin
     const stepNumber = output.length + 1;
     const zoneIndex = mapZoneIndex(targets);
     const target = zoneIndex === undefined ? mapPowerTarget(targets, warnings, stepNumber) : { kind: 'free' as const };
-    const cadenceRpm = mapCadence(targets, warnings, stepNumber);
+    const cadence = mapCadence(targets, warnings, stepNumber);
     const intensity = mapIntensity(get(raw, 'intensity', 'Intensity'));
     const kind: StepKind = intensity === 'free' || target.kind === 'free' ? (intensity === 'free' ? 'free' : intensity) : intensity;
-    output.push({ kind, durationS: duration, target, ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadenceRpm !== undefined ? { cadenceRpm } : {}) });
+    output.push({ kind, durationS: duration, target, ...(target.kind !== 'free' && target.from !== target.to ? { targetRange: true } : {}), ...(zoneIndex !== undefined ? { zoneIndex } : {}), ...(cadence ? { cadenceRpm: cadence.from, ...(cadence.to !== undefined ? { cadenceRpmTo: cadence.to } : {}) } : {}) });
   }
 }
 
