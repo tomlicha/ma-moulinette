@@ -227,14 +227,11 @@ describe('isCyclingIntervalWorkout', () => {
 
 
 describe('diagnoseFinalSurgeWorkout', () => {
-  it('reports a non-cycling option and counts its structured steps', () => {
+  it('ignores non-cycling options without inspecting their workout structure', () => {
     const diagnostic = diagnoseFinalSurgeWorkout({ target_options: [{ sport: 'running', steps: [
       { type: 'step', durationType: 'TIME', duration: '5:00', target: power(90) },
-      { type: 'repeat', repeats: 2, data: [
-        { type: 'step', durationType: 'TIME', duration: '1:00', target: power(100) },
-      ] },
     ] }] });
-    expect(diagnostic).toEqual({ accepted: false, reason: 'non-cycling-sport', sport: 'running', stepCount: 2 });
+    expect(diagnostic).toEqual({ accepted: false, reason: 'no-cycling-option', stepCount: 0 });
   });
 
   it('reports unsupported cycling targets without changing the existing filter decision', () => {
