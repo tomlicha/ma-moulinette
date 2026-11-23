@@ -508,7 +508,7 @@ export class RideHud {
     );
     this.text('stepLeft', fmtTime(s.stepRemainingS));
     this.text('stepDone', `${fmtTime(s.stepElapsedS)} / ${fmtTime(s.step.durationS)}`);
-    this.text('stepCadence', s.step.cadenceRpm ? `cadence ${s.step.cadenceRpm}` : '');
+    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '');
     const targetCenterW = band ? (s.targetRangeW!.fromW + s.targetRangeW!.toW) / 2 : s.targetW;
     const z = zoneLabel(targetCenterW ?? p ?? 0, ftpW);
     const prog = this.node('stepProg');
