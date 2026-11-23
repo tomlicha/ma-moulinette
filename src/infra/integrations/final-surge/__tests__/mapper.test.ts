@@ -17,22 +17,21 @@ describe('mapFinalSurgeWorkout', () => {
     const result = mapFinalSurgeWorkout({ Title: 'ERG range' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', intensity: 'ACTIVE', durationType: 'TIME', duration: '8:00', target: [{ targetType: 'power', targetOption: 'percentFTP', targetLow: 80, targetHigh: 90 }] },
     ] }] });
-    expect(result.workout.steps[0]).toMatchObject({ kind: 'steady', durationS: 480, target: { kind: 'ftp', from: 0.85, to: 0.85 } });
-    expect(result.workout.warnings.join(' ')).toContain('85 % FTP');
+    expect(result.workout.steps[0]).toMatchObject({ kind: 'steady', durationS: 480, target: { kind: 'ftp', from: 0.8, to: 0.9 }, targetRange: true });
   });
 
   it('converts fractional warmup ranges to a fixed midpoint', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Warmup' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', intensity: 'WARMUP', durationType: 'TIME', duration: '15:00', target: [{ targetType: 'power', targetOption: 'percentFTP', targetLow: 0.55, targetHigh: 0.70 }] },
     ] }] });
-    expect(result.workout.steps[0]).toMatchObject({ kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.625, to: 0.625 } });
+    expect(result.workout.steps[0]).toMatchObject({ kind: 'warmup', durationS: 900, target: { kind: 'ftp', from: 0.55, to: 0.7 }, targetRange: true });
   });
 
   it('uses midpoint of absolute watt ranges', () => {
     const result = mapFinalSurgeWorkout({ Title: 'Watts' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
       { type: 'step', durationType: 'TIME', duration: '4:00', target: [{ targetType: 'power', targetOption: 'watts', targetLow: 180, targetHigh: 220 }] },
     ] }] });
-    expect(result.workout.steps[0]?.target).toEqual({ kind: 'watts', from: 200, to: 200 });
+    expect(result.workout.steps[0]).toMatchObject({ target: { kind: 'watts', from: 180, to: 220 }, targetRange: true });
   });
 
   it('expands repetitions and maps warmup, rest and cooldown', () => {
@@ -210,5 +209,18 @@ describe('isCyclingIntervalWorkout', () => {
     const mapped = mapFinalSurgeWorkout({ Title: 'Bike intervals' }, builder);
     expect(mapped.workout.steps).toHaveLength(3);
     expect(mapped.workout.steps[0]?.target).toEqual({ kind: 'watts', from: 23, to: 23 });
+  });
+
+  it('preserves explicit power and cadence bands instead of collapsing them to midpoints', () => {
+    const result = mapFinalSurgeWorkout({ Title: 'Power and cadence ranges' }, { target_options: [{ sport: 'cycling', target: 'power', steps: [
+      { type: 'step', durationType: 'TIME', duration: '15:00', target: [
+        { targetType: 'power', targetOption: 'percentFTP', targetLow: 70, targetHigh: 75 },
+        { targetType: 'cadence', targetOption: 'rpm', targetLow: 90, targetHigh: 95 },
+      ] },
+    ] }] });
+    expect(result.workout.steps[0]).toMatchObject({
+      target: { kind: 'ftp', from: 0.7, to: 0.75 }, targetRange: true,
+      cadenceRpm: 90, cadenceRpmTo: 95,
+    });
   });
 });
