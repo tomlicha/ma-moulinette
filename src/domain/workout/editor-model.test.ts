@@ -148,4 +148,11 @@ describe('bibliothèque', () => {
     store.setItem('mamoulinette.workouts', JSON.stringify([{ id: 'x', name: 'ok', blocks: [], updatedAt: 1 }, { nimporte: 'quoi' }]));
     expect(new WorkoutLibrary(store).list().map((w) => w.id)).toEqual(['x']);
   });
+
+  it('conserve une plage de cadence dans le modèle éditable', () => {
+    const block: EditorBlock = { type: 'steady', durationS: 600, power: 0.7, powerTo: 0.75, cadenceRpm: 90, cadenceRpmTo: 95 };
+    const workout = blocksToWorkout('Cadence', undefined, [block]);
+    expect(workout.steps[0]).toMatchObject({ cadenceRpm: 90, cadenceRpmTo: 95 });
+    expect(workoutToBlocks(workout, 200).blocks).toEqual([block]);
+  });
 });
