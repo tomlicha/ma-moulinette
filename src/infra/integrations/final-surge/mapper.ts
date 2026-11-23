@@ -258,7 +258,7 @@ export function isCyclingIntervalWorkout(builderPayload: unknown): boolean {
 
 export interface FinalSurgeWorkoutDiagnostic {
   accepted: boolean;
-  reason?: 'builder-structure-unrecognized' | 'no-cycling-option' | 'non-cycling-sport' | 'no-structured-steps' | 'unsupported-step-or-target';
+  reason?: 'builder-structure-unrecognized' | 'no-cycling-option' | 'no-structured-steps' | 'unsupported-step-or-target';
   sport?: string;
   stepCount: number;
 }
@@ -286,19 +286,12 @@ export function diagnoseFinalSurgeWorkout(builderPayload: unknown): FinalSurgeWo
   if (!builder) return { accepted: false, reason: 'builder-structure-unrecognized', stepCount: 0 };
 
   const selected = selectWorkoutOption(builder);
-  // Keep a non-cycling option for diagnostics when no bike option exists.
-  // This lets us report its sport and count its steps instead of hiding the reason.
-  const rawOptions = get(builder, 'target_options', 'targetOptions', 'TargetOptions');
-  const fallbackOption = Array.isArray(rawOptions) ? rawOptions.find(isRecord) : undefined;
-  const diagnosticOption = selected ?? fallbackOption;
-  if (!diagnosticOption) return { accepted: false, reason: 'no-cycling-option', stepCount: 0 };
+  // Only inspect cycling options: other sports are outside this import scope.
+  if (!selected) return { accepted: false, reason: 'no-cycling-option', stepCount: 0 };
 
-  const sport = firstText(diagnosticOption, 'sport', 'Sport', 'type', 'Type');
-  const steps = readSteps(diagnosticOption);
+  const sport = firstText(selected, 'sport', 'Sport', 'type', 'Type');
+  const steps = readSteps(selected);
   const stepCount = countStructuredSteps(steps);
-  if (!isBikeSport(sport)) {
-    return { accepted: false, reason: 'non-cycling-sport', ...(sport ? { sport } : {}), stepCount };
-  }
   if (!steps.length) {
     return { accepted: false, reason: 'no-structured-steps', ...(sport ? { sport } : {}), stepCount };
   }
