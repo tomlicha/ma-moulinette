@@ -270,7 +270,11 @@ function countStructuredSteps(items: unknown[], depth = 0): number {
     const type = (firstText(item, 'type', 'Type') ?? 'step').toLowerCase();
     if (type === 'repeat' || type === 'repetition') {
       const children = get(item, 'data', 'Data', 'steps', 'Steps');
-      return count + (Array.isArray(children) ? countStructuredSteps(children, depth + 1) : 0);
+      const rawRepeats = get(item, 'repeats', 'repeat', 'Repeat', 'count', 'Count');
+      const repeats = typeof rawRepeats === 'number' ? Math.floor(rawRepeats) : Number(rawRepeats);
+      return count + (Number.isInteger(repeats) && repeats > 0 && Array.isArray(children)
+        ? repeats * countStructuredSteps(children, depth + 1)
+        : 0);
     }
     return count + (type === 'step' || type === 'workoutstep' ? 1 : 0);
   }, 0);
