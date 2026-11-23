@@ -281,8 +281,6 @@ export function diagnoseFinalSurgeWorkout(builderPayload: unknown): FinalSurgeWo
   const builder = unwrapBuilder(builderPayload);
   if (!builder) return { accepted: false, reason: 'builder-structure-unrecognized', stepCount: 0 };
 
-  const rawOptions = get(builder, 'target_options', 'targetOptions', 'TargetOptions');
-  const options = Array.isArray(rawOptions) ? rawOptions.filter(isRecord) : [];
   const selected = selectWorkoutOption(builder);
   if (!selected) return { accepted: false, reason: 'no-cycling-option', stepCount: 0 };
 
