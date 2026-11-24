@@ -34,6 +34,18 @@ describe('RideRecorder', () => {
     expect(rec.state).toBe('recording');
   });
 
+  it("n'enregistre rien tant que le cycliste n'a pas pédalé", () => {
+    const rec = new RideRecorder();
+    rec.update({ powerW: 0, cadenceRpm: 0, heartRateBpm: 90 }, T0);
+    expect(rec.tick(T0)).toBeUndefined();
+    rec.update({ powerW: 0 }, T0 + 1000);
+    expect(rec.tick(T0 + 1000)).toBeUndefined();
+    expect(rec.state).toBe('idle');
+    rec.update({ cadenceRpm: 60 }, T0 + 2000);
+    expect(rec.tick(T0 + 2000)).toMatchObject({ cadenceRpm: 60 });
+    expect(rec.state).toBe('recording');
+  });
+
   it('un seul échantillon par seconde, même si les ticks sont irréguliers', () => {
     const rec = new RideRecorder();
     rec.update({ powerW: 200 }, T0);

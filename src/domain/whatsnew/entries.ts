@@ -140,4 +140,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'sync',
     target: { view: 'accueil', label: 'Ouvrir l’accueil' },
   },
+  {
+    id: '2026-11-24-enregistrement-premier-coup-de-pedale',
+    kind: 'improved',
+    title: 'L’enregistrement part au premier coup de pédale',
+    text: 'Le fichier FIT et l’envoi à Strava ne commencent plus quand tu rejoins la sortie, mais au premier coup de pédale, comme la séance : plus de minutes à l’arrêt au début.',
+    icon: 'sync',
+  },
 ];
