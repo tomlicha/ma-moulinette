@@ -13,7 +13,8 @@ Référence permanente de l'écran **Récapitulatif**, ouvert à la fin d'une s�
 |---|---|---|
 | 2026-11-14 | **Grand écran : R1 · Ligne d'arrivée**, une carte en verre centrée sur la scène floutée. Face à R2 « Bilan » (tableau de bord plein écran) et R3 « Envoi automatique » (feuille latérale). | La sortie reste en arrière-plan : on voit où on était. Une carte, quatre chiffres, une courbe, deux boutons. |
 | 2026-11-14 | **Téléphone couché : R2 · Bilan**, quelle que soit la taille du téléphone. | Sur 390 px de haut, la carte de R1 n'aurait laissé qu'une courbe minuscule ; R2 range courbe, zones et 9 mesures sur un écran, sans défilement. |
-| 2026-11-14 | **Envoi automatique** repris de R3 : si Strava est connecté, le bouton orange porte un compte à rebours de 8 s, puis l'envoi part seul. | L'utilisateur voulait automatiser l'export : sans aucun geste, la sortie arrive sur Strava. |
+| 2026-11-14 | **Envoi automatique** repris de R3 : si Strava est connecté, le bouton orange porte un compte à rebours de 30 s, puis l'envoi part seul. | L'utilisateur voulait automatiser l'export : sans aucun geste, la sortie arrive sur Strava. |
+| 2026-11-24 | Compte à rebours de l'envoi automatique **porté de 8 à 30 s**. | Laisser le temps de renommer l'activité ou de renoncer avant le départ. |
 | 2026-11-14 | « **Continuer** » (ou Échap, ou quitter l'écran) ferme le récapitulatif **sans annuler** un envoi programmé : il part tout de suite. « **Ne pas envoyer** » annule. Modifier le nom suspend le compte à rebours. | Continuer à pédaler est le geste le plus fréquent ; il ne doit pas coûter l'envoi. Annuler doit être un choix explicite. Un nom en cours de frappe ne doit pas partir à moitié écrit. |
 | 2026-11-14 | **Reprise du pédalage** (arrêt, puis 5 s pédalées) : le récapitulatif s'efface et la sortie figée est libérée. Remplace la règle des 60 s de pédalage après la fin de séance. | 60 s était trop long. L'arrêt préalable évite de fermer l'écran pendant qu'on mouline encore à la fin de la séance. |
 | 2026-11-14 | **Thème clair** « crème chaud » (jetons de [`src/style.css`](../../src/style.css), cartes de l'accueil) par défaut, **sombre** (verre du HUD) si le système le demande. | Mêmes thèmes que le reste de l'application. |
@@ -48,13 +49,13 @@ Même condition que les autres écrans : `(pointer: coarse) and (orientation: la
 - En-tête : « BILAN » et le nom de la séance (28 px) ; à droite durée, distance, D+.
 - À gauche (environ 59 %) : la courbe, puis la barre de temps par zone et sa légende (la zone la plus longue en gras).
 - À droite : 9 tuiles (P moy., NP, TSS, IF, travail, cadence, FC moy., FC max, puis « 3/3 blocs tenus » en séance ou la vitesse moyenne en sortie libre).
-- En bas, sur toute la largeur : le nom de l'activité, « Ne pas envoyer », Continuer, le bouton Strava avec « 8 s ». « Terminer » perd sa suite (« , retour à l'accueil ») et le FIT n'apparaît qu'une fois l'envoi réglé.
+- En bas, sur toute la largeur : le nom de l'activité, « Ne pas envoyer », Continuer, le bouton Strava avec « 30 s ». « Terminer » perd sa suite (« , retour à l'accueil ») et le FIT n'apparaît qu'une fois l'envoi réglé.
 
 ## Envoi à Strava
 
 | État | Quand | Actions |
 |---|---|---|
-| `countdown` | Strava connecté | Bouton orange « Envoyer à Strava » + « envoi seul dans 8 s » et une barre qui se vide ; nom ; « Ne pas envoyer » ; FIT ; Continuer. |
+| `countdown` | Strava connecté | Bouton orange « Envoyer à Strava » + « envoi seul dans 30 s » et une barre qui se vide ; nom ; « Ne pas envoyer » ; FIT ; Continuer. |
 | `manual` | Strava à connecter ou clé du propriétaire à saisir (il faut un geste pour ouvrir la fenêtre), ou compte à rebours suspendu | Le même bouton sans compte à rebours (« Connecter Strava et envoyer » si besoin). |
 | `sending` | Envoi parti | Bouton « Envoi… » inactif. |
 | `sent` | Strava a reçu le fichier | « Envoyée sur Strava à 18:43 » et le nom ; « Voir sur Strava » si Strava donne le lien ; Continuer ; Terminer ; FIT. |

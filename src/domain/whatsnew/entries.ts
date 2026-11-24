@@ -154,4 +154,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Quand tu arrêtes de pédaler 3 secondes, la séance se met en pause et ton fichier FIT aussi ; elles repartent toutes seules au coup de pédale suivant.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-24-pause-avant-envoi-strava',
+    kind: 'improved',
+    title: 'Plus de temps avant l’envoi à Strava',
+    text: 'En fin de séance, l’envoi automatique à Strava attend 30 secondes au lieu de 8 : le temps de renommer ton activité ou de renoncer.',
+    icon: 'sync',
+  },
 ];
