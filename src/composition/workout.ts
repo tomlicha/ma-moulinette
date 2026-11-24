@@ -148,6 +148,8 @@ export function composeWorkout(w: Wiring): void {
 
   workoutSession.on('stepped', (targetW, stepIndex) => w.exporter.onWorkoutState(targetW, stepIndex));
 
+  workoutSession.on('autopause', (paused) => w.exporter.onWorkoutAutoPause(paused));
+
   workoutSession.on('completing', () => w.exporter.onWorkoutFinished());
 
    // l'export s'arrêtera à la fin du dernier palier (app/ride-export.ts)

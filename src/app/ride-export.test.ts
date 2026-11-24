@@ -64,6 +64,72 @@ describe('RideExport', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  describe('pause automatique de la séance', () => {
+    it('met l\'enregistrement en pause, sans secondes à 0 W, et le reprend au coup de pédale', async () => {
+      const { exporter, pedal } = await started();
+      pedal(5);
+      expect(exporter.status().samples).toBe(5);
+      exporter.onWorkoutAutoPause(true);
+      expect(exporter.status().paused).toBe(true);
+      pedal(10, 0);
+      expect(exporter.status().samples).toBe(5);
+      exporter.onWorkoutAutoPause(false);
+      expect(exporter.status().paused).toBe(false);
+      pedal(5);
+      expect(exporter.status().samples).toBe(10);
+    });
+
+    it('retire la pause du temps de pédalage de la sortie exportée', async () => {
+      const { exporter, pedal } = await started();
+      pedal(5);
+      exporter.onWorkoutAutoPause(true);
+      pedal(10, 0);
+      exporter.onWorkoutAutoPause(false);
+      pedal(5);
+      const rec = exporter.current()!;
+      expect(rec.samples).toHaveLength(10);
+      expect(rec.pauses).toHaveLength(1);
+      expect(rec.timerS).toBe(rec.elapsedS - 10);
+    });
+
+    it('redessine les boutons quand la pause change', async () => {
+      const { exporter, changed } = await started();
+      changed.mockClear();
+      exporter.onWorkoutAutoPause(true);
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('trainer perdu : l\'enregistrement reste en pause tant que la séance l\'est aussi', async () => {
+      const { exporter, pedal } = await started();
+      pedal(3);
+      exporter.onWorkoutAutoPause(true);
+      exporter.onTrainerState('disconnected');
+      exporter.onTrainerState('connected');
+      expect(exporter.status().paused).toBe(true); // la séance est encore à l'arrêt
+      exporter.onWorkoutAutoPause(false);
+      expect(exporter.status().paused).toBe(false);
+    });
+
+    it('séance qui repart alors que le trainer est perdu : reste en pause jusqu\'à la reconnexion', async () => {
+      const { exporter, pedal } = await started();
+      pedal(3);
+      exporter.onTrainerState('disconnected');
+      exporter.onWorkoutAutoPause(true);
+      exporter.onWorkoutAutoPause(false);
+      expect(exporter.status().paused).toBe(true);
+      exporter.onTrainerState('connected');
+      expect(exporter.status().paused).toBe(false);
+    });
+
+    it('sans enregistrement en cours, la pause ne démarre rien', async () => {
+      const { exporter } = await started();
+      exporter.onWorkoutAutoPause(true);
+      exporter.onWorkoutAutoPause(false);
+      expect(exporter.status().samples).toBe(0);
+      expect(exporter.status().paused).toBe(false);
+    });
+  });
+
   describe('enregistrement', () => {
     it('part vide, sans Strava', () => {
       const { exporter } = setup();

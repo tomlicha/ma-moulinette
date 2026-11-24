@@ -147,4 +147,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Le fichier FIT et l’envoi à Strava ne commencent plus quand tu rejoins la sortie, mais au premier coup de pédale, comme la séance : plus de minutes à l’arrêt au début.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-24-pause-auto-a-zero-watt',
+    kind: 'new',
+    title: 'Pause automatique à l’arrêt',
+    text: 'Quand tu arrêtes de pédaler 3 secondes, la séance se met en pause et ton fichier FIT aussi ; elles repartent toutes seules au coup de pédale suivant.',
+    icon: 'sync',
+  },
 ];
