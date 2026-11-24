@@ -106,6 +106,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
   private workoutName?: string;
   private busy = false;
+  /** Raisons de mettre l'enregistrement en pause : trainer perdu, séance en pause automatique (0 W). */
+  private trainerLost = false;
+  private workoutIdle = false;
   private readonly port: StravaPort;
   private readonly clock: () => number;
 
@@ -157,8 +160,20 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
 
   /** À appeler à chaque changement d'état du trainer : l'enregistrement se met en pause hors connexion. */
   onTrainerState(s: ConnectionState): void {
-    if (s === 'connected') this.recorder.resume(this.clock());
-    else this.recorder.pause(this.clock());
+    this.trainerLost = s !== 'connected';
+    this.applyPause();
+  }
+
+  /** La séance se met en pause toute seule (cycliste à l'arrêt) ou repart : l'enregistrement suit, sans secondes à 0 W. */
+  onWorkoutAutoPause(paused: boolean): void {
+    this.workoutIdle = paused;
+    this.applyPause();
+    this.emit('changed');
+  }
+
+  private applyPause(): void {
+    if (this.trainerLost || this.workoutIdle) this.recorder.pause(this.clock());
+    else this.recorder.resume(this.clock());
   }
 
   /** Consigne et palier de la séance en cours, à chaque pas de la séance : notés dans l'enregistrement pour le récapitulatif. */
@@ -179,6 +194,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   /** Nouvelle séance : l'instantané de la précédente ne vaut plus ; son nom devient celui de la sortie. */
   onWorkoutStarted(name: string): void {
     this.workoutName = name;
+    this.workoutIdle = false;
     this.frozen = undefined;
     this.watchFrom = undefined;
     this.emit('changed');

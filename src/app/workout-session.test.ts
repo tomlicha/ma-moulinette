@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
-import { WorkoutSession, type CompletedWorkout } from './workout-session';
+import { AUTO_PAUSE_MS, WorkoutSession, type CompletedWorkout } from './workout-session';
 
 const sample = SAMPLE_WORKOUTS.find((s) => s.id === 'sweet-spot')!;
 const workout = () => parseWorkout(sample.fileName, sample.text);
@@ -24,7 +24,7 @@ function setup(over: { connected?: boolean } = {}) {
     log,
   });
   const events: string[] = [];
-  for (const e of ['state', 'changed', 'intensity', 'started', 'stepped', 'completing', 'ended'] as const) {
+  for (const e of ['state', 'changed', 'intensity', 'started', 'stepped', 'autopause', 'completing', 'ended'] as const) {
     session.on(e, (() => events.push(e)) as never);
   }
   return { session, trainer, log, events, setRide: (v: boolean) => (rideActive = v) };
@@ -59,6 +59,153 @@ describe('WorkoutSession', () => {
     session.start();
     expect(session.select(undefined)).toBe(false);
     expect(session.workout).toBe(w);
+  });
+
+  describe('pause automatique à 0 W', () => {
+    /** Séance en cours, chrono lancé par un premier coup de pédale. */
+    function riding() {
+      const ctx = setup();
+      ctx.session.select(workout());
+      ctx.session.start(undefined, true);
+      ctx.session.onMeasurement({ powerW: 150 });
+      const autopause: boolean[] = [];
+      ctx.session.on('autopause', (p) => autopause.push(p));
+      /** Une mesure par seconde, `seconds` fois. */
+      const feed = (seconds: number, m: { powerW?: number; cadenceRpm?: number }) => {
+        for (let i = 0; i < seconds; i++) {
+          ctx.session.onMeasurement(m);
+          vi.advanceTimersByTime(1000);
+        }
+      };
+      return { ...ctx, autopause, feed };
+    }
+
+    it('met la séance en pause après 3 s à 0 W, pas avant', () => {
+      const { session, feed, autopause } = riding();
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(false);
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      expect(AUTO_PAUSE_MS).toBe(3000);
+      expect(session.autoPaused).toBe(true);
+      expect(session.paused).toBe(true);
+      expect(autopause).toEqual([true]);
+    });
+
+    it('le temps de séance cesse de courir pendant la pause', () => {
+      const { session, feed } = riding();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      const frozen = session.state!.elapsedS;
+      feed(10, { powerW: 0, cadenceRpm: 0 });
+      expect(session.state!.elapsedS).toBe(frozen);
+    });
+
+    it('repart au coup de pédale suivant, et le temps repart', () => {
+      const { session, feed, autopause, log } = riding();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      const frozen = session.state!.elapsedS;
+      feed(3, { powerW: 180, cadenceRpm: 85 });
+      expect(session.autoPaused).toBe(false);
+      expect(session.paused).toBe(false);
+      expect(autopause).toEqual([true, false]);
+      expect(session.state!.elapsedS).toBeGreaterThan(frozen + 1);
+      expect(log).toHaveBeenCalledWith('pédalage repris : séance relancée');
+    });
+
+    it('une cadence seule suffit à ne pas se mettre en pause', () => {
+      const { session, feed } = riding();
+      feed(10, { powerW: 0, cadenceRpm: 60 });
+      expect(session.autoPaused).toBe(false);
+    });
+
+    it('un arrêt interrompu par un coup de pédale repart de zéro', () => {
+      const { session, feed } = riding();
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      feed(1, { powerW: 120 });
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(false);
+    });
+
+    it('une mesure sans puissance ni cadence (cardio seule) ne compte pas comme un arrêt', () => {
+      const { session, feed } = riding();
+      feed(10, {});
+      expect(session.autoPaused).toBe(false);
+    });
+
+    it('« Reprendre » lève la pause automatique, puis laisse 3 s avant de la reposer', () => {
+      const { session, feed, autopause } = riding();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      session.togglePause();
+      expect(session.paused).toBe(false);
+      expect(autopause).toEqual([true, false]);
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(false);
+      feed(2, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(true);
+    });
+
+    it('ne s\'applique pas pendant une pause manuelle', () => {
+      const { session, feed, autopause } = riding();
+      session.togglePause();
+      feed(10, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(false);
+      expect(autopause).toEqual([]);
+      expect(session.paused).toBe(true);
+    });
+
+    it('ne s\'applique pas en séance de groupe', () => {
+      const { session } = setup();
+      session.select(workout());
+      session.start(() => 10);
+      for (let i = 0; i < 10; i++) {
+        session.onMeasurement({ powerW: 0, cadenceRpm: 0 });
+        vi.advanceTimersByTime(1000);
+      }
+      expect(session.autoPaused).toBe(false);
+    });
+
+    it('ne s\'applique pas avant le premier coup de pédale ni sans trainer', () => {
+      const waiting = setup();
+      waiting.session.select(workout());
+      waiting.session.start(undefined, true);
+      for (let i = 0; i < 10; i++) {
+        waiting.session.onMeasurement({ powerW: 0, cadenceRpm: 0 });
+        vi.advanceTimersByTime(1000);
+      }
+      expect(waiting.session.autoPaused).toBe(false);
+
+      const { session, feed, trainer } = riding();
+      trainer.connected = false;
+      feed(10, { powerW: 0, cadenceRpm: 0 });
+      expect(session.autoPaused).toBe(false);
+    });
+
+    it('arrêter la séance en pause automatique lève la pause et le dit', () => {
+      const { session, feed, autopause } = riding();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      session.stop();
+      expect(session.autoPaused).toBe(false);
+      expect(autopause).toEqual([true, false]);
+    });
+
+    it('une nouvelle séance ne démarre pas en pause', () => {
+      const { session, feed } = riding();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      session.stop();
+      session.start(undefined, true);
+      expect(session.paused).toBe(false);
+    });
+
+    it('ne renvoie aucune consigne ERG pendant la pause', async () => {
+      const { session, trainer, feed } = riding();
+      await flush();
+      feed(4, { powerW: 0, cadenceRpm: 0 });
+      await flush();
+      trainer.setTargetPower.mockClear();
+      session.setFtp(300);
+      feed(5, { powerW: 0, cadenceRpm: 0 });
+      await flush();
+      expect(trainer.setTargetPower).not.toHaveBeenCalled();
+    });
   });
 
   describe('départ', () => {

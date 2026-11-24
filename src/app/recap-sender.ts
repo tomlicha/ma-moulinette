@@ -2,7 +2,7 @@ import type { StravaOutcome, StravaReadiness } from './ride-export';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 
 /** Durée du compte à rebours avant l'envoi automatique à Strava. */
-export const COUNTDOWN_S = 8;
+export const COUNTDOWN_S = 30;
 
 /**
  * Où en est l'envoi du récapitulatif : compte à rebours (l'envoi part seul), en attente d'un geste, en cours, fait,

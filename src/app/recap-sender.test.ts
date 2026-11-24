@@ -78,7 +78,7 @@ describe('RecapSender : envoi automatique', () => {
   it('le compte à rebours s’arrête une fois l’envoi parti', async () => {
     const { sender, ticks } = setup();
     sender.begin('ready', 'x');
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync((COUNTDOWN_S + 12) * 1000);
     expect(ticks).toEqual(Array.from({ length: COUNTDOWN_S + 1 }, (_, i) => COUNTDOWN_S - i));
   });
 });

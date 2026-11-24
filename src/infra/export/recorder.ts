@@ -40,7 +40,7 @@ const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'speedMs', 'distanceM', 
 
 /**
  * Enregistre la sortie à 1 Hz. Pur : l'appelant fournit l'horloge, les valeurs et le rythme des `tick`.
- * L'enregistrement démarre au premier tick qui dispose d'une donnée fraîche.
+ * L'enregistrement démarre au premier tick qui voit une puissance ou une cadence fraîche non nulle (premier coup de pédale).
  */
 export class RideRecorder {
   private latest: { [K in (typeof FIELDS)[number]]?: { v: number; at: number } } = {};
@@ -82,7 +82,9 @@ export class RideRecorder {
         fresh = true;
       }
     }
-    if (!fresh && !last) return undefined; // rien à enregistrer tant que le trainer n'a rien envoyé
+    // Rien à enregistrer avant le premier coup de pédale (même déclencheur que la séance, app/auto-start.ts) :
+    // rejoindre la sortie ou recevoir une mesure à 0 W ne lance pas l'enregistrement.
+    if (!last && !(fresh && ((sample.powerW ?? 0) > 0 || (sample.cadenceRpm ?? 0) > 0))) return undefined;
     this.samples.push(sample);
     return sample;
   }

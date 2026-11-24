@@ -140,4 +140,25 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'sync',
     target: { view: 'accueil', label: 'Ouvrir l’accueil' },
   },
+  {
+    id: '2026-11-24-enregistrement-premier-coup-de-pedale',
+    kind: 'improved',
+    title: 'L’enregistrement part au premier coup de pédale',
+    text: 'Le fichier FIT et l’envoi à Strava ne commencent plus quand tu rejoins la sortie, mais au premier coup de pédale, comme la séance : plus de minutes à l’arrêt au début.',
+    icon: 'sync',
+  },
+  {
+    id: '2026-11-24-pause-auto-a-zero-watt',
+    kind: 'new',
+    title: 'Pause automatique à l’arrêt',
+    text: 'Quand tu arrêtes de pédaler 3 secondes, la séance se met en pause et ton fichier FIT aussi ; elles repartent toutes seules au coup de pédale suivant.',
+    icon: 'sync',
+  },
+  {
+    id: '2026-11-24-pause-avant-envoi-strava',
+    kind: 'improved',
+    title: 'Plus de temps avant l’envoi à Strava',
+    text: 'En fin de séance, l’envoi automatique à Strava attend 30 secondes au lieu de 8 : le temps de renommer ton activité ou de renoncer.',
+    icon: 'sync',
+  },
 ];
