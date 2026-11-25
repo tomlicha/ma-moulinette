@@ -23,9 +23,9 @@ function endpoint(): string | undefined {
 
 const reason = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
 
-export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): void; trainer(t: TrainerRecord): void } {
+export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): void; trainer(t: TrainerRecord): void; flush(reason: string): void } {
   const url = endpoint();
-  if (!url) return { record() {}, trainer() {} };
+  if (!url) return { record() {}, trainer() {}, flush() {} };
 
   const buffer = new LogBuffer();
   const reporter = createReporter(buffer, {
@@ -39,6 +39,7 @@ export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): v
       online: navigator.onLine,
       secureContext: isSecureContext,
       webBluetooth: 'bluetooth' in navigator,
+      getDevices: 'bluetooth' in navigator && typeof navigator.bluetooth.getDevices === 'function',
       page: location.pathname + location.hash,
     }),
   });
@@ -59,6 +60,10 @@ export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): v
     },
     trainer(t) {
       void devices.report(t);
+    },
+    /** Envoie le journal tel quel, sans attendre une erreur (ex. issue de la reconnexion au lancement). */
+    flush(reason) {
+      void reporter.flush(reason);
     },
   };
 }

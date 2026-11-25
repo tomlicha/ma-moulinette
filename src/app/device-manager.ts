@@ -143,6 +143,7 @@ export class DeviceManager extends TypedEmitter<{
     this.emit('changed');
     if (!this.bluetooth.available()) return;
     if (!known.length) return this.emit('recall', { kind: 'first-use' });
+    log(`lancement : ${known.length} appareil(s) mémorisé(s) (${known.map((k) => k.name).join(', ')}), recherche sans clic`);
     if (!this.bluetooth.canRecall()) {
       this.emit('recall', { kind: 'unavailable' });
       log('reconnexion automatique indisponible : navigator.bluetooth.getDevices() absent');
@@ -161,6 +162,7 @@ export class DeviceManager extends TypedEmitter<{
       if (!found.has(k.role)) log(`${k.name} : autorisation du site perdue, à reconnecter d'un clic`);
     }
     if (!found.size) return this.emit('recall', { kind: 'permissions-lost' });
+    log(`lancement : ${[...found.values()].map((d) => d.name ?? 'appareil').join(', ')} retrouvé(s) sans clic, connexion en cours`);
     for (const role of found.keys()) this.launchPending.add(role);
     const trainerDevice = found.get('trainer');
     if (trainerDevice) {

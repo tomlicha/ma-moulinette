@@ -96,6 +96,24 @@ describe('Reporter', () => {
     expect(bodyOf(f, 1).entries.map((e: { msg: string }) => e.msg)).toEqual(['échec B']);
   });
 
+  it("une erreur qui se répète ne provoque qu'un seul envoi", async () => {
+    const f = ok();
+    const { add } = setup(f as unknown as typeof fetch);
+    for (let i = 1; i <= 5; i++) {
+      add(`écriture ${i} refusée (GATT)`);
+      await vi.advanceTimersByTimeAsync(40_000);
+    }
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("les essais de reconnexion qui expirent ne sont pas des erreurs", async () => {
+    const f = ok();
+    const { add } = setup(f as unknown as typeof fetch);
+    add('KICKR CORE 4F36 : essai 19 échoué (pas de réponse en 20 s)');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(f).not.toHaveBeenCalled();
+  });
+
   it('garde ce qui n’est pas parti (hors ligne) et le renvoie avec retry', async () => {
     const f = vi
       .fn<typeof fetch>()

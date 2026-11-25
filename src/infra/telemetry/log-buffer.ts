@@ -4,7 +4,11 @@ import type { Level, LogEntry } from './report';
 const ERROR_RE =
   /échec|échoué|refus|illisible|non (?:envoy|rejou|activ)|indisponible|perdue|abandonn|impossible|erreur|\berror\b|exception|unhandled/i;
 
+/** Essai de reconnexion automatique qui expire : attendu quand l'appareil est éteint ou hors de portée, pas une panne à signaler. */
+const RECONNECT_ATTEMPT_RE = /: essai \d+ échoué \(/;
+
 export function classify(msg: string): Level {
+  if (RECONNECT_ATTEMPT_RE.test(msg)) return 'info';
   return ERROR_RE.test(msg) ? 'error' : 'info';
 }
 
