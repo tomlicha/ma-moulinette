@@ -5,7 +5,7 @@
 // (les touches sont grisées, la route du créateur s'affiche). iPhone 13 en paysage, plein écran.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
@@ -19,8 +19,7 @@ module.exports = async function route({ playwright, browser, url }) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push('console.error: ' + m.text()));
+  watchErrors(page, errors);
   await page.route('**/api/**', (r) => {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     return r.fulfill({ status: name === 'me' ? 200 : 404, contentType: 'application/json', body: JSON.stringify(name === 'me' ? { user: USER, methods: METHODS } : {}) });
@@ -97,10 +96,10 @@ module.exports = async function route({ playwright, browser, url }) {
     fs.mkdirSync(dir, { recursive: true });
     return page.screenshot({ path: path.join(dir, `route-${name}.png`), timeout: 40_000 });
   };
-  const waitFor = async (fn, ms = 15_000) => {
+  const waitFor = async (fn, ms = 15_000, arg) => {
     const t = Date.now();
     while (Date.now() - t < ms) {
-      if (await page.evaluate(fn)) return true;
+      if (await page.evaluate(fn, arg)) return true;
       await sleep(150);
     }
     return false;
@@ -152,8 +151,9 @@ module.exports = async function route({ playwright, browser, url }) {
   if (!junction) throw new Error('la salle n’a pas reçu la création du groupe : ' + JSON.stringify(heard.map((m) => m.type + (m.message ? ' ' + m.message : ''))) + ' ' + errors.slice(0, 3).join(' | '));
   const pick = [...Array(junction.count).keys()].find((i) => i !== junction.selected);
   await page.evaluate((i) => document.querySelectorAll('.hud-junction-opt')[i]?.click(), pick);
-  await waitFor((p) => document.querySelectorAll('.hud-junction-opt')[p]?.classList.contains('on'), 5000).catch(() => false);
-  await sleep(600);
+  await waitFor((p) => document.querySelectorAll('.hud-junction-opt')[p]?.classList.contains('on'), 8000, pick);
+  // La salle a reçu le choix : on l'attend (plus ou moins vite selon la machine et le moteur), au lieu d'une pause fixe.
+  for (const t = Date.now(); Date.now() - t < 8000 && last('groupRoute')?.index !== pick; ) await sleep(100);
   await steps.mark('créateur : mon choix est parti à la salle, et me revient', (s) => {
     const sent = last('groupRoute');
     if (!sent || sent.leg !== junction.legIndex || sent.index !== pick) return `salle = ${JSON.stringify(sent)}, attendu leg ${junction.legIndex} option ${pick}`;
@@ -171,7 +171,7 @@ module.exports = async function route({ playwright, browser, url }) {
   // 2. Lucie est la créatrice : je suis sa route.
   leaderSlot = 2;
   await startGroup();
-  await waitFor((c) => document.querySelectorAll('.hud-junction-opt')[c]?.classList.contains('on'), 8000).catch(() => false);
+  await waitFor((c) => document.querySelectorAll('.hud-junction-opt')[c]?.classList.contains('on'), 8000, theirChoice);
   await sleep(2500);
   await steps.mark('suiveur : touches grisées, la route de Lucie est retenue', (s) => {
     if (!s.shown) return 'le panneau du carrefour n’est pas affiché';

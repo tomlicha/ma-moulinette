@@ -25,13 +25,14 @@ L'écran « Nouveautés » (carte après une mise à jour, journal sur l'accueil
 | Profil (`--profile`) | Moteur | Taille |
 |---|---|---|
 | `desktop` | Chromium | 1280 × 800, souris |
-| `mac` | WebKit (Safari de bureau) | 1280 × 800, souris |
+| `mac` | Chromium (Chrome, Edge) sous macOS | 1280 × 800, souris |
 | `pixel9` | Chromium Android | 915 × 412 paysage, plein écran, tactile |
 | `iphone13` | WebKit iOS | 844 × 390 paysage, plein écran, tactile |
 | `ipad` | WebKit iPadOS | 1194 × 834 paysage, plein écran, tactile |
 
 - Les scénarios de bout en bout sont dans `tools/e2e/` ([README](tools/e2e/README.md)) : `npm run e2e -- <scénario> --profile <profil>` ou `--profile all`. **Un scénario ne fixe jamais lui-même l'appareil** : il ouvre sa page par `openPage` / `newContext` de `tools/e2e/lib.cjs`, qui appliquent le profil demandé. Sans `--profile`, le comportement par défaut d'avant reste.
 - **Nouveau code** : écris ou étends le scénario dans le même changement, puis lance-le avec `--profile all`. **Ancien code que tu touches** : s'il n'a pas de scénario sur les cinq profils, comble-le dans le même changement.
+- **Mac : seuls Chrome, Edge et les autres Chromium sont pris en charge.** Safari n'a pas de Bluetooth web : l'application y affiche un écran qui renvoie vers Chrome ou Edge, sans rien tester d'autre.
 - WebKit de Playwright est le moteur de Safari, pas Safari : il reproduit le focus des boutons, les événements et la mise en page, mais pas les réglages du système, la barre d'adresse ni le plein écran réel. Ce qu'il ne couvre pas se vérifie sur l'appareil : dis-le.
 - Dans le compte rendu : « vérifié sur desktop, mac, pixel9, iphone13, ipad », ou la liste de ceux qui manquent et pourquoi. Installation : `npx playwright install chromium webkit`.
 

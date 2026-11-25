@@ -270,10 +270,7 @@ module.exports = async function integrations({ browser, url }) {
   }
 
   // Les refus 401 sont voulus : le navigateur les note en erreur de ressource.
-  // WebKit note en plus ce que le `reload()` du scénario interrompt (import de module, requête en vol) et la clé de viewport
-  // `interactive-widget`, qu'il ignore : du bruit du moteur, pas de l'application.
-  const webkitNoise = browser.browserType().name() === 'webkit' ? /interactive-widget|Importing a module script failed|due to access control checks/ : null;
-  const errors = pageErrors.filter((e) => !/Failed to load resource: the server responded with a status of 401/.test(e) && !webkitNoise?.test(e));
+  const errors = pageErrors.filter((e) => !/Failed to load resource: the server responded with a status of 401/.test(e));
   const failures = [...s.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   return { trace: { errors, steps: s.list, calls: server.calls.map((c) => ({ ...c, body: Object.keys(c.body) })) }, failures };

@@ -4,7 +4,7 @@
 // séance de groupe, la salle d'attente, le départ commun, la séance verrouillée (ni pause ni palier), quitter le groupe.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
@@ -18,8 +18,7 @@ module.exports = async function online({ playwright, browser, url }) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push('console.error: ' + m.text()));
+  watchErrors(page, errors);
   // Le serveur de comptes simulé, avec ses amis (`/api/friends`, src/server/friends.ts) : ils se gardent d'un appel à l'autre.
   const knownNames = { 'u-lucie': 'Lucie', 'u-marc': 'Marc' };
   let friendIds = [];

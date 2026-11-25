@@ -4,7 +4,7 @@
 // et le renvoie, arrête, puis apprend que le coureur suivi est parti. Le réglage « me rejoindre » part à la salle.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: false };
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
@@ -35,8 +35,7 @@ module.exports = async function group({ playwright, browser, url }) {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push('console.error: ' + m.text()));
+  watchErrors(page, errors);
   await page.route('**/api/**', (r) => {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     return r.fulfill({ status: name === 'me' ? 200 : 404, contentType: 'application/json', body: JSON.stringify(name === 'me' ? { user: USER, methods: METHODS } : {}) });
@@ -58,7 +57,7 @@ module.exports = async function group({ playwright, browser, url }) {
 
   // La salle simulée : Lucie (numéro 2) roule à 5 m/s ; elle note ce que le client lui dit.
   const heard = [];
-  const t0 = Date.now();
+  let t0 = Date.now();
   let socket;
   let timer;
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
@@ -80,6 +79,11 @@ module.exports = async function group({ playwright, browser, url }) {
   });
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Les coureurs proches viennent de la vue 3D : on l'attend (5 s sous Chromium, plus de 20 s sous WebKit, rendu logiciel),
+  // puis Lucie repart de son point de départ pour qu'elle reste « proche ».
+  const built = Date.now() + 90_000;
+  while (Date.now() < built && !(await page.evaluate(() => /rendu 3D : /.test(document.getElementById('log')?.innerText ?? '')))) await sleep(500);
+  t0 = Date.now();
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const shot = (name) => {

@@ -28,7 +28,7 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 ## Les cinq appareils
 
-Chaque fonctionnalité se teste sur cinq profils (règle de CLAUDE.md) : `desktop` (Chromium 1280 × 800), `mac` (WebKit, Safari de bureau, 1280 × 800), `pixel9` (Chromium Android, 915 × 412 paysage plein écran, tactile), `iphone13` (WebKit iOS, 844 × 390 plein écran, tactile) et `ipad` (WebKit iPadOS, 1194 × 834, tactile). Les profils sont définis dans [lib.cjs](lib.cjs) (`PROFILES`).
+Chaque fonctionnalité se teste sur cinq profils (règle de CLAUDE.md) : `desktop` (Chromium 1280 × 800), `mac` (Chromium sous macOS : Chrome et Edge ; Safari n'a pas de Bluetooth web, 1280 × 800), `pixel9` (Chromium Android, 915 × 412 paysage plein écran, tactile), `iphone13` (WebKit iOS, 844 × 390 plein écran, tactile) et `ipad` (WebKit iPadOS, 1194 × 834, tactile). Les profils sont définis dans [lib.cjs](lib.cjs) (`PROFILES`).
 
 ```
 npm run e2e -- integrations --profile ipad     # un scénario, un appareil
@@ -48,7 +48,7 @@ Playwright n'est pas une dépendance du projet (comme pour [tools/audit](../audi
 ```
 npm i --no-save playwright
 npx playwright install chromium     # si aucun Chromium n'est déjà installé
-npx playwright install webkit       # pour `--browser webkit` et les profils mac, iphone13, ipad (le moteur de Safari)
+npx playwright install webkit       # pour `--browser webkit` et les profils iphone13, ipad (le moteur de Safari)
 ```
 
 ## Lancer

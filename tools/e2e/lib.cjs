@@ -17,7 +17,8 @@ const PROFILES = {
   desktop: { label: 'desktop', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 } }) },
   // `safariGate: false` : sans Bluetooth, Safari sur Mac s'arrête sur l'écran « Ouvre-la dans Chrome ou Edge » ; ce profil
   // passe outre pour vérifier le reste de l'application dans WebKit (src/composition/browser-gate.ts).
-  mac: { label: 'Mac (Safari)', browser: 'webkit', touch: false, safariGate: false, context: (d) => ({ ...d['Desktop Safari'], viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 2 }) },
+  // Mac : Chrome, Edge et les autres Chromium seulement. Safari n'a pas de Bluetooth web : l'application y affiche un écran qui envoie vers Chrome ou Edge (composition/browser-gate.ts).
+  mac: { label: 'Mac (Chrome)', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 }, screen: { width: 1440, height: 900 }, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' }) },
   pixel9: { label: 'Pixel 9', browser: 'chromium', touch: true, context: (d) => ({ ...d['Pixel 9 landscape'], viewport: { width: 915, height: 412 }, screen: { width: 915, height: 412 } }) },
   iphone13: { label: 'iPhone 13', browser: 'webkit', touch: true, standalone: true, context: (d) => ({ ...d['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } }) },
   ipad: { label: 'iPad', browser: 'webkit', touch: true, standalone: true, context: (d) => ({ ...d['iPad Pro 11 landscape'], viewport: { width: 1194, height: 834 }, screen: { width: 1194, height: 834 } }) },
@@ -65,6 +66,22 @@ function loadPlaywright() {
   }
 }
 
+/**
+ * Ce que WebKit note tout seul et qui ne vient pas de l'application : la clé de viewport `interactive-widget` qu'il ignore,
+ * et ce qu'un `reload()` ou une navigation du scénario interrompt (import de module, requête en vol).
+ */
+const WEBKIT_NOISE = /interactive-widget|Importing a module script failed|due to access control checks/;
+
+/** Relève les erreurs de la page dans `errors`, sans le bruit propre à WebKit. */
+function watchErrors(page, errors) {
+  const keep = (text) => {
+    if (page.context().browser()?.browserType().name() === 'webkit' && WEBKIT_NOISE.test(text)) return;
+    errors.push(text);
+  };
+  page.on('pageerror', (e) => keep('pageerror: ' + e.message));
+  page.on('console', (m) => m.type() === 'error' && keep('console.error: ' + m.text()));
+}
+
 function ping(url) {
   return new Promise((resolve) => {
     const req = http.get(url, (res) => {
@@ -105,8 +122,7 @@ async function openPage(browser, contextOptions, url) {
   page.setDefaultTimeout(5000);
   const errors = [];
   const dialogs = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push('console.error: ' + m.text()));
+  watchErrors(page, errors);
   page.on('dialog', async (d) => {
     dialogs.push(`${d.type()}: ${d.message()}`);
     await (d.type() === 'prompt' ? d.accept('Bloc test') : d.accept());
@@ -114,7 +130,8 @@ async function openPage(browser, contextOptions, url) {
   await page.route('**/api/**', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) }),
   );
-  await page.goto(url, { waitUntil: 'load' });
+  // Le serveur de dev peut mettre plus de 5 s à servir la première page (modules à transformer) : délai plus large que celui des gestes.
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   return { page, errors, dialogs };
 }
 
@@ -160,4 +177,4 @@ class Steps {
   }
 }
 
-module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, PROFILES, useProfile, activeProfile, contextFor, Steps };
+module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, PROFILES, useProfile, activeProfile, contextFor, Steps };
