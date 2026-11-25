@@ -52,10 +52,10 @@ module.exports = async function group({ playwright, browser, url }) {
   });
   // La route de départ doit être assez longue pour que Lucie y roule pendant le scénario.
   const aheadM = Math.min(150, start.lengthM / 3);
-  const lucieS = (elapsedMs) => Math.min(start.lengthM - 5, aheadM + (elapsedMs / 1000) * 5);
+  const lucieS = (elapsedMs) => Math.min(start.lengthM - 5, aheadM + (elapsedMs / 1000) * 2);
   const toRoadS = (d) => (start.forward ? d : start.lengthM - d); // distance de marche → abscisse sur la route
 
-  // La salle simulée : Lucie (numéro 2) roule à 5 m/s ; elle note ce que le client lui dit.
+  // La salle simulée : Lucie (numéro 2) roule à 2 m/s ; elle note ce que le client lui dit.
   const heard = [];
   let t0 = Date.now();
   let socket;
@@ -65,7 +65,7 @@ module.exports = async function group({ playwright, browser, url }) {
     ws.send(JSON.stringify({ type: 'welcome', slot: 1, members: [{ slot: 1, name: 'Tom L.' }, { slot: 2, name: 'Lucie' }] }));
     timer = setInterval(() => {
       const elapsed = Date.now() - t0;
-      ws.send(snapshot({ slot: 2, edgeRank: start.edgeRank, forward: start.forward, sM: toRoadS(lucieS(elapsed)), speedMs: 5, tMs: elapsed }));
+      ws.send(snapshot({ slot: 2, edgeRank: start.edgeRank, forward: start.forward, sM: toRoadS(lucieS(elapsed)), speedMs: 2, tMs: elapsed }));
     }, 250);
     ws.onMessage((m) => {
       if (typeof m !== 'string') return;
