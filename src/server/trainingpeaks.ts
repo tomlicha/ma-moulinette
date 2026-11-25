@@ -4,6 +4,7 @@ import {
 } from '../infra/integrations/trainingpeaks/index.ts';
 import type { User } from './accounts.ts';
 import { seal, unseal } from './credential-vault.ts';
+import { readActivityUpload } from './activity-upload.ts';
 
 export interface TrainingPeaksCredentials { username: string; password: string }
 export interface TrainingPeaksStore {
@@ -119,6 +120,24 @@ export function createTrainingPeaks(accounts: Accounts, store: TrainingPeaksStor
       } catch (error) {
         if (error instanceof TrainingPeaksAuthenticationError) return json({ error: 'training_peaks_authentication_failed' }, 401);
         return json({ error: error instanceof Error ? error.message : 'training_peaks_sync_failed' }, 502);
+      }
+    }
+    if (route === 'activity' && req.method === 'POST') {
+      const upload = await readActivityUpload(req);
+      if ('error' in upload) return json({ error: upload.error }, upload.error === 'activity_too_large' ? 413 : 400);
+      const encrypted = await store.load(user.id);
+      if (!encrypted) return json({ error: 'not_connected' }, 409);
+      try {
+        const credentials = JSON.parse(await unseal(encrypted, secret, SECRET_NAME)) as TrainingPeaksCredentials;
+        const client = new TrainingPeaksClient({ authCookie: await loginTrainingPeaks(credentials.username, credentials.password, f), fetch: f });
+        // Avec la séance planifiée, le fichier s'y pose : TrainingPeaks la marque réalisée (prévu face au réalisé).
+        const result = await client.uploadActivity({
+          data: upload.fit, fileName: upload.fileName, workoutDay: upload.workoutDay, ...(upload.workoutKey ? { workoutId: upload.workoutKey } : {}),
+        });
+        return json({ sent: true, attached: !!upload.workoutKey, workoutIds: result.workoutIds });
+      } catch (error) {
+        if (error instanceof TrainingPeaksAuthenticationError) return json({ error: 'training_peaks_authentication_failed' }, 401);
+        return json({ error: error instanceof Error ? error.message : 'training_peaks_upload_failed' }, 502);
       }
     }
     return json({ error: 'not_found' }, 404);

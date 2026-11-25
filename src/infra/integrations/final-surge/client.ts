@@ -136,6 +136,38 @@ export class FinalSurgeClient {
     return payload;
   }
 
+  /**
+   * Dépose une sortie terminée (FIT), comme « Import Workouts › FIT and TCX Files » de leur application web. Final Surge la
+   * traite ensuite de son côté (quelques minutes, d'après leur message) et la range dans le calendrier de l'athlète.
+   */
+  async uploadActivity(bytes: Uint8Array<ArrayBuffer>, fileName: string): Promise<void> {
+    if (!bytes.length) throw new TypeError('fichier vide.');
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type: 'application/octet-stream' }), fileName);
+    const response = await this.fetchImpl(`${this.uploadBaseUrl}/upload/athlete-fit`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${this.options.accessToken}` },
+      body: form,
+    });
+    if (response.status === 401) throw new FinalSurgeAuthenticationError();
+    const payload = asRecord(await response.json().catch(() => undefined));
+    // Leur enveloppe : `{ success, error_number, error_description }` ; 429 = limite d'envois atteinte.
+    const code = Number(payload?.error_number ?? 0);
+    if (!response.ok || code || payload?.success === false) {
+      const limited = response.status === 429 || code === 429;
+      const said = typeof payload?.error_description === 'string' ? payload.error_description : '';
+      throw new FinalSurgeHttpError(
+        limited ? 'Final Surge limite les envois : réessaie plus tard.' : said || `Final Surge a répondu HTTP ${response.status}.`,
+        limited ? 429 : response.status,
+      );
+    }
+  }
+
+  /** Les envois de fichiers passent par la deuxième version de leur API (`/api-v2`), à côté de `/api`. */
+  private get uploadBaseUrl(): string {
+    return (this.options.uploadBaseUrl ?? this.baseUrl.replace(/\/api$/, '/api-v2')).replace(/\/+$/, '');
+  }
+
   private async get(path: string): Promise<unknown> {
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
       method: 'GET',

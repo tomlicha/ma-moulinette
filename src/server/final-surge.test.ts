@@ -96,6 +96,64 @@ describe('Final Surge integration routes', () => {
     });
   });
 
+  describe('renvoi d’une sortie', () => {
+    const FIT_TEXT = 'fichier FIT de la sortie';
+    const ride = { fit: btoa(FIT_TEXT), fileName: 'ma-moulinette-20261126-1800.fit', workoutDay: '2026-11-26', workoutKey: 'k1' };
+    /** Faux Final Surge : connexion, puis dépôt multipart sur `api-v2`, rangé dans `uploads`. */
+    function site(reply: () => Response = () => Response.json({ success: true, error_number: 0, error_description: '', call_id: 'c' })) {
+      const uploads: { url: string; authorization: string | null; file: File }[] = [];
+      const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/login')) return Response.json({ success: true, data: { token: 'session-token', user_key: 'athlete-key' } });
+        if (url.includes('/upload/')) {
+          uploads.push({ url, authorization: new Headers(init?.headers).get('authorization'), file: (init?.body as FormData).get('file') as File });
+          return reply();
+        }
+        throw new Error(`Unexpected Final Surge request ${url}`);
+      }) as typeof fetch;
+      return { fetchImpl, uploads };
+    }
+
+    it('dépose le fichier FIT comme leur formulaire d’import', async () => {
+      const { fetchImpl, uploads } = site();
+      const app = setup(fetchImpl);
+      await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+      const response = await app.handler(post('activity', ride));
+      expect(response?.status).toBe(200);
+      expect(await response!.json()).toEqual({ sent: true, attached: false });
+      expect(uploads).toHaveLength(1);
+      expect(uploads[0]!.url).toBe('https://beta.finalsurge.com/api-v2/upload/athlete-fit');
+      expect(uploads[0]!.authorization).toBe('Bearer session-token');
+      expect(uploads[0]!.file.name).toBe(ride.fileName);
+      expect(await uploads[0]!.file.text()).toBe(FIT_TEXT);
+    });
+
+    it('rend lisible la limite d’envois de Final Surge', async () => {
+      const { fetchImpl } = site(() => Response.json({ success: false, error_number: 429, error_description: '' }, { status: 429 }));
+      const app = setup(fetchImpl);
+      await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+      const response = await app.handler(post('activity', ride));
+      expect(response?.status).toBe(502);
+      expect(await response!.json()).toEqual({ error: 'Final Surge limite les envois : réessaie plus tard.' });
+    });
+
+    it('rend le refus expliqué par Final Surge', async () => {
+      const { fetchImpl } = site(() => Response.json({ success: false, error_number: 12, error_description: 'Invalid file' }));
+      const app = setup(fetchImpl);
+      await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+      expect(await (await app.handler(post('activity', ride)))!.json()).toEqual({ error: 'Invalid file' });
+    });
+
+    it('exige d’être connecté et un fichier valide', async () => {
+      const { fetchImpl, uploads } = site();
+      const app = setup(fetchImpl);
+      expect((await app.handler(post('activity', ride)))?.status).toBe(409);
+      await app.handler(post('connect', { email: 'athlete@example.com', password: 'secret' }));
+      expect((await app.handler(post('activity', { ...ride, fit: '%%%' })))?.status).toBe(400);
+      expect(uploads).toHaveLength(0);
+    });
+  });
+
   it('rejects invalid dates before contacting Final Surge', async () => {
     let calls = 0;
     const app = setup((async () => { calls++; return Response.json({}); }) as typeof fetch);

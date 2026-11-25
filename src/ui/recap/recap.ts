@@ -6,6 +6,8 @@ import '@fontsource/barlow-condensed/700.css';
 import './recap.css';
 import { COUNTDOWN_S, RecapSender, type SendState } from '../../app/recap-sender';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
+import type { PlanReturnState } from '../../app/plan-return';
+import { PROVIDER_LABEL } from '../../infra/net/activity-upload';
 import { formatDuration } from '../shared/duration';
 import { POWER_ZONES, type RecapSummary } from './recap-model';
 import { zoneOf } from '../../domain/workout/profile';
@@ -38,6 +40,26 @@ export interface RecapActions {
   onContinue(): void;
   /** « Terminer » : arrêter la sortie et revenir à l'accueil. */
   onFinish(): void;
+  /** Envoyer (ou renvoyer) la sortie à la plateforme de la séance planifiée. */
+  sendToPlan(): void;
+}
+
+/** Ce que dit la pastille du renvoi à la plateforme de la séance, et si elle attend un geste. */
+function planLabel(s: PlanReturnState): { text: string; icon: string; title: string; enabled: boolean } | undefined {
+  if (s.kind === 'none') return undefined;
+  const name = PROVIDER_LABEL[s.provider];
+  switch (s.kind) {
+    case 'offer':
+      return { text: `Envoyer à ${name}`, icon: ICON.upload, title: `Envoyer cette sortie à ${name}`, enabled: true };
+    case 'sending':
+      return { text: `Envoi à ${name}…`, icon: ICON.upload, title: '', enabled: false };
+    case 'sent':
+      return s.attached
+        ? { text: `Réalisée sur ${name}`, icon: ICON.check, title: `La séance prévue sur ${name} porte maintenant cette sortie`, enabled: false }
+        : { text: `Envoyée à ${name}`, icon: ICON.check, title: `Sortie envoyée à ${name}`, enabled: false };
+    case 'error':
+      return { text: `Réessayer l’envoi à ${name}`, icon: ICON.warn, title: s.message, enabled: true };
+  }
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -67,6 +89,7 @@ const TEMPLATE = `
       <h2 id="rc-title"><span class="rc-kicker">Bilan</span><span data-r="title"></span></h2>
       <p class="rc-when" data-r="when"></p>
     </div>
+    <button type="button" class="rc-plan" data-r="plan" hidden><span class="rc-plan-icon" data-r="planIcon"></span><span data-r="planText"></span></button>
     <span class="rc-chip" data-r="chip" hidden></span>
     <p class="rc-meta" data-r="meta"></p>
   </header>
@@ -210,6 +233,21 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     if (dialog.open) dialog.close();
     then();
   }
+  const planBtn = el<HTMLButtonElement>('plan');
+  planBtn.addEventListener('click', () => actions.sendToPlan());
+  function showPlan(s: PlanReturnState) {
+    const label = planLabel(s);
+    planBtn.hidden = !label;
+    planBtn.dataset.kind = s.kind;
+    if (!label) return;
+    el('planIcon').innerHTML = label.icon;
+    set('planText', label.text);
+    planBtn.title = label.title;
+    // Bouton seulement quand un geste a un sens (envoi proposé, nouvel essai) ; sinon une simple information.
+    planBtn.disabled = !label.enabled;
+    planBtn.setAttribute('aria-label', [label.text, s.kind === 'error' ? label.title : ''].filter(Boolean).join(' : '));
+  }
+
   el('continue').addEventListener('click', () => leave(actions.onContinue));
   el('finish').addEventListener('click', () => leave(actions.onFinish));
   dialog.addEventListener('cancel', (e) => {
@@ -372,6 +410,8 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.
       (c.strava === 'none' ? el<HTMLButtonElement>('continue') : sendBtn).focus();
     },
+    /** Où en est le renvoi de la sortie à la plateforme de la séance (TrainingPeaks, Final Surge). */
+    showPlanReturn: showPlan,
     /** En quittant l'écran Sortie : un envoi programmé part quand même. */
     close() {
       if (dialog.open) leave(() => {});

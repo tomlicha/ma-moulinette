@@ -39,11 +39,20 @@ Ces endpoints peuvent changer sans préavis. Cette intégration est expérimenta
 - Les étapes non temporelles ou les cibles illisibles sont signalées ; aucune durée ou puissance n'est inventée.
 - L'éditeur actuel ne représente pas séparément tous les types d'intensité Final Surge : certains types (par exemple effort/récupération) sont importés comme paliers, avec un avertissement conservé dans la description.
 
+## Renvoi des séances roulées
+
+Une séance importée de Final Surge et menée au bout y repart seule, en FIT ; arrêtée avant la fin, le récapitulatif propose de l'envoyer ([design/recap.md](../design/recap.md), « Renvoi à la plateforme de la séance »).
+
+- `POST https://beta.finalsurge.com/api-v2/upload/athlete-fit` (attention : `api-v2`, pas `api`), multipart avec le champ `file`, jeton Bearer de `/login`. Réponse `{ success, error_number, error_description }` ; 429 = limite d'envois atteinte.
+- Final Surge traite le fichier ensuite (« quelques minutes », d'après leur message) et le range au jour de la sortie. **Pas de dépôt sur une séance précise** : le rapprochement avec la séance prévue est celui que fait Final Surge. Leur application a une route `WorkoutMerge` (`merge_source_key`, `merge_target_key`) pour fusionner deux séances, non utilisée : il faudrait d'abord retrouver la séance créée par le traitement.
+- **Origine** : relevé le 25 novembre 2026 dans le code de leur application web (formulaire « Import Workouts › FIT and TCX Files ») ; **jamais exécuté contre un vrai compte**. À vérifier : le traitement, et si la séance prévue du jour est bien marquée réalisée.
+
 ## Routes Ma Moulinette
 
 - `GET /api/integrations/final-surge/status`
 - `POST /api/integrations/final-surge/connect`
 - `POST /api/integrations/final-surge/workouts` (fenêtre de 14 jours glissante, aujourd'hui inclus)
+- `POST /api/integrations/final-surge/activity` (renvoi d'une sortie : `{ fit, fileName, workoutDay }`, FIT en base64, 20 Mo au plus)
 - `POST /api/integrations/final-surge/disconnect`
 
 Toutes les mutations exigent la session Ma Moulinette et l'en-tête anti-CSRF existant.

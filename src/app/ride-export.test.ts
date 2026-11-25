@@ -285,6 +285,25 @@ describe('RideExport', () => {
       expect(exporter.status().busy).toBe(false);
     });
 
+    it('encode la sortie figée pour le renvoi à la plateforme, sans la consommer', async () => {
+      const { exporter, pedal, encoder, platform } = await started();
+      pedal(8);
+      exporter.onWorkoutFinished();
+      const frozen = exporter.status().frozenSamples!;
+      const out = await exporter.encodeCurrent();
+      expect(out).toMatchObject({ startMs: expect.any(Number), fileName: expect.stringMatching(/^sortie-\d+\.fit$/) });
+      expect(vi.mocked(encoder.encodeActivity).mock.calls[0]![0].samples).toHaveLength(frozen);
+      // Le fichier et l'envoi à Strava prennent toujours la même sortie figée.
+      expect(exporter.status().frozenSamples).toBe(frozen);
+      await exporter.downloadFit();
+      expect(platform.saveFile).toHaveBeenCalledTimes(1);
+    });
+
+    it('rien d’enregistré : rien à renvoyer', async () => {
+      const { exporter } = await started();
+      expect(await exporter.encodeCurrent()).toBeUndefined();
+    });
+
     it('un encodage qui échoue est journalisé, sans planter', async () => {
       const { exporter, pedal, encoder, log } = await started();
       pedal(3);

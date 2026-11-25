@@ -205,6 +205,18 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     return this.frozen ?? this.recorder.snapshot(this.clock());
   }
 
+  /**
+   * La sortie que l'export prendrait maintenant, encodée en FIT, sans rien en consommer : l'envoi à Strava et le fichier
+   * restent possibles ensuite. Sert au renvoi d'une séance planifiée à sa plateforme (app/plan-return.ts).
+   */
+  async encodeCurrent(): Promise<{ bytes: Uint8Array; startMs: number; fileName: string } | undefined> {
+    // La sortie est prise avant tout `await` : une reprise du pédalage pendant le chargement du SDK ne doit pas la changer.
+    const rec = this.current();
+    if (!rec?.samples.length) return undefined;
+    const { encodeActivity, fitFileName } = await this.encoder();
+    return { bytes: encodeActivity(rec), startMs: rec.startMs, fileName: fitFileName(rec.startMs) };
+  }
+
   /** Le cycliste choisit de continuer : la sortie figée (si elle n'est pas déjà partie) cède la place à toute la sortie. */
   releaseFrozen(): void {
     if (!this.frozen) return;
