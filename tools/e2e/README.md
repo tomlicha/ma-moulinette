@@ -11,7 +11,7 @@ Trois parcours pilotés dans un vrai navigateur (Chromium, via Playwright) contr
 | `app` | Trainer simulé : connexion, sortie libre, ERG manuel, séance (intensité, pause, palier suivant, ERG relâché puis repris), arrêt, récapitulatif, perte du trainer en pleine sortie et reprise | ~2 min |
 | `autostart` | Démarrage au premier coup de pédale : sortie libre, arrêt volontaire non défait, séance choisie sur l'accueil, séance arrêtée non relancée | ~25 s |
 | `account` | Compte contre un serveur de comptes simulé : visiteur, connexion Strava par la page web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur, accepté), menu, déconnexion ; sur iPhone couché (844 × 390), bouton Strava, pastille et menu Final Surge visibles sur Accueil, Appareils et Séances | ~15 s |
-| `integrations` | Fenêtres Final Surge et TrainingPeaks du menu du compte, serveur simulé : code chargé à la première ouverture seulement (budget du lancement), réouverture sans doublon, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation sans changement, déconnexion, menu après rechargement, mot de passe jamais gardé ni envoyé ailleurs que dans `connect`. La fidélité du serveur simulé au vrai Worker est vérifiée à part (`src/integration/trainingpeaks-contract.test.ts`) | ~15 s |
+| `integrations` | Fenêtres Final Surge et TrainingPeaks du menu du compte, serveur simulé, toucher émulé « à la Safari » (le bouton ne prend pas le focus : le menu ne doit pas se refermer avant le clic ; il se ferme au toucher hors du compte) : code chargé à la première ouverture seulement (budget du lancement), réouverture sans doublon, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation sans changement, déconnexion, menu après rechargement, mot de passe jamais gardé ni envoyé ailleurs que dans `connect`. La fidélité du serveur simulé au vrai Worker est vérifiée à part (`src/integration/trainingpeaks-contract.test.ts`) | ~15 s |
 | `gears` | Vitesses virtuelles du Zwift Cog : interrupteur, plateau (bornes, arrondi), boutons, clavier (seulement sur la Sortie), butées, mémoire au rechargement | ~10 s |
 | `recap` | Récapitulatif et envoi à Strava (aperçu `?recap=…`, envoi simulé) : compte à rebours, envoi automatique, suspension par un geste, Continuer et Échap, Strava à connecter, refus puis nouvel essai, pas de relais | ~2,5 min (la page, chargée de rendu 3D, tient mal les délais) |
 | `bluefy` | Bluefy sur iPad (taille et agent de l'iPad ; dans le moteur de Safari avec `--profile ipad`) : un faux Bluefy à l'API minimale (ni `BluetoothUUID`, ni `getDevices`, ni `watchAdvertisements`, `writeValue` seul, UUID en majuscules) et un faux KICKR FTMS. Pas d'écran d'arrêt, connexion par « Rechercher un trainer », mesures, consigne ERG écrite sur le Control Point ; après rechargement, trainer connu et reconnexion d'un clic. Ce qu'on suppose de Bluefy reste à confirmer sur un vrai iPad | ~20 s |
@@ -26,7 +26,22 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request ; `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande. `gpu` n'y est pas : il dépend du pilote graphique de la machine. Les traces sont jointes à l'exécution en cas d'échec.
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+
+## Les cinq appareils
+
+Chaque fonctionnalité se teste sur cinq profils (règle de CLAUDE.md) : `desktop` (Chromium 1280 × 800), `mac` (Chromium sous macOS : Chrome et Edge ; Safari n'a pas de Bluetooth web, 1280 × 800), `pixel9` (Chromium Android, 915 × 412 paysage plein écran, tactile), `iphone13` (WebKit iOS, 844 × 390 plein écran, tactile) et `ipad` (WebKit iPadOS, 1194 × 834, tactile). Les profils sont définis dans [lib.cjs](lib.cjs) (`PROFILES`).
+
+```
+npm run e2e -- integrations --profile ipad     # un scénario, un appareil
+npm run e2e -- boot account --profile all      # un tableau scénarios × appareils à la fin
+```
+
+- **Un scénario ne fixe jamais l'appareil** : il ouvre sa page par `openPage` ou `newContext` (lib.cjs), qui remplacent la taille et le moteur par ceux du profil. Les scénarios qui parcouraient eux-mêmes ordinateur et iPhone (`boot`, `editor`) n'exécutent que le profil demandé.
+- Sans `--profile`, chaque scénario garde son appareil d'origine (Chromium) ; `--browser webkit` change seulement le moteur.
+- Sur iOS, la page se déclare « installée » (`navigator.standalone`) : plein écran, sans l'invitation à installer, comme sur l'appareil.
+- Avec `--profile all`, les traces vont dans un dossier par profil (`.e2e/last/<profil>/`).
+- WebKit de Playwright est le moteur de Safari, pas Safari : le focus des boutons, les événements et la mise en page y sont ceux de Safari ; pas le plein écran réel ni les réglages du système.
 
 ## Installation
 
@@ -35,6 +50,7 @@ Playwright n'est pas une dépendance du projet (comme pour [tools/audit](../audi
 ```
 npm i --no-save playwright
 npx playwright install chromium     # si aucun Chromium n'est déjà installé
+npx playwright install webkit       # pour `--browser webkit` et les profils iphone13, ipad (le moteur de Safari)
 ```
 
 ## Lancer
@@ -42,6 +58,7 @@ npx playwright install chromium     # si aucun Chromium n'est déjà installé
 ```
 npm run e2e                          # les trois scénarios
 npm run e2e -- editor                # un seul (boot, app, autostart, account, integrations, gears, recap, gpu, editor, group, online, route)
+npm run e2e -- integrations --browser webkit   # le moteur de Safari (npx playwright install webkit) ; défaut : chromium
 npm run e2e -- --out .e2e/avant      # choisir le dossier des traces (défaut : .e2e/last)
 npm run e2e -- --url http://localhost:5173/   # contre un serveur déjà lancé
 ```

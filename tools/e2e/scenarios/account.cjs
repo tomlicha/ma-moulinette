@@ -1,7 +1,7 @@
 'use strict';
 // Compte du joueur (pastille en haut à droite) contre un serveur de comptes simulé : visiteur, connexion Strava par la page
 // web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), menu, déconnexion.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { activeProfile, openPage, sleep, Steps } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: true };
 
@@ -26,6 +26,9 @@ const ONE_LINE = (selector) => {
   const h = el.getBoundingClientRect().height;
   return h > 56 ? `${selector} : sur plusieurs lignes (${Math.round(h)} px de haut)` : null;
 };
+
+/** Un toucher sur un appareil tactile, un clic sur un profil à souris (le contexte du profil desktop n'a pas d'écran tactile). */
+const touch = (locator) => (!activeProfile() || activeProfile().touch ? locator.tap() : locator.click());
 
 module.exports = async function account({ playwright, browser, url }) {
   const steps = [];
@@ -120,7 +123,8 @@ module.exports = async function account({ playwright, browser, url }) {
   }
 
   // Visiteur sur ordinateur : la connexion Strava passe par la page web, à chaque fois.
-  await scene('ordinateur', {}, async ({ page, s }) => {
+  // User-Agent de bureau fixé : le choix « app Strava ou page web » dépend du système, pas du profil de l'appareil testé.
+  await scene('ordinateur', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' }, async ({ page, s }) => {
     await s.mark('visiteur', { slots: (n) => n >= 1, stravaHref: '/api/auth/login' });
     await page.evaluate(() => document.querySelector('.strava-connect').click());
     await s.mark('connexion par la page web', { stravaHref: '/api/auth/login', appTry: 'non' });
@@ -225,7 +229,7 @@ module.exports = async function account({ playwright, browser, url }) {
       const root = `[data-view="${view}"]`;
       await seen(`${view}, connecté : pastille du compte`, [`${root} .account .account-chip`]);
       if (s.failures.length) return; // pastille introuvable : inutile d'essayer de la toucher
-      await page.locator(`${root} .account-chip`).tap();
+      await touch(page.locator(`${root} .account-chip`));
       await sleep(300);
       await seen(`${view}, menu du compte ouvert`, [`${root} .account-menu`, `${root} .account-menu [data-act="final-surge"]`, `${root} .account-menu [data-act="trainingpeaks"]`, `${root} .account-menu [data-act="strava"]`, `${root} .account-menu .account-menu-strava .strava-mark`]);
       if (await page.evaluate((r) => !!document.querySelector(`${r} .account-menu [data-act="logout"]`), root)) s.fail(`« ${view}, menu du compte ouvert » : un bouton « Se déconnecter » est resté dans le menu`);
@@ -236,11 +240,11 @@ module.exports = async function account({ playwright, browser, url }) {
       const strava = await page.evaluate((r) => document.querySelector(`${r} .account-menu-strava`)?.textContent.trim(), root);
       if (strava !== 'Strava connecté') s.fail(`« ${view}, menu du compte ouvert » : ligne Strava = ${JSON.stringify(strava)}, attendu « Strava connecté »`);
       // La ligne Strava ouvre son sous-menu : infos et déconnexion, entiers dans l'écran.
-      await page.locator(`${root} .account-menu [data-act="strava"]`).tap();
+      await touch(page.locator(`${root} .account-menu [data-act="strava"]`));
       await sleep(300);
       await seen(`${view}, sous-menu Strava`, ['dialog.strava-dialog', 'dialog.strava-dialog #strava-logout', 'dialog.strava-dialog #strava-close']);
       if (s.failures.length) return; // sous-menu absent : rien à fermer
-      await page.locator('#strava-close').tap();
+      await touch(page.locator('#strava-close'));
       await sleep(200);
     }
   });

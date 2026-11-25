@@ -178,8 +178,13 @@ export function setupAccount(o: {
       if (open) menu.querySelector('button')?.focus();
     };
     chip.addEventListener('click', () => (user.nameConfirmed ? toggle(menu.hidden) : openNameDialog(user)));
+    // Safari (iPad, iPhone, Mac) ne donne pas le focus à un bouton touché : `relatedTarget` y est toujours nul, et un
+    // `focusout` qui fermerait le menu le masquerait AVANT que le clic n'arrive (rien ne se passait sur « Connecter »).
+    // Le focus qui part ailleurs (Tab) ferme donc le menu seulement s'il atterrit sur un autre élément ; le toucher en
+    // dehors est géré par `closeOutside`.
     el.addEventListener('focusout', (e) => {
-      if (!el.contains(e.relatedTarget as Node | null)) toggle(false);
+      const next = e.relatedTarget as Node | null;
+      if (next && !el.contains(next)) toggle(false);
     });
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !menu.hidden) {
@@ -217,6 +222,18 @@ export function setupAccount(o: {
   for (const integration of INTEGRATIONS) {
     onConnectionChange(integration.id, (connected) => { for (const el of slots) showConnection(el, integration, connected); });
   }
+
+  // Un toucher hors du compte referme son menu (le focus ne le fait plus, voir `focusout` plus haut).
+  const closeOutside = (e: Event) => {
+    for (const el of slots) {
+      if (el.contains(e.target as Node | null)) continue;
+      const menu = el.querySelector<HTMLElement>('.account-menu');
+      if (!menu || menu.hidden) continue;
+      menu.hidden = true;
+      el.querySelector('.account-chip')?.setAttribute('aria-expanded', 'false');
+    }
+  };
+  document.addEventListener('pointerdown', closeOutside);
 
   session.on('changed', render);
   session.on('firstSignIn', openNameDialog);

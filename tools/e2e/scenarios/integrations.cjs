@@ -3,7 +3,7 @@
 // ouverture seulement, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation
 // sans changement, déconnexion, mot de passe jamais gardé. Le serveur est simulé à la main : sa fidélité au vrai Worker est
 // l'affaire du test de contrat (src/integration/trainingpeaks-contract.test.ts), pas de ce scénario.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const PASSWORD = 'mot-de-passe-secret-e2e';
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -48,6 +48,18 @@ module.exports = async function integrations({ browser, url }) {
     return json(route, 404, {});
   });
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
+  // Toucher « à la Safari » (iPad, iPhone, Mac) : un bouton touché ne prend pas le focus, et celui du bouton précédent s'en
+  // va sans destinataire (`relatedTarget` nul). Chromium, lui, focalise le bouton cliqué : sans cette émulation, le menu
+  // qui se refermait au `focusout` passait inaperçu (sur iPad, « Connecter TrainingPeaks » n'ouvrait rien). Valable pour tout le scénario.
+  // Avec `--browser webkit`, le moteur de Safari a ce comportement de lui-même : pas d'émulation.
+  // Sur Android (Pixel 9), Chrome focalise le bouton touché : pas d'émulation non plus.
+  if (browser.browserType().name() === 'chromium' && activeProfile()?.name !== 'pixel9') await page.addInitScript(() => {
+    document.addEventListener('mousedown', (e) => {
+      if (!(e.target instanceof Element) || !e.target.closest('button')) return;
+      e.preventDefault();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }, true);
+  });
   const loaded = [];
   page.on('request', (r) => /(trainingpeaks|final-surge)-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
@@ -135,6 +147,14 @@ module.exports = async function integrations({ browser, url }) {
     // Avant tout clic, aucune fenêtre n'existe et leur code n'est pas chargé : elles ne pèsent pas sur le lancement.
     await s.mark('avant le premier clic', { menuTp: 'Connecter TrainingPeaks', menuFs: 'Connecter Final Surge', tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
 
+    // Le menu se referme au toucher hors du compte, mais pas au toucher d'une de ses lignes (le clic doit l'atteindre).
+    const menuOpen = () => page.locator('.account-menu:visible').count().then((n) => n > 0);
+    await page.locator('.account-chip:visible').first().click();
+    if (!(await menuOpen())) s.fail('menu : la pastille ne l\'ouvre pas');
+    await page.mouse.click(5, 790);
+    await waitFor(async () => !(await menuOpen()));
+    if (await menuOpen()) s.fail('menu : un toucher hors du compte ne le referme pas');
+
     // TrainingPeaks : première ouverture.
     await openFromMenu('trainingpeaks');
     await waitFor(async () => (await state()).tp?.open);
@@ -199,6 +219,24 @@ module.exports = async function integrations({ browser, url }) {
     await openFromMenu('final-surge');
     await waitFor(async () => (await state()).fs?.open);
     await s.mark('Final Surge, rouverte', { fs: (d) => d?.open === true, fsDialogsInPage: 1 });
+
+    // Connexion Final Surge : refusée (le formulaire reste), puis acceptée (bilan, séance rangée, menu à jour).
+    await page.locator('dialog[open] input[name="email"]').fill('athlete@example.com');
+    await page.locator('dialog[open] input[name="password"]').fill('mauvais');
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /incorrect/.test((await state()).fs?.status ?? ''));
+    await s.mark('Final Surge, mot de passe refusé', { fs: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /incorrect/.test(d.status) });
+    await page.locator('dialog[open] input[name="password"]').fill(PASSWORD);
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /créée/.test((await state()).fs?.status ?? ''));
+    await s.mark('Final Surge, connecté et importé', {
+      fs: (d) => d?.credentialsHidden === true && d.connectedHidden === false && /1 créée\(s\)/.test(d.status) && d.password === '',
+      menuFs: 'Final Surge connecté',
+      menuTp: 'Connecter TrainingPeaks',
+    });
+    await page.locator('dialog[open] [data-act="disconnect"]').click();
+    await waitFor(async () => (await state()).fs?.credentialsHidden === false);
+    await s.mark('Final Surge, déconnecté', { fs: (d) => d?.credentialsHidden === false && /déconnecté/.test(d.status), menuFs: 'Connecter Final Surge' });
     await closeDialog();
 
     // Rechargement avec TrainingPeaks connecté : le menu le dit, la séance est déjà là, et rien n'est resynchronisé en double.

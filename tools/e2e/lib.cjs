@@ -7,6 +7,55 @@ const { spawn } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Les cinq appareils de la couverture (CLAUDE.md, « Tests : chaque fonctionnalité, sur les cinq appareils »).
+ * `browser` : le moteur à lancer ; `context(devices)` : les options du contexte. Les mobiles sont en plein écran, sans bordures
+ * (taille de l'écran, jamais la fenêtre réduite du navigateur), et se déclarent « installés » sur iOS (`standalone`), pour que
+ * l'invitation à installer ne couvre pas l'écran.
+ */
+const PROFILES = {
+  desktop: { label: 'desktop', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 } }) },
+  // Mac : Chrome, Edge et les autres Chromium seulement. Safari n'a pas de Bluetooth web : l'application y affiche un écran qui envoie vers Chrome ou Edge (composition/browser-gate.ts).
+  mac: { label: 'Mac (Chrome)', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 }, screen: { width: 1440, height: 900 }, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' }) },
+  pixel9: { label: 'Pixel 9', browser: 'chromium', touch: true, context: (d) => ({ ...d['Pixel 9 landscape'], viewport: { width: 915, height: 412 }, screen: { width: 915, height: 412 } }) },
+  iphone13: { label: 'iPhone 13', browser: 'webkit', touch: true, standalone: true, context: (d) => ({ ...d['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } }) },
+  ipad: { label: 'iPad', browser: 'webkit', touch: true, standalone: true, context: (d) => ({ ...d['iPad Pro 11 landscape'], viewport: { width: 1194, height: 834 }, screen: { width: 1194, height: 834 } }) },
+};
+
+/** Profil demandé par `--profile` (rien : chaque scénario garde son appareil d'origine). */
+let active = null;
+const useProfile = (name) => { active = name ? { name, ...PROFILES[name] } : null; };
+const activeProfile = () => active;
+const DEVICE_KEYS = ['viewport', 'screen', 'deviceScaleFactor', 'isMobile', 'hasTouch', 'defaultBrowserType'];
+
+/** Les options du contexte : celles du scénario, ou, avec un profil actif, celles de l'appareil (le reste, comme `userAgent`, est gardé). */
+function contextFor(options = {}) {
+  if (!active) return options;
+  const { devices } = loadPlaywright();
+  const kept = Object.fromEntries(Object.entries(options).filter(([k]) => !DEVICE_KEYS.includes(k)));
+  const { defaultBrowserType, ...device } = active.context(devices);
+  return { ...device, ...kept, ...(options.userAgent ? { userAgent: options.userAgent } : {}) };
+}
+
+/** Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation). */
+async function newContext(browser, options = {}) {
+  const context = await browser.newContext(contextFor(options));
+  // Le serveur de dev peut mettre plus de 5 s à servir une page (modules à transformer), surtout sur un runner de CI : les
+  // navigations (goto, reload) ont un délai large, indépendant de celui des gestes que chaque scénario règle pour sa page.
+  const newPage = context.newPage.bind(context);
+  context.newPage = async (...args) => {
+    const page = await newPage(...args);
+    page.setDefaultNavigationTimeout(60_000);
+    return page;
+  };
+  if (active?.standalone) {
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+    });
+  }
+  return context;
+}
+
 /** Playwright n'est pas une dépendance du projet (voir README.md) : on le charge à la demande. */
 function loadPlaywright() {
   try {
@@ -14,6 +63,45 @@ function loadPlaywright() {
   } catch {
     console.error('Playwright est absent. Installation : npm i --no-save playwright && npx playwright install chromium');
     process.exit(2);
+  }
+}
+
+/**
+ * Ce que WebKit note tout seul et qui ne vient pas de l'application : la clé de viewport `interactive-widget` qu'il ignore,
+ * et ce qu'un `reload()` ou une navigation du scénario interrompt (import de module, requête en vol).
+ */
+const WEBKIT_NOISE = /interactive-widget|Importing a module script failed|due to access control checks/;
+
+/** Relève les erreurs de la page dans `errors`, sans le bruit propre à WebKit. */
+function watchErrors(page, errors) {
+  const keep = (text) => {
+    if (page.context().browser()?.browserType().name() === 'webkit' && WEBKIT_NOISE.test(text)) return;
+    errors.push(text);
+  };
+  page.on('pageerror', (e) => keep('pageerror: ' + e.message));
+  page.on('console', (m) => m.type() === 'error' && keep('console.error: ' + m.text()));
+}
+
+/**
+ * Attend que la vue 3D soit construite (ligne « rendu 3D : » du journal) : 5 s sous Chromium, plus de 20 s sous WebKit en rendu
+ * logiciel, davantage encore sur un runner de CI. Un scénario dont le temps compte (Lucie qui roule, un groupe créé « en
+ * retard » pour arriver à 300 m d'un carrefour, selon l'horloge murale) doit l'attendre AVANT de lancer son chronomètre.
+ */
+async function waitForRender(page, ms = 150_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await page.evaluate(() => /rendu 3D : /.test(document.getElementById('log')?.innerText ?? ''))) return true;
+    await sleep(500);
+  }
+  return false;
+}
+
+/** Une capture d'écran jointe aux traces : jamais une raison de faire échouer un scénario (le rendu logiciel d'un runner peut en dépasser le délai). */
+async function screenshot(page, file) {
+  try {
+    await page.screenshot({ path: file, timeout: 40_000 });
+  } catch (e) {
+    console.log(`  (capture ${path.basename(file)} abandonnée : ${String(e.message).split('\n')[0]})`);
   }
 }
 
@@ -52,13 +140,12 @@ async function startServer(port) {
  * ligne sans session. Les boîtes de dialogue sont acceptées et notées.
  */
 async function openPage(browser, contextOptions, url) {
-  const context = await browser.newContext(contextOptions);
+  const context = await newContext(browser, contextOptions);
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const errors = [];
   const dialogs = [];
-  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('console', (m) => m.type() === 'error' && errors.push('console.error: ' + m.text()));
+  watchErrors(page, errors);
   page.on('dialog', async (d) => {
     dialogs.push(`${d.type()}: ${d.message()}`);
     await (d.type() === 'prompt' ? d.accept('Bloc test') : d.accept());
@@ -66,7 +153,8 @@ async function openPage(browser, contextOptions, url) {
   await page.route('**/api/**', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) }),
   );
-  await page.goto(url, { waitUntil: 'load' });
+  // Le serveur de dev peut mettre plus de 5 s à servir la première page (modules à transformer) : délai plus large que celui des gestes.
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   return { page, errors, dialogs };
 }
 
@@ -112,4 +200,4 @@ class Steps {
   }
 }
 
-module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, Steps };
+module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
