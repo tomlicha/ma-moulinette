@@ -102,10 +102,10 @@
 .final-surge-card .fs-connect-button { display: flex; align-items: center; justify-content: center; gap: 11px; }
 .fs-button-logo { width: 88px; max-height: 28px; }
 
-/* TrainingPeaks : logo en couleurs (public/trainingpeaks/, 189 × 50) dans le menu et le titre, avec une variante à texte clair en mode nuit ;
-   sur le bouton orange, le même fichier sert de masque et le logo prend la couleur du texte (blanc), comme la version inversée d'une marque. */
+/* TrainingPeaks : logo en couleurs (public/trainingpeaks/, 189 × 50) dans le menu et le titre. Toujours cette version, même quand l'OS est en mode sombre :
+   le menu du compte et les fenêtres restent sur fond clair, une variante à texte clair y serait illisible.
+   Sur le bouton orange, le même fichier sert de masque et le logo prend la couleur du texte (blanc), comme la version inversée d'une marque. */
 .tp-logo { display: block; flex: none; background: url('/trainingpeaks/trainingpeaks-logo.svg') left center / contain no-repeat; }
-@media (prefers-color-scheme: dark) { .tp-logo { background-image: url('/trainingpeaks/trainingpeaks-logo-dark.svg'); } }
 .tp-mark { display: block; flex: none; background-color: currentColor; -webkit-mask: url('/trainingpeaks/trainingpeaks-logo.svg') center / contain no-repeat; mask: url('/trainingpeaks/trainingpeaks-logo.svg') center / contain no-repeat; }
 .account-menu .tp-logo { height: 1.5em; }
 .tp-dialog-logo { width: 132px; height: 35px; }
