@@ -1,4 +1,5 @@
 import { connectFinalSurge, disconnectFinalSurge, finalSurgeStatus } from '../../infra/net/final-surge';
+import { announceConnection } from './integration-events';
 import type { FinalSurgeSyncResult } from '../../app/final-surge-sync';
 
 function summary(result: FinalSurgeSyncResult): string {
@@ -50,7 +51,7 @@ export function setupFinalSurgeDialog(options: {
   const showStatus = (message: string) => { status.textContent = message; };
   const setConnected = (value: boolean) => { credentials.hidden = value; connected.hidden = !value; };
   async function refresh() {
-    try { const state = await finalSurgeStatus(); setConnected(state.connected); }
+    try { const state = await finalSurgeStatus(); setConnected(state.connected); announceConnection('final-surge', state.connected); }
     catch { setConnected(false); showStatus('Service Final Surge indisponible.'); }
   }
   async function synchronize() {
@@ -80,9 +81,11 @@ export function setupFinalSurgeDialog(options: {
         await connectFinalSurge(email.value, password.value);
         password.value = '';
         setConnected(true);
+        announceConnection('final-surge', true);
         await synchronize();
       } else if (action === 'disconnect') {
         await disconnectFinalSurge();
+        announceConnection('final-surge', false);
         showStatus('Compte Final Surge déconnecté.');
         await refresh();
       } else if (action === 'sync') {

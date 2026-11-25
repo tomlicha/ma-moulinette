@@ -7,16 +7,21 @@ import { createSyncClient } from '../infra/sync/client';
 import { AccountSession } from '../app/account-session';
 import { importFinalSurgeWorkouts as mapAndSaveFinalSurgeWorkouts } from '../app/final-surge-import';
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
+import { importTrainingPeaksWorkouts as mapAndSaveTrainingPeaksWorkouts } from '../app/trainingpeaks-import';
+import { synchronizeProvider } from '../app/provider-sync';
+import { ProviderAutoSync } from '../app/provider-auto-sync';
+import { importTrainingPeaksWorkouts as fetchTrainingPeaksWorkouts, trainingPeaksStatus } from '../infra/net/trainingpeaks';
 import { finalSurgeStatus, importFinalSurgeWorkouts as fetchFinalSurgeWorkouts } from '../infra/net/final-surge';
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
-import { setupFinalSurgeDialog } from '../ui/account/final-surge-dialog';
 import { setupStravaDialog } from '../ui/account/strava-dialog';
 import type { Wiring } from './wiring';
 
 const FINAL_SURGE_ERG_KEY = 'mamoulinette.final-surge-erg';
 const finalSurgeErgMode = (w: Wiring) => w.prefs.getItem(FINAL_SURGE_ERG_KEY) !== 'false';
+const TRAINING_PEAKS_ERG_KEY = 'mamoulinette.trainingpeaks-erg';
+const trainingPeaksErgMode = (w: Wiring) => w.prefs.getItem(TRAINING_PEAKS_ERG_KEY) !== 'false';
 
 export function composeAccount(w: Wiring): void {
   // Données du coureur synchronisées avec son compte : FTP, masse, séances, « Mes blocs » (docs/design/compte.md).
@@ -71,9 +76,25 @@ export function composeAccount(w: Wiring): void {
     return finalSurgeSyncInFlight;
   };
 
+  const syncTrainingPeaks = () => synchronizeProvider({
+    fetchWorkouts: fetchTrainingPeaksWorkouts,
+    importWorkouts: (workouts) => mapAndSaveTrainingPeaksWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: trainingPeaksErgMode(w) }),
+  });
+  const trainingPeaksAutoSync = new ProviderAutoSync({
+    label: 'TrainingPeaks',
+    isSignedIn: () => signedIn,
+    isConnected: async () => (await trainingPeaksStatus()).connected,
+    sync: syncTrainingPeaks,
+    onChanged: w.refreshWorkoutChoices,
+    log: w.log,
+  });
+
   // À chaque retour au premier plan, les données du compte et les séances Final Surge peuvent avoir changé.
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void synchronizeConnectedFinalSurge();
+    if (document.visibilityState === 'visible') {
+      void synchronizeConnectedFinalSurge();
+      void trainingPeaksAutoSync.run();
+    }
     void sync.now();
     const dev = w.trainerCtl.device;
     if (document.visibilityState === 'visible' && dev instanceof WebBluetoothTrainer) dev.retryNow();
@@ -82,6 +103,7 @@ export function composeAccount(w: Wiring): void {
   addEventListener('online', () => {
     void sync.now();
     void synchronizeConnectedFinalSurge();
+    void trainingPeaksAutoSync.run();
   });
 
   setInterval(() => {
@@ -115,12 +137,42 @@ export function composeAccount(w: Wiring): void {
     fetchWorkouts: fetchFinalSurgeWorkouts,
     importWorkouts: (workouts) => mapAndSaveFinalSurgeWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: finalSurgeErgMode(w) }),
   });
-  setupFinalSurgeDialog({
-    syncWorkouts: syncFinalSurge,
-    onImported: w.refreshWorkoutChoices,
-    log: w.log,
-    ergMode: () => finalSurgeErgMode(w),
-    setErgMode: (enabled) => w.prefs.setItem(FINAL_SURGE_ERG_KEY, String(enabled)),
+  // Comme celui de TrainingPeaks, le dialogue Final Surge n'est chargé qu'à sa première ouverture depuis le menu.
+  let finalSurgeDialog: Promise<void> | undefined;
+  window.addEventListener('mm:final-surge-open', () => {
+    if (finalSurgeDialog) return;
+    finalSurgeDialog = import('../ui/account/final-surge-dialog').then(({ setupFinalSurgeDialog }) => {
+      setupFinalSurgeDialog({
+        syncWorkouts: syncFinalSurge,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => finalSurgeErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(FINAL_SURGE_ERG_KEY, String(enabled)),
+      });
+      window.dispatchEvent(new Event('mm:final-surge-open'));
+    }).catch((error) => {
+      finalSurgeDialog = undefined;
+      w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
+  // Le dialogue TrainingPeaks n'est chargé qu'à la première ouverture depuis le menu : il ne pèse pas sur le lancement
+  // (budget : tools/ci/bundle-budget.mjs). Une fois monté, il écoute lui-même l'événement ; on le lui rejoue une fois.
+  let trainingPeaksDialog: Promise<void> | undefined;
+  window.addEventListener('mm:trainingpeaks-open', () => {
+    if (trainingPeaksDialog) return;
+    trainingPeaksDialog = import('../ui/account/trainingpeaks-dialog').then(({ setupTrainingPeaksDialog }) => {
+      setupTrainingPeaksDialog({
+        syncWorkouts: syncTrainingPeaks,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => trainingPeaksErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(TRAINING_PEAKS_ERG_KEY, String(enabled)),
+      });
+      window.dispatchEvent(new Event('mm:trainingpeaks-open'));
+    }).catch((error) => {
+      trainingPeaksDialog = undefined;
+      w.log(`TrainingPeaks : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
   });
 
   // La première synchronisation du compte précède l'import Final Surge, afin que les séances déjà synchronisées
@@ -131,7 +183,7 @@ export function composeAccount(w: Wiring): void {
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined);
-    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge);
+    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.
   w.accountSettled = session

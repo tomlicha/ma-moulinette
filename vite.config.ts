@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => ({
     proxy: {
       '/api/auth': 'http://localhost:8787',
       '/api/strava': 'http://localhost:8787',
+      '/api/integrations': 'http://localhost:8787',
       '/api/sync': 'http://localhost:8787',
       '/api/world': { target: 'ws://localhost:8787', ws: true },
     },

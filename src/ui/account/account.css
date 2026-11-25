@@ -81,12 +81,12 @@
 
 /* Logo officiel Final Surge fourni par l'utilisateur (SVG). */
 .account-menu .account-menu-final-surge { display: flex; align-items: center; gap: 10px; }
-.account-menu .account-menu-final-surge.is-connected { color: #176b3a; }
+.account-menu .account-menu-final-surge.is-connected, .account-menu .account-menu-trainingpeaks.is-connected { color: #176b3a; }
 .fs-brand-mark, .fs-button-logo, .fs-logo { display: block; flex: 0 0 auto; width: auto; height: auto; object-fit: contain; background: transparent; }
 .fs-brand-mark { width: 76px; max-height: 24px; }
 
 /* Menu du compte : une ligne par service, logo à la hauteur du texte, libellés alignés, jamais sur deux lignes. */
-.account-menu .account-menu-final-surge, .account-menu .account-menu-strava { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.account-menu .account-menu-final-surge, .account-menu .account-menu-trainingpeaks, .account-menu .account-menu-strava { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .account-menu .account-menu-strava { color: #176b3a; }
 .account-menu .menu-chevron { flex: none; width: 12px; height: 12px; margin-left: auto; color: var(--muted); }
 /* Fenêtre Strava : logo officiel à côté du titre, comme celle de Final Surge. */

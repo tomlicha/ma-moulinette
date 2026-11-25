@@ -65,7 +65,7 @@ Ce qui marche sans abonnement payant ni accès partenaire, du plus sûr au plus 
 | API partenaire (TrainingPeaks ; Final Surge sur demande) | Oui | Oui | Oui, gratuit mais sur approbation | Le chemin propre ; demandes à déposer maintenant |
 | Flux de calendrier .ics | Oui | Non : titre, durée, description | Oui (fonction publique) | Complément : rappel sur l'accueil, puis import du fichier à la main |
 | Extension de navigateur sur leurs pages | Un clic (« Envoyer à Ma Moulinette » à côté de leur bouton Export) | Oui (le fichier d'export officiel) | Non : s'appuie sur leurs pages web internes, casse à chaque refonte | Plan de secours si l'API partenaire n'aboutit pas |
-| Robot qui se connecte avec l'identifiant de l'utilisateur | Oui | Oui | Non, et mot de passe à stocker | Écarté (voir ci-dessous) |
+| Robot qui se connecte avec l'identifiant de l'utilisateur | Oui | Oui | Non, et mot de passe à stocker | Écarté pour Garmin ; **choisi par Tom, à titre provisoire, pour Final Surge et TrainingPeaks** en attendant l'API partenaire (voir [Final Surge](integrations/final-surge.md) et [TrainingPeaks](integrations/trainingpeaks.md)) |
 
 Ordre : déposer les demandes partenaires ; pendant l'attente, le flux .ics et l'import de fichier couvrent l'intervalle.
 
@@ -73,7 +73,7 @@ Passer par un tiers qui reçoit déjà ces séances (Wahoo, Garmin) est écarté
 
 Écartées, même gratuites :
 
-- **Bibliothèques non officielles** (`garth`, `python-garminconnect`, client Final Surge, cookie de session TrainingPeaks) : il faudrait stocker le mot de passe de l'utilisateur, c'est contraire aux conditions des plateformes, et ça casse sans préavis (`garth` abandonné le 28 mars 2026 après un changement de la connexion Garmin ; comptes bloqués plus de 48 h signalés). Tolérable au mieux dans un script personnel de Tom, jamais dans l'application.
+- **Bibliothèques non officielles** (`garth`, `python-garminconnect`, client Final Surge, cookie de session TrainingPeaks) : il faudrait stocker le mot de passe de l'utilisateur, c'est contraire aux conditions des plateformes, et ça casse sans préavis (`garth` abandonné le 28 mars 2026 après un changement de la connexion Garmin ; comptes bloqués plus de 48 h signalés). Écarté pour Garmin. **Exception assumée (novembre 2026) : Final Surge et TrainingPeaks**, où le Worker garde l'identifiant chiffré et lit leurs interfaces web internes, de façon expérimentale et provisoire, jusqu'à l'API partenaire (Final Surge sur demande, TrainingPeaks fermée aux nouveaux partenaires).
 - **Open Wearables** (MIT, hébergé chez soi) : une API unifiée en lecture seule (Garmin, Strava, Polar, Suunto…), sans TrainingPeaks, Final Surge ni Wahoo, et qui demande quand même nos propres accès à chaque plateforme. Économise du code d'import, pas les accès.
 - **Synchronisation par Dropbox** : aucune trace actuelle chez TrainingPeaks ni Final Surge.
 

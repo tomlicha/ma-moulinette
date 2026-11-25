@@ -8,6 +8,7 @@
  * l'apprennent. Spécification : docs/design/compte.md, section « Données synchronisées ».
  */
 import { FTP_LIMITS, MASS_LIMITS } from '../../domain/sim/rider-limits';
+import { WORKOUT_PROVIDERS } from '../../domain/workout/library';
 
 export const SYNC_PATH = '/api/sync';
 
@@ -56,7 +57,7 @@ const isBlocks = (v: unknown, min: number) =>
   Array.isArray(v) && v.length >= min && v.length <= 500 && v.every((b) => isObject(b) && typeof b.type === 'string');
 
 function isWorkoutSource(value: unknown): boolean {
-  if (!isObject(value) || value.provider !== 'final-surge') return false;
+  if (!isObject(value) || !(WORKOUT_PROVIDERS as readonly unknown[]).includes(value.provider)) return false;
   const externalId = value.externalId;
   if (typeof externalId !== 'string' || externalId.length < 1 || externalId.length > 128) return false;
   const scheduledAt = value.scheduledAt;
