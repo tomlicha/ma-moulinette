@@ -27,6 +27,8 @@ export interface RecapContent {
   startMs: number;
   defaultName: string;
   strava: StravaReadiness;
+  /** intervals.icu est relié : la sortie y part aussi, avec Strava ou seule. */
+  intervals?: boolean;
   /** La sortie roule encore : « Continuer à rouler » ; sinon « Reprendre la sortie ». */
   rideRunning: boolean;
 }
@@ -114,7 +116,7 @@ const TEMPLATE = `
     <button type="button" class="rc-ghost rc-continue" data-r="continue">${ICON.ride}<span data-r="continueLabel">Continuer à rouler</span></button>
     <div class="rc-bottom">
       <div class="rc-name" data-r="nameRow">
-        <label for="rc-name">Nom sur Strava</label>
+        <label for="rc-name" data-r="nameLabel">Nom sur Strava</label>
         <input id="rc-name" type="text" maxlength="200" autocomplete="off" spellcheck="false" data-r="name" />
       </div>
       <div class="rc-tools">
@@ -149,25 +151,42 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   const sender = new RecapSender({ send: (name) => actions.send(name), name: () => nameInput.value });
 
   /** Ce que dit l'écran d'un résultat d'envoi : le message d'état, et l'adresse de l'activité si Strava en a donné une. */
-  function describe(s: SendState, out: StravaOutcome | undefined): { title: string; sub: string; url?: string } | undefined {
+  function describe(s: SendState, out: StravaOutcome | undefined): { title: string; sub: string; url?: string; urlLabel?: string } | undefined {
     if (!out) return undefined;
+    if (out.ok && out.only === 'intervals') {
+      return {
+        title: `${out.duplicate ? 'Déjà reçue par' : 'Envoyée sur'} intervals.icu à ${fmtClock(Date.now())}`,
+        sub: out.name,
+        ...(out.activityUrl ? { url: out.activityUrl, urlLabel: 'Voir sur intervals.icu' } : {}),
+      };
+    }
     if (out.ok) {
+      const icu = out.intervals;
+      const note = icu ? ` · ${icu.ok ? 'envoyée aussi sur intervals.icu' : `intervals.icu : ${icu.message} (réessaie depuis le menu Enregistrement)`}` : '';
       return {
         title: out.processing ? `Reçue par Strava à ${fmtClock(Date.now())}` : `Envoyée sur Strava à ${fmtClock(Date.now())}`,
-        sub: out.processing ? `${out.name} · traitement en cours chez Strava` : out.name,
+        sub: (out.processing ? `${out.name} · traitement en cours chez Strava` : out.name) + note,
         ...(out.activityUrl ? { url: out.activityUrl } : {}),
       };
     }
     return s === 'error' || s === 'none' ? { title: out.login ? 'Connexion Strava à refaire' : 'Envoi impossible', sub: out.message } : undefined;
   }
 
-  function render(s: SendState, info?: { title?: string; sub?: string; url?: string }) {
+  /** Où la sortie part : Strava, intervals.icu, ou les deux, selon ce qui est relié. */
+  const destinations = () => {
+    const strava = content ? content.strava !== 'none' : true;
+    return strava && content?.intervals ? 'Strava et intervals.icu' : !strava && content?.intervals ? 'intervals.icu' : 'Strava';
+  };
+
+  function render(s: SendState, info?: { title?: string; sub?: string; url?: string; urlLabel?: string }) {
     actionsEl.dataset.state = s;
     sendBtn.disabled = s === 'sending';
     set(
       'sendLabel',
-      s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : 'Envoyer à Strava',
+      s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : `Envoyer à ${destinations()}`,
     );
+    set('nameLabel', `Nom sur ${destinations()}`);
+    viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'Voir sur Strava';
     el('count').hidden = s !== 'countdown';
     drain.classList.toggle('run', s === 'countdown');
     el('badge').innerHTML = s === 'error' ? ICON.warn : ICON.check;
@@ -374,10 +393,12 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       fill(c);
       nameInput.value = c.defaultName;
       set('continueLabel', c.rideRunning ? 'Continuer à rouler' : 'Reprendre la sortie');
-      sender.begin(c.strava, c.defaultName);
+      // Strava absent mais intervals.icu relié : la sortie part quand même (compte à rebours compris).
+      const readiness: StravaReadiness = c.strava === 'none' && c.intervals ? 'ready' : c.strava;
+      sender.begin(readiness, c.defaultName);
       if (!dialog.open) dialog.showModal();
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.
-      (c.strava === 'none' ? el<HTMLButtonElement>('continue') : sendBtn).focus();
+      (readiness === 'none' ? el<HTMLButtonElement>('continue') : sendBtn).focus();
     },
     /** En quittant l'écran Sortie : un envoi programmé part quand même. */
     close() {

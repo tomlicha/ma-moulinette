@@ -18,7 +18,17 @@ import { TypedEmitter } from '../shared/util/typed-emitter';
 export type StravaReadiness = 'none' | 'locked' | 'login' | 'ready';
 
 export type StravaOutcome =
-  | { ok: true; activityUrl?: string; processing?: boolean; name: string }
+  | {
+      ok: true;
+      activityUrl?: string;
+      processing?: boolean;
+      name: string;
+      /** La sortie n'est partie que vers intervals.icu (Strava absent ou non relié) : `activityUrl` est alors celle d'intervals.icu. */
+      only?: 'intervals';
+      duplicate?: boolean;
+      /** Parti aussi vers intervals.icu : son résultat, à dire à côté de celui de Strava. */
+      intervals?: IntervalsOutcome;
+    }
   | {
       ok: false;
       message: string;
@@ -350,6 +360,34 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       this.busy = false;
       this.emit('changed');
     }
+  }
+
+  /**
+   * Fin de sortie : envoie la sortie à Strava et à intervals.icu, chacun s'il est prêt, sous le nom donné. Strava d'abord : sa
+   * fenêtre de connexion doit s'ouvrir dans le geste du cycliste, avant tout `await`. Un échec de l'un n'empêche pas l'autre,
+   * et chacun ne reçoit la sortie qu'une fois (un nouvel essai ne renvoie que ce qui manque).
+   */
+  async sendEverywhere(name?: string): Promise<StravaOutcome> {
+    const viaStrava = this.strava() !== 'none';
+    const viaIntervals = this.intervals() === 'ready';
+    // Nouvel essai : la sortie gardée n'est déjà plus à envoyer là où elle est arrivée (sauf si une autre sortie la remplace).
+    const delivered = (dest: 'strava' | 'intervals') => !this.frozen && this.recorder.sampleCount === 0 && !!this.exported?.sent[dest];
+    const ok = (): StravaOutcome => ({ ok: true, name: this.exported?.name ?? name ?? this.defaultName() });
+    const strava = viaStrava ? (delivered('strava') ? ok() : await this.sendToStrava(name)) : undefined;
+    const icu = viaIntervals
+      ? delivered('intervals') ? { ok: true as const, name: this.exported?.name ?? this.defaultName() } : await this.sendToIntervals(name)
+      : undefined;
+    if (!strava) {
+      if (!icu) return { ok: false, message: 'aucune destination prête', kept: false, login: false };
+      return icu.ok
+        ? { ok: true, name: icu.name, only: 'intervals', ...(icu.activityUrl ? { activityUrl: icu.activityUrl } : {}), ...(icu.duplicate ? { duplicate: true } : {}) }
+        : { ok: false, message: `intervals.icu : ${icu.message}`, kept: icu.kept, login: false };
+    }
+    if (!icu) return strava;
+    if (strava.ok) return { ...strava, intervals: icu };
+    return icu.ok
+      ? { ...strava, message: `${strava.message} · intervals.icu : envoyée` }
+      : { ...strava, message: `${strava.message} · intervals.icu : ${icu.message}`, kept: strava.kept || icu.kept };
   }
 
   /**

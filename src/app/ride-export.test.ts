@@ -569,4 +569,63 @@ describe('RideExport', () => {
       expect(ctx.intervals.upload).not.toHaveBeenCalled();
     });
   });
+  describe('envoi de fin de sortie (Strava et intervals.icu)', () => {
+    const linked = { configured: true, connected: true };
+
+    async function both() {
+      const ctx = await started({ configured: true, connected: true });
+      ctx.icu.status = linked;
+      await ctx.exporter.refreshIntervals();
+      ctx.pedal(3);
+      return ctx;
+    }
+
+    it('envoie aux deux, une fois chacun, et dit les deux résultats', async () => {
+      const ctx = await both();
+      const out = await ctx.exporter.sendEverywhere('Ma sortie');
+      expect(out).toMatchObject({ ok: true, name: 'Ma sortie', intervals: { ok: true } });
+      expect(ctx.strava.send).toHaveBeenCalledTimes(1);
+      expect(ctx.intervals.upload).toHaveBeenCalledTimes(1);
+    });
+
+    it('intervals.icu seul quand Strava n\'est pas relié : l\'adresse est celle d\'intervals.icu', async () => {
+      const ctx = await started();
+      ctx.icu.status = linked;
+      await ctx.exporter.refreshIntervals();
+      ctx.pedal(3);
+      const out = await ctx.exporter.sendEverywhere();
+      expect(out).toMatchObject({ ok: true, only: 'intervals', activityUrl: 'https://intervals.icu/activities/i1' });
+      expect(ctx.strava.send).not.toHaveBeenCalled();
+    });
+
+    it('Strava seul quand intervals.icu n\'est pas relié', async () => {
+      const ctx = await started({ configured: true, connected: true });
+      ctx.pedal(3);
+      const out = await ctx.exporter.sendEverywhere();
+      expect(out).toMatchObject({ ok: true });
+      expect(out).not.toHaveProperty('intervals');
+    });
+
+    it('intervals.icu en échec : Strava est parti, l\'échec est dit à côté, et un nouvel essai ne renvoie que intervals.icu', async () => {
+      const ctx = await both();
+      ctx.intervals.upload.mockRejectedValueOnce(new Error('boum'));
+      const out = await ctx.exporter.sendEverywhere();
+      expect(out).toMatchObject({ ok: true, intervals: { ok: false, kept: true } });
+      expect(await ctx.exporter.sendEverywhere()).toMatchObject({ ok: true, intervals: { ok: true } });
+      expect(ctx.strava.send).toHaveBeenCalledTimes(1);
+      expect(ctx.intervals.upload).toHaveBeenCalledTimes(2);
+    });
+
+    it('Strava en échec : intervals.icu part quand même, et le message dit les deux', async () => {
+      const ctx = await both();
+      ctx.strava.send.mockResolvedValueOnce({ ok: false, reason: 'error', message: 'HTTP 500' });
+      const out = await ctx.exporter.sendEverywhere();
+      expect(out).toMatchObject({ ok: false, kept: true });
+      expect(out.ok === false && out.message).toMatch(/HTTP 500.*intervals\.icu : envoyée/);
+      expect(ctx.intervals.upload).toHaveBeenCalledTimes(1);
+      await ctx.exporter.sendEverywhere();
+      expect(ctx.strava.send).toHaveBeenCalledTimes(2);
+      expect(ctx.intervals.upload).toHaveBeenCalledTimes(1);
+    });
+  });
 });

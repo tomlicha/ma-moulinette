@@ -17,7 +17,7 @@ export function composeRecap(w: Wiring): void {
 
   // Avant le routeur, qui applique l'écran courant dès sa création et ferme le récapitulatif hors de la Sortie.
   const recap = setupRecap($<HTMLDialogElement>('recap'), {
-    send: (name) => exporter.sendToStrava(name),
+    send: (name) => exporter.sendEverywhere(name),
     downloadFit: () => void exporter.downloadFit(),
     exportGarmin: () => void garminExport.run(),
     // Après un arrêt de la sortie, « Reprendre la sortie » la relance ; après une séance, elle n'a jamais cessé.
@@ -75,9 +75,10 @@ export function composeRecap(w: Wiring): void {
       startMs: rec.startMs,
       defaultName: exporter.defaultName(),
       strava: exporter.strava(),
+      intervals: exporter.intervals() === 'ready',
       rideRunning: w.rideSession.active,
     });
-    w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}`);
+    w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, intervals.icu ${exporter.intervals()}`);
   }
 
   // Aperçu du récapitulatif sans rouler, en développement seulement (voir ui/recap/recap-demo.ts) : ?recap, ?recap=libre…
