@@ -2,9 +2,10 @@
 // Éditeur de séance (écran Séances) : une quarantaine de gestes, sur ordinateur puis sur iPhone en paysage (plein écran,
 // 844 × 390). À chaque étape on garde le DOM complet de l'écran (pour comparer avant et après une refonte) et on vérifie
 // ce que le geste doit avoir fait.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
-const PROFILES = (devices) => [
+// Avec `--profile`, l'appareil demandé remplace cette liste (lib.cjs) ; « téléphone » : la mise en page de l'éditeur sur petit écran.
+const PROFILES = (devices) => activeProfile() ? [{ name: activeProfile().label, ctx: {}, phone: ['pixel9', 'iphone13'].includes(activeProfile().name) }] : [
   { name: 'ordinateur', ctx: { viewport: { width: 1280, height: 800 } }, phone: false },
   { name: 'iphone-paysage', ctx: { ...devices['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } }, phone: true },
 ];

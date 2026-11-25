@@ -26,6 +26,21 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 `.github/workflows/e2e.yml` lance `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request ; `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande. `gpu` n'y est pas : il dépend du pilote graphique de la machine. Les traces sont jointes à l'exécution en cas d'échec.
 
+## Les cinq appareils
+
+Chaque fonctionnalité se teste sur cinq profils (règle de CLAUDE.md) : `desktop` (Chromium 1280 × 800), `mac` (WebKit, Safari de bureau, 1280 × 800), `pixel9` (Chromium Android, 915 × 412 paysage plein écran, tactile), `iphone13` (WebKit iOS, 844 × 390 plein écran, tactile) et `ipad` (WebKit iPadOS, 1194 × 834, tactile). Les profils sont définis dans [lib.cjs](lib.cjs) (`PROFILES`).
+
+```
+npm run e2e -- integrations --profile ipad     # un scénario, un appareil
+npm run e2e -- boot account --profile all      # un tableau scénarios × appareils à la fin
+```
+
+- **Un scénario ne fixe jamais l'appareil** : il ouvre sa page par `openPage` ou `newContext` (lib.cjs), qui remplacent la taille et le moteur par ceux du profil. Les scénarios qui parcouraient eux-mêmes ordinateur et iPhone (`boot`, `editor`) n'exécutent que le profil demandé.
+- Sans `--profile`, chaque scénario garde son appareil d'origine (Chromium) ; `--browser webkit` change seulement le moteur.
+- Sur iOS, la page se déclare « installée » (`navigator.standalone`) : plein écran, sans l'invitation à installer, comme sur l'appareil.
+- Avec `--profile all`, les traces vont dans un dossier par profil (`.e2e/last/<profil>/`).
+- WebKit de Playwright est le moteur de Safari, pas Safari : le focus des boutons, les événements et la mise en page y sont ceux de Safari ; pas le plein écran réel ni les réglages du système.
+
 ## Installation
 
 Playwright n'est pas une dépendance du projet (comme pour [tools/audit](../audit/README.md)) :
@@ -33,7 +48,7 @@ Playwright n'est pas une dépendance du projet (comme pour [tools/audit](../audi
 ```
 npm i --no-save playwright
 npx playwright install chromium     # si aucun Chromium n'est déjà installé
-npx playwright install webkit       # pour `--browser webkit` (le moteur de Safari)
+npx playwright install webkit       # pour `--browser webkit` et les profils mac, iphone13, ipad (le moteur de Safari)
 ```
 
 ## Lancer

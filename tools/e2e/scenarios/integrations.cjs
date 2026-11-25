@@ -3,7 +3,7 @@
 // ouverture seulement, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation
 // sans changement, déconnexion, mot de passe jamais gardé. Le serveur est simulé à la main : sa fidélité au vrai Worker est
 // l'affaire du test de contrat (src/integration/trainingpeaks-contract.test.ts), pas de ce scénario.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const PASSWORD = 'mot-de-passe-secret-e2e';
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -52,7 +52,8 @@ module.exports = async function integrations({ browser, url }) {
   // va sans destinataire (`relatedTarget` nul). Chromium, lui, focalise le bouton cliqué : sans cette émulation, le menu
   // qui se refermait au `focusout` passait inaperçu (sur iPad, « Connecter TrainingPeaks » n'ouvrait rien). Valable pour tout le scénario.
   // Avec `--browser webkit`, le moteur de Safari a ce comportement de lui-même : pas d'émulation.
-  if (browser.browserType().name() === 'chromium') await page.addInitScript(() => {
+  // Sur Android (Pixel 9), Chrome focalise le bouton touché : pas d'émulation non plus.
+  if (browser.browserType().name() === 'chromium' && activeProfile()?.name !== 'pixel9') await page.addInitScript(() => {
     document.addEventListener('mousedown', (e) => {
       if (!(e.target instanceof Element) || !e.target.closest('button')) return;
       e.preventDefault();

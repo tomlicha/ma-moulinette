@@ -4,7 +4,7 @@
 // et le renvoie, arrête, puis apprend que le coureur suivi est parti. Le réglage « me rejoindre » part à la salle.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: false };
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
@@ -27,7 +27,7 @@ function snapshot({ slot, edgeRank, forward, sM, speedMs, tMs }) {
 }
 
 module.exports = async function group({ playwright, browser, url }) {
-  const context = await browser.newContext({
+  const context = await newContext(browser, {
     ...playwright.devices['iPhone 13 landscape'],
     viewport: { width: 844, height: 390 },
     screen: { width: 844, height: 390 },

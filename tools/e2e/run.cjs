@@ -1,21 +1,22 @@
 'use strict';
 // Lance les scénarios de bout en bout (voir README.md).
-//   node tools/e2e/run.cjs [app] [gpu] [editor] [--out dossier] [--url adresse] [--port 5199] [--browser chromium|webkit]
+//   node tools/e2e/run.cjs [app] [gpu] [editor] [--out dossier] [--url adresse] [--port 5199] [--profile desktop|mac|pixel9|iphone13|ipad|all] [--browser chromium|webkit]
 // Sans nom de scénario, tous. Sans --url, le serveur de dev est lancé (et arrêté) ici.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, loadPlaywright, startServer } = require('./lib.cjs');
+const { ROOT, loadPlaywright, startServer, PROFILES, useProfile } = require('./lib.cjs');
 
 const SCENARIOS = { boot: './scenarios/boot.cjs', app: './scenarios/app.cjs', autostart: './scenarios/autostart.cjs', account: './scenarios/account.cjs', gears: './scenarios/gears.cjs', recap: './scenarios/recap.cjs', gpu: './scenarios/gpu.cjs', editor: './scenarios/editor.cjs', group: './scenarios/group.cjs', online: './scenarios/online.cjs', route: './scenarios/route.cjs', integrations: './scenarios/integrations.cjs' };
 
 function parseArgs(argv) {
-  const args = { names: [], out: path.join(ROOT, '.e2e', 'last'), url: undefined, port: 5199, browser: 'chromium' };
+  const args = { names: [], out: path.join(ROOT, '.e2e', 'last'), url: undefined, port: 5199, browser: 'chromium', profile: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out') args.out = path.resolve(argv[++i]);
     else if (a === '--url') args.url = argv[++i];
     else if (a === '--port') args.port = Number(argv[++i]);
     else if (a === '--browser') args.browser = argv[++i];
+    else if (a === '--profile') args.profile = argv[++i];
     else if (a in SCENARIOS) args.names.push(a);
     else {
       console.error(`Argument inconnu : ${a}\nScénarios : ${Object.keys(SCENARIOS).join(', ')}`);
@@ -32,37 +33,61 @@ function parseArgs(argv) {
     console.error(`Navigateur inconnu : ${args.browser} (chromium ou webkit)`);
     process.exit(2);
   }
+  if (args.profile && args.profile !== 'all' && !(args.profile in PROFILES)) {
+    console.error(`Profil inconnu : ${args.profile} (${Object.keys(PROFILES).join(', ')}, all)`);
+    process.exit(2);
+  }
+  // Sans --profile : chaque scénario garde son appareil d'origine, dans le moteur de --browser.
+  const profiles = !args.profile ? [undefined] : args.profile === 'all' ? Object.keys(PROFILES) : [args.profile];
   const playwright = loadPlaywright();
   fs.mkdirSync(args.out, { recursive: true });
   const server = args.url ? { url: args.url, stop() {} } : await startServer(args.port);
   let failed = 0;
+  const matrix = [];
   try {
-    for (const name of args.names) {
-      const t0 = Date.now();
-      let result;
-      // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
-      const browser = await playwright[args.browser].launch();
-      try {
-        result = await require(SCENARIOS[name])({ playwright, browser, url: server.url });
-      } catch (e) {
-        result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`] };
-      } finally {
-        await browser.close();
-      }
-      fs.writeFileSync(path.join(args.out, `${name}.json`), JSON.stringify(result.trace));
-      const seconds = Math.round((Date.now() - t0) / 1000);
-      if (result.failures.length) {
-        failed += result.failures.length;
-        console.log(`✗ ${name} (${seconds} s) : ${result.failures.length} échec(s)`);
-        for (const f of result.failures) console.log(`    - ${f}`);
-      } else {
-        console.log(`✓ ${name} (${seconds} s)`);
+    for (const profile of profiles) {
+      useProfile(profile);
+      const engine = profile ? PROFILES[profile].browser : args.browser;
+      const out = profiles.length > 1 ? path.join(args.out, profile) : args.out;
+      fs.mkdirSync(out, { recursive: true });
+      const tag = profile ? `[${profile}] ` : '';
+      for (const name of args.names) {
+        const t0 = Date.now();
+        let result;
+        // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
+        const browser = await playwright[engine].launch();
+        try {
+          result = await require(SCENARIOS[name])({ playwright, browser, url: server.url });
+        } catch (e) {
+          result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`] };
+        } finally {
+          await browser.close();
+        }
+        fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(result.trace));
+        const seconds = Math.round((Date.now() - t0) / 1000);
+        matrix.push({ profile: profile ?? engine, name, failures: result.failures.length });
+        if (result.failures.length) {
+          failed += result.failures.length;
+          console.log(`✗ ${tag}${name} (${seconds} s) : ${result.failures.length} échec(s)`);
+          for (const f of result.failures) console.log(`    - ${f}`);
+        } else {
+          console.log(`✓ ${tag}${name} (${seconds} s)`);
+        }
       }
     }
   } finally {
     server.stop();
   }
-  console.log(`\nTraces écrites dans ${args.out}`);
+  if (profiles.length > 1) {
+    console.log(`
+${'scénario'.padEnd(14)}${profiles.map((p) => p.padEnd(10)).join('')}`);
+    for (const name of args.names) {
+      const cell = (p) => { const r = matrix.find((m) => m.profile === p && m.name === name); return (r.failures ? `✗ ${r.failures}` : '✓').padEnd(10); };
+      console.log(`${name.padEnd(14)}${profiles.map(cell).join('')}`);
+    }
+  }
+  console.log(`
+Traces écrites dans ${args.out}`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.error(e);

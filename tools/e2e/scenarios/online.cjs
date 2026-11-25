@@ -4,13 +4,13 @@
 // séance de groupe, la salle d'attente, le départ commun, la séance verrouillée (ni pause ni palier), quitter le groupe.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
 
 module.exports = async function online({ playwright, browser, url }) {
-  const context = await browser.newContext({
+  const context = await newContext(browser, {
     ...playwright.devices['iPhone 13 landscape'],
     viewport: { width: 844, height: 390 },
     screen: { width: 844, height: 390 },

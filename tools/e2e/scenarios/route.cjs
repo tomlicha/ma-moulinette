@@ -5,13 +5,13 @@
 // (les touches sont grisées, la route du créateur s'affiche). iPhone 13 en paysage, plein écran.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
 
 module.exports = async function route({ playwright, browser, url }) {
-  const context = await browser.newContext({
+  const context = await newContext(browser, {
     ...playwright.devices['iPhone 13 landscape'],
     viewport: { width: 844, height: 390 },
     screen: { width: 844, height: 390 },

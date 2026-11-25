@@ -2,9 +2,10 @@
 // Démarrage : la composition (src/composition/) s'exécute en entier, sur ordinateur et sur iPhone en paysage, sans erreur
 // de la page, et l'accueil est affiché dans son état de départ. Une lecture trop précoce d'un objet d'un autre module de
 // composition (un `w.x` encore vide) se voit ici, à chaque poussée, avant tout autre scénario.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
-const PROFILES = (devices) => [
+// Avec `--profile`, l'appareil demandé remplace cette liste (lib.cjs).
+const PROFILES = (devices) => activeProfile() ? [{ name: activeProfile().label, options: {} }] : [
   { name: 'ordinateur', options: { viewport: { width: 1280, height: 800 } } },
   // Plein écran de l'iPhone 13 en paysage, jamais la fenêtre réduite de Safari (CLAUDE.md).
   { name: 'iPhone 13 paysage', options: { ...devices['iPhone 13 landscape'], viewport: { width: 844, height: 390 }, screen: { width: 844, height: 390 } } },
