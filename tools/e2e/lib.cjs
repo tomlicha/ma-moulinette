@@ -15,8 +15,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 const PROFILES = {
   desktop: { label: 'desktop', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 } }) },
-  // `safariGate: false` : sans Bluetooth, Safari sur Mac s'arrête sur l'écran « Ouvre-la dans Chrome ou Edge » ; ce profil
-  // passe outre pour vérifier le reste de l'application dans WebKit (src/composition/browser-gate.ts).
   // Mac : Chrome, Edge et les autres Chromium seulement. Safari n'a pas de Bluetooth web : l'application y affiche un écran qui envoie vers Chrome ou Edge (composition/browser-gate.ts).
   mac: { label: 'Mac (Chrome)', browser: 'chromium', touch: false, context: () => ({ viewport: { width: 1280, height: 800 }, screen: { width: 1440, height: 900 }, deviceScaleFactor: 2, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' }) },
   pixel9: { label: 'Pixel 9', browser: 'chromium', touch: true, context: (d) => ({ ...d['Pixel 9 landscape'], viewport: { width: 915, height: 412 }, screen: { width: 915, height: 412 } }) },
@@ -42,9 +40,14 @@ function contextFor(options = {}) {
 /** Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation). */
 async function newContext(browser, options = {}) {
   const context = await browser.newContext(contextFor(options));
-  if (active?.safariGate === false) {
-    await context.addInitScript(() => localStorage.setItem('mamoulinette.dev.safari', '1'));
-  }
+  // Le serveur de dev peut mettre plus de 5 s à servir une page (modules à transformer), surtout sur un runner de CI : les
+  // navigations (goto, reload) ont un délai large, indépendant de celui des gestes que chaque scénario règle pour sa page.
+  const newPage = context.newPage.bind(context);
+  context.newPage = async (...args) => {
+    const page = await newPage(...args);
+    page.setDefaultNavigationTimeout(60_000);
+    return page;
+  };
   if (active?.standalone) {
     await context.addInitScript(() => {
       Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
@@ -52,9 +55,6 @@ async function newContext(browser, options = {}) {
   }
   return context;
 }
-
-/** Les appareils d'un scénario qui en parcourt plusieurs : le profil actif seul, sinon sa liste d'origine. */
-const profilesOr = (own) => (active ? [{ ...own[0], name: active.label, __active: true }] : own);
 
 /** Playwright n'est pas une dépendance du projet (voir README.md) : on le charge à la demande. */
 function loadPlaywright() {
@@ -80,6 +80,29 @@ function watchErrors(page, errors) {
   };
   page.on('pageerror', (e) => keep('pageerror: ' + e.message));
   page.on('console', (m) => m.type() === 'error' && keep('console.error: ' + m.text()));
+}
+
+/**
+ * Attend que la vue 3D soit construite (ligne « rendu 3D : » du journal) : 5 s sous Chromium, plus de 20 s sous WebKit en rendu
+ * logiciel, davantage encore sur un runner de CI. Un scénario dont le temps compte (Lucie qui roule, un groupe créé « en
+ * retard » pour arriver à 300 m d'un carrefour, selon l'horloge murale) doit l'attendre AVANT de lancer son chronomètre.
+ */
+async function waitForRender(page, ms = 150_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await page.evaluate(() => /rendu 3D : /.test(document.getElementById('log')?.innerText ?? ''))) return true;
+    await sleep(500);
+  }
+  return false;
+}
+
+/** Une capture d'écran jointe aux traces : jamais une raison de faire échouer un scénario (le rendu logiciel d'un runner peut en dépasser le délai). */
+async function screenshot(page, file) {
+  try {
+    await page.screenshot({ path: file, timeout: 40_000 });
+  } catch (e) {
+    console.log(`  (capture ${path.basename(file)} abandonnée : ${String(e.message).split('\n')[0]})`);
+  }
 }
 
 function ping(url) {
@@ -177,4 +200,4 @@ class Steps {
   }
 }
 
-module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, PROFILES, useProfile, activeProfile, contextFor, Steps };
+module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };

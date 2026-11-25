@@ -4,7 +4,7 @@
 // et le renvoie, arrête, puis apprend que le coureur suivi est parti. Le réglage « me rejoindre » part à la salle.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: false };
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
@@ -81,15 +81,14 @@ module.exports = async function group({ playwright, browser, url }) {
   await sleep(1500);
   // Les coureurs proches viennent de la vue 3D : on l'attend (5 s sous Chromium, plus de 20 s sous WebKit, rendu logiciel),
   // puis Lucie repart de son point de départ pour qu'elle reste « proche ».
-  const built = Date.now() + 90_000;
-  while (Date.now() < built && !(await page.evaluate(() => /rendu 3D : /.test(document.getElementById('log')?.innerText ?? '')))) await sleep(500);
+  await waitForRender(page);
   t0 = Date.now();
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const shot = (name) => {
     const dir = path.join(ROOT, '.e2e');
     fs.mkdirSync(dir, { recursive: true });
-    return page.screenshot({ path: path.join(dir, `group-${name}.png`), timeout: 40_000 });
+    return screenshot(page, path.join(dir, `group-${name}.png`));
   };
   const snap = (label) =>
     page.evaluate((label) => {

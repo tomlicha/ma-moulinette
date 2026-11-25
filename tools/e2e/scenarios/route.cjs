@@ -5,7 +5,7 @@
 // (les touches sont grisées, la route du créateur s'affiche). iPhone 13 en paysage, plein écran.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
@@ -89,12 +89,15 @@ module.exports = async function route({ playwright, browser, url }) {
   });
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
+  // Le groupe est « en retard » d'un temps calculé pour arriver à 300 m du carrefour, selon l'horloge murale : la vue 3D doit être
+  // construite avant sa création, sinon le groupe a déjà passé le carrefour quand le panneau s'affiche (runner lent, WebKit).
+  await waitForRender(page);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const shot = (name) => {
     const dir = path.join(ROOT, '.e2e');
     fs.mkdirSync(dir, { recursive: true });
-    return page.screenshot({ path: path.join(dir, `route-${name}.png`), timeout: 40_000 });
+    return screenshot(page, path.join(dir, `route-${name}.png`));
   };
   const waitFor = async (fn, ms = 15_000, arg) => {
     const t = Date.now();

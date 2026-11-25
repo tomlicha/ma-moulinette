@@ -4,7 +4,7 @@
 // séance de groupe, la salle d'attente, le départ commun, la séance verrouillée (ni pause ni palier), quitter le groupe.
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, sleep, Steps, newContext, watchErrors } = require('../lib.cjs');
+const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 const METHODS = { strava: true, dev: false };
@@ -116,7 +116,7 @@ module.exports = async function online({ playwright, browser, url }) {
   const shot = (name) => {
     const dir = path.join(ROOT, '.e2e');
     fs.mkdirSync(dir, { recursive: true });
-    return page.screenshot({ path: path.join(dir, `online-${name}.png`), timeout: 40_000 });
+    return screenshot(page, path.join(dir, `online-${name}.png`));
   };
   const waitFor = async (fn, ms = 8000) => {
     const t = Date.now();
