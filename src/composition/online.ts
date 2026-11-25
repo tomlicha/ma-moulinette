@@ -36,9 +36,13 @@ export function composeOnline(w: Wiring): void {
   const previousOnStatus = w.world.onStatus;
   w.world.onStatus = (s) => {
     previousOnStatus?.(s);
-    if (s === 'online') void friends.load();
-    else {
-      groups.worldLost();
+    if (s === 'online') {
+      void friends.load();
+      if (groups.worldBack()) w.log('séance de groupe : connexion revenue, je reprends ma place dans le groupe');
+    } else {
+      // `retrying` : la connexion va revenir et la salle garde ma place un moment ; tout autre état (compte, version) est définitif.
+      const had = groups.group !== undefined;
+      if (groups.worldLost(s === 'retrying') && had) w.log('séance de groupe : connexion coupée, ma place est gardée dans le groupe');
       friends.clear();
     }
   };

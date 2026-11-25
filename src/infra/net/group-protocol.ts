@@ -13,6 +13,8 @@
  *   { type: 'groupCreate', workout, courseId, startInS, ftpW, massKg }   crée une séance de groupe qui démarre dans `startInS`
  *                                       secondes ; sa FTP et sa masse fixent l'allure du groupe (voir `domain/group/group-pace.ts`)
  *   { type: 'groupJoin', id } · { type: 'groupLeave' }
+ *   { type: 'groupResume', id }          reprendre sa place dans le groupe `id` après une coupure (même compte, nouveau numéro) : la salle
+ *                                       renvoie `groupState`, ou `groupClosed` « unknown » si la place a été rendue
  *   { type: 'groupRoute', leg, index }   le créateur du groupe choisit la route `index` au carrefour qui précède la route `leg` du trajet
  *
  * Serveur → client :
@@ -102,6 +104,7 @@ export type ClientGroupMessage =
   | { type: 'groupCreate'; workout: Workout; courseId: string; startInS: number; ftpW: number; massKg: number }
   | { type: 'groupJoin'; id: string }
   | { type: 'groupLeave' }
+  | { type: 'groupResume'; id: string }
   | { type: 'groupRoute'; leg: number; index: number };
 
 export type ServerGroupMessage =
@@ -177,6 +180,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return isId(m.id, MAX_ID_CHARS) ? { type: 'groupJoin', id: m.id } : undefined;
     case 'groupLeave':
       return { type: 'groupLeave' };
+    case 'groupResume':
+      return isId(m.id, MAX_ID_CHARS) ? { type: 'groupResume', id: m.id } : undefined;
     case 'groupRoute':
       return isRoute(m.leg, m.index) ? { type: 'groupRoute', leg: m.leg as number, index: m.index as number } : undefined;
     default:

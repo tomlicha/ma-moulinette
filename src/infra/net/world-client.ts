@@ -183,6 +183,11 @@ export class WorldClient {
     this.sendGroup({ type: 'groupLeave' });
   }
 
+  /** Reprendre sa place dans le groupe `id` après une coupure : la salle répond `groupState`, ou `groupClosed` si la place a été rendue. */
+  resumeGroup(id: string): void {
+    this.sendGroup({ type: 'groupResume', id });
+  }
+
   /** Le créateur du groupe choisit l'option `index` au carrefour qui précède la route `leg` du trajet. */
   routeGroup(leg: number, index: number): void {
     this.sendGroup({ type: 'groupRoute', leg, index });
