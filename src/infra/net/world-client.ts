@@ -111,7 +111,7 @@ export class WorldClient {
   private lastSent = -Infinity;
   private onlineAt: number | undefined;
   private lastMessageAt: number | undefined;
-  private lastClose: Pick<WorldCloseInfo, 'code' | 'reason'> | undefined;
+  private lastClose: WorldCloseInfo | undefined;
   private joinable: JoinableBy = 'all';
   private friends: readonly string[] = [];
   private readonly now: () => number;
@@ -209,16 +209,12 @@ export class WorldClient {
 
   /** L'état de la connexion, joint aux rapports d'erreur : ce qu'on sait de la salle au moment où quelque chose a mal tourné. */
   diagnostics() {
-    const t = this.now();
-    const since = (at: number | undefined) => (at === undefined ? undefined : Math.round((t - at) / 1000));
-    return {
-      status: this.status_,
-      attempt: this.attempt,
-      slot: this.selfSlot,
-      onlineS: since(this.onlineAt),
-      silentS: since(this.lastMessageAt),
-      lastClose: this.lastClose,
-    };
+    return { status: this.status_, attempt: this.attempt, slot: this.selfSlot, lastClose: this.lastClose };
+  }
+
+  /** Secondes écoulées depuis `at` ; `undefined` si cela n'est jamais arrivé. */
+  private ago(at: number | undefined) {
+    return at === undefined ? undefined : Math.round((this.now() - at) / 1000);
   }
 
   /** Se connecte, et se reconnecte tout seul jusqu'à `disconnect()`. */
@@ -356,20 +352,16 @@ export class WorldClient {
 
   private onClose(socket: SocketLike, code: number, reason: string) {
     if (socket !== this.socket) return; // ancienne connexion
-    const t = this.now();
-    const secondsSince = (at: number | undefined) => (at === undefined ? undefined : Math.round((t - at) / 1000));
-    const onlineS = secondsSince(this.onlineAt);
-    const silentS = secondsSince(this.lastMessageAt);
-    this.socket = undefined;
-    this.onlineAt = undefined;
-    this.lastMessageAt = undefined;
-    this.lastClose = { code, reason };
+    const onlineS = this.ago(this.onlineAt);
+    const silentS = this.ago(this.lastMessageAt);
+    this.socket = this.onlineAt = this.lastMessageAt = undefined;
     this.reset();
-    const final =
-      code === CLOSE_OUTDATED ? 'outdated' : code === CLOSE_REPLACED ? 'replaced' : code === CLOSE_SIGNED_OUT ? 'signed-out' : code === CLOSE_NAME_PENDING ? 'name-pending' : undefined;
-    const retrying = !final && this.wanted;
+    const final = (
+      { [CLOSE_OUTDATED]: 'outdated', [CLOSE_REPLACED]: 'replaced', [CLOSE_SIGNED_OUT]: 'signed-out', [CLOSE_NAME_PENDING]: 'name-pending' } as Record<number, WorldStatus>
+    )[code];
     const delay = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!;
-    this.onClosed?.({ code, reason, onlineS, silentS, retryInS: retrying ? delay / 1000 : undefined });
+    this.lastClose = { code, reason, onlineS, silentS, retryInS: !final && this.wanted ? delay / 1000 : undefined };
+    this.onClosed?.(this.lastClose);
     if (final) return this.setStatus(final);
     if (!this.wanted) return this.setStatus('offline');
     this.attempt++;

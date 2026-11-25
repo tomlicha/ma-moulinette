@@ -63,10 +63,8 @@ export function composePlatform(w: Wiring): void {
         trainerIdentity: dev instanceof WebBluetoothTrainer ? dev.identity : undefined,
         heartRateState: w.devices.states.hr,
         rideRunning: w.rideSession.active,
-        // `world` et `group` n'existent qu'après leur composition : le contexte est lu à l'envoi, mais une erreur très précoce peut les précéder.
+        // `world` n'existe qu'après sa composition : le contexte est lu à l'envoi, mais une erreur très précoce peut la précéder.
         world: (w.world as typeof w.world | undefined)?.diagnostics(),
-        group: (w.group as typeof w.group | undefined)?.diagnostics(),
-        visibility: document.visibilityState,
       };
     },
   });

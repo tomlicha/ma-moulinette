@@ -114,13 +114,6 @@ export class GroupSession extends TypedEmitter<{
     return this.current;
   }
 
-  /** Où en est le groupe, joint aux rapports d'erreur : identifiant, effectif, rôle, avancement (aucun nom). */
-  diagnostics() {
-    const g = this.current;
-    if (!g) return undefined;
-    return { id: g.id, members: g.members.length, leader: this.isLeader, started: this.started, startsInS: Math.round(-this.elapsedMs() / 1000) };
-  }
-
   /** La séance de groupe a démarré chez nous : on roule avec elle. */
   get running(): boolean {
     return this.current !== undefined && this.started;
