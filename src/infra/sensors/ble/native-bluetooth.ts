@@ -16,6 +16,7 @@
  */
 import { Capacitor } from '@capacitor/core';
 import type { BleCharacteristicProperties, BleDevice, BleService } from '@capacitor-community/bluetooth-le';
+import { canonicalUUID } from './uuid';
 
 type BleClientType = typeof import('@capacitor-community/bluetooth-le').BleClient;
 /** Ce que le pont demande au plugin ; remplaçable dans les tests. */
@@ -25,16 +26,7 @@ export type BleBackend = Pick<
   | 'getServices' | 'read' | 'write' | 'writeWithoutResponse' | 'startNotifications' | 'stopNotifications'
 >;
 
-const BASE = '-0000-1000-8000-00805f9b34fb';
-
-/** `0x1826` ou `'1826'` → UUID 128 bits en minuscules, comme `BluetoothUUID.canonicalUUID`. */
-export function canonicalUUID(u: number | string): string {
-  if (typeof u === 'number') return `${u.toString(16).padStart(8, '0')}${BASE}`;
-  const s = u.toLowerCase();
-  if (/^[0-9a-f]{4}$/.test(s)) return `0000${s}${BASE}`;
-  if (/^[0-9a-f]{8}$/.test(s)) return `${s}${BASE}`;
-  return s;
-}
+export { canonicalUUID };
 
 const same = (a: string, b: string) => canonicalUUID(a) === canonicalUUID(b);
 

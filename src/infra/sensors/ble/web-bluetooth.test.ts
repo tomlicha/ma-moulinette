@@ -67,6 +67,31 @@ describe('WebBluetoothTrainer, chemin FTMS', () => {
   });
 });
 
+/**
+ * Bluefy (iPad, iPhone) ajoute Web Bluetooth par-dessus WebKit, avec une API parfois plus ancienne : pas de
+ * `BluetoothUUID`, ni `getDevices`, ni `watchAdvertisements`, `writeValue` seul, UUID de services en majuscules.
+ */
+describe('WebBluetoothTrainer, navigateur à l’API minimale (Bluefy)', () => {
+  it('se connecte, lit les mesures et pilote l’ERG', async () => {
+    const { device, bikeData, cp } = ftmsDevice();
+    Object.assign(cp, { writeValue: cp.writeValueWithResponse.bind(cp), writeValueWithResponse: undefined });
+    for (const s of device.services) Object.assign(s, { uuid: s.uuid.toUpperCase() });
+    install(device);
+    vi.stubGlobal('BluetoothUUID', undefined);
+    const { t, states } = trainer();
+    const got: number[] = [];
+    t.on('measurement', (m) => got.push(m.powerW ?? -1));
+
+    await t.connect();
+    expect(states.at(-1)).toBe('connected');
+    expect(t.capabilities).toMatchObject({ targetPower: true });
+    bikeData.emit(0x44, 0x00, 0xb8, 0x0b, 0xaa, 0x00, 0xfa, 0x00);
+    expect(got).toEqual([250]);
+    await t.setTargetPower(200);
+    expect(cp.writes).toEqual([[0x00], [0x07], [0x05, 200, 0]]);
+  });
+});
+
 describe('WebBluetoothTrainer, reconnexion', () => {
   it('se reconnecte seul après une coupure et rejoue la dernière consigne', async () => {
     const { device, cp } = ftmsDevice();

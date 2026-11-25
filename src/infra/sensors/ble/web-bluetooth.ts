@@ -1,4 +1,5 @@
 import { bytes, GattDevice } from './gatt-device';
+import { canonicalUUID } from './uuid';
 import { errMsg } from '../../../shared/util/errors';
 import { CHAR, SERVICE } from '../protocols/uuids';
 import {
@@ -117,11 +118,16 @@ class FtmsError extends Error {
   }
 }
 
-/** Écriture avec réponse si la caractéristique l'accepte ; sinon sans réponse (certains ports série BLE). */
+/**
+ * Écriture avec réponse si la caractéristique l'accepte ; sinon sans réponse (certains ports série BLE). Les navigateurs
+ * à Bluetooth ajouté (Bluefy sur iPad) peuvent n'avoir que l'ancien `writeValue` : il sert de repli.
+ */
 function writeChar(c: BluetoothRemoteGATTCharacteristic, data: Uint8Array<ArrayBuffer>): Promise<void> {
   const p = c.properties;
-  if (p && !p.write && p.writeWithoutResponse) return c.writeValueWithoutResponse(data);
-  return c.writeValueWithResponse(data);
+  const withoutResponse = !!p && !p.write && !!p.writeWithoutResponse;
+  if (withoutResponse && typeof c.writeValueWithoutResponse === 'function') return c.writeValueWithoutResponse(data);
+  if (!withoutResponse && typeof c.writeValueWithResponse === 'function') return c.writeValueWithResponse(data);
+  return c.writeValue(data);
 }
 
 /** Ce que l'application sait du trainer connecté : utile à l'affichage, au journal et aux rapports d'erreur. */
@@ -262,7 +268,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     this.capabilities = { targetPower: false, simulation: false };
     const server = await this.connectGatt();
     const services = await server.getPrimaryServices();
-    const find = (u: number | string) => services.find((s) => s.uuid === BluetoothUUID.getService(u));
+    // Comparaison sur la forme canonique, sans le global `BluetoothUUID` : absent de certains navigateurs (Bluefy).
+    const find = (u: number | string) => services.find((s) => canonicalUUID(s.uuid) === canonicalUUID(u));
     this.emit('log', `Services : ${services.map((s) => s.uuid).join(', ')}`);
 
     const info = await this.readDeviceInfo(find(SERVICE.deviceInformation));
@@ -627,7 +634,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       });
       response.catch(() => {}); // évite un rejet non géré si l'écriture échoue avant
       try {
-        await cp.writeValueWithResponse(payload);
+        await writeChar(cp, payload);
         const r = await response;
         const label = RESULT_LABEL[r.result] ?? `code ${r.result}`;
         this.emit('log', `Commande 0x${op.toString(16)} : ${label}`);
