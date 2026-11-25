@@ -124,8 +124,8 @@ module.exports = async function integrations({ browser, url }) {
       const el = document.querySelector('.account-menu:not([hidden]) .tp-logo');
       const st = el && getComputedStyle(el);
       const r = el?.getBoundingClientRect();
-      const files = await Promise.all(['', '-dark'].map((v) => fetch(`/trainingpeaks/trainingpeaks-logo${v}.svg`)));
-      return { file: files.every((f) => f.ok && /svg/.test(f.headers.get('content-type') ?? '')), mask: st ? st.backgroundImage : '', width: r?.width ?? 0, height: r?.height ?? 0 };
+      const file = await fetch('/trainingpeaks/trainingpeaks-logo.svg');
+      return { file: file.ok && /svg/.test(file.headers.get('content-type') ?? ''), mask: st ? st.backgroundImage : '', width: r?.width ?? 0, height: r?.height ?? 0 };
     });
     await page.keyboard.press('Escape');
     return found;
@@ -209,8 +209,9 @@ module.exports = async function integrations({ browser, url }) {
     const label = await menuLabel('trainingpeaks');
     if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);
     const mark = await menuMark();
-    if (!mark.file) s.fail('les fichiers /trainingpeaks/trainingpeaks-logo.svg et -dark.svg ne sont pas servis comme des images SVG');
-    if (!/trainingpeaks-logo(-dark)?\.svg/.test(mark.mask)) s.fail(`menu : le logo TrainingPeaks n’a pas son image de fond (background-image = ${JSON.stringify(mark.mask)})`);
+    if (!mark.file) s.fail('le fichier /trainingpeaks/trainingpeaks-logo.svg n’est pas servi comme une image SVG');
+    // Toujours le logo en couleurs : le menu est sur fond blanc, même quand l'OS est en mode sombre.
+    if (!/trainingpeaks-logo\.svg/.test(mark.mask)) s.fail(`menu : le logo TrainingPeaks n’a pas son image de fond (background-image = ${JSON.stringify(mark.mask)})`);
     if (mark.width < 60 || mark.height < 14) s.fail(`menu : le logo TrainingPeaks est trop petit (${Math.round(mark.width)} × ${Math.round(mark.height)})`);
     await s.mark('après rechargement', { tpWorkouts: 1, menuTp: 'TrainingPeaks connecté' });
 
