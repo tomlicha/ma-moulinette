@@ -180,8 +180,18 @@ export function setupAccount(o: {
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
     const menu = el.querySelector<HTMLElement>('.account-menu')!;
+    /** Le menu a de plus en plus de lignes : sur un écran bas (téléphone couché), il ne doit jamais sortir de l'écran, il défile. */
+    const fit = () => {
+      menu.style.maxHeight = '';
+      menu.style.overflowY = '';
+      const r = menu.getBoundingClientRect();
+      const margin = 8;
+      const room = r.top < margin ? r.bottom - margin : r.bottom > innerHeight - margin ? innerHeight - margin - r.top : 0;
+      if (room > 0 && room < r.height) { menu.style.maxHeight = `${Math.floor(room)}px`; menu.style.overflowY = 'auto'; }
+    };
     const toggle = (open: boolean) => {
       menu.hidden = !open;
+      if (open) fit();
       chip.setAttribute('aria-expanded', String(open));
       if (open) menu.querySelector('button')?.focus();
     };
@@ -202,7 +212,7 @@ export function setupAccount(o: {
     });
     // Le libellé de chaque intégration reflète l'état réel du compte chez le fournisseur, sans bloquer l'ouverture du menu.
     for (const integration of INTEGRATIONS) {
-      integration.status().then(({ connected, configured }) => showConnection(menu, integration, connected, configured))
+      integration.status().then(({ connected, configured }) => { showConnection(menu, integration, connected, configured); if (!menu.hidden) fit(); })
         .catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
     }
 
