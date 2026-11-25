@@ -62,7 +62,6 @@ module.exports = async function app({ browser, url }) {
         exportFitBlocked: blocked('export-fit'),
         exportStravaHidden: h('export-strava'),
         route: document.getElementById('hud')?.innerText?.replace(/\s+/g, ' ').slice(0, 200) ?? null,
-        // L'écran Appareils en entier (cartes, boutons, radars), sans son fond animé.
         // L'accueil : parcours retenu, vignettes des parcours, bouton « Rouler » (sans son fond animé).
         homeTitle: t('home-title'),
         home: (() => {
@@ -77,8 +76,8 @@ module.exports = async function app({ browser, url }) {
           startBlocked: document.querySelector('.wo-start')?.getAttribute('aria-disabled') ?? null,
         }),
         devices: (() => {
+          // L'écran Appareils en entier (affiches, boutons).
           const copy = document.querySelector('[data-view="appareils"]')?.cloneNode(true);
-          copy?.querySelector('#dev-scenes')?.remove();
           return (copy?.innerHTML ?? '').replace(/\s+/g, ' ');
         })(),
       };

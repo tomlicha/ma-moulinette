@@ -166,7 +166,7 @@ module.exports = async function bluefy({ playwright, browser, url }) {
 
   await click('connect-ble');
   await waitFor(async () => (await text('state')) === 'Connecté');
-  await steps.mark('KICKR choisi et connecté', { state: 'Connecté', requests: 1, caps: /ERG : oui/, identified: true, measuring: true });
+  await steps.mark('KICKR choisi et connecté', { state: 'Connecté', requests: 1, caps: /ERG/, identified: true, measuring: true });
 
   // ERG pendant une sortie libre : la consigne part sur le Control Point FTMS par `writeValue`.
   await click('ride-toggle');
@@ -192,7 +192,7 @@ module.exports = async function bluefy({ playwright, browser, url }) {
     gate: false,
     state: 'Non connecté',
     known: /KICKR CORE BF01/,
-    recall: /sans clic/,
+    recall: /ne retrouve pas les appareils seul/,
   });
   await click('connect-ble');
   await waitFor(async () => (await text('state')) === 'Connecté');

@@ -20,13 +20,14 @@ Trois parcours pilotés dans un vrai navigateur (Chromium, via Playwright) contr
 | `group` | Suivre un coureur (iPhone 13 paysage 844 × 390 plein écran), salle simulée : icône sur la ligne d'un coureur proche, panneau du suivi avec l'écart, être suivi et refuser, arrêter, fin du suivi, réglage « me rejoindre ». Captures dans `.e2e/group-*.png` | ~90 s |
 | `online` | Rouler avec d'autres depuis l'accueil (iPhone 13 paysage 844 × 390), salle simulée : pastille « En ligne », panneau (coureurs, recherche sans accents, groupes), blocage sans trainer, rejoindre un coureur en sortie, créer une séance de groupe, salle d'attente, départ commun, séance verrouillée (ni pause ni palier), quitter. Captures dans `.e2e/online-*.png` | ~60 s |
 | `route` | Carrefour en séance de groupe (iPhone 13 paysage) : le groupe est créé « en retard » pour arriver à 300 m du premier carrefour ; en créateur, les touches sont ouvertes, le choix part à la salle et revient ; en suiveur, les touches sont grisées et la route du créateur est retenue. Captures `.e2e/route-*.png` | ~70 s |
+| `devices` | Écran Appareils, « Ton garage » : premier lancement (silhouettes, « Ton garage est vide »), aide (plein écran sur téléphone), trainer simulé branché puis débranché, appareils connus mais éteints, retour à l'accueil ; à chaque étape, affiches dans l'écran, cibles de 44 px, bord à bord sur téléphone, plus de radar ni de fiche du coureur. Captures `.e2e/devices-<profil>-*.png` | ~12 s |
 | `editor` | Écran Séances, sur ordinateur et sur iPhone en paysage (844 × 390, plein écran) : étagère, glisser-déposer, clavier, annuler/rétablir, enregistrement, bibliothèque, saisie exacte | ~60 s |
 
 Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simulateur de l'application, et le serveur de comptes est simulé (visiteur déconnecté).
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online`, `route` et `devices` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
 
 ## Les cinq appareils
 
@@ -57,7 +58,7 @@ npx playwright install webkit       # pour `--browser webkit` et les profils iph
 
 ```
 npm run e2e                          # les trois scénarios
-npm run e2e -- editor                # un seul (boot, app, autostart, account, integrations, gears, recap, gpu, editor, group, online, route)
+npm run e2e -- editor                # un seul (boot, app, autostart, account, integrations, gears, recap, gpu, editor, group, online, route, devices)
 npm run e2e -- integrations --browser webkit   # le moteur de Safari (npx playwright install webkit) ; défaut : chromium
 npm run e2e -- --out .e2e/avant      # choisir le dossier des traces (défaut : .e2e/last)
 npm run e2e -- --url http://localhost:5173/   # contre un serveur déjà lancé

@@ -14,7 +14,7 @@ interface Field {
 }
 
 /**
- * Fiche du coureur (masse, FTP, zones de puissance), ouverte en touchant le médaillon du radar ou le résumé.
+ * Fiche du coureur (masse, FTP, zones de puissance), ouverte depuis la pastille du coureur de l'accueil.
  * Les valeurs se saisissent au clavier sur ordinateur et sur une roulette de chiffres (voir wheel-picker.ts) au tactile.
  * Les champs de la sortie (`#mass`, `#wo-ftp`) restent la source de vérité : la fiche les lit, les met à jour
  * et déclenche leur événement `change`, si bien que l'enregistrement et les rafraîchissements existants s'appliquent.
@@ -24,13 +24,11 @@ export function setupRiderProfile(o: {
   ftpSource: HTMLInputElement;
   readFtp: () => number;
   readMass: () => number;
-  /** Élément qui affiche le résumé « 78 kg · FTP 230 W · 2,95 W/kg ». */
-  summary: HTMLElement;
-  /** Autres endroits qui montrent le coureur en bref (« 230 W · 78 kg », pastille de l'accueil). */
+  /** Les endroits qui montrent le coureur en bref (« 230 W · 78 kg », pastille de l'accueil). */
   briefs?: HTMLElement[];
   dialog: HTMLDialogElement;
   wheel: ReturnType<typeof setupWheel>;
-  /** Ouvreurs : le bouton « Mon coureur » (le médaillon est branché par l'appelant via `open`). */
+  /** Ouvreurs : la pastille du coureur (d'autres peuvent appeler `open`). */
   openers: HTMLElement[];
 }) {
   const d = o.dialog;
@@ -49,7 +47,6 @@ export function setupRiderProfile(o: {
     const mass = o.readMass();
     const ftp = o.readFtp();
     const w = wattsPerKg(ftp, mass);
-    o.summary.textContent = `${mass} kg · FTP ${ftp} W · ${w} W/kg`;
     for (const b of o.briefs ?? []) b.textContent = `${ftp} W · ${mass} kg`;
     wkgOut.textContent = w;
     fields.mass.button.value = String(mass);
