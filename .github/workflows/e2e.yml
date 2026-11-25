@@ -1,4 +1,4 @@
-# Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans Chromium contre le serveur de dev, trainer simulé.
+# Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans Chromium (et WebKit pour les intégrations) contre le serveur de dev, trainer simulé.
 # - À chaque pull request : les scénarios rapides (démarrage de la composition, compte et intégrations, vitesses virtuelles,
 #   démarrage au premier coup de pédale, éditeur de séance).
 # - Sur main, chaque nuit et à la demande : tous, y compris les longs (sortie complète, récapitulatif).
@@ -30,13 +30,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm i --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Scénarios rapides
         if: github.event_name == 'pull_request'
         run: npm run e2e -- boot account integrations gears autostart editor group online route
       - name: Tous les scénarios
         if: github.event_name != 'pull_request'
         run: npm run e2e -- boot account integrations gears autostart editor group online route app recap
+      # Le moteur de Safari (iPad, iPhone) : le menu du compte s'y comportait autrement (le bouton touché ne prend pas le focus).
+      - name: Intégrations dans WebKit
+        run: npm run e2e -- integrations --browser webkit --out .e2e/webkit
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4

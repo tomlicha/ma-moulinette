@@ -51,7 +51,8 @@ module.exports = async function integrations({ browser, url }) {
   // Toucher « à la Safari » (iPad, iPhone, Mac) : un bouton touché ne prend pas le focus, et celui du bouton précédent s'en
   // va sans destinataire (`relatedTarget` nul). Chromium, lui, focalise le bouton cliqué : sans cette émulation, le menu
   // qui se refermait au `focusout` passait inaperçu (sur iPad, « Connecter TrainingPeaks » n'ouvrait rien). Valable pour tout le scénario.
-  await page.addInitScript(() => {
+  // Avec `--browser webkit`, le moteur de Safari a ce comportement de lui-même : pas d'émulation.
+  if (browser.browserType().name() === 'chromium') await page.addInitScript(() => {
     document.addEventListener('mousedown', (e) => {
       if (!(e.target instanceof Element) || !e.target.closest('button')) return;
       e.preventDefault();
@@ -268,7 +269,10 @@ module.exports = async function integrations({ browser, url }) {
   }
 
   // Les refus 401 sont voulus : le navigateur les note en erreur de ressource.
-  const errors = pageErrors.filter((e) => !/Failed to load resource: the server responded with a status of 401/.test(e));
+  // WebKit note en plus ce que le `reload()` du scénario interrompt (import de module, requête en vol) et la clé de viewport
+  // `interactive-widget`, qu'il ignore : du bruit du moteur, pas de l'application.
+  const webkitNoise = browser.browserType().name() === 'webkit' ? /interactive-widget|Importing a module script failed|due to access control checks/ : null;
+  const errors = pageErrors.filter((e) => !/Failed to load resource: the server responded with a status of 401/.test(e) && !webkitNoise?.test(e));
   const failures = [...s.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   return { trace: { errors, steps: s.list, calls: server.calls.map((c) => ({ ...c, body: Object.keys(c.body) })) }, failures };
