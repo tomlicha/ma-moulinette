@@ -2,7 +2,8 @@ import { CSRF_HEADER } from '../../shared/protocol/csrf';
 import type { WorkoutSource } from '../../domain/workout/library';
 import { integrationError } from './integration-error';
 
-export type ActivityProvider = WorkoutSource['provider'];
+/** Les plateformes qui reçoivent une sortie par renvoi de séance. intervals.icu n'en fait pas partie : la sortie y part par le récapitulatif (app/ride-export.ts, `sendEverywhere`). */
+export type ActivityProvider = Exclude<WorkoutSource['provider'], 'intervals'>;
 
 /** Le nom que voit le cycliste. */
 export const PROVIDER_LABEL: Record<ActivityProvider, string> = { trainingpeaks: 'TrainingPeaks', 'final-surge': 'Final Surge' };
