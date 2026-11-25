@@ -150,7 +150,8 @@ module.exports = async function route({ playwright, browser, url }) {
     if (!/Tu choisis pour le groupe/.test(s.hint ?? '')) return `indication = ${s.hint}`;
     if (s.disabled.some(Boolean)) return `touches grisées : ${s.disabled}`;
   });
-  await shot('1-createur');
+  // Pas de capture ici : le groupe avance à l'horloge murale, et une capture sous rendu logiciel dure des secondes (jusqu'à 40 s) ;
+  // le choix serait verrouillé (« Choix verrouillé ») avant le clic. La capture se prend après le choix.
   if (!junction) throw new Error('la salle n’a pas reçu la création du groupe : ' + JSON.stringify(heard.map((m) => m.type + (m.message ? ' ' + m.message : ''))) + ' ' + errors.slice(0, 3).join(' | '));
   const pick = [...Array(junction.count).keys()].find((i) => i !== junction.selected);
   await page.evaluate((i) => document.querySelectorAll('.hud-junction-opt')[i]?.click(), pick);
@@ -162,6 +163,7 @@ module.exports = async function route({ playwright, browser, url }) {
     if (!sent || sent.leg !== junction.legIndex || sent.index !== pick) return `salle = ${JSON.stringify(sent)}, attendu leg ${junction.legIndex} option ${pick}`;
     if (s.selected !== pick) return `route retenue = ${s.selected}, attendu ${pick}`;
   });
+  await shot('1-createur');
   await click('wo-stop');
   await sleep(600);
   await click('ride-toggle');
