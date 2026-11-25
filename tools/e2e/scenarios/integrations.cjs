@@ -217,6 +217,24 @@ module.exports = async function integrations({ browser, url }) {
     await openFromMenu('final-surge');
     await waitFor(async () => (await state()).fs?.open);
     await s.mark('Final Surge, rouverte', { fs: (d) => d?.open === true, fsDialogsInPage: 1 });
+
+    // Connexion Final Surge : refusée (le formulaire reste), puis acceptée (bilan, séance rangée, menu à jour).
+    await page.locator('dialog[open] input[name="email"]').fill('athlete@example.com');
+    await page.locator('dialog[open] input[name="password"]').fill('mauvais');
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /incorrect/.test((await state()).fs?.status ?? ''));
+    await s.mark('Final Surge, mot de passe refusé', { fs: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /incorrect/.test(d.status) });
+    await page.locator('dialog[open] input[name="password"]').fill(PASSWORD);
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /créée/.test((await state()).fs?.status ?? ''));
+    await s.mark('Final Surge, connecté et importé', {
+      fs: (d) => d?.credentialsHidden === true && d.connectedHidden === false && /1 créée\(s\)/.test(d.status) && d.password === '',
+      menuFs: 'Final Surge connecté',
+      menuTp: 'Connecter TrainingPeaks',
+    });
+    await page.locator('dialog[open] [data-act="disconnect"]').click();
+    await waitFor(async () => (await state()).fs?.credentialsHidden === false);
+    await s.mark('Final Surge, déconnecté', { fs: (d) => d?.credentialsHidden === false && /déconnecté/.test(d.status), menuFs: 'Connecter Final Surge' });
     await closeDialog();
 
     // Rechargement avec TrainingPeaks connecté : le menu le dit, la séance est déjà là, et rien n'est resynchronisé en double.
