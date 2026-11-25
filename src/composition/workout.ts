@@ -9,6 +9,8 @@ import { WorkoutLibrary } from '../domain/workout/library';
 import { WorkoutSession } from '../app/workout-session';
 import { formatDuration } from '../ui/shared/duration';
 import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
+import { GarminSender } from '../app/garmin-send';
+import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { nextIntervalGate } from '../domain/workout/gate';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { Wiring } from './wiring';
@@ -189,6 +191,7 @@ export function composeWorkout(w: Wiring): void {
     library,
     blocks: blockLibrary,
     readFtp: w.readFtp,
+    garmin: new GarminSender({ port: { status: garminStatus, send: sendToGarmin }, ftp: w.readFtp, log: w.log }),
     log: w.log,
     onLibraryChange: refreshWorkoutChoices,
     currentChoice: () => homeWorkouts.choice,

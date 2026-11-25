@@ -81,12 +81,12 @@
 
 /* Logo officiel Final Surge fourni par l'utilisateur (SVG). */
 .account-menu .account-menu-final-surge { display: flex; align-items: center; gap: 10px; }
-.account-menu .account-menu-final-surge.is-connected, .account-menu .account-menu-trainingpeaks.is-connected { color: #176b3a; }
+.account-menu .account-menu-final-surge.is-connected, .account-menu .account-menu-trainingpeaks.is-connected, .account-menu .account-menu-garmin.is-connected { color: #176b3a; }
 .fs-brand-mark, .fs-button-logo, .fs-logo { display: block; flex: 0 0 auto; width: auto; height: auto; object-fit: contain; background: transparent; }
 .fs-brand-mark { width: 76px; max-height: 24px; }
 
 /* Menu du compte : une ligne par service, logo à la hauteur du texte, libellés alignés, jamais sur deux lignes. */
-.account-menu .account-menu-final-surge, .account-menu .account-menu-trainingpeaks, .account-menu .account-menu-strava { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.account-menu .account-menu-final-surge, .account-menu .account-menu-trainingpeaks, .account-menu .account-menu-strava, .account-menu .account-menu-garmin { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .account-menu .account-menu-strava { color: #176b3a; }
 .account-menu .menu-chevron { flex: none; width: 12px; height: 12px; margin-left: auto; color: var(--muted); }
 /* Fenêtre Strava : logo officiel à côté du titre, comme celle de Final Surge. */
@@ -110,3 +110,10 @@
 .account-menu .tp-logo { height: 1.5em; }
 .tp-dialog-logo { width: 132px; height: 35px; }
 .tp-button-mark { width: 88px; height: 24px; }
+
+/* Garmin Connect : la pastille officielle de l'application (public/garmin/, fournie par Garmin), jamais déformée ni recolorée. Le nom s'écrit « Garmin Connect™ » en entier. */
+.garmin-tile { display: block; flex: none; width: 48px; height: 48px; border-radius: 11px; object-fit: contain; }
+.account-menu .garmin-mark { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 5px; }
+.garmin-button-tile { width: 24px; height: 24px; border-radius: 6px; }
+.garmin-card .garmin-permission { color: #8a3b00; }
+.account-menu [hidden] { display: none !important; }

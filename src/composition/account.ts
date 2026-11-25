@@ -155,6 +155,18 @@ export function composeAccount(w: Wiring): void {
       w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
     });
   });
+  // Fenêtre Garmin Connect : même chargement à la demande que les deux précédentes.
+  let garminDialog: Promise<void> | undefined;
+  window.addEventListener('mm:garmin-open', () => {
+    if (garminDialog) return;
+    garminDialog = import('../ui/account/garmin-dialog').then(({ setupGarminDialog }) => {
+      setupGarminDialog({ log: w.log });
+      window.dispatchEvent(new Event('mm:garmin-open'));
+    }).catch((error) => {
+      garminDialog = undefined;
+      w.log(`Garmin : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
   // Le dialogue TrainingPeaks n'est chargé qu'à la première ouverture depuis le menu : il ne pèse pas sur le lancement
   // (budget : tools/ci/bundle-budget.mjs). Une fois monté, il écoute lui-même l'événement ; on le lui rejoue une fois.
   let trainingPeaksDialog: Promise<void> | undefined;

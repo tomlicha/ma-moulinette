@@ -177,4 +177,20 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'layers',
     target: { view: 'appareils', label: 'Ouvrir mon garage' },
   },
+  {
+    id: '2026-11-25-vers-garmin-export-sortie',
+    kind: 'new',
+    title: 'Ta sortie prête pour Garmin Connect',
+    text: 'À la fin de ta sortie, « Garmin » télécharge ton fichier FIT et ouvre la page d’import de Garmin Connect : il ne te reste qu’à le déposer.',
+    icon: 'sync',
+    target: { view: 'sortie', label: 'Voir la sortie' },
+  },
+  {
+    id: '2026-11-25-vers-garmin-seances',
+    kind: 'new',
+    title: 'Tes séances partent sur ta montre Garmin',
+    text: 'Connecte Garmin Connect depuis le menu du compte : « Envoyer à Garmin », dans l’éditeur, place ta séance dans ton calendrier, et elle arrive sur ta montre ou ton compteur.',
+    icon: 'sync',
+    target: { view: 'seances', label: 'Ouvrir l’éditeur' },
+  },
 ];

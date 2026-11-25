@@ -17,6 +17,7 @@ import { timeInZones, type ZoneTimes } from '../../domain/workout/zones';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import './seances.css';
 import { BlockInspector } from './block-inspector';
+import type { GarminSender } from '../../app/garmin-send';
 import { BlockMover } from './block-mover';
 import { BlockShelf } from './block-shelf';
 import { CadenceDialog } from './cadence-dialog';
@@ -26,6 +27,7 @@ import { PhoneBlockControls } from './phone-controls';
 import { ProfileChart } from './profile-chart';
 import { WorkoutSummary } from './workout-summary';
 import { download, el, fmtLong, isElsewhere, isTyping, slug } from './dom';
+import { setupGarminSend } from './garmin-send-dialog';
 
 
 type Draft = EditorDraft;
@@ -35,6 +37,8 @@ export interface EditorOptions {
   /** « Mes blocs » : blocs mis de côté par l'utilisateur, proposés dans l'étagère. */
   blocks: BlockLibrary;
   readFtp: () => number;
+  /** Envoi d'une séance au calendrier Garmin Connect (app/garmin-send.ts). */
+  garmin: GarminSender;
   log: (msg: string) => void;
   /** La bibliothèque a changé : la liste des séances de l'écran de sortie doit être reconstruite. */
   onLibraryChange: () => void;
@@ -196,7 +200,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     renderZones(zones);
     const errors = validateBlocks(session.draft.blocks);
     $('ed-errors').replaceChildren(...errors.map((e) => el('li', { textContent: e })));
-    for (const id of ['ed-save', 'ed-export']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
+    for (const id of ['ed-save', 'ed-export', 'ed-garmin']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
     renderRide(errors);
     renderOverlay();
   }
@@ -374,6 +378,9 @@ export function setupWorkoutEditor(o: EditorOptions) {
     setPanel();
     if (session.draft) download(`${slug(session.draft.name)}.zwo`, toZwo(session.draft.name, session.draft.description, session.draft.blocks));
   });
+  // Comme « Enregistrer » et « Exporter » : le menu « ⋯ » se referme sur le geste, la fenêtre d'envoi prend la place.
+  $('ed-garmin').addEventListener('click', () => setPanel());
+  setupGarminSend({ sender: o.garmin, workout: () => (session.draft ? workout() : undefined), button: $('ed-garmin') });
   addEventListener('beforeunload', (e) => {
     if (isDirty()) e.preventDefault();
   });

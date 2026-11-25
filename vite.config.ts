@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => ({
       '/api/auth': 'http://localhost:8787',
       '/api/strava': 'http://localhost:8787',
       '/api/integrations': 'http://localhost:8787',
+      '/api/garmin': 'http://localhost:8787',
       '/api/sync': 'http://localhost:8787',
       '/api/world': { target: 'ws://localhost:8787', ws: true },
     },

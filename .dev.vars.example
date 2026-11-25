@@ -10,3 +10,8 @@ PUBLIC_ORIGIN=http://localhost:5173
 # TrainingPeaks en local. Générer : node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"
 # FINAL_SURGE_ENCRYPTION_KEY=
 # TRAINING_PEAKS_ENCRYPTION_KEY=
+# Garmin Connect (Training API) : clé et secret de l'application (portail développeur Garmin) et clé de chiffrement des jetons (32 caractères
+# au moins). Adresse de retour à déclarer chez Garmin : <origine publique>/api/garmin/callback (docs/integrations/garmin.md).
+# GARMIN_CLIENT_ID=
+# GARMIN_CLIENT_SECRET=
+# GARMIN_ENCRYPTION_KEY=
