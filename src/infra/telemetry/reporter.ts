@@ -43,6 +43,7 @@ export function createReporter(buffer: LogBuffer, opts: ReporterOptions): Report
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending = false; // une erreur n'est pas encore partie
   let inFlight = false;
+  const triggered = new Set<string>(); // formes d'erreurs ayant déjà déclenché un envoi
 
   async function send(reason: string): Promise<boolean> {
     if (inFlight || sentCount >= maxReports) return false;
@@ -76,6 +77,11 @@ export function createReporter(buffer: LogBuffer, opts: ReporterOptions): Report
   return {
     notify(entry) {
       if (entry.level !== 'error') return;
+      // Une erreur qui se répète (« essai 3 échoué », « essai 4 échoué »…) ne déclenche qu'un seul envoi : les suivantes
+      // partent avec le prochain rapport, sans en provoquer un par essai.
+      const shape = entry.msg.replace(/\d+/g, '#');
+      if (triggered.has(shape)) return;
+      triggered.add(shape);
       pending = true;
       if (timer) return;
       const wait = Math.max(delayMs, lastSentAt + minIntervalMs - now());

@@ -43,8 +43,8 @@ describe('contrat du client TrainingPeaks avec le Worker', () => {
 
   it('refuse sans compte Ma Moulinette', async () => {
     plug({ signedIn: false });
-    await expect(trainingPeaksStatus()).rejects.toThrow('not_signed_in');
-    await expect(connectTrainingPeaks('athlete42', 'x')).rejects.toThrow('not_signed_in');
+    await expect(trainingPeaksStatus()).rejects.toThrow('compte Ma Moulinette');
+    await expect(connectTrainingPeaks('athlete42', 'x')).rejects.toThrow('compte Ma Moulinette');
   });
 
   it('lit les séances sous la forme que l’import attend', async () => {
@@ -61,7 +61,7 @@ describe('contrat du client TrainingPeaks avec le Worker', () => {
 
   it('refuse de lire les séances tant que le compte n’est pas connecté', async () => {
     plug();
-    await expect(importTrainingPeaksWorkouts(...WINDOW)).rejects.toThrow('not_connected');
+    await expect(importTrainingPeaksWorkouts(...WINDOW)).rejects.toThrow('TrainingPeaks n’est pas connecté');
   });
 
   it('chaîne complète : la synchronisation crée la séance, puis ne change plus rien', async () => {

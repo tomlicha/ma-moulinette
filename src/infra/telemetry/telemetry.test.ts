@@ -96,6 +96,16 @@ describe('Reporter', () => {
     expect(bodyOf(f, 1).entries.map((e: { msg: string }) => e.msg)).toEqual(['échec B']);
   });
 
+  it("une erreur qui se répète (essai 1, 2, 3…) ne provoque qu'un seul envoi", async () => {
+    const f = ok();
+    const { add } = setup(f as unknown as typeof fetch);
+    for (let i = 1; i <= 5; i++) {
+      add(`KICKR : essai ${i} échoué (pas de réponse en 20 s)`);
+      await vi.advanceTimersByTimeAsync(40_000);
+    }
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it('garde ce qui n’est pas parti (hors ligne) et le renvoie avec retry', async () => {
     const f = vi
       .fn<typeof fetch>()

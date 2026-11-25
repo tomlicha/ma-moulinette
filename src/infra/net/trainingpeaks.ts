@@ -1,4 +1,5 @@
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
+import { integrationError } from './integration-error';
 import type { MappedTrainingPeaksWorkout } from '../integrations/trainingpeaks/types';
 
 const ROOT = '/api/integrations/trainingpeaks/';
@@ -9,7 +10,7 @@ async function request<T>(route: string, method: 'GET' | 'POST', body?: unknown)
     ...(method === 'POST' ? { headers, body: JSON.stringify(body ?? {}) } : {}),
   });
   const payload = await response.json().catch(() => ({})) as T & { error?: string };
-  if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
+  if (!response.ok) throw integrationError(payload.error, response.status, 'TrainingPeaks');
   return payload;
 }
 export const trainingPeaksStatus = () => request<{ connected: boolean }>('status', 'GET');
