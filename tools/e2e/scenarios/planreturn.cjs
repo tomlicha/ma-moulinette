@@ -30,7 +30,8 @@ module.exports = async function planreturn({ browser, url }) {
   await page.route('**/api/integrations/**', (route) => {
     const req = route.request();
     const [, , , provider, name] = new URL(req.url()).pathname.split('/');
-    if (name === 'status') return json(route, 200, { connected: true });
+    // intervals.icu n'est pas relié ici : ce scénario ne parle que des plateformes dont une séance est renvoyée une fois roulée.
+    if (name === 'status') return json(route, 200, { configured: true, connected: provider !== 'intervals' });
     if (name === 'workouts') {
       const tp = provider === 'trainingpeaks';
       return json(route, 200, {
