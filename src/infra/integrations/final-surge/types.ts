@@ -17,6 +17,8 @@ export interface FinalSurgeClientOptions {
   userKey: string;
   /** Defaults to the beta web-app API. This is not a public/stable API. */
   baseUrl?: string;
+  /** Adresse des envois de fichiers ; par défaut `baseUrl` où `/api` devient `/api-v2`. */
+  uploadBaseUrl?: string;
   /** Injectable for tests and Cloudflare Worker compatibility. */
   fetch?: typeof fetch;
 }

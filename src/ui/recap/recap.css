@@ -87,6 +87,19 @@
 .rc-meta { display: none; }
 .rc-chip { flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--rc-ok-bg); color: var(--rc-ok); font-size: 15px; font-weight: 700; white-space: nowrap; }
 .rc-chip[data-all='false'] { background: var(--rc-tile); color: var(--rc-fg); }
+/* Renvoi à la plateforme de la séance (TrainingPeaks, Final Surge) : à droite du titre, avant les blocs tenus. */
+.rc-plan {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 36px; margin-left: auto; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--rc-ghost-line); background: var(--rc-ghost-bg); color: var(--rc-fg); font: 700 15px Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.rc-plan[hidden] { display: none; }
+.rc-plan-icon { display: flex; }
+.rc-plan svg { width: 17px; height: 17px; }
+/* « Réalisée » ou « Envoyée » est une information, pas un bouton éteint : pas l'opacité des boutons désactivés (style.css). */
+.rc-plan:disabled { opacity: 1; cursor: default; }
+.rc-plan[data-kind='sending'] { opacity: .75; cursor: progress; }
+.rc-plan[data-kind='sent'] { border-color: transparent; background: var(--rc-ok-bg); color: var(--rc-ok); }
+.rc-plan[data-kind='error'] { border-color: transparent; background: var(--rc-err-bg); color: var(--rc-err); }
 
 .rc-big { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .rc-stat, .rc-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -202,6 +215,8 @@
   .recap h2 { font-size: 28px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rc-kicker { display: inline; margin-right: 10px; font: 700 12px Barlow, system-ui, sans-serif; color: var(--rc-ok); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
   .rc-meta { display: block; flex: none; margin: 0; font-size: 13px; color: var(--rc-muted); }
+  .rc-plan { align-self: center; height: 36px; padding: 0 12px; gap: 6px; font-size: 13px; }
+  .rc-plan svg { width: 15px; height: 15px; }
 
   .rc-chart { grid-area: chart; min-height: 0; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--rc-panel); border: 1px solid var(--rc-panel-edge); }
   .rc-chart svg { flex: 1 1 0; min-height: 0; height: auto; }

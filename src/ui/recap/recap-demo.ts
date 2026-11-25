@@ -32,6 +32,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     downloadFit: () => {},
     onContinue: () => {},
     onFinish: () => {},
+    sendToPlan: () => {},
   });
   recap.show({
     summary: summarize(rec, { ftpW, ...(free ? {} : { workout }) }),

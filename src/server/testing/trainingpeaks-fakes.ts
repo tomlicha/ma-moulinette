@@ -18,8 +18,14 @@ export const PLANNED_WORKOUTS = [
   { title: 'Sans identifiant', workoutTypeValueId: 2 },
 ];
 
-/** Le site de TrainingPeaks : n'ouvre une session que pour `loginOk`, sinon renvoie la page de connexion avec son message d'erreur. */
-export function fakeTrainingPeaksSite(options: { loginOk?: boolean } = {}): typeof fetch {
+/** Un dépôt de fichier reçu par le faux TrainingPeaks. */
+export interface FakeUpload { path: string; authorization: string | null; body: Record<string, unknown> }
+
+/**
+ * Le site de TrainingPeaks : n'ouvre une session que pour `loginOk`, sinon renvoie la page de connexion avec son message d'erreur.
+ * Les dépôts de fichiers sont rangés dans `uploads` ; `uploadRefusal` fait refuser le dépôt avec ce texte (HTTP 400).
+ */
+export function fakeTrainingPeaksSite(options: { loginOk?: boolean; uploads?: FakeUpload[]; uploadRefusal?: string } = {}): typeof fetch {
   const loginOk = options.loginOk ?? true;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -33,14 +39,22 @@ export function fakeTrainingPeaksSite(options: { loginOk?: boolean } = {}): type
     }
     if (url.pathname === '/users/v3/token') return json({ token: { access_token: 'bearer' } });
     if (url.pathname === '/users/v3/user') return json({ user: { personId: 7, athletes: [{ athleteId: 7 }] } });
+    if (url.pathname.endsWith('/filedata') && init?.method === 'POST') {
+      if (options.uploadRefusal) return new Response(options.uploadRefusal, { status: 400 });
+      const authorization = new Headers(init.headers).get('authorization');
+      options.uploads?.push({ path: url.pathname, authorization, body: JSON.parse(String(init.body)) as Record<string, unknown> });
+      // Réponses vues dans leur application : une séance complétée (v6, sur une séance), des identifiants (v7, au jour).
+      return url.pathname.startsWith('/fitness/v7/') ? json({ workoutIds: [99], activityWorkoutIds: [] }) : json([{ workoutId: 11 }]);
+    }
     if (url.pathname.startsWith('/fitness/v6/athletes/7/workouts/')) return json(PLANNED_WORKOUTS);
     throw new Error(`requête inattendue ${url}`);
   }) as typeof fetch;
 }
 
 /** Le gestionnaire du Worker, avec un coffre en mémoire ; `signedIn: false` donne un visiteur sans compte. */
-export function trainingPeaksHandler(options: { loginOk?: boolean; signedIn?: boolean } = {}) {
+export function trainingPeaksHandler(options: { loginOk?: boolean; signedIn?: boolean; uploadRefusal?: string } = {}) {
   let stored: string | undefined;
+  const uploads: FakeUpload[] = [];
   const store = {
     async load() { return stored; },
     async save(_userId: string, value: string) { stored = value; },
@@ -50,5 +64,5 @@ export function trainingPeaksHandler(options: { loginOk?: boolean; signedIn?: bo
     async userOf() { return options.signedIn === false ? undefined : { id: 'user-1', displayName: 'Rider', nameConfirmed: true }; },
     mutating(req: Request) { return req.method === 'POST' && req.headers.has(CSRF_HEADER); },
   };
-  return { handler: createTrainingPeaks(accounts, store, TEST_SECRET, fakeTrainingPeaksSite(options)), get stored() { return stored; } };
+  return { handler: createTrainingPeaks(accounts, store, TEST_SECRET, fakeTrainingPeaksSite({ ...options, uploads })), uploads, get stored() { return stored; } };
 }

@@ -25,6 +25,17 @@ export interface TrainingPeaksClientOptions {
   baseUrl?: string;
 }
 
+/** Une sortie terminée à déposer chez TrainingPeaks. */
+export interface TrainingPeaksActivityUpload {
+  /** Fichier FIT, en base64 (c'est ainsi que leur application web l'envoie). */
+  data: string;
+  fileName: string;
+  /** Jour de la séance, AAAA-MM-JJ. */
+  workoutDay: string;
+  /** Séance planifiée sur laquelle poser le fichier ; sans elle, TrainingPeaks crée une séance ce jour-là. */
+  workoutId?: string;
+}
+
 export interface TrainingPeaksSourceMetadata {
   provider: 'trainingpeaks';
   workoutKey?: string;

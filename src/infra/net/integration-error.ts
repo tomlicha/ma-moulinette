@@ -4,6 +4,8 @@ const MESSAGES: Record<string, (service: string) => string> = {
   not_signed_in: () => 'Connecte-toi d’abord à ton compte Ma Moulinette.',
   not_connected: (service) => `${service} n’est pas connecté.`,
   invalid_credentials: () => 'Renseigne ton identifiant et ton mot de passe.',
+  invalid_activity: (service) => `${service} : la sortie à envoyer est illisible.`,
+  activity_too_large: (service) => `${service} : la sortie est trop lourde pour être envoyée.`,
 };
 
 export function integrationError(code: string | undefined, status: number, service: string): Error {
