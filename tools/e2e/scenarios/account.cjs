@@ -227,9 +227,9 @@ module.exports = async function account({ playwright, browser, url }) {
       if (s.failures.length) return; // pastille introuvable : inutile d'essayer de la toucher
       await page.locator(`${root} .account-chip`).tap();
       await sleep(300);
-      await seen(`${view}, menu du compte ouvert`, [`${root} .account-menu`, `${root} .account-menu [data-act="final-surge"]`, `${root} .account-menu [data-act="strava"]`, `${root} .account-menu .account-menu-strava .strava-mark`]);
+      await seen(`${view}, menu du compte ouvert`, [`${root} .account-menu`, `${root} .account-menu [data-act="final-surge"]`, `${root} .account-menu [data-act="trainingpeaks"]`, `${root} .account-menu [data-act="strava"]`, `${root} .account-menu .account-menu-strava .strava-mark`]);
       if (await page.evaluate((r) => !!document.querySelector(`${r} .account-menu [data-act="logout"]`), root)) s.fail(`« ${view}, menu du compte ouvert » : un bouton « Se déconnecter » est resté dans le menu`);
-      for (const row of ['.account-menu-strava', '.account-menu-final-surge']) {
+      for (const row of ['.account-menu-strava', '.account-menu-final-surge', '.account-menu-trainingpeaks']) {
         const problem = await page.evaluate(ONE_LINE, `${root} ${row}`);
         if (problem) s.fail(`« ${view}, menu du compte ouvert » : ${problem}`);
       }

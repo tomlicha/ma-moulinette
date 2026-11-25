@@ -3,6 +3,7 @@ import type { AccountSession } from '../../app/account-session';
 import { loginUrl, type AccountState, type User } from '../../infra/net/account';
 import type { WorldStatus } from '../../infra/net/world-client';
 import { finalSurgeStatus } from '../../infra/net/final-surge';
+import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
 
 /**
  * Compte du joueur, en haut à droite des écrans plein écran (Accueil, Appareils, Séances), en face de la marque.
@@ -149,6 +150,7 @@ export function setupAccount(o: {
         <button type="button" role="menuitem" data-act="name">Changer de nom</button>
         <button type="button" role="menuitem" class="account-menu-strava" data-act="strava" aria-label="Strava connecté : infos et déconnexion"><img class="menu-logo strava-mark" src="/strava/strava-logo-orange.svg" alt="" aria-hidden="true" width="88" height="17"><span>Strava connecté</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-final-surge" data-act="final-surge"><img class="menu-logo fs-brand-mark" src="https://finalsurgelivestore.blob.core.windows.net/branding/fs.large.svg" alt="" aria-hidden="true"><span data-final-surge-label>Connecter Final Surge</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-trainingpeaks" data-act="trainingpeaks"><span data-trainingpeaks-label>Connecter TrainingPeaks</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <p class="account-note">Compatible with Strava</p>
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
@@ -178,11 +180,21 @@ export function setupAccount(o: {
       finalSurgeAction.setAttribute('aria-label', connected ? 'Gérer Final Surge, compte connecté' : 'Connecter Final Surge');
     }).catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
 
+    const trainingPeaksAction = menu.querySelector<HTMLButtonElement>('[data-act="trainingpeaks"]')!;
+    void trainingPeaksStatus().then(({ connected }) => {
+      const label = trainingPeaksAction.querySelector<HTMLElement>('[data-trainingpeaks-label]');
+      if (!label || !trainingPeaksAction.isConnected) return;
+      label.textContent = connected ? 'TrainingPeaks connecté' : 'Connecter TrainingPeaks';
+      trainingPeaksAction.classList.toggle('is-connected', connected);
+      trainingPeaksAction.setAttribute('aria-label', connected ? 'Gérer TrainingPeaks, compte connecté' : 'Connecter TrainingPeaks');
+    }).catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
+
     menu.addEventListener('click', async (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;
       toggle(false);
       if (act === 'name') openNameDialog(user);
       if (act === 'final-surge') window.dispatchEvent(new Event('mm:final-surge-open'));
+      if (act === 'trainingpeaks') window.dispatchEvent(new Event('mm:trainingpeaks-open'));
       if (act === 'strava') window.dispatchEvent(new Event('mm:strava-open'));
     });
   }

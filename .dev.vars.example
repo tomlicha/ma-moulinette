@@ -6,3 +6,7 @@ PUBLIC_ORIGIN=http://localhost:5173
 # Pour essayer la vraie connexion Strava en local (« Authorization Callback Domain » = localhost) :
 # STRAVA_CLIENT_ID=
 # STRAVA_CLIENT_SECRET=
+# Clés de chiffrement des identifiants d'intégrations (32 caractères au moins chacune), pour essayer Final Surge et
+# TrainingPeaks en local. Générer : node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"
+# FINAL_SURGE_ENCRYPTION_KEY=
+# TRAINING_PEAKS_ENCRYPTION_KEY=

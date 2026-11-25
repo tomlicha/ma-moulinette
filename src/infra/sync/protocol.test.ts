@@ -33,6 +33,10 @@ describe('provenance des séances Final Surge', () => {
   it('accepte et conserve la provenance Final Surge dans une séance synchronisée', () => {
     expect(checkItem({ kind: 'workout', id: 'workout_1', body: workout, updatedAt: 1000 })?.body).toMatchObject({ source });
   });
+  it('accepte la provenance TrainingPeaks', () => {
+    const tp = { provider: 'trainingpeaks', externalId: '987654321', scheduledAt: '2026-11-20' };
+    expect(checkItem({ kind: 'workout', id: 'workout_1', body: { ...workout, source: tp }, updatedAt: 1000 })?.body).toMatchObject({ source: tp });
+  });
   it('refuse une provenance externe invalide', () => {
     expect(checkItem({ kind: 'workout', id: 'workout_1', body: { ...workout, source: { provider: 'other', externalId: 'x' } }, updatedAt: 1000 })).toBeUndefined();
     expect(checkItem({ kind: 'workout', id: 'workout_1', body: { ...workout, source: { provider: 'final-surge', externalId: '' } }, updatedAt: 1000 })).toBeUndefined();

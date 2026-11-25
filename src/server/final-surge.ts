@@ -1,5 +1,6 @@
 import { FinalSurgeAuthenticationError, FinalSurgeClient, diagnoseFinalSurgeWorkout, mapFinalSurgeWorkout, type FinalSurgeRecord } from '../infra/integrations/final-surge/index.ts';
 import type { User } from './accounts.ts';
+import { seal as sealCredentials, unseal as unsealCredentials } from './credential-vault.ts';
 
 export interface FinalSurgeCredentials { email: string; password: string }
 export interface FinalSurgeStore {
@@ -11,25 +12,9 @@ interface Accounts { userOf(req: Request): Promise<User | undefined>; mutating(r
 interface LoginData { token: string; userKey: string }
 const BASE = 'https://beta.finalsurge.com/api';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const enc = new TextEncoder();
-const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const unb64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
-
-async function encryptionKey(secret: string): Promise<CryptoKey> {
-  if (!secret || secret.length < 32) throw new Error('FINAL_SURGE_ENCRYPTION_KEY doit contenir au moins 32 caractères.');
-  const digest = await crypto.subtle.digest('SHA-256', enc.encode(secret));
-  return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
-}
-async function seal(value: string, secret: string): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await encryptionKey(secret), enc.encode(value));
-  return JSON.stringify({ iv: b64(iv), data: b64(new Uint8Array(encrypted)) });
-}
-async function unseal(value: string, secret: string): Promise<string> {
-  const stored = JSON.parse(value) as { iv: string; data: string };
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(stored.iv) }, await encryptionKey(secret), unb64(stored.data));
-  return new TextDecoder().decode(plain);
-}
+const SECRET_NAME = 'FINAL_SURGE_ENCRYPTION_KEY';
+const seal = (value: string, secret: string) => sealCredentials(value, secret, SECRET_NAME);
+const unseal = (value: string, secret: string) => unsealCredentials(value, secret, SECRET_NAME);
 async function login(credentials: FinalSurgeCredentials, f: typeof fetch): Promise<LoginData> {
   const response = await f(`${BASE}/login`, {
     method: 'POST', headers: { 'content-type': 'application/json', Authorization: '' },

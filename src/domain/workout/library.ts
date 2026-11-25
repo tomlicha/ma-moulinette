@@ -3,8 +3,11 @@ import type { ChangeJournal } from './change-journal';
 import type { EditorBlock } from './blocks';
 import { newId as randomId } from '../../shared/util/uuid';
 
+/** Fournisseurs dont on importe les séances planifiées. */
+export const WORKOUT_PROVIDERS = ['final-surge', 'trainingpeaks'] as const;
+
 export interface WorkoutSource {
-  provider: 'final-surge';
+  provider: (typeof WORKOUT_PROVIDERS)[number];
   externalId: string;
   scheduledAt?: string;
 }

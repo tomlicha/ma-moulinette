@@ -161,4 +161,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'En fin de séance, l’envoi automatique à Strava attend 30 secondes au lieu de 8 : le temps de renommer ton activité ou de renoncer.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-24-trainingpeaks-import',
+    kind: 'new',
+    title: 'Tes séances TrainingPeaks arrivent toutes seules',
+    text: 'Connecte ton compte TrainingPeaks depuis le menu du compte : tes séances vélo des 14 prochains jours apparaissent dans tes séances, prêtes à rouler, et se mettent à jour à chaque ouverture.',
+    icon: 'sync',
+    target: { view: 'accueil', label: 'Ouvrir l’accueil' },
+  },
 ];
