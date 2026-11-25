@@ -1,4 +1,5 @@
 import { connectTrainingPeaks, disconnectTrainingPeaks, trainingPeaksStatus } from '../../infra/net/trainingpeaks';
+import { announceConnection } from './integration-events';
 import type { ProviderSyncResult } from '../../app/provider-sync';
 
 function summary(result: ProviderSyncResult): string {
@@ -52,7 +53,7 @@ export function setupTrainingPeaksDialog(options: {
   const showStatus = (message: string) => { status.textContent = message; };
   const setConnected = (value: boolean) => { credentials.hidden = value; connected.hidden = !value; };
   async function refresh() {
-    try { const state = await trainingPeaksStatus(); setConnected(state.connected); }
+    try { const state = await trainingPeaksStatus(); setConnected(state.connected); announceConnection('trainingpeaks', state.connected); }
     catch { setConnected(false); showStatus('Service TrainingPeaks indisponible.'); }
   }
   async function synchronize() {
@@ -82,9 +83,11 @@ export function setupTrainingPeaksDialog(options: {
         await connectTrainingPeaks(username.value, password.value);
         password.value = '';
         setConnected(true);
+        announceConnection('trainingpeaks', true);
         await synchronize();
       } else if (action === 'disconnect') {
         await disconnectTrainingPeaks();
+        announceConnection('trainingpeaks', false);
         showStatus('Compte TrainingPeaks déconnecté.');
         await refresh();
       } else if (action === 'sync') {

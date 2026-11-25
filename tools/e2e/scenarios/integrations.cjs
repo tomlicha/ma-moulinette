@@ -82,6 +82,9 @@ module.exports = async function integrations({ browser, url }) {
         tpDialogsInPage: document.querySelectorAll('dialog[aria-labelledby="trainingpeaks-title"]').length,
         fsDialogsInPage: document.querySelectorAll('dialog[aria-labelledby="final-surge-title"]').length,
         loadedChunks: loaded,
+        // Les trois exemplaires du menu (un par écran) doivent dire la même chose.
+        menuTp: [...new Set([...document.querySelectorAll('.account-menu [data-act="trainingpeaks"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()))].join(' | '),
+        menuFs: [...new Set([...document.querySelectorAll('.account-menu [data-act="final-surge"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()))].join(' | '),
         tpWorkouts: library.filter((w) => w.source?.provider === 'trainingpeaks').length,
         storageHoldsPassword: dump.includes('mot-de-passe-secret-e2e'),
       };
@@ -114,7 +117,7 @@ module.exports = async function integrations({ browser, url }) {
 
   try {
     // Avant tout clic, aucune fenêtre n'existe et leur code n'est pas chargé : elles ne pèsent pas sur le lancement.
-    await s.mark('avant le premier clic', { tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('avant le premier clic', { menuTp: 'Connecter TrainingPeaks', menuFs: 'Connecter Final Surge', tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
 
     // TrainingPeaks : première ouverture.
     await openFromMenu('trainingpeaks');
@@ -142,6 +145,9 @@ module.exports = async function integrations({ browser, url }) {
     await s.mark('TrainingPeaks, connecté et importé', {
       tp: (d) => d?.credentialsHidden === true && d.connectedHidden === false && /1 créée\(s\)/.test(d.status) && d.password === '',
       tpWorkouts: 1,
+      // Le menu suit tout de suite, sans rechargement ; Final Surge, lui, reste à connecter.
+      menuTp: 'TrainingPeaks connecté',
+      menuFs: 'Connecter Final Surge',
     });
 
     // Resynchroniser : rien ne change, aucun doublon.
@@ -158,7 +164,10 @@ module.exports = async function integrations({ browser, url }) {
     // Déconnecter : le formulaire revient.
     await page.locator('dialog[open] [data-act="disconnect"]').click();
     await waitFor(async () => (await state()).tp?.credentialsHidden === false);
-    await s.mark('TrainingPeaks, déconnecté', { tp: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /déconnecté/.test(d.status) });
+    await s.mark('TrainingPeaks, déconnecté', {
+      tp: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /déconnecté/.test(d.status),
+      menuTp: 'Connecter TrainingPeaks',
+    });
     await closeDialog();
 
     // Final Surge : même chargement à la première ouverture, même réouverture sans doublon.
@@ -182,7 +191,7 @@ module.exports = async function integrations({ browser, url }) {
     await waitFor(async () => server.calls.some((c) => c.provider === 'trainingpeaks' && c.name === 'workouts' && c.method === 'POST') && (await state()).tpWorkouts === 1);
     const label = await menuLabel('trainingpeaks');
     if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);
-    await s.mark('après rechargement', { tpWorkouts: 1 });
+    await s.mark('après rechargement', { tpWorkouts: 1, menuTp: 'TrainingPeaks connecté' });
 
     // Le serveur : le mot de passe n'est parti que dans « connect », avec l'en-tête anti-CSRF, sous le nom `username`.
     const connects = server.calls.filter((c) => c.provider === 'trainingpeaks' && c.name === 'connect');

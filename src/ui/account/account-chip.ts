@@ -4,6 +4,7 @@ import { loginUrl, type AccountState, type User } from '../../infra/net/account'
 import type { WorldStatus } from '../../infra/net/world-client';
 import { finalSurgeStatus } from '../../infra/net/final-surge';
 import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
+import { onConnectionChange, type IntegrationId } from './integration-events';
 
 /**
  * Compte du joueur, en haut à droite des écrans plein écran (Accueil, Appareils, Séances), en face de la marque.
@@ -46,6 +47,22 @@ export function worldLine(status: WorldStatus, population: number): { text: stri
     default:
       return { text: 'Hors ligne', tone: 'off' };
   }
+}
+
+interface Integration { id: IntegrationId; name: string; status: () => Promise<{ connected: boolean }> }
+const INTEGRATIONS: Integration[] = [
+  { id: 'final-surge', name: 'Final Surge', status: finalSurgeStatus },
+  { id: 'trainingpeaks', name: 'TrainingPeaks', status: trainingPeaksStatus },
+];
+
+/** Ligne du menu d'une intégration : « Connecter X » ou « X connecté », en vert quand le compte est relié. */
+function showConnection(root: ParentNode, integration: Integration, connected: boolean): void {
+  const action = root.querySelector<HTMLButtonElement>(`[data-act="${integration.id}"]`);
+  const label = action?.querySelector<HTMLElement>(`[data-${integration.id}-label]`);
+  if (!action || !label || !action.isConnected) return;
+  label.textContent = connected ? `${integration.name} connecté` : `Connecter ${integration.name}`;
+  action.classList.toggle('is-connected', connected);
+  action.setAttribute('aria-label', connected ? `Gérer ${integration.name}, compte connecté` : `Connecter ${integration.name}`);
 }
 
 export function setupAccount(o: {
@@ -170,24 +187,11 @@ export function setupAccount(o: {
         chip.focus();
       }
     });
-    // Le libellé reflète l'état réel du compte Final Surge, sans bloquer l'ouverture du menu.
-    const finalSurgeAction = menu.querySelector<HTMLButtonElement>('[data-act="final-surge"]')!;
-    void finalSurgeStatus().then(({ connected }) => {
-      const label = finalSurgeAction.querySelector<HTMLElement>('[data-final-surge-label]');
-      if (!label || !finalSurgeAction.isConnected) return;
-      label.textContent = connected ? 'Final Surge connecté' : 'Connecter Final Surge';
-      finalSurgeAction.classList.toggle('is-connected', connected);
-      finalSurgeAction.setAttribute('aria-label', connected ? 'Gérer Final Surge, compte connecté' : 'Connecter Final Surge');
-    }).catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
-
-    const trainingPeaksAction = menu.querySelector<HTMLButtonElement>('[data-act="trainingpeaks"]')!;
-    void trainingPeaksStatus().then(({ connected }) => {
-      const label = trainingPeaksAction.querySelector<HTMLElement>('[data-trainingpeaks-label]');
-      if (!label || !trainingPeaksAction.isConnected) return;
-      label.textContent = connected ? 'TrainingPeaks connecté' : 'Connecter TrainingPeaks';
-      trainingPeaksAction.classList.toggle('is-connected', connected);
-      trainingPeaksAction.setAttribute('aria-label', connected ? 'Gérer TrainingPeaks, compte connecté' : 'Connecter TrainingPeaks');
-    }).catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
+    // Le libellé de chaque intégration reflète l'état réel du compte chez le fournisseur, sans bloquer l'ouverture du menu.
+    for (const integration of INTEGRATIONS) {
+      integration.status().then(({ connected }) => showConnection(menu, integration, connected))
+        .catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
+    }
 
     menu.addEventListener('click', async (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;
@@ -207,6 +211,11 @@ export function setupAccount(o: {
       else if (state.kind === 'signed-in') renderIn(el, state.user);
       else el.innerHTML = '';
     }
+  }
+
+  // Une fenêtre d'intégration vient de connecter ou de déconnecter un compte : la ligne du menu suit, dans chaque hôte.
+  for (const integration of INTEGRATIONS) {
+    onConnectionChange(integration.id, (connected) => { for (const el of slots) showConnection(el, integration, connected); });
   }
 
   session.on('changed', render);
