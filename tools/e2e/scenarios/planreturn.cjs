@@ -91,6 +91,9 @@ module.exports = async function planreturn({ browser, url }) {
     return false;
   };
   const waitRecording = (seconds) => waitFor(async () => Number(/\((\d+) s/.exec((await text('export-fit')) ?? '')?.[1] ?? 0) >= seconds, 30000);
+  // Le runner mac de la CI est le plus lent (438 s pour ce scénario, aucune image en 15 s sous le bilan) : la requête arrive au
+  // serveur simulé en quelques secondes, mais la page met bien plus longtemps à traiter la réponse. Attente large pour la pastille.
+  const PILL_MS = 90_000;
   const pillKind = () => page.evaluate(() => document.querySelector('#recap [data-r="plan"]')?.dataset.kind);
   /** Touche la pastille comme un cycliste ; si elle n'est pas là, l'échec le dit avec l'état de l'écran au lieu de planter. */
   const tapPill = async (why) => {
@@ -135,7 +138,9 @@ module.exports = async function planreturn({ browser, url }) {
     await click('wo-skip');
     await sleep(400);
     await click('wo-skip');
-    await waitFor(async () => (await pillKind()) === 'sent', 20000);
+    // Deux repères distincts : la requête partie seule (l'application), puis la pastille à jour (la page).
+    if (!(await waitFor(async () => server.uploads.some((u) => u.provider === 'trainingpeaks'), 60_000))) s.fail('TrainingPeaks : rien n’est parti en 60 s');
+    await waitFor(async () => (await pillKind()) === 'sent', PILL_MS);
     await s.mark('TrainingPeaks : séance menée au bout', {
       recapOpen: true, eyebrow: 'Séance terminée', pillHidden: false, pillKind: 'sent', pillText: 'Réalisée sur TrainingPeaks', pillDisabled: true, pillVisible: true,
     });
@@ -159,7 +164,7 @@ module.exports = async function planreturn({ browser, url }) {
     // Le simulateur pédale sans fin : sur une page lente, un trou de mesure puis 5 s de pédalage fermeraient le bilan (reprise).
     // Trainer débranché, le bilan reste ouvert le temps des gestes.
     await click('disconnect');
-    await waitFor(async () => (await pillKind()) === 'offer');
+    await waitFor(async () => (await pillKind()) === 'offer', PILL_MS);
     await s.mark('Final Surge : séance arrêtée avant la fin', {
       recapOpen: true, pillHidden: false, pillKind: 'offer', pillText: 'Envoyer à Final Surge', pillDisabled: false, pillVisible: true,
     });
@@ -168,11 +173,11 @@ module.exports = async function planreturn({ browser, url }) {
     // Un refus (compte déconnecté entre-temps) laisse réessayer ; le second essai passe.
     server.refuseNext['final-surge'] = 1;
     await tapPill('envoi proposé');
-    await waitFor(async () => (await pillKind()) === 'error');
+    await waitFor(async () => (await pillKind()) === 'error', PILL_MS);
     await capture('reessayer');
     await s.mark('Final Surge : refus', { pillKind: 'error', pillText: 'Réessayer l’envoi à Final Surge', pillDisabled: false, pillVisible: true });
     await tapPill('nouvel essai');
-    await waitFor(async () => (await pillKind()) === 'sent');
+    await waitFor(async () => (await pillKind()) === 'sent', PILL_MS);
     await s.mark('Final Surge : envoyée au second essai', { pillKind: 'sent', pillText: 'Envoyée à Final Surge', pillDisabled: true, pillVisible: true });
     const fs = server.uploads.filter((u) => u.provider === 'final-surge');
     if (fs.length !== 2) s.fail(`Final Surge : ${fs.length} renvoi(s) reçu(s), attendu 2 (refusé puis accepté)`);
