@@ -27,17 +27,16 @@ export function composeRider(w: Wiring): void {
     w.ftpChanged();
   });
 
-  /** Même radar sur l'écran Appareils (grand) et sur l'accueil (réduit) : rôle de l'appareil et nom réel dans chaque bulle. */
+  /** La fiche du coureur (masse, FTP, zones) s'ouvre depuis la pastille du coureur, sur l'accueil. */
   const riderProfile = setupRiderProfile({
     massSource: riderInputs.massInput,
     ftpSource: riderInputs.ftpInput,
     readFtp,
     readMass,
-    summary: $('rider-summary'),
     briefs: [$('home-rider-summary')],
     dialog: $<HTMLDialogElement>('rider-dialog'),
     wheel: setupWheel($<HTMLDialogElement>('wheel-dialog')),
-    openers: [$('rider-open'), $('home-rider-open')],
+    openers: [$('home-rider-open')],
   });
   w.riderProfile = riderProfile;
 }

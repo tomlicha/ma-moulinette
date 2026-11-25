@@ -2,10 +2,11 @@
 
 Référence permanente des deux écrans d'entrée de l'application. Toute évolution part de ce fichier et le met à jour.
 
-- Code : [`src/ui/ride/radar.ts`](../../src/ui/ride/radar.ts) (radar), [`src/ui/ride/radar-model.ts`](../../src/ui/ride/radar-model.ts) (textes des bulles, testés), [`src/ui/devices/rider-profile.ts`](../../src/ui/devices/rider-profile.ts) (fiche du coureur), [`src/domain/workout/zones.ts`](../../src/domain/workout/zones.ts) (`zoneRangesW`, zones en watts, testées), [`src/ui/home/home.css`](../../src/ui/home/home.css) (style), balisage dans [`index.html`](../../index.html), branchement dans `src/composition/`.
+- Code : [`src/ui/devices/devices-view.ts`](../../src/ui/devices/devices-view.ts) et [`garage-model.ts`](../../src/ui/devices/garage-model.ts) (écran Appareils, textes testés), [`garage.css`](../../src/ui/devices/garage.css) (son style), [`src/ui/ride/radar-model.ts`](../../src/ui/ride/radar-model.ts) (état des pastilles Trainer et Cardio de l'accueil, testé), [`src/ui/devices/rider-profile.ts`](../../src/ui/devices/rider-profile.ts) (fiche du coureur), [`src/domain/workout/zones.ts`](../../src/domain/workout/zones.ts) (`zoneRangesW`, zones en watts, testées), [`src/ui/home/home.css`](../../src/ui/home/home.css) (style), balisage dans [`index.html`](../../index.html), branchement dans `src/composition/`.
 - Maquettes (claude.ai) : [Direction graphique](https://claude.ai/artifact/XsuzQxwA5WEKoyn8Jxu4nP), propositions A, B, C puis B1, B2, B3 sous la planche de style. Retenue : **B1 · Médaillon**.
 - Refonte visuelle du 12 novembre 2026 : [trois directions de l'accueil](https://claude.ai/artifact/WGUyMUZaSszLNa58c1kqzb) (A · Verre givré, **B · Doux et chaleureux**, C · Cockpit sportif). Retenue : **B**, appliquée à tous les écrans (voir « Style »). Ce canevas est privé : seul son propriétaire l'ouvre.
-- Refonte de l'écran Appareils du 12 novembre 2026 : [trois propositions](https://claude.ai/artifact/FH2tcDEQvkHgZJU9ZrGij7) (A · Tableau, B · Radar vivant, C · Grille d'accueil). Retenue : **C avec l'idée de B** (voir « Appareils »). Canevas privé.
+- Refonte de l'écran Appareils du 12 novembre 2026 : [trois propositions](https://claude.ai/artifact/FH2tcDEQvkHgZJU9ZrGij7) (A · Tableau, B · Radar vivant, C · Grille d'accueil). Retenue : **C avec l'idée de B**. Canevas privé. Remplacée le 25 novembre.
+- Refonte de l'écran Appareils du 25 novembre 2026 : [Nouvel écran Appareils](https://claude.ai/artifact/Lze5afpVsxNmaFjsptAFyc) (D1 à D6, itérations D5.1 à D6.3, puis D6.3 sur ordinateur et iPhone). Retenue : **D6.3 · Affiches** (voir « Appareils »). Canevas privé.
 
 ## Décisions
 
@@ -20,31 +21,39 @@ Référence permanente des deux écrans d'entrée de l'application. Toute évolu
 | 2026-11-12 | Masse et FTP se choisissent sur une **roulette de chiffres en surimpression**, pas au clavier ; la FTP en trois roulettes (centaines, dizaines, unités), de 1 W en 1. | Le clavier du téléphone masque la moitié de l'écran, surtout en paysage ; une roulette se manie au pouce. |
 | 2026-11-12 | **Radar clair** : la tuile sombre (bleu nuit, menthe) devient une tuile crème aux bulles blanches, sur l'écran Appareils comme sur l'accueil ; la « ceinture » devient un **capteur cardiaque** dans les textes. | Cohérence avec le thème « Doux » : la tuile sombre était le seul élément noir des deux écrans. « Capteur » couvre une ceinture, une montre ou un bracelet. |
 | 2026-11-12 | **Invite plein écran** (téléphone en portrait) refaite en carte de verre translucide, avec bouton et astuce iPhone. | L'ancien écran opaque avec un « ⟳ » et un bouton brut était peu accueillant ; voir « Invite plein écran ». |
+| 2026-11-25 | Écran **Appareils** refait : **« Ton garage »**, une **affiche illustrée par appareil** (D6.3), face à un tableau calqué sur l'accueil (D1), un atelier dessiné (D4), des branchements (D5 et ses itérations) et des cartes, billets ou affiches (D6). | Plus lisible et plus original que la grille ; l'état de chaque appareil se voit à l'aspect de l'affiche, et seul le bouton utile reste sous elle. |
+| 2026-11-25 | L'écran ne sert qu'à **configurer le matériel** : sa **seule sortie est « Accueil »** (plus de « Continuer vers l'accueil », ni de fiche du coureur, ni de radar). **Aucune mesure en direct** (puissance, cadence, vitesse, bpm). **Trainer simulé : en développement seulement.** | Décisions de Tom : les mesures sont une information superflue ici ; le coureur se règle depuis l'accueil. |
 | 2026-11-18 | **Fond adouci sur téléphone** (Accueil, Appareils, Séances, paysage tactile de 600 px de haut ou moins) : la scène est floutée (12 px) sous un voile crème plus dense (`rgb(244 237 227 / .55)`). Ordinateur et iPad gardent la scène nette. Face à un fond crème uni et à une mise en page qui laisse une fenêtre sur le décor. | Sur téléphone, les cartes couvrent presque tout l'écran : il ne restait du décor que des morceaux (nuage coupé, arbres tranchés par la navigation, immeubles entre deux cartes) qui brouillaient la lecture. Flouté, il garde l'ambiance de chaque monde sans formes parasites. |
 
 ## Radar
 
-Le coureur est au centre. Le trainer et le capteur cardiaque sont des points sur les anneaux, reliés à lui. Le style de chaque état (point, trait, bordure de la bulle) :
-
-| État | Point et trait | Bulle |
-|---|---|---|
-| Connecté | vert, plein, halo | rôle, nom, « Connecté » puis les modes pilotables du trainer (« ERG et SIM ») |
-| Recherche | rose, pointillé | rôle, nom mémorisé, « Recherche en cours… » |
-| Non connecté | gris, pointillé | rôle, nom mémorisé ou « Aucun appareil connu », « Non connecté » |
-| Erreur | rouge, pointillé | rôle, nom, « Erreur de connexion » |
-
-Le navigateur ne donne ni la liste des appareils proches ni leur puissance de signal (Web Bluetooth) : le radar montre l'état des appareils connus, pas un balayage réel. Le choix d'un nouvel appareil passe par la fenêtre du navigateur.
-
-Une seule géométrie, **carrée** (200 × 200 dans le repère du dessin) : le médaillon au centre, le trainer en haut à droite, le capteur cardiaque en bas à gauche, les pastilles sur l'anneau de 68. Deux variantes : `mini` (accueil, tuile de 200 à 340 px, cliquable vers Appareils) et `large` (Appareils, 200 à 250 px, avec la ligne d'état dans chaque bulle). Sur l'écran Appareils le **médaillon est un bouton** qui ouvre la fiche du coureur (option `onRider`). Les positions sont en pourcentage ; les étiquettes gardent des tailles en pixels. Le balayage et l'onde sont coupés si le système demande moins de mouvement. L'ancienne variante `full` (520 × 592) a disparu avec la refonte.
+Retiré le 25 novembre 2026 avec la refonte de l'écran Appareils (`src/ui/ride/radar.ts` supprimé). L'accueil garde ses pastilles Trainer et Cardio, dont l'état vient de [`radar-model.ts`](../../src/ui/ride/radar-model.ts) (vert : connecté, rose : recherche, gris : non connecté, rouge : erreur).
 
 ## Appareils
 
-Écran **plein écran** comme l'accueil et les séances : la scène en fond sous le voile crème, la marque en pastille et la navigation flottante, avec Appareils comme page courante ; la barre du haut et le journal sont masqués, comme sur l'accueil : la page ne défile pas (sauf aide ouverte ou fenêtre trop basse). La fiche du coureur défile dans sa carte si l'écran est trop bas ; les zones y tiennent sur une ligne (« ≤ 139 W », « ≥ 303 W »).
+Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **configuration du matériel** : sa seule sortie est la pastille **« Accueil »** de l'en-tête. Aucune mesure en direct.
 
-- **Ligne du haut** : une carte titre (« Équipe ton coureur », une phrase, le résumé du coureur, **Continuer vers l'accueil** et « Continuer sans trainer ») et la tuile radar `large`.
-- **Carte « Capteurs »** : le home trainer et le capteur cardiaque côte à côte dans une seule carte. Chaque colonne donne l'icône, le nom de l'appareil, l'état (« Connecté », « Connexion… », « Erreur de connexion », « Non connecté »), puis les boutons de connexion. Une ligne d'aide repliée (« Ton trainer n'apparaît pas… », avec le choix du protocole) et l'état du Bluetooth web complètent la carte.
-- **Fiche du coureur** : on l'ouvre en touchant le médaillon du radar ou le résumé « Mon coureur · 78 kg · FTP 230 W · 2,95 W/kg ». Une boîte de dialogue montre le portrait, le rapport W/kg, la masse et la FTP. Une valeur se choisit sur une **roulette de chiffres en surimpression** ([`src/ui/shared/wheel-picker.ts`](../../src/ui/shared/wheel-picker.ts)) : on touche la valeur, la roulette s'ouvre par-dessus la fiche, les chiffres défilent et s'accrochent au centre, puis OK. La **masse** a une roulette unique (de 1 kg en 1) ; la **FTP** en a **trois**, centaines, dizaines et unités, pour composer la valeur chiffre par chiffre, de 1 W en 1 (une combinaison hors de 50–600 W est ramenée dans les bornes). Aucun clavier ne sort sur téléphone ; les boutons − et + avancent aussi de 1 ; la fiche montre enfin les six zones en watts. Les champs `#mass` et `#wo-ftp` (cachés, dans l'écran Sortie) restent la source de vérité : la fiche les met à jour et déclenche leur `change`, donc la FTP continue d'être mémorisée et le profil des séances se redessine. La **masse est maintenant mémorisée** aussi (`mamoulinette.mass`) ; elle est figée pendant une sortie, la fiche le dit.
-- **Téléphone en paysage** (pointeur tactile, 600 px de haut ou moins) : titre, résumé et boutons en deux lignes à côté d'une tuile radar de 104 px sans étiquettes, capteurs dessous, aide réduite à un lien « Aide ? » dans le coin de la carte. Tout tient dans 360 px de haut (vérifié en émulation de 800 × 360 à 863 × 390) ; au-dessous de 760 px de large la page défile. Chaque capteur n'affiche que les boutons utiles à son état (connecté : seulement « Déconnecter »), sur une seule ligne, pour que la carte ne grandisse pas sous la navigation. **Portrait étroit** : titre, radar, puis les deux capteurs s'empilent.
+| Ordinateur · premier lancement | Ordinateur · trainer branché | Ordinateur · appareils connus, éteints |
+|---|---|---|
+| ![](captures/appareils/desktop-vide.png) | ![](captures/appareils/desktop-branche.png) | ![](captures/appareils/desktop-connus.png) |
+| **iPhone · premier lancement** | **iPhone · trainer branché** | **iPhone · appareils connus, éteints** |
+| ![](captures/appareils/iphone13-vide.png) | ![](captures/appareils/iphone13-branche.png) | ![](captures/appareils/iphone13-connus.png) |
+
+(Captures du scénario `devices`, en serveur de dev : le bouton « Trainer simulé » n'existe pas en production. Dans WebKit de Playwright, sans Bluetooth, les boutons de connexion sont grisés.)
+
+- **Titre** : « Ton garage », ou « Ton garage est vide » (surtitre « Appareils · premier lancement ») tant qu'aucun appareil n'est connu ni branché. Dessous, sur ordinateur et iPad : l'état du Bluetooth, la note de reconnexion du lancement et le lien **« Ton trainer n'apparaît pas ? »**, qui ouvre l'aide (conseils de connexion, pilotage manuel).
+- **Une affiche par appareil** (trainer : Col des Érables ; capteur cardiaque : rive du lac au couchant), et sur le bas une **plaque blanche** : rôle, nom, pastille d'état, consigne, boutons. L'aspect de l'affiche dit l'état ([`garage-model.ts`](../../src/ui/devices/garage-model.ts)) :
+
+| Aspect | Quand | Affiche | Boutons |
+|---|---|---|---|
+| `live` | branché | dessin plein, halo et contour verts | trainer : pastilles ERG / SIM, pilotage, « Déconnecter » ; cardio : « Déconnecter » |
+| `known` | connu, pas branché | dessin voilé, contour en pointillé | « Reconnecter » (noir), « Autre trainer / capteur », « Oublier » ; pilotage du trainer (ordinateur) |
+| `empty` | aucun appareil | silhouette en pointillé ; contour orange pour le trainer | « Chercher mon trainer » (orange), « Chercher un capteur » |
+
+- **Consigne** : « Allume-le et pédale quelques tours pour le réveiller » (aucun trainer) ; « … il se reconnecte seul » quand la reconnexion du lancement le guette ; sinon « Allume-le, puis touche « Reconnecter » » ; « Connexion en cours… » ; « La connexion a échoué… ». Le conseil du modèle de trainer (mise à jour du firmware…) s'affiche sous le pilotage, trainer branché.
+- **Trainer simulé** : bouton proposé seulement en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout.
+- **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
+- Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
 
 ## Accueil
 

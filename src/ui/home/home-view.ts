@@ -1,3 +1,10 @@
+// Polices et feuille des écrans posés sur fond crème (accueil, Séances, fiche du coureur, roulette).
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import './home.css';
 import type { CourseDef, RoadNetwork } from '../../domain/course/network';
 import { renderCourseSparkline } from '../../domain/course/network-map';
 import { setBlocked, type BlockReason } from '../shared/blocked';
