@@ -1,14 +1,17 @@
-# Déploiement de production : une fois par jour, à 2 h (heure de Montréal), avec la dernière version de main.
+# Déploiement de production : une fois par nuit, avec la dernière version de main.
 #
 # Cloudflare (Workers Builds) ne déploie plus main tout seul : sa commande de déploiement est `npx wrangler versions upload`
 # (la version est construite et gardée, mais pas mise en ligne ; voir « Déploiement » dans le README). Les branches et les
 # pull requests, elles, vont toujours sur le serveur d'aperçu (`npx wrangler preview`).
 #
-# GitHub ne connaît que l'UTC et ignore l'heure d'été. Deux déclenchements sont donc programmés (6 h et 7 h UTC) et le job
-# ne continue que s'il est 2 h à Montréal : 6 h UTC = 2 h en heure d'été (EDT), 7 h UTC = 2 h en heure d'hiver (EST).
-# GitHub peut retarder un déclenchement de quelques minutes : tout lancement entre 2 h 00 et 2 h 59 convient.
+# Un seul déclenchement, à 7 h UTC (2 h en heure d'hiver à Montréal, 3 h en heure d'été), à une minute « creuse » : GitHub
+# retarde les déclenchements programmés quand il est chargé, surtout pile sur l'heure. Ce retard peut se compter en heures
+# (mesuré : 6 h et 7 h UTC demandées, lancements entre 13 h et 19 h UTC). Il ne faut donc PAS filtrer sur l'heure de Montréal :
+# une première version le faisait (deux déclenchements, 6 h et 7 h UTC, et on ne continuait qu'à 2 h à Montréal), et comme les
+# deux arrivaient en retard, aucun ne passait le filtre et rien n'était déployé. Redéployer la même version est sans effet :
+# la seule garantie nécessaire est « au moins une fois par jour ».
 #
-# « Run workflow » (workflow_dispatch) déploie tout de suite, sans condition d'heure.
+# « Run workflow » (workflow_dispatch) déploie tout de suite.
 #
 # Secrets du dépôt : les mêmes que migrations.yml (CLOUDFLARE_API_TOKEN avec « Workers Scripts : modifier »,
 # CLOUDFLARE_ACCOUNT_ID). Les migrations D1 de production sont appliquées à la poussée sur main (migrations.yml), donc
@@ -17,8 +20,7 @@ name: Déploiement de production
 
 on:
   schedule:
-    - cron: '0 6 * * *'
-    - cron: '0 7 * * *'
+    - cron: '17 7 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -36,21 +38,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Est-il 2 h à Montréal ?
-        id: heure
-        run: |
-          heure="$(TZ=America/Toronto date +%H)"
-          echo "Heure à Montréal : $(TZ=America/Toronto date '+%Y-%m-%d %H:%M %Z')"
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$heure" = "02" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Pas 2 h à Montréal : l'autre déclenchement s'en charge."
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Secrets Cloudflare présents ?
-        if: steps.heure.outputs.go == 'true'
         run: |
+          echo "Lancé le $(TZ=America/Toronto date '+%Y-%m-%d %H:%M %Z') (heure de Montréal), événement : $GITHUB_EVENT_NAME"
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID absents : la production n'a pas été déployée."
             exit 1
@@ -58,18 +48,14 @@ jobs:
 
       # Toujours main, même si le workflow est lancé à la main depuis une autre branche.
       - uses: actions/checkout@v5
-        if: steps.heure.outputs.go == 'true'
         with:
           ref: main
       - uses: actions/setup-node@v5
-        if: steps.heure.outputs.go == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-        if: steps.heure.outputs.go == 'true'
 
       # Types, build de production, puis `wrangler deploy -c wrangler.app.toml` (package.json : deploy:app).
       - name: Build et déploiement
-        if: steps.heure.outputs.go == 'true'
         run: npm run deploy:app
