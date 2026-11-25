@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import { CLOSE_REPLACED } from '../../shared/protocol/close-codes';
+import { WorldClient, type WorldCloseInfo } from './world-client';
+
+class ScriptedSocket {
+  binaryType: BinaryType = 'arraybuffer';
+  readyState = 1;
+  onopen: ((ev: Event) => unknown) | null = null;
+  onclose: ((ev: CloseEvent) => unknown) | null = null;
+  onmessage: ((ev: MessageEvent) => unknown) | null = null;
+  onerror: ((ev: Event) => unknown) | null = null;
+  send() {}
+  close() {}
+  hear(msg: object) {
+    this.onmessage?.({ data: JSON.stringify(msg) } as MessageEvent);
+  }
+  drop(code: number, reason = '') {
+    this.onclose?.({ code, reason } as CloseEvent);
+  }
+}
+
+function setup() {
+  let now = 0;
+  const sockets: ScriptedSocket[] = [];
+  const client = new WorldClient(COL_DES_ERABLES, {
+    url: 'ws://test',
+    now: () => now,
+    createSocket: () => {
+      const s = new ScriptedSocket();
+      sockets.push(s);
+      return s;
+    },
+    setTimer: () => 0,
+    clearTimer: () => undefined,
+  });
+  const closed: WorldCloseInfo[] = [];
+  client.onClosed = (i) => closed.push(i);
+  client.connect();
+  return { client, sockets, closed, advance: (ms: number) => (now += ms) };
+}
+
+describe('WorldClient : ce que l’on sait d’une connexion qui tombe', () => {
+  it('donne le code, le temps en ligne, le silence et le délai du nouvel essai', () => {
+    const { client, sockets, closed, advance } = setup();
+    sockets[0]!.hear({ type: 'welcome', slot: 1, members: [] });
+    advance(90_000);
+    sockets[0]!.hear({ type: 'join', slot: 2, name: 'Marc' });
+    advance(61_000);
+    sockets[0]!.drop(1006);
+
+    expect(closed).toEqual([{ code: 1006, reason: '', onlineS: 151, silentS: 61, retryInS: 1 }]);
+    expect(client.status).toBe('retrying');
+    expect(client.diagnostics()).toMatchObject({ status: 'retrying', attempt: 1, lastClose: { code: 1006, reason: '' } });
+  });
+
+  it('dit « jamais en ligne » quand la salle n’a jamais répondu', () => {
+    const { sockets, closed } = setup();
+    sockets[0]!.drop(1006);
+    expect(closed[0]).toMatchObject({ onlineS: undefined, silentS: undefined, retryInS: 1 });
+  });
+
+  it('une fermeture voulue par la salle n’annonce pas de nouvel essai', () => {
+    const { client, sockets, closed } = setup();
+    sockets[0]!.hear({ type: 'welcome', slot: 1, members: [] });
+    sockets[0]!.drop(CLOSE_REPLACED, 'connecté ailleurs');
+    expect(closed[0]).toMatchObject({ code: CLOSE_REPLACED, reason: 'connecté ailleurs', retryInS: undefined });
+    expect(client.status).toBe('replaced');
+  });
+
+  it('ne dit rien quand c’est la page qui se déconnecte', () => {
+    const { client, sockets, closed } = setup();
+    sockets[0]!.hear({ type: 'welcome', slot: 1, members: [] });
+    client.disconnect();
+    sockets[0]!.drop(1000, 'fin');
+    expect(closed).toEqual([]);
+  });
+});

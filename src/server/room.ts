@@ -23,6 +23,20 @@ export const TICK_MS = 250;
 export const STATE_TTL_MS = 10_000;
 /** Écart minimal entre deux états acceptés d'un même coureur, en ms : au-delà de 10 Hz, le surplus est ignoré. */
 const MIN_INTERVAL_MS = 90;
+/**
+ * Envoie à un coureur, sans jamais laisser l'échec d'un envoi atteindre les autres. Un navigateur parti (iPhone verrouillé,
+ * onglet fermé) laisse une WebSocket close que la salle ne sait pas encore : `send` y lève, et l'exception, remontée jusqu'au
+ * Durable Object, y remettait tout à zéro et coupait aussi les coureurs bien connectés. Le départ de celui-là arrive par
+ * l'événement de fermeture.
+ */
+function deliver(conn: Connection, data: string | ArrayBuffer): void {
+  try {
+    conn.send(data);
+  } catch {
+    // Connexion déjà fermée.
+  }
+}
+
 /** Écart minimal entre deux « qui est en ligne » d'un même coureur, en ms : la réponse coûte un parcours de la salle. */
 const MIN_WHO_INTERVAL_MS = 1000;
 /** Coureurs montrés par une réponse « qui est en ligne ». */
@@ -152,7 +166,7 @@ export class Room {
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
     const members = [...this.members.values()].map(({ slot, name }) => ({ slot, name }));
-    conn.send(JSON.stringify({ type: 'welcome', slot, members }));
+    deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
   }
@@ -340,7 +354,8 @@ export class Room {
   }
 
   private tell(slot: number, msg: ServerGroupMessage): void {
-    this.members.get(slot)?.conn.send(JSON.stringify(msg));
+    const m = this.members.get(slot);
+    if (m) deliver(m.conn, JSON.stringify(msg));
   }
 
   /**
@@ -425,23 +440,12 @@ export class Room {
         if (best.length >= K && best[K - 1]!.d2 <= (ring * CELL_M) ** 2) break;
       }
       if (best.length === 0) continue;
-      try {
-        r.conn.send(this.encode(best.map((n) => n.m)));
-      } catch {
-        // Connexion déjà fermée : son départ arrivera par l'événement de fermeture.
-      }
+      deliver(r.conn, this.encode(best.map((n) => n.m)));
     }
   }
 
   private broadcast(data: string | ArrayBuffer, except?: number): void {
-    for (const m of this.members.values()) {
-      if (m.slot === except) continue;
-      try {
-        m.conn.send(data);
-      } catch {
-        // Connexion déjà fermée : son départ arrivera par l'événement de fermeture.
-      }
-    }
+    for (const m of this.members.values()) if (m.slot !== except) deliver(m.conn, data);
   }
 
   private freeSlot(): number {

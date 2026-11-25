@@ -201,6 +201,20 @@ export function composeAccount(w: Wiring): void {
     w.log(`multijoueur : ${s}`);
   };
   world.onRoster = (event, name) => w.log(`multijoueur : ${name} ${event === 'join' ? 'arrive' : 'part'}`);
+  // Qui a coupé : 1006 sans raison = réseau ou plateforme ; 4xxx = la salle elle-même. Le mot « perdue » fait partir le rapport vers D1,
+  // avec les lignes qui précèdent ; une fermeture voulue par la salle (autre onglet, version périmée) reste dans le journal seul.
+  world.onClosed = (i) => {
+    const why = `code ${i.code}${i.reason ? `, « ${i.reason} »` : ', sans raison'}`;
+    const lived = i.onlineS === undefined ? 'jamais en ligne' : `en ligne depuis ${i.onlineS} s`;
+    const quiet = i.silentS === undefined ? '' : `, rien reçu depuis ${i.silentS} s`;
+    w.log(
+      i.retryInS === undefined
+        ? `multijoueur : fermée par la salle (${why}, ${lived})`
+        : `multijoueur : connexion perdue (${why}, ${lived}${quiet}, nouvel essai dans ${i.retryInS} s, page ${document.visibilityState})`,
+    );
+  };
+  // Un iPhone qui passe la page en arrière-plan suspend ses connexions : on veut voir l'heure à laquelle cela arrive.
+  document.addEventListener('visibilitychange', () => w.log(`page : ${document.visibilityState === 'visible' ? 'revenue au premier plan' : 'passée en arrière-plan'}`));
   setInterval(() => {
     account.setWorld(world.status, world.population);
     showCrowd();
