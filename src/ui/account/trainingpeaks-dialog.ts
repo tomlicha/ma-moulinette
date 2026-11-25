@@ -19,12 +19,12 @@ export function setupTrainingPeaksDialog(options: {
   dialog.setAttribute('aria-labelledby', 'trainingpeaks-title');
   dialog.innerHTML = `
     <form class="rider-card name-card final-surge-card trainingpeaks-card">
-      <div class="fs-dialog-brand"><span><span class="home-kicker">Synchronisation automatique</span><h2 id="trainingpeaks-title">TrainingPeaks</h2></span></div>
+      <div class="fs-dialog-brand"><span class="tp-logo tp-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">Synchronisation automatique</span><h2 id="trainingpeaks-title">TrainingPeaks</h2></span></div>
       <p class="note">Après connexion, les séances vélo structurées des 14 prochains jours sont importées automatiquement. Elles sont resynchronisées à chaque réouverture de l’application, sans créer de doublons.</p>
       <div class="fs-credentials">
         <label class="name-field"><span>Nom d’utilisateur TrainingPeaks</span><input name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="50"></label>
         <label class="name-field"><span>Mot de passe TrainingPeaks</span><input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
-        <button type="button" class="fs-connect-button" data-act="connect"><span>Connecter TrainingPeaks</span></button>
+        <button type="button" class="fs-connect-button" data-act="connect"><span class="tp-mark tp-button-mark" aria-hidden="true"></span><span>Connecter TrainingPeaks</span></button>
         <p class="note">Connexion non officielle, en attendant l’accès partenaire de TrainingPeaks : les comptes ouverts avec Google ou Apple ne sont pas pris en charge.</p>
       </div>
       <div class="fs-connected" hidden>

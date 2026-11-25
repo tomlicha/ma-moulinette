@@ -64,6 +64,8 @@ module.exports = async function integrations({ browser, url }) {
           connectedHidden: d.querySelector('.fs-connected')?.hidden,
           status: d.querySelector('.fs-status')?.textContent.trim() ?? '',
           errors: [...d.querySelectorAll('.fs-errors li')].map((li) => li.textContent),
+          // Logo TrainingPeaks (masque CSS) : présent avec une vraie taille dans le titre et sur le bouton.
+          marks: [...d.querySelectorAll('.tp-logo, .tp-mark')].map((m) => { const r = m.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }),
           loginField: (d.querySelector('input[name="username"]') ?? d.querySelector('input[name="email"]'))?.type ?? null,
           password: d.querySelector('input[name="password"]')?.value ?? null,
         };
@@ -115,6 +117,20 @@ module.exports = async function integrations({ browser, url }) {
     return label.replace(/\s+/g, ' ').trim();
   };
 
+  // Le logo TrainingPeaks du menu : le fichier est servi, et il s'affiche (masque appliqué, taille non nulle).
+  const menuMark = async () => {
+    await page.locator('.account-chip:visible').first().click();
+    const found = await page.evaluate(async () => {
+      const el = document.querySelector('.account-menu:not([hidden]) .tp-logo');
+      const st = el && getComputedStyle(el);
+      const r = el?.getBoundingClientRect();
+      const files = await Promise.all(['', '-dark'].map((v) => fetch(`/trainingpeaks/trainingpeaks-logo${v}.svg`)));
+      return { file: files.every((f) => f.ok && /svg/.test(f.headers.get('content-type') ?? '')), mask: st ? st.backgroundImage : '', width: r?.width ?? 0, height: r?.height ?? 0 };
+    });
+    await page.keyboard.press('Escape');
+    return found;
+  };
+
   try {
     // Avant tout clic, aucune fenêtre n'existe et leur code n'est pas chargé : elles ne pèsent pas sur le lancement.
     await s.mark('avant le premier clic', { menuTp: 'Connecter TrainingPeaks', menuFs: 'Connecter Final Surge', tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
@@ -123,7 +139,8 @@ module.exports = async function integrations({ browser, url }) {
     await openFromMenu('trainingpeaks');
     await waitFor(async () => (await state()).tp?.open);
     await s.mark('TrainingPeaks, première ouverture', {
-      tp: (d) => d?.open === true && d.credentialsHidden === false && d.connectedHidden === true && d.loginField === 'text',
+      tp: (d) => d?.open === true && d.credentialsHidden === false && d.connectedHidden === true && d.loginField === 'text'
+        && d.marks.length === 2 && d.marks.every((m) => { const [w, h] = m.split('x').map(Number); return w >= 60 && h >= 14; }),
       tpDialogsInPage: 1,
       loadedChunks: (c) => c.some((x) => /trainingpeaks-dialog/.test(x)) && !c.some((x) => /final-surge-dialog/.test(x)),
     });
@@ -191,6 +208,10 @@ module.exports = async function integrations({ browser, url }) {
     await waitFor(async () => server.calls.some((c) => c.provider === 'trainingpeaks' && c.name === 'workouts' && c.method === 'POST') && (await state()).tpWorkouts === 1);
     const label = await menuLabel('trainingpeaks');
     if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);
+    const mark = await menuMark();
+    if (!mark.file) s.fail('les fichiers /trainingpeaks/trainingpeaks-logo.svg et -dark.svg ne sont pas servis comme des images SVG');
+    if (!/trainingpeaks-logo(-dark)?\.svg/.test(mark.mask)) s.fail(`menu : le logo TrainingPeaks n’a pas son image de fond (background-image = ${JSON.stringify(mark.mask)})`);
+    if (mark.width < 60 || mark.height < 14) s.fail(`menu : le logo TrainingPeaks est trop petit (${Math.round(mark.width)} × ${Math.round(mark.height)})`);
     await s.mark('après rechargement', { tpWorkouts: 1, menuTp: 'TrainingPeaks connecté' });
 
     // Le serveur : le mot de passe n'est parti que dans « connect », avec l'en-tête anti-CSRF, sous le nom `username`.
