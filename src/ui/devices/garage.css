@@ -7,7 +7,7 @@ main:has([data-view='appareils']:not([hidden])) { max-width: none; padding: 0; }
 
 .garage {
   position: relative; box-sizing: border-box; height: 100vh; height: 100dvh; min-height: 520px;
-  display: flex; flex-direction: column; gap: 12px; padding: 20px 32px 28px;
+  display: flex; flex-direction: column; gap: 12px; padding: 14px 32px 28px;
   background: #F4EDE3; font-family: Barlow, system-ui, sans-serif;
   color-scheme: light; color: var(--fg); --fg: #14171A; --muted: #4F5865; --card: #fff; --raised: #fff; --line: rgb(90 60 30 / .16); --btn-line: #8B8478;
   --accent: #C2410C; --on-accent: #fff; --err: #C92A2A; --ok: #2B8A3E; --kicker: #B8470B; --glass: rgba(255, 255, 255, .94); --glass-line: rgb(90 60 30 / .12);

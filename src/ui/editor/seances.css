@@ -6,7 +6,7 @@
 main:has([data-view='seances']:not([hidden])) { max-width: none; padding: 0; }
 
 .sea {
-  position: relative; box-sizing: border-box; overflow: hidden; min-height: 100vh; min-height: 100dvh; padding: 20px 32px 28px;
+  position: relative; box-sizing: border-box; overflow: hidden; min-height: 100vh; min-height: 100dvh; padding: 14px 32px 28px;
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 380px); grid-template-rows: auto minmax(0, 1fr); gap: 20px;
   background: #3F86D0; color: #14171A; font-family: Barlow, system-ui, sans-serif; color-scheme: light;
   --glass: rgba(255, 255, 255, .94); --glass-line: rgb(90 60 30 / .12); --glass-muted: #4F5865;
