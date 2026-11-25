@@ -1,24 +1,31 @@
-import { browserUa, mustSwitchBrowser } from '../infra/sensors/ble/bluetooth-support';
+import { BLUEFY_APP_STORE, browserToOpen, browserUa } from '../infra/sensors/ble/bluetooth-support';
+import { isNativeShell } from '../infra/native/shell';
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
 import { showBrowserGate } from '../ui/shared/browser-gate';
 
 /**
- * Safari sur Mac n'a pas de Bluetooth web : l'application n'y démarre pas, un écran envoie vers Chrome ou Edge.
- * Rend `true` si l'écran est affiché (la composition s'arrête là). Les essais automatiques du profil « Mac (Safari) »
- * passent outre avec la clé `mamoulinette.dev.safari` (tools/e2e/lib.cjs), pour vérifier la mise en page dans WebKit.
+ * Sans Bluetooth, l'application ne démarre pas là où un autre navigateur l'aurait : un écran y envoie (Safari sur Mac →
+ * Chrome ou Edge ; iPad et iPhone → Bluefy). Rend `true` si l'écran est affiché (la composition s'arrête là).
+ *
+ * La coquille native a son Bluetooth, installé plus loin par `composePlatform` : elle passe d'office.
+ * Les navigateurs pilotés par les essais automatiques (`navigator.webdriver`) passent outre, comme la clé
+ * `mamoulinette.dev.safari` (profil « Mac (Safari) » de tools/e2e/lib.cjs) ; la clé `mamoulinette.dev.gate` rétablit
+ * l'écran pour le tester.
  */
 export function composeBrowserGate(): boolean {
-  if (!mustSwitchBrowser(browserUa(), webBluetoothAvailable()) || testBypass()) return false;
+  const target = browserToOpen(browserUa(), webBluetoothAvailable() || isNativeShell());
+  if (!target || testBypass()) return false;
   const dialog = document.createElement('dialog');
   document.body.append(dialog);
-  showBrowserGate(dialog, location.origin + location.pathname, navigator.clipboard);
+  showBrowserGate(dialog, target, location.origin + location.pathname, { bluefy: BLUEFY_APP_STORE }, navigator.clipboard);
   return true;
 }
 
 function testBypass(): boolean {
   try {
-    return localStorage.getItem('mamoulinette.dev.safari') === '1';
+    if (localStorage.getItem('mamoulinette.dev.gate') === '1') return false;
+    return navigator.webdriver || localStorage.getItem('mamoulinette.dev.safari') === '1';
   } catch {
-    return false;
+    return navigator.webdriver;
   }
 }

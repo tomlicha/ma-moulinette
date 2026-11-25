@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isAppleMobile, isMacSafari, mustSwitchBrowser, noBluetoothHint, noBluetoothStatus } from './bluetooth-support';
+import {
+  BLUEFY_APP_STORE,
+  browserToOpen,
+  isAppleMobile,
+  isBluetoothBrowserOnApple,
+  isMacSafari,
+  noBluetoothHint,
+  noBluetoothStatus,
+} from './bluetooth-support';
 
 const IPAD_DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 const MAC_SAFARI = IPAD_DESKTOP; // même chaîne : seul maxTouchPoints les distingue
@@ -17,9 +25,10 @@ describe('Bluetooth absent', () => {
     expect(isAppleMobile({ userAgent: IPAD_DESKTOP, maxTouchPoints: 0 })).toBe(false); // un vrai Mac
   });
 
-  it('renvoie vers l’application iOS sur iPad, vers Chrome ailleurs', () => {
-    expect(noBluetoothStatus({ userAgent: CHROME_IOS })).toContain('application iOS');
-    expect(noBluetoothHint({ userAgent: IPHONE })).not.toContain('Chrome');
+  it('renvoie vers Bluefy sur iPad et iPhone, jamais vers Chrome ; vers Chrome ou Edge ailleurs', () => {
+    expect(noBluetoothStatus({ userAgent: CHROME_IOS })).toContain('Bluefy');
+    expect(noBluetoothHint({ userAgent: IPHONE })).toContain('Bluefy');
+    expect(noBluetoothHint({ userAgent: IPHONE })).not.toMatch(/ouvre .* dans Chrome/i);
     expect(noBluetoothStatus({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Firefox/130' })).toContain('Chrome ou Edge');
   });
 
@@ -31,12 +40,22 @@ describe('Bluetooth absent', () => {
     expect(isMacSafari({ userAgent: MAC_FIREFOX, maxTouchPoints: 0 })).toBe(false);
   });
 
-  it('ferme la porte à Safari sur Mac seulement, et seulement sans Bluetooth', () => {
-    expect(mustSwitchBrowser({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }, false)).toBe(true);
-    expect(mustSwitchBrowser({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }, true)).toBe(false);
-    expect(mustSwitchBrowser({ userAgent: MAC_SAFARI, maxTouchPoints: 5 }, false)).toBe(false); // iPad
-    expect(mustSwitchBrowser({ userAgent: IPHONE }, false)).toBe(false);
-    expect(mustSwitchBrowser({ userAgent: MAC_FIREFOX, maxTouchPoints: 0 }, false)).toBe(false);
+  it('envoie Safari sur Mac vers Chrome, iPad et iPhone vers Bluefy, et seulement sans Bluetooth', () => {
+    expect(browserToOpen({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }, false)).toBe('chrome');
+    expect(browserToOpen({ userAgent: MAC_SAFARI, maxTouchPoints: 0 }, true)).toBeUndefined();
+    expect(browserToOpen({ userAgent: MAC_SAFARI, maxTouchPoints: 5 }, false)).toBe('bluefy'); // iPad en mode ordinateur
+    expect(browserToOpen({ userAgent: IPHONE }, false)).toBe('bluefy');
+    expect(browserToOpen({ userAgent: CHROME_IOS }, false)).toBe('bluefy');
+    expect(browserToOpen({ userAgent: IPHONE }, true)).toBeUndefined(); // Bluefy, coquille native
+    expect(browserToOpen({ userAgent: MAC_FIREFOX, maxTouchPoints: 0 }, false)).toBeUndefined();
+    expect(BLUEFY_APP_STORE).toMatch(/^https:\/\/apps\.apple\.com\//);
+  });
+
+  it('dans Bluefy, pas de guide d’installation : l’écran d’accueil ouvrirait Safari, sans Bluetooth', () => {
+    expect(isBluetoothBrowserOnApple({ userAgent: IPHONE }, true, false)).toBe(true);
+    expect(isBluetoothBrowserOnApple({ userAgent: IPHONE }, true, true)).toBe(false); // coquille native
+    expect(isBluetoothBrowserOnApple({ userAgent: IPHONE }, false, false)).toBe(false); // Safari
+    expect(isBluetoothBrowserOnApple({ userAgent: MAC_CHROME, maxTouchPoints: 0 }, true, false)).toBe(false);
   });
 
   it('dit à Safari sur Mac que le manque vient d’Apple et l’envoie vers Chrome ou Edge sur ce Mac', () => {

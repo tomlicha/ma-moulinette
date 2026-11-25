@@ -1,6 +1,7 @@
 /*
- * L'écran « Ouvre Ma Moulinette dans Chrome ou Edge » (Safari sur Mac) : il couvre toute la page, fond opaque, sans issue.
- * Jetons de src/style.css (mode clair ou sombre de l'appareil), polices Barlow comme l'accueil.
+ * L'écran « Ouvre Ma Moulinette dans Chrome ou Edge » (Safari sur Mac) ou « … dans Bluefy » (iPad, iPhone) : il couvre
+ * toute la page, fond opaque, sans issue. Jetons de src/style.css (mode clair ou sombre de l'appareil), polices Barlow.
+ * iPhone en paysage : plein écran 844 × 390, bord à bord, sur deux colonnes (CLAUDE.md).
  */
 .bg {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0;
@@ -23,3 +24,24 @@
 .bg-get { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; }
 .bg-browser { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-weight: 700; text-decoration: none; }
 .bg button:focus-visible, .bg a:focus-visible, .bg input:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+
+/* Bluefy : l'App Store d'abord (bouton principal), la copie de l'adresse ensuite. */
+.bg-get-first { margin-top: 18px; padding-top: 0; border-top: 0; }
+.bg-store { display: inline-flex; align-items: center; height: 52px; padding: 0 26px; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 18px; text-decoration: none; }
+.bg[data-target='bluefy'] .bg-copy { border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); }
+
+/* iPhone en paysage : bord à bord, sans carte flottante ; le texte à gauche, les gestes à droite. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .bg { padding: 0; overflow: auto; background: var(--card); }
+  .bg[open] { display: block; }
+  .bg-card {
+    width: 100%; min-height: 100%; border-radius: 0; box-shadow: none; align-content: center;
+    padding: max(18px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 36px; align-items: center;
+  }
+  .bg-title { font-size: 32px; }
+  .bg-text { font-size: 16px; }
+  .bg-steps { margin-top: 0; font-size: 16px; }
+  .bg-get, .bg-link { margin-top: 14px; }
+  .bg-get:not(.bg-get-first) { padding-top: 14px; }
+}
