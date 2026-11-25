@@ -148,7 +148,7 @@ Les **états binaires** (`STATE`, `SNAPSHOT`) ne changent **pas**. La **gestion 
 | Le meneur d'une séance part | Le groupe continue (sa position vient de l'horloge, pas de lui) ; le **meneur change** pour le plus ancien membre. |
 | Le meneur d'un suivi part | Le suivi se termine (`followEnded: 'left'`). |
 | Même compte sur deux appareils | Déjà géré : l'ancienne connexion est remplacée. |
-| Déconnexion pendant la séance | Reconnexion automatique, reprise par accéléré. Après 10 min absent, le coureur est retiré du groupe. |
+| Déconnexion pendant la séance | Reconnexion automatique, reprise par accéléré. Après 10 min absent, le coureur est retiré du groupe (voir « Connexion coupée », plus bas). |
 | Coureur sans trainer en séance de groupe | Impossible de rejoindre (ERG exigé). Les coureurs sans trainer **suivent** seulement, sans effort. |
 | Parcours différent selon le coureur | Rejoindre en suivi **change de parcours** pour celui du meneur ; en séance, le parcours est celui du groupe. |
 | Version de l'application différente | Déjà refusée à la connexion (`CLOSE_OUTDATED`). |
@@ -275,6 +275,7 @@ Les coureurs gardent leurs connexions (API d'hibernation) mais l'objet perdait s
 
 - **Pas de % de FTP des autres** : la salle d'attente et l'encart montrent des noms. Montrer le % demanderait que chacun envoie sa FTP, une donnée personnelle que la spec ne justifiait pas assez.
 - **Décrochage** : 60 s sans pédaler et le coureur quitte le groupe (sa sortie redevient libre, sa séance s'arrête). Pas d'étape « grisé » à 30 s.
+- **Connexion coupée (réseau, iPhone verrouillé, page rechargée)** : la salle garde la place du coureur 10 min (`AWAY_GRACE_MS`), son numéro réservé et son rang de créateur intact ; les autres le voient toujours dans le groupe. À la reconnexion, la page envoie `groupResume` (même compte, nouveau numéro) : la salle le remet à sa place, renvoie `groupState` et prévient les autres de son nouveau numéro. Pendant la coupure la page garde le groupe et la sortie continue à l'heure commune ; pendant une sortie, la reprise rejoue la sortie avec les choix de route faits entre-temps (comme un recalage). Sans retour avant 9 min 30 s (`RESUME_WAIT_MS`), la page quitte le groupe (« Connexion perdue »). Une déconnexion voulue (code 1000), ou un autre groupe pris entre-temps, rend la place tout de suite. La place gardée est rangée avec le groupe : elle survit à la mise en veille du Durable Object.
 - **Trainer perdu en pleine séance** : la sortie se met en pause comme d'habitude ; à la reconnexion, le point de groupe est rejoué d'un trait et le coureur retrouve le groupe.
 - **Départ dans 2, 5 ou 10 min** (le serveur accepte de 30 s à 30 min). La séance et le parcours sont ceux choisis sur l'accueil.
 - **Tout le monde voit tous les groupes** (pas de visibilité « amis » pour un groupe, seulement pour « Qui peut me rejoindre » d'un coureur).

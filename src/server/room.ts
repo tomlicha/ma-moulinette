@@ -15,7 +15,7 @@ import { INTEREST_K, INTEREST_RANGE_M, MSG_SNAPSHOT, SNAPSHOT_MAX, StateCodec, S
 import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type JoinableBy, type OnlineRider, type ServerGroupMessage } from '../infra/net/group-protocol';
 import { FollowBook } from './follow-book';
 import { MAX_FRIENDS } from '../shared/protocol/friends';
-import { Groups, type GroupSnapshot, type GroupStore } from './groups';
+import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './groups';
 
 /** Cadence des instantanés, en ms. */
 export const TICK_MS = 250;
@@ -23,6 +23,20 @@ export const TICK_MS = 250;
 export const STATE_TTL_MS = 10_000;
 /** Écart minimal entre deux états acceptés d'un même coureur, en ms : au-delà de 10 Hz, le surplus est ignoré. */
 const MIN_INTERVAL_MS = 90;
+/**
+ * Envoie à un coureur, sans jamais laisser l'échec d'un envoi atteindre les autres. Un navigateur parti (iPhone verrouillé,
+ * onglet fermé) laisse une WebSocket close que la salle ne sait pas encore : `send` y lève, et l'exception, remontée jusqu'au
+ * Durable Object, y remettait tout à zéro et coupait aussi les coureurs bien connectés. Le départ de celui-là arrive par
+ * l'événement de fermeture.
+ */
+function deliver(conn: Connection, data: string | ArrayBuffer): void {
+  try {
+    conn.send(data);
+  } catch {
+    // Connexion déjà fermée.
+  }
+}
+
 /** Écart minimal entre deux « qui est en ligne » d'un même coureur, en ms : la réponse coûte un parcours de la salle. */
 const MIN_WHO_INTERVAL_MS = 1000;
 /** Coureurs montrés par une réponse « qui est en ligne ». */
@@ -145,14 +159,14 @@ export class Room {
   join(user: { id: string; name: string }, conn: Connection): number {
     for (const m of [...this.members.values()]) {
       if (m.userId === user.id) {
-        this.leave(m.slot);
+        this.leave(m.slot, true);
         m.conn.close(CLOSE_REPLACED, 'connecté ailleurs');
       }
     }
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
     const members = [...this.members.values()].map(({ slot, name }) => ({ slot, name }));
-    conn.send(JSON.stringify({ type: 'welcome', slot, members }));
+    deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
   }
@@ -180,13 +194,17 @@ export class Room {
     }
   }
 
-  leave(slot: number): void {
+  /**
+   * Un coureur part. `keepPlace` : sa connexion est tombée sans qu'il l'ait voulu (réseau, iPhone qui s'endort, page rechargée) ;
+   * il garde alors sa place dans son groupe `AWAY_GRACE_MS`, le temps de revenir (`groupResume`).
+   */
+  leave(slot: number, keepPlace = false): void {
     const gone = this.members.get(slot);
     if (!this.members.delete(slot)) return;
     // La liste d'amis part avec la dernière connexion du compte : à sa reconnexion, la page la renvoie.
     if (gone && ![...this.members.values()].some((m) => m.userId === gone.userId) && this.friendsOf.delete(gone.userId)) this.friendStore?.remove(gone.userId);
     const { wasFollowing, followers } = this.follows.drop(slot);
-    this.leaveGroup(slot);
+    if (!(keepPlace && gone && this.groups.suspend(slot, gone.userId, this.now() + AWAY_GRACE_MS))) this.leaveGroup(slot);
     this.broadcast(JSON.stringify({ type: 'leave', slot }));
     if (wasFollowing !== undefined) this.tell(wasFollowing, { type: 'unfollowedBy', slot });
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
@@ -247,9 +265,13 @@ export class Room {
         return;
       }
       case 'groupCreate':
+        this.releaseAway(m.userId);
         return this.afterJoin(m, this.groups.create({ slot: m.slot, name: m.name }, msg.workout, msg.courseId, msg.startInS, this.now(), { ftpW: msg.ftpW, massKg: msg.massKg }), undefined);
       case 'groupJoin':
+        this.releaseAway(m.userId);
         return this.afterJoin(m, this.groups.join({ slot: m.slot, name: m.name }, msg.id), msg.id);
+      case 'groupResume':
+        return this.afterJoin(m, this.groups.resume(m.userId, msg.id, m.slot, m.name), msg.id);
       case 'groupLeave':
         return this.leaveGroup(m.slot);
       case 'groupRoute': {
@@ -323,6 +345,11 @@ export class Room {
     for (const g of members) if (g.slot !== except) this.tell(g.slot, { type: 'groupMembers', id, leader, members });
   }
 
+  /** Ce compte prend un autre groupe : la place qu'il gardait dans l'ancien est rendue tout de suite. */
+  private releaseAway(userId: string): void {
+    for (const left of this.groups.release(userId)) if (left.members) this.announceMembers(left.id);
+  }
+
   private leaveGroup(slot: number): void {
     const left = this.groups.leave(slot);
     if (left?.members) this.announceMembers(left.id);
@@ -330,6 +357,7 @@ export class Room {
 
   /** Les groupes dont la séance est finie depuis longtemps se ferment ; leurs membres l'apprennent. */
   private expireGroups(): void {
+    for (const left of this.groups.expireAway(this.now())) if (left.members) this.announceMembers(left.id);
     for (const g of this.groups.expire(this.now())) for (const slot of g.members) this.tell(slot, { type: 'groupClosed', id: g.id, reason: 'over' });
   }
 
@@ -340,7 +368,8 @@ export class Room {
   }
 
   private tell(slot: number, msg: ServerGroupMessage): void {
-    this.members.get(slot)?.conn.send(JSON.stringify(msg));
+    const m = this.members.get(slot);
+    if (m) deliver(m.conn, JSON.stringify(msg));
   }
 
   /**
@@ -425,29 +454,18 @@ export class Room {
         if (best.length >= K && best[K - 1]!.d2 <= (ring * CELL_M) ** 2) break;
       }
       if (best.length === 0) continue;
-      try {
-        r.conn.send(this.encode(best.map((n) => n.m)));
-      } catch {
-        // Connexion déjà fermée : son départ arrivera par l'événement de fermeture.
-      }
+      deliver(r.conn, this.encode(best.map((n) => n.m)));
     }
   }
 
   private broadcast(data: string | ArrayBuffer, except?: number): void {
-    for (const m of this.members.values()) {
-      if (m.slot === except) continue;
-      try {
-        m.conn.send(data);
-      } catch {
-        // Connexion déjà fermée : son départ arrivera par l'événement de fermeture.
-      }
-    }
+    for (const m of this.members.values()) if (m.slot !== except) deliver(m.conn, data);
   }
 
   private freeSlot(): number {
     for (let i = 0; i < 0xfffe; i++) {
       const s = ((this.nextSlot - 1 + i) % 0xfffe) + 1;
-      if (!this.members.has(s)) {
+      if (!this.members.has(s) && !this.groups.isReserved(s)) {
         this.nextSlot = s + 1;
         return s;
       }

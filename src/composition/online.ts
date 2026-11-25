@@ -36,9 +36,12 @@ export function composeOnline(w: Wiring): void {
   const previousOnStatus = w.world.onStatus;
   w.world.onStatus = (s) => {
     previousOnStatus?.(s);
-    if (s === 'online') void friends.load();
-    else {
-      groups.worldLost();
+    if (s === 'online') {
+      void friends.load();
+      if (groups.worldBack()) w.log('séance de groupe : place reprise');
+    } else {
+      // `retrying` : la connexion va revenir et la salle garde ma place un moment ; tout autre état (compte, version) est définitif.
+      if (groups.worldLost(s === 'retrying')) w.log('séance de groupe : place gardée');
       friends.clear();
     }
   };
@@ -128,7 +131,11 @@ export function composeOnline(w: Wiring): void {
 
   groups.on('online', (d) => online.whenLoaded((panel) => panel.render(withFriends(d.riders), d.groups, d.total)));
   friends.on('changed', () => online.whenLoaded((panel) => panel.render(withFriends(groups.online.riders), groups.online.groups, groups.online.total)));
+  // Le fil du groupe dans le journal (donc dans les rapports d'erreur) : on y lit si l'on a bien été inscrit avant une coupure.
+  let loggedGroup = '';
   groups.on('changed', (g) => {
+    const line = g ? `${g.id}, ${g.members.length} membre(s), ${groups.isLeader ? 'créateur' : 'invité'}` : '';
+    if (line !== loggedGroup && (loggedGroup = line)) w.log(`séance de groupe : ${line}, départ dans ${Math.round(-groups.elapsedMs() / 1000)} s`);
     online.whenLoaded((panel) => panel.setGroup(g));
     w.crowd.setGroupLine(g && groups.running ? groupPill(g.members.length) : undefined);
   });
@@ -165,6 +172,8 @@ export function composeOnline(w: Wiring): void {
 
   /** On n'est plus dans le groupe (choix, décrochage, fin, connexion perdue) : la sortie redevient libre. */
   groups.on('left', (reason: GroupLeaveReason, name: string) => {
+    loggedGroup = '';
+    w.log(`séance de groupe : sortie (${reason})`);
     w.crowd.setGroupLine(undefined);
     const wasRiding = w.rideSession.paced || w.workoutSession.synced;
     if (w.workoutSession.synced) w.workoutSession.stop('séance de groupe quittée');

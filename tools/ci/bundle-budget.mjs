@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 // JS : 100 Kio jusqu'au 20 novembre 2026, relevé à 110 sur décision de Tom (nouveautés, marge de 0,1 Kio seulement), puis à 115
-// le même jour sur décision de Tom (sortie de groupe : suivi, liste « En ligne », séance de groupe ; le lancement pesait 109,2 Kio).
-const BUDGET_KIB = { js: 115, css: 30 };
+// le même jour sur décision de Tom (sortie de groupe : suivi, liste « En ligne », séance de groupe ; le lancement pesait 109,2 Kio),
+// puis à 120 le 24 novembre 2026 sur décision de Tom (le lancement pesait 114,6 Kio : plus de marge pour la reprise du groupe après une coupure).
+const BUDGET_KIB = { js: 120, css: 30 };
 
 // fileURLToPath, pas `.pathname` : sous Windows, `.pathname` donne « /C:/… », que `join` double en « C:\C:\… ».
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));

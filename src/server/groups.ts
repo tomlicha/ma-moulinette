@@ -11,6 +11,12 @@ export const MAX_MEMBERS = 30;
 export const MAX_GROUPS = 50;
 /** Un groupe reste ouvert ce temps après la fin de sa séance (les derniers arrivés finissent), en ms. */
 const GRACE_MS = 10 * 60_000;
+/**
+ * Un coureur dont la connexion tombe garde sa place (et son rang de créateur) ce temps, en ms : de quoi se reconnecter, un
+ * iPhone qui se réveille ou un trou de réseau, sans perdre le groupe (docs/design/groupe.md, « Déconnexion pendant la séance »).
+ * Passé ce délai, il en sort comme s'il était parti.
+ */
+export const AWAY_GRACE_MS = 10 * 60_000;
 
 interface Group {
   id: string;
@@ -45,6 +51,8 @@ export interface GroupSnapshot {
   members: [number, string][];
   /** `[rang de la route, option]`. */
   routes: [number, number][];
+  /** Les membres dont la connexion est tombée : `[numéro, compte, fin du délai de grâce]`. */
+  away?: [number, string, number][];
 }
 
 /**
@@ -66,6 +74,8 @@ export type Joined = { ok: true; group: GroupState; left?: string } | { ok: fals
 export class Groups {
   private readonly groups = new Map<string, Group>();
   private readonly of = new Map<number, string>();
+  /** Les coureurs absents (connexion tombée) : leur numéro reste réservé et leur place gardée jusqu'à `until`. */
+  private readonly away = new Map<number, { userId: string; until: number }>();
   private next = 1;
 
   constructor(private readonly store?: GroupStore) {}
@@ -109,6 +119,7 @@ export class Groups {
     const id = this.of.get(slot);
     if (id === undefined) return undefined;
     this.of.delete(slot);
+    this.away.delete(slot);
     const group = this.groups.get(id);
     if (!group) return undefined;
     group.members.delete(slot);
@@ -119,6 +130,50 @@ export class Groups {
     }
     this.saved(group);
     return { id, members: this.members(group), leader: this.leader(group)! };
+  }
+
+  /** La connexion de `slot` est tombée : il garde sa place jusqu'à `until`. `false` : il n'était dans aucun groupe. */
+  suspend(slot: number, userId: string, until: number): boolean {
+    const group = this.groups.get(this.of.get(slot) ?? '');
+    if (!group) return false;
+    this.away.set(slot, { userId, until });
+    this.saved(group);
+    return true;
+  }
+
+  /** Ce numéro est la place d'un coureur absent : la salle ne doit pas le donner à quelqu'un d'autre. */
+  isReserved(slot: number): boolean {
+    return this.away.has(slot);
+  }
+
+  /**
+   * Le coureur de ce compte, revenu avec un nouveau numéro, retrouve sa place dans le groupe `id` : même rang (donc créateur
+   * s'il l'était), même séance. Refusé si le groupe n'existe plus ou si sa place a été rendue (délai passé, départ voulu).
+   */
+  resume(userId: string, id: string, slot: number, name: string): Joined {
+    const group = this.groups.get(id);
+    const old = group && [...this.away].find(([s, a]) => a.userId === userId && this.of.get(s) === id)?.[0];
+    if (!group || old === undefined) return { ok: false, reason: 'unknown' };
+    const elsewhere = this.of.get(slot);
+    if (elsewhere !== undefined && elsewhere !== id) this.leave(slot);
+    const members = new Map<number, string>();
+    for (const [s, n] of group.members) members.set(s === old ? slot : s, s === old ? name : n);
+    group.members = members;
+    this.of.delete(old);
+    this.away.delete(old);
+    this.of.set(slot, id);
+    this.saved(group);
+    return { ok: true, group: this.state(group) };
+  }
+
+  /** Rend la place des absents de ce compte (il rejoint ou crée un autre groupe : l'ancienne place ne doit pas traîner). */
+  release(userId: string): { id: string; members?: GroupMember[]; leader?: number }[] {
+    return [...this.away].filter(([, a]) => a.userId === userId).map(([slot]) => this.leave(slot)).filter((l) => l !== undefined);
+  }
+
+  /** Rend la place des absents dont le délai est passé. Renvoie ce qu'il reste de chaque groupe touché (pour avertir les autres). */
+  expireAway(nowMs: number): { id: string; members?: GroupMember[]; leader?: number }[] {
+    return [...this.away].filter(([, a]) => a.until <= nowMs).map(([slot]) => this.leave(slot)).filter((l) => l !== undefined);
   }
 
   /** Le numéro du créateur du groupe : le plus ancien membre encore là. */
@@ -164,7 +219,10 @@ export class Groups {
     for (const g of [...this.groups.values()]) {
       if (nowMs <= g.t0 + g.durationS * 1000 + GRACE_MS) continue;
       const members = [...g.members.keys()];
-      for (const slot of members) this.of.delete(slot);
+      for (const slot of members) {
+        this.of.delete(slot);
+        this.away.delete(slot);
+      }
       this.groups.delete(g.id);
       this.store?.remove(g.id, this.next);
       closed.push({ id: g.id, members });
@@ -181,7 +239,8 @@ export class Groups {
     this.next = Math.max(this.next, next);
     for (const s of snapshots) {
       const workout = readWireWorkout(s.workout);
-      const members = (Array.isArray(s.members) ? s.members : []).filter(([slot]) => alive(slot));
+      const away = new Map((Array.isArray(s.away) ? s.away : []).map(([slot, userId, until]) => [slot, { userId, until }] as const));
+      const members = (Array.isArray(s.members) ? s.members : []).filter(([slot]) => alive(slot) || away.has(slot));
       if (!workout || typeof s.id !== 'string' || members.length === 0) {
         if (typeof s.id === 'string') this.store?.remove(s.id, this.next);
         continue;
@@ -199,7 +258,11 @@ export class Groups {
         routes: new Map(Array.isArray(s.routes) ? s.routes : []),
       };
       this.groups.set(group.id, group);
-      for (const [slot] of members) this.of.set(slot, group.id);
+      for (const [slot] of members) {
+        this.of.set(slot, group.id);
+        const gone = away.get(slot);
+        if (gone && !alive(slot)) this.away.set(slot, gone);
+      }
       const n = Number(/^g(\d+)$/.exec(group.id)?.[1]);
       if (Number.isFinite(n)) this.next = Math.max(this.next, n + 1);
       if (members.length !== s.members.length) this.saved(group); // des coureurs sont partis pendant l'arrêt
@@ -208,9 +271,13 @@ export class Groups {
 
   private saved(g: Group): void {
     this.store?.save(
-      { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes] },
+      { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes], away: this.awayOf(g) },
       this.next,
     );
+  }
+
+  private awayOf(g: Group): [number, string, number][] {
+    return [...this.away].filter(([slot]) => g.members.has(slot)).map(([slot, a]) => [slot, a.userId, a.until]);
   }
 
   private state(g: Group): GroupState {

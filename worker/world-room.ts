@@ -107,7 +107,7 @@ export class WorldRoom {
   }
 
   webSocketClose(ws: CfWebSocket, code: number, reason: string): void {
-    this.drop(ws);
+    this.drop(ws, code !== 1000); // 1000 : la page s'est déconnectée exprès (déconnexion du compte) ; le reste est une coupure
     try {
       ws.close(code, reason);
     } catch {
@@ -116,12 +116,12 @@ export class WorldRoom {
   }
 
   webSocketError(ws: CfWebSocket): void {
-    this.drop(ws);
+    this.drop(ws, true);
   }
 
-  private drop(ws: CfWebSocket) {
+  private drop(ws: CfWebSocket, keepPlace: boolean) {
     const m = ws.deserializeAttachment() as Member | null;
-    if (m) this.room.leave(m.slot);
+    if (m) this.room.leave(m.slot, keepPlace);
   }
 
   /** Instantanés tant que quelqu'un roule ; sans minuterie en cours, l'objet peut se mettre en veille. */

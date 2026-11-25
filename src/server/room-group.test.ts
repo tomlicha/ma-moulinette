@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
 import type { Workout } from '../domain/workout/model';
 import { StateCodec, type RiderState } from '../infra/net/protocol';
-import { MAX_GROUPS, MAX_MEMBERS, MAX_START_IN_S, MIN_START_IN_S } from './groups';
+import { AWAY_GRACE_MS, MAX_GROUPS, MAX_MEMBERS, MAX_START_IN_S, MIN_START_IN_S } from './groups';
 import { Room, STATE_TTL_MS, WHO_MAX, type Connection } from './room';
 
 const codec = new StateCodec(COL_DES_ERABLES);
@@ -287,5 +287,126 @@ describe('Room : le groupe prend l\'allure de son créateur', () => {
     send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250 });
     send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 'x', massKg: 75 });
     expect(room.rejected).toBe(before + 4);
+  });
+});
+
+describe('Room : une connexion tombée garde sa place dans le groupe', () => {
+  /** Tom crée le groupe, Léa le rejoint ; la connexion de Tom tombe. */
+  function dropped() {
+    const ctx = setup();
+    ctx.send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 310, massKg: 82 });
+    ctx.send(1, { type: 'groupJoin', id: 'g1' });
+    ctx.room.leave(ctx.slots[0]!, true);
+    return ctx;
+  }
+  const back = (ctx: ReturnType<typeof setup>) => {
+    const conn = new FakeConn();
+    const slot = ctx.room.join({ id: 'u0', name: 'Tom' }, conn);
+    return { conn, slot, say: (msg: object) => ctx.room.receive(slot, JSON.stringify(msg)) };
+  };
+
+  it('le groupe, ses membres et son créateur ne bougent pas pendant la coupure', () => {
+    const { conns, send } = dropped();
+    send(1, { type: 'who' });
+    expect(conns[1]!.last('who')!.groups[0]).toMatchObject({ id: 'g1', count: 2 });
+  });
+
+  it('en revenant avec un nouveau numéro, il retrouve sa place, son rang de créateur et la même séance', () => {
+    const ctx = dropped();
+    const tom = back(ctx);
+    expect(tom.slot).not.toBe(ctx.slots[0]);
+    tom.say({ type: 'groupResume', id: 'g1' });
+    const group = tom.conn.last('groupState')!.group;
+    expect(group).toMatchObject({ id: 'g1', ftpW: 310, massKg: 82, leader: tom.slot });
+    expect(group.members.map((m: { name: string }) => m.name)).toEqual(['Tom', 'Léa']);
+    // Léa apprend le nouveau numéro de Tom, sans que le groupe change de main.
+    expect(ctx.conns[1]!.last('groupMembers')).toMatchObject({ leader: tom.slot });
+  });
+
+  it('un autre coureur qui arrive ne reçoit pas le numéro gardé', () => {
+    const ctx = dropped();
+    const taken = [back(ctx).slot, ctx.room.join({ id: 'u9', name: 'Zoé 2' }, new FakeConn()), ctx.room.join({ id: 'u8', name: 'Éli' }, new FakeConn())];
+    expect(taken).not.toContain(ctx.slots[0]);
+  });
+
+  it('refuse la reprise à un autre compte, ou d’un autre groupe', () => {
+    const ctx = dropped();
+    const stranger = ctx.room.join({ id: 'u7', name: 'Marc' }, new FakeConn());
+    ctx.room.receive(stranger, JSON.stringify({ type: 'groupResume', id: 'g1' }));
+    const tom = back(ctx);
+    tom.say({ type: 'groupResume', id: 'g2' });
+    expect(tom.conn.last('groupClosed')).toEqual({ type: 'groupClosed', id: 'g2', reason: 'unknown' });
+    expect(tom.conn.last('groupState')).toBeUndefined();
+  });
+
+  it('passé le délai, la place est rendue : Léa devient créatrice et la reprise est refusée', () => {
+    const ctx = dropped();
+    ctx.advance(AWAY_GRACE_MS + 1);
+    ctx.send(1, { type: 'who' }); // n'importe quel message fait passer l'échéance
+    expect(ctx.conns[1]!.last('groupMembers')).toMatchObject({ leader: ctx.slots[1] });
+    const tom = back(ctx);
+    tom.say({ type: 'groupResume', id: 'g1' });
+    expect(tom.conn.last('groupClosed')).toMatchObject({ reason: 'unknown' });
+  });
+
+  it('avant le délai, rien n’est rendu', () => {
+    const ctx = dropped();
+    ctx.advance(AWAY_GRACE_MS - 1000);
+    ctx.send(1, { type: 'who' });
+    expect(back(ctx).conn.last('groupClosed')).toBeUndefined();
+    expect(ctx.conns[1]!.count('groupMembers')).toBe(0); // aucun départ annoncé à Léa
+  });
+
+  it('un groupe dont le seul membre est tombé survit, et le dernier à partir pour de bon le ferme', () => {
+    const ctx = setup();
+    ctx.send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+    ctx.room.leave(ctx.slots[0]!, true);
+    ctx.send(1, { type: 'who' });
+    expect(ctx.conns[1]!.last('who')!.groups).toHaveLength(1);
+    ctx.advance(AWAY_GRACE_MS + 1);
+    ctx.send(1, { type: 'who' });
+    expect(ctx.conns[1]!.last('who')!.groups).toHaveLength(0);
+  });
+
+  it('une déconnexion voulue, ou un autre groupe pris entre-temps, rend la place tout de suite', () => {
+    const wanted = setup();
+    wanted.send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+    wanted.send(1, { type: 'groupJoin', id: 'g1' });
+    wanted.room.leave(wanted.slots[0]!); // sans `keepPlace`
+    expect(wanted.conns[1]!.last('groupMembers')!.members).toHaveLength(1);
+
+    const other = dropped();
+    const tom = back(other);
+    tom.say({ type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+    expect(other.conns[1]!.last('groupMembers')!.members).toEqual([{ slot: other.slots[1], name: 'Léa' }]);
+  });
+
+  it('la même personne qui se reconnecte avant que la salle ait vu l’ancienne coupure reprend aussi sa place', () => {
+    const ctx = setup();
+    ctx.send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+    const tom = back(ctx); // l'ancienne connexion existe encore : elle est remplacée
+    tom.say({ type: 'groupResume', id: 'g1' });
+    expect(tom.conn.last('groupState')!.group).toMatchObject({ id: 'g1', leader: tom.slot });
+  });
+
+  it('survit à la mise en veille du Durable Object : la place gardée est rangée avec le groupe', () => {
+    const saved = new Map<string, unknown>();
+    const t = 1_000_000;
+    const store = { save: (g: { id: string }) => void saved.set(g.id, JSON.parse(JSON.stringify(g))), remove: (id: string) => void saved.delete(id) };
+    const room = new Room(COL_DES_ERABLES, () => t, { groupStore: store });
+    const a = room.join({ id: 'u0', name: 'Tom' }, new FakeConn());
+    const b = room.join({ id: 'u1', name: 'Léa' }, new FakeConn());
+    room.receive(a, JSON.stringify({ type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 }));
+    room.receive(b, JSON.stringify({ type: 'groupJoin', id: 'g1' }));
+    room.leave(a, true);
+
+    // Réveil : seule la connexion de Léa a survécu.
+    const woken = new Room(COL_DES_ERABLES, () => t, { groupStore: store });
+    woken.restore({ slot: b, userId: 'u1', name: 'Léa', joinable: 'all' } as never, new FakeConn());
+    woken.restoreGroups([...saved.values()] as never, 2);
+    const conn = new FakeConn();
+    const slot = woken.join({ id: 'u0', name: 'Tom' }, conn);
+    woken.receive(slot, JSON.stringify({ type: 'groupResume', id: 'g1' }));
+    expect(conn.last('groupState')!.group).toMatchObject({ id: 'g1', leader: slot });
   });
 });

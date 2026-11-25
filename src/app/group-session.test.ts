@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState } from '../infra/net/group-protocol';
-import { GROUP_IDLE_LEAVE_S, GroupSession, type GroupWorld } from './group-session';
+import { GROUP_IDLE_LEAVE_S, GroupSession, RESUME_WAIT_MS, type GroupWorld } from './group-session';
 
 const workout: Workout = { name: 'Sweet spot', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.9, to: 0.9 } }], messages: [], warnings: [] };
 
@@ -10,7 +10,7 @@ function setup(skewMs = 0, me: number | null = 1) {
   let t = 1_000_000; // heure de l'appareil
   const timers: { at: number; fn: () => void; id: number }[] = [];
   let nextId = 1;
-  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn() } satisfies GroupWorld;
+  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn() } satisfies GroupWorld;
   const session = new GroupSession({
     world,
     selfSlot: () => me ?? undefined,
@@ -184,14 +184,88 @@ describe('GroupSession', () => {
     expect(world.who).toHaveBeenCalledWith('le');
   });
 
-  it('la connexion perdue sort du groupe, sans ordre à la salle', () => {
-    const { session, world, state } = setup();
-    session.handle({ type: 'groupState', group: state() });
-    const left = vi.fn();
-    session.on('left', left);
-    session.worldLost();
-    expect(left).toHaveBeenCalledWith('offline', 'Séance de Léa');
-    expect(world.leaveGroup).not.toHaveBeenCalled();
+  describe('connexion perdue', () => {
+    it('une connexion définitivement perdue (compte, version) sort du groupe, sans ordre à la salle', () => {
+      const { session, world, state } = setup();
+      session.handle({ type: 'groupState', group: state() });
+      const left = vi.fn();
+      session.on('left', left);
+      expect(session.worldLost(false)).toBe(false);
+      expect(left).toHaveBeenCalledWith('offline', 'Séance de Léa');
+      expect(world.leaveGroup).not.toHaveBeenCalled();
+    });
+
+    it('une coupure qui va se rétablir garde le groupe, et la reconnexion reprend la place', () => {
+      const { session, world, advance, state } = setup();
+      session.handle({ type: 'groupState', group: state() });
+      const left = vi.fn();
+      session.on('left', left);
+      expect(session.worldLost(true)).toBe(true);
+      advance(30_000);
+      expect(left).not.toHaveBeenCalled();
+      expect(session.group?.id).toBe('g1');
+      expect(session.worldBack()).toBe(true);
+      expect(world.resumeGroup).toHaveBeenCalledWith('g1');
+      advance(RESUME_WAIT_MS * 2);
+      expect(left).not.toHaveBeenCalled(); // le minuteur d'attente est défait
+    });
+
+    it('sans retour avant le délai, on quitte le groupe', () => {
+      const { session, advance, state } = setup();
+      session.handle({ type: 'groupState', group: state() });
+      const left = vi.fn();
+      session.on('left', left);
+      session.worldLost(true);
+      advance(RESUME_WAIT_MS - 1);
+      expect(left).not.toHaveBeenCalled();
+      advance(2);
+      expect(left).toHaveBeenCalledWith('offline', 'Séance de Léa');
+      expect(session.group).toBeUndefined();
+    });
+
+    it('plusieurs coupures de suite ne repoussent pas le délai', () => {
+      const { session, advance, state } = setup();
+      session.handle({ type: 'groupState', group: state() });
+      const left = vi.fn();
+      session.on('left', left);
+      session.worldLost(true);
+      advance(RESUME_WAIT_MS - 20_000);
+      session.worldLost(true);
+      advance(21_000); // 1 s après l'échéance du premier appel, pas du second
+      expect(left).toHaveBeenCalledTimes(1);
+    });
+
+    it('la salle a rendu la place : « unknown » sort du groupe', () => {
+      const { session, state } = setup();
+      session.handle({ type: 'groupState', group: state() });
+      const left = vi.fn();
+      session.on('left', left);
+      session.worldLost(true);
+      session.worldBack();
+      session.handle({ type: 'groupClosed', id: 'g1', reason: 'unknown' });
+      expect(left).toHaveBeenCalledWith('unknown', 'Séance de Léa');
+    });
+
+    it('sans groupe, il n’y a rien à garder ni à reprendre', () => {
+      const { session, world } = setup();
+      expect(session.worldLost(true)).toBe(false);
+      expect(session.worldBack()).toBe(false);
+      expect(world.resumeGroup).not.toHaveBeenCalled();
+    });
+
+    it('pendant la sortie en groupe, la reprise rejoue la sortie avec les choix de route faits entre-temps', () => {
+      const { session, answerPing, state } = setup();
+      session.handle({ type: 'groupState', group: state({ t0: 1_000_000 - 5_000 }) });
+      answerPing();
+      const resync = vi.fn();
+      session.on('resync', resync);
+      session.worldLost(true);
+      session.worldBack();
+      session.handle({ type: 'groupState', group: state({ t0: 1_000_000 - 5_000, leader: 7, members: [{ slot: 7, name: 'Léa' }], routes: [[3, 1]] }) });
+      expect(resync).toHaveBeenCalledTimes(1);
+      expect(session.routeFor(3)).toBe(1);
+      expect(session.group?.leader).toBe(7);
+    });
   });
 
   describe('le créateur choisit la route aux carrefours', () => {

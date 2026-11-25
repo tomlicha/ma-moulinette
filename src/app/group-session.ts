@@ -12,6 +12,7 @@ export interface GroupWorld {
   joinGroup(id: string): void;
   leaveGroup(): void;
   routeGroup(leg: number, index: number): void;
+  resumeGroup(id: string): void;
 }
 
 /** Ce qu'il faut pour rouler la séance de groupe. */
@@ -40,6 +41,11 @@ const SYNC_BURST_GAP_MS = 250;
 const SYNC_EVERY_MS = 30_000;
 /** Sans réponse de l'horloge après ce temps, on part avec l'heure de l'appareil, en ms. */
 const SYNC_GIVE_UP_MS = 2000;
+/**
+ * Connexion perdue : on garde son groupe ce temps, en ms, le temps de se reconnecter. Un peu moins que le délai de la salle
+ * (`AWAY_GRACE_MS`) : on renonce avant qu'elle ait rendu notre place.
+ */
+export const RESUME_WAIT_MS = 9.5 * 60_000;
 
 /** Pourquoi on n'est plus dans le groupe. `missed` et `busy` : le départ est venu sans que le trainer soit prêt, ou en pleine sortie. */
 export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'busy' | 'offline' | GroupClosedReason;
@@ -89,6 +95,8 @@ export class GroupSession extends TypedEmitter<{
   private goTimer: unknown;
   private syncTimer: unknown;
   private fallbackTimer: unknown;
+  /** Connexion perdue en groupe : le groupe est gardé jusqu'à l'échéance de ce minuteur (`RESUME_WAIT_MS`). */
+  private waitTimer: unknown;
   private directory: OnlineDirectory = { riders: [], groups: [], total: 0 };
   private readonly now: () => number;
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
@@ -154,9 +162,37 @@ export class GroupSession extends TypedEmitter<{
     this.emit('left', reason, g.name);
   }
 
-  /** La connexion à la salle est perdue : le serveur a oublié le groupe, on le quitte (la sortie reste la nôtre). */
-  worldLost(): void {
-    this.leave('offline');
+  /**
+   * La connexion à la salle est tombée. Si elle va se rétablir (`retrying`), la salle nous garde notre place un moment : on garde
+   * le groupe, la sortie continue à l'heure commune, et `worldBack` reprend la place. Sinon, ou sans retour avant `RESUME_WAIT_MS`,
+   * on le quitte (la sortie reste la nôtre). Renvoie `true` si l'on attend le retour.
+   */
+  worldLost(willRetry = false): boolean {
+    if (!this.current) return false;
+    if (!willRetry) {
+      this.leave('offline');
+      return false;
+    }
+    if (this.waitTimer === undefined) {
+      this.waitTimer = this.setTimer(() => {
+        this.waitTimer = undefined;
+        this.leave('offline');
+      }, RESUME_WAIT_MS);
+    }
+    return true;
+  }
+
+  /**
+   * La connexion est revenue : on reprend sa place dans le groupe. Pendant une sortie en groupe, la réponse rejoue la sortie avec
+   * tous les choix de route faits pendant la coupure (comme un recalage). Renvoie `true` si l'on avait un groupe à reprendre.
+   */
+  worldBack(): boolean {
+    if (this.waitTimer === undefined || !this.current) return false;
+    this.clearTimer(this.waitTimer);
+    this.waitTimer = undefined;
+    this.resyncing = this.running;
+    this.deps.world.resumeGroup(this.current.id);
+    return true;
   }
 
   /** Ce que la salle dit des groupes. */
@@ -254,7 +290,8 @@ export class GroupSession extends TypedEmitter<{
     this.clearTimer(this.goTimer);
     this.clearTimer(this.syncTimer);
     this.clearTimer(this.fallbackTimer);
-    this.goTimer = this.syncTimer = this.fallbackTimer = undefined;
+    this.clearTimer(this.waitTimer);
+    this.goTimer = this.syncTimer = this.fallbackTimer = this.waitTimer = undefined;
     this.current = undefined;
     this.resyncing = false;
     this.routeChoices = new Map();
