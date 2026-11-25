@@ -33,6 +33,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     exportGarmin: () => {},
     onContinue: () => {},
     onFinish: () => {},
+    sendToPlan: () => {},
   });
   recap.show({
     summary: summarize(rec, { ftpW, ...(free ? {} : { workout }) }),

@@ -66,6 +66,30 @@ Même condition que les autres écrans : `(pointer: coarse) and (orientation: la
 - « Continuer à rouler » devient « **Reprendre la sortie** » quand la sortie a été arrêtée ; « **Terminer, retour à l'accueil** » est alors proposé dans tous les états (sinon, fermer obligerait à relancer la sortie).
 - L'identifiant externe (`mamoulinette-<début>`) évite un doublon chez Strava si l'envoi est refait depuis le menu.
 
+## Renvoi à la plateforme de la séance
+
+Une séance **importée de TrainingPeaks ou de Final Surge** (bibliothèque, `source.provider`) repart chez sa plateforme une fois roulée. Code : [`src/app/plan-return.ts`](../../src/app/plan-return.ts) ; détails de chaque plateforme dans [integrations/trainingpeaks.md](../integrations/trainingpeaks.md) et [integrations/final-surge.md](../integrations/final-surge.md).
+
+| Décision (2026-11-25) | Pourquoi |
+|---|---|
+| **Menée au bout** : envoi automatique, sans compte à rebours ni geste, dès la fin du dernier palier, même si le récapitulatif ne s'ouvre pas (hors de l'écran Sortie). | Une fois complétée, la séance repart chez le coach sans que le cycliste y pense. Rien à renommer : la plateforme garde le nom de sa séance. |
+| **Arrêtée avant la fin** : rien ne part seul, la pastille propose « Envoyer à TrainingPeaks ». | Un essai avorté (trainer, mauvaise séance) ne doit pas remplir le calendrier du coach. |
+| **Roulée le jour prévu** : posée sur la séance planifiée (TrainingPeaks), qui devient réalisée. Un autre jour : nouvelle séance de ce jour. | Comme un dépôt de fichier chez TrainingPeaks : on ne déplace pas la séance prévue. |
+| Une fois par départ de séance ; la sortie est prise (FIT) à la fin de la séance, indépendamment de l'envoi Strava. | Pas de doublon si le cycliste reprend puis s'arrête ; l'envoi à Strava, qui vide l'export, ne la consomme pas. |
+| Séance de groupe : jamais renvoyée. | Ce n'est pas la séance planifiée du cycliste, même si son choix de l'accueil en est une. |
+
+**Pastille** dans l'en-tête : à droite du titre (avant « blocs tenus ») sur grand écran, entre le titre et la durée sur téléphone.
+
+| État | Pastille |
+|---|---|
+| `offer` | Bouton « Envoyer à TrainingPeaks » (contour) |
+| `sending` | « Envoi à TrainingPeaks… » |
+| `sent` | « Réalisée sur TrainingPeaks » (posée sur la séance) ou « Envoyée à Final Surge », en vert, sans action |
+| `error` | Bouton rouge « Réessayer l'envoi à … » ; la raison en info-bulle et dans le nom accessible |
+| `none` | Absente (séance de l'éditeur, modèle livré, sortie libre) |
+
+Limite connue : fermer le récapitulatif (Continuer, reprise du pédalage) abandonne un envoi seulement proposé (`offer`).
+
 ## Données
 
 | Affiché | Calcul (`recap-model.ts`) |
@@ -98,4 +122,5 @@ Typographie : Barlow Condensed 700 pour les chiffres et le titre, Barlow 500 à 
 
 - Vérifier sur de vrais téléphones (iPhone 13, Pixel 9) : mesuré en émulation seulement.
 - Prévenir si l'envoi échoue après la fermeture du récapitulatif (aujourd'hui : journal et bouton « Réessayer l'envoi à Strava » du menu).
+- Renvoi à la plateforme : le garder proposé après la fermeture du récapitulatif (menu de la sortie), et montrer la raison d'un échec sur téléphone (aujourd'hui en info-bulle seulement).
 - Choisir le comportement d'envoi automatique par destination quand d'autres plateformes seront branchées ([integrations.md](../integrations.md), question 4).

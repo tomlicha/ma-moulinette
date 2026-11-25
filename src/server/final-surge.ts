@@ -1,6 +1,7 @@
 import { FinalSurgeAuthenticationError, FinalSurgeClient, diagnoseFinalSurgeWorkout, mapFinalSurgeWorkout, type FinalSurgeRecord } from '../infra/integrations/final-surge/index.ts';
 import type { User } from './accounts.ts';
 import { seal as sealCredentials, unseal as unsealCredentials } from './credential-vault.ts';
+import { fitBytes, readActivityUpload } from './activity-upload.ts';
 
 export interface FinalSurgeCredentials { email: string; password: string }
 export interface FinalSurgeStore {
@@ -141,6 +142,23 @@ export function createFinalSurge(accounts: Accounts, store: FinalSurgeStore, sec
       } catch (error) {
         if (error instanceof FinalSurgeAuthenticationError) return json({ error: 'final_surge_authentication_failed' }, 401);
         return json({ error: error instanceof Error ? error.message : 'final_surge_sync_failed' }, 502);
+      }
+    }
+    if (route === 'activity' && req.method === 'POST') {
+      const upload = await readActivityUpload(req);
+      if ('error' in upload) return json({ error: upload.error }, upload.error === 'activity_too_large' ? 413 : 400);
+      const encrypted = await store.load(user.id);
+      if (!encrypted) return json({ error: 'not_connected' }, 409);
+      try {
+        const credentials = JSON.parse(await unseal(encrypted, secret)) as FinalSurgeCredentials;
+        const session = await login(credentials, f);
+        const client = new FinalSurgeClient({ accessToken: session.token, userKey: session.userKey, fetch: f });
+        // Final Surge n'offre pas de dépôt sur une séance précise : il traite le fichier et le range au jour de la sortie.
+        await client.uploadActivity(fitBytes(upload.fit), upload.fileName);
+        return json({ sent: true, attached: false });
+      } catch (error) {
+        if (error instanceof FinalSurgeAuthenticationError) return json({ error: 'final_surge_authentication_failed' }, 401);
+        return json({ error: error instanceof Error ? error.message : 'final_surge_upload_failed' }, 502);
       }
     }
     return json({ error: 'not_found' }, 404);

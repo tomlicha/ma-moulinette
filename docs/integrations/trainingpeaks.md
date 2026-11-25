@@ -36,9 +36,18 @@ Sans ce secret, les routes répondent 503 `integration_not_configured`.
 - La cadence n'est pas lue (format non vérifié).
 - Identifiant stable `tp-…` : plusieurs appareils convergent vers une seule séance ; `source.provider = 'trainingpeaks'` (accepté par la synchronisation du compte, `infra/sync/protocol.ts`).
 
+## Renvoi des séances roulées
+
+Une séance importée de TrainingPeaks et **menée au bout** y repart seule, en FIT ; arrêtée avant la fin, le récapitulatif propose de l'envoyer (règles et écran : [design/recap.md](../design/recap.md), « Renvoi à la plateforme de la séance »). Code : `app/plan-return.ts` (quand), `domain/workout/plan-return.ts` (où), `infra/net/activity-upload.ts` (page), route `activity` (Worker).
+
+- **Roulée le jour prévu** : `POST tpapi.trainingpeaks.com/fitness/v6/athletes/{athlète}/workouts/{séance}/filedata` ; le fichier se pose sur la séance planifiée, qui devient réalisée (prévu face au réalisé).
+- **Roulée un autre jour** (ou sans date prévue) : `POST /fitness/v7/athletes/{athlète}/workouts/filedata` ; TrainingPeaks crée une séance ce jour-là, la séance prévue reste à faire.
+- Corps JSON, jeton Bearer : `{ workoutDay: 'AAAA-MM-JJT00:00:00', data: <FIT en base64>, fileName, uploadClient }`. Réponses : un tableau de séances (v6) ou `{ workoutIds, activityWorkoutIds }` (v7). Un refus arrive en texte (« File has already been uploaded »…), rendu tel quel au cycliste.
+- **Origine** : relevé le 25 novembre 2026 dans le code de leur application web (`app.trainingpeaks.com`, release `20261124-623c47a`, fonction `uploadWorkoutAndActivityFiles`) ; **jamais exécuté contre un vrai compte**. `uploadClient` vaut chez eux « TP Web App » ; nous déclarons « Ma Moulinette ».
+
 ## Routes Ma Moulinette
 
-`GET status`, `POST connect`, `POST workouts` (fenêtre de 14 jours), `POST disconnect`, sous `/api/integrations/trainingpeaks/`. Les mutations exigent la session et l'en-tête anti-CSRF.
+`GET status`, `POST connect`, `POST workouts` (fenêtre de 14 jours), `POST activity` (renvoi d'une sortie : `{ fit, fileName, workoutDay, workoutKey? }`, 20 Mo au plus), `POST disconnect`, sous `/api/integrations/trainingpeaks/`. Les mutations exigent la session et l'en-tête anti-CSRF.
 
 ## Validé le 24 novembre 2026 (compte athlète premium, 12 séances sur 14 jours)
 
@@ -56,4 +65,5 @@ Sans ce secret, les routes répondent 503 `integration_not_configured`.
 3. **Double authentification** : le formulaire a un champ `SelectedMfaMethod`, non géré. Comptes Google ou Apple : pas de mot de passe, donc impossibles.
 4. **Comptes gratuits** : les séances structurées sont-elles lisibles ? Essayé seulement avec un compte premium.
 5. **Anti-robot depuis Cloudflare** : l'essai est parti d'une machine personnelle ; l'adresse d'un Worker Cloudflare peut être traitée autrement (reCAPTCHA v3 note le trafic). À confirmer sur l'aperçu déployé.
-6. Conditions d'utilisation de TrainingPeaks ; limiter les appels pour ne pas faire bloquer le compte (une connexion + une lecture par synchronisation).
+6. **Renvoi des sorties** : le dépôt sur une séance planifiée n'a jamais été essayé sur un vrai compte (réponse, rapprochement prévu/réalisé, valeur d'`uploadClient` acceptée, second dépôt sur la même séance). À vérifier avec une vraie sortie.
+7. Conditions d'utilisation de TrainingPeaks ; limiter les appels pour ne pas faire bloquer le compte (une connexion + une lecture par synchronisation).

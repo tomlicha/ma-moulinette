@@ -4,6 +4,8 @@ import { GarminExport } from '../app/garmin-export';
 import { GarminExportButton } from '../ui/ride/garmin-export-button';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { onConnectionChange } from '../ui/account/integration-events';
+import { PlanReturn } from '../app/plan-return';
+import { sendActivity } from '../infra/net/activity-upload';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
 import { setupRecap } from '../ui/recap/recap';
@@ -30,6 +32,7 @@ export function composeRecap(w: Wiring): void {
       w.stopRide();
       w.router.go('accueil');
     },
+    sendToPlan: () => void planReturn.send(),
   });
   w.recap = recap;
 
@@ -47,6 +50,16 @@ export function composeRecap(w: Wiring): void {
     log: w.log,
   });
   new GarminExportButton(exporter, $<HTMLButtonElement>('export-garmin'), () => void garminExport.run());
+  /** Renvoi d'une séance venue de TrainingPeaks ou de Final Surge à sa plateforme, une fois roulée (app/plan-return.ts). */
+  const planReturn = new PlanReturn({ send: sendActivity, encode: () => exporter.encodeCurrent(), log: w.log });
+  planReturn.on('state', (s) => recap.showPlanReturn(s));
+  // D'où vient la séance qui démarre : une séance de la bibliothèque importée d'une plateforme garde sa source. Une séance
+  // de groupe (horloge du groupe) n'est pas celle du cycliste, même si son choix de l'accueil en est une.
+  w.workoutSession.on('started', () => {
+    const choice = w.homeWorkouts.choice;
+    const own = !w.workoutSession.synced && choice.startsWith('lib:');
+    planReturn.track(own ? w.library.get(choice.slice(4))?.source : undefined);
+  });
 
   // Arrêt puis 5 s de pédalage après la fin : le récapitulatif s'efface de lui-même (docs/design/recap.md).
   exporter.on('resumed', () => {
@@ -63,6 +76,8 @@ export function composeRecap(w: Wiring): void {
 
   /** Récapitulatif de fin de sortie : après une séance menée au bout, ou une sortie arrêtée à la main. */
   function offerRecap(done?: { workout: Workout; ftpW: number }) {
+    // Avant tout le reste : une séance planifiée menée au bout repart chez sa plateforme même si le récapitulatif ne s'ouvre pas.
+    void planReturn.finish(!!done);
     const rec = exporter.current();
     if (!rec || w.router.current() !== 'sortie') return;
     const ftpW = done?.ftpW ?? w.readFtp();

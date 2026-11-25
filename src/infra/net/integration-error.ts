@@ -16,6 +16,8 @@ const MESSAGES: Record<string, (service: string) => string> = {
   garmin_unexpected: () => 'Garmin Connect a répondu de façon inattendue : réessaie dans un instant.',
   invalid_workout: () => 'Cette séance ne peut pas être envoyée telle quelle.',
   invalid_date: () => 'Cette date n’est pas valide.',
+  invalid_activity: (service) => `${service} : la sortie à envoyer est illisible.`,
+  activity_too_large: (service) => `${service} : la sortie est trop lourde pour être envoyée.`,
 };
 
 export function integrationError(code: string | undefined, status: number, service: string): Error {

@@ -194,6 +194,13 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'seances', label: 'Ouvrir l’éditeur' },
   },
   {
+    id: '2026-11-25-seances-renvoyees',
+    kind: 'new',
+    title: 'Tes séances repartent chez ton coach',
+    text: 'Une séance venue de TrainingPeaks ou de Final Surge, menée au bout, y est renvoyée toute seule : roulée le jour prévu, elle s’affiche comme réalisée dans ton calendrier TrainingPeaks. Arrêtée avant la fin, le bilan te propose de l’envoyer.',
+    icon: 'sync',
+  },
+  {
     id: '2026-11-25-ton-garage',
     kind: 'improved',
     title: 'Ton garage, tes appareils en grand',

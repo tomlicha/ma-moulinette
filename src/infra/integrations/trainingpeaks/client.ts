@@ -1,4 +1,4 @@
-import type { TrainingPeaksClientOptions, TrainingPeaksDateRange, TrainingPeaksRecord, TrainingPeaksSession } from './types.ts';
+import type { TrainingPeaksActivityUpload, TrainingPeaksClientOptions, TrainingPeaksDateRange, TrainingPeaksRecord, TrainingPeaksSession } from './types.ts';
 
 const API = 'https://tpapi.trainingpeaks.com';
 export const AUTH_COOKIE = 'Production_tpAuth';
@@ -89,6 +89,36 @@ export class TrainingPeaksClient {
     return (Array.isArray(list) ? list : []).map(asRecord).filter((item): item is TrainingPeaksRecord => Boolean(item));
   }
 
+  /**
+   * Dépose une sortie terminée (fichier FIT), comme le bouton « Upload » de leur application web. Avec `workoutId`, le fichier
+   * se pose sur cette séance planifiée : elle devient « réalisée » (prévu face au réalisé). Sans, TrainingPeaks crée une
+   * séance le jour `workoutDay`. Rend les identifiants des séances créées ou complétées (vide si la réponse n'en dit rien).
+   */
+  async uploadActivity(upload: TrainingPeaksActivityUpload): Promise<{ workoutIds: string[] }> {
+    assertIsoDate(upload.workoutDay, 'workoutDay');
+    if (!upload.data) throw new TypeError('data requis.');
+    const { token, athleteId } = await this.getSession();
+    const athlete = encodeURIComponent(athleteId);
+    const path = upload.workoutId
+      ? `/fitness/v6/athletes/${athlete}/workouts/${encodeURIComponent(upload.workoutId)}/filedata`
+      : `/fitness/v7/athletes/${athlete}/workouts/filedata`;
+    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'content-type': 'application/json', Authorization: `Bearer ${token}` },
+      // Corps observé dans leur application web (release 2026-11-24) : jour à minuit, fichier en base64, nom, client.
+      body: JSON.stringify({ workoutDay: `${upload.workoutDay}T00:00:00`, data: upload.data, fileName: upload.fileName, uploadClient: UPLOAD_CLIENT }),
+    });
+    if (response.status === 401 || response.status === 403) throw new TrainingPeaksAuthenticationError();
+    if (!response.ok) {
+      // Un refus (fichier déjà déposé, format…) arrive en texte ou en JSON : le message est gardé, court, pour le cycliste.
+      const text = (await response.text().catch(() => '')).replace(/\s+/g, ' ').trim();
+      const message = /^[[{]/.test(text) ? String(findField(safeJson(text), ['message', 'Message', 'error']) ?? '') : text;
+      throw new TrainingPeaksHttpError(message.slice(0, 200) || `TrainingPeaks a répondu HTTP ${response.status}.`, response.status);
+    }
+    const payload: unknown = await response.json().catch(() => undefined);
+    return { workoutIds: uploadedIds(payload) };
+  }
+
   private async get(path: string, headers: Record<string, string>): Promise<unknown> {
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, { method: 'GET', headers: { Accept: 'application/json', ...headers } });
     if (response.status === 401 || response.status === 403) throw new TrainingPeaksAuthenticationError();
@@ -99,4 +129,24 @@ export class TrainingPeaksClient {
       throw new TrainingPeaksHttpError('Réponse TrainingPeaks non JSON.', response.status);
     }
   }
+}
+
+/** Nom du client déclaré à chaque dépôt (leur application web dit « TP Web App »). */
+const UPLOAD_CLIENT = 'Ma Moulinette';
+
+const safeJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** Les trois formes de réponse vues dans leur application : `{ workoutIds: [] }` (v7), un tableau de séances, une séance. */
+function uploadedIds(payload: unknown): string[] {
+  const ids = (list: unknown[]) => list.filter((x) => typeof x === 'number' || typeof x === 'string').map(String);
+  if (Array.isArray(payload)) return ids(payload.map((w) => asRecord(w)?.workoutId));
+  const record = asRecord(payload);
+  if (Array.isArray(record?.workoutIds)) return ids(record.workoutIds);
+  return record?.workoutId !== undefined ? ids([record.workoutId]) : [];
 }
