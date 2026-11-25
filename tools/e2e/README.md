@@ -24,7 +24,7 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request ; `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande. `gpu` n'y est pas : il dépend du pilote graphique de la machine. Les traces sont jointes à l'exécution en cas d'échec.
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `gears`, `autostart`, `editor`, `group`, `online` et `route` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
 
 ## Les cinq appareils
 

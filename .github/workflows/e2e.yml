@@ -1,7 +1,10 @@
-# Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans Chromium (et WebKit pour les intégrations) contre le serveur de dev, trainer simulé.
+# Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans un vrai navigateur contre le serveur de dev, trainer simulé.
+# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil, en parallèle.
+#   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
 # - À chaque pull request : les scénarios rapides (démarrage de la composition, compte et intégrations, vitesses virtuelles,
-#   démarrage au premier coup de pédale, éditeur de séance).
-# - Sur main, chaque nuit et à la demande : tous, y compris les longs (sortie complète, récapitulatif).
+#   démarrage au premier coup de pédale, éditeur de séance, sortie de groupe, rouler avec d'autres, carrefour).
+# - Sur main, chaque nuit et à la demande : en plus, les longs (sortie complète, récapitulatif), pour l'instant sur desktop
+#   seulement : ils n'ont pas encore été mesurés sur les quatre autres profils.
 # Le scénario `gpu` (perte du contexte WebGL) n'y est pas : il dépend du pilote graphique de la machine.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
@@ -20,8 +23,18 @@ concurrency:
 
 jobs:
   e2e:
+    name: e2e (${{ matrix.profile }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60 # un job par appareil : environ 5 min en local pour les scénarios rapides, WebKit et la CI plus lents ; marge large
+    strategy:
+      fail-fast: false # un appareil en échec ne cache pas les résultats des autres
+      matrix:
+        include:
+          - { profile: desktop, engine: chromium }
+          - { profile: mac, engine: chromium }
+          - { profile: pixel9, engine: chromium }
+          - { profile: iphone13, engine: webkit }
+          - { profile: ipad, engine: webkit }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,21 +43,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm i --no-save playwright
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Scénarios rapides
-        if: github.event_name == 'pull_request'
-        run: npm run e2e -- boot account integrations gears autostart editor group online route
-      - name: Tous les scénarios
-        if: github.event_name != 'pull_request'
-        run: npm run e2e -- boot account integrations gears autostart editor group online route app recap
-      # Le moteur de Safari (iPad, iPhone) : le menu du compte s'y comportait autrement (le bouton touché ne prend pas le focus).
-      - name: Intégrations dans WebKit
-        run: npm run e2e -- integrations --browser webkit --out .e2e/webkit
+        run: npm run e2e -- boot account integrations gears autostart editor group online route --profile ${{ matrix.profile }}
+      - name: Scénarios longs (desktop)
+        if: github.event_name != 'pull_request' && matrix.profile == 'desktop'
+        run: npm run e2e -- app recap --profile desktop --out .e2e/long
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-traces
+          name: e2e-traces-${{ matrix.profile }}
           path: .e2e/
           if-no-files-found: ignore
           include-hidden-files: true # .e2e/ est un dossier caché
