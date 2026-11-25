@@ -107,11 +107,21 @@ module.exports = async function route({ playwright, browser, url }) {
     }
     return false;
   };
-  const snap = (label) =>
-    page.evaluate((label) => {
+  // Le créateur n'a que 150 m de marche (de l'annonce à la clôture du choix), soit une vingtaine de secondes à l'horloge murale : sur un
+  // runner lent (Chromium sous macOS), des allers-retours de plus entre l'annonce et le clic suffisent à les perdre. Le clic part donc
+  // dans le même aller-retour que l'état « avant » : `clickOther` le demande pour le prochain relevé, sans rien d'autre entre les deux.
+  let clickOther = false;
+  const snap = (label) => {
+    const click = clickOther;
+    clickOther = false;
+    return page.evaluate(({ label, click }) => {
       const panel = document.querySelector('[data-h="junction"]');
       const opts = [...(panel?.querySelectorAll('.hud-junction-opt') ?? [])];
+      const before = opts.findIndex((b) => b.classList.contains('on'));
+      const picked = click && opts.length > 1 ? opts.findIndex((_, i) => i !== before) : -1;
+      if (picked >= 0) opts[picked].click();
       return {
+        picked,
         label,
         hash: location.hash,
         shown: panel ? !panel.hidden : false,
@@ -120,7 +130,8 @@ module.exports = async function route({ playwright, browser, url }) {
         selected: opts.findIndex((b) => b.classList.contains('on')),
         count: opts.length,
       };
-    }, label);
+    }, { label, click });
+  };
   const steps = new Steps(snap);
   const last = (type) => heard.filter((m) => m.type === type).at(-1);
 
@@ -130,7 +141,7 @@ module.exports = async function route({ playwright, browser, url }) {
   await page.evaluate(() => document.querySelector('[data-wo="sample:sweet-spot"]')?.click());
   await sleep(300);
 
-  async function startGroup() {
+  async function startGroup(settle = true) {
     await click('home-online-chip');
     await waitFor(() => document.querySelector('[data-o="create"]') && !document.querySelector('[data-o="create"]').disabled);
     await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
@@ -139,13 +150,16 @@ module.exports = async function route({ playwright, browser, url }) {
       const p = document.querySelector('[data-h="junction"]');
       return p && !p.hidden;
     }, 40_000);
-    await sleep(500);
+    if (settle) await sleep(500);
   }
 
   // 1. Je suis le créateur : je choisis.
   leaderSlot = 1;
-  await startGroup();
+  await startGroup(false);
+  clickOther = true; // le clic sur une autre route part dans le même aller-retour que le relevé (voir `snap`)
+  let pick = -1;
   await steps.mark('créateur : le carrefour est annoncé, les touches sont ouvertes', (s) => {
+    pick = s.picked;
     if (!s.shown) return 'le panneau du carrefour n’est pas affiché';
     if (!/Tu choisis pour le groupe/.test(s.hint ?? '')) return `indication = ${s.hint}`;
     if (s.disabled.some(Boolean)) return `touches grisées : ${s.disabled}`;
@@ -153,8 +167,7 @@ module.exports = async function route({ playwright, browser, url }) {
   // Pas de capture ici : le groupe avance à l'horloge murale, et une capture sous rendu logiciel dure des secondes (jusqu'à 40 s) ;
   // le choix serait verrouillé (« Choix verrouillé ») avant le clic. La capture se prend après le choix.
   if (!junction) throw new Error('la salle n’a pas reçu la création du groupe : ' + JSON.stringify(heard.map((m) => m.type + (m.message ? ' ' + m.message : ''))) + ' ' + errors.slice(0, 3).join(' | '));
-  const pick = [...Array(junction.count).keys()].find((i) => i !== junction.selected);
-  await page.evaluate((i) => document.querySelectorAll('.hud-junction-opt')[i]?.click(), pick);
+  if (pick < 0) throw new Error('aucune autre route à choisir au carrefour');
   await waitFor((p) => document.querySelectorAll('.hud-junction-opt')[p]?.classList.contains('on'), 8000, pick);
   // La salle a reçu le choix : on l'attend (plus ou moins vite selon la machine et le moteur), au lieu d'une pause fixe.
   for (const t = Date.now(); Date.now() - t < 8000 && last('groupRoute')?.index !== pick; ) await sleep(100);
