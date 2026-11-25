@@ -15,8 +15,6 @@ import { finalSurgeStatus, importFinalSurgeWorkouts as fetchFinalSurgeWorkouts }
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
-import { setupFinalSurgeDialog } from '../ui/account/final-surge-dialog';
-import { setupTrainingPeaksDialog } from '../ui/account/trainingpeaks-dialog';
 import { setupStravaDialog } from '../ui/account/strava-dialog';
 import type { Wiring } from './wiring';
 
@@ -139,19 +137,42 @@ export function composeAccount(w: Wiring): void {
     fetchWorkouts: fetchFinalSurgeWorkouts,
     importWorkouts: (workouts) => mapAndSaveFinalSurgeWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: finalSurgeErgMode(w) }),
   });
-  setupFinalSurgeDialog({
-    syncWorkouts: syncFinalSurge,
-    onImported: w.refreshWorkoutChoices,
-    log: w.log,
-    ergMode: () => finalSurgeErgMode(w),
-    setErgMode: (enabled) => w.prefs.setItem(FINAL_SURGE_ERG_KEY, String(enabled)),
+  // Comme celui de TrainingPeaks, le dialogue Final Surge n'est chargé qu'à sa première ouverture depuis le menu.
+  let finalSurgeDialog: Promise<void> | undefined;
+  window.addEventListener('mm:final-surge-open', () => {
+    if (finalSurgeDialog) return;
+    finalSurgeDialog = import('../ui/account/final-surge-dialog').then(({ setupFinalSurgeDialog }) => {
+      setupFinalSurgeDialog({
+        syncWorkouts: syncFinalSurge,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => finalSurgeErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(FINAL_SURGE_ERG_KEY, String(enabled)),
+      });
+      window.dispatchEvent(new Event('mm:final-surge-open'));
+    }).catch((error) => {
+      finalSurgeDialog = undefined;
+      w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
   });
-  setupTrainingPeaksDialog({
-    syncWorkouts: syncTrainingPeaks,
-    onImported: w.refreshWorkoutChoices,
-    log: w.log,
-    ergMode: () => trainingPeaksErgMode(w),
-    setErgMode: (enabled) => w.prefs.setItem(TRAINING_PEAKS_ERG_KEY, String(enabled)),
+  // Le dialogue TrainingPeaks n'est chargé qu'à la première ouverture depuis le menu : il ne pèse pas sur le lancement
+  // (budget : tools/ci/bundle-budget.mjs). Une fois monté, il écoute lui-même l'événement ; on le lui rejoue une fois.
+  let trainingPeaksDialog: Promise<void> | undefined;
+  window.addEventListener('mm:trainingpeaks-open', () => {
+    if (trainingPeaksDialog) return;
+    trainingPeaksDialog = import('../ui/account/trainingpeaks-dialog').then(({ setupTrainingPeaksDialog }) => {
+      setupTrainingPeaksDialog({
+        syncWorkouts: syncTrainingPeaks,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => trainingPeaksErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(TRAINING_PEAKS_ERG_KEY, String(enabled)),
+      });
+      window.dispatchEvent(new Event('mm:trainingpeaks-open'));
+    }).catch((error) => {
+      trainingPeaksDialog = undefined;
+      w.log(`TrainingPeaks : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
   });
 
   // La première synchronisation du compte précède l'import Final Surge, afin que les séances déjà synchronisées
