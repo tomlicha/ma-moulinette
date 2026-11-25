@@ -1,0 +1,25 @@
+/*
+ * L'écran « Ouvre Ma Moulinette dans Chrome ou Edge » (Safari sur Mac) : il couvre toute la page, fond opaque, sans issue.
+ * Jetons de src/style.css (mode clair ou sombre de l'appareil), polices Barlow comme l'accueil.
+ */
+.bg {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px; border: 0;
+  box-sizing: border-box; overflow: auto; background: var(--bg); color: var(--fg); font: 500 17px/1.4 Barlow, system-ui, sans-serif;
+}
+.bg[open] { display: grid; place-items: center; }
+.bg::backdrop { background: var(--bg); }
+
+.bg-card { width: min(640px, 100%); box-sizing: border-box; padding: 36px 40px; border-radius: 24px; background: var(--card); box-shadow: 0 24px 64px rgb(80 50 20 / .18); }
+.bg-eyebrow { margin: 0; font: 700 13px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
+.bg-title { margin: 8px 0 0; font: 700 42px/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.bg-text { margin: 14px 0 0; color: var(--muted); }
+.bg-steps { margin: 18px 0 0; padding-left: 22px; display: grid; gap: 4px; }
+
+.bg-link { margin-top: 20px; display: flex; gap: 10px; }
+.bg-url { flex: 1; min-width: 0; height: 48px; padding: 0 14px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font: inherit; font-size: 15px; }
+.bg-copy { height: 48px; padding: 0 22px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.bg-done { min-height: 1.4em; margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+
+.bg-get { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; }
+.bg-browser { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-weight: 700; text-decoration: none; }
+.bg button:focus-visible, .bg a:focus-visible, .bg input:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
