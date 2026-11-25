@@ -99,7 +99,7 @@ async function waitForRender(page, ms = 150_000) {
 /** Une capture d'écran jointe aux traces : jamais une raison de faire échouer un scénario (le rendu logiciel d'un runner peut en dépasser le délai). */
 async function screenshot(page, file) {
   try {
-    await page.screenshot({ path: file, timeout: 40_000 });
+    await page.screenshot({ path: file, timeout: 15_000 });
   } catch (e) {
     console.log(`  (capture ${path.basename(file)} abandonnée : ${String(e.message).split('\n')[0]})`);
   }

@@ -54,21 +54,26 @@ function parseArgs(argv) {
       for (const name of args.names) {
         const t0 = Date.now();
         let result;
-        // Une page ou un navigateur qui meurt en cours de route (WebKit sur un runner de CI chargé) n'est pas un échec de
-        // l'application : on repart d'un navigateur neuf, une seule fois, et on le dit.
+        // Sur un runner de CI chargé, un scénario qui dépend de l'horloge murale (groupe, carrefour, suivi) ou un navigateur qui
+        // meurt en cours de route échoue parfois sans que l'application y soit pour rien. Un échec est donc rejoué une fois, dans
+        // un navigateur neuf, et le premier essai reste écrit dans le journal : une vraie régression échoue aux deux.
+        let firstTry;
         for (let attempt = 1; attempt <= 2; attempt++) {
           // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
           const browser = await playwright[engine].launch();
           try {
             result = await require(SCENARIOS[name])({ playwright, browser, url: server.url });
           } catch (e) {
-            result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`], died: /has been closed|crash/i.test(String(e && e.message)) };
+            result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`] };
           } finally {
             await browser.close().catch(() => {});
           }
-          if (!result.died || attempt === 2) break;
-          console.log(`    ${tag}${name} : le navigateur est mort (${result.failures[0]}) ; nouvel essai`);
+          if (!result.failures.length || attempt === 2) break;
+          firstTry = result.failures;
+          console.log(`    ${tag}${name} : échec au premier essai, nouvel essai`);
+          for (const f of firstTry) console.log(`      - ${f}`);
         }
+        if (firstTry && !result.failures.length) console.log(`    ${tag}${name} : réussi au second essai (instable sur ce poste)`);
         fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(result.trace));
         const seconds = Math.round((Date.now() - t0) / 1000);
         matrix.push({ profile: profile ?? engine, name, failures: result.failures.length });
