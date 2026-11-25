@@ -1,47 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createTrainingPeaks } from './trainingpeaks.ts';
 import { CSRF_HEADER } from '../shared/protocol/csrf.ts';
+import { trainingPeaksHandler } from './testing/trainingpeaks-fakes.ts';
 
-const secret = 'a-test-encryption-secret-that-is-long-enough';
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const planned = [
-  {
-    workoutId: 11, workoutDay: '2026-11-26T00:00:00', title: 'Seuil', workoutTypeValueId: 2,
-    structure: { primaryIntensityMetric: 'percentOfThresholdPower', structure: [{ type: 'step', length: { value: 1, unit: 'repetition' }, steps: [{ name: 'Palier', length: { value: 600, unit: 'second' }, targets: [{ minValue: 95, maxValue: 95 }], intensityClass: 'active' }] }] },
-  },
-  { workoutId: 12, workoutDay: '2026-11-27T00:00:00', title: 'Footing', workoutTypeValueId: 3 },
-  { title: 'Sans identifiant', workoutTypeValueId: 2 },
-];
-
-function setup(overrides: { loginOk?: boolean } = {}) {
-  const loginOk = overrides.loginOk ?? true;
-  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(String(input));
-    if (url.hostname === 'home.trainingpeaks.com') {
-      if (init?.method === 'POST') {
-        return loginOk
-          ? new Response(null, { status: 302, headers: { 'set-cookie': 'Production_tpAuth=auth-1; path=/' } })
-          : new Response('refusé', { status: 200 });
-      }
-      return new Response('<html></html>', { status: 200 });
-    }
-    if (url.pathname === '/users/v3/token') return json({ token: { access_token: 'bearer' } });
-    if (url.pathname === '/users/v3/user') return json({ user: { personId: 7 } });
-    if (url.pathname.startsWith('/fitness/v6/athletes/7/workouts/')) return json(planned);
-    throw new Error(`requête inattendue ${url}`);
-  }) as typeof fetch;
-  let stored: string | undefined;
-  const store = {
-    async load() { return stored; },
-    async save(_userId: string, value: string) { stored = value; },
-    async remove() { stored = undefined; },
-  };
-  const accounts = {
-    async userOf() { return { id: 'user-1', displayName: 'Rider', nameConfirmed: true }; },
-    mutating(req: Request) { return req.method === 'POST' && req.headers.has(CSRF_HEADER); },
-  };
-  return { handler: createTrainingPeaks(accounts, store, secret, fetchImpl), get stored() { return stored; } };
-}
+const setup = trainingPeaksHandler;
 const post = (path: string, body: unknown) => new Request(`https://moulinette.test/api/integrations/trainingpeaks/${path}`, {
   method: 'POST', headers: { [CSRF_HEADER]: '1', 'content-type': 'application/json' }, body: JSON.stringify(body),
 });

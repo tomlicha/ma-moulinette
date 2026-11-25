@@ -1,0 +1,208 @@
+'use strict';
+// Fenêtres d'intégration du menu du compte (Final Surge, TrainingPeaks) contre un serveur simulé : chargement à la première
+// ouverture seulement, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation
+// sans changement, déconnexion, mot de passe jamais gardé. Le serveur est simulé à la main : sa fidélité au vrai Worker est
+// l'affaire du test de contrat (src/integration/trainingpeaks-contract.test.ts), pas de ce scénario.
+const { openPage, sleep, Steps } = require('../lib.cjs');
+
+const PASSWORD = 'mot-de-passe-secret-e2e';
+const TODAY = new Date().toISOString().slice(0, 10);
+
+module.exports = async function integrations({ browser, url }) {
+  const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+
+  // Le serveur simulé : compte connecté, deux intégrations, et la liste de tout ce que la page lui a envoyé.
+  const server = { fs: { connected: false }, tp: { connected: false }, calls: [] };
+  const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  await page.route('**/api/auth/**', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    if (name === 'me') return json(route, 200, { user: { id: 'u1', displayName: 'Testeur', nameConfirmed: true }, methods: { strava: true, dev: true } });
+    return json(route, 200, {});
+  });
+  await page.route('**/api/integrations/**', (route) => {
+    const req = route.request();
+    const [, , , provider, name] = new URL(req.url()).pathname.split('/');
+    const state = provider === 'trainingpeaks' ? server.tp : server.fs;
+    const body = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : {};
+    server.calls.push({ provider, name, method: req.method(), csrf: !!req.headers()['x-mamoulinette'], body });
+    if (name === 'status') return json(route, 200, { connected: state.connected });
+    if (name === 'connect') {
+      if (body.password !== PASSWORD) return json(route, 401, { error: 'Connexion refusée : identifiant ou mot de passe incorrect.' });
+      state.connected = true;
+      return json(route, 200, { connected: true });
+    }
+    if (name === 'disconnect') {
+      state.connected = false;
+      return json(route, 200, { connected: false });
+    }
+    if (name === 'workouts') {
+      const workoutProvider = provider === 'trainingpeaks' ? 'trainingpeaks' : 'final-surge';
+      return json(route, 200, {
+        workouts: [{
+          workout: { name: 'Seuil 3x10', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.95, to: 0.95 } }], messages: [], warnings: [] },
+          source: { provider: workoutProvider, workoutKey: '11', scheduledAt: TODAY },
+        }],
+        errors: [],
+      });
+    }
+    return json(route, 404, {});
+  });
+  await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
+  const loaded = [];
+  page.on('request', (r) => /(trainingpeaks|final-surge)-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
+  await page.reload();
+  await page.locator('.account-chip:visible').first().waitFor();
+
+  const snapshot = (label) =>
+    page.evaluate(([label, loaded]) => {
+      const dialog = (id) => {
+        const d = document.querySelector(`dialog[aria-labelledby="${id}"]`);
+        if (!d) return null;
+        return {
+          open: d.open,
+          credentialsHidden: d.querySelector('.fs-credentials')?.hidden,
+          connectedHidden: d.querySelector('.fs-connected')?.hidden,
+          status: d.querySelector('.fs-status')?.textContent.trim() ?? '',
+          errors: [...d.querySelectorAll('.fs-errors li')].map((li) => li.textContent),
+          loginField: (d.querySelector('input[name="username"]') ?? d.querySelector('input[name="email"]'))?.type ?? null,
+          password: d.querySelector('input[name="password"]')?.value ?? null,
+        };
+      };
+      let library = [];
+      try {
+        library = JSON.parse(localStorage.getItem('mamoulinette.workouts') || '[]');
+      } catch {
+        /* bibliothèque illisible : compte zéro */
+      }
+      const dump = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+      return {
+        label,
+        tp: dialog('trainingpeaks-title'),
+        fs: dialog('final-surge-title'),
+        tpDialogsInPage: document.querySelectorAll('dialog[aria-labelledby="trainingpeaks-title"]').length,
+        fsDialogsInPage: document.querySelectorAll('dialog[aria-labelledby="final-surge-title"]').length,
+        loadedChunks: loaded,
+        tpWorkouts: library.filter((w) => w.source?.provider === 'trainingpeaks').length,
+        storageHoldsPassword: dump.includes('mot-de-passe-secret-e2e'),
+      };
+    }, [label, loaded]);
+
+  const s = new Steps(snapshot);
+  const waitFor = async (fn, ms = 5000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await fn()) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  const state = async () => snapshot('attente');
+  const openFromMenu = async (act) => {
+    await page.locator('.account-chip:visible').first().click();
+    await page.locator(`.account-menu:visible [data-act="${act}"]`).click();
+  };
+  const closeDialog = async () => {
+    await page.locator('dialog[open] [data-act="close"]').click();
+    await waitFor(async () => !(await page.locator('dialog[open]').count()));
+  };
+  const menuLabel = async (act) => {
+    await page.locator('.account-chip:visible').first().click();
+    const label = await page.locator(`.account-menu:visible [data-act="${act}"]`).textContent();
+    await page.keyboard.press('Escape');
+    return label.replace(/\s+/g, ' ').trim();
+  };
+
+  try {
+    // Avant tout clic, aucune fenêtre n'existe et leur code n'est pas chargé : elles ne pèsent pas sur le lancement.
+    await s.mark('avant le premier clic', { tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
+
+    // TrainingPeaks : première ouverture.
+    await openFromMenu('trainingpeaks');
+    await waitFor(async () => (await state()).tp?.open);
+    await s.mark('TrainingPeaks, première ouverture', {
+      tp: (d) => d?.open === true && d.credentialsHidden === false && d.connectedHidden === true && d.loginField === 'text',
+      tpDialogsInPage: 1,
+      loadedChunks: (c) => c.some((x) => /trainingpeaks-dialog/.test(x)) && !c.some((x) => /final-surge-dialog/.test(x)),
+    });
+
+    // Mauvais mot de passe : l'erreur s'affiche, le formulaire reste, rien n'est gardé.
+    await page.locator('dialog[open] input[name="username"]').fill('athlete42');
+    await page.locator('dialog[open] input[name="password"]').fill('mauvais');
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /incorrect/.test((await state()).tp?.status ?? ''));
+    await s.mark('TrainingPeaks, mot de passe refusé', {
+      tp: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /incorrect/.test(d.status),
+      tpWorkouts: 0,
+    });
+
+    // Bon mot de passe : connecté, bilan, séance dans la bibliothèque, mot de passe effacé du champ.
+    await page.locator('dialog[open] input[name="password"]').fill(PASSWORD);
+    await page.locator('dialog[open] [data-act="connect"]').click();
+    await waitFor(async () => /créée/.test((await state()).tp?.status ?? ''));
+    await s.mark('TrainingPeaks, connecté et importé', {
+      tp: (d) => d?.credentialsHidden === true && d.connectedHidden === false && /1 créée\(s\)/.test(d.status) && d.password === '',
+      tpWorkouts: 1,
+    });
+
+    // Resynchroniser : rien ne change, aucun doublon.
+    await page.locator('dialog[open] [data-act="sync"]').click();
+    await waitFor(async () => /1 inchangée\(s\)/.test((await state()).tp?.status ?? ''));
+    await s.mark('TrainingPeaks, deuxième synchronisation', { tp: (d) => /0 créée\(s\), 0 mise\(s\) à jour, 1 inchangée\(s\)/.test(d?.status ?? ''), tpWorkouts: 1 });
+
+    // Fermer puis rouvrir depuis le menu : la même fenêtre, pas une seconde.
+    await closeDialog();
+    await openFromMenu('trainingpeaks');
+    await waitFor(async () => (await state()).tp?.open);
+    await s.mark('TrainingPeaks, rouverte', { tp: (d) => d?.open === true && d.connectedHidden === false, tpDialogsInPage: 1 });
+
+    // Déconnecter : le formulaire revient.
+    await page.locator('dialog[open] [data-act="disconnect"]').click();
+    await waitFor(async () => (await state()).tp?.credentialsHidden === false);
+    await s.mark('TrainingPeaks, déconnecté', { tp: (d) => d?.credentialsHidden === false && d.connectedHidden === true && /déconnecté/.test(d.status) });
+    await closeDialog();
+
+    // Final Surge : même chargement à la première ouverture, même réouverture sans doublon.
+    await openFromMenu('final-surge');
+    await waitFor(async () => (await state()).fs?.open);
+    await s.mark('Final Surge, première ouverture', {
+      fs: (d) => d?.open === true && d.credentialsHidden === false && d.loginField === 'email',
+      fsDialogsInPage: 1,
+      loadedChunks: (c) => c.some((x) => /final-surge-dialog/.test(x)),
+    });
+    await closeDialog();
+    await openFromMenu('final-surge');
+    await waitFor(async () => (await state()).fs?.open);
+    await s.mark('Final Surge, rouverte', { fs: (d) => d?.open === true, fsDialogsInPage: 1 });
+    await closeDialog();
+
+    // Rechargement avec TrainingPeaks connecté : le menu le dit, la séance est déjà là, et rien n'est resynchronisé en double.
+    server.tp.connected = true;
+    await page.reload();
+    await page.locator('.account-chip:visible').first().waitFor();
+    await waitFor(async () => server.calls.some((c) => c.provider === 'trainingpeaks' && c.name === 'workouts' && c.method === 'POST') && (await state()).tpWorkouts === 1);
+    const label = await menuLabel('trainingpeaks');
+    if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);
+    await s.mark('après rechargement', { tpWorkouts: 1 });
+
+    // Le serveur : le mot de passe n'est parti que dans « connect », avec l'en-tête anti-CSRF, sous le nom `username`.
+    const connects = server.calls.filter((c) => c.provider === 'trainingpeaks' && c.name === 'connect');
+    if (connects.length !== 2) s.fail(`serveur : ${connects.length} connexion(s) TrainingPeaks reçue(s), attendu 2 (refusée, puis acceptée)`);
+    for (const c of connects) {
+      if (c.body.username !== 'athlete42' || 'email' in c.body) s.fail(`serveur : la connexion TrainingPeaks doit envoyer « username », reçu ${JSON.stringify(Object.keys(c.body))}`);
+    }
+    const leaked = server.calls.filter((c) => c.name !== 'connect' && JSON.stringify(c.body).includes(PASSWORD));
+    if (leaked.length) s.fail(`serveur : le mot de passe est parti dans ${leaked.map((c) => `${c.provider}/${c.name}`).join(', ')}`);
+    const noCsrf = server.calls.filter((c) => c.method === 'POST' && !c.csrf);
+    if (noCsrf.length) s.fail(`serveur : ${noCsrf.length} requête(s) POST sans l'en-tête anti-CSRF (${noCsrf.map((c) => `${c.provider}/${c.name}`).join(', ')})`);
+    const final = s.last;
+    if (final.storageHoldsPassword) s.fail('le mot de passe est resté dans le stockage du navigateur');
+  } finally {
+    await page.context().close();
+  }
+
+  // Les refus 401 sont voulus : le navigateur les note en erreur de ressource.
+  const errors = pageErrors.filter((e) => !/Failed to load resource: the server responded with a status of 401/.test(e));
+  const failures = [...s.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, steps: s.list, calls: server.calls.map((c) => ({ ...c, body: Object.keys(c.body) })) }, failures };
+};
