@@ -8,10 +8,15 @@ import { AccountSession } from '../app/account-session';
 import { importFinalSurgeWorkouts as mapAndSaveFinalSurgeWorkouts } from '../app/final-surge-import';
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
 import { importTrainingPeaksWorkouts as mapAndSaveTrainingPeaksWorkouts } from '../app/trainingpeaks-import';
+import { importIntervalsWorkouts as mapAndSaveIntervalsWorkouts } from '../app/intervals-import';
 import { synchronizeProvider } from '../app/provider-sync';
 import { ProviderAutoSync } from '../app/provider-auto-sync';
 import { importTrainingPeaksWorkouts as fetchTrainingPeaksWorkouts, trainingPeaksStatus } from '../infra/net/trainingpeaks';
 import { finalSurgeStatus, importFinalSurgeWorkouts as fetchFinalSurgeWorkouts } from '../infra/net/final-surge';
+import { intervalsStatus } from '../infra/net/intervals-status';
+
+// Le reste du client intervals.icu n'est chargé qu'à la première synchronisation : il ne pèse pas sur le lancement.
+const fetchIntervalsWorkouts = (startDate: string, endDate: string) => import('../infra/net/intervals').then((m) => m.importIntervalsWorkouts(startDate, endDate));
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
@@ -22,6 +27,8 @@ const FINAL_SURGE_ERG_KEY = 'mamoulinette.final-surge-erg';
 const finalSurgeErgMode = (w: Wiring) => w.prefs.getItem(FINAL_SURGE_ERG_KEY) !== 'false';
 const TRAINING_PEAKS_ERG_KEY = 'mamoulinette.trainingpeaks-erg';
 const trainingPeaksErgMode = (w: Wiring) => w.prefs.getItem(TRAINING_PEAKS_ERG_KEY) !== 'false';
+const INTERVALS_ERG_KEY = 'mamoulinette.intervals-erg';
+const intervalsErgMode = (w: Wiring) => w.prefs.getItem(INTERVALS_ERG_KEY) !== 'false';
 
 export function composeAccount(w: Wiring): void {
   // Données du coureur synchronisées avec son compte : FTP, masse, séances, « Mes blocs » (docs/design/compte.md).
@@ -89,11 +96,25 @@ export function composeAccount(w: Wiring): void {
     log: w.log,
   });
 
+  const syncIntervals = () => synchronizeProvider({
+    fetchWorkouts: fetchIntervalsWorkouts,
+    importWorkouts: (workouts) => mapAndSaveIntervalsWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: intervalsErgMode(w) }),
+  });
+  const intervalsAutoSync = new ProviderAutoSync({
+    label: 'intervals.icu',
+    isSignedIn: () => signedIn,
+    isConnected: async () => (await intervalsStatus()).connected,
+    sync: syncIntervals,
+    onChanged: w.refreshWorkoutChoices,
+    log: w.log,
+  });
+
   // À chaque retour au premier plan, les données du compte et les séances Final Surge peuvent avoir changé.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       void synchronizeConnectedFinalSurge();
       void trainingPeaksAutoSync.run();
+      void intervalsAutoSync.run();
     }
     void sync.now();
     const dev = w.trainerCtl.device;
@@ -104,6 +125,7 @@ export function composeAccount(w: Wiring): void {
     void sync.now();
     void synchronizeConnectedFinalSurge();
     void trainingPeaksAutoSync.run();
+    void intervalsAutoSync.run();
   });
 
   setInterval(() => {
@@ -155,6 +177,36 @@ export function composeAccount(w: Wiring): void {
       w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
     });
   });
+  // Fenêtre Garmin Connect : même chargement à la demande que les deux précédentes.
+  let garminDialog: Promise<void> | undefined;
+  window.addEventListener('mm:garmin-open', () => {
+    if (garminDialog) return;
+    garminDialog = import('../ui/account/garmin-dialog').then(({ setupGarminDialog }) => {
+      setupGarminDialog({ log: w.log });
+      window.dispatchEvent(new Event('mm:garmin-open'));
+    }).catch((error) => {
+      garminDialog = undefined;
+      w.log(`Garmin : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
+  // Fenêtre intervals.icu : même chargement à la demande.
+  let intervalsDialog: Promise<void> | undefined;
+  window.addEventListener('mm:intervals-open', () => {
+    if (intervalsDialog) return;
+    intervalsDialog = import('../ui/account/intervals-dialog').then(({ setupIntervalsDialog }) => {
+      setupIntervalsDialog({
+        syncWorkouts: syncIntervals,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => intervalsErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(INTERVALS_ERG_KEY, String(enabled)),
+      });
+      window.dispatchEvent(new Event('mm:intervals-open'));
+    }).catch((error) => {
+      intervalsDialog = undefined;
+      w.log(`intervals.icu : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
   // Le dialogue TrainingPeaks n'est chargé qu'à la première ouverture depuis le menu : il ne pèse pas sur le lancement
   // (budget : tools/ci/bundle-budget.mjs). Une fois monté, il écoute lui-même l'événement ; on le lui rejoue une fois.
   let trainingPeaksDialog: Promise<void> | undefined;
@@ -183,7 +235,7 @@ export function composeAccount(w: Wiring): void {
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined);
-    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run());
+    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.
   w.accountSettled = session

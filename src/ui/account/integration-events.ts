@@ -1,5 +1,5 @@
 /** Les fenêtres d'intégration (Final Surge, TrainingPeaks) disent au menu du compte si le compte est connecté ou non, pour que sa ligne suive sans rechargement. */
-export type IntegrationId = 'final-surge' | 'trainingpeaks';
+export type IntegrationId = 'final-surge' | 'trainingpeaks' | 'garmin' | 'intervals';
 
 const eventName = (id: IntegrationId) => `mm:${id}-changed`;
 

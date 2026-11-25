@@ -43,6 +43,16 @@ describe('renvoi de la sortie à la plateforme de la séance', () => {
     expect(r.state.kind).toBe('none');
   });
 
+  it('ne renvoie pas une séance intervals.icu : sa sortie y part par le récapitulatif', async () => {
+    const { r, send, encode } = setup();
+    r.track({ provider: 'intervals', externalId: '5', scheduledAt: '2026-11-25' });
+    await r.finish(true);
+    await r.send();
+    expect(encode).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(r.state.kind).toBe('none');
+  });
+
   it('ne renvoie pas deux fois la même séance', async () => {
     const { r, send } = setup();
     r.track(TP);

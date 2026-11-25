@@ -37,7 +37,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * qu'une fois par départ. Il ne dessine rien : il publie `state`, que le récapitulatif affiche.
  */
 export class PlanReturn extends TypedEmitter<{ state: [state: PlanReturnState] }> {
-  private planned?: WorkoutSource;
+  private planned?: WorkoutSource & { provider: ActivityProvider };
   private file?: EncodedRide;
   private current: PlanReturnState = { kind: 'none' };
 
@@ -51,7 +51,8 @@ export class PlanReturn extends TypedEmitter<{ state: [state: PlanReturnState] }
 
   /** Une séance démarre : on retient d'où elle vient (rien pour une séance de l'éditeur ou un modèle livré). */
   track(source: WorkoutSource | undefined): void {
-    this.planned = source;
+    // Une séance venue d'intervals.icu y revient par le récapitulatif, pas par le renvoi : sinon la sortie y partirait deux fois.
+    this.planned = source && source.provider !== 'intervals' ? { ...source, provider: source.provider } : undefined;
     this.file = undefined;
     this.set({ kind: 'none' });
   }

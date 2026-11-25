@@ -275,6 +275,7 @@ button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%
   .home { display: block; height: 100dvh; padding: 10px 12px 20px; background: #3F86D0; }
   .home-top { position: relative; justify-content: space-between; gap: 10px; }
   .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
+  .dev .home-top { justify-content: space-between; gap: 10px; }
   .home-chips { margin-inline: auto 0; }
   .chip-devices, .chip-rider span { display: none; }
   /* Le compte reste dans l'en-tête : c'est là que vivent le bouton Strava et le menu Final Surge (account.css le réduit à 40 px). */

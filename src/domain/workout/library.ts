@@ -4,7 +4,7 @@ import type { EditorBlock } from './blocks';
 import { newId as randomId } from '../../shared/util/uuid';
 
 /** Fournisseurs dont on importe les séances planifiées. */
-export const WORKOUT_PROVIDERS = ['final-surge', 'trainingpeaks'] as const;
+export const WORKOUT_PROVIDERS = ['final-surge', 'trainingpeaks', 'intervals'] as const;
 
 export interface WorkoutSource {
   provider: (typeof WORKOUT_PROVIDERS)[number];

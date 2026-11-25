@@ -4,7 +4,7 @@ Brouillon du 12 novembre 2026. Document de conception : import et export des **a
 
 Les règles d'accès de ces plateformes ont beaucoup changé en 2026 (Strava payant, Garmin fermé puis rouvert avec de nouveaux paliers). Chaque affirmation sur une API externe porte sa source ; « à vérifier » veut dire lu dans une source secondaire ou pas lu du tout dans la documentation officielle.
 
-intervals.icu a été abandonné (décision du 12 novembre 2026) et son relais retiré du code.
+intervals.icu avait été abandonné le 12 novembre 2026 (son relais local a été retiré) ; il est **repris le 25 novembre 2026** avec les mêmes gestes que Final Surge et TrainingPeaks : import des séances planifiées, envoi de séances au calendrier, dépôt de sorties FIT. Une clé d'API personnelle suffit, sans approbation ni mot de passe : voir [intervals.icu](integrations/intervals.md).
 
 ## Résumé
 
@@ -43,6 +43,7 @@ Point d'appui pour la suite : le relais Strava est un gestionnaire `Request` ver
 | **Garmin Connect** | **Fichier seulement** (API réservée à quelques partenaires) | API (Activity API, par webhook) | API (Training API, au calendrier) | Non : Garmin pousse vers ses appareils, pas vers nous | Palier Starter gratuit (≤ 1 000 utilisateurs selon DC Rainmaker) |
 | **Wahoo** | API (dépôt FIT asynchrone) | API (webhook `workout_summary`) | API (plans), comportement à vérifier | API (plans), à vérifier | OAuth, application approuvée |
 | **Final Surge** | Fichier (dépôt manuel) | Fichier | Fichier (.zwo, à vérifier) | Fichier, ou API partenaire si accordée | Pas d'API publique ; contact direct |
+| **intervals.icu** | API (clé personnelle, dépôt FIT ; codé) | Non | API (calendrier ; codé) | API (J à J+13 ; codé) | Clé d'API du cycliste, aucune approbation |
 | Apple Santé, Health Connect | API native (coquille Capacitor) | — | — | — | Étape 4 de la feuille de route |
 | TrainerRoad, Zwift | — | — | — | — | Pas d'API ouverte ; concurrents directs |
 
@@ -117,6 +118,7 @@ Sources : [demande d'accès](https://api.trainingpeaks.com/request-access) · [w
   | Enterprise | Grande échelle | Tout, plus Golf | Push ou ping puis lecture | 1 mois et plus | 1 000 $ d'entrée, puis par utilisateur actif mensuel, négocié |
 
 - **Envoyer une sortie terminée : non.** Garmin ne laisse pas une application tierce créer une activité chez lui, sauf une poignée de partenaires stratégiques historiques (Zwift, TrainerRoad, Peloton cités). Réponse de DC Rainmaker à la question : « No, that still remains no-go territory for Garmin ». Chemin retenu : bouton « Exporter FIT » et import manuel dans Garmin Connect (web : « Importer des données »). À essayer : que Garmin Connect accepte un FIT dont le fabricant est `development`.
+- **Statut au 25 novembre 2026** : palier Starter accordé ; l'envoi de séances est codé ([integrations/garmin.md](integrations/garmin.md)), pas encore essayé contre le vrai Garmin. Envoyer une sortie reste impossible.
 - **Envoyer une séance : oui**, par la Training API : création de la séance structurée puis planification à une date ; Garmin Connect la synchronise vers la montre ou le compteur. C'est ce que font TrainingPeaks et Final Surge. Pour nous, l'intérêt est réel mais secondaire : la séance s'exécute dans notre application, pas sur le compteur. Cas d'usage : une séance créée dans l'éditeur et faite dehors, ou sur un compteur qui pilote le trainer.
 - **Importer des sorties** : Activity API (JSON et FIT), livrées par webhook sur le palier Starter. Garmin retire de ces FIT des données qu'il juge propriétaires (DC Rainmaker). Usage : historique de puissance, courbe de puissance, sorties extérieures pour la charge.
 - **Conditions à relire** : interdiction rapportée d'entraîner ou d'alimenter un modèle d'IA avec les données des appareils Garmin ; interdiction de les retransmettre ou sous-licencier sans accord écrit. Une structure légale (société) serait peut-être exigée pour le palier Starter (témoignage non vérifié).
@@ -429,7 +431,7 @@ Sources : [contact](https://www.finalsurge.com/contact-us) · [applications reli
 
 | Plateforme | Démarche | Délai connu |
 |---|---|---|
-| Garmin | Formulaire du palier Starter ; vérifier si une société est exigée | « Presque immédiat » annoncé, des demandes sans réponse après deux semaines selon des témoignages |
+| Garmin | Formulaire du palier Starter ; texte prêt dans [integrations/garmin-demande.md](integrations/garmin-demande.md) (demande l'envoi de sorties et la Training API) ; vérifier si une société est exigée | « Presque immédiat » annoncé, des demandes sans réponse après deux semaines selon des témoignages |
 | TrainingPeaks | `api.trainingpeaks.com/request-access` (voir « Devenir partenaire ») | Nouveaux partenaires suspendus au 12 novembre 2026 ; demande gardée pour la reprise |
 | Wahoo | Création d'application sur la Cloud API | Inconnu |
 | Strava | Application sur `strava.com/settings/api` (abonnement requis), passage à 10 athlètes soi-même ; revue seulement au-delà (voir « Devenir partenaire ») | Immédiat une fois abonné ; revue sans délai garanti |
