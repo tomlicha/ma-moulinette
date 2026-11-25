@@ -35,9 +35,6 @@ export function composeScreens(w: Wiring): void {
   // L'écran Séances a le même fond, sans titre ni description.
   setupHomeBackground($('sea-scenes'));
 
-  // Et l'écran Appareils.
-  setupHomeBackground($('dev-scenes'));
-
   setupAppShell();
 
   const rideMenu = setupRideMenu({ prefs: w.prefs, opener: $<HTMLButtonElement>('ride-menu-open'), dialog: $<HTMLDialogElement>('ride-menu'), stats: $('view-stats') });

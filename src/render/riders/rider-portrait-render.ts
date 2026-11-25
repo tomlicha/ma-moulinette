@@ -3,7 +3,7 @@ import { createRenderer } from '../core/renderer';
 import { loadRiderAssets } from '../core/assets';
 import { Rider } from './rider';
 
-/** Fond du médaillon (identique à `.radar-core` dans home.css), pour qu'on ne voie pas de raccord pendant le chargement. */
+/** Fond du médaillon (identique à celui de `.rider-avatar` dans home.css), pour qu'on ne voie pas de raccord pendant le chargement. */
 const BACKDROP = 0xe2e4e7;
 /** Angle du pédalier au moment de la prise : une jambe en haut, l'autre en bas, comme sur la vue de sortie. */
 const CRANK = Math.PI / 2;

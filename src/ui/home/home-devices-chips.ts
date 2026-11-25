@@ -1,12 +1,10 @@
 import { radarTag, type RadarDevice, type RadarRole } from '../ride/radar-model';
-import type { Radar } from '../ride/radar';
 
 /**
  * L'état des appareils sur l'accueil : les points Trainer et Cardio de la pastille d'en-tête et de la carte « Appareils »
- * de l'iPhone. Même contrat que le radar (`update`), il s'abonne aux mêmes changements ; il remplace la tuile radar de
- * l'accueil, qui reste sur l'écran Appareils.
+ * de l'iPhone. Il s'abonne aux changements des appareils (`update`), comme l'écran Appareils.
  */
-export function createDeviceChips(root: ParentNode = document): Radar {
+export function createDeviceChips(root: ParentNode = document): { update(devices: Record<RadarRole, RadarDevice>): void } {
   return {
     update(devices: Record<RadarRole, RadarDevice>) {
       const anyOn = devices.trainer.state === 'connected' || devices.hr.state === 'connected';

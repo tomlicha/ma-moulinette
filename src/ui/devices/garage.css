@@ -1,0 +1,117 @@
+/*
+ * Écran Appareils, « Ton garage » (docs/design/accueil-appareils.md, « Appareils »). Thème « Doux » à palette claire fixe,
+ * comme l'accueil. Ordinateur et iPad : titre centré, deux affiches de 420 px au plus. Téléphone en paysage : deux moitiés
+ * d'écran bord à bord, la barre du haut posée dessus (Accueil, titre, aide).
+ */
+main:has([data-view='appareils']:not([hidden])) { max-width: none; padding: 0; }
+
+.garage {
+  position: relative; box-sizing: border-box; height: 100vh; height: 100dvh; min-height: 520px;
+  display: flex; flex-direction: column; gap: 12px; padding: 20px 32px 28px;
+  background: #F4EDE3; font-family: Barlow, system-ui, sans-serif;
+  color-scheme: light; color: var(--fg); --fg: #14171A; --muted: #4F5865; --card: #fff; --raised: #fff; --line: rgb(90 60 30 / .16); --btn-line: #8B8478;
+  --accent: #C2410C; --on-accent: #fff; --err: #C92A2A; --ok: #2B8A3E; --kicker: #B8470B; --glass: rgba(255, 255, 255, .94); --glass-line: rgb(90 60 30 / .12);
+}
+.garage > .home-top { position: relative; z-index: 20; flex: none; }
+.garage :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.garage .garage-help-icon { display: none; }
+/* Icônes des pastilles (chevron d'« Accueil », « ? ») : seances.css masque les `.nav-ico` hors de son écran. */
+.garage .home-top .nav-ico { display: block; }
+.garage .garage-help-icon .nav-ico { width: 22px; height: 22px; }
+
+/* --- Titre et état du Bluetooth --- */
+.garage-head { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.garage-title { margin: 0; font: 700 clamp(2.75rem, 5.6vw, 4.75rem)/.92 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .01em; }
+.garage-status { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 18px; color: var(--muted); font-size: .95rem; }
+.garage-status span:empty { display: none; }
+button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; border: 0; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* --- Les deux affiches --- */
+.garage-posters { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 40px; }
+.poster {
+  --ground: #D6A65A; position: relative; display: flex; flex-direction: column; min-height: 0; max-height: 620px;
+  border-radius: 28px; overflow: hidden; background: var(--ground); box-shadow: 0 14px 34px rgb(80 50 20 / .18);
+}
+.poster[data-role='hr'] { --ground: #9CC27F; }
+/* Connu mais éteint : tout le décor passe sous le voile crème, sol compris (le voile de l'illustration ne couvre qu'elle). */
+.poster[data-look='known'] { --ground: #E4C698; }
+.poster[data-role='hr'][data-look='known'] { --ground: #C4D5AC; }
+/* Le contour dit l'état : vert plein (branché), pointillé gris (connu, éteint), orange (aucun trainer, l'action à faire). */
+.poster::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; }
+.poster[data-look='live']::after { box-shadow: inset 0 0 0 4px #3BB273; }
+.poster[data-look='known']::after { border: 3px dashed #8B8478; }
+.poster[data-role='trainer'][data-look='empty']::after { box-shadow: inset 0 0 0 3px var(--accent); }
+.poster-art { position: relative; flex: 1; min-height: 72px; }
+.poster-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.poster-ghost, .poster-halo, .poster-veil { display: none; }
+.poster[data-look='empty'] .poster-dev { display: none; }
+.poster[data-look='empty'] .poster-ghost, .poster[data-look='live'] .poster-halo, .poster[data-look='known'] .poster-veil { display: inline; }
+
+/* La plaque blanche, posée sur le bas de l'illustration. */
+.poster-plate { position: relative; z-index: 1; flex: none; margin: -40px 16px 16px; padding: 18px 20px; border-radius: 20px; background: #fff; display: flex; flex-direction: column; gap: 10px; }
+.poster-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.poster-head > div { min-width: 0; }
+.poster-head .home-kicker { font-size: .8125rem; }
+.poster-head h2 { margin: 4px 0 0; font: 700 2.25rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; overflow-wrap: anywhere; }
+.poster .pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; box-sizing: border-box; border-radius: 15px;
+  border: 1.5px dashed var(--btn-line); background: #fff; color: var(--muted); box-shadow: none; font-size: .875rem; font-weight: 700; white-space: nowrap;
+}
+.poster .pill[data-s='connected'] { border: 0; background: rgb(43 138 62 / .12); color: #1F6B33; }
+.poster .pill[data-s='connected']::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3BB273; }
+.poster .pill[data-s='connecting'] { border-color: #C2257A; background: rgb(255 95 162 / .1); color: #B42366; }
+.poster .pill[data-s='error'] { border: 1.5px solid var(--err); color: var(--err); }
+.poster-hint { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.4; }
+.poster-hint:empty { display: none; }
+
+/* Modes et pilotage du trainer : seulement quand un trainer est connu ou branché. */
+.poster-tune { display: flex; align-items: center; gap: 8px; }
+.poster[data-look='empty'] .poster-tune { display: none; }
+.poster-modes { display: flex; gap: 6px; flex: none; }
+.poster-modes:empty, .poster:not([data-look='live']) :is(.poster-modes, #trainer-advice) { display: none; }
+.mode-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 15px; background: #F8F3EC; font-size: .875rem; font-weight: 700; }
+.mode-chip::before { content: ''; width: 5px; height: 10px; margin: -3px 2px 0 0; border: solid #2B8A3E; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.poster-tune select { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 22px; border: 1.5px solid var(--btn-line); background: #fff; color: var(--fg); font: 600 .9rem Barlow, system-ui, sans-serif; }
+
+/* Les boutons : orange pour chercher un premier trainer, noir pour reconnecter, blanc pour le reste. */
+.poster-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.poster-actions button { min-height: 46px; padding: 0 20px; border-radius: 23px; font-weight: 600; }
+.poster-actions button.secondary { border: 1.5px solid var(--btn-line); }
+.poster[data-look='known'] :is(#connect-ble, #connect-hr) { background: #14171A; color: #fff; }
+.poster[data-role='hr'][data-look='empty'] #connect-hr { background: #fff; color: var(--fg); border: 1.5px solid var(--btn-line); }
+.poster-actions button.poster-link { padding: 0 6px; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+/* --- Aide --- */
+.garage-help .rider-card { width: min(520px, calc(100vw - 32px)); }
+.garage-help h2 { margin: 0; font: 700 2rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.garage-tips { margin: 0; padding-left: 1.3rem; display: grid; gap: 10px; line-height: 1.45; }
+
+/* --- Téléphone en paysage : deux moitiés d'écran bord à bord, la barre du haut posée dessus --- */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .garage { min-height: 0; padding: 0; gap: 0; }
+  .garage > .home-top { position: absolute; top: 14px; left: 16px; right: 16px; gap: 10px; }
+  .garage .home-brand { display: none; }
+  .garage .home-chip { height: 44px; }
+  /* Le « ? » suit « Accueil » : à droite, le compte prend déjà la marge automatique. */
+  .garage .garage-help-icon { display: inline-flex; justify-content: center; width: 44px; padding: 0; color: var(--accent); }
+  .garage-head { position: absolute; top: 14px; left: 50%; z-index: 21; transform: translateX(-50%); }
+  .garage-head .home-kicker, .garage-status { display: none; }
+  .garage-title { display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); font-size: 1.375rem; white-space: nowrap; }
+  .garage-posters { height: 100%; grid-template-columns: 1fr 1fr; justify-content: stretch; gap: 2px; }
+  .poster { max-height: none; border-radius: 0; box-shadow: none; }
+  .poster-plate { margin: -40px 10px 16px 16px; padding: 12px 14px; gap: 8px; border-radius: 18px; }
+  .poster[data-role='hr'] .poster-plate { margin: -40px 16px 16px 10px; }
+  .poster-head .home-kicker { font-size: .75rem; }
+  .poster-head h2 { font-size: 1.6rem; }
+  .poster .pill { height: 26px; padding: 0 10px; font-size: .8125rem; }
+  .poster-hint { font-size: .8125rem; line-height: 1.35; }
+  .mode-chip { height: 26px; font-size: .8125rem; }
+  /* La hauteur manque : le pilotage ne se règle qu'une fois le trainer branché (il reste dans l'affiche sur ordinateur). */
+  .poster[data-look='known'] .poster-tune { display: none; }
+  .poster-actions { gap: 6px; }
+  .poster-actions button { min-height: 44px; padding: 0 14px; font-size: .875rem; }
+  /* L'aide occupe tout l'écran, bord à bord, comme tout dialogue sur téléphone. */
+  .garage-help { width: 100%; height: 100%; max-height: none; margin: 0; }
+  .garage-help .rider-card { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; padding: 16px 20px; overflow-y: auto; }
+  .garage-help .row { position: sticky; bottom: 0; }
+}
