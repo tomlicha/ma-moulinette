@@ -43,6 +43,8 @@
       </array>
     </dict>
 	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Ma Moulinette se connecte en Bluetooth à ton home trainer, à ta ceinture cardio et à tes capteurs de puissance et de cadence.</string>
 	<key>UIBackgroundModes</key>

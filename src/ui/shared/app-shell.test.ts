@@ -14,6 +14,11 @@ describe('shellHints', () => {
     expect(shellHints({ ...base, canFullscreen: false }).install).toBe(true);
   });
 
+  it('Bluefy sur iPhone : ni guide d’installation ni bouton qui y mène (l’écran d’accueil ouvrirait Safari, sans Bluetooth)', () => {
+    expect(shellHints({ ...base, canFullscreen: false, bluetoothBrowser: true })).toEqual({ install: false, rotate: 'none', button: 'none' });
+    expect(shellHints({ ...base, canFullscreen: false, bluetoothBrowser: true, portrait: true, screenLandscape: false }).rotate).toBe('rotate');
+  });
+
   it('tablette en portrait : tourner, avec le bouton plein écran', () => {
     expect(shellHints({ ...base, portrait: true, screenLandscape: false })).toEqual({ install: false, rotate: 'rotate', button: 'fullscreen' });
   });

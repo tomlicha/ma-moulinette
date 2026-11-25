@@ -14,6 +14,7 @@
  * tournant l'appareil : l'invite demande alors d'élargir la fenêtre.
  */
 import { isNativeShell } from '../../infra/native/shell';
+import { browserUa, isBluetoothBrowserOnApple } from '../../infra/sensors/ble/bluetooth-support';
 
 /** Session en cours : le guide d'installation a été écarté (« Continuer dans le navigateur »). */
 const SKIP_KEY = 'mamoulinette.installSkipped';
@@ -31,6 +32,11 @@ export interface ShellEnv {
   fullscreen: boolean;
   /** Guide d'installation écarté pour la session. */
   skipped: boolean;
+  /**
+   * Navigateur iOS qui a le Bluetooth (Bluefy) : installée sur l'écran d'accueil, l'application s'ouvrirait dans Safari,
+   * sans Bluetooth. Ni guide d'installation, ni bouton qui y mène.
+   */
+  bluetoothBrowser?: boolean;
 }
 
 export interface ShellHints {
@@ -42,10 +48,11 @@ export interface ShellHints {
 }
 
 export function shellHints(e: ShellEnv): ShellHints {
-  const install = e.touch && !e.canFullscreen && !e.standalone && !e.skipped;
+  const install = e.touch && !e.canFullscreen && !e.standalone && !e.skipped && !e.bluetoothBrowser;
   const rotate = !e.touch || !e.portrait || install ? 'none' : e.screenLandscape ? 'widen' : 'rotate';
   // En multitâche, le plein écran ne sort pas du partage d'écran : pas de bouton.
-  const button = e.standalone || e.fullscreen || rotate === 'widen' ? 'none' : e.canFullscreen ? 'fullscreen' : 'install-guide';
+  const button =
+    e.standalone || e.fullscreen || rotate === 'widen' ? 'none' : e.canFullscreen ? 'fullscreen' : e.bluetoothBrowser ? 'none' : 'install-guide';
   return { install, rotate, button };
 }
 
@@ -62,6 +69,7 @@ export function setupAppShell() {
     matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const canFullscreen = !!document.documentElement.requestFullscreen;
+  const bluetoothBrowser = isBluetoothBrowserOnApple(browserUa(), 'bluetooth' in navigator, isNativeShell());
 
   // Le stockage de session peut être refusé (navigation privée) : le choix vaut alors pour la page en cours.
   let skipped = false;
@@ -89,6 +97,7 @@ export function setupAppShell() {
       standalone: standalone(),
       fullscreen: !!document.fullscreenElement,
       skipped,
+      bluetoothBrowser,
     });
     if (install) install.hidden = !h.install;
     // Le guide d'installation passe avant l'invite à tourner : il se suit dans les deux orientations.

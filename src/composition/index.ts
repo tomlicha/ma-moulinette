@@ -1,4 +1,5 @@
 import { composeAccount } from './account';
+import { composeBrowserGate } from './browser-gate';
 import { composeDevices } from './devices';
 import { composeGroup } from './group';
 import { composeHud } from './hud';
@@ -20,6 +21,7 @@ import type { Wiring } from './wiring';
  * fonction ou un écouteur). Le routeur (`screens`) vient presque en dernier : il applique l'écran courant dès sa création.
  */
 export function composeApp(): void {
+  if (composeBrowserGate()) return; // Safari sur Mac : pas de Bluetooth, l'application n'y démarre pas
   const w = {} as Wiring;
   composePlatform(w); // stockage, journal, paramètres de la page, écran allumé
   composeRider(w); // les champs de FTP et de masse, la fiche du coureur
