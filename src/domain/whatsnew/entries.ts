@@ -169,4 +169,28 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'sync',
     target: { view: 'accueil', label: 'Ouvrir l’accueil' },
   },
+  {
+    id: '2026-11-25-garmin-export-sortie',
+    kind: 'new',
+    title: 'Ta sortie prête pour Garmin Connect',
+    text: 'À la fin de ta sortie, « Garmin » télécharge ton fichier FIT et ouvre la page d’import de Garmin Connect : il ne te reste qu’à le déposer.',
+    icon: 'sync',
+    target: { view: 'sortie', label: 'Voir la sortie' },
+  },
+  {
+    id: '2026-11-25-garmin-seances',
+    kind: 'new',
+    title: 'Tes séances partent sur ta montre Garmin',
+    text: 'Connecte Garmin Connect depuis le menu du compte : « Envoyer à Garmin », dans l’éditeur, place ta séance dans ton calendrier, et elle arrive sur ta montre ou ton compteur.',
+    icon: 'sync',
+    target: { view: 'seances', label: 'Ouvrir l’éditeur' },
+  },
+  {
+    id: '2026-11-25-intervals-icu',
+    kind: 'new',
+    title: 'intervals.icu : séances et sorties dans les deux sens',
+    text: 'Colle ta clé d’API intervals.icu dans le menu du compte : tes séances vélo des 14 prochains jours arrivent toutes seules, « Envoyer à intervals.icu » place une séance de l’éditeur dans ton calendrier, et ta sortie terminée s’y dépose d’un bouton.',
+    icon: 'sync',
+    target: { view: 'seances', label: 'Ouvrir l’éditeur' },
+  },
 ];

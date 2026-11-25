@@ -35,6 +35,14 @@ module.exports = async function recap({ browser, url }) {
             viewHref: r('view')?.getAttribute('href') ?? null,
             draining: r('drain')?.classList.contains('run') ?? null,
             badge: r('badge')?.innerHTML.length ?? null,
+            // Le lien « Garmin » est affiché, entier dans la fenêtre de l'appareil et sans chevaucher « FIT ».
+            garminInView: (() => {
+              const g = r('garmin')?.getBoundingClientRect();
+              const f = r('fit')?.getBoundingClientRect();
+              if (!g || !g.width) return false;
+              const overlaps = !!f && f.width > 0 && g.left < f.right && f.left < g.right && g.top < f.bottom && f.top < g.bottom;
+              return g.left >= 0 && g.top >= 0 && g.right <= innerWidth && g.bottom <= innerHeight && !overlaps;
+            })(),
           };
           for (const k of KEYS) out[`hidden_${k}`] = r(k)?.hidden ?? null;
           return out;
@@ -88,6 +96,18 @@ module.exports = async function recap({ browser, url }) {
     await s.mark('compte à rebours', { state: 'countdown' });
     await click('fit');
     await s.mark('FIT demandé : suspendu', { state: 'manual' });
+  });
+
+  // « Garmin » : télécharge le FIT et ouvre la page d'import de Garmin. Comme « FIT », il suspend l'envoi automatique à Strava.
+  await scene('libre', async ({ s, click }) => {
+    await s.mark('compte à rebours', { state: 'countdown' });
+    await click('garmin');
+    await s.mark('Garmin demandé : suspendu', { state: 'manual' });
+  });
+  // Une fois la sortie envoyée à Strava, le lien « Garmin » est là, bien posé, sur tous les appareils.
+  await scene('', async ({ s, until }) => {
+    await until('sent');
+    await s.mark('envoyée : lien Garmin visible', { state: 'sent', garminInView: true });
   });
 
   // L'envoi automatique part tout seul au bout du compte à rebours.

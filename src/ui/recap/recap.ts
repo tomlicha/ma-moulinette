@@ -34,6 +34,8 @@ export interface RecapContent {
 export interface RecapActions {
   send(name: string): Promise<StravaOutcome>;
   downloadFit(): void;
+  /** Télécharge le FIT et ouvre la page d'import de Garmin Connect (app/garmin-export.ts). */
+  exportGarmin(): void;
   /** Le récapitulatif est fermé par « Continuer » ou Échap. */
   onContinue(): void;
   /** « Terminer » : arrêter la sortie et revenir à l'accueil. */
@@ -119,6 +121,7 @@ const TEMPLATE = `
         <button type="button" class="rc-link" data-r="skip">Ne pas envoyer</button>
         <button type="button" class="rc-link" data-r="finish"><span>Terminer<span class="rc-long">, retour à l’accueil</span></span></button>
         <button type="button" class="rc-link rc-fit" data-r="fit">${ICON.download}<span>FIT</span></button>
+        <button type="button" class="rc-link rc-fit rc-garmin" data-r="garmin" title="Télécharge le fichier FIT et ouvre la page d’import de Garmin Connect">${ICON.out}<span>Garmin</span></button>
       </div>
     </div>
   </footer>
@@ -199,6 +202,10 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   el('fit').addEventListener('click', () => {
     sender.hold();
     actions.downloadFit();
+  });
+  el('garmin').addEventListener('click', () => {
+    sender.hold();
+    actions.exportGarmin();
   });
   // Modifier le nom suspend l'envoi automatique : il partira d'un geste, sous le nom choisi.
   nameInput.addEventListener('input', () => sender.hold());

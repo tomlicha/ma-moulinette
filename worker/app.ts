@@ -3,7 +3,8 @@
  * comptes (connexion Strava), données du coureur synchronisées entre ses appareils, salle temps réel (Durable Object)
  * et envoi des sorties sur le compte Strava de chacun.
  * Seules les adresses /api/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par les ressources.
- * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET.
+ * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
+ * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md).
  */
 import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts';
 import { createAccounts } from '../src/server/accounts.ts';
@@ -12,8 +13,12 @@ import { createSync } from '../src/server/sync.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
 import { createFinalSurge } from '../src/server/final-surge.ts';
 import { createD1FinalSurgeStore } from './final-surge-store.ts';
+import { createGarmin } from '../src/server/garmin.ts';
+import { createD1GarminStore } from './garmin-store.ts';
 import { createTrainingPeaks } from '../src/server/trainingpeaks.ts';
 import { createD1TrainingPeaksStore } from './trainingpeaks-store.ts';
+import { createIntervals } from '../src/server/intervals.ts';
+import { createD1IntervalsStore } from './intervals-store.ts';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_SIGNED_OUT } from '../src/server/room.ts';
 import { COL_DES_ERABLES } from '../src/domain/course/courses/col-des-erables.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
@@ -37,6 +42,12 @@ interface Env {
   STRAVA_CLIENT_SECRET?: string;
   FINAL_SURGE_ENCRYPTION_KEY?: string;
   TRAINING_PEAKS_ENCRYPTION_KEY?: string;
+  /** Clé maître (32 caractères au moins) qui chiffre la clé d'API intervals.icu avant D1. */
+  INTERVALS_ENCRYPTION_KEY?: string;
+  GARMIN_CLIENT_ID?: string;
+  GARMIN_CLIENT_SECRET?: string;
+  /** Clé maître (32 caractères au moins) qui chiffre les jetons Garmin avant D1. */
+  GARMIN_ENCRYPTION_KEY?: string;
   /** Origine publique, quand elle diffère de celle des requêtes (serveur de dev Vite devant `wrangler dev`). */
   PUBLIC_ORIGIN?: string;
   /** « 1 » : connexion par simple nom, sans Strava. Seulement dans `.dev.vars`, jamais en ligne. */
@@ -96,6 +107,14 @@ export default {
     const trainingPeaks = createTrainingPeaks(accounts, createD1TrainingPeaksStore(env.DB), env.TRAINING_PEAKS_ENCRYPTION_KEY);
     const trainingPeaksResponse = await trainingPeaks(req);
     if (trainingPeaksResponse) return trainingPeaksResponse;
+
+    const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), env.INTERVALS_ENCRYPTION_KEY);
+    const intervalsResponse = await intervals(req);
+    if (intervalsResponse) return intervalsResponse;
+
+    const garmin = createGarmin(accounts, createD1GarminStore(env.DB), { clientId: env.GARMIN_CLIENT_ID, clientSecret: env.GARMIN_CLIENT_SECRET, secret: env.GARMIN_ENCRYPTION_KEY });
+    const garminResponse = await garmin(req);
+    if (garminResponse) return garminResponse;
 
     const synced = await createSync(accounts, createD1SyncStore(env.DB))(req);
     if (synced) return synced;

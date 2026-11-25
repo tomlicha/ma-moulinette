@@ -4,6 +4,8 @@ import { loginUrl, type AccountState, type User } from '../../infra/net/account'
 import type { WorldStatus } from '../../infra/net/world-client';
 import { finalSurgeStatus } from '../../infra/net/final-surge';
 import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
+import { garminStatus } from '../../infra/net/garmin';
+import { intervalsStatus } from '../../infra/net/intervals-status';
 import { onConnectionChange, type IntegrationId } from './integration-events';
 
 /**
@@ -49,17 +51,21 @@ export function worldLine(status: WorldStatus, population: number): { text: stri
   }
 }
 
-interface Integration { id: IntegrationId; name: string; status: () => Promise<{ connected: boolean }> }
+/** `configured: false` : le serveur n'a pas les clés du service, sa ligne n'a pas lieu d'être dans le menu. */
+interface Integration { id: IntegrationId; name: string; status: () => Promise<{ connected: boolean; configured?: boolean }> }
 const INTEGRATIONS: Integration[] = [
   { id: 'final-surge', name: 'Final Surge', status: finalSurgeStatus },
   { id: 'trainingpeaks', name: 'TrainingPeaks', status: trainingPeaksStatus },
+  { id: 'garmin', name: 'Garmin Connect', status: garminStatus },
+  { id: 'intervals', name: 'intervals.icu', status: intervalsStatus },
 ];
 
 /** Ligne du menu d'une intégration : « Connecter X » ou « X connecté », en vert quand le compte est relié. */
-function showConnection(root: ParentNode, integration: Integration, connected: boolean): void {
+function showConnection(root: ParentNode, integration: Integration, connected: boolean, configured = true): void {
   const action = root.querySelector<HTMLButtonElement>(`[data-act="${integration.id}"]`);
   const label = action?.querySelector<HTMLElement>(`[data-${integration.id}-label]`);
   if (!action || !label || !action.isConnected) return;
+  action.hidden = !configured && !connected;
   label.textContent = connected ? `${integration.name} connecté` : `Connecter ${integration.name}`;
   action.classList.toggle('is-connected', connected);
   action.setAttribute('aria-label', connected ? `Gérer ${integration.name}, compte connecté` : `Connecter ${integration.name}`);
@@ -168,6 +174,8 @@ export function setupAccount(o: {
         <button type="button" role="menuitem" class="account-menu-strava" data-act="strava" aria-label="Strava connecté : infos et déconnexion"><img class="menu-logo strava-mark" src="/strava/strava-logo-orange.svg" alt="" aria-hidden="true" width="88" height="17"><span>Strava connecté</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-final-surge" data-act="final-surge"><img class="menu-logo fs-brand-mark" src="https://finalsurgelivestore.blob.core.windows.net/branding/fs.large.svg" alt="" aria-hidden="true"><span data-final-surge-label>Connecter Final Surge</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-trainingpeaks" data-act="trainingpeaks"><span class="menu-logo tp-logo" aria-hidden="true"></span><span data-trainingpeaks-label>Connecter TrainingPeaks</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-garmin" data-act="garmin" hidden><img class="menu-logo garmin-mark" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="22" height="22"><span data-garmin-label>Connecter Garmin Connect</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-intervals" data-act="intervals" hidden><span class="menu-logo icu-logo" aria-hidden="true"></span><span data-intervals-label>Connecter intervals.icu</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <p class="account-note">Compatible with Strava</p>
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
@@ -194,7 +202,7 @@ export function setupAccount(o: {
     });
     // Le libellé de chaque intégration reflète l'état réel du compte chez le fournisseur, sans bloquer l'ouverture du menu.
     for (const integration of INTEGRATIONS) {
-      integration.status().then(({ connected }) => showConnection(menu, integration, connected))
+      integration.status().then(({ connected, configured }) => showConnection(menu, integration, connected, configured))
         .catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
     }
 
@@ -204,6 +212,8 @@ export function setupAccount(o: {
       if (act === 'name') openNameDialog(user);
       if (act === 'final-surge') window.dispatchEvent(new Event('mm:final-surge-open'));
       if (act === 'trainingpeaks') window.dispatchEvent(new Event('mm:trainingpeaks-open'));
+      if (act === 'garmin') window.dispatchEvent(new Event('mm:garmin-open'));
+      if (act === 'intervals') window.dispatchEvent(new Event('mm:intervals-open'));
       if (act === 'strava') window.dispatchEvent(new Event('mm:strava-open'));
     });
   }

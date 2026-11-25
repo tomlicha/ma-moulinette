@@ -4,6 +4,18 @@ const MESSAGES: Record<string, (service: string) => string> = {
   not_signed_in: () => 'Connecte-toi d’abord à ton compte Ma Moulinette.',
   not_connected: (service) => `${service} n’est pas connecté.`,
   invalid_credentials: () => 'Renseigne ton identifiant et ton mot de passe.',
+  intervals_authentication_failed: () => 'intervals.icu a refusé la clé d’API : copie-la de nouveau depuis Paramètres → Développeur.',
+  intervals_rate_limited: () => 'intervals.icu limite le nombre de requêtes : réessaie dans un instant.',
+  intervals_rejected: () => 'intervals.icu a refusé cette demande.',
+  intervals_unavailable: () => 'intervals.icu ne répond pas : réessaie dans un instant.',
+  garmin_permission: () => 'Tu n’as pas autorisé l’import de séances dans Garmin Connect : reconnecte ton compte et laisse cette autorisation cochée.',
+  garmin_reconnect: () => 'La connexion à Garmin Connect a expiré : reconnecte ton compte.',
+  garmin_rate_limited: () => 'Garmin limite le nombre d’envois par jour : réessaie demain.',
+  garmin_rejected: () => 'Garmin Connect a refusé cette séance.',
+  garmin_unavailable: () => 'Garmin Connect ne répond pas : réessaie dans un instant.',
+  garmin_unexpected: () => 'Garmin Connect a répondu de façon inattendue : réessaie dans un instant.',
+  invalid_workout: () => 'Cette séance ne peut pas être envoyée telle quelle.',
+  invalid_date: () => 'Cette date n’est pas valide.',
 };
 
 export function integrationError(code: string | undefined, status: number, service: string): Error {

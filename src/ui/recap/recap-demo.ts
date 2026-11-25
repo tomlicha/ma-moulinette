@@ -30,6 +30,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
         ),
       ),
     downloadFit: () => {},
+    exportGarmin: () => {},
     onContinue: () => {},
     onFinish: () => {},
   });

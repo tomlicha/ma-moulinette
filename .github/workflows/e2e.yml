@@ -45,7 +45,7 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Scénarios rapides
-        run: npm run e2e -- boot account integrations gears autostart editor group online route --profile ${{ matrix.profile }}
+        run: npm run e2e -- boot account integrations garmin intervals gears autostart editor group online route --profile ${{ matrix.profile }}
       - name: Scénarios longs (desktop)
         if: github.event_name != 'pull_request' && matrix.profile == 'desktop'
         run: npm run e2e -- app recap --profile desktop --out .e2e/long

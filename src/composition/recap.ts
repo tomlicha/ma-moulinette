@@ -1,5 +1,9 @@
 import { ExportButtons, browserExportPlatform } from '../ui/ride/export-buttons';
 import { RideExport } from '../app/ride-export';
+import { GarminExport } from '../app/garmin-export';
+import { GarminExportButton } from '../ui/ride/garmin-export-button';
+import { intervalsStatus } from '../infra/net/intervals-status';
+import { onConnectionChange } from '../ui/account/integration-events';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
 import { setupRecap } from '../ui/recap/recap';
@@ -15,6 +19,7 @@ export function composeRecap(w: Wiring): void {
   const recap = setupRecap($<HTMLDialogElement>('recap'), {
     send: (name) => exporter.sendToStrava(name),
     downloadFit: () => void exporter.downloadFit(),
+    exportGarmin: () => void garminExport.run(),
     // Après un arrêt de la sortie, « Reprendre la sortie » la relance ; après une séance, elle n'a jamais cessé.
     // Un envoi programmé est déjà parti avec la sortie figée ; sinon, l'export suivant couvrira toute la sortie.
     onContinue: () => {
@@ -29,8 +34,19 @@ export function composeRecap(w: Wiring): void {
   w.recap = recap;
 
   /** L'export de la sortie : enregistrement, fichier FIT, envoi à Strava. */
-  const exporter = new RideExport({ hub: w.hub, routeName: w.journey.name, log: w.log, platform: browserExportPlatform });
+  const exporter = new RideExport({
+    hub: w.hub, routeName: w.journey.name, log: w.log, platform: browserExportPlatform,
+    intervals: { status: intervalsStatus, upload: (fit, meta) => import('../infra/net/intervals').then((m) => m.uploadToIntervals(fit, meta)) },
+  });
   w.exporter = exporter;
+
+  // Sortie terminée vers Garmin : Garmin n'accepte aucun envoi automatique, on télécharge le FIT et on ouvre sa page d'import.
+  const garminExport = new GarminExport({
+    downloadFit: () => exporter.downloadFit(),
+    openPage: (url) => void window.open(url, '_blank', 'noopener'),
+    log: w.log,
+  });
+  new GarminExportButton(exporter, $<HTMLButtonElement>('export-garmin'), () => void garminExport.run());
 
   // Arrêt puis 5 s de pédalage après la fin : le récapitulatif s'efface de lui-même (docs/design/recap.md).
   exporter.on('resumed', () => {
@@ -39,7 +55,9 @@ export function composeRecap(w: Wiring): void {
     recap.dismissByPedaling();
   });
 
-  new ExportButtons(exporter, $<HTMLButtonElement>('export-fit'), $<HTMLButtonElement>('export-strava'));
+  new ExportButtons(exporter, $<HTMLButtonElement>('export-fit'), $<HTMLButtonElement>('export-strava'), $<HTMLButtonElement>('export-intervals'));
+  // Le compte intervals.icu vient d'être relié ou délié depuis le menu : le bouton suit sans rechargement.
+  onConnectionChange('intervals', () => void exporter.refreshIntervals());
 
   exporter.start();
 

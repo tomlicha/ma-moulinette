@@ -2,6 +2,8 @@ import type { RideSnapshot } from '../domain/sim/ride';
 import { RideRecorder, type Recording } from '../infra/export/recorder';
 import { browserStravaPort, type StravaPort } from '../infra/export/strava/port';
 import type { StravaStatus } from '../infra/export/strava/client';
+import type { IntervalsStatus } from '../infra/net/intervals-status';
+import type { IntervalsUploaded } from '../infra/net/intervals';
 import type { SensorHub } from '../infra/sensors/hub';
 import type { ConnectionState } from '../infra/sensors/types';
 import { TypedEmitter } from '../shared/util/typed-emitter';
@@ -26,6 +28,24 @@ export type StravaOutcome =
       login: boolean;
     };
 
+/**
+ * Où en est intervals.icu pour ce compte :
+ * - `none` : pas de serveur, pas de compte Ma Moulinette, ou clé de chiffrement absente : rien à proposer ;
+ * - `login` : intervals.icu n'est pas relié (le bouton mène à la fenêtre de connexion) ;
+ * - `ready` : relié, l'envoi peut partir.
+ */
+export type IntervalsReadiness = 'none' | 'login' | 'ready';
+
+export type IntervalsOutcome =
+  | { ok: true; name: string; activityUrl?: string; duplicate?: boolean }
+  | { ok: false; message: string; /** La sortie est gardée en mémoire : un nouvel essai a un sens. */ kept: boolean };
+
+/** Ce que l'export demande à intervals.icu : le vrai passe par le serveur de l'application, un faux suffit aux tests. */
+export interface IntervalsPort {
+  status(): Promise<IntervalsStatus>;
+  upload(fit: Uint8Array, meta: { name: string; externalId: string }): Promise<IntervalsUploaded>;
+}
+
 /** Ce que l'export demande au navigateur (fenêtres, fichier) : un faux suffit aux tests. */
 export interface ExportPlatform {
   /** Demande la clé d'accès du propriétaire ; `null` ou vide si le coureur renonce. */
@@ -47,6 +67,9 @@ export interface ExportStatus {
   /** Une sortie encodée attend d'arriver chez Strava (nouvel essai possible). */
   kept: boolean;
   stravaConfigured: boolean;
+  intervals: IntervalsReadiness;
+  /** Une sortie encodée attend d'arriver chez intervals.icu (nouvel essai possible). */
+  intervalsKept: boolean;
   /** Un export ou un envoi est en cours. */
   busy: boolean;
 }
@@ -64,6 +87,8 @@ interface Exported {
   samples: number;
   /** Nom de l'activité chez Strava : « Ma Moulinette - » puis la séance suivie, ou la route à défaut. */
   name: string;
+  /** Où la sortie est déjà arrivée : elle reste en mémoire tant qu'une destination l'attend, sans jamais repartir deux fois. */
+  sent: { strava?: true; intervals?: true };
 }
 
 export interface FitEncoder {
@@ -78,6 +103,8 @@ export interface RideExportDeps {
   log: (message: string) => void;
   platform: ExportPlatform;
   strava?: StravaPort;
+  /** Absent : pas d'intervals.icu (les tests qui ne s'en servent pas). */
+  intervals?: IntervalsPort;
   /** Le SDK FIT pèse environ 380 Ko : chargé seulement à l'export. */
   loadEncoder?: () => Promise<FitEncoder>;
   clock?: () => number;
@@ -103,6 +130,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   /** Instant de la dernière sortie figée, d'où l'on guette la reprise ; il survit à l'envoi de la sortie figée. */
   private watchFrom?: number;
   private stravaStatus?: StravaStatus;
+  private intervalsStatus?: IntervalsStatus;
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
   private workoutName?: string;
   private busy = false;
@@ -121,6 +149,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   /** Commence à enregistrer les mesures, à un pas d'une seconde, et demande à Strava où on en est. */
   start(): void {
     void this.refreshStrava();
+    void this.refreshIntervals();
     this.deps.hub.on('measurement', (m) => {
       this.recorder.update({ powerW: m.powerW, cadenceRpm: m.cadenceRpm, heartRateBpm: m.heartRateBpm }, this.clock());
     });
@@ -147,8 +176,10 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       samples: this.recorder.sampleCount,
       paused: this.recorder.state === 'paused',
       frozenSamples: this.frozen?.samples.length,
-      kept: this.exported !== undefined,
+      kept: this.exported !== undefined && !this.exported.sent.strava,
       stravaConfigured: !!this.stravaStatus?.configured,
+      intervals: this.intervals(),
+      intervalsKept: this.exported !== undefined && !this.exported.sent.intervals,
       busy: this.busy,
     };
   }
@@ -224,11 +255,17 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     return !s?.configured ? 'none' : s.locked ? 'locked' : s.connected ? 'ready' : 'login';
   }
 
+  /** Où en est intervals.icu pour ce compte (voir `IntervalsReadiness`). */
+  intervals(): IntervalsReadiness {
+    const s = this.intervalsStatus;
+    return !s?.configured ? 'none' : s.connected ? 'ready' : 'login';
+  }
+
   async downloadFit(): Promise<void> {
     const { log } = this.deps;
     this.busy = true;
     try {
-      const out = await this.prepare();
+      const out = await this.prepare(undefined, 'strava');
       if (!out) {
         log('export FIT : rien à exporter');
         return;
@@ -275,7 +312,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     this.emit('changed');
     try {
       if (popup) popup.location.href = await strava.loginUrl();
-      const out = await this.prepare(name);
+      const out = await this.prepare(name, 'strava');
       if (!out) return fail('rien à envoyer', false);
       if (needsLogin && native) {
         await strava.nativeLogin();
@@ -294,7 +331,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       log('Strava : envoi en cours…');
       const result = await strava.send(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
       if (result.ok) {
-        this.exported = undefined;
+        out.sent.strava = true;
         log(
           result.processing
             ? 'Strava : fichier reçu, traitement en cours chez Strava'
@@ -304,7 +341,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       }
       if (result.reason === 'not_connected') await this.refreshStrava(); // le prochain clic rouvrira la connexion
       const duplicate = result.reason === 'rejected' && /duplicate/i.test(result.message);
-      if (result.reason === 'rejected') this.exported = undefined; // Strava a statué : inutile de renvoyer le même fichier
+      if (result.reason === 'rejected') out.sent.strava = true; // Strava a statué : inutile de renvoyer le même fichier
       return fail(`${duplicate ? 'déjà envoyée' : 'échec'} (${result.message})`, result.reason !== 'rejected');
     } catch (e) {
       popup?.close();
@@ -313,6 +350,49 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       this.busy = false;
       this.emit('changed');
     }
+  }
+
+  /**
+   * Envoie la sortie à intervals.icu sous le nom donné. Le serveur écarte lui-même les doublons (même `external_id`) :
+   * un second envoi du même fichier répond « déjà reçue », pas une erreur.
+   */
+  async sendToIntervals(name?: string): Promise<IntervalsOutcome> {
+    const { log } = this.deps;
+    const port = this.deps.intervals;
+    const fail = (message: string, kept: boolean): IntervalsOutcome => {
+      log(`intervals.icu : ${message}`);
+      return { ok: false, message, kept };
+    };
+    if (!port) return fail('non disponible', false);
+    this.busy = true;
+    this.emit('changed');
+    try {
+      const out = await this.prepare(name, 'intervals');
+      if (!out) return fail('rien à envoyer', false);
+      log('intervals.icu : envoi en cours…');
+      const result = await port.upload(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
+      out.sent.intervals = true;
+      log(result.created ? `intervals.icu : activité créée ${result.activityUrl ?? ''}` : 'intervals.icu : sortie déjà reçue');
+      return { ok: true, name: out.name, ...(result.activityUrl ? { activityUrl: result.activityUrl } : {}), ...(result.created ? {} : { duplicate: true }) };
+    } catch (e) {
+      // Clé refusée : le prochain essai passera par la fenêtre de connexion.
+      void this.refreshIntervals();
+      return fail(`échec (${errMsg(e)}), la sortie est gardée en mémoire`, true);
+    } finally {
+      this.busy = false;
+      this.emit('changed');
+    }
+  }
+
+  /** À rappeler quand le compte intervals.icu est relié ou délié depuis la fenêtre du menu. */
+  refreshIntervals(): Promise<void> {
+    const port = this.deps.intervals;
+    if (!port) return Promise.resolve();
+    return port
+      .status()
+      .then((s) => void (this.intervalsStatus = s))
+      .catch(() => void (this.intervalsStatus = undefined)) // pas de serveur ou pas de compte : le bouton reste caché
+      .finally(() => this.emit('changed'));
   }
 
   private refreshStrava(): Promise<void> {
@@ -330,7 +410,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
    * Fige la sortie en cours en fichier FIT ; sans sortie en cours, reprend la dernière non envoyée. Juste après une
    * séance terminée ou une sortie arrêtée, la sortie s'arrête à cet instant : les secondes d'après sont écartées.
    */
-  private async prepare(name?: string): Promise<Exported | undefined> {
+  private async prepare(name: string | undefined, dest: 'strava' | 'intervals'): Promise<Exported | undefined> {
     // La sortie figée est prise avant tout `await` : une reprise du pédalage pendant le chargement ne doit pas l'abandonner.
     const pending = this.frozen;
     this.frozen = undefined;
@@ -340,13 +420,14 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     if (pending) this.recorder.reset();
     if (!rec) {
       if (this.exported && name) this.exported.name = name;
-      return this.exported;
+      return this.exported && !this.exported.sent[dest] ? this.exported : undefined;
     }
     this.exported = {
       bytes: encodeActivity(rec),
       startMs: rec.startMs,
       samples: rec.samples.length,
       name: name || this.defaultName(),
+      sent: {},
     };
     this.workoutName = undefined;
     return this.exported;

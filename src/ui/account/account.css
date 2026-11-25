@@ -81,12 +81,12 @@
 
 /* Logo officiel Final Surge fourni par l'utilisateur (SVG). */
 .account-menu .account-menu-final-surge { display: flex; align-items: center; gap: 10px; }
-.account-menu .account-menu-final-surge.is-connected, .account-menu .account-menu-trainingpeaks.is-connected { color: #176b3a; }
+.account-menu .account-menu-final-surge.is-connected, .account-menu .account-menu-trainingpeaks.is-connected, .account-menu .account-menu-garmin.is-connected, .account-menu .account-menu-intervals.is-connected { color: #176b3a; }
 .fs-brand-mark, .fs-button-logo, .fs-logo { display: block; flex: 0 0 auto; width: auto; height: auto; object-fit: contain; background: transparent; }
 .fs-brand-mark { width: 76px; max-height: 24px; }
 
 /* Menu du compte : une ligne par service, logo à la hauteur du texte, libellés alignés, jamais sur deux lignes. */
-.account-menu .account-menu-final-surge, .account-menu .account-menu-trainingpeaks, .account-menu .account-menu-strava { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.account-menu .account-menu-final-surge, .account-menu .account-menu-trainingpeaks, .account-menu .account-menu-strava, .account-menu .account-menu-garmin, .account-menu .account-menu-intervals { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .account-menu .account-menu-strava { color: #176b3a; }
 .account-menu .menu-chevron { flex: none; width: 12px; height: 12px; margin-left: auto; color: var(--muted); }
 /* Fenêtre Strava : logo officiel à côté du titre, comme celle de Final Surge. */
@@ -109,4 +109,16 @@
 .tp-mark { display: block; flex: none; background-color: currentColor; -webkit-mask: url('/trainingpeaks/trainingpeaks-logo.svg') center / contain no-repeat; mask: url('/trainingpeaks/trainingpeaks-logo.svg') center / contain no-repeat; }
 .account-menu .tp-logo { height: 1.5em; }
 .tp-dialog-logo { width: 132px; height: 35px; }
+/* intervals.icu : monogramme neutre (pas leur logo), dans le menu et en tête de fenêtre. */
+.icu-logo::before { content: 'icu'; }
+.icu-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 6px; background: #1d4ed8; color: #fff; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .02em; }
+.account-menu .icu-logo { width: 22px; height: 22px; }
+.icu-dialog-logo { width: 48px; height: 48px; border-radius: 11px; font-size: 16px; }
 .tp-button-mark { width: 88px; height: 24px; }
+
+/* Garmin Connect : la pastille officielle de l'application (public/garmin/, fournie par Garmin), jamais déformée ni recolorée. Le nom s'écrit « Garmin Connect™ » en entier. */
+.garmin-tile { display: block; flex: none; width: 48px; height: 48px; border-radius: 11px; object-fit: contain; }
+.account-menu .garmin-mark { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 5px; }
+.garmin-button-tile { width: 24px; height: 24px; border-radius: 6px; }
+.garmin-card .garmin-permission { color: #8a3b00; }
+.account-menu [hidden] { display: none !important; }

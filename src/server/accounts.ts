@@ -67,12 +67,12 @@ export async function sha256Hex(s: string): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 }
 
-function randomToken(bytes = 32): string {
+export function randomToken(bytes = 32): string {
   return hex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
 /** Comparaison en temps constant. */
-function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string): boolean {
   const x = enc.encode(a);
   const y = enc.encode(b);
   let diff = x.length ^ y.length;
@@ -88,7 +88,7 @@ export function readCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
-function cookie(name: string, value: string, maxAgeS: number, path = '/'): string {
+export function cookie(name: string, value: string, maxAgeS: number, path = '/'): string {
   return `${name}=${value}; Path=${path}; Max-Age=${maxAgeS}; HttpOnly; Secure; SameSite=Lax`;
 }
 

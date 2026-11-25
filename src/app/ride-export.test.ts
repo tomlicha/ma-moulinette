@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StravaStatus } from '../infra/export/strava/client';
 import type { StravaPort } from '../infra/export/strava/port';
 import type { Measurement } from '../infra/sensors/types';
-import { RESUME_S, RideExport, type ExportPlatform, type FitEncoder } from './ride-export';
+import type { IntervalsStatus, IntervalsUploaded } from '../infra/net/intervals';
+import { RESUME_S, RideExport, type ExportPlatform, type FitEncoder, type IntervalsPort } from './ride-export';
 
 const T0 = 1_700_000_000_000;
 
@@ -34,7 +35,15 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     fitFileName: (ms) => `sortie-${ms}.fit`,
   };
   const log = vi.fn();
-  const exporter = new RideExport({ hub: hub as never, routeName: 'Col des Érables', log, platform, strava, loadEncoder: async () => encoder });
+  const icu = { status: { configured: false, connected: false } as IntervalsStatus | Error };
+  const intervals = {
+    status: vi.fn(async () => {
+      if (icu.status instanceof Error) throw icu.status;
+      return icu.status;
+    }),
+    upload: vi.fn(async (_fit: Uint8Array, _meta: { name: string; externalId: string }): Promise<IntervalsUploaded> => ({ created: true, activityId: 'i1', activityUrl: 'https://intervals.icu/activities/i1' })),
+  } satisfies IntervalsPort;
+  const exporter = new RideExport({ hub: hub as never, routeName: 'Col des Érables', log, platform, strava, intervals, loadEncoder: async () => encoder });
   const changed = vi.fn();
   const resumed = vi.fn();
   exporter.on('changed', changed);
@@ -47,7 +56,7 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     }
   };
   const flush = () => vi.advanceTimersByTimeAsync(0);
-  return { exporter, hub, remote, strava, platform, popup, encoder, log, changed, resumed, pedal, flush };
+  return { exporter, hub, remote, strava, platform, popup, encoder, log, changed, resumed, pedal, flush, icu, intervals };
 }
 
 async function started(...args: Parameters<typeof setup>) {
@@ -133,7 +142,7 @@ describe('RideExport', () => {
   describe('enregistrement', () => {
     it('part vide, sans Strava', () => {
       const { exporter } = setup();
-      expect(exporter.status()).toEqual({ samples: 0, paused: false, frozenSamples: undefined, kept: false, stravaConfigured: false, busy: false });
+      expect(exporter.status()).toEqual({ samples: 0, paused: false, frozenSamples: undefined, kept: false, stravaConfigured: false, intervals: 'none', intervalsKept: false, busy: false });
       expect(exporter.current()).toBeUndefined();
       expect(exporter.strava()).toBe('none');
     });
@@ -486,6 +495,78 @@ describe('RideExport', () => {
         expect(ctx.log).toHaveBeenCalledWith(expect.stringContaining('échec (boum)'));
         expect(ctx.exporter.status().busy).toBe(false);
       });
+    });
+  });
+  describe('intervals.icu', () => {
+    const linked = { configured: true, connected: true };
+
+    it('n\'est pas proposé sans serveur, sans compte ou sans clé de chiffrement', async () => {
+      expect((await started()).exporter.intervals()).toBe('none');
+      const ctx = await started();
+      ctx.icu.status = new Error('401');
+      await ctx.exporter.refreshIntervals();
+      expect(ctx.exporter.intervals()).toBe('none');
+    });
+
+    it('mène à la connexion quand le compte n\'est pas relié, puis suit la liaison', async () => {
+      const ctx = await started();
+      ctx.icu.status = { configured: true, connected: false };
+      await ctx.exporter.refreshIntervals();
+      expect(ctx.exporter.intervals()).toBe('login');
+      ctx.icu.status = linked;
+      await ctx.exporter.refreshIntervals();
+      expect(ctx.exporter.status().intervals).toBe('ready');
+    });
+
+    it('dépose le FIT sous le nom et l\'identifiant de la sortie', async () => {
+      const ctx = await started();
+      ctx.icu.status = linked;
+      await ctx.exporter.refreshIntervals();
+      ctx.exporter.onWorkoutStarted('Sweet spot');
+      ctx.pedal(3);
+      const out = await ctx.exporter.sendToIntervals();
+      expect(out).toEqual({ ok: true, name: 'Ma Moulinette - Sweet spot', activityUrl: 'https://intervals.icu/activities/i1' });
+      const meta = ctx.intervals.upload.mock.calls[0]![1];
+      expect(meta.name).toBe('Ma Moulinette - Sweet spot');
+      expect(meta.externalId).toMatch(/^mamoulinette-\d+$/);
+      expect(ctx.exporter.status().intervalsKept).toBe(false);
+    });
+
+    it('un fichier déjà reçu est dit « reçu », pas en erreur', async () => {
+      const ctx = await started();
+      ctx.pedal(3);
+      ctx.intervals.upload.mockResolvedValueOnce({ created: false });
+      expect(await ctx.exporter.sendToIntervals()).toMatchObject({ ok: true, duplicate: true });
+    });
+
+    it('la sortie part à Strava puis à intervals.icu, une seule fois chacun', async () => {
+      const ctx = await started({ configured: true, connected: true });
+      ctx.pedal(3);
+      expect(await ctx.exporter.sendToStrava()).toMatchObject({ ok: true });
+      expect(ctx.exporter.status()).toMatchObject({ kept: false, intervalsKept: true });
+      expect(await ctx.exporter.sendToIntervals()).toMatchObject({ ok: true });
+      expect(await ctx.exporter.sendToIntervals()).toMatchObject({ ok: false, message: 'rien à envoyer' });
+      expect(await ctx.exporter.sendToStrava()).toMatchObject({ ok: false, message: 'rien à envoyer' });
+      expect(ctx.strava.send).toHaveBeenCalledTimes(1);
+      expect(ctx.intervals.upload).toHaveBeenCalledTimes(1);
+    });
+
+    it('échec : la sortie reste en mémoire pour un nouvel essai, sans repartir vers Strava', async () => {
+      const ctx = await started({ configured: true, connected: true });
+      ctx.pedal(3);
+      await ctx.exporter.sendToStrava();
+      ctx.intervals.upload.mockRejectedValueOnce(new Error('intervals.icu ne répond pas'));
+      const failed = await ctx.exporter.sendToIntervals();
+      expect(failed).toMatchObject({ ok: false, kept: true });
+      expect(ctx.log).toHaveBeenCalledWith(expect.stringContaining('intervals.icu ne répond pas'));
+      expect(ctx.exporter.status().busy).toBe(false);
+      expect(await ctx.exporter.sendToIntervals()).toMatchObject({ ok: true });
+    });
+
+    it('rien à envoyer : échoue sans rien garder', async () => {
+      const ctx = await started();
+      expect(await ctx.exporter.sendToIntervals()).toMatchObject({ ok: false, message: 'rien à envoyer', kept: false });
+      expect(ctx.intervals.upload).not.toHaveBeenCalled();
     });
   });
 });

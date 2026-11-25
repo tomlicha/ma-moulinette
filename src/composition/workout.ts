@@ -9,6 +9,8 @@ import { WorkoutLibrary } from '../domain/workout/library';
 import { WorkoutSession } from '../app/workout-session';
 import { formatDuration } from '../ui/shared/duration';
 import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
+import { garminStatus, sendToGarmin } from '../infra/net/garmin';
+import { intervalsStatus } from '../infra/net/intervals-status';
 import { nextIntervalGate } from '../domain/workout/gate';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { Wiring } from './wiring';
@@ -189,6 +191,8 @@ export function composeWorkout(w: Wiring): void {
     library,
     blocks: blockLibrary,
     readFtp: w.readFtp,
+    garmin: { port: { status: garminStatus, send: sendToGarmin } },
+    intervals: { status: intervalsStatus, send: (input) => import('../infra/net/intervals').then((m) => m.sendToIntervals(input)) },
     log: w.log,
     onLibraryChange: refreshWorkoutChoices,
     currentChoice: () => homeWorkouts.choice,
