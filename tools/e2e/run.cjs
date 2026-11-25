@@ -54,14 +54,20 @@ function parseArgs(argv) {
       for (const name of args.names) {
         const t0 = Date.now();
         let result;
-        // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
-        const browser = await playwright[engine].launch();
-        try {
-          result = await require(SCENARIOS[name])({ playwright, browser, url: server.url });
-        } catch (e) {
-          result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`] };
-        } finally {
-          await browser.close();
+        // Une page ou un navigateur qui meurt en cours de route (WebKit sur un runner de CI chargé) n'est pas un échec de
+        // l'application : on repart d'un navigateur neuf, une seule fois, et on le dit.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
+          const browser = await playwright[engine].launch();
+          try {
+            result = await require(SCENARIOS[name])({ playwright, browser, url: server.url });
+          } catch (e) {
+            result = { trace: { crash: String(e && e.stack ? e.stack : e) }, failures: [`le scénario a planté : ${e && e.message ? e.message : e}`], died: /has been closed|crash/i.test(String(e && e.message)) };
+          } finally {
+            await browser.close().catch(() => {});
+          }
+          if (!result.died || attempt === 2) break;
+          console.log(`    ${tag}${name} : le navigateur est mort (${result.failures[0]}) ; nouvel essai`);
         }
         fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(result.trace));
         const seconds = Math.round((Date.now() - t0) / 1000);

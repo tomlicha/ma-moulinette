@@ -146,6 +146,7 @@ async function openPage(browser, contextOptions, url) {
   const errors = [];
   const dialogs = [];
   watchErrors(page, errors);
+  page.on('crash', () => console.log('    (la page a planté)'));
   page.on('dialog', async (d) => {
     dialogs.push(`${d.type()}: ${d.message()}`);
     await (d.type() === 'prompt' ? d.accept('Bloc test') : d.accept());
@@ -183,7 +184,14 @@ class Steps {
 
   async mark(label, expect) {
     const previous = this.last;
-    const snap = await this.snapshot(label);
+    let snap;
+    try {
+      snap = await this.snapshot(label);
+    } catch (e) {
+      // Une page qui plante (WebKit sur un runner chargé) ne dit pas où : on nomme les deux étapes entre lesquelles elle est tombée.
+      e.message = `entre « ${previous?.label ?? 'le début'} » et « ${label} » : ${e.message}`;
+      throw e;
+    }
     this.list.push(snap);
     if (!expect) return snap;
     if (typeof expect === 'function') {
