@@ -99,6 +99,9 @@
 .fs-dialog-brand { display: flex; align-items: center; gap: 13px; }
 .fs-dialog-brand h2 { margin: 2px 0 0; font: 700 2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
 .fs-logo { width: 132px; max-height: 42px; }
+/* Case à cocher et son texte sur une ligne : sans cela elle hérite des champs de saisie de `.name-field` (48 px, marges). */
+.name-field.fs-erg-choice > span { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 10px; cursor: pointer; }
+.name-field.fs-erg-choice input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .final-surge-card .fs-connect-button { display: flex; align-items: center; justify-content: center; gap: 11px; }
 .fs-button-logo { width: 88px; max-height: 28px; }
 
