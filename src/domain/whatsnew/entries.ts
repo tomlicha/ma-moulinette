@@ -189,7 +189,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: '2026-11-25-intervals-icu',
     kind: 'new',
     title: 'intervals.icu : séances et sorties dans les deux sens',
-    text: 'Colle ta clé d’API intervals.icu dans le menu du compte : tes séances vélo des 14 prochains jours arrivent toutes seules, « Envoyer à intervals.icu » place une séance de l’éditeur dans ton calendrier, et ta sortie terminée s’y dépose d’un bouton.',
+    text: 'Connecte intervals.icu depuis le menu du compte : tes séances vélo des 14 prochains jours arrivent toutes seules, « Envoyer à intervals.icu » place une séance de l’éditeur dans ton calendrier, et ta sortie terminée s’y dépose d’un bouton.',
     icon: 'sync',
     target: { view: 'seances', label: 'Ouvrir l’éditeur' },
   },
@@ -207,5 +207,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Ton home trainer et ton capteur cardiaque ont chacun leur affiche : tu vois d’un coup d’œil s’ils sont connectés, et juste dessous le seul bouton utile, Chercher, Reconnecter ou Déconnecter.',
     icon: 'layers',
     target: { view: 'appareils', label: 'Ouvrir mon garage' },
+  },
+  {
+    id: '2026-11-26-intervals-un-bouton',
+    kind: 'improved',
+    title: 'intervals.icu se connecte en un bouton',
+    text: 'Plus de clé à aller copier : touche « Connecter intervals.icu » dans le menu du compte, accepte sur leur site, et tes séances arrivent.',
+    icon: 'sync',
   },
 ];

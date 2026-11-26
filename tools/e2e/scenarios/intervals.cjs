@@ -1,18 +1,24 @@
 'use strict';
-// intervals.icu : la ligne du menu du compte (cachée si le serveur n'a pas la clé de chiffrement), la fenêtre de connexion par
-// clé d'API (chargée à la première ouverture, clé refusée puis acceptée, jamais gardée), l'import des séances dans la
+// intervals.icu : la ligne du menu du compte (cachée si le serveur n'a pas les secrets), la fenêtre de connexion (chargée à la
+// première ouverture ; l'autorisation s'ouvre à part, refusée puis acceptée, et prévient la fenêtre), l'import des séances dans la
 // bibliothèque, « Envoyer à intervals.icu » depuis l'éditeur (jour proposé, refus dit en clair, compte non relié qui mène à la
 // connexion), le bouton d'envoi de la sortie qui suit le compte, la déconnexion. Le serveur est simulé à la main : sa fidélité au vrai
 // Worker est celle de src/server/intervals.test.ts. Sur téléphone, le bouton de l'éditeur est dans le menu « ⋯ ».
 const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
-const KEY = 'cle-valide-e2e';
 const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
 module.exports = async function intervals({ browser, url }) {
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
 
-  const server = { configured: false, connected: false, sendError: undefined, calls: [], sent: [], disconnects: 0 };
+  const server = { configured: false, connected: false, authorize: false, logins: 0, sendError: undefined, calls: [], sent: [], disconnects: 0 };
+  // La fenêtre d'autorisation est une page à part : la route est posée sur le contexte. Elle tient lieu d'intervals.icu et du retour du Worker.
+  await page.context().route('**/api/integrations/intervals/login', (route) => {
+    server.logins++;
+    server.connected = server.authorize;
+    const message = server.authorize ? 'intervals-connected' : 'intervals-failed';
+    return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>window.opener&&window.opener.postMessage('${message}',location.origin);setTimeout(()=>window.close(),300)</script>` });
+  });
   const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
   await page.route('**/api/auth/**', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
@@ -25,12 +31,7 @@ module.exports = async function intervals({ browser, url }) {
     const body = req.method() === 'POST' ? JSON.parse(req.postData() || '{}') : {};
     server.calls.push({ name, method: req.method(), csrf: !!req.headers()['x-mamoulinette'], body });
     if (name === 'status') return json(route, 200, { configured: server.configured, connected: server.connected });
-    if (name === 'connect') {
-      if (body.apiKey !== KEY) return json(route, 401, { error: 'intervals_authentication_failed' });
-      server.connected = true;
-      return json(route, 200, { connected: true, athlete: 'Tom' });
-    }
-    if (name === 'disconnect') { server.connected = false; server.disconnects++; return json(route, 200, { connected: false }); }
+    if (name === 'disconnect') { server.connected = false; server.disconnects++; return json(route, 200, { connected: false, notified: true }); }
     if (name === 'workouts') {
       return json(route, 200, {
         workouts: [{
@@ -82,8 +83,8 @@ module.exports = async function intervals({ browser, url }) {
           inView: account.open && inView(account.querySelector('form')),
           credentialsVisible: visible(account.querySelector('.fs-credentials')),
           connectedVisible: visible(account.querySelector('.fs-connected')),
-          keyType: account.querySelector('input[name="apiKey"]')?.type ?? null,
-          keyValue: account.querySelector('input[name="apiKey"]')?.value ?? null,
+          connectLabel: account.querySelector('.fs-credentials [data-act="connect"]')?.textContent.trim() ?? '',
+          secretFields: account.querySelectorAll('input:not([type="checkbox"])').length,
           status: account.querySelector('.fs-status')?.textContent.trim() ?? '',
           logo: (() => { const l = account.querySelector('.icu-logo'); const r = l?.getBoundingClientRect(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : ''; })(),
         },
@@ -105,7 +106,6 @@ module.exports = async function intervals({ browser, url }) {
         exportHidden: exportBtn?.hidden ?? null,
         exportText: exportBtn?.textContent.trim() ?? '',
         icuWorkouts: library.filter((w) => w.source?.provider === 'intervals').length,
-        storageHoldsKey: (JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })).includes('cle-valide-e2e'),
       };
     }, [label, loaded]);
 
@@ -155,30 +155,31 @@ module.exports = async function intervals({ browser, url }) {
     await waitFor(async () => !(await state()).menuHidden);
     await s.mark('serveur avec clé intervals.icu', { menuHidden: false, menuText: 'Connecter intervals.icu', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
 
-    // 3. Première ouverture : la fenêtre se charge, la clé se saisit en champ masqué.
+    // 3. Première ouverture : la fenêtre se charge, un seul bouton, aucun identifiant à saisir.
     await touchMenuRow('intervals');
     await waitFor(async () => (await state()).account?.open && (await state()).account.credentialsVisible);
     await s.mark('fenêtre intervals.icu, première ouverture', {
-      account: (d) => d?.open && d.inView && d.credentialsVisible && !d.connectedVisible && d.keyType === 'password' && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
+      account: (d) => d?.open && d.inView && d.credentialsVisible && !d.connectedVisible && d.connectLabel === 'Connecter intervals.icu' && d.secretFields === 0 && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
       accountDialogs: 1,
       loadedChunks: (c) => c.some((x) => /intervals-dialog/.test(x)),
     });
 
-    // 4. Clé refusée : le message est en clair, le formulaire reste, rien n'est importé.
-    await page.locator('dialog[open] input[name="apiKey"]').fill('mauvaise-cle');
+    // 4. Autorisation refusée : le message est en clair, le bouton reste, rien n'est importé.
     await page.locator('dialog[open] [data-act="connect"]').click();
-    await waitFor(async () => /refusé la clé/.test((await state()).account?.status ?? ''));
-    await s.mark('clé refusée', { account: (d) => d?.credentialsVisible && !d.connectedVisible && /refusé la clé d’API/.test(d.status), icuWorkouts: 0 });
+    await waitFor(async () => /n’a pas abouti/.test((await state()).account?.status ?? ''));
+    await sleep(900);
+    await s.mark('autorisation refusée', { account: (d) => d?.credentialsVisible && !d.connectedVisible && /n’a pas abouti/.test(d.status), icuWorkouts: 0 });
 
-    // 5. Bonne clé : connecté, séance rangée dans la bibliothèque, clé effacée du champ, menu et bouton d'envoi de sortie à jour.
-    await page.locator('dialog[open] input[name="apiKey"]').fill(KEY);
+    // 5. Autorisation donnée : connecté, séance rangée dans la bibliothèque, menu et bouton d'envoi de sortie à jour.
+    server.authorize = true;
     await page.locator('dialog[open] [data-act="connect"]').click();
     await waitFor(async () => /créée/.test((await state()).account?.status ?? ''));
     await s.mark('connecté et importé', {
-      account: (d) => d?.connectedVisible && !d.credentialsVisible && /1 créée\(s\)/.test(d.status) && d.keyValue === '',
+      account: (d) => d?.connectedVisible && !d.credentialsVisible && /1 créée\(s\)/.test(d.status),
       icuWorkouts: 1,
       menuText: 'intervals.icu connecté',
     });
+    if (server.logins !== 2) s.fail(`serveur : ${server.logins} départ(s) vers intervals.icu, attendu 2`);
     await waitFor(async () => (await state()).exportHidden === false);
     await s.mark('bouton d’envoi de la sortie', { exportHidden: false, exportText: 'Envoyer à intervals.icu' });
 
@@ -243,12 +244,9 @@ module.exports = async function intervals({ browser, url }) {
     if (server.disconnects !== 1) s.fail(`serveur : ${server.disconnects} déconnexion(s) reçue(s), attendu 1`);
     await closeDialog();
 
-    // Le serveur : la clé n'est partie que dans « connect », tout POST porte l'en-tête anti-CSRF, rien ne traîne dans le stockage.
-    const leaked = server.calls.filter((c) => c.name !== 'connect' && JSON.stringify(c.body).includes(KEY));
-    if (leaked.length) s.fail(`serveur : la clé est partie dans ${leaked.map((c) => c.name).join(', ')}`);
+    // Le serveur : tout POST porte l'en-tête anti-CSRF.
     const noCsrf = server.calls.filter((c) => c.method === 'POST' && !c.csrf);
     if (noCsrf.length) s.fail(`serveur : ${noCsrf.length} requête(s) POST sans l'en-tête anti-CSRF (${noCsrf.map((c) => c.name).join(', ')})`);
-    if (s.last.storageHoldsKey) s.fail('la clé d’API est restée dans le stockage du navigateur');
   } finally {
     await page.context().close();
   }

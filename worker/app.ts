@@ -4,7 +4,8 @@
  * et envoi des sorties sur le compte Strava de chacun.
  * Seules les adresses /api/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par les ressources.
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
- * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md).
+ * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
+ * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md).
  */
 import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts';
 import { createAccounts } from '../src/server/accounts.ts';
@@ -42,7 +43,9 @@ interface Env {
   STRAVA_CLIENT_SECRET?: string;
   FINAL_SURGE_ENCRYPTION_KEY?: string;
   TRAINING_PEAKS_ENCRYPTION_KEY?: string;
-  /** Clé maître (32 caractères au moins) qui chiffre la clé d'API intervals.icu avant D1. */
+  INTERVALS_CLIENT_ID?: string;
+  INTERVALS_CLIENT_SECRET?: string;
+  /** Clé maître (32 caractères au moins) qui chiffre le jeton intervals.icu avant D1. */
   INTERVALS_ENCRYPTION_KEY?: string;
   GARMIN_CLIENT_ID?: string;
   GARMIN_CLIENT_SECRET?: string;
@@ -108,7 +111,7 @@ export default {
     const trainingPeaksResponse = await trainingPeaks(req);
     if (trainingPeaksResponse) return trainingPeaksResponse;
 
-    const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), env.INTERVALS_ENCRYPTION_KEY);
+    const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), { clientId: env.INTERVALS_CLIENT_ID, clientSecret: env.INTERVALS_CLIENT_SECRET, secret: env.INTERVALS_ENCRYPTION_KEY });
     const intervalsResponse = await intervals(req);
     if (intervalsResponse) return intervalsResponse;
 

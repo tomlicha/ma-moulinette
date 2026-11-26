@@ -78,7 +78,7 @@ export function setupIntervalsSend(options: { sender: IntervalsSender; workout: 
     try {
       const state = await sender.status();
       if (!state.configured) offer('message', 'intervals.icu n’est pas encore activé sur ce serveur.');
-      else if (!state.connected) offer('connect', 'Relie d’abord ton compte intervals.icu avec ta clé d’API : tu ne le fais qu’une fois.');
+      else if (!state.connected) offer('connect', 'Relie d’abord ton compte intervals.icu : tu ne le fais qu’une fois.');
       else send.disabled = false;
     } catch (error) {
       offer('message', error instanceof Error ? error.message : 'intervals.icu est indisponible pour l’instant.');

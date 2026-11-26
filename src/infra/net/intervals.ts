@@ -24,8 +24,9 @@ async function request<T>(route: string, method: 'GET' | 'POST', init: { body?: 
 }
 
 export { intervalsStatus, type IntervalsStatus };
-export const connectIntervals = (apiKey: string) => request<{ connected: true; athlete?: string }>('connect', 'POST', { json: { apiKey } });
-export const disconnectIntervals = () => request<{ connected: false }>('disconnect', 'POST');
+/** Adresse à ouvrir dans le navigateur : le Worker y renvoie vers l'autorisation d'intervals.icu. */
+export const intervalsLoginUrl = () => `${ROOT}login`;
+export const disconnectIntervals = () => request<{ connected: false; notified: boolean }>('disconnect', 'POST');
 export const importIntervalsWorkouts = (startDate: string, endDate: string) =>
   request<{ workouts: MappedIntervalsWorkout[]; errors: string[] }>('workouts', 'POST', { json: { startDate, endDate } });
 /** `date` : AAAA-MM-JJ, jour du calendrier intervals.icu où la séance est placée. */

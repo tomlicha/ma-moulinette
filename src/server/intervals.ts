@@ -1,17 +1,18 @@
 /**
  * intervals.icu : séances planifiées vers l'application, séances de l'éditeur vers le calendrier, sorties FIT vers l'activité.
- * La connexion est la clé d'API personnelle du cycliste (Paramètres → Développeur dans intervals.icu) : pas de mot de passe,
- * pas d'OAuth. Elle est vérifiée chez intervals.icu avant d'être gardée, chiffrée (AES-GCM) avant D1 ; elle ne revient jamais
- * au navigateur. Routes (sous `/api/integrations/intervals/`) : status, connect, disconnect, workouts, send, upload.
+ * Connexion : OAuth 2.0 avec PKCE, l'échange du code se fait ici avec le secret de l'application. Le jeton, qui n'expire pas
+ * et ne se renouvelle pas, est chiffré (AES-GCM) avant D1 et ne revient jamais au navigateur. Les comptes reliés avant OAuth
+ * par une clé d'API personnelle continuent de marcher jusqu'à leur déconnexion.
+ * Routes (sous `/api/integrations/intervals/`) : status, login, callback, disconnect, workouts, send, upload.
  * Spécification : docs/integrations/intervals.md.
  */
 import { IntervalsConversionError, toIntervalsText } from '../domain/workout/intervals.ts';
 import { readWireWorkout } from '../domain/workout/wire.ts';
 import {
   INTERVALS_SITE, IntervalsAuthenticationError, IntervalsClient, IntervalsHttpError, diagnoseIntervalsWorkout, mapIntervalsWorkout,
-  type MappedIntervalsWorkout,
+  type IntervalsCredential, type MappedIntervalsWorkout,
 } from '../infra/integrations/intervals/index.ts';
-import type { User } from './accounts.ts';
+import { cookie, randomToken, readCookie, safeEqual, type User } from './accounts.ts';
 import { seal, unseal } from './credential-vault.ts';
 
 export interface IntervalsStore {
@@ -19,11 +20,25 @@ export interface IntervalsStore {
   save(userId: string, encrypted: string): Promise<void>;
   remove(userId: string): Promise<void>;
 }
-interface Accounts { userOf(req: Request): Promise<User | undefined>; mutating(req: Request): boolean }
+interface Accounts { userOf(req: Request): Promise<User | undefined>; mutating(req: Request): boolean; originOf(req: Request): string }
+
+export interface IntervalsConfig {
+  clientId?: string;
+  clientSecret?: string;
+  /** Clé maître de chiffrement des jetons (32 caractères au moins), jamais stockée. */
+  secret?: string;
+  fetch?: typeof fetch;
+}
 
 const SECRET_NAME = 'INTERVALS_ENCRYPTION_KEY';
 const ROOT = '/api/integrations/intervals/';
 const MAX_FIT_BYTES = 10 * 1024 * 1024;
+const AUTHORIZE_URL = `${INTERVALS_SITE}/oauth/authorize`;
+const TOKEN_URL = `${INTERVALS_SITE}/api/oauth/token`;
+/** Calendrier (lire les séances, en placer) et activités (déposer les sorties) ; WRITE comprend READ. */
+const SCOPES = ['CALENDAR:WRITE', 'ACTIVITY:WRITE'];
+const OAUTH_COOKIE = 'mm_intervals';
+const OAUTH_TTL_S = 600;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 function validDate(v: unknown): v is string {
@@ -31,6 +46,18 @@ function validDate(v: unknown): v is string {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
+
+const base64url = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const challengeOf = async (verifier: string) => base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+
+/** Page de retour : prévient la fenêtre qui l'a ouverte et se ferme ; sans elle (connexion dans la même page), revient à l'application. */
+const closePage = (message: string, status: number, connected: boolean) =>
+  new Response(
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>intervals.icu</title><body style="font:16px system-ui;padding:2rem">` +
+      `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>` +
+      `<script>window.opener&&window.opener.postMessage(${JSON.stringify(connected ? 'intervals-connected' : 'intervals-failed')},location.origin);${connected ? 'setTimeout(()=>window.opener?window.close():location.replace("/"),800)' : ''}</script>`,
+    { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
+  );
 
 interface WorkoutDiagnostic {
   name: string;
@@ -42,10 +69,13 @@ interface WorkoutDiagnostic {
   stepCount: number;
 }
 
-export function createIntervals(accounts: Accounts, store: IntervalsStore, secret?: string, f: typeof fetch = (input, init) => fetch(input, init)) {
-  const configured = !!secret && secret.length >= 32;
+export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: IntervalsConfig) {
+  const f: typeof fetch = cfg.fetch ?? ((input, init) => fetch(input, init));
+  const secret = cfg.secret;
+  const configured = !!(cfg.clientId && cfg.clientSecret && secret && secret.length >= 32);
+  const redirectUri = (req: Request) => `${accounts.originOf(req)}${ROOT}callback`;
 
-  /** Réponse d'une erreur d'intervals.icu : clé refusée (à reconnecter), refus, limite ou service indisponible. */
+  /** Réponse d'une erreur d'intervals.icu : accès refusé (à reconnecter), refus, limite ou service indisponible. */
   const failure = (error: unknown): Response => {
     if (error instanceof IntervalsAuthenticationError) return json({ error: 'intervals_authentication_failed' }, 401);
     if (error instanceof IntervalsHttpError && error.status === 429) return json({ error: 'intervals_rate_limited' }, 429);
@@ -53,11 +83,73 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, secre
     return json({ error: 'intervals_unavailable' }, 502);
   };
 
+  const credentialOf = async (encrypted: string) => JSON.parse(await unseal(encrypted, secret!, SECRET_NAME)) as IntervalsCredential;
+
   async function clientOf(userId: string): Promise<IntervalsClient | undefined> {
     const encrypted = await store.load(userId);
-    if (!encrypted) return undefined;
-    const { apiKey } = JSON.parse(await unseal(encrypted, secret!, SECRET_NAME)) as { apiKey: string };
-    return new IntervalsClient({ apiKey, fetch: f });
+    return encrypted ? new IntervalsClient({ credential: await credentialOf(encrypted), fetch: f }) : undefined;
+  }
+
+  async function login(req: Request): Promise<Response> {
+    const state = randomToken(16);
+    // 32 octets : 43 caractères au moins une fois encodés, comme PKCE le demande.
+    const verifier = randomToken(32);
+    const to = new URL(AUTHORIZE_URL);
+    to.search = new URLSearchParams({
+      client_id: cfg.clientId!, redirect_uri: redirectUri(req), scope: SCOPES.join(','), state,
+      code_challenge: await challengeOf(verifier), code_challenge_method: 'S256',
+    }).toString();
+    return new Response(null, { status: 302, headers: { location: to.toString(), 'set-cookie': cookie(OAUTH_COOKIE, `${state}.${verifier}`, OAUTH_TTL_S, ROOT) } });
+  }
+
+  async function callback(req: Request, url: URL, user: User): Promise<Response> {
+    const [expected = '', verifier = ''] = (readCookie(req, OAUTH_COOKIE) ?? '').split('.');
+    const done = (message: string, status: number, connected = false) => {
+      const response = closePage(message, status, connected);
+      response.headers.append('set-cookie', cookie(OAUTH_COOKIE, '', 0, ROOT));
+      return response;
+    };
+    if (!expected || !verifier || !safeEqual(url.searchParams.get('state') ?? '', expected)) return done('Connexion non terminée : la demande est expirée ou a été ouverte dans un autre navigateur. Reviens dans Ma Moulinette et recommence.', 400);
+    const code = url.searchParams.get('code');
+    if (url.searchParams.get('error') || !code) return done('Tu n’as pas autorisé Ma Moulinette à accéder à intervals.icu.', 400);
+    const failed = (status?: number) => done(`Connexion à intervals.icu impossible${status ? ` (code ${status})` : ''}. Réessaie dans un instant.`, 502);
+    try {
+      const res = await f(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({ client_id: cfg.clientId!, client_secret: cfg.clientSecret!, code, code_verifier: verifier }),
+      });
+      if (!res.ok) return failed(res.status);
+      const token = await res.json() as { access_token?: unknown; scope?: unknown };
+      if (typeof token.access_token !== 'string' || !token.access_token) return failed();
+      // Le cycliste peut décocher une autorisation chez intervals.icu : un accès à moitié ne marcherait qu'à moitié.
+      const granted = typeof token.scope === 'string' ? token.scope.split(',').map((s) => s.trim()) : [];
+      if (!SCOPES.every((s) => granted.includes(s))) {
+        await new IntervalsClient({ credential: { accessToken: token.access_token }, fetch: f }).disconnectApp().catch(() => undefined);
+        return done('Ma Moulinette a besoin du calendrier et des activités : recommence en laissant les deux autorisations cochées.', 400);
+      }
+      await store.save(user.id, await seal(JSON.stringify({ accessToken: token.access_token }), secret!, SECRET_NAME));
+    } catch {
+      return failed();
+    }
+    return done('intervals.icu est connecté. Cette fenêtre va se fermer.', 200, true);
+  }
+
+  /** La déconnexion a lieu chez nous quoi qu'intervals.icu réponde ; une ancienne clé d'API, elle, ne se révoque que chez eux. */
+  async function disconnect(user: User): Promise<Response> {
+    let notified = true;
+    const encrypted = await store.load(user.id);
+    if (encrypted) {
+      try {
+        const credential = await credentialOf(encrypted);
+        if ('accessToken' in credential) await new IntervalsClient({ credential, fetch: f }).disconnectApp();
+      } catch (error) {
+        // 401 : l'accès avait déjà été retiré, il n'y a plus rien à prévenir.
+        notified = error instanceof IntervalsAuthenticationError && error.status === 401;
+      }
+      await store.remove(user.id);
+    }
+    return json({ connected: false, notified });
   }
 
   async function workouts(req: Request, client: IntervalsClient): Promise<Response> {
@@ -126,8 +218,10 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, secre
     if (!url.pathname.startsWith(ROOT)) return undefined;
     if (!accounts.mutating(req) && req.method !== 'GET') return json({ error: 'forbidden' }, 403);
     const user = await accounts.userOf(req);
-    if (!user) return json({ error: 'not_signed_in' }, 401);
     const route = url.pathname.slice(ROOT.length);
+    // Pages ouvertes par le navigateur : un visiteur sans session y lit une phrase, pas du JSON.
+    if (!user && (route === 'login' || route === 'callback') && req.method === 'GET') return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
+    if (!user) return json({ error: 'not_signed_in' }, 401);
 
     if (route === 'status' && req.method === 'GET') {
       if (!configured) return json({ configured: false, connected: false });
@@ -135,23 +229,9 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, secre
     }
     if (!configured) return json({ error: 'integration_not_configured' }, 503);
 
-    if (route === 'connect' && req.method === 'POST') {
-      const body = await req.json().catch(() => ({})) as { apiKey?: unknown };
-      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
-      if (!apiKey || apiKey.length > 200 || /[^\x21-\x7e]/.test(apiKey)) return json({ error: 'invalid_credentials' }, 400);
-      try {
-        // La clé n'est gardée qu'une fois vérifiée chez intervals.icu.
-        const athlete = await new IntervalsClient({ apiKey, fetch: f }).athlete();
-        await store.save(user.id, await seal(JSON.stringify({ apiKey }), secret!, SECRET_NAME));
-        return json({ connected: true, ...(athlete.name ? { athlete: athlete.name } : {}) });
-      } catch (error) {
-        return failure(error);
-      }
-    }
-    if (route === 'disconnect' && req.method === 'POST') {
-      await store.remove(user.id);
-      return json({ connected: false });
-    }
+    if (route === 'login' && req.method === 'GET') return login(req);
+    if (route === 'callback' && req.method === 'GET') return callback(req, url, user);
+    if (route === 'disconnect' && req.method === 'POST') return disconnect(user);
 
     const handlers: Record<string, (client: IntervalsClient) => Promise<Response>> = {
       workouts: (c) => workouts(req, c),
@@ -165,6 +245,8 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, secre
         if (!client) return json({ error: 'not_connected' }, 409);
         return await handle(client);
       } catch (error) {
+        // Accès retiré chez intervals.icu : on l'oublie, pour que le menu propose de reconnecter.
+        if (error instanceof IntervalsAuthenticationError && error.status === 401) await store.remove(user.id);
         return failure(error);
       }
     }

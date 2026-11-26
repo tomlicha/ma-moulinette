@@ -4,7 +4,7 @@ Brouillon du 12 novembre 2026. Document de conception : import et export des **a
 
 Les règles d'accès de ces plateformes ont beaucoup changé en 2026 (Strava payant, Garmin fermé puis rouvert avec de nouveaux paliers). Chaque affirmation sur une API externe porte sa source ; « à vérifier » veut dire lu dans une source secondaire ou pas lu du tout dans la documentation officielle.
 
-intervals.icu avait été abandonné le 12 novembre 2026 (son relais local a été retiré) ; il est **repris le 25 novembre 2026** avec les mêmes gestes que Final Surge et TrainingPeaks : import des séances planifiées, envoi de séances au calendrier, dépôt de sorties FIT. Une clé d'API personnelle suffit, sans approbation ni mot de passe : voir [intervals.icu](integrations/intervals.md).
+intervals.icu avait été abandonné le 12 novembre 2026 (son relais local a été retiré) ; il est **repris le 25 novembre 2026** avec les mêmes gestes que Final Surge et TrainingPeaks : import des séances planifiées, envoi de séances au calendrier, dépôt de sorties FIT. Connexion OAuth depuis le 26 novembre (application approuvée) : voir [intervals.icu](integrations/intervals.md).
 
 ## Résumé
 
@@ -43,7 +43,7 @@ Point d'appui pour la suite : le relais Strava est un gestionnaire `Request` ver
 | **Garmin Connect** | **Fichier seulement** (API réservée à quelques partenaires) | API (Activity API, par webhook) | API (Training API, au calendrier) | Non : Garmin pousse vers ses appareils, pas vers nous | Palier Starter gratuit (≤ 1 000 utilisateurs selon DC Rainmaker) |
 | **Wahoo** | API (dépôt FIT asynchrone) | API (webhook `workout_summary`) | API (plans), comportement à vérifier | API (plans), à vérifier | OAuth, application approuvée |
 | **Final Surge** | Fichier (dépôt manuel) | Fichier | Fichier (.zwo, à vérifier) | Fichier, ou API partenaire si accordée | Pas d'API publique ; contact direct |
-| **intervals.icu** | API (clé personnelle, dépôt FIT ; codé) | Non | API (calendrier ; codé) | API (J à J+13 ; codé) | Clé d'API du cycliste, aucune approbation |
+| **intervals.icu** | API (clé personnelle, dépôt FIT ; codé) | Non | API (calendrier ; codé) | API (J à J+13 ; codé) | OAuth, application approuvée le 26/11 |
 | Apple Santé, Health Connect | API native (coquille Capacitor) | — | — | — | Étape 4 de la feuille de route |
 | TrainerRoad, Zwift | — | — | — | — | Pas d'API ouverte ; concurrents directs |
 

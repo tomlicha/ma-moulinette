@@ -1,59 +1,113 @@
 import { describe, expect, it } from 'vitest';
 import { CSRF_HEADER } from '../shared/protocol/csrf.ts';
-import { GOOD_KEY, intervalsHandler } from './testing/intervals-fakes.ts';
+import { seal } from './credential-vault.ts';
+import { GOOD_KEY, GOOD_TOKEN, ORIGIN, TEST_SECRET, intervalsHandler } from './testing/intervals-fakes.ts';
 
 const BASE = 'https://moulinette.test/api/integrations/intervals/';
 const post = (path: string, body: unknown) => new Request(`${BASE}${path}`, {
   method: 'POST', headers: { [CSRF_HEADER]: '1', 'content-type': 'application/json' }, body: JSON.stringify(body),
 });
-const connected = async (options = {}) => { const app = intervalsHandler(options); await app.handler(post('connect', { apiKey: GOOD_KEY })); return app; };
+const get = (path: string, cookie?: string) => new Request(`${BASE}${path}`, cookie ? { headers: { cookie } } : undefined);
+const range = { startDate: '2026-11-24', endDate: '2026-12-07' };
+/** Le parcours entier : départ vers intervals.icu, puis retour avec le code. */
+async function authorize(app: ReturnType<typeof intervalsHandler>, query = 'code=good-code') {
+  const login = (await app.handler(get('login')))!;
+  const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  const state = new URL(login.headers.get('location')!).searchParams.get('state')!;
+  return (await app.handler(get(`callback?${query}&state=${state}`, cookie)))!;
+}
+const connected = async (options = {}) => { const app = intervalsHandler(options); await authorize(app); return app; };
 const wire = (extra: object = {}) => ({
   name: 'Test', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.9, to: 0.9 } }], messages: [], warnings: [], ...extra,
 });
 
 describe('routes d’intégration intervals.icu', () => {
-  it('vérifie la clé chez intervals.icu et ne garde que du texte chiffré', async () => {
-    const app = intervalsHandler();
-    const response = await app.handler(post('connect', { apiKey: GOOD_KEY }));
-    expect(response?.status).toBe(200);
-    expect(await response?.json()).toEqual({ connected: true, athlete: 'Tom' });
-    expect(app.stored).toBeTruthy();
-    expect(app.stored).not.toContain(GOOD_KEY);
-    const status = await app.handler(new Request(`${BASE}status`));
-    expect(await status?.json()).toEqual({ configured: true, connected: true });
+  it('envoie le cycliste autoriser l’application chez intervals.icu, avec état et défi PKCE', async () => {
+    const response = (await intervalsHandler().handler(get('login')))!;
+    expect(response.status).toBe(302);
+    const to = new URL(response.headers.get('location')!);
+    expect(to.origin + to.pathname).toBe('https://intervals.icu/oauth/authorize');
+    expect(to.searchParams.get('client_id')).toBe('42');
+    expect(to.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/integrations/intervals/callback`);
+    expect(to.searchParams.get('scope')).toBe('CALENDAR:WRITE,ACTIVITY:WRITE');
+    expect(to.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(response.headers.get('set-cookie')).toMatch(/^mm_intervals=.+HttpOnly/);
   });
 
-  it('ne garde rien quand intervals.icu refuse la clé', async () => {
+  it('échange le code avec le secret et ne garde que du texte chiffré', async () => {
     const app = intervalsHandler();
-    const response = await app.handler(post('connect', { apiKey: 'mauvaise' }));
-    expect(response?.status).toBe(401);
+    const response = await authorize(app);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('intervals-connected');
+    expect(app.calls[0]?.body).toMatchObject({ client_id: '42', client_secret: 'client-secret', code: 'good-code' });
+    expect(app.stored).toBeTruthy();
+    expect(app.stored).not.toContain(GOOD_TOKEN);
+    expect(await (await app.handler(get('status')))?.json()).toEqual({ configured: true, connected: true });
+  });
+
+  it('refuse un retour dont l’état ne correspond pas, sans appeler intervals.icu', async () => {
+    const app = intervalsHandler();
+    expect((await app.handler(get('callback?code=good-code&state=autre', 'mm_intervals=etat.verifieur')))?.status).toBe(400);
+    expect(app.calls).toHaveLength(0);
+    expect(app.stored).toBeUndefined();
+  });
+
+  it('ne garde rien quand le cycliste refuse ou quand le code est mauvais', async () => {
+    const app = intervalsHandler();
+    expect((await authorize(app, 'error=access_denied')).status).toBe(400);
+    expect((await authorize(app, 'code=mauvais')).status).toBe(502);
+    expect(app.stored).toBeUndefined();
+  });
+
+  it('refuse un accès à moitié et le retire chez intervals.icu', async () => {
+    const app = intervalsHandler({ scope: 'CALENDAR:WRITE' });
+    const response = await authorize(app);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain('intervals-failed');
+    expect(app.calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/v1/disconnect-app' });
+    expect(app.stored).toBeUndefined();
+  });
+
+  it('refuse les modifications sans l’en-tête anti-CSRF et les visiteurs sans compte', async () => {
+    expect((await intervalsHandler().handler(new Request(`${BASE}disconnect`, { method: 'POST' })))?.status).toBe(403);
+    expect((await intervalsHandler({ signedIn: false }).handler(post('disconnect', {})))?.status).toBe(401);
+    const login = (await intervalsHandler({ signedIn: false }).handler(get('login')))!;
+    expect(login.headers.get('content-type')).toContain('text/html');
+  });
+
+  it('dit « non configuré » sans les secrets, mais répond à l’état', async () => {
+    for (const app of [intervalsHandler({ secret: null }), intervalsHandler({ clientId: null })]) {
+      expect(await (await app.handler(get('status')))?.json()).toEqual({ configured: false, connected: false });
+      expect((await app.handler(get('login')))?.status).toBe(503);
+    }
+  });
+
+  it('prévient intervals.icu et efface le jeton à la déconnexion', async () => {
+    const app = await connected();
+    expect(await (await app.handler(post('disconnect', {})))?.json()).toEqual({ connected: false, notified: true });
+    expect(app.calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/v1/disconnect-app', auth: `Bearer ${GOOD_TOKEN}` });
+    expect(app.stored).toBeUndefined();
+  });
+
+  it('efface le jeton même quand intervals.icu ne peut pas être prévenu', async () => {
+    const app = await connected({ apiStatus: 500 });
+    expect(await (await app.handler(post('disconnect', {})))?.json()).toEqual({ connected: false, notified: false });
+    expect(app.stored).toBeUndefined();
+  });
+
+  it('oublie un accès retiré chez intervals.icu', async () => {
+    const app = await connected({ apiStatus: 401 });
+    const response = await app.handler(post('workouts', range));
     expect(await response?.json()).toEqual({ error: 'intervals_authentication_failed' });
     expect(app.stored).toBeUndefined();
   });
 
-  it('refuse une clé vide ou mal formée avant tout appel', async () => {
-    const app = intervalsHandler();
-    expect((await app.handler(post('connect', { apiKey: '  ' })))?.status).toBe(400);
-    expect((await app.handler(post('connect', { apiKey: 'a b' })))?.status).toBe(400);
-    expect(app.calls).toHaveLength(0);
-  });
-
-  it('refuse les modifications sans l’en-tête anti-CSRF et les visiteurs sans compte', async () => {
-    const app = intervalsHandler();
-    const noCsrf = new Request(`${BASE}connect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ apiKey: GOOD_KEY }) });
-    expect((await app.handler(noCsrf))?.status).toBe(403);
-    expect((await intervalsHandler({ signedIn: false }).handler(post('connect', { apiKey: GOOD_KEY })))?.status).toBe(401);
-  });
-
-  it('dit « non configuré » sans la clé de chiffrement, mais répond à l’état', async () => {
-    const app = intervalsHandler({ secret: null });
-    expect(await (await app.handler(new Request(`${BASE}status`)))?.json()).toEqual({ configured: false, connected: false });
-    expect((await app.handler(post('connect', { apiKey: GOOD_KEY })))?.status).toBe(503);
-  });
-
-  it('efface la clé à la déconnexion', async () => {
-    const app = await connected();
-    expect((await app.handler(post('disconnect', {})))?.status).toBe(200);
+  it('continue de servir un compte relié par clé d’API avant OAuth', async () => {
+    const app = intervalsHandler({ stored: await seal(JSON.stringify({ apiKey: GOOD_KEY }), TEST_SECRET, 'INTERVALS_ENCRYPTION_KEY') });
+    expect((await app.handler(post('workouts', range)))?.status).toBe(200);
+    expect(app.calls.at(-1)?.auth).toBe(`Basic ${btoa(`API_KEY:${GOOD_KEY}`)}`);
+    await app.handler(post('disconnect', {}));
+    expect(app.calls.some((c) => c.method === 'DELETE')).toBe(false);
     expect(app.stored).toBeUndefined();
   });
 
