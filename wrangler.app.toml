@@ -13,6 +13,10 @@ run_worker_first = ["/api/*"]
 # Une seule page : toute adresse inconnue renvoie index.html.
 not_found_handling = "single-page-application"
 
+# Identifiant public de l'application OAuth intervals.icu ; son secret, lui, est un secret du Worker (docs/integrations/intervals.md).
+[vars]
+INTERVALS_CLIENT_ID = "2039"
+
 # Comptes, sessions, jetons Strava et données synchronisées : même base que les journaux (migrations 0002 à 0004).
 [[d1_databases]]
 binding = "DB"

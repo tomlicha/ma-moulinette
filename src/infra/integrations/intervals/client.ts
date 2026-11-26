@@ -1,9 +1,12 @@
-import type { IntervalsAthlete, IntervalsClientOptions, IntervalsRecord, IntervalsUploadResult } from './types.ts';
+import type { IntervalsClientOptions, IntervalsCredential, IntervalsRecord, IntervalsUploadResult } from './types.ts';
 
 export const INTERVALS_API = 'https://intervals.icu/api/v1';
 export const INTERVALS_SITE = 'https://intervals.icu';
 
-export class IntervalsAuthenticationError extends Error {}
+export class IntervalsAuthenticationError extends Error {
+  /** 401 : l'accès n'existe plus ; 403 : il ne couvre pas cette demande. */
+  constructor(message: string, readonly status: number = 401) { super(message); }
+}
 export class IntervalsHttpError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
 }
@@ -13,7 +16,9 @@ export const basicAuth = (apiKey: string) => `Basic ${btoa(`API_KEY:${apiKey}`)}
 
 const isRecord = (v: unknown): v is IntervalsRecord => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Client minimal d'intervals.icu. `0` désigne l'athlète propriétaire de la clé : le cycliste n'a pas à donner son identifiant. */
+const authorization = (c: IntervalsCredential) => ('accessToken' in c ? `Bearer ${c.accessToken}` : basicAuth(c.apiKey));
+
+/** Client minimal d'intervals.icu. `0` désigne l'athlète du jeton (ou de la clé) : le cycliste n'a pas à donner son identifiant. */
 export class IntervalsClient {
   private readonly f: typeof fetch;
   private readonly base: string;
@@ -24,16 +29,15 @@ export class IntervalsClient {
   }
 
   private async call(path: string, init: RequestInit = {}): Promise<Response> {
-    const res = await this.f(`${this.base}${path}`, { ...init, headers: { authorization: basicAuth(this.options.apiKey), accept: 'application/json', ...(init.headers as Record<string, string> | undefined) } });
-    if (res.status === 401 || res.status === 403) throw new IntervalsAuthenticationError('Clé intervals.icu refusée');
+    const res = await this.f(`${this.base}${path}`, { ...init, headers: { authorization: authorization(this.options.credential), accept: 'application/json', ...(init.headers as Record<string, string> | undefined) } });
+    if (res.status === 401 || res.status === 403) throw new IntervalsAuthenticationError('Accès intervals.icu refusé', res.status);
     if (!res.ok) throw new IntervalsHttpError(`intervals.icu a répondu HTTP ${res.status}`, res.status);
     return res;
   }
 
-  async athlete(): Promise<IntervalsAthlete> {
-    const body: unknown = await (await this.call('/athlete/0')).json().catch(() => undefined);
-    if (!isRecord(body) || (typeof body.id !== 'string' && typeof body.id !== 'number')) throw new IntervalsHttpError('Réponse intervals.icu non reconnue', 502);
-    return { id: String(body.id), ...(typeof body.name === 'string' ? { name: body.name } : {}) };
+  /** Retire l'application du compte intervals.icu du cycliste (jeton OAuth seulement). */
+  async disconnectApp(): Promise<void> {
+    await this.call('/disconnect-app', { method: 'DELETE' });
   }
 
   /** Séances du calendrier (catégorie WORKOUT) entre deux dates incluses, AAAA-MM-JJ. */

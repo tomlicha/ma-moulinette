@@ -4,7 +4,7 @@ const MESSAGES: Record<string, (service: string) => string> = {
   not_signed_in: () => 'Connecte-toi d’abord à ton compte Ma Moulinette.',
   not_connected: (service) => `${service} n’est pas connecté.`,
   invalid_credentials: () => 'Renseigne ton identifiant et ton mot de passe.',
-  intervals_authentication_failed: () => 'intervals.icu a refusé la clé d’API : copie-la de nouveau depuis Paramètres → Développeur.',
+  intervals_authentication_failed: () => 'intervals.icu a refusé l’accès : reconnecte ton compte depuis le menu du compte.',
   intervals_rate_limited: () => 'intervals.icu limite le nombre de requêtes : réessaie dans un instant.',
   intervals_rejected: () => 'intervals.icu a refusé cette demande.',
   intervals_unavailable: () => 'intervals.icu ne répond pas : réessaie dans un instant.',

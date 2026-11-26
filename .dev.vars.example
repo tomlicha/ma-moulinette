@@ -11,6 +11,8 @@ PUBLIC_ORIGIN=http://localhost:5173
 # FINAL_SURGE_ENCRYPTION_KEY=
 # TRAINING_PEAKS_ENCRYPTION_KEY=
 # INTERVALS_ENCRYPTION_KEY=
+# intervals.icu (OAuth) : secret de l'application (intervals.icu > Settings > Manage App) ; son identifiant est dans wrangler.app.toml. http://localhost est toujours accepté.
+# INTERVALS_CLIENT_SECRET=
 # Garmin Connect (Training API) : clé et secret de l'application (portail développeur Garmin) et clé de chiffrement des jetons (32 caractères
 # au moins). Adresse de retour à déclarer chez Garmin : <origine publique>/api/garmin/callback (docs/integrations/garmin.md).
 # GARMIN_CLIENT_ID=

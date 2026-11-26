@@ -12,26 +12,33 @@ Reprise le 25 novembre 2026 : intervals.icu avait été abandonné le 12 novembr
 
 ## Connexion et sécurité
 
-- **Clé d'API personnelle**, pas de mot de passe ni d'OAuth : le cycliste la copie depuis intervals.icu (Paramètres → Développeur → Clé d'API) dans la fenêtre du menu du compte. Elle se révoque d'un clic chez intervals.icu.
-- Le navigateur n'envoie la clé qu'à `POST /api/integrations/intervals/connect`. Le Worker l'essaie chez intervals.icu (`GET /athlete/0`) **avant** de rien garder ; clé refusée = rien d'écrit.
-- Chiffrement AES-GCM (`src/server/credential-vault.ts`) avant D1 (`user_intervals`, migration `0010`). Clé maître : secret du Worker `INTERVALS_ENCRYPTION_KEY`, 32 caractères au moins, jamais dans D1 ni dans le navigateur. La clé d'API ne revient jamais au navigateur ni aux journaux.
+Application OAuth approuvée le 26 novembre 2026 ([fil officiel](https://forum.intervals.icu/t/intervals-icu-oauth-support/2759)). Elle remplace la saisie d'une clé d'API personnelle.
+
+- Le bouton ouvre `GET /api/integrations/intervals/login` dans une fenêtre : redirection vers `https://intervals.icu/oauth/authorize` avec `scope=CALENDAR:WRITE,ACTIVITY:WRITE` (virgules, sans espace), un état et un défi PKCE (S256), gardés dans un cookie `HttpOnly` limité aux routes intervals.icu.
+- Retour sur `callback` : le Worker échange le code (`POST https://intervals.icu/api/oauth/token`, formulaire, dans les 2 minutes) avec le secret de l'application. Un accès à qui il manque une des deux autorisations est refusé et retiré. La page prévient la fenêtre d'origine (`intervals-connected` / `intervals-failed`) puis se ferme.
+- Jeton **sans expiration annoncée ni jeton de rafraîchissement** ; une nouvelle autorisation remplace le précédent. Chiffré AES-GCM (`src/server/credential-vault.ts`) avant D1 (`user_intervals`, migration `0010`), jamais renvoyé au navigateur. Un 401 d'intervals.icu l'efface : le menu propose de reconnecter.
+- Déconnexion : `DELETE /api/v1/disconnect-app`, puis effacement chez nous quoi qu'il réponde.
+- **Comptes reliés par clé d'API** (avant le 26 novembre) : ils continuent de marcher jusqu'à leur déconnexion ; plus de nouvelle clé acceptée.
+
+Adresse de retour déclarée chez intervals.icu : `https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/intervals/callback` (`http://localhost/*` est toujours accepté). Les aperçus de branche, à adresse variable, ne peuvent pas se connecter. Webhooks : aucun. Coquille native iOS : la fenêtre d'autorisation s'ouvrirait hors de l'application, sans la session ; relier le compte depuis le navigateur (le lien vit sur le serveur et vaut ensuite partout).
 
 ```sh
-npx wrangler secret put INTERVALS_ENCRYPTION_KEY -c wrangler.app.toml
+npx wrangler secret put INTERVALS_CLIENT_SECRET -c wrangler.app.toml
+npx wrangler secret put INTERVALS_ENCRYPTION_KEY -c wrangler.app.toml   # 32 caractères au moins, seulement s'il n'existe pas déjà
 ```
 
-Sans ce secret, `status` répond `{ configured: false }` : la ligne du menu et le bouton d'envoi de la sortie restent cachés ; les autres routes répondent 503.
+L'identifiant de l'application (`INTERVALS_CLIENT_ID`, 2039, public) est dans `[vars]` de `wrangler.app.toml`. Sans lui et ces deux secrets, `status` répond `{ configured: false }` : la ligne du menu et le bouton d'envoi de la sortie restent cachés ; les autres routes répondent 503.
 
 ## API intervals.icu utilisée
 
-Authentification : `Authorization: Basic base64("API_KEY:" + clé)`. L'athlète `0` désigne le propriétaire de la clé.
+Authentification : `Authorization: Bearer <jeton>` (anciens comptes : `Basic base64("API_KEY:" + clé)`). L'athlète `0` désigne le propriétaire du jeton.
 
-- `GET /api/v1/athlete/0` : vérification de la clé, nom affiché.
+- `DELETE /api/v1/disconnect-app` : retrait de l'application du compte.
 - `GET /api/v1/athlete/0/events?oldest&newest&category=WORKOUT` : séances du calendrier, avec `workout_doc` (étapes analysées par intervals.icu).
 - `POST /api/v1/athlete/0/events` : `{ category: 'WORKOUT', type: 'Ride', start_date_local, name, description }`, la description étant le texte de la séance.
 - `POST /api/v1/athlete/0/activities?name&external_id` : fichier FIT en multipart (champ `file`). Réponse validée sur un vrai compte en octobre : `{ id, activities: [{ id }] }`, 201 si créé, 200 si doublon.
 
-**Ce qui n'a pas été essayé sur un vrai compte** : la lecture de `workout_doc` et la création d'un évènement `WORKOUT` (formes d'après la documentation et les échanges du forum, tests construits à la main) ; seul le dépôt de fichier l'a été. À valider en connectant un vrai compte : une séance importée doit durer exactement ce que dit intervals.icu, et une séance envoyée doit s'y afficher avec ses paliers.
+**Ce qui n'a pas été essayé sur un vrai compte** : la connexion OAuth (faite d'après le fil officiel), la lecture de `workout_doc` et la création d'un évènement `WORKOUT` (formes d'après la documentation et les échanges du forum, tests construits à la main) ; seul le dépôt de fichier l'a été. À valider en connectant un vrai compte : une séance importée doit durer exactement ce que dit intervals.icu, et une séance envoyée doit s'y afficher avec ses paliers.
 
 ## Conversion
 
@@ -49,7 +56,7 @@ Authentification : `Authorization: Basic base64("API_KEY:" + clé)`. L'athlète 
 
 ## Routes Ma Moulinette
 
-Sous `/api/integrations/intervals/` : `GET status` → `{ configured, connected }`, `POST connect` (`{ apiKey }`), `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Les mutations exigent la session et l'en-tête anti-CSRF. Erreurs : `intervals_authentication_failed` (401, clé à recopier), `intervals_rate_limited` (429), `intervals_rejected` (422), `intervals_unavailable` (502), `not_connected` (409).
+Sous `/api/integrations/intervals/` : `GET status` → `{ configured, connected }`, `GET login`, `GET callback`, `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Les mutations exigent la session et l'en-tête anti-CSRF. Erreurs : `intervals_authentication_failed` (401, compte à reconnecter), `intervals_rate_limited` (429), `intervals_rejected` (422), `intervals_unavailable` (502), `not_connected` (409).
 
 ## Tests
 

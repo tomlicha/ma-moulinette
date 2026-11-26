@@ -1,10 +1,12 @@
-/** Doublures de test de l'intégration intervals.icu : un faux site (athlète, calendrier, dépôt de fichier), un coffre et des comptes
+/** Doublures de test de l'intégration intervals.icu : un faux site (jeton OAuth, calendrier, dépôt de fichier), un coffre et des comptes
  * en mémoire. Partagées par les tests du serveur ; jamais importées par le code de l'application. */
 import { CSRF_HEADER } from '../../shared/protocol/csrf.ts';
 import { createIntervals } from '../intervals.ts';
 
 export const TEST_SECRET = 'a-test-encryption-secret-that-is-long-enough';
 export const GOOD_KEY = 'good-api-key-123';
+export const GOOD_TOKEN = 'good-access-token-456';
+export const ORIGIN = 'https://moulinette.test';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -18,16 +20,30 @@ export const PLANNED_EVENTS = [
 
 export interface FakeIntervals { fetch: typeof fetch; calls: Array<{ method: string; path: string; body?: unknown; auth?: string }> }
 
-export function fakeIntervalsSite(options: { uploadStatus?: number } = {}): FakeIntervals {
+export interface SiteOptions {
+  uploadStatus?: number;
+  /** Autorisations rendues avec le jeton. */
+  scope?: string;
+  /** Statut de tous les appels à l'API (401 : accès retiré). */
+  apiStatus?: number;
+}
+
+export function fakeIntervalsSite(options: SiteOptions = {}): FakeIntervals {
   const calls: FakeIntervals['calls'] = [];
   const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     const auth = new Headers(init?.headers).get('authorization') ?? '';
     const method = init?.method ?? 'GET';
     const rawBody = init?.body;
-    calls.push({ method, path: url.pathname + url.search, auth, ...(typeof rawBody === 'string' ? { body: JSON.parse(rawBody) } : {}) });
-    if (auth !== `Basic ${btoa(`API_KEY:${GOOD_KEY}`)}`) return new Response('no', { status: 401 });
-    if (url.pathname === '/api/v1/athlete/0') return json({ id: 'i777', name: 'Tom' });
+    const body = rawBody instanceof URLSearchParams ? Object.fromEntries(rawBody) : typeof rawBody === 'string' ? JSON.parse(rawBody) : undefined;
+    calls.push({ method, path: url.pathname + url.search, auth, ...(body ? { body } : {}) });
+    if (url.pathname === '/api/oauth/token') {
+      if ((body as Record<string, string>).code !== 'good-code') return new Response('no', { status: 400 });
+      return json({ token_type: 'Bearer', access_token: GOOD_TOKEN, scope: options.scope ?? 'CALENDAR:WRITE,ACTIVITY:WRITE', athlete: { id: 'i777', name: 'Tom' } });
+    }
+    if (auth !== `Bearer ${GOOD_TOKEN}` && auth !== `Basic ${btoa(`API_KEY:${GOOD_KEY}`)}`) return new Response('no', { status: 401 });
+    if (options.apiStatus) return new Response('no', { status: options.apiStatus });
+    if (url.pathname === '/api/v1/disconnect-app' && method === 'DELETE') return json({});
     if (url.pathname === '/api/v1/athlete/0/events' && method === 'GET') return json(PLANNED_EVENTS);
     if (url.pathname === '/api/v1/athlete/0/events' && method === 'POST') return json({ id: 9001 }, 200);
     if (url.pathname === '/api/v1/athlete/0/activities' && method === 'POST') return json({ id: 'i55', activities: [{ id: 'i55' }] }, options.uploadStatus ?? 201);
@@ -37,8 +53,8 @@ export function fakeIntervalsSite(options: { uploadStatus?: number } = {}): Fake
 }
 
 /** Le gestionnaire du Worker, avec un coffre en mémoire ; `signedIn: false` donne un visiteur sans compte. */
-export function intervalsHandler(options: { signedIn?: boolean; secret?: string | null; uploadStatus?: number } = {}) {
-  let stored: string | undefined;
+export function intervalsHandler(options: SiteOptions & { signedIn?: boolean; secret?: string | null; clientId?: string | null; stored?: string } = {}) {
+  let stored = options.stored;
   const store = {
     async load() { return stored; },
     async save(_userId: string, value: string) { stored = value; },
@@ -47,8 +63,14 @@ export function intervalsHandler(options: { signedIn?: boolean; secret?: string 
   const accounts = {
     async userOf() { return options.signedIn === false ? undefined : { id: 'user-1', displayName: 'Rider', nameConfirmed: true }; },
     mutating(req: Request) { return req.method === 'POST' && req.headers.has(CSRF_HEADER); },
+    originOf() { return ORIGIN; },
   };
   const site = fakeIntervalsSite(options);
-  const secret = options.secret === null ? undefined : (options.secret ?? TEST_SECRET);
-  return { handler: createIntervals(accounts, store, secret, site.fetch), calls: site.calls, get stored() { return stored; } };
+  const handler = createIntervals(accounts, store, {
+    clientId: options.clientId === null ? undefined : (options.clientId ?? '42'),
+    clientSecret: 'client-secret',
+    secret: options.secret === null ? undefined : (options.secret ?? TEST_SECRET),
+    fetch: site.fetch,
+  });
+  return { handler, calls: site.calls, get stored() { return stored; } };
 }

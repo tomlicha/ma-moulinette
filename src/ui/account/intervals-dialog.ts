@@ -1,4 +1,4 @@
-import { connectIntervals, disconnectIntervals, intervalsStatus } from '../../infra/net/intervals';
+import { disconnectIntervals, intervalsLoginUrl, intervalsStatus } from '../../infra/net/intervals';
 import { announceConnection } from './integration-events';
 import type { ProviderSyncResult } from '../../app/provider-sync';
 
@@ -7,8 +7,9 @@ function summary(result: ProviderSyncResult): string {
 }
 
 /**
- * Fenêtre intervals.icu du menu du compte : relier le compte avec la clé d'API personnelle (pas de mot de passe), puis
- * séances importées, envoi des séances de l'éditeur et des sorties. Mêmes styles que Final Surge (`final-surge-card`, `fs-*`).
+ * Fenêtre intervals.icu du menu du compte : relier le compte (autorisation chez intervals.icu, dans une fenêtre qui prévient
+ * celle-ci en se fermant : `intervals-connected`), puis séances importées, envoi des séances de l'éditeur et des sorties.
+ * Mêmes styles que Final Surge (`final-surge-card`, `fs-*`).
  * Chargée à la première ouverture seulement : elle ne pèse pas sur le lancement.
  */
 export function setupIntervalsDialog(options: {
@@ -26,9 +27,8 @@ export function setupIntervalsDialog(options: {
       <div class="fs-dialog-brand"><span class="icu-logo icu-dialog-logo" aria-hidden="true"></span><span><span class="home-kicker">Séances et sorties</span><h2 id="intervals-title">intervals.icu</h2></span></div>
       <p class="note">Tes séances vélo des 14 prochains jours arrivent dans Ma Moulinette, sans doublons. Tu peux aussi envoyer une séance de l’éditeur à ton calendrier, et déposer une sortie terminée sur ton compte.</p>
       <div class="fs-credentials">
-        <label class="name-field"><span>Clé d’API intervals.icu</span><input name="apiKey" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="200"></label>
         <button type="button" class="fs-connect-button" data-act="connect"><span>Connecter intervals.icu</span></button>
-        <p class="note">Dans intervals.icu : <b>Paramètres → Développeur → Clé d’API</b>, puis copie-la ici. Pas de mot de passe : tu peux la révoquer à tout moment depuis cette page. <a href="https://intervals.icu/settings" target="_blank" rel="noopener">Ouvrir les paramètres</a></p>
+        <p class="note">Tu autorises Ma Moulinette sur le site d’intervals.icu : ton mot de passe ne passe jamais par ici. Laisse le calendrier et les activités cochés.</p>
       </div>
       <div class="fs-connected" hidden>
         <p class="note">Compte intervals.icu connecté.</p>
@@ -47,13 +47,12 @@ export function setupIntervalsDialog(options: {
   const connected = dialog.querySelector<HTMLElement>('.fs-connected')!;
   const status = dialog.querySelector<HTMLElement>('.fs-status')!;
   const errors = dialog.querySelector<HTMLUListElement>('.fs-errors')!;
-  const apiKey = form.elements.namedItem('apiKey') as HTMLInputElement;
   const ergMode = form.elements.namedItem('ergMode') as HTMLInputElement;
   ergMode.checked = options.ergMode();
   ergMode.addEventListener('change', () => options.setErgMode(ergMode.checked));
 
   const showStatus = (message: string) => { status.textContent = message; };
-  const setConnected = (value: boolean) => { credentials.hidden = value; connected.hidden = !value; apiKey.required = !value; };
+  const setConnected = (value: boolean) => { credentials.hidden = value; connected.hidden = !value; };
   async function refresh() {
     try {
       const state = await intervalsStatus();
@@ -62,6 +61,27 @@ export function setupIntervalsDialog(options: {
       announceConnection('intervals', state.connected);
     } catch { setConnected(false); showStatus('Service intervals.icu indisponible.'); }
   }
+  /** Ouvre l'autorisation chez intervals.icu dans une fenêtre, à ouvrir dans le geste du toucher (sinon le navigateur la bloque). */
+  function login() {
+    const popup = window.open(intervalsLoginUrl(), 'intervals-login', 'popup,width=520,height=720');
+    if (!popup) { window.location.assign(intervalsLoginUrl()); return; }
+    showStatus('Termine la connexion dans la fenêtre intervals.icu.');
+    const timer = window.setInterval(() => {
+      if (!popup.closed) return;
+      window.clearInterval(timer);
+      // Fermée sans rien dire (abandon, ou message perdu) : l'état du serveur fait foi.
+      void refresh().then(() => { if (status.textContent?.startsWith('Termine')) showStatus(''); });
+    }, 600);
+  }
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
+    if (event.data === 'intervals-failed') showStatus('La connexion à intervals.icu n’a pas abouti.');
+    if (event.data !== 'intervals-connected') return;
+    setConnected(true);
+    announceConnection('intervals', true);
+    options.log('intervals.icu : compte connecté');
+    void synchronize().catch((error) => showStatus(error instanceof Error ? error.message : 'Synchronisation intervals.icu impossible.'));
+  });
   async function synchronize() {
     showStatus('Synchronisation des séances intervals.icu…');
     const result = await options.syncWorkouts();
@@ -83,20 +103,14 @@ export function setupIntervalsDialog(options: {
     if (action === 'close') { dialog.close(); return; }
     errors.hidden = true;
     errors.replaceChildren();
+    if (action === 'connect') { login(); return; }
     button.disabled = true;
     try {
-      if (action === 'connect') {
-        const done = await connectIntervals(apiKey.value);
-        apiKey.value = '';
-        setConnected(true);
-        announceConnection('intervals', true);
-        showStatus(done.athlete ? `Connecté en tant que ${done.athlete}.` : 'Connecté.');
-        await synchronize();
-      } else if (action === 'disconnect') {
-        await disconnectIntervals();
+      if (action === 'disconnect') {
+        const result = await disconnectIntervals();
         announceConnection('intervals', false);
-        showStatus('Compte intervals.icu déconnecté.');
         await refresh();
+        showStatus(result.notified ? 'Compte intervals.icu déconnecté.' : 'Compte intervals.icu déconnecté ici ; retire aussi l’accès dans les réglages d’intervals.icu.');
       } else if (action === 'sync') {
         await synchronize();
       }
