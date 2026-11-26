@@ -86,6 +86,17 @@ module.exports = async function intervals({ browser, url }) {
           connectLabel: account.querySelector('.fs-credentials [data-act="connect"]')?.textContent.trim() ?? '',
           secretFields: account.querySelectorAll('input:not([type="checkbox"])').length,
           status: account.querySelector('.fs-status')?.textContent.trim() ?? '',
+          fits: account.open && [account, account.querySelector('form')].every((el) => el.scrollHeight <= el.clientHeight + 1),
+          // La case du mode ERG : à gauche de son texte, à hauteur de sa première ligne.
+          ergAligned: (() => {
+            const box = account.querySelector('.fs-erg-choice input');
+            if (!visible(box)) return null;
+            const text = document.createRange();
+            text.selectNodeContents(box.nextSibling);
+            const line = text.getClientRects()[0];
+            const b = box.getBoundingClientRect();
+            return b.right <= line.left && Math.abs((b.top + b.bottom) / 2 - (line.top + line.bottom) / 2) <= 4;
+          })(),
           logo: (() => { const l = account.querySelector('.icu-logo'); const r = l?.getBoundingClientRect(); return r ? `${Math.round(r.width)}x${Math.round(r.height)}` : ''; })(),
         },
         send: send && {
@@ -159,7 +170,7 @@ module.exports = async function intervals({ browser, url }) {
     await touchMenuRow('intervals');
     await waitFor(async () => (await state()).account?.open && (await state()).account.credentialsVisible);
     await s.mark('fenêtre intervals.icu, première ouverture', {
-      account: (d) => d?.open && d.inView && d.credentialsVisible && !d.connectedVisible && d.connectLabel === 'Connecter intervals.icu' && d.secretFields === 0 && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
+      account: (d) => d?.open && d.inView && d.fits && d.credentialsVisible && !d.connectedVisible && d.connectLabel === 'Connecter intervals.icu' && d.secretFields === 0 && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
       accountDialogs: 1,
       loadedChunks: (c) => c.some((x) => /intervals-dialog/.test(x)),
     });
@@ -175,7 +186,7 @@ module.exports = async function intervals({ browser, url }) {
     await page.locator('dialog[open] [data-act="connect"]').click();
     await waitFor(async () => /créée/.test((await state()).account?.status ?? ''));
     await s.mark('connecté et importé', {
-      account: (d) => d?.connectedVisible && !d.credentialsVisible && /1 créée\(s\)/.test(d.status),
+      account: (d) => d?.connectedVisible && !d.credentialsVisible && /1 créée\(s\)/.test(d.status) && d.ergAligned === true && d.fits,
       icuWorkouts: 1,
       menuText: 'intervals.icu connecté',
     });

@@ -99,8 +99,28 @@
 .fs-dialog-brand { display: flex; align-items: center; gap: 13px; }
 .fs-dialog-brand h2 { margin: 2px 0 0; font: 700 2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
 .fs-logo { width: 132px; max-height: 42px; }
+/* Case à cocher et son texte sur une ligne : sans cela elle hérite des champs de saisie de `.name-field` (48 px, marges). */
+.name-field.fs-erg-choice > span { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 10px; cursor: pointer; }
+.name-field.fs-erg-choice input { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
 .final-surge-card .fs-connect-button { display: flex; align-items: center; justify-content: center; gap: 11px; }
 .fs-button-logo { width: 88px; max-height: 28px; }
+
+/* Écran bas (téléphone couché) : les fenêtres de connexion passent sur deux colonnes pour tenir sans défilement. À gauche le
+   texte, l'état et « Fermer » ; à droite ce qu'on saisit ou règle. La dernière rangée, souple, absorbe la hauteur de la droite. */
+@media (orientation: landscape) and (max-height: 600px) {
+  /* Le navigateur borne le `dialog` bien en deçà de l'écran et rognerait la carte. */
+  .rider-dialog:has(> .final-surge-card > :is(.fs-connected, .garmin-in)) { max-height: 100dvh; }
+  .rider-card.final-surge-card:has(> .fs-connected, > .garmin-in) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; align-content: start; column-gap: 24px; row-gap: 8px;
+    width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); padding: 14px 20px;
+  }
+  .final-surge-card:has(> .fs-connected, > .garmin-in) > * { grid-column: 1; min-width: 0; }
+  .final-surge-card > .fs-dialog-brand { grid-column: 1 / -1; }
+  .final-surge-card:has(> .fs-connected, > .garmin-in) > :is(.fs-credentials, .fs-connected, .garmin-out, .garmin-in) { grid-column: 2; grid-row: 2 / -1; align-self: start; gap: 8px; }
+  .final-surge-card > .garmin-in:not([hidden]) { display: flex; flex-direction: column; }
+  .final-surge-card:has(> .fs-connected, > .garmin-in) .note { font-size: .85rem; line-height: 1.35; }
+  .final-surge-card:has(> .fs-connected, > .garmin-in) .name-field input:not([type='checkbox']) { min-height: 44px; }
+}
 
 /* TrainingPeaks : logo en couleurs (public/trainingpeaks/, 189 × 50) dans le menu et le titre. Toujours cette version, même quand l'OS est en mode sombre :
    le menu du compte et les fenêtres restent sur fond clair, une variante à texte clair y serait illisible.
