@@ -5,7 +5,7 @@ const { openPage, sleep } = require('../lib.cjs');
 
 module.exports = async function gpu({ browser, url }) {
   // `?renderer=webgl2` : WebGL2 dès le départ, pour que l'extension de perte existe (WebGPU n'en a pas).
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, `${url}?renderer=webgl2`);
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 }, fullRender: true }, `${url}?renderer=webgl2`);
   const failures = [];
   const renderLines = async () =>
     page.evaluate(() =>
