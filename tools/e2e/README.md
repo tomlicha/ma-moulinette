@@ -62,7 +62,7 @@ npx playwright install webkit       # pour `--browser webkit` et les profils iph
 
 ```
 npm run e2e                          # les trois scénarios
-npm run e2e -- editor                # un seul (boot, app, autostart, account, integrations, garmin, intervals, gears, recap, gpu, editor, group, online, route, devices, planreturn, devices, alpe)
+npm run e2e -- editor                # un seul (boot, app, autostart, account, integrations, garmin, intervals, gears, recap, gpu, editor, group, online, route, devices, planreturn, alpe)
 npm run e2e -- integrations --browser webkit   # le moteur de Safari (npx playwright install webkit) ; défaut : chromium
 npm run e2e -- --out .e2e/avant      # choisir le dossier des traces (défaut : .e2e/last)
 npm run e2e -- --url http://localhost:5173/   # contre un serveur déjà lancé
