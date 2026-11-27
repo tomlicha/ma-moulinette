@@ -66,6 +66,8 @@ export class WorkoutSession extends TypedEmitter<{
   private idleSinceMs?: number;
   /** En démarrage local différé, la séance attend la première mesure de pédalage. */
   private waitingForPedaling = false;
+  /** La page est en arrière-plan : la chronologie avance même si le périphérique est temporairement déconnecté. */
+  private backgrounded = false;
   private lastTickMs = 0;
   private last?: WorkoutState;
   private readonly follower = new ErgFollower();
@@ -143,6 +145,7 @@ export class WorkoutSession extends TypedEmitter<{
     this.holdUntilMs = 0;
     this.follower.reset();
     this.waitingForPedaling = waitForPedaling && !clockS;
+    this.backgrounded = false;
     this.lastTickMs = this.clock();
     if (!this.waitingForPedaling) this.startClock();
     this.emit('intensity', 1);
@@ -177,19 +180,29 @@ export class WorkoutSession extends TypedEmitter<{
     }
     if (this.external || this.pausedFlag || !this.deps.trainer.connected) {
       this.idleSinceMs = undefined;
+      // En arrière-plan, une perte de connexion ne doit pas figer la chronologie. En séance de groupe,
+      // tick() actualise également le seek à chaque notification reçue.
+      this.tick();
       return;
     }
     if (pedaling) {
       this.idleSinceMs = undefined;
       if (this.autoPausedFlag) this.setAutoPause(false, 'pédalage repris : séance relancée');
+      this.tick();
       return;
     }
-    if (m.powerW === undefined && m.cadenceRpm === undefined) return;
+    if (m.powerW === undefined && m.cadenceRpm === undefined) {
+      this.tick();
+      return;
+    }
     const now = this.clock();
     this.idleSinceMs ??= now;
     if (!this.autoPausedFlag && now - this.idleSinceMs >= AUTO_PAUSE_MS) {
       this.setAutoPause(true, `pédalage arrêté depuis ${AUTO_PAUSE_MS / 1000} s : séance en pause`);
     }
+    // Le flux BLE est le meilleur réveil disponible quand les timers de la page sont ralentis.
+    // Cela actualise les rampes et les changements de palier dès la première mesure reçue.
+    this.tick();
   }
 
   private setAutoPause(on: boolean, why: string): void {
@@ -205,17 +218,36 @@ export class WorkoutSession extends TypedEmitter<{
   }
 
   /**
-   * Recale la séance quand la page revient au premier plan.
+   * Signale le passage de la page en arrière-plan ou son retour.
    *
-   * Les navigateurs peuvent ralentir ou suspendre les timers en arrière-plan. On conserve donc
-   * l'horloge monotone (lastTickMs) et on exécute immédiatement un pas : WorkoutRunner rattrape
-   * le temps réellement écoulé et l'ERG reçoit la consigne du palier courant. On ne peut pas
-   * envoyer les consignes intermédiaires pendant une suspension réelle du JavaScript/Bluetooth.
+   * À l'entrée, on termine le temps passé au premier plan avant de changer de mode. Au retour,
+   * resumeAfterBackground() fait un dernier tick pendant que backgrounded vaut encore true :
+   * la chronologie rattrape donc aussi un éventuel trou Bluetooth pendant la suspension.
+   */
+  setBackgrounded(backgrounded: boolean): void {
+    if (this.backgrounded === backgrounded) return;
+    if (backgrounded) {
+      if (this.current && !this.waitingForPedaling) this.tick();
+      this.backgrounded = true;
+      return;
+    }
+    this.resumeAfterBackground();
+  }
+
+  /**
+   * Recale la séance au retour au premier plan. Les mesures BLE continuent aussi à appeler tick()
+   * quand elles arrivent en arrière-plan ; ce rattrapage couvre les périodes où aucun callback JS
+   * n'a pu être exécuté. Si le trainer a été perdu pendant ce temps, la cible courante sera renvoyée
+   * dès sa reconnexion, sans rejouer les consignes intermédiaires devenues obsolètes.
    */
   resumeAfterBackground(): void {
-    if (!this.current || this.waitingForPedaling) return;
+    if (!this.current || this.waitingForPedaling) {
+      this.backgrounded = false;
+      return;
+    }
     this.follower.reset();
-    this.tick();
+    this.tick(); // backgrounded reste vrai pendant ce tick, même si le trainer est déconnecté
+    this.backgrounded = false;
   }
 
   /** Arrête la séance en cours (à la main) : l'ERG est relâché. */
@@ -284,8 +316,12 @@ export class WorkoutSession extends TypedEmitter<{
     this.lastTickMs = now;
     // Sans trainer connecté, le temps de séance s'arrête : on ne compte pas un palier que personne ne pédale.
     // En groupe, le temps est celui du groupe : il passe même sans trainer, et on retrouve le bon palier à la reconnexion.
-    const running = !this.pausedFlag && !this.autoPausedFlag && trainer.connected;
-    const s = this.external ? runner.seek(this.external()) : running ? runner.advance(dt) : runner.state();
+    const active = !this.pausedFlag && !this.autoPausedFlag;
+    // En arrière-plan, l'horloge continue même si le BLE tombe. Aucun envoi ni point FIT n'est
+    // produit tant que le trainer est absent ; à la reconnexion, seul le palier courant sera envoyé.
+    const running = active && trainer.connected;
+    const advancing = active && (trainer.connected || this.backgrounded);
+    const s = this.external ? runner.seek(this.external()) : advancing ? runner.advance(dt) : runner.state();
     this.last = s;
     this.emit('state', s);
     if (s.done) {
@@ -333,6 +369,7 @@ export class WorkoutSession extends TypedEmitter<{
     this.timer = undefined;
     this.current = undefined;
     this.waitingForPedaling = false;
+    this.backgrounded = false;
     this.pausedFlag = false;
     const wasAutoPaused = this.autoPausedFlag;
     this.autoPausedFlag = false;
