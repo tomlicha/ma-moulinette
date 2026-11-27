@@ -5,6 +5,7 @@ import { WorldClient } from '../infra/net/world-client';
 import { blockSource, workoutSource } from '../infra/sync/sources';
 import { createSyncClient } from '../infra/sync/client';
 import { AccountSession } from '../app/account-session';
+import { simulatorAllowed } from '../domain/devices/simulator-access';
 import { importFinalSurgeWorkouts as mapAndSaveFinalSurgeWorkouts } from '../app/final-surge-import';
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
 import { importTrainingPeaksWorkouts as mapAndSaveTrainingPeaksWorkouts } from '../app/trainingpeaks-import';
@@ -232,6 +233,7 @@ export function composeAccount(w: Wiring): void {
   let firstSync: Promise<void> = Promise.resolve();
   session.on('changed', (s) => {
     signedIn = s.kind === 'signed-in';
+    w.devicesView.allowSimulator(simulatorAllowed(import.meta.env.DEV, s.kind === 'signed-in' ? s.user.id : undefined));
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined);

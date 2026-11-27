@@ -39,7 +39,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 | **iPhone · premier lancement** | **iPhone · trainer branché** | **iPhone · appareils connus, éteints** |
 | ![](captures/appareils/iphone13-vide.png) | ![](captures/appareils/iphone13-branche.png) | ![](captures/appareils/iphone13-connus.png) |
 
-(Captures du scénario `devices`, en serveur de dev : le bouton « Trainer simulé » n'existe pas en production. Dans WebKit de Playwright, sans Bluetooth, les boutons de connexion sont grisés.)
+(Captures du scénario `devices`, en serveur de dev : en production, le bouton « Trainer simulé » n'apparaît que sur le compte du propriétaire. Dans WebKit de Playwright, sans Bluetooth, les boutons de connexion sont grisés.)
 
 - **Titre** : « Ton garage », ou « Ton garage est vide » (surtitre « Appareils · premier lancement ») tant qu'aucun appareil n'est connu ni branché. Dessous, sur ordinateur et iPad : l'état du Bluetooth, la note de reconnexion du lancement et le lien **« Ton trainer n'apparaît pas ? »**, qui ouvre l'aide (conseils de connexion, pilotage manuel).
 - **Une affiche par appareil** (trainer : Col des Érables ; capteur cardiaque : rive du lac au couchant), et sur le bas une **plaque blanche** : rôle, nom, pastille d'état, consigne, boutons. L'aspect de l'affiche dit l'état ([`garage-model.ts`](../../src/ui/devices/garage-model.ts)) :
@@ -51,7 +51,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 | `empty` | aucun appareil | silhouette en pointillé ; contour orange pour le trainer | « Chercher mon trainer » (orange), « Chercher un capteur » |
 
 - **Consigne** : « Allume-le et pédale quelques tours pour le réveiller » (aucun trainer) ; « … il se reconnecte seul » quand la reconnexion du lancement le guette ; sinon « Allume-le, puis touche « Reconnecter » » ; « Connexion en cours… » ; « La connexion a échoué… ». Le conseil du modèle de trainer (mise à jour du firmware…) s'affiche sous le pilotage, trainer branché.
-- **Trainer simulé** : bouton proposé seulement en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout.
+- **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne au seul compte du propriétaire (`src/domain/devices/simulator-access.ts`, depuis le 27/11/2026).
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
 
