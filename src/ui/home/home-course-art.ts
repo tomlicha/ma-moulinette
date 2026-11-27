@@ -1,11 +1,20 @@
 import { HOME_SCENES } from './home-scenes';
 
+/** La scène de l'accueil (`HOME_SCENES`, par son nom) qui illustre chaque parcours. */
+export const COURSE_SCENE: Record<string, string> = {
+  col: 'Col des Érables',
+  rive: 'Rive du lac',
+  'arc-en-ciel': 'Route arc-en-ciel',
+  velodrome: 'Vélodrome de Roubaix',
+  'alpe-dhuez': 'Alpe d’Huez',
+};
+
 /**
  * La scène SVG qui illustre un parcours, par son identifiant.
  * Les vignettes et le fond cohabitent dans le même document : leurs identifiants SVG doivent être distincts.
  */
 export function courseArt(courseId: string): string {
-  const name = { col: 'Col des Érables', rive: 'Rive du lac', 'arc-en-ciel': 'Route arc-en-ciel', velodrome: 'Vélodrome de Roubaix' }[courseId];
+  const name = COURSE_SCENE[courseId];
   const svg = (HOME_SCENES.find((s) => s.name === name) ?? HOME_SCENES[0]!).svg;
   const prefix = 'course-thumb-' + courseId + '-';
   const ids = new Map<string, string>();

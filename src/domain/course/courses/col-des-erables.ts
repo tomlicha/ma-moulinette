@@ -27,7 +27,9 @@ const velodromeRoads = velodrome.roads();
  * 60 m quand elles ne se touchent pas, au moins 35° entre deux routes d'un carrefour.
  */
 export const COL_DES_ERABLES_DEF: NetworkDef = {
+  id: 'erables',
   name: 'Les Érables',
+  tagline: 'Automne',
   start: { edge: 'vallee', forward: true },
   courses: [
     {

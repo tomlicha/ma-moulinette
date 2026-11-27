@@ -173,7 +173,7 @@ export class RideView {
       loadRiderAssets().then((a) => (performance.mark('ride:assets'), a)),
     ]);
     ready.catch(() => {}); // une erreur est relevée plus bas ; pas de rejet orphelin si la construction échoue d'abord
-    const layout = await background.run(WorldLayout.build(journey.network, opts.relief ?? DEFAULT_RELIEF));
+    const layout = await background.run(WorldLayout.build(journey.world, opts.relief ?? DEFAULT_RELIEF));
     performance.mark('ride:layout');
     progress(0.29, 'Coureur et moteur 3D');
     const [{ renderer, backend }, assets] = await ready;

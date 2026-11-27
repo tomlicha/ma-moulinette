@@ -49,6 +49,18 @@ describe('GradeController', () => {
     expect(next?.gradePct).toBeCloseTo(6.5, 2);
   });
 
+  it('plafonne la pente envoyée à 10 %, en montée comme en descente', () => {
+    expect(new GradeController().update(at(0, { courseGradePct: 13.4 }))?.gradePct).toBe(10);
+    expect(new GradeController().update(at(0, { courseGradePct: -12 }))?.gradePct).toBe(-10);
+    expect(new GradeController().update(at(0, { courseGradePct: 9.5 }))?.gradePct).toBe(9.5);
+  });
+
+  it('plafonne aussi la pente donnée au trainer qui applique lui-même le braquet virtuel', () => {
+    const g = new GradeController();
+    const sent = g.update(at(0, { courseGradePct: 13, gearing: { enabled: true, virtualRatio: 2, realRatio: 2.43 }, trainerAppliesGears: true }));
+    expect(sent?.gradePct).toBe(10);
+  });
+
   it('ne propose rien si le trainer ne simule pas', () => {
     expect(new GradeController().update(at(0, { canSimulate: false }))).toBeUndefined();
   });

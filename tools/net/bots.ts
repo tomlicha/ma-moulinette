@@ -9,7 +9,7 @@
  */
 import { parseArgs } from 'node:util';
 import { WorldClient, WORLD_PATH } from '../../src/infra/net/world-client.ts';
-import { COL_DES_ERABLES } from '../../src/domain/course/courses/col-des-erables.ts';
+import { WORLDS } from '../../src/domain/course/courses/worlds.ts';
 import { Journey } from '../../src/domain/sim/journey.ts';
 import { DEFAULT_RIDER } from '../../src/domain/sim/physics.ts';
 import { Ride } from '../../src/domain/sim/ride.ts';
@@ -30,13 +30,13 @@ const t0 = performance.now();
 
 for (let i = 0; i < count; i++) {
   const name = `Robot ${i + 1}`;
-  const journey = new Journey(COL_DES_ERABLES, COL_DES_ERABLES.courses[i % COL_DES_ERABLES.courses.length]?.id);
+  const journey = new Journey(WORLDS, WORLDS.courses[i % WORLDS.courses.length]?.id);
   const ride = new Ride(journey, { ...DEFAULT_RIDER, massKg: 65 + ((i * 7) % 25) });
   const basePower = 150 + ((i * 37) % 130);
   // Les robots partent en file : on les fait rouler hors temps jusqu'à leur place.
   for (let k = 0; k < 10_000 && ride.snapshot().distanceM < i * Number(values.gap); k++) ride.advance(STEP_MS / 1000, 250);
 
-  const client = new WorldClient(COL_DES_ERABLES, {
+  const client = new WorldClient(WORLDS, {
     url: `${values.url}${values.url.includes('?') ? '&' : '?'}dev=${encodeURIComponent(name)}`,
     createSocket: (u) => new WebSocket(u) as never,
   });

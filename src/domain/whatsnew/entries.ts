@@ -215,4 +215,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Plus de clé à aller copier : touche « Connecter intervals.icu » dans le menu du compte, accepte sur leur site, et tes séances arrivent.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-27-alpe-dhuez',
+    kind: 'new',
+    title: 'L’Alpe d’Huez, la vraie',
+    text: 'Monte les 14 km et les 21 virages du Bourg-d’Oisans à la station, sur le vrai tracé et le vrai relief, puis redescends : le home trainer te fait sentir la pente jusqu’à 10 %.',
+    icon: 'route',
+    target: { view: 'accueil', label: 'Choisir l’Alpe d’Huez' },
+  },
 ];

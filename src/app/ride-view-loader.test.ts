@@ -43,7 +43,7 @@ function setup(over: { create?: (o: ViewBuildOptions) => Promise<RideView>; ride
     },
   });
   const events: string[] = [];
-  for (const e of ['progress', 'ready', 'lost', 'retrying', 'unavailable'] as const) loader.on(e, (() => events.push(e)) as never);
+  for (const e of ['progress', 'ready', 'lost', 'retrying', 'rebuilding', 'unavailable'] as const) loader.on(e, (() => events.push(e)) as never);
   /** Laisse aboutir les promesses en cours. */
   const settle = async () => {
     for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -185,6 +185,80 @@ describe('RideViewLoader', () => {
     expect(events).toEqual(['unavailable']);
     expect((errors[0] as Error).message).toBe('WebGPU absent');
     expect(loader.losses).toBe(0);
+  });
+
+  describe('changement de monde', () => {
+    it('jette la vue en place, prévient pour changer de canevas, puis construit la nouvelle sans compter de perte', async () => {
+      const { loader, views, events, settle } = setup();
+      loader.start();
+      await settle();
+      events.length = 0;
+      loader.rebuild();
+      expect((views[0] as unknown as { dispose: ReturnType<typeof vi.fn> }).dispose).toHaveBeenCalled();
+      expect(loader.view).toBeUndefined();
+      await settle();
+      expect(events).toEqual(['rebuilding', 'ready']);
+      expect(loader.view).toBe(views[1]);
+      expect(loader.losses).toBe(0);
+    });
+
+    it('une construction dépassée est jetée à son arrivée, sans être publiée', async () => {
+      const pending: ((v: RideView) => void)[] = [];
+      const made: RideView[] = [];
+      const { loader, events, settle } = setup({
+        create: () =>
+          new Promise<RideView>((ok) => {
+            const v = fakeView();
+            made.push(v);
+            pending.push(ok);
+          }),
+      });
+      loader.start();
+      loader.rebuild(); // le choix change pendant la construction
+      pending[1]!(made[1]!);
+      await settle();
+      pending[0]!(made[0]!);
+      await settle();
+      expect(loader.view).toBe(made[1]);
+      expect((made[0] as unknown as { dispose: ReturnType<typeof vi.fn> }).dispose).toHaveBeenCalled();
+      expect(events.filter((e) => e === 'ready')).toHaveLength(1);
+    });
+
+    it('follow ne refait la vue que si le monde à dessiner a changé, et jamais avant la première construction', async () => {
+      let world = 'erables';
+      const views: RideView[] = [];
+      const events: string[] = [];
+      const loader = new RideViewLoader({
+        rideScreenOpen: () => false,
+        subject: () => world,
+        create: async () => {
+          const v = fakeView();
+          views.push(v);
+          return v;
+        },
+      });
+      loader.on('rebuilding', () => events.push('rebuilding'));
+      world = 'alpe';
+      loader.follow(); // rien de construit : la construction prendra le bon monde
+      expect(views).toHaveLength(0);
+      loader.start();
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      loader.follow(); // même monde
+      expect(views).toHaveLength(1);
+      world = 'erables';
+      loader.follow();
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      expect(events).toEqual(['rebuilding']);
+      expect(loader.view).toBe(views[1]);
+    });
+
+    it('arrête la file de la construction abandonnée et presse la nouvelle si la Sortie est ouverte', () => {
+      const { loader, backgrounds } = setup({ rideScreenOpen: true });
+      loader.start();
+      loader.rebuild();
+      expect(backgrounds).toHaveLength(2);
+      expect(backgrounds[1]!.hurried).toBe(true);
+    });
   });
 
   describe('priorité de la construction', () => {

@@ -39,7 +39,7 @@ export function composeHud(w: Wiring): void {
     performance.mark('view-ready'); // relevé par tools/audit/startup.cjs
     void v.firstFrame.then(() => rideLoading.hide());
     v.setActive(w.router.current() === 'sortie');
-    v.setOthers(() => w.world.riders());
+    v.setOthers(() => w.ridersHere());
     v.onTags = (tags) => riderTags.set(tags);
     v.onNearby = (n) => ridePanel.setNearby(n, w.rideSession.active ? w.rideSession.draft : 0);
     v.onStats = (s) => rideLoading.showStats(s);
@@ -50,6 +50,8 @@ export function composeHud(w: Wiring): void {
   w.rideViews.on('lost', (loss, attempt, max) => w.log(`rendu 3D : GPU perdu (${loss.api} : ${loss.message}), reprise ${attempt}/${max}`));
 
   w.rideViews.on('retrying', () => rideLoading.retry());
+
+  w.rideViews.on('rebuilding', () => rideLoading.retry('Changement de monde'));
 
   w.rideViews.on('unavailable', (e) => {
     rideLoading.unavailable();

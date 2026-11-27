@@ -101,6 +101,14 @@ export class Journey implements Course {
     return this.courseDef;
   }
 
+  /**
+   * Le monde du trajet, celui que la vue 3D et les cartes dessinent (voir `RoadNetwork.worlds`) : celui du parcours, ou
+   * de la route où l'on a rejoint un autre coureur (`placeAt`). Un trajet ne change pas de monde en route.
+   */
+  get world(): RoadNetwork {
+    return this.network.worldOfEdge(this.committed[0]!.edge.id) ?? this.network;
+  }
+
   /** Nom du parcours suivi, sinon du réseau. */
   get name(): string {
     return this.courseDef?.name ?? this.network.name;
@@ -379,7 +387,7 @@ export class Journey implements Course {
         forward,
         name: edge.name,
         lengthM: edge.lengthM,
-        onCourse: forward && edge.id === onCourse,
+        onCourse: onCourse !== undefined && forward === onCourse.forward && edge.id === onCourse.edgeId,
         avgGradePct: edge.isLift ? 0 : ((forward ? edge.to.altitude - edge.from.altitude : edge.from.altitude - edge.to.altitude) / edge.lengthM) * 100,
         climbM: climbOf(edge, forward),
         turnDeg,
@@ -387,15 +395,17 @@ export class Journey implements Course {
       });
     }
     if (options.length === 0) {
-      // Ne devrait pas arriver (le réseau n'a pas de cul-de-sac) : demi-tour plutôt que de bloquer la simulation.
+      // Au bout de la route (le haut de l'Alpe d'Huez), on fait demi-tour ; ailleurs, ça ne devrait pas arriver (le
+      // réseau n'a pas de cul-de-sac), et le demi-tour vaut mieux que de bloquer la simulation.
+      const forward = !leg.forward;
       options.push({
         edgeId: leg.edge.id,
-        forward: !leg.forward,
+        forward,
         name: leg.edge.name,
         lengthM: leg.edge.lengthM,
-        onCourse: false,
-        avgGradePct: 0,
-        climbM: 0,
+        onCourse: this.network.nodes.get(nodeId)?.terminus === true && this.courseDef !== undefined,
+        avgGradePct: ((forward ? leg.edge.to.altitude - leg.edge.from.altitude : leg.edge.from.altitude - leg.edge.to.altitude) / leg.edge.lengthM) * 100,
+        climbM: climbOf(leg.edge, forward),
         turnDeg: 180,
         turn: 'right',
       });
@@ -403,12 +413,14 @@ export class Journey implements Course {
     return options.sort((a, b) => a.turnDeg - b.turnDeg || (a.edgeId < b.edgeId ? -1 : 1));
   }
 
-  /** La route que le parcours propose après `leg`, si on la suit dans son sens ; sinon `undefined`. */
-  private guideNextAfter(leg: Leg): string | undefined {
-    const guide = this.courseDef?.guide;
-    if (!guide || !leg.forward) return undefined;
-    const i = guide.indexOf(leg.edge.id);
-    return i < 0 ? undefined : guide[(i + 1) % guide.length];
+  /** La route que le parcours propose après `leg`, si `leg` en fait partie dans ce sens ; sinon `undefined`. */
+  private guideNextAfter(leg: Leg): { edgeId: string; forward: boolean } | undefined {
+    if (!this.courseDef) return undefined;
+    const legs = this.network.courseLegs(this.courseDef);
+    const i = legs.findIndex((l) => l.edge === leg.edge && l.forward === leg.forward);
+    if (i < 0) return undefined;
+    const next = legs[(i + 1) % legs.length]!;
+    return { edgeId: next.edge.id, forward: next.forward };
   }
 
   /** La route sous la distance `d` : d'abord les routes validées, puis le prolongement par défaut. */

@@ -42,8 +42,11 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
     const height = planHeight(window.innerHeight);
     // Les textes se grossissent pour rester d'environ 13 px une fois la carte ramenée à `height` pixels.
     const fontScale = Math.max(1, Math.min(3, 1220 / height));
-    el.title.textContent = network.name;
-    el.description.textContent = `${current.name} · ${courseSummary(network.courseStats(current))}. ${current.description}`;
+    const world = network.worldOf(current.id);
+    el.title.textContent = world.name;
+    // Un monde réel crédite ses sources (tracé, relief), comme leurs licences le demandent.
+    const credit = world.def.credit ? ` ${world.def.credit}` : '';
+    el.description.textContent = `${current.name} · ${courseSummary(network.courseStats(current))}. ${current.description}${credit}`;
     // Aucun texte sous 12,5 px à l'écran, quelle que soit la hauteur de la carte.
     el.plan.innerHTML = renderNetworkMap(network, {
       layout: 'plan', selected: current.id, labels: 'nodes', fontScale, pxPerUnit: height / PLAN_UNITS, minTextPx: MIN_TEXT_PX,

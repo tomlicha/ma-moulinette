@@ -28,6 +28,12 @@ export interface GradeUpdate {
 /** Les protocoles portent la pente au centième de pourcent. */
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
+/**
+ * Pente la plus forte que le trainer rend, en montée comme en descente, en %. Une vraie route (les rampes à 13 % de
+ * l'Alpe d'Huez) garde son profil à l'écran et dans la vitesse ; seule la résistance s'arrête là.
+ */
+export const TRAINER_MAX_GRADE_PCT = 10;
+
 /** Avec les vitesses virtuelles, la pente suit aussi la vitesse : pas plus fin, envois plus rapprochés. */
 const GEARED_THROTTLE = { minDeltaPct: 0.2, minIntervalMs: 500 } as const;
 
@@ -78,10 +84,11 @@ export class GradeController {
     // Protocole Zwift : le trainer reçoit la pente réelle et le braquet, et fait le calcul. Autres protocoles : la pente
     // envoyée est celle qui rend, avec le braquet réel, l'effort du braquet virtuel choisi.
     const model = u.gearing.enabled && !native ? trainerModelFor(u.rider) : undefined;
+    const course = Math.min(TRAINER_MAX_GRADE_PCT, Math.max(-TRAINER_MAX_GRADE_PCT, u.courseGradePct));
     const target = model
       ? round2(
           gearedGradePct({
-            gradePct: u.courseGradePct,
+            gradePct: course,
             speedMs: u.speedMs,
             virtualRatio: u.gearing.virtualRatio,
             realRatio: u.gearing.realRatio,
@@ -90,7 +97,7 @@ export class GradeController {
             trainer: model,
           }),
         )
-      : u.courseGradePct;
+      : course;
     const gradePct = round2(this.slew.next(target, u.nowMs));
     if (!u.canSimulate || this.erg || !this.throttle.shouldSend(gradePct, u.nowMs)) return undefined;
     this.throttle.markSent(gradePct, u.nowMs);

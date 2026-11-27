@@ -15,6 +15,11 @@ export interface NodeDef {
   altitude: number;
   /** Ce qu'on trouve à ce carrefour : le rendu y pose les bâtiments et les objets du lieu. */
   place?: 'village' | 'mill' | 'summit' | 'viewpoint' | 'harbour' | 'tarn';
+  /**
+   * Bout de route : une seule route y mène et l'on y fait demi-tour (le pied et le haut de l'Alpe d'Huez). Le contrôle
+   * de cohérence n'y voit pas de cul-de-sac.
+   */
+  terminus?: boolean;
 }
 
 export interface EdgeDef {
@@ -109,10 +114,53 @@ export interface CourseDef {
    * nœud où commence la suivante ; la dernière ramène au départ de la première. Le parcours part de la première.
    */
   guide: string[];
+  /**
+   * Aller-retour : après la dernière route du guide, on revient par les mêmes routes, en sens inverse, jusqu'au départ.
+   * La première route part d'un bout de route (`terminus`) et la dernière y finit : on y fait demi-tour.
+   */
+  back?: boolean;
+}
+
+/** Une route d'un parcours, dans son sens de marche. */
+export interface CourseLeg {
+  edge: Edge;
+  forward: boolean;
+}
+
+/**
+ * Règles du contrôle de cohérence propres à un monde. Un monde inventé garde les règles par défaut ; une vraie route
+ * (l'Alpe d'Huez) a ses vraies pentes et ses lacets serrés.
+ */
+export interface NetworkRules {
+  /** Pente maximale admise, en % (défaut `MAX_GRADE_PCT`). */
+  maxGradePct?: number;
+  /** Écart minimal entre deux routes, ou deux passages d'une route, qui ne se touchent pas, en m (défaut `MIN_SEPARATION_M`). */
+  minSeparationM?: number;
+}
+
+/**
+ * Ce que le rendu doit savoir du pays d'un monde. Les Érables, inventés, sont un pays bas dont le relief est exagéré à
+ * l'image ; une vraie montagne garde le sien, et ses étages de végétation sont ceux de son altitude.
+ */
+export interface Landscape {
+  /** Exagération du relief à l'image (1 : réel). Par défaut, celle des Érables. */
+  relief?: number;
+  /** Altitude du fond de vallée, et limite des arbres, en m : les étages de végétation se calent entre les deux. */
+  floorM: number;
+  treeLineM: number;
 }
 
 export interface NetworkDef {
+  /** Identifiant du monde, quand le réseau en réunit plusieurs (voir `RoadNetwork.join`). */
+  id?: string;
   name: string;
+  rules?: NetworkRules;
+  /** Le paysage du monde, pour le rendu ; par défaut celui des Érables (pays bas, relief exagéré). */
+  landscape?: Landscape;
+  /** Ce que l'accueil dit du monde sous « Monde · » : sa saison, sa région. Par défaut, son nom. */
+  tagline?: string;
+  /** Sources à créditer (un monde réel : tracé OpenStreetMap, relief IGN), affichées avec le monde. */
+  credit?: string;
   nodes: NodeDef[];
   edges: EdgeDef[];
   /** Première route du trajet. */
@@ -390,15 +438,58 @@ export class RoadNetwork {
   readonly courses: CourseDef[];
   readonly water: WaterDef[];
   readonly velodromes: VelodromeSite[];
+  /**
+   * Les mondes que ce réseau réunit (`join`), chacun avec ses coordonnées : la simulation, le protocole et le serveur
+   * voient un seul réseau, le rendu et les cartes un monde à la fois. Un réseau simple est son propre et unique monde.
+   */
+  readonly worlds: readonly RoadNetwork[];
   private readonly incidentTo = new Map<string, Edge[]>();
+  private readonly worldByEdge = new Map<string, RoadNetwork>();
 
-  constructor(readonly def: NetworkDef) {
+  /**
+   * Réunit des mondes en un seul réseau logique. Leurs routes, carrefours et parcours gardent leur identifiant, qui doit
+   * être unique d'un monde à l'autre, et leur ordre : un monde ajouté en fin de liste ne change pas le rang des routes
+   * des autres (le protocole désigne une route par son rang). Les routes sont partagées avec les mondes, pas recopiées.
+   */
+  static join(name: string, worlds: RoadNetwork[]): RoadNetwork {
+    const ids = worlds.map((w) => w.def.id);
+    if (ids.some((id) => !id) || new Set(ids).size !== ids.length) throw new Error('réunion de mondes : chacun un identifiant unique');
+    const all = <T>(pick: (d: NetworkDef) => T[] | undefined) => worlds.flatMap((w) => pick(w.def) ?? []);
+    const def: NetworkDef = {
+      name,
+      start: worlds[0]!.start,
+      nodes: all((d) => d.nodes),
+      edges: all((d) => d.edges),
+      landmarks: all((d) => d.landmarks),
+      courses: all((d) => d.courses),
+      water: all((d) => d.water),
+      velodromes: all((d) => d.velodromes),
+    };
+    for (const [kind, list] of [['carrefour', def.nodes], ['route', def.edges], ['parcours', def.courses ?? []]] as const) {
+      const seen = new Set<string>();
+      for (const { id } of list) {
+        if (seen.has(id)) throw new Error(`réunion de mondes : ${kind} ${id} en double`);
+        seen.add(id);
+      }
+    }
+    return new RoadNetwork(def, worlds);
+  }
+
+  constructor(readonly def: NetworkDef, worlds?: RoadNetwork[]) {
     this.name = def.name;
     this.start = def.start;
     this.landmarks = def.landmarks ?? [];
     this.courses = def.courses ?? [];
     this.water = def.water ?? [];
     this.velodromes = (def.velodromes ?? []).map((v) => new VelodromeSite(v));
+    this.worlds = worlds ?? [this];
+    const built = new Map<string, Edge>();
+    for (const w of worlds ?? []) {
+      for (const e of w.edges.values()) {
+        built.set(e.id, e);
+        this.worldByEdge.set(e.id, w);
+      }
+    }
     for (const n of def.nodes) {
       this.nodes.set(n.id, n);
       this.incidentTo.set(n.id, []);
@@ -407,8 +498,9 @@ export class RoadNetwork {
       const a = this.nodes.get(e.from);
       const b = this.nodes.get(e.to);
       if (!a || !b) throw new Error(`arête ${e.id} : nœud inconnu`);
-      const edge = new Edge(e, a, b);
+      const edge = built.get(e.id) ?? new Edge(e, a, b);
       this.edges.set(e.id, edge);
+      this.worldByEdge.set(e.id, this.worldByEdge.get(e.id) ?? this);
       this.incidentTo.get(a.id)!.push(edge);
       this.incidentTo.get(b.id)!.push(edge);
     }
@@ -423,15 +515,22 @@ export class RoadNetwork {
     }
     if (!this.edges.has(def.start.edge)) throw new Error(`départ : arête ${def.start.edge} inconnue`);
     for (const c of this.courses) {
-      if (c.guide.length < 2) throw new Error(`parcours ${c.id} : au moins deux routes`);
+      if (c.guide.length < (c.back ? 1 : 2)) throw new Error(`parcours ${c.id} : au moins deux routes`);
       c.guide.forEach((id, i) => {
         const e = this.edges.get(id);
+        if (!e) throw new Error(`parcours ${c.id} : route ${id} inconnue`);
+        if (c.back && i === c.guide.length - 1) return;
         const next = this.edges.get(c.guide[(i + 1) % c.guide.length]!);
-        if (!e || !next) throw new Error(`parcours ${c.id} : route ${id} ou suivante inconnue`);
+        if (!next) throw new Error(`parcours ${c.id} : route suivant ${id} inconnue`);
         if (e.to.id !== next.from.id) {
           throw new Error(`parcours ${c.id} : ${id} finit en ${e.to.id} mais ${next.id} part de ${next.from.id}`);
         }
       });
+      if (c.back) {
+        const first = this.edges.get(c.guide[0]!)!;
+        const last = this.edges.get(c.guide[c.guide.length - 1]!)!;
+        if (!first.from.terminus || !last.to.terminus) throw new Error(`parcours ${c.id} : un aller-retour part d'un bout de route et finit à un autre`);
+      }
     }
     for (const l of this.landmarks) {
       const e = this.edges.get(l.edge);
@@ -453,14 +552,32 @@ export class RoadNetwork {
   courseStats(course: CourseDef): { lengthM: number; climbM: number } {
     let lengthM = 0;
     let climbM = 0;
-    for (const id of course.guide) {
-      const e = this.edges.get(id)!;
+    for (const { edge: e, forward } of this.courseLegs(course)) {
       lengthM += e.lengthM;
       if (e.isLift) continue;
       const alts = e.sample(20).map((p) => p.altitude);
+      if (!forward) alts.reverse();
       for (let i = 1; i < alts.length; i++) climbM += Math.max(0, alts[i]! - alts[i - 1]!);
     }
     return { lengthM, climbM };
+  }
+
+  /** Les routes d'une boucle, dans l'ordre et dans leur sens de marche : le retour d'un aller-retour compris. */
+  courseLegs(course: CourseDef): CourseLeg[] {
+    const out: CourseLeg[] = course.guide.map((id) => ({ edge: this.edges.get(id)!, forward: true }));
+    if (course.back) for (let i = course.guide.length - 1; i >= 0; i--) out.push({ edge: out[i]!.edge, forward: false });
+    return out;
+  }
+
+  /** Le monde du parcours `courseId` (du premier parcours sans identifiant connu). */
+  worldOf(courseId?: string): RoadNetwork {
+    const course = this.course(courseId);
+    return (course && this.worldOfEdge(course.guide[0]!)) ?? this.worlds[0]!;
+  }
+
+  /** Le monde de la route `edgeId`, `undefined` si elle n'est pas de ce réseau. */
+  worldOfEdge(edgeId: string): RoadNetwork | undefined {
+    return this.worldByEdge.get(edgeId);
   }
 
   /** Routes qui touchent le nœud, triées par identifiant. */
@@ -521,16 +638,19 @@ export const MIN_CLEARANCE_M = 30;
 export function validateNetwork(net: RoadNetwork): string[] {
   const issues: string[] = [];
   const edges = [...net.edges.values()].filter((e) => !e.isLift);
+  const maxGrade = net.def.rules?.maxGradePct ?? MAX_GRADE_PCT;
+  const minSeparation = net.def.rules?.minSeparationM ?? MIN_SEPARATION_M;
 
   for (const e of edges) {
     if (e.lengthM < MIN_EDGE_M) issues.push(`${e.id} : ${e.lengthM.toFixed(0)} m, moins de ${MIN_EDGE_M} m`);
     let worst = 0;
     for (let s = 0; s <= e.lengthM; s += 5) worst = Math.max(worst, Math.abs(e.gradePctAt(s)));
-    if (worst > MAX_GRADE_PCT) issues.push(`${e.id} : pente maximale ${worst.toFixed(1)} % (plafond ${MAX_GRADE_PCT} %)`);
+    if (worst > maxGrade) issues.push(`${e.id} : pente maximale ${worst.toFixed(1)} % (plafond ${maxGrade} %)`);
   }
 
   for (const n of net.nodes.values()) {
-    if (net.incident(n.id).length < 2) issues.push(`${n.id} : cul-de-sac (${net.incident(n.id).length} route)`);
+    const degree = net.incident(n.id).length;
+    if (n.terminus ? degree !== 1 : degree < 2) issues.push(`${n.id} : ${n.terminus ? 'bout de route' : 'cul-de-sac'} (${degree} route)`);
     const around = net.incident(n.id).filter((e) => !e.isLift);
     const headings = around.map((e) => (e.from.id === n.id ? e.headingAt(0) : e.headingAt(e.lengthM) + Math.PI));
     for (let i = 0; i < headings.length; i++) {
@@ -558,7 +678,7 @@ export function validateNetwork(net: RoadNetwork): string[] {
         for (const p of samples[i]!) {
           for (const q of samples[i]!) if (Math.abs(p.s - q.s) > 300 && !apart(p, q)) min = Math.min(min, Math.hypot(p.x - q.x, p.z - q.z));
         }
-        if (min < MIN_SEPARATION_M) issues.push(`${a.id} : elle se rapproche d'elle-même à ${min.toFixed(0)} m`);
+        if (min < minSeparation) issues.push(`${a.id} : elle se rapproche d'elle-même à ${min.toFixed(0)} m`);
         continue;
       }
       const shared = [a.from.id, a.to.id].filter((id) => id === b.from.id || id === b.to.id);
@@ -579,7 +699,7 @@ export function validateNetwork(net: RoadNetwork): string[] {
           min = Math.min(min, Math.hypot(p.x - q.x, p.z - q.z));
         }
       }
-      const need = shared.length ? MIN_SIBLING_SEPARATION_M : MIN_SEPARATION_M;
+      const need = shared.length ? Math.min(MIN_SIBLING_SEPARATION_M, minSeparation) : minSeparation;
       if (min < need) issues.push(`${a.id} et ${b.id} : ${min.toFixed(0)} m d'écart, moins de ${need} m`);
     }
   }
