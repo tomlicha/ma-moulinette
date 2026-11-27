@@ -36,6 +36,7 @@ export interface RelayOptions {
 
 export const PREFIX = '/api/strava/';
 const MAX_FIT_BYTES = 10 * 1024 * 1024;
+const MAX_DESCRIPTION = 500;
 const REFRESH_MARGIN_S = 300;
 const STATE_TTL_S = 600;
 /** En-tête exigé sur les requêtes qui modifient quoi que ce soit : voir src/shared/protocol/csrf.ts. */
@@ -134,7 +135,9 @@ export function createStravaRelay(opts: RelayOptions) {
     if (fit.length > MAX_FIT_BYTES) return json({ error: 'too_large' }, 413);
 
     const url = new URL(req.url);
+    const description = url.searchParams.get('description')?.slice(0, MAX_DESCRIPTION);
     const meta = {
+      ...(description ? { description } : {}),
       name: url.searchParams.get('name') || 'Ma Moulinette',
       externalId: url.searchParams.get('externalId') || `mamoulinette-${now()}`,
     };

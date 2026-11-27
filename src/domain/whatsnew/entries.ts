@@ -223,4 +223,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'route',
     target: { view: 'accueil', label: 'Choisir l’Alpe d’Huez' },
   },
+  {
+    id: '2026-11-27-strava-route-et-lien',
+    kind: 'improved',
+    title: 'Ta route racontée sur Strava',
+    text: 'Chaque sortie envoyée à Strava affiche dans sa description la route roulée, avec son emoji, et le lien vers Ma Moulinette.',
+    icon: 'sync',
+  },
 ];

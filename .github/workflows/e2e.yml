@@ -3,9 +3,10 @@
 #   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
 # - À chaque pull request : les scénarios rapides (démarrage de la composition, compte et intégrations, vitesses virtuelles,
 #   démarrage au premier coup de pédale, éditeur de séance, sortie de groupe, rouler avec d'autres, carrefour).
-# - Sur main, chaque nuit et à la demande : en plus, les longs (sortie complète, récapitulatif), pour l'instant sur desktop
-#   seulement : ils n'ont pas encore été mesurés sur les quatre autres profils.
-# Le scénario `gpu` (perte du contexte WebGL) n'y est pas : il dépend du pilote graphique de la machine.
+#   À chaque pull request aussi, sur les cinq profils, ceux qui testent la vue 3D avec son rendu continu : sortie complète
+#   (`app`) et perte du contexte WebGL (`gpu`).
+# - Sur main, chaque nuit et à la demande : en plus, le récapitulatif, pour l'instant sur desktop seulement : il n'a pas
+#   encore été mesuré sur les quatre autres profils.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
 
@@ -25,7 +26,7 @@ jobs:
   e2e:
     name: e2e (${{ matrix.profile }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # un job par appareil : environ 5 min en local pour les scénarios rapides, WebKit et la CI plus lents ; marge large
+    timeout-minutes: 90 # un job par appareil ; sans GPU, la vue 3D en rendu continu est lente (surtout mac) : marge large
     strategy:
       fail-fast: false # un appareil en échec ne cache pas les résultats des autres
       matrix:
@@ -46,9 +47,12 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Scénarios rapides
         run: npm run e2e -- boot account integrations garmin intervals gears autostart editor group online route devices planreturn alpe --profile ${{ matrix.profile }}
-      - name: Scénarios longs (desktop)
+      - name: Vue 3D, rendu continu
+        if: success() || failure() # un échec des scénarios rapides ne cache pas ceux de la 3D
+        run: npm run e2e -- app gpu --profile ${{ matrix.profile }} --out .e2e/3d
+      - name: Récapitulatif (desktop)
         if: github.event_name != 'pull_request' && matrix.profile == 'desktop'
-        run: npm run e2e -- app recap --profile desktop --out .e2e/long
+        run: npm run e2e -- recap --profile desktop --out .e2e/long
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4

@@ -14,6 +14,7 @@ import { IntervalGates } from './world/interval-gate';
 import { fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type StandingState } from './core/ride-feel';
 import type { IntervalGate } from '../domain/workout/gate';
 import type { Surface } from '../domain/course/velodrome-track';
+import { DrawPacer } from './core/draw-pacer';
 import { pixelRatioFor, type Quality } from './core/quality';
 import { ResolutionGovernor } from './core/resolution-governor';
 
@@ -76,6 +77,7 @@ export class RideView {
   onResolution?: (pixelRatio: number) => void;
   /** Choisit la densité de pixels d'après le temps des images ; absent si la résolution est fixée (`?resolution=fixed`). */
   private readonly governor?: ResolutionGovernor;
+  private pacer = new DrawPacer();
   /**
    * Appelée une fois si le GPU est perdu : la vue ne dessine plus et ne peut pas reprendre (three.js ne recrée pas ses
    * ressources). À l'appelant de la jeter et d'en construire une autre, sur un canevas neuf.
@@ -158,6 +160,8 @@ export class RideView {
       relief?: number;
       /** Baisse la densité de pixels quand les images tardent, la remonte quand tout va bien (défaut : oui). */
       dynamicResolution?: boolean;
+      /** Scénarios de bout en bout : ne redessiner la scène que toutes les `drawEveryMs` (voir `DrawPacer`). */
+      drawEveryMs?: number;
       /** Avancement de la préparation (0 à 1) et l'étape en cours, pour l'écran de chargement. */
       onProgress?: (done: number, step: string) => void;
     } = {},
@@ -196,6 +200,7 @@ export class RideView {
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world);
+    view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
     await background.run(world.primeSteps(view.p.x, view.p.z, true));
@@ -287,6 +292,7 @@ export class RideView {
    * réalloue les tampons à chaque appel).
    */
   private resize() {
+    this.pacer.invalidate(); // changer la taille du canevas l'efface
     const shown = this.canvas.clientWidth > 0 && this.canvas.clientHeight > 0;
     const w = Math.max(1, shown ? this.canvas.clientWidth : window.innerWidth);
     const h = Math.max(1, shown ? this.canvas.clientHeight : window.innerHeight);
@@ -382,6 +388,7 @@ export class RideView {
     this.active = on;
     if (on && !this.raf && !this.lost && !this.disposed) {
       this.lastFrame = 0;
+      this.pacer.invalidate();
       this.governor?.reset(); // les durées d'avant la pause ne disent rien d'aujourd'hui
       this.raf = requestAnimationFrame((t) => this.frame(t));
     }
@@ -399,6 +406,7 @@ export class RideView {
     const pixelRatio = this.governor?.frame(dtMs, now);
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
+      this.pacer.invalidate();
       this.onResolution?.(pixelRatio);
     }
 
@@ -434,7 +442,7 @@ export class RideView {
     this.follow(dt);
     this.camera.updateMatrixWorld(); // les noms se projettent avec la caméra de cette image, pas celle de la précédente
     this.onTags?.(this.others.tags(others, this.camera, this.size.w, this.size.h));
-    this.renderer.render(this.scene, this.camera);
+    if (this.pacer.due(now)) this.renderer.render(this.scene, this.camera);
     if (!this.drawn) {
       this.drawn = true;
       performance.mark('ride-first-frame'); // relevé par tools/audit/startup.cjs

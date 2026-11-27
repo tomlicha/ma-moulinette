@@ -21,7 +21,7 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     ownerKey: vi.fn(() => 'ancienne-clé'),
     setOwnerKey: vi.fn(),
     waitForLogin: vi.fn(async (_w: Window) => true),
-    send: vi.fn(async (_fit: Uint8Array, _meta: { name: string; externalId: string }): Promise<Awaited<ReturnType<StravaPort['send']>>> => ({ ok: true, activityUrl: 'https://strava.test/a/1' })),
+    send: vi.fn(async (_fit: Uint8Array, _meta: { name: string; description: string; externalId: string }): Promise<Awaited<ReturnType<StravaPort['send']>>> => ({ ok: true, activityUrl: 'https://strava.test/a/1' })),
     nativeLogin: vi.fn(async () => true),
     isNative: vi.fn(() => over.native ?? false),
   } satisfies StravaPort;
@@ -43,7 +43,8 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     }),
     upload: vi.fn(async (_fit: Uint8Array, _meta: { name: string; externalId: string }): Promise<IntervalsUploaded> => ({ created: true, activityId: 'i1', activityUrl: 'https://intervals.icu/activities/i1' })),
   } satisfies IntervalsPort;
-  const exporter = new RideExport({ hub: hub as never, routeName: 'Col des Érables', log, platform, strava, intervals, loadEncoder: async () => encoder });
+  const road = { current: { name: 'Col des Érables', emoji: '🍁' } };
+  const exporter = new RideExport({ hub: hub as never, route: () => road.current, log, platform, strava, intervals, loadEncoder: async () => encoder });
   const changed = vi.fn();
   const resumed = vi.fn();
   exporter.on('changed', changed);
@@ -56,7 +57,7 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     }
   };
   const flush = () => vi.advanceTimersByTimeAsync(0);
-  return { exporter, hub, remote, strava, platform, popup, encoder, log, changed, resumed, pedal, flush, icu, intervals };
+  return { exporter, road, hub, remote, strava, platform, popup, encoder, log, changed, resumed, pedal, flush, icu, intervals };
 }
 
 async function started(...args: Parameters<typeof setup>) {
@@ -355,6 +356,15 @@ describe('RideExport', () => {
         expect(meta.externalId).toMatch(/^mamoulinette-\d+$/);
         expect(log).toHaveBeenCalledWith('Strava : envoi en cours…');
         expect(exporter.status().kept).toBe(false);
+      });
+
+      it('joint la route roulée et le lien du site, même si une autre route est choisie avant l\'envoi', async () => {
+        const { exporter, road, pedal, strava } = await started({ configured: true, connected: true });
+        pedal(4);
+        exporter.onRide({ speedKmh: 30, distanceM: 100, altitudeM: 10 } as never);
+        road.current = { name: 'Rive du lac', emoji: '🌊' };
+        await exporter.sendToStrava();
+        expect(strava.send.mock.calls[0]![1].description).toBe('🍁 Col des Érables\nhttps://ma-moulinette-ride.moulinette-ride.workers.dev');
       });
 
       it('le nom donné par le récapitulatif l\'emporte', async () => {

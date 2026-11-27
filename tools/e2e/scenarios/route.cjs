@@ -1,7 +1,8 @@
 'use strict';
 // Séance de groupe, carrefour (docs/design/groupe.md) : le créateur du groupe choisit la route, les autres la suivent.
-// Le groupe est créé « en retard » (départ dans le passé) : la sortie rejoue la simulation d'un trait et arrive à 300 m du
-// premier carrefour. Deux fois : d'abord en créateur (je choisis, mon choix part à la salle et me revient), puis en suiveur
+// Le groupe est créé « en retard » (départ dans le passé) : la sortie rejoue la simulation d'un trait et arrive avant le
+// premier carrefour (600 m quand je suis le créateur, 300 m en suiveur). Deux fois : d’abord en créateur (je choisis, mon
+// choix part à la salle et me revient), puis en suiveur
 // (les touches sont grisées, la route du créateur s'affiche). iPhone 13 en paysage, plein écran.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,9 +27,9 @@ module.exports = async function route({ playwright, browser, url }) {
   });
   await page.goto(url, { waitUntil: 'load' });
 
-  /** Où est le premier carrefour, et combien de temps de groupe il faut pour arriver à 300 m de lui avec cette séance. */
-  const plan = (workout, ref) =>
-    page.evaluate(async ({ workout, ref }) => {
+  /** Où est le premier carrefour, et combien de temps de groupe il faut pour arriver à `backM` m de lui avec cette séance. */
+  const plan = (workout, ref, backM) =>
+    page.evaluate(async ({ workout, ref, backM }) => {
       const { COL_DES_ERABLES } = await import('/src/domain/course/courses/col-des-erables.ts');
       const { Journey } = await import('/src/domain/sim/journey.ts');
       const { Ride } = await import('/src/domain/sim/ride.ts');
@@ -44,12 +45,12 @@ module.exports = async function route({ playwright, browser, url }) {
       const ride = new Ride(journey, groupRider(ref));
       let t = 0;
       const pace = new GroupPace(workout, () => t, ref);
-      while (t < 3_600_000 && ride.snapshot().distanceM < junction.atM - 300) {
+      while (t < 3_600_000 && ride.snapshot().distanceM < junction.atM - backM) {
         t += 1000;
         pace.advance(ride);
       }
       return { elapsedMs: t, junction };
-    }, { workout, ref });
+    }, { workout, ref, backM });
 
   // La salle simulée : un groupe est créé « en retard » ; le créateur est moi (numéro 1) ou Lucie (numéro 2).
   const heard = [];
@@ -70,7 +71,9 @@ module.exports = async function route({ playwright, browser, url }) {
       if (msg.type === 'groupCreate') {
         let p;
         try {
-          p = await plan(msg.workout, { ftpW: msg.ftpW, massKg: msg.massKg });
+          // Le créateur part de plus loin : sur un runner lent, la page qui se fige au départ de la sortie le fait avant
+          // l'annonce du carrefour (250 m), et non pendant le court temps du choix.
+          p = await plan(msg.workout, { ftpW: msg.ftpW, massKg: msg.massKg }, leaderSlot === 1 ? 600 : 300);
         } catch (e) {
           heard.push({ type: 'plan-error', message: String(e) });
           return;
@@ -89,7 +92,7 @@ module.exports = async function route({ playwright, browser, url }) {
   });
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
-  // Le groupe est « en retard » d'un temps calculé pour arriver à 300 m du carrefour, selon l'horloge murale : la vue 3D doit être
+  // Le groupe est « en retard » d'un temps calculé pour arriver près du carrefour, selon l'horloge murale : la vue 3D doit être
   // construite avant sa création, sinon le groupe a déjà passé le carrefour quand le panneau s'affiche (runner lent, WebKit).
   await waitForRender(page);
 
@@ -107,30 +110,41 @@ module.exports = async function route({ playwright, browser, url }) {
     }
     return false;
   };
+  /** L'état du panneau du carrefour. Exécutée dans la page. */
+  const readPanel = () => {
+    const panel = document.querySelector('[data-h="junction"]');
+    const opts = [...(panel?.querySelectorAll('.hud-junction-opt') ?? [])];
+    return {
+      hash: location.hash,
+      shown: panel ? !panel.hidden : false,
+      hint: panel?.querySelector('[data-role="hint"]')?.textContent ?? null,
+      disabled: opts.map((b) => b.disabled),
+      selected: opts.findIndex((b) => b.classList.contains('on')),
+      count: opts.length,
+    };
+  };
   // Le créateur n'a que 150 m de marche (de l'annonce à la clôture du choix), soit une vingtaine de secondes à l'horloge murale : sur un
-  // runner lent (Chromium sous macOS), des allers-retours de plus entre l'annonce et le clic suffisent à les perdre. Le clic part donc
-  // dans le même aller-retour que l'état « avant » : `clickOther` le demande pour le prochain relevé, sans rien d'autre entre les deux.
-  let clickOther = false;
-  const snap = (label) => {
-    const click = clickOther;
-    clickOther = false;
-    return page.evaluate(({ label, click }) => {
-      const panel = document.querySelector('[data-h="junction"]');
-      const opts = [...(panel?.querySelectorAll('.hud-junction-opt') ?? [])];
-      const before = opts.findIndex((b) => b.classList.contains('on'));
-      const picked = click && opts.length > 1 ? opts.findIndex((_, i) => i !== before) : -1;
-      if (picked >= 0) opts[picked].click();
-      return {
-        picked,
-        label,
-        hash: location.hash,
-        shown: panel ? !panel.hidden : false,
-        hint: panel?.querySelector('[data-role="hint"]')?.textContent ?? null,
-        disabled: opts.map((b) => b.disabled),
-        selected: opts.findIndex((b) => b.classList.contains('on')),
-        count: opts.length,
-      };
-    }, { label, click });
+  // runner lent (Chromium sous macOS), des allers-retours entre le test et la page suffisent à les perdre. La page relève donc elle-même
+  // le panneau et clique une autre route dès qu'il s'ouvre ; le test lit ensuite ce relevé (`window.__atOpen`).
+  const chooseWhenAnnounced = () =>
+    page.evaluate(`(() => {
+      const readPanel = ${readPanel.toString()};
+      window.__atOpen = undefined;
+      const timer = setInterval(() => {
+        const now = readPanel();
+        if (!now.shown || !now.count) return;
+        clearInterval(timer);
+        const opts = [...document.querySelectorAll('[data-h="junction"] .hud-junction-opt')];
+        const picked = opts.length > 1 ? opts.findIndex((_, i) => i !== now.selected) : -1;
+        if (picked >= 0) opts[picked].click();
+        window.__atOpen = { ...now, picked };
+      }, 50);
+    })()`);
+  let fromOpen = false;
+  const snap = async (label) => {
+    const atOpen = fromOpen ? await page.evaluate(() => window.__atOpen) : undefined;
+    fromOpen = false;
+    return { label, ...(atOpen ?? { picked: -1, ...(await page.evaluate(readPanel)) }) };
   };
   const steps = new Steps(snap);
   const last = (type) => heard.filter((m) => m.type === type).at(-1);
@@ -149,14 +163,16 @@ module.exports = async function route({ playwright, browser, url }) {
     await waitFor(() => {
       const p = document.querySelector('[data-h="junction"]');
       return p && !p.hidden;
-    }, 40_000);
+    }, 90_000);
     if (settle) await sleep(500);
   }
 
   // 1. Je suis le créateur : je choisis.
   leaderSlot = 1;
+  await chooseWhenAnnounced();
   await startGroup(false);
-  clickOther = true; // le clic sur une autre route part dans le même aller-retour que le relevé (voir `snap`)
+  await waitFor(() => window.__atOpen, 10_000);
+  fromOpen = true;
   let pick = -1;
   await steps.mark('créateur : le carrefour est annoncé, les touches sont ouvertes', (s) => {
     pick = s.picked;

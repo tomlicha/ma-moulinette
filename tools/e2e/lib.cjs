@@ -37,9 +37,20 @@ function contextFor(options = {}) {
   return { ...device, ...kept, ...(options.userAgent ? { userAgent: options.userAgent } : {}) };
 }
 
-/** Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation). */
-async function newContext(browser, options = {}) {
+/**
+ * Les runners n'ont pas de GPU : une image de la vue 3D coûte de 1 à 3 s (mesuré en densité 2, profil mac), pendant
+ * lesquelles la page ne répond pas au scénario. La scène n'est donc redessinée que toutes les 30 s (et à l'ouverture de
+ * la sortie ou au changement de taille) ; l'interface, la simulation et les noms des coureurs continuent.
+ */
+const DRAW_EVERY_MS = 30_000;
+
+/**
+ * Un contexte neuf pour le profil actif ; sur iOS, l'application se croit installée (plein écran, sans invitation).
+ * `fullRender: true` : le scénario teste la vue 3D, qui se redessine à chaque image comme chez le cycliste.
+ */
+async function newContext(browser, { fullRender = false, ...options } = {}) {
   const context = await browser.newContext(contextFor(options));
+  if (!fullRender) await context.addInitScript((ms) => void (window.__moulinetteDrawEveryMs = ms), DRAW_EVERY_MS);
   // Le serveur de dev peut mettre plus de 5 s à servir une page (modules à transformer), surtout sur un runner de CI : les
   // navigations (goto, reload) ont un délai large, indépendant de celui des gestes que chaque scénario règle pour sa page.
   const newPage = context.newPage.bind(context);

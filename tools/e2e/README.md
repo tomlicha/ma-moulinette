@@ -24,14 +24,18 @@ Trois parcours pilotés dans un vrai navigateur (Chromium, via Playwright) contr
 | `online` | Rouler avec d'autres depuis l'accueil (iPhone 13 paysage 844 × 390), salle simulée : pastille « En ligne », panneau (coureurs, recherche sans accents, groupes), blocage sans trainer, rejoindre un coureur en sortie, créer une séance de groupe, salle d'attente, départ commun, séance verrouillée (ni pause ni palier), quitter. Captures dans `.e2e/online-*.png` | ~60 s |
 | `route` | Carrefour en séance de groupe (iPhone 13 paysage) : le groupe est créé « en retard » pour arriver à 300 m du premier carrefour ; en créateur, les touches sont ouvertes, le choix part à la salle et revient ; en suiveur, les touches sont grisées et la route du créateur est retenue. Captures `.e2e/route-*.png` | ~70 s |
 | `devices` | Écran Appareils, « Ton garage » : premier lancement (silhouettes, « Ton garage est vide »), aide (plein écran sur téléphone), trainer simulé branché puis débranché, appareils connus mais éteints, retour à l'accueil ; à chaque étape, affiches dans l'écran, cibles de 44 px, bord à bord sur téléphone, plus de radar ni de fiche du coureur. Captures `.e2e/devices-<profil>-*.png` | ~12 s |
-| `alpe` | L'Alpe d'Huez, premier monde réel : sa vignette parmi les parcours (cible de 44 px), titre, « Monde · Oisans · Été », crédits OpenStreetMap et IGN, profil, longueur et montée de l'aller-retour ; une sortie avec le trainer simulé, dont le HUD nomme la D 211 ; le choix gardé au rechargement ; retour aux Érables (la vue 3D se refait pour leur monde) sans erreur de la page | ~20 s |
+| `alpe` | L'Alpe d'Huez, premier monde réel : son choix parmi les parcours (vignette, ou flèches ‹ › sur téléphone couché ; cibles de 44 px), titre, « Monde · Oisans · Été », crédits OpenStreetMap et IGN, profil, longueur et montée de l'aller-retour ; une sortie avec le trainer simulé, dont le HUD nomme la D 211 ; le choix gardé au rechargement ; retour aux Érables (la vue 3D se refait pour leur monde) sans erreur de la page | ~20 s |
 | `editor` | Écran Séances, sur ordinateur et sur iPhone en paysage (844 × 390, plein écran) : étagère, glisser-déposer, clavier, annuler/rétablir, enregistrement, bibliothèque, saisie exacte | ~60 s |
 
 Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simulateur de l'application, et le serveur de comptes est simulé (visiteur déconnecté).
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices`, `planreturn` et `alpe` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices`, `planreturn` et `alpe` à chaque pull request, puis `app` et `gpu` (la vue 3D en rendu continu), eux aussi sur les cinq profils. `recap` s'y ajoute sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesuré sur les quatre autres profils). Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+
+## Le rendu 3D pendant les scénarios
+
+Sans GPU, le navigateur dessine la 3D avec le processeur et la page ne répond pas pendant ce temps (mesure du 27 novembre 2026 sur un runner : une image en 1,3 s sur `desktop`, 3,4 s sur `mac`, qui a quatre fois plus de pixels). `newContext` demande donc à l'application (en développement seulement) de ne redessiner la scène que toutes les 30 s, à l'ouverture de la sortie et au changement de taille. Un scénario qui teste la vue 3D passe `fullRender: true` (`app`, `gpu`). Le rendu continu n'est donc vérifié que par ces deux-là.
 
 ## Les cinq appareils
 
@@ -93,4 +97,3 @@ Sous Windows, `git stash pop` remet les fichiers en fins de ligne CRLF ; sans co
 - Le HUD ne se met à jour que sur l'écran Sortie (`#sortie`).
 - iPhone : toujours en plein écran (844 × 390 en paysage), jamais dans la fenêtre Safari (voir CLAUDE.md).
 
-Ces scénarios ne tournent pas dans la CI : ils demandent un Chromium et durent plus de deux minutes.

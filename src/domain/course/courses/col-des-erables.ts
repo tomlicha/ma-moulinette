@@ -35,12 +35,14 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     {
       id: 'col',
       name: 'Col des Érables',
+      emoji: '🍁',
       description: 'Automne · la montée du col sous les érables roux, puis la descente vers le lac.',
       guide: ['vallee', 'col', 'descente', 'route-du-lac'],
     },
     {
       id: 'rive',
       name: 'Rive du lac',
+      emoji: '🌊',
       description: 'Un parcours régulier le long de l’eau, fait pour tenir une puissance.',
       ambiance: 'sunset',
       guide: ['vallee', 'pres', 'canal'],
@@ -49,6 +51,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
       // Départ sur la ligne d'arrivée, devant la tribune ; à la porte, on peut toujours sortir par l'allée.
       id: 'velodrome',
       name: 'Vélodrome',
+      emoji: '🏟️',
       description: 'La piste de Roubaix : 500 m de béton relevé, tribune comble, des tours tant qu’on veut.',
       guide: [`${VELODROME_DEF.id}-piste-2`, `${VELODROME_DEF.id}-piste-1`],
     },

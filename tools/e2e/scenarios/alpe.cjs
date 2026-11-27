@@ -1,5 +1,6 @@
 'use strict';
-// L'Alpe d'Huez, premier monde réel (docs/design/vraies-routes.md) : sa vignette parmi les parcours de l'accueil, son
+// L'Alpe d'Huez, premier monde réel (docs/design/vraies-routes.md) : on la choisit parmi les parcours de l'accueil (sa
+// vignette, ou le sélecteur ‹ › qui la remplace sur téléphone couché), son
 // titre, son profil et sa carte ; une sortie sur la D 211 avec le trainer simulé (le HUD nomme la route, la pente du
 // parcours dépasse 10 % par endroits mais le trainer n'en reçoit jamais plus) ; le choix gardé au rechargement ; le
 // retour aux Érables. L'appareil est celui du profil demandé (lib.cjs).
@@ -12,7 +13,14 @@ module.exports = async function alpe({ browser, url }) {
   await sleep(1500);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
-  const pick = (course) => page.evaluate((c) => document.querySelector(`.course-thumb[data-course="${c}"]`)?.click(), course);
+  // Sur téléphone couché, les vignettes sont masquées : on feuillette avec ›, jusqu'au parcours voulu.
+  const pick = (course) =>
+    page.evaluate((c) => {
+      const thumb = document.querySelector(`.course-thumb[data-course="${c}"]`);
+      if (thumb?.getClientRects().length) return thumb.click();
+      const next = document.getElementById('home-course-next');
+      for (let i = document.querySelectorAll('.course-thumb').length; i > 0 && thumb?.getAttribute('aria-checked') !== 'true'; i--) next?.click();
+    }, course);
 
   const steps = new Steps((label) =>
     page.evaluate(
@@ -20,13 +28,17 @@ module.exports = async function alpe({ browser, url }) {
         const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
         const thumb = document.querySelector(`.course-thumb[data-course="${ALPE}"]`);
         thumb?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const r = thumb?.getBoundingClientRect();
+        // Ce qu'on touche pour choisir : la vignette de l'Alpe, ou sur téléphone les deux flèches ‹ ›.
+        const targets = thumb?.getClientRects().length
+          ? [thumb]
+          : [document.getElementById('home-course-prev'), document.getElementById('home-course-next')];
+        const rects = targets.map((e) => e?.getBoundingClientRect());
         return {
           label,
           thumbs: document.querySelectorAll('.course-thumb').length,
-          alpeThumb: !!thumb && !!r && r.width > 0 && r.height > 0,
+          alpeChoosable: !!thumb && rects.every((r) => !!r && r.width > 0 && r.height > 0),
           // Une cible tactile assez grande (44 px) sur tous les appareils.
-          alpeThumbTarget: r ? Math.min(r.width, r.height) >= 44 : false,
+          alpeTarget: rects.every((r) => !!r && Math.min(r.width, r.height) >= 44),
           selected: document.querySelector('.course-thumb[aria-pressed="true"], .course-thumb.is-selected, .course-thumb[aria-checked="true"]')?.getAttribute('data-course') ?? null,
           homeTitle: t('home-title'),
           kicker: t('home-world-kicker'),
@@ -42,7 +54,7 @@ module.exports = async function alpe({ browser, url }) {
     ),
   );
 
-  await steps.mark('accueil', { alpeThumb: true, alpeThumbTarget: true, thumbs: (n) => n >= 5 });
+  await steps.mark('accueil', { alpeChoosable: true, alpeTarget: true, thumbs: (n) => n >= 5 });
 
   await pick(ALPE);
   await sleep(400);

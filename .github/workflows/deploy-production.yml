@@ -14,7 +14,13 @@
 # « Run workflow » (workflow_dispatch) déploie tout de suite.
 #
 # Secrets du dépôt : les mêmes que migrations.yml (CLOUDFLARE_API_TOKEN avec « Workers Scripts : modifier »,
-# CLOUDFLARE_ACCOUNT_ID). Les migrations D1 de production sont appliquées à la poussée sur main (migrations.yml), donc
+# CLOUDFLARE_ACCOUNT_ID).
+#
+# Journaux à distance (README, « Journaux d'erreurs à distance ») : Vite inscrit l'adresse et le jeton d'envoi dans le code au
+# build. Sans eux, l'application en ligne n'envoie ni erreur ni fiche de trainer, sans rien signaler : le déploiement s'arrête
+# donc s'ils manquent. Le jeton vient du secret VITE_LOG_TOKEN (le même que INGEST_TOKEN du Worker des journaux).
+#
+# Les migrations D1 de production sont appliquées à la poussée sur main (migrations.yml), donc
 # avant ce déploiement : le code neuf trouve toujours ses tables.
 name: Déploiement de production
 
@@ -38,12 +44,21 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       SITE_URL: https://ma-moulinette-ride.moulinette-ride.workers.dev
+      VITE_LOG_ENDPOINT: https://ma-moulinette-logs.moulinette-ride.workers.dev/api/logs/ingest
+      VITE_LOG_TOKEN: ${{ secrets.VITE_LOG_TOKEN }}
     steps:
       - name: Secrets Cloudflare présents ?
         run: |
           echo "Lancé le $(TZ=America/Toronto date '+%Y-%m-%d %H:%M %Z') (heure de Montréal), événement : $GITHUB_EVENT_NAME"
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID absents : la production n'a pas été déployée."
+            exit 1
+          fi
+
+      - name: Jeton des journaux présent ?
+        run: |
+          if [ -z "$VITE_LOG_TOKEN" ]; then
+            echo "::error::Secret VITE_LOG_TOKEN absent : la production n'enverrait aucun journal, elle n'a pas été déployée."
             exit 1
           fi
 
