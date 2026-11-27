@@ -158,7 +158,7 @@ describe('relais Strava, dépôt', () => {
             : j({ id_str: '99', status: 'Your activity is ready.', error: null, activity_id: 555, activity_id_str: '555' }),
       },
     });
-    const res = (await relay(post('/api/strava/upload?name=Ma%20sortie&externalId=mamoulinette-1', new Uint8Array([9, 9, 9]))))!;
+    const res = (await relay(post('/api/strava/upload?name=Ma%20sortie&description=%F0%9F%8D%81%20Col%0Ahttps%3A%2F%2Fsite.test&externalId=mamoulinette-1', new Uint8Array([9, 9, 9]))))!;
     expect(await res.json()).toMatchObject({ activityId: '555', activityUrl: 'https://www.strava.com/activities/555' });
 
     const up = strava.calls[0]!;
@@ -169,6 +169,7 @@ describe('relais Strava, dépôt', () => {
     expect(form.get('trainer')).toBe('1');
     expect(form.get('name')).toBe('Ma sortie');
     expect(form.get('external_id')).toBe('mamoulinette-1');
+    expect(form.get('description')).toBe('🍁 Col\nhttps://site.test');
     expect(new Uint8Array(await (form.get('file') as Blob).arrayBuffer())).toEqual(new Uint8Array([9, 9, 9]));
     expect(polls).toBe(3);
   });

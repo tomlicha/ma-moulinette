@@ -215,4 +215,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Plus de clé à aller copier : touche « Connecter intervals.icu » dans le menu du compte, accepte sur leur site, et tes séances arrivent.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-27-strava-route-et-lien',
+    kind: 'improved',
+    title: 'Ta route racontée sur Strava',
+    text: 'Chaque sortie envoyée à Strava affiche dans sa description la route roulée, avec son emoji, et le lien vers Ma Moulinette.',
+    icon: 'sync',
+  },
 ];

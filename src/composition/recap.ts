@@ -38,7 +38,7 @@ export function composeRecap(w: Wiring): void {
 
   /** L'export de la sortie : enregistrement, fichier FIT, envoi à Strava. */
   const exporter = new RideExport({
-    hub: w.hub, routeName: w.journey.name, log: w.log, platform: browserExportPlatform,
+    hub: w.hub, route: () => ({ name: w.journey.name, emoji: w.journey.course?.emoji }), log: w.log, platform: browserExportPlatform,
     intervals: { status: intervalsStatus, upload: (fit, meta) => import('../infra/net/intervals').then((m) => m.uploadToIntervals(fit, meta)) },
   });
   w.exporter = exporter;
