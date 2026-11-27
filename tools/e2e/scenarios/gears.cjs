@@ -1,6 +1,6 @@
 'use strict';
 // Vitesses virtuelles du Zwift Cog : l'interrupteur et le plateau du menu de la sortie, les boutons et le clavier du
-// sélecteur, le journal, et la mémoire des réglages d'un chargement à l'autre.
+// sélecteur, le journal, la mémoire des réglages d'un chargement à l'autre, puis la manette Zwift Click (faux Bluetooth).
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 module.exports = async function gears({ browser, url }) {
@@ -84,6 +84,38 @@ module.exports = async function gears({ browser, url }) {
   await setValue('cog-ring', '39.6');
   await steps.mark('plateau 39,6 arrondi à 40', { ring: '40' });
 
+  // Manette Zwift Click : un faux Bluetooth qui répond « RideOn » et émet les trames du premier modèle.
+  await page.addInitScript(() => {
+    const uuid = (n) => `0000000${n}-19ca-4651-86e5-fa29dcdd09d1`;
+    const char = () => {
+      const c = new EventTarget();
+      c.properties = { writeWithoutResponse: true };
+      c.startNotifications = async () => c;
+      c.say = (bytes) => {
+        c.value = new DataView(Uint8Array.from(bytes).buffer);
+        c.dispatchEvent(new Event('characteristicvaluechanged'));
+      };
+      return c;
+    };
+    const data = char();
+    const response = char();
+    const control = char();
+    control.writeValueWithoutResponse = async () => void setTimeout(() => response.say([0x52, 0x69, 0x64, 0x65, 0x4f, 0x6e]), 20);
+    const chars = { [uuid(2)]: data, [uuid(3)]: control, [uuid(4)]: response };
+    const service = { uuid: uuid(1), getCharacteristic: async (id) => chars[id] };
+    const device = Object.assign(new EventTarget(), { id: 'click-1', name: 'Zwift Click' });
+    device.gatt = {
+      connect: async () => ({ getPrimaryServices: async () => [service] }),
+      disconnect: () => device.dispatchEvent(new Event('gattserverdisconnected')),
+    };
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => device } });
+    // Un appui puis le relâchement ; `plus` et `minus` à 0 : appuyé.
+    window.pressClick = (plus, minus) => {
+      data.say([0x37, 0x08, plus, 0x10, minus]);
+      data.say([0x37, 0x08, 1, 0x10, 1]);
+    };
+  });
+
   // Mémoire : un rechargement retrouve le Cog et le plateau.
   await page.reload();
   await sleep(1500);
@@ -91,6 +123,44 @@ module.exports = async function gears({ browser, url }) {
 
   await setChecked('cog-toggle', false);
   await steps.mark('Cog démonté', { toggle: false, shifterHidden: true });
+
+  // Manette Zwift Click (le faux Bluetooth est en place depuis le rechargement).
+  const clickState = () =>
+    page.evaluate(() => ({
+      status: document.getElementById('click-status').textContent,
+      connect: document.getElementById('click-connect').textContent,
+      disconnectHidden: document.getElementById('click-disconnect').hidden,
+    }));
+
+  // Dans le menu de la sortie, d'un vrai clic : le bouton doit être atteignable sur chaque appareil.
+  await go('#sortie');
+  await sleep(300);
+  await page.click('#ride-menu-open');
+  const button = page.locator('#click-connect');
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  const size = page.viewportSize();
+  if (!box || box.x < 0 || box.x + box.width > size.width || box.height < 40) steps.fail(`bouton de la manette hors de l'écran ou trop petit : ${JSON.stringify(box)}`);
+  await button.click();
+  await sleep(500);
+  const connected = await clickState();
+  if (!/Manette connectée/.test(connected.status) || connected.connect !== 'Ajouter la 2ᵉ manette' || connected.disconnectHidden) {
+    steps.fail(`manette connectée : ${JSON.stringify(connected)}`);
+  }
+  await steps.mark('Click connecté : les vitesses virtuelles s’activent', { toggle: true, shifterHidden: false });
+  await page.click('#ride-menu-close');
+
+  const before = Number((await page.textContent('#gear-out')).trim());
+  await page.evaluate(() => (window.pressClick(0, 1), window.pressClick(0, 1), window.pressClick(1, 0)));
+  await steps.mark('Click : deux fois +, une fois −', { gear: String(before + 1) });
+
+  await page.click('#ride-menu-open');
+  await page.locator('#click-disconnect').scrollIntoViewIfNeeded();
+  await page.click('#click-disconnect');
+  await sleep(300);
+  const gone = await clickState();
+  if (gone.connect !== 'Connecter un Zwift Click' || !gone.disconnectHidden) steps.fail(`manette déconnectée : ${JSON.stringify(gone)}`);
+  await page.click('#ride-menu-close');
 
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw

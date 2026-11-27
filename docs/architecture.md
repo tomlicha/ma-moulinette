@@ -81,6 +81,7 @@ Les classes de `app/` ont chacune une seule raison de changer :
 | `ManualControl` | les gestes à la main sur le trainer : engager ou relâcher l'ERG, changer sa cible, imposer une pente, selon ce qui tourne | l'écran : les boutons sont dans `RideControlsView` |
 | `WorkoutCatalog` | les séances que l'on peut choisir (les nôtres, les modèles) et celle que désigne un choix | la liste affichée, le choix retenu |
 | `RiderSettingsSync` | la FTP et la masse vues par la synchronisation du compte : ce que l'appareil en sait, ce qu'il fait de ce qui vient d'ailleurs | les champs eux-mêmes (port `RiderInputsPort`) |
+| `ShiftControllers` | les manettes de vitesses (Zwift Click) : ajout, retrait, appuis, état | le protocole (`infra/sensors/zwift-click.ts`), les braquets (`VirtualGearbox`), l’affichage (`ClickView`) |
 | `VirtualGearbox` | les vitesses virtuelles du Zwift Cog : Cog monté ou non, plateau, vitesse, butées, mémorisation | les boutons et le clavier (`GearsView`), le calcul des braquets (`domain/sim/virtual-gears.ts`) |
 | `RecapSender` | l'envoi du récapitulatif à Strava : compte à rebours, envoi automatique, suspension par un geste, essais après refus | l'écran du récapitulatif (`ui/recap/recap.ts`), l'envoi lui-même (`RideExport`) |
 | `AccountSession` | le compte du joueur : qui est connecté, connexion Strava (page web, app Android, session système), connexion de développement, nom affiché, déconnexion | la pastille et ses boîtes (`ui/account/account-chip.ts`), les appels au serveur (`infra/net/account.ts`) |

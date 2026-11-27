@@ -222,4 +222,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Chaque sortie envoyée à Strava affiche dans sa description la route roulée, avec son emoji, et le lien vers Ma Moulinette.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-27-zwift-click',
+    kind: 'new',
+    title: 'Ta manette Zwift Click change les vitesses',
+    text: 'Avec un Zwift Cog, connecte ton Click depuis le menu de la sortie : ses boutons + et − passent les vitesses sans lâcher le guidon.',
+    icon: 'layers',
+    target: { view: 'sortie', label: 'Aller à la sortie' },
+  },
 ];

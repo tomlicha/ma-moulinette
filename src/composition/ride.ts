@@ -5,7 +5,11 @@ import { Journey } from '../domain/sim/journey';
 import { RideControlsView } from '../ui/ride/ride-controls-view';
 import { RideSession } from '../app/ride-session';
 import { RideViewLoader } from '../app/ride-view-loader';
+import { ShiftControllers } from '../app/shift-controllers';
 import { VirtualGearbox } from '../app/virtual-gearbox';
+import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
+import { ZwiftClick } from '../infra/sensors/zwift-click';
+import { ClickView } from '../ui/ride/click-view';
 import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
@@ -153,6 +157,27 @@ export function composeRide(w: Wiring): void {
   });
 
   gearsView.render(gearbox.state(), gearbox.chainring);
+
+  /** Les manettes Zwift Click : app/shift-controllers.ts les tient, ClickView les montre dans le menu de la sortie. */
+  const controllers = new ShiftControllers({
+    create: () => new ZwiftClick(),
+    shift: (by) => gearbox.shift(by),
+    connected: () => {
+      // Une manette branchée sans les vitesses virtuelles ne ferait rien : on les active.
+      if (!gearbox.state().enabled) gearbox.setEnabled(true);
+      // Matériel pas encore essayé : le journal des premières secondes, appuis compris, part en rapport.
+      setTimeout(() => w.telemetry.flush('zwift-click'), 30_000);
+    },
+    log: w.log,
+  });
+
+  const clickView = new ClickView(
+    { connect: $<HTMLButtonElement>('click-connect'), disconnect: $<HTMLButtonElement>('click-disconnect'), status: $('click-status') },
+    { add: () => void controllers.add(), disconnectAll: () => void controllers.disconnectAll() },
+    webBluetoothAvailable(),
+  );
+  controllers.on('changed', (s) => clickView.render(s));
+  clickView.render(controllers.state());
 
   if (gearbox.state().enabled) w.grade.setVirtualGears(true);
 }
