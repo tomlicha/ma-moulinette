@@ -204,6 +204,20 @@ export class WorkoutSession extends TypedEmitter<{
     if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
+  /**
+   * Recale la séance quand la page revient au premier plan.
+   *
+   * Les navigateurs peuvent ralentir ou suspendre les timers en arrière-plan. On conserve donc
+   * l'horloge monotone (lastTickMs) et on exécute immédiatement un pas : WorkoutRunner rattrape
+   * le temps réellement écoulé et l'ERG reçoit la consigne du palier courant. On ne peut pas
+   * envoyer les consignes intermédiaires pendant une suspension réelle du JavaScript/Bluetooth.
+   */
+  resumeAfterBackground(): void {
+    if (!this.current || this.waitingForPedaling) return;
+    this.follower.reset();
+    this.tick();
+  }
+
   /** Arrête la séance en cours (à la main) : l'ERG est relâché. */
   stop(why = 'séance arrêtée'): void {
     this.finish(why);
