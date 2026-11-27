@@ -224,6 +224,13 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'accueil', label: 'Choisir l’Alpe d’Huez' },
   },
   {
+    id: '2026-11-27-en-ligne-sans-doublon',
+    kind: 'improved',
+    title: 'Chaque coureur une seule fois',
+    text: 'Dans « Rouler avec d’autres », un coureur passé d’un appareil à un autre n’apparaît plus deux fois dans la liste.',
+    icon: 'sync',
+  },
+  {
     id: '2026-11-27-strava-route-et-lien',
     kind: 'improved',
     title: 'Ta route racontée sur Strava',

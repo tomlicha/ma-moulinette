@@ -161,3 +161,30 @@ describe('WorldRoom : les groupes survivent à un redémarrage', () => {
     expect(storage.data.get(FRIENDS_PREFIX + 'u1')).toEqual(['u3']);
   });
 });
+
+describe('WorldRoom : un compte connecté ailleurs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("ne revient pas en double au réveil, même si l'ancienne connexion n'a pas fini de se fermer", async () => {
+    const storage = fakeStorage();
+    const phone = new FakeSocket({ slot: 1, userId: 'u1', name: 'Richard' });
+    const tom = new FakeSocket({ slot: 2, userId: 'u2', name: 'Tom' });
+    const sockets = [phone, tom];
+    const first = boot(storage, sockets);
+    await first.ready();
+
+    // Richard se connecte depuis un second appareil ; la fermeture du premier n'aboutit pas.
+    const laptop = new FakeSocket({ slot: 0, userId: '', name: '' });
+    vi.stubGlobal('WebSocketPair', class { 0 = {}; 1 = laptop; });
+    vi.stubGlobal('Response', class {});
+    await first.room.fetch({
+      headers: new Headers({ upgrade: 'websocket', 'x-mm-user-id': 'u1', 'x-mm-user-name': 'Richard' }),
+    } as Request);
+    sockets.push(laptop);
+
+    const second = boot(storage, sockets);
+    await second.ready();
+    say(second.room, tom, { type: 'who' });
+    expect((tom.last('who') as { riders: { name: string }[] }).riders.map((r) => r.name)).toEqual(['Richard']);
+  });
+});
