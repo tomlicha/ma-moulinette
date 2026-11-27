@@ -161,6 +161,11 @@ export interface NetworkDef {
   tagline?: string;
   /** Sources à créditer (un monde réel : tracé OpenStreetMap, relief IGN), affichées avec le monde. */
   credit?: string;
+  /**
+   * Les épingles des routes de ce monde sont numérotées, de la dernière en bas à 1 en haut, et ont leur panneau (les
+   * 21 virages de l'Alpe d'Huez). Le rendu les repère sur le tracé (`findHairpins`).
+   */
+  numberedHairpins?: boolean;
   nodes: NodeDef[];
   edges: EdgeDef[];
   /** Première route du trajet. */

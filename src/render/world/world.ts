@@ -12,6 +12,7 @@ import { buildMarie } from './marie';
 import { buildRichard } from './richard';
 import { fbm, mulberry32, smoothstep, valueNoise } from '../core/noise';
 import { PALETTE } from '../core/palette';
+import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildRealMountains, realMountainsSpan } from './real-mountains';
 import { buildRoadside } from './roadside';
@@ -569,13 +570,16 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // Rien ne pousse sur la placette d'un bout de route, où l'on fait demi-tour, ni sur ses abords que la boucle frôle.
   const turnarounds = [...layout.network.nodes.values()].filter((n) => n.terminus).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds]);
+  // Ni arbre ni rocher contre le panneau d'un virage numéroté.
+  const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots]);
   yield;
   const road = yield* buildRoad(layout);
   yield;
   const fence = buildFence(layout);
   yield;
   const arches = buildArches(layout);
+  arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
   yield;
   // Un monde réel a ses vraies montagnes, d'après son relief mesuré ; les Érables, leur chaîne inventée.
   const mountains = layout.realTerrain.length ? buildRealMountains(layout) : buildMountains(layout, opts.mountainSegments);

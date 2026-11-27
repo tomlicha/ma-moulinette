@@ -1,4 +1,4 @@
-﻿import { RoadNetwork, type NetworkDef } from '../network';
+﻿import { RoadNetwork, type EdgeDef, type NetworkDef, type NodeDef } from '../network';
 import { ALPE_ALTITUDES, ALPE_PLAN_X, ALPE_PLAN_Z, undelta } from './alpe-dhuez-data';
 
 /**
@@ -34,6 +34,17 @@ const APPROX_M = (() => {
   return L;
 })();
 
+const BOURG_NODE: NodeDef = { id: 'alpe-bourg', name: 'Le Bourg-d’Oisans', x: BOURG[0], z: BOURG[1], altitude: ALTS[0]!, terminus: true };
+const STATION_NODE: NodeDef = { id: 'alpe-station', name: 'Alpe d’Huez', x: STATION[0], z: STATION[1], altitude: ALTS[N]!, terminus: true };
+const D211: EdgeDef = {
+  id: 'alpe-d211',
+  name: 'Alpe d’Huez (D 211)',
+  from: BOURG_NODE.id,
+  to: STATION_NODE.id,
+  plan: PLAN.slice(1, -1),
+  profile: ALTS.map((alt, i): [number, number] => [i / N, Math.round(alt * 100) / 100]).filter(([f]) => f * APPROX_M > 40 && f * APPROX_M < APPROX_M - 40),
+};
+
 /**
  * L'Alpe d'Huez, la vraie : la D 211 du centre du Bourg-d'Oisans (717 m) à la station (1 841 m), 14,6 km, ses 21 virages
  * et ses rampes à plus de 10 %. Tracé et altitudes réels (tools/routes/alpe-dhuez.mjs), coordonnées locales depuis le
@@ -53,20 +64,10 @@ export const ALPE_DHUEZ_DEF: NetworkDef = {
   // jusque vers 2 000 m, prairies d'alpage au-dessus (la station est à 1 850 m).
   landscape: { relief: 1, floorM: 720, treeLineM: 2050 },
   start: { edge: 'alpe-d211', forward: true },
-  nodes: [
-    { id: 'alpe-bourg', name: 'Le Bourg-d’Oisans', x: BOURG[0], z: BOURG[1], altitude: ALTS[0]!, terminus: true },
-    { id: 'alpe-station', name: 'Alpe d’Huez', x: STATION[0], z: STATION[1], altitude: ALTS[N]!, terminus: true },
-  ],
-  edges: [
-    {
-      id: 'alpe-d211',
-      name: 'Alpe d’Huez (D 211)',
-      from: 'alpe-bourg',
-      to: 'alpe-station',
-      plan: PLAN.slice(1, -1),
-      profile: ALTS.map((alt, i): [number, number] => [i / N, Math.round(alt * 100) / 100]).filter(([f]) => f * APPROX_M > 40 && f * APPROX_M < APPROX_M - 40),
-    },
-  ],
+  nodes: [BOURG_NODE, STATION_NODE],
+  edges: [D211],
+  // Les 21 virages, numérotés comme sur place (le 21 en bas), chacun avec son panneau.
+  numberedHairpins: true,
   courses: [
     {
       id: 'alpe-dhuez',

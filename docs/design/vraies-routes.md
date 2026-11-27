@@ -22,7 +22,7 @@ Des routes plus longues (sorties de 45 min à 1 h 30), dans d'autres paysages. D
 | Tracé | D 211 du centre du Bourg-d'Oisans (rue de la Petite Rive) à la station (haut de l'avenue du Rif Nel), 14,6 km. Le départ est environ 800 m avant le pied officiel (13,8 km) |
 | Altitudes | 717 m au départ, 1 841 m en haut ; +1 130 m sur l'aller-retour (29,3 km) |
 | Pentes | 7,3 % le premier kilomètre de montée, 10,2 % le deuxième, 13,4 % au plus raide (au 10e kilomètre), 2,4 km au-delà de 10 % |
-| Virages | **21 épingles**, comptées par le test (le cap tourne de plus de 120° sur 80 m), de 803 m à 1 685 m |
+| Virages | **21 épingles**, repérées sur le tracé (`findHairpins` : le cap tourne de plus de 120° sur 80 m), de 800 m environ (virage 21) à 1 700 m (virage 1), chacune avec son panneau |
 | Durée | Montée : 1 h 52 à 150 W, 1 h 34 à 180 W, 1 h 19 à 220 W (80 kg) ; aller-retour : 2 h 10, 1 h 52, 1 h 36 |
 
 Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
@@ -54,6 +54,12 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 - `CourseDef.back` : aller-retour ; `courseLegs` donne les routes dans leur sens de marche, retour compris (statistiques, profils, cartes, route suivante du parcours).
 - `landscape` : exagération du relief (1 pour l'Alpe), fond de vallée et limite des arbres (720 m et 2 050 m) ; `tagline` (« Oisans · Été ») et `credit`.
 
+### Les 21 virages
+
+`numberedHairpins` sur le monde : la vue 3D repère les épingles sur le tracé (`findHairpins`, `src/domain/course/hairpins.ts`) et les numérote comme sur place, du 21 en bas au 1 en haut. Chaque panneau (`src/render/world/hairpin-signs.ts`) se dresse au sommet de son épingle, à l'extérieur, face à la chaussée, à 1,3 m du bord : « VIRAGE », le numéro, l'altitude du virage ; lisible des deux côtés, en montant comme en descendant. Tous les numéros sont sur une seule texture (deux appels de dessin pour les 21 panneaux). Le repérage se fait dans la vue 3D, chargée à la demande, et pas au lancement (budget).
+
+Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; ils n'y sont pas, faute d'une liste vérifiée virage par virage.
+
 ### Demi-tour
 
 `uTurnPoint` (`src/domain/course/track.ts`) : une raquette, comme sur une placette. Écart à droite de 60°, tour d'un cercle de 6,9 m de rayon centré sur le bout de la route par la gauche, retour à droite sur la route en sens inverse ; le cap tourne sans à-coup. La boucle tient dans la plaque d'asphalte de 12 m posée sur chaque nœud.
@@ -68,5 +74,5 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 ## Reste à faire
 
 - **À vérifier sur l'appareil** (pas couvert par les e2e, qui n'ont pas de GPU) : l'image de l'Alpe sur les cinq profils, la durée de construction de la vue (le relief réel ajoute environ 37 000 altitudes) et la fluidité.
-- Panneaux des 21 virages (numéro, nom du vainqueur), bâtiments du Bourg et de la station.
+- Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.
