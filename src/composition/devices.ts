@@ -34,7 +34,7 @@ export function composeDevices(w: Wiring): void {
    // l'image de repli reste affichée
 
   /** Les affiches de l'écran Appareils (devices-view.ts) : elles demandent, composition/ relie aux contrôleurs.
-   *  Le trainer simulé n'est proposé qu'en développement (serveur de Vite, scénarios de bout en bout). */
+   *  Le trainer simulé : en développement (serveur de Vite, scénarios de bout en bout) et sur le compte du propriétaire. */
   const devicesView = new DevicesView(statusDisplays, {
     connectTrainer: (useKnown) => void devices.connectTrainer(useKnown ? devices.known('trainer')?.name : undefined),
     connectSimulator: () => void w.trainerCtl.connect(new SimulatedTrainer()),
@@ -46,7 +46,7 @@ export function composeDevices(w: Wiring): void {
       w.settings.saveTrainerProtocol(protocol);
       w.log(`protocole de pilotage : ${protocol ? PROTOCOL_LABEL[protocol] : 'automatique'}, appliqué à la prochaine connexion`);
     },
-  }, { simulator: import.meta.env.DEV });
+  });
   w.devicesView = devicesView;
 
   devicesView.setForcedProtocol(w.settings.trainerProtocol());

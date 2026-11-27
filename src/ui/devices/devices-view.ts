@@ -55,7 +55,7 @@ const RECALL_NOTE: Record<Exclude<RecallStatus['kind'], 'reconnecting'>, string>
  * L'écran Appareils, « Ton garage » (docs/design/accueil-appareils.md) : une affiche par appareil (trainer, capteur
  * cardiaque), avec son état, son nom, une consigne et les seuls boutons utiles dans cet état ; le pilotage du trainer ;
  * l'aide « Ton trainer n'apparaît pas ? ». Écran de configuration du matériel : sa seule sortie est « Accueil ».
- * Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer simulé n'est proposé qu'en développement.
+ * Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer simulé n'est proposé que si `simulator` le permet.
  */
 export class DevicesView {
   private readonly trainerState = byId('state');
@@ -71,10 +71,12 @@ export class DevicesView {
   private readonly help = byId<HTMLDialogElement>('garage-help');
   private model: DevicesViewModel | undefined;
 
+  /** Bouton « Trainer simulé » proposé (domain/devices/simulator-access.ts) ; redessiner après un changement. */
+  simulator: boolean = import.meta.env.DEV;
+
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],
     private readonly actions: DevicesViewActions,
-    private readonly options: { simulator: boolean },
   ) {
     this.connectHr.addEventListener('click', () => actions.connectHeartRate(true));
     this.connectHrOther.addEventListener('click', () => actions.connectHeartRate(false));
@@ -135,7 +137,7 @@ export class DevicesView {
     const liveT = m.trainer.state === 'connected';
     const liveH = m.hr.state === 'connected';
     this.connectBle.hidden = liveT;
-    this.connectSim.hidden = liveT || !this.options.simulator;
+    this.connectSim.hidden = liveT || !this.simulator;
     this.disconnectBtn.hidden = !liveT;
     this.connectHr.hidden = liveH;
     this.disconnectHr.hidden = !liveH;
