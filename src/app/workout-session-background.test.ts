@@ -32,12 +32,13 @@ describe('WorkoutSession — retour au premier plan', () => {
     });
     session.select(workout);
     session.start();
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
     trainer.setTargetPower.mockClear();
 
     // Simule une suspension complète : aucun callback d'intervalle n'est exécuté.
     now += 12_500;
     session.resumeAfterBackground();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(session.state?.elapsedS).toBe(12.5);
     expect(session.state?.stepIndex).toBeGreaterThanOrEqual(0);
