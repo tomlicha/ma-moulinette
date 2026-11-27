@@ -8,7 +8,7 @@
  * - `shot=marie` : Marie dans le vrai décor, vue de près (`yaw`, `zoom`) ; `shot=richard` : Richard et son escalier (`t` : secondes d'animation avant la capture) ; `shot=marie-chase` : vue de poursuite à son approche.
  * - `shot=ride` : vue de poursuite sur le réseau, à `d` m du départ (défaut 0). `route=col,descente` force les choix de
  *   carrefour dans l'ordre (identifiants de routes) ; `relief` règle l'exagération du relief (1 = réel, défaut 1,6).
- *   `course=rive` choisit le parcours (`col` par défaut). `shot=map` : le réseau vu du dessus (lignes de route), pour juger le tracé.
+ *   `course=rive` choisit le parcours (`col` par défaut ; `alpe-dhuez` pour l'Alpe d'Huez, dans son propre monde). `shot=map` : le réseau vu du dessus (lignes de route), pour juger le tracé.
  * - `mood=day|sunset` force l'ambiance (par défaut celle du parcours `course`).
  * - `quality=low` : profil bas du monde (par défaut le profil haut, comme l'application).
  * - `webgl` pour forcer le repli WebGL2 ; `shadows=0` pour couper les ombres (juger le modelé sans auto-ombrage).
@@ -27,6 +27,7 @@ import { buildWorld, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW } from '../../src/rende
 import { fovFor, LOOK_AHEAD_M, lookHeight } from '../../src/render/core/ride-feel';
 import { DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from '../../src/render/world/world-layout';
 import { COL_DES_ERABLES } from '../../src/domain/course/courses/col-des-erables';
+import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { IntervalGates } from '../../src/render/world/interval-gate';
 import type { Zone } from '../../src/domain/workout/profile';
 import { Journey } from '../../src/domain/sim/journey';
@@ -114,7 +115,9 @@ function driveTo(journey: Journey, d: number, picks: string[]) {
 }
 
 if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot === 'ride' || shot === 'map') {
-  const layout = new WorldLayout(COL_DES_ERABLES, num('relief', DEFAULT_RELIEF));
+  // Le monde du parcours `course` (les Érables par défaut) : la vue n'en dessine qu'un, comme l'application.
+  const net = WORLDS.worldOf(params.get('course') ?? undefined);
+  const layout = new WorldLayout(net, num('relief', DEFAULT_RELIEF));
   world = buildWorld(layout, scene, params.get('quality') === 'low' ? WORLD_LOW : WORLD_HIGH, assets);
   const marieSpot = COL_DES_ERABLES.landmarks.find((l) => l.kind === 'marie')!;
   const richardSpot = COL_DES_ERABLES.landmarks.find((l) => l.kind === 'richard')!;
@@ -157,7 +160,7 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
     camera.lookAt(layout.center.x, 0, layout.center.z);
     worldRider = { x: layout.center.x, z: layout.center.z };
   } else {
-    const journey = new Journey(COL_DES_ERABLES, params.get('course') ?? undefined);
+    const journey = new Journey(WORLDS, params.get('course') ?? undefined);
     let d: number;
     if (shot === 'marie-chase') {
       // On prend le Col depuis le Moulin, puis on se place `before` m avant Marie.
@@ -206,7 +209,7 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
   }
   world.prime(worldRider.x, worldRider.z);
   // Ambiance du parcours choisi, ou celle de `mood=day|sunset`.
-  world.setAmbiance(ambianceFor((params.get('mood') as Mood | null) ?? COL_DES_ERABLES.course(params.get('course') ?? undefined)?.ambiance));
+  world.setAmbiance(ambianceFor((params.get('mood') as Mood | null) ?? WORLDS.course(params.get('course') ?? undefined)?.ambiance));
   world.sky.position.copy(camera.position); // comme `RideView.follow` : le ciel suit la caméra, sinon le plan lointain le coupe
   // `hide=0,1` masque des couches du monde (terrain, route, décor, clôture, arches, montagnes, nuages, fond) pour isoler un défaut.
   for (const k of (params.get('hide') ?? '').split(',').filter(Boolean)) {

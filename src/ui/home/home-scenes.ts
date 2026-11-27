@@ -98,6 +98,36 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
+    name: 'Alpe d’Huez',
+    description: 'Les 21 virages, du Bourg-d’Oisans à la station.',
+    svg: `
+<defs>
+<linearGradient id="skyA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3F86D2"/><stop offset="1" stop-color="#CFE6F6"/></linearGradient>
+<radialGradient id="sunA"><stop offset="0" stop-color="#FFFBE8"/><stop offset="1" stop-color="#FFFBE8" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="800" height="420" fill="url(#skyA)"/>
+<circle cx="140" cy="80" r="100" fill="url(#sunA)" opacity=".9"/>
+<g fill="#fff" opacity=".95"><ellipse cx="610" cy="64" rx="62" ry="18"/><ellipse cx="652" cy="54" rx="36" ry="16"/><ellipse cx="300" cy="96" rx="48" ry="14"/></g>
+<path d="M0 200 L80 150 L150 182 L250 96 L330 150 L420 70 L520 138 L610 88 L700 146 L800 110 V260 H0Z" fill="#8E97AE"/>
+<path d="M250 96 L282 128 L266 124 L254 140 L240 126 L224 120Z M420 70 L458 108 L440 104 L426 122 L410 106 L392 100Z M610 88 L640 118 L626 114 L612 130 L598 116 L582 112Z" fill="#F4F7FB"/>
+<path d="M420 70 L458 108 L520 138 L470 150 L430 128Z" fill="#7A8399"/>
+<path d="M0 236 L120 196 L230 226 L340 186 L470 222 L590 190 L700 218 L800 196 V300 H0Z" fill="#5F8F5A"/>
+<path d="M0 270 C140 236 300 244 420 262 C560 240 690 232 800 256 V420 H0Z" fill="#7DAA55"/>
+<path d="M0 320 C160 290 300 300 380 330 L340 420 H0Z" fill="#6A9A4A"/>
+<path d="M800 316 C680 288 560 300 460 336 L500 420 H800Z" fill="#6A9A4A"/>
+<path d="M548 238 L626 246 L520 258 L636 270 L500 284 L650 300 L470 318 L420 420" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M548 238 L626 246 L520 258 L636 270 L500 284 L650 300 L470 318 L420 420" stroke="#4C505B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<path d="M350 420 L392 330 L414 330 L560 420Z" fill="#4C505B"/>
+<path d="M392 330 L350 420 M414 330 L560 420" stroke="#fff" stroke-width="3" fill="none"/>
+<path d="M403 338 V352 M403 368 V390 M403 404 V420" stroke="#F2C230" stroke-width="5" fill="none"/>
+<g fill="#2E6B4A"><path d="M60 352 L84 296 L108 352Z"/><path d="M66 322 L84 278 L102 322Z"/><path d="M160 330 L180 284 L200 330Z"/><path d="M700 344 L724 290 L748 344Z"/><path d="M706 314 L724 272 L742 314Z"/><path d="M610 330 L628 290 L646 330Z"/><path d="M250 306 L264 274 L278 306Z"/></g>
+<g fill="#5A3A22"><rect x="81" y="350" width="6" height="12"/><rect x="177" y="328" width="6" height="10"/><rect x="721" y="342" width="6" height="12"/><rect x="625" y="328" width="6" height="10"/></g>
+<rect x="452" y="356" width="40" height="30" rx="4" fill="#fff" stroke="#4C505B" stroke-width="2"/>
+<text x="472" y="378" font-family="Barlow, system-ui, sans-serif" font-size="18" font-weight="700" fill="#1D4E8F" text-anchor="middle">21</text>
+<rect x="470" y="386" width="4" height="22" fill="#8A90B0"/>
+`,
+  },
+  {
     name: 'Route arc-en-ciel',
     description: 'Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel.',
     svg: `

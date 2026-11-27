@@ -12,6 +12,7 @@ import { byId } from '../shared/dom';
 import { setupCourseMap } from './course-map';
 import { setupCoursePicker, type CoursePicker } from './course-picker';
 import { courseSummary } from './course-selection';
+import { COURSE_SCENE } from './home-course-art';
 import { HOME_SCENES } from './home-scenes';
 import { setupHomeBackground } from './home-background';
 
@@ -26,7 +27,6 @@ export interface HomeViewActions {
 }
 
 /** La scène de fond qui ressemble à chaque parcours (par le nom de la scène). */
-const COURSE_SCENE: Record<string, string> = { col: 'Col des Érables', rive: 'Rive du lac', 'arc-en-ciel': 'Route arc-en-ciel', velodrome: 'Vélodrome de Roubaix' };
 
 /**
  * L'accueil (docs/design/accueil-refonte.md) : le monde du parcours retenu (nom, description, scène), la ligne « Ta sortie »
@@ -63,8 +63,13 @@ export class HomeView {
       store: prefs,
       storeKey: 'mamoulinette.course',
       onSelect: (course) => {
+        const world = network.worldOf(course.id);
+        byId('home-world-kicker').textContent = `Monde · ${world.def.tagline ?? world.name}`;
         byId('home-title').textContent = course.name;
         byId('home-desc').textContent = course.description;
+        const credit = byId('home-credit');
+        credit.textContent = world.def.credit ?? '';
+        credit.hidden = !world.def.credit;
         background.show(network.courses.indexOf(course));
         map.show(course);
         this.showCourse(course);

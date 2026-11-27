@@ -1,5 +1,5 @@
 import type { NetPosition } from '../domain/course/track';
-import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { WORLDS } from '../domain/course/courses/worlds';
 import { GearsView } from '../ui/ride/gears-view';
 import { Journey } from '../domain/sim/journey';
 import { RideControlsView } from '../ui/ride/ride-controls-view';
@@ -14,9 +14,13 @@ export function composeRide(w: Wiring): void {
   w.startRideBehind = startRideBehind;
   w.stopRide = stopRide;
 
-  /** Le trajet de la page : la simulation, la vue 3D et le HUD le partagent ; il repart du village à chaque sortie. */
-  const journey = new Journey(COL_DES_ERABLES);
+  /**
+   * Le trajet de la page, sur tous les mondes réunis : la simulation, la vue 3D et le HUD le partagent ; il repart du
+   * départ du parcours à chaque sortie. La vue 3D, elle, ne dessine que le monde du trajet.
+   */
+  const journey = new Journey(WORLDS);
   w.journey = journey;
+  w.ridersHere = () => w.world.riders().filter((r) => journey.world.edges.has(r.point.edgeId));
 
   /** La sortie virtuelle : son cycle de vie et son pas de 100 ms. Le reste de la page s'abonne à ses événements. */
   const rideSession = new RideSession({
@@ -25,14 +29,18 @@ export function composeRide(w: Wiring): void {
     grade: w.grade,
     trainer: w.trainerCtl,
     gearing: () => gearbox.state(),
-    riders: () => w.world.riders(),
+    riders: () => w.ridersHere(),
     assist: () => w.follow.assist,
   });
   w.rideSession = rideSession;
 
-  /** La vue 3D : construite en tâche de fond dès l'ouverture, refaite après une perte du GPU. L'affichage s'y abonne plus bas. */
+  /**
+   * La vue 3D : construite en tâche de fond dès l'ouverture, refaite après une perte du GPU ou quand le trajet change de
+   * monde. L'affichage s'y abonne plus bas.
+   */
   const rideViews = new RideViewLoader({
     rideScreenOpen: () => w.router.current() === 'sortie',
+    subject: () => journey.world,
     create: async ({ forceWebGL, background, onProgress }) => {
       const { RideView } = await import('../render/ride-view');
       return RideView.create(
@@ -52,6 +60,9 @@ export function composeRide(w: Wiring): void {
     },
   });
   w.rideViews = rideViews;
+
+  w.syncViewWorld = () => rideViews.follow();
+  rideViews.on('rebuilding', () => w.log(`rendu 3D : changement de monde (${journey.world.name})`));
 
   function startRide() {
     w.autoStart.disarm();
@@ -74,6 +85,8 @@ export function composeRide(w: Wiring): void {
   }
 
   rideSession.on('started', (massKg) => {
+    // Toute sortie, quel que soit son départ (accueil, coureur rejoint, séance de groupe), peut changer de monde.
+    w.syncViewWorld();
     rideControls.showRideActive(true);
     w.riderInputs.lockMass(true);
     w.setState(w.trainerCtl.state, w.trainerCtl.name);

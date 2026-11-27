@@ -1,7 +1,10 @@
+import { layeredHeightAt, lowest, type Heightmap } from '../../domain/course/heightmap';
 import { shoreDistance, type Edge, type RoadNetwork, type WaterDef } from '../../domain/course/network';
 import type { Surface, VelodromeSite } from '../../domain/course/velodrome-track';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
+import { realTerrainOf } from './real-terrain';
+import { TREELINE_HIGH_M } from './vegetation';
 
 /** Demi-largeur de la chaussée, en m. */
 export const ROAD_HALF = 3.5;
@@ -218,6 +221,15 @@ export class WorldLayout {
   readonly center: { x: number; z: number };
   /** Rayon du plus petit cercle centré sur `center` qui contient tout le réseau, en m. */
   readonly radius: number;
+  /** Exagération du relief à l'image : celle du monde s'il en fixe une (1 pour une vraie montagne), sinon celle demandée. */
+  readonly relief: number;
+  /** Altitude réelle posée au zéro de l'image, en m : 0 aux Érables, le fond de la vallée dans une vraie montagne. */
+  readonly base: number;
+  /** Relief réel du monde (grilles d'altitudes mesurées), du plus fin au plus grossier ; vide pour un monde inventé. */
+  readonly realTerrain: readonly Heightmap[];
+  /** Étages de végétation : altitude réelle → altitude équivalente des Érables (voir `ecoAlt`). */
+  private readonly ecoFloor: number;
+  private readonly ecoScale: number;
 
   private readonly xs: number[] = [];
   private readonly zs: number[] = [];
@@ -257,7 +269,15 @@ export class WorldLayout {
     return layout;
   }
 
-  constructor(readonly network: RoadNetwork, readonly relief = DEFAULT_RELIEF, deferred?: typeof DEFERRED) {
+  constructor(readonly network: RoadNetwork, relief = DEFAULT_RELIEF, deferred?: typeof DEFERRED) {
+    const land = network.def.landscape;
+    this.relief = land?.relief ?? relief;
+    this.realTerrain = realTerrainOf(network.def.id) ?? [];
+    const coarse = this.realTerrain[this.realTerrain.length - 1];
+    // Le plan de fond est à l'altitude `base` : rien du relief réel ne doit passer dessous.
+    this.base = coarse ? lowest(coarse) - 5 : 0;
+    this.ecoFloor = land?.floorM ?? 0;
+    this.ecoScale = land ? TREELINE_HIGH_M / (land.treeLineM - land.floorM) : 1;
     const all = [...network.edges.values()];
     this.edges = all.filter((e) => e.def.surface !== 'sky' && !e.isLift);
     this.skyEdges = all.filter((e) => e.def.surface === 'sky');
@@ -402,7 +422,20 @@ export class WorldLayout {
 
   /** Hauteur à l'image d'une altitude réelle. */
   y(altitude: number): number {
-    return altitude * this.relief;
+    return (altitude - this.base) * this.relief;
+  }
+
+  /** Altitude réelle d'une hauteur à l'image : l'inverse de `y`. */
+  altitudeOf(y: number): number {
+    return y / this.relief + this.base;
+  }
+
+  /**
+   * Altitude équivalente aux Érables, pour les étages de végétation (`vegetation.ts`), réglés sur eux : une vraie
+   * montagne cale son fond de vallée sur 0 et sa limite des arbres sur celle des Érables. Identique aux Érables.
+   */
+  ecoAlt(altitude: number): number {
+    return (altitude - this.ecoFloor) * this.ecoScale;
   }
 
   /** La route la plus proche de (x, z) et l'altitude de route qui s'y applique. */
@@ -482,6 +515,8 @@ export class WorldLayout {
 
   /** Relief de fond (sans route) en altitude réelle : collines qui suivent l'altitude des routes, plus du bruit. */
   farAlt(x: number, z: number): number {
+    // Une vraie montagne : son relief mesuré, tel quel.
+    if (this.realTerrain.length) return layeredHeightAt(this.realTerrain, x, z);
     // Collines douces, jamais sous zéro : le sol lointain ne passe pas sous le plan de fond.
     const hills = 4 + fbm(x * 0.004, z * 0.004) * 10 + fbm(x * 0.02, z * 0.02, 2) * 1.5;
     const slope = this.gridAt(this.macro, x, z);

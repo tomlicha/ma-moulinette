@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../course/courses/col-des-erables';
+import { ALPE_DHUEZ } from '../course/courses/alpe-dhuez';
+import { WORLDS } from '../course/courses/worlds';
+import { U_TURN_R } from '../course/track';
 import { ANNOUNCE_M, CORNER_M, Journey, LOCK_M } from './journey';
 import { RoadNetwork } from '../course/network';
 import { Ride } from './ride';
@@ -353,5 +356,64 @@ describe('Journey.placeAt : repartir de la position d’un autre coureur', () =>
     const d = ride.snapshot().distanceM;
     expect(d).toBeGreaterThan(20);
     expect(j.locate(d).s).toBeCloseTo(390 + d, 3);
+  });
+});
+
+describe("Journey sur l'Alpe d'Huez (aller-retour, monde réuni)", () => {
+  const road = ALPE_DHUEZ.edges.get('alpe-d211')!;
+  const L = road.lengthM;
+
+  it('part du Bourg-d’Oisans, fait demi-tour en haut sans panneau de carrefour, et redescend', () => {
+    const j = new Journey(WORLDS, 'alpe-dhuez');
+    expect(j.locate(0)).toMatchObject({ edgeId: 'alpe-d211', forward: true, s: 0 });
+    expect(j.altitudeAt(0)).toBeCloseTo(road.altitudeAt(0), 6);
+    for (let d = L - ANNOUNCE_M; d < L + 100; d += 5) {
+      j.update(d);
+      expect(j.pendingJunction(d)).toBeUndefined();
+    }
+    expect(j.locate(L + 50)).toMatchObject({ edgeId: 'alpe-d211', forward: false });
+    expect(j.locate(L + 50).s).toBeCloseTo(L - 50, 6);
+    expect(j.altitudeAt(L + 50)).toBeCloseTo(j.altitudeAt(L - 50), 6);
+  });
+
+  it('refait la montée après le demi-tour du bas', () => {
+    const j = new Journey(WORLDS, 'alpe-dhuez');
+    for (let d = 0; d <= 2 * L + 200; d += 50) j.update(d);
+    expect(j.locate(2 * L + 100)).toMatchObject({ edgeId: 'alpe-d211', forward: true });
+    expect(j.locate(2 * L + 100).s).toBeCloseTo(100, 6);
+  });
+
+  it('le demi-tour est une boucle sans à-coup : le cap tourne par petits pas et revient en sens inverse', () => {
+    const j = new Journey(WORLDS, 'alpe-dhuez');
+    j.update(L);
+    const before = j.pointAt(L - CORNER_M - 1);
+    const after = j.pointAt(L + CORNER_M + 1);
+    let prev = j.pointAt(L - CORNER_M);
+    let maxStep = 0;
+    let maxOff = 0;
+    const end = road.pointAt(L);
+    for (let d = L - CORNER_M + 0.25; d <= L + CORNER_M; d += 0.25) {
+      const p = j.pointAt(d);
+      let dh = Math.abs(p.heading - prev.heading) % (2 * Math.PI);
+      if (dh > Math.PI) dh = 2 * Math.PI - dh;
+      maxStep = Math.max(maxStep, dh);
+      expect(Math.hypot(p.x - prev.x, p.z - prev.z)).toBeLessThan(1);
+      maxOff = Math.max(maxOff, Math.hypot(p.x - end.x, p.z - end.z));
+      prev = p;
+    }
+    expect((maxStep * 180) / Math.PI).toBeLessThan(15);
+    expect(maxOff).toBeLessThan(2 * U_TURN_R + 0.5);
+    let turned = Math.abs(after.heading - before.heading) % (2 * Math.PI);
+    if (turned > Math.PI) turned = 2 * Math.PI - turned;
+    expect((turned * 180) / Math.PI).toBeGreaterThan(170);
+  });
+
+  it('le monde réuni garde les routes des Érables à leur rang, et range chaque parcours dans son monde', () => {
+    expect([...WORLDS.edges.keys()].slice(0, COL_DES_ERABLES.edges.size)).toEqual([...COL_DES_ERABLES.edges.keys()]);
+    expect(WORLDS.worldOf('alpe-dhuez')).toBe(ALPE_DHUEZ);
+    expect(WORLDS.worldOf('col')).toBe(COL_DES_ERABLES);
+    expect(WORLDS.worldOf()).toBe(COL_DES_ERABLES);
+    expect(WORLDS.worldOfEdge('alpe-d211')).toBe(ALPE_DHUEZ);
+    expect(WORLDS.edges.get('col')).toBe(COL_DES_ERABLES.edges.get('col'));
   });
 });

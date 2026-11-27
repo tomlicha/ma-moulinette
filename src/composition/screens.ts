@@ -1,4 +1,4 @@
-import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { WORLDS } from '../domain/course/courses/worlds';
 import { HomeView } from '../ui/home/home-view';
 import { setupAppShell } from '../ui/shared/app-shell';
 import { setupHomeBackground } from '../ui/home/home-background';
@@ -15,10 +15,11 @@ export function composeScreens(w: Wiring): void {
   // se crée (il annonce le premier choix d'emblée) : on ne le touche qu'ensuite.
   let courseUiReady = false;
 
-  const home = new HomeView(COL_DES_ERABLES, w.prefs, () => w.rideSession.active, {
+  const home = new HomeView(WORLDS, w.prefs, () => w.rideSession.active, {
     courseSelected: (course) => {
       if (w.rideSession.active) return;
       w.journey.setCourse(course.id);
+      w.syncViewWorld(); // un parcours d'un autre monde : la vue 3D se refait pour lui
       if (courseUiReady) w.hud.refreshRoute();
     },
     startRide: () => {

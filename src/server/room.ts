@@ -49,6 +49,8 @@ export { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT };
 const ENTRY_BYTES = 2 + STATE_BYTES - 1;
 /** Côté d'une case de l'index spatial, en m : de quoi trouver les voisins sans parcourir toute la salle. */
 const CELL_M = 150;
+/** Écart posé entre deux mondes dans l'index spatial, en m : bien plus que le rayon d'intérêt et que tout monde. */
+const WORLD_SPACING_M = 1_000_000;
 
 export interface RoomOptions {
   /** Voisins envoyés à chacun au-delà de `interestK + 1` coureurs. `Infinity` : tout le monde voit tout le monde. */
@@ -226,7 +228,9 @@ export class Room {
     m.body = new Uint8Array(StateCodec.bodyOf(data)); // copie : le tampon reçu peut être réutilisé
     m.at = t;
     const p = edge.pointAt(state.pos.s);
-    m.x = p.x;
+    // Chaque monde a ses coordonnées : on les écarte d'un monde à l'autre, pour que la gestion d'intérêt ne prenne pas
+    // pour voisins deux coureurs de mondes différents.
+    m.x = p.x + WORLD_SPACING_M * Math.max(0, this.network.worlds.indexOf(this.network.worldOfEdge(edge.id) ?? this.network));
     m.z = p.z;
   }
 

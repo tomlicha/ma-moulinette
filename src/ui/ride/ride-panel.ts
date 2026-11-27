@@ -97,7 +97,7 @@ export class RidePanel {
     host.replaceChildren(this.head, body, this.exit);
     host.hidden = false;
     this.list = new NearRiders(listBox);
-    this.map = new RideMap(this.mapBox, o.journey.network);
+    this.map = new RideMap(this.mapBox, () => o.journey.world);
 
     // Un toucher sur un onglet le choisit ; ailleurs sur l'encart, il passe à l'autre (seulement s'il y a une liste).
     host.addEventListener('click', (e) => {

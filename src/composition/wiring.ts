@@ -32,7 +32,7 @@ import type { HomeWorkoutsView } from '../ui/home/home-workouts-view';
 import type { WorkoutControlsView } from '../ui/ride/workout-controls-view';
 import type { WorkoutLibrary } from '../domain/workout/library';
 import type { WorkoutSession } from '../app/workout-session';
-import type { WorldClient } from '../infra/net/world-client';
+import type { RemoteRiderView, WorldClient } from '../infra/net/world-client';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import type { Quality } from '../render/core/quality';
 import type { LazyWorkoutEditor } from '../ui/editor/lazy-editor';
@@ -91,6 +91,8 @@ export interface Wiring {
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;
+  /** Les autres coureurs du monde où l'on roule (ceux d'un autre monde ne se voient pas et n'abritent pas). */
+  ridersHere: () => RemoteRiderView[];
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
   riderTags: RiderTags;
@@ -102,6 +104,8 @@ export interface Wiring {
   startRideBehind: (pos: NetPosition) => void;
   stopRide: (resetTrainer?: boolean) => void;
   syncJournal: SyncJournal;
+  /** Le trajet a peut-être changé de monde (autre parcours, coureur rejoint ailleurs) : la vue 3D se refait s'il le faut. */
+  syncViewWorld: () => void;
   /** Ce que la synchronisation avec le compte porte : FTP et masse, séances, blocs, puis ce que les modules suivants y ajoutent (avant la première synchronisation, qui attend le réseau). */
   syncSources: SyncSource[];
   telemetry: ReturnType<typeof setupTelemetry>;

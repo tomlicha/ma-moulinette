@@ -21,7 +21,7 @@ import { createD1TrainingPeaksStore } from './trainingpeaks-store.ts';
 import { createIntervals } from '../src/server/intervals.ts';
 import { createD1IntervalsStore } from './intervals-store.ts';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_SIGNED_OUT } from '../src/server/room.ts';
-import { COL_DES_ERABLES } from '../src/domain/course/courses/col-des-erables.ts';
+import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
 import { createD1AccountStore } from './account-store.ts';
 import { createD1FriendStore } from './friend-store.ts';
@@ -57,7 +57,7 @@ interface Env {
   DEV_LOGIN?: string;
 }
 
-const SIGNATURE = networkSignature(COL_DES_ERABLES);
+const SIGNATURE = networkSignature(WORLDS);
 
 // TEMPORAIRE : connexion de test activée uniquement sur le Preview de la PR Final Surge.
 // Ne jamais élargir cette condition au domaine de production ; retirer après validation de l'intégration.
