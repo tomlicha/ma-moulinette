@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
-import { parseWorkout } from '../domain/workout/runner';
+import type { Workout } from '../domain/workout/model';
 import { WorkoutSession } from './workout-session';
+
+const workout: Workout = {
+  name: 'Test background',
+  steps: [{ kind: 'steady', durationS: 60, target: { kind: 'ftp', from: 0.8, to: 0.8 } }],
+  messages: [],
+  warnings: [],
+};
 
 describe('WorkoutSession — retour au premier plan', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -16,7 +22,6 @@ describe('WorkoutSession — retour au premier plan', () => {
       releaseErg: vi.fn(),
     };
     let now = 10_000;
-    const workout = SAMPLE_WORKOUTS.find((s) => s.id === 'sweet-spot')!;
     const session = new WorkoutSession({
       trainer,
       ftpW: () => 200,
@@ -25,7 +30,7 @@ describe('WorkoutSession — retour au premier plan', () => {
       log: vi.fn(),
       clock: () => now,
     });
-    session.select(parseWorkout(workout.fileName, workout.text));
+    session.select(workout);
     session.start();
     await Promise.resolve();
     trainer.setTargetPower.mockClear();
