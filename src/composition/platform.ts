@@ -12,6 +12,7 @@ import { migrateLegacyKeys } from '../infra/storage/legacy-storage';
 import { openDeviceChooser } from '../ui/devices/device-chooser';
 import { setupBlockedHints } from '../ui/shared/blocked';
 import { setupTelemetry } from '../infra/telemetry/wiring';
+import type { LogLevel } from '../shared/util/log';
 import type { Wiring } from './wiring';
 
 export function composePlatform(w: Wiring): void {
@@ -45,9 +46,9 @@ export function composePlatform(w: Wiring): void {
   const syncJournal = new SyncJournal(prefs);
   w.syncJournal = syncJournal;
 
-  function log(msg: string) {
+  function log(msg: string, level?: LogLevel) {
     logView.append(msg);
-    telemetry.record(msg);
+    telemetry.record(msg, level);
   }
 
   // Envoie le journal au serveur de logs dès qu'une erreur survient (voir src/infra/telemetry/). `devices.states` n’est lu qu’à l’envoi,
@@ -62,6 +63,7 @@ export function composePlatform(w: Wiring): void {
         capabilities: dev?.capabilities,
         trainerIdentity: dev instanceof WebBluetoothTrainer ? dev.identity : undefined,
         heartRateState: w.devices.states.hr,
+        cog: (w.cog as typeof w.cog | undefined)?.snapshot(),
         rideRunning: w.rideSession.active,
         // `world` n'existe qu'après sa composition : le contexte est lu à l'envoi, mais une erreur très précoce peut la précéder.
         world: (w.world as typeof w.world | undefined)?.diagnostics(),

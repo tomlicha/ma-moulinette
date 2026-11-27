@@ -14,6 +14,18 @@ export function isChooserCancelled(e: unknown): boolean {
   return e instanceof Error && e.name === 'NotFoundError' && /cancel/i.test(e.message);
 }
 
+/**
+ * Écriture avec réponse si la caractéristique l'accepte ; sinon sans réponse (certains ports série BLE). Les navigateurs
+ * à Bluetooth ajouté (Bluefy sur iPad) peuvent n'avoir que l'ancien `writeValue` : il sert de repli.
+ */
+export function writeChar(c: BluetoothRemoteGATTCharacteristic, data: Uint8Array<ArrayBuffer>): Promise<void> {
+  const p = c.properties;
+  const withoutResponse = !!p && !p.write && !!p.writeWithoutResponse;
+  if (withoutResponse && typeof c.writeValueWithoutResponse === 'function') return c.writeValueWithoutResponse(data);
+  if (!withoutResponse && typeof c.writeValueWithResponse === 'function') return c.writeValueWithResponse(data);
+  return c.writeValue(data);
+}
+
 type ValueListener = (this: BluetoothRemoteGATTCharacteristic, ev: Event) => void;
 
 /**

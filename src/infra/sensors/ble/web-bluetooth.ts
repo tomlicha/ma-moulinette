@@ -1,4 +1,4 @@
-import { bytes, GattDevice } from './gatt-device';
+import { bytes, GattDevice, writeChar } from './gatt-device';
 import { canonicalUUID } from './uuid';
 import { errMsg } from '../../../shared/util/errors';
 import { CHAR, SERVICE } from '../protocols/uuids';
@@ -116,18 +116,6 @@ class FtmsError extends Error {
   constructor(readonly result: number, message: string) {
     super(message);
   }
-}
-
-/**
- * Écriture avec réponse si la caractéristique l'accepte ; sinon sans réponse (certains ports série BLE). Les navigateurs
- * à Bluetooth ajouté (Bluefy sur iPad) peuvent n'avoir que l'ancien `writeValue` : il sert de repli.
- */
-function writeChar(c: BluetoothRemoteGATTCharacteristic, data: Uint8Array<ArrayBuffer>): Promise<void> {
-  const p = c.properties;
-  const withoutResponse = !!p && !p.write && !!p.writeWithoutResponse;
-  if (withoutResponse && typeof c.writeValueWithoutResponse === 'function') return c.writeValueWithoutResponse(data);
-  if (!withoutResponse && typeof c.writeValueWithResponse === 'function') return c.writeValueWithResponse(data);
-  return c.writeValue(data);
 }
 
 /** Ce que l'application sait du trainer connecté : utile à l'affichage, au journal et aux rapports d'erreur. */
@@ -283,11 +271,15 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
           break;
         }
       } catch (e) {
-        this.emit('log', `${PROTOCOL_LABEL[p]} inutilisable : ${errMsg(e)}`);
+        this.emit('log', `${PROTOCOL_LABEL[p]} inutilisable : ${errMsg(e)}`, p === 'zwift' ? 'error' : undefined);
       }
     }
     if (this.forcedProtocol && protocol !== this.forcedProtocol) {
-      this.emit('log', `Protocole imposé ${PROTOCOL_LABEL[this.forcedProtocol]} absent de cet appareil : repli automatique`);
+      this.emit(
+        'log',
+        `Protocole imposé ${PROTOCOL_LABEL[this.forcedProtocol]} absent de cet appareil : repli automatique`,
+        this.forcedProtocol === 'zwift' ? 'error' : undefined,
+      );
     }
 
     const source = await this.setupData(protocol, find);
@@ -543,7 +535,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     if (!answered) throw new Error('pas de réponse à « RideOn »');
 
     for (const frame of zwiftInitFrames()) {
-      await this.serial(() => this.writeWithRetry(cp, frame)).catch((e) => this.emit('log', `Zwift : demande ${hex(frame[0]!)} non écrite (${errMsg(e)})`));
+      await this.serial(() => this.writeWithRetry(cp, frame)).catch((e) => this.emit('log', `Zwift : demande ${hex(frame[0]!)} non écrite (${errMsg(e)})`, 'error'));
     }
     this.zwiftCp = cp;
     this.capabilities = { targetPower: true, simulation: true, virtualGears: true };
