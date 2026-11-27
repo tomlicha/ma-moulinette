@@ -139,6 +139,7 @@ Les rapports ci-dessus ne partent qu'en cas d'erreur : un essai réussi ne laiss
 - **Stockage** : table D1 `trainers` (migration `0005`, appliquée par la CI comme les autres : `.github/workflows/migrations.yml`), jamais purgée ; en dev et avec `logs:serve`, `.logs/trainers.json`.
 - **Relire** : `curl -H "Authorization: Bearer $LOG_READ_TOKEN" "https://hôte/api/logs/devices?limit=100"` (fiches, `firstSeen`, `updatedAt`, `changes`). Ou, en D1 : `SELECT profile, manufacturer, model, firmware, protocol, updated_at FROM trainers`.
 - `VITE_LOG_ENDPOINT` doit finir par `/ingest` : l'adresse de la fiche en est déduite.
+- En production, `.github/workflows/deploy-production.yml` donne l'adresse au build et lit le jeton dans le secret GitHub `VITE_LOG_TOKEN` (`gh secret set VITE_LOG_TOKEN`) ; sans lui, le déploiement s'arrête.
 
 #### Récepteur gratuit sur Cloudflare (Workers + D1)
 
