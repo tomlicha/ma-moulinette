@@ -6,9 +6,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, loadPlaywright, startServer, PROFILES, useProfile } = require('./lib.cjs');
 
-/** Essais d’un scénario avant de le déclarer en échec. */
-const ATTEMPTS = 3;
-
 const SCENARIOS = { boot: './scenarios/boot.cjs', app: './scenarios/app.cjs', autostart: './scenarios/autostart.cjs', account: './scenarios/account.cjs', gears: './scenarios/gears.cjs', recap: './scenarios/recap.cjs', gpu: './scenarios/gpu.cjs', editor: './scenarios/editor.cjs', group: './scenarios/group.cjs', online: './scenarios/online.cjs', route: './scenarios/route.cjs', integrations: './scenarios/integrations.cjs', garmin: './scenarios/garmin.cjs', intervals: './scenarios/intervals.cjs', planreturn: './scenarios/planreturn.cjs', bluefy: './scenarios/bluefy.cjs', gate: './scenarios/gate.cjs', devices: './scenarios/devices.cjs' };
 
 function parseArgs(argv) {
@@ -58,10 +55,10 @@ function parseArgs(argv) {
         const t0 = Date.now();
         let result;
         // Sur un runner de CI chargé, un scénario qui dépend de l'horloge murale (groupe, carrefour, suivi) ou un navigateur qui
-        // meurt en cours de route échoue parfois sans que l'application y soit pour rien. Un échec est donc rejoué (`ATTEMPTS`), dans
-        // un navigateur neuf, et chaque essai raté reste écrit dans le journal : une vraie régression échoue à tous.
-        let retried = 0;
-        for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+        // meurt en cours de route échoue parfois sans que l'application y soit pour rien. Un échec est donc rejoué une fois, dans
+        // un navigateur neuf, et le premier essai reste écrit dans le journal : une vraie régression échoue aux deux.
+        let firstTry;
+        for (let attempt = 1; attempt <= 2; attempt++) {
           // Un navigateur par scénario : une page laissée ouverte (sortie en cours, rendu 3D) ralentirait le suivant.
           const browser = await playwright[engine].launch();
           try {
@@ -71,12 +68,12 @@ function parseArgs(argv) {
           } finally {
             await browser.close().catch(() => {});
           }
-          if (!result.failures.length || attempt === ATTEMPTS) break;
-          retried = attempt;
-          console.log(`    ${tag}${name} : échec à l'essai ${attempt}/${ATTEMPTS}, nouvel essai`);
-          for (const f of result.failures) console.log(`      - ${f}`);
+          if (!result.failures.length || attempt === 2) break;
+          firstTry = result.failures;
+          console.log(`    ${tag}${name} : échec au premier essai, nouvel essai`);
+          for (const f of firstTry) console.log(`      - ${f}`);
         }
-        if (retried && !result.failures.length) console.log(`    ${tag}${name} : réussi à l'essai ${retried + 1}/${ATTEMPTS} (instable sur ce poste)`);
+        if (firstTry && !result.failures.length) console.log(`    ${tag}${name} : réussi au second essai (instable sur ce poste)`);
         fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(result.trace));
         const seconds = Math.round((Date.now() - t0) / 1000);
         matrix.push({ profile: profile ?? engine, name, failures: result.failures.length });

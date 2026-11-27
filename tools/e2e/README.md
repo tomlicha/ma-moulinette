@@ -30,7 +30,7 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices` et `planreturn` à chaque pull request, puis `app` et `gpu` (la vue 3D en rendu continu), eux aussi sur les cinq profils. `recap` s'y ajoute sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesuré sur les quatre autres profils). Un scénario en échec est rejoué dans un navigateur neuf, trois essais en tout ; les essais ratés restent dans le journal. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices` et `planreturn` à chaque pull request, puis `app` et `gpu` (la vue 3D en rendu continu), eux aussi sur les cinq profils. `recap` s'y ajoute sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesuré sur les quatre autres profils). Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
 
 ## Le rendu 3D pendant les scénarios
 
