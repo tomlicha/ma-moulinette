@@ -5,7 +5,7 @@ const { openPage, sleep } = require('../lib.cjs');
 
 module.exports = async function gpu({ browser, url }) {
   // `?renderer=webgl2` : WebGL2 dès le départ, pour que l'extension de perte existe (WebGPU n'en a pas).
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, `${url}?renderer=webgl2`);
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 }, fullRender: true }, `${url}?renderer=webgl2`);
   const failures = [];
   const renderLines = async () =>
     page.evaluate(() =>
@@ -15,7 +15,8 @@ module.exports = async function gpu({ browser, url }) {
         .map((l) => l.replace(/^\d\d:\d\d:\d\d\s+/, ''))
         .filter((l) => l.startsWith('rendu 3D')),
     );
-  async function waitFor(pred, ms = 20_000) {
+  // Sans GPU, une construction dépasse 20 s sous WebKit, davantage sur un runner (voir `waitForRender`) : délai large.
+  async function waitFor(pred, ms = 150_000) {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       if (pred(await renderLines())) return true;
@@ -36,16 +37,27 @@ module.exports = async function gpu({ browser, url }) {
       return !!gl;
     });
   const built = (n) => (lines) => lines.filter((l) => l.startsWith('rendu 3D : WebGL2')).length >= n;
+  // La `n`ième vue est prête : construite et sa première image dessinée (l'écran de chargement s'efface). Couper le contexte
+  // avant, en pleine construction, ne dit rien de la reprise.
+  async function ready(n, ms = 150_000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (built(n)(await renderLines()) && (await overlay()).hidden) return true;
+      await sleep(200);
+    }
+    return false;
+  }
 
   // La construction se presse quand l'écran Sortie s'ouvre.
   await page.evaluate(() => (location.hash = '#sortie'));
   const steps = { overlays: [] };
-  if (!(await waitFor(built(1)))) failures.push('la vue 3D ne s’est pas construite');
+  // Sans première vue, rien à couper : on s'arrête là plutôt que d'enchaîner des attentes vouées à l'échec.
+  if (!(await ready(1))) return { trace: { errors, log: await renderLines() }, failures: ['la vue 3D ne s’est pas construite'] };
   await sleep(1000);
   steps.overlays.push(await overlay());
   for (let loss = 1; loss <= 3; loss++) {
     if (!(await lose())) failures.push(`perte ${loss} : pas de contexte WebGL2 à couper`);
-    if (!(await waitFor(built(loss + 1)))) failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite`);
+    if (!(await ready(loss + 1))) failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite`);
     await sleep(1000);
     steps.overlays.push(await overlay());
   }

@@ -9,7 +9,7 @@ const RIDE_START = 'Démarrer la sortie';
 const RIDE_STOP = 'Arrêter la sortie';
 
 module.exports = async function app({ browser, url }) {
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 }, fullRender: true }, url);
   await sleep(1500);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
