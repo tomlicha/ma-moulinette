@@ -215,4 +215,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Plus de clé à aller copier : touche « Connecter intervals.icu » dans le menu du compte, accepte sur leur site, et tes séances arrivent.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-27-en-ligne-sans-doublon',
+    kind: 'improved',
+    title: 'Chaque coureur une seule fois',
+    text: 'Dans « Rouler avec d’autres », un coureur passé d’un appareil à un autre n’apparaît plus deux fois dans la liste.',
+    icon: 'sync',
+  },
 ];

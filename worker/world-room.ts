@@ -41,7 +41,12 @@ declare const WebSocketPair: { new (): { 0: CfWebSocket; 1: CfWebSocket } };
 
 const connectionOf = (ws: CfWebSocket): Connection => ({
   send: (data) => ws.send(data),
-  close: (code, reason) => ws.close(code, reason),
+  // La salle ne ferme qu'un coureur remplacé (même compte ailleurs). La fermeture peut traîner (appareil endormi) et la
+  // connexion rester dans `getWebSockets()` : sans sa pièce jointe, un réveil ne le fait pas revenir en double.
+  close: (code, reason) => {
+    ws.serializeAttachment(null);
+    ws.close(code, reason);
+  },
   save: (member) => ws.serializeAttachment(member),
 });
 
