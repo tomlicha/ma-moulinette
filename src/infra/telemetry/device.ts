@@ -33,7 +33,7 @@ export interface StoredDevice extends DeviceReport {
   changes: number;
 }
 
-export const DEVICE_LIMITS = { bodyBytes: 8 * 1024, string: 80, services: 24 };
+export const DEVICE_LIMITS = { bodyBytes: 8 * 1024, string: 80, userAgent: 400, services: 24 };
 
 /** Ce qui fait qu'une fiche a changé : tout sauf l'installation. L'ordre des services ne compte pas. */
 export function fingerprint(t: TrainerRecord): string {
@@ -65,7 +65,7 @@ export function parseDeviceReport(raw: unknown): DeviceReport | undefined {
     if (v === null) return undefined;
     if (v !== undefined) trainer[k] = v;
   }
-  const ua = text(r.userAgent);
-  if (ua === null) return undefined;
+  // Le `userAgent` d'un navigateur dépasse 100 caractères : coupé s'il est trop long, jamais un motif de refus de la fiche.
+  const ua = typeof r.userAgent === 'string' ? r.userAgent.slice(0, DEVICE_LIMITS.userAgent) : undefined;
   return { install: r.install, trainer, ...(ua ? { userAgent: ua } : {}) };
 }
