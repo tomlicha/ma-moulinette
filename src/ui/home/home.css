@@ -195,6 +195,8 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 .home-world-txt .home-kicker { color: #14171A; letter-spacing: .16em; }
 .home .home-world h2.home-title { margin: 0; font-size: clamp(2.6rem, 4.6vw, 4.5rem); }
 .home-world-txt p { margin: 4px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.35; color: #14171A; }
+/* Sources d'un monde réel (tracé, relief) : discrètes, sous la description. */
+.home-world-txt .home-credit { margin-top: 6px; max-width: 40em; font-size: .8rem; line-height: 1.3; color: #3A4048; }
 .home-trip { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 22px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); }
 .home-trip-txt { display: flex; flex-direction: column; min-width: 0; }
 .home-trip-txt b { font-size: 1.3rem; line-height: 1.2; }
@@ -286,7 +288,7 @@ button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%
   .home-world .home-shade { background: linear-gradient(180deg, rgba(255, 246, 235, .2), rgba(255, 246, 235, 0) 50%); }
   .home-world-txt { left: 0; right: 0; top: clamp(44px, 14dvh, 64px); align-items: center; text-align: center; pointer-events: none; }
   .home .home-world h2.home-title { font-size: clamp(2.4rem, 15dvh, 3.75rem); }
-  .home-world-txt p { display: none; }
+  .home-world-txt p, .home-world-txt .home-credit { display: none; } /* sur téléphone, les crédits sont dans la carte du monde */
   .home-course-nav { position: absolute; z-index: 1; left: 50%; top: clamp(150px, 46dvh, 190px); translate: -50% 0; width: min(350px, 46vw); height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
   .home-course-nav > button { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
   .home-course-nav svg, .home-seance-card svg, .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

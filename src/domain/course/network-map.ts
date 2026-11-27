@@ -1,4 +1,4 @@
-import type { CourseDef, Edge, RoadNetwork } from './network';
+import type { CourseDef, CourseLeg, Edge, RoadNetwork } from './network';
 
 /**
  * Carte d'un réseau routier en SVG : le tracé en plan (nord en haut), les parcours en couleur, les carrefours avec leur
@@ -60,23 +60,30 @@ interface CourseGeometry {
   course: CourseDef;
   color: string;
   fill: string;
+  /** Les routes du parcours, une fois chacune. */
   edges: Edge[];
+  /** Les routes dans l'ordre et le sens de marche (le retour d'un aller-retour compris). */
+  legs: CourseLeg[];
   lengthM: number;
   climbM: number;
   maxGradePct: number;
 }
 
 function geometryOf(network: RoadNetwork, course: CourseDef, index: number): CourseGeometry {
-  const edges = course.guide.map((id) => network.edges.get(id)!);
+  const legs = network.courseLegs(course);
+  const edges = [...new Set(legs.map((l) => l.edge))];
   const stats = network.courseStats(course);
   let maxGradePct = 0;
   // La « pente » d'un ascenseur n'en est pas une : on ne la pédale pas.
-  for (const e of edges) if (!e.isLift) for (let s = 0; s <= e.lengthM; s += 5) maxGradePct = Math.max(maxGradePct, e.gradePctAt(s));
+  for (const { edge: e, forward } of legs) {
+    if (!e.isLift) for (let s = 0; s <= e.lengthM; s += 5) maxGradePct = Math.max(maxGradePct, (forward ? 1 : -1) * e.gradePctAt(s));
+  }
   return {
     course,
     color: COLORS.courses[index % COLORS.courses.length]!,
     fill: COLORS.fill[index % COLORS.fill.length]!,
     edges,
+    legs,
     lengthM: stats.lengthM,
     climbM: stats.climbM,
     maxGradePct,
@@ -88,8 +95,10 @@ function profileOf(g: CourseGeometry) {
   const pts: { d: number; alt: number }[] = [];
   const marks: { d: number; to: number; name: string }[] = [];
   let d0 = 0;
-  for (const e of g.edges) {
-    for (const p of e.sample(20)) pts.push({ d: d0 + p.s, alt: p.altitude });
+  for (const { edge: e, forward } of g.legs) {
+    const samples = e.sample(20);
+    if (!forward) samples.reverse();
+    for (const p of samples) pts.push({ d: d0 + (forward ? p.s : e.lengthM - p.s), alt: p.altitude });
     marks.push({ d: d0, to: d0 + e.lengthM, name: e.name });
     d0 += e.lengthM;
   }
@@ -233,7 +242,8 @@ function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: n
  * Profil d'altitude d'un parcours seul, à l'échelle commune du réseau : pour l'écran de choix. Un cadre `width` de large,
  * avec le nom, la longueur, la montée et la pente maximale au-dessus.
  */
-export function renderCourseProfile(network: RoadNetwork, courseId: string, width = 460, fontScale = 1): NetworkMap {
+export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 460, fontScale = 1): NetworkMap {
+  const network = all.worldOf(courseId);
   const geoms = network.courses.map((c, i) => geometryOf(network, c, i));
   const g = geoms.find((x) => x.course.id === courseId) ?? geoms[0]!;
   const range = altitudeRange(geoms);
@@ -253,7 +263,8 @@ export function renderCourseProfile(network: RoadNetwork, courseId: string, widt
  * Profil d'altitude réduit à son tracé, sans aucun texte, à l'échelle commune du réseau : pour les touches du choix de
  * parcours, où l'on compare d'un coup d'œil une montagne et un plat.
  */
-export function renderCourseSparkline(network: RoadNetwork, courseId: string, width = 150, height = 52): NetworkMap {
+export function renderCourseSparkline(net: RoadNetwork, courseId: string, width = 150, height = 52): NetworkMap {
+  const network = net.worldOf(courseId);
   const geoms = network.courses.map((c, i) => geometryOf(network, c, i));
   const g = geoms.find((x) => x.course.id === courseId) ?? geoms[0]!;
   const { lo, hi } = altitudeRange(geoms);
@@ -271,8 +282,10 @@ export function renderCourseSparkline(network: RoadNetwork, courseId: string, wi
   return { svg, width, height };
 }
 
-export function renderNetworkMap(network: RoadNetwork, opts: MapOptions = {}): NetworkMap {
+export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): NetworkMap {
   const { layout = 'sheet', selected, labels = 'all', fontScale = 1, stepM = 20, pxPerUnit, minTextPx } = opts;
+  // Un monde à la fois : celui du parcours retenu, sinon le premier.
+  const network = all.worldOf(selected);
   const fs = fontScale;
   /** Taille d'un texte : grossie par `fontScale`, et jamais plus petite que `minTextPx` une fois le dessin affiché. */
   const T = (px: number) => Math.max(px * fs, pxPerUnit && minTextPx ? minTextPx / pxPerUnit : 0);
@@ -367,7 +380,8 @@ export function renderNetworkMap(network: RoadNetwork, opts: MapOptions = {}): N
     (chosen ? [chosen] : courses).forEach((g, ci) => {
       let d0 = 0;
       let nextKm = 2000;
-      for (const e of g.edges) {
+      for (const { edge: e, forward } of g.legs) {
+        if (!forward) break; // le retour d'un aller-retour repasse sur l'aller : ni flèches ni kilomètres de plus
         for (let s = 450; s < e.lengthM - 150; s += 700) {
           const key = `${e.id}:${Math.round(s / 700)}`;
           if (seenArrows.has(key)) continue;

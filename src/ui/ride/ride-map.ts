@@ -165,20 +165,22 @@ let seq = 0;
 
 /** Pose la carte dans `host`, à sa taille : à rappeler à chaque nouvelle scène. */
 export class RideMap {
-  private readonly net: MapNetwork;
+  /** Le réseau dessiné, calculé à la première vue de son monde. */
+  private net?: { of: RoadNetwork; map: MapNetwork };
   private readonly id = `rm-clip-${seq++}`;
 
   /** Mode sombre de l'appareil : relu à chaque rendu, la carte suit un changement de réglage en cours de sortie. */
   private readonly dark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : undefined;
 
-  constructor(private readonly host: HTMLElement, network: RoadNetwork) {
-    this.net = mapNetwork(network);
-  }
+  /** `world` : le monde à dessiner, relu à chaque rendu (il change avec le parcours). */
+  constructor(private readonly host: HTMLElement, private readonly world: () => RoadNetwork) {}
 
   render(scene: MapScene): void {
     const w = Math.round(this.host.clientWidth);
     const h = Math.round(this.host.clientHeight);
     if (w < 40 || h < 40) return; // encart masqué ou pas encore mis en page
-    this.host.innerHTML = mapSvg(scene, this.net, w, h, this.id, this.dark?.matches ? MAP_DARK : MAP_LIGHT);
+    const world = this.world();
+    if (this.net?.of !== world) this.net = { of: world, map: mapNetwork(world) };
+    this.host.innerHTML = mapSvg(scene, this.net.map, w, h, this.id, this.dark?.matches ? MAP_DARK : MAP_LIGHT);
   }
 }

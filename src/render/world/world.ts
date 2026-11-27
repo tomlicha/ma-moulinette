@@ -1,4 +1,4 @@
-import * as THREE from 'three/webgpu';
+﻿import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
@@ -12,7 +12,9 @@ import { buildMarie } from './marie';
 import { buildRichard } from './richard';
 import { fbm, mulberry32, smoothstep, valueNoise } from '../core/noise';
 import { PALETTE } from '../core/palette';
+import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
+import { buildRealMountains, realMountainsSpan } from './real-mountains';
 import { buildRoadside } from './roadside';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
@@ -170,6 +172,7 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const discs: THREE.BufferGeometry[] = [];
   for (const n of layout.network.nodes.values()) {
     if (layout.underVelodrome(n.x, n.z) || layout.skyNodes.has(n.id)) continue;
+    // Au bout d'une route, c'est la placette du demi-tour : sa boucle (`U_TURN_R` + demi-chaussée) y tient.
     discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude) + 0.035, n.z));
   }
   const junctions = new THREE.Mesh(merge(discs), asphaltMat);
@@ -565,21 +568,27 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings]);
+  // Rien ne pousse sur la placette d'un bout de route, où l'on fait demi-tour, ni sur ses abords que la boucle frôle.
+  const turnarounds = [...layout.network.nodes.values()].filter((n) => n.terminus).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
+  // Ni arbre ni rocher contre le panneau d'un virage numéroté.
+  const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots]);
   yield;
   const road = yield* buildRoad(layout);
   yield;
   const fence = buildFence(layout);
   yield;
   const arches = buildArches(layout);
+  arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
   yield;
-  const mountains = buildMountains(layout, opts.mountainSegments);
+  // Un monde réel a ses vraies montagnes, d'après son relief mesuré ; les Érables, leur chaîne inventée.
+  const mountains = layout.realTerrain.length ? buildRealMountains(layout) : buildMountains(layout, opts.mountainSegments);
   yield;
   group.add(terrain.group, road, decor.group, fence, arches, mountains, clouds);
 
   // Sol de fond sous tout : un seul grand carré plat posé sous le relief lointain (qui ne descend jamais sous zéro). Il n'a pas
   // besoin de cellules : la lumière et la brume se calculent par pixel, et une grille de 100 m coûtait 100 000 triangles.
-  const size = 2 * (layout.radius + FAR_MARGIN_M + 4000);
+  const size = Math.max(2 * (layout.radius + FAR_MARGIN_M + 4000), realMountainsSpan(layout) + 4000);
   const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshStandardNodeMaterial({ color: PALETTE.grassDark, roughness: 1 }),

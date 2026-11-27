@@ -88,6 +88,54 @@ function rawPoint(legAt: (d: number) => Leg, d: number): JourneyPoint {
   return { x: p.x, y: leg.edge.altitudeAt(s), z: p.z, heading: wrapPi(heading), edgeId: leg.edge.id };
 }
 
+/** Demi-angle des virages d'entrée et de sortie d'un demi-tour (voir `uTurnPoint`) : 60°. */
+const U_ENTRY = Math.PI / 3;
+/**
+ * Rayon de la boucle d'un demi-tour, en m : son centre est sur le nœud, `CORNER_M` après l'entrée (le rendu y pose une
+ * placette de cette taille, chaussée comprise).
+ */
+export const U_TURN_R = CORNER_M / (2 * Math.sin(U_ENTRY));
+
+/**
+ * Demi-tour au bout d'une route : une raquette, comme sur une placette. Le cycliste s'écarte à droite (60°), fait le
+ * tour d'un cercle centré sur le nœud par la gauche (300°), puis revient à droite (60°) sur la route, en sens inverse.
+ * Le cap tourne sans à-coup ; l'entrée et la sortie sont au même point, `CORNER_M` avant le nœud.
+ */
+function uTurnPoint(legAt: (d: number) => Leg, leg: Leg, boundary: number, d: number): JourneyPoint {
+  const a = rawPoint(legAt, boundary - CORNER_M);
+  const c = rawPoint(legAt, boundary);
+  const len = Math.hypot(c.x - a.x, c.z - a.z);
+  const h = len > 1e-6 ? Math.atan2(c.z - a.z, c.x - a.x) : a.heading;
+  const R = len / (2 * Math.sin(U_ENTRY)) || U_TURN_R;
+  const arc = R * U_ENTRY;
+  const total = R * (Math.PI + 4 * U_ENTRY);
+  const sigma = Math.min(total, Math.max(0, ((d - (boundary - CORNER_M)) / (2 * CORNER_M)) * total));
+  // Repère local : u vers l'avant (cap h), v vers la droite ; `local` est le cap relatif.
+  let u: number;
+  let v: number;
+  let local: number;
+  if (sigma <= arc) {
+    const phi = sigma / R;
+    [u, v, local] = [R * Math.sin(phi), R * (1 - Math.cos(phi)), phi];
+  } else if (sigma < total - arc) {
+    local = U_ENTRY - (sigma - arc) / R;
+    const cu = 2 * R * Math.sin(U_ENTRY);
+    const cv = R * (1 - 2 * Math.cos(U_ENTRY));
+    [u, v] = [cu - R * Math.sin(local), cv + R * Math.cos(local)];
+  } else {
+    const tau = total - sigma;
+    [u, v, local] = [R * Math.sin(tau / R), -R * (1 - Math.cos(tau / R)), -Math.PI - tau / R];
+  }
+  const [fx, fz] = [Math.cos(h), Math.sin(h)];
+  return {
+    x: a.x + u * fx - v * fz,
+    z: a.z + u * fz + v * fx,
+    y: leg.edge.altitudeAt(edgeS(leg, d)),
+    heading: wrapPi(h + local),
+    edgeId: leg.edge.id,
+  };
+}
+
 /**
  * Position, altitude et cap à la distance `d` d'un trajet décrit par `legAt`. À moins de `CORNER_M` d'un carrefour, la
  * trajectoire est un arc (courbe de Bézier) qui coupe le coin entre les deux routes : le cycliste tourne, il ne pivote
@@ -108,6 +156,7 @@ export function trackPoint(legAt: (d: number) => Leg, d: number, firstM = 0, las
   // Pas d'arc autour d'un ascenseur : la plateforme ne bouge pas, le cycliste y tourne sur place en montant.
   const other = legAt(boundary === leg.startM ? boundary - 1e-3 : boundary + 1e-3);
   if (leg.edge.isLift || other.edge.isLift) return rawPoint(legAt, d);
+  if (other.edge === leg.edge && other.forward !== leg.forward) return uTurnPoint(legAt, leg, boundary, d);
 
   const a = rawPoint(legAt, boundary - CORNER_M);
   const c = rawPoint(legAt, boundary);

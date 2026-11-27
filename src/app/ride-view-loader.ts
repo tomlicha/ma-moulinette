@@ -15,6 +15,11 @@ export interface RideViewLoaderDeps {
   create: (options: ViewBuildOptions) => Promise<RideView>;
   /** L'écran Sortie est ouvert : le coureur attend la vue, la construction se presse. */
   rideScreenOpen: () => boolean;
+  /**
+   * Ce que la vue doit dessiner en ce moment (le monde du trajet) : `follow` refait la vue quand il a changé depuis la
+   * dernière construction. Sans lui, la vue ne se refait qu'après une perte du GPU.
+   */
+  subject?: () => unknown;
   /** Pertes du GPU supportées : au-delà, on renonce à la vue. */
   maxLosses?: number;
   makeBackground?: () => Background;
@@ -32,9 +37,15 @@ export class RideViewLoader extends TypedEmitter<{
   ready: [view: RideView];
   lost: [loss: GpuLoss, attempt: number, max: number];
   retrying: [];
+  /** La vue se refait pour un autre monde (`rebuild`) : le canevas doit être remplacé, comme après une perte. */
+  rebuilding: [];
   unavailable: [error: unknown];
 }> {
   private current?: RideView;
+  /** Numéro de la construction en cours : une construction dépassée par `rebuild` est jetée à son arrivée. */
+  private generation = 0;
+  /** Ce que dessine la vue construite ou en construction (`subject`). */
+  private builtFor: unknown;
   private background: Background;
   /** `none` : rien de lancé (ou vue perdue, à refaire) ; ensuite une seule construction, jusqu'à la vue ou l'échec. */
   private state: 'none' | 'building' | 'done' = 'none';
@@ -63,9 +74,13 @@ export class RideViewLoader extends TypedEmitter<{
   start(): void {
     if (this.state !== 'none') return;
     this.state = 'building';
-    this.build().then(
-      () => (this.state = 'done'),
+    const generation = this.generation;
+    this.build(generation).then(
+      () => {
+        if (generation === this.generation) this.state = 'done';
+      },
       (e: unknown) => {
+        if (generation !== this.generation) return; // construction abandonnée pour un autre monde
         this.state = 'done';
         // GPU perdu pendant la construction : même reprise qu'après.
         if (e instanceof Error && e.name === 'GpuLostError') this.handleLost((e as Error & { loss: GpuLoss }).loss);
@@ -85,12 +100,44 @@ export class RideViewLoader extends TypedEmitter<{
     this.background.calm();
   }
 
-  private async build(): Promise<void> {
+  /**
+   * Le trajet a peut-être changé de monde (autre parcours, coureur rejoint ailleurs) : refait la vue si ce qu'elle doit
+   * dessiner n'est plus ce qu'elle dessine. Sans effet si rien n'a encore été construit : la construction prendra le bon.
+   */
+  follow(): void {
+    if (!this.deps.subject || this.state === 'none' || this.deps.subject() === this.builtFor) return;
+    this.rebuild();
+  }
+
+  /**
+   * Refait la vue : le parcours choisi est dans un autre monde. La vue en place est jetée, une construction en cours
+   * abandonnée ; la nouvelle démarre aussitôt (pressée si l'écran Sortie est ouvert). Ne compte pas comme une perte.
+   */
+  rebuild(): void {
+    this.generation++;
+    this.background.stop();
+    this.current?.dispose();
+    this.current = undefined;
+    this.emit('rebuilding');
+    this.background = this.makeBackground();
+    if (this.deps.rideScreenOpen()) this.background.hurry();
+    this.state = 'none';
+    this.start();
+  }
+
+  private async build(generation: number): Promise<void> {
+    this.builtFor = this.deps.subject?.();
     const view = await this.deps.create({
       forceWebGL: this.lossCount >= 2,
       background: this.background,
-      onProgress: (done, step) => this.emit('progress', done, step),
+      onProgress: (done, step) => {
+        if (generation === this.generation) this.emit('progress', done, step);
+      },
     });
+    if (generation !== this.generation) {
+      view.dispose();
+      return;
+    }
     this.current = view;
     view.onLost = (loss) => this.handleLost(loss);
     this.emit('ready', view);

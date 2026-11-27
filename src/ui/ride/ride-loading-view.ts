@@ -32,12 +32,15 @@ export class RideLoadingView {
     this.root.hidden = true;
   }
 
-  /** Après une perte du GPU : un canevas neuf (le perdu garde son contexte mort), et l'écran revient à zéro. */
-  retry(): void {
+  /**
+   * Après une perte du GPU, ou pour dessiner un autre monde : un canevas neuf (le perdu garde son contexte mort), et
+   * l'écran revient à zéro.
+   */
+  retry(step = 'Reprise de la vue 3D'): void {
     const old = byId<HTMLCanvasElement>('view');
     old.replaceWith(old.cloneNode(false) as HTMLCanvasElement);
     this.root.hidden = false;
-    this.progress(0, 'Reprise de la vue 3D');
+    this.progress(0, step);
   }
 
   /** La vue 3D ne reviendra pas : la sortie continue sans elle. */

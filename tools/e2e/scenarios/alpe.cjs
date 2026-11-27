@@ -1,0 +1,98 @@
+'use strict';
+// L'Alpe d'Huez, premier monde réel (docs/design/vraies-routes.md) : on la choisit parmi les parcours de l'accueil (sa
+// vignette, ou le sélecteur ‹ › qui la remplace sur téléphone couché), son
+// titre, son profil et sa carte ; une sortie sur la D 211 avec le trainer simulé (le HUD nomme la route, la pente du
+// parcours dépasse 10 % par endroits mais le trainer n'en reçoit jamais plus) ; le choix gardé au rechargement ; le
+// retour aux Érables. L'appareil est celui du profil demandé (lib.cjs).
+const { openPage, sleep, Steps } = require('../lib.cjs');
+
+const ALPE = 'alpe-dhuez';
+
+module.exports = async function alpe({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  await sleep(1500);
+
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  // Sur téléphone couché, les vignettes sont masquées : on feuillette avec ›, jusqu'au parcours voulu.
+  const pick = (course) =>
+    page.evaluate((c) => {
+      const thumb = document.querySelector(`.course-thumb[data-course="${c}"]`);
+      if (thumb?.getClientRects().length) return thumb.click();
+      const next = document.getElementById('home-course-next');
+      for (let i = document.querySelectorAll('.course-thumb').length; i > 0 && thumb?.getAttribute('aria-checked') !== 'true'; i--) next?.click();
+    }, course);
+
+  const steps = new Steps((label) =>
+    page.evaluate(
+      ({ label, ALPE }) => {
+        const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
+        const thumb = document.querySelector(`.course-thumb[data-course="${ALPE}"]`);
+        thumb?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // Ce qu'on touche pour choisir : la vignette de l'Alpe, ou sur téléphone les deux flèches ‹ ›.
+        const targets = thumb?.getClientRects().length
+          ? [thumb]
+          : [document.getElementById('home-course-prev'), document.getElementById('home-course-next')];
+        const rects = targets.map((e) => e?.getBoundingClientRect());
+        return {
+          label,
+          thumbs: document.querySelectorAll('.course-thumb').length,
+          alpeChoosable: !!thumb && rects.every((r) => !!r && r.width > 0 && r.height > 0),
+          // Une cible tactile assez grande (44 px) sur tous les appareils.
+          alpeTarget: rects.every((r) => !!r && Math.min(r.width, r.height) >= 44),
+          selected: document.querySelector('.course-thumb[aria-pressed="true"], .course-thumb.is-selected, .course-thumb[aria-checked="true"]')?.getAttribute('data-course') ?? null,
+          homeTitle: t('home-title'),
+          kicker: t('home-world-kicker'),
+          credit: t('home-credit'),
+          summary: t('home-course-summary'),
+          rank: t('home-course-rank'),
+          spark: !!document.querySelector('#home-course-spark svg path'),
+          state: t('state'),
+          hud: document.getElementById('hud')?.innerText?.replace(/\s+/g, ' ').slice(0, 300) ?? '',
+        };
+      },
+      { label, ALPE },
+    ),
+  );
+
+  await steps.mark('accueil', { alpeChoosable: true, alpeTarget: true, thumbs: (n) => n >= 5 });
+
+  await pick(ALPE);
+  await sleep(400);
+  await steps.mark('Alpe d’Huez choisie', {
+    homeTitle: 'Alpe d’Huez',
+    kicker: 'Monde · Oisans · Été',
+    credit: /OpenStreetMap.*IGN/,
+    selected: ALPE,
+    summary: /29[,.]\d\s*km · \+1[01]\d0 m/,
+    rank: /Parcours 5 \/ 5/,
+    spark: true,
+  });
+
+  // Une sortie sur l'Alpe : le trajet part du Bourg-d'Oisans, sur la D 211.
+  await click('connect-sim');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000 && (await page.evaluate(() => document.getElementById('state')?.textContent?.trim())) !== 'Connecté') await sleep(100);
+  await click('ride-toggle');
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await sleep(2500);
+  await steps.mark('sortie sur l’Alpe', { hud: /Alpe d’Huez/ });
+  await click('ride-toggle'); // arrêt : le récapitulatif s'ouvre
+  await sleep(500);
+  await page.evaluate(() => document.querySelector('#recap')?.close?.());
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await sleep(300);
+
+  // Le choix tient au rechargement.
+  await page.reload({ waitUntil: 'load' });
+  await sleep(1500);
+  await steps.mark('rechargée : toujours l’Alpe', { homeTitle: 'Alpe d’Huez' });
+
+  // Retour aux Érables : la vue 3D se refait pour leur monde, sans erreur.
+  await pick('col');
+  await sleep(600);
+  await steps.mark('retour au Col des Érables', { homeTitle: 'Col des Érables', kicker: 'Monde · Automne', credit: '' });
+
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, steps: steps.list, log: [] }, failures };
+};

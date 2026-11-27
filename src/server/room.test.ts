@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { WORLDS } from '../domain/course/courses/worlds';
 import { Journey } from '../domain/sim/journey';
 import { MSG_SNAPSHOT, StateCodec, type RiderState } from '../infra/net/protocol';
 import { WorldClient, type WorldStatus } from '../infra/net/world-client';
@@ -252,6 +253,25 @@ describe('gestion d’intérêt', () => {
     const { room, riders } = crowd(5, { interestK: 10 });
     room.tick();
     for (const r of riders) expect(lastSlots(r.conn).size).toBe(5);
+  });
+
+  it('ne prend pas pour voisins deux coureurs de mondes différents, même à la même place dans leurs coordonnées', () => {
+    const worlds = new StateCodec(WORLDS);
+    const room = new Room(WORLDS, () => 1000, { interestK: 1, rangeM: 1500 });
+    const at = (id: string, edgeId: string, s: number) => {
+      const conn = new FakeConn();
+      const slot = room.join({ id, name: id }, conn);
+      room.receive(slot, worlds.encodeState(state({ pos: { edgeId, forward: true, s } })));
+      return { slot, conn };
+    };
+    // Le Village des Érables et le Bourg-d'Oisans sont tous deux à l'origine de leur monde.
+    const village = at('a', 'vallee', 30);
+    const bourg = at('b', 'alpe-d211', 30);
+    const plusLoin = at('c', 'vallee', 400);
+    room.tick();
+    const seen = (c: FakeConn) => new Set((c.sent.filter((d): d is ArrayBuffer => typeof d !== 'string').map((d) => worlds.decodeSnapshot(d)!).at(-1) ?? []).map((e) => e.slot));
+    expect(seen(village.conn)).toEqual(new Set([plusLoin.slot]));
+    expect(seen(bourg.conn).size).toBe(0);
   });
 
   it('un coureur qui n’a pas encore donné de position ne reçoit rien, sans gêner les autres', () => {

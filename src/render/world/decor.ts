@@ -286,7 +286,7 @@ export class Decor {
       const open = 1 - cover;
       const y = layout.groundY(x, z, scratch);
       const dist = scratch.dist;
-      const alt = y / layout.relief;
+      const alt = layout.ecoAlt(layout.altitudeOf(y)); // étage de végétation
       if (dist < ROAD_HALF + 7) continue;
       if (layout.waterAt(x, z, this.water).sd < 7) continue; // ni dans l'eau ni sur la grève
       const roadside = dist === Infinity ? 0 : Math.exp(-dist / 45);
@@ -332,9 +332,10 @@ export class Decor {
       const z = z0 + rand() * CHUNK_M;
       const y = layout.groundY(x, z, scratch);
       const dist = scratch.dist;
-      const alt = y / layout.relief;
+      const alt = layout.ecoAlt(layout.altitudeOf(y)); // étage de végétation
       if (dist < ROAD_HALF + 4) continue;
       if (layout.waterAt(x, z, this.water).sd < -3) continue; // des rochers sur la grève, pas au large
+      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
       const density = (dist === Infinity ? 0.25 : 0.3 + 0.7 * Math.exp(-dist / 60)) * (1 + 1.5 * smoothstep(200, 320, alt));
       if (rand() > Math.min(1, density)) continue;
       const group = 1 + Math.floor(rand() * 3);
