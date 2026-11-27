@@ -54,7 +54,6 @@ describe('WorkoutSession — retour au premier plan', () => {
       releaseErg: vi.fn(),
     };
     let now = 1_000;
-    const workout = SAMPLE_WORKOUTS.find((s) => s.id === 'sweet-spot')!;
     const session = new WorkoutSession({
       trainer,
       ftpW: () => 200,
@@ -63,7 +62,7 @@ describe('WorkoutSession — retour au premier plan', () => {
       log: vi.fn(),
       clock: () => now,
     });
-    session.select(parseWorkout(workout.fileName, workout.text));
+    session.select(workout);
     session.start(undefined, true);
     now += 60_000;
     session.resumeAfterBackground();
