@@ -146,7 +146,8 @@ export class DeviceManager extends TypedEmitter<{
     log(`lancement : ${known.length} appareil(s) mémorisé(s) (${known.map((k) => k.name).join(', ')}), recherche sans clic`);
     if (!this.bluetooth.canRecall()) {
       this.emit('recall', { kind: 'unavailable' });
-      log('reconnexion automatique indisponible : navigator.bluetooth.getDevices() absent');
+      // Une limite du navigateur, pas une panne : formulée pour ne pas être classée en erreur par le journal à distance.
+      log('reconnexion automatique non proposée par ce navigateur : navigator.bluetooth.getDevices() absent');
       return;
     }
     this.emit('recall', { kind: 'searching' });

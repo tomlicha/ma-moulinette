@@ -110,6 +110,32 @@ describe('WebBluetoothTrainer, reconnexion', () => {
     expect(cp.writes.slice(-3)).toEqual([[0x00], [0x07], [0x05, 200, 0]]);
   });
 
+  it("une coupure pendant la première connexion ne signale pas d'échec : la reconnexion aboutit seule", async () => {
+    const { device } = ftmsDevice();
+    const gattConnect = device.gatt.connect;
+    let first = true;
+    device.gatt.connect = async () => {
+      const server = await gattConnect();
+      if (!first) return server;
+      first = false;
+      return {
+        ...server,
+        getPrimaryServices: async () => {
+          device.drop();
+          throw new Error('GATT Server is disconnected. Cannot retrieve services.');
+        },
+      };
+    };
+    install(device);
+    const { t, states, logs } = trainer();
+
+    await t.connect(); // ne lève pas
+    await vi.waitFor(() => expect(states.at(-1)).toBe('connected'));
+    expect(states).not.toContain('error');
+    expect(logs.some((l) => l.includes('liaison coupée pendant la connexion'))).toBe(true);
+    expect(logs.some((l) => l.includes('essai 1 échoué'))).toBe(false); // une seule boucle d'essais
+  });
+
   it('ne se reconnecte pas après une déconnexion voulue', async () => {
     const { device } = ftmsDevice();
     install(device);
