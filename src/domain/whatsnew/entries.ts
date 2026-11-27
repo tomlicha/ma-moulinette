@@ -222,4 +222,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Dans « Rouler avec d’autres », un coureur passé d’un appareil à un autre n’apparaît plus deux fois dans la liste.',
     icon: 'sync',
   },
+  {
+    id: '2026-11-27-strava-route-et-lien',
+    kind: 'improved',
+    title: 'Ta route racontée sur Strava',
+    text: 'Chaque sortie envoyée à Strava affiche dans sa description la route roulée, avec son emoji, et le lien vers Ma Moulinette.',
+    icon: 'sync',
+  },
 ];

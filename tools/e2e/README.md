@@ -30,7 +30,11 @@ Aucune connexion Bluetooth ni compte n'est nécessaire : le trainer est le simul
 
 ## En CI
 
-`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices` et `planreturn` à chaque pull request. `app` et `recap` s'y ajoutent sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesurés sur les quatre autres profils). `gpu` n'y est pas : il dépend du pilote graphique de la machine. Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+`.github/workflows/e2e.yml` lance un job par appareil, en parallèle (`desktop`, `mac`, `pixel9` dans Chromium ; `iphone13`, `ipad` dans WebKit) : `boot`, `account`, `integrations`, `garmin`, `intervals`, `gears`, `autostart`, `editor`, `group`, `online`, `route`, `devices` et `planreturn` à chaque pull request, puis `app` et `gpu` (la vue 3D en rendu continu), eux aussi sur les cinq profils. `recap` s'y ajoute sur `main`, chaque nuit et à la demande, pour l'instant sur `desktop` seulement (pas encore mesuré sur les quatre autres profils). Un appareil en échec ne cache pas les autres (`fail-fast: false`) ; les traces de chaque job sont jointes à l'exécution en cas d'échec (`e2e-traces-<profil>`).
+
+## Le rendu 3D pendant les scénarios
+
+Sans GPU, le navigateur dessine la 3D avec le processeur et la page ne répond pas pendant ce temps (mesure du 27 novembre 2026 sur un runner : une image en 1,3 s sur `desktop`, 3,4 s sur `mac`, qui a quatre fois plus de pixels). `newContext` demande donc à l'application (en développement seulement) de ne redessiner la scène que toutes les 30 s, à l'ouverture de la sortie et au changement de taille. Un scénario qui teste la vue 3D passe `fullRender: true` (`app`, `gpu`). Le rendu continu n'est donc vérifié que par ces deux-là.
 
 ## Les cinq appareils
 
@@ -92,4 +96,3 @@ Sous Windows, `git stash pop` remet les fichiers en fins de ligne CRLF ; sans co
 - Le HUD ne se met à jour que sur l'écran Sortie (`#sortie`).
 - iPhone : toujours en plein écran (844 × 390 en paysage), jamais dans la fenêtre Safari (voir CLAUDE.md).
 
-Ces scénarios ne tournent pas dans la CI : ils demandent un Chromium et durent plus de deux minutes.

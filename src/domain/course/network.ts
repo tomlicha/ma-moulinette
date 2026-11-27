@@ -102,6 +102,8 @@ export interface CourseDef {
   id: string;
   name: string;
   description: string;
+  /** Emoji du parcours, devant son nom dans la description de l'activité Strava. */
+  emoji?: string;
   /** Lumière du parcours : plein jour par défaut, coucher de soleil ou nuit étoilée. */
   ambiance?: 'day' | 'sunset' | 'night';
   /**

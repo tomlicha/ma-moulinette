@@ -150,6 +150,7 @@ export const ARC_EN_CIEL_EDGES: EdgeDef[] = [
 export const ARC_EN_CIEL_COURSE = {
   id: 'arc-en-ciel',
   name: 'Route arc-en-ciel',
+  emoji: '🌈',
   description: 'Nuit · l’ascenseur céleste, puis une route de lumière dans le ciel : la Spirale, la Crête, la Grande Plongée.',
   ambiance: 'night' as const,
   guide: ['jetee', 'ascenseur', 'arche', 'spirale', 'crete', 'plongee', 'descente'],

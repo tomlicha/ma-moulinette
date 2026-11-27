@@ -1,3 +1,4 @@
+import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
 import type { RideSnapshot } from '../domain/sim/ride';
 import { RideRecorder, type Recording } from '../infra/export/recorder';
 import { browserStravaPort, type StravaPort } from '../infra/export/strava/port';
@@ -97,6 +98,8 @@ interface Exported {
   samples: number;
   /** Nom de l'activité chez Strava : « Ma Moulinette - » puis la séance suivie, ou la route à défaut. */
   name: string;
+  /** Description de l'activité chez Strava : la route roulée et le lien vers le site. */
+  description: string;
   /** Où la sortie est déjà arrivée : elle reste en mémoire tant qu'une destination l'attend, sans jamais repartir deux fois. */
   sent: { strava?: true; intervals?: true };
 }
@@ -108,8 +111,8 @@ export interface FitEncoder {
 
 export interface RideExportDeps {
   hub: Pick<SensorHub, 'on'>;
-  /** Nom de la route de la sortie virtuelle : nom de l'activité quand aucune séance n'a été menée. */
-  routeName: string;
+  /** La route de la sortie virtuelle en ce moment : son nom sert à l'activité quand aucune séance n'a été menée. */
+  route: () => RiddenRoute;
   log: (message: string) => void;
   platform: ExportPlatform;
   strava?: StravaPort;
@@ -143,6 +146,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   private intervalsStatus?: IntervalsStatus;
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
   private workoutName?: string;
+  /** La route réellement roulée : le cycliste peut en choisir une autre à l'accueil avant d'envoyer la sortie. */
+  private ridden?: RiddenRoute;
   private busy = false;
   /** Raisons de mettre l'enregistrement en pause : trainer perdu, séance en pause automatique (0 W). */
   private trainerLost = false;
@@ -196,6 +201,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
 
   /** À appeler à chaque snapshot de la sortie virtuelle. */
   onRide(s: RideSnapshot): void {
+    const { name, emoji } = this.deps.route();
+    this.ridden = { name, emoji };
     this.recorder.update({ speedMs: s.speedKmh / 3.6, distanceM: s.distanceM, altitudeM: s.altitudeM }, this.clock());
   }
 
@@ -268,7 +275,11 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
 
   /** Nom proposé pour l'activité Strava. */
   defaultName(): string {
-    return `Ma Moulinette - ${this.workoutName ?? this.deps.routeName}`;
+    return `Ma Moulinette - ${this.workoutName ?? this.route().name}`;
+  }
+
+  private route(): RiddenRoute {
+    return this.ridden ?? this.deps.route();
   }
 
   /** Où en est Strava pour cet appareil (voir `StravaReadiness`). */
@@ -351,7 +362,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       }
 
       log('Strava : envoi en cours…');
-      const result = await strava.send(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
+      const result = await strava.send(out.bytes, { name: out.name, description: out.description, externalId: `mamoulinette-${out.startMs}` });
       if (result.ok) {
         out.sent.strava = true;
         log(
@@ -477,6 +488,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       startMs: rec.startMs,
       samples: rec.samples.length,
       name: name || this.defaultName(),
+      description: activityDescription(this.route()),
       sent: {},
     };
     this.workoutName = undefined;
