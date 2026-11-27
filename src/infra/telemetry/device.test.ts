@@ -16,6 +16,13 @@ describe('fiche trainer', () => {
     for (const bad of [null, {}, { install: 'i' }, { install: 'i', trainer: { services: [] } }, { install: 'i', trainer: { profile: 'p', services: 'x' } }, { install: 'i', trainer: { profile: 'p', model: 'x'.repeat(200), services: [] } }])
       expect(parseDeviceReport(bad)).toBeUndefined();
   });
+
+  it("garde la fiche d'un vrai navigateur, dont le userAgent dépasse la limite des autres champs", () => {
+    const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
+    const report = { install: 'i', trainer: { profile: 'kickr', services: [] }, userAgent };
+    expect(parseDeviceReport(report)).toEqual(report);
+    expect(parseDeviceReport({ ...report, userAgent: 'x'.repeat(1000) })?.userAgent).toHaveLength(400);
+  });
 });
 
 describe('envoi côté application', () => {
