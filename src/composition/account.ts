@@ -113,6 +113,9 @@ export function composeAccount(w: Wiring): void {
   // À chaque retour au premier plan, les données du compte et les séances Final Surge peuvent avoir changé.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      // Les timers de la séance peuvent avoir été ralentis/suspendus en arrière-plan :
+      // rattraper immédiatement son horloge et renvoyer la consigne ERG du palier courant.
+      w.workoutSession.resumeAfterBackground();
       void synchronizeConnectedFinalSurge();
       void trainingPeaksAutoSync.run();
       void intervalsAutoSync.run();
