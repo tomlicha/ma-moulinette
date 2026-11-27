@@ -55,7 +55,7 @@ const RECALL_NOTE: Record<Exclude<RecallStatus['kind'], 'reconnecting'>, string>
  * L'écran Appareils, « Ton garage » (docs/design/accueil-appareils.md) : une affiche par appareil (trainer, capteur
  * cardiaque), avec son état, son nom, une consigne et les seuls boutons utiles dans cet état ; le pilotage du trainer ;
  * l'aide « Ton trainer n'apparaît pas ? ». Écran de configuration du matériel : sa seule sortie est « Accueil ».
- * Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer simulé n'est proposé que si `allowSimulator` l'a permis.
+ * Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer simulé n'est proposé que si `simulator` le permet.
  */
 export class DevicesView {
   private readonly trainerState = byId('state');
@@ -71,7 +71,8 @@ export class DevicesView {
   private readonly help = byId<HTMLDialogElement>('garage-help');
   private model: DevicesViewModel | undefined;
 
-  private simulator = false;
+  /** Bouton « Trainer simulé » proposé (domain/devices/simulator-access.ts) ; redessiner après un changement. */
+  simulator: boolean = import.meta.env.DEV;
 
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],
@@ -105,12 +106,6 @@ export class DevicesView {
 
   setForcedProtocol(protocol: ControlProtocol | undefined): void {
     this.protocol.value = protocol ?? '';
-  }
-
-  /** Propose ou retire le bouton « Trainer simulé » (domain/devices/simulator-access.ts). */
-  allowSimulator(allowed: boolean): void {
-    this.simulator = allowed;
-    if (this.model) this.render(this.model);
   }
 
   /** Redessine les deux affiches d'après l'état des appareils. */

@@ -1,5 +1,4 @@
 import { DeviceManager } from '../app/device-manager';
-import { simulatorAllowed } from '../domain/devices/simulator-access';
 import { DeviceRegistry } from '../infra/sensors/device-registry';
 import { DevicesView } from '../ui/devices/devices-view';
 import { PROTOCOL_LABEL } from '../infra/sensors/protocols/trainer-profiles';
@@ -49,7 +48,6 @@ export function composeDevices(w: Wiring): void {
     },
   });
   w.devicesView = devicesView;
-  devicesView.allowSimulator(simulatorAllowed(import.meta.env.DEV, undefined)); // le compte, connu plus tard, peut l'ajouter (account.ts)
 
   devicesView.setForcedProtocol(w.settings.trainerProtocol());
 

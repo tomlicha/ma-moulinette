@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { simulatorAllowed } from './simulator-access';
+import { keepsSimulator } from './simulator-access';
 
-describe('simulatorAllowed', () => {
-  it('propose le trainer simulé à tous en développement', () => {
-    expect(simulatorAllowed(true, undefined)).toBe(true);
-  });
-
-  it('en ligne, seulement au compte du propriétaire', () => {
-    expect(simulatorAllowed(false, 'd09b3a41-f775-4530-94be-19fada514ac9')).toBe(true);
-    expect(simulatorAllowed(false, 'un-autre-compte')).toBe(false);
-    expect(simulatorAllowed(false, undefined)).toBe(false);
+describe('keepsSimulator', () => {
+  it('seulement le compte du propriétaire garde le trainer simulé en ligne', () => {
+    expect(keepsSimulator('d09b3a41-f775-4530-94be-19fada514ac9')).toBe(true);
+    expect(keepsSimulator('e94783bb-2f96-4166-bc59-3967bd0f2c0a')).toBe(false);
+    expect(keepsSimulator(undefined)).toBe(false);
   });
 });
