@@ -35,6 +35,10 @@ export interface ShiftControllersDeps {
   shift: (by: 1 | -1) => void;
   /** Une manette vient de se connecter. */
   connected: () => void;
+  /** Liaison perdue, la manette tente de revenir. */
+  lost?: () => void;
+  /** Sélecteur fermé sans choisir. */
+  notChosen?: () => void;
   log: (message: string) => void;
 }
 
@@ -79,7 +83,10 @@ export class ShiftControllers extends TypedEmitter<{ changed: [state: ShiftContr
     device.on('log', this.deps.log);
     device.on('state', (state, detail) => {
       if (!this.entries.includes(entry)) return;
+      const before = entry.state;
       entry.state = state;
+      if (before === 'connected' && state === 'connecting') this.deps.lost?.();
+      if (before === 'connecting' && state === 'disconnected' && detail === 'aucun appareil choisi') this.deps.notChosen?.();
       this.deps.log(`${device.name} : ${state}${detail ? ` (${detail})` : ''}`);
       // Sélecteur fermé ou déconnexion voulue : la place est libre.
       if (state === 'disconnected') this.drop(entry);

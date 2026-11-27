@@ -24,6 +24,8 @@ const GRADE_RETRY_MS = 2000;
 export class TrainerController extends TypedEmitter<{
   state: [state: ConnectionState, detail: string | undefined];
   erg: [engaged: boolean];
+  /** Une pente du parcours est partie. */
+  grade: [command: SimulationParams];
 }> {
   private adapter?: TrainerAdapter;
   private current: ConnectionState = 'disconnected';
@@ -154,10 +156,13 @@ export class TrainerController extends TypedEmitter<{
 
   /** Pente du parcours : envoyée au trainer, avec un nouvel essai un peu plus tard si l'envoi échoue. */
   sendCourseGrade(command: SimulationParams): void {
-    this.deps.hub.setSimulation(command).catch((e) => {
-      this.deps.log(`pente non envoyée : ${reason(e)}`);
-      setTimeout(() => this.deps.grade.retry(), GRADE_RETRY_MS);
-    });
+    this.deps.hub.setSimulation(command).then(
+      () => this.emit('grade', command),
+      (e) => {
+        this.deps.log(`pente non envoyée : ${reason(e)}`);
+        setTimeout(() => this.deps.grade.retry(), GRADE_RETRY_MS);
+      },
+    );
   }
 
   /** Fin de sortie : le trainer revient à plat (sans rien dire si l'envoi échoue). */

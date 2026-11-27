@@ -2,6 +2,7 @@ import { createDeviceReporter } from './device-reporter';
 import type { TrainerRecord } from './device';
 import { LogBuffer } from './log-buffer';
 import { createReporter } from './reporter';
+import type { LogLevel } from '../../shared/util/log';
 import { newId } from '../../shared/util/uuid';
 
 export interface TelemetryOptions {
@@ -23,7 +24,7 @@ function endpoint(): string | undefined {
 
 const reason = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
 
-export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): void; trainer(t: TrainerRecord): void; flush(reason: string): void } {
+export function setupTelemetry(opts: TelemetryOptions): { record(msg: string, level?: LogLevel): void; trainer(t: TrainerRecord): void; flush(reason: string): void } {
   const url = endpoint();
   if (!url) return { record() {}, trainer() {}, flush() {} };
 
@@ -55,8 +56,8 @@ export function setupTelemetry(opts: TelemetryOptions): { record(msg: string): v
   const devices = createDeviceReporter({ endpoint: url.replace(/ingest$/, 'device'), token, userAgent: navigator.userAgent });
 
   return {
-    record(msg) {
-      reporter.notify(buffer.add(msg));
+    record(msg, level) {
+      reporter.notify(buffer.add(msg, level));
     },
     trainer(t) {
       void devices.report(t);

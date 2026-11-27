@@ -63,6 +63,18 @@ describe('ZwiftClick', () => {
     await expect(click.connect()).rejects.toThrow(/verrouillée/);
   });
 
+  it('signale en erreur un message inconnu, une fois par type', async () => {
+    const fake = fakeClick();
+    const { click } = setup(fake);
+    const errors: string[] = [];
+    click.on('log', (m, level) => level === 'error' && errors.push(m));
+    await click.connect();
+    fake.data.emit(0x3c, 0x01);
+    fake.data.emit(0x3c, 0x02);
+    fake.data.emit(0x19, 0x10, 0x50);
+    expect(errors).toEqual(['Zwift Click : message inconnu, type 0x3c (3c 01)']);
+  });
+
   it('ne recopie chaque trame au journal qu’une fois, et pas les trames de repos', async () => {
     const fake = fakeClick();
     const { click, logs } = setup(fake);

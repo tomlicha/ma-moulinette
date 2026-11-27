@@ -15,15 +15,16 @@ class FakeController implements ShiftController {
   ) {}
 
   on(ev: 'state' | 'log', fn: (...args: never[]) => void) {
-    if (ev === 'state') this.stateFn = fn as (s: ConnectionState) => void;
+    if (ev === 'state') this.stateFn = fn as (s: ConnectionState, d?: string) => void;
   }
-  say(s: ConnectionState) {
-    this.stateFn(s);
+  say(s: ConnectionState, detail?: string) {
+    this.stateFn(s, detail);
   }
   async connect() {
     this.say('connecting');
     if (this.outcome === 'fail') throw new Error('manette verrouillée');
-    this.say(this.outcome === 'cancelled' ? 'disconnected' : 'connected');
+    if (this.outcome === 'cancelled') this.say('disconnected', 'aucun appareil choisi');
+    else this.say('connected');
   }
   async disconnect() {
     this.disconnected++;
@@ -88,6 +89,19 @@ describe('ShiftControllers', () => {
     expect(controllers.state()).toMatchObject({ connected: 0, connecting: true });
     a.say('connected');
     expect(controllers.state().connected).toBe(1);
+  });
+
+  it('dit qu’une manette a décroché, ou qu’aucune n’a été choisie', async () => {
+    const a = new FakeController('a');
+    const queue = [a, new FakeController('b', 'cancelled')];
+    const lost = vi.fn();
+    const notChosen = vi.fn();
+    const controllers = new ShiftControllers({ create: () => queue.shift()!, shift: () => {}, connected: () => {}, lost, notChosen, log: () => {} });
+    await controllers.add();
+    a.say('connecting');
+    expect(lost).toHaveBeenCalledOnce();
+    await controllers.add();
+    expect(notChosen).toHaveBeenCalledOnce();
   });
 
   it('annonce la pile la plus basse, et déconnecte tout', async () => {

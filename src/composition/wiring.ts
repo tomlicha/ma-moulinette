@@ -1,4 +1,6 @@
 import type { AutoStart } from '../app/auto-start';
+import type { CogDiagnostics } from '../app/cog-diagnostics';
+import type { LogFn } from '../shared/util/log';
 import type { BlockLibrary } from '../domain/workout/block-library';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { ConnectionState } from '../infra/sensors/types';
@@ -53,6 +55,8 @@ export interface Wiring {
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
   chooseWorkout: (value: string) => void;
+  /** La surveillance du Zwift Cog, jointe aux rapports. */
+  cog: CogDiagnostics;
   crowd: CrowdView;
   devices: DeviceManager;
   devicesView: DevicesView;
@@ -70,7 +74,7 @@ export interface Wiring {
   hud: RideHud;
   journey: Journey;
   library: WorkoutLibrary;
-  log: (msg: string) => void;
+  log: LogFn;
   manual: ManualControl;
   needTrainer: (text: string) => BlockReason;
   newBleTrainer: () => WebBluetoothTrainer;

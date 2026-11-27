@@ -38,6 +38,7 @@ export class ZwiftClick extends GattDevice {
   private held = { up: false, down: false };
   private answered?: () => void;
   private readonly logged = new Set<string>();
+  private readonly unknown = new Set<number>();
 
   protected requestOptions(): RequestDeviceOptions {
     return {
@@ -94,12 +95,20 @@ export class ZwiftClick extends GattDevice {
     this.logOnce(b);
     if (isZwiftRideOn(b)) return this.answered?.();
     const frame = decodeClickFrame(b);
-    if (!frame) return;
+    if (!frame) return this.noteUnknown(b);
     if (frame.kind === 'battery') return this.onBattery?.(frame.percent);
     const before = this.held;
     this.held = { up: frame.up, down: frame.down };
     if (frame.up && !before.up) this.onShift?.(1);
     if (frame.down && !before.down) this.onShift?.(-1);
+  }
+
+  /** Un type de message qu'on ne sait pas lire : un rapport, une fois par type, pour compléter le décodage. */
+  private noteUnknown(b: Uint8Array) {
+    const type = b[0];
+    if (type === undefined || type === CLICK_MESSAGE.idle || this.unknown.has(type)) return;
+    this.unknown.add(type);
+    this.emit('log', `${this.name} : message inconnu, type 0x${type.toString(16).padStart(2, '0')} (${hex(b.subarray(0, 24))})`, 'error');
   }
 
   private logOnce(b: Uint8Array) {

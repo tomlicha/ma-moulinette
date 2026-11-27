@@ -2,6 +2,7 @@ import type { NetPosition } from '../domain/course/track';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
 import { GearsView } from '../ui/ride/gears-view';
 import { Journey } from '../domain/sim/journey';
+import { CogDiagnostics } from '../app/cog-diagnostics';
 import { RideControlsView } from '../ui/ride/ride-controls-view';
 import { RideSession } from '../app/ride-session';
 import { RideViewLoader } from '../app/ride-view-loader';
@@ -158,22 +159,58 @@ export function composeRide(w: Wiring): void {
 
   gearsView.render(gearbox.state(), gearbox.chainring);
 
+  /** Les pannes du Cog ne lèvent aucune erreur : app/cog-diagnostics.ts les repère et les fait partir en rapport. */
+  const cog = new CogDiagnostics({
+    gearing: () => gearbox.state(),
+    conditions: () => ({
+      rideActive: rideSession.active,
+      trainerConnected: w.trainerCtl.connected,
+      canSimulate: w.trainerCtl.canSimulate,
+      erg: w.trainerCtl.ergActive,
+      trainerGears: !!w.trainerCtl.capabilities?.virtualGears,
+    }),
+    log: w.log,
+    flush: (reason) => w.telemetry.flush(reason),
+    after: (ms, fn) => {
+      const timer = setTimeout(fn, ms);
+      return () => clearTimeout(timer);
+    },
+    now: () => Date.now(),
+  });
+  w.cog = cog;
+  gearbox.on('changed', (s, why) => {
+    if (why === 'shift') cog.shifted(s.gear);
+  });
+  w.trainerCtl.on('grade', (command) => cog.gradeSent(command));
+  rideSession.on('started', () => cog.rideStarted());
+  rideSession.on('stopped', () => cog.rideStopped());
+
   /** Les manettes Zwift Click : app/shift-controllers.ts les tient, ClickView les montre dans le menu de la sortie. */
   const controllers = new ShiftControllers({
     create: () => new ZwiftClick(),
-    shift: (by) => gearbox.shift(by),
+    shift: (by) => {
+      cog.clickPressed();
+      gearbox.shift(by);
+    },
     connected: () => {
       // Une manette branchée sans les vitesses virtuelles ne ferait rien : on les active.
       if (!gearbox.state().enabled) gearbox.setEnabled(true);
-      // Matériel pas encore essayé : le journal des premières secondes, appuis compris, part en rapport.
-      setTimeout(() => w.telemetry.flush('zwift-click'), 30_000);
+      cog.clickConnected();
     },
+    lost: () => cog.clickLost(),
+    notChosen: () => cog.clickNotChosen(),
     log: w.log,
   });
 
   const clickView = new ClickView(
     { connect: $<HTMLButtonElement>('click-connect'), disconnect: $<HTMLButtonElement>('click-disconnect'), status: $('click-status') },
-    { add: () => void controllers.add(), disconnectAll: () => void controllers.disconnectAll() },
+    {
+      add: () => void controllers.add(),
+      disconnectAll: () => {
+        cog.clickDisconnected();
+        void controllers.disconnectAll();
+      },
+    },
     webBluetoothAvailable(),
   );
   controllers.on('changed', (s) => clickView.render(s));

@@ -81,6 +81,7 @@ Les classes de `app/` ont chacune une seule raison de changer :
 | `ManualControl` | les gestes à la main sur le trainer : engager ou relâcher l'ERG, changer sa cible, imposer une pente, selon ce qui tourne | l'écran : les boutons sont dans `RideControlsView` |
 | `WorkoutCatalog` | les séances que l'on peut choisir (les nôtres, les modèles) et celle que désigne un choix | la liste affichée, le choix retenu |
 | `RiderSettingsSync` | la FTP et la masse vues par la synchronisation du compte : ce que l'appareil en sait, ce qu'il fait de ce qui vient d'ailleurs | les champs eux-mêmes (port `RiderInputsPort`) |
+| `CogDiagnostics` | les pannes silencieuses du Zwift Cog (changement qui n’atteint pas le trainer, manette muette ou coupée) et le bilan d’une sortie, envoyés en rapport | les changer ou les corriger : elle observe |
 | `ShiftControllers` | les manettes de vitesses (Zwift Click) : ajout, retrait, appuis, état | le protocole (`infra/sensors/zwift-click.ts`), les braquets (`VirtualGearbox`), l’affichage (`ClickView`) |
 | `VirtualGearbox` | les vitesses virtuelles du Zwift Cog : Cog monté ou non, plateau, vitesse, butées, mémorisation | les boutons et le clavier (`GearsView`), le calcul des braquets (`domain/sim/virtual-gears.ts`) |
 | `RecapSender` | l'envoi du récapitulatif à Strava : compte à rebours, envoi automatique, suspension par un geste, essais après refus | l'écran du récapitulatif (`ui/recap/recap.ts`), l'envoi lui-même (`RideExport`) |

@@ -132,35 +132,45 @@ module.exports = async function gears({ browser, url }) {
       disconnectHidden: document.getElementById('click-disconnect').hidden,
     }));
 
-  // Dans le menu de la sortie, d'un vrai clic : le bouton doit être atteignable sur chaque appareil.
+  // Dans le menu de la sortie. Pas de clic de Playwright ici : la 3D de la Sortie, dessinée par le processeur en CI, rend
+  // les images si lentes qu'il juge le bouton « instable ». On vérifie qu'il est atteignable (au premier plan, assez grand),
+  // puis on clique, comme le reste du scénario.
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // la feuille du menu s'ouvre sans glisser
   await go('#sortie');
   await sleep(300);
-  await page.click('#ride-menu-open');
-  const button = page.locator('#click-connect');
-  await button.scrollIntoViewIfNeeded();
-  const box = await button.boundingBox();
-  const size = page.viewportSize();
-  if (!box || box.x < 0 || box.x + box.width > size.width || box.height < 40) steps.fail(`bouton de la manette hors de l'écran ou trop petit : ${JSON.stringify(box)}`);
-  await button.click();
+  const reach = async (id) => {
+    const r = await page.evaluate((id) => {
+      const e = document.getElementById(id);
+      e.scrollIntoView({ block: 'center' });
+      const b = e.getBoundingClientRect();
+      return { onTop: e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)), height: Math.round(b.height) };
+    }, id);
+    if (!r.onTop || r.height < 40) steps.fail(`${id} : hors d'atteinte ou trop petit : ${JSON.stringify(r)}`);
+    await click(id);
+  };
+
+  await click('ride-menu-open');
+  await sleep(300);
+  await reach('click-connect');
   await sleep(500);
   const connected = await clickState();
   if (!/Manette connectée/.test(connected.status) || connected.connect !== 'Ajouter la 2ᵉ manette' || connected.disconnectHidden) {
     steps.fail(`manette connectée : ${JSON.stringify(connected)}`);
   }
   await steps.mark('Click connecté : les vitesses virtuelles s’activent', { toggle: true, shifterHidden: false });
-  await page.click('#ride-menu-close');
+  await click('ride-menu-close');
 
-  const before = Number((await page.textContent('#gear-out')).trim());
+  const before = Number(await page.evaluate(() => document.getElementById('gear-out').textContent));
   await page.evaluate(() => (window.pressClick(0, 1), window.pressClick(0, 1), window.pressClick(1, 0)));
   await steps.mark('Click : deux fois +, une fois −', { gear: String(before + 1) });
 
-  await page.click('#ride-menu-open');
-  await page.locator('#click-disconnect').scrollIntoViewIfNeeded();
-  await page.click('#click-disconnect');
+  await click('ride-menu-open');
+  await sleep(300);
+  await reach('click-disconnect');
   await sleep(300);
   const gone = await clickState();
   if (gone.connect !== 'Connecter un Zwift Click' || !gone.disconnectHidden) steps.fail(`manette déconnectée : ${JSON.stringify(gone)}`);
-  await page.click('#ride-menu-close');
+  await click('ride-menu-close');
 
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw
