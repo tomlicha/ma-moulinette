@@ -202,10 +202,16 @@ export interface RoadHit {
   /** Point de cette route le plus proche, en m. */
   nx?: number;
   nz?: number;
+  /** Le sol y est-il le talus entre deux branches d'un lacet (`groundAlt`) ? */
+  between?: boolean;
 }
 
-/** Accotement d'une route de vraie montagne : le sol y reste à l'altitude de la chaussée, en m depuis l'axe. */
-const BRANCH_EDGE_M = ROAD_HALF + 1.5;
+/**
+ * Entre deux branches de lacet, le sol reste à l'altitude de la chaussée jusqu'à cette distance de l'axe, en m : le
+ * bas-côté sableux (4,5 m) et une maille de terrain (4 m) au-delà. Plus près, un triangle de terrain qui chevauche le
+ * bord du sable le recouvrait en dents de scie.
+ */
+const BRANCH_EDGE_M = 7;
 /** Au-delà de cet écart entre deux branches de lacet, le versant mesuré reprend la main, en m. */
 const BRANCH_REACH_M = 45;
 
@@ -634,6 +640,7 @@ export class WorldLayout {
     // Entre deux branches d'un lacet de vraie montagne, le sol va d'un accotement à l'autre en pente régulière : ni mur
     // au ras de la chaussée, ni dalle qui la recouvre.
     const ramp = hit.edge >= 0 && this.inRegion[hit.edge] && hit.dist < BRANCH_REACH_M ? this.branchRamp(x, z, hit) : undefined;
+    hit.between = ramp !== undefined;
     if (ramp !== undefined) {
       hit.alt = ramp;
       w = 1;
@@ -684,7 +691,8 @@ export class WorldLayout {
     if (best >= BRANCH_REACH_M * BRANCH_REACH_M) return undefined;
     const gap = hit.dist + Math.sqrt(best) - 2 * BRANCH_EDGE_M;
     const t = gap > 0 ? Math.min(0.5, Math.max(0, (hit.dist - BRANCH_EDGE_M) / gap)) : 0;
-    return own + (alt - own) * t;
+    // Départ en douceur au pied du talus, pente franche au milieu.
+    return own + (alt - own) * t * t * (3 - 2 * t);
   }
 
   /* ---------- Sous les routes du ciel ---------- */

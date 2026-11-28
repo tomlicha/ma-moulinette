@@ -82,11 +82,15 @@ function* gridMeshSteps(
   const sz = h / nz;
   const cols = nx + 3;
   const heights = new Float32Array(cols * (nz + 3));
+  /** Talus entre deux branches de lacet, par sommet (voir `cliffRock`). */
+  const between = new Uint8Array(cols * (nz + 3));
   for (let b = -1; b <= nz + 1; b++) {
     yield;
     for (let a = -1; a <= nx + 1; a++) {
       const i = (b + 1) * cols + (a + 1);
+      scratch.between = false;
       heights[i] = sample(x0 + a * sx, z0 + b * sz) - drop;
+      between[i] = scratch.between ? 1 : 0;
     }
   }
   const at = (a: number, b: number) => heights[(b + 1) * cols + (a + 1)]!;
@@ -98,6 +102,7 @@ function* gridMeshSteps(
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
   const wild = new Float32Array(total);
+  const cut = new Float32Array(total);
   for (let b = 0; b <= nz; b++) {
     yield;
     for (let a = 0; a <= nx; a++) {
@@ -118,6 +123,7 @@ function* gridMeshSteps(
       nor[v * 3 + 2] = nzv;
       groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
       wild[v] = layout.realWeight(x);
+      cut[v] = between[(b + 1) * cols + (a + 1)]!;
     }
   }
 
@@ -147,6 +153,7 @@ function* gridMeshSteps(
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
+      cut[s] = cut[v]!;
     });
     for (let k = 0; k < ring.length; k++) {
       const k2 = (k + 1) % ring.length;
@@ -163,6 +170,7 @@ function* gridMeshSteps(
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
+  g.setAttribute('cut', new THREE.BufferAttribute(cut, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -204,7 +212,7 @@ export class Terrain {
   private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
     // La couleur des sommets, et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le
     // tout sous les ombres de nuages qui glissent sur le sol.
-    const rock = cliffRock(attribute('wild', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
+    const rock = cliffRock(attribute('wild', 'float'), attribute('cut', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
     const ground = mix(attribute('color', 'vec3'), rock.color, rock.mask);
     this.material.colorNode = vec3(ground.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.material.normalNode = normalize(mix(normalViewGeometry, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
