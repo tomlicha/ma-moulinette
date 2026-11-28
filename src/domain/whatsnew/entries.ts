@@ -253,4 +253,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'route',
     target: { view: 'accueil', label: 'Aller rouler' },
   },
+  {
+    id: '2026-11-27-zz-alpe-versants',
+    kind: 'improved',
+    title: 'Des montagnes plus belles à l’Alpe',
+    text: 'En montant l’Alpe d’Huez, les versants sont couverts de forêts, les parois montrent leurs couches de roche, et le talus ne mord plus sur la route dans les lacets.',
+    icon: 'route',
+  },
 ];

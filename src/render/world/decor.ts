@@ -5,7 +5,7 @@ import { faceted, instanced, lumpy, merge, painted } from '../core/geometry-util
 import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
-import { firShare, forestCover, treelineFactor } from './vegetation';
+import { firShare, forestCover, treeMinNormalY, treelineFactor } from './vegetation';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Rayon de décor gardé autour du cycliste, en m. */
@@ -86,8 +86,6 @@ const FIR_CONTACT_M = 2.3;
 const LEAF_CONTACT_M = 2.9;
 /** Opacité de l'ombre de contact en son centre. */
 const CONTACT_OPACITY = 0.34;
-/** Composante verticale de la normale du sol en dessous de laquelle la pente est trop raide pour un arbre. */
-const TREE_MIN_NORMAL_Y = 0.72;
 
 const FIR_TIERS: [number, number, number][] = [
   [1.75, 2.5, 0.75], // rayon, hauteur, base
@@ -281,7 +279,8 @@ export class Decor {
       const x = x0 + rand() * CHUNK_M;
       const z = z0 + rand() * CHUNK_M;
       const luck = rand();
-      const cover = forestCover(x, z);
+      const wild = layout.realWeight(x);
+      const cover = forestCover(x, z, wild);
       // La forêt est dense, le pré presque nu ; au bord de la route, quelques arbres isolés même dans un pré.
       const open = 1 - cover;
       const y = layout.groundY(x, z, scratch);
@@ -295,7 +294,7 @@ export class Decor {
       if (luck > (0.04 + 0.86 * cover + (0.3 + 0.6 * autumn) * open * roadside) * treelineFactor(alt)) continue;
       // Pente du sol : elle couche l'ombre de contact, et un versant trop raide reste nu.
       normal.set(y - layout.groundY(x + 1, z), 1, y - layout.groundY(x, z + 1)).normalize();
-      if (normal.y < TREE_MIN_NORMAL_Y) continue;
+      if (normal.y < treeMinNormalY(wild)) continue;
       if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
 
       // Les arbres d'une forêt sont plus hauts que ceux d'un pré.

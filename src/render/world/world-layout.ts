@@ -197,6 +197,8 @@ export interface RoadHit {
   /** Rang de la route la plus proche dans `WorldLayout.edges` (-1 hors de portée) et abscisse le long d'elle, en m. */
   edge: number;
   s: number;
+  /** Altitude réelle de la seule route la plus proche, à l'aplomb du point, en m (absente hors de portée). */
+  own?: number;
 }
 
 /** Repère d'un cap `heading` (rad, `atan2(dz, dx)`) : l'avant, et le côté gauche (`lat` négatif = à droite). */
@@ -500,6 +502,7 @@ export class WorldLayout {
     out.alt = sw > 0 ? sa / sw : 0;
     out.edge = best < 0 ? -1 : this.edgeOf[best]!;
     out.s = best < 0 ? 0 : this.sOf[best]! + (this.next[best]! >= 0 ? (this.sOf[this.next[best]!]! - this.sOf[best]!) * bestT : 0);
+    out.own = best < 0 ? undefined : this.seg.a0s[best]! + this.seg.das[best]! * bestT;
     return out;
   }
 
@@ -615,6 +618,10 @@ export class WorldLayout {
       }
     }
     const w = hit.dist === Infinity ? 0 : 1 - smoothstep(ROAD_HALF + 2, reach, hit.dist);
+    // Entre deux branches de lacet serrées, la moyenne des routes proches soulève le sol au bord de la plus basse : il
+    // mordait sur sa chaussée. Sous la chaussée et son accotement, le sol suit donc la route qu'on foule, et ne rejoint
+    // la moyenne qu'au-delà. Là où les deux se confondent (partout ailleurs), rien ne change.
+    if (hit.own !== undefined && Math.abs(hit.own - hit.alt) > 0.01) hit.alt += (hit.own - hit.alt) * (1 - smoothstep(ROAD_HALF + 1, ROAD_HALF + 5, hit.dist));
     // Sous une route du ciel, le sol reste plus bas qu'elle, de sa marge au moins (sauf sous la chaussée d'une route au sol).
     const ceiling = this.skyCeiling(x, z);
     const alt = Math.min(hit.dist === Infinity ? far : hit.alt * w + far * (1 - w), w > 0.999 ? Infinity : ceiling);

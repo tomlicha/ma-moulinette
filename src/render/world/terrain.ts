@@ -4,7 +4,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
 import { cloudShade } from '../core/shade';
 import { PALETTE } from '../core/palette';
-import { forestCover, treelineFactor } from './vegetation';
+import { forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Côté d'un morceau de terrain, en m. */
@@ -25,21 +25,60 @@ export const chunkKey = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096)
 
 const scratch: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 const tint = new THREE.Color();
+const stone = new THREE.Color();
+const face = new THREE.Color();
 const water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
 const litter: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 
 /** Part de sol de forêt mêlée à la prairie sous un couvert complet. */
 const FOREST_TINT = 0.6;
 
-/** Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale). */
-function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number) {
+/** Hauteur d'un banc de roche, en m : près de deux mailles grossières (16 m), pour que les strates se lisent aussi de loin. */
+const STRATUM_M = 30;
+
+/**
+ * Couleur d'une paroi en (x, y, z) dans `stone` : des bancs à peu près horizontaux, ondulés, chacun sombre à sa base et
+ * clair en son milieu, d'un ton propre (gris ou calcaire clair), et des taches plus sombres. Une paroi n'est plus un
+ * aplat gris : on y lit les couches et le relief. Tout varie sur plus de deux mailles : rien ne crénelle.
+ */
+function rockTone(x: number, y: number, z: number): THREE.Color {
+  const band = (y + 16 * fbm(x * 0.005 + 3.1, z * 0.005 - 8.4, 2)) / STRATUM_M;
+  const f = band - Math.floor(band);
+  // 0 aux joints entre deux bancs, 1 au cœur : continu d'un banc au suivant.
+  const body = smoothstep(0, 0.45, f) * (1 - smoothstep(0.6, 1, f));
+  const layer = Math.floor(band) * 0.618;
+  const shade = layer - Math.floor(layer); // ton propre à chaque banc
+  stone.copy(PALETTE.cliffDark).lerp(PALETTE.cliff, body);
+  stone.lerp(PALETTE.cliffLight, 0.85 * body * smoothstep(0.35, 0.8, shade));
+  stone.lerp(PALETTE.cliffDark, 0.35 * smoothstep(0.15, 0.6, fbm(x * 0.011, z * 0.011 + y * 0.008, 2)));
+  return stone;
+}
+
+/**
+ * Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale ;
+ * `nySteep` : la même, du côté le plus raide du sommet).
+ */
+function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, nySteep: number, out: Float32Array, k: number) {
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
   const alt = layout.ecoAlt(layout.altitudeOf(y, x), x); // étage de végétation
-  tint.lerp(PALETTE.forestFloor, FOREST_TINT * forestCover(x, z) * treelineFactor(alt));
+  const wild = layout.realWeight(x);
+  const trees = forestCover(x, z, wild) * treelineFactor(alt);
+  // Dans une vraie montagne, la forêt tient les versants raides : son sol y est plus sombre, sans herbe sèche.
+  tint.lerp(PALETTE.forestFloor, (FOREST_TINT + 0.12 * wild) * trees);
   tint.lerp(PALETTE.scree, 0.85 * smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01)));
-  tint.lerp(PALETTE.cliff, smoothstep(0.76, 0.62, ny));
+  // En vraie montagne, un mur entre deux branches de lacet tient dans une maille : ses deux sommets sont à plat, la
+  // pente moyenne n'y voit rien. On y prend celle du côté le plus raide, pour que le mur soit de roche.
+  const rock = rockiness(ny + (nySteep - ny) * wild, wild);
+  if (rock > 0) {
+    // Les parois d'une vraie montagne ont des strates ; les talus du pays inventé gardent leur gris uni.
+    face.copy(PALETTE.cliff);
+    if (wild > 0) face.lerp(rockTone(x, y, z), wild);
+    // Quelques vires restent herbeuses au bord des parois : la limite roche / herbe n'est pas une ligne de niveau de la pente.
+    const ledge = wild * 0.6 * smoothstep(0.1, 0.45, fbm(x * 0.02 - 4, z * 0.02 + 9, 2)) * (1 - smoothstep(0.3, 0.9, rock));
+    tint.lerp(face, rock * (1 - ledge));
+  }
   // Feuilles tombées au pied des érables, le long de la route.
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
@@ -109,7 +148,9 @@ function* gridMeshSteps(
       nor[v * 3] = nxv;
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
-      groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
+      const gx = Math.max(Math.abs(at(a + 1, b) - y), Math.abs(y - at(a - 1, b))) / sx;
+      const gz = Math.max(Math.abs(at(a, b + 1) - y), Math.abs(y - at(a, b - 1))) / sz;
+      groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, drop > 0 ? 1 : 1 / Math.hypot(gx, 1, gz), col, v * 3);
     }
   }
 
