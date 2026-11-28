@@ -290,4 +290,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Vus du départ de l’Alpe, les versants ont leurs bosses et leurs creux, la roche ne se montre plus que sur les vraies falaises, et ses strates restent nettes au lieu de se brouiller en rayures.',
     icon: 'route',
   },
+  {
+    id: '2026-11-28-zzz-carrefour-lisible',
+    kind: 'improved',
+    title: 'Des carrefours lisibles',
+    text: 'Quand quatre ou cinq routes s’offrent à toi, comme au Village en revenant en téléphérique, leurs noms s’affichent en entier avant que tu choisisses.',
+    icon: 'route',
+  },
 ];
