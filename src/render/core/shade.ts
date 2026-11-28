@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { abs, cameraViewMatrix, color, dot, length, positionView, float, floor, fract, hash, mix, mx_noise_float, normalFlat, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
+import { abs, cameraViewMatrix, color, dot, length, positionView, float, floor, fract, hash, mix, mx_noise_float, normalFlat, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 
 /**
@@ -26,19 +26,23 @@ export function asphaltGrain() {
 const STRATUM_M = 7;
 
 /**
- * Roche des parois d'une vraie montagne, dessinée au pixel : `mask` (0 à 1) dit où elle affleure, d'après la pente de
- * chaque triangle (normale à facettes, pas la normale lissée : un mur tenu dans une seule maille est de roche franche),
- * dans la région réelle (`wild`, attribut des sommets) ; `color` en est la couleur. Des bancs de quelques mètres, à peu
+ * Roche des parois d'une vraie montagne, dessinée au pixel : `mask` (0 à 1) dit où elle affleure, d'après la pente
+ * lissée du sol et une lisière irrégulière, dans la région réelle (`wild`, attribut des sommets) ; `color` en est la couleur. Des bancs de quelques mètres, à peu
  * près horizontaux et ondulés, chacun d'un ton (calcaire clair, gris, gris sombre), séparés par un joint sombre, et
  * plus clairs à leur sommet, éclairé par le haut. Net à toute distance, quelle que soit la taille des mailles.
  */
 export function cliffRock(wild: Node<'float'>, dark: THREE.Color, mid: THREE.Color, light: THREE.Color) {
   const p = positionWorld;
-  // Pente du triangle : sa normale à facettes (prise dans le repère de la caméra, précis, et non dans celui du monde, où
-  // les coordonnées de plusieurs kilomètres la brouillent), projetée sur la verticale. Seuil franc : chaque triangle
-  // est de roche ou d'herbe, sans voile entre les deux.
+  // Pente lissée (normale interpolée entre les sommets, dans le repère de la caméra : précise, quand celui du monde, à
+  // plusieurs kilomètres, la brouille), projetée sur la verticale. Un bruit décale le seuil : la lisière entre l'herbe et
+  // la roche est une ligne souple et irrégulière, pas les arêtes des triangles.
   const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
-  const mask = wild.mul(smoothstep(0.67, 0.65, abs(dot(normalFlat, up))));
+  const ny = abs(dot(normalize(normalViewGeometry), up));
+  const edge = mx_noise_float(p.mul(0.07)).mul(0.035).add(mx_noise_float(p.mul(0.25)).mul(0.012));
+  // Un mur entre deux branches de lacet tient dans une seule maille : ses sommets sont à plat, la pente lissée n'y voit
+  // rien. Au-delà de 60°, c'est donc la facette elle-même qui décide : un mur est toujours de roche.
+  const wall = smoothstep(0.52, 0.48, abs(dot(normalFlat, up)));
+  const mask = wild.mul(smoothstep(0.667, 0.663, ny.add(edge)).max(wall));
   const warp = mx_noise_float(vec3(p.x.mul(0.012), p.z.mul(0.012), 1.7)).mul(6).add(mx_noise_float(p.mul(0.05)).mul(1.2));
   const band = p.y.add(warp).div(STRATUM_M);
   const f = fract(band);

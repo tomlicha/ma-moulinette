@@ -153,6 +153,10 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
         const z = p.z + side.z * w.side * WALL_LAT_M;
         // Posé sur le sol, sans jamais flotter au-dessus de la chaussée ni s'y enfoncer de plus d'une demi-hauteur.
         const road = layout.y(e.altitudeAt(s), p.x);
+        // Un parapet retient du vide : contre un talus qui monte (l'extérieur d'un virage taillé dans la montagne), il
+        // n'a rien à faire, et se lisait comme un objet posé au bord de la chaussée.
+        const at = (lat: number) => layout.groundY(p.x + side.x * w.side * lat, p.z + side.z * w.side * lat);
+        if (at(WALL_LAT_M + 4) > road + 1 || at(WALL_LAT_M + 10) > road + 2) continue;
         dummy.position.set(x, Math.min(road, Math.max(road - 0.3, layout.groundY(x, z))) - 0.06, z);
         dummy.rotation.set(0, -h, 0); // le long du bloc suit la route
         dummy.updateMatrix();
