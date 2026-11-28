@@ -42,9 +42,14 @@ module.exports = async function bluetooth({ browser, url }) {
   const errors = [];
   watchErrors(page, errors);
   const reports = [];
+  const sent = []; // les lignes du journal reçues par le serveur, quel que soit le motif du rapport
   await page.route('**/api/**', (r) => {
     const request = r.request();
-    if (request.url().includes('/api/logs/ingest')) reports.push(JSON.parse(request.postData() ?? '{}').reason);
+    if (request.url().includes('/api/logs/ingest')) {
+      const report = JSON.parse(request.postData() ?? '{}');
+      reports.push(report.reason);
+      sent.push(...(report.entries ?? []).map((e) => e.msg));
+    }
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
@@ -100,16 +105,16 @@ module.exports = async function bluetooth({ browser, url }) {
   await click('connect-ble');
   await sleep(6500); // le rapport part 5 s après l'issue
   await steps.mark('sélecteur fermé sans choisir', { shown: false, state: 'Non connecté' });
-  if (!reports.includes('connect-trainer-cancelled')) steps.fail(`pas de rapport après le sélecteur fermé (reçus : ${reports.join(', ') || 'aucun'})`);
+  const received = (line) => sent.some((msg) => msg.includes(line));
+  if (!received('aucun appareil choisi')) steps.fail(`le sélecteur fermé n'est pas arrivé au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
 
   await page.evaluate(() => (window.__radio.mode = 'blocked'));
-  const before = reports.length;
   await click('connect-ble');
   await sleep(500);
   await steps.mark('navigateur qui interdit le Bluetooth', { shown: true, title: /bloque/, copy: true, settings: null, small: '', placed: true });
   await shot('bloque');
   await sleep(6000);
-  if (reports.length <= before) steps.fail('pas de rapport après la connexion refusée');
+  if (!received('globally disabled')) steps.fail(`la connexion refusée n'est pas arrivée au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
 
   const failures = [...steps.failures];
   // Le refus de connexion est voulu : seules les autres erreurs de la page comptent.
