@@ -1,0 +1,120 @@
+'use strict';
+// Bluetooth indisponible sur l'écran Appareils (docs/design/accueil-appareils.md) : radio éteinte au chargement (étapes et
+// lien des réglages selon l'appareil), fermeture, retour de la radio, sélecteur fermé sans choisir, puis navigateur qui
+// interdit le Bluetooth à la connexion ; et le rapport envoyé à l'issue d'une connexion. Faux `navigator.bluetooth` : un
+// runner n'a pas de radio, et les réglages du système ne s'ouvrent que sur un vrai appareil (le lien est seulement relevé).
+// Captures `.e2e/bluetooth-<profil>-*.png`.
+const path = require('node:path');
+const { ROOT, newContext, sleep, screenshot, activeProfile, watchErrors, Steps } = require('../lib.cjs');
+
+function fakeRadio() {
+  const radio = new EventTarget();
+  window.__radio = radio;
+  let available = false;
+  radio.mode = 'cancel';
+  radio.set = (value) => {
+    available = value;
+    radio.dispatchEvent(new Event('availabilitychanged'));
+  };
+  radio.getAvailability = async () => available;
+  radio.requestDevice = async () => {
+    const message = radio.mode === 'cancel' ? 'User cancelled the requestDevice() chooser.' : 'Web Bluetooth API globally disabled.';
+    throw Object.assign(new Error(message), { name: 'NotFoundError' });
+  };
+  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: radio });
+}
+
+/** Le lien des réglages attendu sur chaque appareil : seuls les ordinateurs Mac et Windows en ont un. */
+const settingsFor = (userAgent, touchPoints) =>
+  /iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
+    ? null
+    : /Macintosh/.test(userAgent)
+      ? 'x-apple.systempreferences:com.apple.BluetoothSettings'
+      : /Windows/.test(userAgent)
+        ? 'ms-settings:bluetooth'
+        : null;
+
+module.exports = async function bluetooth({ browser, url }) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(fakeRadio);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  watchErrors(page, errors);
+  const reports = [];
+  await page.route('**/api/**', (r) => {
+    const request = r.request();
+    if (request.url().includes('/api/logs/ingest')) reports.push(JSON.parse(request.postData() ?? '{}').reason);
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  await sleep(1500);
+  await page.evaluate(() => (location.hash = '#appareils'));
+  await sleep(600);
+
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `bluetooth-${profile}-${name}.png`));
+  const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const el = (id) => document.getElementById(id);
+      const panel = el('bt-alert');
+      const shown = panel.checkVisibility();
+      const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
+      const box = panel.getBoundingClientRect();
+      const small = [...panel.querySelectorAll('a, button')]
+        .filter((e) => e.checkVisibility())
+        .filter((e) => e.getBoundingClientRect().height < 43.5)
+        .map((e) => e.id);
+      return {
+        label,
+        shown,
+        title: shown ? el('bt-alert-title').textContent : null,
+        steps: shown ? el('bt-alert-steps').children.length : 0,
+        settings: el('bt-alert-settings').checkVisibility() ? el('bt-alert-settings').getAttribute('href') : null,
+        copy: el('bt-alert-copy').checkVisibility(),
+        state: el('state').textContent.trim(),
+        small: small.join(', '),
+        // Dans l'écran ; sur téléphone, bord à bord.
+        placed: !shown || (phone ? Math.round(box.width) === innerWidth && Math.round(box.height) === innerHeight : box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight),
+      };
+    }, label),
+  );
+
+  const expected = settingsFor(...(await page.evaluate(() => [navigator.userAgent, navigator.maxTouchPoints])));
+  await steps.mark('radio éteinte', { shown: true, title: /pas disponible/, steps: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
+  await shot('eteint');
+
+  await click('bt-alert-close');
+  await steps.mark('fermé par le coureur', { shown: false });
+
+  await page.evaluate(() => window.__radio.set(true));
+  await sleep(300);
+  await page.evaluate(() => window.__radio.set(false));
+  await sleep(300);
+  await steps.mark('radio de nouveau coupée', { shown: true });
+  await page.evaluate(() => window.__radio.set(true));
+  await sleep(300);
+  await steps.mark('radio revenue', { shown: false });
+
+  await click('connect-ble');
+  await sleep(6500); // le rapport part 5 s après l'issue
+  await steps.mark('sélecteur fermé sans choisir', { shown: false, state: 'Non connecté' });
+  if (!reports.includes('connect-trainer-cancelled')) steps.fail(`pas de rapport après le sélecteur fermé (reçus : ${reports.join(', ') || 'aucun'})`);
+
+  await page.evaluate(() => (window.__radio.mode = 'blocked'));
+  const before = reports.length;
+  await click('connect-ble');
+  await sleep(500);
+  await steps.mark('navigateur qui interdit le Bluetooth', { shown: true, title: /bloque/, copy: true, settings: null, small: '', placed: true });
+  await shot('bloque');
+  await sleep(6000);
+  if (reports.length <= before) steps.fail('pas de rapport après la connexion refusée');
+
+  const failures = [...steps.failures];
+  // Le refus de connexion est voulu : seules les autres erreurs de la page comptent.
+  const unexpected = errors.filter((e) => !/globally disabled/.test(e));
+  if (unexpected.length) failures.push(`erreurs de la page : ${unexpected.join(' | ')}`);
+  await context.close();
+  return { trace: { errors, reports, steps: steps.list }, failures };
+};

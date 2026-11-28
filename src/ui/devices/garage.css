@@ -26,6 +26,15 @@ main:has([data-view='appareils']:not([hidden])) { max-width: none; padding: 0; }
 .garage-status span:empty { display: none; }
 button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; border: 0; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
+/* --- Bluetooth indisponible : ce qu'il faut faire, avant les affiches --- */
+.bt-alert { flex: none; align-self: center; box-sizing: border-box; width: min(880px, 100%); padding: 16px 22px; border: 3px solid var(--accent); border-radius: 20px; background: #fff; display: flex; flex-direction: column; gap: 10px; }
+.bt-alert[hidden], .bt-alert [hidden] { display: none; }
+.bt-alert h2 { margin: 0; font: 700 1.9rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.bt-alert ol { margin: 0; padding-left: 1.3rem; display: grid; gap: 4px; line-height: 1.4; }
+.bt-alert-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.bt-alert-actions :is(a, button) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid var(--btn-line); background: #fff; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-decoration: none; }
+.bt-alert-actions a.bt-alert-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
 /* --- Les deux affiches --- */
 .garage-posters { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 40px; }
 .poster {
@@ -110,6 +119,8 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .poster[data-look='known'] .poster-tune { display: none; }
   .poster-actions { gap: 6px; }
   .poster-actions button { min-height: 44px; padding: 0 14px; font-size: .875rem; }
+  /* Bluetooth indisponible : tout l'écran, bord à bord ; « Fermer » rend les affiches. */
+  .bt-alert { position: absolute; inset: 0; z-index: 30; width: auto; border: 0; border-radius: 0; overflow-y: auto; padding: 16px max(20px, env(safe-area-inset-right)) 16px max(20px, env(safe-area-inset-left)); justify-content: safe center; }
   /* L'aide occupe tout l'écran, bord à bord, comme tout dialogue sur téléphone. */
   .garage-help { width: 100%; height: 100%; max-height: none; margin: 0; }
   .garage-help .rider-card { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; padding: 16px 20px; overflow-y: auto; }
