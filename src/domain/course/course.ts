@@ -34,4 +34,8 @@ export interface LiftState {
   toName: string;
   /** Nom de l'ascenseur. */
   name: string;
+  /** Altitude affichée = altitude + `datumM` (voir `NodeDef.datumM`). */
+  datumM?: number;
+  /** Un téléphérique : la cabine file le long d'un câble au lieu de monter à la verticale. */
+  cable?: boolean;
 }

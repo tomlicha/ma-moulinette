@@ -261,3 +261,10 @@ describe('liftBanner', () => {
     expect(first.kind === 'step' && first.step).toMatchObject({ cadenceRpm: 90, cadenceRpmTo: 95 });
   });
 });
+
+describe('junctionLabel d’un téléphérique', () => {
+  it('s’annonce par sa durée, pas par une longueur ni une pente', () => {
+    const option = { edgeId: 'c', forward: true, name: 'Téléphérique de l’Alpe', lengthM: 100, onCourse: false, avgGradePct: 0, climbM: 0, turnDeg: 0, turn: 'straight' as const, cableS: 90 };
+    expect(junctionLabel(option)).toMatchObject({ name: 'Téléphérique de l’Alpe', meta: 'sans pédaler · 90 s' });
+  });
+});

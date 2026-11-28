@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../course/courses/col-des-erables';
-import { ALPE_DHUEZ } from '../course/courses/alpe-dhuez';
 import { WORLDS } from '../course/courses/worlds';
 import { U_TURN_R } from '../course/track';
 import { ANNOUNCE_M, CORNER_M, Journey, LOCK_M } from './journey';
@@ -359,17 +358,16 @@ describe('Journey.placeAt : repartir de la position d’un autre coureur', () =>
   });
 });
 
-describe("Journey sur l'Alpe d'Huez (aller-retour, monde réuni)", () => {
-  const road = ALPE_DHUEZ.edges.get('alpe-d211')!;
+describe("Journey sur l'Alpe d'Huez (aller-retour)", () => {
+  const road = COL_DES_ERABLES.edges.get('alpe-d211')!;
   const L = road.lengthM;
 
-  it('part du Bourg-d’Oisans, fait demi-tour en haut sans panneau de carrefour, et redescend', () => {
+  it('part du Bourg-d’Oisans, fait demi-tour en haut sans avoir à choisir, et redescend', () => {
     const j = new Journey(WORLDS, 'alpe-dhuez');
     expect(j.locate(0)).toMatchObject({ edgeId: 'alpe-d211', forward: true, s: 0 });
     expect(j.altitudeAt(0)).toBeCloseTo(road.altitudeAt(0), 6);
     for (let d = L - ANNOUNCE_M; d < L + 100; d += 5) {
       j.update(d);
-      expect(j.pendingJunction(d)).toBeUndefined();
     }
     expect(j.locate(L + 50)).toMatchObject({ edgeId: 'alpe-d211', forward: false });
     expect(j.locate(L + 50).s).toBeCloseTo(L - 50, 6);
@@ -408,12 +406,8 @@ describe("Journey sur l'Alpe d'Huez (aller-retour, monde réuni)", () => {
     expect((turned * 180) / Math.PI).toBeGreaterThan(170);
   });
 
-  it('le monde réuni garde les routes des Érables à leur rang, et range chaque parcours dans son monde', () => {
-    expect([...WORLDS.edges.keys()].slice(0, COL_DES_ERABLES.edges.size)).toEqual([...COL_DES_ERABLES.edges.keys()]);
-    expect(WORLDS.worldOf('alpe-dhuez')).toBe(ALPE_DHUEZ);
-    expect(WORLDS.worldOf('col')).toBe(COL_DES_ERABLES);
-    expect(WORLDS.worldOf()).toBe(COL_DES_ERABLES);
-    expect(WORLDS.worldOfEdge('alpe-d211')).toBe(ALPE_DHUEZ);
-    expect(WORLDS.edges.get('col')).toBe(COL_DES_ERABLES.edges.get('col'));
+  it('l’Alpe est dans le monde des Érables : on y va et l’on en revient sans changer de décor', () => {
+    expect(new Journey(WORLDS, 'alpe-dhuez').world).toBe(COL_DES_ERABLES);
+    expect(new Journey(WORLDS, 'col').world).toBe(COL_DES_ERABLES);
   });
 });

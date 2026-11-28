@@ -36,7 +36,7 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
-  const alt = layout.ecoAlt(layout.altitudeOf(y)); // étage de végétation
+  const alt = layout.ecoAlt(layout.altitudeOf(y, x), x); // étage de végétation
   tint.lerp(PALETTE.forestFloor, FOREST_TINT * forestCover(x, z) * treelineFactor(alt));
   tint.lerp(PALETTE.scree, 0.85 * smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01)));
   tint.lerp(PALETTE.cliff, smoothstep(0.76, 0.62, ny));

@@ -209,7 +209,7 @@ export function turnArrow(turnDeg: number): string {
  */
 export function junctionLabel(o: JunctionOption): { arrow: string; name: string; meta: string; base: string; climb: string } {
   const climb = o.climbM >= 10 ? ` · +${Math.round(o.climbM)} m` : '';
-  const base = `${fmt1(o.lengthM / 1000)} km · ${signed(o.avgGradePct, 1)} %`;
+  const base = o.cableS ? `sans pédaler · ${o.cableS} s` : `${fmt1(o.lengthM / 1000)} km · ${signed(o.avgGradePct, 1)} %`;
   return { arrow: turnArrow(o.turnDeg), name: o.name, meta: base + climb, base, climb };
 }
 
@@ -222,9 +222,9 @@ export function liftBanner(lift: LiftState): { label: string; value: string; uni
   const left = Math.max(1, Math.ceil((1 - lift.progress) * lift.durationS - 1e-9));
   return {
     label: 'Altitude',
-    value: String(Math.round(lift.altitudeM)),
+    value: String(Math.round(lift.altitudeM + (lift.datumM ?? 0))),
     unit: 'm',
-    info: `${lift.name} · ${Math.round(lift.fromAltitudeM)} → ${Math.round(lift.toAltitudeM)} m`,
+    info: `${lift.name} · ${Math.round(lift.fromAltitudeM + (lift.datumM ?? 0))} → ${Math.round(lift.toAltitudeM + (lift.datumM ?? 0))} m`,
     right: `${lift.toName} dans ${left} s`,
   };
 }

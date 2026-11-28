@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { RoadNetwork } from '../domain/course/network';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
-import { WORLDS } from '../domain/course/courses/worlds';
 import { Journey } from '../domain/sim/journey';
 import { MSG_SNAPSHOT, StateCodec, type RiderState } from '../infra/net/protocol';
 import { WorldClient, type WorldStatus } from '../infra/net/world-client';
@@ -256,22 +256,34 @@ describe('gestion d’intérêt', () => {
   });
 
   it('ne prend pas pour voisins deux coureurs de mondes différents, même à la même place dans leurs coordonnées', () => {
-    const worlds = new StateCodec(WORLDS);
-    const room = new Room(WORLDS, () => 1000, { interestK: 1, rangeM: 1500 });
+    // Deux mondes d'une route chacun, à la même place : seul le monde les sépare.
+    const world = (id: string) =>
+      new RoadNetwork({
+        id,
+        name: id,
+        start: { edge: `${id}-route`, forward: true },
+        nodes: [
+          { id: `${id}-a`, name: 'A', x: 0, z: 0, altitude: 0 },
+          { id: `${id}-b`, name: 'B', x: 1000, z: 0, altitude: 0 },
+        ],
+        edges: [{ id: `${id}-route`, name: id, from: `${id}-a`, to: `${id}-b`, plan: [], profile: [] }],
+      });
+    const joined = RoadNetwork.join('Deux', [world('un'), world('deux')]);
+    const codec2 = new StateCodec(joined);
+    const room = new Room(joined, () => 1000, { interestK: 1, rangeM: 1500 });
     const at = (id: string, edgeId: string, s: number) => {
       const conn = new FakeConn();
       const slot = room.join({ id, name: id }, conn);
-      room.receive(slot, worlds.encodeState(state({ pos: { edgeId, forward: true, s } })));
+      room.receive(slot, codec2.encodeState(state({ pos: { edgeId, forward: true, s } })));
       return { slot, conn };
     };
-    // Le Village des Érables et le Bourg-d'Oisans sont tous deux à l'origine de leur monde.
-    const village = at('a', 'vallee', 30);
-    const bourg = at('b', 'alpe-d211', 30);
-    const plusLoin = at('c', 'vallee', 400);
+    const ici = at('a', 'un-route', 30);
+    const ailleurs = at('b', 'deux-route', 30);
+    const plusLoin = at('c', 'un-route', 400);
     room.tick();
-    const seen = (c: FakeConn) => new Set((c.sent.filter((d): d is ArrayBuffer => typeof d !== 'string').map((d) => worlds.decodeSnapshot(d)!).at(-1) ?? []).map((e) => e.slot));
-    expect(seen(village.conn)).toEqual(new Set([plusLoin.slot]));
-    expect(seen(bourg.conn).size).toBe(0);
+    const seen = (c: FakeConn) => new Set((c.sent.filter((d): d is ArrayBuffer => typeof d !== 'string').map((d) => codec2.decodeSnapshot(d)!).at(-1) ?? []).map((e) => e.slot));
+    expect(seen(ici.conn)).toEqual(new Set([plusLoin.slot]));
+    expect(seen(ailleurs.conn).size).toBe(0);
   });
 
   it('un coureur qui n’a pas encore donné de position ne reçoit rien, sans gêner les autres', () => {
@@ -280,6 +292,6 @@ describe('gestion d’intérêt', () => {
     room.join({ id: 'late', name: 'Retard' }, late);
     room.tick();
     expect(late.snapshots()).toHaveLength(0);
-    expect(riders[0]!.conn.snapshots().at(-1)!.length).toBeLessThanOrEqual(4);
+    expect(lastSlots(riders[0]!.conn).size).toBeLessThanOrEqual(4);
   });
 });

@@ -28,15 +28,15 @@ export interface HairpinSign {
 }
 
 /**
- * Les panneaux des virages d'un monde aux épingles numérotées (`numberedHairpins` : les 21 virages de l'Alpe d'Huez),
+ * Les panneaux des virages des routes aux épingles numérotées (`numberedHairpins` : les 21 virages de l'Alpe d'Huez),
  * repérées sur le tracé et numérotées comme sur place, de la dernière en bas à 1 en haut. Chacun se dresse au sommet
  * de son épingle, à l'extérieur, face à la chaussée : on le voit venir en abordant le virage. Calculé ici, dans la vue
  * 3D chargée à la demande, et non au lancement de l'application.
  */
 export function hairpinSigns(layout: WorldLayout): HairpinSign[] {
   const out: HairpinSign[] = [];
-  if (!layout.network.def.numberedHairpins) return out;
   for (const e of layout.edges) {
+    if (!e.def.numberedHairpins) continue;
     const pins = findHairpins(e);
     pins.forEach((h, i) => {
       const p = e.pointAt(h.s);
@@ -45,7 +45,7 @@ export function hairpinSigns(layout: WorldLayout): HairpinSign[] {
       const lat = (h.turn > 0 ? 1 : -1) * (ROAD_HALF + SIGN_GAP_M);
       const x = p.x + side.x * lat;
       const z = p.z + side.z * lat;
-      out.push({ number: pins.length - i, altitude: e.altitudeAt(h.s), x, y: layout.groundY(x, z), z, facing: Math.atan2(p.z - z, p.x - x) });
+      out.push({ number: pins.length - i, altitude: e.altitudeAt(h.s) + (e.def.datumM ?? 0), x, y: layout.groundY(x, z), z, facing: Math.atan2(p.z - z, p.x - x) });
     });
   }
   return out;

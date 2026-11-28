@@ -6,7 +6,8 @@ const layout = new WorldLayout(COL_DES_ERABLES);
 
 describe('WorldLayout', () => {
   it('le sol sous la chaussée est à l\'altitude de la route, creusé de quelques centimètres', () => {
-    for (const e of layout.edges) {
+    // Les lacets de la vraie montagne, resserrés, ont leur propre marge (test suivant).
+    for (const e of layout.edges.filter((e) => !e.def.datumM)) {
       for (const p of e.sample(25)) {
         const h = e.headingAt(p.s);
         const side = sideOf(h);
@@ -14,7 +15,7 @@ describe('WorldLayout', () => {
           const x = p.x + side.x * lat;
           const z = p.z + side.z * lat;
           const ground = layout.groundY(x, z);
-          const road = layout.y(p.altitude);
+          const road = layout.y(p.altitude, p.x);
           // Le sol reste sous la route (on la pose 4 cm au-dessus), jamais de plus que le creux.
           expect(ground).toBeLessThanOrEqual(road + 0.02);
           expect(ground).toBeGreaterThanOrEqual(road - ROAD_TRENCH_M - 0.3);
@@ -23,17 +24,59 @@ describe('WorldLayout', () => {
     }
   });
 
+  it('à l\'Alpe, la chaussée reste dégagée à 60 cm près jusque dans les lacets', () => {
+    const e = layout.edges.find((e) => e.id === 'alpe-d211')!;
+    for (const p of e.sample(25)) {
+      const side = sideOf(e.headingAt(p.s));
+      for (const lat of [0, -ROAD_HALF, ROAD_HALF]) {
+        const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x);
+        expect(over).toBeLessThanOrEqual(0.65);
+      }
+    }
+  });
+
+  it('pose la route sur la montagne mesurée, tournée comme elle', () => {
+    const e = layout.edges.find((e) => e.id === 'alpe-d211')!;
+    const gaps = e.sample(100).map((p) => Math.abs(layout.realAlt(p.x, p.z) - p.altitude)).sort((a, b) => a - b);
+    expect(gaps[Math.floor(gaps.length / 2)]).toBeLessThan(3);
+    expect(gaps[gaps.length - 1]).toBeLessThan(15);
+  });
+
+  it('tient le câble du téléphérique au-dessus de la montagne et du pays', () => {
+    const cable = COL_DES_ERABLES.edges.get('alpe-telepherique')!;
+    for (let s = 0; s <= cable.lengthM; s += 0.25) {
+      const p = cable.pointAt(s);
+      const fromStation = Math.hypot(p.x - cable.from.x, p.z - cable.from.z);
+      const toVillage = Math.hypot(p.x - cable.to.x, p.z - cable.to.z);
+      if (fromStation < 150 || toVillage < 300) continue;
+      // Le plancher de la cabine, à l'image, au moins 15 m au-dessus du sol.
+      expect(layout.y(cable.altitudeAt(s), p.x) - layout.groundY(p.x, p.z)).toBeGreaterThan(15);
+    }
+  });
+
+  it('laisse les Érables à leur relief : l\'Alpe ne les soulève pas', () => {
+    expect(layout.realWeight(-500)).toBe(0);
+    expect(layout.reliefAt(-500)).toBe(DEFAULT_RELIEF);
+    expect(layout.reliefAt(-1600)).toBe(1);
+    expect(layout.home.minX).toBeGreaterThan(-2000);
+  });
+
   it('ne fait pas de falaise près des routes, ni de paroi verticale ailleurs', () => {
     const b = layout.bounds;
-    const worst = { near: 0, far: 0 };
-    const at = { near: '', far: '' };
+    const worst = { near: 0, far: 0, fade: 0 };
+    const at = { near: '', far: '', fade: '' };
     const STEP = 20;
     for (let x = b.minX - 200; x <= b.maxX + 200; x += STEP) {
       let prev = layout.groundAlt(x, b.minZ - 200);
       for (let z = b.minZ - 200 + STEP; z <= b.maxZ + 200; z += STEP) {
         const h = layout.groundAlt(x, z);
+        // La montagne mesurée de l'Alpe a ses vraies parois ; le fondu avec le pays inventé, lui, est contrôlé.
+        if (layout.realWeight(x) >= 1) {
+          prev = h;
+          continue;
+        }
         const slope = Math.abs(h - prev) / STEP;
-        const zone = layout.roadDistanceAt(x, z) < 250 ? 'near' : 'far';
+        const zone = layout.realWeight(x) > 0 ? 'fade' : layout.roadDistanceAt(x, z) < 250 ? 'near' : 'far';
         if (slope > worst[zone]) {
           worst[zone] = slope;
           at[zone] = `${x.toFixed(0)}, ${z.toFixed(0)}`;
@@ -45,6 +88,8 @@ describe('WorldLayout', () => {
     // au bord de la chaussée. Plus loin, le relief propre peut dresser des sommets, sans jamais approcher la verticale.
     expect(worst.near, `pente maximale près des routes ${(worst.near * 100).toFixed(0)} % en ${at.near}`).toBeLessThan(0.5);
     expect(worst.far, `pente maximale au loin ${(worst.far * 100).toFixed(0)} % en ${at.far}`).toBeLessThan(1);
+    // Là où la montagne mesurée se fond dans le pays inventé : raide comme elle, jamais une paroi.
+    expect(worst.fade, `pente maximale dans le fondu ${(worst.fade * 100).toFixed(0)} % en ${at.fade}`).toBeLessThan(1.5);
   }, 30_000);
 
   it('retombe à plat au loin du réseau', () => {
@@ -115,8 +160,8 @@ describe('WorldLayout', () => {
   });
 
   it('exagère le relief du facteur annoncé', () => {
-    expect(layout.y(100)).toBeCloseTo(100 * DEFAULT_RELIEF, 9);
-    expect(new WorldLayout(COL_DES_ERABLES, 1).y(100)).toBe(100);
+    expect(layout.y(100, 0)).toBeCloseTo(100 * DEFAULT_RELIEF, 9);
+    expect(new WorldLayout(COL_DES_ERABLES, 1).y(100, 0)).toBe(100);
   });
 
   it('forwardOf et sideOf sont orthogonaux ; le côté positif est la gauche', () => {

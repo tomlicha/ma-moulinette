@@ -14,7 +14,7 @@ La boucle de 6 km (une montée à 5 %, sa descente, sur un cercle) ne donnait ni
 
 ### Le monde des Érables et ses deux parcours
 
-Un seul réseau de 48,0 km (13 nœuds, 19 routes, vélodrome et Route arc-en-ciel compris), des parcours qui s'y superposent. Données : [`src/domain/course/courses/col-des-erables.ts`](../../src/domain/course/courses/col-des-erables.ts), avec les repères de décor (arches, clôtures, Marie, Richard).
+Un seul réseau de 64 km (15 nœuds, 22 routes, vélodrome, Route arc-en-ciel et [Alpe d'Huez](vraies-routes.md) compris), des parcours qui s'y superposent. Données : [`src/domain/course/courses/col-des-erables.ts`](../../src/domain/course/courses/col-des-erables.ts), avec les repères de décor (arches, clôtures, Marie, Richard).
 
 ![Carte des parcours](parcours-carte.svg)
 
@@ -27,6 +27,7 @@ Un **parcours** (`CourseDef`) est une boucle recommandée : une suite de routes 
 | **Col des Érables** (montagne) | Vallée, Col, Descente, Route du Lac | 16,0 km | +370 m | 9,8 % |
 | **Rive du lac** (plat) | Vallée, Prés, Canal | 9,2 km | plat (moins de 40 m) | moins de 2 % |
 | **Vélodrome** (piste) | Piste du vélodrome, deux moitiés | 0,5 km | plat | 0 % |
+| **Alpe d'Huez** (vraie route) | Aller-retour Bourg-d'Oisans, station | 29,3 km | +1 130 m | 13,4 % ([détails](vraies-routes.md)) |
 | **Route arc-en-ciel** (nuit) | Jetée, ascenseur, Arche, Spirale, Crête, Plongée, Descente | 20,5 km | +314 m pédalés (+380 m en ascenseur) | 8,8 % |
 
 Les deux parcours **se croisent** : ils partagent La Vallée et passent par les mêmes carrefours, le Village et surtout le Moulin, où l'on peut passer de l'un à l'autre. Les autres routes (Les Collines, Le Mur, l'Allée du Vélodrome) ne sont dans aucun parcours : on les prend en explorant. Le parcours **Vélodrome** est à part : il part de la ligne d'arrivée, devant la tribune, et tourne sur la piste ; à la porte, on peut toujours sortir par l'allée vers le Moulin.
