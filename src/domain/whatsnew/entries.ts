@@ -254,7 +254,14 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'accueil', label: 'Aller rouler' },
   },
   {
-    id: '2026-11-28-aide-bluetooth',
+    id: '2026-11-28-connexion-trainer-sans-alerte',
+    kind: 'improved',
+    title: 'Un home trainer qui se connecte sans fausse alerte',
+    text: 'Si la liaison saute pendant que ton home trainer se connecte, tu ne vois plus de message d’échec : l’application réessaie toute seule jusqu’à le retrouver.',
+    icon: 'sync',
+  },
+  {
+    id: '2026-11-28-panneau-bluetooth',
     kind: 'new',
     title: 'Bluetooth éteint ? On te dit quoi faire',
     text: 'Si le Bluetooth est éteint ou bloqué, l’écran Appareils te guide pas à pas et, sur Mac et Windows, ouvre les réglages pour toi.',

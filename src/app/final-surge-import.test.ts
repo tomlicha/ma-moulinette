@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
+import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
 import { importFinalSurgeWorkouts } from './final-surge-import';
 
 const workout = (name = 'Tempo'): Workout => ({
@@ -9,9 +10,9 @@ const workout = (name = 'Tempo'): Workout => ({
 const item = (name = 'Tempo', key = 'fs-1') => ({
   workout: workout(name), source: { provider: 'final-surge' as const, workoutKey: key, scheduledAt: '2026-11-20' },
 });
-function setup(initial: any[] = []) {
+function setup(initial: SavedWorkout[] = []) {
   const records = [...initial];
-  const save = vi.fn((w: any) => {
+  const save = vi.fn((w: Parameters<WorkoutLibrary['save']>[0]) => {
     const saved = { ...w, id: w.id ?? `id-${records.length + 1}`, updatedAt: Date.now() };
     const i = records.findIndex((x) => x.id === saved.id);
     if (i >= 0) records[i] = saved; else records.unshift(saved);
@@ -28,8 +29,8 @@ describe('importFinalSurgeWorkouts', () => {
   it('crée une séance avec un identifiant stable et sa provenance', () => {
     const s = setup();
     expect(importFinalSurgeWorkouts({ library: s.library, workouts: [item()], ftpW: 250 })).toMatchObject({ created: 1, updated: 0 });
-    expect(s.records[0].id).toMatch(/^fs-[a-f0-9]{32}$/);
-    expect(s.records[0].source).toEqual({ provider: 'final-surge', externalId: 'fs-1', scheduledAt: '2026-11-20' });
+    expect(s.records[0]!.id).toMatch(/^fs-[a-f0-9]{32}$/);
+    expect(s.records[0]!.source).toEqual({ provider: 'final-surge', externalId: 'fs-1', scheduledAt: '2026-11-20' });
   });
 
   it('produit le même identifiant dans deux bibliothèques indépendantes', () => {
@@ -37,15 +38,15 @@ describe('importFinalSurgeWorkouts', () => {
     const second = setup();
     importFinalSurgeWorkouts({ library: first.library, workouts: [item()], ftpW: 250 });
     importFinalSurgeWorkouts({ library: second.library, workouts: [item()], ftpW: 250 });
-    expect(first.records[0].id).toBe(second.records[0].id);
+    expect(first.records[0]!.id).toBe(second.records[0]!.id);
   });
 
   it('migre un ancien identifiant aléatoire vers l’identifiant stable', () => {
     const s = setup([{ id: 'local-1', name: 'Tempo', description: 'old', blocks: [], source: { provider: 'final-surge', externalId: 'fs-1' }, updatedAt: 1 }]);
     expect(importFinalSurgeWorkouts({ library: s.library, workouts: [item('Tempo updated')], ftpW: 250 })).toMatchObject({ created: 0, updated: 1 });
     expect(s.records).toHaveLength(1);
-    expect(s.records[0].id).toMatch(/^fs-[a-f0-9]{32}$/);
-    expect(s.records[0].name).toBe('Tempo updated');
+    expect(s.records[0]!.id).toMatch(/^fs-[a-f0-9]{32}$/);
+    expect(s.records[0]!.name).toBe('Tempo updated');
     expect(s.library.remove).toHaveBeenCalledWith('local-1');
   });
 
@@ -56,7 +57,7 @@ describe('importFinalSurgeWorkouts', () => {
     ]);
     importFinalSurgeWorkouts({ library: s.library, workouts: [item()], ftpW: 250 });
     expect(s.records).toHaveLength(1);
-    expect(s.records[0].id).toMatch(/^fs-[a-f0-9]{32}$/);
+    expect(s.records[0]!.id).toMatch(/^fs-[a-f0-9]{32}$/);
     expect(s.library.remove).toHaveBeenCalledTimes(2);
     expect(s.library.remove).toHaveBeenCalledWith('local-1');
     expect(s.library.remove).toHaveBeenCalledWith('local-2');
@@ -66,9 +67,9 @@ describe('importFinalSurgeWorkouts', () => {
     const s = setup([{ id: 'local-1', name: 'Tempo', description: 'old', blocks: [], source: { provider: 'final-surge', externalId: 'fs-1' }, updatedAt: 1 }]);
     expect(importFinalSurgeWorkouts({ library: s.library, workouts: [item('Tempo updated')], ftpW: 250 })).toMatchObject({ created: 0, updated: 1 });
     expect(s.records).toHaveLength(1);
-    expect(s.records[0].id).not.toBe('local-1');
-    expect(s.records[0].id).toMatch(/^fs-[a-f0-9]{32}$/);
-    expect(s.records[0].name).toBe('Tempo updated');
+    expect(s.records[0]!.id).not.toBe('local-1');
+    expect(s.records[0]!.id).toMatch(/^fs-[a-f0-9]{32}$/);
+    expect(s.records[0]!.name).toBe('Tempo updated');
     expect(s.library.remove).toHaveBeenCalledWith('local-1');
   });
 
@@ -91,25 +92,25 @@ describe('importFinalSurgeWorkouts', () => {
     const s = setup();
     const zoned = { ...item(), workout: { ...workout(), steps: [{ kind: 'steady' as const, durationS: 900, target: { kind: 'free' as const }, zoneIndex: 2 }] } };
     importFinalSurgeWorkouts({ library: s.library, workouts: [zoned], ftpW: 200, ergMode: true });
-    expect(s.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.6575 });
+    expect(s.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.6575 });
   });
 
   it('conserve les deux bornes de zone sans ERG et les adapte à la FTP', () => {
     const s = setup();
     const zoned = { ...item(), workout: { ...workout(), steps: [{ kind: 'steady' as const, durationS: 900, target: { kind: 'free' as const }, zoneIndex: 2 }] } };
     importFinalSurgeWorkouts({ library: s.library, workouts: [zoned], ftpW: 200, ergMode: false });
-    expect(s.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.56, powerTo: 0.755 });
+    expect(s.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.56, powerTo: 0.755 });
     const other = setup();
     importFinalSurgeWorkouts({ library: other.library, workouts: [zoned], ftpW: 300, ergMode: false });
-    expect(other.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.56, powerTo: 0.7566666666666667 });
+    expect(other.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.56, powerTo: 0.7566666666666667 });
   });
 
   it('applique le plafond conventionnel de 150 % FTP à la Z6 ouverte', () => {
     const s = setup();
     const zoned = { ...item(), workout: { ...workout(), steps: [{ kind: 'steady' as const, durationS: 30, target: { kind: 'free' as const }, zoneIndex: 6 }] } };
     importFinalSurgeWorkouts({ library: s.library, workouts: [zoned], ftpW: 200, ergMode: true });
-    expect(s.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 1.355 });
-    expect(s.records[0].description).toContain('plafond conventionnel de 150 % FTP');
+    expect(s.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 1.355 });
+    expect(s.records[0]!.description).toContain('plafond conventionnel de 150 % FTP');
   });
 
   it('ne touche pas aux séances locales sans provenance Final Surge', () => {
@@ -127,10 +128,10 @@ describe('importFinalSurgeWorkouts', () => {
     }] } };
     const manual = setup();
     importFinalSurgeWorkouts({ library: manual.library, workouts: [ranged], ftpW: 200, ergMode: false });
-    expect(manual.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.7, powerTo: 0.75, cadenceRpm: 90, cadenceRpmTo: 95 });
+    expect(manual.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.7, powerTo: 0.75, cadenceRpm: 90, cadenceRpmTo: 95 });
     const erg = setup();
     importFinalSurgeWorkouts({ library: erg.library, workouts: [ranged], ftpW: 200, ergMode: true });
-    expect(erg.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.725, cadenceRpm: 90, cadenceRpmTo: 95 });
+    expect(erg.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.725, cadenceRpm: 90, cadenceRpmTo: 95 });
   });
 
   it('converts absolute watt bands using the rider FTP when ERG is disabled', () => {
@@ -140,6 +141,6 @@ describe('importFinalSurgeWorkouts', () => {
     }] } };
     const s = setup();
     importFinalSurgeWorkouts({ library: s.library, workouts: [ranged], ftpW: 200, ergMode: false });
-    expect(s.records[0].blocks[0]).toMatchObject({ type: 'steady', power: 0.9, powerTo: 1.1 });
+    expect(s.records[0]!.blocks[0]).toMatchObject({ type: 'steady', power: 0.9, powerTo: 1.1 });
   });
 });

@@ -171,6 +171,12 @@ export abstract class GattDevice extends Emitter {
       await this.setup();
       this.emit('state', 'connected', this.name);
     } catch (e) {
+      // Liaison coupée pendant la connexion : la boucle de reconnexion a déjà pris la suite. Annoncer un échec serait faux,
+      // et en lancer une seconde doublerait les essais. C'est elle qui dira « abandonnée » si l'appareil ne revient pas.
+      if (this.reconnecting) {
+        this.emit('log', `${this.name} : liaison coupée pendant la connexion, nouveaux essais (${errMsg(e)})`);
+        return;
+      }
       if (keepTrying) {
         this.emit('log', `${this.name} pas encore joignable (${errMsg(e)})`);
         this.onLinkLost();

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { classify } from '../infra/telemetry/log-buffer';
 import { DeviceRegistry, type DeviceRole } from '../infra/sensors/device-registry';
 import type { SensorHub } from '../infra/sensors/hub';
 import type { ConnectionState, TrainerAdapter } from '../infra/sensors/types';
@@ -210,7 +211,9 @@ describe('DeviceManager', () => {
       registry.remember('trainer', { id: 'x', name: 'KICKR' });
       await manager.reconnectKnown();
       expect(recalls).toEqual([{ kind: 'unavailable' }]);
-      expect(log).toHaveBeenCalledWith('reconnexion automatique indisponible : navigator.bluetooth.getDevices() absent');
+      const message = 'reconnexion automatique non proposée par ce navigateur : navigator.bluetooth.getDevices() absent';
+      expect(log).toHaveBeenCalledWith(message);
+      expect(classify(message)).toBe('info');
     });
 
     it('getDevices échoue : le dit et le journalise', async () => {

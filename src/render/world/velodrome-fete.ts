@@ -587,6 +587,9 @@ export function buildFestivities(ctx: FeteContext): Fete {
     }
     screen.tex.needsUpdate = true;
   };
+  // Dessiné dès la construction : un canevas sans contexte ne peut pas être copié en texture (WebGPU), et la vue compile ses
+  // textures avant la première animation.
+  drawScreen();
 
   // --- Bâches publicitaires sur le mur --------------------------------------------------------------------------
   if (typeof document !== 'undefined') {
