@@ -8,7 +8,7 @@
  * - `shot=marie` : Marie dans le vrai décor, vue de près (`yaw`, `zoom`) ; `shot=richard` : Richard et son escalier (`t` : secondes d'animation avant la capture) ; `shot=marie-chase` : vue de poursuite à son approche.
  * - `shot=ride` : vue de poursuite sur le réseau, à `d` m du départ (défaut 0). `route=col,descente` force les choix de
  *   carrefour dans l'ordre (identifiants de routes) ; `relief` règle l'exagération du relief (1 = réel, défaut 1,6).
- *   `course=rive` choisit le parcours (`col` par défaut ; `alpe-dhuez` pour l'Alpe d'Huez, dans son propre monde). `shot=map` : le réseau vu du dessus (lignes de route), pour juger le tracé.
+ *   `course=rive` choisit le parcours (`col` par défaut ; `alpe-dhuez` part du Bourg-d'Oisans). `shot=map` : le réseau vu du dessus (lignes de route), pour juger le tracé.
  * - `mood=day|sunset` force l'ambiance (par défaut celle du parcours `course`).
  * - `quality=low` : profil bas du monde (par défaut le profil haut, comme l'application).
  * - `webgl` pour forcer le repli WebGL2 ; `shadows=0` pour couper les ombres (juger le modelé sans auto-ombrage).
@@ -180,11 +180,11 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
     const lx = pt.x + sd.x * -1.6;
     const lz = pt.z + sd.z * -1.6;
     const surf = layout.surfaceAt(lx, lz);
-    const y = layout.y(pt.y) + surf.lift;
+    const y = layout.y(pt.y, pt.x) + surf.lift;
     const p = new THREE.Vector3(lx, y, lz);
     const rider = place({}, p.x, p.z, 0, p.y + 0.04);
     const aheadLift = layout.surfaceAt(ahead.x + sd.x * -1.6, ahead.z + sd.z * -1.6).lift;
-    rider.group.lookAt(p.x + f.x * 2, p.y + 0.04 + (journey.liftAt(d) ? 0 : layout.y(ahead.y) + aheadLift - y), p.z + f.z * 2);
+    rider.group.lookAt(p.x + f.x * 2, p.y + 0.04 + (journey.liftAt(d) ? 0 : layout.y(ahead.y, ahead.x) + aheadLift - y), p.z + f.z * 2);
     if (surf.bank) rider.group.rotateZ(-surf.bank);
     // Même caméra que dans l'application (`RideView.follow`) : regard sur la route devant, champ de vision selon la pente.
     camera.fov = fovFor(journey.gradeAt(d), num('speed', 25));
@@ -192,12 +192,12 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
     camera.far = CAMERA_FAR_M;
     // Dans l'ascenseur, comme `RideView.follow` : la caméra recule et monte, le regard reste à hauteur du cycliste.
     const lift = journey.liftAt(d);
-    const k = lift ? Math.sin(Math.PI * lift.progress) : 0;
+    const k = lift && !lift.cable ? Math.sin(Math.PI * lift.progress) : 0;
     const back = num('camback', 4.4 + 1.2 * k);
     const lookPt = journey.pointAt(d + LOOK_AHEAD_M);
-    const aheadY = lift ? p.y + 1.5 : layout.y(lookPt.y) + layout.surfaceAt(lookPt.x, lookPt.z).lift;
+    const aheadY = lift ? p.y + (lift.cable ? -3 : 1.5) : layout.y(lookPt.y, lookPt.x) + layout.surfaceAt(lookPt.x, lookPt.z).lift;
     camera.position.set(p.x - f.x * back, p.y + num('camup', 1.85), p.z - f.z * back);
-    world.setRide(num('speed', 25) / 3.6, lift ? p.y : undefined);
+    world.setRide(num('speed', 25) / 3.6, lift ? { x: p.x, y: p.y, z: p.z, heading: pt.heading, cable: lift.cable === true } : undefined);
     camera.lookAt(p.x + f.x * LOOK_AHEAD_M, lookHeight(p.y, aheadY), p.z + f.z * LOOK_AHEAD_M);
     worldRider = { x: p.x, z: p.z };
     if (params.has('gate')) {

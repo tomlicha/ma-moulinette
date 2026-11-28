@@ -231,7 +231,7 @@ function jetty(layout: WorldLayout, node: NodeDef, boats: number, rand: () => nu
   const shore = shoreNear(layout, node);
   if (!shore) return undefined;
   const k = new Kit();
-  const deck = layout.y(shore.level) + 0.55;
+  const deck = layout.y(shore.level, node.x) + 0.55;
   const len = 16;
   const yaw = Math.atan2(shore.dirX, shore.dirZ);
   const p = new Kit();
@@ -356,7 +356,7 @@ export function* buildPlaces(layout: WorldLayout): Steps<Places> {
   for (const site of layout.velodromes) {
     yield;
     const v = buildVelodrome();
-    v.group.position.set(site.def.x, layout.y(site.def.altitude), site.def.z);
+    v.group.position.set(site.def.x, layout.y(site.def.altitude, site.def.x), site.def.z);
     v.group.rotation.y = site.def.yaw;
     group.add(v.group);
     velodromes.push(v);

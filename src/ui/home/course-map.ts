@@ -25,6 +25,9 @@ interface Elements {
 /** Hauteur du dessin de la carte en unités du SVG, et plus petit texte voulu à l'écran, en pixels. */
 const PLAN_UNITS = 1500;
 const MIN_TEXT_PX = 12.5;
+/** Largeur de la boîte de la carte, au plus, et ce qu'en prennent ses marges (`.map-card`), en px. */
+const CARD_W = 1000;
+const CARD_GUTTERS = 76;
 
 export function planHeight(windowHeight: number): number {
   return Math.round(Math.min(760, Math.max(520, windowHeight - 200)));
@@ -39,13 +42,16 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
 
   const openFull = () => {
     if (!current) return;
-    const height = planHeight(window.innerHeight);
+    // La carte prend la largeur de la boîte (l'Alpe, à l'ouest, l'élargit) ; le profil vient dessous.
+    const { width: w, height: h } = renderNetworkMap(network, { layout: 'plan', selected: current.id, labels: 'none', stepM: 200 });
+    const inner = Math.min(CARD_W, window.innerWidth - 32) - CARD_GUTTERS + 32;
+    const height = Math.round(Math.min(planHeight(window.innerHeight), (inner * h) / w));
     // Les textes se grossissent pour rester d'environ 13 px une fois la carte ramenée à `height` pixels.
     const fontScale = Math.max(1, Math.min(3, 1220 / height));
     const world = network.worldOf(current.id);
     el.title.textContent = world.name;
-    // Un monde réel crédite ses sources (tracé, relief), comme leurs licences le demandent.
-    const credit = world.def.credit ? ` ${world.def.credit}` : '';
+    // Une vraie route crédite ses sources (tracé, relief), comme leurs licences le demandent.
+    const credit = current.credit ? ` ${current.credit}` : '';
     el.description.textContent = `${current.name} · ${courseSummary(network.courseStats(current))}. ${current.description}${credit}`;
     // Aucun texte sous 12,5 px à l'écran, quelle que soit la hauteur de la carte.
     el.plan.innerHTML = renderNetworkMap(network, {

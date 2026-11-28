@@ -1,5 +1,5 @@
 'use strict';
-// L'Alpe d'Huez, premier monde réel (docs/design/vraies-routes.md) : on la choisit parmi les parcours de l'accueil (sa
+// L'Alpe d'Huez, la vraie, dans le monde des Érables (docs/design/vraies-routes.md) : on la choisit parmi les parcours de l'accueil (sa
 // vignette, ou le sélecteur ‹ › qui la remplace sur téléphone couché), son
 // titre, son profil et sa carte ; une sortie sur la D 211 avec le trainer simulé (le HUD nomme la route, la pente du
 // parcours dépasse 10 % par endroits mais le trainer n'en reçoit jamais plus) ; le choix gardé au rechargement ; le
@@ -68,6 +68,25 @@ module.exports = async function alpe({ browser, url }) {
     spark: true,
   });
 
+  // La carte : l'Alpe à l'ouest l'élargit ; le dessin et le profil tiennent tous deux dans l'écran.
+  await click('course-map');
+  await sleep(600);
+  const map = await page.evaluate(() => {
+    const dialog = document.getElementById('map-dialog');
+    const plan = document.querySelector('#map-plan svg')?.getBoundingClientRect();
+    const profile = document.querySelector('#map-profile svg')?.getBoundingClientRect();
+    return {
+      open: !!dialog?.open,
+      planInWidth: !!plan && plan.left >= 0 && plan.right <= innerWidth,
+      profileInWidth: !!profile && profile.right <= innerWidth,
+      profileWidth: profile ? Math.round(profile.width) : 0,
+      names: document.querySelector('#map-plan svg')?.textContent ?? '',
+    };
+  });
+  if (!map.open || !map.planInWidth || !map.profileInWidth || map.profileWidth < 200) steps.failures.push(`carte de l’Alpe mal placée : ${JSON.stringify({ ...map, names: undefined })}`);
+  for (const name of ['Village', 'Le Bourg-d’Oisans', 'Alpe d’Huez']) if (!map.names.includes(name)) steps.failures.push(`carte : « ${name} » absent`);
+  await click('map-close');
+
   // Une sortie sur l'Alpe : le trajet part du Bourg-d'Oisans, sur la D 211.
   await click('connect-sim');
   const t0 = Date.now();
@@ -87,7 +106,7 @@ module.exports = async function alpe({ browser, url }) {
   await sleep(1500);
   await steps.mark('rechargée : toujours l’Alpe', { homeTitle: 'Alpe d’Huez' });
 
-  // Retour aux Érables : la vue 3D se refait pour leur monde, sans erreur.
+  // Retour au Col : même monde, la vue 3D reste, sans erreur.
   await pick('col');
   await sleep(600);
   await steps.mark('retour au Col des Érables', { homeTitle: 'Col des Érables', kicker: 'Monde · Automne', credit: '' });

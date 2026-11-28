@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Heightmap } from '../../domain/course/heightmap';
+import { regionToWorld } from '../../domain/course/network';
 import { faceted } from '../core/geometry-utils';
 import { fbm, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
@@ -14,11 +15,12 @@ const SNOW_LINE_M = 2950;
 const ROCK_LINE_M = 2450;
 
 /**
- * Les vraies montagnes autour d'un monde réel, d'après la grille la plus grossière de son relief mesuré : elles
- * remplacent la chaîne inventée des Érables (`buildMountains`). À facettes nettes, comme le reste du décor lointain.
+ * Les vraies montagnes d'une région réelle, d'après la grille la plus grossière de son relief mesuré : de son côté,
+ * elles prennent la place de la chaîne inventée (`buildMountains`). À facettes nettes, comme le reste du décor lointain.
  * Sous le relief proche (la boîte du réseau élargie de `FAR_MARGIN_M`), on ne garde qu'un rebord, caché sous lui.
  */
 export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
+  const region = layout.region!;
   const h: Heightmap = layout.realTerrain[layout.realTerrain.length - 1]!;
   const { cols, rows, cellM } = h;
   const pos = new Float32Array(cols * rows * 3);
@@ -27,18 +29,18 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
   const at = (cc: number, r: number) => h.alts[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, cc))]!;
   for (let r = 0; r < rows; r++) {
     for (let cc = 0; cc < cols; cc++) {
-      const x = h.x0 + cc * cellM;
-      const z = h.z0 + r * cellM;
+      // La grille est dans les coordonnées de la région : on la place (et la tourne) dans le monde.
+      const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
       const alt = at(cc, r);
       const k = (r * cols + cc) * 3;
       pos[k] = x;
-      pos[k + 1] = layout.y(alt) - DROP_M;
+      pos[k + 1] = layout.y(Math.max(0, alt - region.datumM) * layout.realWeight(x), x) - DROP_M;
       pos[k + 2] = z;
       // Pente du versant : la roche nue sur les faces raides.
       const gx = (at(cc + 1, r) - at(cc - 1, r)) / (2 * cellM);
       const gz = (at(cc, r + 1) - at(cc, r - 1)) / (2 * cellM);
       const ny = 1 / Math.hypot(gx, 1, gz);
-      const eco = layout.ecoAlt(alt);
+      const eco = layout.ecoAlt(alt - region.datumM, x);
       c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z) * (1 - smoothstep(230, 340, eco)));
       c.lerp(PALETTE.mountainRock, Math.max(smoothstep(ROCK_LINE_M - 250, ROCK_LINE_M + 150, alt), 0.9 * smoothstep(0.78, 0.6, ny)));
       const snow = SNOW_LINE_M + 120 * fbm(x * 0.0007, z * 0.0007, 2);
@@ -52,9 +54,10 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
   const idx: number[] = [];
   for (let r = 0; r < rows - 1; r++) {
     for (let cc = 0; cc < cols - 1; cc++) {
-      const x = h.x0 + cc * cellM;
-      const z = h.z0 + r * cellM;
-      if (inner(x, z) && inner(x + cellM, z + cellM)) continue; // sous le relief proche
+      const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
+      const [x2, z2] = regionToWorld(region, h.x0 + (cc + 1) * cellM, h.z0 + (r + 1) * cellM);
+      if (inner(x, z) && inner(x2, z2)) continue; // sous le relief proche (les deux coins opposés de la maille)
+      if (layout.realWeight(x) === 0 && layout.realWeight(x2) === 0) continue; // côté pays inventé : sa propre chaîne
       const v00 = r * cols + cc;
       const v10 = v00 + 1;
       const v01 = v00 + cols;

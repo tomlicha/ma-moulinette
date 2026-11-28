@@ -120,9 +120,9 @@ export class OthersLayer {
       const z = r.point.z + side.z * lane;
       // Piste de vélodrome : plus haut sur le béton relevé, penché avec le dévers.
       const surf = this.layout.surfaceAt(x, z, this.surf);
-      const ground = this.layout.y(r.point.y);
+      const ground = this.layout.y(r.point.y, r.point.x);
       const y = ground + surf.lift;
-      const rise = this.layout.y(r.point.y + (2 * r.gradePct) / 100) - ground; // montée sur 2 m, relief exagéré compris
+      const rise = this.layout.y(r.point.y + (2 * r.gradePct) / 100, r.point.x) - ground; // montée sur 2 m, relief exagéré compris
       s.rider.group.position.set(x, y + 0.04, z);
       s.rider.group.lookAt(x + f.x * 2, y + 0.04 + rise, z + f.z * 2);
       if (surf.bank) s.rider.group.rotateZ(-surf.bank);

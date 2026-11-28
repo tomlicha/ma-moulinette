@@ -14,6 +14,7 @@ import { fbm, mulberry32, smoothstep, valueNoise } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
+import { buildCableCar, type CabinPose } from './cable-car';
 import { buildRealMountains, realMountainsSpan } from './real-mountains';
 import { buildRoadside } from './roadside';
 import { buildSkyRoad } from './sky-road';
@@ -57,7 +58,7 @@ export interface World {
    * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabinY` (hauteur à l'image) monte la
    * plateforme de l'ascenseur pendant qu'il y est.
    */
-  setRide(speedMs: number, cabinY?: number): void;
+  setRide(speedMs: number, cabin?: CabinPose): void;
   /** Ce qui est construit en ce moment, pour les mesures. */
   stats(): { chunks: number; decorInstances: number; coarseNearRoad: number };
 }
@@ -133,7 +134,7 @@ function ribbon(layout: WorldLayout, latA: number, latB: number, lift: number, s
       for (const s of [s0, s1]) {
         const p = e.pointAt(s);
         const side = sideOf(e.headingAt(s));
-        const y = layout.y(e.altitudeAt(s)) + lift;
+        const y = layout.y(e.altitudeAt(s), p.x) + lift;
         pos.push(p.x + side.x * latA, y, p.z + side.z * latA, p.x + side.x * latB, y, p.z + side.z * latB);
       }
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
@@ -173,7 +174,7 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   for (const n of layout.network.nodes.values()) {
     if (layout.underVelodrome(n.x, n.z) || layout.skyNodes.has(n.id)) continue;
     // Au bout d'une route, c'est la placette du demi-tour : sa boucle (`U_TURN_R` + demi-chaussée) y tient.
-    discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude) + 0.035, n.z));
+    discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x) + 0.035, n.z));
   }
   const junctions = new THREE.Mesh(merge(discs), asphaltMat);
   junctions.receiveShadow = true;
@@ -296,7 +297,7 @@ function buildArch(layout: WorldLayout, edge: Edge, s: number, text: string): TH
 
   const p = edge.pointAt(s);
   const h = edge.headingAt(s);
-  const y = layout.y(edge.altitudeAt(s));
+  const y = layout.y(edge.altitudeAt(s), p.x);
   g.position.set(p.x, y, p.z);
   g.lookAt(p.x + Math.cos(h), y, p.z + Math.sin(h));
   return g;
@@ -353,7 +354,7 @@ function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
     const sd = new Float32Array(cols * (nz + 1));
     for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * WATER_CELL_M, z0 + b * WATER_CELL_M, hit).sd;
 
-    const y = layout.y(lake.level);
+    const y = layout.y(lake.level, x0);
     const slot = new Int32Array(cols * (nz + 1)).fill(-1);
     const pos: number[] = [];
     const depth: number[] = [];
@@ -408,7 +409,7 @@ const SHADOW_RANGE_M = 80;
  * la boîte du réseau à `FAR_MARGIN_M` près. Un cercle laisserait les montagnes deux fois plus loin sur les petits côtés.
  */
 function horizonRadius(layout: WorldLayout, a: number): number {
-  const b = layout.bounds;
+  const b = layout.home;
   const hx = (b.maxX - b.minX) / 2 + FAR_MARGIN_M + 150;
   const hz = (b.maxZ - b.minZ) / 2 + FAR_MARGIN_M + 150;
   return Math.pow(Math.pow(Math.abs(Math.cos(a)) / hx, 4) + Math.pow(Math.abs(Math.sin(a)) / hz, 4), -0.25);
@@ -454,7 +455,8 @@ function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
       const h = (foot * bump(t, -0.05, 0.46) + peak * bump(t, crestAt, 1)) * detail;
       const k = (i * (rings + 1) + j) * 3;
       pos[k] = x;
-      pos[k + 1] = h - 2;
+      // Elle s'efface devant la montagne mesurée d'une région réelle, qui prend sa place.
+      pos[k + 1] = h * (1 - layout.realWeight(x)) - 2;
       pos[k + 2] = z;
       const snowLine = SNOW_LINE_M + 90 * valueNoise(x * 0.004, z * 0.004);
       c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.75 * forestCover(x, z) * (1 - smoothstep(280, 520, h)));
@@ -505,12 +507,15 @@ function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.In
   const clouds = new THREE.InstancedMesh(geo, mat, count + far);
   clouds.frustumCulled = false;
   const dummy = new THREE.Object3D();
-  const top = layout.y(layout.edges.reduce((m, e) => Math.max(m, e.to.altitude, e.from.altitude), 0));
+  // Au-dessus de la plus haute route, station de l'Alpe comprise : on ne roule pas dans un nuage plein.
+  const top = layout.edges.reduce((m, e) => Math.max(m, layout.y(e.to.altitude, e.to.x), layout.y(e.from.altitude, e.from.x)), 0);
+  // Les cumulus d'horizon, au-delà de tout le réseau (à l'ouest, l'Alpe va bien plus loin que le pays inventé).
+  const reach = Math.max(...[layout.bounds.minX, layout.bounds.maxX].flatMap((x) => [layout.bounds.minZ, layout.bounds.maxZ].map((z) => Math.hypot(x - layout.center.x, z - layout.center.z)))) - layout.radius;
   for (let i = 0; i < count + far; i++) {
     const a = rand() * Math.PI * 2;
     const horizon = i >= count;
     // Les cumulus de l'horizon sont derrière la ligne de crête : ils dépassent des cols et des sommets bas.
-    const r = horizon ? horizonRadius(layout, a) + 2600 + rand() * 2800 : layout.radius * (0.1 + rand() * 1.6);
+    const r = horizon ? horizonRadius(layout, a) + Math.max(0, reach) + 2600 + rand() * 2800 : layout.radius * (0.1 + rand() * 1.6);
     const size = horizon ? 220 + rand() * 260 : 40 + rand() * 50;
     const y = horizon ? 750 + rand() * 650 : top + 180 + rand() * 260;
     dummy.position.set(r * Math.cos(a), y, r * Math.sin(a));
@@ -569,7 +574,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
   // Rien ne pousse sur la placette d'un bout de route, où l'on fait demi-tour, ni sur ses abords que la boucle frôle.
-  const turnarounds = [...layout.network.nodes.values()].filter((n) => n.terminus).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
+  const turnarounds = [...layout.network.nodes.values()].filter((n) => n.turnaround).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
   // Ni arbre ni rocher contre le panneau d'un virage numéroté.
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots]);
@@ -581,8 +586,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const arches = buildArches(layout);
   arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
   yield;
-  // Un monde réel a ses vraies montagnes, d'après son relief mesuré ; les Érables, leur chaîne inventée.
-  const mountains = layout.realTerrain.length ? buildRealMountains(layout) : buildMountains(layout, opts.mountainSegments);
+  // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
+  const mountains = new THREE.Group();
+  mountains.add(buildMountains(layout, opts.mountainSegments));
+  if (layout.realTerrain.length) mountains.add(buildRealMountains(layout));
+  yield;
+  const cableCar = buildCableCar(layout);
   yield;
   group.add(terrain.group, road, decor.group, fence, arches, mountains, clouds);
 
@@ -599,7 +608,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const roadside = yield* buildRoadside(layout);
   yield;
-  group.add(plane, water, places.group, roadside, skyRoad.group);
+  group.add(plane, water, places.group, roadside, skyRoad.group, cableCar.group);
 
   // Soleil et ciel à parts presque égales : les faces à l'ombre restent colorées, comme sur les maquettes.
   const sun = new SunLight(DAY.sunColor, DAY.sunIntensity);
@@ -677,9 +686,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       skyRoad.update(dtS, rideSpeed, cabinY);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
-    setRide(speedMs, y) {
+    setRide(speedMs, cabin) {
       rideSpeed = speedMs;
-      cabinY = y;
+      // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.
+      cabinY = cabin && !cabin.cable ? cabin.y : undefined;
+      cableCar.update(cabin?.cable ? cabin : undefined);
     },
     stats: () => ({ chunks: terrain.chunkCount, decorInstances: decor.instanceCount, coarseNearRoad: lastRider ? terrain.coarseNear(lastRider.x, lastRider.z, 300) : 0 }),
   };

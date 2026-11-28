@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALPE_DHUEZ } from '../../domain/course/courses/alpe-dhuez';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { hairpinSigns } from './hairpin-signs';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
 describe('panneaux des virages', () => {
-  const layout = new WorldLayout(ALPE_DHUEZ);
+  const layout = new WorldLayout(COL_DES_ERABLES);
   const signs = hairpinSigns(layout);
 
   it('un panneau par virage de l’Alpe, du 21 au 1, à l’altitude du virage', () => {
@@ -25,7 +24,11 @@ describe('panneaux des virages', () => {
     }
   });
 
-  it('aucun panneau dans un monde sans virage numéroté', () => {
-    expect(hairpinSigns(new WorldLayout(COL_DES_ERABLES))).toEqual([]);
+  it('aucun panneau sur les routes sans virage numéroté (le Col des Érables a les siens sans numéro)', () => {
+    const d211 = COL_DES_ERABLES.edges.get('alpe-d211')!;
+    for (const s of signs) {
+      const hit = layout.nearestRoad(s.x, s.z);
+      expect(layout.edges[hit.edge]).toBe(d211);
+    }
   });
 });

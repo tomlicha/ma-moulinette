@@ -16,10 +16,12 @@ export interface NodeDef {
   /** Ce qu'on trouve à ce carrefour : le rendu y pose les bâtiments et les objets du lieu. */
   place?: 'village' | 'mill' | 'summit' | 'viewpoint' | 'harbour' | 'tarn';
   /**
-   * Bout de route : une seule route y mène et l'on y fait demi-tour (le pied et le haut de l'Alpe d'Huez). Le contrôle
-   * de cohérence n'y voit pas de cul-de-sac.
+   * Placette de demi-tour : identifiant de la route par laquelle on peut, arrivé ici, repartir en sens inverse (le pied
+   * et le haut de l'Alpe d'Huez). Le demi-tour s'ajoute aux autres routes du carrefour.
    */
-  terminus?: boolean;
+  turnaround?: string;
+  /** Altitude affichée = `altitude` + `datumM` : une vraie montagne posée plus bas dans le monde garde ses vraies cotes. */
+  datumM?: number;
 }
 
 export interface EdgeDef {
@@ -50,7 +52,23 @@ export interface EdgeDef {
    * `lengthM` mètres de trajet (une longueur symbolique, sur la plateforme). La hauteur gagnée n'est pas pédalée : le
    * trajet la retranche de l'altitude de la simulation (voir `Journey.altitudeAt`).
    */
-  lift?: { lengthM: number; durationS: number };
+  lift?: {
+    lengthM: number;
+    durationS: number;
+    /**
+     * Un téléphérique : de `from` à `to`, ailleurs en plan, le long d'un câble droit d'un pylône à l'autre. `profile`
+     * donne alors les têtes de pylône : [fraction de la distance en plan, altitude en m].
+     */
+    cable?: boolean;
+  };
+  /** Pente maximale admise sur cette route, en % (défaut `MAX_GRADE_PCT`) : une vraie montagne a ses vraies pentes. */
+  maxGradePct?: number;
+  /** Écart minimal avec les autres routes et avec elle-même, en m (défaut `MIN_SEPARATION_M`) : des lacets serrés. */
+  minSeparationM?: number;
+  /** Épingles numérotées, de la dernière en bas à 1 en haut, chacune avec son panneau (les 21 virages). */
+  numberedHairpins?: boolean;
+  /** Voir `NodeDef.datumM`. */
+  datumM?: number;
 }
 
 /** Éléments de décor posés sur une route, repérés par son identifiant et l'abscisse `s` depuis son nœud de départ. */
@@ -121,6 +139,10 @@ export interface CourseDef {
    * La première route part d'un bout de route (`terminus`) et la dernière y finit : on y fait demi-tour.
    */
   back?: boolean;
+  /** Ce que l'accueil dit sous « Monde · » pour ce parcours ; par défaut celui du monde. */
+  tagline?: string;
+  /** Sources à créditer (tracé OpenStreetMap, relief IGN), affichées avec le parcours. */
+  credit?: string;
 }
 
 /** Une route d'un parcours, dans son sens de marche. */
@@ -130,44 +152,49 @@ export interface CourseLeg {
 }
 
 /**
- * Règles du contrôle de cohérence propres à un monde. Un monde inventé garde les règles par défaut ; une vraie route
- * (l'Alpe d'Huez) a ses vraies pentes et ses lacets serrés.
+ * Une région au vrai relief, posée dans un monde inventé : l'Alpe d'Huez à l'ouest des Érables. Ses routes gardent
+ * leurs pentes ; leurs altitudes sont abaissées de `datumM` pour que le pied soit à celle de la vallée voisine. Le rendu
+ * y lit le relief mesuré (`realTerrainOf`), tourné et déplacé comme le tracé.
  */
-export interface NetworkRules {
-  /** Pente maximale admise, en % (défaut `MAX_GRADE_PCT`). */
-  maxGradePct?: number;
-  /** Écart minimal entre deux routes, ou deux passages d'une route, qui ne se touchent pas, en m (défaut `MIN_SEPARATION_M`). */
-  minSeparationM?: number;
-}
-
-/**
- * Ce que le rendu doit savoir du pays d'un monde. Les Érables, inventés, sont un pays bas dont le relief est exagéré à
- * l'image ; une vraie montagne garde le sien, et ses étages de végétation sont ceux de son altitude.
- */
-export interface Landscape {
-  /** Exagération du relief à l'image (1 : réel). Par défaut, celle des Érables. */
-  relief?: number;
-  /** Altitude du fond de vallée, et limite des arbres, en m : les étages de végétation se calent entre les deux. */
+export interface RealRegion {
+  /** Identifiant du relief mesuré. */
+  id: string;
+  /** Routes de la région : elles ne soutiennent pas le relief inventé. */
+  edges: string[];
+  /**
+   * Place dans le monde de l'origine des données mesurées, qui y sont posées d'un quart de tour : leur est devient le
+   * nord, leur nord l'ouest (voir `regionToWorld`).
+   */
+  origin: [number, number];
+  /** Altitude mesurée posée à l'altitude 0 du monde, en m. */
+  datumM: number;
+  /** Abscisses entre lesquelles le relief mesuré (à gauche) se fond dans le relief inventé (à droite), en m. */
+  terrainFadeX: [number, number];
+  /** Abscisses entre lesquelles l'image passe du relief réel (à gauche) à l'exagération du monde (à droite), en m. */
+  reliefFadeX: [number, number];
+  /** Altitudes mesurées du fond de vallée et de la limite des arbres, en m : les étages de végétation. */
   floorM: number;
   treeLineM: number;
+}
+
+/** Un point des données mesurées d'une région, dans le monde : quart de tour (sans miroir), puis `origin`. */
+export function regionToWorld(r: Pick<RealRegion, 'origin'>, x: number, z: number): [number, number] {
+  return [r.origin[0] + z, r.origin[1] - x];
+}
+
+/** L'inverse de `regionToWorld`. */
+export function regionToLocal(r: Pick<RealRegion, 'origin'>, x: number, z: number): [number, number] {
+  return [r.origin[1] - z, x - r.origin[0]];
 }
 
 export interface NetworkDef {
   /** Identifiant du monde, quand le réseau en réunit plusieurs (voir `RoadNetwork.join`). */
   id?: string;
   name: string;
-  rules?: NetworkRules;
-  /** Le paysage du monde, pour le rendu ; par défaut celui des Érables (pays bas, relief exagéré). */
-  landscape?: Landscape;
+  /** Une région au vrai relief posée dans le monde. */
+  region?: RealRegion;
   /** Ce que l'accueil dit du monde sous « Monde · » : sa saison, sa région. Par défaut, son nom. */
   tagline?: string;
-  /** Sources à créditer (un monde réel : tracé OpenStreetMap, relief IGN), affichées avec le monde. */
-  credit?: string;
-  /**
-   * Les épingles des routes de ce monde sont numérotées, de la dernière en bas à 1 en haut, et ont leur panneau (les
-   * 21 virages de l'Alpe d'Huez). Le rendu les repère sur le tracé (`findHairpins`).
-   */
-  numberedHairpins?: boolean;
   nodes: NodeDef[];
   edges: EdgeDef[];
   /** Première route du trajet. */
@@ -265,12 +292,12 @@ export class Edge {
     this.id = def.id;
     this.name = def.name;
     if (def.surface === 'lift') {
-      // Un ascenseur ne va nulle part en plan : la plateforme reste au pied de la colonne, seule la hauteur change.
+      // Un ascenseur monte à la verticale ; un téléphérique file en ligne droite d'une gare à l'autre.
       if (!def.lift || def.lift.lengthM <= 0 || def.lift.durationS <= 0) throw new Error(`ascenseur ${def.id} : longueur et durée requises`);
-      if (dist([from.x, from.z], [to.x, to.z]) > 0.01) throw new Error(`ascenseur ${def.id} : le haut n'est pas au-dessus du bas`);
+      if (!def.lift.cable && dist([from.x, from.z], [to.x, to.z]) > 0.01) throw new Error(`ascenseur ${def.id} : le haut n'est pas au-dessus du bas`);
       this.lengthM = def.lift.lengthM;
-      this.xs.push(from.x, from.x);
-      this.zs.push(from.z, from.z);
+      this.xs.push(from.x, to.x);
+      this.zs.push(from.z, to.z);
       this.cum.push(0, this.lengthM);
       return;
     }
@@ -346,7 +373,15 @@ export class Edge {
       // La cabine monte en douceur ; sa « pente » n'a pas de sens physique (le trajet la retranche).
       const t = Math.min(Math.max(s, 0), this.lengthM) / this.lengthM;
       const rise = this.to.altitude - this.from.altitude;
-      return { y: this.from.altitude + rise * smoothstep(t), dy: (rise * 6 * t * (1 - t)) / this.lengthM };
+      const u = smoothstep(t);
+      const du = (6 * t * (1 - t)) / this.lengthM;
+      if (!this.def.lift!.cable) return { y: this.from.altitude + rise * u, dy: rise * du };
+      // Le câble va tout droit d'une tête de pylône à la suivante.
+      const knots: [number, number][] = [[0, this.from.altitude], ...this.def.profile, [1, this.to.altitude]];
+      let k = 0;
+      while (k < knots.length - 2 && u > knots[k + 1]![0]) k++;
+      const [[u0, y0], [u1, y1]] = [knots[k]!, knots[k + 1]!];
+      return { y: y0 + ((y1 - y0) * (u - u0)) / (u1 - u0), dy: ((y1 - y0) / (u1 - u0)) * du };
     }
     const S = this.knotS;
     const x = Math.min(Math.max(s, 0), this.lengthM);
@@ -377,6 +412,11 @@ export class Edge {
   }
 
   pointAt(s: number): PlanPoint {
+    if (this.isLift) {
+      // Au même rythme que la hauteur : un câble reste droit, une cabine verticale ne bouge pas en plan.
+      const u = smoothstep(Math.min(Math.max(s, 0), this.lengthM) / this.lengthM);
+      return { x: this.from.x + (this.to.x - this.from.x) * u, z: this.from.z + (this.to.z - this.from.z) * u };
+    }
     const x = Math.min(Math.max(s, 0), this.lengthM);
     const k = segmentOf(this.cum, x);
     const span = this.cum[k + 1]! - this.cum[k]!;
@@ -513,6 +553,11 @@ export class RoadNetwork {
     }
     for (const e of this.edges.values()) {
       if (!e.isLift) continue;
+      if (e.def.lift!.cable) {
+        const along = Math.atan2(e.to.z - e.from.z, e.to.x - e.from.x);
+        e.setLiftHeadings(along, along);
+        continue;
+      }
       // Cap d'arrivée : celui de la route qui mène au pied ; cap de départ : celui de la route qui part d'en haut.
       const below = this.incidentTo.get(e.from.id)!.find((o) => o !== e);
       const above = this.incidentTo.get(e.to.id)!.find((o) => o !== e);
@@ -536,7 +581,7 @@ export class RoadNetwork {
       if (c.back) {
         const first = this.edges.get(c.guide[0]!)!;
         const last = this.edges.get(c.guide[c.guide.length - 1]!)!;
-        if (!first.from.terminus || !last.to.terminus) throw new Error(`parcours ${c.id} : un aller-retour part d'un bout de route et finit à un autre`);
+        if (first.from.turnaround !== first.id || last.to.turnaround !== last.id) throw new Error(`parcours ${c.id} : un aller-retour part d'une placette de demi-tour et finit à une autre`);
       }
     }
     for (const l of this.landmarks) {
@@ -645,11 +690,11 @@ export const MIN_CLEARANCE_M = 30;
 export function validateNetwork(net: RoadNetwork): string[] {
   const issues: string[] = [];
   const edges = [...net.edges.values()].filter((e) => !e.isLift);
-  const maxGrade = net.def.rules?.maxGradePct ?? MAX_GRADE_PCT;
-  const minSeparation = net.def.rules?.minSeparationM ?? MIN_SEPARATION_M;
+  const separation = (e: Edge) => e.def.minSeparationM ?? MIN_SEPARATION_M;
 
   for (const e of edges) {
     if (e.lengthM < MIN_EDGE_M) issues.push(`${e.id} : ${e.lengthM.toFixed(0)} m, moins de ${MIN_EDGE_M} m`);
+    const maxGrade = e.def.maxGradePct ?? MAX_GRADE_PCT;
     let worst = 0;
     for (let s = 0; s <= e.lengthM; s += 5) worst = Math.max(worst, Math.abs(e.gradePctAt(s)));
     if (worst > maxGrade) issues.push(`${e.id} : pente maximale ${worst.toFixed(1)} % (plafond ${maxGrade} %)`);
@@ -657,7 +702,7 @@ export function validateNetwork(net: RoadNetwork): string[] {
 
   for (const n of net.nodes.values()) {
     const degree = net.incident(n.id).length;
-    if (n.terminus ? degree !== 1 : degree < 2) issues.push(`${n.id} : ${n.terminus ? 'bout de route' : 'cul-de-sac'} (${degree} route)`);
+    if (degree < 2 && !n.turnaround) issues.push(`${n.id} : cul-de-sac (${degree} route)`);
     const around = net.incident(n.id).filter((e) => !e.isLift);
     const headings = around.map((e) => (e.from.id === n.id ? e.headingAt(0) : e.headingAt(e.lengthM) + Math.PI));
     for (let i = 0; i < headings.length; i++) {
@@ -673,6 +718,16 @@ export function validateNetwork(net: RoadNetwork): string[] {
   }
 
   const samples = edges.map((e) => e.sample(10));
+  // Boîte de chaque route : deux routes dont les boîtes sont plus éloignées que l'écart exigé n'ont pas à être comparées
+  // point à point (avec l'Alpe et ses 14 km, ce serait des millions de distances pour rien).
+  const boxes = samples.map((pts) => ({
+    minX: Math.min(...pts.map((p) => p.x)),
+    maxX: Math.max(...pts.map((p) => p.x)),
+    minZ: Math.min(...pts.map((p) => p.z)),
+    maxZ: Math.max(...pts.map((p) => p.z)),
+  }));
+  const boxGap = (a: (typeof boxes)[number], b: (typeof boxes)[number]) =>
+    Math.hypot(Math.max(a.minX - b.maxX, 0, b.minX - a.maxX), Math.max(a.minZ - b.maxZ, 0, b.minZ - a.maxZ));
   for (let i = 0; i < edges.length; i++) {
     for (let j = i; j < edges.length; j++) {
       const a = edges[i]!;
@@ -681,13 +736,18 @@ export function validateNetwork(net: RoadNetwork): string[] {
       const stacked = a.def.surface === 'sky' || b.def.surface === 'sky';
       const apart = (p: { altitude: number }, q: { altitude: number }) => stacked && Math.abs(p.altitude - q.altitude) >= MIN_CLEARANCE_M;
       if (i === j) {
-        let min = Infinity;
+        let min2 = Infinity;
         for (const p of samples[i]!) {
-          for (const q of samples[i]!) if (Math.abs(p.s - q.s) > 300 && !apart(p, q)) min = Math.min(min, Math.hypot(p.x - q.x, p.z - q.z));
+          for (const q of samples[i]!) {
+            const d2 = (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z);
+            if (d2 < min2 && Math.abs(p.s - q.s) > 300 && !apart(p, q)) min2 = d2;
+          }
         }
-        if (min < minSeparation) issues.push(`${a.id} : elle se rapproche d'elle-même à ${min.toFixed(0)} m`);
+        const min = Math.sqrt(min2);
+        if (min < separation(a)) issues.push(`${a.id} : elle se rapproche d'elle-même à ${min.toFixed(0)} m`);
         continue;
       }
+      if (boxGap(boxes[i]!, boxes[j]!) >= Math.max(separation(a), separation(b))) continue;
       const shared = [a.from.id, a.to.id].filter((id) => id === b.from.id || id === b.to.id);
       const zone = (e: Edge, s: number) => {
         let near = Infinity;
@@ -697,16 +757,18 @@ export function validateNetwork(net: RoadNetwork): string[] {
         }
         return near;
       };
-      let min = Infinity;
+      let min2 = Infinity;
       for (const p of samples[i]!) {
         if (shared.length && zone(a, p.s) < JUNCTION_ZONE_M) continue;
         for (const q of samples[j]!) {
-          if (shared.length && zone(b, q.s) < JUNCTION_ZONE_M) continue;
-          if (apart(p, q)) continue;
-          min = Math.min(min, Math.hypot(p.x - q.x, p.z - q.z));
+          const d2 = (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z);
+          if (d2 >= min2 || (shared.length && zone(b, q.s) < JUNCTION_ZONE_M) || apart(p, q)) continue;
+          min2 = d2;
         }
       }
-      const need = shared.length ? Math.min(MIN_SIBLING_SEPARATION_M, minSeparation) : minSeparation;
+      const min = Math.sqrt(min2);
+      const apartM = Math.min(separation(a), separation(b));
+      const need = shared.length ? Math.min(MIN_SIBLING_SEPARATION_M, apartM) : apartM;
       if (min < need) issues.push(`${a.id} et ${b.id} : ${min.toFixed(0)} m d'écart, moins de ${need} m`);
     }
   }

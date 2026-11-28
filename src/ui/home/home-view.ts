@@ -64,12 +64,12 @@ export class HomeView {
       storeKey: 'mamoulinette.course',
       onSelect: (course) => {
         const world = network.worldOf(course.id);
-        byId('home-world-kicker').textContent = `Monde · ${world.def.tagline ?? world.name}`;
+        byId('home-world-kicker').textContent = `Monde · ${course.tagline ?? world.def.tagline ?? world.name}`;
         byId('home-title').textContent = course.name;
         byId('home-desc').textContent = course.description;
         const credit = byId('home-credit');
-        credit.textContent = world.def.credit ?? '';
-        credit.hidden = !world.def.credit;
+        credit.textContent = course.credit ?? '';
+        credit.hidden = !course.credit;
         background.show(network.courses.indexOf(course));
         map.show(course);
         this.showCourse(course);

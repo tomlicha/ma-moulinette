@@ -59,12 +59,12 @@ describe('Col des Érables', () => {
     expect(validateNetwork(COL_DES_ERABLES)).toEqual([]);
   });
 
-  it('mesure entre 45 et 52 km (Route arc-en-ciel comprise) et monte au moins une fois à 9 % ou plus', () => {
-    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(45_000);
-    expect(COL_DES_ERABLES.lengthM).toBeLessThan(52_000);
+  it('mesure entre 60 et 68 km (Route arc-en-ciel et Alpe comprises) ; hors Alpe, 10 % au plus', () => {
+    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(60_000);
+    expect(COL_DES_ERABLES.lengthM).toBeLessThan(68_000);
     let steepest = 0;
     for (const e of COL_DES_ERABLES.edges.values()) {
-      if (e.isLift) continue; // la cabine d'un ascenseur ne se pédale pas
+      if (e.isLift || e.def.maxGradePct) continue; // une cabine ne se pédale pas ; l'Alpe a ses vraies pentes
       for (let s = 0; s <= e.lengthM; s += 5) steepest = Math.max(steepest, Math.abs(e.gradePctAt(s)));
     }
     expect(steepest).toBeGreaterThanOrEqual(9);
@@ -142,15 +142,15 @@ describe('validateNetwork', () => {
 describe('parcours du monde des Érables', () => {
   const [col, rive] = COL_DES_ERABLES.courses;
 
-  it('propose quatre parcours, la montagne en premier', () => {
-    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel']);
+  it('propose cinq parcours, le Col en premier', () => {
+    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez']);
     expect(COL_DES_ERABLES.course()).toBe(col);
     expect(COL_DES_ERABLES.course('rive')).toBe(rive);
     expect(COL_DES_ERABLES.course('inconnu')).toBe(col); // repli sur le premier
   });
 
-  it('chaque parcours est une boucle fermée de routes bout à bout', () => {
-    for (const c of COL_DES_ERABLES.courses) {
+  it('chaque parcours en boucle est fait de routes bout à bout (l’Alpe, elle, est un aller-retour)', () => {
+    for (const c of COL_DES_ERABLES.courses.filter((c) => !c.back)) {
       c.guide.forEach((id, i) => {
         const next = COL_DES_ERABLES.edges.get(c.guide[(i + 1) % c.guide.length]!)!;
         expect(COL_DES_ERABLES.edges.get(id)!.to.id).toBe(next.from.id);

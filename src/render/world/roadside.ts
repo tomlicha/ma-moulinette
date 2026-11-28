@@ -118,7 +118,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     const p = e.pointAt(s);
     const h = e.headingAt(s);
     const side = sideOf(h);
-    dummy.position.set(p.x + side.x * lat, layout.y(e.altitudeAt(s)) - 0.04, p.z + side.z * lat);
+    dummy.position.set(p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x) - 0.04, p.z + side.z * lat);
     dummy.rotation.set(0, Math.PI / 2 - h, 0); // la face large regarde le long de la route
     dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
@@ -152,7 +152,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
         const x = p.x + side.x * w.side * WALL_LAT_M;
         const z = p.z + side.z * w.side * WALL_LAT_M;
         // Posé sur le sol, sans jamais flotter au-dessus de la chaussée ni s'y enfoncer de plus d'une demi-hauteur.
-        const road = layout.y(e.altitudeAt(s));
+        const road = layout.y(e.altitudeAt(s), p.x);
         dummy.position.set(x, Math.min(road, Math.max(road - 0.3, layout.groundY(x, z))) - 0.06, z);
         dummy.rotation.set(0, -h, 0); // le long du bloc suit la route
         dummy.updateMatrix();
@@ -180,7 +180,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       const lat = (up ? -1 : 1) * GRADE_SIGN_LAT_M; // `sideOf` pointe à gauche de la route
       const x = p.x + side.x * lat;
       const z = p.z + side.z * lat;
-      const y = layout.y(e.altitudeAt(s));
+      const y = layout.y(e.altitudeAt(s), p.x);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.84, 8).translate(0, 0.92, 0), pole);
       mast.position.set(x, y - 0.1, z);
       mast.castShadow = true;
@@ -197,7 +197,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     yield;
     if (layout.underVelodrome(node.x, node.z)) continue;
     // Ni dans le ciel, ni au pied d'un ascenseur : la plateforme y tient lieu de carrefour.
-    if (layout.skyNodes.has(node.id) || layout.network.incident(node.id).some((e) => e.isLift)) continue;
+    if (layout.skyNodes.has(node.id) || layout.network.incident(node.id).some((e) => e.isLift && !e.def.lift!.cable)) continue;
     const ways = layout.network.incident(node.id).map((e) => ({ e, h: e.from.id === node.id ? e.headingAt(0) : e.headingAt(e.lengthM) + Math.PI }));
     if (ways.length < 2) continue;
     const sorted = ways.map((w) => ((w.h % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
@@ -213,7 +213,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     const f = forwardOf(bearing);
     const x = node.x + f.x * SIGNPOST_M;
     const z = node.z + f.z * SIGNPOST_M;
-    const y = layout.y(node.altitude);
+    const y = layout.y(node.altitude, node.x);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 8).translate(0, 1.8, 0), pole);
     mast.position.set(x, y - 0.1, z);
     mast.castShadow = true;

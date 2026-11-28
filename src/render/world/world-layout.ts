@@ -1,5 +1,5 @@
-import { layeredHeightAt, lowest, type Heightmap } from '../../domain/course/heightmap';
-import { shoreDistance, type Edge, type RoadNetwork, type WaterDef } from '../../domain/course/network';
+import { layeredHeightAt, type Heightmap } from '../../domain/course/heightmap';
+import { regionToLocal, shoreDistance, type Edge, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
 import type { Surface, VelodromeSite } from '../../domain/course/velodrome-track';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
@@ -217,19 +217,21 @@ export class WorldLayout {
   /** Les routes du ciel (`surface: 'sky'`), dessinées en ruban de lumière (`sky-road.ts`), et les ascenseurs. */
   readonly skyEdges: Edge[];
   readonly lifts: Edge[];
-  readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** Boîte de tout le réseau : le terrain s'y étend. */
+  readonly bounds: Bounds;
+  /** Boîte du pays inventé, sans les routes d'une région réelle : la chaîne de montagnes et les nuages la suivent. */
+  readonly home: Bounds;
+  /** Centre du pays inventé. */
   readonly center: { x: number; z: number };
-  /** Rayon du plus petit cercle centré sur `center` qui contient tout le réseau, en m. */
+  /** Rayon du plus petit cercle centré sur `center` qui contient le pays inventé, en m. */
   readonly radius: number;
-  /** Exagération du relief à l'image : celle du monde s'il en fixe une (1 pour une vraie montagne), sinon celle demandée. */
+  /** Exagération du relief à l'image dans le pays inventé ; une région réelle garde le sien (voir `reliefAt`). */
   readonly relief: number;
-  /** Altitude réelle posée au zéro de l'image, en m : 0 aux Érables, le fond de la vallée dans une vraie montagne. */
-  readonly base: number;
-  /** Relief réel du monde (grilles d'altitudes mesurées), du plus fin au plus grossier ; vide pour un monde inventé. */
+  /** La région au vrai relief du monde, s'il y en a une. */
+  readonly region: RealRegion | undefined;
+  /** Son relief mesuré (grilles d'altitudes, dans ses coordonnées), du plus fin au plus grossier. */
   readonly realTerrain: readonly Heightmap[];
-  /** Étages de végétation : altitude réelle → altitude équivalente des Érables (voir `ecoAlt`). */
-  private readonly ecoFloor: number;
-  private readonly ecoScale: number;
+  private readonly regionEdges: ReadonlySet<string>;
 
   private readonly xs: number[] = [];
   private readonly zs: number[] = [];
@@ -270,14 +272,10 @@ export class WorldLayout {
   }
 
   constructor(readonly network: RoadNetwork, relief = DEFAULT_RELIEF, deferred?: typeof DEFERRED) {
-    const land = network.def.landscape;
-    this.relief = land?.relief ?? relief;
-    this.realTerrain = realTerrainOf(network.def.id) ?? [];
-    const coarse = this.realTerrain[this.realTerrain.length - 1];
-    // Le plan de fond est à l'altitude `base` : rien du relief réel ne doit passer dessous.
-    this.base = coarse ? lowest(coarse) - 5 : 0;
-    this.ecoFloor = land?.floorM ?? 0;
-    this.ecoScale = land ? TREELINE_HIGH_M / (land.treeLineM - land.floorM) : 1;
+    this.relief = relief;
+    this.region = network.def.region;
+    this.realTerrain = (this.region && realTerrainOf(this.region.id)) ?? [];
+    this.regionEdges = new Set(this.region?.edges);
     const all = [...network.edges.values()];
     this.edges = all.filter((e) => e.def.surface !== 'sky' && !e.isLift);
     this.skyEdges = all.filter((e) => e.def.surface === 'sky');
@@ -297,8 +295,9 @@ export class WorldLayout {
       maxZ: Math.max(...def.shore.map((p) => p[1])) + WATER_REACH_M,
     }));
     this.bounds = network.bounds();
-    this.center = { x: (this.bounds.minX + this.bounds.maxX) / 2, z: (this.bounds.minZ + this.bounds.maxZ) / 2 };
-    this.radius = Math.hypot(this.bounds.maxX - this.bounds.minX, this.bounds.maxZ - this.bounds.minZ) / 2;
+    this.home = this.region ? boundsOf(all.filter((e) => !this.regionEdges.has(e.id))) : this.bounds;
+    this.center = { x: (this.home.minX + this.home.maxX) / 2, z: (this.home.minZ + this.home.maxZ) / 2 };
+    this.radius = Math.hypot(this.home.maxX - this.home.minX, this.home.maxZ - this.home.minZ) / 2;
 
     // Grille du relief de fond, remplie par `heavySteps`.
     const pad = FAR_MARGIN_M;
@@ -334,7 +333,10 @@ export class WorldLayout {
 
     // Relief de fond sur une grille grossière : le plus haut des versants que soutiennent les points de route.
     const raw = new Float32Array(this.macroCols * this.macroRows);
-    const support = new SupportPoints(this.xs, this.zs, this.alts);
+    // Les routes d'une région réelle ne soutiennent aucun versant inventé : sa montagne vient de son relief mesuré, et
+    // leurs 1 100 m de dénivelé soulèveraient tout le pays voisin.
+    const inRegion = this.edges.map((e) => this.regionEdges.has(e.id));
+    const support = new SupportPoints(this.xs, this.zs, this.alts.map((a, i) => (inRegion[this.edgeOf[i]!] ? 0 : a)));
     for (let r = 0; r < this.macroRows; r++) {
       yield;
       for (let c = 0; c < this.macroCols; c++) {
@@ -420,22 +422,38 @@ export class WorldLayout {
     return (i + 32768) * 65536 + (j + 32768);
   }
 
-  /** Hauteur à l'image d'une altitude réelle. */
-  y(altitude: number): number {
-    return (altitude - this.base) * this.relief;
+  /** Part de la région réelle en x : 1 dans sa montagne, 0 dans le pays inventé. */
+  realWeight(x: number): number {
+    const fade = this.region?.terrainFadeX;
+    return fade ? 1 - smoothstep(fade[0], fade[1], x) : 0;
   }
 
-  /** Altitude réelle d'une hauteur à l'image : l'inverse de `y`. */
-  altitudeOf(y: number): number {
-    return y / this.relief + this.base;
+  /** Exagération du relief à l'image en x : celle du pays inventé, 1 dans une région réelle. */
+  reliefAt(x: number): number {
+    const fade = this.region?.reliefFadeX;
+    return fade ? 1 + (this.relief - 1) * smoothstep(fade[0], fade[1], x) : this.relief;
+  }
+
+  /** Hauteur à l'image d'une altitude du monde, à l'abscisse `x`. */
+  y(altitude: number, x: number): number {
+    return altitude * this.reliefAt(x);
+  }
+
+  /** Altitude du monde d'une hauteur à l'image : l'inverse de `y`. */
+  altitudeOf(y: number, x: number): number {
+    return y / this.reliefAt(x);
   }
 
   /**
-   * Altitude équivalente aux Érables, pour les étages de végétation (`vegetation.ts`), réglés sur eux : une vraie
-   * montagne cale son fond de vallée sur 0 et sa limite des arbres sur celle des Érables. Identique aux Érables.
+   * Altitude équivalente aux Érables, pour les étages de végétation (`vegetation.ts`), réglés sur eux : une région réelle
+   * cale son fond de vallée sur 0 et sa limite des arbres sur celle des Érables. Identique dans le pays inventé.
    */
-  ecoAlt(altitude: number): number {
-    return (altitude - this.ecoFloor) * this.ecoScale;
+  ecoAlt(altitude: number, x: number): number {
+    const k = this.realWeight(x);
+    if (!k) return altitude;
+    const r = this.region!;
+    const eco = ((altitude + r.datumM - r.floorM) * TREELINE_HIGH_M) / (r.treeLineM - r.floorM);
+    return altitude + (eco - altitude) * k;
   }
 
   /** La route la plus proche de (x, z) et l'altitude de route qui s'y applique. */
@@ -506,24 +524,37 @@ export class WorldLayout {
     return this.gridAt(this.roadDist, x, z);
   }
 
-  /** Distance de (x, z) à la boîte du réseau, 0 dedans, en m. */
-  private outsideBounds(x: number, z: number): number {
-    const dx = Math.max(this.bounds.minX - x, 0, x - this.bounds.maxX);
-    const dz = Math.max(this.bounds.minZ - z, 0, z - this.bounds.maxZ);
+  /** Distance de (x, z) à la boîte du pays inventé, 0 dedans, en m. */
+  private outsideHome(x: number, z: number): number {
+    const dx = Math.max(this.home.minX - x, 0, x - this.home.maxX);
+    const dz = Math.max(this.home.minZ - z, 0, z - this.home.maxZ);
     return Math.hypot(dx, dz);
   }
 
-  /** Relief de fond (sans route) en altitude réelle : collines qui suivent l'altitude des routes, plus du bruit. */
+  /** Relief mesuré de la région en (x, z), en altitude du monde, jamais sous zéro (le plan de fond). */
+  realAlt(x: number, z: number): number {
+    const r = this.region!;
+    const [lx, lz] = regionToLocal(r, x, z);
+    return Math.max(0, layeredHeightAt(this.realTerrain, lx, lz) - r.datumM);
+  }
+
+  /** Relief de fond (sans route), en altitude du monde : le pays inventé, fondu dans la montagne mesurée d'une région. */
   farAlt(x: number, z: number): number {
-    // Une vraie montagne : son relief mesuré, tel quel.
-    if (this.realTerrain.length) return layeredHeightAt(this.realTerrain, x, z);
+    const k = this.realTerrain.length ? this.realWeight(x) : 0;
+    if (k >= 1) return this.realAlt(x, z);
+    const invented = this.inventedAlt(x, z);
+    return k > 0 ? invented + (this.realAlt(x, z) - invented) * k : invented;
+  }
+
+  /** Collines qui suivent l'altitude des routes, plus du bruit. */
+  private inventedAlt(x: number, z: number): number {
     // Collines douces, jamais sous zéro : le sol lointain ne passe pas sous le plan de fond.
     const hills = 4 + fbm(x * 0.004, z * 0.004) * 10 + fbm(x * 0.02, z * 0.02, 2) * 1.5;
     const slope = this.gridAt(this.macro, x, z);
     // Croupes et sommets, d'autant plus hauts qu'on est loin d'une route et haut sur le versant.
     const away = smoothstep(ROLL_NEAR_M, ROLL_FAR_M, this.roadDistanceAt(x, z));
     const roll = away * (ROLL_M + ROLL_PER_ALT * slope) * (0.5 + 0.5 * fbm(x * 0.0011 + 31, z * 0.0011 + 7, 2));
-    const fade = 1 - smoothstep(0, FAR_MARGIN_M, this.outsideBounds(x, z));
+    const fade = 1 - smoothstep(0, FAR_MARGIN_M, this.outsideHome(x, z));
     return Math.max(0, slope + hills + roll) * fade;
   }
 
@@ -653,7 +684,7 @@ export class WorldLayout {
     // Sous un vélodrome, le sol passe juste sous son modèle (pelouse, parvis, parking) : pas de scintillement entre les deux.
     let under = 0;
     for (const v of this.velodromes) under = Math.max(under, v.flatWeight(x, z) >= 1 ? VELODROME_SINK_M : 0);
-    return this.y(alt) - Math.max(trench, under);
+    return this.y(alt, x) - Math.max(trench, under);
   }
 
   /** Les vélodromes du réseau. */
@@ -679,6 +710,27 @@ export class WorldLayout {
   underVelodrome(x: number, z: number): boolean {
     return this.velodromes.some((v) => v.covers(x, z));
   }
+}
+
+interface Bounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** Boîte en plan d'une liste de routes. */
+function boundsOf(edges: readonly Edge[]): Bounds {
+  const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const e of edges) {
+    for (const p of e.sample(20)) {
+      b.minX = Math.min(b.minX, p.x);
+      b.maxX = Math.max(b.maxX, p.x);
+      b.minZ = Math.min(b.minZ, p.z);
+      b.maxZ = Math.max(b.maxZ, p.z);
+    }
+  }
+  return b;
 }
 
 /** Pas d'échantillonnage des routes du ciel pour le plafond du sol, et taille des cases de leur index, en m. */

@@ -105,9 +105,16 @@ function profileOf(g: CourseGeometry) {
   return { pts, marks };
 }
 
-/** Échelle d'altitude commune à tous les parcours : un parcours plat doit avoir l'air plat à côté d'une montagne. */
-function altitudeRange(geoms: CourseGeometry[]): { lo: number; hi: number } {
-  const alts = geoms.flatMap((g) => profileOf(g).pts.map((p) => p.alt));
+/** Hauteur à ajouter aux altitudes d'un parcours pour afficher les vraies (une vraie montagne, posée plus bas). */
+const datumOf = (g: CourseGeometry) => g.legs[0]!.edge.def.datumM ?? 0;
+
+/**
+ * Échelle d'altitude commune aux parcours : un parcours plat doit avoir l'air plat à côté d'une montagne. Une vraie
+ * montagne (1 100 m de dénivelé, à ses vraies cotes) a la sienne : elle écraserait tous les autres.
+ */
+function altitudeRange(all: CourseGeometry[], of: CourseGeometry = all[0]!): { lo: number; hi: number } {
+  const geoms = all.filter((g) => datumOf(g) === datumOf(of));
+  const alts = geoms.flatMap((g) => profileOf(g).pts.map((p) => p.alt + datumOf(g)));
   const lo = Math.floor(Math.min(...alts) / 100) * 100;
   return { lo, hi: Math.max(Math.ceil(Math.max(...alts) / 100) * 100, lo + 100) };
 }
@@ -215,15 +222,17 @@ function polyline(edge: Edge, to: (x: number, z: number) => Pt, stepM: number): 
 function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: number, y: number, w: number, h: number, fs: number): string {
   const { pts, marks } = profileOf(g);
   const { lo, hi } = range;
-  const left = 38 * fs;
+  // La place des cotes : quatre chiffres à la montagne.
+  const left = (hi >= 1000 ? 48 : 38) * fs;
   const px = (d: number) => x + left + (d / g.lengthM) * (w - left);
   const py = (a: number) => y + h - ((a - lo) / (hi - lo)) * h;
+  const datum = datumOf(g);
   const out: string[] = [];
   for (const a of [lo, hi]) {
     out.push(`<line x1="${n1(x + left)}" y1="${n1(py(a))}" x2="${n1(x + w)}" y2="${n1(py(a))}" stroke="${COLORS.grid}"/>`);
     out.push(`<text x="${n1(x + left - 6 * fs)}" y="${n1(py(a) + 4 * fs)}" font-size="${n1(12 * fs)}" fill="${COLORS.muted}" text-anchor="end">${a} m</text>`);
   }
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${n1(px(p.d))} ${n1(py(p.alt))}`).join(' ');
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${n1(px(p.d))} ${n1(py(p.alt + datum))}`).join(' ');
   out.push(`<path d="${line} L${n1(px(g.lengthM))} ${n1(py(lo))} L${n1(px(0))} ${n1(py(lo))} Z" fill="${g.fill}"/>`);
   out.push(`<path d="${line}" fill="none" stroke="${g.color}" stroke-width="${n1(3 * fs)}" stroke-linejoin="round"/>`);
   marks.forEach((m, i) => {
@@ -246,7 +255,7 @@ export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 
   const network = all.worldOf(courseId);
   const geoms = network.courses.map((c, i) => geometryOf(network, c, i));
   const g = geoms.find((x) => x.course.id === courseId) ?? geoms[0]!;
-  const range = altitudeRange(geoms);
+  const range = altitudeRange(geoms, g);
   const PH = 150;
   const height = Math.round(58 + PH + 36 * fontScale);
   const svg =
@@ -267,14 +276,15 @@ export function renderCourseSparkline(net: RoadNetwork, courseId: string, width 
   const network = net.worldOf(courseId);
   const geoms = network.courses.map((c, i) => geometryOf(network, c, i));
   const g = geoms.find((x) => x.course.id === courseId) ?? geoms[0]!;
-  const { lo, hi } = altitudeRange(geoms);
+  const { lo, hi } = altitudeRange(geoms, g);
+  const datum = datumOf(g);
   // Une vignette n'a pas besoin d'un point tous les 20 m : environ 80 points, en gardant toujours le dernier.
   const all = profileOf(g).pts;
   const every = Math.max(1, Math.floor(all.length / 80));
   const pts = all.filter((_, i) => i % every === 0 || i === all.length - 1);
   const px = (d: number) => (d / g.lengthM) * width;
   const py = (a: number) => height - 2 - ((a - lo) / (hi - lo)) * (height - 4);
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${n1(px(p.d))} ${n1(py(p.alt))}`).join(' ');
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${n1(px(p.d))} ${n1(py(p.alt + datum))}`).join(' ');
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">` +
     `<path d="${line} L${n1(width)} ${n1(py(lo))} L0 ${n1(py(lo))} Z" fill="${g.fill}"/>` +
@@ -294,16 +304,17 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const lw = thin ? 2.4 : 1;
   const sheet = layout === 'sheet';
 
-  const MAP_W = 820;
   const PAD = 70;
   const b = network.bounds();
   const spanX = b.maxX - b.minX;
   const spanZ = b.maxZ - b.minZ;
   const scale = (1500 - 2 * PAD) / spanZ;
+  // Au moins 820 de large ; un monde plus large que haut (l'Alpe à l'ouest des Érables) élargit la carte.
+  const MAP_W = Math.max(820, Math.round(spanX * scale + 2 * PAD));
   // La planche s'allonge si la colonne de droite (légende et un profil par parcours) dépasse la carte.
   const column = 128 + 26 * (network.courses.length + 2) + 140 + (network.velodromes.length ? 36 : 0) + network.courses.length * 268 + 30;
   const H = Math.max(Math.round(spanZ * scale + 2 * PAD), sheet ? column : 0);
-  const W = sheet ? 1400 : MAP_W;
+  const W = sheet ? MAP_W + 580 : MAP_W;
   const ox = PAD + (MAP_W - 2 * PAD - spanX * scale) / 2;
   const to = (x: number, z: number): Pt => ({ x: ox + (x - b.minX) * scale, y: PAD + (z - b.minZ) * scale });
 
@@ -346,6 +357,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   // ascenseur n'a pas de tracé en plan : il est dessiné par son icône, à son pied.
   const edges = [...network.edges.values()].filter((e) => e.def.surface !== 'track' && !e.isLift);
   const lifts = [...network.edges.values()].filter((e) => e.isLift);
+  const cables = lifts.filter((e) => e.def.lift!.cable);
   const inVelodrome = (x: number, z: number) => network.velodromes.some((v) => v.covers(x, z));
   out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`);
   for (const e of edges.filter((e) => !inCourse.has(e.id))) {
@@ -461,7 +473,15 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   }
 
   /* ---------- Ascenseurs ---------- */
-  for (const e of lifts) {
+  for (const e of cables) {
+    const a = to(e.from.x, e.from.z);
+    const c = to(e.to.x, e.to.z);
+    const dim = chosen !== undefined && !(inCourse.get(chosen.legs[0]!.edge.id) ?? []).includes(chosen);
+    const d = `M${n1(a.x)} ${n1(a.y)} L${n1(c.x)} ${n1(c.y)}`;
+    out.push(`<g fill="none"${dim ? ' opacity=".55"' : ''}><path d="${d}" stroke="#fff" stroke-width="${n1(6 * lw)}"/><path d="${d}" stroke="${COLORS.ink}" stroke-width="${n1(2.5 * lw)}" stroke-dasharray="${n1(9 * lw)} ${n1(6 * lw)}"/></g>`);
+    if (labels === 'all') out.push(label((a.x + c.x) / 2, (a.y + c.y) / 2 + 22 * fs, e.name, { size: T(13), weight: 600, fill: COLORS.muted, anchor: 'middle', italic: true }));
+  }
+  for (const e of lifts.filter((e) => !e.def.lift!.cable)) {
     const q = to(e.from.x, e.from.z);
     const k = thin ? 1.8 : fs > 1 ? 1.25 * fs : 1;
     const dim = chosen !== undefined && !(inCourse.get(e.id) ?? []).includes(chosen);
@@ -477,9 +497,9 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
 
   /* ---------- Carrefours ---------- */
   // Le triangle du sommet marque le point le plus haut au sol (le Sommet du col), pas celui de la route du ciel.
-  const ground = edges.filter((e) => e.def.surface !== 'sky');
+  const ground = edges.filter((e) => e.def.surface !== 'sky' && !e.def.datumM);
   const summit = (ground.length ? ground : edges).reduce((m, e) => (e.to.altitude > m.to.altitude ? e : m)).to;
-  const liftNodes = new Set(lifts.flatMap((e) => [e.from.id, e.to.id]));
+  const liftNodes = new Set(lifts.filter((e) => !e.def.lift!.cable).flatMap((e) => [e.from.id, e.to.id]));
   const junctions = [...network.nodes.values()].filter((n) => !inVelodrome(n.x, n.z) && !liftNodes.has(n.id));
   for (const node of junctions) {
     const q = to(node.x, node.z);
@@ -495,8 +515,10 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     if (labels !== 'none') {
       const lx = q.x + (right ? 18 : -18) * fs;
       const anchor = right ? 'start' : 'end';
-      out.push(label(lx, q.y - 2 * fs, node.name, { size: T(16), weight: 800, anchor }));
-      out.push(label(lx, q.y + 15 * fs, `${Math.round(node.altitude)} m`, { size: T(13), weight: 500, fill: COLORS.muted, anchor }));
+      // Le pied d'une vraie montagne touche presque le carrefour d'où l'on vient : son nom passe au-dessus.
+      const ly = node.datumM && node.altitude === 0 ? q.y - 34 * fs : q.y;
+      out.push(label(lx, ly - 2 * fs, node.name, { size: T(16), weight: 800, anchor }));
+      out.push(label(lx, ly + 15 * fs, `${Math.round(node.altitude + (node.datumM ?? 0))} m`, { size: T(13), weight: 500, fill: COLORS.muted, anchor }));
     }
   }
 
@@ -522,7 +544,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     out.push(`<text x="${X}" y="62" font-size="38" font-weight="800" fill="${COLORS.ink}">${esc(network.name)}</text>`);
     out.push(
       `<text x="${X}" y="90" font-size="16" fill="${COLORS.muted}">${esc(
-        `${fr(network.lengthM / 1000)} km de routes · ${junctions.length} carrefours${network.velodromes.length ? ` · ${network.velodromes.length} vélodrome` : ''}${lifts.length ? ` · ${lifts.length} ascenseur` : ''} · pentes jusqu'à ${fr(Math.max(...courses.map((g) => g.maxGradePct)), 0)} %`,
+        `${fr(network.lengthM / 1000)} km de routes · ${junctions.length} carrefours${network.velodromes.length ? ` · ${network.velodromes.length} vélodrome` : ''}${lifts.length > cables.length ? ` · ${lifts.length - cables.length} ascenseur` : ''}${cables.length ? ` · ${cables.length} téléphérique` : ''} · pentes jusqu'à ${fr(Math.max(...courses.map((g) => g.maxGradePct)), 0)} %`,
       )}</text>`,
     );
 

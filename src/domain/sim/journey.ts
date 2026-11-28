@@ -31,6 +31,8 @@ export interface JunctionOption {
   /** Écart de cap : positif vers la droite, en degrés. */
   turnDeg: number;
   turn: Turn;
+  /** Un téléphérique : sa durée, en s (ni longueur ni pente à annoncer). */
+  cableS?: number;
 }
 
 /**
@@ -321,6 +323,8 @@ export class Journey implements Course {
       altitudeM: leg.edge.altitudeAt(edgeS(leg, d)),
       toName: (leg.forward ? leg.edge.to : leg.edge.from).name,
       name: leg.edge.name,
+      datumM: leg.edge.def.datumM ?? 0,
+      cable: lift.cable === true,
     };
   }
 
@@ -392,18 +396,19 @@ export class Journey implements Course {
         climbM: climbOf(edge, forward),
         turnDeg,
         turn: Math.abs(turnDeg) < STRAIGHT_DEG ? 'straight' : turnDeg > 0 ? 'right' : 'left',
+        ...(edge.def.lift?.cable ? { cableS: edge.def.lift.durationS } : {}),
       });
     }
-    if (options.length === 0) {
-      // Au bout de la route (le haut de l'Alpe d'Huez), on fait demi-tour ; ailleurs, ça ne devrait pas arriver (le
-      // réseau n'a pas de cul-de-sac), et le demi-tour vaut mieux que de bloquer la simulation.
+    if (options.length === 0 || this.network.nodes.get(nodeId)?.turnaround === leg.edge.id) {
+      // Sur une placette (le pied et le haut de l'Alpe d'Huez), on peut repartir en sens inverse. Sans autre route, ça
+      // ne devrait pas arriver (pas de cul-de-sac), et le demi-tour vaut mieux que de bloquer la simulation.
       const forward = !leg.forward;
       options.push({
         edgeId: leg.edge.id,
         forward,
         name: leg.edge.name,
         lengthM: leg.edge.lengthM,
-        onCourse: this.network.nodes.get(nodeId)?.terminus === true && this.courseDef !== undefined,
+        onCourse: onCourse !== undefined && forward === onCourse.forward && leg.edge.id === onCourse.edgeId,
         avgGradePct: ((forward ? leg.edge.to.altitude - leg.edge.from.altitude : leg.edge.from.altitude - leg.edge.to.altitude) / leg.edge.lengthM) * 100,
         climbM: climbOf(leg.edge, forward),
         turnDeg: 180,
@@ -444,7 +449,9 @@ export class Journey implements Course {
       const out = options.findIndex((o) => this.network.edges.get(o.edgeId)!.def.surface !== 'track');
       if (out >= 0) return out;
     }
-    return defaultIndex(options);
+    // Jamais en téléphérique sans l'avoir demandé : par défaut, on reste sur la route.
+    const roads = options.filter((o) => o.onCourse || !this.network.edges.get(o.edgeId)!.def.lift?.cable);
+    return roads.length ? options.indexOf(roads[defaultIndex(roads)]!) : defaultIndex(options);
   }
 
   private tentativeEndM(): number {
