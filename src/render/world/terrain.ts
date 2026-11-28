@@ -188,7 +188,35 @@ function* gridMeshSteps(
   g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
+  // Un morceau entièrement hors d'une vraie montagne n'a pas de roche : il se dessine avec le matériau sans roche.
+  g.userData.wild = wild.some((w) => w > 0);
   return g;
+}
+
+/**
+ * Les triangles de `g` qui touchent une vraie montagne (`wild` non nul à l'un de leurs sommets) et les autres, en deux
+ * géométries qui partagent les sommets de `g`. L'une ou l'autre manque si elle n'a aucun triangle.
+ */
+export function splitByWild(g: THREE.BufferGeometry): { home?: THREE.BufferGeometry; wild?: THREE.BufferGeometry } {
+  const wild = g.getAttribute('wild');
+  const index = g.getIndex()!;
+  const home: number[] = [];
+  const real: number[] = [];
+  for (let t = 0; t < index.count; t += 3) {
+    const a = index.getX(t);
+    const b = index.getX(t + 1);
+    const c = index.getX(t + 2);
+    (wild.getX(a) > 0 || wild.getX(b) > 0 || wild.getX(c) > 0 ? real : home).push(a, b, c);
+  }
+  const part = (idx: number[]) => {
+    if (!idx.length) return undefined;
+    const p = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(g.attributes)) p.setAttribute(name, attr);
+    p.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    p.computeBoundingSphere();
+    return p;
+  };
+  return { home: part(home), wild: part(real) };
 }
 
 interface Chunk {
@@ -207,12 +235,20 @@ const MOVE_STEP_M = 16;
  * Relief de la zone, en deux couches. Un relief lointain grossier couvre tout le réseau, posé un peu plus bas. Par-dessus,
  * des morceaux de 128 m se construisent autour du cycliste : maille de 4 m le long des routes et près de lui (là où on
  * regarde), 16 m ailleurs.
+ *
+ * Hors des vraies montagnes, morceaux et relief lointain prennent un matériau sans roche : elle y est nulle, mais un GPU
+ * qui calcule les deux côtés d'un branchement (rendu logiciel, GPU modeste) la paierait quand même à chaque pixel.
+ *
+ * Chaque morceau garde son propre maillage. Les ranger dans un seul objet (`BatchedMesh`) économise des appels de dessin,
+ * mais remplacer un morceau réécrit alors un tampon que le GPU lit encore : mesuré sur un GPU intégré Intel, chaque
+ * remplacement figeait l'image de 100 à 600 ms (`tools/perf/`, 28 novembre 2026).
  */
 export class Terrain {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<number, Chunk>();
   private readonly corridors = new Map<number, boolean>();
   private readonly material = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
+  private readonly homeMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   private lastX = Infinity;
   private lastZ = Infinity;
   private pending = true;
@@ -239,6 +275,11 @@ export class Terrain {
     });
     this.material.colorNode = vec3(ground.xyz.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.material.normalNode = normalize(mix(relief.normal, normalFlat, step(0.5, ground.w))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    // Le même pré, sans roche : pour les morceaux du pays inventé (`wild` nul partout, donc modelé à sa force d'ici).
+    const home = meadowRelief(float(MEADOW_RELIEF_HOME), attribute('meadow', 'vec4'));
+    const homeMeadow = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), home.dry).mul(home.shade);
+    this.homeMaterial.colorNode = vec3(homeMeadow.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    this.homeMaterial.normalNode = home.normal as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
   }
 
   /** Relief lointain grossier sous tout le réseau. */
@@ -262,10 +303,21 @@ export class Terrain {
       for (const dx of [-half, 0, half]) for (const dz of [-half, 0, half]) m = Math.min(m, layout.groundY(x + dx, z + dz, scratch));
       return m;
     };
-    const far = new THREE.Mesh(yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest), this.material);
-    far.receiveShadow = true;
-    this.group.add(far);
+    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest);
+    // Il couvre aussi les vraies montagnes : leurs triangles prennent le matériau à roche, les autres celui sans roche.
+    const { home, wild } = splitByWild(geometry);
+    for (const [part, material] of [[home, this.homeMaterial], [wild, this.material]] as const) {
+      if (!part) continue;
+      const far = new THREE.Mesh(part, material);
+      far.receiveShadow = true;
+      // Toujours dans la scène, même hors du champ : les shaders précompilés avant la première image sont ceux de ce que
+      // la caméra voit ; sans lui, le premier morceau de vraie montagne compilerait le sien en pleine sortie (2 s figées
+      // sur un GPU intégré). Ses pixels hors du champ ne coûtent rien.
+      if (material === this.material) far.frustumCulled = false;
+      this.group.add(far);
+    }
   }
+
 
   /** Une route passe-t-elle assez près de ce morceau pour qu'on le voie de près ? Calculé une fois par morceau. */
   private isCorridor(i: number, j: number): boolean {
@@ -282,7 +334,8 @@ export class Terrain {
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
     const n = CHUNK_M / (fine ? NEAR_CELL_M : FAR_CELL_M);
-    const mesh = new THREE.Mesh(yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true), this.material);
+    const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true);
+    const mesh = new THREE.Mesh(geometry, geometry.userData.wild ? this.material : this.homeMaterial);
     mesh.receiveShadow = true;
     this.group.add(mesh);
     return { mesh, fine };

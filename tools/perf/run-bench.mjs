@@ -1,0 +1,162 @@
+/**
+ * Banc de la sortie dans Chrome sans fenêtre, sur le GPU de la machine, images non plafonnées (pas de synchronisation
+ * verticale) : la durée d'une image est alors son vrai coût. Le serveur de dev doit tourner (`PORT`, 5199 par défaut).
+ *
+ *   node tools/perf/run-bench.mjs [requête] [répétitions] [largeur] [hauteur]
+ *
+ * `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
+ * Écrit une ligne JSON par passage, puis la médiane des passages.
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const PORT = process.env.PORT ?? '5199';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [query = '', repeats = '3', width = '1280', height = '800'] = process.argv.slice(2);
+
+function launch(profile) {
+  const flags = [
+    '--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  ];
+  if (process.env.GPU === 'high') flags.push('--force_high_performance_gpu');
+  // `GPU=soft` : rendu logiciel (SwiftShader), comme les machines d'intégration sans GPU.
+  if (process.env.GPU === 'soft') flags.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu');
+  const child = spawn(CHROME, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const endpoint = new Promise((resolve, reject) => {
+    let buf = '';
+    child.stderr.on('data', (d) => {
+      buf += d;
+      const m = /DevTools listening on (ws:\/\/[^\s]+)/.exec(buf);
+      if (m) resolve(m[1]);
+    });
+    setTimeout(() => reject(new Error('Chrome ne répond pas')), 30_000);
+  });
+  return { child, endpoint };
+}
+
+async function attach(browserWs) {
+  const httpBase = browserWs.replace(/^ws:/, 'http:').replace(/\/devtools\/.*$/, '');
+  const page = (await (await fetch(`${httpBase}/json/list`)).json()).find((t) => t.type === 'page');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = () => reject(new Error('DevTools refusé')))));
+  let id = 0;
+  const waiting = new Map();
+  const errors = [];
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && waiting.has(msg.id)) {
+      const { resolve, reject } = waiting.get(msg.id);
+      waiting.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    } else if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text);
+  };
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      waiting.set(++id, { resolve, reject });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  return { send, errors, close: () => ws.close() };
+}
+
+const evaluate = async (send, expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+
+const profile = mkdtempSync(join(tmpdir(), 'banc-chrome-'));
+const { child, endpoint } = launch(profile);
+const runs = [];
+try {
+  const { send, errors, close } = await attach(await endpoint);
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: 1, mobile: false });
+  for (let r = 0; r < Number(repeats); r++) {
+    await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/ride-bench.html?${query}` });
+    const t0 = Date.now();
+    let profiled = !process.env.PROFILE;
+    for (;;) {
+      await sleep(profiled ? 500 : 100);
+      if (!profiled) {
+        let t = '';
+        try {
+          t = await evaluate(send, 'document.title');
+        } catch {
+          /* changement de document */
+        }
+        if (t === 'rolling') {
+          // `PROFILE=1` : profil du processeur pendant 8 s de route, temps propre par fonction.
+          profiled = true;
+          await send('Profiler.enable');
+          await send('Profiler.setSamplingInterval', { interval: 200 });
+          await send('Profiler.start');
+          await sleep(8000);
+          const { profile } = await send('Profiler.stop');
+          const self = new Map();
+          const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+          const dt = profile.timeDeltas;
+          profile.samples.forEach((id, i) => {
+            const n = byId.get(id);
+            const cf = n.callFrame;
+            const key = `${cf.functionName || '(anonyme)'} ${cf.url.split('/').slice(-2).join('/').replace(/\?.*$/, '')}:${cf.lineNumber + 1}`;
+            self.set(key, (self.get(key) ?? 0) + (dt[i] ?? 0) / 1000);
+          });
+          const total = [...self.values()].reduce((a, b) => a + b, 0);
+          console.log(`profil (${Math.round(total)} ms) :`);
+          for (const [k, v] of [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`  ${v.toFixed(0).padStart(6)} ms  ${k}`);
+          // Qui appelle les fonctions les plus lourdes : la pile, quatre niveaux au-dessus (`PROFILE_FN`, défaut writeBuffer).
+          const parent = new Map();
+          for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+          const name = (n) => `${n.callFrame.functionName || '(anonyme)'}:${n.callFrame.lineNumber + 1}`;
+          const stacks = new Map();
+          profile.samples.forEach((id, i) => {
+            const n = byId.get(id);
+            if (n.callFrame.functionName !== (process.env.PROFILE_FN ?? 'writeBuffer')) return;
+            const chain = [];
+            for (let p = parent.get(id), k = 0; p && k < 7; p = parent.get(p), k++) chain.push(name(byId.get(p)));
+            const key = chain.join(' < ');
+            stacks.set(key, (stacks.get(key) ?? 0) + (dt[i] ?? 0) / 1000);
+          });
+          console.log('appelé depuis :');
+          for (const [k, v] of [...stacks.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${v.toFixed(0).padStart(6)} ms  ${k}`);
+        }
+        continue;
+      }
+      let title = '';
+      try {
+        title = await evaluate(send, 'document.title');
+      } catch {
+        /* changement de document */
+      }
+      if (title === 'done') break;
+      if (Date.now() - t0 > 600_000) throw new Error(`le banc n'a pas fini : ${errors.join(' | ')}`);
+    }
+    const res = await evaluate(send, 'window.__bench');
+    if (r === 0) {
+      res.gpu = await evaluate(
+        send,
+        `(async () => { const a = await navigator.gpu?.requestAdapter(); const gl = document.createElement('canvas').getContext('webgl2'); const e = gl?.getExtension('WEBGL_debug_renderer_info'); return [a?.info?.description || a?.info?.vendor || '', e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''].filter(Boolean).join(' / '); })()`,
+      );
+    }
+    console.log(JSON.stringify(res));
+    runs.push(res);
+  }
+  for (const e of errors) console.log(`erreur de la page : ${e}`);
+  close();
+} finally {
+  child.kill();
+  await sleep(300);
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* nettoyé plus tard par le système */
+  }
+}
+const med = (k) => {
+  const v = runs.map((r) => r[k]).sort((a, b) => a - b);
+  return v[Math.floor(v.length / 2)];
+};
+const keys = ['firstFrameMs', 'compileMs', 'startupLongest', 'startupBlockedMs', 'fps', 'p50', 'p95', 'p99', 'max', 'over33', 'over50', 'longTasks', 'longTaskMax', 'drawCalls', 'drawCallsMax', 'triangles', 'cpuFrame50', 'cpuFrame95', 'world50', 'world95', 'worldMax', 'render50', 'render95'];
+console.log('médiane ' + JSON.stringify(Object.fromEntries(keys.map((k) => [k, med(k)]))));
