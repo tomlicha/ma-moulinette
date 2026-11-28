@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { attribute, mix, normalFlat, normalize, normalViewGeometry, step, vec3 } from 'three/tsl';
+import { attribute, color, float, mix, normalFlat, normalize, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
-import { cliffRock, cloudShade } from '../core/shade';
+import { cliffRock, cloudShade, meadowRelief } from '../core/shade';
 import { PALETTE } from '../core/palette';
-import { forestCover, rockiness, treelineFactor } from './vegetation';
+import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Côté d'un morceau de terrain, en m. */
@@ -27,6 +27,9 @@ const scratch: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 const tint = new THREE.Color();
 const water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
 const litter: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
+
+/** Force du modelé des prés (`meadowRelief`) dans le pays inventé ; 1 dans une vraie montagne. */
+const MEADOW_RELIEF_HOME = 0.6;
 
 /** Part de sol de forêt mêlée à la prairie sous un couvert complet. */
 const FOREST_TINT = 0.6;
@@ -210,12 +213,17 @@ export class Terrain {
   }
 
   private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
-    // La couleur des sommets, et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le
-    // tout sous les ombres de nuages qui glissent sur le sol.
-    const rock = cliffRock(attribute('wild', 'float'), attribute('cut', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
-    const ground = mix(attribute('color', 'vec3'), rock.color, rock.mask);
+    // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches), et la roche des vraies montagnes
+    // par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les ombres de nuages qui glissent sur le sol.
+    const wild = attribute('wild', 'float');
+    const rock = cliffRock(wild, attribute('cut', 'float'), CLIFF_NORMAL_Y, PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
+    const relief = meadowRelief(mix(float(MEADOW_RELIEF_HOME), float(1), wild));
+    const meadow = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
+    // Au pied et au bord de la paroi, un peu d'éboulis et d'ombre dans l'herbe (`halo`).
+    const grass = mix(meadow, color(PALETTE.scree), rock.halo.mul(0.4)).mul(float(1).sub(rock.halo.mul(0.18)));
+    const ground = mix(grass, rock.color, rock.mask);
     this.material.colorNode = vec3(ground.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-    this.material.normalNode = normalize(mix(normalViewGeometry, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    this.material.normalNode = normalize(mix(relief.normal, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
   }
 
   /** Relief lointain grossier sous tout le réseau. */
