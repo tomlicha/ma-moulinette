@@ -32,9 +32,15 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .bt-alert ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .bt-alert li { counter-increment: etape; position: relative; display: flex; flex-direction: column; gap: 8px; line-height: 1.35; }
 .bt-alert li > span:first-child, .bt-alert li svg { display: block; width: 100%; height: auto; border-radius: 14px; }
-/* Vraie capture : même cadre que les dessins, l'image entière au milieu. */
-.bt-alert li .bt-photo { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: contain; padding: 0 6px; background: #ECECEC; border-radius: 14px; }
-.bt-alert:has(.bt-photo) .rider-card { width: min(1100px, calc(100vw - 32px)); }
+/* Avec de vraies captures (Mac) : les étapes l'une sous l'autre, chaque capture en pleine largeur sous sa phrase ; le
+   numéro à gauche, hors de l'image, et le dessin des autres étapes en vignette à droite. */
+.bt-alert:has(.bt-photo) .rider-card { width: min(800px, calc(100vw - 32px)); gap: 12px; }
+.bt-alert:has(.bt-photo) ol { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.bt-alert:has(.bt-photo) li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.bt-alert:has(.bt-photo) li::before { position: static; grid-column: 1; grid-row: 1; }
+.bt-alert:has(.bt-photo) li > span:last-child { grid-column: 2; grid-row: 1; }
+.bt-alert:has(.bt-photo) li > span:first-child { grid-column: 3; grid-row: 1; width: 110px; }
+.bt-alert li .bt-photo { grid-column: 2 / -1; grid-row: 2; display: block; box-sizing: border-box; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
 .bt-alert li::before { content: counter(etape); position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; background: #14171A; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .bt-alert-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
 .bt-alert [hidden] { display: none; }

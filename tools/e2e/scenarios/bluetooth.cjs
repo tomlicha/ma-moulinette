@@ -69,6 +69,10 @@ module.exports = async function bluetooth({ browser, url }) {
       const box = panel.querySelector('.rider-card').getBoundingClientRect();
       const pictures = [...el('bt-alert-steps').querySelectorAll('svg, img')].filter((s) => s.getBoundingClientRect().height >= 40).length;
       const photos = [...el('bt-alert-steps').querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0).length;
+      // Les captures : l'une sous l'autre, en pleine largeur de la liste (moins la colonne du numéro).
+      const shots = [...el('bt-alert-steps').querySelectorAll('img')].map((i) => i.getBoundingClientRect());
+      const list = el('bt-alert-steps').getBoundingClientRect();
+      const stacked = shots.length === 2 && shots[1].top >= shots[0].bottom && shots.every((b) => b.width >= list.width - 40);
       const permission = el('bt-alert-permission').checkVisibility() ? el('bt-alert-permission').getAttribute('href') : null;
       const small = [...panel.querySelectorAll('a, button')]
         .filter((e) => e.checkVisibility())
@@ -81,6 +85,7 @@ module.exports = async function bluetooth({ browser, url }) {
         steps: shown ? el('bt-alert-steps').children.length : 0,
         pictures: shown ? pictures : 0,
         photos: shown ? photos : 0,
+        stacked: shown && stacked,
         permission: shown ? permission : null,
         settings: el('bt-alert-settings').checkVisibility() ? el('bt-alert-settings').getAttribute('href') : null,
         copy: el('bt-alert-copy').checkVisibility(),
@@ -98,6 +103,7 @@ module.exports = async function bluetooth({ browser, url }) {
   await sleep(500);
   await steps.mark('radio éteinte', {
     photos: onMac ? 2 : 0,
+    stacked: onMac,
     permission: (v) => v === (onMac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth' : null),
     shown: true, title: /pas disponible/, steps: 3, pictures: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
   await shot('eteint');
