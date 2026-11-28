@@ -20,15 +20,14 @@ export function forestCover(x: number, z: number, wild = 0): number {
 }
 
 /**
- * Part de roche à nu selon la pente (`ny` : composante verticale de la normale du sol), de 0 à 1. Dans le pays inventé,
- * dès 40° ; dans une vraie montagne (`wild` = 1), ses versants jusqu'à 45° restent boisés ou herbeux, et la roche est
- * à nu au-delà de 50° (les parois, et les murs entre deux branches de lacet).
+ * Part de roche à nu selon la pente (`ny` : composante verticale de la normale du sol), de 0 à 1 : dès 40°, dans le pays
+ * inventé. Une vraie montagne a la sienne, dessinée par le matériau du terrain (`cliffRock`), à partir de 48°.
  */
-export function rockiness(ny: number, wild = 0): number {
-  return smoothstep(0.76 - 0.04 * wild, 0.62 - 0.04 * wild, ny);
+export function rockiness(ny: number): number {
+  return smoothstep(0.76, 0.62, ny);
 }
 
-/** Pente la plus raide où pousse un arbre, en composante verticale de la normale du sol : 44° chez soi, 47° en vraie montagne. */
+/** Pente la plus raide où pousse un arbre, en composante verticale de la normale du sol : 44° chez soi, 47° en vraie montagne (sa roche affleure à 48°). */
 export function treeMinNormalY(wild = 0): number {
   return 0.72 - 0.04 * wild;
 }

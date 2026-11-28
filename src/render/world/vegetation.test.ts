@@ -5,21 +5,20 @@ import { forestCover, rockiness, treeMinNormalY } from './vegetation';
 const ny = (deg: number) => Math.cos((deg * Math.PI) / 180);
 
 describe('vegetation', () => {
-  it('laisse les versants de 45° boisés en vraie montagne, rocheux et sans arbres dans le pays inventé', () => {
-    expect(rockiness(ny(45), 0)).toBeGreaterThan(0.3);
-    expect(rockiness(ny(45), 1)).toBeLessThan(0.05);
+  it('laisse pousser des arbres sur les versants de 45° en vraie montagne, pas dans le pays inventé', () => {
+    expect(rockiness(ny(45))).toBeGreaterThan(0.3);
     expect(ny(45)).toBeLessThan(treeMinNormalY(0));
     expect(ny(45)).toBeGreaterThan(treeMinNormalY(1));
   });
 
-  it('met la roche à nu sur les parois de plus de 55°, partout', () => {
-    expect(rockiness(ny(56), 0)).toBe(1);
-    expect(rockiness(ny(56), 1)).toBe(1);
+  it('ne plante aucun arbre là où la vraie montagne montre sa roche (48°, seuil de `cliffRock`)', () => {
+    expect(ny(48)).toBeLessThan(treeMinNormalY(1));
   });
 
   it('ne change rien au pays inventé', () => {
     expect(treeMinNormalY(0)).toBe(0.72);
-    expect(rockiness(0.69, 0)).toBeCloseTo(0.5, 1);
+    expect(rockiness(0.69)).toBeCloseTo(0.5, 1);
+    expect(rockiness(ny(56))).toBe(1);
   });
 
   it('boise les trois quarts d\'une vraie montagne, moins de la moitié du pays inventé', () => {
