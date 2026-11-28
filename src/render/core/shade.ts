@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { abs, cameraViewMatrix, color, dot, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalFlat, normalize, normalViewGeometry, positionWorld, smoothstep, step, time, vec3, vec4 } from 'three/tsl';
+import { abs, cameraViewMatrix, color, dot, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 
 /**
@@ -54,7 +54,7 @@ const STRATUM_M = 7;
  * près horizontaux et ondulés, chacun d'un ton (calcaire clair, gris, gris sombre), séparés par un joint sombre, et
  * plus clairs à leur sommet, éclairé par le haut. Net à toute distance, quelle que soit la taille des mailles.
  */
-export function cliffRock(wild: Node<'float'>, cut: Node<'float'>, threshold: number, dark: THREE.Color, mid: THREE.Color, light: THREE.Color) {
+export function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: number, dark: THREE.Color, mid: THREE.Color, light: THREE.Color) {
   const p = positionWorld;
   // Pente lissée (normale interpolée entre les sommets, dans le repère de la caméra : précise, quand celui du monde, à
   // plusieurs kilomètres, la brouille), projetée sur la verticale. Un bruit décale le seuil : la lisière entre l'herbe et
@@ -70,12 +70,12 @@ export function cliffRock(wild: Node<'float'>, cut: Node<'float'>, threshold: nu
   const slope = ny.add(edge);
   // Lisière nette de près ; au loin, fondue sur un pixel ou deux au lieu d'un escalier.
   const soft = fwidth(slope).mul(0.75).max(0.002);
-  // Un mur entre deux branches de lacet (`cut`, attribut des sommets) tient souvent dans une seule maille : ses sommets
-  // sont à plat, la pente lissée n'y voit rien. Là, c'est la facette qui décide, dès 50° : le mur est de roche franche.
-  // Seulement les triangles dont les trois sommets en sont : sinon, un voile de roche à demi transparent.
-  // Ailleurs, seule une paroi de plus de 70° est décidée ainsi : la lisière des versants reste souple.
-  const flat = abs(dot(normalFlat, up));
-  const wall = smoothstep(0.36, 0.32, flat).max(step(0.999, cut).mul(smoothstep(0.66, 0.62, flat)));
+  // Une paroi (un mur entre deux branches de lacet tient souvent dans une seule maille : ses sommets sont à plat, la
+  // pente lissée n'y voit rien) est marquée sur les sommets de ses facettes (`wallVertices`). Interpolée, la marque vaut
+  // 1 sur toute facette de paroi et descend dans les triangles voisins : coupée à mi-chemin, avec un bruit, elle donne
+  // une lisière souple au pied du mur, jamais le long des arêtes des triangles.
+  const wobble = mx_noise_float(p.mul(0.13)).mul(0.22).add(mx_noise_float(p.mul(0.45)).mul(0.08));
+  const wall = smoothstep(0.495, 0.505, wallVertex.add(wobble));
   const mask = wild.mul(smoothstep(soft.add(threshold), soft.negate().add(threshold), slope).max(wall));
   const warp = mx_noise_float(vec3(p.x.mul(0.012), p.z.mul(0.012), 1.7)).mul(6).add(mx_noise_float(p.mul(0.05)).mul(1.2));
   const y = p.y.add(warp);

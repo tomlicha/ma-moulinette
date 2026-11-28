@@ -4,6 +4,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
 import { cliffRock, cloudShade, meadowRelief } from '../core/shade';
 import { PALETTE } from '../core/palette';
+import { wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -85,7 +86,7 @@ function* gridMeshSteps(
   const sz = h / nz;
   const cols = nx + 3;
   const heights = new Float32Array(cols * (nz + 3));
-  /** Talus entre deux branches de lacet, par sommet (voir `cliffRock`). */
+  /** Talus entre deux branches de lacet, par sommet (voir `wallVertices`). */
   const between = new Uint8Array(cols * (nz + 3));
   for (let b = -1; b <= nz + 1; b++) {
     yield;
@@ -130,6 +131,10 @@ function* gridMeshSteps(
     }
   }
 
+  // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
+  const wall = new Float32Array(total);
+  wall.set(wallVertices(pos, nx, nz, cut));
+
   const idx: number[] = [];
   for (let b = 0; b < nz; b++) {
     for (let a = 0; a < nx; a++) {
@@ -156,7 +161,7 @@ function* gridMeshSteps(
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
-      cut[s] = cut[v]!;
+      wall[s] = wall[v]!;
     });
     for (let k = 0; k < ring.length; k++) {
       const k2 = (k + 1) % ring.length;
@@ -173,7 +178,7 @@ function* gridMeshSteps(
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
-  g.setAttribute('cut', new THREE.BufferAttribute(cut, 1));
+  g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -216,7 +221,7 @@ export class Terrain {
     // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches), et la roche des vraies montagnes
     // par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les ombres de nuages qui glissent sur le sol.
     const wild = attribute('wild', 'float');
-    const rock = cliffRock(wild, attribute('cut', 'float'), CLIFF_NORMAL_Y, PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
+    const rock = cliffRock(wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
     const relief = meadowRelief(mix(float(MEADOW_RELIEF_HOME), float(1), wild));
     const meadow = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
     // Au pied et au bord de la paroi, un peu d'éboulis et d'ombre dans l'herbe (`halo`).
