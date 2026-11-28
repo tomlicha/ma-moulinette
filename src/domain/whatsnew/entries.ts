@@ -290,4 +290,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Quand quatre ou cinq routes s’offrent à toi, comme au Village en revenant en téléphérique, leurs noms s’affichent en entier avant que tu choisisses.',
     icon: 'route',
   },
+  {
+    id: '2026-11-28-zzzz-cardio-du-trainer',
+    kind: 'improved',
+    title: 'Le cardio qui passe par ton home trainer',
+    text: 'Si ta ceinture est reliée à ton home trainer, ton cardio arrive avec lui, même en pilotage Wahoo ou Tacx, et l’écran Appareils te confirme qu’il n’y a rien d’autre à connecter.',
+    icon: 'sync',
+    target: { view: 'appareils', label: 'Voir mes appareils' },
+  },
 ];

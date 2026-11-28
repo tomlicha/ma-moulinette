@@ -699,3 +699,33 @@ describe('WebBluetoothTrainer, protocole Zwift', () => {
     expect(logs.some((l) => l.includes('repli automatique'))).toBe(true);
   });
 });
+
+describe('WebBluetoothTrainer, cardio relayé', () => {
+  async function connected(services: FakeService[]) {
+    install(new FakeDevice(services));
+    const { t } = trainer();
+    const bpm: number[] = [];
+    t.on('measurement', (m) => m.heartRateBpm !== undefined && bpm.push(m.heartRateBpm));
+    await t.connect();
+    return bpm;
+  }
+  const power = () => new FakeService(uuid(0x1818), [new FakeChar(uuid(0x2a63))]);
+
+  it('lit le service Heart Rate et ignore le 0', async () => {
+    const hr = new FakeChar(uuid(0x2a37));
+    const bpm = await connected([power(), new FakeService(uuid(0x180d), [hr])]);
+    hr.emit(0x00, 0);
+    hr.emit(0x00, 131);
+    expect(bpm).toEqual([131]);
+  });
+
+  it('sans service Heart Rate, le tire des trames FTMS quand les mesures viennent de Cycling Power', async () => {
+    const bike = new FakeChar(uuid(0x2ad2));
+    // Wahoo : les mesures viennent alors de Cycling Power.
+    const wahoo = new FakeService(WAHOO_SVC, [new FakeChar(WAHOO_CHAR)]);
+    const bpm = await connected([power(), wahoo, new FakeService(uuid(0x1826), [bike])]);
+    bike.emit(0x01, 0x02, 134); // vitesse absente, cardio présent
+    bike.emit(0x01, 0x02, 0);
+    expect(bpm).toEqual([134]);
+  });
+});

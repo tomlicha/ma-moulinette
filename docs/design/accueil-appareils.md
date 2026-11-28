@@ -46,6 +46,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 
 | Aspect | Quand | Affiche | Boutons |
 |---|---|---|---|
+| `live` (cardio seulement) | le trainer transmet le cardio, aucun capteur branché à part | « Cardio du trainer », pastille « Par le trainer » ; « Chercher un capteur » reste proposé (un capteur direct prime) |
 | `live` | branché | dessin plein, halo et contour verts | trainer : pastilles ERG / SIM, pilotage, « Déconnecter » ; cardio : « Déconnecter » |
 | `known` | connu, pas branché | dessin voilé, contour en pointillé | « Reconnecter » (noir), « Autre trainer / capteur », « Oublier » ; pilotage du trainer (ordinateur) |
 | `empty` | aucun appareil | silhouette en pointillé ; contour orange pour le trainer | « Chercher mon trainer » (orange), « Chercher un capteur » |

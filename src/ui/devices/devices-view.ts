@@ -7,7 +7,7 @@ import type { ConnectionState, TrainerCapabilities } from '../../infra/sensors/t
 import { controlModes, type RadarDevice, type RadarRole } from '../ride/radar-model';
 import { setBlocked } from '../shared/blocked';
 import { byId } from '../shared/dom';
-import { garageTitle, modeChips, poster, type DeviceModel, type Poster } from './garage-model';
+import { garageTitle, heartRateByTrainer, modeChips, poster, type DeviceModel, type Poster } from './garage-model';
 
 export type { DeviceModel } from './garage-model';
 
@@ -117,6 +117,9 @@ export class DevicesView {
     const hr = poster('hr', m.hr);
     this.paint('trainer', trainer);
     this.paint('hr', hr);
+    const relayed = heartRateByTrainer(m.hr);
+    this.hrState.textContent = relayed ? 'Par le trainer' : stateLabel(m.hr.state);
+    this.hrState.dataset.s = relayed ? 'connected' : m.hr.state;
     const title = garageTitle(trainer, hr);
     byId('garage-kicker').textContent = title.kicker;
     byId('dev-title').textContent = title.title;
@@ -153,7 +156,7 @@ export class DevicesView {
 
     const statuses = {
       trainer: { state: m.trainer.state, name: trainer.look === 'empty' ? undefined : trainer.name, detail: liveT ? controlModes(m.trainer.capabilities) : undefined },
-      hr: { state: m.hr.state, name: hr.look === 'empty' ? undefined : hr.name },
+      hr: { state: relayed ? ('connected' as const) : m.hr.state, name: hr.look === 'empty' ? undefined : hr.name },
     };
     for (const d of this.statusDisplays) d.update(statuses);
   }
