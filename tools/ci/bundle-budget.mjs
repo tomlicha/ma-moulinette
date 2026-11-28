@@ -11,7 +11,9 @@ import { gzipSync } from 'node:zlib';
 // puis à 120 le 24 novembre 2026 sur décision de Tom (le lancement pesait 114,6 Kio : plus de marge pour la reprise du groupe après une coupure),
 // puis à 125 le 25 novembre 2026 sur décision de Tom (Garmin Connect et intervals.icu : le lancement pesait 120,7 Kio ; main seul : 117,4).
 // Relevé à 135 le 27 novembre 2026 sur décision de Tom (Zwift Click : le lancement pesait 128,1 Kio).
-const BUDGET_KIB = { js: 135, css: 30 };
+// Relevé à 140 le 27 novembre 2026 sur décision de Tom (Mont-Tremblant 70.3 : 45 km de vrai tracé, chargé au lancement
+// comme tout le réseau ; le lancement pesait 137,8 Kio ; main seul : 132,7).
+const BUDGET_KIB = { js: 140, css: 30 };
 
 // fileURLToPath, pas `.pathname` : sous Windows, `.pathname` donne « /C:/… », que `join` double en « C:\C:\… ».
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));

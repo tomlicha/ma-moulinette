@@ -1,6 +1,6 @@
 # Parcours : de vraies routes
 
-Spécification permanente. Première route livrée : **l'Alpe d'Huez** (27 novembre 2026). Suivront la Route des Crêtes (Cassis, La Ciotat) et Red Rock Canyon.
+Spécification permanente. Première route livrée : **l'Alpe d'Huez** (27 novembre 2026), puis **le parcours vélo de l'IRONMAN 70.3 Mont-Tremblant** (27 novembre 2026, à la demande de Tom). Suivront la Route des Crêtes (Cassis, La Ciotat) et Red Rock Canyon.
 
 ## Ce que Tom a demandé
 
@@ -40,12 +40,48 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 
 **Crédits**, affichés avec le monde (accueil sur ordinateur, carte du monde partout) : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief IGN (Licence Ouverte) ».
 
+## Mont-Tremblant (IRONMAN 70.3)
+
+| | |
+|---|---|
+| Parcours | Une boucle de **90,6 km** (90,1 km en vrai), celle du 70.3 (le 140.6 en fait deux) : de la station (chemin de la Forêt, chemin des Voyageurs), la montée Ryan vers le sud, **la 117 jusqu'à Labelle** (demi-tour rue Jubinville), retour par la 117, **crochet par Saint-Jovite** (ancienne 117, chemin de Brébeuf, demi-tour rue de Saint-Jovite), la montée Ryan vers le nord, **le chemin Duplessis jusqu'à Lac-Supérieur** (demi-tour), retour à la station |
+| Réseau | Cinq routes, chacune prise à l'aller puis au retour : chemin des Voyageurs (0,6 km), montée Ryan (9,4 km, dont 0,7 km du chemin Duplessis), Route 117 (23,2 km), Saint-Jovite (3,3 km), chemin Duplessis (8,8 km) |
+| Altitudes | 199 m à Saint-Jovite (le plus bas), 240 m à la station, 344 m au plus haut du chemin Duplessis ; +880 m sur la boucle |
+| Pentes | 9,6 % au plus (une bosse du chemin Duplessis), 7 à 8 % sur la 117 et la montée Ryan ; aucune route n'a besoin d'une règle de pente à part (`maxGradePct`) |
+
+Ordre des routes et points de demi-tour : relevés sur les tracés publics de l'épreuve (RideWithGPS, routes 16266771 et 26697855, 2016-2018) ; le site d'IRONMAN n'a pas pu être lu. Si le parcours officiel a changé depuis, il faut refaire les points de passage de `tools/routes/tremblant.mjs`.
+
+**Écarts assumés**, tous faute d'une chaussée par sens dans le réseau :
+
+- **Une chaussée par route** : la 117 (à chaussées séparées) suit sa chaussée nord, à l'aller comme au retour.
+- **Saint-Jovite** : le vrai retour passe par la rue Demontigny et l'autre branche de l'ancienne 117 (deux rues à sens unique, à 50 m l'une de l'autre) ; le réseau refait l'aller à l'envers. C'est l'essentiel des 500 m de trop.
+- **Labelle** : le demi-tour se fait sur la rue Jubinville, au bout de la bretelle de sortie ; le vrai repart par la bretelle d'entrée voisine.
+
+### Placement
+
+- **À l'est des Érables, tourné de trois quarts de tour** (`turns: 3`) : la 117 file vers l'est, à l'écart de tout. Saint-Jovite, le point le plus bas et le plus à l'ouest une fois tourné, est l'entrée.
+- **Route des Laurentides** : une liaison inventée et plate de 4 km, de La Rive à Saint-Jovite, dans le prolongement de la rue de Saint-Jovite. À Saint-Jovite, le parcours fait demi-tour ; tout droit, on rentre à La Rive.
+- **Abaissé** pour que Saint-Jovite soit à l'altitude de La Rive (8 m) : `datumM` ≈ 191 m.
+- Le relief réel s'installe entre x = 3 700 et 4 500 (au-delà du vélodrome et du Col), l'exagération ×1,6 s'efface entre 3 700 et 4 300.
+- Ambiance : celle des Érables, en automne (« Laurentides · Automne »), même si l'épreuve se court en juin.
+
+### Données (`tools/routes/`)
+
+- `tremblant.mjs` → `tremblant-data.ts` : chaque route calculée par OSRM (profil voiture) entre ses carrefours, avec le cap de passage là où la montée Ryan est à chaussées séparées (`bearings`). **Aucun point de passage dans un rond-point** : le routeur en ferait le tour complet pour le toucher. Ligne rééchantillonnée tous les 4 m, simplifiée à 2 m (la 117 est faite de longues courbes) ; altitudes **HRDEM** (LiDAR de Ressources naturelles Canada, maille de 1 m, lue à 4 m) tous les 20 m. Sur les **ponts** d'OpenStreetMap (le modèle est le sol nu, la rivière dessous), l'altitude va en ligne droite d'une culée à l'autre. Profil lissé sur ±60 m (`tremblant.ts`).
+- `tremblant-terrain.mjs` → `tremblant-terrain.ts` : relief **MRDEM** (30 m) tous les 100 m sur la boîte des routes élargie de 1,5 km (les Laurentides sont des collines arrondies), et tous les 250 m sur 44 km de côté.
+- `canada-dem.mjs` : lecture des COG de RNCan par morceaux (paquet `geotiff`, à installer avec `npm i --no-save geotiff`), projection EPSG:3979 (conique conforme de Lambert).
+- Carrefours placés là où les routes se séparent vraiment : au chemin des Voyageurs, le croisement avec le chemin Duplessis (pas la fourche 45 m avant) ; à l'échangeur de la 117, 50 m au sud du départ de la bretelle, qui longe d'abord la montée Ryan presque parallèlement.
+
+**Crédits** : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada) ».
+
 ## Comment c'est construit
 
 ### Une région au vrai relief dans un monde inventé
 
-- Données : [`alpe-dhuez.ts`](../../src/domain/course/courses/alpe-dhuez.ts) (nœuds, routes, parcours, région), ajoutées au monde des Érables.
-- `NetworkDef.region` (`RealRegion`) : routes de la région, place des données mesurées (`origin`, quart de tour : `regionToWorld`), altitude de référence, fondus, étages de végétation.
+- Données : [`alpe-dhuez.ts`](../../src/domain/course/courses/alpe-dhuez.ts) et [`tremblant.ts`](../../src/domain/course/courses/tremblant.ts) (nœuds, routes, parcours, région), ajoutées au monde des Érables, **en fin de liste** (le protocole désigne une route par son rang).
+- `NetworkDef.regions` (`RealRegion[]`) : pour chacune, ses routes, la place des données mesurées (`origin`, quarts de tour `turns` : `regionToWorld`), l'altitude de référence, les fondus, les étages de végétation. Les régions sont de part et d'autre du pays inventé, en x : l'Alpe à l'ouest, Mont-Tremblant à l'est. Un fondu (`terrainFadeX`, `reliefFadeX`) va du pays inventé (première abscisse) au relief réel (seconde) : l'Alpe a la première plus grande que la seconde.
+- Un parcours peut **reprendre une route en sens inverse** au milieu de sa boucle (`-id` dans `guide`, voir `guideSteps`) : un demi-tour demande une placette (`turnaround`) au nœud. C'est ce qui fait les trois demi-tours de Mont-Tremblant.
+- **Carte** d'un parcours : cadrée sur le pays inventé et les routes de ce parcours (`frameOf`, `network-map.ts`) ; sans parcours choisi (la planche de la documentation), tout le monde.
 - Règles par route (`EdgeDef`) : pente maximale (14 %), écart minimal (25 m : deux branches de lacet sont à 28 m au plus près), épingles numérotées, `datumM`.
 - `NodeDef.turnaround` : placette de demi-tour ; le demi-tour s'ajoute aux autres routes du carrefour.
 - `WorldLayout` : à l'ouest de x = −950, l'image passe en 500 m du relief ×1,6 au relief réel (`reliefAt`, la liaison y est à plat) ; le relief mesuré se fond dans le pays inventé entre x = −950 et −2 300 (`realWeight`). Les routes de l'Alpe ne soutiennent aucun versant inventé : les Érables gardent leur relief, sauf aux abords de la liaison, qui entaille la colline à l'ouest du Village.
@@ -68,10 +104,12 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 - `WorldLayout` : `base` (altitude posée au zéro de l'image : le plus bas du relief mesuré), `relief` du monde, `farAlt` = relief mesuré (`layeredHeightAt`, la grille fine puis la grossière, en fondu à son bord).
 - Étages de végétation : `ecoAlt` cale le fond de vallée sur 0 et la limite des arbres sur celle des Érables (340 m) ; les seuils de `vegetation.ts`, du sol et des rochers s'appliquent tels quels. À l'Alpe : sapins à partir de 1 150 m environ, arbres qui se raréfient de 1 620 à 2 050 m.
 - Horizon : `buildRealMountains` (`real-mountains.ts`) dessine la grille grossière à facettes (prairie, forêt, roche au-dessus de 2 450 m et sur les faces raides, neige au-dessus de 2 950 m) à la place de la chaîne inventée des Érables.
-- Les Érables ne changent pas : `base` 0, `ecoAlt` identité, même chaîne ; l'empreinte `world-layout-golden.test.ts` est inchangée.
+- Les Érables ne changent pas : `base` 0, `ecoAlt` identité, même chaîne. Le passage à plusieurs régions redonne l'empreinte de `world-layout-golden.test.ts` au bit près sans Mont-Tremblant ; seul le plafond ci-dessous la change, loin des routes.
+- **Coût de construction** : la grille du relief de fond cherche, pour chaque case, la route la plus proche et le versant le plus haut. Au cœur d'une région réelle, le versant inventé ne sert pas et la distance à la route n'est lue que jusqu'à quelques centaines de mètres : la recherche s'y arrête à 1 km (`NEAREST_CAP_M`). Sans cela, les kilomètres vides entre la 117 et le chemin Duplessis portaient la construction du relief de 0,9 à 10 s ; avec, 0,6 s (mesuré sous Node, poste de développement).
 
 ## Reste à faire
 
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
+- **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : les lacs (Tremblant, Mercier, Ouimet ; le relief les montre plats, sans eau), le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.

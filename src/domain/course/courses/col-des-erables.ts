@@ -2,6 +2,7 @@ import { RoadNetwork, type NetworkDef } from '../network';
 import { ALPE_COURSE, ALPE_EDGES, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
 import { U_TOP, VelodromeSite, type VelodromeDef } from '../velodrome-track';
 import { ARC_EN_CIEL_COURSE, ARC_EN_CIEL_EDGES, ARC_EN_CIEL_NODES } from './arc-en-ciel';
+import { TREMBLANT_COURSE, TREMBLANT_EDGES, TREMBLANT_NODES, TREMBLANT_REGION } from './tremblant';
 
 /**
  * Le vélodrome, à l'est du Moulin, sur un replat à l'altitude du Moulin : l'Allée du Vélodrome y mène depuis le Moulin
@@ -24,7 +25,8 @@ const velodromeRoads = velodrome.roads();
  *      └────── Route du Lac ─────┐        │
  *      └──────── Le Canal ── La Rive ─────┘
  *
- * À l'ouest du Village, la vallée de la Romanche mène à la vraie Alpe d'Huez (`alpe-dhuez.ts`).
+ * À l'ouest du Village, la vallée de la Romanche mène à la vraie Alpe d'Huez (`alpe-dhuez.ts`) ; à l'est de La Rive, la
+ * route des Laurentides mène au vrai parcours de l'IRONMAN 70.3 Mont-Tremblant (`tremblant.ts`).
  *
  * Le contrôle de cohérence (`validateNetwork`) exige : pente ≤ 10 %, aucun cul-de-sac, routes éloignées d'au moins
  * 60 m quand elles ne se touchent pas, au moins 35° entre deux routes d'un carrefour.
@@ -34,7 +36,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
   name: 'Les Érables',
   tagline: 'Automne',
   start: { edge: 'vallee', forward: true },
-  region: ALPE_REGION,
+  regions: [ALPE_REGION, TREMBLANT_REGION],
   courses: [
     {
       id: 'col',
@@ -63,6 +65,8 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     ARC_EN_CIEL_COURSE,
     // La vraie montée, à l'ouest du Village (son propre fichier).
     ALPE_COURSE,
+    // Le vrai parcours vélo de l'IRONMAN 70.3 Mont-Tremblant, à l'est de La Rive (son propre fichier).
+    TREMBLANT_COURSE,
   ],
   landmarks: [
     { kind: 'arch', edge: 'vallee', s: 12, text: 'LES ÉRABLES' },
@@ -76,6 +80,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     { kind: 'arch', edge: 'jetee', s: 8, text: 'ROUTE ARC-EN-CIEL · ASCENSEUR' },
     { kind: 'fence', edge: 'vallee', from: 150, to: 1100 },
     { kind: 'arch', edge: 'vallee-romanche', s: 8, text: 'ALPE D’HUEZ · 21 VIRAGES' },
+    { kind: 'arch', edge: 'tremblant-liaison', s: 8, text: 'MONT-TREMBLANT · 70.3' },
     { kind: 'fence', edge: 'descente', from: 300, to: 1500 },
     // Les érables roux qui donnent son nom au col : du pied de la montée à la limite des arbres.
     { kind: 'grove', edge: 'col', from: 120, to: 3700, species: 'maple' },
@@ -151,6 +156,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     ...velodromeRoads.nodes,
     ...ARC_EN_CIEL_NODES,
     ...ALPE_NODES,
+    ...TREMBLANT_NODES,
   ],
   velodromes: [VELODROME_DEF],
   edges: [
@@ -244,6 +250,8 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     ...velodromeRoads.edges,
     ...ARC_EN_CIEL_EDGES,
     ...ALPE_EDGES,
+    // En fin de liste : le protocole désigne une route par son rang (voir `worlds.ts`).
+    ...TREMBLANT_EDGES,
   ],
 };
 

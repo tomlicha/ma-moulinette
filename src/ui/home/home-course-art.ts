@@ -7,6 +7,7 @@ export const COURSE_SCENE: Record<string, string> = {
   'arc-en-ciel': 'Route arc-en-ciel',
   velodrome: 'Vélodrome de Roubaix',
   'alpe-dhuez': 'Alpe d’Huez',
+  tremblant: 'Mont-Tremblant',
 };
 
 /**

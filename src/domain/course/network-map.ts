@@ -207,6 +207,35 @@ export function liftIcon(k = 1): string {
   );
 }
 
+type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/**
+ * Ce que montre la carte : tout le réseau, ou, pour un parcours, le pays inventé et les routes de ce parcours. Les
+ * vraies routes (l'Alpe à l'ouest, Mont-Tremblant à l'est) s'étendent sur des dizaines de kilomètres : la carte d'un
+ * parcours des Érables ne les montre pas en entier, celle de Mont-Tremblant ne montre pas l'Alpe.
+ */
+function frameOf(network: RoadNetwork, course?: CourseDef): Box {
+  if (!course) return network.bounds();
+  const real = new Set((network.def.regions ?? []).flatMap((r) => r.edges));
+  const own = new Set(network.courseLegs(course).map((l) => l.edge));
+  const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const e of network.edges.values()) {
+    if (real.has(e.id) && !own.has(e)) continue;
+    for (const p of e.sample(50)) {
+      b.minX = Math.min(b.minX, p.x);
+      b.maxX = Math.max(b.maxX, p.x);
+      b.minZ = Math.min(b.minZ, p.z);
+      b.maxZ = Math.max(b.maxZ, p.z);
+    }
+  }
+  return b;
+}
+
+/** Vrai si la route a au moins un point dans la boîte `b` élargie de `margin`. */
+function inFrame(e: Edge, b: Box, margin: number): boolean {
+  return e.sample(100).some((p) => p.x >= b.minX - margin && p.x <= b.maxX + margin && p.z >= b.minZ - margin && p.z <= b.maxZ + margin);
+}
+
 /** Points de la route échantillonnés tous les `stepM`, convertis par `to`. */
 function polyline(edge: Edge, to: (x: number, z: number) => Pt, stepM: number): string {
   return edge
@@ -305,7 +334,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const sheet = layout === 'sheet';
 
   const PAD = 70;
-  const b = network.bounds();
+  const b = frameOf(network, network.courses.find((c) => c.id === selected));
   const spanX = b.maxX - b.minX;
   const spanZ = b.maxZ - b.minZ;
   const scale = (1500 - 2 * PAD) / spanZ;
@@ -355,8 +384,10 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   /* ---------- Routes hors parcours, puis parcours ---------- */
   // La piste d'un vélodrome est dessinée par son icône, et ses deux nœuds (porte, ligne d'arrivée) n'en sont pas. Un
   // ascenseur n'a pas de tracé en plan : il est dessiné par son icône, à son pied.
-  const edges = [...network.edges.values()].filter((e) => e.def.surface !== 'track' && !e.isLift);
-  const lifts = [...network.edges.values()].filter((e) => e.isLift);
+  // Hors du cadre (une vraie route d'un autre parcours), rien n'est dessiné : la carte reste légère.
+  const shown = [...network.edges.values()].filter((e) => inFrame(e, b, PAD / scale));
+  const edges = shown.filter((e) => e.def.surface !== 'track' && !e.isLift);
+  const lifts = shown.filter((e) => e.isLift);
   const cables = lifts.filter((e) => e.def.lift!.cable);
   const inVelodrome = (x: number, z: number) => network.velodromes.some((v) => v.covers(x, z));
   out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`);
@@ -392,8 +423,15 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     (chosen ? [chosen] : courses).forEach((g, ci) => {
       let d0 = 0;
       let nextKm = 2000;
+      const drawn = new Set<Edge>();
       for (const { edge: e, forward } of g.legs) {
-        if (!forward) break; // le retour d'un aller-retour repasse sur l'aller : ni flèches ni kilomètres de plus
+        if (!forward || drawn.has(e)) {
+          // Un retour repasse sur l'aller (après un demi-tour) : ni flèches ni kilomètres de plus.
+          d0 += e.lengthM;
+          while (nextKm <= d0) nextKm += 2000;
+          continue;
+        }
+        drawn.add(e);
         for (let s = 450; s < e.lengthM - 150; s += 700) {
           const key = `${e.id}:${Math.round(s / 700)}`;
           if (seenArrows.has(key)) continue;
@@ -500,7 +538,8 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const ground = edges.filter((e) => e.def.surface !== 'sky' && !e.def.datumM);
   const summit = (ground.length ? ground : edges).reduce((m, e) => (e.to.altitude > m.to.altitude ? e : m)).to;
   const liftNodes = new Set(lifts.filter((e) => !e.def.lift!.cable).flatMap((e) => [e.from.id, e.to.id]));
-  const junctions = [...network.nodes.values()].filter((n) => !inVelodrome(n.x, n.z) && !liftNodes.has(n.id));
+  const framed = (x: number, z: number) => x >= b.minX - PAD / scale && x <= b.maxX + PAD / scale && z >= b.minZ - PAD / scale && z <= b.maxZ + PAD / scale;
+  const junctions = [...network.nodes.values()].filter((n) => !inVelodrome(n.x, n.z) && !liftNodes.has(n.id) && framed(n.x, n.z));
   for (const node of junctions) {
     const q = to(node.x, node.z);
     const degree = network.incident(node.id).length;

@@ -276,6 +276,14 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'appareils', label: 'Voir mes appareils' },
   },
   {
+    id: '2026-11-28-zz-mont-tremblant',
+    kind: 'new',
+    title: 'Le 70.3 de Mont-Tremblant',
+    text: 'Roule les 90 km du parcours vélo de l’IRONMAN 70.3 Mont-Tremblant sur le vrai tracé et le vrai relief : la 117 jusqu’à Labelle, Saint-Jovite, puis les bosses du chemin Duplessis, avec un demi-tour au bout de chaque aller.',
+    icon: 'route',
+    target: { view: 'accueil', label: 'Choisir Mont-Tremblant' },
+  },
+  {
     id: '2026-11-28-zz-montagnes-de-loin',
     kind: 'improved',
     title: 'Des versants plus vrais, même de loin',

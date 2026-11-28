@@ -59,9 +59,9 @@ describe('Col des Érables', () => {
     expect(validateNetwork(COL_DES_ERABLES)).toEqual([]);
   });
 
-  it('mesure entre 60 et 68 km (Route arc-en-ciel et Alpe comprises) ; hors Alpe, 10 % au plus', () => {
-    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(60_000);
-    expect(COL_DES_ERABLES.lengthM).toBeLessThan(68_000);
+  it('mesure entre 110 et 118 km (Route arc-en-ciel, Alpe et Mont-Tremblant comprises) ; hors Alpe, 10 % au plus', () => {
+    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(110_000);
+    expect(COL_DES_ERABLES.lengthM).toBeLessThan(118_000);
     let steepest = 0;
     for (const e of COL_DES_ERABLES.edges.values()) {
       if (e.isLift || e.def.maxGradePct) continue; // une cabine ne se pédale pas ; l'Alpe a ses vraies pentes
@@ -71,9 +71,11 @@ describe('Col des Érables', () => {
     expect(steepest).toBeLessThanOrEqual(MAX_GRADE_PCT);
   });
 
-  it("chaque carrefour a au moins deux routes, et au moins un carrefour en a trois", () => {
+  it("chaque carrefour a au moins deux routes (une placette de demi-tour, une seule), et au moins un carrefour en a trois", () => {
     const degrees = [...COL_DES_ERABLES.nodes.keys()].map((id) => COL_DES_ERABLES.incident(id).length);
-    expect(Math.min(...degrees)).toBeGreaterThanOrEqual(2);
+    const ends = [...COL_DES_ERABLES.nodes.values()].filter((n) => !n.turnaround).map((n) => COL_DES_ERABLES.incident(n.id).length);
+    expect(Math.min(...ends)).toBeGreaterThanOrEqual(2);
+    expect(Math.min(...degrees)).toBeGreaterThanOrEqual(1);
     expect(degrees.filter((n) => n >= 3).length).toBeGreaterThanOrEqual(3);
   });
 
@@ -142,8 +144,8 @@ describe('validateNetwork', () => {
 describe('parcours du monde des Érables', () => {
   const [col, rive] = COL_DES_ERABLES.courses;
 
-  it('propose cinq parcours, le Col en premier', () => {
-    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez']);
+  it('propose six parcours, le Col en premier', () => {
+    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez', 'tremblant']);
     expect(COL_DES_ERABLES.course()).toBe(col);
     expect(COL_DES_ERABLES.course('rive')).toBe(rive);
     expect(COL_DES_ERABLES.course('inconnu')).toBe(col); // repli sur le premier
@@ -151,11 +153,26 @@ describe('parcours du monde des Érables', () => {
 
   it('chaque parcours en boucle est fait de routes bout à bout (l’Alpe, elle, est un aller-retour)', () => {
     for (const c of COL_DES_ERABLES.courses.filter((c) => !c.back)) {
-      c.guide.forEach((id, i) => {
-        const next = COL_DES_ERABLES.edges.get(c.guide[(i + 1) % c.guide.length]!)!;
-        expect(COL_DES_ERABLES.edges.get(id)!.to.id).toBe(next.from.id);
+      const legs = COL_DES_ERABLES.courseLegs(c);
+      legs.forEach((leg, i) => {
+        const next = legs[(i + 1) % legs.length]!;
+        const end = leg.forward ? leg.edge.to : leg.edge.from;
+        expect(end.id).toBe(next.forward ? next.edge.from.id : next.edge.to.id);
       });
     }
+  });
+
+  it('un parcours peut reprendre une route en sens inverse, et un demi-tour demande une placette', () => {
+    const legs = COL_DES_ERABLES.courseLegs(COL_DES_ERABLES.course('tremblant')!);
+    expect(legs.map((l) => `${l.forward ? '' : '-'}${l.edge.id}`)).toEqual(COL_DES_ERABLES.course('tremblant')!.guide);
+    const net = (guide: string[]) => () =>
+      new RoadNetwork({ ...COL_DES_ERABLES.def, courses: [{ id: 'demi-tour', name: 'Demi-tour', description: '', guide }] });
+    // La vallée du Village au Moulin, puis en sens inverse : pas de placette au Moulin.
+    expect(net(['vallee', '-vallee'])).toThrow(/sans placette/);
+    // Le Col jusqu'au Sommet, la Descente, la Route du Lac, puis la Vallée : il boucle, chaque route dans son sens.
+    expect(net(['vallee', 'col', 'descente', 'route-du-lac'])).not.toThrow();
+    // Les Prés à contresens ne partent pas du Village.
+    expect(net(['vallee', '-pres'])).toThrow(/finit en/);
   });
 
   it('les deux parcours se croisent : mêmes routes et mêmes carrefours', () => {
