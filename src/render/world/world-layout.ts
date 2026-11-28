@@ -197,7 +197,23 @@ export interface RoadHit {
   /** Rang de la route la plus proche dans `WorldLayout.edges` (-1 hors de portée) et abscisse le long d'elle, en m. */
   edge: number;
   s: number;
+  /** Altitude réelle de la seule route la plus proche, à l'aplomb du point, en m (absente hors de portée). */
+  own?: number;
+  /** Point de cette route le plus proche, en m. */
+  nx?: number;
+  nz?: number;
+  /** Le sol y est-il le talus entre deux branches d'un lacet (`groundAlt`) ? */
+  between?: boolean;
 }
+
+/**
+ * Entre deux branches de lacet, le sol reste à l'altitude de la chaussée jusqu'à cette distance de l'axe, en m : le
+ * bas-côté sableux (4,5 m) et une maille de terrain (4 m) au-delà. Plus près, un triangle de terrain qui chevauche le
+ * bord du sable le recouvrait en dents de scie.
+ */
+const BRANCH_EDGE_M = 7;
+/** Au-delà de cet écart entre deux branches de lacet, le versant mesuré reprend la main, en m. */
+const BRANCH_REACH_M = 45;
 
 /** Repère d'un cap `heading` (rad, `atan2(dz, dx)`) : l'avant, et le côté gauche (`lat` négatif = à droite). */
 export function forwardOf(heading: number): { x: number; z: number } {
@@ -232,6 +248,8 @@ export class WorldLayout {
   /** Son relief mesuré (grilles d'altitudes, dans ses coordonnées), du plus fin au plus grossier. */
   readonly realTerrain: readonly Heightmap[];
   private readonly regionEdges: ReadonlySet<string>;
+  /** Pour chaque route au sol (par rang), appartient-elle à la région réelle ? */
+  private readonly inRegion: boolean[];
 
   private readonly xs: number[] = [];
   private readonly zs: number[] = [];
@@ -278,6 +296,7 @@ export class WorldLayout {
     this.regionEdges = new Set(this.region?.edges);
     const all = [...network.edges.values()];
     this.edges = all.filter((e) => e.def.surface !== 'sky' && !e.isLift);
+    this.inRegion = this.edges.map((e) => this.regionEdges.has(e.id));
     this.skyEdges = all.filter((e) => e.def.surface === 'sky');
     this.lifts = all.filter((e) => e.isLift);
     this.skyNodes = new Set(
@@ -500,6 +519,9 @@ export class WorldLayout {
     out.alt = sw > 0 ? sa / sw : 0;
     out.edge = best < 0 ? -1 : this.edgeOf[best]!;
     out.s = best < 0 ? 0 : this.sOf[best]! + (this.next[best]! >= 0 ? (this.sOf[this.next[best]!]! - this.sOf[best]!) * bestT : 0);
+    out.own = best < 0 ? undefined : this.seg.a0s[best]! + this.seg.das[best]! * bestT;
+    out.nx = best < 0 ? undefined : this.seg.x0s[best]! + this.seg.sxs[best]! * bestT;
+    out.nz = best < 0 ? undefined : this.seg.z0s[best]! + this.seg.szs[best]! * bestT;
     return out;
   }
 
@@ -614,7 +636,19 @@ export class WorldLayout {
         if (hit.dist !== Infinity) reach = Math.min(ROAD_INFLUENCE_M, Math.max(ROAD_HALF + 3, hit.dist + water.sd));
       }
     }
-    const w = hit.dist === Infinity ? 0 : 1 - smoothstep(ROAD_HALF + 2, reach, hit.dist);
+    let w = hit.dist === Infinity ? 0 : 1 - smoothstep(ROAD_HALF + 2, reach, hit.dist);
+    // Entre deux branches d'un lacet de vraie montagne, le sol va d'un accotement à l'autre en pente régulière : ni mur
+    // au ras de la chaussée, ni dalle qui la recouvre.
+    const ramp = hit.edge >= 0 && this.inRegion[hit.edge] && hit.dist < BRANCH_REACH_M ? this.branchRamp(x, z, hit) : undefined;
+    hit.between = ramp !== undefined;
+    if (ramp !== undefined) {
+      hit.alt = ramp;
+      w = 1;
+    }
+    // Entre deux branches de lacet serrées, la moyenne des routes proches soulève le sol au bord de la plus basse : il
+    // mordait sur sa chaussée. Sous la chaussée et son accotement, le sol suit donc la route qu'on foule, et ne rejoint
+    // la moyenne qu'au-delà. Là où les deux se confondent (partout ailleurs), rien ne change.
+    if (hit.own !== undefined && Math.abs(hit.own - hit.alt) > 0.01) hit.alt += (hit.own - hit.alt) * (1 - smoothstep(ROAD_HALF + 1, ROAD_HALF + 5, hit.dist));
     // Sous une route du ciel, le sol reste plus bas qu'elle, de sa marge au moins (sauf sous la chaussée d'une route au sol).
     const ceiling = this.skyCeiling(x, z);
     const alt = Math.min(hit.dist === Infinity ? far : hit.alt * w + far * (1 - w), w > 0.999 ? Infinity : ceiling);
@@ -624,6 +658,41 @@ export class WorldLayout {
       if (k > 0) return alt + (v.def.altitude - alt) * k;
     }
     return alt;
+  }
+
+  /**
+   * Altitude du sol entre la route la plus proche (`hit`) et l'autre branche du même lacet, de l'autre côté du point :
+   * une pente régulière d'un accotement à l'autre, à mi-chemin entre leurs deux altitudes au milieu. `undefined` s'il
+   * n'y a pas d'autre branche assez proche en face.
+   */
+  private branchRamp(x: number, z: number, hit: RoadHit): number | undefined {
+    const own = hit.own!;
+    const ax = hit.nx! - x;
+    const az = hit.nz! - z;
+    const list = this.around(Math.floor(x / CELL_M), Math.floor(z / CELL_M));
+    const { x0s, z0s, sxs, szs, len2s, a0s, das } = this.seg;
+    let best = BRANCH_REACH_M * BRANCH_REACH_M;
+    let alt = 0;
+    for (let k = 0; k < list.length; k++) {
+      const s = list[k]!;
+      if (!this.inRegion[this.edgeOf[s]!]) continue;
+      const len2 = len2s[s]!;
+      const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - x0s[s]!) * sxs[s]! + (z - z0s[s]!) * szs[s]!) / len2)) : 0;
+      const bx = x0s[s]! + sxs[s]! * t - x;
+      const bz = z0s[s]! + szs[s]! * t - z;
+      const d2 = bx * bx + bz * bz;
+      if (d2 >= best) continue;
+      const a = a0s[s]! + das[s]! * t;
+      // L'autre branche : plus haute ou plus basse d'au moins 1,5 m, et de l'autre côté du point.
+      if (Math.abs(a - own) < 1.5 || bx * ax + bz * az >= 0) continue;
+      best = d2;
+      alt = a;
+    }
+    if (best >= BRANCH_REACH_M * BRANCH_REACH_M) return undefined;
+    const gap = hit.dist + Math.sqrt(best) - 2 * BRANCH_EDGE_M;
+    const t = gap > 0 ? Math.min(0.5, Math.max(0, (hit.dist - BRANCH_EDGE_M) / gap)) : 0;
+    // Départ en douceur au pied du talus, pente franche au milieu.
+    return own + (alt - own) * t * t * (3 - 2 * t);
   }
 
   /* ---------- Sous les routes du ciel ---------- */

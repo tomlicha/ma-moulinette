@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { vec3 } from 'three/tsl';
+import { attribute, mix, normalFlat, normalize, normalViewGeometry, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
-import { cloudShade } from '../core/shade';
+import { cliffRock, cloudShade } from '../core/shade';
 import { PALETTE } from '../core/palette';
-import { forestCover, treelineFactor } from './vegetation';
+import { forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Côté d'un morceau de terrain, en m. */
@@ -31,15 +31,21 @@ const litter: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 /** Part de sol de forêt mêlée à la prairie sous un couvert complet. */
 const FOREST_TINT = 0.6;
 
-/** Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale). */
+/**
+ * Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale).
+ * Dans une vraie montagne, la roche n'est pas peinte ici mais par le matériau, pixel par pixel (`cliffRock`).
+ */
 function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number) {
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
   const alt = layout.ecoAlt(layout.altitudeOf(y, x), x); // étage de végétation
-  tint.lerp(PALETTE.forestFloor, FOREST_TINT * forestCover(x, z) * treelineFactor(alt));
+  const wild = layout.realWeight(x);
+  const trees = forestCover(x, z, wild) * treelineFactor(alt);
+  // Dans une vraie montagne, la forêt tient les versants raides : son sol y est plus sombre, sans herbe sèche.
+  tint.lerp(PALETTE.forestFloor, (FOREST_TINT + 0.12 * wild) * trees);
   tint.lerp(PALETTE.scree, 0.85 * smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01)));
-  tint.lerp(PALETTE.cliff, smoothstep(0.76, 0.62, ny));
+  tint.lerp(PALETTE.cliff, rockiness(ny) * (1 - wild));
   // Feuilles tombées au pied des érables, le long de la route.
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
@@ -76,11 +82,15 @@ function* gridMeshSteps(
   const sz = h / nz;
   const cols = nx + 3;
   const heights = new Float32Array(cols * (nz + 3));
+  /** Talus entre deux branches de lacet, par sommet (voir `cliffRock`). */
+  const between = new Uint8Array(cols * (nz + 3));
   for (let b = -1; b <= nz + 1; b++) {
     yield;
     for (let a = -1; a <= nx + 1; a++) {
       const i = (b + 1) * cols + (a + 1);
+      scratch.between = false;
       heights[i] = sample(x0 + a * sx, z0 + b * sz) - drop;
+      between[i] = scratch.between ? 1 : 0;
     }
   }
   const at = (a: number, b: number) => heights[(b + 1) * cols + (a + 1)]!;
@@ -91,6 +101,8 @@ function* gridMeshSteps(
   const pos = new Float32Array(total * 3);
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
+  const wild = new Float32Array(total);
+  const cut = new Float32Array(total);
   for (let b = 0; b <= nz; b++) {
     yield;
     for (let a = 0; a <= nx; a++) {
@@ -110,6 +122,8 @@ function* gridMeshSteps(
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
       groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
+      wild[v] = layout.realWeight(x);
+      cut[v] = between[(b + 1) * cols + (a + 1)]!;
     }
   }
 
@@ -138,6 +152,8 @@ function* gridMeshSteps(
       pos[s * 3 + 2] = pos[v * 3 + 2]!;
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
+      wild[s] = wild[v]!;
+      cut[s] = cut[v]!;
     });
     for (let k = 0; k < ring.length; k++) {
       const k2 = (k + 1) % ring.length;
@@ -153,6 +169,8 @@ function* gridMeshSteps(
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
+  g.setAttribute('cut', new THREE.BufferAttribute(cut, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -179,7 +197,7 @@ export class Terrain {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<number, Chunk>();
   private readonly corridors = new Map<number, boolean>();
-  private readonly material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  private readonly material = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   private lastX = Infinity;
   private lastZ = Infinity;
   private pending = true;
@@ -192,8 +210,12 @@ export class Terrain {
   }
 
   private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
-    // La couleur des sommets est multipliée par ce nœud : les ombres de nuages glissent sur le sol.
-    this.material.colorNode = vec3(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    // La couleur des sommets, et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le
+    // tout sous les ombres de nuages qui glissent sur le sol.
+    const rock = cliffRock(attribute('wild', 'float'), attribute('cut', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
+    const ground = mix(attribute('color', 'vec3'), rock.color, rock.mask);
+    this.material.colorNode = vec3(ground.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    this.material.normalNode = normalize(mix(normalViewGeometry, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
   }
 
   /** Relief lointain grossier sous tout le réseau. */

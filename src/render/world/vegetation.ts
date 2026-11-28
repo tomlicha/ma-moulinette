@@ -13,8 +13,23 @@ export const TREELINE_HIGH_M = 340;
  * Couvert forestier en (x, z), de 0 (pré) à 1 (forêt). De grandes masses de 300 à 800 m de large aux lisières nettes :
  * environ 40 % du pays est boisé.
  */
-export function forestCover(x: number, z: number): number {
-  return smoothstep(0.02, 0.2, fbm(x * 0.0021 + 13.7, z * 0.0021 - 5.2, 3));
+export function forestCover(x: number, z: number, wild = 0): number {
+  // Dans une vraie montagne (`wild` = 1, voir `WorldLayout.realWeight`), les versants sous la limite des arbres sont
+  // boisés pour plus de moitié, comme ceux de l'Oisans : de grandes forêts, des prés en clairières.
+  return smoothstep(0.02 - 0.24 * wild, 0.2 - 0.2 * wild, fbm(x * 0.0021 + 13.7, z * 0.0021 - 5.2, 3));
+}
+
+/**
+ * Part de roche à nu selon la pente (`ny` : composante verticale de la normale du sol), de 0 à 1 : dès 40°, dans le pays
+ * inventé. Une vraie montagne a la sienne, dessinée par le matériau du terrain (`cliffRock`), à partir de 48°.
+ */
+export function rockiness(ny: number): number {
+  return smoothstep(0.76, 0.62, ny);
+}
+
+/** Pente la plus raide où pousse un arbre, en composante verticale de la normale du sol : 44° chez soi, 47° en vraie montagne (sa roche affleure à 48°). */
+export function treeMinNormalY(wild = 0): number {
+  return 0.72 - 0.04 * wild;
 }
 
 /** Part de sapins dans un peuplement, de 0 (feuillus) à 1 (sapins) : les essences vont par bois entiers, pas mélangées. */

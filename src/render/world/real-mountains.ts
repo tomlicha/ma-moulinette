@@ -26,6 +26,7 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
   const pos = new Float32Array(cols * rows * 3);
   const col = new Float32Array(cols * rows * 3);
   const c = new THREE.Color();
+  const rock = new THREE.Color();
   const at = (cc: number, r: number) => h.alts[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, cc))]!;
   for (let r = 0; r < rows; r++) {
     for (let cc = 0; cc < cols; cc++) {
@@ -41,8 +42,10 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
       const gz = (at(cc, r + 1) - at(cc, r - 1)) / (2 * cellM);
       const ny = 1 / Math.hypot(gx, 1, gz);
       const eco = layout.ecoAlt(alt - region.datumM, x);
-      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z) * (1 - smoothstep(230, 340, eco)));
-      c.lerp(PALETTE.mountainRock, Math.max(smoothstep(ROCK_LINE_M - 250, ROCK_LINE_M + 150, alt), 0.9 * smoothstep(0.78, 0.6, ny)));
+      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z, layout.realWeight(x)) * (1 - smoothstep(230, 340, eco)));
+      // La roche, en tons qui changent par grandes plaques : un versant lointain n'est pas un aplat bleu-gris.
+      rock.copy(PALETTE.mountainRock).lerp(PALETTE.cliffDark, 0.45 * smoothstep(-0.3, 0.4, fbm(x * 0.003 + 7, z * 0.003 - 2, 2)));
+      c.lerp(rock, Math.max(smoothstep(ROCK_LINE_M - 250, ROCK_LINE_M + 150, alt), 0.9 * smoothstep(0.7, 0.52, ny)));
       const snow = SNOW_LINE_M + 120 * fbm(x * 0.0007, z * 0.0007, 2);
       c.lerp(PALETTE.snow, smoothstep(snow - 60, snow + 60, alt) * smoothstep(0.45, 0.6, ny));
       col.set([c.r, c.g, c.b], k);

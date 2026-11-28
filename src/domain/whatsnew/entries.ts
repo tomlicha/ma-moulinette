@@ -254,6 +254,13 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'accueil', label: 'Aller rouler' },
   },
   {
+    id: '2026-11-27-zz-alpe-versants',
+    kind: 'improved',
+    title: 'Des montagnes plus belles à l’Alpe',
+    text: 'En montant l’Alpe d’Huez, les versants sont couverts de forêts, les parois de roche ont leurs strates nettes, et entre deux lacets le talus descend en pente douce au lieu de tomber sur la route.',
+    icon: 'route',
+  },
+  {
     id: '2026-11-28-connexion-trainer-sans-alerte',
     kind: 'improved',
     title: 'Un home trainer qui se connecte sans fausse alerte',

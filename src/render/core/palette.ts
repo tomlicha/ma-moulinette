@@ -18,6 +18,9 @@ export const PALETTE = {
   forestFloor: new THREE.Color(0x3d8748),
   /** Roche à nu sur les pentes raides. */
   cliff: new THREE.Color(0x9a9fa0),
+  /** Les deux autres tons des parois d'une vraie montagne : bancs sombres et calcaire clair, en strates. */
+  cliffDark: new THREE.Color(0x6c7276),
+  cliffLight: new THREE.Color(0xc4bfb2),
   sand: new THREE.Color(0xdcd0a4),
   /** Eau des lacs : claire sur les hauts-fonds, plus sombre au large. */
   waterShallow: new THREE.Color(0x5fc0cf),
