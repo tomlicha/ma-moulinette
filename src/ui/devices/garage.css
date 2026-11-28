@@ -31,7 +31,10 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .bt-alert h2 { margin: 0; text-align: center; font: 700 2.25rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
 .bt-alert ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .bt-alert li { counter-increment: etape; position: relative; display: flex; flex-direction: column; gap: 8px; line-height: 1.35; }
-.bt-alert li svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+.bt-alert li > span:first-child, .bt-alert li svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+/* Vraie capture : même cadre que les dessins, l'image entière au milieu. */
+.bt-alert li .bt-photo { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: contain; padding: 0 6px; background: #ECECEC; border-radius: 14px; }
+.bt-alert:has(.bt-photo) .rider-card { width: min(1100px, calc(100vw - 32px)); }
 .bt-alert li::before { content: counter(etape); position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; background: #14171A; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .bt-alert-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
 .bt-alert [hidden] { display: none; }

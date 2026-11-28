@@ -30,6 +30,16 @@ describe('bluetoothGuide', () => {
     expect(guide.settingsUrl).toBeUndefined();
     expect(guide.steps).toHaveLength(3);
   });
+  it('sur Mac, deux vraies captures et un lien vers les autorisations', () => {
+    const guide = bluetoothGuide('off', MAC);
+    expect(guide.steps.map((x) => x.photo)).toEqual(['mac-reglages', 'mac-confidentialite', undefined]);
+    expect(guide.permissionUrl).toBe('x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth');
+  });
+  it.each([WINDOWS, ANDROID, IPHONE, LINUX, { ...MAC, maxTouchPoints: 5 }])('ailleurs, ni capture de Mac ni lien d’autorisation : %o', (env) => {
+    const guide = bluetoothGuide('off', env);
+    expect(guide.steps.some((x) => x.photo)).toBe(false);
+    expect(guide.permissionUrl).toBeUndefined();
+  });
   it('chaque étape a son dessin et sa phrase', () => {
     expect(bluetoothGuide('off', MAC).steps.map((x) => x.art)).toEqual(['switch', 'permission', 'restart']);
     expect(bluetoothGuide('off', WINDOWS).steps.map((x) => x.art)).toEqual(['switch', 'adapter', 'back']);

@@ -67,7 +67,9 @@ module.exports = async function bluetooth({ browser, url }) {
       const shown = panel.checkVisibility();
       const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
       const box = panel.querySelector('.rider-card').getBoundingClientRect();
-      const pictures = [...el('bt-alert-steps').querySelectorAll('svg')].filter((s) => s.getBoundingClientRect().height >= 40).length;
+      const pictures = [...el('bt-alert-steps').querySelectorAll('svg, img')].filter((s) => s.getBoundingClientRect().height >= 40).length;
+      const photos = [...el('bt-alert-steps').querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0).length;
+      const permission = el('bt-alert-permission').checkVisibility() ? el('bt-alert-permission').getAttribute('href') : null;
       const small = [...panel.querySelectorAll('a, button')]
         .filter((e) => e.checkVisibility())
         .filter((e) => e.getBoundingClientRect().height < 43.5)
@@ -78,6 +80,8 @@ module.exports = async function bluetooth({ browser, url }) {
         title: shown ? el('bt-alert-title').textContent : null,
         steps: shown ? el('bt-alert-steps').children.length : 0,
         pictures: shown ? pictures : 0,
+        photos: shown ? photos : 0,
+        permission: shown ? permission : null,
         settings: el('bt-alert-settings').checkVisibility() ? el('bt-alert-settings').getAttribute('href') : null,
         copy: el('bt-alert-copy').checkVisibility(),
         state: el('state').textContent.trim(),
@@ -89,7 +93,13 @@ module.exports = async function bluetooth({ browser, url }) {
   );
 
   const expected = settingsFor(...(await page.evaluate(() => [navigator.userAgent, navigator.maxTouchPoints])));
-  await steps.mark('radio éteinte', { shown: true, title: /pas disponible/, steps: 3, pictures: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
+  // Les vraies captures et le lien des autorisations : sur Mac seulement.
+  const onMac = expected?.startsWith('x-apple') ?? false;
+  await sleep(500);
+  await steps.mark('radio éteinte', {
+    photos: onMac ? 2 : 0,
+    permission: (v) => v === (onMac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth' : null),
+    shown: true, title: /pas disponible/, steps: 3, pictures: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
   await shot('eteint');
 
   await click('bt-alert-close');

@@ -17,9 +17,13 @@ export function problemFromError(message: string): BluetoothProblem | undefined 
 /** Le dessin d'une étape (src/ui/devices/bluetooth-art.ts). */
 export type StepArt = 'switch' | 'permission' | 'restart' | 'address' | 'managed' | 'adapter' | 'back';
 
+/** Vraie capture d'écran qui remplace le dessin (src/assets/bluetooth/) : macOS 15, en français. */
+export type StepPhoto = 'mac-reglages' | 'mac-confidentialite';
+
 export interface GuideStep {
   art: StepArt;
   text: string;
+  photo?: StepPhoto;
 }
 
 export interface BluetoothGuide {
@@ -27,13 +31,15 @@ export interface BluetoothGuide {
   steps: GuideStep[];
   /** Lien vers les réglages Bluetooth du système (Mac, Windows) : le navigateur demande confirmation avant de les ouvrir. */
   settingsUrl?: string;
+  /** Mac : lien vers la liste des applications autorisées à se servir du Bluetooth. */
+  permissionUrl?: string;
   /** Adresse d'un réglage du navigateur : une page web ne peut pas l'ouvrir, le coureur la copie. */
   copyAddress?: string;
 }
 
 const BROWSER_SETTINGS = 'chrome://settings/content/bluetoothDevices';
 const UNAVAILABLE = 'Le Bluetooth n’est pas disponible';
-const step = (art: StepArt, text: string): GuideStep => ({ art, text });
+const step = (art: StepArt, text: string, photo?: StepPhoto): GuideStep => ({ art, text, ...(photo ? { photo } : {}) });
 const BACK = step('back', 'Reviens ici.');
 
 /** Quoi dire et quoi proposer, selon le problème et l'appareil. Une page web ne peut pas allumer le Bluetooth elle-même. */
@@ -57,11 +63,12 @@ export function bluetoothGuide(problem: BluetoothProblem, env: UaEnv): Bluetooth
     return {
       title: UNAVAILABLE,
       steps: [
-        step('switch', 'Active le Bluetooth : Réglages Système, puis Bluetooth.'),
-        step('permission', 'Autorise ton navigateur : Réglages Système, Confidentialité et sécurité, Bluetooth.'),
+        step('switch', 'Active le Bluetooth : Réglages Système, puis Bluetooth.', 'mac-reglages'),
+        step('permission', 'Autorise ton navigateur : Réglages Système, Confidentialité et sécurité, Bluetooth.', 'mac-confidentialite'),
         step('restart', 'Quitte complètement le navigateur (⌘ Q), puis rouvre-le.'),
       ],
       settingsUrl: 'x-apple.systempreferences:com.apple.BluetoothSettings',
+      permissionUrl: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth',
     };
   }
   if (/Windows/.test(ua)) {

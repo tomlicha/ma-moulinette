@@ -1,6 +1,22 @@
-import type { BluetoothGuide } from '../../infra/sensors/ble/bluetooth-problem';
+import macPrivacy from '../../assets/bluetooth/mac-confidentialite.png';
+import macSettings from '../../assets/bluetooth/mac-reglages.png';
+import type { BluetoothGuide, GuideStep, StepPhoto } from '../../infra/sensors/ble/bluetooth-problem';
 import { byId } from '../shared/dom';
 import { stepArt } from './bluetooth-art';
+
+/** Les captures et leur taille : la place est réservée avant le chargement. */
+const PHOTOS: Record<StepPhoto, { src: string; width: number; height: number }> = {
+  'mac-reglages': { src: macSettings, width: 554, height: 130 },
+  'mac-confidentialite': { src: macPrivacy, width: 554, height: 85 },
+};
+
+/** L'image d'une étape : la capture quand on l'a, sinon le dessin. Décorative : la phrase dit tout. */
+function picture({ art, photo }: GuideStep): Element {
+  if (photo) return Object.assign(document.createElement('img'), { ...PHOTOS[photo], alt: '', className: 'bt-photo' });
+  const drawing = document.createElement('span');
+  drawing.innerHTML = stepArt(art); // dessins fixes du code, aucune donnée extérieure
+  return drawing;
+}
 
 /**
  * La modale « Bluetooth indisponible » de l'écran Appareils : une étape illustrée par colonne, le bouton qui ouvre les
@@ -10,6 +26,7 @@ import { stepArt } from './bluetooth-art';
 export class BluetoothAlertView {
   private readonly dialog = byId<HTMLDialogElement>('bt-alert');
   private readonly settings = byId<HTMLAnchorElement>('bt-alert-settings');
+  private readonly permission = byId<HTMLAnchorElement>('bt-alert-permission');
   private readonly copy = byId<HTMLButtonElement>('bt-alert-copy');
   private address = '';
   /** Il y a un problème à montrer, que le coureur n'a pas écarté. */
@@ -54,17 +71,18 @@ export class BluetoothAlertView {
   private fill(guide: BluetoothGuide): void {
     byId('bt-alert-title').textContent = guide.title;
     byId('bt-alert-steps').replaceChildren(
-      ...guide.steps.map(({ art, text }) => {
+      ...guide.steps.map((step) => {
         const li = document.createElement('li');
-        li.innerHTML = stepArt(art); // dessins fixes du code, aucune donnée extérieure
         const label = document.createElement('span');
-        label.textContent = text;
-        li.append(label);
+        label.textContent = step.text;
+        li.append(picture(step), label);
         return li;
       }),
     );
     this.settings.hidden = !guide.settingsUrl;
     if (guide.settingsUrl) this.settings.href = guide.settingsUrl;
+    this.permission.hidden = !guide.permissionUrl;
+    if (guide.permissionUrl) this.permission.href = guide.permissionUrl;
     this.address = guide.copyAddress ?? '';
     this.copy.hidden = !guide.copyAddress;
     this.copy.textContent = 'Copier l’adresse du réglage';

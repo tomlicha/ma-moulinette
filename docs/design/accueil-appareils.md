@@ -57,7 +57,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 
 ### Bluetooth indisponible
 
-Quand le navigateur a Web Bluetooth mais ne peut pas s’en servir, une modale le dit sur l’écran Appareils (plein écran sur téléphone), avec les étapes propres à l’appareil, chacune illustrée. Détection : `getAvailability()` (au chargement, au changement signalé, au retour sur la page) et message d’une connexion ratée. Une page web ne peut pas allumer la radio : sur Mac et Windows, un bouton ouvre les réglages du système après confirmation du navigateur ; l’adresse d’un réglage de Chrome se copie. « Fermer » reste toujours possible, la détection pouvant se tromper.
+Quand le navigateur a Web Bluetooth mais ne peut pas s’en servir, une modale le dit sur l’écran Appareils (plein écran sur téléphone), avec les étapes propres à l’appareil, chacune illustrée (sur Mac, deux vraies captures de macOS 15 en français, `src/assets/bluetooth/`, prises sur un Mac de GitHub Actions ; à refaire si Apple change ces pages). Détection : `getAvailability()` (au chargement, au changement signalé, au retour sur la page) et message d’une connexion ratée. Une page web ne peut pas allumer la radio : sur Mac et Windows, un bouton ouvre les réglages du système après confirmation du navigateur ; l’adresse d’un réglage de Chrome se copie. « Fermer » reste toujours possible, la détection pouvant se tromper.
 
 ## Accueil
 
