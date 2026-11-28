@@ -30,6 +30,11 @@ describe('bluetoothGuide', () => {
     expect(guide.settingsUrl).toBeUndefined();
     expect(guide.steps).toHaveLength(3);
   });
+  it('chaque étape a son dessin et sa phrase', () => {
+    expect(bluetoothGuide('off', MAC).steps.map((x) => x.art)).toEqual(['switch', 'permission', 'restart']);
+    expect(bluetoothGuide('off', WINDOWS).steps.map((x) => x.art)).toEqual(['switch', 'adapter', 'back']);
+    expect(bluetoothGuide('blocked', MAC).steps.map((x) => x.art)).toEqual(['address', 'restart', 'managed']);
+  });
   it('bloqué par le navigateur : l’adresse du réglage à copier', () => {
     const guide = bluetoothGuide('blocked', WINDOWS);
     expect(guide.title).toMatch(/bloque/);

@@ -20,7 +20,13 @@ export function composeBluetooth(w: Wiring): void {
   const recheck = () => void status.check();
   radio()?.addEventListener?.('availabilitychanged', recheck);
   addEventListener('focus', recheck); // retour des réglages du système
-  addEventListener('hashchange', recheck);
+  // La modale n'a sa place que sur l'écran Appareils. Au tour suivant : le routeur (composé après) a alors changé d'écran.
+  const follow = () => setTimeout(() => view.onScreen(w.router.current() === 'appareils'));
+  addEventListener('hashchange', () => {
+    follow();
+    recheck();
+  });
+  follow();
   recheck();
 
   const reporter = new ConnectionReporter((why) => w.telemetry.flush(why));

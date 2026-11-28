@@ -1,19 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BluetoothGuide } from '../../infra/sensors/ble/bluetooth-problem';
 import { BluetoothAlertView } from './bluetooth-alert-view';
+import { stepArt } from './bluetooth-art';
 
 /** Un élément réduit à ce que la vue touche (pas de DOM dans les tests unitaires). */
 function element() {
-  const listeners: Array<() => void> = [];
+  const listeners = new Map<string, () => void>();
   return {
-    hidden: true,
+    hidden: false,
+    open: false,
     textContent: '',
+    innerHTML: '',
     href: '',
     children: [] as unknown[],
+    append(...nodes: unknown[]) {
+      this.children.push(...nodes);
+    },
     replaceChildren(...nodes: unknown[]) {
       this.children = nodes;
     },
-    addEventListener: (_: string, fn: () => void) => void listeners.push(fn),
-    click: () => listeners.forEach((fn) => fn()),
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+    },
+    addEventListener: (type: string, fn: () => void) => void listeners.set(type, fn),
+    fire: (type: string) => listeners.get(type)?.(),
   };
 }
 
@@ -26,24 +39,61 @@ function setup(writeText = vi.fn(async () => {})) {
   return { el, recheck, writeText, view: new BluetoothAlertView(recheck) };
 }
 
+const guide = (more: Partial<BluetoothGuide> = {}): BluetoothGuide => ({ title: 'T', steps: [{ art: 'switch', text: 'un' }], ...more });
+
 describe('BluetoothAlertView', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
-  it('affiche le titre, les étapes et le lien des réglages', () => {
+  it('montre le titre, chaque étape avec son dessin, et le lien des réglages', () => {
     const { el, view } = setup();
-    view.show({ title: 'Titre', steps: ['un', 'deux'], settingsUrl: 'ms-settings:bluetooth' });
-    expect(el('bt-alert').hidden).toBe(false);
+    view.onScreen(true);
+    view.show(guide({ title: 'Titre', settingsUrl: 'ms-settings:bluetooth' }));
+    expect(el('bt-alert').open).toBe(true);
     expect(el('bt-alert-title').textContent).toBe('Titre');
-    expect(el('bt-alert-steps').children).toHaveLength(2);
+    expect(el('bt-alert-steps').children).toMatchObject([{ innerHTML: stepArt('switch'), children: [{ textContent: 'un' }] }]);
     expect(el('bt-alert-settings')).toMatchObject({ hidden: false, href: 'ms-settings:bluetooth' });
     expect(el('bt-alert-copy').hidden).toBe(true);
   });
 
+  it('n’ouvre la modale que sur son écran, la ferme en partant, la rouvre au retour', () => {
+    const { el, view } = setup();
+    view.show(guide());
+    expect(el('bt-alert').open).toBe(false);
+    view.onScreen(true);
+    expect(el('bt-alert').open).toBe(true);
+    view.onScreen(false);
+    expect(el('bt-alert').open).toBe(false);
+    view.onScreen(true);
+    expect(el('bt-alert').open).toBe(true);
+  });
+
+  it.each(['bouton Fermer', 'Échap'])('écartée (%s), elle reste fermée jusqu’à ce que le problème soit redit', (how) => {
+    const { el, view } = setup();
+    view.onScreen(true);
+    view.show(guide());
+    if (how === 'Échap') {
+      el('bt-alert').fire('cancel');
+      el('bt-alert').close(); // ce que fait le navigateur après `cancel`
+    } else el('bt-alert-close').fire('click');
+    view.onScreen(true);
+    expect(el('bt-alert').open).toBe(false);
+    view.show(guide());
+    expect(el('bt-alert').open).toBe(true);
+    view.show(undefined);
+    expect(el('bt-alert').open).toBe(false);
+  });
+
+  it('relance la vérification', () => {
+    const { el, recheck } = setup();
+    el('bt-alert-retry').fire('click');
+    expect(recheck).toHaveBeenCalledOnce();
+  });
+
   it('copie l’adresse du réglage', async () => {
     const { el, view, writeText } = setup();
-    view.show({ title: 'T', steps: [], copyAddress: 'chrome://x' });
+    view.show(guide({ copyAddress: 'chrome://x' }));
     expect(el('bt-alert-settings').hidden).toBe(true);
-    el('bt-alert-copy').click();
+    el('bt-alert-copy').fire('click');
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledWith('chrome://x');
     expect(el('bt-alert-copy').textContent).toBe('Adresse copiée');
@@ -51,21 +101,9 @@ describe('BluetoothAlertView', () => {
 
   it('montre l’adresse quand le presse-papiers est refusé', async () => {
     const { el, view } = setup(vi.fn(async () => Promise.reject(new Error('refus'))));
-    view.show({ title: 'T', steps: [], copyAddress: 'chrome://x' });
-    el('bt-alert-copy').click();
+    view.show(guide({ copyAddress: 'chrome://x' }));
+    el('bt-alert-copy').fire('click');
     await new Promise((r) => setTimeout(r));
     expect(el('bt-alert-copy').textContent).toBe('chrome://x');
-  });
-
-  it('se ferme, se referme sans problème, et relance la vérification', () => {
-    const { el, view, recheck } = setup();
-    view.show({ title: 'T', steps: [] });
-    el('bt-alert-close').click();
-    expect(el('bt-alert').hidden).toBe(true);
-    view.show({ title: 'T', steps: [] });
-    view.show(undefined);
-    expect(el('bt-alert').hidden).toBe(true);
-    el('bt-alert-retry').click();
-    expect(recheck).toHaveBeenCalledOnce();
   });
 });

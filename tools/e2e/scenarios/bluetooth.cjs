@@ -66,7 +66,8 @@ module.exports = async function bluetooth({ browser, url }) {
       const panel = el('bt-alert');
       const shown = panel.checkVisibility();
       const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
-      const box = panel.getBoundingClientRect();
+      const box = panel.querySelector('.rider-card').getBoundingClientRect();
+      const pictures = [...el('bt-alert-steps').querySelectorAll('svg')].filter((s) => s.getBoundingClientRect().height >= 40).length;
       const small = [...panel.querySelectorAll('a, button')]
         .filter((e) => e.checkVisibility())
         .filter((e) => e.getBoundingClientRect().height < 43.5)
@@ -76,6 +77,7 @@ module.exports = async function bluetooth({ browser, url }) {
         shown,
         title: shown ? el('bt-alert-title').textContent : null,
         steps: shown ? el('bt-alert-steps').children.length : 0,
+        pictures: shown ? pictures : 0,
         settings: el('bt-alert-settings').checkVisibility() ? el('bt-alert-settings').getAttribute('href') : null,
         copy: el('bt-alert-copy').checkVisibility(),
         state: el('state').textContent.trim(),
@@ -87,7 +89,7 @@ module.exports = async function bluetooth({ browser, url }) {
   );
 
   const expected = settingsFor(...(await page.evaluate(() => [navigator.userAgent, navigator.maxTouchPoints])));
-  await steps.mark('radio éteinte', { shown: true, title: /pas disponible/, steps: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
+  await steps.mark('radio éteinte', { shown: true, title: /pas disponible/, steps: 3, pictures: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
   await shot('eteint');
 
   await click('bt-alert-close');
@@ -98,6 +100,12 @@ module.exports = async function bluetooth({ browser, url }) {
   await page.evaluate(() => window.__radio.set(false));
   await sleep(300);
   await steps.mark('radio de nouveau coupée', { shown: true });
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await sleep(300);
+  await steps.mark('parti à l’accueil : la modale se ferme', { shown: false });
+  await page.evaluate(() => (location.hash = '#appareils'));
+  await sleep(300);
+  await steps.mark('revenu : elle se rouvre', { shown: true });
   await page.evaluate(() => window.__radio.set(true));
   await sleep(300);
   await steps.mark('radio revenue', { shown: false });
@@ -111,7 +119,7 @@ module.exports = async function bluetooth({ browser, url }) {
   await page.evaluate(() => (window.__radio.mode = 'blocked'));
   await click('connect-ble');
   await sleep(500);
-  await steps.mark('navigateur qui interdit le Bluetooth', { shown: true, title: /bloque/, copy: true, settings: null, small: '', placed: true });
+  await steps.mark('navigateur qui interdit le Bluetooth', { shown: true, title: /bloque/, pictures: 3, copy: true, settings: null, small: '', placed: true });
   await shot('bloque');
   await sleep(6000);
   if (!received('globally disabled')) steps.fail(`la connexion refusée n'est pas arrivée au serveur (rapports : ${reports.join(', ') || 'aucun'})`);

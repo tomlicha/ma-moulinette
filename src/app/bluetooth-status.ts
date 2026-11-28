@@ -32,9 +32,12 @@ export class BluetoothStatus extends TypedEmitter<{ changed: [problem: Bluetooth
     else if (available === true && this.current === 'off') this.set(undefined);
   }
 
+  /** Redit à chaque connexion refusée, même problème : le coureur qui réessaie doit revoir l'explication qu'il a fermée. */
   connectionFailed(message: string): void {
     const problem = problemFromError(message);
-    if (problem) this.set(problem);
+    if (!problem) return;
+    this.current = problem;
+    this.emit('changed', problem);
   }
 
   connected(): void {

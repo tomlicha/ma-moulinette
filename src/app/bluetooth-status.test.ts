@@ -42,6 +42,13 @@ describe('BluetoothStatus', () => {
     expect(status.problem).toBeUndefined();
   });
 
+  it('redit le problème à chaque connexion refusée', () => {
+    const { status, changed } = setup(true);
+    status.connectionFailed('Web Bluetooth API globally disabled.');
+    status.connectionFailed('Web Bluetooth API globally disabled.');
+    expect(changed.mock.calls).toEqual([['blocked'], ['blocked']]);
+  });
+
   it('ignore les échecs qui viennent de l’appareil', () => {
     const { status } = setup(true);
     status.connectionFailed('pas de réponse en 20 s');
