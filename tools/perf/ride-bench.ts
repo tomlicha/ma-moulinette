@@ -24,7 +24,15 @@ new PerformanceObserver((list) => {
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const journey = new Journey(WORLDS, params.get('course') ?? undefined);
-for (let x = 0; x <= from; x += 10) journey.update(x);
+// `route=a,b` : routes à prendre aux carrefours, dans l'ordre (identifiants), avant et pendant la mesure.
+const picks = (params.get('route') ?? '').split(',').filter(Boolean);
+const steer = (x: number) => {
+  journey.update(x);
+  const p = journey.pendingJunction(x);
+  const i = p && picks.length ? p.options.findIndex((o) => o.edgeId === picks[0]) : -1;
+  if (i >= 0 && journey.choose(i)) picks.shift();
+};
+for (let x = 0; x <= from; x += 10) steer(x);
 
 const view = await RideView.create(canvas, journey, {
   quality: params.get('quality') === 'low' ? 'low' : 'high',
@@ -51,7 +59,7 @@ spy.renderer.render = timed(spy.renderer.render.bind(spy.renderer), cpu.render);
 let d = from;
 const ride = (dtS: number) => {
   d += (speedKmh / 3.6) * dtS;
-  journey.update(d);
+  steer(d);
   view.setState({ distanceM: d, speedKmh, cadenceRpm: 90, powerW: 220, ftpW: 250 });
 };
 ride(0);

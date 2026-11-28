@@ -297,4 +297,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Quand quatre ou cinq routes s’offrent à toi, comme au Village en revenant en téléphérique, leurs noms s’affichent en entier avant que tu choisisses.',
     icon: 'route',
   },
+  {
+    id: '2026-11-28-zzzz-sortie-fluide',
+    kind: 'improved',
+    title: 'Une sortie plus fluide sur ordinateur portable',
+    text: 'Sur un portable sans carte graphique dédiée, l’image ne se fige plus une fraction de seconde à chaque seconde : la route défile d’un trait.',
+    icon: 'route',
+  },
 ];
