@@ -235,7 +235,9 @@ describe('gestion d’intérêt', () => {
   it('ne dépasse jamais K coureurs par message, quelle que soit la taille de la salle', () => {
     const { room, riders } = crowd(300, { interestK: 10 });
     room.tick();
-    for (const r of riders) expect(r.conn.snapshots().at(-1)!.length).toBeLessThanOrEqual(10);
+    // Un coureur sans personne à portée (le monde est grand : Mont-Tremblant, l'Alpe) ne reçoit rien.
+    for (const r of riders) expect((r.conn.snapshots().at(-1) ?? []).length).toBeLessThanOrEqual(10);
+    expect(riders.filter((r) => r.conn.snapshots().length > 0).length).toBeGreaterThan(250);
   });
 
   it('écarte les coureurs hors de portée', () => {

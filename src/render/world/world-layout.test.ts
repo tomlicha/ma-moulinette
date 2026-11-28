@@ -3,6 +3,12 @@ import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { DEFAULT_RELIEF, forwardOf, ROAD_HALF, ROAD_TRENCH_M, sideOf, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
+/**
+ * Écart entre les routes de Mont-Tremblant (profil LiDAR lissé) et le relief mesuré à 100 m : la 117 passe en déblai et
+ * en remblai, et une maille de 100 m arrondit les vallons qu'elle franchit.
+ */
+const TREMBLANT_MEDIAN_GAP_M = 3;
+const TREMBLANT_P98_GAP_M = 12;
 
 describe('WorldLayout', () => {
   it('le sol sous la chaussée est à l\'altitude de la route, creusé de quelques centimètres', () => {
@@ -62,20 +68,51 @@ describe('WorldLayout', () => {
     expect(layout.home.minX).toBeGreaterThan(-2000);
   });
 
+  it('pose les routes de Mont-Tremblant sur leur relief mesuré, à l\'est, sans toucher aux Érables', () => {
+    // Le vélodrome et le Col, les plus à l'est des Érables, gardent le relief inventé et son exagération.
+    expect(layout.realWeight(3200)).toBe(0);
+    expect(layout.reliefAt(3200)).toBe(DEFAULT_RELIEF);
+    expect(layout.realWeight(6000)).toBe(1);
+    expect(layout.reliefAt(6000)).toBe(1);
+    expect(layout.home.maxX).toBeLessThan(5000);
+    expect(layout.regionAt(-3000)?.def.id).toBe('alpe-dhuez');
+    expect(layout.regionAt(9000)?.def.id).toBe('tremblant');
+    expect(layout.regionAt(1000)).toBeUndefined();
+    const gaps = layout.edges
+      .filter((e) => e.id.startsWith('tremblant-') && e.id !== 'tremblant-liaison')
+      .flatMap((e) => e.sample(100).filter((p) => layout.realWeight(p.x) >= 1))
+      .map((p) => Math.abs(layout.realAlt(p.x, p.z) - p.altitude))
+      .sort((a, b) => a - b);
+    expect(gaps.length).toBeGreaterThan(400);
+    expect(gaps[Math.floor(gaps.length / 2)]).toBeLessThan(TREMBLANT_MEDIAN_GAP_M);
+    expect(gaps[Math.floor(gaps.length * 0.98)]).toBeLessThan(TREMBLANT_P98_GAP_M);
+  });
+
+  it('à Mont-Tremblant, la chaussée et son accotement restent dégagés', () => {
+    let worst = { over: -Infinity, at: '' };
+    for (const e of layout.edges.filter((e) => e.id.startsWith('tremblant-'))) {
+      for (const p of e.sample(60)) {
+        const side = sideOf(e.headingAt(p.s));
+        for (const lat of [0, -ROAD_HALF, ROAD_HALF]) {
+          const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x);
+          if (over > worst.over) worst = { over, at: `${e.id} à ${p.s.toFixed(0)} m, ${lat} m de l'axe` };
+        }
+      }
+    }
+    expect(worst.over, worst.at).toBeLessThanOrEqual(0.03);
+  });
+
   it('ne fait pas de falaise près des routes, ni de paroi verticale ailleurs', () => {
     const b = layout.bounds;
     const worst = { near: 0, far: 0, fade: 0 };
     const at = { near: '', far: '', fade: '' };
     const STEP = 20;
     for (let x = b.minX - 200; x <= b.maxX + 200; x += STEP) {
+      // Les montagnes mesurées (l'Alpe, Mont-Tremblant) ont leurs vraies parois ; le fondu avec le pays inventé, lui, est contrôlé.
+      if (layout.realWeight(x) >= 1) continue;
       let prev = layout.groundAlt(x, b.minZ - 200);
       for (let z = b.minZ - 200 + STEP; z <= b.maxZ + 200; z += STEP) {
         const h = layout.groundAlt(x, z);
-        // La montagne mesurée de l'Alpe a ses vraies parois ; le fondu avec le pays inventé, lui, est contrôlé.
-        if (layout.realWeight(x) >= 1) {
-          prev = h;
-          continue;
-        }
         const slope = Math.abs(h - prev) / STEP;
         const zone = layout.realWeight(x) > 0 ? 'fade' : layout.roadDistanceAt(x, z) < 250 ? 'near' : 'far';
         if (slope > worst[zone]) {
@@ -93,9 +130,10 @@ describe('WorldLayout', () => {
     expect(worst.fade, `pente maximale dans le fondu ${(worst.fade * 100).toFixed(0)} % en ${at.fade}`).toBeLessThan(1.5);
   }, 30_000);
 
-  it('retombe à plat au loin du réseau', () => {
+  it('retombe à plat au loin du pays inventé, hors des régions réelles', () => {
     const b = layout.bounds;
-    expect(Math.abs(layout.groundAlt(b.maxX + 3000, b.maxZ + 3000))).toBeLessThan(0.5);
+    expect(layout.realWeight(layout.center.x)).toBe(0);
+    expect(Math.abs(layout.groundAlt(layout.center.x, b.maxZ + 3000))).toBeLessThan(0.5);
   });
 
   it('les collines montent avec les routes : le sommet est plus haut que la vallée', () => {

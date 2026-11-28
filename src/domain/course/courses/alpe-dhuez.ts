@@ -117,8 +117,9 @@ export const ALPE_REGION: RealRegion = {
   edges: [D211_ID, CABLE_ID],
   origin: PLACE.origin,
   datumM: ALPE_DATUM_M,
-  terrainFadeX: [-2300, -950],
-  reliefFadeX: [-1480, -950],
+  // À l'ouest des Érables : le relief mesuré s'installe vers l'ouest (x décroissants).
+  terrainFadeX: [-950, -2300],
+  reliefFadeX: [-950, -1480],
   // Vallée de la Romanche à 720 m ; forêts jusque vers 2 000 m, prairies d'alpage au-dessus (la station est à 1 850 m).
   floorM: 720,
   treeLineM: 2050,

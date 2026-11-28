@@ -41,7 +41,7 @@ describe('renderNetworkMap', () => {
     expect(svg).not.toContain('Vélodrome · arrivée');
     // Pas de nom de route sur la carte : seul le profil du parcours nomme les deux moitiés de la piste.
     expect(svg.split('Piste du vélodrome').length - 1).toBe(2);
-    expect(svg).toContain('11 carrefours · 1 vélodrome · 1 ascenseur · 1 téléphérique');
+    expect(svg).toContain('17 carrefours · 1 vélodrome · 1 ascenseur · 1 téléphérique');
   });
 
   it("donne la longueur, la montée et la pente maximale de chaque parcours", () => {
@@ -56,9 +56,10 @@ describe('renderNetworkMap', () => {
 
 describe('renderNetworkMap : variantes pour l\u2019écran', () => {
   it('la carte seule n\u2019a pas la colonne de droite de la planche', () => {
+    // Tout le monde, de l'Alpe (à l'ouest) à Labelle (à l'est) : bien plus large que haut.
     const plan = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes' });
     expect(plan.width).toBeGreaterThanOrEqual(820);
-    expect(plan.width).toBeLessThan(2000);
+    expect(plan.width).toBeLessThan(2400);
     expect(plan.svg).not.toContain('Profil');
     expect(plan.svg).not.toContain('npm run map');
     expect(renderNetworkMap(COL_DES_ERABLES).width).toBe(plan.width + 580);
@@ -67,7 +68,21 @@ describe('renderNetworkMap : variantes pour l\u2019écran', () => {
   it('une miniature n\u2019écrit aucun texte et reste légère', () => {
     const thumb = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'none', stepM: 60, selected: 'rive' });
     expect(thumb.svg).not.toMatch(/<text /);
-    expect(thumb.svg.length).toBeLessThan(42_000);
+    expect(thumb.svg.length).toBeLessThan(45_000);
+  });
+
+  it('cadre la carte d’un parcours sur le pays inventé et ses propres routes : pas Labelle autour de l’Alpe', () => {
+    const all = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes' });
+    const col = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes', selected: 'col' });
+    const tremblant = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes', selected: 'tremblant' });
+    const alpe = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes', selected: 'alpe-dhuez' });
+    expect(col.width).toBeLessThan(all.width);
+    expect(col.svg).not.toContain('Labelle');
+    expect(tremblant.svg).toContain('Labelle');
+    expect(tremblant.svg).toContain('Lac-Supérieur');
+    expect(tremblant.width).toBeLessThan(all.width);
+    expect(alpe.svg).toContain('Le Bourg-d’Oisans');
+    expect(alpe.svg).not.toContain('Labelle');
   });
 
   it('met le parcours choisi en avant : l\u2019autre est en retrait, ses flèches et ses kilomètres disparaissent', () => {
