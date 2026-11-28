@@ -12,7 +12,7 @@
 // Le réseau en garde cinq routes, chacune parcourue à l'aller puis au retour :
 // 1. Tracé : itinéraire OSRM (routing.openstreetmap.de, profil voiture) sur OpenStreetMap, route par route, par les
 //    points de passage ci-dessous. Une chaussée par route : la 117 à chaussées séparées est suivie par sa chaussée nord.
-// 2. Plan : la ligne rééchantillonnée tous les 4 m (allers-retours exacts du routeur retirés), puis simplifiée à 1 m près.
+// 2. Plan : la ligne rééchantillonnée tous les 4 m (allers-retours exacts du routeur retirés), puis simplifiée à 2 m près.
 // 3. Altitudes : relief LiDAR HRDEM de Ressources naturelles Canada (maille de 1 m, lu à 4 m) tous les 20 m le long de
 //    la route ; sur les ponts d'OpenStreetMap (le modèle est celui du sol nu, la rivière en dessous), l'altitude va en
 //    ligne droite d'une culée à l'autre.
@@ -26,7 +26,8 @@ import { HRDEM_1M, MRDEM_30M, openDem } from './canada-dem.mjs';
 const OUT = fileURLToPath(new URL('../../src/domain/course/courses/tremblant-data.ts', import.meta.url));
 const UA = { 'User-Agent': 'route-data-builder/1.0' };
 const ALT_STEP_M = 20;
-const SIMPLIFY_M = 1;
+/** Simplification du plan, en m : la 117 et la montée Ryan sont de longues courbes, que 2 m de tolérance ne déforment pas. */
+const SIMPLIFY_M = 2;
 
 /**
  * Lieux du parcours, [lat, lon] et, s'il le faut, le cap de passage (en degrés, 0 au nord) : la montée Ryan est à
