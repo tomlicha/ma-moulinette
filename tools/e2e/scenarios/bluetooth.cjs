@@ -35,7 +35,7 @@ const settingsFor = (userAgent, touchPoints) =>
         ? 'ms-settings:bluetooth'
         : null;
 
-/** Coupure du trainer en cours de route : la ligne qui dit ce qui se passait doit arriver au serveur. */
+/** 0 W annoncé en pédalant, puis coupure du trainer : les deux lignes de diagnostic doivent arriver au serveur. */
 async function dropReport(browser, url, steps) {
   const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
   await context.addInitScript(fakeBluefy);
@@ -51,6 +51,16 @@ async function dropReport(browser, url, steps) {
   await sleep(1500);
   await page.evaluate(() => document.getElementById('connect-ble').click());
   await sleep(2000); // quelques mesures du faux trainer
+
+  await page.evaluate(() => (window.__bluefy.watts = 0));
+  const loss = () => sent.find((m) => m.startsWith('puissance perdue'));
+  const lossEnd = Date.now() + 50_000; // 10 s d'anomalie, puis l'envoi (jusqu'à 30 s après le rapport précédent)
+  while (!loss() && Date.now() < lossEnd) await sleep(500);
+  if (!loss()) steps.fail('la perte de puissance n’est pas arrivée au serveur');
+  else if (!/0 W depuis .*90 tr\/min.*page visible, trames : Indoor Bike Data \[44 00 /.test(loss())) steps.fail(`ligne de perte de puissance incomplète : ${loss()}`);
+  await page.evaluate(() => (window.__bluefy.watts = 180));
+  await sleep(1500);
+
   await page.evaluate(() => window.__bluefy.drop());
   const end = Date.now() + 45_000;
   const line = () => sent.find((m) => m.startsWith('coupure du trainer'));

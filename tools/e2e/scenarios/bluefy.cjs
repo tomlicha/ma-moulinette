@@ -57,12 +57,13 @@ function fakeBluefy() {
   const text = (s) => [...new TextEncoder().encode(s)];
 
   // Indoor Bike Data : vitesse 30 km/h, cadence 90 tr/min, 180 W, quatre fois par seconde.
+  record.watts = 180; // mis à 0 par le scénario `bluetooth` : un trainer qui annonce 0 W alors qu'on pédale
   let stream;
   const bikeData = new Char(0x2ad2, {
     notify: true,
     onSubscribe: (c) => {
       clearInterval(stream);
-      stream = setInterval(() => c.emit([0x44, 0x00, 0xb8, 0x0b, 0xb4, 0x00, 0xb4, 0x00]), 250);
+      stream = setInterval(() => c.emit([0x44, 0x00, 0xb8, 0x0b, 0xb4, 0x00, record.watts, 0x00]), 250);
     },
   });
   const controlPoint = new Char(0x2ad9, { onWrite: (b, c) => setTimeout(() => c.emit([0x80, b[0], 0x01]), 20) });
