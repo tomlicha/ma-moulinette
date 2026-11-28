@@ -95,6 +95,25 @@ module.exports = async function alpe({ browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   await sleep(2500);
   await steps.mark('sortie sur l’Alpe', { hud: /Alpe d’Huez/ });
+  // Le carrefour du Village a cinq routes (annoncé aussi depuis le téléphérique) : aucun nom ni résumé coupé, tout dans
+  // l'écran. Le panneau est rempli à la main, avec les classes du HUD : rouler jusqu'au Village prendrait des minutes.
+  const junction = await page.evaluate(() => {
+    const panel = document.querySelector('[data-h="junction"]');
+    Object.defineProperty(panel, 'hidden', { configurable: true, get: () => false, set() {} });
+    panel.removeAttribute('hidden');
+    const names = ['Route du Lac', 'Le Mur', 'La Vallée', 'Le Canal', 'Vallée de la Romanche'];
+    const option = (n) => `<button class="hud-junction-opt"><span class="arrow">↑</span><span class="nm">${n}</span><span class="meta"><span class="m-base">3,0 km · +3,3 %</span><span class="m-climb"> · +100 m</span></span></button>`;
+    panel.innerHTML = `<div class="hud-junction-head"><span data-role="dist">dans 100 m</span></div><div class="hud-junction-opts">${names.map(option).join('')}</div>`;
+    const box = panel.getBoundingClientRect();
+    const cut = [...panel.querySelectorAll('.nm, .meta')]
+      .filter((e) => e.getClientRects().length && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 6))
+      .map((e) => e.textContent);
+    const result = { cut, inScreen: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight };
+    delete panel.hidden;
+    panel.hidden = true;
+    return result;
+  });
+  if (junction.cut.length || !junction.inScreen) steps.failures.push(`carrefour à cinq routes illisible : ${JSON.stringify(junction)}`);
   await click('ride-toggle'); // arrêt : le récapitulatif s'ouvre
   await sleep(500);
   await page.evaluate(() => document.querySelector('#recap')?.close?.());
