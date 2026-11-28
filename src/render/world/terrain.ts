@@ -4,6 +4,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
 import { cliffRock, cloudShade } from '../core/shade';
 import { PALETTE } from '../core/palette';
+import { wallVertices } from './rock-walls';
 import { forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -82,7 +83,7 @@ function* gridMeshSteps(
   const sz = h / nz;
   const cols = nx + 3;
   const heights = new Float32Array(cols * (nz + 3));
-  /** Talus entre deux branches de lacet, par sommet (voir `cliffRock`). */
+  /** Talus entre deux branches de lacet, par sommet (voir `wallVertices`). */
   const between = new Uint8Array(cols * (nz + 3));
   for (let b = -1; b <= nz + 1; b++) {
     yield;
@@ -127,6 +128,10 @@ function* gridMeshSteps(
     }
   }
 
+  // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
+  const wall = new Float32Array(total);
+  wall.set(wallVertices(pos, nx, nz, cut));
+
   const idx: number[] = [];
   for (let b = 0; b < nz; b++) {
     for (let a = 0; a < nx; a++) {
@@ -153,7 +158,7 @@ function* gridMeshSteps(
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
-      cut[s] = cut[v]!;
+      wall[s] = wall[v]!;
     });
     for (let k = 0; k < ring.length; k++) {
       const k2 = (k + 1) % ring.length;
@@ -170,7 +175,7 @@ function* gridMeshSteps(
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
-  g.setAttribute('cut', new THREE.BufferAttribute(cut, 1));
+  g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -212,7 +217,7 @@ export class Terrain {
   private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
     // La couleur des sommets, et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le
     // tout sous les ombres de nuages qui glissent sur le sol.
-    const rock = cliffRock(attribute('wild', 'float'), attribute('cut', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
+    const rock = cliffRock(attribute('wild', 'float'), attribute('wall', 'float'), PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
     const ground = mix(attribute('color', 'vec3'), rock.color, rock.mask);
     this.material.colorNode = vec3(ground.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.material.normalNode = normalize(mix(normalViewGeometry, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
