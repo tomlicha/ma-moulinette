@@ -73,6 +73,7 @@ function fakeBluefy() {
   ];
 
   const device = new EventTarget();
+  record.drop = () => device.gatt.disconnect(); // coupure venue de l'appareil (scénario `bluetooth`)
   device.id = 'bluefy-kickr';
   device.name = 'KICKR CORE BF01';
   const server = {
@@ -113,7 +114,10 @@ function fakeBluefy() {
   });
 }
 
-module.exports = async function bluefy({ playwright, browser, url }) {
+module.exports = bluefy;
+bluefy.fakeBluefy = fakeBluefy; // le scénario `bluetooth` réutilise ce faux trainer
+
+async function bluefy({ playwright, browser, url }) {
   const ipad = playwright.devices['iPad Pro 11 landscape'];
   const context = await newContext(browser, { ...ipad, viewport: { width: 1194, height: 834 }, screen: { width: 1194, height: 834 } });
   await context.addInitScript(fakeBluefy);
@@ -203,4 +207,4 @@ module.exports = async function bluefy({ playwright, browser, url }) {
   const log = raw.split('\n').filter(Boolean).map((l) => l.replace(/^\d\d:\d\d:\d\d\s+/, ''));
   await context.close();
   return { trace: { errors, steps: steps.list, log }, failures: steps.failures };
-};
+}

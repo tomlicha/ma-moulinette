@@ -1,4 +1,5 @@
 import { composeAccount } from './account';
+import { composeBluetooth } from './bluetooth';
 import { composeBrowserGate } from './browser-gate';
 import { composeDevices } from './devices';
 import { composeGroup } from './group';
@@ -27,6 +28,7 @@ export function composeApp(): void {
   composeRider(w); // les champs de FTP et de masse, la fiche du coureur
   composeTrainer(w); // capteurs, trainer et l'état qu'il répercute
   composeDevices(w); // l'écran Appareils
+  composeBluetooth(w); // Bluetooth indisponible : le dire ; rapport à l'issue de chaque connexion
   composeRide(w); // la sortie : trajet, session, vue 3D, commandes
   composeWorkout(w); // la séance, son choix, les bibliothèques et l'éditeur
   composeHud(w); // le HUD posé sur la vue 3D, son chargement

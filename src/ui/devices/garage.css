@@ -26,6 +26,27 @@ main:has([data-view='appareils']:not([hidden])) { max-width: none; padding: 0; }
 .garage-status span:empty { display: none; }
 button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; border: 0; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
+/* --- Bluetooth indisponible : une modale, une étape illustrée par colonne --- */
+.bt-alert .rider-card { box-sizing: border-box; width: min(860px, calc(100vw - 32px)); gap: 16px; }
+.bt-alert h2 { margin: 0; text-align: center; font: 700 2.25rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.bt-alert ol { margin: 0; padding: 0; list-style: none; counter-reset: etape; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.bt-alert li { counter-increment: etape; position: relative; display: flex; flex-direction: column; gap: 8px; line-height: 1.35; }
+.bt-alert li > span:first-child, .bt-alert li svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+/* Avec de vraies captures (Mac) : les étapes l'une sous l'autre, chaque capture en pleine largeur sous sa phrase ; le
+   numéro à gauche, hors de l'image, et le dessin des autres étapes en vignette à droite. */
+.bt-alert:has(.bt-photo) .rider-card { width: min(800px, calc(100vw - 32px)); gap: 12px; }
+.bt-alert:has(.bt-photo) ol { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.bt-alert:has(.bt-photo) li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.bt-alert:has(.bt-photo) li::before { position: static; grid-column: 1; grid-row: 1; }
+.bt-alert:has(.bt-photo) li > span:last-child { grid-column: 2; grid-row: 1; }
+.bt-alert:has(.bt-photo) li > span:first-child { grid-column: 3; grid-row: 1; width: 110px; }
+.bt-alert li .bt-photo { grid-column: 2 / -1; grid-row: 2; display: block; box-sizing: border-box; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.bt-alert li::before { content: counter(etape); position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 50%; background: #14171A; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.bt-alert-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.bt-alert [hidden] { display: none; }
+.bt-alert-actions :is(a, button) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid var(--btn-line); background: #fff; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-decoration: none; }
+.bt-alert-actions a.bt-alert-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
 /* --- Les deux affiches --- */
 .garage-posters { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 40px; }
 .poster {
@@ -114,4 +135,9 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .garage-help { width: 100%; height: 100%; max-height: none; margin: 0; }
   .garage-help .rider-card { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; padding: 16px 20px; overflow-y: auto; }
   .garage-help .row { position: sticky; bottom: 0; }
+  .bt-alert { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; }
+  .bt-alert .rider-card { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; overflow-y: auto; justify-content: safe center; gap: 10px; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
+  .bt-alert h2 { font-size: 1.6rem; }
+  .bt-alert li { font-size: .875rem; gap: 6px; }
+  .bt-alert li svg { max-height: 120px; }
 }
