@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, color, float, mix, normalFlat, normalize, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
-import { cliffRock, cloudShade, meadowRelief } from '../core/shade';
+import { cliffGround, cloudShade, meadowBase, meadowRelief } from '../core/shade';
 import { PALETTE } from '../core/palette';
 import { wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
@@ -107,6 +107,10 @@ function* gridMeshSteps(
   const col = new Float32Array(total * 3);
   const wild = new Float32Array(total);
   const cut = new Float32Array(total);
+  // Grand modelé des prés, par sommet (`meadowBase`) ; trop lent pour qu'on voie l'interpolation, sauf entre les
+  // mailles de 96 m du relief lointain : laissé à 0, le matériau le calcule alors au pixel.
+  const meadow = new Float32Array(total * 4);
+  const bakeMeadow = sx <= FAR_CELL_M && sz <= FAR_CELL_M;
   for (let b = 0; b <= nz; b++) {
     yield;
     for (let a = 0; a <= nx; a++) {
@@ -128,6 +132,7 @@ function* gridMeshSteps(
       groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
       wild[v] = layout.realWeight(x);
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
+      if (bakeMeadow) meadowBase(x, y, z, meadow, v * 4);
     }
   }
 
@@ -162,6 +167,7 @@ function* gridMeshSteps(
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
       wall[s] = wall[v]!;
+      meadow.copyWithin(s * 4, v * 4, v * 4 + 4);
     });
     for (let k = 0; k < ring.length; k++) {
       const k2 = (k + 1) % ring.length;
@@ -179,6 +185,7 @@ function* gridMeshSteps(
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
   g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
+  g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -218,17 +225,20 @@ export class Terrain {
   }
 
   private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
-    // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches), et la roche des vraies montagnes
-    // par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les ombres de nuages qui glissent sur le sol.
+    // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches ; le grand modelé vient des sommets,
+    // `meadow`), et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les
+    // ombres de nuages qui glissent sur le sol.
     const wild = attribute('wild', 'float');
-    const rock = cliffRock(wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, PALETTE.cliffDark, PALETTE.cliff, PALETTE.cliffLight);
-    const relief = meadowRelief(mix(float(MEADOW_RELIEF_HOME), float(1), wild));
+    const relief = meadowRelief(mix(float(MEADOW_RELIEF_HOME), float(1), wild), attribute('meadow', 'vec4'));
     const meadow = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
-    // Au pied et au bord de la paroi, un peu d'éboulis et d'ombre dans l'herbe (`halo`).
-    const grass = mix(meadow, color(PALETTE.scree), rock.halo.mul(0.4)).mul(float(1).sub(rock.halo.mul(0.18)));
-    const ground = mix(grass, rock.color, rock.mask);
-    this.material.colorNode = vec3(ground.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-    this.material.normalNode = normalize(mix(relief.normal, normalFlat, step(0.5, rock.mask))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    const ground = cliffGround(meadow, wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, {
+      dark: PALETTE.cliffDark,
+      mid: PALETTE.cliff,
+      light: PALETTE.cliffLight,
+      scree: PALETTE.scree,
+    });
+    this.material.colorNode = vec3(ground.xyz.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    this.material.normalNode = normalize(mix(relief.normal, normalFlat, step(0.5, ground.w))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
   }
 
   /** Relief lointain grossier sous tout le réseau. */

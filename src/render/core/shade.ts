@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
-import { abs, cameraViewMatrix, color, dot, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
+import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
+import { perlin, perlinVec3 } from './perlin';
 
 /**
  * Ombres de nuages : de grandes taches qui glissent lentement sur le pays. Un facteur entre `CLOUD_SHADE` (à l'ombre) et
@@ -22,23 +23,59 @@ export function asphaltGrain() {
   return float(1).add(fine.mul(0.035)).add(wide.mul(0.05));
 }
 
+/** Grand modelé des prés : bosses de 170 m (inclinaison de la normale) et plaques de 220 m (creux et croupes). */
+const BIG_TILT = { xz: 0.006, y: 0.004, weight: 0.42 };
+const BIG_SWELL = { xz: 0.0045, y: 0.003, offset: 3.7, weight: 0.7 };
+
+const bigOut: [number, number, number] = [0, 0, 0];
+
+/**
+ * Le grand modelé des prés en (x, y, z), calculé une fois par sommet : il varie bien plus lentement que les mailles du
+ * sol (4 et 16 m), l'interpoler entre les sommets donne la même image qu'au pixel pour bien moins de calcul. Écrit dans
+ * `out` à partir de `k` : inclinaison en x, en z, creux et croupes, puis 1 (« calculé ») ; voir `meadowRelief`.
+ */
+export function meadowBase(x: number, y: number, z: number, out: Float32Array, k: number) {
+  perlinVec3(x * BIG_TILT.xz, y * BIG_TILT.y, z * BIG_TILT.xz, bigOut);
+  out[k] = bigOut[0] * BIG_TILT.weight;
+  out[k + 1] = bigOut[2] * BIG_TILT.weight;
+  out[k + 2] = perlin(x * BIG_SWELL.xz + BIG_SWELL.offset, y * BIG_SWELL.y + BIG_SWELL.offset, z * BIG_SWELL.xz + BIG_SWELL.offset) * BIG_SWELL.weight;
+  out[k + 3] = 1;
+}
+
 /**
  * Modelé des prés et des versants, dessiné au pixel : des bosses et des creux de 170, 45 et 12 m qui inclinent la
  * normale (la lumière s'y accroche) et des tons qui changent avec eux, plus sombres et plus verts dans les creux, plus
  * clairs et plus secs sur les croupes. Le maillage, lui, ne bouge pas : la route et le cycliste restent posés sur le
  * même sol. Les plus petites bosses s'effacent au loin, avant de n'être plus qu'un grésil. `strength` de 0 à 1.
+ *
+ * `base` : le grand modelé calculé aux sommets (`meadowBase`), ou 0 en `w` là où il ne l'est pas (relief lointain, aux
+ * mailles de 96 m trop larges) : il est alors calculé ici. Les octaves éteintes par la distance ne sont pas calculées.
  */
-export function meadowRelief(strength: Node<'float'>) {
+export function meadowRelief(strength: Node<'float'>, base: Node<'vec4'>) {
   const p = positionWorld;
   const dist = length(positionView);
-  const big = mx_noise_vec3(vec3(p.x.mul(0.006), p.y.mul(0.004), p.z.mul(0.006)));
-  const mid = mx_noise_vec3(p.mul(0.022).add(11.3)).mul(smoothstep(3500, 1500, dist));
-  const small = mx_noise_vec3(p.mul(0.08).add(-7.1)).mul(smoothstep(500, 150, dist));
-  const tilt = big.mul(0.42).add(mid.mul(0.26)).add(small.mul(0.1)).mul(strength);
-  const normal = normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(tilt.x, 0, tilt.z, 0)).xyz));
-  // Creux et croupes : grandes plaques d'abord, puis d'autres plus serrées.
-  const swell = mx_noise_float(vec3(p.x.mul(0.0045), p.y.mul(0.003), p.z.mul(0.0045)).add(3.7)).mul(0.7)
-    .add(mx_noise_float(p.mul(0.018).add(5.9)).mul(0.3).mul(smoothstep(3500, 1500, dist)));
+  // x, y : inclinaison de la normale en x et en z ; z : creux et croupes.
+  const relief = Fn(() => {
+    const r = vec3(base.xyz).toVar();
+    If(base.w.lessThan(0.5), () => {
+      const big = mx_noise_vec3(vec3(p.x.mul(BIG_TILT.xz), p.y.mul(BIG_TILT.y), p.z.mul(BIG_TILT.xz)));
+      const swell = mx_noise_float(vec3(p.x.mul(BIG_SWELL.xz), p.y.mul(BIG_SWELL.y), p.z.mul(BIG_SWELL.xz)).add(BIG_SWELL.offset));
+      r.assign(vec3(big.x.mul(BIG_TILT.weight), big.z.mul(BIG_TILT.weight), swell.mul(BIG_SWELL.weight)));
+    });
+    // Bosses de 45 m ; leur troisième composante, indépendante des deux autres, donne des creux et croupes plus serrés.
+    If(dist.lessThan(3500), () => {
+      const mid = mx_noise_vec3(p.mul(0.022).add(11.3)).mul(smoothstep(3500, 1500, dist));
+      r.addAssign(vec3(mid.x.mul(0.26), mid.z.mul(0.26), mid.y.mul(0.3)));
+    });
+    If(dist.lessThan(500), () => {
+      const small = mx_noise_vec3(p.mul(0.08).add(-7.1)).mul(smoothstep(500, 150, dist).mul(0.1));
+      r.addAssign(vec3(small.x, small.z, 0));
+    });
+    return r;
+  })().toVar();
+  const tilt = relief.xy.mul(strength);
+  const normal = normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(tilt.x, 0, tilt.y, 0)).xyz));
+  const swell = relief.z;
   const shade = float(1).add(swell.mul(0.16).mul(strength));
   const dry = smoothstep(0.05, 0.45, swell).mul(0.45).mul(strength);
   return { normal, shade, dry };
@@ -47,14 +84,41 @@ export function meadowRelief(strength: Node<'float'>) {
 /** Hauteur d'un banc de roche dans une paroi, en m. */
 const STRATUM_M = 7;
 
+/** Couleurs de la roche et de l'éboulis à son pied. */
+export interface RockColors {
+  dark: THREE.Color;
+  mid: THREE.Color;
+  light: THREE.Color;
+  scree: THREE.Color;
+}
+
+/**
+ * Le sol sous la roche des vraies montagnes : `grass` (la couleur du pré), avec la roche des parois par-dessus et, à
+ * leur pied, l'herbe assombrie d'éboulis (voir `cliffRock`). Renvoie la couleur, et en `w` la part de roche (0 à 1).
+ * Hors d'une région réelle (`wild` nul), rien de la roche n'est calculé : le pré, tel quel.
+ */
+export function cliffGround(grass: Node<'vec3'>, wild: Node<'float'>, wallVertex: Node<'float'>, threshold: number, colors: RockColors) {
+  return Fn(() => {
+    const out = vec4(grass, 0).toVar();
+    If(wild.greaterThan(0), () => {
+      const rock = cliffRock(wild, wallVertex, threshold, colors.dark, colors.mid, colors.light);
+      // Au pied et au bord de la paroi, un peu d'éboulis et d'ombre dans l'herbe (`halo`).
+      const g = mix(grass, color(colors.scree), rock.halo.mul(0.4)).mul(float(1).sub(rock.halo.mul(0.18)));
+      out.assign(vec4(mix(g, rock.color, rock.mask), rock.mask));
+    });
+    return out;
+  })().toVar();
+}
+
 /**
  * Roche des parois d'une vraie montagne, dessinée au pixel : `mask` (0 à 1) dit où elle affleure, d'après la pente
  * lissée du sol (plus raide que `threshold`, composante verticale de la normale) et une lisière irrégulière, dans la
  * région réelle (`wild`, attribut des sommets) ; `color` en est la couleur. Des bancs de quelques mètres, à peu
  * près horizontaux et ondulés, chacun d'un ton (calcaire clair, gris, gris sombre), séparés par un joint sombre, et
  * plus clairs à leur sommet, éclairé par le haut. Net à toute distance, quelle que soit la taille des mailles.
+ * À appeler dans un `Fn` (elle saute les bruits que la distance éteint).
  */
-export function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: number, dark: THREE.Color, mid: THREE.Color, light: THREE.Color) {
+function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: number, dark: THREE.Color, mid: THREE.Color, light: THREE.Color) {
   const p = positionWorld;
   // Pente lissée (normale interpolée entre les sommets, dans le repère de la caméra : précise, quand celui du monde, à
   // plusieurs kilomètres, la brouille), projetée sur la verticale. Un bruit décale le seuil : la lisière entre l'herbe et
@@ -64,9 +128,13 @@ export function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, thresh
   // Le dessin de la lisière grossit avec la distance : de près des festons de 5 et 20 m ; au loin, ceux-là ne feraient
   // plus qu'un semis de confettis verts et gris, ils s'effacent derrière de grandes indentations de 70 m.
   const dist = length(positionView);
-  const edge = mx_noise_float(p.mul(0.014)).mul(0.04)
-    .add(mx_noise_float(p.mul(0.05)).mul(0.05).mul(smoothstep(1400, 500, dist)))
-    .add(mx_noise_float(p.mul(0.2)).mul(0.02).mul(smoothstep(700, 250, dist)));
+  const edge = mx_noise_float(p.mul(0.014)).mul(0.04).toVar();
+  If(dist.lessThan(1400), () => {
+    edge.addAssign(mx_noise_float(p.mul(0.05)).mul(0.05).mul(smoothstep(1400, 500, dist)));
+    If(dist.lessThan(700), () => {
+      edge.addAssign(mx_noise_float(p.mul(0.2)).mul(0.02).mul(smoothstep(700, 250, dist)));
+    });
+  });
   const slope = ny.add(edge);
   // Lisière nette de près ; au loin, fondue sur un pixel ou deux au lieu d'un escalier.
   const soft = fwidth(slope).mul(0.75).max(0.002);
@@ -74,8 +142,12 @@ export function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, thresh
   // pente lissée n'y voit rien) est marquée sur les sommets de ses facettes (`wallVertices`). Interpolée, la marque vaut
   // 1 sur toute facette de paroi et descend dans les triangles voisins : coupée à mi-chemin, avec un bruit, elle donne
   // une lisière souple au pied du mur, jamais le long des arêtes des triangles.
-  const wobble = mx_noise_float(p.mul(0.13)).mul(0.22).add(mx_noise_float(p.mul(0.45)).mul(0.08));
-  const wall = smoothstep(0.495, 0.505, wallVertex.add(wobble));
+  // Le bruit déplace la marque de 0,3 au plus : loin d'une paroi (marque sous 0,18), il ne changerait rien.
+  const wall = float(0).toVar();
+  If(wallVertex.greaterThan(0.18), () => {
+    const wobble = mx_noise_float(p.mul(0.13)).mul(0.22).add(mx_noise_float(p.mul(0.45)).mul(0.08));
+    wall.assign(smoothstep(0.495, 0.505, wallVertex.add(wobble)));
+  });
   const mask = wild.mul(smoothstep(soft.add(threshold), soft.negate().add(threshold), slope).max(wall));
   const warp = mx_noise_float(vec3(p.x.mul(0.012), p.z.mul(0.012), 1.7)).mul(6).add(mx_noise_float(p.mul(0.05)).mul(1.2));
   const y = p.y.add(warp);
