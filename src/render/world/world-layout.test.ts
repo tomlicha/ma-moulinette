@@ -24,13 +24,14 @@ describe('WorldLayout', () => {
     }
   });
 
-  it('à l\'Alpe, la chaussée reste dégagée à 60 cm près jusque dans les lacets', () => {
+  it('à l\'Alpe, la chaussée et son accotement restent dégagés jusque dans les lacets serrés', () => {
+    // Entre deux branches de lacet, le sol suit la route qu'on foule : il ne mord pas sur la chaussée de la plus basse.
     const e = layout.edges.find((e) => e.id === 'alpe-d211')!;
     for (const p of e.sample(25)) {
       const side = sideOf(e.headingAt(p.s));
-      for (const lat of [0, -ROAD_HALF, ROAD_HALF]) {
+      for (const lat of [0, -ROAD_HALF, ROAD_HALF, -ROAD_HALF - 1, ROAD_HALF + 1]) {
         const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x);
-        expect(over).toBeLessThanOrEqual(0.65);
+        expect(over).toBeLessThanOrEqual(0.03); // la route est posée 4 cm au-dessus du sol
       }
     }
   });
