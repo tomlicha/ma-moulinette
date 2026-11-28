@@ -1,4 +1,5 @@
 import { RoadNetwork, type NetworkDef } from '../network';
+import { ALPE_COURSE, ALPE_EDGES, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
 import { U_TOP, VelodromeSite, type VelodromeDef } from '../velodrome-track';
 import { ARC_EN_CIEL_COURSE, ARC_EN_CIEL_EDGES, ARC_EN_CIEL_NODES } from './arc-en-ciel';
 
@@ -23,6 +24,8 @@ const velodromeRoads = velodrome.roads();
  *      └────── Route du Lac ─────┐        │
  *      └──────── Le Canal ── La Rive ─────┘
  *
+ * À l'ouest du Village, la vallée de la Romanche mène à la vraie Alpe d'Huez (`alpe-dhuez.ts`).
+ *
  * Le contrôle de cohérence (`validateNetwork`) exige : pente ≤ 10 %, aucun cul-de-sac, routes éloignées d'au moins
  * 60 m quand elles ne se touchent pas, au moins 35° entre deux routes d'un carrefour.
  */
@@ -31,6 +34,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
   name: 'Les Érables',
   tagline: 'Automne',
   start: { edge: 'vallee', forward: true },
+  region: ALPE_REGION,
   courses: [
     {
       id: 'col',
@@ -57,6 +61,8 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     // La Route arc-en-ciel, de nuit : du Lac, l'ascenseur, puis la route du ciel ; retour par la Descente.
     ARC_EN_CIEL_COURSE,
+    // La vraie montée, à l'ouest du Village (son propre fichier).
+    ALPE_COURSE,
   ],
   landmarks: [
     { kind: 'arch', edge: 'vallee', s: 12, text: 'LES ÉRABLES' },
@@ -69,6 +75,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     { kind: 'arch', edge: 'allee-velodrome', s: 8, text: 'VÉLODROME · PISTE DE 500 m' },
     { kind: 'arch', edge: 'jetee', s: 8, text: 'ROUTE ARC-EN-CIEL · ASCENSEUR' },
     { kind: 'fence', edge: 'vallee', from: 150, to: 1100 },
+    { kind: 'arch', edge: 'vallee-romanche', s: 8, text: 'ALPE D’HUEZ · 21 VIRAGES' },
     { kind: 'fence', edge: 'descente', from: 300, to: 1500 },
     // Les érables roux qui donnent son nom au col : du pied de la montée à la limite des arbres.
     { kind: 'grove', edge: 'col', from: 120, to: 3700, species: 'maple' },
@@ -143,6 +150,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     { id: 'rive', name: 'La Rive', x: 1200, z: 3000, altitude: 8, place: 'harbour' },
     ...velodromeRoads.nodes,
     ...ARC_EN_CIEL_NODES,
+    ...ALPE_NODES,
   ],
   velodromes: [VELODROME_DEF],
   edges: [
@@ -235,6 +243,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     },
     ...velodromeRoads.edges,
     ...ARC_EN_CIEL_EDGES,
+    ...ALPE_EDGES,
   ],
 };
 

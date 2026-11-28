@@ -59,13 +59,13 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 .map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .map-head h2 { margin: 0; font: 700 2.2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
 .map-head p { margin: 4px 0 0; color: var(--muted); }
-.map-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; min-height: 0; overflow: auto; }
-.map-plan svg { display: block; width: auto; max-width: none; background: #F7F4EC; border-radius: 12px; }
+.map-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; overflow: auto; }
+.map-plan svg { display: block; width: auto; max-width: 100%; margin: 0 auto; background: #F7F4EC; border-radius: 12px; }
 .map-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .map-side h3 { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .map-side svg { width: 100%; height: auto; }
 .map-note { margin: 6px 0 0; font-size: .9rem; line-height: 1.4; color: var(--muted); }
-@media (max-width: 760px) { .map-body { grid-template-columns: 1fr; } }button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 32px 0 24px; border-radius: 18px; font-family: Barlow, system-ui, sans-serif; font-size: 1.35rem; font-weight: 700; box-shadow: 0 8px 20px rgb(194 65 12 / .35); }
+button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 32px 0 24px; border-radius: 18px; font-family: Barlow, system-ui, sans-serif; font-size: 1.35rem; font-weight: 700; box-shadow: 0 8px 20px rgb(194 65 12 / .35); }
 
 
 /* Fiche du coureur */

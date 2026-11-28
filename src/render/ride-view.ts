@@ -60,6 +60,8 @@ const LIFT_CAM_BACK_M = 1.2;
 const LIFT_CAM_UP_M = 0;
 /** Dans l'ascenseur, le regard se lève un peu au-dessus du cycliste : plus de vallée, moins de plancher. */
 const LIFT_LOOK_UP_M = 1.5;
+/** Dans le téléphérique, le regard plonge : la vallée est en contrebas. */
+const CABLE_LOOK_M = -3;
 
 const wrapPi = (a: number) => {
   let x = (a + Math.PI) % (2 * Math.PI);
@@ -326,10 +328,10 @@ export class RideView {
     const z = pt.z + side.z * LANE_M;
     // Sur la piste d'un vélodrome, le béton relevé porte le coureur plus haut, et il se penche avec le dévers.
     const surf = this.layout.surfaceAt(x, z, this.surf);
-    const y = this.layout.y(pt.y) + surf.lift;
+    const y = this.layout.y(pt.y, pt.x) + surf.lift;
     const ahead = this.journey.pointAt(d + 2);
     // Dans l'ascenseur, la route 2 m plus loin est 40 m plus haut : le cycliste reste à plat sur la cabine.
-    const rise = this.journey.liftAt(d) ? 0 : this.layout.y(ahead.y) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
+    const rise = this.journey.liftAt(d) ? 0 : this.layout.y(ahead.y, ahead.x) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
     this.p.set(x, y, z);
     this.rider.group.position.set(this.p.x, this.p.y + 0.04, this.p.z);
     this.rider.group.lookAt(this.p.x + f.x * 2, this.p.y + 0.04 + rise, this.p.z + f.z * 2);
@@ -353,7 +355,8 @@ export class RideView {
     // La caméra reste dans l'axe de la route : seul le coureur se balance, sinon l'image paraît ballotter. Dans
     // l'ascenseur, elle recule et monte un peu, pour montrer le lac et la vallée qui s'éloignent.
     const lift = this.journey.liftAt(this.dist);
-    const k = lift ? Math.sin(Math.PI * lift.progress) : 0;
+    // Le téléphérique descend : la caméra reste au plus près, le regard plonge vers la vallée.
+    const k = lift && !lift.cable ? Math.sin(Math.PI * lift.progress) : 0;
     const back = 4.4 + LIFT_CAM_BACK_M * k;
     this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + 1.85 + LIFT_CAM_UP_M * k, this.p.z - this.fwd.z * back);
     if (!this.cameraReady) {
@@ -363,10 +366,12 @@ export class RideView {
       this.camera.position.lerp(this.camTarget, 1 - Math.exp(-dtS * 7));
       // La cabine monte jusqu'à 20 m/s à l'image : amortie, la caméra resterait sous son plancher.
       if (lift) this.camera.position.y = this.camTarget.y;
+      // La cabine du téléphérique file à plus de 100 m/s : amortie, la caméra resterait loin derrière elle.
+      if (lift?.cable) this.camera.position.copy(this.camTarget);
     }
     const lookPt = this.journey.pointAt(this.dist + LOOK_AHEAD_M);
     // Dans la cabine, le regard reste à hauteur du cycliste : la route d'après est 600 m plus haut.
-    const aheadY = lift ? this.p.y + LIFT_LOOK_UP_M : this.layout.y(lookPt.y) + this.layout.surfaceAt(lookPt.x, lookPt.z, this.surfAhead).lift;
+    const aheadY = lift ? this.p.y + (lift.cable ? CABLE_LOOK_M : LIFT_LOOK_UP_M) : this.layout.y(lookPt.y, lookPt.x) + this.layout.surfaceAt(lookPt.x, lookPt.z, this.surfAhead).lift;
     this.look.set(
       this.p.x + this.fwd.x * LOOK_AHEAD_M,
       lookHeight(this.p.y, aheadY),
@@ -437,7 +442,8 @@ export class RideView {
     }
     // Tours de piste bouclés : le tableau et l'écran géant du vélodrome les affichent (rien n'est redessiné s'ils n'ont pas changé).
     this.world.setVelodromeLaps(this.journey.lapsAt(this.dist));
-    this.world.setRide(speedMs, this.journey.liftAt(this.dist) ? this.p.y : undefined);
+    const cabin = this.journey.liftAt(this.dist);
+    this.world.setRide(speedMs, cabin ? { x: this.p.x, y: this.p.y, z: this.p.z, heading: this.heading, cable: cabin.cable === true } : undefined);
     this.world.update(dt, this.p);
     this.follow(dt);
     this.camera.updateMatrixWorld(); // les noms se projettent avec la caméra de cette image, pas celle de la précédente

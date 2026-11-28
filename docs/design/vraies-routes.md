@@ -10,10 +10,13 @@ Des routes plus longues (sorties de 45 min à 1 h 30), dans d'autres paysages. D
 
 ## Décisions
 
-- **Un monde par route**, choisi par son parcours sur l'accueil. L'Alpe (717 à 1 841 m) ne se raccorde pas aux Érables (0 à 650 m) sans fausser les altitudes.
-- **Vrai profil** à l'écran, dans la vitesse et dans le fichier FIT ; **résistance envoyée au home-trainer plafonnée à ±10 %** (`TRAINER_MAX_GRADE_PCT`, `src/app/grade-controller.ts`). Avec les vitesses virtuelles, c'est la pente du parcours qui est plafonnée avant le calcul du braquet.
-- **Relief réel à l'image** (pas d'exagération ×1,6 comme aux Érables) : une rampe à 13 % exagérée aurait l'air d'un mur.
-- **L'Alpe se fait en aller-retour** : montée, demi-tour en haut, descente, demi-tour en bas, et ainsi de suite. Pas de panneau de carrefour aux demi-tours.
+- **Dans le monde des Érables** (depuis le 27 novembre 2026, à la demande de Tom ; elle avait d'abord son monde à part), **à l'échelle 1**. Deux choses seulement changent pour la raccorder : elle est **tournée d'un quart de tour** (elle monte vers le nord-ouest, à l'écart du reste) et **abaissée de 717 m** pour que le Bourg-d'Oisans soit à l'altitude du Village. Tracé, longueur, pentes et dénivelé sont intacts.
+- **Vraies cotes à l'écran** (panneaux des virages, carte, profil du parcours, cabine du téléphérique) : `datumM`. La simulation et le fichier FIT, eux, suivent l'altitude du monde (une sortie partie du Bourg commence à 0 m) ; la montée est la même.
+- **Vallée de la Romanche** : une liaison inventée et plate de 1,7 km, du Village au Bourg.
+- **Vrai profil** à l'écran, dans la vitesse et dans le fichier FIT ; **résistance envoyée au home-trainer plafonnée à ±10 %** (`TRAINER_MAX_GRADE_PCT`, `src/app/grade-controller.ts`).
+- **Relief réel à l'image** autour de l'Alpe (pas d'exagération ×1,6) : une rampe à 13 % exagérée aurait l'air d'un mur.
+- **Au sommet**, la descente par la route (proposée d'office) ou le **téléphérique** vers le Village : 90 s, sans pédaler, à sens unique pour que l'Alpe se monte toujours à la force des jambes. On ne le prend jamais sans l'avoir demandé. La descente en cabine ne change pas l'altitude pédalée (comme l'ascenseur céleste).
+- **Au Bourg**, en redescendant : remonter (proposé d'office sur le parcours « Alpe d'Huez ») ou rentrer au Village.
 
 ## L'Alpe d'Huez
 
@@ -39,20 +42,16 @@ Plus long que la cible de 1 h 30 : c'est la vraie montée, Tom en est averti.
 
 ## Comment c'est construit
 
-### Plusieurs mondes, un seul réseau logique
+### Une région au vrai relief dans un monde inventé
 
-- Chaque monde est un `RoadNetwork` avec ses coordonnées locales (`x` vers l'est, `z` vers le sud, depuis son départ) : pas de décalage de 100 km, three.js perdrait en précision.
-- `RoadNetwork.join` les réunit (`src/domain/course/courses/worlds.ts`, `WORLDS`) : le trajet, le protocole temps réel et le serveur ne voient qu'un réseau ; les routes sont partagées, pas recopiées. **Un nouveau monde s'ajoute en fin de liste** : le protocole désigne une route par son rang. Ajouter un monde change `networkSignature` : **le Worker se déploie avec l'application** (un ancien client est invité à recharger).
-- `worldOf(courseId)`, `worldOfEdge(edgeId)`, `Journey.world` : le monde d'un parcours, d'une route, du trajet (celui où l'on a rejoint un coureur, s'il y a lieu). Le rendu, la carte de sortie, la carte du monde, les profils et `validateNetwork` prennent **un monde à la fois**.
-- Serveur (`src/server/room.ts`) : les mondes sont écartés d'un million de mètres dans l'index spatial, la gestion d'intérêt ne mêle pas leurs coureurs. Client : `ridersHere` (composition) ne garde que les coureurs du monde où l'on roule, pour l'affichage comme pour l'aspiration.
-- `RideViewLoader.follow` refait la vue 3D quand le monde à dessiner change (choix d'un parcours sur l'accueil, départ derrière un coureur, séance de groupe), sans compter de perte du GPU ; une construction dépassée est jetée.
-
-### Règles propres à un monde (`NetworkDef`)
-
-- `rules` : pente maximale (14 % pour l'Alpe) et écart minimal entre deux passages de route (25 m : deux branches de lacet sont à 28 m au plus près). Les Érables gardent 10 % et 60 m.
-- `terminus` sur un nœud : bout de route, une seule route y mène, on y fait demi-tour ; `validateNetwork` n'y voit pas de cul-de-sac.
-- `CourseDef.back` : aller-retour ; `courseLegs` donne les routes dans leur sens de marche, retour compris (statistiques, profils, cartes, route suivante du parcours).
-- `landscape` : exagération du relief (1 pour l'Alpe), fond de vallée et limite des arbres (720 m et 2 050 m) ; `tagline` (« Oisans · Été ») et `credit`.
+- Données : [`alpe-dhuez.ts`](../../src/domain/course/courses/alpe-dhuez.ts) (nœuds, routes, parcours, région), ajoutées au monde des Érables.
+- `NetworkDef.region` (`RealRegion`) : routes de la région, place des données mesurées (`origin`, quart de tour : `regionToWorld`), altitude de référence, fondus, étages de végétation.
+- Règles par route (`EdgeDef`) : pente maximale (14 %), écart minimal (25 m : deux branches de lacet sont à 28 m au plus près), épingles numérotées, `datumM`.
+- `NodeDef.turnaround` : placette de demi-tour ; le demi-tour s'ajoute aux autres routes du carrefour.
+- `WorldLayout` : à l'ouest de x = −950, l'image passe en 500 m du relief ×1,6 au relief réel (`reliefAt`, la liaison y est à plat) ; le relief mesuré se fond dans le pays inventé entre x = −950 et −2 300 (`realWeight`). Les routes de l'Alpe ne soutiennent aucun versant inventé : les Érables gardent leur relief, sauf aux abords de la liaison, qui entaille la colline à l'ouest du Village.
+- Horizon : la chaîne inventée entoure le pays inventé et s'efface du côté de l'Alpe, où `buildRealMountains` dessine la grille mesurée.
+- Téléphérique : un ascenseur (`surface: 'lift'`, `lift.cable`) qui avance en plan, droit d'une tête de pylône à l'autre (`profile`). Image : [`cable-car.ts`](../../src/render/world/cable-car.ts) ; pas de mât au-dessus de 60 m, le câble franchit la vallée d'une portée.
+- Le mécanisme de mondes réunis (`RoadNetwork.join`, `WORLDS`) reste, pour une future route qui aurait son monde à elle.
 
 ### Les 21 virages
 
@@ -73,6 +72,6 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 
 ## Reste à faire
 
-- **À vérifier sur l'appareil** (pas couvert par les e2e, qui n'ont pas de GPU) : l'image de l'Alpe sur les cinq profils, la durée de construction de la vue (le relief réel ajoute environ 37 000 altitudes) et la fluidité.
+- **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.

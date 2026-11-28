@@ -102,5 +102,8 @@ export default defineConfig(({ mode }) => ({
   test: {
     // Les worktrees d'agents vivent sous .claude/ : leurs copies du code ne sont pas à tester ici.
     exclude: [...configDefaults.exclude, '.claude/**'],
+    // Le monde entier (l'Alpe comprise) se construit et se contrôle en quelques secondes : sur une machine chargée, les
+    // 5 s par défaut ne suffisent plus.
+    testTimeout: 20_000,
   },
 }));

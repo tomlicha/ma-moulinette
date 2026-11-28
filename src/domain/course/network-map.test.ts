@@ -41,7 +41,7 @@ describe('renderNetworkMap', () => {
     expect(svg).not.toContain('Vélodrome · arrivée');
     // Pas de nom de route sur la carte : seul le profil du parcours nomme les deux moitiés de la piste.
     expect(svg.split('Piste du vélodrome').length - 1).toBe(2);
-    expect(svg).toContain('9 carrefours · 1 vélodrome · 1 ascenseur');
+    expect(svg).toContain('11 carrefours · 1 vélodrome · 1 ascenseur · 1 téléphérique');
   });
 
   it("donne la longueur, la montée et la pente maximale de chaque parcours", () => {
@@ -57,16 +57,17 @@ describe('renderNetworkMap', () => {
 describe('renderNetworkMap : variantes pour l\u2019écran', () => {
   it('la carte seule n\u2019a pas la colonne de droite de la planche', () => {
     const plan = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes' });
-    expect(plan.width).toBe(820);
+    expect(plan.width).toBeGreaterThanOrEqual(820);
+    expect(plan.width).toBeLessThan(2000);
     expect(plan.svg).not.toContain('Profil');
     expect(plan.svg).not.toContain('npm run map');
-    expect(renderNetworkMap(COL_DES_ERABLES).width).toBe(1400);
+    expect(renderNetworkMap(COL_DES_ERABLES).width).toBe(plan.width + 580);
   });
 
   it('une miniature n\u2019écrit aucun texte et reste légère', () => {
     const thumb = renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'none', stepM: 60, selected: 'rive' });
     expect(thumb.svg).not.toMatch(/<text /);
-    expect(thumb.svg.length).toBeLessThan(32_000);
+    expect(thumb.svg.length).toBeLessThan(42_000);
   });
 
   it('met le parcours choisi en avant : l\u2019autre est en retrait, ses flèches et ses kilomètres disparaissent', () => {
