@@ -7,7 +7,10 @@ import { FAR_MARGIN_M, WorldLayout } from './world-layout';
  * changer au monde, au bit près. Si le relief change volontairement (nouvelles règles, nouveau parcours), relancer ce
  * test et recopier la nouvelle empreinte affichée.
  */
-const EXPECTED = '2dffd3df:829080';
+// Mont-Tremblant ajouté le 27 novembre 2026 (avant lui : 2dffd3df:829080). Sans lui, le passage à plusieurs régions
+// redonnait l'empreinte d'avant au bit près ; seul le plafond de la distance à la route au cœur des régions réelles
+// (`NEAREST_CAP_M`) la change, loin des routes de l'Alpe.
+const EXPECTED = 'd43beffb:2959992';
 
 /** FNV-1a sur les bits exacts des nombres. */
 function fingerprint(values: number[]): string {

@@ -1,5 +1,5 @@
 /**
- * Fonds de l'écran d'accueil : cinq scènes dessinées dans la direction graphique du jeu, qui se relaient toutes les minutes.
+ * Fonds de l'écran d'accueil : des scènes dessinées dans la direction graphique du jeu, qui se relaient toutes les minutes.
  * Référence : docs/design/accueil-appareils.md. Les `id` internes de chaque dessin sont uniques (ils partagent le même document).
  */
 export interface HomeScene {
@@ -125,6 +125,40 @@ export const HOME_SCENES: HomeScene[] = [
 <rect x="452" y="356" width="40" height="30" rx="4" fill="#fff" stroke="#4C505B" stroke-width="2"/>
 <text x="472" y="378" font-family="Barlow, system-ui, sans-serif" font-size="18" font-weight="700" fill="#1D4E8F" text-anchor="middle">21</text>
 <rect x="470" y="386" width="4" height="22" fill="#8A90B0"/>
+`,
+  },
+  {
+    name: 'Mont-Tremblant',
+    description: 'Les Laurentides en automne : le mont et ses pistes au-dessus du lac, la 117 qui file vers Labelle.',
+    svg: `
+<defs>
+<linearGradient id="skyT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E8FD0"/><stop offset="1" stop-color="#F4E3C6"/></linearGradient>
+<linearGradient id="lakeT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8CBFE0"/><stop offset="1" stop-color="#3D74A4"/></linearGradient>
+<radialGradient id="sunT"><stop offset="0" stop-color="#FFF4D6"/><stop offset="1" stop-color="#FFF4D6" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="800" height="420" fill="url(#skyT)"/>
+<circle cx="640" cy="86" r="104" fill="url(#sunT)" opacity=".85"/>
+<g fill="#fff" opacity=".95"><ellipse cx="150" cy="68" rx="60" ry="17"/><ellipse cx="192" cy="58" rx="36" ry="15"/><ellipse cx="560" cy="122" rx="54" ry="14"/><ellipse cx="598" cy="114" rx="30" ry="12"/></g>
+<path d="M0 214 C70 196 140 204 210 190 C290 176 350 198 430 188 C520 176 600 194 680 182 C740 176 780 186 800 184 V262 H0Z" fill="#93A2BC"/>
+<path d="M90 256 C180 214 250 132 336 112 C392 100 446 116 498 150 C560 190 630 230 720 256Z" fill="#4F7B4C"/>
+<g opacity=".85"><circle cx="230" cy="214" r="16" fill="#D9531E"/><circle cx="262" cy="196" r="13" fill="#E8892B"/><circle cx="292" cy="170" r="11" fill="#C2331F"/><circle cx="446" cy="150" r="12" fill="#F2C230"/><circle cx="486" cy="176" r="15" fill="#D9531E"/><circle cx="530" cy="200" r="14" fill="#E8892B"/><circle cx="574" cy="222" r="16" fill="#C2331F"/><circle cx="198" cy="236" r="14" fill="#F2C230"/><circle cx="620" cy="238" r="13" fill="#F2C230"/></g>
+<g stroke="#F4F7FB" stroke-width="7" stroke-linecap="round" fill="none" opacity=".92"><path d="M326 122 C318 156 302 192 290 238"/><path d="M356 114 C360 150 368 196 378 244"/><path d="M398 120 C414 152 434 194 452 238"/></g>
+<rect x="344" y="96" width="3" height="18" fill="#5A5F66"/>
+<g><rect x="300" y="236" width="18" height="16" fill="#D9531E"/><path d="M298 237 L309 226 L320 237Z" fill="#2E3A55"/><rect x="322" y="232" width="16" height="20" fill="#F2C230"/><path d="M320 233 L330 222 L340 233Z" fill="#2E3A55"/><rect x="342" y="238" width="18" height="14" fill="#3F95DB"/><path d="M340 239 L351 229 L362 239Z" fill="#2E3A55"/><rect x="364" y="234" width="14" height="18" fill="#C2331F"/><path d="M362 235 L371 225 L380 235Z" fill="#2E3A55"/><rect x="382" y="238" width="18" height="14" fill="#6AA852"/><path d="M380 239 L391 229 L402 239Z" fill="#2E3A55"/></g>
+<rect y="252" width="800" height="58" fill="url(#lakeT)"/>
+<g fill="#E6F1F8" opacity=".7"><rect x="90" y="266" width="110" height="3" rx="1.5"/><rect x="300" y="276" width="160" height="3" rx="1.5"/><rect x="560" y="266" width="120" height="3" rx="1.5"/><rect x="200" y="292" width="90" height="3" rx="1.5"/><rect x="620" y="290" width="100" height="3" rx="1.5"/></g>
+<path d="M0 298 C140 280 280 290 400 300 C540 288 680 282 800 296 V420 H0Z" fill="#C9A24A"/>
+<path d="M0 326 C140 300 280 314 360 340 L330 420 H0Z" fill="#B58532"/>
+<path d="M800 324 C700 300 560 312 440 340 L490 420 H800Z" fill="#B58532"/>
+<path d="M350 420 L390 302 L410 302 L570 420Z" fill="#4C505B"/>
+<path d="M390 302 L350 420 M410 302 L570 420" stroke="#fff" stroke-width="3" fill="none"/>
+<path d="M400 310 V326 M400 344 V370 M400 390 V420" stroke="#F2C230" stroke-width="5" fill="none"/>
+<g fill="#2E6B4A"><path d="M40 350 L64 290 L88 350Z"/><path d="M46 318 L64 272 L82 318Z"/><path d="M150 334 L170 288 L190 334Z"/><path d="M700 346 L724 290 L748 346Z"/><path d="M706 316 L724 272 L742 316Z"/><path d="M620 332 L638 292 L656 332Z"/></g>
+<g fill="#5A3A22"><rect x="61" y="348" width="6" height="12"/><rect x="167" y="332" width="6" height="10"/><rect x="721" y="344" width="6" height="12"/><rect x="635" y="330" width="6" height="10"/></g>
+<rect x="104.5" y="356" width="7" height="38" fill="#7A4A2A"/><circle cx="108" cy="326" r="36" fill="#D9531E"/><circle cx="84" cy="344" r="25" fill="#E8892B"/><circle cx="133" cy="342" r="27" fill="#C2331F"/><circle cx="110" cy="300" r="21" fill="#F2C230"/>
+<rect x="246.5" y="334" width="5" height="26" fill="#7A4A2A"/><circle cx="249" cy="312" r="26" fill="#E8892B"/><circle cx="232" cy="324" r="18" fill="#F2C230"/><circle cx="268" cy="322" r="20" fill="#D9531E"/>
+<rect x="772.5" y="340" width="6" height="34" fill="#7A4A2A"/><circle cx="776" cy="312" r="32" fill="#C2331F"/><circle cx="754" cy="328" r="22" fill="#D9531E"/><circle cx="778" cy="288" r="19" fill="#F2C230"/>
+<rect x="574.5" y="344" width="5" height="26" fill="#7A4A2A"/><circle cx="577" cy="322" r="25" fill="#F2C230"/><circle cx="560" cy="334" r="17" fill="#E8892B"/><circle cx="595" cy="332" r="18" fill="#D9531E"/>
 `,
   },
   {

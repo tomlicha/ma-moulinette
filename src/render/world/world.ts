@@ -15,7 +15,7 @@ import { PALETTE } from '../core/palette';
 import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildCableCar, type CabinPose } from './cable-car';
-import { buildRealMountains, realMountainsSpan } from './real-mountains';
+import { buildRealMountains, realMountainsReach } from './real-mountains';
 import { buildRoadside } from './roadside';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
@@ -589,7 +589,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
   mountains.add(buildMountains(layout, opts.mountainSegments));
-  if (layout.realTerrain.length) mountains.add(buildRealMountains(layout));
+  for (const region of layout.regions) if (region.terrain.length) mountains.add(buildRealMountains(layout, region));
   yield;
   const cableCar = buildCableCar(layout);
   yield;
@@ -597,7 +597,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
 
   // Sol de fond sous tout : un seul grand carré plat posé sous le relief lointain (qui ne descend jamais sous zéro). Il n'a pas
   // besoin de cellules : la lumière et la brume se calculent par pixel, et une grille de 100 m coûtait 100 000 triangles.
-  const size = Math.max(2 * (layout.radius + FAR_MARGIN_M + 4000), realMountainsSpan(layout) + 4000);
+  const size = 2 * Math.max(layout.radius + FAR_MARGIN_M + 4000, realMountainsReach(layout) + 2000);
   const plane = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshStandardNodeMaterial({ color: PALETTE.grassDark, roughness: 1 }),
