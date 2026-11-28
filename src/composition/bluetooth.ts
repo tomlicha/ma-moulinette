@@ -1,11 +1,12 @@
 import { BluetoothStatus } from '../app/bluetooth-status';
 import { ConnectionReporter } from '../app/connection-reporter';
+import { DropDiagnostics } from '../app/drop-diagnostics';
 import { bluetoothGuide } from '../infra/sensors/ble/bluetooth-problem';
 import { browserUa } from '../infra/sensors/ble/bluetooth-support';
 import { BluetoothAlertView } from '../ui/devices/bluetooth-alert-view';
 import type { Wiring } from './wiring';
 
-/** Bluetooth utilisable ou non (panneau de l'écran Appareils), et le rapport envoyé à l'issue de chaque connexion. */
+/** Bluetooth utilisable ou non (modale de l'écran Appareils), le rapport envoyé à l'issue de chaque connexion, et ce qui se passait à une coupure. */
 export function composeBluetooth(w: Wiring): void {
   // Lu à chaque appel : la coquille native et les tests posent leur `navigator.bluetooth` avant la composition.
   const radio = () => (navigator as Navigator & { bluetooth?: Partial<Bluetooth> }).bluetooth;
@@ -28,6 +29,17 @@ export function composeBluetooth(w: Wiring): void {
   });
   follow();
   recheck();
+
+  // À la coupure du trainer, une ligne du journal dit ce qui se passait ; elle part avec le rapport de la reconnexion.
+  const drops = new DropDiagnostics({
+    now: () => performance.now(),
+    lastCommand: () => w.hub.lastCommand,
+    hidden: () => document.visibilityState === 'hidden',
+    heartRate: () => w.devices.states.hr,
+    log: w.log,
+  });
+  w.hub.on('measurement', (m) => drops.measurement(m));
+  w.trainerCtl.on('state', (state) => drops.trainerState(state));
 
   const reporter = new ConnectionReporter((why) => w.telemetry.flush(why));
   w.trainerCtl.on('state', (state, detail) => {

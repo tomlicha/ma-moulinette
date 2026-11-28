@@ -26,6 +26,16 @@ export class SensorHub extends Emitter {
   private trainer?: TrainerAdapter;
   private latest: Partial<Record<Field, { v: number; t: number }>> = {};
   private hr?: { bpm: number; t: number };
+  private command?: { label: string; at: number };
+
+  constructor(private readonly now: () => number = () => performance.now()) {
+    super();
+  }
+
+  /** La dernière commande envoyée au trainer, pour les diagnostics : quoi, et quand. */
+  get lastCommand(): { label: string; at: number } | undefined {
+    return this.command;
+  }
 
   attachTrainer(t: TrainerAdapter) {
     this.trainer = t;
@@ -64,11 +74,15 @@ export class SensorHub extends Emitter {
 
   /** Sans trainer, la promesse est rejetée (jamais d'exception synchrone : les appelants ne gèrent que le rejet). */
   async setTargetPower(watts: number): Promise<void> {
-    return this.requireTrainer().setTargetPower(watts);
+    const trainer = this.requireTrainer();
+    this.command = { label: `ERG ${watts} W`, at: this.now() };
+    return trainer.setTargetPower(watts);
   }
 
   async setSimulation(p: SimulationParams): Promise<void> {
-    return this.requireTrainer().setSimulation(p);
+    const trainer = this.requireTrainer();
+    this.command = { label: `pente ${p.gradePct.toFixed(1)} %`, at: this.now() };
+    return trainer.setSimulation(p);
   }
 
   private requireTrainer(): TrainerAdapter {

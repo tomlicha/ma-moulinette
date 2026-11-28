@@ -6,6 +6,7 @@
 // Captures `.e2e/bluetooth-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, newContext, sleep, screenshot, activeProfile, watchErrors, Steps } = require('../lib.cjs');
+const { fakeBluefy } = require('./bluefy.cjs');
 
 function fakeRadio() {
   const radio = new EventTarget();
@@ -33,6 +34,32 @@ const settingsFor = (userAgent, touchPoints) =>
       : /Windows/.test(userAgent)
         ? 'ms-settings:bluetooth'
         : null;
+
+/** Coupure du trainer en cours de route : la ligne qui dit ce qui se passait doit arriver au serveur. */
+async function dropReport(browser, url, steps) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(fakeBluefy);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const sent = [];
+  await page.route('**/api/**', (r) => {
+    const request = r.request();
+    if (request.url().includes('/api/logs/ingest')) sent.push(...(JSON.parse(request.postData() ?? '{}').entries ?? []).map((e) => e.msg));
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  await sleep(1500);
+  await page.evaluate(() => document.getElementById('connect-ble').click());
+  await sleep(2000); // quelques mesures du faux trainer
+  await page.evaluate(() => window.__bluefy.drop());
+  const end = Date.now() + 45_000;
+  const line = () => sent.find((m) => m.startsWith('coupure du trainer'));
+  while (!line() && Date.now() < end) await sleep(500);
+  if (!line()) steps.fail('la coupure du trainer n’est pas arrivée au serveur');
+  else if (!/180 W .*90 tr\/min .*page visible/.test(line())) steps.fail(`ligne de coupure incomplète : ${line()}`);
+  await context.close();
+  return line();
+}
 
 module.exports = async function bluetooth({ browser, url }) {
   const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
@@ -140,10 +167,12 @@ module.exports = async function bluetooth({ browser, url }) {
   await sleep(6000);
   if (!received('globally disabled')) steps.fail(`la connexion refusée n'est pas arrivée au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
 
+  const drop = await dropReport(browser, url, steps);
+
   const failures = [...steps.failures];
   // Le refus de connexion est voulu : seules les autres erreurs de la page comptent.
   const unexpected = errors.filter((e) => !/globally disabled/.test(e));
   if (unexpected.length) failures.push(`erreurs de la page : ${unexpected.join(' | ')}`);
   await context.close();
-  return { trace: { errors, reports, steps: steps.list }, failures };
+  return { trace: { errors, reports, drop, steps: steps.list }, failures };
 };
