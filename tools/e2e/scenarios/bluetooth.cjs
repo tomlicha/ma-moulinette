@@ -1,0 +1,178 @@
+'use strict';
+// Bluetooth indisponible sur l'écran Appareils (docs/design/accueil-appareils.md) : radio éteinte au chargement (étapes et
+// lien des réglages selon l'appareil), fermeture, retour de la radio, sélecteur fermé sans choisir, puis navigateur qui
+// interdit le Bluetooth à la connexion ; et le rapport envoyé à l'issue d'une connexion. Faux `navigator.bluetooth` : un
+// runner n'a pas de radio, et les réglages du système ne s'ouvrent que sur un vrai appareil (le lien est seulement relevé).
+// Captures `.e2e/bluetooth-<profil>-*.png`.
+const path = require('node:path');
+const { ROOT, newContext, sleep, screenshot, activeProfile, watchErrors, Steps } = require('../lib.cjs');
+const { fakeBluefy } = require('./bluefy.cjs');
+
+function fakeRadio() {
+  const radio = new EventTarget();
+  window.__radio = radio;
+  let available = false;
+  radio.mode = 'cancel';
+  radio.set = (value) => {
+    available = value;
+    radio.dispatchEvent(new Event('availabilitychanged'));
+  };
+  radio.getAvailability = async () => available;
+  radio.requestDevice = async () => {
+    const message = radio.mode === 'cancel' ? 'User cancelled the requestDevice() chooser.' : 'Web Bluetooth API globally disabled.';
+    throw Object.assign(new Error(message), { name: 'NotFoundError' });
+  };
+  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: radio });
+}
+
+/** Le lien des réglages attendu sur chaque appareil : seuls les ordinateurs Mac et Windows en ont un. */
+const settingsFor = (userAgent, touchPoints) =>
+  /iPhone|iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
+    ? null
+    : /Macintosh/.test(userAgent)
+      ? 'x-apple.systempreferences:com.apple.BluetoothSettings'
+      : /Windows/.test(userAgent)
+        ? 'ms-settings:bluetooth'
+        : null;
+
+/** Coupure du trainer en cours de route : la ligne qui dit ce qui se passait doit arriver au serveur. */
+async function dropReport(browser, url, steps) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(fakeBluefy);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const sent = [];
+  await page.route('**/api/**', (r) => {
+    const request = r.request();
+    if (request.url().includes('/api/logs/ingest')) sent.push(...(JSON.parse(request.postData() ?? '{}').entries ?? []).map((e) => e.msg));
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  await sleep(1500);
+  await page.evaluate(() => document.getElementById('connect-ble').click());
+  await sleep(2000); // quelques mesures du faux trainer
+  await page.evaluate(() => window.__bluefy.drop());
+  const end = Date.now() + 45_000;
+  const line = () => sent.find((m) => m.startsWith('coupure du trainer'));
+  while (!line() && Date.now() < end) await sleep(500);
+  if (!line()) steps.fail('la coupure du trainer n’est pas arrivée au serveur');
+  else if (!/180 W .*90 tr\/min .*page visible/.test(line())) steps.fail(`ligne de coupure incomplète : ${line()}`);
+  await context.close();
+  return line();
+}
+
+module.exports = async function bluetooth({ browser, url }) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(fakeRadio);
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  watchErrors(page, errors);
+  const reports = [];
+  const sent = []; // les lignes du journal reçues par le serveur, quel que soit le motif du rapport
+  await page.route('**/api/**', (r) => {
+    const request = r.request();
+    if (request.url().includes('/api/logs/ingest')) {
+      const report = JSON.parse(request.postData() ?? '{}');
+      reports.push(report.reason);
+      sent.push(...(report.entries ?? []).map((e) => e.msg));
+    }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  await sleep(1500);
+  await page.evaluate(() => (location.hash = '#appareils'));
+  await sleep(600);
+
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `bluetooth-${profile}-${name}.png`));
+  const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const el = (id) => document.getElementById(id);
+      const panel = el('bt-alert');
+      const shown = panel.checkVisibility();
+      const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
+      const box = panel.querySelector('.rider-card').getBoundingClientRect();
+      const pictures = [...el('bt-alert-steps').querySelectorAll('svg, img')].filter((s) => s.getBoundingClientRect().height >= 40).length;
+      const photos = [...el('bt-alert-steps').querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0).length;
+      // Les captures : l'une sous l'autre, en pleine largeur de la liste (moins la colonne du numéro).
+      const shots = [...el('bt-alert-steps').querySelectorAll('img')].map((i) => i.getBoundingClientRect());
+      const list = el('bt-alert-steps').getBoundingClientRect();
+      const stacked = shots.length === 2 && shots[1].top >= shots[0].bottom && shots.every((b) => b.width >= list.width - 40);
+      const permission = el('bt-alert-permission').checkVisibility() ? el('bt-alert-permission').getAttribute('href') : null;
+      const small = [...panel.querySelectorAll('a, button')]
+        .filter((e) => e.checkVisibility())
+        .filter((e) => e.getBoundingClientRect().height < 43.5)
+        .map((e) => e.id);
+      return {
+        label,
+        shown,
+        title: shown ? el('bt-alert-title').textContent : null,
+        steps: shown ? el('bt-alert-steps').children.length : 0,
+        pictures: shown ? pictures : 0,
+        photos: shown ? photos : 0,
+        stacked: shown && stacked,
+        permission: shown ? permission : null,
+        settings: el('bt-alert-settings').checkVisibility() ? el('bt-alert-settings').getAttribute('href') : null,
+        copy: el('bt-alert-copy').checkVisibility(),
+        state: el('state').textContent.trim(),
+        small: small.join(', '),
+        // Dans l'écran ; sur téléphone, bord à bord.
+        placed: !shown || (phone ? Math.round(box.width) === innerWidth && Math.round(box.height) === innerHeight : box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight),
+      };
+    }, label),
+  );
+
+  const expected = settingsFor(...(await page.evaluate(() => [navigator.userAgent, navigator.maxTouchPoints])));
+  // Les vraies captures et le lien des autorisations : sur Mac seulement.
+  const onMac = expected?.startsWith('x-apple') ?? false;
+  await sleep(500);
+  await steps.mark('radio éteinte', {
+    photos: onMac ? 2 : 0,
+    stacked: onMac,
+    permission: (v) => v === (onMac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth' : null),
+    shown: true, title: /pas disponible/, steps: 3, pictures: 3, settings: (v) => v === expected, copy: false, small: '', placed: true });
+  await shot('eteint');
+
+  await click('bt-alert-close');
+  await steps.mark('fermé par le coureur', { shown: false });
+
+  await page.evaluate(() => window.__radio.set(true));
+  await sleep(300);
+  await page.evaluate(() => window.__radio.set(false));
+  await sleep(300);
+  await steps.mark('radio de nouveau coupée', { shown: true });
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await sleep(300);
+  await steps.mark('parti à l’accueil : la modale se ferme', { shown: false });
+  await page.evaluate(() => (location.hash = '#appareils'));
+  await sleep(300);
+  await steps.mark('revenu : elle se rouvre', { shown: true });
+  await page.evaluate(() => window.__radio.set(true));
+  await sleep(300);
+  await steps.mark('radio revenue', { shown: false });
+
+  await click('connect-ble');
+  await sleep(6500); // le rapport part 5 s après l'issue
+  await steps.mark('sélecteur fermé sans choisir', { shown: false, state: 'Non connecté' });
+  const received = (line) => sent.some((msg) => msg.includes(line));
+  if (!received('aucun appareil choisi')) steps.fail(`le sélecteur fermé n'est pas arrivé au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
+
+  await page.evaluate(() => (window.__radio.mode = 'blocked'));
+  await click('connect-ble');
+  await sleep(500);
+  await steps.mark('navigateur qui interdit le Bluetooth', { shown: true, title: /bloque/, pictures: 3, copy: true, settings: null, small: '', placed: true });
+  await shot('bloque');
+  await sleep(6000);
+  if (!received('globally disabled')) steps.fail(`la connexion refusée n'est pas arrivée au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
+
+  const drop = await dropReport(browser, url, steps);
+
+  const failures = [...steps.failures];
+  // Le refus de connexion est voulu : seules les autres erreurs de la page comptent.
+  const unexpected = errors.filter((e) => !/globally disabled/.test(e));
+  if (unexpected.length) failures.push(`erreurs de la page : ${unexpected.join(' | ')}`);
+  await context.close();
+  return { trace: { errors, reports, drop, steps: steps.list }, failures };
+};

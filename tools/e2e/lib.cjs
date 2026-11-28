@@ -59,6 +59,11 @@ async function newContext(browser, { fullRender = false, ...options } = {}) {
     page.setDefaultNavigationTimeout(60_000);
     return page;
   };
+  // Un runner de CI n'a pas de radio : sans cela, le panneau « Bluetooth indisponible » couvrirait l'écran Appareils dans tous
+  // les scénarios. Le scénario `bluetooth` pose ensuite son propre faux Bluetooth, qui l'emporte.
+  await context.addInitScript(() => {
+    if (navigator.bluetooth) navigator.bluetooth.getAvailability = async () => true;
+  });
   if (active?.standalone) {
     await context.addInitScript(() => {
       Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });

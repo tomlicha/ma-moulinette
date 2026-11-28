@@ -55,6 +55,10 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
 
+### Bluetooth indisponible
+
+Quand le navigateur a Web Bluetooth mais ne peut pas s’en servir, une modale le dit sur l’écran Appareils (plein écran sur téléphone), avec les étapes propres à l’appareil, chacune illustrée (sur Mac, deux vraies captures de macOS 15 en français, `src/assets/bluetooth/`, prises sur un Mac de GitHub Actions ; à refaire si Apple change ces pages ; les étapes sont alors l’une sous l’autre, captures en pleine largeur). Détection : `getAvailability()` (au chargement, au changement signalé, au retour sur la page) et message d’une connexion ratée. Une page web ne peut pas allumer la radio : sur Mac et Windows, un bouton ouvre les réglages du système après confirmation du navigateur ; l’adresse d’un réglage de Chrome se copie. « Fermer » reste toujours possible, la détection pouvant se tromper.
+
 ## Accueil
 
 Refonte du 19 novembre 2026 : voir [accueil-refonte.md](accueil-refonte.md) (maquettes, décisions, implémentation). En bref :

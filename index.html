@@ -144,6 +144,21 @@
             </p>
           </div>
 
+          <!-- Bluetooth indisponible (ui/devices/bluetooth-alert-view.ts) : modale illustrée, plein écran sur téléphone. -->
+          <dialog id="bt-alert" class="rider-dialog bt-alert" aria-labelledby="bt-alert-title">
+            <div class="rider-card">
+              <h2 id="bt-alert-title"></h2>
+              <ol id="bt-alert-steps"></ol>
+              <div class="bt-alert-actions">
+                <a id="bt-alert-settings" class="bt-alert-primary" hidden>Ouvrir les réglages Bluetooth</a>
+                <a id="bt-alert-permission" hidden>Autoriser mon navigateur</a>
+                <button id="bt-alert-copy" type="button" hidden></button>
+                <button id="bt-alert-retry" type="button">Vérifier à nouveau</button>
+                <button id="bt-alert-close" type="button">Fermer</button>
+              </div>
+            </div>
+          </dialog>
+
           <div class="garage-posters">
             <article id="card-trainer" class="poster" data-role="trainer" data-look="empty" aria-labelledby="trainer-known">
               <div class="poster-art">

@@ -260,4 +260,19 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'En montant l’Alpe d’Huez, les versants sont couverts de forêts, les parois de roche ont leurs strates nettes, et entre deux lacets le talus descend en pente douce au lieu de tomber sur la route.',
     icon: 'route',
   },
+  {
+    id: '2026-11-28-connexion-trainer-sans-alerte',
+    kind: 'improved',
+    title: 'Un home trainer qui se connecte sans fausse alerte',
+    text: 'Si la liaison saute pendant que ton home trainer se connecte, tu ne vois plus de message d’échec : l’application réessaie toute seule jusqu’à le retrouver.',
+    icon: 'sync',
+  },
+  {
+    id: '2026-11-28-panneau-bluetooth',
+    kind: 'new',
+    title: 'Bluetooth éteint ? On te dit quoi faire',
+    text: 'Si le Bluetooth est éteint ou bloqué, l’écran Appareils te guide pas à pas et, sur Mac et Windows, ouvre les réglages pour toi.',
+    icon: 'sync',
+    target: { view: 'appareils', label: 'Voir mes appareils' },
+  },
 ];
