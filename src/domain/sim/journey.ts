@@ -1,5 +1,5 @@
 import type { Course, LiftState } from '../course/course';
-import type { CourseDef, Edge, RoadNetwork } from '../course/network';
+import { guideSteps, type CourseDef, type Edge, type RoadNetwork } from '../course/network';
 import { edgeS, endNodeId, findLeg, trackPoint, type JourneyPoint, type Leg, type NetPosition } from '../course/track';
 
 export { CORNER_M, type JourneyPoint, type NetPosition } from '../course/track';
@@ -124,7 +124,8 @@ export class Journey implements Course {
 
   /** Remet le trajet au départ du réseau, sans aucun choix de carrefour : une nouvelle sortie. */
   reset(): void {
-    const start = this.courseDef ? { edge: this.courseDef.guide[0]!, forward: true } : this.network.start;
+    const step = this.courseDef && guideSteps(this.courseDef)[0]!;
+    const start = step ? { edge: step.id, forward: step.forward } : this.network.start;
     const first = this.network.edges.get(start.edge)!;
     this.committed.length = 0;
     this.committed.push({ edge: first, forward: start.forward, startM: 0, lengthM: first.lengthM, liftedM: 0 });

@@ -130,8 +130,10 @@ export interface CourseDef {
   /** Lumière du parcours : plein jour par défaut, coucher de soleil ou nuit étoilée. */
   ambiance?: 'day' | 'sunset' | 'night';
   /**
-   * Routes de la boucle, dans l'ordre. Chacune se parcourt dans son sens de définition (départ → arrivée) et finit au
-   * nœud où commence la suivante ; la dernière ramène au départ de la première. Le parcours part de la première.
+   * Routes de la boucle, dans l'ordre. Chacune se parcourt dans son sens de définition (départ → arrivée), ou en sens
+   * inverse si son identifiant est précédé de `-` (voir `guideSteps`), et finit au nœud où commence la suivante ; la
+   * dernière ramène au départ de la première. Le parcours part de la première. Une route reprise aussitôt en sens
+   * inverse est un demi-tour : il faut une placette (`NodeDef.turnaround`) au nœud.
    */
   guide: string[];
   /**
@@ -151,10 +153,16 @@ export interface CourseLeg {
   forward: boolean;
 }
 
+/** Les routes du guide d'un parcours, avec leur sens : `-id` se parcourt en sens inverse. */
+export function guideSteps(course: Pick<CourseDef, 'guide'>): { id: string; forward: boolean }[] {
+  return course.guide.map((step) => (step.startsWith('-') ? { id: step.slice(1), forward: false } : { id: step, forward: true }));
+}
+
 /**
- * Une région au vrai relief, posée dans un monde inventé : l'Alpe d'Huez à l'ouest des Érables. Ses routes gardent
- * leurs pentes ; leurs altitudes sont abaissées de `datumM` pour que le pied soit à celle de la vallée voisine. Le rendu
- * y lit le relief mesuré (`realTerrainOf`), tourné et déplacé comme le tracé.
+ * Une région au vrai relief, posée dans un monde inventé : l'Alpe d'Huez à l'ouest des Érables, Mont-Tremblant à l'est.
+ * Ses routes gardent leurs pentes ; leurs altitudes sont abaissées de `datumM` pour que l'entrée soit à celle de la
+ * vallée voisine. Le rendu y lit le relief mesuré (`realTerrainOf`), tourné et déplacé comme le tracé. Les régions d'un
+ * monde sont de part et d'autre du pays inventé, en x : leurs fondus ne se chevauchent pas.
  */
 export interface RealRegion {
   /** Identifiant du relief mesuré. */
@@ -162,37 +170,63 @@ export interface RealRegion {
   /** Routes de la région : elles ne soutiennent pas le relief inventé. */
   edges: string[];
   /**
-   * Place dans le monde de l'origine des données mesurées, qui y sont posées d'un quart de tour : leur est devient le
-   * nord, leur nord l'ouest (voir `regionToWorld`).
+   * Place dans le monde de l'origine des données mesurées, qui y sont tournées de `turns` quarts de tour, sans miroir
+   * (voir `regionToWorld`).
    */
   origin: [number, number];
+  /**
+   * Quarts de tour, dans le sens inverse des aiguilles d'une montre vu du ciel (défaut 1, l'Alpe : leur est devient le
+   * nord) ; voir `regionToWorld`.
+   */
+  turns?: 0 | 1 | 2 | 3;
   /** Altitude mesurée posée à l'altitude 0 du monde, en m. */
   datumM: number;
-  /** Abscisses entre lesquelles le relief mesuré (à gauche) se fond dans le relief inventé (à droite), en m. */
+  /**
+   * Abscisses du fondu du relief : à la première, le relief inventé ; à la seconde et au-delà, le relief mesuré. L'Alpe,
+   * à l'ouest, a la première plus grande que la seconde.
+   */
   terrainFadeX: [number, number];
-  /** Abscisses entre lesquelles l'image passe du relief réel (à gauche) à l'exagération du monde (à droite), en m. */
+  /** Abscisses où l'image passe de l'exagération du monde (à la première) au relief réel (à la seconde et au-delà), en m. */
   reliefFadeX: [number, number];
   /** Altitudes mesurées du fond de vallée et de la limite des arbres, en m : les étages de végétation. */
   floorM: number;
   treeLineM: number;
 }
 
-/** Un point des données mesurées d'une région, dans le monde : quart de tour (sans miroir), puis `origin`. */
-export function regionToWorld(r: Pick<RealRegion, 'origin'>, x: number, z: number): [number, number] {
-  return [r.origin[0] + z, r.origin[1] - x];
+/**
+ * Un point des données mesurées d'une région (x vers l'est, z vers le sud), dans le monde : `turns` quarts de tour
+ * (sans miroir), puis `origin`. Un quart de tour (l'Alpe) : leur est devient le nord, leur nord l'ouest.
+ */
+export function regionToWorld(r: Pick<RealRegion, 'origin' | 'turns'>, x: number, z: number): [number, number] {
+  const [rx, rz] = rotate(r.turns ?? 1, x, z);
+  return [r.origin[0] + rx, r.origin[1] + rz];
 }
 
 /** L'inverse de `regionToWorld`. */
-export function regionToLocal(r: Pick<RealRegion, 'origin'>, x: number, z: number): [number, number] {
-  return [r.origin[1] - z, x - r.origin[0]];
+export function regionToLocal(r: Pick<RealRegion, 'origin' | 'turns'>, x: number, z: number): [number, number] {
+  return rotate((4 - (r.turns ?? 1)) % 4, x - r.origin[0], z - r.origin[1]);
+}
+
+/** (x, z) tourné de `turns` quarts de tour : à chaque quart, l'est vers le nord, le nord vers l'ouest. */
+function rotate(turns: number, x: number, z: number): [number, number] {
+  switch (turns) {
+    case 0:
+      return [x, z];
+    case 1:
+      return [z, -x];
+    case 2:
+      return [-x, -z];
+    default:
+      return [-z, x];
+  }
 }
 
 export interface NetworkDef {
   /** Identifiant du monde, quand le réseau en réunit plusieurs (voir `RoadNetwork.join`). */
   id?: string;
   name: string;
-  /** Une région au vrai relief posée dans le monde. */
-  region?: RealRegion;
+  /** Les régions au vrai relief posées dans le monde. */
+  regions?: RealRegion[];
   /** Ce que l'accueil dit du monde sous « Monde · » : sa saison, sa région. Par défaut, son nom. */
   tagline?: string;
   nodes: NodeDef[];
@@ -568,15 +602,20 @@ export class RoadNetwork {
     if (!this.edges.has(def.start.edge)) throw new Error(`départ : arête ${def.start.edge} inconnue`);
     for (const c of this.courses) {
       if (c.guide.length < (c.back ? 1 : 2)) throw new Error(`parcours ${c.id} : au moins deux routes`);
-      c.guide.forEach((id, i) => {
+      const steps = guideSteps(c);
+      if (c.back && steps.some((s) => !s.forward)) throw new Error(`parcours ${c.id} : un aller-retour ne prend ses routes que dans leur sens`);
+      steps.forEach(({ id, forward }, i) => {
         const e = this.edges.get(id);
         if (!e) throw new Error(`parcours ${c.id} : route ${id} inconnue`);
-        if (c.back && i === c.guide.length - 1) return;
-        const next = this.edges.get(c.guide[(i + 1) % c.guide.length]!);
+        if (c.back && i === steps.length - 1) return;
+        const step = steps[(i + 1) % steps.length]!;
+        const next = this.edges.get(step.id);
         if (!next) throw new Error(`parcours ${c.id} : route suivant ${id} inconnue`);
-        if (e.to.id !== next.from.id) {
-          throw new Error(`parcours ${c.id} : ${id} finit en ${e.to.id} mais ${next.id} part de ${next.from.id}`);
-        }
+        const end = forward ? e.to : e.from;
+        const start = step.forward ? next.from : next.to;
+        if (end.id !== start.id) throw new Error(`parcours ${c.id} : ${id} finit en ${end.id} mais ${next.id} part de ${start.id}`);
+        // La même route aussitôt en sens inverse : un demi-tour, qui demande une placette.
+        if (next === e && step.forward !== forward && end.turnaround !== e.id) throw new Error(`parcours ${c.id} : demi-tour sur ${id} sans placette en ${end.id}`);
       });
       if (c.back) {
         const first = this.edges.get(c.guide[0]!)!;
@@ -616,7 +655,7 @@ export class RoadNetwork {
 
   /** Les routes d'une boucle, dans l'ordre et dans leur sens de marche : le retour d'un aller-retour compris. */
   courseLegs(course: CourseDef): CourseLeg[] {
-    const out: CourseLeg[] = course.guide.map((id) => ({ edge: this.edges.get(id)!, forward: true }));
+    const out: CourseLeg[] = guideSteps(course).map(({ id, forward }) => ({ edge: this.edges.get(id)!, forward }));
     if (course.back) for (let i = course.guide.length - 1; i >= 0; i--) out.push({ edge: out[i]!.edge, forward: false });
     return out;
   }
@@ -624,7 +663,7 @@ export class RoadNetwork {
   /** Le monde du parcours `courseId` (du premier parcours sans identifiant connu). */
   worldOf(courseId?: string): RoadNetwork {
     const course = this.course(courseId);
-    return (course && this.worldOfEdge(course.guide[0]!)) ?? this.worlds[0]!;
+    return (course && this.worldOfEdge(guideSteps(course)[0]!.id)) ?? this.worlds[0]!;
   }
 
   /** Le monde de la route `edgeId`, `undefined` si elle n'est pas de ce réseau. */

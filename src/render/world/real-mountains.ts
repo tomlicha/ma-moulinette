@@ -5,7 +5,7 @@ import { faceted } from '../core/geometry-utils';
 import { fbm, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { forestCover } from './vegetation';
-import { FAR_MARGIN_M, type WorldLayout } from './world-layout';
+import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 
 /** Posées sous le relief proche, qui les recouvre là où les deux se chevauchent, en m (à l'image). */
 const DROP_M = 6;
@@ -19,9 +19,10 @@ const ROCK_LINE_M = 2450;
  * elles prennent la place de la chaîne inventée (`buildMountains`). À facettes nettes, comme le reste du décor lointain.
  * Sous le relief proche (la boîte du réseau élargie de `FAR_MARGIN_M`), on ne garde qu'un rebord, caché sous lui.
  */
-export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
-  const region = layout.region!;
-  const h: Heightmap = layout.realTerrain[layout.realTerrain.length - 1]!;
+export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regions'][number]): THREE.Mesh {
+  const region = real.def;
+  const h: Heightmap = real.terrain[real.terrain.length - 1]!;
+  const weight = (x: number) => WorldLayout.regionWeight(region, x);
   const { cols, rows, cellM } = h;
   const pos = new Float32Array(cols * rows * 3);
   const col = new Float32Array(cols * rows * 3);
@@ -35,14 +36,14 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
       const alt = at(cc, r);
       const k = (r * cols + cc) * 3;
       pos[k] = x;
-      pos[k + 1] = layout.y(Math.max(0, alt - region.datumM) * layout.realWeight(x), x) - DROP_M;
+      pos[k + 1] = layout.y(Math.max(0, alt - region.datumM) * weight(x), x) - DROP_M;
       pos[k + 2] = z;
       // Pente du versant : la roche nue sur les faces raides.
       const gx = (at(cc + 1, r) - at(cc - 1, r)) / (2 * cellM);
       const gz = (at(cc, r + 1) - at(cc, r - 1)) / (2 * cellM);
       const ny = 1 / Math.hypot(gx, 1, gz);
       const eco = layout.ecoAlt(alt - region.datumM, x);
-      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z, layout.realWeight(x)) * (1 - smoothstep(230, 340, eco)));
+      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z, weight(x)) * (1 - smoothstep(230, 340, eco)));
       // La roche, en tons qui changent par grandes plaques : un versant lointain n'est pas un aplat bleu-gris.
       rock.copy(PALETTE.mountainRock).lerp(PALETTE.cliffDark, 0.45 * smoothstep(-0.3, 0.4, fbm(x * 0.003 + 7, z * 0.003 - 2, 2)));
       c.lerp(rock, Math.max(smoothstep(ROCK_LINE_M - 250, ROCK_LINE_M + 150, alt), 0.9 * smoothstep(0.7, 0.52, ny)));
@@ -60,7 +61,7 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
       const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
       const [x2, z2] = regionToWorld(region, h.x0 + (cc + 1) * cellM, h.z0 + (r + 1) * cellM);
       if (inner(x, z) && inner(x2, z2)) continue; // sous le relief proche (les deux coins opposés de la maille)
-      if (layout.realWeight(x) === 0 && layout.realWeight(x2) === 0) continue; // côté pays inventé : sa propre chaîne
+      if (weight(x) === 0 && weight(x2) === 0) continue; // côté pays inventé (ou de l'autre région) : rien de celle-ci
       const v00 = r * cols + cc;
       const v10 = v00 + 1;
       const v01 = v00 + cols;
@@ -78,8 +79,19 @@ export function buildRealMountains(layout: WorldLayout): THREE.Mesh {
   return m;
 }
 
-/** Côté du carré que couvrent les montagnes réelles, en m : le sol de fond doit aller au moins jusque-là. */
-export function realMountainsSpan(layout: WorldLayout): number {
-  const h = layout.realTerrain[layout.realTerrain.length - 1];
-  return h ? Math.max(h.cols, h.rows) * h.cellM : 0;
+/**
+ * Distance du centre du pays inventé au coin le plus éloigné des montagnes réelles, en m : le sol de fond, centré là,
+ * doit aller au moins jusque-là. 0 sans relief mesuré.
+ */
+export function realMountainsReach(layout: WorldLayout): number {
+  let reach = 0;
+  for (const { def, terrain } of layout.regions) {
+    const h = terrain[terrain.length - 1];
+    if (!h) continue;
+    for (const [cx, cz] of [[0, 0], [h.cols - 1, 0], [0, h.rows - 1], [h.cols - 1, h.rows - 1]] as const) {
+      const [x, z] = regionToWorld(def, h.x0 + cx * h.cellM, h.z0 + cz * h.cellM);
+      reach = Math.max(reach, Math.hypot(x - layout.center.x, z - layout.center.z));
+    }
+  }
+  return reach;
 }
