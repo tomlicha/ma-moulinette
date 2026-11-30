@@ -25,9 +25,14 @@
 .bg-browser { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-weight: 700; text-decoration: none; }
 .bg button:focus-visible, .bg a:focus-visible, .bg input:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 
-/* Bluefy : l'App Store d'abord (bouton principal), la copie de l'adresse ensuite. */
+/* Bluefy : l'ouvrir (bouton principal) ou l'installer, puis la copie de l'adresse, puis l'extension Safari. */
 .bg-get-first { margin-top: 18px; padding-top: 0; border-top: 0; }
 .bg-store { display: inline-flex; align-items: center; height: 52px; padding: 0 26px; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 18px; text-decoration: none; }
+.bg-hint { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.bg-alt { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.bg-alt a { color: var(--fg); font-weight: 700; }
+.bg[data-target='bluefy'] .bg-store + .bg-browser { height: 52px; }
+.bg[data-target='bluefy'] .bg-done { min-height: 0; margin: 6px 0; }
 .bg[data-target='bluefy'] .bg-copy { border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); }
 
 /* iPhone en paysage : bord à bord, sans carte flottante ; le texte à gauche, les gestes à droite. */
@@ -44,4 +49,7 @@
   .bg-steps { margin-top: 0; font-size: 16px; }
   .bg-get, .bg-link { margin-top: 14px; }
   .bg-get:not(.bg-get-first) { padding-top: 14px; }
+  .bg-get-first { margin-top: 0; }
+  .bg-hint, .bg-alt { font-size: 14px; }
+  .bg-alt { padding-top: 8px; }
 }

@@ -11,7 +11,7 @@ describe('problemFromError', () => {
   it.each(['Web Bluetooth API globally disabled.', 'Access to the feature "bluetooth" is disallowed by permissions policy.'])('interdit : %s', (m) => {
     expect(problemFromError(m)).toBe('blocked');
   });
-  it.each(['Bluetooth adapter not available.', 'Bluetooth adapter is off'])('radio inutilisable : %s', (m) => {
+  it.each(['Bluetooth adapter not available.', 'Bluetooth adapter is off', 'le navigateur a refusé la recherche Bluetooth (code 2)'])('radio inutilisable : %s', (m) => {
     expect(problemFromError(m)).toBe('off');
   });
   it.each(['GATT Server is disconnected. Cannot retrieve services.', 'pas de réponse en 20 s', 'User cancelled the requestDevice() chooser.'])(

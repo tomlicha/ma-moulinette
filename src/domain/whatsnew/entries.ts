@@ -305,11 +305,25 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'route',
   },
   {
+    id: '2026-11-29-bluefy-ecran-allume',
+    kind: 'improved',
+    title: 'Sur iPad et iPhone, l’écran reste allumé',
+    text: 'Dans Bluefy, l’écran ne s’éteint plus pendant ta séance, et si la recherche d’appareils est refusée, des étapes t’indiquent quoi vérifier.',
+    icon: 'route',
+  },
+  {
     id: '2026-11-29-cardio-du-trainer',
     kind: 'improved',
     title: 'Le cardio qui passe par ton home trainer',
     text: 'Si ta ceinture est reliée à ton home trainer, ton cardio arrive avec lui, même en pilotage Wahoo ou Tacx, et l’écran Appareils te confirme qu’il n’y a rien d’autre à connecter.',
     icon: 'sync',
     target: { view: 'appareils', label: 'Voir mes appareils' },
+  },
+  {
+    id: '2026-11-29-iphone-bluefy-ou-safari',
+    kind: 'improved',
+    title: 'Sur iPad et iPhone, le Bluetooth en un toucher',
+    text: 'Un bouton ouvre Ma Moulinette directement dans Bluefy, et tu peux aussi rester dans Safari avec l’extension beacio.',
+    icon: 'route',
   },
 ];

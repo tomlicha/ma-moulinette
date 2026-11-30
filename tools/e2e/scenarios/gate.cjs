@@ -1,6 +1,7 @@
 'use strict';
 // L'écran qui envoie vers un navigateur qui a le Bluetooth : Safari sur Mac → Chrome ou Edge ; Safari (ou Chrome) sur
-// iPhone et iPad → Bluefy, avec le lien App Store. Bluefy lui-même (Bluetooth présent) entre dans l'application, sans
+// iPhone et iPad → Bluefy (bouton qui l'ouvre, lien App Store), ou l'extension Safari beacio. Une extension arrivée
+// après le chargement retire l'écran et démarre l'application. Bluefy lui-même (Bluetooth présent) entre dans l'application, sans
 // guide d'installation sur iPhone (l'écran d'accueil l'ouvrirait dans Safari). Échap ne ferme pas l'écran.
 // L'écran est rétabli pour ces essais (`mamoulinette.dev.gate`) : les navigateurs pilotés passent outre sinon.
 // Captures dans `.e2e/gate-*.png` ; iPhone en plein écran 844 × 390 (CLAUDE.md).
@@ -54,6 +55,8 @@ module.exports = async function gate({ playwright, browser, url }) {
           title: g?.querySelector('h1')?.textContent ?? null,
           store: g?.querySelector('[data-g="store"]')?.getAttribute('href') ?? null,
           url: g?.querySelector('input')?.value ?? null,
+          bluefy: g?.querySelector('[data-g="open"]')?.getAttribute('href') ?? null,
+          beacio: g?.querySelector('[data-g="beacio"]')?.getAttribute('href') ?? null,
           // Tout tient dans l'écran (pas de défilement) ; sur iPhone, bord à bord.
           fits: g ? g.scrollHeight <= g.clientHeight + 1 : null,
           edgeToEdge: card ? card.left === 0 && card.top === 0 && Math.round(card.width) === innerWidth : null,
@@ -72,12 +75,22 @@ module.exports = async function gate({ playwright, browser, url }) {
         store: /^https:\/\/apps\.apple\.com\/app\/id\d+$/,
         url: (u) => typeof u === 'string' && u.startsWith('http'),
         fits: true,
+        bluefy: /^bluefy:\/\/open\?url=http/,
+        beacio: /^https:\/\/apps\.apple\.com\/app\/id\d+$/,
         ...(c.name.startsWith('iphone') ? { edgeToEdge: true } : {}),
       });
     } else {
       await steps.mark(`${c.name} : application, sans guide d'installation`, { open: false, home: true, installShown: false });
     }
     await page.screenshot({ path: path.join(ROOT, '.e2e', `gate-${c.name}.png`) });
+    if (c.want === 'bluefy') {
+      // L'extension arrive après le chargement, sous son propre nom : l'écran se retire, l'application démarre.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'beacio', { configurable: true, value: { __beacio: true, requestDevice: async () => { throw new Error('aucun'); } } });
+      });
+      await sleep(2000);
+      await steps.mark(`${c.name} : extension Safari arrivée, application démarrée`, { open: false, home: true });
+    }
     list.push(...steps.list);
     failures.push(...steps.failures);
     await context.close();
