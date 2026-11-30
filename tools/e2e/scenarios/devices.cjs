@@ -1,6 +1,6 @@
 'use strict';
 // Écran Appareils, « Ton garage » (docs/design/accueil-appareils.md) : une affiche par appareil, la seule sortie « Accueil ».
-// Premier lancement (silhouettes, « Ton garage est vide »), aide, trainer simulé branché (proposé en dev seulement : le
+// Premier lancement (silhouettes, « Ton garage est vide »), aide, trainer simulé branché et son cardio relayé (proposé en dev seulement : le
 // scénario tourne contre le serveur de dev), débranché, appareils connus mais éteints (rechargement), retour à l'accueil.
 // Partout : les affiches tiennent dans l'écran, toutes les cibles font 44 px, rien de l'ancien écran (radar, fiche du
 // coureur, « Continuer vers l'accueil »). Téléphone en paysage : deux moitiés bord à bord, aide en plein écran.
@@ -61,6 +61,7 @@ module.exports = async function devices({ browser, url }) {
         hrName: t('hr-known'),
         trainerHint: t('trainer-hint'),
         state: t('state'),
+        hrState: t('state-hr'),
         connectBle: shown('connect-ble') ? t('connect-ble') : null,
         connectHr: shown('connect-hr') ? t('connect-hr') : null,
         simShown: shown('connect-sim'),
@@ -112,6 +113,8 @@ module.exports = async function devices({ browser, url }) {
 
   await click('connect-sim');
   await waitFor(async () => (await text('state')) === 'Connecté');
+  // Le simulé transmet un cardio, comme un trainer auquel la ceinture est appairée.
+  await waitFor(async () => (await text('hr-known')) === 'Cardio du trainer');
   await steps.mark('trainer simulé branché', {
     ...layout,
     title: 'Ton garage',
@@ -123,13 +126,17 @@ module.exports = async function devices({ browser, url }) {
     disconnectShown: true,
     protocolShown: true,
     modes: /ERG.*SIM/,
+    hrLook: 'live',
+    hrName: 'Cardio du trainer',
+    hrState: 'Par le trainer',
+    connectHr: 'Chercher un capteur',
   });
   await shot('branche');
 
   await click('disconnect');
   await waitFor(async () => (await text('state')) === 'Non connecté');
   // Le simulé n'est pas mémorisé : l'affiche redevient une silhouette.
-  await steps.mark('trainer débranché', { state: 'Non connecté', trainerLook: 'empty', title: 'Ton garage est vide', connectBle: 'Chercher mon trainer' });
+  await steps.mark('trainer débranché', { state: 'Non connecté', trainerLook: 'empty', title: 'Ton garage est vide', connectBle: 'Chercher mon trainer', hrLook: 'empty', hrState: 'Non connecté' });
 
   // Des appareils déjà connus, éteints : affiches voilées, « Reconnecter », pilotage réglable, « Oublier ».
   await page.evaluate((known) => localStorage.setItem('mamoulinette.devices', JSON.stringify(known)), KNOWN);

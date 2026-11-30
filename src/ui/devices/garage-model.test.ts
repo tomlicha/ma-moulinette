@@ -57,3 +57,15 @@ describe('modeChips', () => {
     expect(modeChips({ targetPower: false, simulation: false })).toEqual(['Lecture seule']);
   });
 });
+
+describe('cardio relayé par le trainer', () => {
+  const relayed = { state: 'disconnected', name: undefined, known: undefined, waiting: false, relayed: true } as const;
+
+  it('remplit l’affiche du capteur', () => {
+    expect(poster('hr', relayed)).toMatchObject({ look: 'live', name: 'Cardio du trainer', connectLabel: 'Chercher un capteur' });
+  });
+
+  it('s’efface devant un capteur branché', () => {
+    expect(poster('hr', { ...relayed, state: 'connected', name: 'TICKR' }).name).toBe('TICKR');
+  });
+});

@@ -82,6 +82,12 @@ export class DeviceManager extends TypedEmitter<{
       this.emit('changed');
       this.maybeSettleLaunch();
     });
+    deps.hub.onHeartRateRelay(() => this.emit('changed'));
+  }
+
+  /** Le trainer transmet le cardio : aucun capteur à connecter à part. */
+  get heartRateRelayed(): boolean {
+    return this.deps.hub.trainerRelaysHeartRate;
   }
 
   /** État de connexion de chaque rôle. */

@@ -193,6 +193,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   private fecNotify = false;
   /** Les pages FE-C servent aussi de mesures (pas de Cycling Power sur l'appareil). */
   private fecIsData = false;
+  /** Les pages FE-C ne servent, côté mesures, qu'au cardio relayé par le trainer. */
+  private fecIsHeartRate = false;
   /** Dernière consigne FE-C (puissance ou pente), à confirmer par l'état de commande et à renvoyer périodiquement. */
   private fecLast?: { page: number; frame: Uint8Array<ArrayBuffer>; retried: boolean };
   private fecRefreshTimer?: ReturnType<typeof setInterval>;
@@ -246,6 +248,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     this.wahooPending = undefined;
     this.fecNotify = false;
     this.fecIsData = false;
+    this.fecIsHeartRate = false;
     this.fecLast = undefined;
     clearInterval(this.fecRefreshTimer);
     this.fecRefreshTimer = undefined;
@@ -298,6 +301,31 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
 
     const hr = find(SERVICE.heartRate);
     if (hr) await this.setupHeartRate(hr).catch((e) => this.emit('log', `Cardio ignoré : ${errMsg(e)}`, 'error'));
+    else await this.setupRelayedHeartRate(source, find);
+  }
+
+  /**
+   * Cardio relayé sans service Heart Rate : un trainer peut ne le glisser que dans ses trames FTMS ou FE-C. Quand les
+   * mesures viennent d'ailleurs (Cycling Power), on écoute aussi ces trames, pour le cardio seulement.
+   */
+  private async setupRelayedHeartRate(source: DataSource, find: (u: number | string) => BluetoothRemoteGATTService | undefined) {
+    const ignored = (e: unknown) => this.emit('log', `Cardio relayé non écouté : ${errMsg(e)}`);
+    const ftms = source === 'ftms' ? undefined : find(SERVICE.fitnessMachine);
+    if (ftms) {
+      await ftms
+        .getCharacteristic(CHAR.indoorBikeData)
+        .then((c) => this.subscribe(c, 'Indoor Bike Data', (b) => this.pushHeartRate(decodeIndoorBikeData(b).heartRateBpm)))
+        .catch(ignored);
+    }
+    const fec = source === 'fec' ? undefined : find(FEC_SERVICE);
+    if (fec) {
+      this.fecIsHeartRate = true;
+      await this.subscribeFec(fec).catch(ignored);
+    }
+  }
+
+  private pushHeartRate(bpm: number | undefined) {
+    if (bpm) this.push({ heartRateBpm: bpm });
   }
 
   /** Fabricant, modèle et versions, lus un par un : beaucoup de piles BLE refusent les lectures simultanées. */
@@ -560,6 +588,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       if (this.fecIsData) {
         const m = decodeFecPage(page);
         if (Object.keys(m).length) this.push(m);
+      } else if (this.fecIsHeartRate) {
+        this.pushHeartRate(decodeFecPage(page).heartRateBpm);
       }
       if (!this.fecWrite) continue;
       const status = decodeFecCommandStatus(page);
@@ -606,7 +636,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
 
   private async setupHeartRate(svc: BluetoothRemoteGATTService) {
     const c = await svc.getCharacteristic(CHAR.heartRateMeasurement);
-    await this.subscribe(c, 'Heart Rate', (b) => this.push({ heartRateBpm: decodeHeartRate(b) }));
+    await this.subscribe(c, 'Heart Rate', (b) => this.pushHeartRate(decodeHeartRate(b)));
   }
 
   /** Commande FTMS : écrite sur le Control Point, puis réponse attendue avant la commande suivante. */
