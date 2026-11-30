@@ -99,8 +99,9 @@ Ce que ça donne : le trainer reste à plat dans la cabine ; la montée du réca
 - **Six bandes de couleur** sur la largeur, du rouge au violet, en facettes nettes comme le reste du monde. La matière émet un peu de lumière : elle se lit dans le noir sans éblouir.
 - **Une lumière qui court** le long des bandes, dans le sens de la marche, un peu plus vite que le cycliste (un trait tous les 36 m). C'est ce qui donne la vitesse, là où le sol donne d'habitude des herbes et des piquets qui défilent.
 - **Le dessous** est bleu nuit, avec un liseré lumineux sur les bords : c'est ce qu'on voit de la Spirale au-dessus de soi et de la Crête depuis la Plongée.
+- **Des coins ronds** : d'une route du ciel à la suivante, les six bandes tournent avec la route, sur l'arc que suit le cycliste ([`sky-corners.ts`](../../src/render/world/sky-corners.ts)). À la fourche de la Porte des nuages, la route du parcours passe au-dessus.
 - **Pas de garde-corps.** À la place des piquets blancs, des **balises** flottent tous les 50 m de chaque côté (petits prismes de lumière). Les bornes kilométriques deviennent des anneaux posés sur la chaussée.
-- Pas d'asphalte ni de tirets. Les carrefours ont une plaque de lumière.
+- Pas d'asphalte ni de tirets.
 - **De jour**, les mêmes bandes en pastel, translucides, sans lumière propre.
 
 ### Les lieux
@@ -136,6 +137,8 @@ Ce qui bouge : la lumière qui court, les étoiles qui scintillent, les anneaux 
 - Pas encore de **dévers** dans la Spirale (voir « Ce qui reste »).
 
 ## Ce qui a changé dans le moteur
+
+Le ciel garde partout le relief ×1,6 (`WorldLayout.skyY`, `roadY`), même à l'est de x = 3 700, où le relief au sol s'efface vers Mont-Tremblant ([vraies-routes.md](vraies-routes.md)).
 
 1. **Les routes du ciel** (`EdgeDef.surface: 'sky'`) ne portent pas le sol. `WorldLayout.edges` ne garde que les routes au sol (terrain, asphalte, bord de route, décor) ; `skyEdges` et `lifts` sont à part. Sous une route du ciel, le sol reste au moins 40 m plus bas (`skyCeiling`), puis remonte à 40 % en s'éloignant. Près du Sommet, où l'Envol et la Plongée partent du sol, cette marge s'installe sur 400 m. Le décor ne plante rien là où la route passe à moins de 30 m du sol.
 2. **Des croisements à étages dans `validateNetwork`** : si l'une des deux routes est du ciel, l'écart en plan peut descendre sous 60 m tant qu'elles restent à 30 m de hauteur l'une de l'autre (`MIN_CLEARANCE_M`). Même règle pour la Spirale sur elle-même. Le réseau passe le contrôle sans défaut.

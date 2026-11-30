@@ -70,7 +70,7 @@ class GateMesh {
   /** Pose la porte en travers de la route à la distance `d` du trajet, face au sens de la marche. */
   place(journey: Journey, layout: WorldLayout, d: number) {
     const pt = journey.pointAt(d);
-    const y = layout.y(pt.y, pt.x);
+    const y = layout.roadY(pt.edgeId, pt.y, pt.x);
     this.group.position.set(pt.x, y, pt.z);
     this.group.lookAt(pt.x + Math.cos(pt.heading), y, pt.z + Math.sin(pt.heading));
   }

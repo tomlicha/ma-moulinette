@@ -11,6 +11,18 @@ const TREMBLANT_MEDIAN_GAP_M = 3;
 const TREMBLANT_P98_GAP_M = 12;
 
 describe('WorldLayout', () => {
+  it('les routes du ciel gardent partout leur relief : aucune falaise là où le sol passe au relief réel', () => {
+    expect(layout.skyEdges.length).toBeGreaterThan(0);
+    for (const e of layout.skyEdges) {
+      const pts = e.sample(10).map((p) => ({ s: p.s, y: layout.roadY(e.id, p.altitude, p.x), flat: p.altitude * DEFAULT_RELIEF }));
+      for (const [i, p] of pts.entries()) {
+        expect(p.y).toBeCloseTo(p.flat, 9);
+        // La pente à l'image reste celle de la route (10 % au plus), exagérée.
+        if (i) expect(Math.abs(p.y - pts[i - 1]!.y) / (p.s - pts[i - 1]!.s)).toBeLessThan(0.1 * DEFAULT_RELIEF);
+      }
+    }
+  });
+
   it('le sol sous la chaussée est à l\'altitude de la route, creusé de quelques centimètres', () => {
     // Les lacets de la vraie montagne, resserrés, ont leur propre marge (test suivant).
     for (const e of layout.edges.filter((e) => !e.def.datumM)) {

@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { attribute, color, float, mix, pow, sin, uniform, vec3 } from 'three/tsl';
 import type { Edge } from '../../domain/course/network';
+import { CORNER_M } from '../../domain/course/track';
 import type { Tones } from '../core/ambiance';
 import { faceted, merge } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
+import { skyCornerPoint, skyCorners, skyRibbonSpan, type SkyCorner } from './sky-corners';
 import { sideOf, type WorldLayout } from './world-layout';
 
 /**
@@ -21,6 +23,8 @@ const HALF_M = 4;
 const THICK_M = 0.7;
 /** Pas du ruban le long de la route, en m. */
 const STEP_M = 4;
+/** Nombre de pas d'un coin rond. */
+const CORNER_STEPS = 20;
 /** Balises : tous les `BEACON_M` de chaque côté, flottant au-dessus du bord. */
 const BEACON_M = 50;
 /** Écart entre deux traits de la lumière qui court, en m. */
@@ -67,19 +71,42 @@ function ribbonMaterial(tones: Tones, phase: ReturnType<typeof makePhase>): THRE
   return mat;
 }
 
-/** Le ruban d'une route du ciel : six bandes dessus, les deux bords, le dessous. */
-function ribbonGeometry(layout: WorldLayout, e: Edge): THREE.BufferGeometry {
-  const n = Math.max(2, Math.ceil(e.lengthM / STEP_M));
+/** Une coupe du ruban au pas `i` : son axe à l'image, son cap, et son abscisse pour la lumière qui court. */
+type Section = (i: number) => { x: number; y: number; z: number; heading: number; s: number };
+
+/** La part d'une route du ciel que son ruban couvre, de `from` à `to`. */
+function edgeRibbon(layout: WorldLayout, e: Edge, { from, to }: { from: number; to: number }): THREE.BufferGeometry {
+  const n = Math.max(2, Math.ceil((to - from) / STEP_M));
+  return ribbonGeometry(n, (i) => {
+    const s = from + (i * (to - from)) / n;
+    const p = e.pointAt(s);
+    return { x: p.x, y: layout.skyY(e.altitudeAt(s)), z: p.z, heading: e.smoothHeadingAt(s), s };
+  });
+}
+
+/** Un coin rond entre deux routes du ciel : les mêmes bandes, qui tournent. */
+function cornerRibbon(layout: WorldLayout, c: SkyCorner): THREE.BufferGeometry {
+  const first = c.into.lengthM - CORNER_M;
+  // La lumière qui court est périodique : le coin l'étire ou la serre un peu pour la raccorder aussi à la route suivante.
+  const last = CORNER_M + FLOW_SPACING_M * Math.round((first + CORNER_M) / FLOW_SPACING_M);
+  return ribbonGeometry(CORNER_STEPS, (i) => {
+    const t = i / CORNER_STEPS;
+    const p = skyCornerPoint(c, t);
+    return { x: p.x, y: layout.skyY(p.altitude) - c.drop, z: p.z, heading: p.heading, s: first + t * (last - first) };
+  });
+}
+
+/** Un ruban de `n` pas : six bandes dessus, les deux bords, le dessous. */
+function ribbonGeometry(n: number, section: Section): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const glowK: number[] = [];
   const along: number[] = [];
   const c = new THREE.Color();
   const at = (i: number, lat: number, drop = 0): [number, number, number] => {
-    const s = (i * e.lengthM) / n;
-    const p = e.pointAt(s);
-    const side = sideOf(e.smoothHeadingAt(s));
-    return [p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x) - drop, p.z + side.z * lat];
+    const p = section(i);
+    const side = sideOf(p.heading);
+    return [p.x + side.x * lat, p.y - drop, p.z + side.z * lat];
   };
   const quad = (a: number[], b: number[], cc: number[], d: number[], hex: THREE.Color, k: number, s0: number, s1: number) => {
     // a, b au début du pas ; cc, d à la fin ; deux triangles, faces vers le haut pour le dessus.
@@ -92,8 +119,8 @@ function ribbonGeometry(layout: WorldLayout, e: Edge): THREE.BufferGeometry {
   };
   const w = (2 * HALF_M) / BANDS.length;
   for (let i = 0; i < n; i++) {
-    const s0 = (i * e.lengthM) / n;
-    const s1 = ((i + 1) * e.lengthM) / n;
+    const s0 = section(i).s;
+    const s1 = section(i + 1).s;
     // Dessus : du bord droit (lat négatif) au bord gauche, la dernière bande (violet) à droite.
     BANDS.forEach((hex, b) => {
       const lo = -HALF_M + (BANDS.length - 1 - b) * w;
@@ -130,7 +157,7 @@ function buildBeacons(layout: WorldLayout, tones: Tones): THREE.InstancedMesh {
     for (let s = BEACON_M / 2, k = 0; s < e.lengthM; s += BEACON_M, k++) {
       const p = e.pointAt(s);
       const side = sideOf(e.headingAt(s));
-      const y = layout.y(e.altitudeAt(s), p.x) + 1.3;
+      const y = layout.skyY(e.altitudeAt(s)) + 1.3;
       for (const lat of [-(HALF_M + 0.9), HALF_M + 0.9]) spots.push({ x: p.x + side.x * lat, y, z: p.z + side.z * lat, c: BANDS[k % BANDS.length]! });
     }
   }
@@ -160,7 +187,7 @@ function gateRings(layout: WorldLayout, e: Edge, at: number[], radii: number[], 
     // Le tore est dans le plan xy : on le tourne face à la route (son axe le long du cap), centré au-dessus de la chaussée.
     ring.rotateZ(tilt);
     ring.rotateY(-h + Math.PI / 2);
-    ring.translate(p.x, layout.y(e.altitudeAt(s), p.x) + r * 0.55, p.z);
+    ring.translate(p.x, layout.skyY(e.altitudeAt(s)) + r * 0.55, p.z);
     return ring;
   });
 }
@@ -175,7 +202,7 @@ function zenithIsland(layout: WorldLayout, e: Edge): THREE.Group {
   // À gauche de la route, au-dehors de la Spirale.
   const cx = p.x + side.x * 38;
   const cz = p.z + side.z * 38;
-  const top = layout.y(p.altitude, p.x) - 2;
+  const top = layout.skyY(p.altitude) - 2;
   const rock = faceted(new THREE.IcosahedronGeometry(1, 1));
   const pos = rock.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
@@ -338,9 +365,13 @@ export function buildSkyRoad(layout: WorldLayout, tones: Tones): SkyRoad {
   };
 }
 
-/** Le ruban de toutes les routes du ciel, en un seul maillage, avec ses attributs propres (que `merge` retirerait). */
+/** Le ruban de toutes les routes du ciel et leurs coins, en un seul maillage, avec ses attributs propres (que `merge` retirerait). */
 function ribbonMerged(layout: WorldLayout): THREE.BufferGeometry {
-  const parts = layout.skyEdges.map((e) => ribbonGeometry(layout, e));
+  const corners = skyCorners(layout.network);
+  const parts = [
+    ...layout.skyEdges.map((e) => edgeRibbon(layout, e, skyRibbonSpan(corners, e))),
+    ...corners.map((c) => cornerRibbon(layout, c)),
+  ];
   const out = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'glowK', 'along']) {
     const size = parts[0]!.getAttribute(name).itemSize;
