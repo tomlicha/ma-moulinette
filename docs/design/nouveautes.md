@@ -35,7 +35,7 @@ Spécification de l'écran **Nouveautés**, retenue et **implémentée le 20 nov
 
 ## Le catalogue
 
-`src/domain/whatsnew/entries.ts` : une liste triée par date, ancienne en premier.
+Un fichier par entrée dans `src/domain/whatsnew/catalog/`, pour que deux branches n'entrent pas en conflit. Le nom du fichier (sans `.ts`) est l'`id`. `entries.ts` les réunit (`import.meta.glob`) en une liste triée par id, ancienne en premier.
 
 | Champ | Contenu |
 |---|---|
@@ -113,7 +113,7 @@ Elle réutilise la synchronisation de [compte.md](compte.md#données-synchronis�
 
 | Couche | Fichier | Rôle |
 |---|---|---|
-| `domain/` | `whatsnew/entries.ts` | Le catalogue. |
+| `domain/` | `whatsnew/catalog/`, `whatsnew/entries.ts` | Le catalogue (un fichier par entrée) et sa réunion en une liste. |
 | `domain/` | `whatsnew/unseen.ts` | Sélection pure : repère, date, plafonds, cas limites. Testée sans DOM. |
 | `app/` | `whats-new-marks.ts` | `WhatsNewMarks` : les repères, leur stockage et leur synchronisation (fusion en `max`, renvoi du plus grand). |
 | `app/` | `whats-new.ts` | `WhatsNew` : ce que la carte présente, le non-lu, les gestes qui acquittent ; pose les repères d'un appareil neuf. |
@@ -122,7 +122,7 @@ Elle réutilise la synchronisation de [compte.md](compte.md#données-synchronis�
 
 ## Implémentation (20 novembre 2026)
 
-- Code : [`src/domain/whatsnew/`](../../src/domain/whatsnew/) (`entries.ts` le catalogue, `unseen.ts` la sélection pure), [`src/app/whats-new.ts`](../../src/app/whats-new.ts) (`WhatsNew`) et [`whats-new-marks.ts`](../../src/app/whats-new-marks.ts) (`WhatsNewMarks`, source de synchronisation), [`src/ui/whatsnew/`](../../src/ui/whatsnew/) (`whats-new-card.ts` N1, `whats-new-journal.ts` N3, `whats-new-chip.ts`, `whats-new-model.ts`, `whats-new-art.ts`, `whatsnew.css`), branchement dans [`src/composition/whatsnew.ts`](../../src/composition/whatsnew.ts). Balisage : la pastille `#home-news-chip` et les dialogues `#whatsnew-card` et `#whatsnew-journal` dans la section Accueil d'`index.html`.
+- Code : [`src/domain/whatsnew/`](../../src/domain/whatsnew/) (`catalog/` et `entries.ts` le catalogue, `unseen.ts` la sélection pure), [`src/app/whats-new.ts`](../../src/app/whats-new.ts) (`WhatsNew`) et [`whats-new-marks.ts`](../../src/app/whats-new-marks.ts) (`WhatsNewMarks`, source de synchronisation), [`src/ui/whatsnew/`](../../src/ui/whatsnew/) (`whats-new-card.ts` N1, `whats-new-journal.ts` N3, `whats-new-chip.ts`, `whats-new-model.ts`, `whats-new-art.ts`, `whatsnew.css`), branchement dans [`src/composition/whatsnew.ts`](../../src/composition/whatsnew.ts). Balisage : la pastille `#home-news-chip` et les dialogues `#whatsnew-card` et `#whatsnew-journal` dans la section Accueil d'`index.html`.
 - **Deux classes** : `WhatsNewMarks` retient les repères et les relie à la synchronisation ; `WhatsNew` décide à partir des repères et du catalogue. Quand ouvrir la carte est dans la composition.
 - **Ordre de composition** : `whatsnew` vient après `account`. Celui-ci range `syncSources` (le tableau des sources, resté ouvert) et `accountSettled` (compte connu et première synchronisation passée) dans le `Wiring` ; `whatsnew` y ajoute les repères avant que la première synchronisation commence, puisqu'elle attend le réseau.
 - **Ouverture de la carte** : après `accountSettled` ou 3 secondes, à la première arrivée sur l'accueil, jamais pendant une sortie ni sur une autre boîte de dialogue ouverte. `hashchange` et l'arrêt de la sortie la retentent.
