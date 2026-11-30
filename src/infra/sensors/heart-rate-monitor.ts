@@ -18,8 +18,10 @@ export class HeartRateMonitor extends GattDevice {
     const server = await this.connectGatt();
     const svc = await server.getPrimaryService(SERVICE.heartRate);
     const c = await svc.getCharacteristic(CHAR.heartRateMeasurement);
-    await this.subscribe(c, 'Heart Rate', (b) =>
-      this.emit('measurement', { t: performance.now(), heartRateBpm: decodeHeartRate(b) }),
-    );
+    await this.subscribe(c, 'Heart Rate', (b) => {
+      const bpm = decodeHeartRate(b);
+      // 0 : le capteur n'a pas (encore) de pouls, ce n'est pas une mesure.
+      if (bpm) this.emit('measurement', { t: performance.now(), heartRateBpm: bpm });
+    });
   }
 }

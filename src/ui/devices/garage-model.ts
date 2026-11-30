@@ -10,6 +10,8 @@ export interface DeviceModel {
   known: KnownDevice | undefined;
   /** Attendu mais éteint : la reconnexion le guette, il revient seul dès qu'il s'allume. */
   waiting: boolean;
+  /** Capteur cardiaque seulement : le trainer transmet le cardio. */
+  relayed?: boolean;
 }
 
 /**
@@ -40,6 +42,9 @@ const WAITING: Record<Role, string> = {
   hr: 'Mets ta ceinture ou allume ta montre : il se reconnecte seul.',
 };
 
+/** Le cardio arrive par le trainer, sans capteur connecté à part (qui, lui, prime). */
+export const heartRateByTrainer = (m: DeviceModel): boolean => !!m.relayed && m.state !== 'connected';
+
 /** L'affiche d'un appareil, d'après son état. */
 export function poster(role: Role, m: DeviceModel): Poster {
   const live = m.state === 'connected';
@@ -47,6 +52,9 @@ export function poster(role: Role, m: DeviceModel): Poster {
   const name = (live ? m.name : undefined) ?? m.known?.name;
   const look: PosterLook = live ? 'live' : name ? 'known' : 'empty';
   const connectLabel = m.known ? 'Reconnecter' : EMPTY[role].connect;
+  if (role === 'hr' && heartRateByTrainer(m)) {
+    return { look: 'live', name: 'Cardio du trainer', hint: 'Ton trainer transmet ton cardio : rien d’autre à connecter.', connectLabel };
+  }
   if (look === 'live') return { look, name: name ?? EMPTY[role].name, hint: '', connectLabel };
   // Un appareil guetté par la reconnexion est « en connexion » tant qu'il ne s'est pas allumé : l'attente passe avant.
   const hint =

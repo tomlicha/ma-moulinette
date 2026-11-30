@@ -152,3 +152,44 @@ describe('HeartRateMonitor', () => {
     expect(states).toEqual(['connecting', 'connected', 'connecting', 'connected']);
   });
 });
+
+describe('SensorHub, cardio relayé par le trainer', () => {
+  it('le signale tant que le trainer le transmet', () => {
+    const hub = new SensorHub();
+    const trainer = new FakeTrainer();
+    const seen: boolean[] = [];
+    hub.onHeartRateRelay(() => seen.push(hub.trainerRelaysHeartRate));
+    hub.attachTrainer(trainer);
+    trainer.send({ t: 0, powerW: 200 });
+    trainer.send({ t: 1000, heartRateBpm: 130 });
+    trainer.send({ t: 2000, powerW: 200 });
+    trainer.send({ t: 7000, powerW: 200 }); // plus de cardio depuis 6 s
+    expect(seen).toEqual([true, false]);
+  });
+
+  it('l’oublie quand le trainer se déconnecte', () => {
+    const hub = new SensorHub();
+    const trainer = new (class extends FakeTrainer {
+      drop() { this.emit('state', 'disconnected'); }
+    })();
+    hub.attachTrainer(trainer);
+    trainer.send({ t: 0, heartRateBpm: 130 });
+    expect(hub.trainerRelaysHeartRate).toBe(true);
+    trainer.drop();
+    expect(hub.trainerRelaysHeartRate).toBe(false);
+  });
+});
+
+describe('HeartRateMonitor sans pouls', () => {
+  it('ignore la valeur 0', async () => {
+    const hr = new FakeChar(uuid(0x2a37));
+    install(new FakeDevice([new FakeService(uuid(0x180d), [hr])]));
+    const m = new HeartRateMonitor();
+    const bpm: (number | undefined)[] = [];
+    m.on('measurement', (x) => bpm.push(x.heartRateBpm));
+    await m.connect();
+    hr.emit(0x00, 0);
+    hr.emit(0x00, 128);
+    expect(bpm).toEqual([128]);
+  });
+});
