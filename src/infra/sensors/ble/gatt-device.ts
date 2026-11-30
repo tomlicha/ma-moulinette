@@ -26,6 +26,14 @@ export function writeChar(c: BluetoothRemoteGATTCharacteristic, data: Uint8Array
   return c.writeValue(data);
 }
 
+/**
+ * Ce que dit un sélecteur Bluetooth qui échoue. Bluefy (iPad, iPhone) peut rejeter avec un simple nombre au lieu d'une
+ * erreur (« 2 » constaté) : on garde le code pour le journal, dans une phrase que le coureur comprend.
+ */
+export function chooserFailure(e: unknown): string {
+  return typeof e === 'number' ? `le navigateur a refusé la recherche Bluetooth (code ${e})` : errMsg(e);
+}
+
 type ValueListener = (this: BluetoothRemoteGATTCharacteristic, ev: Event) => void;
 
 /**
@@ -83,8 +91,9 @@ export abstract class GattDevice extends Emitter {
         this.emit('state', 'disconnected', 'aucun appareil choisi');
         return;
       }
-      this.emit('state', 'error', errMsg(e));
-      throw e;
+      const message = chooserFailure(e);
+      this.emit('state', 'error', message);
+      throw typeof e === 'number' ? new Error(message) : e;
     }
     await this.open(device);
   }

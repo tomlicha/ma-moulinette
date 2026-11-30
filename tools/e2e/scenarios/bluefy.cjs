@@ -101,14 +101,20 @@ function fakeBluefy() {
   };
   device.gatt = server;
 
+  record.dim = []; // appels à l'assombrissement de l'écran, propre à Bluefy
+  record.refuse = undefined; // code avec lequel la recherche est rejetée, comme constaté sur iPad (2)
   Object.defineProperty(navigator, 'bluetooth', {
     configurable: true,
     value: {
+      setScreenDimEnabled(enabled) {
+        record.dim.push(enabled);
+      },
       async getAvailability() {
         return true;
       },
       async requestDevice() {
         record.requests++;
+        if (record.refuse !== undefined) throw record.refuse;
         return device;
       },
     },
@@ -168,6 +174,23 @@ async function bluefy({ playwright, browser, url }) {
   );
 
   await steps.mark('chargé dans Bluefy', { gate: false, support: 'Web Bluetooth disponible.', connectBlocked: false, state: 'Non connecté' });
+
+  const dim = await page.evaluate(() => window.__bluefy.dim);
+  if (dim[0] !== false) steps.fail(`écran : Bluefy n’a pas été prié de le garder allumé (${JSON.stringify(dim)})`);
+
+  // La recherche refusée par un simple code : une phrase et un guide, pas « 2 ».
+  await page.evaluate(() => ((location.hash = '#appareils'), (window.__bluefy.refuse = 2)));
+  await sleep(300);
+  await click('connect-ble');
+  await waitFor(() => page.evaluate(() => !!document.querySelector('#bt-alert[open]')));
+  const refused = await page.evaluate(() => ({
+    guide: document.querySelector('#bt-alert[open] #bt-alert-steps')?.textContent ?? null,
+    log: document.getElementById('log')?.textContent ?? '',
+  }));
+  if (!/mets-le à jour/.test(refused.guide ?? '')) steps.fail(`recherche refusée : guide absent (${refused.guide})`);
+  if (!/refusé la recherche Bluetooth \(code 2\)/.test(refused.log)) steps.fail('recherche refusée : le journal ne dit pas le code');
+  await click('bt-alert-close');
+  await page.evaluate(() => ((window.__bluefy.refuse = undefined), (window.__bluefy.requests = 0)));
 
   await click('connect-ble');
   await waitFor(async () => (await text('state')) === 'Connecté');
