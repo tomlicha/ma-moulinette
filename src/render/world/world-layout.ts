@@ -537,6 +537,19 @@ export class WorldLayout {
     return altitude * this.reliefAt(x);
   }
 
+  /**
+   * Hauteur à l'image d'une route du ciel. Elle ne porte pas le sol : elle garde partout l'exagération du monde, même là
+   * où le relief au sol s'efface vers une région réelle (sinon la Crête, à cheval sur ce fondu, plongerait de 390 m).
+   */
+  skyY(altitude: number): number {
+    return altitude * this.relief;
+  }
+
+  /** Hauteur à l'image d'un point de la route `edgeId` : tout ce qui roule ou se pose sur une route passe par ici. */
+  roadY(edgeId: string, altitude: number, x: number): number {
+    return this.network.edges.get(edgeId)?.def.surface === 'sky' ? this.skyY(altitude) : this.y(altitude, x);
+  }
+
   /** Altitude du monde d'une hauteur à l'image : l'inverse de `y`. */
   altitudeOf(y: number, x: number): number {
     return y / this.reliefAt(x);

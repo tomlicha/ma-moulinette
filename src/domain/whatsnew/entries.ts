@@ -290,4 +290,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Quand quatre ou cinq routes s’offrent à toi, comme au Village en revenant en téléphérique, leurs noms s’affichent en entier avant que tu choisisses.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-arc-en-ciel-pentes',
+    kind: 'improved',
+    title: 'La Route arc-en-ciel retrouve ses vagues',
+    text: 'Sur la Crête des vagues et la Grande Plongée, la route ne tombe plus à pic et ton cycliste reste bien posé dessus.',
+    icon: 'route',
+  },
 ];

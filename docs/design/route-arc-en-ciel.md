@@ -137,6 +137,8 @@ Ce qui bouge : la lumière qui court, les étoiles qui scintillent, les anneaux 
 
 ## Ce qui a changé dans le moteur
 
+Le ciel garde partout le relief ×1,6 (`WorldLayout.skyY`, `roadY`), même à l'est de x = 3 700, où le relief au sol s'efface vers Mont-Tremblant ([vraies-routes.md](vraies-routes.md)).
+
 1. **Les routes du ciel** (`EdgeDef.surface: 'sky'`) ne portent pas le sol. `WorldLayout.edges` ne garde que les routes au sol (terrain, asphalte, bord de route, décor) ; `skyEdges` et `lifts` sont à part. Sous une route du ciel, le sol reste au moins 40 m plus bas (`skyCeiling`), puis remonte à 40 % en s'éloignant. Près du Sommet, où l'Envol et la Plongée partent du sol, cette marge s'installe sur 400 m. Le décor ne plante rien là où la route passe à moins de 30 m du sol.
 2. **Des croisements à étages dans `validateNetwork`** : si l'une des deux routes est du ciel, l'écart en plan peut descendre sous 60 m tant qu'elles restent à 30 m de hauteur l'une de l'autre (`MIN_CLEARANCE_M`). Même règle pour la Spirale sur elle-même. Le réseau passe le contrôle sans défaut.
 3. **L'ascenseur** (`surface: 'lift'`, `lift: { lengthM, durationS }`) : un tracé réduit à un point, une hauteur qui monte en douceur, un cap qui tourne. Le contrôle ne lui applique ni longueur minimale, ni pente, ni écart, ni angle. Le virage n'est pas arrondi à son pied ni à son sommet.
