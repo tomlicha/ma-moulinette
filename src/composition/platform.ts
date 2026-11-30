@@ -73,7 +73,10 @@ export function composePlatform(w: Wiring): void {
   w.telemetry = telemetry;
 
   // Écran allumé tant qu'on est sur l'application, quel que soit l'écran : pendant une séance ERG, on ne touche pas l'écran.
+  // Bluefy ajoute son réglage d'écran à `navigator.bluetooth` ; la méthode s'appelle sur cet objet.
+  const bluefy = (navigator as Navigator & { bluetooth?: Partial<NonNullable<Parameters<typeof createKeepAwake>[0]['screenDim']>> }).bluetooth;
   const keepAwake = createKeepAwake({
+    screenDim: typeof bluefy?.setScreenDimEnabled === 'function' ? (bluefy as Parameters<typeof createKeepAwake>[0]['screenDim']) : undefined,
     native: isNativeShell() ? Moulinette : undefined,
     wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof createKeepAwake>[0]['wakeLock'] }).wakeLock,
     document,
@@ -99,8 +102,10 @@ export function composePlatform(w: Wiring): void {
   // Service worker (build de production seulement) : relancement instantané et hors ligne. Il est généré au build avec la
   // liste des fichiers de la version (tools/offline/). En développement, il servirait des fichiers périmés.
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((e: unknown) => log(`hors ligne indisponible : ${e instanceof Error ? e.message : e}`));
-    });
+    const register = () =>
+      void navigator.serviceWorker.register('/sw.js').catch((e: unknown) => log(`hors ligne indisponible : ${e instanceof Error ? e.message : e}`));
+    // Démarrage différé (extension Safari arrivée après coup) : `load` est déjà passé.
+    if (document.readyState === 'complete') register();
+    else addEventListener('load', register);
   }
 }

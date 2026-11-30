@@ -7,11 +7,15 @@
  * - Navigateur : l'API Screen Wake Lock (Chrome et Edge, Safari 16.4 et plus sur Mac, iPhone et iPad, Firefox 126 et plus).
  *   Le verrou tombe dès que la page passe en arrière-plan (autre onglet, fenêtre réduite) ou que le système le retire
  *   (économie d'énergie) ; il est repris au retour au premier plan et au prochain toucher, tant qu'on le veut encore.
+ * - Bluefy (iPad, iPhone) refuse ce verrou : il a son propre appel, `navigator.bluetooth.setScreenDimEnabled(false)`
+ *   (`false` : ne plus assombrir ni verrouiller ; `true` rend la main). Non documenté, redemandé avec le verrou.
  */
 export interface WakeEnv {
   native?: { keepAwake(o: { on: boolean }): Promise<void> };
   wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void>; addEventListener(t: 'release', f: () => void): void }> };
   document: Pick<Document, 'visibilityState' | 'addEventListener'>;
+  /** Bluefy seulement : son réglage d'assombrissement de l'écran. */
+  screenDim?: { setScreenDimEnabled(enabled: boolean): unknown };
   log?: (msg: string) => void;
 }
 
@@ -21,6 +25,15 @@ export function createKeepAwake(env: WakeEnv) {
   let pending: Promise<void> | undefined;
   /** Reprises automatiques d'affilée après un retrait par le système ; remises à zéro au retour ou au toucher. */
   let autoRetries = 0;
+
+  /** Bluefy : `on` empêche l'écran de s'assombrir. Une promesse rejetée ou une exception finit au journal. */
+  const holdScreen = async (on: boolean) => {
+    try {
+      await env.screenDim?.setScreenDimEnabled(!on);
+    } catch (e) {
+      env.log?.(`écran allumé : refusé par Bluefy (${e instanceof Error ? e.message : e})`);
+    }
+  };
 
   const acquire = async () => {
     if (!env.wakeLock || sentinel || pending || env.document.visibilityState !== 'visible') return;
@@ -36,14 +49,19 @@ export function createKeepAwake(env: WakeEnv) {
           if (wanted && !env.native && autoRetries++ < 3) void acquire();
         });
       })
-      .catch((e: unknown) => env.log?.(`écran allumé : refusé (${e instanceof Error ? e.message : e})`))
+      .catch((e: unknown) => {
+        // Avec l'appel de Bluefy, le refus du verrou est attendu : il ne dit pas que l'écran va s'éteindre.
+        if (!env.screenDim) env.log?.(`écran allumé : refusé (${e instanceof Error ? e.message : e})`);
+      })
       .finally(() => (pending = undefined));
     await pending;
   };
 
   const retry = () => {
     autoRetries = 0;
-    if (wanted && !env.native && env.document.visibilityState === 'visible') void acquire();
+    if (!wanted || env.native || env.document.visibilityState !== 'visible') return;
+    void holdScreen(true);
+    void acquire();
   };
   env.document.addEventListener('visibilitychange', () => {
     if (env.document.visibilityState === 'hidden') {
@@ -68,7 +86,12 @@ export function createKeepAwake(env: WakeEnv) {
         await env.native.keepAwake({ on }).catch((e: unknown) => env.log?.(`écran allumé : ${e instanceof Error ? e.message : e}`));
         return;
       }
-      if (on) return acquire();
+      if (on) {
+        if (env.screenDim) env.log?.('écran allumé : demandé à Bluefy');
+        await holdScreen(true);
+        return acquire();
+      }
+      await holdScreen(false);
       const s = sentinel;
       sentinel = undefined;
       await s?.release().catch(() => {});

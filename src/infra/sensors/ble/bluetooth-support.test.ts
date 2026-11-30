@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BLUEFY_APP_STORE,
+  BLUEFY_APP_STORE, bluefyLink,
   browserToOpen,
   isAppleMobile,
   isBluetoothBrowserOnApple,
@@ -49,6 +49,10 @@ describe('Bluetooth absent', () => {
     expect(browserToOpen({ userAgent: IPHONE }, true)).toBeUndefined(); // Bluefy, coquille native
     expect(browserToOpen({ userAgent: MAC_FIREFOX, maxTouchPoints: 0 }, false)).toBeUndefined();
     expect(BLUEFY_APP_STORE).toMatch(/^https:\/\/apps\.apple\.com\//);
+  });
+
+  it('le lien qui ouvre la page dans Bluefy encode toute l’adresse', () => {
+    expect(bluefyLink('https://exemple.test/a?b=1&c=2')).toBe('bluefy://open?url=https%3A%2F%2Fexemple.test%2Fa%3Fb%3D1%26c%3D2');
   });
 
   it('dans Bluefy, pas de guide d’installation : l’écran d’accueil ouvrirait Safari, sans Bluetooth', () => {

@@ -10,7 +10,7 @@ export type BluetoothProblem = 'off' | 'blocked';
 /** Le problème que dit le message d'une connexion ratée ; `undefined` : l'échec vient d'ailleurs (appareil, distance…). */
 export function problemFromError(message: string): BluetoothProblem | undefined {
   if (/globally disabled|permissions policy|bluetooth.*(blocked|disabled by)/i.test(message)) return 'blocked';
-  if (/adapter (is )?not available|no bluetooth adapter|bluetooth( adapter)? (is )?(off|powered off|turned off)/i.test(message)) return 'off';
+  if (/adapter (is )?not available|no bluetooth adapter|bluetooth( adapter)? (is )?(off|powered off|turned off)|refusé la recherche bluetooth/i.test(message)) return 'off';
   return undefined;
 }
 
@@ -57,7 +57,7 @@ export function bluetoothGuide(problem: BluetoothProblem, env: UaEnv): Bluetooth
   }
   const ua = env.userAgent;
   if (isAppleMobile(env)) {
-    return { title: UNAVAILABLE, steps: [step('switch', 'Ouvre Réglages, puis Bluetooth, et active-le.'), step('permission', 'Dans Réglages, autorise ce navigateur à utiliser le Bluetooth.'), BACK] };
+    return { title: UNAVAILABLE, steps: [step('switch', 'Ouvre Réglages, puis Bluetooth, et active-le.'), step('permission', 'Dans Réglages, autorise ce navigateur à utiliser le Bluetooth.'), step('restart', 'Ferme complètement le navigateur, mets-le à jour sur l’App Store, rouvre-le, puis reviens ici.')] };
   }
   if (/Macintosh/.test(ua)) {
     return {

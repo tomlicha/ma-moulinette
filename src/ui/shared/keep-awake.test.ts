@@ -154,6 +154,31 @@ describe('createKeepAwake', () => {
     expect(wl.request).not.toHaveBeenCalled();
   });
 
+  it('Bluefy : garde l’écran par son appel, le redemande au retour et au toucher, le rend, sans signaler le verrou refusé', async () => {
+    const doc = fakeDoc();
+    const screenDim = { setScreenDimEnabled: vi.fn() };
+    const wakeLock = { request: vi.fn(async () => { throw new Error('Permission was denied'); }) };
+    const log = vi.fn();
+    const k = createKeepAwake({ wakeLock, screenDim, document: doc, log } as unknown as WakeEnv);
+    await k.set(true);
+    doc.show('hidden');
+    doc.show('visible');
+    doc.touch();
+    await flush();
+    await k.set(false);
+    doc.touch();
+    expect(screenDim.setScreenDimEnabled.mock.calls).toEqual([[false], [false], [false], [true]]);
+    expect(log.mock.calls).toEqual([['écran allumé : demandé à Bluefy']]);
+  });
+
+  it('Bluefy qui refuse son propre appel : le journal le dit', async () => {
+    const log = vi.fn();
+    const screenDim = { setScreenDimEnabled: async () => { throw new Error('non'); } };
+    const k = createKeepAwake({ screenDim, document: fakeDoc(), log } as unknown as WakeEnv);
+    await k.set(true);
+    expect(log).toHaveBeenCalledWith('écran allumé : refusé par Bluefy (non)');
+  });
+
   it('sans API : ne fait rien, sans erreur', async () => {
     const k = createKeepAwake({ document: fakeDoc() } as unknown as WakeEnv);
     await k.set(true);
