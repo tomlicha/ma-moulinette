@@ -4,8 +4,7 @@ import type { RunSnapshot } from '../domain/run/run';
 import { RideRecorder, type RecordedSport, type Recording } from '../infra/export/recorder';
 import { browserStravaPort, type StravaPort } from '../infra/export/strava/port';
 import type { StravaStatus } from '../infra/export/strava/client';
-import type { IntervalsStatus } from '../infra/net/intervals-status';
-import type { IntervalsUploaded } from '../infra/net/intervals';
+import { LOG_PLATFORMS, LOG_PLATFORM_LABEL, type LogPlatformId } from '../domain/workout/log-platforms';
 import type { SensorHub } from '../infra/sensors/hub';
 import type { ConnectionState } from '../infra/sensors/types';
 import { TypedEmitter } from '../shared/util/typed-emitter';
@@ -25,11 +24,11 @@ export type StravaOutcome =
       activityUrl?: string;
       processing?: boolean;
       name: string;
-      /** La sortie n'est partie que vers intervals.icu (Strava absent ou non relié) : `activityUrl` est alors celle d'intervals.icu. */
-      only?: 'intervals';
+      /** La sortie n'est partie que vers des carnets (Strava absent ou non relié) : `activityUrl` est alors celle du carnet. */
+      withoutStrava?: boolean;
       duplicate?: boolean;
-      /** Parti aussi vers intervals.icu : son résultat, à dire à côté de celui de Strava. */
-      intervals?: IntervalsOutcome;
+      /** Le résultat de chaque carnet (intervals.icu, Nolio) servi en même temps. */
+      platforms?: PlatformResult[];
     }
   | {
       ok: false;
@@ -41,21 +40,23 @@ export type StravaOutcome =
     };
 
 /**
- * Où en est intervals.icu pour ce compte :
- * - `none` : pas de serveur, pas de compte Ma Moulinette, ou clé de chiffrement absente : rien à proposer ;
- * - `login` : intervals.icu n'est pas relié (le bouton mène à la fenêtre de connexion) ;
+ * Où en est un carnet (intervals.icu, Nolio) pour ce compte :
+ * - `none` : pas de serveur, pas de compte Ma Moulinette, ou application non configurée : rien à proposer ;
+ * - `login` : le carnet n'est pas relié (le bouton mène à la fenêtre de connexion) ;
  * - `ready` : relié, l'envoi peut partir.
  */
-export type IntervalsReadiness = 'none' | 'login' | 'ready';
+export type PlatformReadiness = 'none' | 'login' | 'ready';
 
-export type IntervalsOutcome =
+export type PlatformOutcome =
   | { ok: true; name: string; activityUrl?: string; duplicate?: boolean }
   | { ok: false; message: string; /** La sortie est gardée en mémoire : un nouvel essai a un sens. */ kept: boolean };
 
-/** Ce que l'export demande à intervals.icu : le vrai passe par le serveur de l'application, un faux suffit aux tests. */
-export interface IntervalsPort {
-  status(): Promise<IntervalsStatus>;
-  upload(fit: Uint8Array, meta: { name: string; externalId: string }): Promise<IntervalsUploaded>;
+export type PlatformResult = { id: LogPlatformId; outcome: PlatformOutcome };
+
+/** Ce que l'export demande à un carnet : le vrai passe par le serveur de l'application, un faux suffit aux tests. */
+export interface PlatformPort {
+  status(): Promise<{ configured: boolean; connected: boolean }>;
+  upload(fit: Uint8Array, meta: { name: string; externalId: string }): Promise<{ created: boolean; activityUrl?: string }>;
 }
 
 /** Ce que l'export demande au navigateur (fenêtres, fichier) : un faux suffit aux tests. */
@@ -68,7 +69,7 @@ export interface ExportPlatform {
   saveFile(name: string, bytes: Uint8Array): void;
 }
 
-/** Où en est l'export, de quoi dessiner les deux boutons. */
+/** Où en est l'export, de quoi dessiner les boutons. */
 export interface ExportStatus {
   /** Secondes enregistrées depuis le dernier export. */
   samples: number;
@@ -79,9 +80,8 @@ export interface ExportStatus {
   /** Une sortie encodée attend d'arriver chez Strava (nouvel essai possible). */
   kept: boolean;
   stravaConfigured: boolean;
-  intervals: IntervalsReadiness;
-  /** Une sortie encodée attend d'arriver chez intervals.icu (nouvel essai possible). */
-  intervalsKept: boolean;
+  /** Chaque carnet : prêt ou non, et si une sortie encodée attend d'y arriver (nouvel essai possible). */
+  platforms: Record<LogPlatformId, { readiness: PlatformReadiness; kept: boolean }>;
   /** Un export ou un envoi est en cours. */
   busy: boolean;
 }
@@ -110,7 +110,7 @@ interface Exported {
   /** Course à pied : Strava doit l'entendre dire à l'envoi, pas seulement dans le fichier. Absent : vélo. */
   sport?: 'run';
   /** Où la sortie est déjà arrivée : elle reste en mémoire tant qu'une destination l'attend, sans jamais repartir deux fois. */
-  sent: { strava?: true; intervals?: true };
+  sent: Partial<Record<Destination, true>>;
   /** La sortie du cycliste dont ce fichier vient (voir `endOuting`). */
   outing: number;
 }
@@ -127,14 +127,41 @@ export interface RideExportDeps {
   log: (message: string) => void;
   platform: ExportPlatform;
   strava?: StravaPort;
-  /** Absent : pas d'intervals.icu (les tests qui ne s'en servent pas). */
-  intervals?: IntervalsPort;
+  /** Les carnets ; un carnet absent n'est jamais proposé (les tests qui ne s'en servent pas). */
+  platforms?: Partial<Record<LogPlatformId, PlatformPort>>;
   /** Le SDK FIT pèse environ 380 Ko : chargé seulement à l'export. */
   loadEncoder?: () => Promise<FitEncoder>;
   clock?: () => number;
 }
 
+type Destination = 'strava' | LogPlatformId;
+
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Le résultat de Strava (s'il est servi) et celui des carnets, réunis en un seul pour le récapitulatif. */
+function combine(strava: StravaOutcome | undefined, platforms: PlatformResult[]): StravaOutcome {
+  const say = (list: PlatformResult[]) =>
+    list.map(({ id, outcome }) => `${LOG_PLATFORM_LABEL[id]} : ${outcome.ok ? 'envoyée' : outcome.message}`).join(' · ');
+  const retry = platforms.some(({ outcome }) => !outcome.ok && outcome.kept);
+  if (!strava) {
+    if (!platforms.length) return { ok: false, message: 'aucune destination prête', kept: false, login: false };
+    const failed = platforms.filter((p) => !p.outcome.ok);
+    if (failed.length) return { ok: false, message: say(platforms), kept: retry, login: false };
+    const outcomes = platforms.map((p) => p.outcome as Extract<PlatformOutcome, { ok: true }>);
+    const single = outcomes.length === 1 ? outcomes[0] : undefined;
+    return {
+      ok: true,
+      name: outcomes[0]!.name,
+      withoutStrava: true,
+      platforms,
+      ...(single?.activityUrl ? { activityUrl: single.activityUrl } : {}),
+      ...(outcomes.every((o) => o.duplicate) ? { duplicate: true } : {}),
+    };
+  }
+  if (!platforms.length) return strava;
+  if (strava.ok) return { ...strava, platforms };
+  return { ...strava, message: `${strava.message} · ${say(platforms)}`, kept: strava.kept || retry };
+}
 
 /**
  * L'export de la sortie : enregistrement à 1 Hz, sortie figée à la fin d'une séance ou à l'arrêt, fichier FIT, envoi à Strava.
@@ -160,7 +187,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   private delivered = false;
   private outing = 0;
   private stravaStatus?: StravaStatus;
-  private intervalsStatus?: IntervalsStatus;
+  private readonly platformStatus: Partial<Record<LogPlatformId, { configured: boolean; connected: boolean }>> = {};
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
   private workoutName?: string;
   /** La route réellement roulée : le cycliste peut en choisir une autre à l'accueil avant d'envoyer la sortie. */
@@ -181,7 +208,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   /** Commence à enregistrer les mesures, à un pas d'une seconde, et demande à Strava où on en est. */
   start(): void {
     void this.refreshStrava();
-    void this.refreshIntervals();
+    for (const id of LOG_PLATFORMS) void this.refreshPlatform(id);
     this.deps.hub.on('measurement', (m) => {
       // En course, seul le cardio vient du hub : la puissance et la cadence d'un trainer resté branché ne sont pas celles du coureur.
       const run = this.recorder.sport === 'run';
@@ -248,8 +275,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       frozenSamples: this.frozen?.samples.length,
       kept: this.exported !== undefined && !this.exported.sent.strava,
       stravaConfigured: !!this.stravaStatus?.configured,
-      intervals: this.intervals(),
-      intervalsKept: this.exported !== undefined && !this.exported.sent.intervals,
+      platforms: Object.fromEntries(
+        LOG_PLATFORMS.map((id) => [id, { readiness: this.platform(id), kept: this.exported !== undefined && !this.exported.sent[id] }]),
+      ) as ExportStatus['platforms'],
       busy: this.busy,
     };
   }
@@ -382,9 +410,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     return !s?.configured ? 'none' : s.locked ? 'locked' : s.connected ? 'ready' : 'login';
   }
 
-  /** Où en est intervals.icu pour ce compte (voir `IntervalsReadiness`). */
-  intervals(): IntervalsReadiness {
-    const s = this.intervalsStatus;
+  /** Où en est un carnet pour ce compte (voir `PlatformReadiness`). */
+  platform(id: LogPlatformId): PlatformReadiness {
+    const s = this.platformStatus[id];
     return !s?.configured ? 'none' : s.connected ? 'ready' : 'login';
   }
 
@@ -482,59 +510,53 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   }
 
   /**
-   * Fin de sortie : envoie la sortie à Strava et à intervals.icu, chacun s'il est prêt, sous le nom donné. Strava d'abord : sa
+   * Fin de sortie : envoie la sortie à Strava et aux carnets, chacun s'il est prêt, sous le nom donné. Strava d'abord : sa
    * fenêtre de connexion doit s'ouvrir dans le geste du cycliste, avant tout `await`. Un échec de l'un n'empêche pas l'autre,
    * et chacun ne reçoit la sortie qu'une fois (un nouvel essai ne renvoie que ce qui manque).
    */
   async sendEverywhere(name?: string): Promise<StravaOutcome> {
     const viaStrava = this.strava() !== 'none';
-    const viaIntervals = this.intervals() === 'ready';
+    const targets = LOG_PLATFORMS.filter((id) => this.platform(id) === 'ready');
     // Nouvel essai : la sortie gardée n'est déjà plus à envoyer là où elle est arrivée (sauf si une autre sortie la remplace).
-    const delivered = (dest: 'strava' | 'intervals') => !this.frozen && this.recorder.sampleCount === 0 && !!this.exported?.sent[dest];
-    const ok = (): StravaOutcome => ({ ok: true, name: this.exported?.name ?? name ?? this.defaultName() });
-    const strava = viaStrava ? (delivered('strava') ? ok() : await this.sendToStrava(name)) : undefined;
-    const icu = viaIntervals
-      ? delivered('intervals') ? { ok: true as const, name: this.exported?.name ?? this.defaultName() } : await this.sendToIntervals(name)
+    const delivered = (dest: Destination) => !this.frozen && this.recorder.sampleCount === 0 && !!this.exported?.sent[dest];
+    const sentName = () => this.exported?.name ?? name ?? this.defaultName();
+    const strava: StravaOutcome | undefined = viaStrava
+      ? delivered('strava') ? { ok: true, name: sentName() } : await this.sendToStrava(name)
       : undefined;
-    if (!strava) {
-      if (!icu) return { ok: false, message: 'aucune destination prête', kept: false, login: false };
-      return icu.ok
-        ? { ok: true, name: icu.name, only: 'intervals', ...(icu.activityUrl ? { activityUrl: icu.activityUrl } : {}), ...(icu.duplicate ? { duplicate: true } : {}) }
-        : { ok: false, message: `intervals.icu : ${icu.message}`, kept: icu.kept, login: false };
+    const platforms: PlatformResult[] = [];
+    for (const id of targets) {
+      platforms.push({ id, outcome: delivered(id) ? { ok: true, name: sentName() } : await this.sendToPlatform(id, name) });
     }
-    if (!icu) return strava;
-    if (strava.ok) return { ...strava, intervals: icu };
-    return icu.ok
-      ? { ...strava, message: `${strava.message} · intervals.icu : envoyée` }
-      : { ...strava, message: `${strava.message} · intervals.icu : ${icu.message}`, kept: strava.kept || icu.kept };
+    return combine(strava, platforms);
   }
 
   /**
-   * Envoie la sortie à intervals.icu sous le nom donné. Le serveur écarte lui-même les doublons (même `external_id`) :
-   * un second envoi du même fichier répond « déjà reçue », pas une erreur.
+   * Envoie la sortie à un carnet sous le nom donné. Le serveur écarte les doublons (même `externalId`) : un second envoi
+   * du même fichier répond « déjà reçue », pas une erreur.
    */
-  async sendToIntervals(name?: string): Promise<IntervalsOutcome> {
+  async sendToPlatform(id: LogPlatformId, name?: string): Promise<PlatformOutcome> {
     const { log } = this.deps;
-    const port = this.deps.intervals;
-    const fail = (message: string, kept: boolean): IntervalsOutcome => {
-      log(`intervals.icu : ${message}`);
+    const port = this.deps.platforms?.[id];
+    const label = LOG_PLATFORM_LABEL[id];
+    const fail = (message: string, kept: boolean): PlatformOutcome => {
+      log(`${label} : ${message}`);
       return { ok: false, message, kept };
     };
     if (!port) return fail('non disponible', false);
     this.busy = true;
     this.emit('changed');
     try {
-      const out = await this.prepare(name, 'intervals');
+      const out = await this.prepare(name, id);
       if (!out) return fail('rien à envoyer', false);
-      log('intervals.icu : envoi en cours…');
+      log(`${label} : envoi en cours…`);
       const result = await port.upload(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
-      out.sent.intervals = true;
+      out.sent[id] = true;
       this.noteDelivered(out);
-      log(result.created ? `intervals.icu : activité créée ${result.activityUrl ?? ''}` : 'intervals.icu : sortie déjà reçue');
+      log(result.created ? `${label} : sortie reçue ${result.activityUrl ?? ''}`.trim() : `${label} : sortie déjà reçue`);
       return { ok: true, name: out.name, ...(result.activityUrl ? { activityUrl: result.activityUrl } : {}), ...(result.created ? {} : { duplicate: true }) };
     } catch (e) {
-      // Clé refusée : le prochain essai passera par la fenêtre de connexion.
-      void this.refreshIntervals();
+      // Accès refusé : le prochain essai passera par la fenêtre de connexion.
+      void this.refreshPlatform(id);
       return fail(`échec (${errMsg(e)}), la sortie est gardée en mémoire`, true);
     } finally {
       this.busy = false;
@@ -542,14 +564,14 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     }
   }
 
-  /** À rappeler quand le compte intervals.icu est relié ou délié depuis la fenêtre du menu. */
-  refreshIntervals(): Promise<void> {
-    const port = this.deps.intervals;
+  /** À rappeler quand un carnet est relié ou délié depuis la fenêtre du menu. */
+  refreshPlatform(id: LogPlatformId): Promise<void> {
+    const port = this.deps.platforms?.[id];
     if (!port) return Promise.resolve();
     return port
       .status()
-      .then((s) => void (this.intervalsStatus = s))
-      .catch(() => void (this.intervalsStatus = undefined)) // pas de serveur ou pas de compte : le bouton reste caché
+      .then((s) => void (this.platformStatus[id] = s))
+      .catch(() => void delete this.platformStatus[id]) // pas de serveur ou pas de compte : le bouton reste caché
       .finally(() => this.emit('changed'));
   }
 
@@ -568,7 +590,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
    * Fige la sortie en cours en fichier FIT ; sans sortie en cours, reprend la dernière non envoyée. Juste après une
    * séance terminée ou une sortie arrêtée, la sortie s'arrête à cet instant : les secondes d'après sont écartées.
    */
-  private async prepare(name: string | undefined, dest: 'strava' | 'intervals'): Promise<Exported | undefined> {
+  private async prepare(name: string | undefined, dest: Destination): Promise<Exported | undefined> {
     // La sortie figée est prise avant tout `await` : une reprise du pédalage pendant le chargement ne doit pas l'abandonner.
     const pending = this.frozen;
     this.frozen = undefined;

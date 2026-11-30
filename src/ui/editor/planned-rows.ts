@@ -61,7 +61,7 @@ export function archiveGroups(list: ArchivedWorkout[], filter: ArchiveFilter, ro
     })));
 }
 
-const PROVIDERS: Record<WorkoutSource['provider'], string> = { intervals: 'intervals.icu', trainingpeaks: 'TrainingPeaks', 'final-surge': 'Final Surge' };
+const PROVIDERS: Record<WorkoutSource['provider'], string> = { intervals: 'intervals.icu', trainingpeaks: 'TrainingPeaks', 'final-surge': 'Final Surge', nolio: 'Nolio' };
 
 /** « intervals.icu », pour la ligne d'une séance importée. */
 export const providerOf = (w: Pick<SavedWorkout, 'source'>): string => (w.source ? PROVIDERS[w.source.provider] : '');

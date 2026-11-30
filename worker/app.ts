@@ -5,7 +5,8 @@
  * Seules les adresses /api/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par les ressources.
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
  * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
- * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »).
+ * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »),
+ * NOLIO_CLIENT_ID, NOLIO_CLIENT_SECRET, NOLIO_ENCRYPTION_KEY (docs/integrations/nolio.md).
  */
 import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts';
 import { createAccounts } from '../src/server/accounts.ts';
@@ -24,6 +25,8 @@ import { createTrainingPeaks } from '../src/server/trainingpeaks.ts';
 import { createD1TrainingPeaksStore } from './trainingpeaks-store.ts';
 import { createIntervals } from '../src/server/intervals.ts';
 import { createD1IntervalsStore } from './intervals-store.ts';
+import { createNolio } from '../src/server/nolio.ts';
+import { createD1NolioStore } from './nolio-store.ts';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_SIGNED_OUT } from '../src/server/room.ts';
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
@@ -53,6 +56,10 @@ interface Env {
   INTERVALS_CLIENT_SECRET?: string;
   /** Clé maître (32 caractères au moins) qui chiffre le jeton intervals.icu avant D1. */
   INTERVALS_ENCRYPTION_KEY?: string;
+  NOLIO_CLIENT_ID?: string;
+  NOLIO_CLIENT_SECRET?: string;
+  /** Clé maître (32 caractères au moins) qui chiffre les jetons Nolio avant D1. */
+  NOLIO_ENCRYPTION_KEY?: string;
   GARMIN_CLIENT_ID?: string;
   GARMIN_CLIENT_SECRET?: string;
   /** Clé maître (32 caractères au moins) qui chiffre les jetons Garmin avant D1. */
@@ -139,6 +146,10 @@ export default {
 
     const intervalsResponse = await intervals(req);
     if (intervalsResponse) return intervalsResponse;
+
+    const nolio = createNolio(accounts, createD1NolioStore(env.DB), { clientId: env.NOLIO_CLIENT_ID, clientSecret: env.NOLIO_CLIENT_SECRET, secret: env.NOLIO_ENCRYPTION_KEY });
+    const nolioResponse = await nolio(req);
+    if (nolioResponse) return nolioResponse;
 
     const garminResponse = await garmin(req);
     if (garminResponse) return garminResponse;

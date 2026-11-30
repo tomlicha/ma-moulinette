@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout, WorkoutStep } from './model';
-import { IntervalsConversionError, groupRepeats, intervalsDuration, toIntervalsText } from './intervals';
+import { groupRepeats } from './group-repeats';
+import { IntervalsConversionError, intervalsDuration, toIntervalsText } from './intervals';
 
 const ftp = (durationS: number, v: number, extra: Partial<WorkoutStep> = {}): WorkoutStep => ({ kind: 'steady', durationS, target: { kind: 'ftp', from: v, to: v }, ...extra });
 const workout = (steps: WorkoutStep[], messages: Workout['messages'] = []): Workout => ({ name: 'Test', steps, messages, warnings: [] });
