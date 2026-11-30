@@ -311,4 +311,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Dans Bluefy, l’écran ne s’éteint plus pendant ta séance, et si la recherche d’appareils est refusée, des étapes t’indiquent quoi vérifier.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-iphone-bluefy-ou-safari',
+    kind: 'improved',
+    title: 'Sur iPad et iPhone, le Bluetooth en un toucher',
+    text: 'Un bouton ouvre Ma Moulinette directement dans Bluefy, et tu peux aussi rester dans Safari avec l’extension beacio.',
+    icon: 'route',
+  },
 ];

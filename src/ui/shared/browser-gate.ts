@@ -2,8 +2,9 @@ import './browser-gate.css';
 
 /**
  * L'écran qui remplace l'application quand ce navigateur ne peut pas piloter de trainer : il envoie vers celui qui le
- * peut. Safari sur Mac → Chrome ou Edge, sur le même Mac. iPad et iPhone → Bluefy, gratuit sur l'App Store. Il n'a pas
- * d'issue : ni croix, ni Échap. Il affiche et copie l'adresse, et mène aux téléchargements, rien d'autre.
+ * peut. Safari sur Mac → Chrome ou Edge, sur le même Mac. iPad et iPhone → Bluefy, gratuit sur l'App Store, ouvert d'un
+ * toucher, ou l'extension beacio pour rester dans Safari. Il n'a pas d'issue : ni croix, ni Échap. Il affiche et copie
+ * l'adresse, ouvre Bluefy et mène aux téléchargements, rien d'autre.
  */
 
 export type GateTarget = 'chrome' | 'bluefy';
@@ -11,6 +12,10 @@ export type GateTarget = 'chrome' | 'bluefy';
 export interface GateLinks {
   /** Bluefy sur l'App Store. */
   bluefy: string;
+  /** Ouvre cette page dans Bluefy. */
+  bluefyOpen: string;
+  /** L'extension Safari beacio sur l'App Store. */
+  beacio: string;
 }
 
 const CHROME_URL = 'https://www.google.com/chrome/';
@@ -53,14 +58,13 @@ const BLUEFY = `
     <p class="bg-text">Sur iPad et iPhone, Safari, Chrome et Edge ne peuvent pas se connecter à un home trainer : Apple ne leur donne pas le Bluetooth. Bluefy, un navigateur gratuit, l’a.</p>
   </div>
   <div class="bg-act">
-    <ol class="bg-steps">
-      <li>Installe Bluefy depuis l’App Store.</li>
-      <li>Copie l’adresse de cette page, puis ouvre-la dans Bluefy.</li>
-    </ol>
     <div class="bg-get bg-get-first">
-      <a class="bg-store" data-g="store" target="_blank" rel="noopener">Bluefy sur l’App Store</a>
+      <a class="bg-store" data-g="open">Ouvrir dans Bluefy</a>
+      <a class="bg-browser" data-g="store" target="_blank" rel="noopener">Installer Bluefy</a>
     </div>
+    <p class="bg-hint">Rien ne s’ouvre ? Installe Bluefy, puis reviens toucher «&nbsp;Ouvrir&nbsp;».</p>
     ${LINK}
+    <p class="bg-alt">Rester dans Safari (iOS 26.2 ou plus) : installe l’extension gratuite <a data-g="beacio" target="_blank" rel="noopener">beacio</a>, d’un autre éditeur, active-la pour ce site, puis recharge la page.</p>
   </div>
 </div>`;
 
@@ -85,7 +89,9 @@ export function showBrowserGate(
   dialog.setAttribute('aria-labelledby', 'bg-title');
   dialog.innerHTML = target === 'chrome' ? CHROME : BLUEFY;
   const g = <T extends HTMLElement = HTMLElement>(key: string) => dialog.querySelector<T>(`[data-g="${key}"]`);
-  g<HTMLAnchorElement>('store')?.setAttribute('href', links.bluefy);
+  g('store')?.setAttribute('href', links.bluefy);
+  g('open')?.setAttribute('href', links.bluefyOpen);
+  g('beacio')?.setAttribute('href', links.beacio);
   const field = g<HTMLInputElement>('url')!;
   field.value = url;
   field.addEventListener('focus', () => field.select());
@@ -106,5 +112,5 @@ export function showBrowserGate(
   dialog.addEventListener('cancel', (e) => e.preventDefault());
   dialog.addEventListener('close', () => dialog.showModal());
   dialog.showModal();
-  (g('store') ?? g('copy'))!.focus();
+  (g('open') ?? g('copy'))!.focus();
 }
