@@ -1,12 +1,13 @@
 import { BluetoothStatus } from '../app/bluetooth-status';
 import { ConnectionReporter } from '../app/connection-reporter';
 import { DropDiagnostics } from '../app/drop-diagnostics';
+import { PowerLossDiagnostics } from '../app/power-loss-diagnostics';
 import { bluetoothGuide } from '../infra/sensors/ble/bluetooth-problem';
 import { browserUa } from '../infra/sensors/ble/bluetooth-support';
 import { BluetoothAlertView } from '../ui/devices/bluetooth-alert-view';
 import type { Wiring } from './wiring';
 
-/** Bluetooth utilisable ou non (modale de l'écran Appareils), le rapport envoyé à l'issue de chaque connexion, et ce qui se passait à une coupure. */
+/** Bluetooth utilisable ou non (modale de l'écran Appareils), le rapport envoyé à l'issue de chaque connexion, et ce qui se passait à une coupure ou quand la puissance se perd. */
 export function composeBluetooth(w: Wiring): void {
   // Lu à chaque appel : la coquille native et les tests posent leur `navigator.bluetooth` avant la composition.
   const radio = () => (navigator as Navigator & { bluetooth?: Partial<Bluetooth> }).bluetooth;
@@ -40,6 +41,21 @@ export function composeBluetooth(w: Wiring): void {
   });
   w.hub.on('measurement', (m) => drops.measurement(m));
   w.trainerCtl.on('state', (state) => drops.trainerState(state));
+
+  // Trainer connecté mais puissance nulle en pédalant, ou muette en sortie : le journal le signale avec les trames brutes.
+  const losses = new PowerLossDiagnostics({
+    now: () => performance.now(),
+    trainerConnected: () => w.devices.states.trainer === 'connected',
+    riding: () => w.rideSession.active && !w.rideSession.paused,
+    lastCommand: () => w.hub.lastCommand,
+    hidden: () => document.visibilityState === 'hidden',
+    log: w.log,
+    report: (why) => void w.telemetry.flush(why),
+  });
+  w.hub.on('raw', (label, data) => losses.frame(label, data));
+  w.hub.on('measurement', (m) => losses.measurement(m));
+  w.trainerCtl.on('state', () => losses.reset());
+  setInterval(() => losses.check(), 1000);
 
   const reporter = new ConnectionReporter((why) => w.telemetry.flush(why));
   w.trainerCtl.on('state', (state, detail) => {
