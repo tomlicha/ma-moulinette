@@ -66,7 +66,7 @@ module.exports = async function tremblant({ browser, url }) {
     credit: /OpenStreetMap.*Ressources naturelles Canada/,
     selected: TREMBLANT,
     summary: /9[01][,.]\d\s*km · \+[89]\d0 m/,
-    rank: /Parcours 6 \/ 6/,
+    rank: /Parcours 6 \/ 7/,
     spark: true,
   });
 

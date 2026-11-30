@@ -238,8 +238,8 @@ function buildLift(layout: WorldLayout, lift: Edge, tones: Tones) {
   const g = new THREE.Group();
   const x = lift.from.x;
   const z = lift.from.z;
-  const yBottom = layout.y(lift.from.altitude, lift.from.x);
-  const yTop = layout.y(lift.to.altitude, lift.to.x);
+  const yBottom = layout.y(lift.from.altitude, lift.from.x, lift.from.z);
+  const yTop = layout.y(lift.to.altitude, lift.to.x, lift.to.z);
   const deck = new THREE.MeshStandardNodeMaterial({ color: 0x2a2660, roughness: 0.6, flatShading: true });
   const rimMat = new THREE.MeshStandardNodeMaterial({ color: 0xfff3c4, roughness: 0.4 });
   rimMat.emissiveNode = color(0xffe28a).mul(float(0.35).add(tones.skyRoadGlow.mul(0.9))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['emissiveNode']>;

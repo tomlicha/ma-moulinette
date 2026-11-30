@@ -1,4 +1,5 @@
-import type { CourseDef, CourseLeg, Edge, RoadNetwork } from './network';
+import { LabelPlacer, type LabelSpot } from './map-labels';
+import type { CourseDef, CourseLeg, Edge, NodeDef, RoadNetwork } from './network';
 
 /**
  * Carte d'un réseau routier en SVG : le tracé en plan (nord en haut), les parcours en couleur, les carrefours avec leur
@@ -21,6 +22,9 @@ const COLORS = {
 };
 
 const FONT = "Barlow, 'Segoe UI', system-ui, -apple-system, sans-serif";
+
+/** Largeur approximative d'un texte, en px : `em` est la chasse moyenne d'un caractère, en fraction de la taille. */
+const textWidth = (s: string, size: number, em: number) => s.length * size * em;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n1 = (v: number) => (Math.round(v * 10) / 10).toString();
@@ -415,6 +419,20 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   }
   out.push('</g>');
 
+  // Les textes évitent le tracé et les uns les autres (`LabelPlacer`) : un point tous les 4 px le long de chaque route.
+  const routePts = edges.flatMap((e) => e.sample(Math.max(1, 4 / scale)).map((p) => to(p.x, p.z)));
+  // Le câble d'un téléphérique, tiré droit d'une gare à l'autre.
+  for (const e of cables) {
+    const a = to(e.from.x, e.from.z);
+    const c = to(e.to.x, e.to.z);
+    const n = Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 4);
+    for (let i = 0; i <= n; i++) routePts.push({ x: a.x + ((c.x - a.x) * i) / n, y: a.y + ((c.y - a.y) * i) / n });
+  }
+  const placer = new LabelPlacer(routePts, { x0: 8, y0: 8, x1: MAP_W - 8, y1: H - 8 }, 8 * lw);
+
+  /** Repères kilométriques dont le chiffre reste à placer : point, cap de la route, côté préféré. */
+  const kmMarks: { q: Pt; h: number; side: number; text: string; color: string }[] = [];
+
   /* ---------- Flèches de sens de marche et repères kilométriques ---------- */
   if (!thin) {
     const arrow = (p: Pt, heading: number, color: string) =>
@@ -445,10 +463,9 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
           const h = e.headingAt(nextKm - d0);
           const side = ci % 2 === 0 ? 1 : -1;
           const q = to(p.x, p.z);
-          const lx = q.x + Math.sin(h) * 20 * fs * side;
-          const ly = q.y - Math.cos(h) * 20 * fs * side;
           out.push(`<circle cx="${n1(q.x)}" cy="${n1(q.y)}" r="${n1(3 * fs)}" fill="#fff" stroke="${g.color}" stroke-width="${n1(2 * fs)}"/>`);
-          out.push(label(lx, ly + 4 * fs, `${nextKm / 1000}`, { size: T(12), weight: 700, fill: g.color, anchor: 'middle' }));
+          // Son chiffre est placé après les noms (`kmMarks`), là où il ne gêne rien.
+          kmMarks.push({ q, h, side, text: `${nextKm / 1000}`, color: g.color });
           nextKm += 2000;
         }
         d0 += e.lengthM;
@@ -478,20 +495,102 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     }
   }
 
-  /* ---------- Noms des routes ---------- */
+  /* ---------- Places des noms : les carrefours d'abord, puis les routes ---------- */
+  // Le triangle du sommet marque le point le plus haut au sol (le Sommet du col), pas celui de la route du ciel.
+  const ground = edges.filter((e) => e.def.surface !== 'sky' && !e.def.datumM);
+  const summit = (ground.length ? ground : edges).reduce((m, e) => (e.to.altitude > m.to.altitude ? e : m)).to;
+  const liftNodes = new Set(lifts.filter((e) => !e.def.lift!.cable).flatMap((e) => [e.from.id, e.to.id]));
+  const framed = (x: number, z: number) => x >= b.minX - PAD / scale && x <= b.maxX + PAD / scale && z >= b.minZ - PAD / scale && z <= b.maxZ + PAD / scale;
+  const junctions = [...network.nodes.values()].filter((n) => !inVelodrome(n.x, n.z) && !liftNodes.has(n.id) && framed(n.x, n.z));
+  const dotRadius = (n: NodeDef) => (network.incident(n.id).length >= 3 ? 11 : 8) * (thin ? 2 : fs > 1 ? 1.4 : 1);
+  for (const n of junctions) {
+    const q = to(n.x, n.z);
+    const r = dotRadius(n) + 2;
+    placer.block({ x0: q.x - r, y0: q.y - r, x1: q.x + r, y1: q.y + r });
+  }
+  // Les icônes et leurs textes, à place fixe (dessinés plus bas) : un vélodrome, le pied d'un ascenseur.
+  for (const v of network.velodromes) {
+    const q = to(v.def.x, v.def.z);
+    const k = thin ? 1.7 : fs > 1 ? 1.25 * fs : 1;
+    const w = Math.max(36 * k, textWidth(`piste de 500 m · ${Math.round(v.def.altitude)} m`, T(13), 0.56) / 2);
+    placer.block({ x0: q.x - w, y0: q.y - 22 * k, x1: q.x + w, y1: q.y + 30 * k + 34 * fs });
+  }
+  for (const e of lifts.filter((e) => !e.def.lift!.cable)) {
+    const q = to(e.from.x, e.from.z);
+    const k = thin ? 1.8 : fs > 1 ? 1.25 * fs : 1;
+    placer.block({ x0: q.x - 14 * k, y0: q.y - 14 * k, x1: q.x + 14 * k, y1: q.y + 14 * k });
+    if (labels !== 'none') {
+      const right = e.from.x < (b.minX + b.maxX) / 2;
+      const w = textWidth(`${Math.round(e.from.altitude)} → ${Math.round(e.to.altitude)} m · ${e.to.name}`, T(13), 0.56);
+      const x0 = right ? q.x + 20 * k : q.x - 20 * k - w;
+      placer.block({ x0, y0: q.y - 16 * fs, x1: x0 + w, y1: q.y + 19 * fs });
+    }
+  }
+  type Anchor = 'start' | 'middle' | 'end';
+  /** Où écrire le nom et l'altitude de chaque carrefour : le milieu des deux lignes, et leur alignement. */
+  const nodeLabels = new Map<string, { x: number; y: number; anchor: Anchor }>();
+  if (labels !== 'none') {
+    for (const node of junctions) {
+      const q = to(node.x, node.z);
+      const side = node.x < (b.minX + b.maxX) / 2 ? 1 : -1;
+      const w = Math.max(textWidth(node.name, T(16), 0.6), textWidth(`${Math.round(node.altitude + (node.datumM ?? 0))} m`, T(13), 0.56));
+      const spot = (dx: number, dy: number, anchor: Anchor): LabelSpot<{ x: number; y: number; anchor: Anchor }> => {
+        const x = q.x + dx * fs;
+        const y = q.y + dy * fs;
+        const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+        return { box: { x0, y0: y - 16 * fs, x1: x0 + w, y1: y + 19 * fs }, at: { x, y, anchor } };
+      };
+      const toward = (k: number): Anchor => (k > 0 ? 'start' : 'end');
+      // Par ordre de préférence : du côté opposé au centre de la carte, de l'autre côté, en biais, au-dessus, au-dessous.
+      const spots = [
+        spot(18 * side, 0, toward(side)),
+        spot(-18 * side, 0, toward(-side)),
+        spot(14 * side, -30, toward(side)),
+        spot(14 * side, 32, toward(side)),
+        spot(-14 * side, -30, toward(-side)),
+        spot(-14 * side, 32, toward(-side)),
+        spot(0, -40, 'middle'),
+        spot(0, 42, 'middle'),
+      ];
+      // Le pied d'une vraie montagne touche presque le carrefour d'où l'on vient : son nom passe d'abord au-dessus.
+      if (node.datumM && node.altitude === 0) spots.unshift(spot(18 * side, -34, toward(side)));
+      nodeLabels.set(node.id, placer.place(spots).at);
+    }
+  }
   if (labels === 'all') {
     for (const e of edges) {
-      const mid = e.pointAt(e.lengthM / 2);
-      const h = e.headingAt(e.lengthM / 2);
-      const q = to(mid.x, mid.z);
-      // De l'autre côté des repères kilométriques : à droite de la route dans son sens.
-      const lx = q.x - Math.sin(h) * 26 * fs;
-      const ly = q.y + Math.cos(h) * 26 * fs;
-      const right = -Math.sin(h) >= 0;
-      const width = e.name.length * 7.4 * fs; // largeur approximative du texte
-      const x = right ? Math.min(lx, MAP_W - 12 - width) : Math.max(lx, 12 + width);
-      out.push(label(x, ly + 4 * fs, e.name, { size: T(13), weight: 600, fill: COLORS.muted, anchor: right ? 'start' : 'end', italic: true }));
+      const w = textWidth(e.name, T(13), 0.57);
+      const spots: LabelSpot<{ x: number; y: number; anchor: Anchor }>[] = [];
+      for (const f of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+        const p = e.pointAt(e.lengthM * f);
+        const h = e.headingAt(e.lengthM * f);
+        const q = to(p.x, p.z);
+        // D'abord de l'autre côté des repères kilométriques : à droite de la route dans son sens.
+        for (const k of [1, -1]) {
+          const x = q.x - Math.sin(h) * 26 * fs * k;
+          const y = q.y + Math.cos(h) * 26 * fs * k;
+          const anchor: Anchor = -Math.sin(h) * k >= 0 ? 'start' : 'end';
+          const x0 = anchor === 'start' ? x : x - w;
+          spots.push({ box: { x0, y0: y - 8 * fs, x1: x0 + w, y1: y + 7 * fs }, at: { x, y, anchor } });
+        }
+      }
+      const { at } = placer.place(spots);
+      out.push(label(at.x, at.y + 4 * fs, e.name, { size: T(13), weight: 600, fill: COLORS.muted, anchor: at.anchor, italic: true }));
     }
+  }
+  // Les chiffres des repères kilométriques : d'un côté de la route, ou de l'autre s'il tombe là sur un tracé ou un nom.
+  for (const m of kmMarks) {
+    const half = textWidth(m.text, T(12), 0.62) / 2;
+    const { at } = placer.place(
+      [m.side, -m.side].flatMap((k) =>
+        [20, 30].map((dist) => {
+          const x = m.q.x + Math.sin(m.h) * dist * fs * k;
+          const y = m.q.y - Math.cos(m.h) * dist * fs * k;
+          return { box: { x0: x - half, y0: y - 6 * fs, x1: x + half, y1: y + 6 * fs }, at: { x, y } };
+        }),
+      ),
+    );
+    out.push(label(at.x, at.y + 4 * fs, m.text, { size: T(12), weight: 700, fill: m.color, anchor: 'middle' }));
   }
 
   /* ---------- Vélodromes ---------- */
@@ -534,30 +633,19 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   }
 
   /* ---------- Carrefours ---------- */
-  // Le triangle du sommet marque le point le plus haut au sol (le Sommet du col), pas celui de la route du ciel.
-  const ground = edges.filter((e) => e.def.surface !== 'sky' && !e.def.datumM);
-  const summit = (ground.length ? ground : edges).reduce((m, e) => (e.to.altitude > m.to.altitude ? e : m)).to;
-  const liftNodes = new Set(lifts.filter((e) => !e.def.lift!.cable).flatMap((e) => [e.from.id, e.to.id]));
-  const framed = (x: number, z: number) => x >= b.minX - PAD / scale && x <= b.maxX + PAD / scale && z >= b.minZ - PAD / scale && z <= b.maxZ + PAD / scale;
-  const junctions = [...network.nodes.values()].filter((n) => !inVelodrome(n.x, n.z) && !liftNodes.has(n.id) && framed(n.x, n.z));
   for (const node of junctions) {
     const q = to(node.x, node.z);
-    const degree = network.incident(node.id).length;
-    const right = node.x < (b.minX + b.maxX) / 2;
     if (node.id === summit.id) {
       const r = 12 * (thin ? 2 : fs > 1 ? 1.4 : 1);
       out.push(`<path d="M${n1(q.x)} ${n1(q.y - r * 1.1)} L${n1(q.x + r)} ${n1(q.y + r * 0.75)} L${n1(q.x - r)} ${n1(q.y + r * 0.75)} Z" fill="${COLORS.ink}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>`);
     } else {
-      const r = (degree >= 3 ? 11 : 8) * (thin ? 2 : fs > 1 ? 1.4 : 1);
+      const r = dotRadius(node);
       out.push(`<circle cx="${n1(q.x)}" cy="${n1(q.y)}" r="${n1(r)}" fill="#fff" stroke="${COLORS.ink}" stroke-width="${n1(3.5 * (thin ? 2 : 1))}"/>`);
     }
-    if (labels !== 'none') {
-      const lx = q.x + (right ? 18 : -18) * fs;
-      const anchor = right ? 'start' : 'end';
-      // Le pied d'une vraie montagne touche presque le carrefour d'où l'on vient : son nom passe au-dessus.
-      const ly = node.datumM && node.altitude === 0 ? q.y - 34 * fs : q.y;
-      out.push(label(lx, ly - 2 * fs, node.name, { size: T(16), weight: 800, anchor }));
-      out.push(label(lx, ly + 15 * fs, `${Math.round(node.altitude + (node.datumM ?? 0))} m`, { size: T(13), weight: 500, fill: COLORS.muted, anchor }));
+    const at = nodeLabels.get(node.id);
+    if (at) {
+      out.push(label(at.x, at.y - 2 * fs, node.name, { size: T(16), weight: 800, anchor: at.anchor }));
+      out.push(label(at.x, at.y + 15 * fs, `${Math.round(node.altitude + (node.datumM ?? 0))} m`, { size: T(13), weight: 500, fill: COLORS.muted, anchor: at.anchor }));
     }
   }
 
@@ -619,8 +707,9 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
 
     y += 140 + extra;
     const PH = 150;
-    const range = altitudeRange(courses);
     for (const g of courses) {
+      // L'échelle commune des Érables ; une vraie montagne, à ses vraies cotes, a la sienne (elle déborderait).
+      const range = altitudeRange(courses, g);
       out.push(`<text x="${X}" y="${y + 12}" font-size="20" font-weight="800" fill="${g.color}">${esc(g.course.name)}</text>`);
       out.push(
         `<text x="${X}" y="${y + 32}" font-size="14" fill="${COLORS.muted}">${esc(

@@ -128,6 +128,44 @@ export const HOME_SCENES: HomeScene[] = [
 `,
   },
   {
+    name: 'Montréal',
+    description: 'Fin d’été au pied du mont Royal : sa croix, les tours du centre-ville, la ligne d’arrivée sur l’avenue du Parc.',
+    svg: `
+<defs>
+<linearGradient id="skyM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3F86CF"/><stop offset="1" stop-color="#F3E6CB"/></linearGradient>
+<radialGradient id="sunM"><stop offset="0" stop-color="#FFF1CC"/><stop offset="1" stop-color="#FFF1CC" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="800" height="420" fill="url(#skyM)"/>
+<circle cx="150" cy="80" r="110" fill="url(#sunM)" opacity=".9"/>
+<g fill="#fff" opacity=".95"><ellipse cx="560" cy="64" rx="62" ry="16"/><ellipse cx="604" cy="54" rx="34" ry="14"/><ellipse cx="300" cy="104" rx="48" ry="12"/><ellipse cx="332" cy="97" rx="26" ry="10"/></g>
+<path d="M0 232 C90 222 170 230 250 224 C330 218 420 228 520 222 C620 216 720 226 800 222 V280 H0Z" fill="#9AA8BE"/>
+<path d="M60 270 C150 230 230 150 330 128 C380 118 430 124 476 146 C540 178 600 230 690 270Z" fill="#4E8A4C"/>
+<path d="M200 270 C260 226 300 196 350 180 C400 166 444 176 488 204 C520 226 560 250 600 270Z" fill="#5E9C55" opacity=".9"/>
+<g opacity=".9"><circle cx="250" cy="226" r="15" fill="#3F7A3E"/><circle cx="282" cy="204" r="13" fill="#6AAE58"/><circle cx="312" cy="178" r="12" fill="#3F7A3E"/><circle cx="452" cy="160" r="12" fill="#6AAE58"/><circle cx="494" cy="186" r="15" fill="#3F7A3E"/><circle cx="534" cy="214" r="14" fill="#6AAE58"/><circle cx="574" cy="238" r="16" fill="#3F7A3E"/><circle cx="214" cy="248" r="14" fill="#6AAE58"/></g>
+<g stroke="#F4F7FB" stroke-linecap="square" fill="none"><path d="M392 58 V128" stroke-width="5"/><path d="M378 76 H406" stroke-width="5"/></g>
+<path d="M286 250 C330 232 364 214 404 204 C430 198 452 206 470 218" stroke="#7D8291" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g fill="#7C8BA6"><rect x="40" y="200" width="34" height="80"/><rect x="80" y="176" width="28" height="104"/><rect x="112" y="214" width="40" height="66"/><rect x="590" y="190" width="30" height="90"/><rect x="626" y="160" width="36" height="120"/><rect x="668" y="206" width="30" height="74"/><rect x="704" y="182" width="40" height="98"/><rect x="748" y="214" width="34" height="66"/></g>
+<path d="M626 160 L644 140 L662 160Z" fill="#5F6E8C"/>
+<g fill="#E6EDF6" opacity=".75"><rect x="46" y="212" width="22" height="4"/><rect x="46" y="232" width="22" height="4"/><rect x="84" y="190" width="20" height="4"/><rect x="630" y="176" width="28" height="4"/><rect x="630" y="200" width="28" height="4"/><rect x="710" y="198" width="28" height="4"/></g>
+<path d="M0 276 C150 266 300 272 400 280 C520 270 680 266 800 276 V420 H0Z" fill="#7DB55C"/>
+<path d="M0 304 C140 284 270 296 348 318 L318 420 H0Z" fill="#6AA24F"/>
+<path d="M800 302 C700 284 560 294 452 318 L500 420 H800Z" fill="#6AA24F"/>
+<path d="M340 420 L386 282 L414 282 L580 420Z" fill="#4C505B"/>
+<path d="M386 282 L340 420 M414 282 L580 420" stroke="#fff" stroke-width="3" fill="none"/>
+<path d="M400 292 V308 M400 326 V352 M400 372 V420" stroke="#F2C230" stroke-width="5" fill="none"/>
+<g fill="#E4E7EC" stroke="#8A90B0" stroke-width="1.5"><rect x="236" y="330" width="96" height="10" rx="2"/><rect x="486" y="330" width="96" height="10" rx="2"/></g>
+<g stroke="#8A90B0" stroke-width="2"><path d="M244 340 V356 M324 340 V356 M494 340 V356 M574 340 V356"/></g>
+<path d="M354 322 H454" stroke="#2E3A55" stroke-width="4" stroke-dasharray="10 10"/>
+<rect x="318" y="244" width="6" height="88" fill="#5A5F66"/><rect x="476" y="244" width="6" height="88" fill="#5A5F66"/>
+<rect x="318" y="244" width="164" height="26" rx="3" fill="#C2331F"/>
+<text x="400" y="263" font-family="Barlow, system-ui, sans-serif" font-size="16" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing="2">ARRIVÉE</text>
+<g fill="#2E6B4A"><path d="M30 352 L54 290 L78 352Z"/><path d="M36 320 L54 274 L72 320Z"/><path d="M724 348 L748 290 L772 348Z"/><path d="M730 318 L748 272 L766 318Z"/></g>
+<g fill="#5A3A22"><rect x="51" y="350" width="6" height="12"/><rect x="745" y="346" width="6" height="12"/></g>
+<rect x="150.5" y="350" width="7" height="40" fill="#7A4A2A"/><circle cx="154" cy="318" r="36" fill="#4E8A4C"/><circle cx="130" cy="336" r="25" fill="#6AAE58"/><circle cx="180" cy="334" r="27" fill="#3F7A3E"/>
+<rect x="646.5" y="346" width="7" height="40" fill="#7A4A2A"/><circle cx="650" cy="314" r="34" fill="#6AAE58"/><circle cx="628" cy="330" r="23" fill="#3F7A3E"/><circle cx="674" cy="328" r="25" fill="#4E8A4C"/>
+`,
+  },
+  {
     name: 'Mont-Tremblant',
     description: 'Les Laurentides en automne : le mont et ses pistes au-dessus du lac, la 117 qui file vers Labelle.',
     svg: `

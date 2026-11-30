@@ -46,7 +46,7 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Scénarios rapides
-        run: npm run e2e -- boot account integrations garmin intervals gears autostart editor group online route devices planreturn alpe tremblant bluetooth --profile ${{ matrix.profile }}
+        run: npm run e2e -- boot account integrations garmin intervals gears autostart editor group online route devices planreturn alpe tremblant montreal bluetooth --profile ${{ matrix.profile }}
       - name: Vue 3D, rendu continu
         if: success() || failure() # un échec des scénarios rapides ne cache pas ceux de la 3D
         run: npm run e2e -- app gpu --profile ${{ matrix.profile }} --out .e2e/3d

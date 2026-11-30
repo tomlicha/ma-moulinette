@@ -328,11 +328,11 @@ export class RideView {
     const z = pt.z + side.z * LANE_M;
     // Sur la piste d'un vélodrome, le béton relevé porte le coureur plus haut, et il se penche avec le dévers.
     const surf = this.layout.surfaceAt(x, z, this.surf);
-    const y = this.layout.roadY(pt.edgeId, pt.y, pt.x) + surf.lift;
+    const y = this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + surf.lift;
     const ahead = this.journey.pointAt(d + 2);
     // Dans l'ascenseur, la route 2 m plus loin est 40 m plus haut : le cycliste reste à plat sur la cabine, et déjà en y
     // arrivant (sinon il se cabre presque à la verticale sur les 2 derniers mètres).
-    const rise = this.journey.liftAt(d) || this.journey.liftAt(d + 2) ? 0 : this.layout.roadY(ahead.edgeId, ahead.y, ahead.x) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
+    const rise = this.journey.liftAt(d) || this.journey.liftAt(d + 2) ? 0 : this.layout.roadY(ahead.edgeId, ahead.y, ahead.x, ahead.z) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
     this.p.set(x, y, z);
     this.rider.group.position.set(this.p.x, this.p.y + 0.04, this.p.z);
     this.rider.group.lookAt(this.p.x + f.x * 2, this.p.y + 0.04 + rise, this.p.z + f.z * 2);
@@ -372,7 +372,7 @@ export class RideView {
     }
     const lookPt = this.journey.pointAt(this.dist + LOOK_AHEAD_M);
     // Dans la cabine, le regard reste à hauteur du cycliste : la route d'après est 600 m plus haut.
-    const aheadY = lift ? this.p.y + (lift.cable ? CABLE_LOOK_M : LIFT_LOOK_UP_M) : this.layout.roadY(lookPt.edgeId, lookPt.y, lookPt.x) + this.layout.surfaceAt(lookPt.x, lookPt.z, this.surfAhead).lift;
+    const aheadY = lift ? this.p.y + (lift.cable ? CABLE_LOOK_M : LIFT_LOOK_UP_M) : this.layout.roadY(lookPt.edgeId, lookPt.y, lookPt.x, lookPt.z) + this.layout.surfaceAt(lookPt.x, lookPt.z, this.surfAhead).lift;
     this.look.set(
       this.p.x + this.fwd.x * LOOK_AHEAD_M,
       lookHeight(this.p.y, aheadY),

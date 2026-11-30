@@ -8,6 +8,7 @@ export const COURSE_SCENE: Record<string, string> = {
   velodrome: 'Vélodrome de Roubaix',
   'alpe-dhuez': 'Alpe d’Huez',
   tremblant: 'Mont-Tremblant',
+  montreal: 'Montréal',
 };
 
 /**

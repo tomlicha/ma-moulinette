@@ -1,6 +1,6 @@
 # Parcours : de vraies routes
 
-Spécification permanente. Première route livrée : **l'Alpe d'Huez** (27 novembre 2026), puis **le parcours vélo de l'IRONMAN 70.3 Mont-Tremblant** (27 novembre 2026, à la demande de Tom). Suivront la Route des Crêtes (Cassis, La Ciotat) et Red Rock Canyon.
+Spécification permanente. Première route livrée : **l'Alpe d'Huez** (27 novembre 2026), puis **le parcours vélo de l'IRONMAN 70.3 Mont-Tremblant** (27 novembre 2026, à la demande de Tom), puis **le circuit du Grand Prix Cycliste de Montréal** (29 novembre 2026, à la demande de Tom). Suivront la Route des Crêtes (Cassis, La Ciotat) et Red Rock Canyon.
 
 ## Ce que Tom a demandé
 
@@ -74,12 +74,44 @@ Ordre des routes et points de demi-tour : relevés sur les tracés publics de l'
 
 **Crédits** : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada) ».
 
+## Montréal (Grand Prix Cycliste)
+
+| | |
+|---|---|
+| Circuit | Une boucle de **12,6 km** (12,3 km annoncés par l'épreuve, 12,5 km sur son tracé public ; 17 tours en course) : de la ligne d'arrivée, **avenue du Parc**, le chemin de la Côte-Sainte-Catherine, le boulevard du Mont-Royal, **la côte Camillien-Houde** et le chemin Remembrance, le chemin de la Côte-des-Neiges, les avenues Gatineau, Maréchal et Decelles, **la côte de la Polytechnique** (chemin de la Tour, chemin de Polytechnique), le chemin de la Rampe, le boulevard Édouard-Montpetit, l'avenue Vincent-d'Indy, le chemin de la Côte-Sainte-Catherine, **l'avenue Pagnuelo**, le boulevard du Mont-Royal, puis l'avenue du Parc en descente jusqu'au **demi-tour** et 480 m de montée jusqu'à la ligne |
+| Réseau | Cinq routes : avenue du Parc (de la ligne au pied de la côte, 0,6 km, prise à l’aller puis au retour), côte Camillien-Houde (3,5 km), côte de la Polytechnique (3,4 km), avenue Pagnuelo (3,6 km), avenue du Parc (de la ligne au demi-tour, 0,5 km, aller et retour) |
+| Altitudes | 59 m au demi-tour (le plus bas), 78 m sur la ligne, 211 m en haut de la côte Camillien-Houde ; +270 m par tour (269 m annoncés) |
+| Pentes | Camillien-Houde : 1,7 km vers 7,6 % du pied au sommet ; la rampe de la Polytechnique à 10-12 % ; Pagnuelo vers 7 % ; l'arrivée vers 4 %. Plafond de pente du circuit : 14 % (`maxGradePct`) ; le home-trainer reste plafonné à ±10 % |
+
+Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `grand-prix-cycliste-de-montreal/2023/parcours.kml`, repris tel quel en 2024 et 2025) ; ses points ne servent qu'à guider le routeur, le tracé vient d'OpenStreetMap. Si l'épreuve change de circuit, il faut refaire les points de `tools/routes/montreal.mjs`.
+
+**Écarts assumés** :
+
+- **Une chaussée par route** : au pied de la côte, la voie Camillien-Houde (vers le haut) et le boulevard du Mont-Royal (au retour) sont deux chaussées côte à côte sur 50 m ; le carrefour du réseau est là où elles se séparent (le script le trouve : le dernier point de la côte à moins de 12 m du retour). Le retour vers la ligne refait l'aller à l'envers (à 16 m au plus de la vraie chaussée).
+- **La ville n'est pas dessinée** : le relief est celui du sol nu (LiDAR), sans immeubles ; le décor est celui du reste du monde (prés et bois).
+
+### Placement
+
+- **Au sud de La Rive, tourné d'un quart de tour** (`turns: 1`) : l'ouest réel (le mont Royal) devient le sud, l'avenue du Parc file vers le nord, vers La Rive.
+- **Route de Montréal** : une liaison inventée et plate de 1,1 km, de La Rive au demi-tour, dans l'axe de l'avenue du Parc. Au demi-tour, le parcours repart vers la ligne ; tout droit, on rentre à La Rive.
+- **Abaissé** pour que le demi-tour soit à l'altitude de La Rive (8 m) : `datumM` ≈ 50 m.
+- **Une région au sud**, entre l'Alpe (à l'ouest) et Mont-Tremblant (à l'est) : son relief s'installe entre z = 3 300 et 3 900 (`terrainFadeZ`), dans une bande d'est en ouest de x = −900 à 3 600 (`terrainFadeX` à quatre abscisses), qui s'efface avant les fondus de l'Alpe et de Mont-Tremblant. Relief réel (sans exagération) au sud de z = 3 800.
+- Ambiance : celle des Érables (« Mont Royal · Fin d'été », l'épreuve se court en septembre).
+
+### Données (`tools/routes/`)
+
+- `montreal.mjs` → `montreal-data.ts` : le tour en trois tronçons OSRM, avec le cap de passage de chaque point (chaussées séparées de la voie Camillien-Houde et du chemin de la Côte-des-Neiges) : profil voiture, sauf de l'avenue Gatineau au boulevard Édouard-Montpetit (les avenues Maréchal et Decelles sont à sens unique pour les voitures) en profil vélo ; le profil vélo seul prend la piste du parc et le chemin de Ceinture de l'université. Carrefours aux rues où l'on entre (voie Camillien-Houde, chemin de la Côte-des-Neiges, boulevard Édouard-Montpetit). Ligne rééchantillonnée tous les 4 m, simplifiée à 1 m (virages de ville) ; altitudes **HRDEM** (lues à 2 m) tous les 20 m, profil lissé sur ±20 m (`montreal.ts`). Outils communs : `measured-roads.mjs`.
+- Raccord aux carrefours : le réseau pose chaque route à plat sur 20 m au nœud ; dans une rampe, l'écart entre le profil mesuré et le nœud se reprend sur 120 m (`JOIN_M`), sinon le pied de la côte Camillien-Houde ferait une marche à 35 %.
+- `montreal-terrain.mjs` → `montreal-terrain.ts` : relief **MRDEM** tous les 50 m sur la boîte des routes élargie de 1,5 km (le mont Royal est petit et raide), et tous les 250 m sur 30 km de côté (l'île, plate, sous l'altitude 0 du monde).
+
+**Crédits** : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada) ».
+
 ## Comment c'est construit
 
 ### Une région au vrai relief dans un monde inventé
 
 - Données : [`alpe-dhuez.ts`](../../src/domain/course/courses/alpe-dhuez.ts) et [`tremblant.ts`](../../src/domain/course/courses/tremblant.ts) (nœuds, routes, parcours, région), ajoutées au monde des Érables, **en fin de liste** (le protocole désigne une route par son rang).
-- `NetworkDef.regions` (`RealRegion[]`) : pour chacune, ses routes, la place des données mesurées (`origin`, quarts de tour `turns` : `regionToWorld`), l'altitude de référence, les fondus, les étages de végétation. Les régions sont de part et d'autre du pays inventé, en x : l'Alpe à l'ouest, Mont-Tremblant à l'est. Un fondu (`terrainFadeX`, `reliefFadeX`) va du pays inventé (première abscisse) au relief réel (seconde) : l'Alpe a la première plus grande que la seconde.
+- `NetworkDef.regions` (`RealRegion[]`) : pour chacune, ses routes, la place des données mesurées (`origin`, quarts de tour `turns` : `regionToWorld`), l'altitude de référence, les fondus, les étages de végétation. L'Alpe est à l'ouest du pays inventé, Mont-Tremblant à l'est, Montréal au sud. Un fondu (`Fade` : `terrainFadeX`, `reliefFadeX`) va du pays inventé (première abscisse) au relief réel (seconde) : l'Alpe a la première plus grande que la seconde ; quatre abscisses font une bande (Montréal). `terrainFadeZ` et `reliefFadeZ`, facultatifs, font de même en z ; la part d'une région en (x, z) est le produit des deux (`WorldLayout.regionWeight`), et toutes les hauteurs à l'image se calculent en (x, z) (`y`, `reliefAt`, `ecoAlt`). Sans fondu en z, le calcul est celui d'avant, au bit près.
 - Un parcours peut **reprendre une route en sens inverse** au milieu de sa boucle (`-id` dans `guide`, voir `guideSteps`) : un demi-tour demande une placette (`turnaround`) au nœud. C'est ce qui fait les trois demi-tours de Mont-Tremblant.
 - **Carte** d'un parcours : cadrée sur le pays inventé et les routes de ce parcours (`frameOf`, `network-map.ts`) ; sans parcours choisi (la planche de la documentation), tout le monde.
 - Règles par route (`EdgeDef`) : pente maximale (14 %), écart minimal (25 m : deux branches de lacet sont à 28 m au plus près), épingles numérotées, `datumM`.
@@ -112,4 +144,5 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
 - **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : les lacs (Tremblant, Mercier, Ouimet ; le relief les montre plats, sans eau), le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
+- **Montréal**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image et la fluidité sur les cinq profils. Puis : la croix et le belvédère du mont Royal, les immeubles et le stade de l'université, le fleuve, une chaussée par sens au pied de la côte, la foule et les barrières de l'arrivée.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.
