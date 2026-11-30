@@ -1,3 +1,4 @@
+import { isChristmasSeason } from '../domain/season/christmas';
 import type { NetPosition } from '../domain/course/track';
 import { WORLDS } from '../domain/course/courses/worlds';
 import { GearsView } from '../ui/ride/gears-view';
@@ -55,6 +56,7 @@ export function composeRide(w: Wiring): void {
           onProgress,
           forceWebGL: forceWebGL || w.params.get('renderer') === 'webgl2',
           quality: w.quality,
+          christmas: isChristmasSeason(new Date()),
           dynamicResolution: w.params.get('resolution') !== 'fixed',
           // Posé par les scénarios de bout en bout (tools/e2e/lib.cjs), en développement seulement.
           ...(import.meta.env.DEV ? { drawEveryMs: (globalThis as { __moulinetteDrawEveryMs?: number }).__moulinetteDrawEveryMs ?? 0 } : {}),

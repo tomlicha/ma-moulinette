@@ -197,3 +197,10 @@ Défauts trouvés et corrigés à cette occasion :
 - Textes de la grande carte : taille minimale garantie à l'écran (12,5 px). Touche « Continuer dans le navigateur » du guide d'installation : 44 px de haut.
 
 **Limite** : c'est le moteur de Chromium, pas WebKit. Les rendus propres à Safari (flou d'arrière-plan, unités `dvh`, barre d'adresse) ne sont pas validés ; l'essai sur un vrai iPhone reste à faire.
+
+## Carrefours et décor de saison
+
+Un carrefour au sol n'est plus un disque : son revêtement épouse les routes, avec un angle rond entre deux voisines, son bas-côté et ses lignes de bord ([`junction-shape.ts`](../../src/render/world/junction-shape.ts)). Au Sommet du col, les bandes arc-en-ciel finissent en rond sur l'asphalte. Les placettes de demi-tour gardent leur disque.
+
+**Noël**, du 25 novembre au 6 janvier à l'heure de l'appareil ([`christmas.ts`](../../src/domain/season/christmas.ts)) : des bosquets de sapins aux carrefours, et le long de toutes les routes au sol des sapins, sucres d'orge, bonshommes de neige, cadeaux et guirlandes lumineuses. Le décor est instancié et découpé en cases ; seules les proches du cycliste sont dessinées. Aperçu : `shot=ride&noel=1`.
+

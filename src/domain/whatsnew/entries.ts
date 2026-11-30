@@ -311,4 +311,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'La route ne tombe plus à pic sur la Crête des vagues, ton cycliste reste posé dessus, et les virages sont ronds, avec les couleurs qui tournent avec toi.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-carrefours-et-noel',
+    kind: 'new',
+    title: 'C’est Noël sur les routes',
+    text: 'Jusqu’au 6 janvier, tu roules entre les sapins illuminés, les guirlandes et les bonshommes de neige, et les carrefours ont de beaux angles ronds.',
+    icon: 'route',
+  },
 ];

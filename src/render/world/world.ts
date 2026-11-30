@@ -8,6 +8,10 @@ import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
+import { buildChristmas } from './christmas';
+import { christmasLayout } from './christmas-layout';
+import { JUNCTION_REACH_M } from './junction-shape';
+import { groundJunctions, junctionLines, junctionPad } from './junctions';
 import { buildMarie } from './marie';
 import { buildRichard } from './richard';
 import { fbm, mulberry32, smoothstep, valueNoise } from '../core/noise';
@@ -82,6 +86,8 @@ export interface WorldOptions {
   mountainSegments: number;
   /** Définition de chaque cascade d'ombre. */
   shadowMapSize: number;
+  /** Décorer les carrefours pour Noël. */
+  christmas?: boolean;
 }
 
 export const WORLD_HIGH: WorldOptions = {
@@ -104,10 +110,10 @@ export const WORLD_LOW: WorldOptions = {
 /* ---------- Routes ---------- */
 
 /** Une route est tenue à l'écart des bouts : pas de tirets ni de lignes dans la zone d'un carrefour, en m. */
-const JUNCTION_CLEAR_M = 12;
+const JUNCTION_CLEAR_M = JUNCTION_REACH_M;
 /** Largeur du bas-côté sableux, mesurée depuis l'axe de la route, en m. */
 const SHOULDER_OUT_M = 4.5;
-/** Rayon de la plaque d'asphalte posée à chaque carrefour, en m. */
+/** Rayon de la placette ronde d'un bout de route (demi-tour, pied d'ascenseur), en m. */
 const JUNCTION_RADIUS_M = 12;
 
 type Keep = (e: Edge, i: number, s0: number, s1: number) => boolean;
@@ -116,16 +122,25 @@ type Keep = (e: Edge, i: number, s0: number, s1: number) => boolean;
  * Bande de largeur variable le long de chaque route, de `latA` à `latB` (positif = à gauche), en pas de `stepM`.
  * Un seul maillage pour toutes les routes : quelques appels de dessin pour tout le réseau.
  */
-function ribbon(layout: WorldLayout, latA: number, latB: number, lift: number, stepM: number, keep: Keep = () => true): THREE.BufferGeometry {
+function ribbon(
+  layout: WorldLayout,
+  latA: number,
+  latB: number,
+  lift: number,
+  stepM: number,
+  keep: Keep = () => true,
+  span: (e: Edge) => { from: number; to: number } = (e) => ({ from: 0, to: e.lengthM }),
+): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const e of layout.edges) {
-    const n = Math.max(1, Math.round(e.lengthM / stepM));
+    const { from, to } = span(e);
+    const n = Math.max(1, Math.round((to - from) / stepM));
     const pos: number[] = [];
     const idx: number[] = [];
     const drawn = e.def.surface !== 'track';
     for (let i = 0; i < n; i++) {
-      const s0 = (i * e.lengthM) / n;
-      const s1 = ((i + 1) * e.lengthM) / n;
+      const s0 = from + (i * (to - from)) / n;
+      const s1 = from + ((i + 1) * (to - from)) / n;
       if (!drawn || !keep(e, i, s0, s1)) continue;
       // Le vélodrome dessine lui-même sa piste et sa route d'accès.
       const mid = e.pointAt((s0 + s1) / 2);
@@ -154,7 +169,12 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const out = new THREE.Group();
   const asphaltMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
   asphaltMat.colorNode = color(PALETTE.road).mul(asphaltGrain()).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-  const asphalt = new THREE.Mesh(ribbon(layout, -ROAD_HALF, ROAD_HALF, 0.04, 4), asphaltMat);
+  // Chaussée et bas-côtés s'arrêtent au raccord des carrefours, qui ont leur propre forme.
+  const junctionList = groundJunctions(layout);
+  const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
+  const cuts = new Map(shaped.flatMap((j) => j.arms.map((a) => [`${a.edge.id}@${j.node.id}`, Math.min(JUNCTION_REACH_M, a.edge.lengthM / 2)] as const)));
+  const between = (e: Edge) => ({ from: cuts.get(`${e.id}@${e.from.id}`) ?? 0, to: e.lengthM - (cuts.get(`${e.id}@${e.to.id}`) ?? 0) });
+  const asphalt = new THREE.Mesh(ribbon(layout, -ROAD_HALF, ROAD_HALF, 0.04, 4, undefined, between), asphaltMat);
   asphalt.receiveShadow = true;
   out.add(asphalt);
   yield;
@@ -163,22 +183,31 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const sandMat = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   sandMat.colorNode = color(PALETTE.sand).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
   for (const [a, b] of [[-SHOULDER_OUT_M, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, SHOULDER_OUT_M]] as const) {
-    const shoulder = new THREE.Mesh(ribbon(layout, a, b, 0.025, 4), sandMat);
+    const shoulder = new THREE.Mesh(ribbon(layout, a, b, 0.025, 4, undefined, between), sandMat);
     shoulder.receiveShadow = true;
     out.add(shoulder);
     yield;
   }
 
-  // Plaque d'asphalte à chaque carrefour : elle couvre l'angle entre deux routes qui ne se prolongent pas.
-  const discs: THREE.BufferGeometry[] = [];
-  for (const n of layout.network.nodes.values()) {
-    if (layout.underVelodrome(n.x, n.z) || layout.skyNodes.has(n.id)) continue;
+  // Les carrefours : un revêtement qui épouse les routes, avec ses angles ronds, son bas-côté et ses lignes de bord.
+  const pads: THREE.BufferGeometry[] = [];
+  const verges: THREE.BufferGeometry[] = [];
+  const cornerLines: THREE.BufferGeometry[] = [];
+  for (const { node: n, arms } of junctionList) {
     // Au bout d'une route, c'est la placette du demi-tour : sa boucle (`U_TURN_R` + demi-chaussée) y tient.
-    discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x) + 0.035, n.z));
+    if (n.turnaround || arms.length < 2) {
+      pads.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x) + 0.035, n.z));
+      continue;
+    }
+    pads.push(junctionPad(layout, n, arms, ROAD_HALF, 0.035));
+    verges.push(junctionPad(layout, n, arms, SHOULDER_OUT_M, 0.02));
+    cornerLines.push(...junctionLines(layout, n, arms, 0.06));
   }
-  const junctions = new THREE.Mesh(merge(discs), asphaltMat);
+  const junctions = new THREE.Mesh(merge(pads), asphaltMat);
+  const junctionVerges = new THREE.Mesh(merge(verges), sandMat);
   junctions.receiveShadow = true;
-  out.add(junctions);
+  junctionVerges.receiveShadow = true;
+  out.add(junctions, junctionVerges);
 
   // Ligne centrale jaune en tirets (3 m peints, 6 m de vide), bords blancs continus, hors de la zone des carrefours.
   const yellow = new THREE.MeshStandardNodeMaterial({ color: PALETTE.centerLine, roughness: 0.7 });
@@ -190,7 +219,8 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const edgeL = new THREE.Mesh(ribbon(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, inside), white);
   yield;
   const edgeR = new THREE.Mesh(ribbon(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, inside), white);
-  for (const m of [dashes, edgeL, edgeR]) {
+  const corners = new THREE.Mesh(merge(cornerLines), white);
+  for (const m of [dashes, edgeL, edgeR, corners]) {
     m.receiveShadow = true;
     out.add(m);
   }
@@ -577,7 +607,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const turnarounds = [...layout.network.nodes.values()].filter((n) => n.turnaround).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
   // Ni arbre ni rocher contre le panneau d'un virage numéroté.
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots]);
+  // Le décor de Noël évite les bâtiments ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
+  const xmas = opts.christmas ? christmasLayout(layout, places.clearings) : undefined;
+  const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots]);
   yield;
   const road = yield* buildRoad(layout);
   yield;
@@ -609,6 +642,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const roadside = yield* buildRoadside(layout);
   yield;
   group.add(plane, water, places.group, roadside, skyRoad.group, cableCar.group);
+  const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
+  if (christmas) group.add(christmas.group);
 
   // Soleil et ciel à parts presque égales : les faces à l'ombre restent colorées, comme sur les maquettes.
   const sun = new SunLight(DAY.sunColor, DAY.sunIntensity);
@@ -684,6 +719,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       clouds.rotation.y += dtS * CLOUD_DRIFT_RAD_S;
       places.update(dtS);
       skyRoad.update(dtS, rideSpeed, cabinY);
+      if (rider) christmas?.update(rider.x, rider.z);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
     setRide(speedMs, cabin) {
