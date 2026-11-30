@@ -305,19 +305,19 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'route',
   },
   {
+    id: '2026-11-29-arc-en-ciel-pentes',
+    kind: 'improved',
+    title: 'La Route arc-en-ciel retrouve ses vagues',
+    text: 'La route ne tombe plus à pic sur la Crête des vagues, ton cycliste reste posé dessus, et les virages sont ronds, avec les couleurs qui tournent avec toi.',
+    icon: 'route',
+  },
+  {
     id: '2026-11-29-cardio-du-trainer',
     kind: 'improved',
     title: 'Le cardio qui passe par ton home trainer',
     text: 'Si ta ceinture est reliée à ton home trainer, ton cardio arrive avec lui, même en pilotage Wahoo ou Tacx, et l’écran Appareils te confirme qu’il n’y a rien d’autre à connecter.',
     icon: 'sync',
     target: { view: 'appareils', label: 'Voir mes appareils' },
-  },
-  {
-    id: '2026-11-29-arc-en-ciel-pentes',
-    kind: 'improved',
-    title: 'La Route arc-en-ciel retrouve ses vagues',
-    text: 'La route ne tombe plus à pic sur la Crête des vagues, ton cycliste reste posé dessus, et les virages sont ronds, avec les couleurs qui tournent avec toi.',
-    icon: 'route',
   },
   {
     id: '2026-11-29-carrefours-et-noel',
