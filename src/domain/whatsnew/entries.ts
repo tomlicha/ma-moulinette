@@ -294,7 +294,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     id: '2026-11-29-arc-en-ciel-pentes',
     kind: 'improved',
     title: 'La Route arc-en-ciel retrouve ses vagues',
-    text: 'Sur la Crête des vagues et la Grande Plongée, la route ne tombe plus à pic et ton cycliste reste bien posé dessus.',
+    text: 'La route ne tombe plus à pic sur la Crête des vagues, ton cycliste reste posé dessus, et les virages sont ronds, avec les couleurs qui tournent avec toi.',
     icon: 'route',
   },
 ];

@@ -99,8 +99,9 @@ Ce que ça donne : le trainer reste à plat dans la cabine ; la montée du réca
 - **Six bandes de couleur** sur la largeur, du rouge au violet, en facettes nettes comme le reste du monde. La matière émet un peu de lumière : elle se lit dans le noir sans éblouir.
 - **Une lumière qui court** le long des bandes, dans le sens de la marche, un peu plus vite que le cycliste (un trait tous les 36 m). C'est ce qui donne la vitesse, là où le sol donne d'habitude des herbes et des piquets qui défilent.
 - **Le dessous** est bleu nuit, avec un liseré lumineux sur les bords : c'est ce qu'on voit de la Spirale au-dessus de soi et de la Crête depuis la Plongée.
+- **Des coins ronds** : d'une route du ciel à la suivante, les six bandes tournent avec la route, sur l'arc que suit le cycliste ([`sky-corners.ts`](../../src/render/world/sky-corners.ts)). À la fourche de la Porte des nuages, la route du parcours passe au-dessus.
 - **Pas de garde-corps.** À la place des piquets blancs, des **balises** flottent tous les 50 m de chaque côté (petits prismes de lumière). Les bornes kilométriques deviennent des anneaux posés sur la chaussée.
-- Pas d'asphalte ni de tirets. Les carrefours ont une plaque de lumière.
+- Pas d'asphalte ni de tirets.
 - **De jour**, les mêmes bandes en pastel, translucides, sans lumière propre.
 
 ### Les lieux
