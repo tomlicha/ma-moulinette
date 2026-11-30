@@ -51,7 +51,16 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
       return trainerState.device?.name;
     },
   };
-  const hub = { attachHeartRate: vi.fn() };
+  const relayListeners: (() => void)[] = [];
+  const hub = {
+    attachHeartRate: vi.fn(),
+    trainerRelaysHeartRate: false,
+    onHeartRateRelay: (fn: () => void) => relayListeners.push(fn),
+  };
+  const relay = (on: boolean) => {
+    hub.trainerRelaysHeartRate = on;
+    relayListeners.forEach((fn) => fn());
+  };
   const log = vi.fn();
   const registry = new DeviceRegistry(memory());
   const bles = over.ble ?? [new FakeBle('KICKR', 'id-kickr')];
@@ -78,7 +87,7 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   manager.on('recall', (s) => recalls.push(s));
   manager.on('launchSettled', settled);
   const trainerStates = (s: ConnectionState) => stateListeners.forEach((fn) => fn(s));
-  return { manager, trainer, trainerState, trainerStates, hub, log, registry, changed, recalls, settled };
+  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled };
 }
 
 const device = (name: string) => ({ name }) as BluetoothDevice;
@@ -126,6 +135,13 @@ describe('DeviceManager', () => {
   });
 
   describe('ceinture cardio', () => {
+    it('prévient l’écran quand le trainer se met à transmettre le cardio', () => {
+      const { manager, relay, changed } = setup();
+      relay(true);
+      expect(manager.heartRateRelayed).toBe(true);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
     it('se connecte, s\'attache au hub et publie ses états', () => {
       const { manager, hub, log, registry, changed } = setup();
       const states: [ConnectionState, string | undefined][] = [];

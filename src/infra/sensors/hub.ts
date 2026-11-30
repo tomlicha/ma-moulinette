@@ -1,7 +1,7 @@
 import { Emitter } from './emitter';
 import type { Measurement, SimulationParams, TrainerAdapter } from './types';
 
-/** Au-delà de ce délai sans trame, la valeur cardio d'une ceinture n'est plus jugée fraîche. */
+/** Au-delà de ce délai sans valeur cardio (ceinture ou relais du trainer), elle n'est plus jugée fraîche. */
 const HR_FRESH_MS = 5000;
 /** Au-delà de ce délai sans nouvelle valeur, un champ du trainer (puissance, cadence…) n'est plus republié. */
 export const TRAINER_FRESH_MS = 3000;
@@ -27,6 +27,24 @@ export class SensorHub extends Emitter {
   private latest: Partial<Record<Field, { v: number; t: number }>> = {};
   private hr?: { bpm: number; t: number };
   private command?: { label: string; at: number };
+  private relaying = false;
+  private readonly relayListeners: (() => void)[] = [];
+
+  /** Le trainer connecté transmet-il le cardio (ceinture appairée à lui) ? */
+  get trainerRelaysHeartRate(): boolean {
+    return this.relaying;
+  }
+
+  /** Prévenu quand `trainerRelaysHeartRate` change. */
+  onHeartRateRelay(listener: () => void): void {
+    this.relayListeners.push(listener);
+  }
+
+  private setRelaying(relaying: boolean): void {
+    if (relaying === this.relaying) return;
+    this.relaying = relaying;
+    for (const listener of this.relayListeners) listener();
+  }
 
   constructor(private readonly now: () => number = () => performance.now()) {
     super();
@@ -40,12 +58,20 @@ export class SensorHub extends Emitter {
   attachTrainer(t: TrainerAdapter) {
     this.trainer = t;
     this.latest = {};
+    this.setRelaying(false);
+    t.on('state', (state) => {
+      if (this.trainer !== t || state === 'connected') return;
+      delete this.latest.heartRateBpm;
+      this.setRelaying(false);
+    });
     t.on('measurement', (m) => {
       if (this.trainer !== t) return; // ancien trainer remplacé : ses trames éventuelles sont ignorées
       for (const k of FIELDS) {
         const v = m[k];
         if (v !== undefined) this.latest[k] = { v, t: m.t };
       }
+      const heart = this.latest.heartRateBpm;
+      this.setRelaying(!!heart && m.t - heart.t <= HR_FRESH_MS);
       this.publish(m.t);
     });
     t.on('log', (l, level) => this.emit('log', l, level));

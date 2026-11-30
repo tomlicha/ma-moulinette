@@ -304,4 +304,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Sur un portable sans carte graphique dédiée, l’image ne se fige plus une fraction de seconde à chaque seconde : la route défile d’un trait.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-cardio-du-trainer',
+    kind: 'improved',
+    title: 'Le cardio qui passe par ton home trainer',
+    text: 'Si ta ceinture est reliée à ton home trainer, ton cardio arrive avec lui, même en pilotage Wahoo ou Tacx, et l’écran Appareils te confirme qu’il n’y a rien d’autre à connecter.',
+    icon: 'sync',
+    target: { view: 'appareils', label: 'Voir mes appareils' },
+  },
 ];
