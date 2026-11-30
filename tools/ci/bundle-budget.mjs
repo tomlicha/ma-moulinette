@@ -13,7 +13,9 @@ import { gzipSync } from 'node:zlib';
 // Relevé à 135 le 27 novembre 2026 sur décision de Tom (Zwift Click : le lancement pesait 128,1 Kio).
 // Relevé à 140 le 27 novembre 2026 sur décision de Tom (Mont-Tremblant 70.3 : 45 km de vrai tracé, chargé au lancement
 // comme tout le réseau ; le lancement pesait 137,8 Kio ; main seul : 132,7).
-const BUDGET_KIB = { js: 140, css: 30 };
+// Relevé à 145 le 29 novembre 2026 sur décision de Tom (Grand Prix Cycliste de Montréal : son tracé, chargé au lancement
+// comme tout le réseau, et le dessin de sa vignette ; le lancement pesait 141,6 Kio ; main seul : 138,5).
+const BUDGET_KIB = { js: 145, css: 30 };
 
 // fileURLToPath, pas `.pathname` : sous Windows, `.pathname` donne « /C:/… », que `join` double en « C:\C:\… ».
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));

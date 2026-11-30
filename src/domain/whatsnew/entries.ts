@@ -304,4 +304,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Sur un portable sans carte graphique dédiée, l’image ne se fige plus une fraction de seconde à chaque seconde : la route défile d’un trait.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-gp-montreal',
+    kind: 'new',
+    title: 'Le Grand Prix de Montréal',
+    text: 'Roule le circuit des pros autour du mont Royal sur le vrai tracé et le vrai relief : la côte Camillien-Houde, la Polytechnique, l’avenue Pagnuelo, puis le demi-tour et l’arrivée en montée sur l’avenue du Parc, 12,6 km par tour.',
+    icon: 'route',
+    target: { view: 'accueil', label: 'Choisir Montréal' },
+  },
 ];

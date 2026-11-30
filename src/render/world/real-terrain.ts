@@ -1,4 +1,5 @@
 import { ALPE_TERRAIN } from '../../domain/course/courses/alpe-dhuez-terrain';
+import { MONTREAL_TERRAIN } from '../../domain/course/courses/montreal-terrain';
 import { TREMBLANT_TERRAIN } from '../../domain/course/courses/tremblant-terrain';
 import type { Heightmap } from '../../domain/course/heightmap';
 
@@ -9,6 +10,7 @@ import type { Heightmap } from '../../domain/course/heightmap';
 const REAL_TERRAIN: Record<string, readonly Heightmap[]> = {
   'alpe-dhuez': ALPE_TERRAIN,
   tremblant: TREMBLANT_TERRAIN,
+  montreal: MONTREAL_TERRAIN,
 };
 
 /** Le relief mesuré de la région `regionId`, du plus fin au plus grossier ; `undefined` pour une région sans relief. */

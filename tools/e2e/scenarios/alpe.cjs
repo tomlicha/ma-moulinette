@@ -64,7 +64,7 @@ module.exports = async function alpe({ browser, url }) {
     credit: /OpenStreetMap.*IGN/,
     selected: ALPE,
     summary: /29[,.]\d\s*km · \+1[01]\d0 m/,
-    rank: /Parcours 5 \/ 6/,
+    rank: /Parcours 5 \/ 7/,
     spark: true,
   });
 

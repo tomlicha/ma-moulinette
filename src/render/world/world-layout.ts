@@ -1,5 +1,5 @@
 import { layeredHeightAt, type Heightmap } from '../../domain/course/heightmap';
-import { regionToLocal, shoreDistance, type Edge, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
+import { regionToLocal, shoreDistance, type Edge, type Fade, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
 import type { Surface, VelodromeSite } from '../../domain/course/velodrome-track';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
@@ -399,20 +399,22 @@ export class WorldLayout {
     // leurs 1 100 m de dénivelé soulèveraient tout le pays voisin.
     const inRegion = this.edges.map((e) => this.regionEdges.has(e.id));
     const support = new SupportPoints(this.xs, this.zs, this.alts.map((a, i) => (inRegion[this.edgeOf[i]!] ? 0 : a)));
-    // Au cœur d'une région réelle (les deux cases voisines comprises : la grille s'interpole), le versant inventé ne sert
-    // pas, et la distance à la route ne compte que jusqu'à quelques centaines de mètres (`roadDistanceAt`).
-    const deep = new Uint8Array(this.macroCols);
-    for (let c = 0; c < this.macroCols; c++) {
-      const x = this.macroX0 + c * MACRO_CELL_M;
-      const region = this.regionAt(x);
-      deep[c] = region?.terrain.length && WorldLayout.regionWeight(region.def, x - MACRO_CELL_M) >= 1 && WorldLayout.regionWeight(region.def, x + MACRO_CELL_M) >= 1 ? 1 : 0;
-    }
+    // Au cœur d'une région réelle (les cases voisines comprises : la grille s'interpole), le versant inventé ne sert pas,
+    // et la distance à la route ne compte que jusqu'à quelques centaines de mètres (`roadDistanceAt`).
+    const deep = (x: number, z: number) => {
+      const region = this.regionAt(x, z);
+      if (!region?.terrain.length) return false;
+      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+        if (WorldLayout.regionWeight(region.def, x + dx * MACRO_CELL_M, z + dz * MACRO_CELL_M) < 1) return false;
+      }
+      return true;
+    };
     for (let r = 0; r < this.macroRows; r++) {
       yield;
       for (let c = 0; c < this.macroCols; c++) {
         const x = this.macroX0 + c * MACRO_CELL_M;
         const z = this.macroZ0 + r * MACRO_CELL_M;
-        if (deep[c]) support.queryNearest(x, z, NEAREST_CAP_M);
+        if (deep(x, z)) support.queryNearest(x, z, NEAREST_CAP_M);
         else support.query(x, z);
         raw[r * this.macroCols + c] = support.top;
         this.roadDist[r * this.macroCols + c] = support.nearest;
@@ -493,64 +495,79 @@ export class WorldLayout {
     return (i + 32768) * 65536 + (j + 32768);
   }
 
-  /**
-   * Part de la région `r` en x : 1 chez elle, 0 dans le pays inventé (et de l'autre côté). Une région à l'ouest (fondu
-   * vers les x décroissants) se calcule comme avant les régions multiples, au bit près.
-   */
-  static regionWeight(r: RealRegion, x: number): number {
-    const [a, b] = r.terrainFadeX;
-    return a < b ? smoothstep(a, b, x) : 1 - smoothstep(b, a, x);
+  /** Valeur d'un fondu (`Fade`) en `v`, de 0 à 1. */
+  static fade(f: Fade, v: number): number {
+    if (f.length === 4) return smoothstep(f[0], f[1], v) * (1 - smoothstep(f[2], f[3], v));
+    const [a, b] = f;
+    return a < b ? smoothstep(a, b, v) : 1 - smoothstep(b, a, v);
   }
 
-  /** La région réelle qui pèse en x (la plus présente), s'il y en a une. */
-  regionAt(x: number): { def: RealRegion; terrain: readonly Heightmap[] } | undefined {
+  /**
+   * Part de la région `r` en (x, z) : 1 chez elle, 0 dans le pays inventé (et de l'autre côté). Une région sans fondu en
+   * z se calcule comme avant les régions multiples, au bit près.
+   */
+  static regionWeight(r: RealRegion, x: number, z: number): number {
+    const k = WorldLayout.fade(r.terrainFadeX, x);
+    return r.terrainFadeZ ? k * WorldLayout.fade(r.terrainFadeZ, z) : k;
+  }
+
+  /** Part du relief exagéré du pays inventé en (x, z), au regard de la région `r` : 1 loin d'elle, 0 chez elle. */
+  private static inventedRelief(r: RealRegion, x: number, z: number): number {
+    const f = r.reliefFadeX;
+    if (f.length === 2 && !r.reliefFadeZ) {
+      // Le calcul d'avant les fondus en z, au bit près.
+      const [a, b] = f;
+      return a < b ? 1 - smoothstep(a, b, x) : smoothstep(b, a, x);
+    }
+    return 1 - WorldLayout.fade(f, x) * (r.reliefFadeZ ? WorldLayout.fade(r.reliefFadeZ, z) : 1);
+  }
+
+  /** La région réelle qui pèse en (x, z) (la plus présente), s'il y en a une. */
+  regionAt(x: number, z: number): { def: RealRegion; terrain: readonly Heightmap[] } | undefined {
     let best: (typeof this.regions)[number] | undefined;
     let weight = 0;
     for (const r of this.regions) {
-      const k = WorldLayout.regionWeight(r.def, x);
+      const k = WorldLayout.regionWeight(r.def, x, z);
       if (k > weight) [best, weight] = [r, k];
     }
     return best;
   }
 
-  /** Part d'une région réelle en x : 1 dans sa montagne, 0 dans le pays inventé. */
-  realWeight(x: number): number {
+  /** Part d'une région réelle en (x, z) : 1 dans sa montagne, 0 dans le pays inventé. */
+  realWeight(x: number, z: number): number {
     let k = 0;
-    for (const r of this.regions) k = Math.max(k, WorldLayout.regionWeight(r.def, x));
+    for (const r of this.regions) k = Math.max(k, WorldLayout.regionWeight(r.def, x, z));
     return k;
   }
 
-  /** Exagération du relief à l'image en x : celle du pays inventé, 1 dans une région réelle. */
-  reliefAt(x: number): number {
+  /** Exagération du relief à l'image en (x, z) : celle du pays inventé, 1 dans une région réelle. */
+  reliefAt(x: number, z: number): number {
     if (!this.regions.length) return this.relief;
-    // Part du pays inventé en x : 1 loin des régions, 0 dans l'une d'elles.
+    // Part du pays inventé : 1 loin des régions, 0 dans l'une d'elles.
     let invented = 1;
-    for (const { def } of this.regions) {
-      const [a, b] = def.reliefFadeX;
-      invented = Math.min(invented, a < b ? 1 - smoothstep(a, b, x) : smoothstep(b, a, x));
-    }
+    for (const { def } of this.regions) invented = Math.min(invented, WorldLayout.inventedRelief(def, x, z));
     return 1 + (this.relief - 1) * invented;
   }
 
-  /** Hauteur à l'image d'une altitude du monde, à l'abscisse `x`. */
-  y(altitude: number, x: number): number {
-    return altitude * this.reliefAt(x);
+  /** Hauteur à l'image d'une altitude du monde, en (x, z). */
+  y(altitude: number, x: number, z: number): number {
+    return altitude * this.reliefAt(x, z);
   }
 
   /** Altitude du monde d'une hauteur à l'image : l'inverse de `y`. */
-  altitudeOf(y: number, x: number): number {
-    return y / this.reliefAt(x);
+  altitudeOf(y: number, x: number, z: number): number {
+    return y / this.reliefAt(x, z);
   }
 
   /**
    * Altitude équivalente aux Érables, pour les étages de végétation (`vegetation.ts`), réglés sur eux : une région réelle
    * cale son fond de vallée sur 0 et sa limite des arbres sur celle des Érables. Identique dans le pays inventé.
    */
-  ecoAlt(altitude: number, x: number): number {
-    const region = this.regionAt(x);
+  ecoAlt(altitude: number, x: number, z: number): number {
+    const region = this.regionAt(x, z);
     if (!region) return altitude;
     const r = region.def;
-    const k = WorldLayout.regionWeight(r, x);
+    const k = WorldLayout.regionWeight(r, x, z);
     const eco = ((altitude + r.datumM - r.floorM) * TREELINE_HIGH_M) / (r.treeLineM - r.floorM);
     return altitude + (eco - altitude) * k;
   }
@@ -635,9 +652,9 @@ export class WorldLayout {
 
   /**
    * Relief mesuré d'une région en (x, z), en altitude du monde, jamais sous zéro (le plan de fond) : celle qui pèse en
-   * x, par défaut. Il faut que son relief soit chargé.
+   * (x, z), par défaut. Il faut que son relief soit chargé.
    */
-  realAlt(x: number, z: number, region = this.regionAt(x) ?? this.regions[0]!): number {
+  realAlt(x: number, z: number, region = this.regionAt(x, z) ?? this.regions[0]!): number {
     const r = region.def;
     const [lx, lz] = regionToLocal(r, x, z);
     return Math.max(0, layeredHeightAt(region.terrain, lx, lz) - r.datumM);
@@ -645,8 +662,8 @@ export class WorldLayout {
 
   /** Relief de fond (sans route), en altitude du monde : le pays inventé, fondu dans la montagne mesurée d'une région. */
   farAlt(x: number, z: number): number {
-    const region = this.regionAt(x);
-    const k = region?.terrain.length ? WorldLayout.regionWeight(region.def, x) : 0;
+    const region = this.regionAt(x, z);
+    const k = region?.terrain.length ? WorldLayout.regionWeight(region.def, x, z) : 0;
     if (k >= 1) return this.realAlt(x, z, region);
     const invented = this.inventedAlt(x, z);
     return k > 0 ? invented + (this.realAlt(x, z, region) - invented) * k : invented;
@@ -837,7 +854,7 @@ export class WorldLayout {
     // Sous un vélodrome, le sol passe juste sous son modèle (pelouse, parvis, parking) : pas de scintillement entre les deux.
     let under = 0;
     for (const v of this.velodromes) under = Math.max(under, v.flatWeight(x, z) >= 1 ? VELODROME_SINK_M : 0);
-    return this.y(alt, x) - Math.max(trench, under);
+    return this.y(alt, x, z) - Math.max(trench, under);
   }
 
   /** Les vélodromes du réseau. */

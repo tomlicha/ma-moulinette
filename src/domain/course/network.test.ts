@@ -59,9 +59,9 @@ describe('Col des Érables', () => {
     expect(validateNetwork(COL_DES_ERABLES)).toEqual([]);
   });
 
-  it('mesure entre 110 et 118 km (Route arc-en-ciel, Alpe et Mont-Tremblant comprises) ; hors Alpe, 10 % au plus', () => {
-    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(110_000);
-    expect(COL_DES_ERABLES.lengthM).toBeLessThan(118_000);
+  it('mesure entre 120 et 130 km (Route arc-en-ciel, Alpe, Mont-Tremblant et Montréal comprises) ; hors Alpe, 10 % au plus', () => {
+    expect(COL_DES_ERABLES.lengthM).toBeGreaterThan(120_000);
+    expect(COL_DES_ERABLES.lengthM).toBeLessThan(130_000);
     let steepest = 0;
     for (const e of COL_DES_ERABLES.edges.values()) {
       if (e.isLift || e.def.maxGradePct) continue; // une cabine ne se pédale pas ; l'Alpe a ses vraies pentes
@@ -144,8 +144,8 @@ describe('validateNetwork', () => {
 describe('parcours du monde des Érables', () => {
   const [col, rive] = COL_DES_ERABLES.courses;
 
-  it('propose six parcours, le Col en premier', () => {
-    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez', 'tremblant']);
+  it('propose sept parcours, le Col en premier', () => {
+    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez', 'tremblant', 'montreal']);
     expect(COL_DES_ERABLES.course()).toBe(col);
     expect(COL_DES_ERABLES.course('rive')).toBe(rive);
     expect(COL_DES_ERABLES.course('inconnu')).toBe(col); // repli sur le premier

@@ -134,7 +134,7 @@ function ribbon(layout: WorldLayout, latA: number, latB: number, lift: number, s
       for (const s of [s0, s1]) {
         const p = e.pointAt(s);
         const side = sideOf(e.headingAt(s));
-        const y = layout.y(e.altitudeAt(s), p.x) + lift;
+        const y = layout.y(e.altitudeAt(s), p.x, p.z) + lift;
         pos.push(p.x + side.x * latA, y, p.z + side.z * latA, p.x + side.x * latB, y, p.z + side.z * latB);
       }
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
@@ -174,7 +174,7 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   for (const n of layout.network.nodes.values()) {
     if (layout.underVelodrome(n.x, n.z) || layout.skyNodes.has(n.id)) continue;
     // Au bout d'une route, c'est la placette du demi-tour : sa boucle (`U_TURN_R` + demi-chaussée) y tient.
-    discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x) + 0.035, n.z));
+    discs.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x, n.z) + 0.035, n.z));
   }
   const junctions = new THREE.Mesh(merge(discs), asphaltMat);
   junctions.receiveShadow = true;
@@ -297,7 +297,7 @@ function buildArch(layout: WorldLayout, edge: Edge, s: number, text: string): TH
 
   const p = edge.pointAt(s);
   const h = edge.headingAt(s);
-  const y = layout.y(edge.altitudeAt(s), p.x);
+  const y = layout.y(edge.altitudeAt(s), p.x, p.z);
   g.position.set(p.x, y, p.z);
   g.lookAt(p.x + Math.cos(h), y, p.z + Math.sin(h));
   return g;
@@ -354,7 +354,7 @@ function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
     const sd = new Float32Array(cols * (nz + 1));
     for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * WATER_CELL_M, z0 + b * WATER_CELL_M, hit).sd;
 
-    const y = layout.y(lake.level, x0);
+    const y = layout.y(lake.level, x0, z0);
     const slot = new Int32Array(cols * (nz + 1)).fill(-1);
     const pos: number[] = [];
     const depth: number[] = [];
@@ -456,7 +456,7 @@ function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
       const k = (i * (rings + 1) + j) * 3;
       pos[k] = x;
       // Elle s'efface devant la montagne mesurée d'une région réelle, qui prend sa place.
-      pos[k + 1] = h * (1 - layout.realWeight(x)) - 2;
+      pos[k + 1] = h * (1 - layout.realWeight(x, z)) - 2;
       pos[k + 2] = z;
       const snowLine = SNOW_LINE_M + 90 * valueNoise(x * 0.004, z * 0.004);
       c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.75 * forestCover(x, z) * (1 - smoothstep(280, 520, h)));
@@ -508,7 +508,7 @@ function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.In
   clouds.frustumCulled = false;
   const dummy = new THREE.Object3D();
   // Au-dessus de la plus haute route, station de l'Alpe comprise : on ne roule pas dans un nuage plein.
-  const top = layout.edges.reduce((m, e) => Math.max(m, layout.y(e.to.altitude, e.to.x), layout.y(e.from.altitude, e.from.x)), 0);
+  const top = layout.edges.reduce((m, e) => Math.max(m, layout.y(e.to.altitude, e.to.x, e.to.z), layout.y(e.from.altitude, e.from.x, e.from.z)), 0);
   // Les cumulus d'horizon, au-delà de tout le réseau (à l'ouest, l'Alpe va bien plus loin que le pays inventé).
   const reach = Math.max(...[layout.bounds.minX, layout.bounds.maxX].flatMap((x) => [layout.bounds.minZ, layout.bounds.maxZ].map((z) => Math.hypot(x - layout.center.x, z - layout.center.z)))) - layout.radius;
   for (let i = 0; i < count + far; i++) {

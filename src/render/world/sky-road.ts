@@ -79,7 +79,7 @@ function ribbonGeometry(layout: WorldLayout, e: Edge): THREE.BufferGeometry {
     const s = (i * e.lengthM) / n;
     const p = e.pointAt(s);
     const side = sideOf(e.smoothHeadingAt(s));
-    return [p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x) - drop, p.z + side.z * lat];
+    return [p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x, p.z) - drop, p.z + side.z * lat];
   };
   const quad = (a: number[], b: number[], cc: number[], d: number[], hex: THREE.Color, k: number, s0: number, s1: number) => {
     // a, b au début du pas ; cc, d à la fin ; deux triangles, faces vers le haut pour le dessus.
@@ -130,7 +130,7 @@ function buildBeacons(layout: WorldLayout, tones: Tones): THREE.InstancedMesh {
     for (let s = BEACON_M / 2, k = 0; s < e.lengthM; s += BEACON_M, k++) {
       const p = e.pointAt(s);
       const side = sideOf(e.headingAt(s));
-      const y = layout.y(e.altitudeAt(s), p.x) + 1.3;
+      const y = layout.y(e.altitudeAt(s), p.x, p.z) + 1.3;
       for (const lat of [-(HALF_M + 0.9), HALF_M + 0.9]) spots.push({ x: p.x + side.x * lat, y, z: p.z + side.z * lat, c: BANDS[k % BANDS.length]! });
     }
   }
@@ -160,7 +160,7 @@ function gateRings(layout: WorldLayout, e: Edge, at: number[], radii: number[], 
     // Le tore est dans le plan xy : on le tourne face à la route (son axe le long du cap), centré au-dessus de la chaussée.
     ring.rotateZ(tilt);
     ring.rotateY(-h + Math.PI / 2);
-    ring.translate(p.x, layout.y(e.altitudeAt(s), p.x) + r * 0.55, p.z);
+    ring.translate(p.x, layout.y(e.altitudeAt(s), p.x, p.z) + r * 0.55, p.z);
     return ring;
   });
 }
@@ -175,7 +175,7 @@ function zenithIsland(layout: WorldLayout, e: Edge): THREE.Group {
   // À gauche de la route, au-dehors de la Spirale.
   const cx = p.x + side.x * 38;
   const cz = p.z + side.z * 38;
-  const top = layout.y(p.altitude, p.x) - 2;
+  const top = layout.y(p.altitude, p.x, p.z) - 2;
   const rock = faceted(new THREE.IcosahedronGeometry(1, 1));
   const pos = rock.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
@@ -211,8 +211,8 @@ function buildLift(layout: WorldLayout, lift: Edge, tones: Tones) {
   const g = new THREE.Group();
   const x = lift.from.x;
   const z = lift.from.z;
-  const yBottom = layout.y(lift.from.altitude, lift.from.x);
-  const yTop = layout.y(lift.to.altitude, lift.to.x);
+  const yBottom = layout.y(lift.from.altitude, lift.from.x, lift.from.z);
+  const yTop = layout.y(lift.to.altitude, lift.to.x, lift.to.z);
   const deck = new THREE.MeshStandardNodeMaterial({ color: 0x2a2660, roughness: 0.6, flatShading: true });
   const rimMat = new THREE.MeshStandardNodeMaterial({ color: 0xfff3c4, roughness: 0.4 });
   rimMat.emissiveNode = color(0xffe28a).mul(float(0.35).add(tones.skyRoadGlow.mul(0.9))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['emissiveNode']>;

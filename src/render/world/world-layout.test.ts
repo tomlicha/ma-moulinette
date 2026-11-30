@@ -9,6 +9,9 @@ const layout = new WorldLayout(COL_DES_ERABLES);
  */
 const TREMBLANT_MEDIAN_GAP_M = 3;
 const TREMBLANT_P98_GAP_M = 12;
+/** Le même écart à Montréal, relief lu tous les 50 m. */
+const MONTREAL_MEDIAN_GAP_M = 3;
+const MONTREAL_P98_GAP_M = 10;
 
 describe('WorldLayout', () => {
   it('le sol sous la chaussée est à l\'altitude de la route, creusé de quelques centimètres', () => {
@@ -21,7 +24,7 @@ describe('WorldLayout', () => {
           const x = p.x + side.x * lat;
           const z = p.z + side.z * lat;
           const ground = layout.groundY(x, z);
-          const road = layout.y(p.altitude, p.x);
+          const road = layout.y(p.altitude, p.x, p.z);
           // Le sol reste sous la route (on la pose 4 cm au-dessus), jamais de plus que le creux.
           expect(ground).toBeLessThanOrEqual(road + 0.02);
           expect(ground).toBeGreaterThanOrEqual(road - ROAD_TRENCH_M - 0.3);
@@ -36,7 +39,7 @@ describe('WorldLayout', () => {
     for (const p of e.sample(25)) {
       const side = sideOf(e.headingAt(p.s));
       for (const lat of [0, -ROAD_HALF, ROAD_HALF, -ROAD_HALF - 1, ROAD_HALF + 1]) {
-        const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x);
+        const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x, p.z);
         expect(over).toBeLessThanOrEqual(0.03); // la route est posée 4 cm au-dessus du sol
       }
     }
@@ -57,30 +60,30 @@ describe('WorldLayout', () => {
       const toVillage = Math.hypot(p.x - cable.to.x, p.z - cable.to.z);
       if (fromStation < 150 || toVillage < 300) continue;
       // Le plancher de la cabine, à l'image, au moins 15 m au-dessus du sol.
-      expect(layout.y(cable.altitudeAt(s), p.x) - layout.groundY(p.x, p.z)).toBeGreaterThan(15);
+      expect(layout.y(cable.altitudeAt(s), p.x, p.z) - layout.groundY(p.x, p.z)).toBeGreaterThan(15);
     }
   });
 
   it('laisse les Érables à leur relief : l\'Alpe ne les soulève pas', () => {
-    expect(layout.realWeight(-500)).toBe(0);
-    expect(layout.reliefAt(-500)).toBe(DEFAULT_RELIEF);
-    expect(layout.reliefAt(-1600)).toBe(1);
+    expect(layout.realWeight(-500, 0)).toBe(0);
+    expect(layout.reliefAt(-500, 0)).toBe(DEFAULT_RELIEF);
+    expect(layout.reliefAt(-1600, 0)).toBe(1);
     expect(layout.home.minX).toBeGreaterThan(-2000);
   });
 
   it('pose les routes de Mont-Tremblant sur leur relief mesuré, à l\'est, sans toucher aux Érables', () => {
     // Le vélodrome et le Col, les plus à l'est des Érables, gardent le relief inventé et son exagération.
-    expect(layout.realWeight(3200)).toBe(0);
-    expect(layout.reliefAt(3200)).toBe(DEFAULT_RELIEF);
-    expect(layout.realWeight(6000)).toBe(1);
-    expect(layout.reliefAt(6000)).toBe(1);
+    expect(layout.realWeight(3200, 0)).toBe(0);
+    expect(layout.reliefAt(3200, 0)).toBe(DEFAULT_RELIEF);
+    expect(layout.realWeight(6000, 0)).toBe(1);
+    expect(layout.reliefAt(6000, 0)).toBe(1);
     expect(layout.home.maxX).toBeLessThan(5000);
-    expect(layout.regionAt(-3000)?.def.id).toBe('alpe-dhuez');
-    expect(layout.regionAt(9000)?.def.id).toBe('tremblant');
-    expect(layout.regionAt(1000)).toBeUndefined();
+    expect(layout.regionAt(-3000, 0)?.def.id).toBe('alpe-dhuez');
+    expect(layout.regionAt(9000, 0)?.def.id).toBe('tremblant');
+    expect(layout.regionAt(1000, 0)).toBeUndefined();
     const gaps = layout.edges
       .filter((e) => e.id.startsWith('tremblant-') && e.id !== 'tremblant-liaison')
-      .flatMap((e) => e.sample(100).filter((p) => layout.realWeight(p.x) >= 1))
+      .flatMap((e) => e.sample(100).filter((p) => layout.realWeight(p.x, p.z) >= 1))
       .map((p) => Math.abs(layout.realAlt(p.x, p.z) - p.altitude))
       .sort((a, b) => a - b);
     expect(gaps.length).toBeGreaterThan(400);
@@ -94,7 +97,41 @@ describe('WorldLayout', () => {
       for (const p of e.sample(60)) {
         const side = sideOf(e.headingAt(p.s));
         for (const lat of [0, -ROAD_HALF, ROAD_HALF]) {
-          const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x);
+          const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x, p.z);
+          if (over > worst.over) worst = { over, at: `${e.id} à ${p.s.toFixed(0)} m, ${lat} m de l'axe` };
+        }
+      }
+    }
+    expect(worst.over, worst.at).toBeLessThanOrEqual(0.03);
+  });
+
+  it('pose le circuit de Montréal sur son relief mesuré, au sud de La Rive, sans toucher aux Érables', () => {
+    const rive = COL_DES_ERABLES.nodes.get('rive')!;
+    expect(layout.realWeight(rive.x, rive.z)).toBe(0);
+    expect(layout.reliefAt(rive.x, rive.z)).toBe(DEFAULT_RELIEF);
+    expect(layout.regionAt(1500, 6000)?.def.id).toBe('montreal');
+    expect(layout.reliefAt(1500, 6000)).toBe(1);
+    // Mont-Tremblant à l'est et l'Alpe à l'ouest gardent leur relief, même au sud.
+    expect(layout.regionAt(6000, 6000)?.def.id).toBe('tremblant');
+    expect(layout.regionAt(-3000, 6000)?.def.id).toBe('alpe-dhuez');
+    const gaps = layout.edges
+      .filter((e) => e.id.startsWith('montreal-') && e.id !== 'montreal-liaison')
+      .flatMap((e) => e.sample(50).filter((p) => layout.realWeight(p.x, p.z) >= 1))
+      .map((p) => Math.abs(layout.realAlt(p.x, p.z) - p.altitude))
+      .sort((a, b) => a - b);
+    expect(gaps.length).toBeGreaterThan(200);
+    // Le relief est lu tous les 50 m : la chaussée, taillée dans le flanc du mont Royal, s'en écarte de quelques mètres.
+    expect(gaps[Math.floor(gaps.length / 2)]).toBeLessThan(MONTREAL_MEDIAN_GAP_M);
+    expect(gaps[Math.floor(gaps.length * 0.98)]).toBeLessThan(MONTREAL_P98_GAP_M);
+  });
+
+  it('à Montréal, la chaussée et son accotement restent dégagés', () => {
+    let worst = { over: -Infinity, at: '' };
+    for (const e of layout.edges.filter((e) => e.id.startsWith('montreal-'))) {
+      for (const p of e.sample(20)) {
+        const side = sideOf(e.headingAt(p.s));
+        for (const lat of [0, -ROAD_HALF, ROAD_HALF]) {
+          const over = layout.groundY(p.x + side.x * lat, p.z + side.z * lat) - layout.y(p.altitude, p.x, p.z);
           if (over > worst.over) worst = { over, at: `${e.id} à ${p.s.toFixed(0)} m, ${lat} m de l'axe` };
         }
       }
@@ -108,13 +145,18 @@ describe('WorldLayout', () => {
     const at = { near: '', far: '', fade: '' };
     const STEP = 20;
     for (let x = b.minX - 200; x <= b.maxX + 200; x += STEP) {
-      // Les montagnes mesurées (l'Alpe, Mont-Tremblant) ont leurs vraies parois ; le fondu avec le pays inventé, lui, est contrôlé.
-      if (layout.realWeight(x) >= 1) continue;
       let prev = layout.groundAlt(x, b.minZ - 200);
       for (let z = b.minZ - 200 + STEP; z <= b.maxZ + 200; z += STEP) {
         const h = layout.groundAlt(x, z);
         const slope = Math.abs(h - prev) / STEP;
-        const zone = layout.realWeight(x) > 0 ? 'fade' : layout.roadDistanceAt(x, z) < 250 ? 'near' : 'far';
+        // Les montagnes mesurées (l'Alpe, Mont-Tremblant, le mont Royal) ont leurs vraies parois ; le fondu avec le pays
+        // inventé, lui, est contrôlé.
+        const real = Math.max(layout.realWeight(x, z), layout.realWeight(x, z - STEP));
+        if (real >= 1) {
+          prev = h;
+          continue;
+        }
+        const zone = real > 0 ? 'fade' : layout.roadDistanceAt(x, z) < 250 ? 'near' : 'far';
         if (slope > worst[zone]) {
           worst[zone] = slope;
           at[zone] = `${x.toFixed(0)}, ${z.toFixed(0)}`;
@@ -132,8 +174,9 @@ describe('WorldLayout', () => {
 
   it('retombe à plat au loin du pays inventé, hors des régions réelles', () => {
     const b = layout.bounds;
-    expect(layout.realWeight(layout.center.x)).toBe(0);
-    expect(Math.abs(layout.groundAlt(layout.center.x, b.maxZ + 3000))).toBeLessThan(0.5);
+    // Au nord : au sud, c'est Montréal.
+    expect(layout.realWeight(layout.center.x, b.minZ - 3000)).toBe(0);
+    expect(Math.abs(layout.groundAlt(layout.center.x, b.minZ - 3000))).toBeLessThan(0.5);
   });
 
   it('les collines montent avec les routes : le sommet est plus haut que la vallée', () => {
@@ -199,8 +242,8 @@ describe('WorldLayout', () => {
   });
 
   it('exagère le relief du facteur annoncé', () => {
-    expect(layout.y(100, 0)).toBeCloseTo(100 * DEFAULT_RELIEF, 9);
-    expect(new WorldLayout(COL_DES_ERABLES, 1).y(100, 0)).toBe(100);
+    expect(layout.y(100, 0, 0)).toBeCloseTo(100 * DEFAULT_RELIEF, 9);
+    expect(new WorldLayout(COL_DES_ERABLES, 1).y(100, 0, 0)).toBe(100);
   });
 
   it('forwardOf et sideOf sont orthogonaux ; le côté positif est la gauche', () => {
