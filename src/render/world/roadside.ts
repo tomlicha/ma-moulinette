@@ -118,7 +118,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     const p = e.pointAt(s);
     const h = e.headingAt(s);
     const side = sideOf(h);
-    dummy.position.set(p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x) - 0.04, p.z + side.z * lat);
+    dummy.position.set(p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x, p.z) - 0.04, p.z + side.z * lat);
     dummy.rotation.set(0, Math.PI / 2 - h, 0); // la face large regarde le long de la route
     dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
@@ -152,7 +152,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
         const x = p.x + side.x * w.side * WALL_LAT_M;
         const z = p.z + side.z * w.side * WALL_LAT_M;
         // Posé sur le sol, sans jamais flotter au-dessus de la chaussée ni s'y enfoncer de plus d'une demi-hauteur.
-        const road = layout.y(e.altitudeAt(s), p.x);
+        const road = layout.y(e.altitudeAt(s), p.x, p.z);
         // Un parapet retient du vide : contre un talus qui monte (l'extérieur d'un virage taillé dans la montagne), il
         // n'a rien à faire, et se lisait comme un objet posé au bord de la chaussée.
         const at = (lat: number) => layout.groundY(p.x + side.x * w.side * lat, p.z + side.z * w.side * lat);
@@ -184,7 +184,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       const lat = (up ? -1 : 1) * GRADE_SIGN_LAT_M; // `sideOf` pointe à gauche de la route
       const x = p.x + side.x * lat;
       const z = p.z + side.z * lat;
-      const y = layout.y(e.altitudeAt(s), p.x);
+      const y = layout.y(e.altitudeAt(s), p.x, p.z);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.84, 8).translate(0, 0.92, 0), pole);
       mast.position.set(x, y - 0.1, z);
       mast.castShadow = true;
@@ -217,7 +217,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     const f = forwardOf(bearing);
     const x = node.x + f.x * SIGNPOST_M;
     const z = node.z + f.z * SIGNPOST_M;
-    const y = layout.y(node.altitude, node.x);
+    const y = layout.y(node.altitude, node.x, node.z);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 8).translate(0, 1.8, 0), pole);
     mast.position.set(x, y - 0.1, z);
     mast.castShadow = true;

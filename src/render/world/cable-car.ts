@@ -40,7 +40,7 @@ export interface CableCar {
 /** Plancher de la cabine à l'abscisse `s` du câble, à l'image. */
 export function cableFloor(layout: WorldLayout, line: Edge, s: number): THREE.Vector3 {
   const p = line.pointAt(s);
-  return new THREE.Vector3(p.x, layout.y(line.altitudeAt(s), p.x), p.z);
+  return new THREE.Vector3(p.x, layout.y(line.altitudeAt(s), p.x, p.z), p.z);
 }
 
 /** Abscisses des pylônes, en m le long du câble (distance en plan depuis le départ, convertie en abscisse). */
@@ -106,7 +106,7 @@ function station(layout: WorldLayout, node: Edge['from'], deck: THREE.Material, 
   const g = new THREE.Group();
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(5, 5.3, 0.2, 20), deck));
   g.add(new THREE.Mesh(new THREE.TorusGeometry(5.1, 0.12, 4, 28).rotateX(Math.PI / 2).translate(0, 0.12, 0), steel));
-  g.position.set(node.x, layout.y(node.altitude, node.x) - 0.03, node.z);
+  g.position.set(node.x, layout.y(node.altitude, node.x, node.z) - 0.03, node.z);
   return g;
 }
 

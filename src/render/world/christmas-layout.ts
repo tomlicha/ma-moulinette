@@ -64,7 +64,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
   const junctions = groundJunctions(layout).filter((j) => j.arms.length >= 2);
   for (const { node, arms } of junctions) {
     const grove: Spot[] = [];
-    const y = layout.y(node.altitude, node.x);
+    const y = layout.y(node.altitude, node.x, node.z);
     for (const r of JUNCTION_AT_M) {
       for (let k = 0; k < 16 && grove.length < JUNCTION_TREES; k++) {
         const a = arms[0]!.heading + Math.PI + (k * Math.PI) / 8;
@@ -77,7 +77,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
     out.trees.push(...grove);
     for (const arm of arms) {
       if (arm.sky) continue;
-      const at = layout.y(arm.edge.altitudeAt(arm.s), arm.at.x);
+      const at = layout.y(arm.edge.altitudeAt(arm.s), arm.at.x, arm.at.z);
       addGarland(arm.at, arm.heading, at);
     }
   }
@@ -103,7 +103,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
         const [near, far] = LATERAL_M[kind];
         const lat = (i % 2 ? 1 : -1) * (near + rand() * (far - near));
         const jitter = (rand() - 0.5) * 8;
-        const spot = free(p.x + side.x * lat + f.x * jitter, p.z + side.z * lat + f.z * jitter, FOOTPRINT_M[kind], layout.y(e.altitudeAt(s), p.x));
+        const spot = free(p.x + side.x * lat + f.x * jitter, p.z + side.z * lat + f.z * jitter, FOOTPRINT_M[kind], layout.y(e.altitudeAt(s), p.x, p.z));
         if (spot) list.push(spot);
       });
     beside('tree', out.trees);
@@ -112,7 +112,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
     beside('gift', out.gifts);
     along(EVERY_M.garland, (s) => {
       const p = e.pointAt(s);
-      if (!layout.underVelodrome(p.x, p.z)) addGarland(p, e.headingAt(s), layout.y(e.altitudeAt(s), p.x));
+      if (!layout.underVelodrome(p.x, p.z)) addGarland(p, e.headingAt(s), layout.y(e.altitudeAt(s), p.x, p.z));
     });
   }
   return out;

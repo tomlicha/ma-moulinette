@@ -34,7 +34,7 @@ function flat(triangles: Pt[], y: number): THREE.BufferGeometry {
 export function junctionPad(layout: WorldLayout, node: NodeDef, arms: Arm[], half: number, lift: number): THREE.BufferGeometry {
   const pts = junctionOutline(arms, (a) => (a.sky ? SKY_HALF_M : half));
   const triangles = pts.flatMap((p, i) => [{ x: node.x, z: node.z }, pts[(i + 1) % pts.length]!, p]);
-  return flat(triangles, layout.y(node.altitude, node.x) + lift);
+  return flat(triangles, layout.y(node.altitude, node.x, node.z) + lift);
 }
 
 /** Les lignes de bord qui tournent dans les angles ronds, d'une route au sol à sa voisine. */
@@ -53,6 +53,6 @@ export function junctionLines(layout: WorldLayout, node: NodeDef, arms: Arm[], l
         triangles.push(p, up ? q : r, up ? r : q);
       }
     }
-    return [flat(triangles, layout.y(node.altitude, node.x) + lift)];
+    return [flat(triangles, layout.y(node.altitude, node.x, node.z) + lift)];
   });
 }

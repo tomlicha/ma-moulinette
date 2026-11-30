@@ -10,7 +10,9 @@ import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 // Mont-Tremblant ajouté le 27 novembre 2026 (avant lui : 2dffd3df:829080). Sans lui, le passage à plusieurs régions
 // redonnait l'empreinte d'avant au bit près ; seul le plafond de la distance à la route au cœur des régions réelles
 // (`NEAREST_CAP_M`) la change, loin des routes de l'Alpe.
-const EXPECTED = 'cfba4688:2959992';
+// Montréal ajouté le 29 novembre 2026 (avant lui : cfba4688:2959992) ; sans lui, le passage aux fondus en z redonne
+// cette empreinte-là au bit près.
+const EXPECTED = 'c8bd8ba7:2959992';
 
 /** FNV-1a sur les bits exacts des nombres. */
 function fingerprint(values: number[]): string {

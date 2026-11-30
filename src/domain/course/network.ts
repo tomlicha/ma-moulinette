@@ -164,6 +164,12 @@ export function guideSteps(course: Pick<CourseDef, 'guide'>): { id: string; forw
  * vallée voisine. Le rendu y lit le relief mesuré (`realTerrainOf`), tourné et déplacé comme le tracé. Les régions d'un
  * monde sont de part et d'autre du pays inventé, en x : leurs fondus ne se chevauchent pas.
  */
+/**
+ * Fondu le long d'un axe, en m. `[a, b]` : 0 en a, 1 en b et au-delà (a > b : un fondu vers les valeurs décroissantes).
+ * `[a, b, c, d]` : une bande, 0 avant a, 1 de b à c, 0 après d.
+ */
+export type Fade = readonly [number, number] | readonly [number, number, number, number];
+
 export interface RealRegion {
   /** Identifiant du relief mesuré. */
   id: string;
@@ -182,12 +188,17 @@ export interface RealRegion {
   /** Altitude mesurée posée à l'altitude 0 du monde, en m. */
   datumM: number;
   /**
-   * Abscisses du fondu du relief : à la première, le relief inventé ; à la seconde et au-delà, le relief mesuré. L'Alpe,
-   * à l'ouest, a la première plus grande que la seconde.
+   * Abscisses du fondu du relief (voir `Fade`) : à la première, le relief inventé ; à la seconde et au-delà, le relief
+   * mesuré. L'Alpe, à l'ouest, a la première plus grande que la seconde ; Montréal, entre l'Alpe et Mont-Tremblant, a
+   * une bande de quatre abscisses.
    */
-  terrainFadeX: [number, number];
+  terrainFadeX: Fade;
+  /** Le même fondu en z, pour une région au nord ou au sud du pays inventé (Montréal) ; sans lui, toutes les z. */
+  terrainFadeZ?: Fade;
   /** Abscisses où l'image passe de l'exagération du monde (à la première) au relief réel (à la seconde et au-delà), en m. */
-  reliefFadeX: [number, number];
+  reliefFadeX: Fade;
+  /** Le même passage en z ; sans lui, toutes les z. */
+  reliefFadeZ?: Fade;
   /** Altitudes mesurées du fond de vallée et de la limite des arbres, en m : les étages de végétation. */
   floorM: number;
   treeLineM: number;

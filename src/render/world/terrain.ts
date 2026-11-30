@@ -43,8 +43,8 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
-  const alt = layout.ecoAlt(layout.altitudeOf(y, x), x); // étage de végétation
-  const wild = layout.realWeight(x);
+  const alt = layout.ecoAlt(layout.altitudeOf(y, x, z), x, z); // étage de végétation
+  const wild = layout.realWeight(x, z);
   const trees = forestCover(x, z, wild) * treelineFactor(alt);
   // Dans une vraie montagne, la forêt tient les versants raides : son sol y est plus sombre, sans herbe sèche.
   tint.lerp(PALETTE.forestFloor, (FOREST_TINT + 0.12 * wild) * trees);
@@ -130,7 +130,7 @@ function* gridMeshSteps(
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
       groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
-      wild[v] = layout.realWeight(x);
+      wild[v] = layout.realWeight(x, z);
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
       if (bakeMeadow) meadowBase(x, y, z, meadow, v * 4);
     }

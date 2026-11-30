@@ -22,7 +22,7 @@ const ROCK_LINE_M = 2450;
 export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regions'][number]): THREE.Mesh {
   const region = real.def;
   const h: Heightmap = real.terrain[real.terrain.length - 1]!;
-  const weight = (x: number) => WorldLayout.regionWeight(region, x);
+  const weight = (x: number, z: number) => WorldLayout.regionWeight(region, x, z);
   const { cols, rows, cellM } = h;
   const pos = new Float32Array(cols * rows * 3);
   const col = new Float32Array(cols * rows * 3);
@@ -36,14 +36,14 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
       const alt = at(cc, r);
       const k = (r * cols + cc) * 3;
       pos[k] = x;
-      pos[k + 1] = layout.y(Math.max(0, alt - region.datumM) * weight(x), x) - DROP_M;
+      pos[k + 1] = layout.y(Math.max(0, alt - region.datumM) * weight(x, z), x, z) - DROP_M;
       pos[k + 2] = z;
       // Pente du versant : la roche nue sur les faces raides.
       const gx = (at(cc + 1, r) - at(cc - 1, r)) / (2 * cellM);
       const gz = (at(cc, r + 1) - at(cc, r - 1)) / (2 * cellM);
       const ny = 1 / Math.hypot(gx, 1, gz);
-      const eco = layout.ecoAlt(alt - region.datumM, x);
-      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z, weight(x)) * (1 - smoothstep(230, 340, eco)));
+      const eco = layout.ecoAlt(alt - region.datumM, x, z);
+      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.8 * forestCover(x, z, weight(x, z)) * (1 - smoothstep(230, 340, eco)));
       // La roche, en tons qui changent par grandes plaques : un versant lointain n'est pas un aplat bleu-gris.
       rock.copy(PALETTE.mountainRock).lerp(PALETTE.cliffDark, 0.45 * smoothstep(-0.3, 0.4, fbm(x * 0.003 + 7, z * 0.003 - 2, 2)));
       c.lerp(rock, Math.max(smoothstep(ROCK_LINE_M - 250, ROCK_LINE_M + 150, alt), 0.9 * smoothstep(0.7, 0.52, ny)));
@@ -61,7 +61,7 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
       const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
       const [x2, z2] = regionToWorld(region, h.x0 + (cc + 1) * cellM, h.z0 + (r + 1) * cellM);
       if (inner(x, z) && inner(x2, z2)) continue; // sous le relief proche (les deux coins opposés de la maille)
-      if (weight(x) === 0 && weight(x2) === 0) continue; // côté pays inventé (ou de l'autre région) : rien de celle-ci
+      if (weight(x, z) === 0 && weight(x2, z2) === 0) continue; // côté pays inventé (ou de l'autre région) : rien de celle-ci
       const v00 = r * cols + cc;
       const v10 = v00 + 1;
       const v01 = v00 + cols;

@@ -41,7 +41,7 @@ describe('renderNetworkMap', () => {
     expect(svg).not.toContain('Vélodrome · arrivée');
     // Pas de nom de route sur la carte : seul le profil du parcours nomme les deux moitiés de la piste.
     expect(svg.split('Piste du vélodrome').length - 1).toBe(2);
-    expect(svg).toContain('17 carrefours · 1 vélodrome · 1 ascenseur · 1 téléphérique');
+    expect(svg).toContain('22 carrefours · 1 vélodrome · 1 ascenseur · 1 téléphérique');
   });
 
   it("donne la longueur, la montée et la pente maximale de chaque parcours", () => {
