@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forestCover, rockiness, treeMinNormalY } from './vegetation';
+import { CLIFF_NORMAL_Y, forestCover, rockiness, treeMinNormalY } from './vegetation';
 
 /** Composante verticale de la normale d'une pente de `deg` degrés. */
 const ny = (deg: number) => Math.cos((deg * Math.PI) / 180);
@@ -11,8 +11,14 @@ describe('vegetation', () => {
     expect(ny(45)).toBeGreaterThan(treeMinNormalY(1));
   });
 
-  it('ne plante aucun arbre là où la vraie montagne montre sa roche (48°, seuil de `cliffRock`)', () => {
-    expect(ny(48)).toBeLessThan(treeMinNormalY(1));
+  it('ne plante aucun arbre là où la vraie montagne montre sa roche (59°, seuil de `cliffRock`)', () => {
+    expect(ny(59)).toBeLessThan(treeMinNormalY(1));
+    expect(CLIFF_NORMAL_Y).toBeLessThan(treeMinNormalY(1));
+  });
+
+  it('réserve la roche des vraies montagnes aux parois : un versant de 50° reste vert et boisé', () => {
+    expect(ny(50)).toBeGreaterThan(CLIFF_NORMAL_Y);
+    expect(ny(50)).toBeGreaterThan(treeMinNormalY(1));
   });
 
   it('ne change rien au pays inventé', () => {

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lumpy } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
 import { Kit, sign } from './places';
+import { ScreenRefresh } from './screen-refresh';
 import { U_TOP, type VelodromeTrack } from '../../domain/course/velodrome-track';
 
 /**
@@ -12,7 +13,8 @@ import { U_TOP, type VelodromeTrack } from '../../domain/course/velodrome-track'
  * les fumigènes, l'écran géant, l'hélicoptère de la télévision, les baraques à frites, les bus des équipes, et le
  * dernier secteur pavé de la route d'accès entre ses barrières.
  *
- * Tout ce qui bouge le fait dans la carte graphique (`time`), sauf l'hélicoptère, la cloche et l'écran (`update`).
+ * Tout ce qui bouge le fait dans la carte graphique (`time`), sauf l'hélicoptère, la cloche et l'écran (`update`) ; l'écran
+ * n'est redessiné que quand il est à l'image et lisible (`ScreenRefresh`).
  */
 
 type PosNode = NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
@@ -52,6 +54,9 @@ export interface Fete {
   /** Tours bouclés par le joueur : le tableau au bord de la piste et l'écran géant les affichent, la cloche sonne. */
   setLaps(n: number): void;
 }
+
+/** Au-delà de cette distance à la caméra, l'écran géant (10 m de large) ne se lit plus : on ne le redessine pas, en m. */
+const SCREEN_READABLE_M = 400;
 
 const SHIRTS = [0xf6d32a, 0xf6d32a, 0x1a1a1a, 0xd8262f, 0xf5f5f5, 0x24419a, 0xf08a3c, 0x3a9b5c, 0x4cc9f0, 0xe85d9c, 0x8a5cc4, 0x7a7f88];
 const SKINS = [0xf1c7a5, 0xe0ac86, 0xc68a62, 0x9a6544, 0x6b4430, 0xf5d0b5];
@@ -519,6 +524,8 @@ export function buildFestivities(ctx: FeteContext): Fete {
 
   // --- Écran géant, derrière le premier virage ---------------------------------------------------------------------
   let screen: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture } | undefined;
+  const refresh = new ScreenRefresh(SCREEN_READABLE_M);
+  const screenAt = new THREE.Vector3();
   {
     const p = track.point(ctx.screenS, 27);
     const yaw = Math.atan2(-p.x, -p.z);
@@ -530,17 +537,29 @@ export function buildFestivities(ctx: FeteContext): Fete {
       const canvas = document.createElement('canvas');
       canvas.width = 640;
       canvas.height = 352;
+      // Redessiné pendant la sortie : un canevas tenu en mémoire (pas sur le GPU) se recopie en texture sans attendre le
+      // GPU, et sans niveaux de détail à recalculer à chaque fois (l'écran est vu de face, d'assez près).
+      canvas.getContext('2d', { willReadFrequently: true });
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
       screen = { canvas, tex };
       const face = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 5.6), new THREE.MeshBasicNodeMaterial({ map: tex, fog: false }));
       face.position.set(p.x + Math.sin(yaw) * 0.27, 10, p.z + Math.cos(yaw) * 0.27);
       face.rotation.y = yaw;
+      // Appelé seulement quand l'écran est dessiné, donc dans le champ de la caméra : hors du champ ou trop loin pour se
+      // lire, on ne le redessine pas (`ScreenRefresh`).
+      face.onBeforeRender = (_r, _s, camera) => refresh.drawnAt(clock, face.getWorldPosition(screenAt).distanceTo(camera.position));
       group.add(face);
     }
   }
   let clock = 0;
-  let drawn = -1;
+  /** Ce que montre l'écran (diapositive, heure à la seconde) : il n'est redessiné que quand cela change. */
+  const screenKey = () => {
+    const slide = Math.floor(clock / 6) % 3;
+    return slide === 2 ? `2:${Math.floor(clock)}` : String(slide);
+  };
   const drawScreen = () => {
     if (!screen) return;
     const ctx2 = screen.canvas.getContext('2d')!;
@@ -799,7 +818,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
       if (n > laps) ring = 3; // la cloche salue le tour bouclé
       laps = n;
       drawLaps();
-      drawn = -1; // l'écran géant aussi
+      refresh.invalidate(); // l'écran géant aussi
     },
     update(dtS) {
       clock += dtS;
@@ -813,11 +832,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
       heli.rotateZ(-0.18);
       heli.rotateX(0.08);
       rotor.rotation.y += dtS * 38;
-      const frame = Math.floor(clock * 2);
-      if (frame !== drawn) {
-        drawn = frame;
-        drawScreen();
-      }
+      if (refresh.due(screenKey(), clock)) drawScreen();
     },
   };
 }

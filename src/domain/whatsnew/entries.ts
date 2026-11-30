@@ -284,6 +284,13 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     target: { view: 'accueil', label: 'Choisir Mont-Tremblant' },
   },
   {
+    id: '2026-11-28-zz-montagnes-de-loin',
+    kind: 'improved',
+    title: 'Des versants plus vrais, même de loin',
+    text: 'Vus du départ de l’Alpe, les versants ont leurs bosses et leurs creux, la roche ne se montre plus que sur les vraies falaises, et ses strates restent nettes au lieu de se brouiller en rayures.',
+    icon: 'route',
+  },
+  {
     id: '2026-11-28-zzz-carrefour-lisible',
     kind: 'improved',
     title: 'Des carrefours lisibles',
@@ -291,7 +298,14 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     icon: 'route',
   },
   {
-    id: '2026-11-28-zzzz-cardio-du-trainer',
+    id: '2026-11-28-zzzz-sortie-fluide',
+    kind: 'improved',
+    title: 'Une sortie plus fluide sur ordinateur portable',
+    text: 'Sur un portable sans carte graphique dédiée, l’image ne se fige plus une fraction de seconde à chaque seconde : la route défile d’un trait.',
+    icon: 'route',
+  },
+  {
+    id: '2026-11-29-cardio-du-trainer',
     kind: 'improved',
     title: 'Le cardio qui passe par ton home trainer',
     text: 'Si ta ceinture est reliée à ton home trainer, ton cardio arrive avec lui, même en pilotage Wahoo ou Tacx, et l’écran Appareils te confirme qu’il n’y a rien d’autre à connecter.',

@@ -20,16 +20,22 @@ export function forestCover(x: number, z: number, wild = 0): number {
 }
 
 /**
+ * Pente où une vraie montagne montre sa roche, en composante verticale de la normale du sol : 59°. Seulement les vraies
+ * parois ; plus bas, à 48°, chaque versant un peu raide se couvrait de plaques grises.
+ */
+export const CLIFF_NORMAL_Y = 0.52;
+
+/**
  * Part de roche à nu selon la pente (`ny` : composante verticale de la normale du sol), de 0 à 1 : dès 40°, dans le pays
- * inventé. Une vraie montagne a la sienne, dessinée par le matériau du terrain (`cliffRock`), à partir de 48°.
+ * inventé. Une vraie montagne a la sienne, dessinée par le matériau du terrain (`cliffRock`), à partir de 59°.
  */
 export function rockiness(ny: number): number {
   return smoothstep(0.76, 0.62, ny);
 }
 
-/** Pente la plus raide où pousse un arbre, en composante verticale de la normale du sol : 44° chez soi, 47° en vraie montagne (sa roche affleure à 48°). */
+/** Pente la plus raide où pousse un arbre, en composante verticale de la normale du sol : 44° chez soi, 57° en vraie montagne (sa roche affleure à 59°). */
 export function treeMinNormalY(wild = 0): number {
-  return 0.72 - 0.04 * wild;
+  return 0.72 - (0.72 - CLIFF_NORMAL_Y - 0.02) * wild;
 }
 
 /** Part de sapins dans un peuplement, de 0 (feuillus) à 1 (sapins) : les essences vont par bois entiers, pas mélangées. */
