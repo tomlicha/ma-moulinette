@@ -24,6 +24,8 @@ describe('catalogue', () => {
 
   it('champs complets, une seule vedette, tout est plus récent que le repère des utilisateurs existants', () => {
     for (const x of WHATS_NEW) {
+      expect(['new', 'improved'], x.id).toContain(x.kind);
+      expect(x.icon, x.id).toBeTruthy();
       expect(x.title.trim()).not.toBe('');
       expect(x.text.trim()).not.toBe('');
     }
