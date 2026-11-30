@@ -164,6 +164,8 @@ export class RideView {
       dynamicResolution?: boolean;
       /** Scénarios de bout en bout : ne redessiner la scène que toutes les `drawEveryMs` (voir `DrawPacer`). */
       drawEveryMs?: number;
+      /** Décorer le monde pour Noël (`isChristmasSeason`). */
+      christmas?: boolean;
       /** Avancement de la préparation (0 à 1) et l'étape en cours, pour l'écran de chargement. */
       onProgress?: (done: number, step: string) => void;
     } = {},
@@ -198,7 +200,7 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, quality === 'high' ? WORLD_HIGH : WORLD_LOW, assets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false }, assets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world);

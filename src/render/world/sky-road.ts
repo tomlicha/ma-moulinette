@@ -5,6 +5,7 @@ import { CORNER_M } from '../../domain/course/track';
 import type { Tones } from '../core/ambiance';
 import { faceted, merge } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
+import { junctionArms, type Arm } from './junction-shape';
 import { skyCornerPoint, skyCorners, skyRibbonSpan, type SkyCorner } from './sky-corners';
 import { sideOf, type WorldLayout } from './world-layout';
 
@@ -94,6 +95,56 @@ function cornerRibbon(layout: WorldLayout, c: SkyCorner): THREE.BufferGeometry {
     const p = skyCornerPoint(c, t);
     return { x: p.x, y: layout.skyY(p.altitude) - c.drop, z: p.z, heading: p.heading, s: first + t * (last - first) };
   });
+}
+
+/** Longueur de la pointe ronde, du raccord vers le nœud, en m. */
+const TONGUE_M = 7;
+const TONGUE_STEPS = 24;
+
+/**
+ * Au carrefour qui touche le sol, les six bandes avancent sur l'asphalte et finissent en un seul arrondi : une
+ * demi-ellipse, les bandes du milieu plus longues que celles du bord.
+ */
+function tongueGeometry(layout: WorldLayout, arm: Arm): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const glowK: number[] = [];
+  const along: number[] = [];
+  const side = sideOf(arm.heading);
+  const y = layout.skyY(arm.edge.altitudeAt(arm.s)) + 0.05;
+  // Vers le nœud.
+  const fx = -Math.cos(arm.heading);
+  const fz = -Math.sin(arm.heading);
+  // Le violet est à droite dans le sens de définition de la route : à contre-cap quand elle arrive au nœud.
+  const flip = arm.s > arm.edge.lengthM / 2 ? -1 : 1;
+  const c = new THREE.Color();
+  const reach = (lat: number) => TONGUE_M * Math.sqrt(Math.max(0, 1 - (lat / HALF_M) ** 2));
+  const w = (2 * HALF_M) / TONGUE_STEPS;
+  for (let i = 0; i < TONGUE_STEPS; i++) {
+    const lo = -HALF_M + i * w;
+    const hi = lo + w;
+    const band = BANDS.length - 1 - Math.floor(((i + 0.5) / TONGUE_STEPS) * BANDS.length);
+    c.setHex(BANDS[band]!);
+    const at = (lat: number, ahead: number) => [arm.at.x + side.x * lat * flip + fx * ahead, y, arm.at.z + side.z * lat * flip + fz * ahead];
+    const [a, b, d, e] = [at(lo, 0), at(hi, 0), at(lo, reach(lo)), at(hi, reach(hi))];
+    // Face avant vers le haut dans les deux sens, sinon la pointe s'assombrit.
+    for (const v of flip < 0 ? [a, d, b, b, d, e] : [a, b, d, b, e, d]) {
+      pos.push(...v!);
+      col.push(c.r, c.g, c.b);
+      glowK.push(1);
+      along.push(arm.s);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('glowK', new THREE.Float32BufferAttribute(glowK, 1));
+  g.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
+  // La matière est à deux faces : la normale se donne, elle ne dépend pas du sens des triangles.
+  const normal = new Float32Array(pos.length);
+  for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  return g;
 }
 
 /** Un ruban de `n` pas : six bandes dessus, les deux bords, le dessous. */
@@ -371,6 +422,10 @@ function ribbonMerged(layout: WorldLayout): THREE.BufferGeometry {
   const parts = [
     ...layout.skyEdges.map((e) => edgeRibbon(layout, e, skyRibbonSpan(corners, e))),
     ...corners.map((c) => cornerRibbon(layout, c)),
+    ...[...layout.network.nodes.values()]
+      .filter((n) => !layout.skyNodes.has(n.id))
+      .flatMap((n) => junctionArms(layout.network, n).filter((a) => a.sky))
+      .map((a) => tongueGeometry(layout, a)),
   ];
   const out = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'glowK', 'along']) {
