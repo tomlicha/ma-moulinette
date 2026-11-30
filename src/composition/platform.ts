@@ -73,7 +73,10 @@ export function composePlatform(w: Wiring): void {
   w.telemetry = telemetry;
 
   // Écran allumé tant qu'on est sur l'application, quel que soit l'écran : pendant une séance ERG, on ne touche pas l'écran.
+  // Bluefy ajoute son réglage d'écran à `navigator.bluetooth` ; la méthode s'appelle sur cet objet.
+  const bluefy = (navigator as Navigator & { bluetooth?: Partial<NonNullable<Parameters<typeof createKeepAwake>[0]['screenDim']>> }).bluetooth;
   const keepAwake = createKeepAwake({
+    screenDim: typeof bluefy?.setScreenDimEnabled === 'function' ? (bluefy as Parameters<typeof createKeepAwake>[0]['screenDim']) : undefined,
     native: isNativeShell() ? Moulinette : undefined,
     wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof createKeepAwake>[0]['wakeLock'] }).wakeLock,
     document,

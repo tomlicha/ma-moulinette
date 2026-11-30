@@ -304,4 +304,11 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     text: 'Sur un portable sans carte graphique dédiée, l’image ne se fige plus une fraction de seconde à chaque seconde : la route défile d’un trait.',
     icon: 'route',
   },
+  {
+    id: '2026-11-29-bluefy-ecran-allume',
+    kind: 'improved',
+    title: 'Sur iPad et iPhone, l’écran reste allumé',
+    text: 'Dans Bluefy, l’écran ne s’éteint plus pendant ta séance, et si la recherche d’appareils est refusée, des étapes t’indiquent quoi vérifier.',
+    icon: 'route',
+  },
 ];
