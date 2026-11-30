@@ -4,6 +4,7 @@ import { DropDiagnostics } from '../app/drop-diagnostics';
 import { PowerLossDiagnostics } from '../app/power-loss-diagnostics';
 import { bluetoothGuide } from '../infra/sensors/ble/bluetooth-problem';
 import { browserUa } from '../infra/sensors/ble/bluetooth-support';
+import { hasExtensionBluetooth } from '../infra/sensors/ble/safari-extension';
 import { BluetoothAlertView } from '../ui/devices/bluetooth-alert-view';
 import type { Wiring } from './wiring';
 
@@ -18,6 +19,8 @@ export function composeBluetooth(w: Wiring): void {
     // Niveau explicite : un réglage du coureur n'est pas une panne de l'application.
     w.log(`Bluetooth du navigateur : ${problem === 'off' ? 'pas de radio utilisable' : problem === 'blocked' ? 'interdit' : 'disponible'}`, 'info');
   });
+
+  if (hasExtensionBluetooth(navigator)) w.log('Bluetooth ajouté par une extension Safari (beacio)', 'info');
 
   const recheck = () => void status.check();
   radio()?.addEventListener?.('availabilitychanged', recheck);

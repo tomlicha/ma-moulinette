@@ -14,6 +14,15 @@ export interface UaEnv {
 /** Bluefy, navigateur iOS qui a le Bluetooth web : sa page sur l'App Store. */
 export const BLUEFY_APP_STORE = 'https://apps.apple.com/app/id1492822055';
 
+/** beacio, extension Safari qui ajoute le Bluetooth (iOS 26.2 et plus, d'après l'App Store) : sa page. */
+export const BEACIO_APP_STORE = 'https://apps.apple.com/app/id6761301368';
+
+/**
+ * Ouvre `url` dans Bluefy, s'il est installé (sinon le toucher ne fait rien). Lien non documenté sur l'App Store, repris
+ * de projets publics.
+ */
+export const bluefyLink = (url: string): string => `bluefy://open?url=${encodeURIComponent(url)}`;
+
 export function isAppleMobile(env: UaEnv): boolean {
   return /\b(iPad|iPhone|iPod)\b/.test(env.userAgent) || (/\bMacintosh\b/.test(env.userAgent) && (env.maxTouchPoints ?? 0) > 1);
 }

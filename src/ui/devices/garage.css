@@ -99,7 +99,8 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .poster-actions button { min-height: 46px; padding: 0 20px; border-radius: 23px; font-weight: 600; }
 .poster-actions button.secondary { border: 1.5px solid var(--btn-line); }
 .poster[data-look='known'] :is(#connect-ble, #connect-hr) { background: #14171A; color: #fff; }
-.poster[data-role='hr'][data-look='empty'] #connect-hr { background: #fff; color: var(--fg); border: 1.5px solid var(--btn-line); }
+/* « live » sans capteur branché : le cardio vient du trainer, le bouton du capteur reste discret. */
+.poster[data-role='hr']:is([data-look='empty'], [data-look='live']) #connect-hr { background: #fff; color: var(--fg); border: 1.5px solid var(--btn-line); }
 .poster-actions button.poster-link { padding: 0 6px; background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
 /* --- Aide --- */
