@@ -694,8 +694,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     prime(x, z) {
       terrain.prime(x, z);
       decor.prime(x, z);
+      christmas?.update(x, z);
     },
     *primeSteps(x, z, nearOnly = false) {
+      // Avant la précompilation des shaders : sinon elle prépare le décor de Noël de tout le réseau.
+      christmas?.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
     },
