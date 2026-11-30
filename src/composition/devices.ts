@@ -61,7 +61,13 @@ export function composeDevices(w: Wiring): void {
         waiting: devices.trainerWaiting,
         capabilities: w.trainerCtl.capabilities,
       },
-      hr: { state: states.hr, name: devices.heartRate?.name, known: devices.known('hr'), waiting: devices.heartRateWaiting },
+      hr: {
+        state: states.hr,
+        name: devices.heartRate?.name,
+        known: devices.known('hr'),
+        waiting: devices.heartRateWaiting,
+        relayed: devices.heartRateRelayed,
+      },
       bluetooth: { available: webBluetoothAvailable(), hint: noBluetoothHint(browserUa()) },
     });
     w.rideMenu.setAlert(states.trainer !== 'connected');
