@@ -707,8 +707,9 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
 
     y += 140 + extra;
     const PH = 150;
-    const range = altitudeRange(courses);
     for (const g of courses) {
+      // L'échelle commune des Érables ; une vraie montagne, à ses vraies cotes, a la sienne (elle déborderait).
+      const range = altitudeRange(courses, g);
       out.push(`<text x="${X}" y="${y + 12}" font-size="20" font-weight="800" fill="${g.color}">${esc(g.course.name)}</text>`);
       out.push(
         `<text x="${X}" y="${y + 32}" font-size="14" fill="${COLORS.muted}">${esc(
