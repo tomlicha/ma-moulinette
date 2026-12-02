@@ -7,6 +7,7 @@ import { Rider } from './riders/rider';
 import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
+import { Traffic } from './riders/traffic';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
@@ -59,7 +60,7 @@ const FRAME_WINDOW = 240;
 const STATS_EVERY_MS = 500;
 /** Plafond du pas de temps d'animation : un onglet qui reprend ne doit pas téléporter le cycliste. */
 const MAX_DT_S = 0.1;
-/** Position latérale du coureur : voie de droite (le côté négatif de l'axe latéral), à côté de la ligne centrale. */
+/** Position latérale du coureur quand il ne double personne : voie de droite (le côté négatif de l'axe latéral), à côté de la ligne centrale. */
 const LANE_M = -1.6;
 /** Raideur du suivi du cap, en 1/s : le cycliste tourne dans un carrefour sans à-coup. */
 const HEADING_RATE = 5;
@@ -110,6 +111,9 @@ export class RideView {
   private runnerLoading = false;
   private figure: Figure = 'bike';
   private readonly others: OthersLayer;
+  private readonly traffic = new Traffic(LANE_M);
+  /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
+  private lane = LANE_M;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
   private readonly sky: THREE.Mesh;
   private readonly world: World;
@@ -368,15 +372,15 @@ export class RideView {
     }
     const f = forwardOf(this.heading);
     const side = sideOf(this.heading);
-    const x = pt.x + side.x * LANE_M;
-    const z = pt.z + side.z * LANE_M;
+    const x = pt.x + side.x * this.lane;
+    const z = pt.z + side.z * this.lane;
     // Sur la piste d'un vélodrome, le béton relevé porte le coureur plus haut, et il se penche avec le dévers.
     const surf = this.layout.surfaceAt(x, z, this.surf);
     const y = this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + surf.lift;
     const ahead = this.journey.pointAt(d + 2);
     // Dans l'ascenseur, la route 2 m plus loin est 40 m plus haut : le cycliste reste à plat sur la cabine, et déjà en y
     // arrivant (sinon il se cabre presque à la verticale sur les 2 derniers mètres).
-    const rise = this.journey.liftAt(d) || this.journey.liftAt(d + 2) ? 0 : this.layout.roadY(ahead.edgeId, ahead.y, ahead.x, ahead.z) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
+    const rise = this.journey.liftAt(d) || this.journey.liftAt(d + 2) ? 0 : this.layout.roadY(ahead.edgeId, ahead.y, ahead.x, ahead.z) + this.layout.surfaceAt(ahead.x + side.x * this.lane, ahead.z + side.z * this.lane, this.surfAhead).lift - y; // montée sur 2 m
     this.p.set(x, y, z);
     const running = this.figure === 'run' && this.runner;
     const group = running ? this.runner!.group : this.rider.group;
@@ -386,6 +390,13 @@ export class RideView {
     group.lookAt(this.p.x + f.x * 2, this.p.y + above + rise, this.p.z + f.z * 2);
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));
     if (this.bank) group.rotateZ(-this.bank);
+  }
+
+  /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
+  private setLane(lane: number) {
+    this.lane = lane;
+    const shown = lane.toFixed(1);
+    if (this.canvas.dataset.lane !== shown) this.canvas.dataset.lane = shown;
   }
 
   private readonly surf: Surface = { lift: 0, bank: 0 };
@@ -469,6 +480,9 @@ export class RideView {
     const lift = this.journey.liftAt(this.dist);
     this.dist += (lift ? lift.lengthM / lift.durationS : speedMs) * dt;
     this.dist += (this.state.distanceM - this.dist) * Math.min(1, dt * 3); // recalage doux sur la simulation
+    const riders = this.othersSource();
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
+    this.setLane(lanes.self);
     this.place(this.dist, dt);
     if (this.figure === 'run' && this.runner) {
       this.runner.animate(dt, this.state.stepCadenceSpm ?? 0, this.state.gait ?? 'stand');
@@ -481,8 +495,7 @@ export class RideView {
       this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on);
     }
     this.gates.update(dt, this.dist);
-    const riders = this.othersSource();
-    const others = this.others.place(dt, riders, this.p);
+    const others = this.others.place(dt, riders, this.p, lanes.others);
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
       this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z }))));

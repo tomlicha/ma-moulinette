@@ -69,6 +69,10 @@ const SCENARIOS = {
     'src/app/{group-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
   ],
+  passing: [
+    'src/domain/sim/passing.ts', 'src/render/{ride-view.ts,riders/{traffic,others,others-model}.ts}',
+    'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
+  ],
   route: [
     'src/app/group-session.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
     'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/group.ts',
