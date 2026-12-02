@@ -90,7 +90,25 @@ export class HomeView {
   /** « avec Sweet spot 2×20 · 50 min en ERG » : ce qu'on roulera, sous le parcours dans « Ta sortie ». */
   setWorkoutLine(text: string): void {
     this.workoutLine = text;
-    byId('home-trip-workout').textContent = text;
+    byId('home-trip-workout').textContent = this.tripLine();
+  }
+
+  /**
+   * Vélo ou course à pied (le choix du garage) : « Rouler » devient « Courir », « Ta sortie » devient « Ta course ». Les
+   * séances (en watts) ne s'appliquent pas à la course : sa ligne dit « course libre ».
+   */
+  setSport(sport: 'bike' | 'run'): void {
+    this.sport = sport;
+    const run = sport === 'run';
+    byId('home-ride-label').textContent = run ? 'Courir' : 'Rouler';
+    byId('home-trip-kicker').textContent = run ? 'Ta course' : 'Ta sortie';
+    byId('home-trip-workout').textContent = this.tripLine();
+  }
+
+  private sport: 'bike' | 'run' = 'bike';
+
+  private tripLine(): string {
+    return this.sport === 'run' ? 'course libre' : this.workoutLine;
   }
 
   /** Le bouton « Rouler » dit pourquoi il est indisponible (un trainer manque), ou ne dit rien. */
@@ -101,7 +119,7 @@ export class HomeView {
   private showCourse(course: CourseDef): void {
     const summary = courseSummary(this.network.courseStats(course));
     byId('home-trip-course').textContent = `${course.name} · ${summary}`;
-    byId('home-trip-workout').textContent = this.workoutLine;
+    byId('home-trip-workout').textContent = this.tripLine();
     // Appelée dès la création du sélecteur (premier choix) : `this.picker` n'existe pas encore, on compte sans lui.
     byId('home-course-rank').textContent = `Parcours ${this.network.courses.indexOf(course) + 1} / ${this.network.courses.length}`;
     byId('home-course-summary').textContent = summary;

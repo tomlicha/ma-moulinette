@@ -29,6 +29,7 @@ export function composeScreens(w: Wiring): void {
     resumeRide: () => router.go('sortie'),
   });
   w.home = home;
+  home.setSport(w.devicesView.sport); // le garage a pu être laissé en course : « Courir » dès le lancement
   w.refreshWorkoutChoices(); // la ligne « Ta sortie » attendait l'accueil
 
   courseUiReady = true;

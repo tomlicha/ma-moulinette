@@ -61,6 +61,7 @@ export function composeTrainer(w: Wiring): void {
     const runLabel = w.runActive() || (run && !w.rideSession.active);
     w.rideControls.showRideActive(w.rideSession.active || w.runActive(), runLabel ? 'run' : 'bike');
     w.home.setRideBlock(block);
+    w.home.setSport(run ? 'run' : 'bike'); // « Rouler » ou « Courir »
     w.refreshWorkoutButtons();
   }
 

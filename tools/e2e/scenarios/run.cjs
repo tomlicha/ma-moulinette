@@ -35,6 +35,8 @@ module.exports = async function run({ browser, url }) {
         hash: location.hash,
         treadmill: el('state-treadmill')?.textContent?.trim() ?? null,
         homeRideBlocked: el('home-ride')?.getAttribute('aria-disabled') === 'true',
+        homeRide: el('home-ride')?.textContent?.trim() ?? null,
+        homeKicker: el('home-trip-kicker')?.textContent?.trim() ?? null,
         rideToggle: el('ride-toggle')?.textContent?.trim() ?? null,
         powerLab: h('powerLab'),
         pace: h('power'),
@@ -67,7 +69,7 @@ module.exports = async function run({ browser, url }) {
   await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
   await go('#accueil');
   await sleep(500);
-  await steps.mark('tapis simulé branché : « Rouler » libre', { treadmill: 'Connecté', homeRideBlocked: false });
+  await steps.mark('tapis simulé branché : « Courir » libre', { treadmill: 'Connecté', homeRideBlocked: false, homeRide: 'Courir', homeKicker: 'Ta course' });
 
   // 2. « Rouler » démarre une course ; le HUD parle d'allure.
   await click('home-ride');
@@ -141,7 +143,9 @@ module.exports = async function run({ browser, url }) {
   await pickSport('bike');
   await go('#sortie');
   await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);
-  await steps.mark('retour au vélo', { powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
+  await steps.mark('retour au vélo', {
+    homeRide: 'Rouler',
+    homeKicker: 'Ta sortie', powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
