@@ -241,4 +241,37 @@ function splitSteps(names) {
   };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps };
+/** Profils de CI et leur moteur : un job par profil et par étape (voir e2e.yml). */
+const CI_PROFILES = [
+  { profile: 'desktop', engine: 'chromium' },
+  { profile: 'mac', engine: 'chromium' },
+  { profile: 'pixel9', engine: 'chromium' },
+  { profile: 'iphone13', engine: 'webkit' },
+  { profile: 'ipad', engine: 'webkit' },
+];
+
+/**
+ * Matrice de jobs de e2e.yml : un job par (profil, étape) qui a des scénarios à jouer. Les étapes d'un même appareil
+ * tournent en parallèle, pas l'une après l'autre : le job le plus long ne dure que la plus longue des étapes.
+ * Le récapitulatif ne se joue que sur desktop (pas encore mesuré sur les quatre autres profils).
+ */
+function buildMatrix(steps) {
+  const parts = [
+    { part: 'rapides', names: steps.fast, only: null },
+    // `gpu` (4 reconstructions de la vue, ~500 s sous WebKit sans GPU) a son job : il ne retarde pas `app`.
+    { part: '3D', names: steps.threeD.filter((n) => n !== 'gpu'), only: null },
+    { part: 'perte GPU', names: steps.threeD.filter((n) => n === 'gpu'), only: null },
+    { part: 'récapitulatif', names: steps.long, only: 'desktop' },
+  ];
+  const include = [];
+  for (const { part, names, only } of parts) {
+    if (!names.length) continue;
+    for (const p of CI_PROFILES) {
+      if (only && p.profile !== only) continue;
+      include.push({ ...p, part, scenarios: names.join(' '), out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+    }
+  }
+  return { include };
+}
+
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix };
