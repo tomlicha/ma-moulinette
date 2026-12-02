@@ -34,7 +34,7 @@ const CORE = [
 const IGNORED = [
   '**/*.test.ts', '**/*.md', 'docs/**', 'src/domain/whatsnew/**', 'src/app/whats-new*.ts', 'src/ui/whatsnew/**',
   'src/composition/whatsnew*.ts', 'src/server/**', 'worker/**', 'ios/**', 'samples/**', 'tools/audit/**', 'tools/perf/**',
-  'tools/preview/**', 'tools/logs/**', 'tools/ci/**', 'tools/ios/**', 'tools/offline/**', 'tools/e2e/compare.mjs',
+  'tools/preview/**', 'tools/logs/**', 'tools/ci/**', 'tools/ios/**', 'tools/e2e/compare.mjs',
   '.github/workflows/!(e2e).yml', 'wrangler*.toml', 'eslint.config.js', 'capacitor.config.ts',
 ];
 
@@ -102,6 +102,9 @@ const SCENARIOS = {
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  update: [
+    'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/composition/{update,platform}.ts', 'tools/offline/**',
+  ],
   run: [
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',

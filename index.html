@@ -443,6 +443,10 @@
             <!-- Repère des pastilles (ui/shared/header-chips.ts) : elles se posent ici, ou dans l'en-tête de Séances. -->
             <span data-chips-slot hidden></span>
             <div id="home-chips" class="home-chips">
+              <!-- Nouvelle version prête : cachée tant que l'application est à jour ; rempli et montré par ui/shared/update-chip.ts. -->
+              <button id="home-update-chip" class="home-chip chip-update" type="button" aria-label="Nouvelle version disponible, mettre à jour" hidden>
+                <span class="update-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></span><span class="update-label">Mettre à jour</span>
+              </button>
               <!-- Journal des nouveautés (docs/design/nouveautes.md) : rempli par ui/whatsnew/whats-new-chip.ts. -->
               <button id="home-news-chip" class="home-chip chip-news" type="button" aria-haspopup="dialog" aria-label="Nouveautés">
                 <span class="news-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/></svg></span><span class="news-label">Nouveautés</span><i class="news-dot" aria-hidden="true"></i>

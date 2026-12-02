@@ -39,8 +39,8 @@ Le client (`src/`) est rangé en **couches**. Une couche n'importe que des couch
 ```
 src/
 ├─ main.ts            quatre lignes : appelle composeApp()
-├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, run, workout, hud, recap, screens, account, group, online, whatsnew, launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
-├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, RunSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
+├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, run, workout, hud, recap, screens, account, group, online, whatsnew, update, launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
+├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, RunSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AppUpdater, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
 ├─ domain/
 │  ├─ sim/            physique, Ride, Journey, aspiration, vitesses virtuelles, lissage de la pente
 │  ├─ run/            le coureur à pied : Run (la bande impose la vitesse), allure, foulée, coût énergétique, zones d'allure, étalonnage (docs/design/course-a-pied.md)
@@ -49,6 +49,7 @@ src/
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
+│  ├─ offline/        le service worker vu de l'application (AppUpdater) : version en attente, activation, purge
 │  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
