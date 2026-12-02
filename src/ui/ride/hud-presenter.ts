@@ -5,6 +5,8 @@ import type { Sport } from '../../app/settings-store';
 import type { SensorReadings } from '../../app/sensor-readings';
 import type { TrainerController } from '../../app/trainer-controller';
 import type { WorkoutSession } from '../../app/workout-session';
+import { RUN_REF } from '../../domain/workout/scale';
+import { runCue } from './hud-model';
 import type { Journey } from '../../domain/sim/journey';
 import type { RideHud } from './hud';
 import type { RidePanel } from './ride-panel';
@@ -85,7 +87,14 @@ export class HudPresenter {
     const { hud, ridePanel, journey, readings, devices } = this.c;
     const live = this.c.run?.();
     const s = live?.frame.snapshot;
+    // Séance de course : les consignes en allure, et l'annonce du palier suivant (le coureur règle lui-même sa bande).
+    const runner = this.c.workoutSession.runner;
+    const woState = this.c.workoutSession.state;
+    const workout = runner && woState && runner.workout.sport === 'run'
+      ? { workout: runner.workout, state: woState, ftpW: RUN_REF, intensity: runner.intensity, thresholdPaceSPerKm: runner.thresholdPaceSPerKm }
+      : undefined;
     hud.update({
+      ...(workout ? { workout, message: woState!.message ?? runCue(woState!) } : {}),
       heartRateBpm: readings.heartRateBpm(),
       ftpW: this.c.readFtp(),
       trainerConnected: this.c.runDeviceConnected?.() ?? false,

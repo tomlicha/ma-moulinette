@@ -1,10 +1,12 @@
+import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { splitIntervals } from '../domain/workout/block-ops';
-import { blocksToWorkout, validateBlocks, workoutStats, workoutToBlocks, type EditorBlock, type WorkoutStats } from '../domain/workout/blocks';
+import { blocksToWorkout, syncRunDurations, validateBlocks, workoutStats, workoutToBlocks, type EditorBlock, type WorkoutStats } from '../domain/workout/blocks';
 import { UndoHistory } from '../domain/workout/history';
 import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
-import type { Workout } from '../domain/workout/model';
+import type { Sport, Workout } from '../domain/workout/model';
 import { parseWorkout } from '../domain/workout/runner';
-import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
+import { SAMPLE_WORKOUTS, samplesFor } from '../domain/workout/samples';
+import { scaleFor, type IntensityScale } from '../domain/workout/scale';
 import { timeInZones, type ZoneTimes } from '../domain/workout/zones';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 
@@ -18,6 +20,8 @@ export interface EditorDraft {
   name: string;
   description: string;
   blocks: EditorBlock[];
+  /** Absent : vélo. En course à pied, les intensités sont des parts de la vitesse au seuil. */
+  sport?: Sport;
 }
 
 export type ImportResult = { kind: 'error'; message: string } | { kind: 'cancelled' } | { kind: 'opened'; warnings: string[] };
@@ -26,10 +30,20 @@ export type SaveResult = { kind: 'saved'; workout: SavedWorkout } | { kind: 'fai
 export interface EditorSessionDeps {
   library: WorkoutLibrary;
   ftp: () => number;
+  /** Allure au seuil du coureur à pied, en s/km : les séances de course s'y rapportent. */
+  thresholdPace?: () => number;
+  /** Le sport du garage : celui d'une nouvelle séance, et des séances proposées quand rien n'est ouvert. */
+  sport?: () => Sport;
   log: (message: string) => void;
   /** Des modifications en cours seraient perdues : le coureur les abandonne-t-il ? */
   confirmDiscard: () => boolean;
 }
+
+/** `{ sport: 'run' }` pour une séance de course ; rien pour le vélo (les séances enregistrées avant restent identiques). */
+const sportOf = (sport: Sport | undefined) => (sport === 'run' ? { sport } : {});
+
+/** Le brouillon d'une séance de la bibliothèque. */
+const draftOf = (w: SavedWorkout): EditorDraft => ({ id: w.id, name: w.name, description: w.description ?? '', blocks: structuredClone(w.blocks), ...sportOf(w.sport) });
 
 /**
  * L'état de l'éditeur de séance : la séance ouverte, le bloc sélectionné, l'historique d'annulation, et ce qui la lie à
@@ -65,7 +79,42 @@ export class EditorSession extends TypedEmitter<{
   }
 
   workout(): Workout {
-    return blocksToWorkout(this.draft?.name ?? '', this.draft?.description, this.draft?.blocks ?? []);
+    return blocksToWorkout(this.draft?.name ?? '', this.draft?.description, this.draft?.blocks ?? [], this.draft?.sport);
+  }
+
+  private thresholdPace(): number {
+    return this.deps.thresholdPace?.() ?? DEFAULT_RUNNER.thresholdPaceSPerKm;
+  }
+
+  /** Sport de la séance ouverte (celui du garage si rien n'est ouvert). */
+  get sport(): Sport {
+    return this.draft ? (this.draft.sport ?? 'ride') : (this.deps.sport?.() ?? 'ride');
+  }
+
+  /** L'échelle de la séance ouverte : watts et FTP à vélo, allures et allure au seuil en course à pied. */
+  scale(): IntensityScale {
+    return scaleFor(this.sport, this.deps.ftp(), this.thresholdPace());
+  }
+
+  /** Statistiques de la séance ouverte, à son échelle. */
+  stats(): WorkoutStats {
+    return workoutStats(this.workout(), this.scale().ref);
+  }
+
+  /** Temps par zone de la séance ouverte, zones de puissance ou d'allure. */
+  zones(): ZoneTimes {
+    const sc = this.scale();
+    return timeInZones(this.workout(), sc.ref, sc.zoneOf);
+  }
+
+  /** Erreurs qui empêchent d'enregistrer la séance ouverte. */
+  errors(): string[] {
+    return this.draft ? validateBlocks(this.draft.blocks, this.draft.sport) : [];
+  }
+
+  /** Course à pied : les parties courues à la distance reprennent leur durée estimée à leur allure. */
+  private synced(blocks: EditorBlock[]): EditorBlock[] {
+    return this.draft?.sport === 'run' ? syncRunDurations(blocks, this.thresholdPace()) : blocks;
   }
 
   isDirty(): boolean {
@@ -89,15 +138,14 @@ export class EditorSession extends TypedEmitter<{
   /** Ouvre un brouillon ; `false` si le coureur préfère garder ses modifications en cours. */
   open(d: EditorDraft, unsaved = false): boolean {
     if (this.isDirty() && !this.deps.confirmDiscard()) return false;
-    this.draft = d;
+    this.draft = d.sport === 'run' ? { ...d, blocks: syncRunDurations(d.blocks, this.thresholdPace()) } : d;
     this.selected = Math.min(1, d.blocks.length - 1);
     this.history.clear();
     this.typing = false;
     // Une séance importée ou nouvelle n'a pas de version enregistrée : elle part « modifiée ».
-    this.baseline = unsaved ? '' : JSON.stringify(d);
-    const w = this.workout();
-    this.baseStats = unsaved ? undefined : workoutStats(w, this.deps.ftp());
-    this.baseZones = unsaved ? undefined : timeInZones(w, this.deps.ftp());
+    this.baseline = unsaved ? '' : JSON.stringify(this.draft);
+    this.baseStats = unsaved ? undefined : this.stats();
+    this.baseZones = unsaved ? undefined : this.zones();
     this.emit('opened');
     return true;
   }
@@ -107,17 +155,19 @@ export class EditorSession extends TypedEmitter<{
     const [kind, id = ''] = key.split(':');
     if (kind === 'lib') {
       const w = this.deps.library.get(id);
-      return !!w && this.open({ id: w.id, name: w.name, description: w.description ?? '', blocks: structuredClone(w.blocks) });
+      return !!w && this.open(draftOf(w));
     }
     const w = this.sampleWorkout(id);
     if (!w) return false;
-    return this.open({ sampleId: id, readOnly: true, name: w.name, description: w.description ?? '', blocks: workoutToBlocks(w, this.deps.ftp()).blocks });
+    return this.open({ sampleId: id, readOnly: true, name: w.name, description: w.description ?? '', blocks: workoutToBlocks(w, this.deps.ftp()).blocks, ...sportOf(w.sport) });
   }
 
-  /** Rien d'utilisable ouvert : la première séance du coureur, sinon le premier modèle. */
+  /** Rien d'utilisable ouvert : la première séance du coureur dans le sport du garage, sinon le premier modèle de ce sport. */
   openFallback(syncChoice: boolean): void {
-    const first = this.deps.library.list()[0];
-    const key = first ? `lib:${first.id}` : SAMPLE_WORKOUTS[0] ? `sample:${SAMPLE_WORKOUTS[0].id}` : undefined;
+    const sport = (this.deps.sport?.() ?? 'ride');
+    const first = this.deps.library.list().find((w) => (w.sport ?? 'ride') === sport);
+    const sample = samplesFor(sport)[0];
+    const key = first ? `lib:${first.id}` : sample ? `sample:${sample.id}` : undefined;
     if (key && this.openKey(key) && syncChoice) this.emit('focused', key);
   }
 
@@ -125,7 +175,7 @@ export class EditorSession extends TypedEmitter<{
   duplicateModel(): void {
     const d = this.draft;
     if (!d?.readOnly) return;
-    this.open({ name: `${d.name} (copie)`, description: d.description, blocks: structuredClone(d.blocks) }, true);
+    this.open({ name: `${d.name} (copie)`, description: d.description, blocks: structuredClone(d.blocks), ...sportOf(d.sport) }, true);
   }
 
   /** Ouvre une séance lue dans un fichier (.zwo, .erg, .mrc). */
@@ -137,7 +187,7 @@ export class EditorSession extends TypedEmitter<{
       return { kind: 'error', message: e instanceof Error ? e.message : String(e) };
     }
     const { blocks, warnings } = workoutToBlocks(w, this.deps.ftp());
-    if (!this.open({ name: w.name, description: w.description ?? '', blocks }, true)) return { kind: 'cancelled' };
+    if (!this.open({ name: w.name, description: w.description ?? '', blocks, ...sportOf(w.sport) }, true)) return { kind: 'cancelled' };
     return { kind: 'opened', warnings: [...w.warnings, ...warnings] };
   }
 
@@ -177,7 +227,7 @@ export class EditorSession extends TypedEmitter<{
       this.openFallback(false);
       return;
     }
-    const next: EditorDraft = { id: w.id, name: w.name, description: w.description ?? '', blocks: structuredClone(w.blocks) };
+    const next = draftOf(w);
     if (JSON.stringify(next) === this.baseline) return;
     const keep = this.selected;
     this.open(next);
@@ -189,19 +239,20 @@ export class EditorSession extends TypedEmitter<{
   /** Enregistre la séance ouverte ; `undefined` si elle ne peut pas l'être (modèle, ou blocs à corriger). */
   save(): SaveResult | undefined {
     const d = this.draft;
-    if (!d || d.readOnly || validateBlocks(d.blocks).length) return undefined;
+    if (!d || d.readOnly || validateBlocks(d.blocks, d.sport).length) return undefined;
     try {
       const saved = this.deps.library.save({
         id: d.id,
         name: d.name.trim() || 'Séance sans nom',
         description: d.description.trim() || undefined,
         blocks: d.blocks,
+        ...sportOf(d.sport),
       });
       d.id = saved.id;
       d.name = saved.name;
       this.baseline = JSON.stringify(d);
-      this.baseStats = workoutStats(this.workout(), this.deps.ftp());
-      this.baseZones = timeInZones(this.workout(), this.deps.ftp());
+      this.baseStats = this.stats();
+      this.baseZones = this.zones();
       return { kind: 'saved', workout: saved };
     } catch (e) {
       return { kind: 'failed', message: e instanceof Error ? e.message : String(e) };
@@ -226,7 +277,7 @@ export class EditorSession extends TypedEmitter<{
     const d = this.draft;
     if (!d || d.readOnly) return;
     this.history.record(d.blocks);
-    d.blocks = change(d.blocks);
+    d.blocks = this.synced(change(d.blocks));
     this.selected = Math.max(0, Math.min(nextSelected, d.blocks.length - 1));
     this.emit('changed');
   }
@@ -242,6 +293,7 @@ export class EditorSession extends TypedEmitter<{
     this.typing = false;
     d.blocks = structuredClone(d.blocks);
     set(v);
+    d.blocks = this.synced(d.blocks);
     this.emit('changed');
   }
 

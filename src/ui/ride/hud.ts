@@ -8,7 +8,9 @@ import type { Course, LiftState } from '../../domain/course/course';
 import type { PendingJunction } from '../../domain/sim/journey';
 import type { RideSnapshot } from '../../domain/sim/ride';
 import { STEP_LABEL, type Workout } from '../../domain/workout/model';
-import { profileShapes } from '../../domain/workout/profile';
+import { profileShapes, type Zone } from '../../domain/workout/profile';
+import { formatDistance, runZoneOf } from '../../domain/workout/scale';
+import { PACE_ZONES } from '../../domain/run/pace-zones';
 import type { WorkoutState } from '../../domain/workout/runner';
 import { ZONES } from '../../domain/workout/zones';
 import { formatDuration } from '../shared/duration';
@@ -25,6 +27,11 @@ import {
   upcoming,
   paceOnZoneBar,
   zoneLabel,
+  kmh,
+  paceGapS,
+  paceOf,
+  runStepLeft,
+  thresholdSpeedMs,
   type Series,
   type UpcomingStep,
 } from './hud-model';
@@ -39,7 +46,14 @@ export interface HudInput {
   ftpW: number;
   ride?: { snapshot: RideSnapshot; climbM: number };
   /** `intensity` : multiplicateur des consignes en cours (1 = séance telle quelle). */
-  workout?: { workout: Workout; state: WorkoutState; ftpW: number; intensity?: number };
+  workout?: {
+    workout: Workout;
+    state: WorkoutState;
+    ftpW: number;
+    intensity?: number;
+    /** Séance de course : l'allure au seuil, en s/km ; les consignes sont alors des allures et `ftpW` l'unité de dessin. */
+    thresholdPaceSPerKm?: number;
+  };
   /** Message de la séance en cours (consigne du fichier), s'il y en a un à cet instant. */
   message?: string;
   /** Mode de résistance du trainer, s'il est piloté. */
@@ -62,6 +76,8 @@ const REF_H = 720;
 const ZBAR_MAX = 1.5;
 /** Plage cible affichée autour de la consigne ERG. */
 const TARGET_BAND = 0.05;
+/** Course à pied : plage affichée autour de l'allure visée, en part de la vitesse (± 2 %, environ ± 6 s/km). */
+const RUN_BAND = 0.02;
 const ROUTE_W = 744;
 const ROUTE_H = 34;
 /** Épaisseur de la barre de la montée en ascenseur, dans le bandeau du bas. */
@@ -186,7 +202,8 @@ const hEl = (tag: string, cls: string, text?: string) => {
 };
 
 /** Une ligne de la liste « À suivre » : bloc de la couleur de zone, long comme l'intensité, puis la durée. */
-function upRow(s: UpcomingStep, ftpW: number, cls: string) {
+/** `pace` : séance de course, l'allure d'une consigne (en unités de dessin) ; sinon des watts. */
+function upRow(s: UpcomingStep, ftpW: number, cls: string, pace?: (w: number) => string) {
   const free = s.fromW === undefined || s.toW === undefined;
   const ramp = !free && s.fromW !== s.toW && !s.targetRange;
   const band = !free && s.targetRange;
@@ -197,12 +214,13 @@ function upRow(s: UpcomingStep, ftpW: number, cls: string) {
     row.style.setProperty('--z-to', `var(--h${s.zoneTo})`);
   }
   const frac = free ? 0 : Math.min(1, Math.max(s.fromW!, s.toW!) / (ftpW * UP_MAX));
-  const pw = hEl('span', 'hud-up-pw', free ? 'libre' : band ? `${s.fromW}–${s.toW} W` : ramp ? `${s.fromW}→${s.toW}` : String(s.fromW));
-  if (!free && !ramp && !band) pw.append(hEl('small', '', 'W'));
+  const v = (w: number) => (pace ? pace(w) : String(w));
+  const pw = hEl('span', 'hud-up-pw', free ? 'libre' : band ? `${v(s.fromW!)}–${v(s.toW!)}${pace ? '' : ' W'}` : ramp ? `${v(s.fromW!)}→${v(s.toW!)}` : v(s.fromW!));
+  if (!free && !ramp && !band) pw.append(hEl('small', '', pace ? '/km' : 'W'));
   pw.style.width = `calc(66px + (100% - 66px) * ${frac.toFixed(3)})`;
   const track = hEl('span', 'hud-up-track');
   track.append(pw);
-  row.append(track, hEl('span', 'hud-up-dur', s.durationS < 60 ? `${s.durationS} s` : fmtTime(s.durationS)));
+  row.append(track, hEl('span', 'hud-up-dur', s.distanceM !== undefined ? formatDistance(s.distanceM) : s.durationS < 60 ? `${s.durationS} s` : fmtTime(s.durationS)));
   return row;
 }
 
@@ -372,7 +390,7 @@ export class RideHud {
     this.node('dotHr').classList.toggle('on', i.heartRateConnected);
 
     // Gauche, centre et bas : séance.
-    if (i.workout) this.updateWorkout(i.workout, p);
+    if (i.workout) this.updateWorkout(i.workout, p, i.run?.paceSPerKm);
   }
 
   /**
@@ -524,7 +542,11 @@ export class RideHud {
     else this.line(r.summit, win.x(at));
   }
 
-  private updateWorkout({ workout, state: s, ftpW, intensity = 1 }: NonNullable<HudInput['workout']>, p: number | undefined) {
+  private updateWorkout(input: NonNullable<HudInput['workout']>, p: number | undefined, paceNow?: number) {
+    if (input.thresholdPaceSPerKm !== undefined) return this.updateRunWorkout(input, input.thresholdPaceSPerKm, paceNow);
+    const { workout, state: s, ftpW, intensity = 1 } = input;
+    this.text('targetUnit', 'W');
+    this.text('deltaUnit', 'W');
     const band = s.targetRangeW !== undefined;
     const free = s.targetW === undefined && !band;
     const fresh = this.series?.workout !== workout;
@@ -574,10 +596,62 @@ export class RideHud {
     this.wo!.shapes.forEach((sh, k) => sh.classList.toggle('past', k < s.stepIndex));
   }
 
+  /**
+   * Séance de course (docs/design/course-a-pied.md, « Séances en allure ») : la cible est une allure, avec la vitesse à
+   * régler sur la bande ; le décompte est en mètres sur un palier à la distance ; l'écart se lit en s/km. Pas d'ERG : le
+   * coureur règle son tapis, l'annonce du palier suivant (le message) le prévient.
+   */
+  private updateRunWorkout({ workout, state: s, ftpW, intensity = 1 }: NonNullable<HudInput['workout']>, thresholdPace: number, paceNow: number | undefined) {
+    const fresh = this.series?.workout !== workout;
+    if (fresh) this.series = { workout, list: findSeries(workout.steps) };
+    const r = repetitionAt(this.series!.list, s.stepIndex);
+    this.text('stepName', r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`);
+    const left = runStepLeft(s);
+    this.text('stepLeft', left.left);
+    this.text('stepDone', left.done);
+    const target = s.targetSpeedMs;
+    const free = target === undefined;
+    this.text('stepCadence', free ? 'à ton allure' : `bande à ${kmh(target)}`);
+    const thr = thresholdSpeedMs(thresholdPace);
+    const ratio = free ? undefined : target / thr;
+    const zid = ratio === undefined ? '' : runZoneOf(ratio);
+    const zname = zid ? `Z${zid.slice(1)} · ${PACE_ZONES.find((z) => z.id === zid)!.name}` : '–';
+    const prog = this.node('stepProg');
+    prog.style.width = `${Math.min(100, (s.stepElapsedS / (s.step.durationS || 1)) * 100)}%`;
+    prog.dataset.z = zid;
+    this.text('target', free ? 'libre' : paceOf(target));
+    this.text('targetUnit', '/km');
+    this.node('targetUnit').hidden = free;
+    this.node('target').dataset.z = zid;
+    this.zone('woZone', zid, zname);
+    const gap = paceGapS(paceNow, target);
+    this.text('delta', gap === undefined ? '–' : signed(gap));
+    this.text('deltaUnit', 's/km');
+    this.node('deltaUnit').hidden = gap === undefined;
+    this.text('range', free ? 'palier libre' : `plage ${paceOf(target * (1 + RUN_BAND))}–${paceOf(target * (1 - RUN_BAND))}`);
+    this.node('woChip').hidden = true;
+    this.band.hidden = free;
+    if (ratio !== undefined) {
+      const lo = paceOnZoneBar(ratio * (1 - RUN_BAND));
+      const hi = paceOnZoneBar(ratio * (1 + RUN_BAND));
+      this.band.style.left = this.pct(lo, 1);
+      this.band.style.width = `${((hi - lo) / ZBAR_MAX) * 100}%`;
+    }
+    this.text('woName', workout.name);
+    this.text('woTime', `${fmtTime(s.elapsedS)} / ${fmtTime(s.totalS)}`);
+    this.text('woLeft', fmtTime(s.totalS - s.elapsedS));
+    const pace = (w: number) => paceOf((w / ftpW) * thr);
+    this.drawUpcoming(s, ftpW, intensity, fresh, { pace, zoneFn: runZoneOf });
+    this.drawWorkout(workout, ftpW, runZoneOf);
+    const x = (s.elapsedS / (s.totalS || 1)) * WO_W;
+    this.line(this.wo!.cursor, x);
+    this.wo!.shapes.forEach((sh, k) => sh.classList.toggle('past', k < s.stepIndex));
+  }
+
   /** Liste « À suivre » : reconstruite au changement de palier (elle glisse alors vers le haut), sinon seul l'en-tête bouge. */
-  private drawUpcoming(s: WorkoutState, ftpW: number, intensity: number, fresh: boolean) {
+  private drawUpcoming(s: WorkoutState, ftpW: number, intensity: number, fresh: boolean, run?: { pace: (w: number) => string; zoneFn: (f: number) => Exclude<Zone, 'free'> }) {
     const { workout, list: series } = this.series!;
-    const { items, rest } = upcoming(workout.steps, series, s.stepIndex, ftpW, intensity, this.upMax);
+    const { items, rest } = upcoming(workout.steps, series, s.stepIndex, ftpW, intensity, this.upMax, run?.zoneFn);
     this.text('upTitle', items.length ? 'À suivre' : 'Dernier palier');
     this.text('upInfo', `${rest > 0 ? `+ ${rest} · ` : ''}fin dans ${fmtTime(s.totalS - s.elapsedS)}`);
     const key = `${s.stepIndex}|${ftpW}|${intensity}|${this.upMax}`;
@@ -588,10 +662,10 @@ export class RideHud {
     list.replaceChildren(
       ...items.map((it, k) => {
         const cls = `f${k + 1}`;
-        if (it.kind === 'step') return upRow(it.step, ftpW, k === 0 ? `${cls} first` : cls);
+        if (it.kind === 'step') return upRow(it.step, ftpW, k === 0 ? `${cls} first` : cls, run?.pace);
         const g = hEl('div', `hud-up-grp ${cls}`);
         const rows = hEl('div', 'hud-up-rows');
-        rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '')));
+        rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '', run?.pace)));
         const n = hEl('div', 'hud-up-x');
         n.setAttribute('aria-label', `Répétition ${it.rep} sur ${it.reps}`);
         const b = hEl('b', '', String(it.rep));
@@ -609,12 +683,12 @@ export class RideHud {
   }
 
   /** Redessine le profil de séance quand la séance ou la FTP change. */
-  private drawWorkout(workout: Workout, ftpW: number) {
-    const key = `${workout.name}|${workout.steps.length}|${ftpW}`;
+  private drawWorkout(workout: Workout, ftpW: number, zoneFn?: (f: number) => Exclude<Zone, 'free'>) {
+    const key = `${workout.name}|${workout.steps.length}|${ftpW}|${workout.sport ?? ''}`;
     if (this.wo?.key === key) return;
     const svg = this.node('woSvg');
     svg.replaceChildren();
-    const shapes = profileShapes(workout, ftpW, WO_W, WO_H).map((s) => svgEl('path', { d: s.d, class: s.zone }, svg));
+    const shapes = profileShapes(workout, ftpW, WO_W, WO_H, zoneFn).map((s) => svgEl('path', { d: s.d, class: s.zone }, svg));
     this.wo = { key, shapes, cursor: svgEl('line', { y1: -2, y2: WO_H, class: 'wo-cursor' }, svg) };
   }
 

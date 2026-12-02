@@ -47,9 +47,11 @@ export function composeRun(w: Wiring): void {
     });
     s.on('tick', ({ snapshot: r, measuredPowerW }) => {
       w.exporter.onRun(r, measuredPowerW);
+      w.workoutSession.onRunMeasurement(r.speedKmh); // séance de course : départ à la première foulée, pause quand la bande s'arrête
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
     });
     s.on('stopped', (distanceM) => {
+      if (w.workoutSession.running && w.workoutSession.isRun) w.workoutSession.stop('course arrêtée');
       // Le coureur reste debout à sa place.
       w.rideViews.view?.setState({ distanceM, speedKmh: 0, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: 0, gait: 'stand' });
       w.rideControls.showRideActive(false, 'run');

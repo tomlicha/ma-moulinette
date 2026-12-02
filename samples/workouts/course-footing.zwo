@@ -1,0 +1,12 @@
+<workout_file>
+  <author>Ma Moulinette</author>
+  <name>Footing progressif</name>
+  <description>45 minutes en endurance, qui finissent un peu plus vite : la sortie de tous les jours.</description>
+  <sportType>run</sportType>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.7" PowerHigh="0.82"/>
+    <SteadyState Duration="1500" Power="0.83"/>
+    <SteadyState Duration="300" Power="0.92"/>
+    <Cooldown Duration="300" PowerLow="0.75" PowerHigh="0.65"/>
+  </workout>
+</workout_file>

@@ -1,5 +1,6 @@
 import type { Workout } from '../../domain/workout/model';
 import { profileShapes } from '../../domain/workout/profile';
+import type { IntensityScale } from '../../domain/workout/scale';
 import { formatDuration } from '../shared/duration';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -56,9 +57,9 @@ export const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && !
 /** Bibliothèque et navigation ont leurs propres touches : les flèches et Suppr n'y touchent pas aux blocs. */
 export const isElsewhere = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('.sea-lib, .home-top, .ed-shelf');
 
-/** Aperçu du profil d'une séance (mêmes couleurs de zones que l'éditeur). */
-export function miniProfile(w: Workout, ftpW: number, cls = 'lib-mini') {
+/** Aperçu du profil d'une séance (mêmes couleurs de zones que l'éditeur), à l'échelle de son sport. */
+export function miniProfile(w: Workout, scale: IntensityScale, cls = 'lib-mini') {
   const root = svg('svg', { class: cls, viewBox: '0 0 100 40', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-  for (const s of profileShapes(w, ftpW, 100, 40)) root.append(svg('path', { d: s.d, class: s.zone }));
+  for (const s of profileShapes(w, scale.ref, 100, 40, scale.zoneOf)) root.append(svg('path', { d: s.d, class: s.zone }));
   return root;
 }

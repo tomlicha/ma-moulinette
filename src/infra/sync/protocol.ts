@@ -56,6 +56,9 @@ const isText = (v: unknown, max: number, min = 0) => typeof v === 'string' && v.
 const isBlocks = (v: unknown, min: number) =>
   Array.isArray(v) && v.length >= min && v.length <= 500 && v.every((b) => isObject(b) && typeof b.type === 'string');
 
+/** Sport d'une séance ou d'un bloc : absent (vélo) ou « run ». */
+const isSport = (v: unknown) => v === undefined || v === 'run';
+
 function isWorkoutSource(value: unknown): boolean {
   if (!isObject(value) || !(WORKOUT_PROVIDERS as readonly unknown[]).includes(value.provider)) return false;
   const externalId = value.externalId;
@@ -77,10 +80,10 @@ function isBody(kind: SyncKind, id: string, body: unknown): boolean {
     case 'workout':
       return isObject(body) && isText(body.name, 200, 1) &&
         (body.description === undefined || isText(body.description, 4000)) &&
-        isBlocks(body.blocks, 0) &&
+        isBlocks(body.blocks, 0) && isSport(body.sport) &&
         (body.source === undefined || isWorkoutSource(body.source));
     case 'block':
-      return isObject(body) && isText(body.name, 200, 1) && isBlocks(body.blocks, 1);
+      return isObject(body) && isText(body.name, 200, 1) && isBlocks(body.blocks, 1) && isSport(body.sport);
   }
 }
 

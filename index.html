@@ -752,7 +752,7 @@
                 <button id="ed-undo2" type="button" class="ph-btn" aria-label="Annuler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5" /><path d="M4 12h9a6 6 0 0 1 0 10" /></svg></button>
                 <button id="ed-redo2" type="button" class="ph-btn" aria-label="Rétablir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5" /><path d="M20 12h-9a6 6 0 0 0 0 10" /></svg></button>
                 <button id="ed-ride" class="sea-ride" type="button" title="Enregistre la séance puis la lance sur la sortie">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>Rouler
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span id="ed-ride-label">Rouler</span>
                 </button>
                 <div id="ed-hmenu" class="ed-hmenu">
                   <div class="hm-t">Bloc sélectionné</div>
@@ -845,9 +845,11 @@
           <!-- Saisie d'une valeur exacte, ouverte en touchant une valeur sur le profil (téléphone en paysage) -->
           <form id="ed-pop" class="ed-pop" autocomplete="off" aria-labelledby="pop-title">
             <strong id="pop-title" class="pop-title"></strong>
-            <div id="pop-g-power" class="pop-g"><span id="pop-l-power">Puissance</span><input id="pop-pct" type="text" inputmode="numeric" aria-label="Puissance en % de la FTP" /><b>%</b><input id="pop-w" type="text" inputmode="numeric" aria-label="Puissance en watts" /><b>W</b></div>
-            <div id="pop-g-power2" class="pop-g"><span>Fin</span><input id="pop-pct2" type="text" inputmode="numeric" aria-label="Puissance de fin en % de la FTP" /><b>%</b><input id="pop-w2" type="text" inputmode="numeric" aria-label="Puissance de fin en watts" /><b>W</b></div>
+            <div id="pop-g-power" class="pop-g"><span id="pop-l-power">Puissance</span><input id="pop-pct" type="text" inputmode="numeric" aria-label="Puissance en % de la FTP" /><b>%</b><input id="pop-w" type="text" inputmode="numeric" aria-label="Puissance en watts" /><b id="pop-u-w">W</b></div>
+            <div id="pop-g-power2" class="pop-g"><span>Fin</span><input id="pop-pct2" type="text" inputmode="numeric" aria-label="Puissance de fin en % de la FTP" /><b>%</b><input id="pop-w2" type="text" inputmode="numeric" aria-label="Puissance de fin en watts" /><b id="pop-u-w2">W</b></div>
             <div id="pop-g-dur" class="pop-g"><span>Durée</span><input id="pop-dur" type="text" inputmode="numeric" placeholder="mm:ss" aria-label="Durée, minutes et secondes" /></div>
+            <div id="pop-g-unit" class="pop-g pop-unit" role="group" aria-label="Se court" hidden><span>Se court</span><button id="pop-u-time" type="button" class="secondary" aria-pressed="true">au temps</button><button id="pop-u-dist" type="button" class="secondary" aria-pressed="false">à la distance</button></div>
+            <div id="pop-g-dist" class="pop-g" hidden><span>Distance</span><input id="pop-dist" type="text" inputmode="numeric" aria-label="Distance, en mètres" /><b>m</b></div>
             <div id="pop-g-cad" class="pop-g"><span>Cadence</span><input id="pop-cad" type="text" inputmode="numeric" placeholder="libre" aria-label="Cadence cible, facultative" /><b>rpm</b></div>
             <div id="pop-g-rep" class="pop-g"><span>Répétitions</span><input id="pop-rep" type="text" inputmode="numeric" aria-label="Nombre de répétitions" /></div>
             <button type="submit" id="pop-ok">OK</button>

@@ -1,19 +1,22 @@
 import type { KeyValueStore } from '../../shared/util/key-value-store';
 import type { ChangeJournal } from './change-journal';
 import type { EditorBlock } from './blocks';
+import type { Sport } from './model';
 import { newId as randomId } from '../../shared/util/uuid';
 
 export interface SavedBlock {
   id: string;
   name: string;
   blocks: EditorBlock[];
+  /** Absent : vélo. Un bloc de course n'est proposé que dans une séance de course, et inversement. */
+  sport?: Sport;
   updatedAt: number;
 }
 
 const KEY = 'mamoulinette.blocks';
 
 /** Contenu d'un bloc tel qu'il est synchronisé avec le compte (src/infra/sync/protocol.ts). */
-export const blockBody = (b: SavedBlock) => ({ name: b.name, blocks: b.blocks });
+export const blockBody = (b: SavedBlock) => ({ name: b.name, blocks: b.blocks, ...(b.sport === 'run' ? { sport: b.sport } : {}) });
 
 /**
  * « Mes blocs » : blocs mis de côté par l'utilisateur depuis l'éditeur, gardés dans son navigateur et synchronisés
@@ -39,8 +42,8 @@ export class BlockLibrary {
   }
 
   /** Ajoute le bloc (ou les blocs) à la bibliothèque ; une erreur de quota remonte : l'éditeur doit dire que c'est raté. */
-  save(name: string, blocks: EditorBlock[], now = Date.now()): SavedBlock {
-    const saved: SavedBlock = { id: this.newId(), name: name.trim() || 'Bloc sans nom', blocks: structuredClone(blocks), updatedAt: now };
+  save(name: string, blocks: EditorBlock[], now = Date.now(), sport?: Sport): SavedBlock {
+    const saved: SavedBlock = { id: this.newId(), name: name.trim() || 'Bloc sans nom', blocks: structuredClone(blocks), ...(sport === 'run' ? { sport } : {}), updatedAt: now };
     this.store.setItem(KEY, JSON.stringify([saved, ...this.list()]));
     this.journal?.record('block', saved.id, blockBody(saved), saved.updatedAt);
     return saved;

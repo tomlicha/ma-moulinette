@@ -33,7 +33,8 @@ export function profilePeakW(w: Workout, ftpW: number): number {
   );
 }
 
-export function profileShapes(w: Workout, ftpW: number, width: number, height: number): ProfileShape[] {
+/** `zoneFn` : la zone d'une fraction (zones de puissance par défaut, zones d'allure pour une séance de course). */
+export function profileShapes(w: Workout, ftpW: number, width: number, height: number, zoneFn: (fraction: number) => Exclude<Zone, 'free'> = zoneOf): ProfileShape[] {
   const total = totalDurationS(w) || 1;
   const peak = profilePeakW(w, ftpW);
   const y = (watts: number) => +(height - (watts / peak) * height).toFixed(2);
@@ -49,11 +50,11 @@ export function profileShapes(w: Workout, ftpW: number, width: number, height: n
     if (s.targetRange && s.target.kind !== 'free') {
       const low = s.target.kind === 'ftp' ? s.target.from * ftpW : s.target.from;
       const high = s.target.kind === 'ftp' ? s.target.to * ftpW : s.target.to;
-      out.push({ d: `M${x0} ${y(high)}L${x1} ${y(high)}L${x1} ${y(low)}L${x0} ${y(low)}Z`, zone: zoneOf((low + high) / 2 / ftpW) });
+      out.push({ d: `M${x0} ${y(high)}L${x1} ${y(high)}L${x1} ${y(low)}L${x0} ${y(low)}Z`, zone: zoneFn((low + high) / 2 / ftpW) });
     } else {
       out.push({
         d: `M${x0} ${height}L${x0} ${y(a)}L${x1} ${y(b)}L${x1} ${height}Z`,
-        zone: free ? 'free' : zoneOf((a + b) / 2 / ftpW),
+        zone: free ? 'free' : zoneFn((a + b) / 2 / ftpW),
       });
     }
     t += s.durationS;

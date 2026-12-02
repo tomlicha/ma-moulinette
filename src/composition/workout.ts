@@ -12,7 +12,11 @@ import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
 import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { nextIntervalGate } from '../domain/workout/gate';
+import { DEFAULT_RUNNER } from '../domain/run/runner-params';
+import { scaleFor } from '../domain/workout/scale';
+import type { Sport } from '../domain/workout/model';
 import type { BlockReason } from '../ui/shared/blocked';
+import { needRunDevice } from '../ui/ride/trainer-reasons';
 import type { Wiring } from './wiring';
 
 export function composeWorkout(w: Wiring): void {
@@ -22,6 +26,11 @@ export function composeWorkout(w: Wiring): void {
   w.ftpChanged = ftpChanged;
 
   const fmtTime = (s: number) => formatDuration(Math.floor(s));
+  /** Allure au seuil du coureur à pied : celle du coureur par défaut tant qu'elle ne se règle pas (docs/design/course-a-pied.md). */
+  const thresholdPace = () => DEFAULT_RUNNER.thresholdPaceSPerKm;
+  /** Le sport du garage, dans le vocabulaire des séances. */
+  const sport = (): Sport => (w.devicesView.sport === 'run' ? 'run' : 'ride');
+  let shownSport: Sport | undefined;
 
   /** La séance structurée : la séance choisie, son déroulement et la consigne ERG qu'elle impose au trainer. */
   const workoutSession = new WorkoutSession({
@@ -30,6 +39,12 @@ export function composeWorkout(w: Wiring): void {
     rideActive: () => w.rideSession.active,
     manualGradePct: () => w.rideControls.manualGradePct,
     log: w.log,
+    // Une séance de course avance avec la course : son temps et sa distance (docs/design/course-a-pied.md).
+    run: () => {
+      const live = w.runLive();
+      return live ? { distanceM: live.frame.snapshot.distanceM } : undefined;
+    },
+    thresholdPace,
   });
   w.workoutSession = workoutSession;
 
@@ -76,9 +91,16 @@ export function composeWorkout(w: Wiring): void {
   // eslint-disable-next-line prefer-const
   let refreshEditorRide: (() => void) | undefined;
 
-  /** Ce qui empêche de démarrer une séance, hors le choix de la séance : séance déjà en cours, trainer absent ou sans ERG. */
+  /**
+   * Ce qui empêche de démarrer une séance, hors le choix de la séance : séance déjà en cours, trainer absent ou sans ERG ;
+   * en course à pied, ni tapis ni capteur de foulée (le coureur règle sa bande : pas besoin de la piloter).
+   */
   function workoutStartBlock(): string | BlockReason | undefined {
     const canErg = w.trainerCtl.canErg;
+    if (workoutSession.running) return 'La séance est déjà en cours.';
+    if (sport() === 'run') {
+      return w.runDeviceConnected() || w.runActive() ? undefined : needRunDevice(() => w.router.go('appareils'));
+    }
     return workoutSession.running
       ? 'La séance est déjà en cours.'
       : !w.trainerCtl.connected
@@ -89,6 +111,14 @@ export function composeWorkout(w: Wiring): void {
   }
 
   function refreshWorkoutButtons() {
+    // Le garage a changé de sport : l'accueil et l'écran Séances proposent les séances de l'autre sport.
+    if (shownSport !== undefined && shownSport !== sport() && !workoutSession.running) {
+      shownSport = sport();
+      refreshWorkoutChoices();
+      if (workoutSession.workout && (workoutSession.workout.sport ?? 'ride') !== sport()) chooseWorkout('');
+      editor.refresh();
+    }
+    shownSport ??= sport();
     const { runner, workout } = workoutSession;
     const startReason = !workout && !runner ? 'Choisis d’abord une séance dans la liste.' : workoutStartBlock();
     workoutControls.render({ running: !!runner, paused: workoutSession.paused, startReason, locked: workoutSession.synced });
@@ -96,19 +126,20 @@ export function composeWorkout(w: Wiring): void {
     refreshEditorRide?.();
   }
 
-  /** « avec Sweet spot 2×20 · 50 min en ERG », sous le parcours dans « Ta sortie » de l'accueil. */
+  /** « avec Sweet spot 2×20 · 50 min en ERG », sous le parcours dans « Ta sortie » de l'accueil ; « avec 5 × 1 000 m · 54 min » en course. */
   function showTripLine() {
     const wo = workoutSession.workout;
     const min = wo ? Math.max(1, Math.round(wo.steps.reduce((t, s) => t + s.durationS, 0) / 60)) : 0;
-    w.home?.setWorkoutLine(wo ? `avec ${wo.name} · ${min} min en ERG` : 'sortie libre, sans consigne');
+    const run = sport() === 'run';
+    w.home?.setWorkoutLine(wo ? `avec ${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
   }
 
   /** Les séances que l'on peut choisir (les nôtres, puis les modèles livrés), présentées pour la FTP du coureur. */
   function refreshWorkoutChoices() {
-    const { mine, samples } = catalog.choices();
+    const { mine, samples } = catalog.choices(sport());
     const cards = [...mine, ...samples].flatMap((c) => {
       const wo = catalog.resolve(c.value);
-      return wo ? [workoutCard(c.value, wo, w.readFtp())] : [];
+      return wo ? [workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace()))] : [];
     });
     homeWorkouts.showCards(cards);
     showTripLine();
@@ -138,9 +169,10 @@ export function composeWorkout(w: Wiring): void {
   // L'état de la séance est affiché par le HUD (palier, profil, curseur, message) ; ici, seule la porte 3D du palier suivant.
   workoutSession.on('state', (s) => {
     // Porte du palier suivant, dans la scène 3D (docs/design/hud.md) : seulement en séance, sortie en cours.
-    const live = w.rideSession.snapshot;
     const runner = workoutSession.runner;
-    w.rideViews.view?.setGate(runner && s && live ? nextIntervalGate(s, runner.ftpW, live.speedKmh, workoutSession.paused) : undefined);
+    // La vitesse du moment : celle de la sortie, ou celle du coureur pendant une séance de course.
+    const speedKmh = runner?.workout.sport === 'run' ? w.runLive()?.frame.snapshot.speedKmh : w.rideSession.snapshot?.speedKmh;
+    w.rideViews.view?.setGate(runner && s && speedKmh !== undefined ? nextIntervalGate(s, runner.ftpW, speedKmh, workoutSession.paused) : undefined);
   });
 
   workoutSession.on('changed', refreshWorkoutButtons);
@@ -163,6 +195,11 @@ export function composeWorkout(w: Wiring): void {
   function startWorkout() {
     if (!workoutSession.workout) return;
     autoStart.disarm();
+    if (workoutSession.workout.sport === 'run') {
+      // Séance de course : la course part (si elle ne tourne pas déjà) et la séance démarre à la première foulée.
+      void (w.runActive() ? Promise.resolve() : w.startRun()).then(() => workoutSession.start(undefined, true));
+      return;
+    }
     // La séance se roule sur le parcours : sans sortie en cours, le cycliste resterait immobile dans la vue.
     if (!w.rideSession.active && w.trainerCtl.connected) w.startRide();
     // Le HUD et l'ERG sont prêts, mais le temps de séance ne compte qu'au premier coup de pédale.
@@ -192,6 +229,8 @@ export function composeWorkout(w: Wiring): void {
     library,
     blocks: blockLibrary,
     readFtp: w.readFtp,
+    thresholdPace,
+    sport,
     garmin: { port: { status: garminStatus, send: sendToGarmin } },
     intervals: { status: intervalsStatus, send: (input) => import('../infra/net/intervals').then((m) => m.sendToIntervals(input)) },
     log: w.log,

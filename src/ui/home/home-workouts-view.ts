@@ -176,10 +176,10 @@ export class HomeWorkoutsView {
   private detailBody(c: WorkoutCardModel, choose: string | null): HTMLElement {
     const box = h('div', 'wo-detail');
     const top = h('div', 'wo-detail-top');
-    top.append(h('b', 'wo-name', c.name), h('span', 'wo-dur', choose ? `${c.duration} · ERG` : c.duration));
+    top.append(h('b', 'wo-name', c.name), h('span', 'wo-dur', choose ? `${c.duration} · ${c.mode}` : c.duration));
     box.append(top, profileSvg(c, true));
     const axis = h('div', 'wo-axis');
-    axis.append(h('span', undefined, '0'), h('span', 'ftp', `FTP ${c.ftpW} W`), h('span', undefined, c.duration));
+    axis.append(h('span', undefined, '0'), h('span', 'ftp', c.refLabel), h('span', undefined, c.duration));
     box.append(axis);
     const stats = h('div', 'wo-stats');
     for (const s of c.stats) {

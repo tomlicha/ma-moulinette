@@ -85,7 +85,7 @@ Quand le garage est en mode course, le monde montre un **coureur à pied** à la
 - **Le coureur** (`src/render/riders/runner.ts`, `run-pose.ts`) : son propre modèle, `runner.glb` (`npm run assets -- runner`), le corps du cycliste avec une **casquette** à la place du casque (les lunettes restent), des **chaussures de course** (tige de la couleur du maillot, lacets et semelle intermédiaire blancs, semelle d'usure sombre) et les mains nues, lié au squelette debout, bras écartés en A (liés le long du corps, ils restaient soudés au bassin). Chargé à la première course ; même squelette que le cycliste. Ses poses de course, de marche et d'arrêt se calculent par cinématique inverse, comme le pédalage : pied posé à la phase 0, deux pas par cycle, talon haut derrière en courant, bras opposés aux jambes, bassin qui oscille. La phase avance avec la cadence ; l'allure passe en fondu de l'arrêt à la marche et à la course.
 - **Le HUD** : « Allure » en min/km à la place de la puissance, cadence en pas par minute, zone d'allure (Z1 à Z6) et « % du seuil » ; le repère de la barre de zones tombe dans la couleur de sa zone d'allure. Le point « Home trainer » devient « Tapis ».
 - **« Rouler »** attend un tapis ou un capteur de foulée (« La course avance avec ton tapis ou ton capteur de foulée : connecte-le d'abord. ») ; le bouton de la sortie dit « Démarrer la course » / « Arrêter la course ».
-- **Pas encore** : séances en allure, coureurs à pied dans la salle (les autres ne voient pas le coureur), démarrage aux premières foulées.
+- **Pas encore** : coureurs à pied dans la salle (les autres ne voient pas le coureur), démarrage aux premières foulées.
 
 ## Récapitulatif et export
 
@@ -99,6 +99,22 @@ Arrêter la course la **fige** et ouvre son **récapitulatif**, comme une sortie
 
 Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, marche à 5 km/h, arrêt, « Rouler » bloqué sans tapis, retour au vélo.
 
+## Séances en allure
+
+Décidé le 02/12/2026 : pistes **A** (paliers au temps, cible en allure, le coureur règle sa bande) **et B** (paliers à la distance) ensemble, face à C (tapis piloté par la séance, plus tard). Maquettes : [Séances en allure](https://claude.ai/artifact/59KJUfMLaNdZk8Jquov5yw).
+
+- **Une séance a un sport** (`Workout.sport`, `SavedWorkout.sport`, `SavedBlock.sport` : absent = vélo, `run` = course). Les intensités restent des fractions, comme pour le vélo, mais d'une autre référence : la **vitesse au seuil** (1,05 = 5 % plus vite que l'allure au seuil). Elles s'écrivent en **allure** (« 4:46 /km ») et en **km/h**, la vitesse que l'on règle sur un tapis. Les zones sont les zones d'allure (`runZoneOf`). Tout l'affichage passe par l'échelle de la séance (`domain/workout/scale.ts` : `rideScale`, `runScale`).
+- **Au temps ou à la distance** : un palier (`distanceM`), l'effort (`onM`) ou la récupération (`offM`) d'un intervalle peuvent se courir à la distance. Leur durée reste renseignée : c'est l'estimation à l'allure visée (`syncRunDurations`, recalculée à chaque modification), qui place le palier sur le profil et dans les décomptes. Échauffement, rampe et retour au calme restent au temps.
+- **Déroulé** (`WorkoutRunner`) : un palier à la distance se termine à ses mètres, pas au temps ; `advance(dt, dM)` reçoit le temps et la distance de la course. `elapsedS` est la position dans la séance prévue (un palier à la distance compte pour sa part courue). En course, les consignes sont des vitesses (`targetSpeedMs`), intensité comprise ; jamais de watts ni d'ERG.
+- **Session** (`WorkoutSession`) : une séance de course suit la course (`run`), démarre à la première foulée, se met en pause quand la bande s'arrête 3 s et repart avec elle ; arrêter la course arrête la séance. Elle ne touche pas au trainer.
+- **Écran Séances** : la bibliothèque ne montre que les séances du sport du garage (et trois modèles de course : Fractionné 6 × 3 min, 5 × 1 000 m, Footing progressif) ; « Nouvelle » crée une séance de ce sport. Axe et capsules en allure, pas de 1 % (environ 3 s/km), choix « Temps · Distance » sur le profil (téléphone) et dans l'inspecteur, saisie de l'allure tapée « 4:46 » ou de la distance en mètres. Étagère de course : Échauffement, Footing, Tempo, Seuil, VMA, Vitesse, Retour au calme, par zone, vierges, Mes blocs (de course). « Courir » à la place de « Rouler ». Pas d'envoi à Garmin ni à intervals.icu (ils attendent des watts), pas de cadence cible.
+- **Export .zwo** : `<sportType>run</sportType>` ; une partie à la distance garde `Duration` (l'estimation, que lit Zwift) et porte `Distance`, `OnDistance`, `OffDistance`, que relit notre lecteur.
+- **Accueil** : les cartes de séance sont celles du sport du garage, effort en allure ; « avec 5 × 1 000 m · 54 min » sous le parcours (« course libre, sans consigne » sans séance). « Démarrer la séance » lance la course et la séance ; changer de sport dans le garage retire une séance de l'autre sport.
+- **HUD** : à gauche, « 640 m restants » sur un palier à la distance (le temps sinon), « bande à 12,6 km/h » ; au centre, la cible en allure, l'écart en s/km (positif : trop lent), la plage à ± 2 % ; pas de pastille ERG ; « À suivre » en allures et en distances. Juste avant un changement de palier (15 s, ou 50 m sur un palier à la distance), le message de la séance annonce : « Dans 12 s : Récupération. Ralentis la bande à 8,4 km/h. »
+- L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les allures et les durées estimées.
+
+Scénario `run` (`tools/e2e/`) : l'écran Séances en course (modèles de course, axe en allure, « Courir »), puis « Courir » sur 5 × 1 000 m : la course part avec la séance, le HUD donne l'allure visée et la vitesse de bande ; arrêter la course arrête la séance.
+
 ## La suite
 
 1. **Étalonnage guidé** du capteur de foulée, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
@@ -106,4 +122,5 @@ Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, ma
 3. **Allure au seuil réglable** : les zones d'allure du HUD et du récapitulatif en dépendent.
 4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
 5. **Tapis qui suit le relief** : consigne d'inclinaison FTMS (Set Target Inclination), désactivée par défaut et soumise à confirmation.
-6. **Séances** : paliers en allure (% de l'allure au seuil) à côté des paliers en puissance.
+6. **Tapis piloté par la séance** (piste C des maquettes) : la consigne de vitesse FTMS suit les paliers, avec l'accord du coureur à chaque séance et une vitesse maximale ; désactivé par défaut.
+7. **Séances de course vers Garmin et intervals.icu** (allures et distances).

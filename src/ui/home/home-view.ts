@@ -94,8 +94,8 @@ export class HomeView {
   }
 
   /**
-   * Vélo ou course à pied (le choix du garage) : « Rouler » devient « Courir », « Ta sortie » devient « Ta course ». Les
-   * séances (en watts) ne s'appliquent pas à la course : sa ligne dit « course libre ».
+   * Vélo ou course à pied (le choix du garage) : « Rouler » devient « Courir », « Ta sortie » devient « Ta course ». La
+   * ligne de séance est celle du sport (les séances proposées sont celles du garage).
    */
   setSport(sport: 'bike' | 'run'): void {
     this.sport = sport;
@@ -108,7 +108,7 @@ export class HomeView {
   private sport: 'bike' | 'run' = 'bike';
 
   private tripLine(): string {
-    return this.sport === 'run' ? 'course libre' : this.workoutLine;
+    return this.workoutLine;
   }
 
   /** Le bouton « Rouler » dit pourquoi il est indisponible (un trainer manque), ou ne dit rien. */

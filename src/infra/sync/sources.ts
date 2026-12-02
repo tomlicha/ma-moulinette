@@ -15,8 +15,8 @@ export function workoutSource(lib: WorkoutLibrary, onChange: (ids: Set<string>) 
       for (const i of items) {
         if (i.body === null) drop.push(i.id);
         else {
-          const b = i.body as { name: string; description?: string; blocks: EditorBlock[]; source?: WorkoutSource };
-          put.push({ id: i.id, name: b.name, description: b.description, blocks: b.blocks, source: b.source, updatedAt: i.updatedAt });
+          const b = i.body as { name: string; description?: string; blocks: EditorBlock[]; sport?: 'run'; source?: WorkoutSource };
+          put.push({ id: i.id, name: b.name, description: b.description, blocks: b.blocks, ...(b.sport === 'run' ? { sport: b.sport } : {}), source: b.source, updatedAt: i.updatedAt });
         }
       }
       lib.merge(put, drop);
@@ -40,8 +40,8 @@ export function blockSource(lib: BlockLibrary, onChange: () => void): SyncSource
       for (const i of items) {
         if (i.body === null) drop.push(i.id);
         else {
-          const b = i.body as { name: string; blocks: EditorBlock[] };
-          put.push({ id: i.id, name: b.name, blocks: b.blocks, updatedAt: i.updatedAt });
+          const b = i.body as { name: string; blocks: EditorBlock[]; sport?: 'run' };
+          put.push({ id: i.id, name: b.name, blocks: b.blocks, ...(b.sport === 'run' ? { sport: b.sport } : {}), updatedAt: i.updatedAt });
         }
       }
       lib.merge(put, drop);

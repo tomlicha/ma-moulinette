@@ -130,6 +130,10 @@ Code : [`src/domain/workout/presets.ts`](../../src/domain/workout/presets.ts) (b
 - **Modèle en lecture seule** : les cartes sont bloquées et le disent au toucher.
 - **Raccourcis** : Ctrl+Z et Ctrl+Maj+Z fonctionnent même quand le focus est sur l'étagère ; les flèches et Suppr n'y agissent pas sur les blocs.
 
+## Séances de course
+
+Quand le garage est en course à pied, l'écran Séances est celui des séances de course : allures au lieu des watts, paliers au temps ou à la distance, étagère de blocs de coureur, « Courir ». Tout est décrit dans [course-a-pied.md](course-a-pied.md), « Séances en allure ».
+
 ## Comportements à connaître
 
 - Changer de séance avec des modifications non enregistrées demande confirmation (une boîte du navigateur), comme avant.
