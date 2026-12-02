@@ -169,6 +169,12 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 - **Rivières** : `tremblant-water.mjs` pose sous chaque pont le bout de rivière qui passe (le plan d'eau OSM franchi, découpé dans un carré de 440 m autour du pont ; à défaut, le cours d'eau élargi à sa largeur), au niveau du relief, au plus 4 m sous le tablier : la rivière du Diable trois fois, la rivière Rouge sur la 117. Deux ponts de la 117 n'ont pas d'eau dessous dans OSM. `WaterDef` `river` : rive nette, berge de 4 m ; la route n'y tient pas le sol (`groundAlt`), qui se creuse sous le tablier jusqu'à la culée (10 m au-delà de la berge). Le contrôle de cohérence n'exige pas de distance entre la route et une rivière, seulement que la route reste au-dessus de l'eau. La carte ne dessine pas ces bouts de rivière (une tache coupée net).
 - **Rendu** (`bridges.ts`) : tablier de béton de 1,1 m sous la chaussée, parapets de 0,95 m de chaque côté, piles tous les 24 m là où le tablier domine le sol de plus de 1,5 m ; tronçons de 4 m inclinés comme la pente. Sur un pont et ses culées (12 m), les glissières laissent place au parapet.
 
+### La montagne : pistes et remontées du mont Tremblant
+
+`node tools/routes/tremblant-mountain.mjs` écrit `tremblant-mountain-data.ts` (chargé avec la vue 3D, pas au lancement) : les 116 pistes de ski (`piste:type=downhill`, tracé simplifié à 8 m, largeur OSM ou selon la difficulté, 20 à 35 m) et les 12 remontées (télécabines et télésièges, pas les tapis ni les tyroliennes), avec le rang de leurs pylônes (`aerialway=pylon`).
+
+Rendu (`ski-area.ts`) : chaque piste est un ruban d'herbe pâle posé 1,6 m au-dessus du relief (le maillage est plus grossier loin de la route). Chaque remontée a une gare de bois à chaque bout, ses pylônes (ceux d'OSM, plus un tous les 180 m là où il n'y en a pas), deux brins de câble à 16 m (télécabine) ou 11 m (télésiège) du sol, des cabines rouges tous les 60 m ou des sièges tous les 28 m. Les cabines ne bougent pas. On les voit surtout au retour vers la station, la montagne à droite.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).
@@ -192,6 +198,7 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 
 - **Repères, à vérifier sur l'appareil** : l'image des rues et des lieux sur les cinq profils, et le temps de construction de la vue.
 - **Mont-Tremblant**, repères suivants : la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- Mont-Tremblant, la montagne : les cabines immobiles ; les pistes sont des rubans d'herbe, pas encore une forêt où elles se découpent (voir la forêt d'automne).
 - Repères suivants à Montréal : la foule et les barrières à l'arrivée.
 - Repères déjà vérifiés pour les routes à venir (à rattacher à leur élément OSM avec le même script) :
   - **Route des Crêtes** : Cap Canaille (394 m, office de tourisme de Cassis), falaises Soubeyranes au-dessus de l'Anse de l'Arène ; le sémaphore reste à vérifier ; « Grande Tête » introuvable.

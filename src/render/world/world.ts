@@ -23,6 +23,7 @@ import { buildRealMountains, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import { buildRoadside } from './roadside';
+import { buildSkiArea } from './ski-area';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
 import { Terrain } from './terrain';
@@ -682,8 +683,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const roadside = yield* buildRoadside(layout);
   const bridges = yield* buildBridges(layout);
+  const skiArea = yield* buildSkiArea(layout);
   yield;
-  group.add(plane, water, places.group, realSites, roadside, bridges, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, roadside, bridges, skiArea, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
 
