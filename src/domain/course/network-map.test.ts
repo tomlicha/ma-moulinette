@@ -106,6 +106,12 @@ describe('renderNetworkMap : variantes pour l\u2019écran', () => {
     expect(renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes' }).svg).not.toContain('La Descente');
     expect(renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'all' }).svg).toContain('La Descente');
   });
+
+  it('la légende des parcours peut être retirée (carte basse d’un téléphone couché)', () => {
+    const legend = (opts: { legend?: boolean }) => (renderNetworkMap(COL_DES_ERABLES, { layout: 'plan', labels: 'nodes', selected: 'rive', ...opts }).svg.match(/d="M16 [^"]* H/g) ?? []).length;
+    expect(legend({})).toBeGreaterThan(1);
+    expect(legend({ legend: false })).toBe(0);
+  });
 });
 
 describe('renderCourseProfile', () => {
@@ -123,6 +129,10 @@ describe('renderCourseProfile', () => {
 
   it('retombe sur le premier parcours si l\u2019identifiant est inconnu', () => {
     expect(renderCourseProfile(COL_DES_ERABLES, 'inconnu').svg).toContain('16,0 km');
+  });
+
+  it('s’aplatit à la demande : la hauteur suit celle du tracé', () => {
+    expect(renderCourseProfile(COL_DES_ERABLES, 'rive').height - renderCourseProfile(COL_DES_ERABLES, 'rive', 460, 1, 60).height).toBe(90);
   });
 });
 

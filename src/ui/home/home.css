@@ -53,17 +53,19 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 
 .home-kicker { font-size: .875rem; font-weight: 700; color: var(--kicker, #B8470B); letter-spacing: .08em; text-transform: uppercase; }
 
-.map-dialog { border: 0; padding: 0; background: transparent; max-width: none; color: var(--fg); font-family: Barlow, system-ui, sans-serif; }
+.map-dialog { border: 0; padding: 0; background: transparent; max-width: none; max-height: none; color: var(--fg); font-family: Barlow, system-ui, sans-serif; }
 .map-dialog::backdrop { background: rgb(20 23 26 / .5); backdrop-filter: blur(4px); }
-.map-card { width: min(1000px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 18px 22px; border-radius: var(--radius-card); background: #fff; box-shadow: 0 18px 48px rgb(0 0 0 / .3); color-scheme: light; }
+/* Tout tient sur un écran, sans défilement : le plan à gauche sur toute la hauteur, le texte et le profil à droite. */
+.map-card { width: fit-content; max-width: calc(100vw - 32px); height: calc(100dvh - 24px); max-height: 900px; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(280px, 440px); gap: 20px; padding: 18px 22px; overflow: hidden; border-radius: var(--radius-card); background: #fff; box-shadow: 0 18px 48px rgb(0 0 0 / .3); color-scheme: light; }
+.map-plan { min-width: 0; min-height: 0; display: flex; align-items: center; }
+.map-plan svg { display: block; width: auto; max-width: 100%; background: #F7F4EC; border-radius: 12px; }
+.map-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 .map-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .map-head h2 { margin: 0; font: 700 2.2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
-.map-head p { margin: 4px 0 0; color: var(--muted); }
-.map-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-height: 0; overflow: auto; }
-.map-plan svg { display: block; width: auto; max-width: 100%; margin: 0 auto; background: #F7F4EC; border-radius: 12px; }
-.map-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.map-desc { margin: 0 0 6px; color: var(--muted); line-height: 1.4; }
 .map-side h3 { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.map-side svg { width: 100%; height: auto; }
+.map-side svg { display: block; width: 100%; height: auto; }
+#map-profile { min-height: 0; }
 .map-note { margin: 6px 0 0; font-size: .9rem; line-height: 1.4; color: var(--muted); }
 button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 32px 0 24px; border-radius: 18px; font-family: Barlow, system-ui, sans-serif; font-size: 1.35rem; font-weight: 700; box-shadow: 0 8px 20px rgb(194 65 12 / .35); }
 
@@ -139,8 +141,13 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   /* En bas : la hauteur de la barre de navigation (52 px) et sa marge, qui suit la zone sûre de l'iPhone, plus 6 px d'air. */
   .home-brand { height: 40px; padding: 0 14px 0 10px; font-size: 1.4rem; }
   .logo-la { font-size: .55em; } /* « MA » du logo : 12 px, pas 10 */
-  .map-card { padding: 12px 16px; gap: 8px; }
+  /* Téléphone : bord à bord, plein écran ; le texte se resserre pour tenir dans la hauteur. */
+  .map-dialog { margin: 0; }
+  .map-card { width: 100vw; max-width: none; height: 100dvh; max-height: none; grid-template-columns: auto minmax(0, 1fr); padding: 10px 16px; gap: 14px; border-radius: 0; }
   .map-head h2 { font-size: 1.7rem; }
+  .map-desc { font-size: .85rem; line-height: 1.3; margin: 0; }
+  .map-side { gap: 5px; }
+  .map-note { font-size: .8rem; line-height: 1.3; margin: 0; }
   .home-kicker { font-size: .75rem; }
   .rider-card { padding: 14px 18px; gap: 8px; }
   .rider-avatar { width: 56px; height: 56px; }

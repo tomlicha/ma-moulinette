@@ -18,19 +18,34 @@ interface Elements {
   close: HTMLButtonElement;
 }
 
-/**
- * Taille voulue du dessin de la grande carte, en pixels de hauteur : le plus grand qui tient dans la fenêtre, sans
- * descendre sous un minimum lisible (la fenêtre défile alors : téléphone en paysage).
- */
-/** Hauteur du dessin de la carte en unités du SVG, et plus petit texte voulu à l'écran, en pixels. */
+/** Hauteur du dessin de la carte en unités du SVG. */
 const PLAN_UNITS = 1500;
-const MIN_TEXT_PX = 12.5;
-/** Largeur de la boîte de la carte, au plus, et ce qu'en prennent ses marges (`.map-card`), en px. */
-const CARD_W = 1000;
-const CARD_GUTTERS = 76;
+/** Largeur que garde, au moins, la colonne de droite (titre, description, profil), en px. */
+const SIDE_MIN = 280;
 
-export function planHeight(windowHeight: number): number {
-  return Math.round(Math.min(760, Math.max(520, windowHeight - 200)));
+export interface PlanBox {
+  /** Hauteur disponible pour le plan (toute la hauteur de la boîte, moins ses marges). */
+  height: number;
+  /** Largeur disponible pour le plan : la boîte moins la colonne de droite et l'écart. */
+  width: number;
+}
+
+/**
+ * Taille du plan, en pixels de hauteur : toute la hauteur disponible, sans dépasser la largeur laissée par la colonne de
+ * droite (un monde étendu en largeur, comme celui de l'Alpe, est alors moins haut). Rien ne défile.
+ */
+export function planHeight(box: PlanBox, aspect: { width: number; height: number }): number {
+  return Math.max(120, Math.round(Math.min(box.height, (box.width * aspect.height) / aspect.width)));
+}
+
+/**
+ * Taille des noms de lieux à l'écran, en px, et plus petit texte permis : 13 et 12,5 px sur une carte haute ; sur un
+ * téléphone couché, où la carte n'a que la hauteur de l'écran, les textes se resserrent jusqu'à 10 px pour ne pas se
+ * chevaucher.
+ */
+export function planText(height: number): { namePx: number; minPx: number } {
+  const namePx = Math.max(10, Math.min(13, height / 57));
+  return { namePx: Math.round(namePx * 10) / 10, minPx: Math.min(12.5, Math.round(namePx * 10) / 10) };
 }
 
 /**
@@ -42,26 +57,32 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
 
   const openFull = () => {
     if (!current) return;
-    // La carte prend la largeur de la boîte (l'Alpe, à l'ouest, l'élargit) ; le profil vient dessous.
-    const { width: w, height: h } = renderNetworkMap(network, { layout: 'plan', selected: current.id, labels: 'none', stepM: 200 });
-    const inner = Math.min(CARD_W, window.innerWidth - 32) - CARD_GUTTERS + 32;
-    const height = Math.round(Math.min(planHeight(window.innerHeight), (inner * h) / w));
-    // Les textes se grossissent pour rester d'environ 13 px une fois la carte ramenée à `height` pixels.
-    const fontScale = Math.max(1, Math.min(3, 1220 / height));
     const world = network.worldOf(current.id);
     el.title.textContent = world.name;
     // Une vraie route crédite ses sources (tracé, relief), comme leurs licences le demandent.
     const credit = current.credit ? ` ${current.credit}` : '';
     el.description.textContent = `${current.name} · ${courseSummary(network.courseStats(current))}. ${current.description}${credit}`;
-    // Aucun texte sous 12,5 px à l'écran, quelle que soit la hauteur de la carte.
+    if (!el.dialog.open) el.dialog.showModal();
+    // La boîte a la hauteur de l'écran : le plan en prend toute la hauteur, dans la largeur que laisse la colonne de droite.
+    const card = el.plan.parentElement!;
+    const cs = getComputedStyle(card);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const cardMaxW = Math.min(window.innerWidth, parseFloat(cs.maxWidth) || Infinity);
+    const aspect = renderNetworkMap(network, { layout: 'plan', selected: current.id, labels: 'none', stepM: 200 });
+    const height = planHeight({ height: el.plan.clientHeight, width: cardMaxW - padX - gap - SIDE_MIN }, aspect);
+    // Les textes se grossissent pour garder leur taille à l'écran une fois la carte ramenée à `height` pixels.
+    const text = planText(height);
+    // Carte basse (téléphone couché) : pas de légende, qui couvrirait les lieux du nord ; la description nomme le parcours.
+    const fontScale = Math.max(1, Math.min(3, (PLAN_UNITS * text.namePx) / (16 * height)));
     el.plan.innerHTML = renderNetworkMap(network, {
-      layout: 'plan', selected: current.id, labels: 'nodes', fontScale, pxPerUnit: height / PLAN_UNITS, minTextPx: MIN_TEXT_PX,
+      layout: 'plan', selected: current.id, labels: 'nodes', fontScale, pxPerUnit: height / PLAN_UNITS, minTextPx: text.minPx, legend: height >= 500,
     }).svg;
     el.plan.querySelector('svg')!.style.height = `${height}px`;
-    if (!el.dialog.open) el.dialog.showModal();
-    // Le profil est dessiné à la largeur de sa colonne : ses textes gardent leur taille (aucune réduction).
-    const width = Math.max(260, Math.round(el.profile.clientWidth || 460));
-    el.profile.innerHTML = renderCourseProfile(network, current.id, width, 1.1).svg;
+    // Le profil est dessiné à la largeur de sa colonne (ses textes gardent leur taille), aplati : la carte reste la vedette.
+    const width = Math.max(240, Math.round(el.profile.clientWidth || 440));
+    const short = window.innerHeight < 600;
+    el.profile.innerHTML = renderCourseProfile(network, current.id, width, short ? 1 : 1.1, short ? 48 : 80).svg;
   };
 
   el.thumb.addEventListener('click', openFull);

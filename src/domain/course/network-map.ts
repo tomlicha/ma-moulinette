@@ -52,6 +52,8 @@ export interface MapOptions {
   /** Taille d'affichage du dessin, en pixels par unité du SVG, et plus petite taille de texte voulue à l'écran, en pixels. */
   pxPerUnit?: number;
   minTextPx?: number;
+  /** Légende des parcours en haut à gauche du plan (oui par défaut) : retirée sur un téléphone, où elle couvrirait les lieux. */
+  legend?: boolean;
 }
 
 export interface NetworkMap {
@@ -284,12 +286,13 @@ function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: n
  * Profil d'altitude d'un parcours seul, à l'échelle commune du réseau : pour l'écran de choix. Un cadre `width` de large,
  * avec le nom, la longueur, la montée et la pente maximale au-dessus.
  */
-export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 460, fontScale = 1): NetworkMap {
+/** `plotHeight` : hauteur du tracé seul, sans la ligne du haut ni les noms des montées, en unités du SVG. */
+export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 460, fontScale = 1, plotHeight = 150): NetworkMap {
   const network = all.worldOf(courseId);
   const geoms = network.courses.map((c, i) => geometryOf(network, c, i));
   const g = geoms.find((x) => x.course.id === courseId) ?? geoms[0]!;
   const range = altitudeRange(geoms, g);
-  const PH = 150;
+  const PH = plotHeight;
   const height = Math.round(58 + PH + 36 * fontScale);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${esc(FONT)}">` +
@@ -326,7 +329,7 @@ export function renderCourseSparkline(net: RoadNetwork, courseId: string, width 
 }
 
 export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): NetworkMap {
-  const { layout = 'sheet', selected, labels = 'all', fontScale = 1, stepM = 20, pxPerUnit, minTextPx } = opts;
+  const { layout = 'sheet', selected, labels = 'all', fontScale = 1, stepM = 20, pxPerUnit, minTextPx, legend = true } = opts;
   // Un monde à la fois : celui du parcours retenu, sinon le premier.
   const network = all.worldOf(selected);
   const fs = fontScale;
@@ -337,7 +340,8 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const lw = thin ? 2.4 : 1;
   const sheet = layout === 'sheet';
 
-  const PAD = 70;
+  // La marge autour des routes grandit avec les textes : sur la carte basse d'un téléphone, les noms des lieux du bord y tiennent.
+  const PAD = labels === 'none' ? 70 : Math.round(70 * Math.max(1, fs / 1.6));
   const b = frameOf(network, network.courses.find((c) => c.id === selected));
   const spanX = b.maxX - b.minX;
   const spanZ = b.maxZ - b.minZ;
@@ -654,7 +658,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
     out.push(`<g transform="translate(${n1(PAD - 20)} ${n1(H - 34 * fs)})"><rect width="${n1(1000 * scale)}" height="${n1(6 * fs)}" fill="${COLORS.ink}"/><text y="${n1(-6 * fs)}" font-size="${n1(T(12))}" font-weight="700" fill="${COLORS.ink}">1 km</text></g>`);
     out.push(`<g transform="translate(${MAP_W - 44} ${n1(H - 66 * fs)}) scale(${n1(fs)})"><path d="M0 -26 L9 6 L0 0 L-9 6 Z" fill="${COLORS.ink}"/><text y="26" font-size="15" font-weight="800" fill="${COLORS.ink}" text-anchor="middle">N</text></g>`);
   }
-  if (!sheet && !thin) {
+  if (!sheet && !thin && legend) {
     let ly = 28 * fs;
     for (const g of courses) {
       const dim = chosen !== undefined && chosen !== g;
