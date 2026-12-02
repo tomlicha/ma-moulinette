@@ -43,6 +43,7 @@ src/
 ├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
 ├─ domain/
 │  ├─ sim/            physique, Ride, Journey, aspiration, vitesses virtuelles, lissage de la pente
+│  ├─ run/            le coureur à pied : Run (la bande impose la vitesse), allure, foulée, coût énergétique, zones d'allure, étalonnage (docs/design/course-a-pied.md)
 │  ├─ group/          règles du suivi (écart, aide, décrochage) et point de groupe (allure commune d'une séance de groupe)
 │  ├─ whatsnew/       catalogue des nouveautés et sélection de ce qu'on présente
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
