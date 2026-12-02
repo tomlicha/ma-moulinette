@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Steps } from '../../shared/util/background';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
@@ -123,9 +124,12 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
   };
+  const character = (e: (typeof edges)[number], s: number) => layout.network.characterAt(e.id, s);
   for (const e of edges) {
     yield;
     for (let s = JUNCTION_CLEAR_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += POST_EVERY_M) {
+      // Ni piquets le long d'une glissière (voie rapide) ni d'un trottoir (en ville).
+      if (['highway', 'ramp', 'town'].includes(character(e, s) ?? '')) continue;
       // Le parapet remplace le piquet de son côté.
       if (!walled(e.id, s, 1)) put(posts, e, s, POST_LAT_M);
       if (!walled(e.id, s, -1)) put(posts, e, s, -POST_LAT_M);
@@ -168,6 +172,8 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     }
   }
   if (blocks.count) group.add(blocks);
+
+  group.add(yield* buildStretchFurniture(layout, edges, dummy));
 
   const pole = new THREE.MeshStandardNodeMaterial({ color: COLORS.pole, roughness: 0.6 });
 
@@ -230,6 +236,151 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       panel.rotation.y = -w.h; // le long du panneau pointe vers sa route
       group.add(panel);
     });
+  }
+  return group;
+}
+
+/** Glissière : distance à l'axe, pas entre deux poteaux, en m. */
+const GUARD_LAT_M = 5;
+const GUARD_STEP_M = 4;
+/** Panneaux verts de distance sur une voie rapide : un tous les 5 km dans chaque sens. */
+const DISTANCE_SIGN_EVERY_M = 5000;
+/** En ville : un poteau électrique à droite tous les 40 m, un lampadaire à gauche, décalé de 20 m. */
+const POLE_EVERY_M = 40;
+const POLE_LAT_M = 5.3;
+
+const FURNITURE = {
+  rail: 0xb8bec6,
+  railPost: 0x8c939c,
+  green: 0x1d6b40,
+  woodPole: 0x6b5138,
+  lamp: 0x5e646e,
+  lampHead: 0xf2efe2,
+};
+
+type Stretch = Extract<Landmark, { kind: 'stretch' }>;
+
+/**
+ * Le mobilier des vraies routes qui changent d'allure (`stretch`) : glissières et panneaux verts sur une voie rapide et
+ * ses bretelles, poteaux et lampadaires en ville.
+ */
+function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE.Object3D): Steps<THREE.Group> {
+  const group = new THREE.Group();
+  const stretches = layout.network.landmarks.filter((l): l is Stretch => l.kind === 'stretch' && edges.some((e) => e.id === l.edge));
+  if (!stretches.length) return group;
+  const edgeOf = (id: string) => layout.network.edges.get(id)!;
+  const clear = (e: Edge, s: number) => s > JUNCTION_CLEAR_M && s < e.lengthM - JUNCTION_CLEAR_M;
+  const spots = (l: Stretch, step: number, offset = 0) => {
+    const out: number[] = [];
+    for (let s = l.from + offset; s <= l.to; s += step) if (clear(edgeOf(l.edge), s)) out.push(s);
+    return out;
+  };
+  /** Pose l'instance `k` de `mesh` en `s` sur `e`, à `lat` de l'axe (positif à gauche), tournée de `yaw` en plus du cap. */
+  const at = (mesh: THREE.InstancedMesh, e: Edge, s: number, lat: number, scaleZ = 1) => {
+    const p = e.pointAt(s);
+    const h = e.headingAt(s);
+    const side = sideOf(h);
+    const x = p.x + side.x * lat;
+    const z = p.z + side.z * lat;
+    dummy.position.set(x, Math.min(layout.y(e.altitudeAt(s), p.x, p.z), layout.groundY(x, z) + 0.2) - 0.05, z);
+    dummy.rotation.set(0, Math.PI / 2 - h, 0);
+    dummy.scale.set(1, 1, scaleZ);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(mesh.count++, dummy.matrix);
+    dummy.scale.set(1, 1, 1);
+  };
+
+  // Glissières des deux côtés : un poteau tous les 4 m, une lisse de 4 m (le long de z, étirée par instance).
+  const guarded = stretches.filter((l) => l.character === 'highway' || l.character === 'ramp');
+  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).map((s) => ({ e: edgeOf(l.edge), s })));
+  if (guardSpots.length) {
+    const posts = lot(colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
+    const rails = lot(colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);
+    for (const [k, { e, s }] of guardSpots.entries()) {
+      if (k % 500 === 0) yield;
+      for (const side of [1, -1]) {
+        at(posts, e, s, side * GUARD_LAT_M);
+        at(rails, e, s + GUARD_STEP_M / 2, side * GUARD_LAT_M, GUARD_STEP_M + 0.1);
+      }
+    }
+    group.add(posts, rails);
+  }
+
+  // Panneaux verts : distance de la destination tous les 5 km, et à chaque bretelle la route et sa direction.
+  const pole = new THREE.MeshStandardNodeMaterial({ color: COLORS.pole, roughness: 0.6 });
+  const greenSign = (e: Edge, s: number, forward: boolean, lines: string[]) => {
+    const p = e.pointAt(s);
+    const h = e.headingAt(s);
+    const side = sideOf(h);
+    const lat = (forward ? -1 : 1) * (GUARD_LAT_M + 1.2); // à droite de qui roule dans ce sens
+    const x = p.x + side.x * lat;
+    const z = p.z + side.z * lat;
+    const y = layout.groundY(x, z);
+    for (const d of [-1.1, 1.1]) {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.6, 8).translate(0, 2.3, 0), pole);
+      mast.position.set(x + Math.cos(h + Math.PI / 2) * d, y - 0.1, z + Math.sin(h + Math.PI / 2) * d);
+      mast.castShadow = true;
+      group.add(mast);
+    }
+    const panel = sign(lines, 3.2, 1.5, FURNITURE.green);
+    panel.position.set(x, y + 3.6, z);
+    panel.rotation.y = Math.PI / 2 - h;
+    group.add(panel);
+  };
+  for (const l of stretches) {
+    if (!l.road) continue;
+    yield;
+    const e = edgeOf(l.edge);
+    const { ahead, behind } = l.road;
+    if (l.character === 'highway') {
+      // Dans le sens de la route : la distance qui reste jusqu'au bout ; en sens inverse, jusqu'au départ.
+      for (let s = l.from + 1500; s < l.to - 1500; s += DISTANCE_SIGN_EVERY_M) {
+        greenSign(e, s, true, [ahead[1], `${Math.round((e.lengthM - s) / 1000)} km`]);
+        greenSign(e, Math.min(s + 400, l.to - 200), false, [behind[1], `${Math.round((s + 400) / 1000)} km`]);
+      }
+      continue;
+    }
+    if (l.character !== 'ramp') continue;
+    const highwayAfter = stretches.some((o) => o.edge === l.edge && o.character === 'highway' && Math.abs(o.from - l.to) < 5);
+    const sIn = Math.max(l.from, JUNCTION_CLEAR_M + 8);
+    const sOut = Math.min(l.to, e.lengthM - JUNCTION_CLEAR_M - 8);
+    if (highwayAfter) {
+      // La bretelle d'entrée : la route et sa direction ; au bout, pour qui revient, la sortie.
+      greenSign(e, sIn, true, [`${ahead[0]} ↗`, ahead[1]]);
+      greenSign(e, sOut, false, ['Sortie ↗', behind[1]]);
+    } else {
+      greenSign(e, sIn, true, ['Sortie ↗', ahead[1]]);
+      greenSign(e, sOut, false, [`${behind[0]} ↗`, behind[1]]);
+    }
+  }
+
+  // En ville : poteaux de bois à droite, lampadaires à gauche.
+  const towns = stretches.filter((l) => l.character === 'town');
+  const poleSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M).map((s) => ({ e: edgeOf(l.edge), s })));
+  const lampSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M, POLE_EVERY_M / 2).map((s) => ({ e: edgeOf(l.edge), s })));
+  if (poleSpots.length || lampSpots.length) {
+    yield;
+    const woodPole = lot(
+      colored([
+        [new THREE.CylinderGeometry(0.13, 0.16, 9, 7).translate(0, 4.5, 0), FURNITURE.woodPole],
+        [new THREE.BoxGeometry(0.12, 0.12, 1.8).translate(0, 8.4, 0), FURNITURE.woodPole],
+      ]),
+      poleSpots.length,
+      true,
+    );
+    const lamp = lot(
+      colored([
+        [new THREE.CylinderGeometry(0.07, 0.1, 7, 7).translate(0, 3.5, 0), FURNITURE.lamp],
+        [new THREE.BoxGeometry(1.6, 0.08, 0.08).translate(-0.8, 7, 0), FURNITURE.lamp],
+        [new THREE.BoxGeometry(0.6, 0.14, 0.3).translate(-1.5, 6.92, 0), FURNITURE.lampHead],
+      ]),
+      lampSpots.length,
+      true,
+    );
+    for (const { e, s } of poleSpots) at(woodPole, e, s, -POLE_LAT_M);
+    // Le bras du lampadaire (vers -x, à droite de la route) part au-dessus de la chaussée.
+    for (const { e, s } of lampSpots) at(lamp, e, s, POLE_LAT_M);
+    group.add(woodPole, lamp);
   }
   return group;
 }

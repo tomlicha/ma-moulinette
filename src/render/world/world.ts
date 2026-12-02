@@ -20,6 +20,7 @@ import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildCableCar, type CabinPose } from './cable-car';
 import { buildRealMountains, realMountainsReach } from './real-mountains';
+import { buildRealSites } from './real-sites';
 import { buildRoadside } from './roadside';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
@@ -113,6 +114,10 @@ export const WORLD_LOW: WorldOptions = {
 const JUNCTION_CLEAR_M = JUNCTION_REACH_M;
 /** Largeur du bas-côté sableux, mesurée depuis l'axe de la route, en m. */
 const SHOULDER_OUT_M = 4.5;
+/** Couleurs des bas-côtés d'une vraie route qui change d'allure : trottoir, gravier, terre de sous-bois. */
+const SIDEWALK = 0xb9b6ae;
+const GRAVEL = 0x9a8f7e;
+const EARTH = 0x7a6248;
 /** Rayon de la placette ronde d'un bout de route (demi-tour, pied d'ascenseur), en m. */
 const JUNCTION_RADIUS_M = 12;
 
@@ -161,7 +166,7 @@ function ribbon(
     g.computeVertexNormals();
     parts.push(g);
   }
-  return mergeGeometries(parts)!;
+  return parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
 }
 
 /** La route par étapes : une bande (chaussée, bas-côté, ligne) à la fois. */
@@ -179,14 +184,33 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   out.add(asphalt);
   yield;
 
-  // Bas-côté sableux : une bande de chaque côté, posée sous la chaussée, qui donne un bord net au gazon.
+  // Bas-côté : une bande de chaque côté, posée sous la chaussée, qui donne un bord net au gazon. Sableux sur la route
+  // ordinaire ; là où la vraie route change d'allure (`RoadCharacter`), un accotement asphalté (voie rapide, bretelle),
+  // un trottoir (rue de ville), du gravier (route de campagne), de la terre (route de parc).
   const sandMat = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   sandMat.colorNode = color(PALETTE.sand).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-  for (const [a, b] of [[-SHOULDER_OUT_M, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, SHOULDER_OUT_M]] as const) {
-    const shoulder = new THREE.Mesh(ribbon(layout, a, b, 0.025, 4, undefined, between), sandMat);
-    shoulder.receiveShadow = true;
-    out.add(shoulder);
-    yield;
+  const plainMat = (hex: number) => {
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
+    m.colorNode = color(hex).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    return m;
+  };
+  const character = (e: Edge, s0: number, s1: number) => layout.network.characterAt(e.id, (s0 + s1) / 2);
+  const shoulders: { mat: THREE.Material; lift: number; out: number; keep: Keep }[] = [
+    { mat: sandMat, lift: 0.025, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === undefined },
+    { mat: asphaltMat, lift: 0.03, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => ['highway', 'ramp'].includes(character(e, s0, s1) ?? '') },
+    { mat: plainMat(SIDEWALK), lift: 0.16, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'town' },
+    { mat: plainMat(GRAVEL), lift: 0.025, out: SHOULDER_OUT_M - 0.8, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'country' },
+    { mat: plainMat(EARTH), lift: 0.025, out: SHOULDER_OUT_M - 1.2, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'park' },
+  ];
+  for (const sh of shoulders) {
+    for (const [a, b] of [[-sh.out, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, sh.out]] as const) {
+      const geo = ribbon(layout, a, b, sh.lift, 4, sh.keep, between);
+      if (!geo.getAttribute('position')) continue;
+      const shoulder = new THREE.Mesh(geo, sh.mat);
+      shoulder.receiveShadow = true;
+      out.add(shoulder);
+      yield;
+    }
   }
 
   // Les carrefours : un revêtement qui épouse les routes, avec ses angles ronds, son bas-côté et ses lignes de bord.
@@ -213,12 +237,14 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const yellow = new THREE.MeshStandardNodeMaterial({ color: PALETTE.centerLine, roughness: 0.7 });
   const white = new THREE.MeshStandardNodeMaterial({ color: PALETTE.edgeLine, roughness: 0.75 });
   const inside: Keep = (e, _i, s0, s1) => s0 > JUNCTION_CLEAR_M && s1 < e.lengthM - JUNCTION_CLEAR_M;
+  // Ni ligne de rive en ville (le trottoir borde la chaussée) ni à la campagne.
+  const edged: Keep = (e, i, s0, s1) => inside(e, i, s0, s1) && !['town', 'country'].includes(character(e, s0, s1) ?? '');
   yield;
   const dashes = new THREE.Mesh(ribbon(layout, -0.08, 0.08, 0.06, 3, (e, i, s0, s1) => i % 3 === 0 && inside(e, i, s0, s1)), yellow);
   yield;
-  const edgeL = new THREE.Mesh(ribbon(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, inside), white);
+  const edgeL = new THREE.Mesh(ribbon(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, edged), white);
   yield;
-  const edgeR = new THREE.Mesh(ribbon(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, inside), white);
+  const edgeR = new THREE.Mesh(ribbon(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, edged), white);
   const corners = new THREE.Mesh(merge(cornerLines), white);
   for (const m of [dashes, edgeL, edgeR, corners]) {
     m.receiveShadow = true;
@@ -600,6 +626,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const terrain = yield* Terrain.build(layout, opts.terrainRadiusM);
   const places = yield* buildPlaces(layout);
+  // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
+  const realSites = yield* buildRealSites(layout, places.clearings);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
@@ -641,7 +669,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const roadside = yield* buildRoadside(layout);
   yield;
-  group.add(plane, water, places.group, roadside, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, roadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
 

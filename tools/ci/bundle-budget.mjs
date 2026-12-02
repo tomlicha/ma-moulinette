@@ -15,7 +15,9 @@ import { gzipSync } from 'node:zlib';
 // comme tout le réseau ; le lancement pesait 137,8 Kio ; main seul : 132,7).
 // Relevé à 145 le 29 novembre 2026 sur décision de Tom (Grand Prix Cycliste de Montréal : son tracé, chargé au lancement
 // comme tout le réseau, et le dessin de sa vignette ; le lancement pesait 141,6 Kio ; main seul : 138,5).
-const BUDGET_KIB = { js: 145, css: 30 };
+// Relevé à 160 le 2 décembre 2026 sur décision de Tom (repères des vraies routes : lieux, allure de la chaussée, carte et
+// profil ; le lancement pesait 145,8 Kio ; main seul : 144,3).
+const BUDGET_KIB = { js: 160, css: 30 };
 
 // fileURLToPath, pas `.pathname` : sous Windows, `.pathname` donne « /C:/… », que `join` double en « C:\C:\… ».
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));

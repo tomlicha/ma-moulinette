@@ -1,9 +1,9 @@
 import { RoadNetwork, type NetworkDef } from '../network';
-import { ALPE_COURSE, ALPE_EDGES, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
+import { ALPE_COURSE, ALPE_EDGES, ALPE_LANDMARKS, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
 import { U_TOP, VelodromeSite, type VelodromeDef } from '../velodrome-track';
 import { ARC_EN_CIEL_COURSE, ARC_EN_CIEL_EDGES, ARC_EN_CIEL_NODES } from './arc-en-ciel';
 import { TREMBLANT_COURSE, TREMBLANT_EDGES, TREMBLANT_NODES, TREMBLANT_REGION } from './tremblant';
-import { MONTREAL_COURSE, MONTREAL_EDGES, MONTREAL_NODES, MONTREAL_REGION } from './montreal';
+import { MONTREAL_COURSE, MONTREAL_EDGES, MONTREAL_LANDMARKS, MONTREAL_NODES, MONTREAL_REGION } from './montreal';
 
 /**
  * Le vélodrome, à l'est du Moulin, sur un replat à l'altitude du Moulin : l'Allée du Vélodrome y mène depuis le Moulin
@@ -95,6 +95,9 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     { kind: 'marie', edge: 'col', s: 900 },
     // Richard, sur la roue arrière dans un escalier, au bord de la Vallée, passé les clôtures.
     { kind: 'richard', edge: 'vallee', s: 1400 },
+    // Les vraies routes : leurs lieux et l'allure de leur chaussée, relevés dans OpenStreetMap (tools/routes/landmarks.mjs).
+    ...ALPE_LANDMARKS,
+    ...MONTREAL_LANDMARKS,
   ],
   water: [
     {

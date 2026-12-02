@@ -94,10 +94,15 @@ module.exports = async function montreal({ browser, url }) {
         return inside && c.top >= -1 && c.bottom <= innerHeight + 1 && card.scrollHeight <= card.clientHeight + 1;
       })(),
       names: document.querySelector('#map-plan svg')?.textContent ?? '',
+      // Les lieux réels (OpenStreetMap) : un pictogramme sur le plan, un point sur le profil, leur nom au survol.
+      sites: [...document.querySelectorAll('#map-plan svg .map-site title')].map((e) => e.textContent),
+      profileSites: document.querySelectorAll('#map-profile svg .profile-site').length,
     };
   });
   if (!map.open || !map.fits || !map.planInWidth || !map.profileInWidth || map.profileWidth < 200) steps.failures.push(`carte de Montréal mal placée : ${JSON.stringify({ ...map, names: undefined })}`);
   for (const name of ['La Rive', 'Ligne d’arrivée', 'Université de Montréal']) if (!map.names.includes(name)) steps.failures.push(`carte : « ${name} » absent`);
+  for (const name of ['Belvédère Camillien-Houde', 'Croix du mont Royal', 'Oratoire Saint-Joseph', 'Pavillon Roger-Gaudry']) if (!map.sites.includes(name)) steps.failures.push(`carte : repère « ${name} » absent`);
+  if (map.profileSites < 4) steps.failures.push(`profil de Montréal : ${map.profileSites} repères au lieu d’au moins 4`);
   await click('map-close');
 
   // Une sortie : le trajet part de la ligne d'arrivée, par l'avenue du Parc.

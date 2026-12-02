@@ -71,8 +71,39 @@ export interface EdgeDef {
   datumM?: number;
 }
 
+/**
+ * Modèle d'un site au bord d'une vraie route : église, chapelle, tour, croix, belvédère, dôme, bâtiment de campus,
+ * monument, panneau d'entrée de commune (à la française, blanc bordé de rouge ; au Québec, vert).
+ */
+export type SiteModel = 'church' | 'chapel' | 'tower' | 'cross' | 'viewpoint' | 'dome' | 'campus' | 'monument' | 'entry-fr' | 'entry-qc';
+
+/**
+ * Allure de la chaussée sur un tronçon, là où elle change en vrai : voie rapide (accotement asphalté, glissières,
+ * panneaux verts), bretelle, rue de ville (trottoirs, poteaux), route de campagne (ni ligne de rive, accotement de
+ * gravier), route de parc sous les arbres. Hors tronçon, la route ordinaire du monde.
+ */
+export type RoadCharacter = 'highway' | 'ramp' | 'town' | 'country' | 'park';
+
 /** Éléments de décor posés sur une route, repérés par son identifiant et l'abscisse `s` depuis son nœud de départ. */
 export type Landmark =
+  /**
+   * Un lieu réel au bord de la route (OpenStreetMap) : à sa vraie place `x`, `z` dans le monde, rattaché à l'abscisse
+   * `s` (la carte, le profil). Un panneau d'entrée se dresse au bord de la chaussée, à `s` : `name` dans le sens de la
+   * route, `back` dans l'autre.
+   */
+  | { kind: 'site'; edge: string; s: number; x: number; z: number; name: string; model: SiteModel; back?: string }
+  /**
+   * L'allure de la chaussée de `from` à `to`. Une voie rapide et ses bretelles nomment leur route et leurs destinations,
+   * pour les panneaux verts : `ahead` dans le sens de la route (« 117 Nord », « Labelle »), `behind` dans l'autre.
+   */
+  | {
+      kind: 'stretch';
+      edge: string;
+      from: number;
+      to: number;
+      character: RoadCharacter;
+      road?: { ahead: readonly [string, string]; behind: readonly [string, string] };
+    }
   | { kind: 'arch'; edge: string; s: number; text: string }
   | { kind: 'marie'; edge: string; s: number }
   /** Richard monte et descend un escalier sur la roue arrière de son vélo. */
@@ -537,6 +568,8 @@ export class RoadNetwork {
   readonly worlds: readonly RoadNetwork[];
   private readonly incidentTo = new Map<string, Edge[]>();
   private readonly worldByEdge = new Map<string, RoadNetwork>();
+  /** Tronçons (`stretch`) par route, indexés à la première demande (`characterAt`). */
+  private stretches?: Map<string, Extract<Landmark, { kind: 'stretch' }>[]>;
 
   /**
    * Réunit des mondes en un seul réseau logique. Leurs routes, carrefours et parcours gardent leur identifiant, qui doit
@@ -640,6 +673,20 @@ export class RoadNetwork {
       const ends = 'from' in l ? [l.from, l.to] : [l.s];
       if (ends.some((s) => s < 0 || s > e.lengthM)) throw new Error(`repère ${l.kind} sur ${l.edge} hors de la route (${e.lengthM.toFixed(0)} m)`);
     }
+  }
+
+  /** L'allure de la chaussée de la route `edgeId` à l'abscisse `s` ; `undefined` : la route ordinaire. */
+  characterAt(edgeId: string, s: number): RoadCharacter | undefined {
+    if (!this.stretches) {
+      this.stretches = new Map();
+      for (const l of this.landmarks) {
+        if (l.kind !== 'stretch') continue;
+        const list = this.stretches.get(l.edge) ?? [];
+        list.push(l);
+        this.stretches.set(l.edge, list);
+      }
+    }
+    return this.stretches.get(edgeId)?.find((l) => s >= l.from && s <= l.to)?.character;
   }
 
   /** Le parcours d'identifiant `id`, sinon le premier. */
