@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Landmark } from '../network';
+import { shoreDistance, type Landmark } from '../network';
 import { COL_DES_ERABLES } from './col-des-erables';
 
 type Site = Extract<Landmark, { kind: 'site' }>;
@@ -64,6 +64,24 @@ describe('repères des vraies routes', () => {
     expect(site('Chapelle Saint-Bernard')?.edge).toBe('tremblant-station');
     expect(site('Monument Ironman')?.edge).toBe('tremblant-jovite');
     expect(site('Église de Saint-Jovite')?.edge).toBe('tremblant-jovite');
+  });
+
+  it('Mont-Tremblant : les ponts sur la rivière du Diable et la rivière Rouge, la rivière sous le tablier', () => {
+    const bridges = COL_DES_ERABLES.landmarks.filter((l): l is Extract<Landmark, { kind: 'bridge' }> => l.kind === 'bridge');
+    expect(bridges.map((b) => b.name).filter(Boolean)).toEqual(['Pont Beauvallon', 'Pont de la Diable']);
+    expect(bridges.length).toBe(6);
+    const rivers = COL_DES_ERABLES.water.filter((w) => w.kind === 'river');
+    expect(rivers.filter((w) => w.name === 'Rivière du Diable')).toHaveLength(3);
+    // Chaque rivière passe sous un pont, et le tablier reste au-dessus de l'eau.
+    for (const w of rivers) {
+      const over = bridges.find((b) => {
+        const e = edge(b.edge);
+        const p = e.pointAt((b.from + b.to) / 2);
+        return shoreDistance(w.shore, p.x, p.z) < 0;
+      });
+      expect(over, w.id).toBeDefined();
+      expect(edge(over!.edge).altitudeAt((over!.from + over!.to) / 2), w.id).toBeGreaterThan(w.level + 2);
+    }
   });
 
   it('un panneau d’entrée à chaque changement de commune, avec le nom de chacune des deux', () => {

@@ -14,7 +14,8 @@ import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 // cette empreinte-là au bit près.
 // Les lacs de Mont-Tremblant ajoutés le 2 décembre 2026 (avant eux : c8bd8ba7:2959992) : le relief change seulement dans
 // la région de Mont-Tremblant, autour de ses lacs.
-const EXPECTED = '159157ae:2959992';
+// Puis les rivières sous les ponts de Mont-Tremblant (avant elles : 159157ae:2959992).
+const EXPECTED = '81ce615b:2959992';
 
 /** FNV-1a sur les bits exacts des nombres. */
 function fingerprint(values: number[]): string {

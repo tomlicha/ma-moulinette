@@ -3,6 +3,7 @@ import type { Steps } from '../../shared/util/background';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
+import { onBridge } from './bridges';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
@@ -310,7 +311,8 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
 
   // Glissières des deux côtés : un poteau tous les 4 m, une lisse de 4 m (le long de z, étirée par instance).
   const guarded = stretches.filter((l) => l.character === 'highway' || l.character === 'ramp');
-  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).map((s) => ({ e: edgeOf(l.edge), s })));
+  // Sur un pont, le parapet tient lieu de glissière.
+  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).filter((s) => !onBridge(layout, l.edge, s) && !onBridge(layout, l.edge, s + GUARD_STEP_M)).map((s) => ({ e: edgeOf(l.edge), s })));
   if (guardSpots.length) {
     const posts = lot(colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
     const rails = lot(colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);

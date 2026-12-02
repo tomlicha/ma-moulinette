@@ -413,6 +413,8 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   // Hors du cadre (les lacs autour d'une vraie route d'un autre parcours), rien n'est dessiné, comme pour les routes.
   const margin = PAD / scale;
   for (const w of network.water) {
+    // Un bout de rivière, découpé autour d'un pont, ferait sur le plan une tache coupée net : on ne le dessine pas.
+    if (w.kind === 'river') continue;
     const xs = w.shore.map((p) => p[0]);
     const zs = w.shore.map((p) => p[1]);
     if (Math.max(...xs) < b.minX - margin || Math.min(...xs) > b.maxX + margin || Math.max(...zs) < b.minZ - margin || Math.min(...zs) > b.maxZ + margin) continue;

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildRealSites, SITE_RADIUS_M } from './real-sites';
+import { buildBridges } from './bridges';
 import { buildRoadside } from './roadside';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -65,5 +66,19 @@ describe('lieux réels des vraies routes', () => {
     expect(joints).toBeGreaterThan(1000);
     // La 117 monte et descend à 7 % : des lisses en pente, pas seulement du plat.
     expect(steep).toBeGreaterThan(50);
+  });
+
+  it('pose un tablier et deux parapets sur chaque pont, et creuse le lit de la rivière dessous', () => {
+    const bridges = COL_DES_ERABLES.landmarks.filter((l) => l.kind === 'bridge');
+    const group = drain(buildBridges(layout));
+    const [decks, parapets] = group.children as THREE.InstancedMesh[];
+    expect(decks!.count).toBeGreaterThan(bridges.length * 5);
+    expect(parapets!.count).toBe(2 * decks!.count);
+    // Sous le pont de la Diable, le sol est au fond de la rivière, loin sous la chaussée.
+    const diable = bridges.find((l) => l.kind === 'bridge' && l.name === 'Pont de la Diable')!;
+    if (diable.kind !== 'bridge') throw new Error('pont');
+    const e = COL_DES_ERABLES.edges.get(diable.edge)!;
+    const p = e.pointAt((diable.from + diable.to) / 2);
+    expect(layout.groundAlt(p.x, p.z)).toBeLessThan(e.altitudeAt((diable.from + diable.to) / 2) - 3);
   });
 });

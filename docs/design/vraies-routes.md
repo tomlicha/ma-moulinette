@@ -163,6 +163,12 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 
 15 lacs, dont le **lac Tremblant** (à 50 m de la montée Ryan, à droite en montant vers la 117), le **lac Duhamel** (le long de la 117, au 2e km) et le **lac Ouimet**. Dans le monde, ce sont des `WaterDef` ordinaires (grève, berge, eau) : seuls ceux qui tombent dans le relief tout réel (à l'est de x = 4 800) sont gardés. La surface d'un grand lac prend une maille plus large (20 000 mailles au plus par lac) ; la carte ne dessine que les lacs de son cadre. Poids au lancement : 3 Kio.
 
+### Les ponts et les rivières de Mont-Tremblant
+
+- **Ponts** : `landmarks.mjs` relève les voies OSM `bridge` qui portent chaque route de Mont-Tremblant (pas les passerelles ni pistes cyclables) : 6 ponts, dont le **pont Beauvallon** et le **pont de la Diable** sur la montée Ryan, trois sur la 117, un rue de Saint-Jovite. `Landmark` `bridge` (`from`, `to`, nom).
+- **Rivières** : `tremblant-water.mjs` pose sous chaque pont le bout de rivière qui passe (le plan d'eau OSM franchi, découpé dans un carré de 440 m autour du pont ; à défaut, le cours d'eau élargi à sa largeur), au niveau du relief, au plus 4 m sous le tablier : la rivière du Diable trois fois, la rivière Rouge sur la 117. Deux ponts de la 117 n'ont pas d'eau dessous dans OSM. `WaterDef` `river` : rive nette, berge de 4 m ; la route n'y tient pas le sol (`groundAlt`), qui se creuse sous le tablier jusqu'à la culée (10 m au-delà de la berge). Le contrôle de cohérence n'exige pas de distance entre la route et une rivière, seulement que la route reste au-dessus de l'eau. La carte ne dessine pas ces bouts de rivière (une tache coupée net).
+- **Rendu** (`bridges.ts`) : tablier de béton de 1,1 m sous la chaussée, parapets de 0,95 m de chaque côté, piles tous les 24 m là où le tablier domine le sol de plus de 1,5 m ; tronçons de 4 m inclinés comme la pente. Sur un pont et ses culées (12 m), les glissières laissent place au parapet.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).

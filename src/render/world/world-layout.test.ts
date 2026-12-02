@@ -201,7 +201,7 @@ describe('WorldLayout', () => {
   });
 
   it('creuse les lacs sous leur surface et tient la berge au-dessus', () => {
-    for (const lake of COL_DES_ERABLES.water.filter((w) => w.kind !== 'canal')) {
+    for (const lake of COL_DES_ERABLES.water.filter((w) => !w.kind)) {
       // Le point le plus au large : un lac réel en croissant n'a pas son centre dans l'eau.
       const xs = lake.shore.map((p) => p[0]);
       const zs = lake.shore.map((p) => p[1]);

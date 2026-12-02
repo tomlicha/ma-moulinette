@@ -104,6 +104,8 @@ export type Landmark =
       character: RoadCharacter;
       road?: { ahead: readonly [string, string]; behind: readonly [string, string] };
     }
+  /** Un pont réel (OpenStreetMap) de `from` à `to` : tablier, parapets, piles ; la rivière passe dessous. */
+  | { kind: 'bridge'; edge: string; from: number; to: number; name?: string }
   | { kind: 'arch'; edge: string; s: number; text: string }
   | { kind: 'marie'; edge: string; s: number }
   /** Richard monte et descend un escalier sur la roue arrière de son vélo. */
@@ -124,8 +126,11 @@ export interface WaterDef {
   level: number;
   /** Contour en plan, points (x, z) dans l'ordre, fermé du dernier au premier. */
   shore: [number, number][];
-  /** `canal` : un bief étroit aux berges raides et au tracé net, au lieu d'un lac à grève. */
-  kind?: 'canal';
+  /**
+   * `canal` : un bief étroit aux berges raides et au tracé net, au lieu d'un lac à grève. `river` : un bout de rivière
+   * réelle, au tracé net, que la route franchit sur un pont (`Landmark` `bridge`) : le sol s'y creuse sous le tablier.
+   */
+  kind?: 'canal' | 'river';
 }
 
 /** Distance de (x, z) au contour `shore`, en m : négative dans l'eau, positive sur la terre. */
@@ -881,7 +886,8 @@ export function validateNetwork(net: RoadNetwork): string[] {
         nearest = Math.min(nearest, d);
         if (d < SHORE_ZONE_M) lowest = Math.min(lowest, p.altitude - w.level);
       }
-      if (nearest < MIN_SHORE_M) issues.push(`${e.id} : à ${nearest.toFixed(0)} m de la rive de ${w.id}, moins de ${MIN_SHORE_M} m`);
+      // Une rivière passe sous un pont : la route la franchit, seul compte qu'elle reste au-dessus de l'eau.
+      if (nearest < MIN_SHORE_M && w.kind !== 'river') issues.push(`${e.id} : à ${nearest.toFixed(0)} m de la rive de ${w.id}, moins de ${MIN_SHORE_M} m`);
       if (lowest < MIN_FREEBOARD_M) issues.push(`${e.id} : ${lowest.toFixed(1)} m au-dessus de ${w.id}, moins de ${MIN_FREEBOARD_M} m`);
     });
   }

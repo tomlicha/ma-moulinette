@@ -7,8 +7,11 @@
 // Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { undelta } from '../../src/domain/course/courses/alpe-dhuez-data.ts';
+import { REAL_LANDMARKS } from '../../src/domain/course/courses/landmarks-data.ts';
+import { TREMBLANT_ROADS } from '../../src/domain/course/courses/tremblant-data.ts';
 import { TREMBLANT_TERRAIN } from '../../src/domain/course/courses/tremblant-terrain.ts';
-import { REGIONS, frameOf, overpass, project } from './landmarks-lib.mjs';
+import { REGIONS, frameOf, lengthOf, overpass, project } from './landmarks-lib.mjs';
 import { simplify } from './measured-roads.mjs';
 
 const OUT = fileURLToPath(new URL('../../src/domain/course/courses/tremblant-water-data.ts', import.meta.url));
@@ -97,6 +100,12 @@ const inside = (ring, x, z) => {
   return odd;
 };
 
+/** Douglas-Peucker sur un anneau, moitié par moitié (une corde de longueur nulle ne simplifierait rien). */
+function simplifyRing(ring, tol) {
+  const half = Math.floor(ring.length / 2);
+  return [...simplify(ring.slice(0, half + 1), tol).slice(0, -1), ...simplify([...ring.slice(half), ring[0]], tol).slice(0, -1)];
+}
+
 const lakes = [];
 for (const el of els) {
   if (el.tags?.water && !/^(lake|pond|reservoir|lagoon|oxbow)$/.test(el.tags.water)) continue;
@@ -127,16 +136,136 @@ for (const el of els) {
     if (alts.length < 3) continue;
     alts.sort((a, b) => a - b);
     const level = alts[Math.floor(alts.length / 4)];
-    // Douglas-Peucker sur chaque moitié de l'anneau (une corde de longueur nulle ne simplifie rien).
-    const half = Math.floor(ring.length / 2);
     // Un grand lac, vu de loin, se contente d'un contour plus grossier.
     const tol = area(ring) > 1_000_000 ? 2 * SIMPLIFY_M : SIMPLIFY_M;
-    const shore = [...simplify(ring.slice(0, half + 1), tol).slice(0, -1), ...simplify([...ring.slice(half), ring[0]], tol).slice(0, -1)].map(([x, z]) => [Math.round(x), Math.round(z)]);
+    const shore = simplifyRing(ring, tol).map(([x, z]) => [Math.round(x), Math.round(z)]);
     console.log(`  ${(name || '(sans nom)').padEnd(28)} ${(area(ring) / 1e4).toFixed(0).padStart(5)} ha  ${level.toFixed(1)} m  route à ${near.toFixed(0)} m  ${shore.length} points  ${el.type}/${el.id}`);
     lakes.push({ id: `${el.type}-${el.id}`, osm: `${el.type}/${el.id}`, name, level: Math.round(level * 10) / 10, shore });
   }
 }
 lakes.sort((a, b) => b.shore.length - a.shore.length);
+
+/* ---------- Rivières sous les ponts ---------- */
+// Sous chaque pont (relevé par tools/routes/landmarks.mjs), le bout de rivière qui passe : le plan d'eau OSM que la route
+// franchit, découpé dans un carré de `RIVER_HALF_M` autour du pont ; à défaut, le cours d'eau (ligne) élargi à sa
+// largeur. Niveau : celui du relief, au plus `UNDER_DECK_M` sous le tablier.
+const RIVER_HALF_M = 220;
+const UNDER_DECK_M = 4;
+const WIDTH_M = { river: 14, stream: 5, canal: 8 };
+
+/** Polygone `ring` découpé par le carré de centre `c` et de demi-côté `h` (Sutherland-Hodgman). */
+function clipSquare(ring, c, h) {
+  let out = ring;
+  const keep = [(p) => p[0] >= c[0] - h, (p) => p[0] <= c[0] + h, (p) => p[1] >= c[1] - h, (p) => p[1] <= c[1] + h];
+  const cut = [
+    (a, b) => (c[0] - h - a[0]) / (b[0] - a[0]),
+    (a, b) => (c[0] + h - a[0]) / (b[0] - a[0]),
+    (a, b) => (c[1] - h - a[1]) / (b[1] - a[1]),
+    (a, b) => (c[1] + h - a[1]) / (b[1] - a[1]),
+  ];
+  for (let k = 0; k < 4 && out.length; k++) {
+    const input = out;
+    out = [];
+    for (let i = 0; i < input.length; i++) {
+      const a = input[(i + input.length - 1) % input.length];
+      const b = input[i];
+      const at = () => {
+        const t = cut[k](a, b);
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      };
+      if (keep[k](b)) {
+        if (!keep[k](a)) out.push(at());
+        out.push(b);
+      } else if (keep[k](a)) out.push(at());
+    }
+  }
+  return out;
+}
+
+/** Une ligne élargie de `w` m : le bord gauche, puis le bord droit à rebours. */
+function buffer(line, w) {
+  const normal = (k) => {
+    const a = line[Math.max(0, k - 1)];
+    const b = line[Math.min(line.length - 1, k + 1)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+  };
+  const left = line.map((p, k) => [p[0] + (normal(k)[0] * w) / 2, p[1] + (normal(k)[1] * w) / 2]);
+  const right = line.map((p, k) => [p[0] - (normal(k)[0] * w) / 2, p[1] - (normal(k)[1] * w) / 2]);
+  return [...left, ...right.reverse()];
+}
+
+/** Point du tracé `line` à l'abscisse `s`. */
+function pointAt(line, s) {
+  let acc = 0;
+  for (let i = 1; i < line.length; i++) {
+    const len = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+    if (acc + len >= s && len > 0) {
+      const t = (s - acc) / len;
+      return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t];
+    }
+    acc += len;
+  }
+  return line[line.length - 1];
+}
+
+/** Altitude mesurée de la route `road` à l'abscisse `s` (altitudes à intervalles égaux du premier point au dernier). */
+function roadAlt(road, s) {
+  const alts = undelta(TREMBLANT_ROADS[road].alts);
+  const f = Math.min(Math.max(s / lengthOf(region.roads[road]), 0), 1) * (alts.length - 1);
+  const i = Math.min(Math.floor(f), alts.length - 2);
+  return alts[i] + (alts[i + 1] - alts[i]) * (f - i);
+}
+
+const rivers = [];
+for (const [k, b] of REAL_LANDMARKS.tremblant.bridges.entries()) {
+  const line = region.roads[b.road];
+  const mid = pointAt(line, (b.from + b.to) / 2);
+  const deckPts = [];
+  for (let s = b.from; s <= b.to; s += 5) deckPts.push(pointAt(line, s));
+  const [lat, lon] = toLatLon(mid).map((v) => v.toFixed(6));
+  const near = await overpass(
+    `(way(around:${RIVER_HALF_M},${lat},${lon})["natural"="water"];relation(around:${RIVER_HALF_M},${lat},${lon})["natural"="water"];way(around:80,${lat},${lon})["waterway"~"^(river|stream|canal)$"];);out geom;`,
+  );
+  let piece = null;
+  let what = '';
+  for (const el of near.filter((e) => e.tags?.natural === 'water')) {
+    const raw = el.type === 'way' ? [el.geometry.map((g) => [g.lat, g.lon])] : rings(el.members ?? []);
+    for (const ringLL of raw) {
+      const clipped = clipSquare(ringLL.map(([la, lo]) => toLocal([lo, la])), mid, RIVER_HALF_M);
+      if (clipped.length >= 3 && deckPts.some((p) => inside(clipped, p[0], p[1]))) {
+        piece = clipped;
+        what = `${el.tags.name ?? el.tags.water ?? 'eau'} (${el.type}/${el.id})`;
+      }
+    }
+  }
+  if (!piece) {
+    // Pas de plan d'eau sous le tablier : le cours d'eau le plus proche du milieu du pont, élargi.
+    let best = null;
+    let bd = Infinity;
+    for (const w of near.filter((e) => e.tags?.waterway && e.geometry)) {
+      const l = w.geometry.map((g) => toLocal([g.lon, g.lat]));
+      const d = project(l, mid).dist;
+      if (d < bd) [bd, best] = [d, { w, l }];
+    }
+    if (best) {
+      const width = Number.parseFloat(best.w.tags.width) || WIDTH_M[best.w.tags.waterway] || 5;
+      piece = clipSquare(buffer(best.l, width), mid, RIVER_HALF_M);
+      what = `${best.w.tags.name ?? best.w.tags.waterway} élargi à ${width} m (way/${best.w.id})`;
+    }
+  }
+  if (!piece || piece.length < 3) {
+    console.log(`  pont ${b.road} ${b.from} m : pas d'eau dessous dans OSM`);
+    continue;
+  }
+  const deck = Math.min(roadAlt(b.road, b.from), roadAlt(b.road, b.to));
+  const alts = piece.map((p) => demAt(p[0], p[1])).filter((a) => a !== undefined).sort((x, y) => x - y);
+  const dem = alts.length ? alts[Math.floor(alts.length / 4)] : deck - UNDER_DECK_M;
+  const level = Math.min(dem, deck - UNDER_DECK_M);
+  const shore = simplifyRing(piece, 3).map(([x, z]) => [Math.round(x), Math.round(z)]);
+  console.log(`  pont ${b.road.padEnd(8)} ${String(b.from).padStart(6)} m : ${what}, niveau ${level.toFixed(1)} m (tablier ${deck.toFixed(1)}, relief ${dem.toFixed(1)}), ${shore.length} points`);
+  rivers.push({ id: `riviere-${k}`, name: /Diable/.test(what) ? 'Rivière du Diable' : 'Rivière', level: Math.round(level * 10) / 10, shore, osm: what });
+}
 
 const q = (s) => `'${s.replace(/'/g, '’')}'`;
 writeFileSync(
@@ -152,9 +281,14 @@ export interface MeasuredLake {
   shore: [number, number][];
 }
 
+/** Les bouts de rivière sous les ponts (WaterDef de genre river). */
+export const TREMBLANT_RIVERS: MeasuredLake[] = [
+${rivers.map((l) => `  // ${l.osm}\n  { id: ${q(l.id)}, name: ${q(l.name)}, level: ${l.level}, shore: [${l.shore.map((p) => `[${p[0]}, ${p[1]}]`).join(', ')}] },`).join('\n')}
+];
+
 export const TREMBLANT_LAKES: MeasuredLake[] = [
 ${lakes.map((l) => `  // ${l.osm}\n  { id: ${q(l.id)}, name: ${q(l.name)}, level: ${l.level}, shore: [${l.shore.map((p) => `[${p[0]}, ${p[1]}]`).join(', ')}] },`).join('\n')}
 ];
 `,
 );
-console.log(`\n${lakes.length} lacs — écrit ${OUT}`);
+console.log(`\n${lakes.length} lacs, ${rivers.length} rivières — écrit ${OUT}`);

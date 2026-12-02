@@ -238,6 +238,34 @@ async function stretchesOf(regionId) {
   return out;
 }
 
+/** Régions dont on relève les ponts (Mont-Tremblant : la rivière du Diable et ses affluents). */
+const BRIDGES = new Set(['tremblant']);
+
+/**
+ * Les ponts de chaque route : les voies OSM `bridge` qui la portent (même tracé à 15 m près, de la classe d'une
+ * chaussée : pas les passerelles, pistes cyclables ni sentiers qui la longent ou la croisent).
+ */
+async function bridgesOf(regionId) {
+  if (!BRIDGES.has(regionId)) return [];
+  const region = REGIONS[regionId];
+  const { toLatLon, toLocal } = frameOf(region);
+  const out = [];
+  for (const [road, line] of Object.entries(region.roads)) {
+    const ways = await overpass(`way(around:12,${coordList(resample(line, 60), toLatLon)})["bridge"]["bridge"!="no"]["highway"];out tags geom;`);
+    for (const w of ways) {
+      if (/^(footway|path|cycleway|track|service|steps|bridleway)$/.test(w.tags.highway)) continue;
+      const ss = w.geometry.map((g) => project(line, toLocal([g.lon, g.lat])));
+      if (Math.max(...ss.map((x) => x.dist)) > 15) continue;
+      const from = Math.round(Math.min(...ss.map((x) => x.s)));
+      const to = Math.round(Math.max(...ss.map((x) => x.s)));
+      const name = w.tags['bridge:name'] ?? (/^Pont /.test(w.tags.name ?? '') ? w.tags.name : '');
+      console.log(`  ${road} ${String(from).padStart(6)} → ${String(to).padStart(6)} m  pont ${name} (way/${w.id})`);
+      out.push({ road, from, to, name, osm: `way/${w.id}` });
+    }
+  }
+  return out.sort((a, b) => a.road.localeCompare(b.road) || a.from - b.from);
+}
+
 const data = {};
 const DONE = ['alpe', 'montreal', 'tremblant'];
 for (const id of DONE) {
@@ -245,7 +273,8 @@ for (const id of DONE) {
   const sites = await sitesOf(id);
   const entries = await entriesOf(id);
   const stretches = await stretchesOf(id);
-  data[id] = { sites, entries, stretches };
+  const bridges = await bridgesOf(id);
+  data[id] = { sites, entries, stretches, bridges };
 }
 
 const q = (s) => `'${s.replace(/'/g, '’')}'`;
@@ -287,10 +316,19 @@ export interface MeasuredStretch {
   character: RoadCharacter;
 }
 
+/** Un pont de \`from\` à \`to\` le long du tracé mesuré, et son nom s'il en a un. */
+export interface MeasuredBridge {
+  road: string;
+  from: number;
+  to: number;
+  name: string;
+}
+
 export interface MeasuredLandmarks {
   sites: MeasuredSite[];
   entries: MeasuredEntry[];
   stretches: MeasuredStretch[];
+  bridges: MeasuredBridge[];
 }
 
 export const REAL_LANDMARKS: Record<${Object.keys(data).map(q).join(' | ')}, MeasuredLandmarks> = {
@@ -300,6 +338,7 @@ ${Object.entries(data)
     sites: ${list(d.sites, (s) => `{ road: ${q(s.road)}, s: ${s.s}, x: ${s.x}, z: ${s.z}, name: ${q(s.name)}, model: ${q(s.model)} }`, (s) => ` // ${s.osm}`)},
     entries: ${list(d.entries, (e) => `{ road: ${q(e.road)}, s: ${e.s}, model: ${q(e.model)}, name: ${q(e.name)}, back: ${q(e.back)} }`)},
     stretches: ${list(d.stretches, (t) => `{ road: ${q(t.road)}, from: ${t.from}, to: ${t.to}, character: ${q(t.character)} }`)},
+    bridges: ${list(d.bridges, (b) => `{ road: ${q(b.road)}, from: ${b.from}, to: ${b.to}, name: ${q(b.name)} }`, (b) => ` // ${b.osm}`)},
   },`,
   )
   .join('\n')}
