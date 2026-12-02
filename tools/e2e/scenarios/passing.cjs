@@ -1,0 +1,113 @@
+'use strict';
+// Dépassements (docs/design/depassements.md) : dans une salle simulée, un coureur arrêté est posé 20 m devant le joueur,
+// qui se déporte à gauche pour le doubler puis se rabat ; puis de même avec quelqu'un en face à la même hauteur, et le
+// joueur ne passe pas sur sa voie. La place du joueur se lit sur le canevas (`data-lane`, en m, positif à gauche).
+const { sleep, Steps, newContext, watchErrors, waitForRender } = require('../lib.cjs');
+
+const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
+const METHODS = { strava: true, dev: false };
+const AHEAD_M = 20;
+
+module.exports = async function passing({ playwright, browser, url }) {
+  const context = await newContext(browser, {
+    ...playwright.devices['iPhone 13 landscape'],
+    viewport: { width: 844, height: 390 },
+    screen: { width: 844, height: 390 },
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  watchErrors(page, errors);
+  await page.route('**/api/**', (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    return r.fulfill({ status: name === 'me' ? 200 : 404, contentType: 'application/json', body: JSON.stringify(name === 'me' ? { user: USER, methods: METHODS } : {}) });
+  });
+
+  // La salle simulée : à chaque état reçu du joueur, elle renvoie les coureurs posés par la phase en cours.
+  const room = { phase: undefined, placed: undefined, riding: false };
+  await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
+    ws.send(JSON.stringify({ type: 'welcome', slot: 1, members: [{ slot: 1, name: 'Tom L.' }, { slot: 2, name: 'Lucie' }, { slot: 7, name: 'Marc' }, { slot: 8, name: 'Nina' }] }));
+    ws.onMessage(async (raw) => {
+      if (typeof raw === 'string') return;
+      try {
+        const out = await page.evaluate(async ({ bytes, phase, placed, aheadM }) => {
+          const { StateCodec } = await import('/src/infra/net/protocol.ts');
+          const { WORLDS: network } = await import('/src/domain/course/courses/worlds.ts');
+          const codec = new StateCodec(network);
+          const me = codec.decodeState(new Uint8Array(bytes).buffer);
+          if (!me) return undefined;
+          if (!phase || !me.riding) return { riding: me.riding };
+          if (!placed) {
+            const s = me.pos.s + (me.pos.forward ? aheadM : -aheadM);
+            if (s < 30 || s > network.edges.get(me.pos.edgeId).lengthM - 30) return { riding: true }; // trop près d'un carrefour
+            placed = phase.map(({ slot, facing }) => ({ slot, pos: { edgeId: me.pos.edgeId, forward: facing ? !me.pos.forward : me.pos.forward, s } }));
+          }
+          const tMs = Math.round(performance.now());
+          const buf = codec.encodeSnapshot(placed.map(({ slot, pos }) => ({ slot, state: { pos, tMs, speedMs: 0, powerW: 0, cadenceRpm: 0, riding: true } })));
+          return { riding: true, placed, snapshot: [...new Uint8Array(buf)] };
+        }, { bytes: [...raw], phase: room.phase, placed: room.placed, aheadM: AHEAD_M });
+        if (!out) return;
+        room.riding = out.riding;
+        if (out.placed) room.placed = out.placed;
+        if (out.snapshot) ws.send(Buffer.from(out.snapshot));
+      } catch (e) {
+        errors.push(`salle simulée : ${e.message}`);
+      }
+    });
+  });
+  await page.goto(url, { waitUntil: 'load' });
+  await sleep(1500);
+  await waitForRender(page);
+
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const waitFor = async (fn, ms = 30_000) => {
+    const t = Date.now();
+    while (Date.now() - t < ms) {
+      if (await fn()) return true;
+      await sleep(150);
+    }
+    return false;
+  };
+  await click('connect-sim');
+  await waitFor(() => page.evaluate(() => document.getElementById('state')?.textContent === 'Connecté'));
+  await page.evaluate(() => (location.hash = '#sortie'));
+  if (!(await waitFor(() => room.riding, 6000))) await click('ride-toggle');
+  await waitFor(() => room.riding);
+  // La page relève elle-même la place du joueur : un dépassement ne dure que quelques secondes.
+  await page.evaluate(() => {
+    window.__lanes = [];
+    setInterval(() => {
+      const lane = document.querySelector('canvas[data-lane]')?.dataset.lane;
+      if (lane !== undefined) window.__lanes.push(Number(lane));
+    }, 50);
+  });
+  const read = () => page.evaluate(() => ({ now: window.__lanes.at(-1) ?? null, max: Math.max(...window.__lanes) }));
+  const steps = new Steps(async (label) => ({ label, riding: room.riding, ...(await read()) }));
+
+  /** Pose les coureurs de `phase`, attend le déport puis le rabattement. */
+  const overtake = async (phase) => {
+    await page.evaluate(() => (window.__lanes = [window.__lanes.at(-1) ?? -1.6]));
+    room.placed = undefined;
+    room.phase = phase;
+    await waitFor(async () => (await read()).max > -1.2, 60_000);
+    await waitFor(async () => (await read()).now <= -1.5, 60_000);
+  };
+
+  await steps.mark('seul : voie de droite', (s) => (s.now === -1.6 ? undefined : `place = ${s.now}`));
+
+  await overtake([{ slot: 2 }]);
+  await steps.mark('doubler : déport à gauche, puis rabattement', (s) => {
+    if (!(s.max >= -0.4)) return `place la plus à gauche = ${s.max}, attendu au moins −0,4`;
+    if (!(s.now <= -1.5)) return `place après le dépassement = ${s.now}`;
+  });
+
+  await overtake([{ slot: 7 }, { slot: 8, facing: true }]);
+  await steps.mark('doubler avec quelqu’un en face : on reste de son côté', (s) => {
+    if (!(s.max > -1.2)) return `pas de déport : ${s.max}`;
+    if (!(s.max <= -0.4)) return `place la plus à gauche = ${s.max}, sur la voie d’en face`;
+  });
+
+  const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
+  if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);
+  return { trace: { steps: steps.list }, failures: steps.failures };
+};

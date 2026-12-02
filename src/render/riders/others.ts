@@ -85,7 +85,7 @@ export class OthersLayer {
   }
 
   /** Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés. */
-  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3): PlacedRider[] {
+  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3, lanes?: ReadonlyMap<number, number>): PlacedRider[] {
     const near: { r: RemoteRiderView; dist: number }[] = [];
     for (const r of riders) {
       const dist = Math.hypot(r.point.x - self.x, r.point.z - self.z);
@@ -115,7 +115,7 @@ export class OthersLayer {
 
       const f = forwardOf(s.heading);
       const side = sideOf(s.heading);
-      const lane = laneOf(r.slot, this.laneM);
+      const lane = lanes?.get(r.slot) ?? laneOf(r.slot, this.laneM);
       const x = r.point.x + side.x * lane;
       const z = r.point.z + side.z * lane;
       // Piste de vélodrome : plus haut sur le béton relevé, penché avec le dévers.
