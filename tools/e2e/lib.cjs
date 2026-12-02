@@ -121,34 +121,42 @@ async function screenshot(page, file) {
   }
 }
 
+/** Réponse de l'adresse : `{ ok, detail }`, où `detail` dit le code HTTP reçu ou l'erreur réseau (pour comprendre un serveur muet). */
 function ping(url) {
   return new Promise((resolve) => {
     const req = http.get(url, (res) => {
       res.resume();
-      resolve(res.statusCode === 200);
+      resolve({ ok: res.statusCode === 200, detail: `HTTP ${res.statusCode}` });
     });
-    req.on('error', () => resolve(false));
+    req.on('error', (e) => resolve({ ok: false, detail: `${e.code ?? ''} ${e.message}`.trim() }));
     req.setTimeout(1500, () => {
       req.destroy();
-      resolve(false);
+      resolve({ ok: false, detail: 'délai de 1,5 s dépassé' });
     });
   });
 }
 
-/** Lance le serveur de dev Vite sur ce port ; `stop()` l'arrête. */
+/** Lance le serveur de dev Vite sur ce port ; `stop()` l'arrête. En cas d'échec, l'erreur dit ce que Vite a écrit et ce que l'adresse a répondu. */
 async function startServer(port) {
   // `vite/bin/vite.js` n'est pas dans les `exports` du paquet : on le désigne par son chemin.
   const vite = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-  const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: ROOT, stdio: 'ignore' });
+  const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  const keep = (chunk) => (output = (output + chunk).slice(-4000));
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
   const url = `http://localhost:${port}/`;
+  const report = (last) => `\n  dernière réponse de ${url} : ${last?.detail ?? 'aucune'}\n  sortie de Vite :\n${output.trim().replace(/^/gm, '    ') || '    (rien)'}`;
   const t0 = Date.now();
+  let last;
   while (Date.now() - t0 < 30_000) {
-    if (child.exitCode !== null) throw new Error(`Vite s'est arrêté (port ${port} déjà pris ?)`);
-    if (await ping(url)) return { url, stop: () => child.kill() };
+    if (child.exitCode !== null) throw new Error(`Vite s'est arrêté (code ${child.exitCode}) : port ${port} déjà pris ?${report(last)}`);
+    last = await ping(url);
+    if (last.ok) return { url, stop: () => child.kill() };
     await sleep(250);
   }
   child.kill();
-  throw new Error('Vite ne répond pas');
+  throw new Error(`Vite ne répond pas${report(last)}`);
 }
 
 /**
