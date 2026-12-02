@@ -1,0 +1,29 @@
+/**
+ * Étalonnage du capteur de foulée : il estime la vitesse d'après le mouvement du pied et se trompe de quelques pour cent
+ * selon le coureur et sa chaussure. On le corrige par un facteur, mesuré en courant une distance connue (une piste de
+ * 400 m, la distance affichée par le tapis).
+ */
+
+/** Facteur sans correction. */
+export const NO_CALIBRATION = 1;
+/** Au-delà de ±20 %, la mesure est fausse (capteur mal fixé, mauvaise distance saisie), pas le capteur. */
+export const CALIBRATION_LIMITS = { min: 0.8, max: 1.2 } as const;
+/** Distance minimale pour étalonner : sur moins, l'erreur de lecture pèse plus que celle du capteur. */
+export const MIN_CALIBRATION_DISTANCE_M = 200;
+
+/**
+ * Facteur d'étalonnage d'après la distance réellement courue et celle que le capteur a comptée. `undefined` si la
+ * mesure est trop courte ou hors des bornes plausibles.
+ */
+export function calibrationFactor(actualM: number, measuredM: number): number | undefined {
+  if (!(actualM >= MIN_CALIBRATION_DISTANCE_M) || !(measuredM > 0)) return undefined;
+  const f = actualM / measuredM;
+  if (f < CALIBRATION_LIMITS.min || f > CALIBRATION_LIMITS.max) return undefined;
+  return Math.round(f * 1000) / 1000;
+}
+
+/** Vitesse corrigée par le facteur d'étalonnage ; un facteur hors bornes est ignoré. */
+export function calibratedSpeed(rawMs: number, factor: number): number {
+  const f = factor >= CALIBRATION_LIMITS.min && factor <= CALIBRATION_LIMITS.max ? factor : NO_CALIBRATION;
+  return Number.isFinite(rawMs) ? Math.max(0, rawMs) * f : 0;
+}
