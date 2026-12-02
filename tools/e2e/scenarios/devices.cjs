@@ -94,6 +94,14 @@ module.exports = async function devices({ browser, url }) {
         forgetRunShown: shown('forget-treadmill') && shown('forget-footpod'),
         trainerShown: shown('card-trainer'),
         hrShown: shown('card-hr'),
+        helpLink: t('garage-help-open'),
+        helpTitle: t('garage-help-title'),
+        // L'aide ne montre que les conseils du sport choisi.
+        helpTips: [...document.querySelectorAll('#garage-help .garage-tips')].filter((o) => getComputedStyle(o).display !== 'none').map((o) => o.dataset.sport).join(','),
+        // Chaque intitulé d'affiche tient sur une ligne (sur téléphone en course, le cardio devient « Cardio »).
+        kickersOneLine: [...document.querySelectorAll('.poster-head .home-kicker')]
+          .filter((k) => k.checkVisibility())
+          .every((k) => k.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(k).fontSize)),
         oldGone: !el('radar-devices') && !el('rider-open') && !el('go-ride'),
         // Les icônes des pastilles visibles (chevron d'« Accueil », « ? ») se dessinent : une règle d'un autre écran les masquait.
         icons: [...garage.querySelectorAll('.home-top .nav-ico')].filter((i) => i.parentElement.checkVisibility()).every((i) => i.checkVisibility()),
@@ -106,7 +114,7 @@ module.exports = async function devices({ browser, url }) {
       };
     }, label),
   );
-  const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true };
+  const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true, kickersOneLine: true };
 
   await sleep(1500);
   await openGarage();
@@ -182,6 +190,9 @@ module.exports = async function devices({ browser, url }) {
     connectFootpod: 'Chercher un capteur',
     treadmillSimShown: true,
     disconnectTreadmillShown: false,
+    helpLink: "Ton tapis n'apparaît pas ?",
+    helpTitle: "Ton tapis n'apparaît pas ?",
+    helpTips: 'run',
   });
   await shot('course-vide');
 
@@ -208,7 +219,7 @@ module.exports = async function devices({ browser, url }) {
   // Retour au vélo : le choix est retenu d'une visite à l'autre.
   await pickSport('bike');
   await sleep(300);
-  await steps.mark('retour au vélo', { ...layout, sport: 'bike', trainerShown: true, hrShown: true, treadmillLook: (v) => v !== null });
+  await steps.mark('retour au vélo', { ...layout, sport: 'bike', trainerShown: true, hrShown: true, treadmillLook: (v) => v !== null, helpLink: "Ton trainer n'apparaît pas ?", helpTips: 'bike' });
 
   // Des appareils déjà connus, éteints : affiches voilées, « Reconnecter », pilotage réglable, « Oublier ».
   await page.evaluate((known) => localStorage.setItem('mamoulinette.devices', JSON.stringify(known)), KNOWN);

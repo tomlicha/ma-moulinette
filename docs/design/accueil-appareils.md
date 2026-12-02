@@ -63,6 +63,8 @@ Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **inte
 - **Course** : trois affiches, **Tapis de course** (tapis sur sa colline), **Capteur de foulée** (chaussure et capteur sur la piste) et le **capteur cardiaque**, commun aux deux sports. Sur téléphone, trois tiers bord à bord.
 - Mêmes aspects (`live`, `known`, `empty`), mêmes boutons que le trainer : « Chercher mon tapis » (orange, comme le trainer), « Chercher un capteur » (discret : facultatif quand le tapis donne l'allure), « Reconnecter », « Autre… », « Oublier », « Déconnecter ». Branché, des pastilles disent ce que l'appareil sait faire : protocole du tapis (FTMS, WalkingPad, RSC) et inclinaison, puissance du capteur (Stryd).
 - **Tapis simulé** : comme le trainer simulé (développement, compte du propriétaire).
+- **Aide** : le lien devient « Ton tapis n'apparaît pas ? » et la fenêtre donne les conseils de la course (applications à fermer, Bluetooth du tapis, capteur endormi, Windows).
+- **Intitulé du cardio** : « Cardio · facultatif » en course (trois affiches), « Cardio » seul sur téléphone, pour tenir sur une ligne.
 - Tapis et capteur connus sont retrouvés au lancement comme le trainer ; sans trainer connu, l'application passe à l'accueil dès qu'un appareil de course est reconnecté.
 - **Proposée en développement et sur le compte du propriétaire seulement**, tant que la course n'est pas jouable : ailleurs, le garage reste celui du vélo, sans interrupteur.
 - Les pilotes du tapis et du capteur sont **chargés à part** (`src/infra/sensors/run-kit.ts`), dès que le garage montre la course : le lancement du vélo ne les paie pas.

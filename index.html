@@ -244,7 +244,7 @@
               </div>
               <div class="poster-plate">
                 <div class="poster-head">
-                  <div><span class="home-kicker">Capteur cardiaque · facultatif</span><h2 id="hr-known">Aucun capteur</h2></div>
+                  <div><span class="home-kicker"><span class="kicker-long">Capteur cardiaque · facultatif</span><span class="kicker-short">Cardio<span class="kicker-optional"> · facultatif</span></span></span><h2 id="hr-known">Aucun capteur</h2></div>
                   <span id="state-hr" class="pill">Non connecté</span>
                 </div>
                 <p id="hr-hint" class="poster-hint"></p>
@@ -344,11 +344,17 @@
             <div class="rider-card">
               <span class="home-kicker">Aide</span>
               <h2 id="garage-help-title">Ton trainer n'apparaît pas ?</h2>
-              <ol class="garage-tips">
+              <ol class="garage-tips" data-sport="bike">
                 <li>Ferme les autres applications reliées au trainer (Zwift, l'app de la marque) et éteins ton compteur : beaucoup de trainers n'acceptent qu'une connexion Bluetooth à la fois.</li>
                 <li>Mets à jour son firmware avec l'app de la marque (Wahoo, Tacx Training, My E-Training d'Elite) : les anciens firmwares n'ont pas toujours de mode de pilotage standard.</li>
                 <li>Sous Windows, n'appaire pas le trainer dans les réglages Bluetooth : Chrome ou Edge s'en chargent. Après une mise à jour du firmware, retire-le de la liste Windows s'il y figure.</li>
                 <li>La résistance ne suit pas ? Choisis le pilotage à la main sur l'affiche du trainer, puis reconnecte-le.</li>
+              </ol>
+              <ol class="garage-tips" data-sport="run">
+                <li>Ferme les autres applications reliées au tapis ou au capteur (Zwift, l'app de la marque, KS Fit pour un WalkingPad) et éloigne ta montre : beaucoup n'acceptent qu'une connexion Bluetooth à la fois.</li>
+                <li>Tapis : allume-le et active son Bluetooth dans ses réglages s'il en a un. Les tapis qui ne passent que par leur propre app (iFit, Peloton) ne publient rien en Bluetooth standard.</li>
+                <li>Capteur de foulée : il s'endort à l'arrêt. Fais quelques pas ou secoue-le juste avant de chercher ; un Stryd doit être chargé, une ceinture HRM-Pro portée.</li>
+                <li>Sous Windows, n'appaire pas l'appareil dans les réglages Bluetooth : Chrome ou Edge s'en chargent.</li>
               </ol>
               <div class="row"><button type="button" data-close>Fermer</button></div>
             </div>

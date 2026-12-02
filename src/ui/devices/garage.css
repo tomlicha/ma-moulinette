@@ -52,7 +52,11 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .garage-sport[hidden] { display: none; }
 .garage-sport button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; }
 .garage-sport button[aria-pressed='true'] { background: #14171A; color: #fff; }
-.garage[data-sport='bike'] .poster[data-sport='run'], .garage[data-sport='run'] .poster[data-sport='bike'] { display: none; }
+.garage[data-sport='bike'] :is(.poster, .garage-tips)[data-sport='run'], .garage[data-sport='run'] :is(.poster, .garage-tips)[data-sport='bike'] { display: none; }
+/* En course (trois affiches), l'intitulé court du cardio : « Cardio · facultatif », « Cardio » seul sur téléphone. */
+.kicker-short { display: none; }
+.garage[data-sport='run'] .kicker-long { display: none; }
+.garage[data-sport='run'] .kicker-short { display: inline; }
 
 /* --- Les affiches : deux pour le vélo, trois pour la course (tapis, capteur de foulée, cardio) --- */
 .garage-posters { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 420px)); justify-content: center; gap: 40px; }
@@ -159,6 +163,7 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .garage[data-sport='run'] #card-treadmill .poster-plate { margin-left: 12px; }
   .garage[data-sport='run'] #card-hr .poster-plate { margin-right: 12px; }
   .garage[data-sport='run'] .poster-head h2 { font-size: 1.35rem; }
+  .garage[data-sport='run'] .kicker-optional { display: none; }
   .garage[data-sport='run'] .poster-actions button { padding: 0 12px; }
   /* L'aide occupe tout l'écran, bord à bord, comme tout dialogue sur téléphone. */
   .garage-help { width: 100%; height: 100%; max-height: none; margin: 0; }

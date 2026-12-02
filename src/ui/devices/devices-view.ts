@@ -49,6 +49,9 @@ export interface DevicesViewActions {
   sportChanged(sport: Sport): void;
 }
 
+/** Le lien d'aide et le titre de sa fenêtre, selon le sport montré. */
+const HELP_TITLE: Record<Sport, string> = { bike: "Ton trainer n'apparaît pas ?", run: "Ton tapis n'apparaît pas ?" };
+
 /** Pourquoi un bouton du tapis ou du capteur de foulée est bloqué : les mêmes mots pour les deux. */
 const RUN_BUSY = {
   connected: 'Déjà connecté : déconnecte-le d’abord pour en changer.',
@@ -176,6 +179,11 @@ export class DevicesView {
     const title = sport === 'run' ? garageTitle(run.treadmill, run.footpod, hr) : garageTitle(trainer, hr);
     byId('garage-kicker').textContent = title.kicker;
     byId('dev-title').textContent = title.title;
+    // L'aide parle de l'appareil du sport montré : le lien, le « ? » du téléphone et le titre de la fenêtre.
+    const help = HELP_TITLE[sport];
+    byId('garage-help-open').textContent = help;
+    byId('garage-help-icon').setAttribute('aria-label', `Aide : ${help.charAt(0).toLowerCase()}${help.slice(1)}`);
+    byId('garage-help-title').textContent = help;
 
     const busyT = m.trainer.state === 'connected' || (m.trainer.state === 'connecting' && !m.trainer.waiting);
     const busyH = m.hr.state === 'connected' || (m.hr.state === 'connecting' && !m.hr.waiting);
