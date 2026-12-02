@@ -35,6 +35,7 @@ export function composeRide(w: Wiring): void {
     grade: w.grade,
     trainer: w.trainerCtl,
     gearing: () => gearbox.state(),
+    ftp: () => w.readFtp(),
     riders: () => w.ridersHere(),
     assist: () => w.follow.assist,
   });

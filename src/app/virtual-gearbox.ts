@@ -1,4 +1,4 @@
-import { CHAINRING_LIMITS, VIRTUAL_GEARS, clampGear, nearestGear, realRatio } from '../domain/sim/virtual-gears';
+import { CHAINRING_LIMITS, START_GEAR, VIRTUAL_GEARS, clampGear, realRatio } from '../domain/sim/virtual-gears';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 
@@ -32,7 +32,7 @@ export class VirtualGearbox extends TypedEmitter<{ changed: [state: GearState, w
     this.cog = this.read(VirtualGearbox.KEYS.cog) === '1';
     const stored = Number(this.read(VirtualGearbox.KEYS.chainring));
     this.ring = VirtualGearbox.validRing(stored) ? stored : CHAINRING_LIMITS.default;
-    this.index = nearestGear(realRatio(this.ring));
+    this.index = START_GEAR - 1;
   }
 
   state(): GearState {
@@ -61,7 +61,7 @@ export class VirtualGearbox extends TypedEmitter<{ changed: [state: GearState, w
     if (VirtualGearbox.validRing(n)) {
       this.ring = n;
       this.write(VirtualGearbox.KEYS.chainring, String(n));
-      this.index = nearestGear(realRatio(n)); // nouveau braquet réel : on repart de la vitesse qui lui ressemble
+      this.index = START_GEAR - 1; // nouveau vélo : on repart du milieu de l'échelle
     }
     this.emit('changed', this.state(), 'setup');
   }
