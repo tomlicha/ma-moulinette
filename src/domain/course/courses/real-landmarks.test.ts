@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import type { Landmark } from '../network';
+import { COL_DES_ERABLES } from './col-des-erables';
+
+type Site = Extract<Landmark, { kind: 'site' }>;
+type Stretch = Extract<Landmark, { kind: 'stretch' }>;
+
+const sites = COL_DES_ERABLES.landmarks.filter((l): l is Site => l.kind === 'site');
+const stretches = COL_DES_ERABLES.landmarks.filter((l): l is Stretch => l.kind === 'stretch');
+const site = (name: string) => sites.find((l) => l.name === name);
+const edge = (id: string) => COL_DES_ERABLES.edges.get(id)!;
+const covered = (id: string, character: Stretch['character']) =>
+  stretches.filter((l) => l.edge === id && l.character === character).reduce((m, l) => m + l.to - l.from, 0);
+
+describe('repères des vraies routes', () => {
+  it('chaque site vient d’OpenStreetMap et se dresse près de sa route, à son abscisse', () => {
+    expect(sites.length).toBeGreaterThan(10);
+    for (const l of sites) {
+      const e = edge(l.edge);
+      const p = e.pointAt(l.s);
+      const nearest = Math.min(...e.sample(10).map((q) => Math.hypot(q.x - l.x, q.z - l.z)));
+      expect(nearest, l.name).toBeLessThan(430);
+      // L'abscisse est celle du point le plus proche du tracé, au lissage près.
+      expect(Math.hypot(p.x - l.x, p.z - l.z), l.name).toBeLessThan(nearest + 60);
+    }
+  });
+
+  it('Montréal : le belvédère et la croix sur la côte Camillien-Houde, l’oratoire et l’université sur la Polytechnique', () => {
+    expect(site('Belvédère Camillien-Houde')?.edge).toBe('montreal-camillien');
+    expect(site('Croix du mont Royal')?.edge).toBe('montreal-camillien');
+    expect(site('Oratoire Saint-Joseph')?.edge).toBe('montreal-polytechnique');
+    expect(site('Pavillon Roger-Gaudry')?.edge).toBe('montreal-polytechnique');
+    expect(site('Polytechnique Montréal')?.edge).toBe('montreal-polytechnique');
+    // Le belvédère au sommet de la côte : après le premier kilomètre.
+    expect(site('Belvédère Camillien-Houde')!.s).toBeGreaterThan(1000);
+    // La côte dans le parc, sous les arbres ; les rues de l'université et d'Outremont en ville.
+    expect(covered('montreal-camillien', 'park')).toBeGreaterThan(2000);
+    expect(covered('montreal-pagnuelo', 'town')).toBeGreaterThan(3000);
+  });
+
+  it('Alpe d’Huez : l’église Saint-Ferréol au virage du même nom, et Huez en village', () => {
+    const ferreol = site('Église Saint-Ferréol')!;
+    expect(ferreol.edge).toBe('alpe-d211');
+    expect(ferreol.s).toBeGreaterThan(8000);
+    expect(ferreol.s).toBeLessThan(9500);
+    // Huez : une rue de village vers le 10e kilomètre.
+    expect(COL_DES_ERABLES.characterAt('alpe-d211', 9800)).toBe('town');
+    expect(COL_DES_ERABLES.characterAt('alpe-d211', 6000)).toBeUndefined();
+  });
+
+
+  it('un panneau d’entrée à chaque changement de commune, avec le nom de chacune des deux', () => {
+    const entries = sites.filter((l) => l.model === 'entry-fr' || l.model === 'entry-qc');
+    // Dans l'Alpe : de Bourg-d'Oisans à La Garde, puis à Huez ; les allers-retours des lacets sur la limite ne comptent pas.
+    expect(entries.map((l) => [l.name, l.back])).toEqual([
+      ['La Garde', 'Le Bourg-d’Oisans'],
+      ['Huez', 'La Garde'],
+    ]);
+    for (const l of entries) expect(l.model).toBe('entry-fr');
+  });
+
+  it('les tronçons d’une route ne se chevauchent pas, et restent sur elle', () => {
+    const byEdge = new Map<string, Stretch[]>();
+    for (const l of stretches) byEdge.set(l.edge, [...(byEdge.get(l.edge) ?? []), l]);
+    for (const [id, list] of byEdge) {
+      const sorted = [...list].sort((a, b) => a.from - b.from);
+      for (let i = 0; i < sorted.length; i++) {
+        expect(sorted[i]!.to).toBeGreaterThan(sorted[i]!.from);
+        expect(sorted[i]!.to).toBeLessThanOrEqual(edge(id).lengthM);
+        if (i) expect(sorted[i]!.from).toBeGreaterThanOrEqual(sorted[i - 1]!.to - 1);
+      }
+    }
+  });
+});

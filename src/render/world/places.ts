@@ -104,7 +104,7 @@ function house(rand: () => number, w = 6 + rand() * 3, d = 7 + rand() * 4, h = 3
 }
 
 /** Église : une nef, un clocher carré en façade et sa flèche. */
-function church(): Kit {
+export function church(): Kit {
   const k = new Kit();
   k.box(8, 7 + FOUNDATION_M, 17, 0, -FOUNDATION_M, 0, COLORS.walls[2]!);
   k.gable(8.8, 4, 17.8, 0, 7, 0, COLORS.slate);
@@ -144,8 +144,10 @@ function bench(k: Kit, x: number, y: number, z: number, yaw: number) {
   k.place(b, x, y, z, yaw);
 }
 
-/** Panneau à texte : fond uni, lettres blanches, lisible des deux côtés. */
-export function sign(lines: string[], w: number, h: number, bg: number): THREE.Mesh {
+/**
+ * Panneau à texte : fond uni, lettres blanches (ou `ink`), liseré blanc (ou `border`), lisible des deux côtés.
+ */
+export function sign(lines: string[], w: number, h: number, bg: number, ink = '#ffffff', border = ink): THREE.Mesh {
   const mat = new THREE.MeshStandardNodeMaterial({ color: bg, roughness: 0.7 });
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
@@ -154,10 +156,10 @@ export function sign(lines: string[], w: number, h: number, bg: number): THREE.M
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = `#${new THREE.Color(bg).getHexString()}`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 8;
+    ctx.strokeStyle = border;
+    ctx.lineWidth = border === ink ? 8 : 18;
     ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     lines.forEach((line, i) => {

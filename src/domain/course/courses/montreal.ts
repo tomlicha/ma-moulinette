@@ -1,7 +1,9 @@
-import { FLAT_END_M, regionToWorld, type CourseDef, type EdgeDef, type NodeDef, type RealRegion } from '../network';
+import { FLAT_END_M, regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
 import { smoothAltitudes } from './alpe-dhuez';
 import { undelta } from './alpe-dhuez-data';
+import { REAL_LANDMARKS } from './landmarks-data';
 import { MONTREAL_ROADS } from './montreal-data';
+import { placeLandmarks } from './real-landmarks';
 import type { MeasuredRoad } from './tremblant-data';
 
 /**
@@ -171,6 +173,15 @@ export const MONTREAL_COURSE: CourseDef = {
   credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
   guide: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, `-${ID.parc}`, ID.parcBas, `-${ID.parcBas}`],
 };
+
+/** Sites (le belvédère, la croix, l'oratoire, l'université) et allure des rues, relevés dans OpenStreetMap. */
+export const MONTREAL_LANDMARKS: Landmark[] = placeLandmarks(REAL_LANDMARKS.montreal, PLACE, {
+  parc: { edge: ID.parc, ...R.parc },
+  camillien: { edge: ID.camillien, ...R.camillien },
+  polytechnique: { edge: ID.polytechnique, ...R.polytechnique },
+  pagnuelo: { edge: ID.pagnuelo, ...R.pagnuelo },
+  parcBas: { edge: ID.parcBas, ...R.parcBas },
+});
 
 export const MONTREAL_REGION: RealRegion = {
   id: 'montreal',

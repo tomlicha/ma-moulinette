@@ -1,5 +1,5 @@
 import { LabelPlacer, type LabelSpot } from './map-labels';
-import type { CourseDef, CourseLeg, Edge, NodeDef, RoadNetwork } from './network';
+import type { CourseDef, CourseLeg, Edge, Landmark, NodeDef, RoadNetwork, SiteModel } from './network';
 
 /**
  * Carte d'un réseau routier en SVG : le tracé en plan (nord en haut), les parcours en couleur, les carrefours avec leur
@@ -19,6 +19,18 @@ const COLORS = {
   /** Un parcours par couleur, dans l'ordre du réseau ; au-delà on boucle. */
   courses: ['#C2410C', '#0F9F8F', '#6D4AFF', '#B8860B'],
   fill: ['#F9D9C6', '#C9EEE8', '#DDD5FF', '#F2E3B8'],
+};
+
+/** Pictogramme d'un lieu réel sur la carte ; les panneaux d'entrée de commune n'y figurent pas. */
+const SITE_GLYPHS: Partial<Record<SiteModel, string>> = {
+  church: '✝',
+  chapel: '✝',
+  cross: '✝',
+  dome: '✝',
+  tower: '▮',
+  campus: '▮',
+  viewpoint: '◭',
+  monument: '★',
 };
 
 const FONT = "Barlow, 'Segoe UI', system-ui, -apple-system, sans-serif";
@@ -97,18 +109,26 @@ function geometryOf(network: RoadNetwork, course: CourseDef, index: number): Cou
 }
 
 /** Profil d'altitude d'une boucle : distance cumulée, altitude, et où chaque route commence. */
-function profileOf(g: CourseGeometry) {
+function profileOf(g: CourseGeometry, landmarks: readonly Landmark[] = []) {
   const pts: { d: number; alt: number }[] = [];
   const marks: { d: number; to: number; name: string }[] = [];
+  /** Les lieux réels du parcours, au premier passage : distance, altitude, nom. */
+  const sites: { d: number; alt: number; name: string }[] = [];
+  const seen = new Set<Landmark>();
   let d0 = 0;
   for (const { edge: e, forward } of g.legs) {
     const samples = e.sample(20);
     if (!forward) samples.reverse();
     for (const p of samples) pts.push({ d: d0 + (forward ? p.s : e.lengthM - p.s), alt: p.altitude });
     marks.push({ d: d0, to: d0 + e.lengthM, name: e.name });
+    for (const l of landmarks) {
+      if (l.kind !== 'site' || l.edge !== e.id || seen.has(l) || !SITE_GLYPHS[l.model]) continue;
+      seen.add(l);
+      sites.push({ d: d0 + (forward ? l.s : e.lengthM - l.s), alt: e.altitudeAt(l.s), name: l.name });
+    }
     d0 += e.lengthM;
   }
-  return { pts, marks };
+  return { pts, marks, sites };
 }
 
 /** Hauteur à ajouter aux altitudes d'un parcours pour afficher les vraies (une vraie montagne, posée plus bas). */
@@ -254,8 +274,8 @@ function polyline(edge: Edge, to: (x: number, z: number) => Pt, stepM: number): 
 }
 
 /** Un profil d'altitude dans le cadre [x, x+w] × [y, y+h] : zone colorée, repères d'altitude, nom des routes dessous. */
-function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: number, y: number, w: number, h: number, fs: number): string {
-  const { pts, marks } = profileOf(g);
+function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: number, y: number, w: number, h: number, fs: number, landmarks: readonly Landmark[] = []): string {
+  const { pts, marks, sites } = profileOf(g, landmarks);
   const { lo, hi } = range;
   // La place des cotes : quatre chiffres à la montagne.
   const left = (hi >= 1000 ? 48 : 38) * fs;
@@ -270,6 +290,12 @@ function profileChart(g: CourseGeometry, range: { lo: number; hi: number }, x: n
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${n1(px(p.d))} ${n1(py(p.alt + datum))}`).join(' ');
   out.push(`<path d="${line} L${n1(px(g.lengthM))} ${n1(py(lo))} L${n1(px(0))} ${n1(py(lo))} Z" fill="${g.fill}"/>`);
   out.push(`<path d="${line}" fill="none" stroke="${g.color}" stroke-width="${n1(3 * fs)}" stroke-linejoin="round"/>`);
+  // Les lieux réels : un point sur le profil, à leur passage ; leur nom au survol.
+  for (const s of sites) {
+    out.push(
+      `<g class="profile-site"><title>${esc(s.name)}</title><circle cx="${n1(px(s.d))}" cy="${n1(py(s.alt + datum))}" r="${n1(3.5 * fs)}" fill="${COLORS.ink}" stroke="#fff" stroke-width="${n1(1.2 * fs)}"/></g>`,
+    );
+  }
   marks.forEach((m, i) => {
     if (i > 0) out.push(`<line x1="${n1(px(m.d))}" y1="${n1(py(lo))}" x2="${n1(px(m.d))}" y2="${n1(py(lo) + 7 * fs)}" stroke="${COLORS.muted}"/>`);
     const wPx = px(m.to) - px(m.d);
@@ -299,7 +325,7 @@ export function renderCourseProfile(all: RoadNetwork, courseId: string, width = 
     `<text x="0" y="16" font-size="${n1(14 * fontScale)}" fill="${COLORS.muted}">${esc(
       `${fr(g.lengthM / 1000)} km · +${fr(Math.round(g.climbM / 10) * 10, 0)} m de montée · pente max ${fr(g.maxGradePct)} %`,
     )}</text>` +
-    profileChart(g, range, 0, 32, width, PH, fontScale) +
+    profileChart(g, range, 0, 32, width, PH, fontScale, network.landmarks) +
     '</svg>';
   return { svg, width, height };
 }
@@ -396,6 +422,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   const shown = [...network.edges.values()].filter((e) => inFrame(e, b, PAD / scale));
   const edges = shown.filter((e) => e.def.surface !== 'track' && !e.isLift);
   const lifts = shown.filter((e) => e.isLift);
+  const shownIds = new Set(shown.map((e) => e.id));
   const cables = lifts.filter((e) => e.def.lift!.cable);
   const inVelodrome = (x: number, z: number) => network.velodromes.some((v) => v.covers(x, z));
   out.push(`<g fill="none" stroke-linecap="round" stroke-linejoin="round">`);
@@ -491,6 +518,26 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
         const q = to(e.pointAt(l.s).x, e.pointAt(l.s).z);
         out.push(`<circle cx="${n1(q.x)}" cy="${n1(q.y)}" r="${n1(9 * fs)}" fill="#D9483B" stroke="#fff" stroke-width="2"/>`);
         out.push(`<text x="${n1(q.x)}" y="${n1(q.y + 4 * fs)}" font-size="${n1(T(11))}" font-weight="800" fill="#fff" text-anchor="middle">M</text>`);
+      } else if (l.kind === 'site') {
+        // Un lieu réel : un rond sombre à son pictogramme, à sa vraie place ; son nom au survol. Les panneaux d'entrée
+        // de commune n'y sont pas : le nom des carrefours suffit.
+        const glyph = SITE_GLYPHS[l.model];
+        if (!glyph || !shownIds.has(l.edge)) continue;
+        const q = to(l.x, l.z);
+        const r = 7 * fs;
+        out.push(
+          `<g class="map-site"><title>${esc(l.name)}</title><circle cx="${n1(q.x)}" cy="${n1(q.y)}" r="${n1(r)}" fill="${COLORS.ink}" stroke="#fff" stroke-width="${n1(1.5 * fs)}"/>` +
+            `<text x="${n1(q.x)}" y="${n1(q.y + 3.6 * fs)}" font-size="${n1(10 * fs)}" font-weight="800" fill="#fff" text-anchor="middle">${glyph}</text></g>`,
+        );
+        placer.block({ x0: q.x - r, y0: q.y - r, x1: q.x + r, y1: q.y + r });
+      } else if (l.kind === 'stretch' && l.character === 'highway' && shownIds.has(l.edge)) {
+        // Une voie rapide : un filet blanc au milieu du tracé, comme une autoroute sur une carte routière.
+        const pts: string[] = [];
+        for (let s = l.from; s <= l.to; s += stepM * 2) {
+          const q = to(e.pointAt(s).x, e.pointAt(s).z);
+          pts.push(`${pts.length ? 'L' : 'M'}${n1(q.x)} ${n1(q.y)}`);
+        }
+        out.push(`<path d="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="${n1(1.6 * lw)}" stroke-linecap="round"/>`);
       } else if (l.kind === 'richard') {
         const q = to(e.pointAt(l.s).x, e.pointAt(l.s).z);
         out.push(`<circle cx="${n1(q.x)}" cy="${n1(q.y)}" r="${n1(9 * fs)}" fill="#F08A24" stroke="#fff" stroke-width="2"/>`);
@@ -720,7 +767,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
           `${fr(g.lengthM / 1000)} km · +${fr(Math.round(g.climbM / 10) * 10, 0)} m de montée · pente max ${fr(g.maxGradePct)} %`,
         )}</text>`,
       );
-      out.push(profileChart(g, range, X, y + 58, CW, PH, 1));
+      out.push(profileChart(g, range, X, y + 58, CW, PH, 1, network.landmarks));
       y += PH + 118;
     }
     out.push(

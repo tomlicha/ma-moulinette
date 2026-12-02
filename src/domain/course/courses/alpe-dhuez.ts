@@ -1,5 +1,7 @@
-﻿import { regionToWorld, type CourseDef, type EdgeDef, type NodeDef, type RealRegion } from '../network';
+﻿import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
 import { ALPE_ALTITUDES, ALPE_PLAN_X, ALPE_PLAN_Z, undelta } from './alpe-dhuez-data';
+import { REAL_LANDMARKS } from './landmarks-data';
+import { placeLandmarks } from './real-landmarks';
 
 /**
  * L'Alpe d'Huez, la vraie, dans le monde des Érables : la D 211 du centre du Bourg-d'Oisans à la station, 14,6 km, ses
@@ -111,6 +113,9 @@ export const ALPE_COURSE: CourseDef = {
   guide: [D211_ID],
   back: true,
 };
+
+/** Églises, entrées de commune et rues du Bourg, de Huez et de la station, relevées dans OpenStreetMap. */
+export const ALPE_LANDMARKS: Landmark[] = placeLandmarks(REAL_LANDMARKS.alpe, { ...PLACE, turns: 1 }, { d211: { edge: D211_ID, plan: PLAN, lengthM: APPROX_M } });
 
 export const ALPE_REGION: RealRegion = {
   id: 'alpe-dhuez',

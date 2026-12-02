@@ -139,7 +139,50 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 - Les Érables ne changent pas : `base` 0, `ecoAlt` identité, même chaîne. Le passage à plusieurs régions redonne l'empreinte de `world-layout-golden.test.ts` au bit près sans Mont-Tremblant ; seul le plafond ci-dessous la change, loin des routes.
 - **Coût de construction** : la grille du relief de fond cherche, pour chaque case, la route la plus proche et le versant le plus haut. Au cœur d'une région réelle, le versant inventé ne sert pas et la distance à la route n'est lue que jusqu'à quelques centaines de mètres : la recherche s'y arrête à 1 km (`NEAREST_CAP_M`). Sans cela, les kilomètres vides entre la 117 et le chemin Duplessis portaient la construction du relief de 0,9 à 10 s ; avec, 0,6 s (mesuré sous Node, poste de développement).
 
+## Repères
+
+Demande de Tom (1er décembre 2026) : des **repères qu'un cycliste qui connaît le parcours reconnaît**, et une **route qui change d'allure là où elle change en vrai** (à Tremblant, l'échangeur de la 117 doit faire sentir qu'on prend l'autoroute). Même règle que le tracé : rien d'inventé, tout vient d'OpenStreetMap, par un script qu'on peut relancer.
+
+Livrés d'abord : **l'Alpe et Montréal**. Mont-Tremblant est mis de côté pour l'instant (décision de Tom, 2 décembre 2026) ; le mécanisme de la voie rapide (accotement, glissières, panneaux verts, bretelles) est en place et attend ses données.
+
+### Ce qui est posé
+
+| Route | Lieux (élément OSM) | Allure de la chaussée |
+|---|---|---|
+| Alpe d'Huez | Église Saint-Pierre de La Garde (way/219664661), **église Saint-Ferréol** au virage du même nom, celui des Hollandais (way/613776579), église Sainte-Anne de Huez (way/105756495), stèle des vainqueurs d'étape au sommet (node/13252297953) ; panneaux d'entrée de commune | Rues du Bourg, de **Huez** (30 km/h) et de la station |
+| Montréal | Monument George-Étienne-Cartier (way/143352036), **belvédère Camillien-Houde** (way/410948563), **croix du mont Royal** (node/1330276952), **oratoire Saint-Joseph** (relation/6275154), **pavillon Roger-Gaudry** et sa tour (way/4637289), Polytechnique (relation/17696790), pavillon Marie-Victorin (relation/34365) | Côte Camillien-Houde et chemin Remembrance : route de parc ; tout le reste : rues de ville |
+
+L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-Neiges » et « Saint-Ferréol » : OSM la nomme Saint-Ferréol et place à côté le « virage de Saint-Ferréol » (node/1092674892) ; Notre-Dame-des-Neiges est l'église de la station.
+
+Écartés : le lac aux Castors (les lacs ne sont pas dessinés), les cimetières (à plus de 450 m), le vélo fantôme de Clément Ouimet sur la côte Camillien-Houde (un mémorial de cycliste tué : pas un décor), l'enseigne « Université de Montréal » (absente d'OSM), les virages nommés de l'Alpe (les panneaux numérotés y sont déjà), les panneaux de commune à Montréal (tout le circuit est dans la ville ; Outremont n'en est qu'un arrondissement).
+
+### Données : `tools/routes/landmarks.mjs`
+
+`node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).
+
+- **Sites** : chacun désigné à la main par son élément OSM (nom recoupé avec une source). Le script lit sa position (le nœud, ou le centre du chemin ou de la relation), la rattache à sa route (abscisse le long du tracé mesuré) et refuse au-delà de 420 m de la route.
+- **Panneaux d'entrée** : les limites de communes (niveau administratif 8) autour de la route, lues une fois ; la commune de chaque point du tracé (tous les 25 m) se calcule sur place. À chaque changement, un panneau au nom de la commune où l'on entre, et l'autre au dos. Les lacets qui longent une limite la passent et repassent (le Bourg-d'Oisans et La Garde) : un passage de moins de 600 m ne compte pas.
+- **Tronçons** (`stretch`) : la voie OSM la plus proche de chaque point du tracé (tous les 20 m), et une règle par route (`CHARACTER`) : `trunk` ou `motorway` → voie rapide, une bretelle → `ramp`, une rue à 50 km/h au plus → `town`, etc. Les chemins de service et sentiers croisés ne comptent pas ; un bout de moins de 100 m revient à ses voisins.
+- Les réponses d'Overpass sont gardées sur disque (dossier temporaire) : le serveur public est souvent saturé, et une relance repart de là. Deux serveurs à tour de rôle (`maps.mail.ru`, puis `overpass-api.de`).
+- Le fichier pèse peu (quelques dizaines de lignes) : il est chargé au lancement avec le réseau, parce que la carte et le profil de l'accueil montrent les lieux.
+
+### Mécanisme
+
+- `Landmark` (`network.ts`) a deux genres de plus : **`site`** (un lieu à sa vraie place `x`, `z`, rattaché à l'abscisse `s` de sa route, son nom, son `SiteModel`) et **`stretch`** (une `RoadCharacter` de `from` à `to` ; une voie rapide porte ses destinations pour les panneaux verts). `RoadNetwork.characterAt(route, s)` donne l'allure en un point.
+- Chaque fichier de région pose ses repères (`placeLandmarks`, `real-landmarks.ts`) : sites tournés et déplacés comme le tracé, abscisses bornées à la route.
+- **Chaussée** (`world.ts`) : le bas-côté sableux devient un accotement asphalté (voie rapide, bretelle), un trottoir surélevé (ville), du gravier (campagne) ou de la terre (parc) ; pas de ligne de rive en ville ni à la campagne. Tracé, largeur de chaussée, pentes et dénivelé ne bougent pas.
+- **Bord de route** (`roadside.ts`) : glissières des deux côtés d'une voie rapide et de ses bretelles (à la place des piquets), panneaux verts tous les 5 km dans chaque sens (« Labelle 18 km », « Mont-Tremblant 7 km »), à la bretelle « 117 Nord ↗ Labelle » et « Sortie ↗ » ; en ville, poteaux de bois à droite et lampadaires à gauche. Les bornes kilométriques restent.
+- **Lieux** (`real-sites.ts`) : un modèle à facettes par genre (église, chapelle, tour à gradins, pavillon, basilique à dôme de cuivre, croix de 31 m, belvédère à parapet, monument), façade vers la route ; trop près de la chaussée, il recule. Le décor ne plante rien sur son emprise. Panneau d'entrée : blanc bordé de rouge en France, vert au Québec, deux faces dos à dos.
+- **Carte et profil** (`network-map.ts`) : un pictogramme par lieu sur le plan, un point sur le profil au premier passage, le nom au survol ; la voie rapide a un filet blanc au milieu.
+
 ## Reste à faire
+
+- **Repères, à vérifier sur l'appareil** : l'image des rues et des lieux sur les cinq profils, et le temps de construction de la vue.
+- **Mont-Tremblant** (mis de côté), relevé dans OSM le 2 décembre 2026, à rajouter dans `tools/routes/landmarks.mjs` : chapelle Saint-Bernard (way/287955425), monument Ironman (node/11860852248), église de Saint-Jovite (node/2382543838) ; d'après OSM, la 117 est une voie rapide (`trunk`) de 620 m après l'échangeur (bretelle `primary_link`, `trunk_link`) jusqu'à la sortie de Labelle, le chemin Duplessis une route de campagne, Saint-Jovite et la station des rues de ville. Destinations des panneaux verts : « 117 Nord · Labelle », « 117 Sud · Mont-Tremblant ».
+- Repères suivants : la foule et les barrières à l'arrivée de Montréal, la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- Repères déjà vérifiés pour les routes à venir (à rattacher à leur élément OSM avec le même script) :
+  - **Route des Crêtes** : Cap Canaille (394 m, office de tourisme de Cassis), falaises Soubeyranes au-dessus de l'Anse de l'Arène ; le sémaphore reste à vérifier ; « Grande Tête » introuvable.
+  - **Red Rock Canyon** : Calico Hills (Calico I et II), Sandstone Quarry (2,5 miles après le départ), Keystone Thrust (la roche grise sur la rouge) ; Ice Box Canyon, Pine Creek, Willow Spring à préciser ; « Red Rock Overlook » introuvable, le BLM cite High Point Overlook.
 
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
