@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -107,5 +107,21 @@ describe('carte fichiers → scénarios e2e', () => {
       threeD: ['app', 'gpu'],
       long: ['recap'],
     });
+  });
+
+  it('matrice de CI : un job par appareil et par étape, le récapitulatif sur desktop seulement', () => {
+    const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
+    expect(include).toHaveLength(5 + 5 + 5 + 1);
+    expect(include.filter((j) => j.part === 'récapitulatif').map((j) => j.profile)).toEqual(['desktop']);
+    expect(include.filter((j) => j.part === '3D').map((j) => `${j.profile}:${j.engine}`)).toEqual([
+      'desktop:chromium', 'mac:chromium', 'pixel9:chromium', 'iphone13:webkit', 'ipad:webkit',
+    ]);
+    expect(include.find((j) => j.part === '3D').scenarios).toBe('app');
+    expect(include.find((j) => j.part === 'perte GPU').scenarios).toBe('gpu');
+  });
+
+  it('matrice de CI : une étape sans scénario n’a pas de job', () => {
+    expect(buildMatrix({ fast: [], threeD: [], long: [] }).include).toEqual([]);
+    expect(buildMatrix({ fast: ['boot'], threeD: [], long: [] }).include.map((j) => j.part)).toEqual(Array(5).fill('rapides'));
   });
 });

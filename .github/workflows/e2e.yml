@@ -1,5 +1,5 @@
 # Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans un vrai navigateur contre le serveur de dev, trainer simulé.
-# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil, en parallèle.
+# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil et par étape (rapides, vue 3D, perte GPU, récapitulatif), tous en parallèle.
 #   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
 # - À chaque pull request : SEULEMENT les scénarios que les fichiers changés touchent (tools/e2e/impact.cjs : carte
 #   fichier → scénarios, choisie par le job `select`). Un changement de cœur (composition, outillage e2e, ce workflow,
@@ -32,6 +32,7 @@ jobs:
       three_d: ${{ steps.pick.outputs.three_d }}
       long: ${{ steps.pick.outputs.long }}
       any: ${{ steps.pick.outputs.any }}
+      matrix: ${{ steps.pick.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -45,20 +46,25 @@ jobs:
           fi
 
   e2e:
-    name: e2e (${{ matrix.profile }})
+    name: e2e (${{ matrix.profile }}, ${{ matrix.part }})
     needs: select
     if: needs.select.outputs.any == 'true' # rien à jouer : jobs ignorés (compte comme réussi pour la protection de branche)
     runs-on: ubuntu-latest
-    timeout-minutes: 90 # un job par appareil ; sans GPU, la vue 3D en rendu continu est lente (surtout mac) : marge large
+    # Image officielle de Playwright : navigateurs et dépendances système déjà installés. `playwright install --with-deps`
+    # tirait 140 Mo de paquets apt pour WebKit (4 à 5 min, 26 min un jour de miroir lent) ; l'image se tire en quelques secondes.
+    # La version de l'image et celle du paquet npm (PLAYWRIGHT_VERSION, plus bas) doivent être les mêmes.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
+    timeout-minutes: 60
+    env:
+      PLAYWRIGHT_VERSION: 1.65.2
     strategy:
       fail-fast: false # un appareil en échec ne cache pas les résultats des autres
-      matrix:
-        include:
-          - { profile: desktop, engine: chromium }
-          - { profile: mac, engine: chromium }
-          - { profile: pixel9, engine: chromium }
-          - { profile: iphone13, engine: webkit }
-          - { profile: ipad, engine: webkit }
+      # Un job par appareil ET par étape (rapides, vue 3D, perte GPU, récapitulatif), en parallèle : la matrice vient de `select`
+      # (impact.cjs, buildMatrix) et ne contient que ce qu'il y a à jouer. La vue 3D, sans GPU, est l'étape la plus lente
+      # (surtout sous WebKit) : elle ne retarde plus les scénarios rapides.
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -66,22 +72,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm i --no-save playwright
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - name: Scénarios rapides
-        if: needs.select.outputs.fast != ''
-        run: npm run e2e -- ${{ needs.select.outputs.fast }} --profile ${{ matrix.profile }}
-      - name: Vue 3D, rendu continu
-        if: (success() || failure()) && needs.select.outputs.three_d != '' # un échec des rapides ne cache pas la 3D
-        run: npm run e2e -- ${{ needs.select.outputs.three_d }} --profile ${{ matrix.profile }} --out .e2e/3d
-      - name: Récapitulatif (desktop)
-        if: (success() || failure()) && needs.select.outputs.long != '' && matrix.profile == 'desktop'
-        run: npm run e2e -- ${{ needs.select.outputs.long }} --profile desktop --out .e2e/long
+      - run: npm i --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
+      - name: Scénarios (${{ matrix.part }})
+        run: npm run e2e -- ${{ matrix.scenarios }} --profile ${{ matrix.profile }} --out ${{ matrix.out }}
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-traces-${{ matrix.profile }}
+          name: e2e-traces-${{ matrix.profile }}-${{ matrix.part }}
           path: .e2e/
           if-no-files-found: ignore
           include-hidden-files: true # .e2e/ est un dossier caché
