@@ -85,7 +85,17 @@ Quand le garage est en mode course, le monde montre un **coureur à pied** à la
 - **Le coureur** (`src/render/riders/runner.ts`, `run-pose.ts`) : son propre modèle, `runner.glb` (`npm run assets -- runner`), le corps du cycliste avec une **casquette** à la place du casque (les lunettes restent), des **chaussures de course** (tige de la couleur du maillot, lacets et semelle intermédiaire blancs, semelle d'usure sombre) et les mains nues, lié au squelette debout, bras écartés en A (liés le long du corps, ils restaient soudés au bassin). Chargé à la première course ; même squelette que le cycliste. Ses poses de course, de marche et d'arrêt se calculent par cinématique inverse, comme le pédalage : pied posé à la phase 0, deux pas par cycle, talon haut derrière en courant, bras opposés aux jambes, bassin qui oscille. La phase avance avec la cadence ; l'allure passe en fondu de l'arrêt à la marche et à la course.
 - **Le HUD** : « Allure » en min/km à la place de la puissance, cadence en pas par minute, zone d'allure (Z1 à Z6) et « % du seuil » ; le repère de la barre de zones tombe dans la couleur de sa zone d'allure. Le point « Home trainer » devient « Tapis ».
 - **« Rouler »** attend un tapis ou un capteur de foulée (« La course avance avec ton tapis ou ton capteur de foulée : connecte-le d'abord. ») ; le bouton de la sortie dit « Démarrer la course » / « Arrêter la course ».
-- **Pas encore** : récapitulatif et export de la course (FIT course à pied, Strava), séances en allure, coureurs à pied dans la salle (les autres ne voient pas le coureur), démarrage aux premières foulées.
+- **Pas encore** : séances en allure, coureurs à pied dans la salle (les autres ne voient pas le coureur), démarrage aux premières foulées.
+
+## Récapitulatif et export
+
+Arrêter la course la **fige** et ouvre son **récapitulatif**, comme une sortie à vélo (même écran, même envoi) :
+
+- **Enregistrement** (`RideExport`, `setSport('run')`) : chaque seconde, vitesse, distance, altitude, pas par minute, énergie du modèle, cardio de la ceinture. La **puissance n'est notée que si elle est mesurée** (Stryd) : une estimation n'a pas sa place dans un fichier d'activité. La puissance et la cadence d'un trainer resté branché sont ignorées, et son absence ne met pas la course en pause. L'enregistrement démarre au premier pas ; il se juge reparti sur des pas.
+- **Fichier FIT** : `sport: running`, `subSport: virtualActivity` (Strava en fait une « Virtual Run »). Cadence en **foulées par minute** (la moitié des pas, partie décimale dans `fractionalCadence`), comme les montres ; calories du modèle du coureur (coût selon la pente), pas du travail mécanique.
+- **Envoi** : Strava, intervals.icu, fichier FIT et Garmin, exactement comme la sortie à vélo (compte à rebours, nouvel essai, nom).
+- **Récapitulatif** (« Course terminée ») : durée, distance, **allure moyenne**, dénivelé ; vitesse, FC, cadence (pas/min), énergie (kcal), puissance si mesurée ; tuiles allure, vitesse, cadence, pas, énergie, puissance, FC moy. et max, D+ ; **courbe de vitesse** en couleur de zone d'allure avec la ligne du seuil ; temps par zone d'allure (arrêts exclus). « Reprendre la course » / « Continuer à courir », icône de coureur. Aperçu en développement : `?recap=course`.
+- L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les zones.
 
 Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, marche à 5 km/h, arrêt, « Rouler » bloqué sans tapis, retour au vélo.
 
@@ -93,7 +103,7 @@ Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, ma
 
 1. **Étalonnage guidé** du capteur de foulée, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
-3. **Récapitulatif et export** de la course : fichier FIT course à pied, envoi à Strava, comme la sortie à vélo.
+3. **Allure au seuil réglable** : les zones d'allure du HUD et du récapitulatif en dépendent.
 4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
 5. **Tapis qui suit le relief** : consigne d'inclinaison FTMS (Set Target Inclination), désactivée par défaut et soumise à confirmation.
 6. **Séances** : paliers en allure (% de l'allure au seuil) à côté des paliers en puissance.

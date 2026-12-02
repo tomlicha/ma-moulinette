@@ -19,6 +19,8 @@ export interface RunFrame {
   thresholdRatio: number;
   /** Puissance mesurée par le capteur de foulée (Stryd), sinon celle estimée par le modèle, en W. */
   powerW: number;
+  /** La puissance mesurée seule (Stryd) : l'enregistrement ne garde qu'elle. */
+  measuredPowerW?: number;
 }
 
 export interface RunSessionDeps {
@@ -113,6 +115,7 @@ export class RunSession extends TypedEmitter<{
       ...(zoneId ? { zone: PACE_ZONES.find((z) => z.id === zoneId)! } : {}),
       thresholdRatio: speedMs / thresholdSpeed(runner),
       powerW: Math.round(measuredPowerW ?? snapshot.powerW),
+      ...(measuredPowerW !== undefined ? { measuredPowerW: Math.round(measuredPowerW) } : {}),
     };
   }
 }

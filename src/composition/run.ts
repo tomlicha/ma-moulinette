@@ -37,6 +37,7 @@ export function composeRun(w: Wiring): void {
 
   function wire(s: RunSession) {
     s.on('started', (runner) => {
+      w.exporter.setSport('run'); // l'enregistrement de la course, pour son fichier et son récapitulatif
       w.syncViewWorld(); // un parcours d'un autre monde : la vue se refait pour lui
       w.rideViews.view?.setFigure('run');
       w.rideControls.showRideActive(true, 'run');
@@ -44,7 +45,8 @@ export function composeRun(w: Wiring): void {
       w.refreshRideBlock();
       w.log(`course virtuelle démarrée (${runner.massKg} kg)`);
     });
-    s.on('tick', ({ snapshot: r }) => {
+    s.on('tick', ({ snapshot: r, measuredPowerW }) => {
+      w.exporter.onRun(r, measuredPowerW);
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
     });
     s.on('stopped', (distanceM) => {

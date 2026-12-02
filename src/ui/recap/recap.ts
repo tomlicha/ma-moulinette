@@ -9,8 +9,10 @@ import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import type { PlanReturnState } from '../../app/plan-return';
 import { PROVIDER_LABEL } from '../../infra/net/activity-upload';
 import { formatDuration } from '../shared/duration';
-import { POWER_ZONES, type RecapSummary } from './recap-model';
+import { isRunSummary, PACE_ZONE_IDS, POWER_ZONES, type AnyRecapSummary, type RecapSummary, type RunRecapSummary } from './recap-model';
 import { zoneOf } from '../../domain/workout/profile';
+import { formatPace } from '../../domain/run/pace';
+import { paceZoneOf } from '../../domain/run/pace-zones';
 
 /**
  * Écran récapitulatif de fin de sortie (docs/design/recap.md) : une boîte de dialogue modale posée sur l'écran Sortie.
@@ -20,8 +22,9 @@ import { zoneOf } from '../../domain/workout/profile';
  */
 
 export interface RecapContent {
-  summary: RecapSummary;
-  /** « Séance terminée » ou « Sortie terminée ». */
+  /** Sortie à vélo, ou course à pied (`sport: 'run'`) : l'écran montre alors l'allure, les pas et les zones d'allure. */
+  summary: AnyRecapSummary;
+  /** « Séance terminée », « Sortie terminée » ou « Course terminée ». */
   eyebrow: string;
   title: string;
   /** Lieu de la sortie (nom du parcours), avant la date. */
@@ -74,15 +77,29 @@ const ICON = {
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
   upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>',
   ride: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9l2 7h-6M13 5h3"/></svg>',
+  run: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M8 21l3-5 3 2v4M6 12l3-3 4 1 2 4 3 1M11 16l2-6"/></svg>',
   download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14L20 4M14 4h6v6M19 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1h5"/></svg>',
   warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>',
 };
 
+// Libellé et unité portent leur propre repère (`<clé>Lab`, `<clé>Unit`) : une course les change (allure, pas…).
 const stat = (key: string, label: string, unit = '') =>
-  `<div class="rc-stat"><span class="rc-lab">${label}</span><span class="rc-num"><span data-r="${key}">–</span>${unit ? `<span class="rc-unit">${unit}</span>` : ''}</span></div>`;
+  `<div class="rc-stat"><span class="rc-lab" data-r="${key}Lab">${label}</span><span class="rc-num"><span data-r="${key}">–</span><span class="rc-unit" data-r="${key}Unit">${unit}</span></span></div>`;
 const tile = (key: string, label: string, unit = '') =>
-  `<div class="rc-tile"><span class="rc-lab">${label}</span><span class="rc-num"><span data-r="${key}">–</span>${unit ? `<span class="rc-unit">${unit}</span>` : ''}</span></div>`;
+  `<div class="rc-tile"><span class="rc-lab" data-r="${key}Lab">${label}</span><span class="rc-num"><span data-r="${key}">–</span><span class="rc-unit" data-r="${key}Unit">${unit}</span></span></div>`;
+
+/** Libellés et unités des chiffres, à vélo et en course : [clé, libellé, unité]. */
+const LABELS: Record<'bike' | 'run', [string, string, string][]> = {
+  bike: [
+    ['avgPower', 'Puissance moy.', 'W'], ['tss', 'Charge (TSS)', ''],
+    ['tAvg', 'P moy.', 'W'], ['tNp', 'NP', 'W'], ['tTss', 'TSS', ''], ['tIf', 'IF', ''], ['tKj', 'Travail', 'kJ'], ['tCad', 'Cadence', ''],
+  ],
+  run: [
+    ['avgPower', 'Allure moy.', '/km'], ['tss', 'Dénivelé', 'm'],
+    ['tAvg', 'Allure', '/km'], ['tNp', 'Vitesse', 'km/h'], ['tTss', 'Cadence', 'pas/min'], ['tIf', 'Pas', ''], ['tKj', 'Énergie', 'kcal'], ['tCad', 'Puissance', 'W'],
+  ],
+};
 
 // Gabarit statique : aucune donnée de l'utilisateur ici (nom de séance compris), tout passe ensuite par textContent.
 const TEMPLATE = `
@@ -281,6 +298,109 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     leave(actions.onContinue);
   });
 
+  /** Course : la vitesse au fil de la course, en couleur de zone d'allure, et la ligne du seuil en pointillé. */
+  function drawRunChart(s: RunRecapSummary) {
+    const svg = el<SVGSVGElement>('chart');
+    svg.replaceChildren();
+    const n = s.chart.length;
+    if (!n) return;
+    const bw = CHART_W / n;
+    const y = (kmh: number) => +(CHART_H - (kmh / s.chartPeakKmh) * CHART_H).toFixed(1);
+    s.chart.forEach((b, i) => {
+      if (b.speedKmh === undefined || b.speedKmh <= 0) return;
+      const r = document.createElementNS(SVG_NS, 'rect');
+      r.setAttribute('x', (i * bw).toFixed(1));
+      r.setAttribute('y', String(y(b.speedKmh)));
+      r.setAttribute('width', (bw + 0.6).toFixed(1));
+      r.setAttribute('height', (CHART_H - y(b.speedKmh)).toFixed(1));
+      r.setAttribute('class', paceZoneOf(b.speedKmh / 3.6, s.thresholdPaceSPerKm));
+      r.setAttribute('shape-rendering', 'crispEdges');
+      svg.append(r);
+    });
+    const thresholdKmh = 3600 / s.thresholdPaceSPerKm;
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', '0');
+    line.setAttribute('x2', String(CHART_W));
+    line.setAttribute('y1', String(y(thresholdKmh)));
+    line.setAttribute('y2', String(y(thresholdKmh)));
+    line.setAttribute('class', 'rc-ftp');
+    svg.append(line);
+    svg.setAttribute('aria-label', 'Vitesse au fil de la course, par zone d’allure');
+    set('legend', `Vitesse en couleur de zone d’allure · pointillé : seuil ${formatPace(s.thresholdPaceSPerKm)} /km`);
+  }
+
+  /** Libellés et unités des chiffres selon le sport. */
+  function labelFor(sport: 'bike' | 'run') {
+    for (const [k, label, unit] of LABELS[sport]) {
+      set(`${k}Lab`, label);
+      set(`${k}Unit`, unit);
+    }
+    dialog.dataset.sport = sport;
+  }
+
+  /** Les chiffres et la courbe d'une course à pied. */
+  function fillRun(s: RunRecapSummary) {
+    const dur = formatDuration(s.durationS);
+    const pace = s.avgPaceSPerKm !== undefined ? formatPace(s.avgPaceSPerKm) : '–';
+    set('meta', [dur, s.distanceKm !== undefined ? `${fmtNum(s.distanceKm, 2)} km` : '', s.avgPaceSPerKm !== undefined ? `${pace} /km` : ''].filter(Boolean).join(' · '));
+    el('chip').hidden = true;
+    set('duration', dur);
+    set('distance', fmtNum(s.distanceKm, 2));
+    set('avgPower', pace);
+    set('tss', fmtNum(s.climbM));
+    const more: [string, string | undefined][] = [
+      ['Vitesse moy.', s.avgSpeedKmh !== undefined ? `${fmtNum(s.avgSpeedKmh, 1)} km/h` : undefined],
+      ['FC moy.', s.avgHeartRate !== undefined ? `${s.avgHeartRate} bpm` : undefined],
+      ['Cadence', s.avgCadenceSpm !== undefined ? `${s.avgCadenceSpm} pas/min` : undefined],
+      ['Énergie', s.kcal !== undefined ? `${s.kcal} kcal` : undefined],
+      ['Puissance', s.avgPowerW !== undefined ? `${s.avgPowerW} W` : undefined],
+    ];
+    const moreEl = el('more');
+    moreEl.replaceChildren();
+    for (const [k, v] of more) {
+      if (v === undefined) continue;
+      const span = document.createElement('span');
+      const b = document.createElement('b');
+      b.textContent = v;
+      span.append(`${k} `, b);
+      moreEl.append(span);
+    }
+    set('tAvg', pace);
+    set('tNp', fmtNum(s.avgSpeedKmh, 1));
+    set('tTss', fmtNum(s.avgCadenceSpm));
+    set('tIf', fmtNum(s.steps));
+    set('tKj', fmtNum(s.kcal));
+    set('tCad', fmtNum(s.avgPowerW));
+    // Sans capteur de puissance (Stryd), pas d'unité sous le tiret.
+    if (s.avgPowerW === undefined) set('tCadUnit', '');
+    set('tHr', fmtNum(s.avgHeartRate));
+    set('tHrMax', fmtNum(s.maxHeartRate));
+    // Dernière tuile : le dénivelé positif.
+    const last = el('lastTile');
+    last.dataset.ok = 'false';
+    last.innerHTML = '<span class="rc-lab">D+</span><span class="rc-num"><span></span><span class="rc-unit">m</span></span>';
+    last.querySelector('.rc-num > span')!.textContent = fmtNum(s.climbM);
+    drawRunChart(s);
+    set('end', dur);
+    const zbar = el('zbar');
+    zbar.replaceChildren();
+    const zl = el('zlegend');
+    zl.replaceChildren();
+    const top = PACE_ZONE_IDS.reduce((a, z) => (s.zones[z] > s.zones[a] ? z : a), PACE_ZONE_IDS[0]!);
+    for (const z of PACE_ZONE_IDS) {
+      const secs = s.zones[z];
+      if (!secs) continue;
+      const seg = document.createElement('span');
+      seg.className = z;
+      seg.style.flexGrow = String(secs);
+      zbar.append(seg);
+      const item = document.createElement('span');
+      item.textContent = `${z.toUpperCase()} ${formatDuration(secs)}`;
+      if (z === top) item.className = 'top';
+      zl.append(item);
+    }
+  }
+
   function drawChart(s: RecapSummary) {
     const svg = el<SVGSVGElement>('chart');
     svg.replaceChildren();
@@ -341,13 +461,16 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   }
 
   function fill(c: RecapContent) {
-    const s = c.summary;
-    const dur = formatDuration(s.durationS);
+    const any = c.summary;
     set('eyebrow', c.eyebrow);
     set('title', c.title);
     const day = new Date(c.startMs).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     // En sortie libre, le titre est déjà le parcours : on ne le répète pas.
     set('when', [c.place !== c.title ? c.place : '', day, fmtClock(c.startMs)].filter(Boolean).join(' · '));
+    labelFor(isRunSummary(any) ? 'run' : 'bike');
+    if (isRunSummary(any)) return fillRun(any);
+    const s = any;
+    const dur = formatDuration(s.durationS);
     set('meta', [dur, s.distanceKm !== undefined ? `${fmtNum(s.distanceKm, 1)} km` : '', s.climbM !== undefined ? `D+ ${s.climbM} m` : '']
       .filter(Boolean)
       .join(' · '));
@@ -430,7 +553,12 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       content = c;
       fill(c);
       nameInput.value = c.defaultName;
-      set('continueLabel', c.rideRunning ? 'Continuer à rouler' : 'Reprendre la sortie');
+      const run = isRunSummary(c.summary);
+      // L'icône du bouton suit le sport : un vélo ou un coureur (icônes statiques de ce fichier).
+      const cont = el('continue');
+      cont.querySelector('svg')?.remove();
+      cont.insertAdjacentHTML('afterbegin', run ? ICON.run : ICON.ride);
+      set('continueLabel', c.rideRunning ? (run ? 'Continuer à courir' : 'Continuer à rouler') : run ? 'Reprendre la course' : 'Reprendre la sortie');
       // Strava absent mais intervals.icu relié : la sortie part quand même (compte à rebours compris).
       const readiness: StravaReadiness = c.strava === 'none' && c.intervals ? 'ready' : c.strava;
       sender.begin(readiness, c.defaultName);

@@ -658,3 +658,72 @@ describe('RideExport', () => {
     });
   });
 });
+
+describe('RideExport : course à pied', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  /** Une seconde de course : un pas de la course à 3 m/s, 170 pas par minute. */
+  const runSnapshot = (i: number) =>
+    ({ speedKmh: 10.8, distanceM: 3 * i, altitudeM: 100, elapsedS: i, gradePct: 0, gait: 'run', cadenceSpm: 170, cadenceEstimated: false, gaitPhase: 0, powerW: 250, energyKcal: i * 0.2 }) as const;
+
+  it('enregistre la course sans puissance estimée, ni puissance ni cadence du trainer', async () => {
+    const { exporter, hub } = await started();
+    const fromHub = hub.on.mock.calls[0]![1] as (m: Measurement) => void;
+    exporter.setSport('run');
+    for (let i = 0; i < 10; i++) {
+      exporter.onRun(runSnapshot(i));
+      fromHub({ t: Date.now(), powerW: 180, cadenceRpm: 85, heartRateBpm: 150 });
+      vi.advanceTimersByTime(1000);
+    }
+    const rec = exporter.current()!;
+    expect(rec.sport).toBe('run');
+    expect(rec.samples.length).toBeGreaterThanOrEqual(9);
+    const s = rec.samples.at(-1)!;
+    expect(s).toMatchObject({ cadenceSpm: 170, heartRateBpm: 150, speedMs: 3 });
+    expect(s.powerW).toBeUndefined();
+    expect(s.cadenceRpm).toBeUndefined();
+  });
+
+  it('garde la puissance mesurée par le capteur de foulée', async () => {
+    const { exporter } = await started();
+    exporter.setSport('run');
+    for (let i = 0; i < 5; i++) {
+      exporter.onRun(runSnapshot(i), 262);
+      vi.advanceTimersByTime(1000);
+    }
+    expect(exporter.current()!.samples.at(-1)!.powerW).toBe(262);
+  });
+
+  it('un trainer absent ne met pas la course en pause', async () => {
+    const { exporter } = await started();
+    exporter.onTrainerState('disconnected');
+    exporter.setSport('run');
+    for (let i = 0; i < 5; i++) {
+      exporter.onRun(runSnapshot(i));
+      vi.advanceTimersByTime(1000);
+    }
+    expect(exporter.status().paused).toBe(false);
+    expect(exporter.status().samples).toBeGreaterThan(0);
+    // De retour au vélo, le trainer absent compte de nouveau.
+    exporter.setSport('bike');
+    expect(exporter.status().paused).toBe(true);
+  });
+
+  it('une course arrêtée se fige et part chez Strava comme une sortie', async () => {
+    const { exporter, strava, encoder } = await started({ configured: true, connected: true });
+    exporter.setSport('run');
+    for (let i = 0; i < 8; i++) {
+      exporter.onRun(runSnapshot(i));
+      vi.advanceTimersByTime(1000);
+    }
+    exporter.onRideStopped();
+    const out = await exporter.sendToStrava();
+    expect(out.ok).toBe(true);
+    expect(strava.send).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(encoder.encodeActivity).mock.calls[0]![0].sport).toBe('run');
+  });
+});

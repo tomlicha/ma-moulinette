@@ -94,6 +94,7 @@ export function composeRide(w: Wiring): void {
   }
 
   rideSession.on('started', (massKg) => {
+    w.exporter.setSport('bike');
     // Toute sortie, quel que soit son départ (accueil, coureur rejoint, séance de groupe), peut changer de monde.
     w.syncViewWorld();
     rideViews.view?.setFigure('bike');
@@ -127,8 +128,12 @@ export function composeRide(w: Wiring): void {
 
   /** Démarrer la sortie, ou l'arrêter : un arrêt volontaire, hors séance, fige la sortie et ouvre son récapitulatif (docs/design/recap.md). */
   function toggleRide() {
-    // Une course à pied s'arrête sans récapitulatif ni export (pas encore).
-    if (w.runActive()) return w.stopRun();
+    // Une course arrêtée à la main se fige et ouvre son récapitulatif, comme une sortie.
+    if (w.runActive()) {
+      w.stopRun();
+      w.exporter.onRideStopped();
+      return w.offerRecap();
+    }
     if (!rideSession.active) return startRide();
     // Un arrêt manuel termine aussi une séance structurée, sans la déclarer « menée au bout ».
     if (w.workoutSession.running) w.workoutSession.stop('sortie arrêtée');

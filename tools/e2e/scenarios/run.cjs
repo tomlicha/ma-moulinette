@@ -2,7 +2,8 @@
 // Course à pied dans le monde virtuel (docs/design/course-a-pied.md), avec le tapis simulé (proposé en dev seulement : le
 // scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : « Rouler » démarre une course ;
 // le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
-// marche ; arrêt de la course ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
+// marche ; arrêt de la course : son récapitulatif (« Course terminée », allure moyenne, courbe de vitesse, « Reprendre la
+// course »), refermé sans rien envoyer ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
 // puissance. Captures dans `.e2e/run-<profil>-*.png` (la vue 3D n'est redessinée que toutes les 30 s en CI).
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
@@ -45,6 +46,13 @@ module.exports = async function run({ browser, url }) {
         pctLab: h('pctLab'),
         dot: h('dotTrainerLab'),
         time: h('time'),
+        recapOpen: document.getElementById('recap')?.open ?? false,
+        recapEyebrow: document.querySelector('#recap [data-r="eyebrow"]')?.textContent?.trim() ?? null,
+        recapPaceLab: document.querySelector('#recap [data-r="avgPowerLab"]')?.textContent?.trim() ?? null,
+        recapPace: document.querySelector('#recap [data-r="avgPower"]')?.textContent?.trim() ?? null,
+        recapCadenceUnit: document.querySelector('#recap [data-r="tTssUnit"]')?.textContent?.trim() ?? null,
+        recapBars: document.querySelectorAll('#recap [data-r="chart"] rect').length,
+        recapContinue: document.querySelector('#recap [data-r="continueLabel"]')?.textContent?.trim() ?? null,
       };
     }, label),
   );
@@ -97,10 +105,26 @@ module.exports = async function run({ browser, url }) {
   });
   await shot('marche');
 
-  // 4. Arrêt de la course.
+  // 4. Arrêt de la course : le récapitulatif s'ouvre, en allure.
   await click('ride-toggle');
+  await waitFor(() => page.evaluate(() => document.getElementById('recap')?.open === true), 10_000);
+  await steps.mark('course arrêtée : récapitulatif', {
+    rideToggle: 'Démarrer la course',
+    recapOpen: true,
+    recapEyebrow: 'Course terminée',
+    recapPaceLab: 'Allure moy.',
+    recapPace: /^d{1,2}:dd$/,
+    recapCadenceUnit: 'pas/min',
+    recapBars: (n) => n > 0,
+    recapContinue: 'Reprendre la course',
+  });
+  await shot('recap');
+  // Rien ne part : « Ne pas envoyer », puis « Terminer » (retour à l'accueil).
+  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await sleep(500);
-  await steps.mark('course arrêtée', { rideToggle: 'Démarrer la course' });
+  await steps.mark('récapitulatif refermé', { recapOpen: false, hash: '#accueil' });
 
   // 5. Sans tapis, « Rouler » est bloqué : la course avance avec lui.
   await go('#appareils');

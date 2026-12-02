@@ -66,11 +66,13 @@ describe('RunSession', () => {
     measured.session.start('plat');
     measured.run(5);
     expect(measured.session.frame!.powerW).toBe(252);
+    expect(measured.session.frame!.measuredPowerW).toBe(252);
     measured.session.stop();
     const estimated = setup({ speedMs: 3 });
     estimated.session.start('plat');
     estimated.run(5);
     expect(estimated.session.frame!.powerW).toBeGreaterThan(150);
+    expect(estimated.session.frame!.measuredPowerW).toBeUndefined();
     estimated.session.stop();
   });
 

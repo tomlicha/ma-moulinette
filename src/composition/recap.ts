@@ -9,7 +9,8 @@ import { sendActivity } from '../infra/net/activity-upload';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
 import { setupRecap } from '../ui/recap/recap';
-import { summarize } from '../ui/recap/recap-model';
+import { summarize, summarizeRun } from '../ui/recap/recap-model';
+import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { byId as $ } from '../ui/shared/dom';
 import type { Workout } from '../domain/workout/model';
 import type { Wiring } from './wiring';
@@ -26,10 +27,14 @@ export function composeRecap(w: Wiring): void {
     // Un envoi programmé est déjà parti avec la sortie figée ; sinon, l'export suivant couvrira toute la sortie.
     onContinue: () => {
       exporter.releaseFrozen();
-      if (!w.rideSession.active && w.trainerCtl.connected) w.startRide();
+      // Après une course arrêtée, « Reprendre la course » la relance (« Rouler » sait que le garage est en course).
+      if (exporter.current()?.sport === 'run') {
+        if (!w.runActive() && w.runDeviceConnected()) w.startRide();
+      } else if (!w.rideSession.active && w.trainerCtl.connected) w.startRide();
     },
     onFinish: () => {
       w.stopRide();
+      w.stopRun();
       w.router.go('accueil');
     },
     sendToPlan: () => void planReturn.send(),
@@ -81,17 +86,21 @@ export function composeRecap(w: Wiring): void {
     const rec = exporter.current();
     if (!rec || w.router.current() !== 'sortie') return;
     const ftpW = done?.ftpW ?? w.readFtp();
+    const run = rec.sport === 'run';
     w.rideMenu.close();
     recap.show({
-      summary: summarize(rec, { ftpW, ...(done ? { workout: done.workout } : {}) }),
-      eyebrow: done ? 'Séance terminée' : 'Sortie terminée',
+      // L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les zones.
+      summary: run
+        ? summarizeRun(rec, { thresholdPaceSPerKm: DEFAULT_RUNNER.thresholdPaceSPerKm })
+        : summarize(rec, { ftpW, ...(done ? { workout: done.workout } : {}) }),
+      eyebrow: done ? 'Séance terminée' : run ? 'Course terminée' : 'Sortie terminée',
       title: done?.workout.name ?? w.journey.name,
       place: w.journey.name,
       startMs: rec.startMs,
       defaultName: exporter.defaultName(),
       strava: exporter.strava(),
       intervals: exporter.intervals() === 'ready',
-      rideRunning: w.rideSession.active,
+      rideRunning: run ? w.runActive() : w.rideSession.active,
     });
     w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, intervals.icu ${exporter.intervals()}`);
   }

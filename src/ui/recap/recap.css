@@ -106,6 +106,7 @@
 .rc-lab { font-size: 15px; font-weight: 600; color: var(--rc-muted); }
 .rc-num { font: 700 44px/1 var(--rc-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-unit { margin-left: 4px; font-size: .48em; font-weight: 600; color: var(--rc-muted); }
+.rc-unit:empty { display: none; }
 .rc-more { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; font-size: 16px; color: var(--rc-muted); }
 .rc-more b { color: var(--rc-fg); font-weight: 700; }
 
