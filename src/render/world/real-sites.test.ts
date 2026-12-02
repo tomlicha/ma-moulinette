@@ -40,4 +40,30 @@ describe('lieux réels des vraies routes', () => {
     expect(lots.length).toBe(4);
     for (const m of lots) expect(m.count).toBeGreaterThan(100);
   });
+
+  it('les lisses des glissières se suivent sans marche, en montée comme en descente', () => {
+    const roadside = drain(buildRoadside(layout));
+    const lots = roadside.children.flatMap((o) => (o instanceof THREE.Group ? o.children : [])).filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+    // Les lisses : le deuxième lot (après les poteaux), une par côté et par poteau, de gauche et de droite en alternance.
+    const rails = lots[1]!;
+    const m = new THREE.Matrix4();
+    const ends = (i: number) => {
+      rails.getMatrixAt(i, m);
+      return [new THREE.Vector3(0.08, 0.6, -0.5).applyMatrix4(m), new THREE.Vector3(0.08, 0.6, 0.5).applyMatrix4(m)] as const;
+    };
+    let joints = 0;
+    let steep = 0;
+    for (let i = 0; i + 2 < rails.count; i++) {
+      const [, end] = ends(i);
+      const [start, next] = ends(i + 2);
+      // Deux lisses voisines (même côté, poteaux qui se suivent) : la fin de l'une rejoint le début de l'autre.
+      if (Math.hypot(end.x - start.x, end.z - start.z) > 1) continue;
+      joints++;
+      if (Math.abs(next.y - start.y) > 0.2) steep++;
+      expect(Math.abs(end.y - start.y)).toBeLessThan(0.03);
+    }
+    expect(joints).toBeGreaterThan(1000);
+    // La 117 monte et descend à 7 % : des lisses en pente, pas seulement du plat.
+    expect(steep).toBeGreaterThan(50);
+  });
 });
