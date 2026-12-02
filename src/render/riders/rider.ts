@@ -3,7 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { RegionMaterial, type Kit } from '../core/region-material';
-import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Stance } from './rider-pose';
+import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
 const SAMPLES = 72;
@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
  * échantillonné. Calculée une fois, partagée par tous les coureurs qui roulent sur ce couple ; l'animation par image
  * se réduit à une interpolation, sans calcul de cinématique inverse ni allocation.
  */
-interface PoseTable {
+export interface PoseTable {
   quats: Float32Array;
   roots: Float32Array;
 }
@@ -49,18 +49,26 @@ export function readBikeFit(bike: THREE.Object3D): BikeFit {
 }
 
 function buildTable(fit: BikeFit, stance: Stance): PoseTable {
-  const n = SKELETON.length;
-  const quats = new Float32Array(SAMPLES * n * 4);
-  const roots = new Float32Array(SAMPLES * 3);
   const torso = solveTorsoAngle(fit, undefined, stance);
+  return poseTable(Array.from({ length: SAMPLES }, (_, k) => solvePose(fit, (k / SAMPLES) * TAU, torso, undefined, stance)));
+}
+
+/**
+ * Table de poses : pour chaque pose (échantillon), la rotation locale de chaque os et la position du bassin. Les poses
+ * donnent l'orientation de chaque os dans le repère de l'avatar ; la rotation locale s'en déduit par celle du parent.
+ * Sert au cycliste (une pose par angle de pédalier) comme au coureur (une par phase de foulée).
+ */
+export function poseTable(poses: readonly Pose[]): PoseTable {
+  const n = SKELETON.length;
+  const quats = new Float32Array(poses.length * n * 4);
+  const roots = new Float32Array(poses.length * 3);
   const m = new THREE.Matrix4();
   const world = SKELETON.map(() => new THREE.Quaternion());
   const local = new THREE.Quaternion();
   const toQuat = (b: Basis, out: THREE.Quaternion) =>
     out.setFromRotationMatrix(m.makeBasis(new THREE.Vector3(b.x.x, b.x.y, b.x.z), new THREE.Vector3(b.y.x, b.y.y, b.y.z), new THREE.Vector3(b.z.x, b.z.y, b.z.z)));
   const index = Object.fromEntries(SKELETON.map((b, i) => [b.bone, i]));
-  for (let k = 0; k < SAMPLES; k++) {
-    const pose = solvePose(fit, (k / SAMPLES) * TAU, torso, undefined, stance);
+  poses.forEach((pose, k) => {
     SKELETON.forEach((def, i) => {
       toQuat(pose.bases[def.bone], world[i]!);
       if (def.parent) local.copy(world[index[def.parent]!]!).invert().multiply(world[i]!);
@@ -69,7 +77,7 @@ function buildTable(fit: BikeFit, stance: Stance): PoseTable {
     });
     const r = pose.joints.root;
     roots.set([r.x, r.y, r.z], k * 3);
-  }
+  });
   return { quats, roots };
 }
 

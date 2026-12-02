@@ -45,6 +45,9 @@ export function composeDevices(w: Wiring): void {
     },
   });
   w.devices = devices;
+  w.runDeviceConnected = () => devices.states.treadmill === 'connected' || devices.states.footpod === 'connected';
+  // Remplacée par composition/run.ts ; d'ici là, aucune course n'est en cours.
+  w.runActive = () => false;
 
   // Sur l'accueil, des pastilles disent l'état des appareils (home-devices-chips.ts).
   const statusDisplays = [createDeviceChips()];
@@ -75,11 +78,19 @@ export function composeDevices(w: Wiring): void {
       w.log(`protocole de pilotage : ${protocol ? PROTOCOL_LABEL[protocol] : 'automatique'}, appliqué à la prochaine connexion`);
     },
     connectRun: (role, useKnown) => void devices.connectRun(role, useKnown ? devices.known(role)?.name : undefined),
-    connectSimulatedTreadmill: () => void loadRunKit().then((kit) => devices.attachRun('treadmill', new kit.SimulatedTreadmill())),
+    connectSimulatedTreadmill: () =>
+      void loadRunKit().then((kit) => {
+        const sim = new kit.SimulatedTreadmill();
+        // Les scénarios de bout en bout règlent la vitesse de la bande (développement seulement).
+        if (import.meta.env.DEV) (globalThis as { __moulinetteTreadmill?: typeof sim }).__moulinetteTreadmill = sim;
+        devices.attachRun('treadmill', sim);
+      }),
     disconnectRun: (role) => devices.disconnectRun(role),
     sportChanged: (sport) => {
       w.settings.saveSport(sport);
       if (sport === 'run') void loadRunKit();
+      w.applyFigure(); // la vue montre le coureur ou le cycliste
+      w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
   });
   w.devicesView = devicesView;

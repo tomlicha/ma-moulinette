@@ -3,6 +3,7 @@ import type { JunctionOption } from '../../domain/sim/journey';
 import { targetWatts, type Target, type WorkoutStep } from '../../domain/workout/model';
 import { zoneOf, type Zone } from '../../domain/workout/profile';
 import { ZONES } from '../../domain/workout/zones';
+import { PACE_ZONES } from '../../domain/run/pace-zones';
 
 /** Un palier tel que la liste « À suivre » l'affiche. */
 export interface UpcomingStep {
@@ -181,6 +182,21 @@ export function zoneLabel(powerW: number, ftpW: number): { id: string; label: st
 
 const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Un chiffre après la virgule, à la française : 18,4. */
+/**
+ * Place sur la barre de zones (graduée en fractions de FTP) d'une vitesse rapportée au seuil : chaque zone d'allure se
+ * reporte sur la zone de puissance de même rang, pour que le repère tombe dans la bonne couleur.
+ */
+export function paceOnZoneBar(thresholdRatio: number): number {
+  const r = Math.max(0, thresholdRatio);
+  let i = 0;
+  while (i < PACE_ZONES.length - 1 && r >= PACE_ZONES[i + 1]!.from) i++;
+  const from = PACE_ZONES[i]!.from;
+  const to = PACE_ZONES[i + 1]?.from ?? from + 0.1;
+  const barFrom = ZONES[i]!.from;
+  const barTo = ZONES[i + 1]?.from ?? barFrom + 0.15;
+  return barFrom + ((r - from) / (to - from)) * (barTo - barFrom);
+}
+
 export const fmt1 = (v: number) => nf1.format(v);
 /** Signe toujours affiché, vrai signe moins : +4,2 ou −3. */
 export const signed = (v: number, digits: 0 | 1 = 0) => {

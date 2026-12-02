@@ -1,5 +1,7 @@
 import type { DeviceManager } from '../../app/device-manager';
 import type { RideSession } from '../../app/ride-session';
+import type { RunFrame } from '../../app/run-session';
+import type { Sport } from '../../app/settings-store';
 import type { SensorReadings } from '../../app/sensor-readings';
 import type { TrainerController } from '../../app/trainer-controller';
 import type { WorkoutSession } from '../../app/workout-session';
@@ -19,6 +21,12 @@ export interface HudPresenterContext {
   readFtp: () => number;
   /** L'écran Sortie est ouvert : le HUD ne se met à jour (et les flèches ne servent) que là. */
   rideScreenOpen: () => boolean;
+  /** Le sport choisi (garage) : en course à pied, le HUD montre l'allure, même avant le départ. */
+  sport?: () => Sport;
+  /** La course en cours, s'il y en a une, et son dénivelé. */
+  run?: () => { frame: RunFrame; climbM: number } | undefined;
+  /** Un tapis ou un capteur de foulée répond. */
+  runDeviceConnected?: () => boolean;
 }
 
 /**
@@ -43,6 +51,7 @@ export class HudPresenter {
   render(): void {
     const { hud, ridePanel, journey, readings, trainer, devices, rideSession, workoutSession } = this.c;
     if (!this.c.rideScreenOpen()) return;
+    if (!rideSession.active && this.c.sport?.() === 'run') return this.renderRun();
     const live = rideSession.snapshot; // la sortie en cours ; `undefined` hors sortie
     const runner = workoutSession.runner;
     const woState = workoutSession.state;
@@ -71,21 +80,49 @@ export class HudPresenter {
     });
   }
 
+  /** Course à pied : l'allure, les pas par minute et la zone d'allure ; le parcours et les carrefours comme à vélo. */
+  private renderRun(): void {
+    const { hud, ridePanel, journey, readings, devices } = this.c;
+    const live = this.c.run?.();
+    const s = live?.frame.snapshot;
+    hud.update({
+      heartRateBpm: readings.heartRateBpm(),
+      ftpW: this.c.readFtp(),
+      trainerConnected: this.c.runDeviceConnected?.() ?? false,
+      heartRateConnected: devices.states.hr === 'connected',
+      run: live && s ? { paceSPerKm: s.paceSPerKm, zone: live.frame.zone, thresholdRatio: live.frame.thresholdRatio } : {},
+      ...(live && s
+        ? { cadenceRpm: s.cadenceSpm, speedKmh: s.speedKmh, ride: { snapshot: s, climbM: live.climbM }, junction: journey.pendingJunction(s.distanceM) }
+        : {}),
+    });
+    const at = s?.distanceM ?? 0;
+    ridePanel.update({
+      distanceM: at,
+      pending: s ? journey.pendingJunction(at) : undefined,
+      trackExit: s && journey.onTrack(at) ? { armed: journey.trackExitArmed, inM: journey.trackExitInM(at) } : undefined,
+    });
+  }
+
+  /** Où est le coureur sur le trajet, à vélo ou à pied ; `undefined` hors sortie. */
+  private liveDistance(): number | undefined {
+    return this.c.rideSession.snapshot?.distanceM ?? this.c.run?.()?.frame.snapshot.distanceM;
+  }
+
   private onKey(e: KeyboardEvent): void {
-    const { journey, rideSession } = this.c;
+    const { journey } = this.c;
     if (e.ctrlKey || e.metaKey || e.altKey || !this.c.rideScreenOpen() || document.querySelector('dialog[open]')) return;
     const t = e.target;
     if (t instanceof HTMLElement && t.closest('input, select, textarea, [contenteditable]')) return;
     const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     // Sur la piste : flèche droite, sortir à la prochaine porte ; flèche gauche, rester sur la piste.
-    const live = rideSession.snapshot;
-    if (by && live && journey.onTrack(live.distanceM)) {
+    const at = this.liveDistance();
+    if (by && at !== undefined && journey.onTrack(at)) {
       e.preventDefault();
       journey.setTrackExit(by > 0);
       this.render();
       return;
     }
-    const p = by && live ? journey.pendingJunction(live.distanceM) : undefined;
+    const p = by && at !== undefined ? journey.pendingJunction(at) : undefined;
     if (!by || !p) return;
     e.preventDefault();
     if (journey.choose(Math.min(p.options.length - 1, Math.max(0, p.selected + by)))) this.render();

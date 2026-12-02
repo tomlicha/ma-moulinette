@@ -77,11 +77,23 @@ Le sélecteur Bluetooth montre les appareils par service **et** par préfixe de 
 
 Le garage a un interrupteur « Vélo · Course à pied » : côté course, les affiches Tapis, Capteur de foulée et Cardio ([accueil-appareils.md](accueil-appareils.md#course-à-pied)). `DeviceManager` porte les rôles `treadmill` et `footpod` (connexion, appareils connus, reconnexion au lancement) et branche leurs mesures sur `RunSensors`. Proposé en développement et sur le compte du propriétaire tant que la course n'est pas jouable.
 
+## Dans le monde virtuel
+
+Quand le garage est en mode course, le monde montre un **coureur à pied** à la place du cycliste, et « Rouler » démarre une **course** :
+
+- **`RunSession`** (`src/app/run-session.ts`) fait avancer `Run` toutes les 100 ms avec la lecture de `RunSensors`, compte le dénivelé, donne la zone d'allure et la part du seuil, et la puissance (celle du Stryd, sinon l'estimation). Pas de pause : sans mesure, le coureur s'arrête sur place et repart avec la bande. Elle est chargée à part, avec les pilotes, à la première course.
+- **Le coureur** (`src/render/riders/runner.ts`, `run-pose.ts`) : son propre modèle, `runner.glb` (`npm run assets -- runner`), le corps du cycliste avec une **casquette** à la place du casque (les lunettes restent), des **chaussures de course** (tige de la couleur du maillot, lacets et semelle intermédiaire blancs, semelle d'usure sombre) et les mains nues, lié au squelette debout, bras écartés en A (liés le long du corps, ils restaient soudés au bassin). Chargé à la première course ; même squelette que le cycliste. Ses poses de course, de marche et d'arrêt se calculent par cinématique inverse, comme le pédalage : pied posé à la phase 0, deux pas par cycle, talon haut derrière en courant, bras opposés aux jambes, bassin qui oscille. La phase avance avec la cadence ; l'allure passe en fondu de l'arrêt à la marche et à la course.
+- **Le HUD** : « Allure » en min/km à la place de la puissance, cadence en pas par minute, zone d'allure (Z1 à Z6) et « % du seuil » ; le repère de la barre de zones tombe dans la couleur de sa zone d'allure. Le point « Home trainer » devient « Tapis ».
+- **« Rouler »** attend un tapis ou un capteur de foulée (« La course avance avec ton tapis ou ton capteur de foulée : connecte-le d'abord. ») ; le bouton de la sortie dit « Démarrer la course » / « Arrêter la course ».
+- **Pas encore** : récapitulatif et export de la course (FIT course à pied, Strava), séances en allure, coureurs à pied dans la salle (les autres ne voient pas le coureur), démarrage aux premières foulées.
+
+Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, marche à 5 km/h, arrêt, « Rouler » bloqué sans tapis, retour au vélo.
+
 ## La suite
 
 1. **Étalonnage guidé** du capteur de foulée, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
-3. **Session** : un `RunSession` (ou une `RideSession` qui accepte l'un ou l'autre modèle) qui fait avancer `Run` au rythme des mesures.
-4. **Avatar** : poses de course et de marche indexées sur `gaitPhase`, sans vélo.
+3. **Récapitulatif et export** de la course : fichier FIT course à pied, envoi à Strava, comme la sortie à vélo.
+4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
 5. **Tapis qui suit le relief** : consigne d'inclinaison FTMS (Set Target Inclination), désactivée par défaut et soumise à confirmation.
 6. **Séances** : paliers en allure (% de l'allure au seuil) à côté des paliers en puissance.

@@ -16,6 +16,7 @@ import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
+import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape, type TubeSpec } from './sdf.ts';
 
 const vec = (p: V3) => new Vector3(p.x, p.y, p.z);
@@ -463,9 +464,14 @@ async function body(b: MeshBuilder, pose: Pose) {
 }
 
 
-function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
+/**
+ * Chaussure. De vélo (par défaut) : semelle rigide fine, sangle de la couleur du maillot, molette de serrage. De
+ * course (`running`) : posée à plat, tige de la couleur du maillot, épaisse semelle intermédiaire blanche qui remonte
+ * sur les flancs, semelle d'usure sombre, lacets blancs, pas de molette.
+ */
+function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false) {
   const a = BIND_CRANK + (s === 'l' ? 0 : Math.PI);
-  const pitch = footPitch(a);
+  const pitch = running ? 0 : footPitch(a);
   const fwd = new Vector3(0, -Math.sin(pitch), Math.cos(pitch));
   const up = new Vector3(0, Math.cos(pitch), Math.sin(pitch));
   const ball = vec(pose.joints[`ball_${s}`]);
@@ -476,7 +482,11 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
   const L = path.length;
   const top = keys([[0, 0.05], [0.12, 0.072], [0.32, 0.074], [0.55, 0.045], [0.8, 0.03], [1, 0.022]]);
   const width = keys([[0, 0.03], [0.15, 0.036], [0.6, 0.045], [0.85, 0.04], [1, 0.026]]);
-  const solidSole = (th: number) => Math.cos(th) < -0.55;
+  const soleLine = running ? -0.78 : -0.55;
+  /** Course : haut de la semelle intermédiaire (mousse), sur les flancs. */
+  const foamLine = -0.12;
+  const solidSole = (th: number) => Math.cos(th) < soleLine;
+  const soleDepth = running ? 0.028 : 0.021;
   b.sweep({
     path,
     ds: 0.014,
@@ -484,16 +494,23 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
     front: up,
     mirror,
     sCuts: [0.4 * L, 0.48 * L],
-    thetaCuts: [Math.acos(-0.55), -Math.acos(-0.55)],
+    thetaCuts: running
+      ? [Math.acos(soleLine), -Math.acos(soleLine), Math.acos(foamLine), -Math.acos(foamLine)]
+      : [Math.acos(soleLine), -Math.acos(soleLine)],
     section: (ss, th) => {
       const t = ss / L;
       const k = roundEnds(ss, 0, L, 0.025 * S, 0.03 * S);
       const w = width(t) * S;
-      return oval(th, top(t) * S * Math.max(k, 0.25), 0.021 * S * k, w * k * 1.04, w * k, 2.6);
+      return oval(th, top(t) * S * Math.max(k, 0.25), soleDepth * S * k, w * k * 1.04, w * k, 2.6);
     },
     region: (ss, th) => {
       const t = ss / L;
       if (solidSole(th)) return REGION.sole;
+      if (running) {
+        if (Math.cos(th) < foamLine) return REGION.shoe; // mousse blanche
+        if (Math.cos(th) > 0.82 && t > 0.42 && t < 0.78) return REGION.shoe; // lacets sur le cou-de-pied
+        return REGION.jersey; // tige
+      }
       if (t > 0.4 && t < 0.48 && Math.cos(th) > -0.3) return REGION.jersey; // sangle de la couleur du maillot
       return REGION.shoe;
     },
@@ -501,6 +518,7 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
     capStart: 'pole',
     capEnd: 'pole',
   });
+  if (running) return;
   // Molette de serrage sur le côté extérieur.
   const dialC = ball.clone().addScaledVector(fwd, -0.065 * S).addScaledVector(up, 0.06 * S).add(new Vector3(mirror * 0.036 * S, 0, 0));
   const out = new Vector3(mirror, 0, 0);
@@ -517,8 +535,12 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
 }
 
 
-/** Main posée sur la cocotte : paume gantée, doigts nus enroulés vers l'avant et le bas, pouce à l'intérieur. */
-function hand(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
+/**
+ * Main posée sur la cocotte : paume gantée, doigts nus enroulés vers l'avant et le bas, pouce à l'intérieur. Le coureur
+ * à pied (`bare`) n'a pas de gants.
+ */
+function hand(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false) {
+  const GLOVE = bare ? REGION.skin : REGION.glove;
   const wr = vec(pose.joints[`wrist_${s}`]);
   const kn = vec(pose.joints[`knuckle_${s}`]);
   const d = kn.clone().sub(wr).normalize();
@@ -540,7 +562,7 @@ function hand(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
       const k = roundEnds(ss, 0, PL, 0, 0.012);
       return oval(th, 0.013 * H * Math.max(k, 0.5), 0.017 * H * Math.max(k, 0.5), lerp(0.03, 0.043, t) * H * k, lerp(0.028, 0.04, t) * H * k, 3);
     },
-    region: REGION.glove,
+    region: GLOVE,
     skin,
     capEnd: 'pole',
   });
@@ -580,7 +602,7 @@ function hand(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
       const r = 0.0105 * H * roundEnds(ss, 0, thumb.length, 0.008, 0.009);
       return oval(th, r, r, r, r);
     },
-    region: (ss) => (ss < 0.022 * H ? REGION.glove : REGION.skin),
+    region: (ss) => (ss < 0.022 * H ? GLOVE : REGION.skin),
     sCuts: [0.022 * H],
     skin,
     capStart: 'pole',
@@ -593,16 +615,24 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /* ---------- Squelette et écriture ---------- */
 
-export async function buildAvatar(out: string, opts: HeadOptions = {}) {
+export interface AvatarOptions extends HeadOptions {
+  /**
+   * Coureur à pied (`runner.glb`) : lié au squelette debout (les jambes se déforment bien mieux en courant qu'à partir
+   * de la pose assise du cycliste), casquette, chaussures de course, mains nues.
+   */
+  runner?: boolean;
+}
+
+export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
-  const pose = solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
+  const pose = opts.runner ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
   const implicit = await body(b, pose);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
-    shoe(b, pose, s, mirror);
-    hand(b, pose, s, mirror);
+    shoe(b, pose, s, mirror, opts.runner);
+    hand(b, pose, s, mirror, opts.runner);
   }
-  const headStats = await buildHead(b, pose, implicit.neck, bone('head'), opts);
+  const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);
   // Occlusion ambiante dans la pose de référence, du corps par lui-même. Le vélo n'y entre pas : la selle traverse
   // le cuissard et y laisserait des taches.

@@ -12,6 +12,7 @@ import { profileShapes } from '../../domain/workout/profile';
 import type { WorkoutState } from '../../domain/workout/runner';
 import { ZONES } from '../../domain/workout/zones';
 import { formatDuration } from '../shared/duration';
+import { formatPace } from '../../domain/run/pace';
 import {
   findSeries,
   fmt1,
@@ -22,6 +23,7 @@ import {
   repetitionAt,
   signed,
   upcoming,
+  paceOnZoneBar,
   zoneLabel,
   type Series,
   type UpcomingStep,
@@ -46,6 +48,11 @@ export interface HudInput {
   heartRateConnected: boolean;
   /** Carrefour annoncé devant le cycliste, s'il y en a un. */
   junction?: PendingJunction;
+  /**
+   * Course à pied : l'allure prend la place de la puissance, les pas par minute celle des tours, la zone d'allure celle
+   * de la zone de puissance (`cadenceRpm` porte alors les pas par minute). `trainerConnected` dit alors le tapis.
+   */
+  run?: { paceSPerKm?: number; zone?: { id: string; name: string }; thresholdRatio?: number };
 }
 
 /** Repère de mise en page du HUD : tout est placé en pixels de cette scène, puis mis à l'échelle de la vue. */
@@ -111,20 +118,20 @@ const TEMPLATE = `
   <section class="hud-p hud-center">
     <div class="hud-power">
       <div class="col hud-power-main">
-        <span class="lab">Puissance 3 s</span>
-        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="unit">W</span></span>
+        <span class="lab" data-h="powerLab">Puissance 3 s</span>
+        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="unit" data-h="powerUnit">W</span></span>
       </div>
       <div class="divider"></div>
       <div class="hud-metrics">
         <div class="col" data-when="workout"><span class="lab">Cible</span><span class="n hud-zfg" style="font-weight:700" data-h="target">–</span><span class="u" data-h="targetUnit">W</span></div>
         <div class="col"><span class="lab">FC</span><span class="n" data-h="hr">–</span><span class="u">bpm</span></div>
-        <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u">rpm</span></div>
+        <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
         <div class="col" data-when="not-workout"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
       </div>
     </div>
     <div class="hud-zbar" data-h="zbar"></div>
     <div class="hud-side">
-      <div class="row lab" data-when="not-workout"><span class="hud-pill" data-h="zone">–</span><span><span data-h="pctFtp">–</span> % de la FTP</span></div>
+      <div class="row lab" data-when="not-workout"><span class="hud-pill" data-h="zone">–</span><span><span data-h="pctFtp">–</span> <span data-h="pctLab">% de la FTP</span></span></div>
       <div class="row lab" data-when="workout">
         <span class="hud-wo-line"><span class="hud-pill" data-h="woZone">–</span><span class="hud-chip" data-h="woChip">ERG</span><span>écart <span data-h="delta">–</span> <span data-h="deltaUnit">W</span></span></span>
         <span data-h="range"></span>
@@ -144,7 +151,7 @@ const TEMPLATE = `
       </div>
       <div class="col" style="gap:6px; align-items:flex-end; flex:1; min-width:0">
         <span class="hud-chip" data-h="control"></span>
-        <span class="hud-dots"><span><b data-h="dotTrainer">●</b> Home trainer</span><span><b data-h="dotHr">●</b> Cardio</span></span>
+        <span class="hud-dots"><span><b data-h="dotTrainer">●</b> <span data-h="dotTrainerLab">Home trainer</span></span><span><b data-h="dotHr">●</b> Cardio</span></span>
       </div>
     </div>
     <div data-when="workout" class="col" style="gap:6px">
@@ -320,16 +327,31 @@ export class RideHud {
     const mode = i.workout ? 'workout' : 'ride';
     if (this.root.dataset.mode !== mode) this.root.dataset.mode = mode;
 
-    // Centre : puissance et mesures du cycliste.
+    // Centre : puissance et mesures du cycliste, ou allure et mesures du coureur à pied.
     const p = i.powerW;
-    this.text('power', p === undefined ? '–' : String(p));
+    const run = i.run;
+    const sport = run ? 'run' : 'bike';
+    if (this.root.dataset.sport !== sport) this.root.dataset.sport = sport;
+    this.text('powerLab', run ? 'Allure' : 'Puissance 3 s');
+    this.text('powerUnit', run ? '/km' : 'W');
+    this.text('cadUnit', run ? 'pas/min' : 'rpm');
+    this.text('pctLab', run ? '% du seuil' : '% de la FTP');
+    this.text('dotTrainerLab', run ? 'Tapis' : 'Home trainer');
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
     this.text('speed', i.speedKmh === undefined ? '–' : fmt1(i.speedKmh));
-    const live = p === undefined ? undefined : zoneLabel(p, i.ftpW);
-    this.zone('zone', live?.id ?? '', live?.label ?? '–');
-    this.text('pctFtp', p === undefined ? '–' : String(Math.round((p / i.ftpW) * 100)));
-    this.mark.style.left = this.pct(p ?? 0, i.ftpW);
+    if (run) {
+      this.text('power', run.paceSPerKm === undefined ? '–' : formatPace(run.paceSPerKm));
+      this.zone('zone', run.zone?.id ?? '', run.zone?.name ?? '–');
+      this.text('pctFtp', run.thresholdRatio === undefined ? '–' : String(Math.round(run.thresholdRatio * 100)));
+      this.mark.style.left = this.pct(paceOnZoneBar(run.thresholdRatio ?? 0), 1);
+    } else {
+      this.text('power', p === undefined ? '–' : String(p));
+      const live = p === undefined ? undefined : zoneLabel(p, i.ftpW);
+      this.zone('zone', live?.id ?? '', live?.label ?? '–');
+      this.text('pctFtp', p === undefined ? '–' : String(Math.round((p / i.ftpW) * 100)));
+      this.mark.style.left = this.pct(p ?? 0, i.ftpW);
+    }
 
     // Gauche et bas : sortie libre.
     if (!i.ride && !i.workout) this.resetRide();

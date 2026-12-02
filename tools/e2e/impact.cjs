@@ -102,6 +102,11 @@ const SCENARIOS = {
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  run: [
+    'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
+    'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
+    'src/ui/ride/{hud,hud-model,hud-presenter}.ts', 'src/ui/devices/**', 'src/ui/home/home-view.ts',
+  ],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.

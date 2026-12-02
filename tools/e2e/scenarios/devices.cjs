@@ -106,7 +106,7 @@ module.exports = async function devices({ browser, url }) {
         // Les icônes des pastilles visibles (chevron d'« Accueil », « ? ») se dessinent : une règle d'un autre écran les masquait.
         icons: [...garage.querySelectorAll('.home-top .nav-ico')].filter((i) => i.parentElement.checkVisibility()).every((i) => i.checkVisibility()),
         fits: posters.length === want && posters.every((b) => b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5),
-        edgeToEdge: phone ? Math.round(posters[0].left) === 0 && Math.round(posters[posters.length - 1].right) === innerWidth && Math.round(posters[0].top) === 0 && Math.round(posters[0].bottom) === innerHeight : null,
+        edgeToEdge: phone && posters.length ? Math.round(posters[0].left) === 0 && Math.round(posters[posters.length - 1].right) === innerWidth && Math.round(posters[0].top) === 0 && Math.round(posters[0].bottom) === innerHeight : null,
         small: small.join(', '),
         helpOpen: help?.open ?? false,
         helpFull: phone && card ? Math.round(card.width) === innerWidth && Math.round(card.height) === innerHeight : null,
@@ -114,7 +114,9 @@ module.exports = async function devices({ browser, url }) {
       };
     }, label),
   );
-  const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true, kickersOneLine: true };
+  const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true };
+  // En course, trois affiches : chaque intitulé doit tenir sur une ligne (le cardio y devient « Cardio »).
+  const runLayout = { ...layout, kickersOneLine: true };
 
   await sleep(1500);
   await openGarage();
@@ -176,7 +178,7 @@ module.exports = async function devices({ browser, url }) {
   await pickSport('run');
   await sleep(300);
   await steps.mark('course : garage vide', {
-    ...layout,
+    ...runLayout,
     sport: 'run',
     sportShown: true,
     trainerShown: false,
@@ -199,7 +201,7 @@ module.exports = async function devices({ browser, url }) {
   await click('connect-treadmill-sim');
   await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
   await steps.mark('course : tapis simulé branché', {
-    ...layout,
+    ...runLayout,
     title: 'Ton garage',
     treadmillLook: 'live',
     treadmillName: 'Tapis simulé',
@@ -245,7 +247,7 @@ module.exports = async function devices({ browser, url }) {
   await pickSport('run');
   await sleep(300);
   await steps.mark('course : appareils connus, éteints', {
-    ...layout,
+    ...runLayout,
     sport: 'run',
     title: 'Ton garage',
     treadmillLook: 'known',

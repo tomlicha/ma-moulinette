@@ -1,0 +1,121 @@
+'use strict';
+// Course à pied dans le monde virtuel (docs/design/course-a-pied.md), avec le tapis simulé (proposé en dev seulement : le
+// scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : « Rouler » démarre une course ;
+// le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
+// marche ; arrêt de la course ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
+// puissance. Captures dans `.e2e/run-<profil>-*.png` (la vue 3D n'est redessinée que toutes les 30 s en CI).
+const path = require('node:path');
+const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
+
+module.exports = async function run({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `run-${profile}-${name}.png`));
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const pickSport = (sport) => page.evaluate((s) => document.querySelector(`#garage-sport [data-sport="${s}"]`)?.click(), sport);
+  const setBelt = (kmh) => page.evaluate((v) => globalThis.__moulinetteTreadmill?.setSpeed(v), kmh);
+  const waitFor = async (fn, ms = 10_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await fn()) return true;
+      await sleep(150);
+    }
+    return false;
+  };
+
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const el = (id) => document.getElementById(id);
+      const h = (k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null;
+      return {
+        label,
+        hash: location.hash,
+        treadmill: el('state-treadmill')?.textContent?.trim() ?? null,
+        homeRideBlocked: el('home-ride')?.getAttribute('aria-disabled') === 'true',
+        rideToggle: el('ride-toggle')?.textContent?.trim() ?? null,
+        powerLab: h('powerLab'),
+        pace: h('power'),
+        powerUnit: h('powerUnit'),
+        cadUnit: h('cadUnit'),
+        cadence: h('cad'),
+        speed: h('speed'),
+        zone: h('zone'),
+        pctLab: h('pctLab'),
+        dot: h('dotTrainerLab'),
+        time: h('time'),
+      };
+    }, label),
+  );
+
+  await sleep(1500);
+  // 1. Garage en course, tapis simulé.
+  await go('#appareils');
+  await sleep(500);
+  await pickSport('run');
+  await sleep(500);
+  await click('connect-treadmill-sim');
+  await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
+  await go('#accueil');
+  await sleep(500);
+  await steps.mark('tapis simulé branché : « Rouler » libre', { treadmill: 'Connecté', homeRideBlocked: false });
+
+  // 2. « Rouler » démarre une course ; le HUD parle d'allure.
+  await click('home-ride');
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 20_000);
+  await sleep(4000);
+  await steps.mark('course à 10 km/h', {
+    hash: '#sortie',
+    rideToggle: 'Arrêter la course',
+    powerLab: 'Allure',
+    powerUnit: '/km',
+    pace: /^[5-6]:\d\d$/,
+    cadUnit: 'pas/min',
+    cadence: (v) => Number(v) >= 150 && Number(v) <= 185,
+    speed: /^(9|10),\d$/,
+    zone: 'Endurance',
+    pctLab: '% du seuil',
+    dot: 'Tapis',
+  });
+  await shot('course');
+  const t1 = steps.last.time;
+
+  // 3. La bande ralentit : le coureur marche, sa zone baisse.
+  await setBelt(5);
+  await sleep(7000);
+  await steps.mark('le tapis ralentit : marche', {
+    pace: /^1[1-3]:\d\d$/,
+    cadence: (v) => Number(v) >= 95 && Number(v) <= 135,
+    zone: 'Récupération',
+    time: (v) => v !== t1,
+  });
+  await shot('marche');
+
+  // 4. Arrêt de la course.
+  await click('ride-toggle');
+  await sleep(500);
+  await steps.mark('course arrêtée', { rideToggle: 'Démarrer la course' });
+
+  // 5. Sans tapis, « Rouler » est bloqué : la course avance avec lui.
+  await go('#appareils');
+  await sleep(400);
+  await click('disconnect-treadmill');
+  await waitFor(async () => (await text('state-treadmill')) === 'Non connecté');
+  await go('#accueil');
+  await sleep(400);
+  await steps.mark('sans tapis : « Rouler » bloqué', { treadmill: 'Non connecté', homeRideBlocked: true });
+
+  // 6. Retour au vélo : le HUD reparle de puissance.
+  await go('#appareils');
+  await sleep(300);
+  await pickSport('bike');
+  await go('#sortie');
+  await sleep(1000);
+  await steps.mark('retour au vélo', { powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
+
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { trace: { errors, steps: steps.list }, failures };
+};

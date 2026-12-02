@@ -15,6 +15,7 @@ import {
   turnArrow,
   upcoming,
   zoneLabel,
+  paceOnZoneBar,
 } from './hud-model';
 
 describe('sommets', () => {
@@ -266,5 +267,26 @@ describe('junctionLabel d’un téléphérique', () => {
   it('s’annonce par sa durée, pas par une longueur ni une pente', () => {
     const option = { edgeId: 'c', forward: true, name: 'Téléphérique de l’Alpe', lengthM: 100, onCourse: false, avgGradePct: 0, climbM: 0, turnDeg: 0, turn: 'straight' as const, cableS: 90 };
     expect(junctionLabel(option)).toMatchObject({ name: 'Téléphérique de l’Alpe', meta: 'sans pédaler · 90 s' });
+  });
+});
+
+describe('paceOnZoneBar', () => {
+  it('reporte chaque zone d’allure sur la zone de puissance de même rang', () => {
+    expect(paceOnZoneBar(0)).toBe(0);
+    expect(paceOnZoneBar(0.78)).toBeCloseTo(0.56, 9); // début de l'endurance
+    expect(paceOnZoneBar(0.95)).toBeCloseTo(0.91, 9); // début du seuil
+    expect(paceOnZoneBar(1)).toBeGreaterThan(0.91);
+    expect(paceOnZoneBar(1)).toBeLessThan(1.06);
+    expect(paceOnZoneBar(1.1)).toBeCloseTo(1.21, 9); // début de la vitesse
+    expect(paceOnZoneBar(1.3)).toBeGreaterThan(1.21);
+  });
+
+  it('croît avec la vitesse', () => {
+    let prev = -1;
+    for (let r = 0; r <= 1.4; r += 0.01) {
+      const x = paceOnZoneBar(r);
+      expect(x).toBeGreaterThanOrEqual(prev);
+      prev = x;
+    }
   });
 });

@@ -24,6 +24,7 @@ import type { RiderInputs } from '../ui/ride/rider-inputs';
 import type { RiderTags } from '../ui/ride/rider-tags';
 import type { SensorHub } from '../infra/sensors/hub';
 import type { RunSensors } from '../infra/sensors/run-sensors';
+import type { RunFrame } from '../app/run-session';
 import type { SensorReadings } from '../app/sensor-readings';
 import type { SettingsStore } from '../app/settings-store';
 import type { SyncJournal } from '../infra/sync/journal';
@@ -91,6 +92,17 @@ export interface Wiring {
   refreshWorkoutChoices: () => void;
   relief: number | undefined;
   renderDevices: () => void;
+  /** Ce qui empêche de démarrer, selon le sport : trainer à vélo, tapis ou capteur de foulée en course (composition/trainer.ts). */
+  refreshRideBlock: () => void;
+  /** Course à pied (composition/run.ts) : en cours ?, son dernier pas, démarrer, arrêter. */
+  runActive: () => boolean;
+  runLive: () => { frame: RunFrame; climbM: number } | undefined;
+  startRun: () => Promise<void>;
+  stopRun: () => void;
+  /** Un tapis ou un capteur de foulée répond (composition/devices.ts). */
+  runDeviceConnected: () => boolean;
+  /** La vue 3D montre le coureur ou le cycliste, selon le sport choisi et la sortie en cours. */
+  applyFigure: () => void;
   rideControls: RideControlsView;
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */
