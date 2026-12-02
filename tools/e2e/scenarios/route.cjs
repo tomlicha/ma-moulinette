@@ -206,7 +206,13 @@ module.exports = async function route({ playwright, browser, url }) {
   leaderSlot = 2;
   await startGroup();
   await waitFor((c) => document.querySelectorAll('.hud-junction-opt')[c]?.classList.contains('on'), 8000, theirChoice);
-  await sleep(2500);
+  // Pas de pause fixe : le groupe avance à l'horloge murale, et sur une machine lente (mac, sans GPU) 2,5 s de plus suffisent à
+  // dépasser le carrefour, panneau refermé. On relève dès que le panneau est dans l'état attendu (4 s au plus).
+  for (const t = Date.now(); Date.now() - t < 4000; ) {
+    const s = await page.evaluate(readPanel);
+    if (s.shown && /Le créateur du groupe choisit/.test(s.hint ?? '') && s.disabled.every(Boolean)) break;
+    await sleep(100);
+  }
   await steps.mark('suiveur : touches grisées, la route de Lucie est retenue', (s) => {
     if (!s.shown) return 'le panneau du carrefour n’est pas affiché';
     if (!/Le créateur du groupe choisit/.test(s.hint ?? '')) return `indication = ${s.hint}`;
