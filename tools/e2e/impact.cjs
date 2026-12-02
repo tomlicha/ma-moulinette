@@ -1,0 +1,186 @@
+'use strict';
+// Quels scénarios de bout en bout un changement touche-t-il ? (voir README, « En CI »)
+//
+// Un scénario pilote toute l'application : il n'importe pas le code qu'il vérifie. Le lien « fichier → scénario » est donc
+// écrit à la main ici, un bloc par scénario (globs : `*` = un nom de fichier, `**` = n'importe quelle profondeur).
+// Garde-fous (impact.test.ts) : chaque scénario de scenarios/ a son bloc, et inversement.
+//
+// Règles de sélection (selectScenarios) :
+//  1. un fichier de CORE (composition, stockage, outillage e2e, build…) change : tous les scénarios ;
+//  2. sinon chaque fichier source (hors *.test.ts, hors docs) réveille les scénarios dont un glob le désigne ;
+//  3. un fichier de src/ que personne ne désigne réveille la FUMÉE (démarrage + démarrage au pédalage) : on ne laisse
+//     jamais un changement de code sans aucun scénario ;
+//  4. les docs, tests unitaires et le catalogue des nouveautés ne réveillent rien.
+// La nuit, sur main et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
+
+/** Scénarios joués par la fumée (règle 3). */
+const SMOKE = ['boot', 'autostart'];
+
+/** Un changement ici rejoue tout. */
+const CORE = [
+  'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig*.json', 'index.html', 'public/**',
+  'src/main.ts', 'src/style.css', 'src/shared/**', 'src/env.d.ts',
+  'src/composition/index.ts', 'src/composition/wiring.ts', 'src/composition/launch.ts', 'src/composition/platform.ts',
+  'src/composition/screens.ts', 'src/infra/storage/**', 'src/ui/shared/**',
+  'tools/e2e/lib.cjs', 'tools/e2e/run.cjs', 'tools/e2e/impact.cjs', 'tools/e2e/select.cjs',
+  '.github/workflows/e2e.yml',
+];
+
+/** Ne réveille rien (règle 4). */
+const IGNORED = [
+  '**/*.test.ts', '**/*.md', 'docs/**', 'src/domain/whatsnew/**', 'src/app/whats-new*.ts', 'src/ui/whatsnew/**',
+  'src/composition/whatsnew*.ts', 'src/server/**', 'worker/**', 'ios/**', 'samples/**', 'tools/audit/**', 'tools/perf/**',
+  'tools/preview/**', 'tools/logs/**', 'tools/ci/**', 'tools/ios/**', 'tools/offline/**', 'tools/e2e/compare.mjs',
+  '.github/workflows/!(e2e).yml', 'wrangler*.toml', 'eslint.config.js', 'capacitor.config.ts',
+];
+
+const SCENARIOS = {
+  boot: ['src/composition/**', 'src/ui/home/**'],
+  autostart: ['src/app/{auto-start,ride-session,workout-session,trainer-controller}.ts', 'src/domain/workout/runner.ts'],
+  app: [
+    'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager}.ts',
+    'src/domain/sim/**', 'src/domain/workout/{runner,erg-follower,zones,profile}.ts', 'src/domain/course/**',
+    'src/infra/sensors/**', 'src/infra/export/**', 'src/render/**', 'src/ui/ride/**', 'src/ui/recap/**',
+    'src/composition/{ride,trainer,hud,workout,recap,rider}.ts',
+  ],
+  gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
+  recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
+  account: [
+    'src/app/{account-session,rider-settings-sync}.ts', 'src/ui/account/**', 'src/infra/net/account.ts', 'src/infra/sync/**',
+    'src/composition/{account,rider}.ts', 'src/infra/export/strava/**',
+  ],
+  gears: [
+    'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/zwift-click.ts', 'src/ui/ride/{gears-view,click-view}.ts',
+    'src/domain/sim/virtual-gears.ts', 'src/composition/ride.ts',
+  ],
+  editor: [
+    'src/ui/editor/**', 'src/domain/workout/**', 'src/app/{editor-session,workout-catalog}.ts', 'src/composition/workout.ts',
+    'src/ui/home/home-workouts-*.ts',
+  ],
+  group: [
+    'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+  ],
+  online: [
+    'src/app/{group-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+  ],
+  route: [
+    'src/app/group-session.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/group.ts',
+  ],
+  integrations: [
+    'src/ui/account/{final-surge,trainingpeaks}-dialog.ts', 'src/ui/account/integration-events.ts', 'src/app/{final-surge,trainingpeaks,provider}-*.ts',
+    'src/infra/integrations/**', 'src/infra/net/{final-surge,trainingpeaks,integration-error}.ts', 'src/composition/account.ts',
+  ],
+  garmin: [
+    'src/ui/account/garmin-dialog.ts', 'src/ui/editor/garmin-send-dialog.ts', 'src/ui/ride/garmin-export-button.ts', 'src/app/garmin-*.ts',
+    'src/domain/workout/garmin.ts', 'src/infra/net/garmin.ts', 'src/composition/account.ts',
+  ],
+  intervals: [
+    'src/ui/account/intervals-dialog.ts', 'src/ui/editor/intervals-send-dialog.ts', 'src/app/intervals-*.ts', 'src/domain/workout/intervals.ts',
+    'src/infra/net/{intervals,intervals-status}.ts', 'src/infra/integrations/intervals/**', 'src/composition/account.ts',
+  ],
+  planreturn: [
+    'src/app/{plan-return,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
+    'src/ui/recap/**', 'src/infra/integrations/**', 'src/composition/recap.ts',
+  ],
+  devices: [
+    'src/ui/devices/**', 'src/app/device-manager.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
+    'src/ui/home/home-devices-chips.ts',
+  ],
+  bluetooth: [
+    'src/app/{bluetooth-status,connection-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
+    'src/infra/sensors/ble/**', 'src/infra/telemetry/**', 'src/composition/bluetooth.ts', 'tools/e2e/scenarios/bluefy.cjs',
+  ],
+  bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
+  gate: ['src/composition/browser-gate.ts', 'src/infra/sensors/ble/bluetooth-support.ts', 'src/infra/native/**', 'src/ui/devices/**'],
+  alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+};
+
+// Chaque scénario est aussi réveillé par son propre fichier.
+for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scenarios/${name}.cjs`);
+
+/** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
+const THREE_D = ['app', 'gpu'];
+const LONG = ['recap'];
+
+/** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
+function globToRegExp(glob) {
+  let re = '';
+  let depth = 0;
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') {
+      i++;
+      if (glob[i + 1] === '/') {
+        i++;
+        re += '(?:.*/)?';
+      } else re += '.*';
+    } else if (c === '*') re += '[^/]*';
+    else if (c === '?') re += '[^/]';
+    else if (c === '{') {
+      depth++;
+      re += '(?:';
+    } else if (c === '}') {
+      depth--;
+      re += ')';
+    } else if (c === ',' && depth > 0) re += '|';
+    else if (c === '!' && glob[i + 1] === '(') {
+      const end = glob.indexOf(')', i);
+      re += `(?!${glob.slice(i + 2, end)}(?![\\w-]))[^/]*`;
+      i = end;
+    } else re += c.replace(/[.+^$|()[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+}
+
+const compiled = (globs) => globs.map(globToRegExp);
+const matches = (res, file) => res.some((re) => re.test(file));
+
+/** @returns {{ all: boolean, names: string[], reason: Record<string, string[]> }} */
+function selectScenarios(changedFiles, { scenarios = SCENARIOS, core = CORE, ignored = IGNORED, smoke = SMOKE } = {}) {
+  const files = changedFiles.map((f) => f.replace(/\\/g, '/').trim()).filter(Boolean);
+  const coreRe = compiled(core);
+  const ignoredRe = compiled(ignored);
+  const byScenario = Object.entries(scenarios).map(([name, globs]) => [name, compiled(globs)]);
+  const reason = {};
+  const picked = new Set();
+  const add = (name, file) => {
+    picked.add(name);
+    (reason[name] ||= []).push(file);
+  };
+  let all = false;
+  for (const file of files) {
+    if (matches(coreRe, file)) {
+      all = true;
+      (reason['*'] ||= []).push(file);
+      continue;
+    }
+    if (matches(ignoredRe, file)) continue;
+    let hit = false;
+    for (const [name, res] of byScenario) {
+      if (matches(res, file)) {
+        add(name, file);
+        hit = true;
+      }
+    }
+    if (hit) continue;
+    if (file.startsWith('src/') || file.startsWith('tools/e2e/')) for (const name of smoke) add(name, file);
+  }
+  const names = all ? Object.keys(scenarios) : Object.keys(scenarios).filter((n) => picked.has(n));
+  return { all, names, reason };
+}
+
+/** Découpe en trois étapes de e2e.yml : rapides, vue 3D, longs. */
+function splitSteps(names) {
+  return {
+    fast: names.filter((n) => !THREE_D.includes(n) && !LONG.includes(n)),
+    threeD: names.filter((n) => THREE_D.includes(n)),
+    long: names.filter((n) => LONG.includes(n)),
+  };
+}
+
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, globToRegExp, selectScenarios, splitSteps };

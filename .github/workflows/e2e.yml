@@ -1,12 +1,12 @@
 # Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans un vrai navigateur contre le serveur de dev, trainer simulé.
 # Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil, en parallèle.
 #   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
-# - À chaque pull request : les scénarios rapides (démarrage de la composition, compte et intégrations, vitesses virtuelles,
-#   démarrage au premier coup de pédale, éditeur de séance, sortie de groupe, rouler avec d'autres, carrefour).
-#   À chaque pull request aussi, sur les cinq profils, ceux qui testent la vue 3D avec son rendu continu : sortie complète
-#   (`app`) et perte du contexte WebGL (`gpu`).
-# - Sur main, chaque nuit et à la demande : en plus, le récapitulatif, pour l'instant sur desktop seulement : il n'a pas
-#   encore été mesuré sur les quatre autres profils.
+# - À chaque pull request : SEULEMENT les scénarios que les fichiers changés touchent (tools/e2e/impact.cjs : carte
+#   fichier → scénarios, choisie par le job `select`). Un changement de cœur (composition, outillage e2e, ce workflow,
+#   dépendances) les rejoue tous ; un changement sans effet visible (docs, tests unitaires, nouveautés) n'en joue aucun.
+#   Un fichier de src/ que la carte ne désigne pas joue la fumée (boot, autostart).
+# - Sur main, chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
+#   encore été mesuré sur les quatre autres profils). C'est le filet de ce que la carte aurait laissé passer.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
 
@@ -23,8 +23,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Quels scénarios jouer ? Pull request : ceux que le diff touche. Autre événement : tous.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      fast: ${{ steps.pick.outputs.fast }}
+      three_d: ${{ steps.pick.outputs.three_d }}
+      long: ${{ steps.pick.outputs.long }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # le diff contre la base de la pull request
+      - id: pick
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node tools/e2e/select.cjs --base "${{ github.event.pull_request.base.sha }}"
+          else
+            node tools/e2e/select.cjs --all
+          fi
+
   e2e:
     name: e2e (${{ matrix.profile }})
+    needs: select
+    if: needs.select.outputs.any == 'true' # rien à jouer : jobs ignorés (compte comme réussi pour la protection de branche)
     runs-on: ubuntu-latest
     timeout-minutes: 90 # un job par appareil ; sans GPU, la vue 3D en rendu continu est lente (surtout mac) : marge large
     strategy:
@@ -46,13 +69,14 @@ jobs:
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Scénarios rapides
-        run: npm run e2e -- boot account integrations garmin intervals gears autostart editor group online route devices planreturn alpe tremblant montreal bluetooth --profile ${{ matrix.profile }}
+        if: needs.select.outputs.fast != ''
+        run: npm run e2e -- ${{ needs.select.outputs.fast }} --profile ${{ matrix.profile }}
       - name: Vue 3D, rendu continu
-        if: success() || failure() # un échec des scénarios rapides ne cache pas ceux de la 3D
-        run: npm run e2e -- app gpu --profile ${{ matrix.profile }} --out .e2e/3d
+        if: (success() || failure()) && needs.select.outputs.three_d != '' # un échec des rapides ne cache pas la 3D
+        run: npm run e2e -- ${{ needs.select.outputs.three_d }} --profile ${{ matrix.profile }} --out .e2e/3d
       - name: Récapitulatif (desktop)
-        if: github.event_name != 'pull_request' && matrix.profile == 'desktop'
-        run: npm run e2e -- recap --profile desktop --out .e2e/long
+        if: (success() || failure()) && needs.select.outputs.long != '' && matrix.profile == 'desktop'
+        run: npm run e2e -- ${{ needs.select.outputs.long }} --profile desktop --out .e2e/long
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4
