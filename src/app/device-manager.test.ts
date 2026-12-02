@@ -34,7 +34,7 @@ const memory = (): KeyValueStore => {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
 
-function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr?: FakeBle[] } = {}) {
+function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr?: FakeBle[]; runs?: FakeBle[] } = {}) {
   const stateListeners: StateFn[] = [];
   const trainerState = { device: undefined as FakeBle | undefined };
   const trainer = {
@@ -65,6 +65,8 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   const registry = new DeviceRegistry(memory());
   const bles = over.ble ?? [new FakeBle('KICKR', 'id-kickr')];
   const hrs = over.hr ?? [new FakeBle('HRM', 'id-hrm')];
+  const runs = over.runs ?? [];
+  const runSensors = { attachTreadmill: vi.fn(), attachFootpod: vi.fn() };
   const bluetooth: BluetoothAccess = {
     available: () => true,
     canRecall: () => true,
@@ -78,6 +80,12 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
     log,
     createBleTrainer: () => bles.shift()! as never,
     createHeartRateMonitor: () => hrs.shift()! as never,
+    createRunDevice: async () => {
+      const d = runs.shift();
+      if (!d) throw new Error('course à pied non proposée');
+      return d as never;
+    },
+    runSensors,
     bluetooth,
   });
   const changed = vi.fn();
@@ -87,7 +95,7 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   manager.on('recall', (s) => recalls.push(s));
   manager.on('launchSettled', settled);
   const trainerStates = (s: ConnectionState) => stateListeners.forEach((fn) => fn(s));
-  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled };
+  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled, runSensors };
 }
 
 const device = (name: string) => ({ name }) as BluetoothDevice;
@@ -95,7 +103,7 @@ const device = (name: string) => ({ name }) as BluetoothDevice;
 describe('DeviceManager', () => {
   it('part sans appareil connecté', () => {
     const { manager } = setup();
-    expect(manager.states).toEqual({ trainer: 'disconnected', hr: 'disconnected' });
+    expect(manager.states).toEqual({ trainer: 'disconnected', hr: 'disconnected', treadmill: 'disconnected', footpod: 'disconnected' });
     expect(manager.heartRate).toBeUndefined();
     expect(manager.known('trainer')).toBeUndefined();
   });
@@ -315,5 +323,105 @@ describe('DeviceManager', () => {
         expect(settled).not.toHaveBeenCalled();
       });
     });
+  });
+});
+
+describe('DeviceManager : course à pied', () => {
+  it('cherche un tapis, branche ses mesures sur la course et le retient une fois connecté', async () => {
+    const mill = new FakeBle('WalkingPad R2', 'id-pad');
+    const { manager, runSensors, changed } = setup({ runs: [mill] });
+    await manager.connectRun('treadmill', 'WalkingPad R2');
+    expect(mill.connect).toHaveBeenCalledWith('WalkingPad R2');
+    expect(runSensors.attachTreadmill).toHaveBeenCalledWith(mill);
+    mill.setState('connected');
+    expect(manager.states.treadmill).toBe('connected');
+    expect(manager.runDevice('treadmill')).toBe(mill);
+    expect(manager.known('treadmill')).toMatchObject({ role: 'treadmill', id: 'id-pad', name: 'WalkingPad R2' });
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('un capteur de foulée remplace le précédent, qui est lâché et ignoré', async () => {
+    const first = new FakeBle('Stryd', 'id-1');
+    const second = new FakeBle('Polar Stride', 'id-2');
+    const { manager, runSensors } = setup({ runs: [first, second] });
+    await manager.connectRun('footpod');
+    await manager.connectRun('footpod');
+    expect(first.disconnect).toHaveBeenCalled();
+    expect(runSensors.attachFootpod).toHaveBeenLastCalledWith(second);
+    first.setState('connected');
+    expect(manager.states.footpod).toBe('disconnected');
+    second.setState('connected');
+    expect(manager.known('footpod')?.name).toBe('Polar Stride');
+  });
+
+  it('le tapis simulé n’est pas retenu', async () => {
+    const sim = new FakeBle('Tapis simulé');
+    const { manager } = setup();
+    manager.attachRun('treadmill', sim as never);
+    expect(sim.connect).toHaveBeenCalled();
+    sim.setState('connected');
+    expect(manager.states.treadmill).toBe('connected');
+    expect(manager.known('treadmill')).toBeUndefined();
+  });
+
+  it('déconnecte et oublie un appareil de course', async () => {
+    const pod = new FakeBle('Stryd', 'id-s');
+    const { manager } = setup({ runs: [pod] });
+    await manager.connectRun('footpod');
+    pod.setState('connected');
+    manager.disconnectRun('footpod');
+    expect(pod.disconnect).toHaveBeenCalled();
+    manager.forget('footpod');
+    expect(manager.known('footpod')).toBeUndefined();
+  });
+
+  it('un échec de connexion se lit au journal', async () => {
+    const pod = new FakeBle('X');
+    pod.connect.mockRejectedValueOnce(new Error("ce n'est pas un capteur de foulée"));
+    const { manager, log } = setup({ runs: [pod] });
+    await manager.connectRun('footpod');
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/échec capteur de foulée/));
+  });
+
+  it('au lancement, retrouve tapis et capteur de foulée ; sans trainer connu, part dès que la course est prête', async () => {
+    const mill = new FakeBle('Horizon 7.0AT', 'id-t');
+    const pod = new FakeBle('Stryd', 'id-s');
+    const ctx = setup({
+      runs: [mill, pod],
+      bluetooth: { recall: async () => new Map([['treadmill', device('Horizon 7.0AT')], ['footpod', device('Stryd')]]) },
+    });
+    ctx.registry.remember('treadmill', { id: 'id-t', name: 'Horizon 7.0AT' });
+    ctx.registry.remember('footpod', { id: 'id-s', name: 'Stryd' });
+    await ctx.manager.reconnectKnown();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mill.connectDevice).toHaveBeenCalledWith(device('Horizon 7.0AT'), true);
+    expect(pod.connectDevice).toHaveBeenCalledWith(device('Stryd'), true);
+    mill.setState('connected');
+    expect(ctx.settled).not.toHaveBeenCalled();
+    pod.setState('error');
+    expect(ctx.settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('avec un trainer connu, la reconnexion attend toujours le trainer', async () => {
+    const mill = new FakeBle('Horizon', 'id-t');
+    const ctx = setup({
+      runs: [mill],
+      bluetooth: { recall: async () => new Map([['trainer', device('KICKR')], ['treadmill', device('Horizon')]]) },
+    });
+    ctx.registry.remember('trainer', { id: 'id-kickr', name: 'KICKR' });
+    ctx.registry.remember('treadmill', { id: 'id-t', name: 'Horizon' });
+    await ctx.manager.reconnectKnown();
+    await new Promise((r) => setTimeout(r, 0));
+    mill.setState('connected');
+    expect(ctx.settled).not.toHaveBeenCalled();
+    ctx.trainerStates('connected');
+    expect(ctx.settled).toHaveBeenCalledTimes(1);
+  });
+
+  it('sans pilotes de course, la recherche échoue proprement', async () => {
+    const { manager, log } = setup();
+    await manager.connectRun('treadmill');
+    expect(manager.runDevice('treadmill')).toBeUndefined();
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/échec tapis/));
   });
 });

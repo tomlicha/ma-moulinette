@@ -470,6 +470,49 @@ function helmetRegion(x: number, y: number, z: number) {
   return REGION.helmet;
 }
 
+/* ---------- Casquette (coureur à pied) ---------- */
+
+/**
+ * Casquette de course : une calotte souple qui épouse le crâne (6 mm au-dessus), bordée bas, au-dessus des oreilles
+ * et sur la nuque, avec une visière incurvée qui avance de 9 cm au-dessus des yeux et un bouton au sommet.
+ */
+const CAP_RIM = keys([
+  [-0.13, -0.004], // nuque
+  [-0.06, 0.012],
+  [0, 0.03], // au-dessus de l'oreille
+  [0.06, 0.042],
+  [0.13, 0.046], // front, au-dessus des sourcils
+]);
+const capRim = (z: number) => CAP_RIM(z);
+/** Visière : naissance sur le front, longueur, demi-largeur. */
+const BRIM = { z0: 0.07, length: 0.095, halfWidth: 0.082 };
+const brimY = (x: number, z: number) => 0.05 - 0.14 * (z - BRIM.z0) - 2.2 * x * x;
+
+function capCrown(x: number, y: number, z: number) {
+  return smax(cranium(x, y, z) - 0.0065, capRim(z) - y, 0.003);
+}
+
+function capBrim(x: number, y: number, z: number) {
+  const dz = z - BRIM.z0;
+  // Contour en demi-ellipse vers l'avant, plaque de 5 mm d'épaisseur qui suit la courbure.
+  const outline = (Math.hypot(x / BRIM.halfWidth, Math.max(0, dz) / BRIM.length) - 1) * Math.min(BRIM.halfWidth, BRIM.length);
+  const plate = Math.abs(y - brimY(x, z)) - 0.0025;
+  return smax(smax(plate, outline, 0.002), BRIM.z0 - 0.025 - z, 0.002);
+}
+
+const capButton = (x: number, y: number, z: number) => sphere(x, y, z, [0, 0.132, -0.012], 0.0075);
+
+function cap(x: number, y: number, z: number): number {
+  return Math.min(smin(capCrown(x, y, z), capBrim(x, y, z), 0.004), capButton(x, y, z));
+}
+
+/** Calotte de la couleur du casque, visière et bouton de la seconde couleur. */
+function capRegion(x: number, y: number, z: number) {
+  if (capButton(x, y, z) < 0.002) return REGION.helmetAlt;
+  if (z > BRIM.z0 - 0.01 && capBrim(x, y, z) < capCrown(x, y, z)) return REGION.helmetAlt;
+  return REGION.helmet;
+}
+
 /* ---------- Assemblage ---------- */
 
 const toLocal = (F: Frame, px: number, py: number, pz: number): V3 => {
@@ -529,6 +572,8 @@ function headRegion(x: number, y: number, z: number) {
 export interface HeadOptions {
   /** Sans casque, sangles ni lunettes : pour juger le visage. */
   bare?: boolean;
+  /** Coureur à pied : une casquette à la place du casque et de ses sangles ; les lunettes restent. */
+  cap?: boolean;
 }
 
 /**
@@ -569,6 +614,13 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.0015, 12000, 0.0004, b, skinOf);
 
   if (opts.bare) return { headTris, helmetTris: 0, head };
+
+  if (opts.cap) {
+    const capBody = new Body([localShape(F, cap, capRegion, headSkin)], ([d]) => d!);
+    const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
+    glasses(b, F, face, headBone);
+    return { headTris, helmetTris: capTris, head };
+  }
 
   const helmetShape = localShape(
     F,

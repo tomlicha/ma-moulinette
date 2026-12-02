@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Recording, Sample } from '../../infra/export/recorder';
 import type { StepKind, Workout, WorkoutStep } from '../../domain/workout/model';
-import { chartBuckets, effortsOf, isEffort, normalizedPower, summarize } from './recap-model';
+import { chartBuckets, effortsOf, isEffort, normalizedPower, summarize, isRunSummary, summarizeRun } from './recap-model';
 
 const T0 = Date.UTC(2026, 10, 14, 17, 42, 0);
 const FTP = 250;
@@ -126,5 +126,48 @@ describe('summarize', () => {
     expect(s.distanceKm).toBeUndefined();
     expect(s.efforts).toBeUndefined();
     expect(s.zones.z2).toBe(120);
+  });
+});
+
+describe('summarizeRun', () => {
+  /** Une course : `still` secondes à l'arrêt, puis `secs` secondes à `speedMs` (pas : 170/min, cardio 150). */
+  const runRec = (secs: number, speedMs: number, still = 0, extra: Partial<Sample> = {}): Recording => {
+    const samples: Sample[] = [];
+    let d = 0;
+    for (let i = 0; i < still + secs; i++) {
+      const v = i < still ? 0 : speedMs;
+      d += v;
+      samples.push({ t: i * 1000, speedMs: v, distanceM: d, altitudeM: 100 + i * 0.05, cadenceSpm: v ? 170 : 0, heartRateBpm: 150, energyKcal: i * 0.2, ...extra });
+    }
+    return { sport: 'run', startMs: 0, endMs: samples.length * 1000, elapsedS: samples.length, timerS: samples.length, samples, pauses: [] };
+  };
+
+  it('donne la distance, l’allure et la vitesse moyennes, les pas, les calories et le dénivelé', () => {
+    const s = summarizeRun(runRec(600, 1000 / 300), { thresholdPaceSPerKm: 300 });
+    expect(s.sport).toBe('run');
+    expect(s.distanceKm).toBeCloseTo(2, 1);
+    expect(Math.abs(s.avgPaceSPerKm! - 300)).toBeLessThan(1);
+    expect(s.avgSpeedKmh).toBeCloseTo(12, 1);
+    expect(s.avgCadenceSpm).toBe(170);
+    expect(s.steps).toBe(1700);
+    expect(s.kcal).toBe(120);
+    expect(s.climbM).toBe(30);
+    expect(s.avgHeartRate).toBe(150);
+    expect(s.avgPowerW).toBeUndefined();
+  });
+
+  it('range le temps de course par zone d’allure, sans compter les arrêts', () => {
+    const s = summarizeRun(runRec(120, 1000 / 300, 30), { thresholdPaceSPerKm: 300 });
+    expect(s.zones.z4).toBe(120);
+    expect(Object.values(s.zones).reduce((a, b) => a + b, 0)).toBe(120);
+  });
+
+  it('garde la puissance mesurée, dessine la vitesse, laisse de la marge au-dessus du seuil', () => {
+    const s = summarizeRun(runRec(60, 3, 0, { powerW: 250 }), { thresholdPaceSPerKm: 300 });
+    expect(s.avgPowerW).toBe(250);
+    expect(s.chart.length).toBeGreaterThan(0);
+    expect(s.chart[10]!.speedKmh).toBeCloseTo(10.8, 1);
+    expect(s.chartPeakKmh).toBeGreaterThanOrEqual(12 * 1.25);
+    expect(isRunSummary(s)).toBe(true);
   });
 });

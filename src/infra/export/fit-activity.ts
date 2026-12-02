@@ -27,6 +27,8 @@ interface Summary {
   totalAscent?: number;
   /** Travail mécanique en joules. */
   totalWork?: number;
+  /** Course à pied : énergie dépensée selon le modèle du coureur, en kcal. */
+  totalCalories?: number;
 }
 
 function stats(values: number[]): { avg: number; max: number } | undefined {
@@ -36,10 +38,16 @@ function stats(values: number[]): { avg: number; max: number } | undefined {
 
 const defined = (xs: (number | undefined)[]) => xs.filter((x): x is number => x !== undefined);
 
-function summarize(samples: Sample[], timerS: number): Summary {
+/**
+ * Cadence au sens du FIT : tours par minute à vélo, foulées par minute en course (la moitié des pas, comme les montres).
+ * La partie décimale d'une foulée va dans `fractionalCadence`.
+ */
+const fitCadence = (s: Sample, run: boolean) => (run ? (s.cadenceSpm !== undefined ? s.cadenceSpm / 2 : undefined) : s.cadenceRpm);
+
+function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
   const power = stats(defined(samples.map((s) => s.powerW)));
   const hr = stats(defined(samples.map((s) => s.heartRateBpm)));
-  const cadence = stats(defined(samples.map((s) => s.cadenceRpm)));
+  const cadence = stats(defined(samples.map((s) => fitCadence(s, run))).filter((c) => c > 0));
   const speed = stats(defined(samples.map((s) => s.speedMs)));
   const distances = defined(samples.map((s) => s.distanceM));
   const alts = defined(samples.map((s) => s.altitudeM));
@@ -61,6 +69,7 @@ function summarize(samples: Sample[], timerS: number): Summary {
     totalDistance,
     totalAscent: alts.length ? ascent : undefined,
     totalWork: power ? defined(samples.map((s) => s.powerW)).reduce((a, b) => a + b, 0) : undefined, // 1 échantillon = 1 s
+    totalCalories: run ? Math.max(0, ...defined(samples.map((s) => s.energyKcal))) : undefined,
   };
 }
 
@@ -85,12 +94,18 @@ function summaryFields(sum: Summary) {
     // Environ 1 kcal par kJ de travail pour un rendement musculaire proche de 24 % : estimation, pas une mesure.
     f.totalCalories = Math.round(sum.totalWork / 1000);
   }
+  // Course : l'énergie du modèle du coureur (coût selon la pente), pas le travail mécanique.
+  if (sum.totalCalories !== undefined) f.totalCalories = Math.round(sum.totalCalories);
   return f;
 }
 
-/** Encode une sortie en fichier FIT Activity (cyclisme, activité virtuelle). */
+/**
+ * Encode une sortie en fichier FIT Activity, activité virtuelle : cyclisme, ou course à pied si la sortie le dit (Strava
+ * en fait alors une « Virtual Run »).
+ */
 export function encodeActivity(rec: Recording): Uint8Array {
   if (!rec.samples.length) throw new RangeError('Enregistrement vide : rien à encoder');
+  const run = rec.sport === 'run';
 
   const enc = new Encoder();
   const start = new Date(rec.startMs);
@@ -116,7 +131,11 @@ export function encodeActivity(rec: Recording): Uint8Array {
     }
     const r: Record<string, number | Date> = { timestamp: new Date(s.t) };
     if (s.powerW !== undefined) r.power = clamp(s.powerW, 0, 65534);
-    if (s.cadenceRpm !== undefined) r.cadence = clamp(s.cadenceRpm, 0, 254);
+    const cadence = fitCadence(s, run);
+    if (cadence !== undefined) {
+      r.cadence = clamp(Math.floor(cadence), 0, 254);
+      if (run) r.fractionalCadence = cadence - Math.floor(cadence);
+    }
     if (s.heartRateBpm !== undefined && s.heartRateBpm > 0) r.heartRate = clamp(s.heartRateBpm, 1, 254);
     if (s.speedMs !== undefined) r.enhancedSpeed = Math.max(0, s.speedMs);
     if (s.distanceM !== undefined) r.distance = Math.max(0, s.distanceM);
@@ -125,13 +144,13 @@ export function encodeActivity(rec: Recording): Uint8Array {
   }
   write(enc, 'EVENT', { timestamp: end, event: 'timer', eventType: 'stopAll' });
 
-  const sum = summaryFields(summarize(rec.samples, rec.timerS));
+  const sum = summaryFields(summarize(rec.samples, rec.timerS, run));
   const common = {
     timestamp: end,
     startTime: start,
     totalElapsedTime: rec.elapsedS,
     totalTimerTime: rec.timerS,
-    sport: 'cycling',
+    sport: run ? 'running' : 'cycling',
     subSport: 'virtualActivity',
     ...sum,
   };

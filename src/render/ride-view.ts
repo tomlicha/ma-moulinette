@@ -2,8 +2,10 @@ import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { createRenderer, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
-import { loadRiderAssets, type RiderAssets } from './core/assets';
+import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import { Rider } from './riders/rider';
+import { Runner } from './riders/runner';
+import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
@@ -34,7 +36,13 @@ export interface ViewState {
   /** Puissance mesurée, en W, et FTP du coureur, en W (0 : inconnu). Servent à repérer la danseuse. */
   powerW: number;
   ftpW: number;
+  /** Course à pied : pas par minute et allure (arrêt, marche, course) qui animent le coureur. */
+  stepCadenceSpm?: number;
+  gait?: Gait;
 }
+
+/** Qui avance dans le monde : le cycliste ou le coureur à pied. */
+export type Figure = 'bike' | 'run';
 
 export interface RenderStats {
   backend: Backend;
@@ -97,6 +105,10 @@ export class RideView {
   private readonly camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.3, CAMERA_FAR_M);
   private readonly layout: WorldLayout;
   private readonly rider: Rider;
+  /** Le coureur à pied, construit à la première course (son modèle se charge et ses poses se calculent à ce moment-là). */
+  private runner?: Runner;
+  private runnerLoading = false;
+  private figure: Figure = 'bike';
   private readonly others: OthersLayer;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
   private readonly sky: THREE.Mesh;
@@ -246,6 +258,36 @@ export class RideView {
     else setTimeout(warm, 500);
   }
 
+  /**
+   * Montre le cycliste ou le coureur à pied, à la même place sur la route. Le modèle du coureur se charge à la première
+   * demande ; le cycliste reste affiché le temps qu'il arrive.
+   */
+  setFigure(figure: Figure) {
+    if (figure === this.figure) return;
+    this.figure = figure;
+    if (figure === 'run' && !this.runner && !this.runnerLoading) {
+      this.runnerLoading = true;
+      loadRunnerAvatar()
+        .then((avatar) => {
+          if (this.disposed) return;
+          this.runner = new Runner(avatar);
+          this.scene.add(this.runner.group);
+          this.showFigure();
+        })
+        .catch((e: unknown) => console.warn('rendu 3D : modèle du coureur indisponible', e))
+        .finally(() => (this.runnerLoading = false));
+    }
+    this.showFigure();
+  }
+
+  private showFigure() {
+    const running = this.figure === 'run' && !!this.runner;
+    this.rider.group.visible = !running;
+    if (this.runner) this.runner.group.visible = running;
+    this.place(this.dist, 0);
+    this.pacer.invalidate();
+  }
+
   setState(s: ViewState) {
     this.state = s;
     // La simulation tourne à 10 Hz : on interpole entre ses mises à jour et on recale si l'écart devient grand.
@@ -336,10 +378,14 @@ export class RideView {
     // arrivant (sinon il se cabre presque à la verticale sur les 2 derniers mètres).
     const rise = this.journey.liftAt(d) || this.journey.liftAt(d + 2) ? 0 : this.layout.roadY(ahead.edgeId, ahead.y, ahead.x, ahead.z) + this.layout.surfaceAt(ahead.x + side.x * LANE_M, ahead.z + side.z * LANE_M, this.surfAhead).lift - y; // montée sur 2 m
     this.p.set(x, y, z);
-    this.rider.group.position.set(this.p.x, this.p.y + 0.04, this.p.z);
-    this.rider.group.lookAt(this.p.x + f.x * 2, this.p.y + 0.04 + rise, this.p.z + f.z * 2);
+    const running = this.figure === 'run' && this.runner;
+    const group = running ? this.runner!.group : this.rider.group;
+    // Les pneus du vélo écrasent 4 cm de route ; les semelles du coureur, rien.
+    const above = running ? 0 : 0.04;
+    group.position.set(this.p.x, this.p.y + above, this.p.z);
+    group.lookAt(this.p.x + f.x * 2, this.p.y + above + rise, this.p.z + f.z * 2);
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));
-    if (this.bank) this.rider.group.rotateZ(-this.bank);
+    if (this.bank) group.rotateZ(-this.bank);
   }
 
   private readonly surf: Surface = { lift: 0, bank: 0 };
@@ -424,12 +470,16 @@ export class RideView {
     this.dist += (lift ? lift.lengthM / lift.durationS : speedMs) * dt;
     this.dist += (this.state.distanceM - this.dist) * Math.min(1, dt * 3); // recalage doux sur la simulation
     this.place(this.dist, dt);
-    this.standing = standingStep(
-      this.standing,
-      { gradePct: this.journey.gradeAt(this.dist), cadenceRpm: this.state.cadenceRpm, powerW: this.state.powerW, ftpW: this.state.ftpW },
-      dt,
-    );
-    this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on);
+    if (this.figure === 'run' && this.runner) {
+      this.runner.animate(dt, this.state.stepCadenceSpm ?? 0, this.state.gait ?? 'stand');
+    } else {
+      this.standing = standingStep(
+        this.standing,
+        { gradePct: this.journey.gradeAt(this.dist), cadenceRpm: this.state.cadenceRpm, powerW: this.state.powerW, ftpW: this.state.ftpW },
+        dt,
+      );
+      this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on);
+    }
     this.gates.update(dt, this.dist);
     const riders = this.othersSource();
     const others = this.others.place(dt, riders, this.p);

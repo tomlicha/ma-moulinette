@@ -1,3 +1,9 @@
+/**
+ * Sport d'une séance. Absent : vélo. En course à pied, les fractions (`kind: 'ftp'`) se lisent en part de la **vitesse
+ * au seuil** (1,05 = 5 % plus vite que l'allure au seuil), comme les zones d'allure (domain/run/pace-zones.ts).
+ */
+export type Sport = 'ride' | 'run';
+
 /** Cible d'un palier : fraction de FTP ou watts absolus, constante ou en rampe linéaire ; `targetRange` distingue une bande de consigne fixe ; `free` = pas de consigne. */
 export type Target =
   | { kind: 'ftp'; from: number; to: number }
@@ -17,6 +23,11 @@ export interface WorkoutStep {
   zoneIndex?: number;
   /** True when from/to are a target band, not a linear ramp. */
   targetRange?: boolean;
+  /**
+   * Course à pied : le palier se termine après cette distance, en m, et non au bout de `durationS`, qui n'est plus
+   * qu'une estimation (la distance à l'allure visée) pour le profil, la durée totale et les décomptes.
+   */
+  distanceM?: number;
 }
 
 export interface WorkoutMessage {
@@ -28,6 +39,8 @@ export interface WorkoutMessage {
 
 export interface Workout {
   name: string;
+  /** Absent : vélo. */
+  sport?: Sport;
   description?: string;
   steps: WorkoutStep[];
   messages: WorkoutMessage[];
@@ -36,6 +49,8 @@ export interface Workout {
 }
 
 export class WorkoutParseError extends Error {}
+
+export const isRun = (w: Pick<Workout, 'sport'> | undefined) => w?.sport === 'run';
 
 export const totalDurationS = (w: Workout) => w.steps.reduce((s, x) => s + x.durationS, 0);
 

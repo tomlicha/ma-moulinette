@@ -1,12 +1,18 @@
-import { targetWatts, totalDurationS, type Workout, type WorkoutStep } from './model';
+import { targetWatts, totalDurationS, type Sport, type Workout, type WorkoutStep } from './model';
+import { runDurationS } from './scale';
 
 /**
  * Bloc tel que l'éditeur le manipule, avant dépliage : un bloc d'intervalles reste un seul bloc avec son nombre
- * de répétitions. Les puissances sont des fractions de FTP (0,9 = 90 %), comme dans les fichiers .zwo.
+ * de répétitions. Les puissances sont des fractions de FTP (0,9 = 90 %), comme dans les fichiers .zwo ; en course à
+ * pied, des fractions de la vitesse au seuil.
+ *
+ * Course à pied : un palier (`distanceM`), l'effort (`onM`) ou la récupération (`offM`) d'un intervalle peuvent se courir
+ * à la distance. Leur durée (`durationS`, `onS`, `offS`) reste renseignée : c'est l'estimation à l'allure visée, tenue à
+ * jour par `syncRunDurations`, qui sert au profil et aux décomptes.
  */
 export type EditorBlock =
   | { type: 'warmup' | 'cooldown' | 'ramp'; durationS: number; from: number; to: number; cadenceRpm?: number; cadenceRpmTo?: number }
-  | { type: 'steady'; durationS: number; power: number; powerTo?: number; cadenceRpm?: number; cadenceRpmTo?: number }
+  | { type: 'steady'; durationS: number; power: number; powerTo?: number; cadenceRpm?: number; cadenceRpmTo?: number; distanceM?: number }
   | {
       type: 'intervals';
       repeat: number;
@@ -16,6 +22,8 @@ export type EditorBlock =
       offPower: number;
       cadenceRpm?: number;
       restCadenceRpm?: number;
+      onM?: number;
+      offM?: number;
     }
   | { type: 'free'; durationS: number };
 
@@ -51,6 +59,32 @@ export function defaultBlock(type: BlockType): EditorBlock {
 export const blockDurationS = (b: EditorBlock) => (b.type === 'intervals' ? b.repeat * (b.onS + b.offS) : b.durationS);
 
 const ftp = (from: number, to = from) => ({ kind: 'ftp' as const, from, to });
+const dist = (m: number | undefined) => (m === undefined ? {} : { distanceM: m });
+
+/** Distance d'une partie courue à la distance, en m : de 50 m à 100 km. */
+export const DISTANCE_LIMITS_M = { min: 50, max: 100_000 } as const;
+/** Intensité d'un palier de course, en part de la vitesse au seuil : de 30 % (marche) à 200 %. */
+export const RUN_FRACTION_LIMITS = { min: 0.3, max: 2 } as const;
+
+/**
+ * Course à pied : recalcule la durée des parties courues à la distance d'après leur allure (une fraction de la vitesse au
+ * seuil `thresholdPaceSPerKm`). Les blocs inchangés sont rendus tels quels (mêmes objets).
+ */
+export function syncRunDurations(blocks: EditorBlock[], thresholdPaceSPerKm: number): EditorBlock[] {
+  const est = (m: number, f: number) => runDurationS(m, f, thresholdPaceSPerKm);
+  return blocks.map((b) => {
+    if (b.type === 'steady' && b.distanceM !== undefined) {
+      const d = est(b.distanceM, b.powerTo === undefined ? b.power : (b.power + b.powerTo) / 2);
+      return d === b.durationS ? b : { ...b, durationS: d };
+    }
+    if (b.type === 'intervals' && (b.onM !== undefined || b.offM !== undefined)) {
+      const onS = b.onM === undefined ? b.onS : est(b.onM, b.onPower);
+      const offS = b.offM === undefined ? b.offS : est(b.offM, b.offPower);
+      return onS === b.onS && offS === b.offS ? b : { ...b, onS, offS };
+    }
+    return b;
+  });
+}
 
 export function blockSteps(b: EditorBlock): WorkoutStep[] {
   switch (b.type) {
@@ -59,23 +93,30 @@ export function blockSteps(b: EditorBlock): WorkoutStep[] {
     case 'ramp':
       return [{ kind: b.type, durationS: b.durationS, target: ftp(b.from, b.to), cadenceRpm: b.cadenceRpm, cadenceRpmTo: b.cadenceRpmTo }];
     case 'steady':
-      return [{ kind: 'steady', durationS: b.durationS, target: ftp(b.power, b.powerTo ?? b.power), ...(b.powerTo !== undefined ? { targetRange: true } : {}), cadenceRpm: b.cadenceRpm, cadenceRpmTo: b.cadenceRpmTo }];
+      return [{ kind: 'steady', durationS: b.durationS, target: ftp(b.power, b.powerTo ?? b.power), ...(b.powerTo !== undefined ? { targetRange: true } : {}), cadenceRpm: b.cadenceRpm, cadenceRpmTo: b.cadenceRpmTo, ...dist(b.distanceM) }];
     case 'intervals':
       return Array.from({ length: b.repeat }, () => [
-        { kind: 'on' as const, durationS: b.onS, target: ftp(b.onPower), cadenceRpm: b.cadenceRpm },
-        { kind: 'off' as const, durationS: b.offS, target: ftp(b.offPower), cadenceRpm: b.restCadenceRpm },
+        { kind: 'on' as const, durationS: b.onS, target: ftp(b.onPower), cadenceRpm: b.cadenceRpm, ...dist(b.onM) },
+        { kind: 'off' as const, durationS: b.offS, target: ftp(b.offPower), cadenceRpm: b.restCadenceRpm, ...dist(b.offM) },
       ]).flat();
     case 'free':
       return [{ kind: 'free', durationS: b.durationS, target: { kind: 'free' } }];
   }
 }
 
-export function blocksToWorkout(name: string, description: string | undefined, blocks: EditorBlock[]): Workout {
-  return { name: name.trim() || 'Séance sans nom', description: description?.trim() || undefined, steps: blocks.flatMap(blockSteps), messages: [], warnings: [] };
+export function blocksToWorkout(name: string, description: string | undefined, blocks: EditorBlock[], sport?: Sport): Workout {
+  return {
+    name: name.trim() || 'Séance sans nom',
+    description: description?.trim() || undefined,
+    ...(sport === 'run' ? { sport } : {}),
+    steps: blocks.flatMap(blockSteps),
+    messages: [],
+    warnings: [],
+  };
 }
 
 /** Problèmes qui empêchent d'enregistrer : chaque message cite le bloc concerné (numérotés à partir de 1). */
-export function validateBlocks(blocks: EditorBlock[]): string[] {
+export function validateBlocks(blocks: EditorBlock[], sport?: Sport): string[] {
   const errors: string[] = [];
   if (!blocks.length) errors.push('La séance ne contient aucun bloc.');
   blocks.forEach((b, i) => {
@@ -86,7 +127,14 @@ export function validateBlocks(blocks: EditorBlock[]): string[] {
     if (b.type === 'steady' && b.powerTo !== undefined && b.powerTo < b.power) errors.push(`${at} : la borne maximale doit être supérieure ou égale à la borne minimale.`);
     const powers = b.type === 'intervals' ? [b.onPower, b.offPower] : b.type === 'steady' ? [b.power, ...(b.powerTo === undefined ? [] : [b.powerTo])] : b.type === 'free' ? [] : [b.from, b.to];
     const allowZero = b.type === 'steady';
-    if (powers.some((p) => !Number.isFinite(p) || (allowZero ? p < 0 : p <= 0) || p > 3)) errors.push(`${at} : puissance entre 1 et 300 % de la FTP attendue.`);
+    if (sport === 'run') {
+      const { min, max } = RUN_FRACTION_LIMITS;
+      if (powers.some((p) => !Number.isFinite(p) || p < min || p > max)) errors.push(`${at} : allure entre ${min * 100} et ${max * 100} % de l’allure au seuil attendue.`);
+      const distances = b.type === 'steady' ? [b.distanceM] : b.type === 'intervals' ? [b.onM, b.offM] : [];
+      if (distances.some((m) => m !== undefined && (!Number.isFinite(m) || m < DISTANCE_LIMITS_M.min || m > DISTANCE_LIMITS_M.max))) {
+        errors.push(`${at} : distance entre ${DISTANCE_LIMITS_M.min} m et ${DISTANCE_LIMITS_M.max / 1000} km attendue.`);
+      }
+    } else if (powers.some((p) => !Number.isFinite(p) || (allowZero ? p < 0 : p <= 0) || p > 3)) errors.push(`${at} : puissance entre 1 et 300 % de la FTP attendue.`);
   });
   return errors;
 }
@@ -123,9 +171,14 @@ export function workoutStats(w: Workout, ftpW: number): WorkoutStats {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const r = (x: number) => String(+x.toFixed(3));
 
-/** Écrit la séance au format .zwo, lisible par Zwift et par notre propre lecteur. */
-export function toZwo(name: string, description: string | undefined, blocks: EditorBlock[]): string {
+/**
+ * Écrit la séance au format .zwo, lisible par Zwift et par notre propre lecteur. Une séance de course porte
+ * `<sportType>run</sportType>` ; une partie courue à la distance garde sa durée estimée (`Duration`, ce que lit Zwift)
+ * et sa distance (`Distance`, `OnDistance`, `OffDistance`, que relit notre lecteur).
+ */
+export function toZwo(name: string, description: string | undefined, blocks: EditorBlock[], sport?: Sport): string {
   const cad = (c?: number, attr = 'Cadence') => (c ? ` ${attr}="${Math.round(c)}"` : '');
+  const m = (v: number | undefined, attr: string) => (v === undefined ? '' : ` ${attr}="${Math.round(v)}"`);
   const body = blocks.map((b) => {
     switch (b.type) {
       case 'warmup':
@@ -136,12 +189,12 @@ export function toZwo(name: string, description: string | undefined, blocks: Edi
       }
       case 'steady':
         return b.powerTo === undefined
-          ? `    <SteadyState Duration="${Math.round(b.durationS)}" Power="${r(b.power)}"${cad(b.cadenceRpm)}/>`
-          : `    <Ramp Duration="${Math.round(b.durationS)}" PowerLow="${r(b.power)}" PowerHigh="${r(b.powerTo)}"${cad(b.cadenceRpm)}/>`;
+          ? `    <SteadyState Duration="${Math.round(b.durationS)}" Power="${r(b.power)}"${m(b.distanceM, 'Distance')}${cad(b.cadenceRpm)}/>`
+          : `    <Ramp Duration="${Math.round(b.durationS)}" PowerLow="${r(b.power)}" PowerHigh="${r(b.powerTo)}"${m(b.distanceM, 'Distance')}${cad(b.cadenceRpm)}/>`;
       case 'intervals':
         return (
           `    <IntervalsT Repeat="${b.repeat}" OnDuration="${Math.round(b.onS)}" OffDuration="${Math.round(b.offS)}"` +
-          ` OnPower="${r(b.onPower)}" OffPower="${r(b.offPower)}"${cad(b.cadenceRpm)}${cad(b.restCadenceRpm, 'CadenceResting')}/>`
+          ` OnPower="${r(b.onPower)}" OffPower="${r(b.offPower)}"${m(b.onM, 'OnDistance')}${m(b.offM, 'OffDistance')}${cad(b.cadenceRpm)}${cad(b.restCadenceRpm, 'CadenceResting')}/>`
         );
       case 'free':
         return `    <FreeRide Duration="${Math.round(b.durationS)}" FlatRoad="1"/>`;
@@ -152,7 +205,7 @@ export function toZwo(name: string, description: string | undefined, blocks: Edi
     '  <author>Ma Moulinette</author>',
     `  <name>${esc(name.trim() || 'Séance sans nom')}</name>`,
     `  <description>${esc(description?.trim() ?? '')}</description>`,
-    '  <sportType>bike</sportType>',
+    `  <sportType>${sport === 'run' ? 'run' : 'bike'}</sportType>`,
     '  <workout>',
     ...body,
     '  </workout>',
@@ -162,7 +215,7 @@ export function toZwo(name: string, description: string | undefined, blocks: Edi
 }
 
 const sameTarget = (a: WorkoutStep, b: WorkoutStep) =>
-  a.durationS === b.durationS && a.cadenceRpm === b.cadenceRpm && a.cadenceRpmTo === b.cadenceRpmTo && JSON.stringify(a.target) === JSON.stringify(b.target);
+  a.durationS === b.durationS && a.distanceM === b.distanceM && a.cadenceRpm === b.cadenceRpm && a.cadenceRpmTo === b.cadenceRpmTo && JSON.stringify(a.target) === JSON.stringify(b.target);
 
 /**
  * Reconstitue des blocs éditables à partir d'une séance lue dans un fichier. Les paires effort/récupération
@@ -195,7 +248,11 @@ export function workoutToBlocks(w: Workout, ftpW: number): { blocks: EditorBlock
       const on = frac(s);
       const off = frac(next);
       if (on && off && on[0] === on[1] && off[0] === off[1]) {
-        blocks.push({ type: 'intervals', repeat, onS: s.durationS, offS: next.durationS, onPower: on[0], offPower: off[0], cadenceRpm: s.cadenceRpm, restCadenceRpm: next.cadenceRpm });
+        blocks.push({
+          type: 'intervals', repeat, onS: s.durationS, offS: next.durationS, onPower: on[0], offPower: off[0], cadenceRpm: s.cadenceRpm, restCadenceRpm: next.cadenceRpm,
+          ...(s.distanceM !== undefined ? { onM: s.distanceM } : {}),
+          ...(next.distanceM !== undefined ? { offM: next.distanceM } : {}),
+        });
         i += 2 * repeat - 1;
         continue;
       }
@@ -207,9 +264,9 @@ export function workoutToBlocks(w: Workout, ftpW: number): { blocks: EditorBlock
     } else if (s.kind === 'warmup' || s.kind === 'cooldown') {
       blocks.push({ type: s.kind, durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
     } else if (s.targetRange) {
-      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], powerTo: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
+      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], powerTo: p[1], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo, ...dist(s.distanceM) });
     } else if (p[0] === p[1]) {
-      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo });
+      blocks.push({ type: 'steady', durationS: s.durationS, power: p[0], cadenceRpm: s.cadenceRpm, cadenceRpmTo: s.cadenceRpmTo, ...dist(s.distanceM) });
     } else {
       blocks.push({ type: 'ramp', durationS: s.durationS, from: p[0], to: p[1], cadenceRpm: s.cadenceRpm });
     }

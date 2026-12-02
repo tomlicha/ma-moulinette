@@ -1,19 +1,12 @@
-import {
-  BLOCK_LABEL,
-  defaultBlock,
-  toZwo,
-  validateBlocks,
-  workoutStats,
-  type EditorBlock,
-  type WorkoutStats,
-} from '../../domain/workout/blocks';
+import { BLOCK_LABEL, defaultBlock, toZwo, type EditorBlock, type WorkoutStats } from '../../domain/workout/blocks';
+import { runDefaultBlock } from '../../domain/workout/run-presets';
+import { estimatedDistanceM, formatKm } from '../../domain/workout/scale';
 import { blockShort, nudgeDuration, nudgePower } from '../../domain/workout/block-ops';
 import { EditorSession, type EditorDraft } from '../../app/editor-session';
 import type { BlockLibrary } from '../../domain/workout/block-library';
 import type { SavedWorkout, WorkoutLibrary } from '../../domain/workout/library';
-import type { Workout } from '../../domain/workout/model';
-import { zoneOf } from '../../domain/workout/profile';
-import { timeInZones, type ZoneTimes } from '../../domain/workout/zones';
+import type { Sport, Workout } from '../../domain/workout/model';
+import type { ZoneTimes } from '../../domain/workout/zones';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import './seances.css';
 import { BlockInspector } from './block-inspector';
@@ -23,7 +16,7 @@ import { BlockMover } from './block-mover';
 import { BlockShelf } from './block-shelf';
 import { CadenceDialog } from './cadence-dialog';
 import { LibraryView } from './library-view';
-import { DURATION_STEP_S, POWER_STEP } from './constants';
+import { DURATION_STEP_S, POWER_STEP, RUN_POWER_STEP } from './constants';
 import { PhoneBlockControls } from './phone-controls';
 import { ProfileChart } from './profile-chart';
 import { WorkoutSummary } from './workout-summary';
@@ -39,6 +32,10 @@ export interface EditorOptions {
   /** « Mes blocs » : blocs mis de côté par l'utilisateur, proposés dans l'étagère. */
   blocks: BlockLibrary;
   readFtp: () => number;
+  /** Allure au seuil du coureur à pied, en s/km : les séances de course s'y rapportent. */
+  thresholdPace: () => number;
+  /** Le sport du garage : la bibliothèque montre ses séances, une nouvelle séance est de ce sport. */
+  sport: () => Sport;
   /** Envoi d'une séance au calendrier Garmin Connect (app/garmin-send.ts). */
   garmin: { port: GarminPort };
   /** Envoi d'une séance au calendrier intervals.icu : le serveur ; la conversion (app/intervals-send.ts) vit avec l'éditeur, chargé à la demande. */
@@ -85,11 +82,17 @@ export function setupWorkoutEditor(o: EditorOptions) {
   const session = new EditorSession({
     library: o.library,
     ftp,
+    thresholdPace: o.thresholdPace,
+    sport: o.sport,
     log: o.log,
     confirmDiscard: () => confirm('Abandonner les modifications en cours ?'),
   });
   const workout = (): Workout => session.workout();
   const isDirty = () => session.isDirty();
+  /** La séance ouverte est une séance de course : allures, distances, « Courir ». */
+  const isRun = () => session.sport === 'run';
+  /** Pas d'un + / − d'intensité : 5 % de la FTP à vélo, 1 % de l'allure au seuil en course (environ 3 s/km). */
+  const powerStep = () => (isRun() ? RUN_POWER_STEP : POWER_STEP);
 
   // --- Bibliothèque ---
 
@@ -98,7 +101,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
 
   // La bibliothèque (mes séances, modèles, recherche, message) : library-view.ts.
   // `pick` et `remove` sont plus bas : la vue les pose, la bibliothèque les appelle.
-  const library = new LibraryView({ session, library: o.library, ftp, log: o.log, onPick: (key) => pick(key), onRemove: (w) => remove(w) });
+  const library = new LibraryView({ session, library: o.library, ftp, thresholdPace: o.thresholdPace, sport: o.sport, log: o.log, onPick: (key) => pick(key), onRemove: (w) => remove(w) });
   const say = (msg?: string) => library.say(msg);
   const renderLibrary = () => library.render();
 
@@ -176,11 +179,18 @@ export function setupWorkoutEditor(o: EditorOptions) {
   function render(keepInspector = false) {
     if (!session.draft) return;
     const w = workout();
-    const f = ftp();
-    const stats = workoutStats(w, f);
-    const zones = timeInZones(w, f);
+    const stats = session.stats();
+    const zones = session.zones();
     const ro = !!session.draft.readOnly;
-    $('ed-sub').textContent = `${fmtLong(stats.durationS)} · charge ${stats.load}${ro ? ' · lecture seule' : isDirty() ? ' · modifiée' : ''}`;
+    const run = isRun();
+    const km = run ? ` · ≈ ${formatKm(estimatedDistanceM(w.steps, o.thresholdPace()))}` : '';
+    $('ed-sub').textContent = `${run ? 'Course · ' : ''}${fmtLong(stats.durationS)}${km} · charge ${stats.load}${ro ? ' · lecture seule' : isDirty() ? ' · modifiée' : ''}`;
+    sea.classList.toggle('run', run);
+    $('ed-ride-label').textContent = run ? 'Courir' : 'Rouler';
+    $('ed-ride').title = run ? 'Enregistre la séance puis la lance sur la course' : 'Enregistre la séance puis la lance sur la sortie';
+    // Les calendriers Garmin et intervals.icu reçoivent des séances de vélo en watts : pas encore celles de course.
+    $('ed-garmin').hidden = run;
+    $('ed-intervals').hidden = run;
     $('ed-dirty').hidden = !isDirty();
     $('ed-readonly').hidden = !ro;
     $('ed-kicker').textContent = ro ? 'Modèle' : session.draft.id ? 'Mes séances' : 'Nouvelle séance';
@@ -197,12 +207,12 @@ export function setupWorkoutEditor(o: EditorOptions) {
     for (const id of ['ed-redo', 'ed-redo2']) setBlocked($<HTMLButtonElement>(id), session.history.canRedo ? undefined : ro ? roReason : 'Rien à rétablir : tu n’as rien annulé.');
     setBlocked($<HTMLButtonElement>('ed-del'), ro ? roReason : session.draft.blocks.length ? undefined : 'Aucun bloc à supprimer.');
     renderSummary(stats, zones);
-    renderChart(w, f);
+    renderChart(w);
     renderBlockBar();
     if (keepInspector) refreshInspectorText();
     else renderInspector();
     renderZones(zones);
-    const errors = validateBlocks(session.draft.blocks);
+    const errors = session.errors();
     $('ed-errors').replaceChildren(...errors.map((e) => el('li', { textContent: e })));
     for (const id of ['ed-save', 'ed-export', 'ed-garmin', 'ed-intervals']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
     renderRide(errors);
@@ -210,15 +220,15 @@ export function setupWorkoutEditor(o: EditorOptions) {
   }
 
   /** « Rouler » attend une séance valide, puis un trainer connecté ; l'application rappelle quand la connexion change. */
-  function renderRide(errors = session.draft ? validateBlocks(session.draft.blocks) : []) {
+  function renderRide(errors = session.errors()) {
     setBlocked($<HTMLButtonElement>('ed-ride'), errors.length ? `À corriger d’abord : ${errors[0]}` : o.rideBlock());
   }
 
   // Le résumé et le temps par zone (workout-summary.ts), le profil, son info-bulle et sa sélection (profile-chart.ts).
-  const summary = new WorkoutSummary({ session, ftp });
-  const chart = new ProfileChart({ session, ftp, plot, tip });
+  const summary = new WorkoutSummary({ session });
+  const chart = new ProfileChart({ session, plot, tip });
   const renderSummary = (s: WorkoutStats, z: ZoneTimes) => summary.renderSummary(s, z);
-  const renderChart = (w: Workout, f: number) => chart.render(w, f);
+  const renderChart = (w: Workout) => chart.render(w);
   const renderZones = (z: ZoneTimes) => summary.renderZones(z);
 
   /**
@@ -235,7 +245,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     $('bb-short').textContent = blockShort(b);
     $('bb-pos').textContent = `${session.selected + 1}/${blocks.length}`;
     const main = b.type === 'free' ? undefined : b.type === 'steady' ? b.power : b.type === 'intervals' ? b.onPower : (b.from + b.to) / 2;
-    $('bb-main').style.borderLeftColor = main === undefined ? 'var(--muted)' : `var(--${zoneOf(main)})`;
+    $('bb-main').style.borderLeftColor = main === undefined ? 'var(--muted)' : `var(--${session.scale().zoneOf(main)})`;
     $<HTMLButtonElement>('bb-prev').disabled = session.selected === 0;
     $<HTMLButtonElement>('bb-next').disabled = session.selected >= blocks.length - 1;
     $('bb-handle').hidden = blocks.length < 2;
@@ -243,7 +253,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
 
   // --- Étagère de blocs préfaits : onglets, cartes, « Mes blocs », glisser sur le profil (block-shelf.ts) ---
 
-  const shelf = new BlockShelf({ session, blocks: o.blocks, ftp, log: o.log, say, plot, overlay });
+  const shelf = new BlockShelf({ session, blocks: o.blocks, log: o.log, say, plot, overlay });
   const renderShelf = () => shelf.render();
   const saveAsBlock = (b: EditorBlock) => shelf.saveAsBlock(b);
 
@@ -269,7 +279,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
   const cadence = new CadenceDialog(session);
   const inspectorView = new BlockInspector({
     session,
-    ftp,
+    powerStep,
     redrawExceptInspector: () => render(true),
     redraw: () => render(),
     saveAsBlock,
@@ -282,7 +292,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
 
   // --- Saisie d'une valeur exacte et commandes posées sur le bloc, au toucher (téléphone en paysage) : phone-controls.ts ---
 
-  const phoneControls = new PhoneBlockControls({ session, ftp, plot, overlay, phone: PHONE, setPanel });
+  const phoneControls = new PhoneBlockControls({ session, powerStep, plot, overlay, phone: PHONE, setPanel });
   const renderOverlay = () => phoneControls.render();
 
   // --- Clavier ---
@@ -308,7 +318,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
       case 'ArrowUp':
       case 'ArrowDown':
         e.preventDefault();
-        updateSelected((b) => nudgePower(b, e.key === 'ArrowUp' ? POWER_STEP : -POWER_STEP));
+        updateSelected((b) => nudgePower(b, e.key === 'ArrowUp' ? powerStep() : -powerStep()));
         break;
       case 'ArrowLeft':
       case 'ArrowRight': {
@@ -353,9 +363,12 @@ export function setupWorkoutEditor(o: EditorOptions) {
     const next = t.dataset.openPanel ?? '';
     setPanel(next && sea.dataset.panel === next ? '' : next);
   });
-  $('lib-new').addEventListener('click', () =>
-    open({ name: 'Nouvelle séance', description: '', blocks: [defaultBlock('warmup'), defaultBlock('intervals'), defaultBlock('cooldown')] }, true),
-  );
+  // Une nouvelle séance est du sport du garage : en course, des blocs aux allures d'un coureur.
+  $('lib-new').addEventListener('click', () => {
+    const run = o.sport() === 'run';
+    const block = run ? runDefaultBlock : defaultBlock;
+    open({ name: run ? 'Nouvelle course' : 'Nouvelle séance', description: '', blocks: [block('warmup'), block('intervals'), block('cooldown')], ...(run ? { sport: 'run' as const } : {}) }, true);
+  });
   $('lib-search').addEventListener('input', renderLibrary);
   const importIn = $<HTMLInputElement>('lib-import');
   $('lib-import-btn').addEventListener('click', () => importIn.click());
@@ -380,7 +393,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
   });
   $('ed-export').addEventListener('click', () => {
     setPanel();
-    if (session.draft) download(`${slug(session.draft.name)}.zwo`, toZwo(session.draft.name, session.draft.description, session.draft.blocks));
+    if (session.draft) download(`${slug(session.draft.name)}.zwo`, toZwo(session.draft.name, session.draft.description, session.draft.blocks, session.draft.sport));
   });
   // Comme « Enregistrer » et « Exporter » : le menu « ⋯ » se referme sur le geste, la fenêtre d'envoi prend la place.
   $('ed-garmin').addEventListener('click', () => setPanel());
@@ -400,7 +413,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     sync,
     /** À appeler quand la connexion du trainer ou la séance en cours change : « Rouler » en dépend. */
     refreshRide: () => renderRide(),
-    /** À appeler quand la FTP change : les watts affichés en dépendent. */
+    /** À appeler quand la FTP ou le sport du garage change : les watts affichés et la bibliothèque en dépendent. */
     refresh() {
       // Un modèle en watts se relit avec la nouvelle FTP : la session le rouvre. Sinon on redessine seulement.
       if (!session.reopenModel()) {

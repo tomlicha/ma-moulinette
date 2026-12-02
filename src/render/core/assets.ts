@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 // Importés par leur adresse : Vite les publie sous un nom à empreinte (assets/bike-<hash>.glb), mis en cache sans limite.
 import bikeUrl from '../../assets/bike.glb?url';
 import avatarUrl from '../../assets/avatar.glb?url';
+import runnerUrl from '../../assets/runner.glb?url';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -24,4 +25,18 @@ let cache: Promise<RiderAssets> | undefined;
 export function loadRiderAssets(): Promise<RiderAssets> {
   cache ??= Promise.all([load(bikeUrl), load(avatarUrl)]).then(([bike, avatar]) => ({ bike, avatar }));
   return cache;
+}
+
+let runnerCache: Promise<THREE.Group> | undefined;
+
+/**
+ * L'avatar du coureur à pied (`runner.glb` : lié debout, casquette, chaussures de course), chargé à la première course.
+ * Un échec n'est pas gardé : la course suivante réessaie.
+ */
+export function loadRunnerAvatar(): Promise<THREE.Group> {
+  runnerCache ??= load(runnerUrl).catch((e: unknown) => {
+    runnerCache = undefined;
+    throw e;
+  });
+  return runnerCache;
 }

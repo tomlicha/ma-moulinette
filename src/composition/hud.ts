@@ -29,6 +29,9 @@ export function composeHud(w: Wiring): void {
     workoutSession: w.workoutSession,
     readFtp: w.readFtp,
     rideScreenOpen: () => w.router.current() === 'sortie',
+    sport: () => w.devicesView.sport,
+    run: () => w.runLive(),
+    runDeviceConnected: () => w.runDeviceConnected(),
   });
 
   /** Écran de chargement de la sortie (index.html, sortie.css) : visible tant que la vue 3D n'a pas dessiné sa première image. */

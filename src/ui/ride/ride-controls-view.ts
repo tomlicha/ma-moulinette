@@ -60,9 +60,15 @@ export class RideControlsView {
     this.ergBtn.classList.toggle('secondary', engaged);
   }
 
-  /** Le bouton de la sortie dit ce qu'il fera au prochain appui. */
-  showRideActive(active: boolean): void {
-    this.rideBtn.textContent = active ? 'Arrêter la sortie' : 'Démarrer la sortie';
+  /** Le bouton de la sortie dit ce qu'il fera au prochain appui ; en course à pied, il parle de course. */
+  showRideActive(active: boolean, sport: 'bike' | 'run' = 'bike'): void {
+    const what = sport === 'run' ? 'la course' : 'la sortie';
+    this.rideBtn.textContent = active ? `Arrêter ${what}` : `Démarrer ${what}`;
+  }
+
+  /** Ce qui empêche de démarrer, imposé par l'appelant (en course à pied, l'appareil qui manque n'est pas le trainer). */
+  setRideBlock(reason: BlockReason | undefined): void {
+    setBlocked(this.rideBtn, reason);
   }
 
   /**

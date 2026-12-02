@@ -1,6 +1,7 @@
 import type { KeyValueStore } from '../../shared/util/key-value-store';
 import type { ChangeJournal } from './change-journal';
 import type { EditorBlock } from './blocks';
+import type { Sport } from './model';
 import { newId as randomId } from '../../shared/util/uuid';
 
 /** Fournisseurs dont on importe les séances planifiées. */
@@ -17,6 +18,8 @@ export interface SavedWorkout {
   name: string;
   description?: string;
   blocks: EditorBlock[];
+  /** Absent : vélo. */
+  sport?: Sport;
   /** Identité de la séance chez son fournisseur, pour mettre à jour l'import au lieu de le dupliquer. */
   source?: WorkoutSource;
   updatedAt: number;
@@ -29,6 +32,7 @@ export const workoutBody = (w: SavedWorkout) => ({
   name: w.name,
   description: w.description,
   blocks: w.blocks,
+  ...(w.sport === 'run' ? { sport: w.sport } : {}),
   ...(w.source ? { source: w.source } : {}),
 });
 

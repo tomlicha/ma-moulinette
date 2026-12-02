@@ -1,0 +1,11 @@
+<workout_file>
+  <author>Ma Moulinette</author>
+  <name>Fractionné 6 × 3 min</name>
+  <description>Six efforts de 3 minutes un peu plus vite que l'allure au seuil, 2 minutes de trot entre chaque.</description>
+  <sportType>run</sportType>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.7" PowerHigh="0.85"/>
+    <IntervalsT Repeat="6" OnDuration="180" OffDuration="120" OnPower="1.05" OffPower="0.7"/>
+    <Cooldown Duration="480" PowerLow="0.75" PowerHigh="0.65"/>
+  </workout>
+</workout_file>

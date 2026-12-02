@@ -39,16 +39,17 @@ Le client (`src/`) est rangé en **couches**. Une couche n'importe que des couch
 ```
 src/
 ├─ main.ts            quatre lignes : appelle composeApp()
-├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, workout, hud, recap, screens, account, group, online, whatsnew, launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
-├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
+├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, run, workout, hud, recap, screens, account, group, online, whatsnew, launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
+├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, RunSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
 ├─ domain/
 │  ├─ sim/            physique, Ride, Journey, aspiration, vitesses virtuelles, lissage de la pente
+│  ├─ run/            le coureur à pied : Run (la bande impose la vitesse), allure, foulée, coût énergétique, zones d'allure, étalonnage (docs/design/course-a-pied.md)
 │  ├─ group/          règles du suivi (écart, aide, décrochage) et point de groupe (allure commune d'une séance de groupe)
 │  ├─ whatsnew/       catalogue des nouveautés et sélection de ce qu'on présente
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
-│  ├─ sensors/        hub, simulateur, registre d'appareils ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift)
+│  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
 │  ├─ sync/           synchronisation avec le compte
@@ -92,6 +93,7 @@ Les classes de `app/` ont chacune une seule raison de changer :
 | `WhatsNewMarks` | les repères de lecture des nouveautés : stockage local, synchronisation avec le compte (le plus grand gagne, renvoi s'il dépasse celui du compte) | le catalogue, les écrans |
 | `AutoStart` | le démarrage au premier coup de pédale (sortie libre ou séance choisie), armé à l'arrivée sur l'écran Sortie | l'écran, le démarrage lui-même (il le demande) |
 | `WorkoutSession` | la séance choisie et son déroulement ; la consigne ERG qu'elle impose | la sortie (l'appelant démarre l'une avec l'autre), l'export, le récapitulatif |
+| `RunSession` | une course à pied virtuelle : départ, pas de 100 ms qui fait avancer le coureur avec ce que disent le tapis et le capteur de foulée, zone d'allure, arrêt | l'écran, la vue 3D (ils s'abonnent à `tick`), d'où viennent les mesures (`reading` injecté) |
 
 Ces classes se parlent par **événements typés** (`shared/util/typed-emitter.ts`) : `RideSession` publie `started`, `tick`, `paused`, `resumed`, `stopped` ; `TrainerController` publie `state` et `erg` ; `WorkoutSession` publie `state`, `changed`, `started`, `stepped`, `completing`, `ended` ; `DeviceManager` publie `changed`, `heartRateState`, `recall`, `launchSettled` ; `RideViewLoader` publie `progress`, `ready`, `lost`, `retrying`, `unavailable` ; `RideExport` publie `changed`, `resumed` ; `EditorSession` publie `opened`, `changed`, `focused`. Les écouteurs sont appelés dans l'ordre d'abonnement, de façon synchrone : l'ordre des effets reste lisible. `composition/` y branche la vue 3D, la salle, l'export, le récapitulatif et les boutons.
 

@@ -259,3 +259,57 @@ describe('FIT Activity', () => {
     expect(fitFileName(new Date(2026, 9, 27, 18, 5).getTime())).toBe('ma-moulinette-20261027-1805.fit');
   });
 });
+
+describe('course à pied', () => {
+  it('démarre au premier pas, note la course dans la sortie', () => {
+    const rec = new RideRecorder();
+    rec.sport = 'run';
+    record(3, () => ({ speedMs: 0, cadenceSpm: 0 }), rec);
+    expect(rec.sampleCount).toBe(0);
+    record(10, () => ({ speedMs: 3, cadenceSpm: 170, distanceM: 30 }), rec, 3);
+    expect(rec.sampleCount).toBe(10);
+    expect(rec.snapshot(T0 + 13_000)?.sport).toBe('run');
+  });
+
+  it('se juge reparti sur des pas, après un arrêt', () => {
+    const rec = new RideRecorder();
+    rec.sport = 'run';
+    record(5, () => ({ cadenceSpm: 170 }), rec);
+    record(3, () => ({ cadenceSpm: 0 }), rec, 5);
+    record(6, () => ({ cadenceSpm: 168 }), rec, 8);
+    expect(rec.resumedAfter(T0 + 5000, 5)).toBe(true);
+  });
+
+  it('encode une course virtuelle : foulées par minute, calories du modèle, sans puissance estimée', () => {
+    const rec = new RideRecorder();
+    rec.sport = 'run';
+    record(60, (i) => ({ speedMs: 3, cadenceSpm: 171, distanceM: 3 * i, altitudeM: 100 + i * 0.1, energyKcal: i * 0.2, heartRateBpm: 150 }), rec);
+    const m = decode(encodeActivity(rec.finish(T0 + 60_000)!));
+    const session = m.sessionMesgs![0]!;
+    expect(session.sport).toBe('running');
+    expect(session.subSport).toBe('virtualActivity');
+    expect(session.totalCalories).toBe(12);
+    expect(session.avgCadence).toBe(86); // 85,5 foulées par minute, arrondies
+    expect(session.avgPower).toBeUndefined();
+    const r = m.recordMesgs![10]!;
+    expect(r.cadence).toBe(85);
+    expect(r.fractionalCadence).toBeCloseTo(0.5, 2);
+    expect(r.enhancedSpeed).toBeCloseTo(3, 3);
+    expect(r.power).toBeUndefined();
+  });
+
+  it('garde la puissance mesurée (Stryd)', () => {
+    const rec = new RideRecorder();
+    rec.sport = 'run';
+    record(30, () => ({ speedMs: 3.5, cadenceSpm: 176, powerW: 260 }), rec);
+    const session = decode(encodeActivity(rec.finish(T0 + 30_000)!)).sessionMesgs![0]!;
+    expect(session.avgPower).toBe(260);
+  });
+
+  it('une sortie à vélo reste du cyclisme', () => {
+    const rec = record(30, () => ({ powerW: 200, cadenceRpm: 90 }));
+    const session = decode(encodeActivity(rec.finish(T0 + 30_000)!)).sessionMesgs![0]!;
+    expect(session.sport).toBe('cycling');
+    expect(session.avgCadence).toBe(90);
+  });
+});

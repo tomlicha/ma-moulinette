@@ -2,8 +2,8 @@ import type { EditorSession } from '../../app/editor-session';
 import { BLOCK_LABEL } from '../../domain/workout/blocks';
 import { blockIndexAt, blockRanges } from '../../domain/workout/block-ops';
 import { targetWatts, type Workout } from '../../domain/workout/model';
-import { profilePeakW, profileShapes, zoneOf, type Zone } from '../../domain/workout/profile';
-import { ZONES, zoneName } from '../../domain/workout/zones';
+import { profilePeakW, profileShapes, type Zone } from '../../domain/workout/profile';
+import { formatDistance } from '../../domain/workout/scale';
 import { formatDuration } from '../shared/duration';
 import { byId, el, fmtLong, svg } from './dom';
 
@@ -13,7 +13,6 @@ const H = 120;
 
 export interface ProfileChartContext {
   session: EditorSession;
-  ftp: () => number;
   /** Le cadre du profil : on y survole (info-bulle) et on y clique (sélection d'un bloc). */
   plot: HTMLElement;
   tip: HTMLElement;
@@ -38,26 +37,29 @@ export class ProfileChart {
     const b = session.draft?.blocks[session.selected];
     if (!b || b.type === 'free') return undefined;
     const main = b.type === 'steady' ? b.power : b.type === 'intervals' ? b.onPower : (b.from + b.to) / 2;
-    return zoneOf(main);
+    return session.scale().zoneOf(main);
   }
 
-  /** Dessine le profil de `w` pour une FTP de `f`. */
-  render(w: Workout, f: number): void {
+  /** Dessine le profil de `w` à l'échelle de la séance : FTP et watts à vélo, allure au seuil et allures en course. */
+  render(w: Workout): void {
     const { session } = this.c;
+    const sc = session.scale();
+    const f = sc.ref;
+    const label = (watts: number) => `${Math.round((watts / f) * 100)} % · ${sc.value(watts / f)}`;
     const peak = profilePeakW(w, f);
     const y = (watts: number) => H - (watts / peak) * H;
     const top = (watts: number) => `${(1 - watts / peak) * 100}%`;
     const total = w.steps.reduce((t, s) => t + s.durationS, 0) || 1;
 
-    // Axe vertical : % de FTP et watts, FTP en gras.
+    // Axe vertical : % de la référence et valeur réelle (watts ou allure), la référence (FTP, seuil) en gras.
     const yaxis = byId('ed-yaxis');
     yaxis.replaceChildren(
       ...[
-        [peak, `${Math.round((peak / f) * 100)} % · ${Math.round(peak)} W`, ''],
-        [f, `FTP · ${f} W`, 'ftp'],
-        [0.75 * f, `75 % · ${Math.round(0.75 * f)} W`, ''],
-        [0.5 * f, `50 % · ${Math.round(0.5 * f)} W`, ''],
-        [0, '0', ''],
+        [peak, label(peak), ''],
+        [f, sc.refLabel, 'ftp'],
+        [0.75 * f, label(0.75 * f), ''],
+        [0.5 * f, label(0.5 * f), ''],
+        [0, sc.sport === 'run' ? '' : '0', ''],
       ].map(([watts, label, cls]) => {
         const s = el('span', { textContent: label as string, className: cls as string });
         s.style.top = top(watts as number);
@@ -70,9 +72,9 @@ export class ProfileChart {
     const bands = svg('g', {});
     const labels: HTMLElement[] = [];
     const selZone = this.selectedZone();
-    ZONES.forEach((z, i) => {
+    sc.zones.forEach((z, i) => {
       const lo = z.from * f;
-      const hi = Math.min(peak, (ZONES[i + 1]?.from ?? Infinity) * f);
+      const hi = Math.min(peak, (sc.zones[i + 1]?.from ?? Infinity) * f);
       if (lo >= peak) return;
       bands.append(svg('rect', { x: 0, y: y(hi), width: W, height: y(lo) - y(hi), fill: `var(--${z.id})`, 'fill-opacity': 0.1 }));
       const label = el('span', { textContent: z.name, className: z.id === selZone ? 'on' : '' });
@@ -82,7 +84,7 @@ export class ProfileChart {
     byId('ed-zone-labels').replaceChildren(...labels);
 
     const bars = svg('g', { class: 'ed-svg-bars' });
-    for (const s of profileShapes(w, f, W, H)) bars.append(svg('path', { d: s.d, class: s.zone }));
+    for (const s of profileShapes(w, f, W, H, sc.zoneOf)) bars.append(svg('path', { d: s.d, class: s.zone }));
     const ftpLine = svg('line', { x1: 0, x2: W, y1: y(f), y2: y(f), stroke: 'currentColor', 'stroke-opacity': 0.55, 'stroke-dasharray': '8 6', 'vector-effect': 'non-scaling-stroke' });
     root.replaceChildren(bands, bars, ftpLine);
     const r = blockRanges(session.draft!.blocks)[session.selected];
@@ -115,7 +117,8 @@ export class ProfileChart {
   private showTip(e: MouseEvent): void {
     const { session, plot, tip } = this.c;
     if (!session.draft?.blocks.length) return;
-    const f = this.c.ftp();
+    const sc = session.scale();
+    const f = sc.ref;
     const t = this.timeAt(e);
     const bi = blockIndexAt(session.draft.blocks, t);
     const b = session.draft.blocks[bi]!;
@@ -124,10 +127,12 @@ export class ProfileChart {
     let acc = 0;
     let stepLeft = 0;
     let watts: number | undefined;
+    let stepM: number | undefined;
     for (const s of w.steps) {
       if (t < acc + s.durationS) {
         watts = targetWatts(s, t - acc, f);
         stepLeft = acc + s.durationS - t;
+        stepM = s.distanceM;
         break;
       }
       acc += s.durationS;
@@ -142,9 +147,12 @@ export class ProfileChart {
       el('strong', { textContent: formatDuration(Math.floor(t)) }),
       ` · ${what}`,
       el('br'),
-      watts === undefined ? 'sans consigne' : `${watts} W · ${Math.round((watts / f) * 100)} % · ${zoneName(zoneOf(watts / f))}`,
+      watts === undefined ? 'sans consigne' : `${sc.value(watts / f)} · ${Math.round((watts / f) * 100)} % · ${sc.zoneName(sc.zoneOf(watts / f))}`,
       el('br'),
-      el('span', { className: 'muted', textContent: `encore ${formatDuration(Math.ceil(stepLeft))} dans ce palier` }),
+      el('span', {
+        className: 'muted',
+        textContent: stepM === undefined ? `encore ${formatDuration(Math.ceil(stepLeft))} dans ce palier` : `palier de ${formatDistance(stepM)}, environ ${formatDuration(Math.ceil(stepLeft))} pour le finir`,
+      }),
     );
     tip.hidden = false;
     const r = plot.getBoundingClientRect();

@@ -3,7 +3,7 @@ import type { Measurement, TrainerCapabilities } from '../types';
 const view = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
 /** Lecteur séquentiel little-endian ; lève une RangeError si la trame est tronquée. */
-class Reader {
+export class Reader {
   private o = 0;
   private readonly v: DataView;
   constructor(b: Uint8Array) {

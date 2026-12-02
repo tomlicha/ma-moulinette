@@ -3,6 +3,7 @@ import type { SimulationParams } from '../types';
 export const OP = {
   requestControl: 0x00,
   reset: 0x01,
+  setTargetInclination: 0x03,
   setTargetPower: 0x05,
   start: 0x07,
   stop: 0x08,
@@ -32,6 +33,14 @@ export function encodeTargetPower(watts: number): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(3);
   out[0] = OP.setTargetPower;
   new DataView(out.buffer).setInt16(1, clamp(Math.round(watts), 0, 4000), true);
+  return out;
+}
+
+/** Tapis : inclinaison cible en %, au dixième, bornée de −10 % à +40 % (la plage plus étroite du tapis s'applique avant). */
+export function encodeTargetInclination(pct: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(3);
+  out[0] = OP.setTargetInclination;
+  new DataView(out.buffer).setInt16(1, clamp(Math.round(pct * 10), -100, 400), true);
   return out;
 }
 

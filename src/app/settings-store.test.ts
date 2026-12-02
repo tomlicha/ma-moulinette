@@ -30,7 +30,19 @@ describe('SettingsStore', () => {
       ftp: 'mamoulinette.ftp',
       mass: 'mamoulinette.mass',
       protocol: 'mamoulinette.trainerProtocol',
+      sport: 'mamoulinette.sport',
     });
+  });
+
+  it('retient le sport choisi, le vélo par défaut', () => {
+    const data = memory();
+    const s = new SettingsStore(data);
+    expect(s.sport()).toBe('bike');
+    s.saveSport('run');
+    expect(s.sport()).toBe('run');
+    expect(new SettingsStore(memory({ 'mamoulinette.sport': 'nage' })).sport()).toBe('bike');
+    s.saveSport('bike');
+    expect(s.sport()).toBe('bike');
   });
 
   it('relit la FTP et la masse gardées', () => {

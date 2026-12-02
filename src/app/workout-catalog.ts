@@ -1,8 +1,8 @@
 import { blocksToWorkout } from '../domain/workout/blocks';
 import type { WorkoutLibrary } from '../domain/workout/library';
-import type { Workout } from '../domain/workout/model';
+import type { Sport, Workout } from '../domain/workout/model';
 import { parseWorkout } from '../domain/workout/runner';
-import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
+import { SAMPLE_WORKOUTS, samplesFor } from '../domain/workout/samples';
 
 /** Une séance proposée au choix : `value` est `lib:<id>` (séance du coureur) ou `sample:<id>` (modèle livré). */
 export interface WorkoutChoice {
@@ -22,11 +22,13 @@ export interface WorkoutCatalogDeps {
 export class WorkoutCatalog {
   constructor(private readonly d: WorkoutCatalogDeps) {}
 
-  /** Les séances du coureur, puis les modèles. */
-  choices(): { mine: WorkoutChoice[]; samples: WorkoutChoice[] } {
+  /** Les séances du coureur, puis les modèles ; avec `sport`, seulement celles de ce sport (vélo : sans sport noté). */
+  choices(sport?: Sport): { mine: WorkoutChoice[]; samples: WorkoutChoice[] } {
+    const mine = this.d.library.list().filter((w) => sport === undefined || (w.sport ?? 'ride') === sport);
+    const samples = sport === undefined ? SAMPLE_WORKOUTS : samplesFor(sport);
     return {
-      mine: this.d.library.list().map((w) => ({ value: `lib:${w.id}`, label: w.name })),
-      samples: SAMPLE_WORKOUTS.map((s) => ({ value: `sample:${s.id}`, label: parseWorkout(s.fileName, s.text).name })),
+      mine: mine.map((w) => ({ value: `lib:${w.id}`, label: w.name })),
+      samples: samples.map((s) => ({ value: `sample:${s.id}`, label: parseWorkout(s.fileName, s.text).name })),
     };
   }
 
@@ -35,7 +37,7 @@ export class WorkoutCatalog {
     const [kind, id] = value.split(':');
     if (kind === 'lib') {
       const saved = this.d.library.get(id ?? '');
-      return saved && blocksToWorkout(saved.name, saved.description, saved.blocks);
+      return saved && blocksToWorkout(saved.name, saved.description, saved.blocks, saved.sport);
     }
     const sample = SAMPLE_WORKOUTS.find((s) => s.id === id);
     if (!sample) return undefined;

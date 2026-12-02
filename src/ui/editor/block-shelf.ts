@@ -3,6 +3,8 @@ import { BLOCK_LABEL, blocksToWorkout, type EditorBlock } from '../../domain/wor
 import { blockRanges, blockShort } from '../../domain/workout/block-ops';
 import type { BlockLibrary, SavedBlock } from '../../domain/workout/block-library';
 import { BLOCK_PRESETS, ZONE_PRESETS, blankPresets, PRESET_CATEGORIES, summarizeBlocks, type PresetCategory } from '../../domain/workout/presets';
+import { RUN_BLOCK_PRESETS, RUN_PRESET_CATEGORIES, RUN_ZONE_PRESETS, runBlankPresets } from '../../domain/workout/run-presets';
+import { estimatedDistanceM, formatKm } from '../../domain/workout/scale';
 import { setBlocked } from '../shared/blocked';
 import { byId, el, fmtLong, miniProfile, pct } from './dom';
 
@@ -38,7 +40,6 @@ export interface BlockShelfContext {
   session: EditorSession;
   /** « Mes blocs » : blocs mis de côté par le coureur. */
   blocks: BlockLibrary;
-  ftp: () => number;
   log: (message: string) => void;
   /** Message dans la bibliothèque (le journal est masqué sur cet écran). */
   say: (message?: string) => void;
@@ -67,11 +68,21 @@ export class BlockShelf {
     this.cardsEl.addEventListener('pointercancel', (e) => this.endDrag(e));
   }
 
+  /** La séance ouverte est une séance de course : l'étagère propose les blocs du coureur, en allures. */
+  private get run(): boolean {
+    return this.c.session.sport === 'run';
+  }
+
   private currentItems(): ShelfItem[] {
-    if (this.tab === 'blank') return blankPresets();
-    if (this.tab === 'zones') return ZONE_PRESETS;
-    if (this.tab === 'mine') return this.c.blocks.list().map((b) => ({ id: b.id, name: b.name, blocks: b.blocks, mine: b }));
-    return BLOCK_PRESETS.filter((p) => this.tab === 'all' || p.category === this.tab);
+    const run = this.run;
+    if (this.tab === 'blank') return run ? runBlankPresets() : blankPresets();
+    if (this.tab === 'zones') return run ? RUN_ZONE_PRESETS : ZONE_PRESETS;
+    if (this.tab === 'mine') {
+      // « Mes blocs » d'un sport ne vont pas dans une séance de l'autre (une fraction de FTP n'est pas une allure).
+      const sport = run ? 'run' : 'ride';
+      return this.c.blocks.list().filter((b) => (b.sport ?? 'ride') === sport).map((b) => ({ id: b.id, name: b.name, blocks: b.blocks, mine: b }));
+    }
+    return (run ? RUN_BLOCK_PRESETS : BLOCK_PRESETS).filter((p) => this.tab === 'all' || p.category === this.tab);
   }
 
   /** Reconstruit les onglets et les cartes : à l'ouverture d'une séance, au changement d'onglet, de « Mes blocs » ou de FTP. */
@@ -94,17 +105,25 @@ export class BlockShelf {
       });
       return b;
     };
-    this.tabsEl.replaceChildren(tab('all', 'Tous'), tab('zones', 'Par zone'), ...PRESET_CATEGORIES.map((c) => tab(c.id, c.name, c.zone)), tab('blank', 'Vierges'), tab('mine', '★ Mes blocs'));
+    const categories = this.run ? RUN_PRESET_CATEGORIES : PRESET_CATEGORIES;
+    this.tabsEl.replaceChildren(tab('all', 'Tous'), tab('zones', 'Par zone'), ...categories.map((c) => tab(c.id, c.name, c.zone)), tab('blank', 'Vierges'), tab('mine', '★ Mes blocs'));
+    const sc = session.scale();
+    const sport = this.run ? 'run' : undefined;
 
     this.items = this.currentItems();
     const cards = this.items.map((item, i) => {
       const sum = summarizeBlocks(item.blocks);
-      const meta = `${fmtLong(sum.durationS)}${sum.power !== undefined ? ` · ${pct(sum.power)} %` : ''}`;
+      const w = blocksToWorkout('x', undefined, item.blocks, sport);
+      // Course : durée ou distance, et l'allure de l'effort ; vélo : durée et pourcentage de la FTP.
+      const allByDistance = w.steps.length > 0 && w.steps.every((st) => st.kind === 'off' || st.distanceM !== undefined);
+      const meta = this.run
+        ? `${allByDistance ? formatKm(estimatedDistanceM(w.steps, sc.thresholdPaceSPerKm ?? 300)) : fmtLong(sum.durationS)}${sum.power !== undefined ? ` · ${sc.short(sum.power)}` : ''}`
+        : `${fmtLong(sum.durationS)}${sum.power !== undefined ? ` · ${pct(sum.power)} %` : ''}`;
       const card = el(
         'button',
         { type: 'button', className: 'sh-card' },
         el('span', { className: 'sh-grip' }),
-        miniProfile(blocksToWorkout('x', undefined, item.blocks), this.c.ftp(), 'sh-mini'),
+        miniProfile(w, sc, 'sh-mini'),
         el('span', { className: 'sh-text' }, el('strong', { textContent: item.name }), el('small', { textContent: meta })),
       );
       card.dataset.i = String(i);
@@ -139,7 +158,7 @@ export class BlockShelf {
     const name = prompt('Nom du bloc', `${BLOCK_LABEL[b.type]} ${blockShort(b)}`);
     if (name === null) return;
     try {
-      this.c.blocks.save(name, [b]);
+      this.c.blocks.save(name, [b], Date.now(), this.run ? 'run' : undefined);
       this.c.log(`bloc enregistré : ${name.trim() || 'Bloc sans nom'}`);
       this.tab = 'mine';
       this.cardsEl.scrollLeft = 0;

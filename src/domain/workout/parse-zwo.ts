@@ -74,8 +74,10 @@ export function parseZwo(xml: string): Workout {
   }
   if (!steps.length) throw new WorkoutParseError('Séance vide : aucun bloc reconnu dans <workout>');
 
+  const sport = textOf(clean, 'sportType')?.toLowerCase() === 'run' ? ('run' as const) : undefined;
   return {
     name: textOf(clean, 'name') ?? 'Séance sans nom',
+    ...(sport ? { sport } : {}),
     description: textOf(clean, 'description'),
     steps,
     messages: messages.sort((x, y) => x.atS - y.atS),
@@ -95,6 +97,11 @@ function expand(b: Block, warnings: string[]): WorkoutStep[] {
   const a = b.a;
   const duration = num(a.duration);
   const cadence = num(a.cadence);
+  /** Course à pied : une partie courue à la distance (attribut de Ma Moulinette, que Zwift ignore). */
+  const dist = (v: string | undefined) => {
+    const m = num(v);
+    return m !== undefined && m > 0 ? { distanceM: m } : {};
+  };
   const need = (v: number | undefined, what: string) => {
     if (v === undefined) throw new WorkoutParseError(`Bloc <${b.type}> sans ${what}`);
     return v;
@@ -111,7 +118,7 @@ function expand(b: Block, warnings: string[]): WorkoutStep[] {
     }
     case 'steadystate': {
       const p = num(a.power) ?? avg(num(a.powerlow), num(a.powerhigh));
-      return [{ kind: 'steady', durationS: need(duration, 'Duration'), target: ftp(need(p, 'Power')), cadenceRpm: cadence }];
+      return [{ kind: 'steady', durationS: need(duration, 'Duration'), target: ftp(need(p, 'Power')), cadenceRpm: cadence, ...dist(a.distance) }];
     }
     case 'intervalst': {
       const repeat = Math.max(1, Math.round(num(a.repeat) ?? 1));
@@ -121,8 +128,8 @@ function expand(b: Block, warnings: string[]): WorkoutStep[] {
       const off = num(a.offpower) !== undefined ? ftp(num(a.offpower)!) : ftp(need(num(a.powerofflow), 'OffPower'), num(a.poweroffhigh) ?? num(a.powerofflow)!);
       const out: WorkoutStep[] = [];
       for (let i = 0; i < repeat; i++) {
-        out.push({ kind: 'on', durationS: onD, target: on, cadenceRpm: cadence });
-        out.push({ kind: 'off', durationS: offD, target: off, cadenceRpm: num(a.cadenceresting) });
+        out.push({ kind: 'on', durationS: onD, target: on, cadenceRpm: cadence, ...dist(a.ondistance) });
+        out.push({ kind: 'off', durationS: offD, target: off, cadenceRpm: num(a.cadenceresting), ...dist(a.offdistance) });
       }
       return out;
     }

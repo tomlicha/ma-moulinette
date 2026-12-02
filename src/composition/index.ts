@@ -10,6 +10,7 @@ import { composePlatform } from './platform';
 import { composeRecap } from './recap';
 import { composeRide } from './ride';
 import { composeRider } from './rider';
+import { composeRun } from './run';
 import { composeScreens } from './screens';
 import { composeTrainer } from './trainer';
 import { composeWhatsNew } from './whatsnew';
@@ -35,6 +36,7 @@ function composeModules(): void {
   composeDevices(w); // l'écran Appareils
   composeBluetooth(w); // Bluetooth indisponible : le dire ; rapport à l'issue de chaque connexion
   composeRide(w); // la sortie : trajet, session, vue 3D, commandes
+  composeRun(w); // la course à pied : session, coureur dans la vue, « Rouler » en mode course
   composeWorkout(w); // la séance, son choix, les bibliothèques et l'éditeur
   composeHud(w); // le HUD posé sur la vue 3D, son chargement
   composeRecap(w); // l'export de la sortie et son récapitulatif

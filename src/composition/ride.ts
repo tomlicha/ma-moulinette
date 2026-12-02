@@ -72,6 +72,8 @@ export function composeRide(w: Wiring): void {
   rideViews.on('rebuilding', () => w.log(`rendu 3D : changement de monde (${journey.world.name})`));
 
   function startRide() {
+    // Garage en course à pied : « Rouler » démarre une course (composition/run.ts).
+    if (w.devicesView.sport === 'run') return void w.startRun();
     w.autoStart.disarm();
     rideSession.start(w.riderInputs.rideMassKg, w.home.selectedCourseId());
   }
@@ -92,8 +94,10 @@ export function composeRide(w: Wiring): void {
   }
 
   rideSession.on('started', (massKg) => {
+    w.exporter.setSport('bike');
     // Toute sortie, quel que soit son départ (accueil, coureur rejoint, séance de groupe), peut changer de monde.
     w.syncViewWorld();
+    rideViews.view?.setFigure('bike');
     rideControls.showRideActive(true);
     w.riderInputs.lockMass(true);
     w.setState(w.trainerCtl.state, w.trainerCtl.name);
@@ -117,12 +121,19 @@ export function composeRide(w: Wiring): void {
     showRiderStill(distanceM);
     rideControls.showRideActive(false);
     w.riderInputs.lockMass(false);
+    w.applyFigure();
     w.log('sortie virtuelle arrêtée');
     w.setState(w.trainerCtl.state, w.trainerCtl.name);
   });
 
   /** Démarrer la sortie, ou l'arrêter : un arrêt volontaire, hors séance, fige la sortie et ouvre son récapitulatif (docs/design/recap.md). */
   function toggleRide() {
+    // Une course arrêtée à la main se fige et ouvre son récapitulatif, comme une sortie.
+    if (w.runActive()) {
+      w.stopRun();
+      w.exporter.onRideStopped();
+      return w.offerRecap();
+    }
     if (!rideSession.active) return startRide();
     // Un arrêt manuel termine aussi une séance structurée, sans la déclarer « menée au bout ».
     if (w.workoutSession.running) w.workoutSession.stop('sortie arrêtée');

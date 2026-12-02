@@ -158,6 +158,11 @@ button.sea-ride { display: flex; align-items: center; gap: 10px; height: 60px; p
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .dur { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: .85rem; }
 .dur input { width: 4.6rem; padding: 4px 6px; border: 1px solid var(--btn-line); border-radius: 6px; background: var(--raised); }
+/* Course à pied : une partie se court au temps ou à la distance (docs/design/course-a-pied.md) */
+.amount { display: flex; flex-direction: column; gap: 2px; }
+.units { display: inline-flex; align-self: flex-start; margin-top: 4px; border: 1px solid var(--ctl-line); border-radius: 99px; overflow: hidden; }
+.units .unit { padding: 2px 10px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.units .unit[aria-pressed='true'] { background: var(--fg); color: #fff; }
 .ed-line input.invalid { outline: 2px solid var(--err); }
 .rep-schema { display: none; flex: 0 0 120px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; flex-direction: column; gap: 2px; font-size: .75rem; color: var(--muted); }
 .rep-schema .bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
@@ -356,6 +361,13 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .pop-g b { font-weight: 500; color: var(--muted); }
   .ed-pop input { width: 3.4rem; height: 34px; padding: 0 6px; text-align: center; font-size: 16px; font-weight: 700; border: 1px solid var(--btn-line); border-radius: 8px; background: var(--raised); }
   #pop-dur { width: 4.4rem; }
+  /* Course à pied : allure tapée « 4:46 », distance en mètres, et le choix temps ou distance (docs/design/course-a-pied.md) */
+  #pop-dist { width: 4.6rem; }
+  .sea.run #pop-w, .sea.run #pop-w2 { width: 4rem; }
+  .pop-unit button { padding: 0 10px; font-weight: 600; }
+  .pop-unit button[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: #fff; }
+  .ov-chip.ov-unit button { width: auto; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--muted); }
+  .ov-chip.ov-unit button[aria-pressed='true'] { background: var(--fg); color: #fff; }
   .ed-pop input.invalid { outline: 2px solid var(--err); }
   .ed-pop button { height: 34px; padding: 0 16px; border-radius: 9px; font-size: .95rem; font-weight: 700; }
   #pop-ok { margin-left: auto; }

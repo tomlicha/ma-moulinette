@@ -45,12 +45,12 @@ export const zoneName = (z: Zone) => (z === 'free' ? 'Libre' : ZONES.find((x) =>
 export type ZoneTimes = Record<Zone, number>;
 
 /** Secondes passées dans chaque zone d'après la consigne, échantillonnée à la seconde ; un palier libre compte à part. */
-export function timeInZones(w: Workout, ftpW: number): ZoneTimes {
+export function timeInZones(w: Workout, ftpW: number, zoneFn: (fraction: number) => Exclude<Zone, 'free'> = zoneOf): ZoneTimes {
   const out: ZoneTimes = { z1: 0, z2: 0, z3: 0, z4: 0, z5: 0, z6: 0, free: 0 };
   for (const s of w.steps) {
     for (let t = 0; t < s.durationS; t++) {
       const p = targetWatts(s, t + 0.5, ftpW);
-      out[p === undefined ? 'free' : zoneOf(p / ftpW)]++;
+      out[p === undefined ? 'free' : zoneFn(p / ftpW)]++;
     }
   }
   return out;

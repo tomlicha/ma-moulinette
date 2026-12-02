@@ -5,6 +5,10 @@ export interface Sample {
   powerW?: number;
   cadenceRpm?: number;
   heartRateBpm?: number;
+  /** Course à pied : pas par minute (deux par foulée). */
+  cadenceSpm?: number;
+  /** Course à pied : énergie dépensée depuis le départ, en kcal (modèle du coureur). */
+  energyKcal?: number;
   speedMs?: number;
   distanceM?: number;
   altitudeM?: number;
@@ -21,8 +25,13 @@ export interface Pause {
   toMs: number;
 }
 
+/** Le sport enregistré : vélo (par défaut) ou course à pied. */
+export type RecordedSport = 'bike' | 'run';
+
 /** Sortie terminée, prête à être encodée. `elapsedS` inclut les pauses, `timerS` non. */
 export interface Recording {
+  /** Absent : vélo. */
+  sport?: RecordedSport;
   startMs: number;
   endMs: number;
   elapsedS: number;
@@ -36,13 +45,19 @@ export type RecorderState = 'idle' | 'recording' | 'paused';
 /** Au-delà de ce délai sans nouvelle valeur, un champ est jugé périmé et omis de l'échantillon. */
 const STALE_MS = 3000;
 
-const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'speedMs', 'distanceM', 'altitudeM', 'targetW', 'stepIndex'] as const;
+const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'cadenceSpm', 'energyKcal', 'speedMs', 'distanceM', 'altitudeM', 'targetW', 'stepIndex'] as const;
+
+/** Le sportif bouge : une puissance, un coup de pédale ou un pas. */
+const moving = (s: Sample) => (s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0;
 
 /**
  * Enregistre la sortie à 1 Hz. Pur : l'appelant fournit l'horloge, les valeurs et le rythme des `tick`.
- * L'enregistrement démarre au premier tick qui voit une puissance ou une cadence fraîche non nulle (premier coup de pédale).
+ * L'enregistrement démarre au premier tick qui voit une puissance ou une cadence fraîche non nulle (premier coup de pédale,
+ * premier pas).
  */
 export class RideRecorder {
+  /** Le sport de l'enregistrement en cours, noté dans la sortie terminée. */
+  sport: RecordedSport = 'bike';
   private latest: { [K in (typeof FIELDS)[number]]?: { v: number; at: number } } = {};
   private samples: Sample[] = [];
   private pauses: Pause[] = [];
@@ -84,7 +99,7 @@ export class RideRecorder {
     }
     // Rien à enregistrer avant le premier coup de pédale (même déclencheur que la séance, app/auto-start.ts) :
     // rejoindre la sortie ou recevoir une mesure à 0 W ne lance pas l'enregistrement.
-    if (!last && !(fresh && ((sample.powerW ?? 0) > 0 || (sample.cadenceRpm ?? 0) > 0))) return undefined;
+    if (!last && !(fresh && moving(sample))) return undefined;
     this.samples.push(sample);
     return sample;
   }
@@ -119,6 +134,7 @@ export class RideRecorder {
       .filter((p) => p.toMs > p.fromMs);
     const pausedMs = pauses.reduce((sum, p) => sum + (p.toMs - p.fromMs), 0);
     return {
+      ...(this.sport === 'run' ? { sport: 'run' as const } : {}),
       startMs,
       endMs,
       elapsedS: (endMs - startMs) / 1000,
@@ -137,7 +153,7 @@ export class RideRecorder {
     let run = 0;
     for (const s of this.samples) {
       if (s.t < tMs) continue;
-      if ((s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0) {
+      if (moving(s)) {
         if (stopped && ++run >= seconds) return true;
       } else {
         stopped = true;

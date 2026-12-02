@@ -5,18 +5,22 @@ import type { KeyValueStore } from '../shared/util/key-value-store';
 /** Réglages numériques du coureur, ceux que la synchronisation avec le compte porte aussi. */
 export type RiderSetting = 'ftp' | 'mass';
 
+/** Le sport dont on règle le matériel : vélo (home trainer) ou course à pied (tapis, capteur de foulée). */
+export type Sport = 'bike' | 'run';
+
 /**
- * Réglages gardés sur l'appareil : FTP, masse, protocole de pilotage du trainer.
+ * Réglages gardés sur l'appareil : FTP, masse, protocole de pilotage du trainer, sport choisi.
  *
  * Une seule responsabilité : lire et écrire ces valeurs, avec leurs clés et leurs règles de validité. Elle ne touche ni
  * au DOM ni à la synchronisation. Un stockage bloqué (navigation privée) n'est jamais une erreur : la valeur vaut pour la session.
  */
 export class SettingsStore {
   /** Clés de stockage : elles ne changent pas, les valeurs déjà gardées sur les appareils en dépendent. */
-  static readonly KEYS: Record<RiderSetting | 'protocol', string> = {
+  static readonly KEYS: Record<RiderSetting | 'protocol' | 'sport', string> = {
     ftp: 'mamoulinette.ftp',
     mass: 'mamoulinette.mass',
     protocol: 'mamoulinette.trainerProtocol',
+    sport: 'mamoulinette.sport',
   };
 
   constructor(private readonly store: KeyValueStore) {}
@@ -59,6 +63,19 @@ export class SettingsStore {
 
   saveTrainerProtocol(protocol: ControlProtocol | undefined): void {
     this.write(SettingsStore.KEYS.protocol, protocol);
+  }
+
+  /** Le sport choisi ; le vélo tant que rien n'a été choisi. */
+  sport(): Sport {
+    try {
+      return this.store.getItem(SettingsStore.KEYS.sport) === 'run' ? 'run' : 'bike';
+    } catch {
+      return 'bike';
+    }
+  }
+
+  saveSport(sport: Sport): void {
+    this.write(SettingsStore.KEYS.sport, sport === 'bike' ? undefined : sport);
   }
 
   private number(id: RiderSetting): number | undefined {

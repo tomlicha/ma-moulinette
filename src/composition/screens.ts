@@ -15,9 +15,9 @@ export function composeScreens(w: Wiring): void {
   // se crée (il annonce le premier choix d'emblée) : on ne le touche qu'ensuite.
   let courseUiReady = false;
 
-  const home = new HomeView(WORLDS, w.prefs, () => w.rideSession.active, {
+  const home = new HomeView(WORLDS, w.prefs, () => w.rideSession.active || w.runActive(), {
     courseSelected: (course) => {
-      if (w.rideSession.active) return;
+      if (w.rideSession.active || w.runActive()) return;
       w.journey.setCourse(course.id);
       w.syncViewWorld(); // un parcours d'un autre monde : la vue 3D se refait pour lui
       if (courseUiReady) w.hud.refreshRoute();
@@ -29,6 +29,7 @@ export function composeScreens(w: Wiring): void {
     resumeRide: () => router.go('sortie'),
   });
   w.home = home;
+  home.setSport(w.devicesView.sport); // le garage a pu être laissé en course : « Courir » dès le lancement
   w.refreshWorkoutChoices(); // la ligne « Ta sortie » attendait l'accueil
 
   courseUiReady = true;

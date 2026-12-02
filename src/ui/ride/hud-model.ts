@@ -3,6 +3,11 @@ import type { JunctionOption } from '../../domain/sim/journey';
 import { targetWatts, type Target, type WorkoutStep } from '../../domain/workout/model';
 import { zoneOf, type Zone } from '../../domain/workout/profile';
 import { ZONES } from '../../domain/workout/zones';
+import { PACE_ZONES } from '../../domain/run/pace-zones';
+import { formatPace, speedFromPace } from '../../domain/run/pace';
+import { STEP_LABEL } from '../../domain/workout/model';
+import { formatDistance } from '../../domain/workout/scale';
+import type { WorkoutState } from '../../domain/workout/runner';
 
 /** Un palier tel que la liste « À suivre » l'affiche. */
 export interface UpcomingStep {
@@ -17,6 +22,8 @@ export interface UpcomingStep {
   targetRange?: boolean;
   cadenceRpm?: number;
   cadenceRpmTo?: number;
+  /** Course à pied : le palier se court à la distance, en m. */
+  distanceM?: number;
 }
 
 export type UpcomingItem =
@@ -42,7 +49,7 @@ export interface Series {
 const sameTarget = (a: Target, b: Target) =>
   a.kind === b.kind && (a.kind === 'free' || (b.kind !== 'free' && a.from === b.from && a.to === b.to));
 const sameStep = (a: WorkoutStep, b: WorkoutStep) =>
-  a.kind === b.kind && a.durationS === b.durationS && a.cadenceRpm === b.cadenceRpm && a.cadenceRpmTo === b.cadenceRpmTo && a.targetRange === b.targetRange && sameTarget(a.target, b.target);
+  a.kind === b.kind && a.durationS === b.durationS && a.distanceM === b.distanceM && a.cadenceRpm === b.cadenceRpm && a.cadenceRpmTo === b.cadenceRpmTo && a.targetRange === b.targetRange && sameTarget(a.target, b.target);
 
 /** Séries d'une séance : A, B, A… avec A et B différents et A au moins deux fois. Un palier qui rompt l'alternance clôt la série. */
 export function findSeries(steps: readonly WorkoutStep[]): Series[] {
@@ -67,15 +74,17 @@ export function repetitionAt(series: readonly Series[], i: number): { rep: numbe
   return s && { rep: Math.floor((i - s.start) / 2) + 1, reps: s.reps };
 }
 
-function upcomingStep(step: WorkoutStep, ftpW: number, intensity: number): UpcomingStep {
+type ZoneFn = (fraction: number) => Exclude<Zone, 'free'>;
+
+function upcomingStep(step: WorkoutStep, ftpW: number, intensity: number, zoneFn: ZoneFn = zoneOf): UpcomingStep {
   const fromW = step.targetRange && step.target.kind !== 'free'
     ? Math.round((step.target.kind === 'ftp' ? step.target.from * ftpW : step.target.from) * intensity)
     : targetWatts(step, 0, ftpW, intensity);
   const toW = step.targetRange && step.target.kind !== 'free'
     ? Math.round((step.target.kind === 'ftp' ? step.target.to * ftpW : step.target.to) * intensity)
     : targetWatts(step, step.durationS, ftpW, intensity);
-  const zone = (w: number | undefined): Zone => (w === undefined ? 'free' : zoneOf(w / ftpW));
-  return { fromW, toW, durationS: step.durationS, zoneFrom: zone(fromW), zoneTo: zone(toW), ...(step.targetRange ? { targetRange: true } : {}), ...(step.cadenceRpm !== undefined ? { cadenceRpm: step.cadenceRpm } : {}), ...(step.cadenceRpmTo !== undefined ? { cadenceRpmTo: step.cadenceRpmTo } : {}) };
+  const zone = (w: number | undefined): Zone => (w === undefined ? 'free' : zoneFn(w / ftpW));
+  return { fromW, toW, durationS: step.durationS, ...(step.distanceM !== undefined ? { distanceM: step.distanceM } : {}), zoneFrom: zone(fromW), zoneTo: zone(toW), ...(step.targetRange ? { targetRange: true } : {}), ...(step.cadenceRpm !== undefined ? { cadenceRpm: step.cadenceRpm } : {}), ...(step.cadenceRpmTo !== undefined ? { cadenceRpmTo: step.cadenceRpmTo } : {}) };
 }
 
 /**
@@ -90,6 +99,8 @@ export function upcoming(
   ftpW: number,
   intensity = 1,
   max = 4,
+  /** Zones de la séance : de puissance (par défaut), ou d'allure pour une séance de course. */
+  zoneFn: ZoneFn = zoneOf,
 ): { items: UpcomingItem[]; rest: number } {
   const items: UpcomingItem[] = [];
   let j = stepIndex + 1;
@@ -99,14 +110,14 @@ export function upcoming(
       const onA = (j - s.start) % 2 === 0;
       items.push({
         kind: 'series',
-        steps: [upcomingStep(steps[s.start]!, ftpW, intensity), upcomingStep(steps[s.start + 1]!, ftpW, intensity)],
+        steps: [upcomingStep(steps[s.start]!, ftpW, intensity, zoneFn), upcomingStep(steps[s.start + 1]!, ftpW, intensity, zoneFn)],
         nextIs: items.length === 0 ? (onA ? 0 : 1) : undefined,
         rep: Math.floor((j - s.start - (onA ? 0 : 1)) / 2) + 1,
         reps: s.reps,
       });
       j = s.end + 1;
     } else {
-      items.push({ kind: 'step', step: upcomingStep(steps[j]!, ftpW, intensity) });
+      items.push({ kind: 'step', step: upcomingStep(steps[j]!, ftpW, intensity, zoneFn) });
       j++;
     }
   }
@@ -181,6 +192,21 @@ export function zoneLabel(powerW: number, ftpW: number): { id: string; label: st
 
 const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Un chiffre après la virgule, à la française : 18,4. */
+/**
+ * Place sur la barre de zones (graduée en fractions de FTP) d'une vitesse rapportée au seuil : chaque zone d'allure se
+ * reporte sur la zone de puissance de même rang, pour que le repère tombe dans la bonne couleur.
+ */
+export function paceOnZoneBar(thresholdRatio: number): number {
+  const r = Math.max(0, thresholdRatio);
+  let i = 0;
+  while (i < PACE_ZONES.length - 1 && r >= PACE_ZONES[i + 1]!.from) i++;
+  const from = PACE_ZONES[i]!.from;
+  const to = PACE_ZONES[i + 1]?.from ?? from + 0.1;
+  const barFrom = ZONES[i]!.from;
+  const barTo = ZONES[i + 1]?.from ?? barFrom + 0.15;
+  return barFrom + ((r - from) / (to - from)) * (barTo - barFrom);
+}
+
 export const fmt1 = (v: number) => nf1.format(v);
 /** Signe toujours affiché, vrai signe moins : +4,2 ou −3. */
 export const signed = (v: number, digits: 0 | 1 = 0) => {
@@ -228,3 +254,62 @@ export function liftBanner(lift: LiftState): { label: string; value: string; uni
     right: `${lift.toName} dans ${left} s`,
   };
 }
+
+/** Vitesse en km/h, au dixième : « 12,6 km/h », la vitesse que l'on règle sur un tapis. */
+export const kmh = (speedMs: number) => `${nf1.format(speedMs * 3.6)} km/h`;
+
+/** Allure d'une vitesse en m/s : « 4:46 ». */
+export const paceOf = (speedMs: number) => formatPace(1000 / Math.max(0.3, speedMs));
+
+/** À l'approche d'un changement de palier, le coureur est prévenu (en s, ou en m sur un palier à la distance). */
+export const RUN_CUE_S = 15;
+export const RUN_CUE_M = 50;
+
+/**
+ * Séance de course : l'annonce du palier suivant, juste avant qu'il commence. Le coureur règle sa bande lui-même :
+ * « Dans 12 s : Récupération. Ralentis la bande à 8,4 km/h. » (« Dans 40 m » sur un palier à la distance). Rien en dehors
+ * des dernières secondes du palier, sur le dernier palier, ou quand la vitesse ne change pas.
+ */
+export function runCue(s: WorkoutState): string | undefined {
+  if (s.done || !s.next) return undefined;
+  const byDistance = s.stepRemainingM !== undefined;
+  const soon = byDistance ? s.stepRemainingM! <= RUN_CUE_M : s.stepRemainingS <= RUN_CUE_S;
+  if (!soon) return undefined;
+  const when = byDistance ? `Dans ${Math.max(0, Math.round(s.stepRemainingM!))} m` : `Dans ${Math.max(0, Math.ceil(s.stepRemainingS))} s`;
+  const what = STEP_LABEL[s.next.kind];
+  const to = s.nextTargetSpeedMs;
+  if (to === undefined) return `${when} : ${what}, à ton allure.`;
+  const from = s.targetSpeedMs;
+  const verb = from === undefined || Math.abs(to - from) < 0.03 ? 'Garde' : to > from ? 'Accélère' : 'Ralentis';
+  return `${when} : ${what}. ${verb} la bande à ${kmh(to)}.`;
+}
+
+/**
+ * Séance de course : le décompte du palier en cours. Au temps : le temps restant ; à la distance : les mètres restants,
+ * et le temps estimé à l'allure visée.
+ */
+export function runStepLeft(s: WorkoutState): { left: string; done: string } {
+  if (s.stepRemainingM !== undefined && s.stepDistanceM !== undefined) {
+    const done = s.stepDistanceM - s.stepRemainingM;
+    return { left: `${Math.ceil(s.stepRemainingM)} m`, done: `${Math.floor(done)} / ${formatDistance(s.stepDistanceM)} · ≈ ${formatDuration(s.stepRemainingS)}` };
+  }
+  return { left: formatDuration(s.stepRemainingS), done: `${formatDuration(s.stepElapsedS)} / ${formatDuration(s.step.durationS)}` };
+}
+
+/** Écart d'allure, en s/km : positif quand le coureur est plus lent que la cible. */
+export function paceGapS(paceSPerKm: number | undefined, targetSpeedMs: number | undefined): number | undefined {
+  if (paceSPerKm === undefined || targetSpeedMs === undefined || targetSpeedMs <= 0) return undefined;
+  return paceSPerKm - 1000 / targetSpeedMs;
+}
+
+/** Durée « 1:48 » (ou « 1:02:05 »), arrondie à la seconde. */
+function formatDuration(totalS: number): string {
+  const t = Math.max(0, Math.round(totalS));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+/** Vitesse au seuil en m/s, pour une allure au seuil en s/km. */
+export const thresholdSpeedMs = (thresholdPaceSPerKm: number) => speedFromPace(thresholdPaceSPerKm);

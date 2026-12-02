@@ -15,7 +15,7 @@
 export type EntryKind = 'new' | 'improved';
 
 /** Petite icône de l'entrée (la vue la dessine). */
-export type EntryIcon = 'route' | 'track' | 'map' | 'sync' | 'sun' | 'home' | 'pause' | 'layers' | 'people';
+export type EntryIcon = 'route' | 'track' | 'map' | 'sync' | 'sun' | 'home' | 'pause' | 'layers' | 'people' | 'run';
 
 /** Illustration du héros et de la vignette du journal (la vue la dessine). */
 export type EntryArt = 'rainbow' | 'velodrome' | 'map' | 'home';

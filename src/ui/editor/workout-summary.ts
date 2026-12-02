@@ -1,13 +1,13 @@
 import type { EditorSession } from '../../app/editor-session';
 import type { WorkoutStats } from '../../domain/workout/blocks';
 import type { Zone } from '../../domain/workout/profile';
-import { effortSeconds, intensityWord, ZONES, zoneName, zoneReading, type ZoneTimes } from '../../domain/workout/zones';
+import { estimatedDistanceM, formatKm } from '../../domain/workout/scale';
+import { effortSeconds, intensityWord, zoneReading, type ZoneTimes } from '../../domain/workout/zones';
 import { formatDuration } from '../shared/duration';
 import { byId, el, fmtLong } from './dom';
 
 export interface WorkoutSummaryContext {
   session: EditorSession;
-  ftp: () => number;
 }
 
 /** Écart avec la version enregistrée, en texte (« +5 », « −0,03 min ») ; vide s'il n'y en a pas. */
@@ -24,7 +24,7 @@ export class WorkoutSummary {
 
   renderSummary(s: WorkoutStats, z: ZoneTimes): void {
     const { session } = this.c;
-    const f = this.c.ftp();
+    const sc = session.scale();
     const cell = (k: string, v: string, h: string, d = '', small = '') =>
       el(
         'div',
@@ -34,17 +34,24 @@ export class WorkoutSummary {
       );
     byId('ed-summary').replaceChildren(
       cell('Durée', fmtLong(s.durationS), `dont ${fmtLong(effortSeconds(z))} d'effort`, delta(s.durationS / 60, session.baseStats && session.baseStats.durationS / 60, 0, ' min')),
-      cell('Moyenne', `${s.avgW} W`, `${Math.round((s.avgW / f) * 100)} % de ta FTP (${f} W)`, delta(s.avgW, session.baseStats?.avgW)),
-      cell('Intensité', s.intensity.toFixed(2).replace('.', ','), '1,00 = tenir sa FTP', delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
-      cell('Charge', String(s.load), '1 h à la FTP = 100', delta(s.load, session.baseStats?.load)),
+      ...(sc.sport === 'run'
+        ? [
+            cell('Distance', `≈ ${formatKm(estimatedDistanceM(session.workout().steps, sc.thresholdPaceSPerKm!))}`, 'Les paliers au temps comptent à leur allure visée'),
+            cell('Allure moy.', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % ${sc.ofRef} (${sc.refLabel})`),
+          ]
+        : [cell('Moyenne', sc.value(s.avgW / sc.ref), `${Math.round((s.avgW / sc.ref) * 100)} % de ta FTP (${sc.ref} W)`, delta(s.avgW, session.baseStats?.avgW))]),
+      cell('Intensité', s.intensity.toFixed(2).replace('.', ','), sc.sport === 'run' ? '1,00 = courir à l’allure au seuil' : '1,00 = tenir sa FTP', delta(s.intensity, session.baseStats?.intensity, 2), intensityWord(s.intensity)),
+      cell('Charge', String(s.load), sc.sport === 'run' ? '1 h à l’allure au seuil = 100' : '1 h à la FTP = 100', delta(s.load, session.baseStats?.load)),
     );
   }
 
   /** Une ligne : barre de répartition, puis le temps passé dans chaque zone. Le détail (écarts, lecture) est en info-bulle. */
   renderZones(z: ZoneTimes): void {
     const { session } = this.c;
+    const sc = session.scale();
+    const zoneName = (id: Zone) => sc.zoneName(id);
     const total = Object.values(z).reduce((a, b) => a + b, 0) || 1;
-    const ids = [...ZONES.map((x) => x.id), 'free'] as Zone[];
+    const ids = [...sc.zones.map((x) => x.id), 'free'] as Zone[];
     const color = (id: Zone) => (id === 'free' ? 'var(--muted)' : `var(--${id})`);
     const bar = el('div', { className: 'zone-bar' });
     bar.setAttribute('aria-hidden', 'true');

@@ -282,6 +282,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
 /* Le grand chiffre suivi de « W » se passe de son libellé. */
 .hud.compact .hud-power-main > .lab { display: none; }
 .hud.compact .hud-power-main .n { font-size: 58px; }
+/* Course à pied : l'allure (« 6:00 /km ») est plus large qu'une puissance ; le chiffre se resserre pour laisser sa place à la zone. */
+.hud.compact[data-sport='run'] .hud-power-main .n { font-size: 46px; }
+.hud.compact[data-sport='run'] .hud-power-main .unit { font-size: 18px; }
 .hud.compact .hud-side { grid-column: 2; grid-row: 1; min-width: 0; }
 .hud.compact .hud-side .row { flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.1; white-space: nowrap; }
 /* La zone tient en deux caractères (« Z4 ») : son nom complet reste dans le texte, pour les lecteurs d'écran. */
@@ -347,6 +350,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
   .hud.compact .hud-left [data-h='stepLeft'] { font-size: 44px !important; }
   .hud.compact .hud-center { padding: 6px 12px; gap: 2px 12px; }
   .hud.compact .hud-power-main .n { font-size: 46px; }
+  .hud.compact[data-sport='run'] .hud-power-main .n { font-size: 38px; }
   .hud.compact .hud-metrics .n { font-size: 26px; }
   .hud.compact .hud-bottom { padding: 6px 18px; }
   .hud.compact .hud-message { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }

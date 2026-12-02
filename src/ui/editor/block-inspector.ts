@@ -1,16 +1,16 @@
 import type { EditorSession } from '../../app/editor-session';
 import { BLOCK_LABEL, type EditorBlock } from '../../domain/workout/blocks';
-import { describeBlock } from '../../domain/workout/block-ops';
-import { zoneOf } from '../../domain/workout/profile';
-import { zoneName } from '../../domain/workout/zones';
+import { canRunDistance, describeBlock, partDistance, setPartByDistance, setPartDistance, type BlockPart } from '../../domain/workout/block-ops';
+import { DISTANCE_LIMITS_M } from '../../domain/workout/blocks';
+import { DISTANCE_STEP_M, type IntensityScale } from '../../domain/workout/scale';
 import { setBlocked } from '../shared/blocked';
 import { formatDuration, parseDuration } from '../shared/duration';
-import { POWER_STEP } from './constants';
 import { button, byId, el, pct } from './dom';
 
 export interface BlockInspectorContext {
   session: EditorSession;
-  ftp: () => number;
+  /** Pas d'un + / − de puissance ou d'allure, en fraction (5 % à vélo, 1 % en course). */
+  powerStep: () => number;
   /** Redessine tout l'écran de l'éditeur, sauf la ligne de réglages (la frappe est en cours dans un de ses champs). */
   redrawExceptInspector: () => void;
   /** Redessine tout l'écran, ligne de réglages comprise (la frappe est finie). */
@@ -32,6 +32,16 @@ const legendText = (name: string, zone?: string) => (zone && zone !== name ? `${
 export class BlockInspector {
   private readonly form = byId<HTMLFormElement>('ed-inspector');
 
+  private get scale(): IntensityScale {
+    return this.c.session.scale();
+  }
+
+  /** La valeur réelle à côté du pourcentage : « 263 W », ou « 4:46 /km · 12,6 km/h » en course. */
+  private realValue(f: number): string {
+    const sc = this.scale;
+    return sc.sport === 'run' ? `${sc.value(f)} · ${sc.extra(f)}` : sc.value(f);
+  }
+
   constructor(private readonly c: BlockInspectorContext) {
     // Fin d'une frappe : la prochaine saisie ouvrira une nouvelle entrée d'historique, et les champs reprennent leur forme normale.
     this.form.addEventListener('focusout', () => {
@@ -45,10 +55,12 @@ export class BlockInspector {
     this.form.addEventListener('submit', (e) => e.preventDefault());
   }
 
-  /** Champ de puissance en % avec boutons ±5 % ; `key` sert à rendre le focus après redessin. */
+  /** Champ de puissance (ou d'allure) en % avec boutons ± un pas ; `key` sert à rendre le focus après redessin. */
   private powerStepper(label: string, value: number, set: (v: number) => void, key: string, allowZero = false) {
+    const stepF = this.c.powerStep();
+    const run = this.scale.sport === 'run';
     const input = el('input', { type: 'number', value: String(pct(value)), min: allowZero ? '0' : '1', max: '300', step: '1' });
-    input.setAttribute('aria-label', `${label}, en % de la FTP`);
+    input.setAttribute('aria-label', `${label}, en % ${this.scale.ofRef}`);
     input.dataset.key = `${key}-in`;
     input.addEventListener('input', () => {
       const v = Number(input.value);
@@ -59,7 +71,7 @@ export class BlockInspector {
     });
     const step = (d: number) => {
       const b = el('button', { type: 'button', textContent: d > 0 ? '+' : '−' });
-      b.setAttribute('aria-label', `${label} ${d > 0 ? 'plus' : 'moins'} 5 %`);
+      b.setAttribute('aria-label', `${label} ${d > 0 ? (run ? 'plus vite' : 'plus') : run ? 'moins vite' : 'moins'} ${Math.round(stepF * 100)} %`);
       b.dataset.key = `${key}-${d > 0 ? 'up' : 'down'}`;
       b.addEventListener('click', () => {
         // Part de ce qui est affiché : une valeur tapée juste avant n'a pas encore redessiné le champ.
@@ -71,9 +83,42 @@ export class BlockInspector {
       return b;
     };
     // La vraie valeur, à côté du pourcentage : elle suit la frappe (voir refreshText).
-    const watts = el('span', { className: 'watts', textContent: `${Math.round(value * this.c.ftp())} W` });
+    const watts = el('span', { className: 'watts', textContent: this.realValue(value) });
     watts.dataset.power = key;
-    return el('div', { className: 'stepper' }, step(-POWER_STEP), input, el('span', { textContent: '%' }), step(POWER_STEP), watts);
+    return el('div', { className: 'stepper' }, step(-stepF), input, el('span', { textContent: '%' }), step(stepF), watts);
+  }
+
+  /**
+   * Durée d'une partie du bloc ; en course à pied, pour un palier ou un intervalle, le choix « temps » ou « distance » et
+   * le champ qui va avec (la distance en mètres, par pas de 100 m).
+   */
+  private amountField(label: string, part: BlockPart, seconds: number, set: (v: number) => void, key: string) {
+    const { session } = this.c;
+    const b = session.draft!.blocks[session.selected]!;
+    if (this.scale.sport !== 'run' || !canRunDistance(b)) return this.durationField(label, seconds, set, key);
+    const meters = partDistance(b, part);
+    const pace = this.scale.thresholdPaceSPerKm ?? 300;
+    const toggle = (text: string, byDistance: boolean) => {
+      const t = el('button', { type: 'button', textContent: text, className: 'unit' });
+      t.setAttribute('aria-pressed', String((meters !== undefined) === byDistance));
+      t.dataset.key = `${key}-${byDistance ? 'm' : 's'}`;
+      t.addEventListener('click', () => session.updateSelected((x) => setPartByDistance(x, part, byDistance, pace)));
+      return t;
+    };
+    const unit = el('div', { className: 'units' }, toggle('temps', false), toggle('distance', true));
+    unit.setAttribute('role', 'group');
+    unit.setAttribute('aria-label', `${label} : au temps ou à la distance`);
+    if (meters === undefined) return el('div', { className: 'amount' }, unit, this.durationField(label, seconds, set, key));
+    const input = el('input', { type: 'number', value: String(meters), min: String(DISTANCE_LIMITS_M.min), max: String(DISTANCE_LIMITS_M.max), step: String(DISTANCE_STEP_M) });
+    input.setAttribute('aria-label', `${label.replace('Durée', 'Distance')}, en mètres`);
+    input.dataset.key = `${key}-dist`;
+    input.addEventListener('input', () => {
+      const v = Math.round(Number(input.value));
+      const ok = v >= DISTANCE_LIMITS_M.min && v <= DISTANCE_LIMITS_M.max;
+      input.classList.toggle('invalid', !ok);
+      if (ok) this.liveEdit(() => (session.draft!.blocks[session.selected] = setPartDistance(session.draft!.blocks[session.selected]!, part, v)));
+    });
+    return el('div', { className: 'amount' }, unit, el('label', { className: 'dur' }, 'distance', input, el('span', { textContent: 'm' })));
   }
 
   private durationField(label: string, value: number, set: (v: number) => void, key: string) {
@@ -133,7 +178,7 @@ export class BlockInspector {
   private blockActions(b: EditorBlock, keyed: boolean): HTMLElement {
     const { session } = this.c;
     const actions = el('div', { className: 'actions' });
-    if (b.type !== 'free') {
+    if (b.type !== 'free' && this.scale.sport !== 'run') {
       const c = b.cadenceRpm;
       const cadenceRpmTo = 'cadenceRpmTo' in b ? b.cadenceRpmTo : undefined;
       const cadenceLabel = c === undefined ? 'Cadence…' : `${c}${cadenceRpmTo !== undefined ? `–${cadenceRpmTo}` : ''} rpm…`;
@@ -173,10 +218,10 @@ export class BlockInspector {
       byId('ed-bactions').replaceChildren();
       return;
     }
-    const f = this.c.ftp();
+    const sc = this.scale;
     const cur = () => session.draft!.blocks[session.selected]!;
     const set = <K extends string>(k: K) => (v: number) => ((cur() as unknown as Record<K, number>)[k] = v);
-    const z = (p: number) => zoneName(zoneOf(p));
+    const z = (p: number) => sc.zoneName(sc.zoneOf(p));
 
     const actions = this.blockActions(b, true);
 
@@ -188,26 +233,26 @@ export class BlockInspector {
           { className: 'rep-schema' },
           el('span', { textContent: 'Une répétition' }),
           el('div', { className: 'bars' }),
-          el('span', { textContent: `${formatDuration(b.onS)} + ${formatDuration(b.offS)}, × ${b.repeat}` }),
+          el('span', { textContent: `${b.onM === undefined ? formatDuration(b.onS) : `${b.onM} m`} + ${b.offM === undefined ? formatDuration(b.offS) : `${b.offM} m`}, × ${b.repeat}` }),
         );
         const bars = schema.querySelector('.bars')!;
         for (const [s, p] of [[b.onS, b.onPower], [b.offS, b.offPower]] as const) {
           const bar = el('span');
           bar.style.flex = String(s);
           bar.style.height = `${Math.min(100, (p / Math.max(b.onPower, b.offPower)) * 100)}%`;
-          bar.style.background = `var(--${zoneOf(p)})`;
+          bar.style.background = `var(--${sc.zoneOf(p)})`;
           bars.append(bar);
         }
         line.append(
           schema,
           this.fieldset('Répétitions', undefined, false, this.countStepper(b.repeat, set('repeat'))),
-          this.fieldset('Effort', z(b.onPower), true, this.powerStepper('Effort', b.onPower, set('onPower'), 'on'), this.durationField('Durée de l’effort', b.onS, set('onS'), 'on-dur')),
-          this.fieldset('Récupération', z(b.offPower), false, this.powerStepper('Récupération', b.offPower, set('offPower'), 'off'), this.durationField('Durée de la récupération', b.offS, set('offS'), 'off-dur')),
+          this.fieldset('Effort', z(b.onPower), true, this.powerStepper('Effort', b.onPower, set('onPower'), 'on'), this.amountField('Durée de l’effort', 'on', b.onS, set('onS'), 'on-dur')),
+          this.fieldset('Récupération', z(b.offPower), false, this.powerStepper('Récupération', b.offPower, set('offPower'), 'off'), this.amountField('Durée de la récupération', 'off', b.offS, set('offS'), 'off-dur')),
         );
         break;
       }
       case 'steady':
-        line.append(this.fieldset('Puissance', z(b.power), true, this.powerStepper('Minimum', b.power, set('power'), 'p', b.powerTo !== undefined), ...(b.powerTo !== undefined ? [this.powerStepper('Maximum', b.powerTo, set('powerTo'), 'p-to', true)] : []), this.durationField('Durée du palier', b.durationS, set('durationS'), 'dur')));
+        line.append(this.fieldset(sc.sport === 'run' ? 'Allure' : 'Puissance', z(b.power), true, this.powerStepper('Minimum', b.power, set('power'), 'p', b.powerTo !== undefined), ...(b.powerTo !== undefined ? [this.powerStepper('Maximum', b.powerTo, set('powerTo'), 'p-to', true)] : []), this.amountField('Durée du palier', 'block', b.durationS, set('durationS'), 'dur')));
         break;
       case 'warmup':
       case 'cooldown':
@@ -222,7 +267,7 @@ export class BlockInspector {
         break;
     }
 
-    const sentence = el('p', { className: 'sentence', textContent: describeBlock(b, f) });
+    const sentence = el('p', { className: 'sentence', textContent: describeBlock(b, sc) });
     if (b.type === 'intervals') sentence.title = `Les ${b.repeat} répétitions sont modifiées ensemble`;
     // Sur téléphone, l'inspecteur est une feuille (bouton ⋯ sous le profil) : titre et bouton Fermer en tête.
     const close = el('button', { type: 'button', className: 'sheet-x', textContent: 'Fermer' });
@@ -239,12 +284,14 @@ export class BlockInspector {
     const b = this.c.session.draft!.blocks[this.c.session.selected];
     if (!b) return;
     const sentence = this.form.querySelector('.sentence');
-    if (sentence) sentence.textContent = describeBlock(b, this.c.ftp());
-    const z = (p: number) => zoneName(zoneOf(p));
+    const sc = this.scale;
+    if (sentence) sentence.textContent = describeBlock(b, sc);
+    const z = (p: number) => sc.zoneName(sc.zoneOf(p));
     const legends: Record<string, string | undefined> = {
       Effort: b.type === 'intervals' ? z(b.onPower) : undefined,
       Récupération: b.type === 'intervals' ? z(b.offPower) : undefined,
       Puissance: b.type === 'steady' ? z(b.power) : undefined,
+      Allure: b.type === 'steady' ? z(b.power) : undefined,
       Début: 'from' in b ? z(b.from) : undefined,
       Fin: 'to' in b ? z(b.to) : undefined,
     };
@@ -258,7 +305,7 @@ export class BlockInspector {
     };
     this.form.querySelectorAll<HTMLElement>('.watts[data-power]').forEach((w) => {
       const v = power[w.dataset.power!];
-      if (v !== undefined) w.textContent = `${Math.round(v * this.c.ftp())} W`;
+      if (v !== undefined) w.textContent = this.realValue(v);
     });
     this.form.querySelectorAll<HTMLFieldSetElement>('fieldset[data-legend]').forEach((fs) => {
       const zone = legends[fs.dataset.legend!];

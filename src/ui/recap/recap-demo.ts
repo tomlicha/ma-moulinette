@@ -2,16 +2,17 @@ import type { Recording, Sample } from '../../infra/export/recorder';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import { targetWatts, type Workout } from '../../domain/workout/model';
 import { setupRecap } from './recap';
-import { summarize } from './recap-model';
+import { summarize, summarizeRun } from './recap-model';
 
 /**
  * Aperçu du récapitulatif sans rouler, en développement seulement : `?recap` (séance, Strava connecté),
  * `?recap=libre` (sortie libre), `?recap=connexion` (Strava à connecter), `?recap=echec` (envoi refusé),
- * `?recap=aucun` (pas de relais Strava). L'envoi est simulé : rien ne part chez Strava.
+ * `?recap=aucun` (pas de relais Strava), `?recap=course` (course à pied). L'envoi est simulé : rien ne part chez Strava.
  */
 export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout, ftpW: number, place: string) {
-  const free = mode === 'libre';
-  const rec = demoRecording(free ? undefined : workout, ftpW);
+  const run = mode === 'course';
+  const free = mode === 'libre' || run;
+  const rec = run ? demoRun() : demoRecording(free ? undefined : workout, ftpW);
   const strava: StravaReadiness = mode === 'connexion' ? 'login' : mode === 'aucun' ? 'none' : 'ready';
   const dialog = document.createElement('dialog');
   host.append(dialog);
@@ -36,8 +37,8 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     sendToPlan: () => {},
   });
   recap.show({
-    summary: summarize(rec, { ftpW, ...(free ? {} : { workout }) }),
-    eyebrow: free ? 'Sortie terminée' : 'Séance terminée',
+    summary: run ? summarizeRun(rec, { thresholdPaceSPerKm: 300 }) : summarize(rec, { ftpW, ...(free ? {} : { workout }) }),
+    eyebrow: run ? 'Course terminée' : free ? 'Sortie terminée' : 'Séance terminée',
     title: free ? place : workout.name,
     place,
     startMs: rec.startMs,
@@ -45,6 +46,33 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     strava,
     rideRunning: !free,
   });
+}
+
+/** Course inventée, déterministe : 40 min, échauffement, trois accélérations, retour au calme ; un arrêt de 30 s. */
+function demoRun(): Recording {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const start = Date.now() - 2_700_000;
+  const samples: Sample[] = [];
+  let dist = 0;
+  let kcal = 0;
+  for (let i = 0; i < 2400; i++) {
+    const surge = i > 900 && i < 1800 && Math.floor((i - 900) / 150) % 2 === 0;
+    const still = i >= 1200 && i < 1230;
+    const v = still ? 0 : (i < 300 ? 2.6 : i > 2100 ? 2.4 : surge ? 3.9 : 3.15) + rnd() * 0.08;
+    dist += v;
+    kcal += (3.6 * 70 * v) / 4184;
+    samples.push({
+      t: start + i * 1000,
+      speedMs: v,
+      cadenceSpm: still ? 0 : Math.round(158 + v * 6 + rnd() * 3),
+      heartRateBpm: Math.round(120 + v * 12 + Math.min(10, i / 240)),
+      distanceM: dist,
+      altitudeM: 120 + 6 * Math.sin(i / 300),
+      energyKcal: kcal,
+    });
+  }
+  return { sport: 'run', startMs: start, endMs: start + samples.length * 1000, elapsedS: samples.length, timerS: samples.length, samples, pauses: [] };
 }
 
 /** Sortie inventée, déterministe : la consigne de la séance (ou une sortie vallonnée) avec un peu de bruit. */

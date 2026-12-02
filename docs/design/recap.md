@@ -124,3 +124,7 @@ Typographie : Barlow Condensed 700 pour les chiffres et le titre, Barlow 500 à 
 - Prévenir si l'envoi échoue après la fermeture du récapitulatif (aujourd'hui : journal et bouton « Réessayer l'envoi à Strava » du menu).
 - Renvoi à la plateforme : le garder proposé après la fermeture du récapitulatif (menu de la sortie), et montrer la raison d'un échec sur téléphone (aujourd'hui en info-bulle seulement).
 - Choisir le comportement d'envoi automatique par destination quand d'autres plateformes seront branchées ([integrations.md](../integrations.md), question 4).
+
+## Course à pied
+
+Une course arrêtée ouvre le même récapitulatif, en allure : « Course terminée », allure moyenne et dénivelé à la place de la puissance et du TSS, courbe de vitesse en couleur de zone d'allure, zones d'allure, « Reprendre la course ». Le fichier FIT est une course virtuelle. Détails : [course-a-pied.md](course-a-pied.md#récapitulatif-et-export).

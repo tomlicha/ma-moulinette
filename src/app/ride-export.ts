@@ -1,6 +1,7 @@
 import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
 import type { RideSnapshot } from '../domain/sim/ride';
-import { RideRecorder, type Recording } from '../infra/export/recorder';
+import type { RunSnapshot } from '../domain/run/run';
+import { RideRecorder, type RecordedSport, type Recording } from '../infra/export/recorder';
 import { browserStravaPort, type StravaPort } from '../infra/export/strava/port';
 import type { StravaStatus } from '../infra/export/strava/client';
 import type { IntervalsStatus } from '../infra/net/intervals-status';
@@ -166,7 +167,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     void this.refreshStrava();
     void this.refreshIntervals();
     this.deps.hub.on('measurement', (m) => {
-      this.recorder.update({ powerW: m.powerW, cadenceRpm: m.cadenceRpm, heartRateBpm: m.heartRateBpm }, this.clock());
+      // En course, seul le cardio vient du hub : la puissance et la cadence d'un trainer resté branché ne sont pas celles du coureur.
+      const run = this.recorder.sport === 'run';
+      this.recorder.update(run ? { heartRateBpm: m.heartRateBpm } : { powerW: m.powerW, cadenceRpm: m.cadenceRpm, heartRateBpm: m.heartRateBpm }, this.clock());
     });
     setInterval(() => this.tick(), 1000);
   }
@@ -199,6 +202,36 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     };
   }
 
+  /**
+   * Le sport de ce qu'on va enregistrer : à appeler au départ d'une sortie ou d'une course. Un changement de sport
+   * n'efface rien : une sortie terminée et non envoyée reste à exporter telle quelle.
+   */
+  setSport(sport: RecordedSport): void {
+    if (this.recorder.sport === sport) return;
+    this.recorder.sport = sport;
+    this.applyPause();
+  }
+
+  /**
+   * À chaque pas de la course : vitesse, distance, altitude, pas par minute et énergie. La puissance n'est notée que si
+   * un capteur la mesure (Stryd) : une estimation n'a pas sa place dans un fichier d'activité.
+   */
+  onRun(s: RunSnapshot, measuredPowerW?: number): void {
+    const { name, emoji } = this.deps.route();
+    this.ridden = { name, emoji };
+    this.recorder.update(
+      {
+        speedMs: s.speedKmh / 3.6,
+        distanceM: s.distanceM,
+        altitudeM: s.altitudeM,
+        cadenceSpm: s.cadenceSpm,
+        energyKcal: s.energyKcal,
+        ...(measuredPowerW !== undefined ? { powerW: measuredPowerW } : {}),
+      },
+      this.clock(),
+    );
+  }
+
   /** À appeler à chaque snapshot de la sortie virtuelle. */
   onRide(s: RideSnapshot): void {
     const { name, emoji } = this.deps.route();
@@ -220,7 +253,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   }
 
   private applyPause(): void {
-    if (this.trainerLost || this.workoutIdle) this.recorder.pause(this.clock());
+    // Une course ne dépend pas du trainer : son absence ne la met pas en pause.
+    const trainerMatters = this.recorder.sport === 'bike';
+    if ((trainerMatters && this.trainerLost) || this.workoutIdle) this.recorder.pause(this.clock());
     else this.recorder.resume(this.clock());
   }
 
@@ -236,7 +271,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
 
   /** Sortie arrêtée à la main : figée à cet instant, comme une séance terminée. */
   onRideStopped(): void {
-    this.freeze('sortie arrêtée');
+    this.freeze(this.recorder.sport === 'run' ? 'course arrêtée' : 'sortie arrêtée');
   }
 
   /** Nouvelle séance : l'instantané de la précédente ne vaut plus ; son nom devient celui de la sortie. */
@@ -501,7 +536,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     this.frozen = this.recorder.snapshot(now);
     if (!this.frozen) return;
     this.watchFrom = this.frozen.endMs;
-    this.deps.log(`${why} : l’export s’arrêtera ici (${this.frozen.samples.length} s), sauf si tu repars (arrêt puis ${RESUME_S} s de pédalage)`);
+    const effort = this.recorder.sport === 'run' ? 'course' : 'pédalage';
+    this.deps.log(`${why} : l’export s’arrêtera ici (${this.frozen.samples.length} s), sauf si tu repars (arrêt puis ${RESUME_S} s de ${effort})`);
     this.emit('changed');
   }
 }

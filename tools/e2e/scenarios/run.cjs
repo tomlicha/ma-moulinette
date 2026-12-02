@@ -1,0 +1,207 @@
+'use strict';
+// Course à pied dans le monde virtuel (docs/design/course-a-pied.md), avec le tapis simulé (proposé en dev seulement : le
+// scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : « Rouler » démarre une course ;
+// le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
+// marche ; arrêt de la course : son récapitulatif (« Course terminée », allure moyenne, courbe de vitesse, « Reprendre la
+// course »), refermé sans rien envoyer ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
+// axe en allure), « Courir » sur « 5 × 1 000 m » lance la course et la séance, dont le HUD donne l'allure visée et la
+// vitesse de bande ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
+// puissance. Captures dans `.e2e/run-<profil>-*.png` (la vue 3D n'est redessinée que toutes les 30 s en CI).
+const path = require('node:path');
+const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
+
+module.exports = async function run({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `run-${profile}-${name}.png`));
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const pickSport = (sport) => page.evaluate((s) => document.querySelector(`#garage-sport [data-sport="${s}"]`)?.click(), sport);
+  const setBelt = (kmh) => page.evaluate((v) => globalThis.__moulinetteTreadmill?.setSpeed(v), kmh);
+  const waitFor = async (fn, ms = 10_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await fn()) return true;
+      await sleep(150);
+    }
+    return false;
+  };
+
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const el = (id) => document.getElementById(id);
+      const h = (k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null;
+      return {
+        label,
+        hash: location.hash,
+        treadmill: el('state-treadmill')?.textContent?.trim() ?? null,
+        homeRideBlocked: el('home-ride')?.getAttribute('aria-disabled') === 'true',
+        homeRide: el('home-ride')?.textContent?.trim() ?? null,
+        homeKicker: el('home-trip-kicker')?.textContent?.trim() ?? null,
+        rideToggle: el('ride-toggle')?.textContent?.trim() ?? null,
+        powerLab: h('powerLab'),
+        pace: h('power'),
+        powerUnit: h('powerUnit'),
+        cadUnit: h('cadUnit'),
+        cadence: h('cad'),
+        speed: h('speed'),
+        zone: h('zone'),
+        pctLab: h('pctLab'),
+        dot: h('dotTrainerLab'),
+        time: h('time'),
+        recapOpen: document.getElementById('recap')?.open ?? false,
+        recapEyebrow: document.querySelector('#recap [data-r="eyebrow"]')?.textContent?.trim() ?? null,
+        recapPaceLab: document.querySelector('#recap [data-r="avgPowerLab"]')?.textContent?.trim() ?? null,
+        recapPace: document.querySelector('#recap [data-r="avgPower"]')?.textContent?.trim() ?? null,
+        recapCadenceUnit: document.querySelector('#recap [data-r="tTssUnit"]')?.textContent?.trim() ?? null,
+        recapBars: document.querySelectorAll('#recap [data-r="chart"] rect').length,
+        recapContinue: document.querySelector('#recap [data-r="continueLabel"]')?.textContent?.trim() ?? null,
+        // Séances en allure : l'écran Séances, puis le HUD de la séance.
+        edRide: el('ed-ride-label')?.textContent?.trim() ?? null,
+        edSub: el('ed-sub')?.textContent?.trim() ?? null,
+        edRef: document.querySelector('#ed-yaxis .ftp')?.textContent?.trim() ?? null,
+        samples: [...document.querySelectorAll('#lib-samples [data-key]')].map((b) => b.getAttribute('data-key')),
+        shelf: document.querySelectorAll('#sh-tabs .sh-tab').length ? [...document.querySelectorAll('#sh-tabs .sh-tab')].map((b) => b.textContent.trim()).join('|') : null,
+        hudMode: el('hud')?.dataset.mode ?? null,
+        stepName: h('stepName'),
+        target: h('target'),
+        targetUnit: h('targetUnit'),
+        belt: h('stepCadence'),
+        ergChip: document.querySelector('#hud [data-h="woChip"]')?.hidden ?? null,
+      };
+    }, label),
+  );
+
+  await sleep(1500);
+  // 1. Garage en course, tapis simulé.
+  await go('#appareils');
+  await sleep(500);
+  await pickSport('run');
+  await sleep(500);
+  await click('connect-treadmill-sim');
+  await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
+  await go('#accueil');
+  await sleep(500);
+  await steps.mark('tapis simulé branché : « Courir » libre', { treadmill: 'Connecté', homeRideBlocked: false, homeRide: 'Courir', homeKicker: 'Ta course' });
+
+  // 2. « Rouler » démarre une course ; le HUD parle d'allure.
+  await click('home-ride');
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 20_000);
+  // La bande du tapis simulé accélère d'environ 1 km/h par seconde : on attend qu'elle soit à 10 km/h. La page peut être
+  // occupée par la construction de la vue 3D (sans GPU en CI) : délai large.
+  const hudText = (k) => page.evaluate((k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null, k);
+  await waitFor(async () => /^(9,[5-9]|10,\d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await sleep(1500);
+  await steps.mark('course à 10 km/h', {
+    hash: '#sortie',
+    rideToggle: 'Arrêter la course',
+    powerLab: 'Allure',
+    powerUnit: '/km',
+    pace: /^[5-6]:\d\d$/,
+    cadUnit: 'pas/min',
+    cadence: (v) => Number(v) >= 150 && Number(v) <= 185,
+    speed: /^(9|10),\d$/,
+    zone: 'Endurance',
+    pctLab: '% du seuil',
+    dot: 'Tapis',
+  });
+  await shot('course');
+  const t1 = steps.last.time;
+
+  // 3. La bande ralentit : le coureur marche, sa zone baisse.
+  await setBelt(5);
+  await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await sleep(2500);
+  await steps.mark('le tapis ralentit : marche', {
+    pace: /^1[1-3]:\d\d$/,
+    cadence: (v) => Number(v) >= 95 && Number(v) <= 135,
+    zone: 'Récupération',
+    time: (v) => v !== t1,
+  });
+  await shot('marche');
+
+  // 4. Arrêt de la course : le récapitulatif s'ouvre, en allure.
+  await click('ride-toggle');
+  await waitFor(() => page.evaluate(() => document.getElementById('recap')?.open === true), 10_000);
+  await steps.mark('course arrêtée : récapitulatif', {
+    rideToggle: 'Démarrer la course',
+    recapOpen: true,
+    recapEyebrow: 'Course terminée',
+    recapPaceLab: 'Allure moy.',
+    recapPace: /^\d{1,2}:\d\d$/,
+    recapCadenceUnit: 'pas/min',
+    recapBars: (n) => n > 0,
+    recapContinue: 'Reprendre la course',
+  });
+  await shot('recap');
+  // Rien ne part : « Ne pas envoyer », puis « Terminer » (retour à l'accueil).
+  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
+  await sleep(500);
+  await steps.mark('récapitulatif refermé', { recapOpen: false, hash: '#accueil' });
+
+  // 5. Séances en allure : l'écran Séances propose les séances de course, en allure, avec « Courir ».
+  await go('#seances');
+  await waitFor(async () => (await text('ed-ride-label')) === 'Courir', 15_000);
+  await page.evaluate(() => document.querySelector('#lib-samples [data-key="sample:course-5x1000"]')?.click());
+  await waitFor(async () => /5 × 1 000 m/.test((await page.evaluate(() => document.getElementById('ed-name')?.value)) ?? ''), 10_000);
+  await steps.mark('écran Séances en course : modèles de course, axe en allure', {
+    edRide: 'Courir',
+    edSub: /^Course · /,
+    edRef: 'Seuil · 5:00 /km',
+    samples: (v) => Array.isArray(v) && v.length === 3 && v.every((k) => k.startsWith('sample:course-')),
+    shelf: /Footing\|Tempo\|Seuil\|VMA\|Vitesse/,
+  });
+  await shot('seances');
+
+  // 6. « Courir » : la course part avec la séance ; le HUD donne l'allure visée et la vitesse à régler sur la bande.
+  await setBelt(12);
+  await click('ed-ride');
+  await waitFor(async () => (await page.evaluate(() => document.getElementById('hud')?.dataset.mode)) === 'workout', 30_000);
+  await waitFor(async () => /^\d:\d\d$/.test((await hudText('target')) ?? ''), 30_000);
+  await steps.mark('séance de course : allure visée et bande', {
+    hash: '#sortie',
+    rideToggle: 'Arrêter la course',
+    hudMode: 'workout',
+    stepName: /^Échauffement/,
+    target: /^\d:\d\d$/,
+    targetUnit: '/km',
+    belt: /^bande à \d+,\d km\/h$/,
+    ergChip: true,
+  });
+  await shot('seance');
+  // Arrêter la course arrête la séance ; le récapitulatif de la course s'ouvre, refermé sans rien envoyer.
+  await click('ride-toggle');
+  await waitFor(() => page.evaluate(() => document.getElementById('recap')?.open === true), 10_000);
+  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
+  await sleep(500);
+  await steps.mark('séance de course arrêtée avec la course', { recapOpen: false, rideToggle: 'Démarrer la course', hudMode: 'ride' });
+
+  // 7. Sans tapis, « Rouler » est bloqué : la course avance avec lui.
+  await go('#appareils');
+  await sleep(400);
+  await click('disconnect-treadmill');
+  await waitFor(async () => (await text('state-treadmill')) === 'Non connecté');
+  await go('#accueil');
+  await sleep(400);
+  await steps.mark('sans tapis : « Rouler » bloqué', { treadmill: 'Non connecté', homeRideBlocked: true });
+
+  // 8. Retour au vélo : le HUD reparle de puissance.
+  await go('#appareils');
+  await sleep(300);
+  await pickSport('bike');
+  await go('#sortie');
+  await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);
+  await steps.mark('retour au vélo', {
+    homeRide: 'Rouler',
+    homeKicker: 'Ta sortie', powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
+
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { trace: { errors, steps: steps.list }, failures };
+};

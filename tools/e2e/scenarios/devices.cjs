@@ -2,8 +2,10 @@
 // Écran Appareils, « Ton garage » (docs/design/accueil-appareils.md) : une affiche par appareil, la seule sortie « Accueil ».
 // Premier lancement (silhouettes, « Ton garage est vide »), aide, trainer simulé branché et son cardio relayé (proposé en dev seulement : le
 // scénario tourne contre le serveur de dev), débranché, appareils connus mais éteints (rechargement), retour à l'accueil.
+// Course à pied (proposée en dev) : interrupteur Vélo / Course, affiches Tapis, Capteur de foulée et Cardio, tapis simulé
+// branché puis débranché, tapis et capteur connus mais éteints.
 // Partout : les affiches tiennent dans l'écran, toutes les cibles font 44 px, rien de l'ancien écran (radar, fiche du
-// coureur, « Continuer vers l'accueil »). Téléphone en paysage : deux moitiés bord à bord, aide en plein écran.
+// coureur, « Continuer vers l'accueil »). Téléphone en paysage : deux moitiés (trois tiers en course) bord à bord, aide en plein écran.
 // Captures dans `.e2e/devices-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
@@ -11,6 +13,8 @@ const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../
 const KNOWN = [
   { role: 'trainer', id: 't1', name: 'KICKR 81B5', lastConnectedAt: 1 },
   { role: 'hr', id: 'h1', name: 'TICKR 4A1C', lastConnectedAt: 1 },
+  { role: 'treadmill', id: 'r1', name: 'WalkingPad R2', lastConnectedAt: 1 },
+  { role: 'footpod', id: 'f1', name: 'Stryd', lastConnectedAt: 1 },
 ];
 
 module.exports = async function devices({ browser, url }) {
@@ -39,7 +43,13 @@ module.exports = async function devices({ browser, url }) {
       const shown = (id) => !!el(id)?.checkVisibility();
       const garage = document.querySelector('.garage');
       const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
-      const posters = [...document.querySelectorAll('.poster')].map((p) => p.getBoundingClientRect());
+      const sport = garage.dataset.sport;
+      // Les affiches montrées, de gauche à droite (en course, l'ordre CSS met le tapis devant).
+      const posters = [...document.querySelectorAll('.poster')]
+        .filter((p) => p.checkVisibility())
+        .map((p) => p.getBoundingClientRect())
+        .sort((a, b) => a.left - b.left);
+      const want = sport === 'run' ? 3 : 2;
       // Toutes les cibles visibles de l'écran (aide fermée) : au moins 44 × 44 px.
       const small = [...garage.querySelectorAll('button, a[href], select')]
         .filter((e) => e.checkVisibility() && !e.closest('dialog'))
@@ -69,11 +79,34 @@ module.exports = async function devices({ browser, url }) {
         forgetShown: shown('forget-trainer'),
         protocolShown: shown('trainer-protocol'),
         modes: t('caps'),
+        sport,
+        sportShown: shown('garage-sport'),
+        treadmillLook: el('card-treadmill')?.dataset.look ?? null,
+        footpodLook: el('card-footpod')?.dataset.look ?? null,
+        treadmillName: t('treadmill-known'),
+        footpodName: t('footpod-known'),
+        treadmillState: t('state-treadmill'),
+        treadmillChips: t('treadmill-caps'),
+        connectTreadmill: shown('connect-treadmill') ? t('connect-treadmill') : null,
+        connectFootpod: shown('connect-footpod') ? t('connect-footpod') : null,
+        treadmillSimShown: shown('connect-treadmill-sim'),
+        disconnectTreadmillShown: shown('disconnect-treadmill'),
+        forgetRunShown: shown('forget-treadmill') && shown('forget-footpod'),
+        trainerShown: shown('card-trainer'),
+        hrShown: shown('card-hr'),
+        helpLink: t('garage-help-open'),
+        helpTitle: t('garage-help-title'),
+        // L'aide ne montre que les conseils du sport choisi.
+        helpTips: [...document.querySelectorAll('#garage-help .garage-tips')].filter((o) => getComputedStyle(o).display !== 'none').map((o) => o.dataset.sport).join(','),
+        // Chaque intitulé d'affiche tient sur une ligne (sur téléphone en course, le cardio devient « Cardio »).
+        kickersOneLine: [...document.querySelectorAll('.poster-head .home-kicker')]
+          .filter((k) => k.checkVisibility())
+          .every((k) => k.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(k).fontSize)),
         oldGone: !el('radar-devices') && !el('rider-open') && !el('go-ride'),
         // Les icônes des pastilles visibles (chevron d'« Accueil », « ? ») se dessinent : une règle d'un autre écran les masquait.
         icons: [...garage.querySelectorAll('.home-top .nav-ico')].filter((i) => i.parentElement.checkVisibility()).every((i) => i.checkVisibility()),
-        fits: posters.length === 2 && posters.every((b) => b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5),
-        edgeToEdge: phone ? Math.round(posters[0].left) === 0 && Math.round(posters[1].right) === innerWidth && Math.round(posters[0].top) === 0 && Math.round(posters[0].bottom) === innerHeight : null,
+        fits: posters.length === want && posters.every((b) => b.top >= 0 && b.bottom <= innerHeight + 0.5 && b.left >= 0 && b.right <= innerWidth + 0.5),
+        edgeToEdge: phone && posters.length ? Math.round(posters[0].left) === 0 && Math.round(posters[posters.length - 1].right) === innerWidth && Math.round(posters[0].top) === 0 && Math.round(posters[0].bottom) === innerHeight : null,
         small: small.join(', '),
         helpOpen: help?.open ?? false,
         helpFull: phone && card ? Math.round(card.width) === innerWidth && Math.round(card.height) === innerHeight : null,
@@ -82,6 +115,8 @@ module.exports = async function devices({ browser, url }) {
     }, label),
   );
   const layout = { fits: true, small: '', edgeToEdge: (v) => v === null || v === true, oldGone: true, icons: true };
+  // En course, trois affiches : chaque intitulé doit tenir sur une ligne (le cardio y devient « Cardio »).
+  const runLayout = { ...layout, kickersOneLine: true };
 
   await sleep(1500);
   await openGarage();
@@ -138,6 +173,56 @@ module.exports = async function devices({ browser, url }) {
   // Le simulé n'est pas mémorisé : l'affiche redevient une silhouette.
   await steps.mark('trainer débranché', { state: 'Non connecté', trainerLook: 'empty', title: 'Ton garage est vide', connectBle: 'Chercher mon trainer', hrLook: 'empty', hrState: 'Non connecté' });
 
+  // Course à pied : l'interrupteur montre le tapis, le capteur de foulée et le cardio, à la place du trainer.
+  const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
+  await pickSport('run');
+  await sleep(300);
+  await steps.mark('course : garage vide', {
+    ...runLayout,
+    sport: 'run',
+    sportShown: true,
+    trainerShown: false,
+    hrShown: true,
+    title: 'Ton garage est vide',
+    treadmillLook: 'empty',
+    footpodLook: 'empty',
+    treadmillName: 'Aucun tapis',
+    footpodName: 'Aucun capteur',
+    connectTreadmill: 'Chercher mon tapis',
+    connectFootpod: 'Chercher un capteur',
+    treadmillSimShown: true,
+    disconnectTreadmillShown: false,
+    helpLink: "Ton tapis n'apparaît pas ?",
+    helpTitle: "Ton tapis n'apparaît pas ?",
+    helpTips: 'run',
+  });
+  await shot('course-vide');
+
+  await click('connect-treadmill-sim');
+  await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
+  await steps.mark('course : tapis simulé branché', {
+    ...runLayout,
+    title: 'Ton garage',
+    treadmillLook: 'live',
+    treadmillName: 'Tapis simulé',
+    treadmillState: 'Connecté',
+    treadmillChips: /Inclinaison/,
+    connectTreadmill: null,
+    treadmillSimShown: false,
+    disconnectTreadmillShown: true,
+  });
+  await shot('course-branche');
+
+  await click('disconnect-treadmill');
+  await waitFor(async () => (await text('state-treadmill')) === 'Non connecté');
+  // Le tapis simulé n'est pas mémorisé : silhouette de nouveau.
+  await steps.mark('course : tapis débranché', { treadmillLook: 'empty', treadmillState: 'Non connecté', connectTreadmill: 'Chercher mon tapis', title: 'Ton garage est vide' });
+
+  // Retour au vélo : le choix est retenu d'une visite à l'autre.
+  await pickSport('bike');
+  await sleep(300);
+  await steps.mark('retour au vélo', { ...layout, sport: 'bike', trainerShown: true, hrShown: true, treadmillLook: (v) => v !== null, helpLink: "Ton trainer n'apparaît pas ?", helpTips: 'bike' });
+
   // Des appareils déjà connus, éteints : affiches voilées, « Reconnecter », pilotage réglable, « Oublier ».
   await page.evaluate((known) => localStorage.setItem('mamoulinette.devices', JSON.stringify(known)), KNOWN);
   await page.reload({ waitUntil: 'load' });
@@ -158,6 +243,26 @@ module.exports = async function devices({ browser, url }) {
     trainerHint: (v) => typeof v === 'string' && v.length > 0,
   });
   await shot('connus');
+
+  await pickSport('run');
+  await sleep(300);
+  await steps.mark('course : appareils connus, éteints', {
+    ...runLayout,
+    sport: 'run',
+    title: 'Ton garage',
+    treadmillLook: 'known',
+    footpodLook: 'known',
+    treadmillName: 'WalkingPad R2',
+    footpodName: 'Stryd',
+    connectTreadmill: 'Reconnecter',
+    connectFootpod: 'Reconnecter',
+    forgetRunShown: true,
+  });
+  await shot('course-connus');
+  await page.reload({ waitUntil: 'load' });
+  await sleep(2000);
+  await openGarage();
+  await steps.mark('course retenue au rechargement', { sport: 'run', trainerShown: false });
 
   // La seule sortie de l'écran : « Accueil ».
   await page.evaluate(() => document.querySelector('.garage-back').click());

@@ -17,7 +17,17 @@ export interface WorkoutSessionDeps {
   manualGradePct: () => number;
   log: (message: string) => void;
   clock?: () => number;
+  /**
+   * Course à pied : la course en cours (distance faite, en m), ou `undefined` sans course. Une séance de course avance avec
+   * elle (au temps et à la distance), sans trainer ni ERG.
+   */
+  run?: () => { distanceM: number } | undefined;
+  /** Allure au seuil du coureur à pied, en s/km, au moment où une séance de course démarre. */
+  thresholdPace?: () => number;
 }
+
+/** En dessous de cette vitesse, en km/h, le coureur ne court plus : la séance de course se met en pause après `AUTO_PAUSE_MS`. */
+const RUN_MOVING_KMH = 1;
 
 /** Séance menée jusqu'au bout : de quoi bâtir le récapitulatif. */
 export interface CompletedWorkout {
@@ -75,6 +85,8 @@ export class WorkoutSession extends TypedEmitter<{
   private holdUntilMs = 0;
   /** Séance de groupe : le temps vient d'une horloge commune (secondes depuis le départ), pas de ce coureur. */
   private external?: () => number;
+  /** Distance de la course au pas précédent (séance de course), en m. */
+  private lastRunM?: number;
   private readonly clock: () => number;
 
   constructor(private readonly deps: WorkoutSessionDeps) {
@@ -116,6 +128,11 @@ export class WorkoutSession extends TypedEmitter<{
     return this.last;
   }
 
+  /** La séance en cours (ou choisie) est une séance de course à pied : elle suit la course, sans ERG. */
+  get isRun(): boolean {
+    return (this.current?.workout ?? this.chosen)?.sport === 'run';
+  }
+
   /** Choisit la séance à rouler (`undefined` : aucune). Sans effet pendant une séance : il faut d'abord l'arrêter. */
   select(workout: Workout | undefined): boolean {
     if (this.current) return false;
@@ -134,7 +151,8 @@ export class WorkoutSession extends TypedEmitter<{
     const workout = this.chosen;
     if (!workout || this.current) return;
     this.external = clockS;
-    const runner = new WorkoutRunner(workout, this.deps.ftpW());
+    const runner = new WorkoutRunner(workout, this.deps.ftpW(), 1, this.deps.thresholdPace?.());
+    this.lastRunM = undefined;
     this.current = runner;
     this.pausedFlag = false;
     this.autoPausedFlag = false;
@@ -147,7 +165,7 @@ export class WorkoutSession extends TypedEmitter<{
     if (!this.waitingForPedaling) this.startClock();
     this.emit('intensity', 1);
     this.emit('changed');
-    this.deps.log(`séance démarrée : ${workout.name}, FTP ${runner.ftpW} W`);
+    this.deps.log(workout.sport === 'run' ? `séance de course démarrée : ${workout.name}` : `séance démarrée : ${workout.name}, FTP ${runner.ftpW} W`);
     this.emit('started', workout.name);
     if (!this.waitingForPedaling) this.tick();
     else {
@@ -164,31 +182,45 @@ export class WorkoutSession extends TypedEmitter<{
    * ni pendant une pause manuelle.
    */
   onMeasurement(m: { powerW?: number; cadenceRpm?: number }): void {
-    if (!this.current) return;
-    const pedaling = (m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0;
+    if (!this.current || this.isRun) return;
+    this.onMotion((m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0, this.deps.trainer.connected, m.powerW === undefined && m.cadenceRpm === undefined);
+  }
+
+  /**
+   * Chaque pas de la course (séance de course) : la séance démarre à la première foulée, se met en pause quand la bande
+   * s'arrête `AUTO_PAUSE_MS` et repart avec elle.
+   */
+  onRunMeasurement(speedKmh: number): void {
+    if (!this.current || !this.isRun) return;
+    this.onMotion(speedKmh >= RUN_MOVING_KMH, this.deps.run?.() !== undefined, false);
+  }
+
+  /** Démarrage différé et pause automatique, d'après le mouvement (pédalage ou foulée) ; `silent` : la mesure ne dit rien du mouvement. */
+  private onMotion(moving: boolean, source: boolean, silent: boolean): void {
+    const run = this.isRun;
     if (this.waitingForPedaling) {
-      if (!pedaling) return;
+      if (!moving) return;
       this.waitingForPedaling = false;
       this.lastTickMs = this.clock();
       this.startClock();
-      this.deps.log('premier coup de pédale : chronomètre de la séance démarré');
+      this.deps.log(run ? 'première foulée : chronomètre de la séance démarré' : 'premier coup de pédale : chronomètre de la séance démarré');
       this.tick();
       return;
     }
-    if (this.external || this.pausedFlag || !this.deps.trainer.connected) {
+    if (this.external || this.pausedFlag || !source) {
       this.idleSinceMs = undefined;
       return;
     }
-    if (pedaling) {
+    if (moving) {
       this.idleSinceMs = undefined;
-      if (this.autoPausedFlag) this.setAutoPause(false, 'pédalage repris : séance relancée');
+      if (this.autoPausedFlag) this.setAutoPause(false, run ? 'course reprise : séance relancée' : 'pédalage repris : séance relancée');
       return;
     }
-    if (m.powerW === undefined && m.cadenceRpm === undefined) return;
+    if (silent) return;
     const now = this.clock();
     this.idleSinceMs ??= now;
     if (!this.autoPausedFlag && now - this.idleSinceMs >= AUTO_PAUSE_MS) {
-      this.setAutoPause(true, `pédalage arrêté depuis ${AUTO_PAUSE_MS / 1000} s : séance en pause`);
+      this.setAutoPause(true, run ? `bande arrêtée depuis ${AUTO_PAUSE_MS / 1000} s : séance en pause` : `pédalage arrêté depuis ${AUTO_PAUSE_MS / 1000} s : séance en pause`);
     }
   }
 
@@ -263,15 +295,20 @@ export class WorkoutSession extends TypedEmitter<{
   /** Un pas : avance la séance (si elle compte du temps) et règle l'ERG. Public pour les tests. */
   tick(): void {
     const runner = this.current;
-    if (!runner) return;
+    if (!runner || this.waitingForPedaling) return; // le chronomètre attend le premier coup de pédale (ou la première foulée)
     const { trainer, log } = this.deps;
     const now = this.clock();
     const dt = (now - this.lastTickMs) / 1000;
     this.lastTickMs = now;
     // Sans trainer connecté, le temps de séance s'arrête : on ne compte pas un palier que personne ne pédale.
     // En groupe, le temps est celui du groupe : il passe même sans trainer, et on retrouve le bon palier à la reconnexion.
-    const running = !this.pausedFlag && !this.autoPausedFlag && trainer.connected;
-    const s = this.external ? runner.seek(this.external()) : running ? runner.advance(dt) : runner.state();
+    // Séance de course : elle avance avec la course (temps et distance), le trainer n'y est pour rien.
+    const run = runner.workout.sport === 'run' ? this.deps.run?.() : undefined;
+    const dM = run ? Math.max(0, run.distanceM - (this.lastRunM ?? run.distanceM)) : 0;
+    if (run) this.lastRunM = run.distanceM;
+    const source = runner.workout.sport === 'run' ? run !== undefined : trainer.connected;
+    const running = !this.pausedFlag && !this.autoPausedFlag && source;
+    const s = this.external ? runner.seek(this.external()) : running ? runner.advance(dt, dM) : runner.state();
     this.last = s;
     this.emit('state', s);
     if (s.done) {
@@ -282,6 +319,7 @@ export class WorkoutSession extends TypedEmitter<{
     }
     // Consigne et palier notés dans l'enregistrement : le récapitulatif en tire la courbe et les blocs tenus.
     if (running) this.emit('stepped', s.targetW, s.stepIndex);
+    if (runner.workout.sport === 'run') return; // pas d'ERG : le coureur règle sa bande
     if (!running || this.ergOptOut || this.sending || now < this.holdUntilMs) return;
 
     if (s.targetW === undefined) {

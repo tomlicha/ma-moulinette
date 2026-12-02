@@ -1,7 +1,8 @@
 import type { KnownDevice } from '../../infra/sensors/device-registry';
+import type { TreadmillCapabilities } from '../../infra/sensors/treadmill';
 import type { ConnectionState, TrainerCapabilities } from '../../infra/sensors/types';
 
-/** Ce qu'il faut savoir d'un appareil (trainer ou capteur cardiaque) pour dessiner son affiche. */
+/** Ce qu'il faut savoir d'un appareil (trainer, capteur cardiaque, tapis, capteur de foulée) pour dessiner son affiche. */
 export interface DeviceModel {
   state: ConnectionState;
   /** Nom de l'appareil branché ; le simulé n'est pas mémorisé. */
@@ -30,16 +31,20 @@ export interface Poster {
   connectLabel: string;
 }
 
-type Role = 'trainer' | 'hr';
+type Role = 'trainer' | 'hr' | 'treadmill' | 'footpod';
 
 const EMPTY: Record<Role, { name: string; hint: string; connect: string }> = {
   trainer: { name: 'Aucun trainer', hint: 'Allume-le et pédale quelques tours pour le réveiller.', connect: 'Chercher mon trainer' },
   hr: { name: 'Aucun capteur', hint: 'Ceinture, montre ou bracelet qui émet en Bluetooth.', connect: 'Chercher un capteur' },
+  treadmill: { name: 'Aucun tapis', hint: 'Allume ton tapis connecté : la plupart parlent Bluetooth (FTMS), WalkingPad compris.', connect: 'Chercher mon tapis' },
+  footpod: { name: 'Aucun capteur', hint: 'Stryd, Polar Stride, RunPod ou ceinture HRM-Pro : fixe-le et fais quelques pas.', connect: 'Chercher un capteur' },
 };
 
 const WAITING: Record<Role, string> = {
   trainer: 'Allume-le et pédale quelques tours : il se reconnecte seul.',
   hr: 'Mets ta ceinture ou allume ta montre : il se reconnecte seul.',
+  treadmill: 'Allume ton tapis : il se reconnecte seul.',
+  footpod: 'Fais quelques pas pour réveiller ton capteur : il se reconnecte seul.',
 };
 
 /** Le cardio arrive par le trainer, sans capteur connecté à part (qui, lui, prime). */
@@ -70,9 +75,9 @@ export function poster(role: Role, m: DeviceModel): Poster {
   return { look, name: name ?? EMPTY[role].name, hint, connectLabel };
 }
 
-/** Le titre de l'écran : « Ton garage est vide » tant qu'aucun appareil n'est connu ni branché. */
-export function garageTitle(trainer: Poster, hr: Poster): { kicker: string; title: string } {
-  const empty = trainer.look === 'empty' && hr.look === 'empty';
+/** Le titre de l'écran : « Ton garage est vide » tant qu'aucune des affiches montrées n'a d'appareil connu ni branché. */
+export function garageTitle(...posters: Poster[]): { kicker: string; title: string } {
+  const empty = posters.every((p) => p.look === 'empty');
   return empty ? { kicker: 'Appareils · premier lancement', title: 'Ton garage est vide' } : { kicker: 'Appareils', title: 'Ton garage' };
 }
 
@@ -82,3 +87,15 @@ export function modeChips(c: TrainerCapabilities | undefined): string[] {
   const modes = [...(c.targetPower ? ['ERG'] : []), ...(c.simulation ? ['SIM'] : [])];
   return modes.length ? modes : ['Lecture seule'];
 }
+
+const TREADMILL_PROTOCOL: Record<NonNullable<TreadmillCapabilities['protocol']>, string> = { ftms: 'FTMS', walkingpad: 'WalkingPad', rsc: 'RSC' };
+
+/** Ce que le tapis branché sait faire, en pastilles : son protocole, l'inclinaison mesurée ou pilotable. */
+export function treadmillChips(c: TreadmillCapabilities | undefined): string[] {
+  if (!c) return [];
+  const incline = c.inclineControl ? ['Inclinaison pilotable'] : c.incline ? ['Inclinaison'] : [];
+  return [...(c.protocol ? [TREADMILL_PROTOCOL[c.protocol]] : []), ...incline];
+}
+
+/** Ce que le capteur de foulée branché mesure en plus de l'allure : la puissance (Stryd). */
+export const footpodChips = (hasPower: boolean | undefined): string[] => (hasPower ? ['Puissance'] : []);

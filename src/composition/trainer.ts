@@ -2,7 +2,7 @@ import { GradeController } from '../app/grade-controller';
 import { SensorReadings } from '../app/sensor-readings';
 import { TrainerController } from '../app/trainer-controller';
 import { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
-import { needTrainer as needTrainerReason, noControl as noControlReason } from '../ui/ride/trainer-reasons';
+import { needRunDevice, needTrainer as needTrainerReason, noControl as noControlReason } from '../ui/ride/trainer-reasons';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { ConnectionState } from '../infra/sensors/types';
 import type { Wiring } from './wiring';
@@ -10,6 +10,7 @@ import type { Wiring } from './wiring';
 export function composeTrainer(w: Wiring): void {
   w.newBleTrainer = newBleTrainer;
   w.setState = setState;
+  w.refreshRideBlock = refreshRideBlock;
 
   /** Raisons « pas de trainer » et « ce trainer ne pilote pas cela », avec le raccourci qui mène à l'écran des appareils. */
   const needTrainer = (text: string): BlockReason => needTrainerReason(() => w.router.go('appareils'), text);
@@ -41,20 +42,35 @@ export function composeTrainer(w: Wiring): void {
 
   const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join(' ');
 
-  function setState(s: ConnectionState, detail?: string) {
-    w.exporter.onTrainerState(s);
-    w.devicesView.showTrainerState(s, detail);
-    const connected = s === 'connected';
-    // Les boutons de connexion sont réglés par renderDevices, plus bas.
-    const needPowerToRide = w.rideControls.render({
-      trainerConnected: connected,
+  /**
+   * Ce qui empêche de démarrer : à vélo, le trainer (et ses commandes ERG et SIM) ; en course à pied, le tapis ou le
+   * capteur de foulée. Rappelée quand le trainer, les appareils de course ou le sport changent.
+   */
+  function refreshRideBlock(trainerConnected = trainerCtl.state === 'connected') {
+    const bikeBlock = w.rideControls.render({
+      trainerConnected,
       trainerName: trainerCtl.name,
       capabilities: trainerCtl.capabilities,
       rideActive: w.rideSession.active,
       forcedProtocol: w.devicesView.forcedProtocol,
     });
-    w.home.setRideBlock(needPowerToRide);
+    const run = w.devicesView.sport === 'run';
+    const block = !run ? bikeBlock : w.runDeviceConnected() || w.runActive() ? undefined : needRunDevice(() => w.router.go('appareils'));
+    w.rideControls.setRideBlock(block);
+    // Le bouton parle de ce qui tourne (sortie ou course), sinon du sport choisi.
+    const runLabel = w.runActive() || (run && !w.rideSession.active);
+    w.rideControls.showRideActive(w.rideSession.active || w.runActive(), runLabel ? 'run' : 'bike');
+    w.home.setRideBlock(block);
+    w.home.setSport(run ? 'run' : 'bike'); // « Rouler » ou « Courir »
     w.refreshWorkoutButtons();
+  }
+
+  function setState(s: ConnectionState, detail?: string) {
+    w.exporter.onTrainerState(s);
+    w.devicesView.showTrainerState(s, detail);
+    const connected = s === 'connected';
+    // Les boutons de connexion sont réglés par renderDevices, plus bas.
+    refreshRideBlock(connected);
     if (s === 'connected') w.rideSession.resume();
     else {
       // Trainer perdu (écran en veille, montre qui prend le relais…) : la sortie est mise en pause, pas détruite, et

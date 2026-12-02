@@ -15,7 +15,14 @@ import {
   turnArrow,
   upcoming,
   zoneLabel,
+  paceOnZoneBar,
+  runCue,
+  runStepLeft,
+  paceGapS,
+  paceOf,
+  kmh,
 } from './hud-model';
+import type { WorkoutState } from '../../domain/workout/runner';
 
 describe('sommets', () => {
   it('compte jusqu’au prochain sommet, tour suivant compris', () => {
@@ -266,5 +273,66 @@ describe('junctionLabel d’un téléphérique', () => {
   it('s’annonce par sa durée, pas par une longueur ni une pente', () => {
     const option = { edgeId: 'c', forward: true, name: 'Téléphérique de l’Alpe', lengthM: 100, onCourse: false, avgGradePct: 0, climbM: 0, turnDeg: 0, turn: 'straight' as const, cableS: 90 };
     expect(junctionLabel(option)).toMatchObject({ name: 'Téléphérique de l’Alpe', meta: 'sans pédaler · 90 s' });
+  });
+});
+
+describe('paceOnZoneBar', () => {
+  it('reporte chaque zone d’allure sur la zone de puissance de même rang', () => {
+    expect(paceOnZoneBar(0)).toBe(0);
+    expect(paceOnZoneBar(0.78)).toBeCloseTo(0.56, 9); // début de l'endurance
+    expect(paceOnZoneBar(0.95)).toBeCloseTo(0.91, 9); // début du seuil
+    expect(paceOnZoneBar(1)).toBeGreaterThan(0.91);
+    expect(paceOnZoneBar(1)).toBeLessThan(1.06);
+    expect(paceOnZoneBar(1.1)).toBeCloseTo(1.21, 9); // début de la vitesse
+    expect(paceOnZoneBar(1.3)).toBeGreaterThan(1.21);
+  });
+
+  it('croît avec la vitesse', () => {
+    let prev = -1;
+    for (let r = 0; r <= 1.4; r += 0.01) {
+      const x = paceOnZoneBar(r);
+      expect(x).toBeGreaterThanOrEqual(prev);
+      prev = x;
+    }
+  });
+});
+
+describe('séance de course', () => {
+  const step = (over: Partial<WorkoutStep> = {}): WorkoutStep => ({ kind: 'on', durationS: 180, target: { kind: 'ftp', from: 1.05, to: 1.05 }, ...over });
+  const state = (over: Partial<WorkoutState> = {}): WorkoutState => ({
+    done: false,
+    stepIndex: 1,
+    step: step(),
+    stepElapsedS: 170,
+    stepRemainingS: 10,
+    next: step({ kind: 'off', durationS: 120, target: { kind: 'ftp', from: 0.7, to: 0.7 } }),
+    targetSpeedMs: 3.5,
+    nextTargetSpeedMs: 2.333,
+    elapsedS: 600,
+    totalS: 2000,
+    ...over,
+  });
+
+  it('annonce le palier suivant et la vitesse à régler sur la bande, seulement à l’approche', () => {
+    expect(runCue(state())).toBe('Dans 10 s : Récupération. Ralentis la bande à 8,4 km/h.');
+    expect(runCue(state({ stepRemainingS: 40 }))).toBeUndefined();
+    expect(runCue(state({ nextTargetSpeedMs: 3.9 }))).toBe('Dans 10 s : Récupération. Accélère la bande à 14,0 km/h.');
+    expect(runCue(state({ nextTargetSpeedMs: undefined }))).toBe('Dans 10 s : Récupération, à ton allure.');
+    expect(runCue(state({ next: undefined }))).toBeUndefined();
+  });
+
+  it('compte en mètres sur un palier à la distance', () => {
+    const s = state({ step: step({ distanceM: 1000 }), stepDistanceM: 1000, stepRemainingM: 40, stepRemainingS: 11.4, stepElapsedS: 274.6 });
+    expect(runCue(s)).toBe('Dans 40 m : Récupération. Ralentis la bande à 8,4 km/h.');
+    expect(runCue({ ...s, stepRemainingM: 300 })).toBeUndefined();
+    expect(runStepLeft({ ...s, stepRemainingM: 640, stepRemainingS: 183 })).toEqual({ left: '640 m', done: '360 / 1 000 m · ≈ 3:03' });
+    expect(runStepLeft(state())).toEqual({ left: '0:10', done: '2:50 / 3:00' });
+  });
+
+  it('mesure l’écart d’allure en s/km : positif quand on est trop lent', () => {
+    expect(paceGapS(289, 3.5)).toBeCloseTo(3.29, 2);
+    expect(paceGapS(undefined, 3.5)).toBeUndefined();
+    expect(paceOf(3.5)).toBe('4:46');
+    expect(kmh(3.5)).toBe('12,6 km/h');
   });
 });
