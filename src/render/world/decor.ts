@@ -443,12 +443,23 @@ export class Decor {
    * Sème les morceaux manquants autour de (x, z), retire les lointains et retrie les lots par distance. Ne fait rien
    * tant que le cycliste n'a pas avancé de 16 m. Renvoie vrai si des morceaux ont changé.
    */
-  update(x: number, z: number, budget = 2): boolean {
-    if (!this.pending && Math.hypot(x - this.lastX, z - this.lastZ) < 16) return false;
-    const changed = this.sow(x, z, budget);
-    this.repopulate(x, z);
-    return changed;
+  update(x: number, z: number, budget = 1): boolean {
+    const moved = Math.hypot(x - this.lastX, z - this.lastZ) >= 16;
+    if (!this.pending && !this.dirty && !moved) return false;
+    // Une seule opération lourde par image : semer un morceau, ou recopier les lots (à l'image d'après).
+    if (this.sow(x, z, budget)) {
+      this.dirty = true;
+      return true;
+    }
+    if (this.dirty || moved) {
+      this.repopulate(x, z);
+      this.dirty = false;
+    }
+    return false;
   }
+
+  /** Des morceaux ont changé depuis la dernière recopie dans les lots. */
+  private dirty = false;
 
   /**
    * Sème au plus `budget` morceaux manquants autour de (x, z), jusqu'à `withinM`, et oublie les lointains, sans toucher

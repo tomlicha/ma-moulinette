@@ -34,6 +34,9 @@ import { FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from
  */
 export const CAMERA_FAR_M = 20000;
 
+/** Part d'une image donnée à la construction du relief au fil de la route, en ms. */
+const STREAM_SLICE_MS = 3;
+
 export interface World {
   group: THREE.Group;
   sky: THREE.Mesh;
@@ -742,7 +745,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     update(dtS, rider) {
       if (rider) lastRider = { x: rider.x, z: rider.z };
       if (rider && !filling) {
-        terrain.update(rider.x, rider.z);
+        terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);
       }
       marie?.update(dtS, rider);
