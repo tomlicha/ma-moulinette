@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
-import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec3, vec4 } from 'three/tsl';
+import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec2, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
+import { tiledNoise } from './noise-texture';
 import { perlin, perlinVec3 } from './perlin';
 
 /**
@@ -12,14 +13,14 @@ const CLOUD_SHADE = 0.8;
 
 export function cloudShade() {
   const p = positionWorld.xz.mul(0.0012);
-  const n = mx_noise_float(vec3(p.x.add(time.mul(0.006)), p.y.add(time.mul(0.0035)), 0.5));
+  const n = tiledNoise(vec2(p.x.add(time.mul(0.006)), p.y.add(time.mul(0.0035)))).w;
   return mix(float(CLOUD_SHADE), float(1), smoothstep(-0.25, 0.15, n));
 }
 
 /** Grain de l'asphalte : des plaques larges et un grain fin, quelques pour cent autour de 1. */
 export function asphaltGrain() {
-  const fine = mx_noise_float(vec3(positionWorld.x.mul(1.3), positionWorld.z.mul(1.3), 0.5));
-  const wide = mx_noise_float(vec3(positionWorld.x.mul(0.11), positionWorld.z.mul(0.11), 3.5));
+  const fine = tiledNoise(positionWorld.xz.mul(1.3).add(17.3)).w;
+  const wide = tiledNoise(positionWorld.xz.mul(0.11).add(3.5)).x;
   return float(1).add(fine.mul(0.035)).add(wide.mul(0.05));
 }
 
@@ -49,11 +50,16 @@ export function meadowBase(x: number, y: number, z: number, out: Float32Array, k
  * même sol. Les plus petites bosses s'effacent au loin, avant de n'être plus qu'un grésil. `strength` de 0 à 1.
  *
  * `base` : le grand modelé calculé aux sommets (`meadowBase`), ou 0 en `w` là où il ne l'est pas (relief lointain, aux
- * mailles de 96 m trop larges) : il est alors calculé ici. Les octaves éteintes par la distance ne sont pas calculées.
+ * mailles de 96 m trop larges) : il est alors calculé ici. Les bosses de 45 et 12 m viennent de la texture de bruit
+ * (`bakeNoise` doit avoir tourné).
  */
 export function meadowRelief(strength: Node<'float'>, base: Node<'vec4'>) {
   const p = positionWorld;
   const dist = length(positionView);
+  // Bosses de 45 m ; leur troisième composante, indépendante des deux autres, donne des creux et croupes plus serrés.
+  // Lues dans la texture de bruit hors de toute branche (voir `tiledNoise`) ; la distance les éteint.
+  const mid = tiledNoise(p.xz.mul(0.022).add(11.3)).xyz.mul(smoothstep(3500, 1500, dist));
+  const small = tiledNoise(p.xz.mul(0.08).add(-7.1)).xyz.mul(smoothstep(500, 150, dist).mul(0.1));
   // x, y : inclinaison de la normale en x et en z ; z : creux et croupes.
   const relief = Fn(() => {
     const r = vec3(base.xyz).toVar();
@@ -62,17 +68,11 @@ export function meadowRelief(strength: Node<'float'>, base: Node<'vec4'>) {
       const swell = mx_noise_float(vec3(p.x.mul(BIG_SWELL.xz), p.y.mul(BIG_SWELL.y), p.z.mul(BIG_SWELL.xz)).add(BIG_SWELL.offset));
       r.assign(vec3(big.x.mul(BIG_TILT.weight), big.z.mul(BIG_TILT.weight), swell.mul(BIG_SWELL.weight)));
     });
-    // Bosses de 45 m ; leur troisième composante, indépendante des deux autres, donne des creux et croupes plus serrés.
-    If(dist.lessThan(3500), () => {
-      const mid = mx_noise_vec3(p.mul(0.022).add(11.3)).mul(smoothstep(3500, 1500, dist));
-      r.addAssign(vec3(mid.x.mul(0.26), mid.z.mul(0.26), mid.y.mul(0.3)));
-    });
-    If(dist.lessThan(500), () => {
-      const small = mx_noise_vec3(p.mul(0.08).add(-7.1)).mul(smoothstep(500, 150, dist).mul(0.1));
-      r.addAssign(vec3(small.x, small.z, 0));
-    });
     return r;
-  })().toVar();
+  })()
+    .add(vec3(mid.x.mul(0.26), mid.z.mul(0.26), mid.y.mul(0.3)))
+    .add(vec3(small.x, small.z, 0))
+    .toVar();
   const tilt = relief.xy.mul(strength);
   const normal = normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(tilt.x, 0, tilt.y, 0)).xyz));
   const swell = relief.z;
