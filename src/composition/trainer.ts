@@ -57,6 +57,9 @@ export function composeTrainer(w: Wiring): void {
     const run = w.devicesView.sport === 'run';
     const block = !run ? bikeBlock : w.runDeviceConnected() || w.runActive() ? undefined : needRunDevice(() => w.router.go('appareils'));
     w.rideControls.setRideBlock(block);
+    // Le bouton parle de ce qui tourne (sortie ou course), sinon du sport choisi.
+    const runLabel = w.runActive() || (run && !w.rideSession.active);
+    w.rideControls.showRideActive(w.rideSession.active || w.runActive(), runLabel ? 'run' : 'bike');
     w.home.setRideBlock(block);
     w.refreshWorkoutButtons();
   }

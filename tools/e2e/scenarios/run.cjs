@@ -64,7 +64,11 @@ module.exports = async function run({ browser, url }) {
   // 2. « Rouler » démarre une course ; le HUD parle d'allure.
   await click('home-ride');
   await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 20_000);
-  await sleep(4000);
+  // La bande du tapis simulé accélère d'environ 1 km/h par seconde : on attend qu'elle soit à 10 km/h. La page peut être
+  // occupée par la construction de la vue 3D (sans GPU en CI) : délai large.
+  const hudText = (k) => page.evaluate((k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null, k);
+  await waitFor(async () => /^(9,[5-9]|10,d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await sleep(1500);
   await steps.mark('course à 10 km/h', {
     hash: '#sortie',
     rideToggle: 'Arrêter la course',
@@ -83,7 +87,8 @@ module.exports = async function run({ browser, url }) {
 
   // 3. La bande ralentit : le coureur marche, sa zone baisse.
   await setBelt(5);
-  await sleep(7000);
+  await waitFor(async () => /^(5|4,9),d$/.test((await hudText('speed')) ?? ''), 45_000);
+  await sleep(2500);
   await steps.mark('le tapis ralentit : marche', {
     pace: /^1[1-3]:\d\d$/,
     cadence: (v) => Number(v) >= 95 && Number(v) <= 135,
@@ -111,7 +116,7 @@ module.exports = async function run({ browser, url }) {
   await sleep(300);
   await pickSport('bike');
   await go('#sortie');
-  await sleep(1000);
+  await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);
   await steps.mark('retour au vélo', { powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
 
   const failures = [...steps.failures];
