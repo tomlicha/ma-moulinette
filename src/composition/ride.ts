@@ -160,7 +160,7 @@ export function composeRide(w: Wiring): void {
       setEnabled: (enabled) => gearbox.setEnabled(enabled),
       setChainring: (teeth) => gearbox.setChainring(teeth),
       shift: (by) => gearbox.shift(by),
-      keysActive: () => gearbox.state().enabled && w.router.current() === 'sortie' && !document.querySelector('dialog[open]'),
+      keysActive: () => gearbox.state().enabled && !w.workoutSession.running && w.router.current() === 'sortie' && !document.querySelector('dialog[open]'),
     },
   );
 

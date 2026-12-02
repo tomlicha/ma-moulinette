@@ -63,11 +63,35 @@ export class WorkoutRunner {
     return this.state();
   }
 
-  /** Passe au début du palier suivant (ou termine la séance sur le dernier). */
+  /**
+   * Passe au bloc suivant : un palier seul, ou, dans une répétition (30 s / 40 s × 3), tout le reste de la répétition
+   * (on ne s'arrête pas à l'intervalle d'après). Sur le dernier bloc, termine la séance.
+   */
   skip(): WorkoutState {
-    const i = this.indexAt(this.elapsed);
-    this.elapsed = i + 1 < this.starts.length ? this.starts[i + 1]! : this.totalS;
+    const end = this.blockEnd(this.indexAt(this.elapsed));
+    this.elapsed = end < this.starts.length ? this.starts[end]! : this.totalS;
     return this.state();
+  }
+
+  /** Indice du premier palier après le bloc qui contient le palier `i` (une répétition = paires effort/récupération identiques). */
+  private blockEnd(i: number): number {
+    const steps = this.workout.steps;
+    const same = (a: WorkoutStep, b: WorkoutStep) => a.kind === b.kind && a.durationS === b.durationS && JSON.stringify(a.target) === JSON.stringify(b.target);
+    const isPair = (k: number) => steps[k]?.kind === 'on' && steps[k + 1]?.kind === 'off';
+    let j = i;
+    while (j > 0 && (steps[j - 1]!.kind === 'on' || steps[j - 1]!.kind === 'off')) j--; // début de la suite effort/récupération
+    while (j < steps.length) {
+      if (!isPair(j)) {
+        if (j >= i) return j + 1;
+        j++;
+        continue;
+      }
+      let k = j + 2;
+      while (isPair(k) && same(steps[k]!, steps[j]!) && same(steps[k + 1]!, steps[j + 1]!)) k += 2;
+      if (i < k) return k;
+      j = k;
+    }
+    return steps.length;
   }
 
   state(): WorkoutState {

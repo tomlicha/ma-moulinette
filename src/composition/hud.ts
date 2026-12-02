@@ -9,6 +9,7 @@ import type { Wiring } from './wiring';
 export function composeHud(w: Wiring): void {
   const hud = new RideHud($('hud'), w.journey, { flat: w.quality === 'low' });
   w.hud = hud;
+  w.workoutControls.dock(hud.controlsSlot); // les commandes de la séance, dans l'encart de séance
 
   const riderTags = new RiderTags($('rider-tags'));
   w.riderTags = riderTags;

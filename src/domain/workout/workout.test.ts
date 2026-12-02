@@ -172,6 +172,20 @@ describe('déroulement', () => {
     expect(r.state().done).toBe(true);
   });
 
+  it("passer, dans une répétition, saute toute la répétition (pas seulement l'intervalle)", () => {
+    const ftp = (v: number) => ({ kind: 'ftp' as const, from: v, to: v });
+    const on = { kind: 'on' as const, durationS: 30, target: ftp(1.2) };
+    const off = { kind: 'off' as const, durationS: 40, target: ftp(0.5) };
+    const steady = { kind: 'steady' as const, durationS: 60, target: ftp(0.7) };
+    const r = new WorkoutRunner({ name: 'x', steps: [steady, on, off, on, off, on, off, steady], messages: [], warnings: [] }, 200);
+    r.advance(65); // dans le premier effort (30 s)
+    expect(r.skip()).toMatchObject({ stepIndex: 7, elapsedS: 60 + 3 * 70 });
+    const r2 = new WorkoutRunner({ name: 'x', steps: [steady, on, off, on, off, steady], messages: [], warnings: [] }, 200);
+    r2.advance(60 + 70 + 35); // dans la 2e récupération
+    expect(r2.skip()).toMatchObject({ stepIndex: 5 });
+    expect(new WorkoutRunner({ name: 'x', steps: [steady, steady], messages: [], warnings: [] }, 200).skip()).toMatchObject({ stepIndex: 1 });
+  });
+
   it('ignore un pas de temps négatif', () => {
     const r = new WorkoutRunner(w, 200);
     r.advance(30);
