@@ -136,16 +136,19 @@ function ping(url) {
   });
 }
 
-/** Lance le serveur de dev Vite sur ce port ; `stop()` l'arrête. En cas d'échec, l'erreur dit ce que Vite a écrit et ce que l'adresse a répondu. */
+/**
+ * Lance le serveur de dev Vite sur ce port ; `stop()` l'arrête. Adresse explicite en IPv4 (`127.0.0.1`, pas `localhost`) : dans
+ * le conteneur Playwright de la CI, Vite et le client Node ne résolvent pas `localhost` pareil (Vite écoute là où le ping reçoit
+ * ECONNREFUSED, constaté le 2 décembre 2026 : « Vite ne répond pas » sur les 16 jobs). En cas d'échec, l'erreur dit ce que Vite a écrit et ce que l'adresse a répondu. */
 async function startServer(port) {
   // `vite/bin/vite.js` n'est pas dans les `exports` du paquet : on le désigne par son chemin.
   const vite = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-  const child = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [vite, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   const keep = (chunk) => (output = (output + chunk).slice(-4000));
   child.stdout.on('data', keep);
   child.stderr.on('data', keep);
-  const url = `http://localhost:${port}/`;
+  const url = `http://127.0.0.1:${port}/`;
   const report = (last) => `\n  dernière réponse de ${url} : ${last?.detail ?? 'aucune'}\n  sortie de Vite :\n${output.trim().replace(/^/gm, '    ') || '    (rien)'}`;
   const t0 = Date.now();
   let last;

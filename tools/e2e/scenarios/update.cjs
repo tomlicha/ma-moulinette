@@ -51,7 +51,8 @@ function serve(root, state) {
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
       fs.createReadStream(file).pipe(res);
     });
-    server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://localhost:${server.address().port}/` }));
+    // Sans adresse : le serveur écoute en IPv4 et en IPv6, `localhost` s'y résout comme le navigateur le veut (voir startServer dans lib.cjs).
+    server.listen(0, () => resolve({ server, url: `http://localhost:${server.address().port}/` }));
   });
 }
 
