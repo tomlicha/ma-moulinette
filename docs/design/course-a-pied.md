@@ -73,9 +73,13 @@ Le sélecteur Bluetooth montre les appareils par service **et** par préfixe de 
 - **Tapis fermés** : Peloton Tread et iFit sans FTMS ne publient rien ; Echelon Stride et Domyos ont des protocoles propres non documentés. À ajouter un par un, avec un appareil sous la main.
 - **WalkingPad** : le format vient d'une bibliothèque libre (ph4-walkingpad), pas d'un essai sur l'appareil. À vérifier sur un vrai WalkingPad.
 
+## L'écran Appareils
+
+Le garage a un interrupteur « Vélo · Course à pied » : côté course, les affiches Tapis, Capteur de foulée et Cardio ([accueil-appareils.md](accueil-appareils.md#course-à-pied)). `DeviceManager` porte les rôles `treadmill` et `footpod` (connexion, appareils connus, reconnexion au lancement) et branche leurs mesures sur `RunSensors`. Proposé en développement et sur le compte du propriétaire tant que la course n'est pas jouable.
+
 ## La suite
 
-1. **Écran Appareils** : places « Tapis » et « Capteur de foulée » dans le garage, retour au lancement (`DeviceRegistry`), étalonnage guidé.
+1. **Étalonnage guidé** du capteur de foulée, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
 3. **Session** : un `RunSession` (ou une `RideSession` qui accepte l'un ou l'autre modèle) qui fait avancer `Run` au rythme des mesures.
 4. **Avatar** : poses de course et de marche indexées sur `gaitPhase`, sans vélo.

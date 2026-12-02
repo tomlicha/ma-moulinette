@@ -23,6 +23,7 @@ import type { RideViewLoader } from '../app/ride-view-loader';
 import type { RiderInputs } from '../ui/ride/rider-inputs';
 import type { RiderTags } from '../ui/ride/rider-tags';
 import type { SensorHub } from '../infra/sensors/hub';
+import type { RunSensors } from '../infra/sensors/run-sensors';
 import type { SensorReadings } from '../app/sensor-readings';
 import type { SettingsStore } from '../app/settings-store';
 import type { SyncJournal } from '../infra/sync/journal';
@@ -92,6 +93,8 @@ export interface Wiring {
   renderDevices: () => void;
   rideControls: RideControlsView;
   rideMenu: ReturnType<typeof setupRideMenu>;
+  /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */
+  runSensors: () => Promise<RunSensors>;
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;

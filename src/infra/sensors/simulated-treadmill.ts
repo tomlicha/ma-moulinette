@@ -4,6 +4,8 @@ import type { Measurement } from './types';
 /** Tapis virtuel : développer et tester la course sans matériel. La bande rejoint la vitesse demandée en quelques secondes. */
 export class SimulatedTreadmill extends Emitter {
   name = 'Tapis simulé';
+  /** Comme un tapis qui mesure son inclinaison sans accepter de consigne. */
+  readonly capabilities = { incline: true, inclineControl: false };
   private timer?: ReturnType<typeof setInterval>;
   private target = 10;
   private speed = 0;

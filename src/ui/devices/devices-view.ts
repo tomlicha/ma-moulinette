@@ -1,5 +1,6 @@
 import './garage.css';
-import type { RecallStatus } from '../../app/device-manager';
+import type { RecallStatus, RunRole } from '../../app/device-manager';
+import type { Sport } from '../../app/settings-store';
 import type { DeviceRole } from '../../infra/sensors/device-registry';
 import type { WebBluetoothTrainer } from '../../infra/sensors/ble/web-bluetooth';
 import { PROTOCOL_LABEL, type ControlProtocol } from '../../infra/sensors/protocols/trainer-profiles';
@@ -14,6 +15,9 @@ export type { DeviceModel } from './garage-model';
 export interface DevicesViewModel {
   trainer: DeviceModel & { capabilities: TrainerCapabilities | undefined };
   hr: DeviceModel;
+  /** Course à pied : ce que le tapis et le capteur de foulée branchés savent faire, en pastilles. */
+  treadmill: DeviceModel & { chips: string[] };
+  footpod: DeviceModel & { chips: string[] };
   bluetooth: {
     available: boolean;
     /** Ce qu'il faut dire quand le navigateur n'a pas de Bluetooth. */
@@ -37,7 +41,20 @@ export interface DevicesViewActions {
   forget(role: DeviceRole): void;
   /** Le coureur impose un protocole de pilotage (`undefined` : choix automatique selon le modèle du trainer). */
   protocolChanged(protocol: ControlProtocol | undefined): void;
+  /** Tapis ou capteur de foulée : chercher (`useKnown` comme pour le trainer), débrancher. */
+  connectRun(role: RunRole, useKnown: boolean): void;
+  connectSimulatedTreadmill(): void;
+  disconnectRun(role: RunRole): void;
+  /** Le coureur passe du vélo à la course à pied, ou l'inverse. */
+  sportChanged(sport: Sport): void;
 }
+
+/** Pourquoi un bouton du tapis ou du capteur de foulée est bloqué : les mêmes mots pour les deux. */
+const RUN_BUSY = {
+  connected: 'Déjà connecté : déconnecte-le d’abord pour en changer.',
+  connecting: 'Connexion en cours…',
+  none: 'Rien à déconnecter.',
+};
 
 /** État affiché sur la pastille de chaque affiche. */
 const stateLabel = (s: ConnectionState) =>
@@ -53,9 +70,10 @@ const RECALL_NOTE: Record<Exclude<RecallStatus['kind'], 'reconnecting'>, string>
 
 /**
  * L'écran Appareils, « Ton garage » (docs/design/accueil-appareils.md) : une affiche par appareil (trainer, capteur
- * cardiaque), avec son état, son nom, une consigne et les seuls boutons utiles dans cet état ; le pilotage du trainer ;
- * l'aide « Ton trainer n'apparaît pas ? ». Écran de configuration du matériel : sa seule sortie est « Accueil ».
- * Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer simulé n'est proposé que si `simulator` le permet.
+ * cardiaque ; tapis et capteur de foulée côté course à pied), avec son état, son nom, une consigne et les seuls boutons
+ * utiles dans cet état ; le pilotage du trainer ; l'aide « Ton trainer n'apparaît pas ? ». Écran de configuration du
+ * matériel : sa seule sortie est « Accueil ». Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer et le
+ * tapis simulés ne sont proposés que si `simulator` le permet, l'interrupteur Vélo / Course que si `running` le permet.
  */
 export class DevicesView {
   private readonly trainerState = byId('state');
@@ -69,10 +87,15 @@ export class DevicesView {
   private readonly connectHrOther = byId<HTMLButtonElement>('connect-hr-other');
   private readonly protocol = byId<HTMLSelectElement>('trainer-protocol');
   private readonly help = byId<HTMLDialogElement>('garage-help');
+  private readonly garage = document.querySelector<HTMLElement>('.garage')!;
+  private readonly sportSwitch = byId('garage-sport');
   private model: DevicesViewModel | undefined;
+  private chosenSport: Sport = 'bike';
 
-  /** Bouton « Trainer simulé » proposé (domain/devices/simulator-access.ts) ; redessiner après un changement. */
+  /** Boutons « Trainer simulé » et « Tapis simulé » proposés (domain/devices/simulator-access.ts) ; redessiner après un changement. */
   simulator: boolean = import.meta.env.DEV;
+  /** La course à pied est proposée (interrupteur Vélo / Course) ; sinon le garage reste celui du vélo. Redessiner après un changement. */
+  running = false;
 
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],
@@ -85,7 +108,22 @@ export class DevicesView {
     this.connectBleOther.addEventListener('click', () => actions.connectTrainer(false));
     this.connectSim.addEventListener('click', () => actions.connectSimulator());
     this.disconnectBtn.addEventListener('click', () => actions.disconnectTrainer());
-    for (const role of ['trainer', 'hr'] as const) {
+    for (const role of ['treadmill', 'footpod'] as const) {
+      byId(`connect-${role}`).addEventListener('click', () => actions.connectRun(role, true));
+      byId(`connect-${role}-other`).addEventListener('click', () => actions.connectRun(role, false));
+      byId(`disconnect-${role}`).addEventListener('click', () => actions.disconnectRun(role));
+    }
+    byId('connect-treadmill-sim').addEventListener('click', () => actions.connectSimulatedTreadmill());
+    this.sportSwitch.querySelectorAll<HTMLButtonElement>('button[data-sport]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const sport = b.dataset.sport as Sport;
+        if (sport === this.chosenSport) return;
+        this.chosenSport = sport;
+        actions.sportChanged(sport);
+        if (this.model) this.render(this.model);
+      }),
+    );
+    for (const role of ['trainer', 'hr', 'treadmill', 'footpod'] as const) {
       byId(`forget-${role}`).addEventListener('click', () => {
         const known = this.model?.[role].known;
         if (!known || !confirm(`Oublier « ${known.name} » ? Il ne sera plus reconnecté au lancement.`)) return;
@@ -104,23 +142,38 @@ export class DevicesView {
     return (this.protocol.value || undefined) as ControlProtocol | undefined;
   }
 
+  /** Le sport montré : celui choisi, ou le vélo tant que la course n'est pas proposée. */
+  get sport(): Sport {
+    return this.running ? this.chosenSport : 'bike';
+  }
+
+  /** Le sport retenu (réglage de l'appareil), sans le signaler comme un geste du coureur. */
+  setSport(sport: Sport): void {
+    this.chosenSport = sport;
+  }
+
   setForcedProtocol(protocol: ControlProtocol | undefined): void {
     this.protocol.value = protocol ?? '';
   }
 
-  /** Redessine les deux affiches d'après l'état des appareils. */
+  /** Redessine les affiches d'après l'état des appareils : celles du vélo, ou celles de la course à pied. */
   render(m: DevicesViewModel): void {
     this.model = m;
+    const sport = this.sport;
+    this.garage.dataset.sport = sport;
+    this.sportSwitch.hidden = !this.running;
+    this.sportSwitch.querySelectorAll<HTMLButtonElement>('button[data-sport]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sport === sport)));
     const t = m.trainer.known;
     const h = m.hr.known;
     const trainer = poster('trainer', m.trainer);
     const hr = poster('hr', m.hr);
     this.paint('trainer', trainer);
     this.paint('hr', hr);
+    const run = { treadmill: this.renderRun('treadmill', m), footpod: this.renderRun('footpod', m) };
     const relayed = heartRateByTrainer(m.hr);
     this.hrState.textContent = relayed ? 'Par le trainer' : stateLabel(m.hr.state);
     this.hrState.dataset.s = relayed ? 'connected' : m.hr.state;
-    const title = garageTitle(trainer, hr);
+    const title = sport === 'run' ? garageTitle(run.treadmill, run.footpod, hr) : garageTitle(trainer, hr);
     byId('garage-kicker').textContent = title.kicker;
     byId('dev-title').textContent = title.title;
 
@@ -161,9 +214,47 @@ export class DevicesView {
     for (const d of this.statusDisplays) d.update(statuses);
   }
 
+  /** L'affiche du tapis ou du capteur de foulée : aspect, état, pastilles et boutons utiles dans cet état. */
+  private renderRun(role: RunRole, m: DevicesViewModel): Poster {
+    const d = m[role];
+    const p = poster(role, d);
+    this.paint(role, p);
+    const state = byId(`state-${role}`);
+    state.dataset.s = d.state;
+    state.textContent = stateLabel(d.state);
+    const live = d.state === 'connected';
+    const busy = live || (d.state === 'connecting' && !d.waiting);
+    const blocked = !m.bluetooth.available ? m.bluetooth.hint : busy ? RUN_BUSY[live ? 'connected' : 'connecting'] : undefined;
+    const connect = byId<HTMLButtonElement>(`connect-${role}`);
+    connect.textContent = p.connectLabel;
+    connect.hidden = live;
+    setBlocked(connect, blocked);
+    const other = byId<HTMLButtonElement>(`connect-${role}-other`);
+    other.hidden = !d.known || live;
+    setBlocked(other, blocked);
+    const disconnect = byId<HTMLButtonElement>(`disconnect-${role}`);
+    disconnect.hidden = !live;
+    setBlocked(disconnect, live ? undefined : RUN_BUSY.none);
+    byId<HTMLButtonElement>(`forget-${role}`).hidden = !d.known || live;
+    if (role === 'treadmill') {
+      const sim = byId<HTMLButtonElement>('connect-treadmill-sim');
+      sim.hidden = live || !this.simulator;
+      setBlocked(sim, busy ? RUN_BUSY[live ? 'connected' : 'connecting'] : undefined);
+    }
+    byId(`${role}-caps`).replaceChildren(
+      ...d.chips.map((label) => {
+        const chip = document.createElement('span');
+        chip.className = 'mode-chip';
+        chip.textContent = label;
+        return chip;
+      }),
+    );
+    return p;
+  }
+
   /** Une affiche : son aspect (dessin plein, voilé ou en silhouette), son nom et sa consigne. */
   private paint(role: DeviceRole, p: Poster): void {
-    const card = byId(role === 'trainer' ? 'card-trainer' : 'card-hr');
+    const card = byId(`card-${role}`);
     card.dataset.look = p.look;
     card.dataset.s = this.model?.[role].state ?? 'disconnected';
     byId(`${role}-known`).textContent = p.name;

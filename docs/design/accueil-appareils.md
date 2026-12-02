@@ -56,6 +56,17 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
 
+### Course à pied
+
+Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **interrupteur « Vélo · Course à pied »** sous le titre (à la place du titre sur téléphone) change les affiches montrées ; le choix est retenu sur l'appareil (`mamoulinette.sport`).
+
+- **Course** : trois affiches, **Tapis de course** (tapis sur sa colline), **Capteur de foulée** (chaussure et capteur sur la piste) et le **capteur cardiaque**, commun aux deux sports. Sur téléphone, trois tiers bord à bord.
+- Mêmes aspects (`live`, `known`, `empty`), mêmes boutons que le trainer : « Chercher mon tapis » (orange, comme le trainer), « Chercher un capteur » (discret : facultatif quand le tapis donne l'allure), « Reconnecter », « Autre… », « Oublier », « Déconnecter ». Branché, des pastilles disent ce que l'appareil sait faire : protocole du tapis (FTMS, WalkingPad, RSC) et inclinaison, puissance du capteur (Stryd).
+- **Tapis simulé** : comme le trainer simulé (développement, compte du propriétaire).
+- Tapis et capteur connus sont retrouvés au lancement comme le trainer ; sans trainer connu, l'application passe à l'accueil dès qu'un appareil de course est reconnecté.
+- **Proposée en développement et sur le compte du propriétaire seulement**, tant que la course n'est pas jouable : ailleurs, le garage reste celui du vélo, sans interrupteur.
+- Les pilotes du tapis et du capteur sont **chargés à part** (`src/infra/sensors/run-kit.ts`), dès que le garage montre la course : le lancement du vélo ne les paie pas.
+
 ### Bluetooth indisponible
 
 Quand le navigateur a Web Bluetooth mais ne peut pas s’en servir, une modale le dit sur l’écran Appareils (plein écran sur téléphone), avec les étapes propres à l’appareil, chacune illustrée (sur Mac, deux vraies captures de macOS 15 en français, `src/assets/bluetooth/`, prises sur un Mac de GitHub Actions ; à refaire si Apple change ces pages ; les étapes sont alors l’une sous l’autre, captures en pleine largeur). Détection : `getAvailability()` (au chargement, au changement signalé, au retour sur la page) et message d’une connexion ratée. Une page web ne peut pas allumer la radio : sur Mac et Windows, un bouton ouvre les réglages du système après confirmation du navigateur ; l’adresse d’un réglage de Chrome se copie. « Fermer » reste toujours possible, la détection pouvant se tromper.

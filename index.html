@@ -127,7 +127,7 @@
            sa seule sortie est « Accueil ». Une affiche illustrée par appareil (trainer, capteur cardiaque) et, dessous, une plaque
            blanche : état, nom, consigne, boutons utiles. L'affiche est pleine (branché), voilée (connu, éteint) ou en silhouette (aucun). -->
       <section data-view="appareils">
-        <div class="garage">
+        <div class="garage" data-sport="bike">
           <header class="home-top">
             <strong class="home-brand"><span class="logo" role="img" aria-label="Ma Moulinette"><span class="logo-la" aria-hidden="true">MA</span><span class="logo-word" aria-hidden="true">M<svg class="logo-o" viewBox="0 0 24 24" fill="none"><circle class="logo-teeth" cx="12" cy="12" r="11" /><circle class="logo-ring" cx="12" cy="12" r="8" /><path class="logo-spokes" d="M12 12V5.4M12 12l6.3-2M12 12l3.9 5.3M12 12l-3.9 5.3M12 12l-6.3-2" /><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none" /></svg>ULINETTE</span></span></strong>
             <a class="home-chip garage-back" href="#accueil"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>Accueil</span></a>
@@ -137,6 +137,11 @@
           <div class="garage-head">
             <span id="garage-kicker" class="home-kicker">Appareils</span>
             <h1 id="dev-title" class="garage-title">Ton garage</h1>
+            <!-- Vélo ou course à pied : les affiches du sport choisi (le capteur cardiaque sert aux deux). -->
+            <div id="garage-sport" class="garage-sport" role="group" aria-label="Sport" hidden>
+              <button type="button" data-sport="bike" aria-pressed="true">Vélo</button>
+              <button type="button" data-sport="run" aria-pressed="false">Course à pied</button>
+            </div>
             <p class="garage-status">
               <span id="support"></span>
               <span id="recall-note"></span>
@@ -160,7 +165,7 @@
           </dialog>
 
           <div class="garage-posters">
-            <article id="card-trainer" class="poster" data-role="trainer" data-look="empty" aria-labelledby="trainer-known">
+            <article id="card-trainer" class="poster" data-role="trainer" data-sport="bike" data-look="empty" aria-labelledby="trainer-known">
               <div class="poster-art">
                 <svg viewBox="0 0 420 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
                   <rect width="420" height="300" fill="#8FB4E2" />
@@ -248,6 +253,88 @@
                   <button id="connect-hr-other" class="secondary" hidden>Autre capteur</button>
                   <button id="disconnect-hr" class="secondary" hidden disabled>Déconnecter</button>
                   <button id="forget-hr" class="poster-link" hidden>Oublier</button>
+                </div>
+              </div>
+            </article>
+            <article id="card-treadmill" class="poster" data-role="treadmill" data-sport="run" data-look="empty" aria-labelledby="treadmill-known">
+              <div class="poster-art">
+                <svg viewBox="0 0 420 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                  <rect width="420" height="300" fill="#B9CBE6" />
+                  <ellipse cx="96" cy="52" rx="46" ry="13" fill="#F7F9FC" />
+                  <polygon points="0,160 90,104 170,140 270,86 420,150 420,215 0,215" fill="#A7B6CF" />
+                  <polygon points="270,86 292,215 420,150" fill="#93A3BF" /><polygon points="90,104 112,215 170,140" fill="#93A3BF" />
+                  <rect y="204" width="420" height="96" fill="#D9C3A1" />
+                  <path d="M0 254 Q210 236 420 252 V300 H0Z" fill="#C9AC80" />
+                  <polygon points="372,142 356,206 372,206" fill="#7FA36B" /><polygon points="372,142 388,206 372,206" fill="#5E8350" />
+                  <ellipse class="poster-halo" cx="214" cy="190" rx="138" ry="62" fill="none" stroke="#3BB273" stroke-opacity=".45" stroke-width="6" />
+                  <g class="poster-dev">
+                    <rect x="96" y="222" width="224" height="18" rx="9" fill="#2E3238" />
+                    <rect x="106" y="216" width="204" height="8" rx="4" fill="#5E626E" />
+                    <polygon points="292,222 304,222 326,134 314,134" fill="#3A3F47" />
+                    <rect x="300" y="112" width="62" height="28" rx="7" fill="#2E3238" />
+                    <rect x="308" y="119" width="30" height="13" rx="3" fill="#C2410C" />
+                    <path d="M318 146 L262 156" stroke="#3A3F47" stroke-width="7" stroke-linecap="round" />
+                    <circle cx="110" cy="244" r="7" fill="#9AA1AB" /><circle cx="306" cy="244" r="7" fill="#9AA1AB" />
+                  </g>
+                  <g class="poster-ghost" fill="rgba(255,255,255,.35)" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="9 7" stroke-linejoin="round">
+                    <rect x="96" y="222" width="224" height="18" rx="9" />
+                    <polygon points="292,222 304,222 326,134 314,134" />
+                    <rect x="300" y="112" width="62" height="28" rx="7" />
+                  </g>
+                  <rect class="poster-veil" width="420" height="300" fill="rgba(244,237,227,.45)" />
+                </svg>
+              </div>
+              <div class="poster-plate">
+                <div class="poster-head">
+                  <div><span class="home-kicker">Tapis de course</span><h2 id="treadmill-known">Aucun tapis</h2></div>
+                  <span id="state-treadmill" class="pill">Non connecté</span>
+                </div>
+                <p id="treadmill-hint" class="poster-hint"></p>
+                <div class="poster-tune"><span id="treadmill-caps" class="poster-modes"></span></div>
+                <div class="poster-actions">
+                  <button id="connect-treadmill">Chercher mon tapis</button>
+                  <button id="connect-treadmill-other" class="secondary" hidden>Autre tapis</button>
+                  <button id="connect-treadmill-sim" class="secondary" hidden>Tapis simulé</button>
+                  <button id="disconnect-treadmill" class="secondary" hidden>Déconnecter</button>
+                  <button id="forget-treadmill" class="poster-link" hidden>Oublier</button>
+                </div>
+              </div>
+            </article>
+
+            <article id="card-footpod" class="poster" data-role="footpod" data-sport="run" data-look="empty" aria-labelledby="footpod-known">
+              <div class="poster-art">
+                <svg viewBox="0 0 420 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                  <rect width="420" height="300" fill="#F5D2A8" />
+                  <circle cx="92" cy="64" r="28" fill="#F6A65A" />
+                  <polygon points="0,150 120,112 220,138 320,104 420,140 420,170 0,170" fill="#D4AFA0" />
+                  <rect y="166" width="420" height="134" fill="#C8553D" />
+                  <path d="M0 196 H420 M0 236 H420 M0 280 H420" stroke="#F2E6DA" stroke-opacity=".75" stroke-width="3" />
+                  <ellipse class="poster-halo" cx="210" cy="200" rx="122" ry="56" fill="none" stroke="#3BB273" stroke-opacity=".45" stroke-width="6" />
+                  <g class="poster-dev">
+                    <path d="M112 228 C112 206 132 196 156 194 L214 176 C226 172 236 176 242 186 L254 206 C282 210 304 216 312 230 L312 240 L112 240 Z" fill="#F7F9FC" stroke="#14171A" stroke-width="3.5" stroke-linejoin="round" />
+                    <path d="M110 240 H314" stroke="#14171A" stroke-width="8" stroke-linecap="round" />
+                    <path d="M180 200 L206 192 M190 210 L216 202" stroke="#9AA1AB" stroke-width="4" stroke-linecap="round" />
+                    <rect x="220" y="168" width="40" height="22" rx="8" fill="#C2410C" stroke="#14171A" stroke-width="3" transform="rotate(-14 240 179)" />
+                  </g>
+                  <g class="poster-ghost" fill="rgba(255,255,255,.3)" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="9 7" stroke-linejoin="round">
+                    <path d="M112 228 C112 206 132 196 156 194 L214 176 C226 172 236 176 242 186 L254 206 C282 210 304 216 312 230 L312 240 L112 240 Z" />
+                    <rect x="220" y="168" width="40" height="22" rx="8" transform="rotate(-14 240 179)" />
+                  </g>
+                  <rect class="poster-veil" width="420" height="300" fill="rgba(244,237,227,.45)" />
+                </svg>
+              </div>
+              <div class="poster-plate">
+                <div class="poster-head">
+                  <div><span class="home-kicker">Capteur de foulée</span><h2 id="footpod-known">Aucun capteur</h2></div>
+                  <span id="state-footpod" class="pill">Non connecté</span>
+                </div>
+                <p id="footpod-hint" class="poster-hint"></p>
+                <div class="poster-tune"><span id="footpod-caps" class="poster-modes"></span></div>
+                <div class="poster-actions">
+                  <button id="connect-footpod">Chercher un capteur</button>
+                  <button id="connect-footpod-other" class="secondary" hidden>Autre capteur</button>
+                  <button id="disconnect-footpod" class="secondary" hidden>Déconnecter</button>
+                  <button id="forget-footpod" class="poster-link" hidden>Oublier</button>
                 </div>
               </div>
             </article>

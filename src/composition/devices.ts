@@ -3,6 +3,8 @@ import { DeviceRegistry } from '../infra/sensors/device-registry';
 import { DevicesView } from '../ui/devices/devices-view';
 import { PROTOCOL_LABEL } from '../infra/sensors/protocols/trainer-profiles';
 import { SimulatedTrainer } from '../infra/sensors/simulator';
+import type { RunSensors } from '../infra/sensors/run-sensors';
+import { footpodChips, treadmillChips } from '../ui/devices/garage-model';
 import { browserUa, noBluetoothHint, noBluetoothStatus } from '../infra/sensors/ble/bluetooth-support';
 import { createDeviceChips } from '../ui/home/home-devices-chips';
 import { isNativeShell } from '../infra/native/shell';
@@ -14,8 +16,34 @@ import type { Wiring } from './wiring';
 export function composeDevices(w: Wiring): void {
   w.renderDevices = renderDevices;
 
-  /** Les appareils : trainer et ceinture cardio, ceux qu'on connaît déjà, et leur reconnexion au lancement. */
-  const devices = new DeviceManager({ hub: w.hub, trainer: w.trainerCtl, registry: new DeviceRegistry(), log: w.log, createBleTrainer: w.newBleTrainer });
+  /**
+   * La course à pied, chargée à part (\`run-kit.ts\`) : le lancement du vélo ne la paie pas (budget du lancement). Ses
+   * pilotes et la fusion de leurs mesures (\`RunSensors\`, que la session de course lira) n'existent qu'à la demande.
+   */
+  let runKit: Promise<typeof import('../infra/sensors/run-kit')> | undefined;
+  const loadRunKit = () => (runKit ??= import('../infra/sensors/run-kit'));
+  let runSensors: Promise<RunSensors> | undefined;
+  w.runSensors = () => (runSensors ??= loadRunKit().then((kit) => new kit.RunSensors()));
+  // Un appareil de course n'existe qu'une fois le module chargé : la fusion est alors prête, l'attente ne dure qu'une
+  // micro-tâche, avant la moindre mesure.
+  const attachLater = (attach: (s: RunSensors) => void) => void w.runSensors().then(attach);
+
+  /** Les appareils : trainer, ceinture cardio, tapis et capteur de foulée, ceux qu'on connaît, leur reconnexion au lancement. */
+  const devices = new DeviceManager({
+    hub: w.hub,
+    trainer: w.trainerCtl,
+    registry: new DeviceRegistry(),
+    log: w.log,
+    createBleTrainer: w.newBleTrainer,
+    runSensors: {
+      attachTreadmill: (d) => attachLater((s) => s.attachTreadmill(d)),
+      attachFootpod: (d) => attachLater((s) => s.attachFootpod(d)),
+    },
+    createRunDevice: async (role) => {
+      const kit = await loadRunKit();
+      return role === 'treadmill' ? new kit.Treadmill() : new kit.Footpod();
+    },
+  });
   w.devices = devices;
 
   // Sur l'accueil, des pastilles disent l'état des appareils (home-devices-chips.ts).
@@ -46,12 +74,24 @@ export function composeDevices(w: Wiring): void {
       w.settings.saveTrainerProtocol(protocol);
       w.log(`protocole de pilotage : ${protocol ? PROTOCOL_LABEL[protocol] : 'automatique'}, appliqué à la prochaine connexion`);
     },
+    connectRun: (role, useKnown) => void devices.connectRun(role, useKnown ? devices.known(role)?.name : undefined),
+    connectSimulatedTreadmill: () => void loadRunKit().then((kit) => devices.attachRun('treadmill', new kit.SimulatedTreadmill())),
+    disconnectRun: (role) => devices.disconnectRun(role),
+    sportChanged: (sport) => {
+      w.settings.saveSport(sport);
+      if (sport === 'run') void loadRunKit();
+    },
   });
   w.devicesView = devicesView;
 
   devicesView.setForcedProtocol(w.settings.trainerProtocol());
+  devicesView.setSport(w.settings.sport());
+  // La course à pied, pas encore jouable : proposée en développement et sur le compte du propriétaire (composition/account.ts).
+  devicesView.running = import.meta.env.DEV;
 
   function renderDevices() {
+    // Le garage montre la course : ses pilotes se chargent maintenant, le clic sur « Chercher » les trouvera prêts.
+    if (devicesView.sport === 'run') void loadRunKit();
     const states = devices.states;
     devicesView.render({
       trainer: {
@@ -67,6 +107,20 @@ export function composeDevices(w: Wiring): void {
         known: devices.known('hr'),
         waiting: devices.heartRateWaiting,
         relayed: devices.heartRateRelayed,
+      },
+      treadmill: {
+        state: states.treadmill,
+        name: devices.runDevice('treadmill')?.name,
+        known: devices.known('treadmill'),
+        waiting: devices.runWaiting('treadmill'),
+        chips: states.treadmill === 'connected' ? treadmillChips(devices.runDevice('treadmill')?.capabilities) : [],
+      },
+      footpod: {
+        state: states.footpod,
+        name: devices.runDevice('footpod')?.name,
+        known: devices.known('footpod'),
+        waiting: devices.runWaiting('footpod'),
+        chips: states.footpod === 'connected' ? footpodChips(devices.runDevice('footpod')?.hasPower) : [],
       },
       bluetooth: { available: webBluetoothAvailable(), hint: noBluetoothHint(browserUa()) },
     });

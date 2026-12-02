@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { garageTitle, modeChips, poster, type DeviceModel } from './garage-model';
+import { footpodChips, garageTitle, modeChips, poster, treadmillChips, type DeviceModel } from './garage-model';
 
 const known = (name: string) => ({ id: 'x', name }) as DeviceModel['known'];
 const model = (over: Partial<DeviceModel> = {}): DeviceModel => ({ state: 'disconnected', name: undefined, known: undefined, waiting: false, ...over });
@@ -67,5 +67,34 @@ describe('cardio relayé par le trainer', () => {
 
   it('s’efface devant un capteur branché', () => {
     expect(poster('hr', { ...relayed, state: 'connected', name: 'TICKR' }).name).toBe('TICKR');
+  });
+});
+
+describe('course à pied', () => {
+  it('tapis et capteur de foulée : silhouette, consigne, bouton de recherche', () => {
+    expect(poster('treadmill', model())).toMatchObject({ look: 'empty', name: 'Aucun tapis', connectLabel: 'Chercher mon tapis' });
+    expect(poster('footpod', model())).toMatchObject({ look: 'empty', name: 'Aucun capteur', connectLabel: 'Chercher un capteur' });
+    expect(poster('footpod', model()).hint).toMatch(/Stryd/);
+  });
+
+  it('connus et éteints : « il se reconnecte seul » ; branché : le nom', () => {
+    expect(poster('treadmill', model({ known: known('WalkingPad R2'), waiting: true }))).toMatchObject({ look: 'known', hint: 'Allume ton tapis : il se reconnecte seul.', connectLabel: 'Reconnecter' });
+    expect(poster('footpod', model({ state: 'connected', name: 'Stryd', known: known('Stryd') }))).toMatchObject({ look: 'live', name: 'Stryd', hint: '' });
+  });
+
+  it('le titre ne regarde que les affiches montrées', () => {
+    const emptyMill = poster('treadmill', model());
+    const emptyPod = poster('footpod', model());
+    expect(garageTitle(emptyMill, emptyPod, poster('hr', model())).title).toBe('Ton garage est vide');
+    expect(garageTitle(emptyMill, poster('footpod', model({ known: known('Stryd') }))).title).toBe('Ton garage');
+  });
+
+  it('pastilles : protocole et inclinaison du tapis, puissance du capteur', () => {
+    expect(treadmillChips(undefined)).toEqual([]);
+    expect(treadmillChips({ protocol: 'ftms', incline: true, inclineControl: true })).toEqual(['FTMS', 'Inclinaison pilotable']);
+    expect(treadmillChips({ protocol: 'walkingpad', incline: false, inclineControl: false })).toEqual(['WalkingPad']);
+    expect(treadmillChips({ incline: true, inclineControl: false })).toEqual(['Inclinaison']);
+    expect(footpodChips(true)).toEqual(['Puissance']);
+    expect(footpodChips(false)).toEqual([]);
   });
 });

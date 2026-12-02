@@ -2,7 +2,8 @@ import { webBluetoothAvailable } from './ble/gatt-device';
 import { browserStore } from '../storage/key-value-store';
 import type { KeyValueStore } from '../../shared/util/key-value-store';
 
-export type DeviceRole = 'trainer' | 'hr';
+export type DeviceRole = 'trainer' | 'hr' | 'treadmill' | 'footpod';
+const ROLES: readonly DeviceRole[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 
 export interface KnownDevice {
   role: DeviceRole;
@@ -51,7 +52,7 @@ export class DeviceRegistry {
 
 function isKnownDevice(x: unknown): x is KnownDevice {
   const d = x as KnownDevice;
-  return !!d && (d.role === 'trainer' || d.role === 'hr') && typeof d.id === 'string' && typeof d.name === 'string';
+  return !!d && ROLES.includes(d.role) && typeof d.id === 'string' && typeof d.name === 'string';
 }
 
 /**
