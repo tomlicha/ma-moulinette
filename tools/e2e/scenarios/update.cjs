@@ -1,0 +1,187 @@
+'use strict';
+// Changement de version de l'application : la pastille « Mettre à jour » de l'accueil (src/app/app-updater.ts).
+// Le serveur de dev n'a pas de service worker : ce scénario construit l'application (vite build, une fois par exécution),
+// la sert lui-même en deux versions (la seconde ne diffère que par l'empreinte de sw.js, donc par son cache) et pilote le
+// vrai service worker du navigateur. Il ignore l'adresse du serveur de dev.
+//   1. première version installée et active : pas de pastille ;
+//   2. la seconde est publiée, F5 : elle s'installe et attend ; la pastille apparaît, l'ancienne version garde la main
+//      (c'est le défaut qu'elle corrige : F5 ne suffit pas) ; cibles de 44 px, dans l'écran, absente de l'écran Appareils ;
+//   3. un toucher : la page se recharge sur la seconde version, sans réseau (cache), l'ancien cache est supprimé ;
+//   4. repli : la même mise à jour avec un service worker en attente qui ne répond pas à la demande : au bout de 3 s,
+//      tout est purgé et la page se recharge depuis le réseau, sur la seconde version.
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { ROOT, sleep, openPage, Steps } = require('../lib.cjs');
+
+const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+
+/** Construit l'application une fois, puis en fait deux versions : v2 = v1 avec une autre empreinte dans sw.js. */
+let built;
+function buildVersions() {
+  built ??= (() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moulinette-update-'));
+    const vite = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
+    const r = spawnSync(process.execPath, [vite, 'build', '--outDir', path.join(root, 'v1'), '--emptyOutDir'], { cwd: ROOT, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`vite build a échoué : ${r.stderr || r.stdout}`);
+    fs.cpSync(path.join(root, 'v1'), path.join(root, 'v2'), { recursive: true });
+    const sw = path.join(root, 'v2', 'sw.js');
+    const source = fs.readFileSync(sw, 'utf8');
+    if (!/^const VERSION = "[^"]+";/.test(source)) throw new Error('sw.js : forme inattendue');
+    fs.writeFileSync(sw, source.replace(/^const VERSION = "[^"]+";/, 'const VERSION = "essai-v2";'));
+    return root;
+  })();
+  return built;
+}
+
+/** Sert `v1` ou `v2` selon `state.current`, comme Cloudflare : sw.js sans cache, le reste (page, assets) revalidé. Compte les requêtes sur /assets/. */
+function serve(root, state) {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const p = decodeURIComponent(req.url.split('?')[0]);
+      if (p.startsWith('/api/')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ user: null, methods: { strava: true, dev: false } }));
+      }
+      if (p.startsWith('/assets/')) state.assetRequests++;
+      let file = path.join(root, state.current, p === '/' ? 'index.html' : p);
+      if (!file.startsWith(path.join(root, state.current)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(root, state.current, 'index.html');
+      res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      fs.createReadStream(file).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://localhost:${server.address().port}/` }));
+  });
+}
+
+/** Attend qu'une condition évaluée dans la page devienne vraie (sans lever d'erreur si la page se recharge entre deux essais). */
+async function until(page, fn, arg, ms = 20_000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      if (await page.evaluate(fn, arg)) return true;
+    } catch {
+      // page en cours de rechargement
+    }
+    await sleep(250);
+  }
+  return false;
+}
+
+module.exports = async function update({ browser }) {
+  const root = buildVersions();
+  const state = { current: 'v1', assetRequests: 0 };
+  const { server, url } = await serve(root, state);
+  const failures = [];
+  const trace = {};
+  try {
+    for (const mode of ['douce', 'repli']) {
+      const { page, errors } = await openPage(browser, {}, url);
+      const snapshot = (label) =>
+        page.evaluate(async (label) => {
+          const chip = document.getElementById('home-update-chip');
+          const box = chip.getBoundingClientRect();
+          const shown = !chip.hidden && getComputedStyle(chip).display !== 'none' && box.width > 0;
+          const reg = await navigator.serviceWorker.getRegistration();
+          return {
+            label,
+            chipShown: shown,
+            chipLabel: chip.querySelector('.update-label')?.textContent ?? null,
+            chipAria: chip.getAttribute('aria-label'),
+            chipDisabled: chip.disabled,
+            chipSize: shown ? [Math.round(box.width), Math.round(box.height)] : null,
+            chipInside: shown ? box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight : null,
+            caches: (await caches.keys()).filter((k) => k.startsWith('ma-moulinette-app-')).sort(),
+            hasActive: !!reg?.active,
+            hasWaiting: !!reg?.waiting,
+            controlled: !!navigator.serviceWorker.controller,
+          };
+        }, label);
+      const steps = new Steps(snapshot);
+      const tag = (s) => `${mode} : ${s}`;
+
+      // 1. première version
+      await until(page, () => !!navigator.serviceWorker.controller);
+      const first = await steps.mark(tag('première version installée'), {
+        chipShown: false,
+        controlled: true,
+        caches: (c) => c.length === 1,
+      });
+      const v1Cache = first.caches[0];
+
+      // 2. la seconde est publiée, F5
+      state.current = 'v2';
+      await page.reload({ waitUntil: 'load' });
+      const waiting = await until(page, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+      if (!waiting) steps.fail(tag('la seconde version ne s’installe pas en attente après F5'));
+      await until(page, () => {
+        const c = document.getElementById('home-update-chip');
+        return !c.hidden;
+      }, undefined, 5000);
+      await steps.mark(tag('après F5 : la pastille se montre, l’ancienne version garde la main'), (s) => {
+        if (!s.chipShown) return 'la pastille « Mettre à jour » n’apparaît pas';
+        if (s.chipLabel !== 'Mettre à jour') return `libellé : ${JSON.stringify(s.chipLabel)}`;
+        if (!/Nouvelle version disponible/.test(s.chipAria)) return `aria-label : ${JSON.stringify(s.chipAria)}`;
+        if (!s.hasActive || !s.hasWaiting) return `active=${s.hasActive}, waiting=${s.hasWaiting} : F5 n’a pas laissé l’ancienne version active avec la nouvelle en attente`;
+        if (s.caches.length !== 2 || !s.caches.includes(v1Cache)) return `caches : ${s.caches}`;
+        if (s.chipSize[0] < 44 || s.chipSize[1] < 44) return `cible de ${s.chipSize.join(' × ')} px (44 px minimum)`;
+        if (!s.chipInside) return 'la pastille déborde de l’écran';
+        return undefined;
+      });
+
+      // Pas sur les écrans qui n'ont pas les pastilles de l'accueil (jamais pendant une sortie).
+      await page.evaluate(() => (location.hash = '#appareils'));
+      await sleep(400);
+      const away = await snapshot('écran Appareils');
+      steps.list.push(away);
+      if (away.chipShown) steps.fail(tag('la pastille est visible sur l’écran Appareils'));
+      await page.evaluate(() => (location.hash = '#accueil'));
+      await sleep(400);
+
+      if (mode === 'repli') {
+        // Le service worker en attente ne répond plus à la demande d'activation : seule la purge peut aboutir.
+        await page.evaluate(async () => {
+          const reg = await navigator.serviceWorker.getRegistration();
+          Object.defineProperty(reg.waiting, 'postMessage', { value: () => {} });
+        });
+      }
+
+      // 3. un toucher
+      await page.evaluate(() => (window.__avantMiseAJour = true));
+      state.assetRequests = 0;
+      const t0 = Date.now();
+      await page.locator('#home-update-chip').click();
+      const reloaded = await until(page, () => window.__avantMiseAJour === undefined && document.readyState === 'complete', undefined, 30_000);
+      const took = Date.now() - t0;
+      if (!reloaded) steps.fail(tag('la page ne se recharge pas après le toucher'));
+      // La page rechargée doit être contrôlée par la seconde version : son cache est le seul qui reste.
+      await until(page, async () => (await caches.keys()).filter((k) => k.startsWith('ma-moulinette-app-')).length === 1 && !!navigator.serviceWorker.controller, undefined, 30_000);
+      const after = await steps.mark(tag('après le toucher : seconde version seule'), (s) => {
+        if (!s.controlled) return 'la page n’est pas contrôlée';
+        if (s.caches.length !== 1 || s.caches[0] === v1Cache || !s.caches[0].endsWith('essai-v2')) return `caches : ${s.caches}`;
+        if (s.chipShown) return 'la pastille est encore là';
+        if (s.hasWaiting) return 'une version attend encore';
+        return undefined;
+      });
+      if (mode === 'douce') {
+        // Activation douce : la page vient du cache de la seconde version, sans retélécharger l'application (le temps, lui, dépend de l'appareil émulé : non vérifié).
+        if (state.assetRequests !== 0) steps.fail(tag(`${state.assetRequests} requête(s) sur /assets/ : le rechargement n’est pas venu du cache`));
+      } else {
+        // Repli : worker et caches purgés, l'application revient du réseau.
+        if (state.assetRequests === 0) steps.fail(tag('aucune requête sur /assets/ : la purge n’a pas eu lieu'));
+      }
+      const home = await page.evaluate(() => !!document.querySelector('[data-view="accueil"]:not([hidden])'));
+      if (!home) steps.fail(tag('l’accueil ne s’affiche pas après la mise à jour'));
+      if (errors.length) steps.fail(tag(`erreurs de la page : ${errors.join(' | ')}`));
+
+      failures.push(...steps.failures);
+      trace[mode] = { steps: steps.list, requestsAfterTap: state.assetRequests, tookMs: took, finalCache: after.caches };
+      await page.context().close();
+      state.current = 'v1';
+    }
+  } finally {
+    server.close();
+  }
+  return { trace, failures };
+};

@@ -22,9 +22,11 @@ export function browserUpdatePort(container: ServiceWorkerContainer, registratio
       if (registration.waiting && container.controller) fn();
       registration.addEventListener('updatefound', () => {
         const next = registration.installing;
-        // Sans contrôleur, c'est la première installation : rien à remplacer.
+        // Sans contrôleur à ce moment, c'est la première installation : rien à remplacer. On le lit ici et non à `installed` :
+        // WebKit donne déjà un contrôleur à la page quand il annonce `installed` de la toute première version.
+        const replacing = !!container.controller;
         next?.addEventListener('statechange', () => {
-          if (next.state === 'installed' && container.controller) fn();
+          if (next.state === 'installed' && replacing) fn();
         });
       });
     },
