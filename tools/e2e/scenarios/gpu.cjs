@@ -16,7 +16,8 @@ module.exports = async function gpu({ browser, url }) {
         .filter((l) => l.startsWith('rendu 3D')),
     );
   // Sans GPU, une construction dépasse 20 s sous WebKit, davantage sur un runner (voir `waitForRender`) : délai large.
-  async function waitFor(pred, ms = 150_000) {
+  // Mesure du 2 décembre 2026 : ~100 s par reconstruction sous WebKit en local, 150 s dépassés sur le runner (ipad) : 300 s.
+  async function waitFor(pred, ms = 300_000) {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       if (pred(await renderLines())) return true;
@@ -39,7 +40,7 @@ module.exports = async function gpu({ browser, url }) {
   const built = (n) => (lines) => lines.filter((l) => l.startsWith('rendu 3D : WebGL2')).length >= n;
   // La `n`ième vue est prête : construite et sa première image dessinée (l'écran de chargement s'efface). Couper le contexte
   // avant, en pleine construction, ne dit rien de la reprise.
-  async function ready(n, ms = 150_000) {
+  async function ready(n, ms = 300_000) {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       if (built(n)(await renderLines()) && (await overlay()).hidden) return true;
@@ -57,7 +58,11 @@ module.exports = async function gpu({ browser, url }) {
   steps.overlays.push(await overlay());
   for (let loss = 1; loss <= 3; loss++) {
     if (!(await lose())) failures.push(`perte ${loss} : pas de contexte WebGL2 à couper`);
-    if (!(await ready(loss + 1))) failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite`);
+    if (!(await ready(loss + 1))) {
+      // Les reprises suivantes en dépendent : on ne rejoue pas trois fois la même attente de 5 minutes.
+      failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite`);
+      return { trace: { errors, steps, log: await renderLines() }, failures };
+    }
     await sleep(1000);
     steps.overlays.push(await overlay());
   }
