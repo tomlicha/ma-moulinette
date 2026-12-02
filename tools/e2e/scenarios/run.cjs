@@ -77,7 +77,7 @@ module.exports = async function run({ browser, url }) {
   // La bande du tapis simulé accélère d'environ 1 km/h par seconde : on attend qu'elle soit à 10 km/h. La page peut être
   // occupée par la construction de la vue 3D (sans GPU en CI) : délai large.
   const hudText = (k) => page.evaluate((k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null, k);
-  await waitFor(async () => /^(9,[5-9]|10,d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await waitFor(async () => /^(9,[5-9]|10,\d)$/.test((await hudText('speed')) ?? ''), 45_000);
   await sleep(1500);
   await steps.mark('course à 10 km/h', {
     hash: '#sortie',
@@ -97,7 +97,7 @@ module.exports = async function run({ browser, url }) {
 
   // 3. La bande ralentit : le coureur marche, sa zone baisse.
   await setBelt(5);
-  await waitFor(async () => /^(5|4,9),d$/.test((await hudText('speed')) ?? ''), 45_000);
+  await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), 45_000);
   await sleep(2500);
   await steps.mark('le tapis ralentit : marche', {
     pace: /^1[1-3]:\d\d$/,
@@ -115,7 +115,7 @@ module.exports = async function run({ browser, url }) {
     recapOpen: true,
     recapEyebrow: 'Course terminée',
     recapPaceLab: 'Allure moy.',
-    recapPace: /^d{1,2}:dd$/,
+    recapPace: /^\d{1,2}:\d\d$/,
     recapCadenceUnit: 'pas/min',
     recapBars: (n) => n > 0,
     recapContinue: 'Reprendre la course',

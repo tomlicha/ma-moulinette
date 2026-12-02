@@ -47,9 +47,8 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .bt-alert-actions :is(a, button) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid var(--btn-line); background: #fff; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-decoration: none; }
 .bt-alert-actions a.bt-alert-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-/* --- Vélo ou course à pied : un interrupteur sous le titre (proposé seulement quand la course l'est) --- */
+/* --- Vélo ou course à pied : un interrupteur sous le titre --- */
 .garage-sport { display: inline-flex; gap: 4px; padding: 4px; border-radius: 26px; background: #fff; box-shadow: 0 2px 8px rgb(80 50 20 / .12); }
-.garage-sport[hidden] { display: none; }
 .garage-sport button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; }
 .garage-sport button[aria-pressed='true'] { background: #14171A; color: #fff; }
 .garage[data-sport='bike'] :is(.poster, .garage-tips)[data-sport='run'], .garage[data-sport='run'] :is(.poster, .garage-tips)[data-sport='bike'] { display: none; }
@@ -154,7 +153,7 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .poster-actions { gap: 6px; }
   .poster-actions button { min-height: 44px; padding: 0 14px; font-size: .875rem; }
   /* L'interrupteur Vélo / Course prend la place du titre en haut, au centre : la hauteur manque pour les deux. */
-  .garage-head:has(.garage-sport:not([hidden])) .garage-title { display: none; }
+  .garage-head .garage-title { display: none; }
   .garage-sport { padding: 0; box-shadow: var(--shadow-card); }
   .garage-sport button { padding: 0 14px; font-size: .875rem; }
   /* Course : trois tiers bord à bord, plaques plus serrées. */
