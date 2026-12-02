@@ -15,6 +15,8 @@ export interface WorkoutControlsActions {
   skip(): void;
   stop(): void;
   adjustIntensity(delta: number): void;
+  /** Les raccourcis clavier sont actifs : séance en cours, écran de la sortie, aucune fenêtre ouverte. */
+  keysActive(): boolean;
 }
 
 export interface WorkoutControlsModel {
@@ -57,8 +59,33 @@ export class WorkoutControlsView {
     this.pause.addEventListener('click', () => actions.togglePause());
     this.skip.addEventListener('click', () => actions.skip());
     this.stop.addEventListener('click', () => actions.stop());
-    this.easier.addEventListener('click', () => actions.adjustIntensity(-0.05));
-    this.harder.addEventListener('click', () => actions.adjustIntensity(0.05));
+    this.easier.addEventListener('click', () => actions.adjustIntensity(-0.01));
+    this.harder.addEventListener('click', () => actions.adjustIntensity(0.01));
+    // Raccourcis : Espace pause/reprise, N bloc suivant, + / ↑ plus dur, − / ↓ plus facile.
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || !actions.keysActive()) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && t.closest('input, select, textarea, button, a, [contenteditable]')) return;
+      const k = e.key.toLowerCase();
+      if (k === ' ') actions.togglePause();
+      else if (k === 'n') actions.skip();
+      else if (k === '+' || k === 'arrowup') actions.adjustIntensity(0.01);
+      else if (k === '-' || k === 'arrowdown') actions.adjustIntensity(-0.01);
+      else return;
+      e.preventDefault();
+    });
+  }
+
+  /**
+   * Range les commandes dans l'encart de séance du HUD (`slot`). Téléphone couché : l'encart est réduit, les boutons y seraient
+   * trop petits au doigt ; elles reprennent leur place sous le bouton du menu.
+   */
+  dock(slot: HTMLElement): void {
+    const home = { parent: this.quick.parentElement!, next: this.quick.nextSibling };
+    const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)');
+    const place = () => (phone.matches ? home.parent.insertBefore(this.quick, home.next) : slot.append(this.quick));
+    phone.addEventListener('change', place);
+    place();
   }
 
   /** Le nom de la séance choisie, sa durée et sa description, dans le menu de la sortie. */

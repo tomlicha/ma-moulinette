@@ -63,6 +63,7 @@ export function composeWorkout(w: Wiring): void {
     skip: () => workoutSession.skip(),
     stop: () => workoutSession.stop(),
     adjustIntensity: (delta) => workoutSession.adjustIntensity(delta),
+    keysActive: () => workoutSession.running && w.router.current() === 'sortie' && !document.querySelector('dialog[open]'),
   });
   w.workoutControls = workoutControls;
 

@@ -477,16 +477,17 @@
           <!-- Téléphone couché : les commandes de la séance sous le bouton du menu, sans l'ouvrir (docs/design/sortie.md).
                Elles relaient les boutons du menu ; affichées seulement pendant une séance. -->
           <div id="ride-quick" class="ride-quick" role="group" aria-label="Commandes de la séance" hidden>
-            <button id="rq-pause" type="button" aria-label="Pause">
+            <button id="rq-pause" type="button" title="Pause / reprendre (Espace)" aria-label="Pause">
               <svg class="rq-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
               <svg class="rq-ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             </button>
-            <button id="rq-skip" type="button" aria-label="Palier suivant">
+            <button id="rq-skip" type="button" title="Passer le bloc (N)" aria-label="Passer le bloc">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l9-7zM18 5v14"/></svg>
             </button>
-            <button id="rq-harder" type="button" aria-label="Intensité plus 5 %">+5 %</button>
-            <output id="rq-intensity" aria-live="polite">100 %</output>
-            <button id="rq-easier" type="button" aria-label="Intensité moins 5 %">−5 %</button>
+            <button id="rq-harder" type="button" title="Séance plus dure de 1 % (+)" aria-label="Intensité plus 1 %">+1 %</button>
+            <output id="rq-intensity" aria-live="polite" title="Difficulté de la séance">100 %</output>
+            <button id="rq-easier" type="button" title="Séance plus facile de 1 % (−)" aria-label="Intensité moins 1 %">−1 %</button>
+            <small class="rq-legend">+ / − difficulté · Espace pause · N bloc suivant</small>
           </div>
 
           <!-- Zwift Cog : sélecteur de vitesse virtuelle, affiché quand l'option est activée dans le menu (ui/ride/gears.ts). -->
@@ -561,14 +562,14 @@
                 <div class="row">
                   <button id="wo-start" type="button" disabled>Démarrer la séance</button>
                   <button id="wo-pause" type="button" class="secondary" disabled>Pause</button>
-                  <button id="wo-skip" type="button" class="secondary" disabled>Palier suivant</button>
+                  <button id="wo-skip" type="button" class="secondary" disabled>Passer le bloc</button>
                   <button id="wo-stop" type="button" class="secondary" disabled>Arrêter</button>
                 </div>
                 <div id="wo-intensity-row" class="rm-intensity">
                   <span>Intensité</span>
-                  <button id="wo-easier" type="button" class="secondary" disabled aria-label="Intensité moins 5 %">−5 %</button>
+                  <button id="wo-easier" type="button" class="secondary" disabled aria-label="Intensité moins 1 %">−1 %</button>
                   <output id="wo-intensity" aria-live="polite">100 %</output>
-                  <button id="wo-harder" type="button" class="secondary" disabled aria-label="Intensité plus 5 %">+5 %</button>
+                  <button id="wo-harder" type="button" class="secondary" disabled aria-label="Intensité plus 1 %">+1 %</button>
                 </div>
               </section>
 

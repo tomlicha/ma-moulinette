@@ -224,6 +224,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-next { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--hud-divider); }
 .hud-next-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 2px; font-size: 13px; color: var(--hud-muted); white-space: nowrap; }
 .hud-next-head span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.hud-wo-controls { margin-top: 2px; }
 .hud-next-list { display: flex; flex-direction: column; gap: 4px; }
 .hud-next-list.enter { animation: hud-next-in .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes hud-next-in { from { transform: translateY(18px); opacity: .25; } to { transform: none; opacity: 1; } }

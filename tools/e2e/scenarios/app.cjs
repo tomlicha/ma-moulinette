@@ -136,16 +136,30 @@ module.exports = async function app({ browser, url }) {
   await steps.mark('séance démarrée', { ride: RIDE_STOP, woStartHidden: true, rideQuickHidden: false, woIntensity: '100 %', erg: ERG_ON });
   await click('wo-harder');
   await click('wo-harder');
-  await steps.mark('séance +10 %', { woIntensity: '110 %' });
+  await steps.mark('séance +2 %', { woIntensity: '102 %' });
   await click('wo-easier');
-  await steps.mark('séance -5 %', { woIntensity: '105 %' });
+  await steps.mark('séance -1 %', { woIntensity: '101 %' });
+  // Raccourcis clavier, sur l'écran Sortie (la sortie y est déjà lancée) : + + - → +1 % net, Espace pause puis reprise.
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await sleep(500);
+  for (const key of ['+', '+', '-']) await page.keyboard.press(key);
+  await sleep(200);
+  await steps.mark('clavier + + -', { woIntensity: '102 %' });
+  await page.keyboard.press('Space');
+  await sleep(300);
+  await steps.mark('clavier Espace : pause', { woPause: 'Reprendre' });
+  await page.keyboard.press('Space');
+  await sleep(300);
+  await steps.mark('clavier Espace : reprise', { woPause: 'Pause' });
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await sleep(300);
   await click('wo-pause');
   await sleep(500);
   await steps.mark('séance en pause', { woPause: 'Reprendre' });
   await click('wo-pause');
   await click('wo-skip');
   await sleep(800);
-  await steps.mark('palier suivant', { woPause: 'Pause' });
+  await steps.mark('bloc suivant', { woPause: 'Pause' });
   await click('erg-send'); // désengage l'ERG pris par la séance
   await sleep(600);
   await steps.mark('ERG relâché pendant la séance', { erg: ERG_OFF });

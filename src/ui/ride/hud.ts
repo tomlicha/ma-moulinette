@@ -104,6 +104,7 @@ const TEMPLATE = `
         <div class="hud-next-head"><span data-h="upTitle"></span><span data-h="upInfo"></span></div>
         <div class="hud-next-list" data-h="upList"></div>
       </div>
+      <div class="hud-wo-controls" data-h="controls"></div>
     </div>
   </section>
 
@@ -227,6 +228,11 @@ export class RideHud {
   private series?: { workout: Workout; list: Series[] };
   private upKey = '';
   private upMax = UP_ITEMS;
+
+  /** Emplacement des commandes de la séance (intensité, pause, bloc suivant), en bas de l'encart de séance. */
+  get controlsSlot(): HTMLElement {
+    return this.node('controls');
+  }
 
   constructor(
     private readonly root: HTMLElement,

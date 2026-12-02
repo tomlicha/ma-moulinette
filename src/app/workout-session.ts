@@ -228,11 +228,11 @@ export class WorkoutSession extends TypedEmitter<{
     if (!this.current || this.external) return;
     const s = this.current.skip();
     this.follower.reset();
-    this.deps.log(`séance : palier suivant (${STEP_LABEL[s.step.kind]})`);
+    this.deps.log(`séance : bloc suivant (${STEP_LABEL[s.step.kind]})`);
     this.tick();
   }
 
-  /** Change l'intensité de `delta` (0,05 = 5 %), entre 50 et 150 %. */
+  /** Change l'intensité de `delta` (0,01 = 1 %), entre 50 et 150 %. */
   adjustIntensity(delta: number): void {
     const runner = this.current;
     if (!runner || this.waitingForPedaling) return;

@@ -344,12 +344,13 @@ describe('WorkoutSession', () => {
       session.on('intensity', (f) => seen.push(f));
       session.select(workout());
       session.start();
-      session.adjustIntensity(0.05);
-      session.adjustIntensity(0.05);
+      session.adjustIntensity(0.01);
+      session.adjustIntensity(0.01);
+      session.adjustIntensity(0.08);
       expect(session.runner?.intensity).toBe(1.1);
-      for (let i = 0; i < 30; i++) session.adjustIntensity(0.05);
+      for (let i = 0; i < 60; i++) session.adjustIntensity(0.01);
       expect(session.runner?.intensity).toBe(1.5);
-      for (let i = 0; i < 60; i++) session.adjustIntensity(-0.05);
+      for (let i = 0; i < 120; i++) session.adjustIntensity(-0.01);
       expect(session.runner?.intensity).toBe(0.5);
       expect(seen[0]).toBe(1); // celle du départ
     });
