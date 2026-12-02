@@ -80,10 +80,21 @@ module.exports = async function alpe({ browser, url }) {
       planInWidth: !!plan && plan.left >= 0 && plan.right <= innerWidth,
       profileInWidth: !!profile && profile.right <= innerWidth,
       profileWidth: profile ? Math.round(profile.width) : 0,
+      // Tout tient sur un écran, sans défilement : la boîte dans la fenêtre, le plan et chaque élément de la colonne dans la boîte.
+      fits: (() => {
+        const card = document.querySelector('.map-card');
+        if (!card) return false;
+        const c = card.getBoundingClientRect();
+        const inside = [...document.querySelectorAll('#map-plan svg, .map-side > *')].every((e) => {
+          const r = e.getBoundingClientRect();
+          return r.top >= c.top - 1 && r.bottom <= c.bottom + 1 && r.left >= c.left - 1 && r.right <= c.right + 1;
+        });
+        return inside && c.top >= -1 && c.bottom <= innerHeight + 1 && card.scrollHeight <= card.clientHeight + 1;
+      })(),
       names: document.querySelector('#map-plan svg')?.textContent ?? '',
     };
   });
-  if (!map.open || !map.planInWidth || !map.profileInWidth || map.profileWidth < 200) steps.failures.push(`carte de l’Alpe mal placée : ${JSON.stringify({ ...map, names: undefined })}`);
+  if (!map.open || !map.fits || !map.planInWidth || !map.profileInWidth || map.profileWidth < 200) steps.failures.push(`carte de l’Alpe mal placée : ${JSON.stringify({ ...map, names: undefined })}`);
   for (const name of ['Village', 'Le Bourg-d’Oisans', 'Alpe d’Huez']) if (!map.names.includes(name)) steps.failures.push(`carte : « ${name} » absent`);
   await click('map-close');
 
