@@ -75,7 +75,7 @@ Le sélecteur Bluetooth montre les appareils par service **et** par préfixe de 
 
 ## L'écran Appareils
 
-Le garage a un interrupteur « Vélo · Course à pied » : côté course, les affiches Tapis, Capteur de foulée et Cardio ([accueil-appareils.md](accueil-appareils.md#course-à-pied)). `DeviceManager` porte les rôles `treadmill` et `footpod` (connexion, appareils connus, reconnexion au lancement) et branche leurs mesures sur `RunSensors`. Proposé en développement et sur le compte du propriétaire tant que la course n'est pas jouable.
+Le garage a un interrupteur « Vélo · Course à pied » : côté course, les affiches Tapis, Capteur de foulée et Cardio ([accueil-appareils.md](accueil-appareils.md#course-à-pied)). `DeviceManager` porte les rôles `treadmill` et `footpod` (connexion, appareils connus, reconnexion au lancement) et branche leurs mesures sur `RunSensors`. Proposé à tous depuis le 2 décembre 2026.
 
 ## Dans le monde virtuel
 

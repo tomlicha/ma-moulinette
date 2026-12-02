@@ -97,8 +97,6 @@ export function composeDevices(w: Wiring): void {
 
   devicesView.setForcedProtocol(w.settings.trainerProtocol());
   devicesView.setSport(w.settings.sport());
-  // La course à pied, pas encore jouable : proposée en développement et sur le compte du propriétaire (composition/account.ts).
-  devicesView.running = import.meta.env.DEV;
 
   function renderDevices() {
     // Le garage montre la course : ses pilotes se chargent maintenant, le clic sur « Chercher » les trouvera prêts.

@@ -66,7 +66,7 @@ Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **inte
 - **Aide** : le lien devient « Ton tapis n'apparaît pas ? » et la fenêtre donne les conseils de la course (applications à fermer, Bluetooth du tapis, capteur endormi, Windows).
 - **Intitulé du cardio** : « Cardio · facultatif » en course (trois affiches), « Cardio » seul sur téléphone, pour tenir sur une ligne.
 - Tapis et capteur connus sont retrouvés au lancement comme le trainer ; sans trainer connu, l'application passe à l'accueil dès qu'un appareil de course est reconnecté.
-- **Proposée en développement et sur le compte du propriétaire seulement**, tant que la course n'est pas jouable : ailleurs, le garage reste celui du vélo, sans interrupteur.
+- **Proposée à tous depuis le 2 décembre 2026** (première version : course, récapitulatif, export). Le tapis simulé, lui, reste au développement et au compte du propriétaire.
 - Les pilotes du tapis et du capteur sont **chargés à part** (`src/infra/sensors/run-kit.ts`), dès que le garage montre la course : le lancement du vélo ne les paie pas.
 
 ### Bluetooth indisponible

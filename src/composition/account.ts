@@ -234,12 +234,7 @@ export function composeAccount(w: Wiring): void {
   session.on('changed', (s) => {
     signedIn = s.kind === 'signed-in';
     w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user.id : undefined);
-    // La course à pied n'est pas encore jouable : même règle que le trainer simulé (développement, compte du propriétaire).
-    w.devicesView.running = w.devicesView.simulator;
     w.renderDevices();
-    // La course proposée ou retirée : la vue montre le bon coureur, « Rouler » attend le bon appareil.
-    w.applyFigure();
-    w.refreshRideBlock();
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined);

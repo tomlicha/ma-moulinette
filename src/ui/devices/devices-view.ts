@@ -76,7 +76,7 @@ const RECALL_NOTE: Record<Exclude<RecallStatus['kind'], 'reconnecting'>, string>
  * cardiaque ; tapis et capteur de foulée côté course à pied), avec son état, son nom, une consigne et les seuls boutons
  * utiles dans cet état ; le pilotage du trainer ; l'aide « Ton trainer n'apparaît pas ? ». Écran de configuration du
  * matériel : sa seule sortie est « Accueil ». Il ne connecte rien : il demande (`DevicesViewActions`). Le trainer et le
- * tapis simulés ne sont proposés que si `simulator` le permet, l'interrupteur Vélo / Course que si `running` le permet.
+ * tapis simulés ne sont proposés que si `simulator` le permet.
  */
 export class DevicesView {
   private readonly trainerState = byId('state');
@@ -97,8 +97,6 @@ export class DevicesView {
 
   /** Boutons « Trainer simulé » et « Tapis simulé » proposés (domain/devices/simulator-access.ts) ; redessiner après un changement. */
   simulator: boolean = import.meta.env.DEV;
-  /** La course à pied est proposée (interrupteur Vélo / Course) ; sinon le garage reste celui du vélo. Redessiner après un changement. */
-  running = false;
 
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],
@@ -145,9 +143,9 @@ export class DevicesView {
     return (this.protocol.value || undefined) as ControlProtocol | undefined;
   }
 
-  /** Le sport montré : celui choisi, ou le vélo tant que la course n'est pas proposée. */
+  /** Le sport montré : celui choisi dans le garage. */
   get sport(): Sport {
-    return this.running ? this.chosenSport : 'bike';
+    return this.chosenSport;
   }
 
   /** Le sport retenu (réglage de l'appareil), sans le signaler comme un geste du coureur. */
@@ -164,7 +162,6 @@ export class DevicesView {
     this.model = m;
     const sport = this.sport;
     this.garage.dataset.sport = sport;
-    this.sportSwitch.hidden = !this.running;
     this.sportSwitch.querySelectorAll<HTMLButtonElement>('button[data-sport]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sport === sport)));
     const t = m.trainer.known;
     const h = m.hr.known;
