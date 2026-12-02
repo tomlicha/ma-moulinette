@@ -100,3 +100,89 @@ export function perlinVec3(x: number, y: number, z: number, out: [number, number
   out[2] = component(c, h, (k) => (k >>> 16) & 0xff);
   return out;
 }
+
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+/**
+ * Le même bruit, périodique en x et en z (`period` mailles) : les nœuds de la grille sont repliés, si bien que le motif
+ * se raccorde bord à bord. Sert à précalculer une texture de bruit qui se répète (`noise-texture.ts`). Écrit dans `out`
+ * les trois composantes de `perlinVec3` puis celle de `perlin`.
+ */
+export function perlinTile(x: number, y: number, z: number, period: number, out: Float32Array | number[], k = 0): void {
+  const c = locate(x, y, z);
+  const X0 = mod(c.X, period);
+  const X1 = mod(c.X + 1, period);
+  const Z0 = mod(c.Z, period);
+  const Z1 = mod(c.Z + 1, period);
+  const Y = c.Y;
+  corners[0] = hash3(X0, Y, Z0);
+  corners[1] = hash3(X1, Y, Z0);
+  corners[2] = hash3(X0, Y + 1, Z0);
+  corners[3] = hash3(X1, Y + 1, Z0);
+  corners[4] = hash3(X0, Y, Z1);
+  corners[5] = hash3(X1, Y, Z1);
+  corners[6] = hash3(X0, Y + 1, Z1);
+  corners[7] = hash3(X1, Y + 1, Z1);
+  out[k] = component(c, corners, (h) => h & 0xff);
+  out[k + 1] = component(c, corners, (h) => (h >>> 8) & 0xff);
+  out[k + 2] = component(c, corners, (h) => (h >>> 16) & 0xff);
+  out[k + 3] = component(c, corners, (h) => h);
+}
+
+/**
+ * Une texture de bruit qui se répète : `size` × `size` texels couvrant `period` × `period` mailles de `perlinTile`, prise
+ * dans le plan y = `y`. Quatre octets par texel (les trois composantes de `perlinVec3`, puis `perlin`), chacun de
+ * [-1, 1] ramené à [0, 255]. Écrit les rangées `row0` à `row1` (exclue) dans `out`, pour la faire par tranches.
+ */
+export function bakeNoiseRows(out: Uint8Array, size: number, period: number, y: number, row0: number, row1: number): void {
+  const per = size / period; // texels par maille
+  const Y = Math.floor(y);
+  const fy = y - Y;
+  const fv = fade(fy);
+  const fu = new Float64Array(per);
+  const fw = new Float64Array(per);
+  for (let i = 0; i < per; i++) fu[i] = fade(i / per);
+  for (let i = 0; i < per; i++) fw[i] = fade(i / per);
+  const h = new Uint32Array(8);
+  const q = (v: number) => Math.max(0, Math.min(255, Math.round((0.982 * v * 0.5 + 0.5) * 255)));
+  const g = (hash: number, x: number, yy: number, z: number) => grad(hash, x, yy, z);
+  for (let row = row0; row < row1; row++) {
+    const cz = Math.floor(row / per);
+    const fz = (row % per) / per;
+    const w = fw[row % per]!;
+    const Z0 = cz % period;
+    const Z1 = (cz + 1) % period;
+    for (let cx = 0; cx < period; cx++) {
+      const X0 = cx;
+      const X1 = (cx + 1) % period;
+      h[0] = hash3(X0, Y, Z0);
+      h[1] = hash3(X1, Y, Z0);
+      h[2] = hash3(X0, Y + 1, Z0);
+      h[3] = hash3(X1, Y + 1, Z0);
+      h[4] = hash3(X0, Y, Z1);
+      h[5] = hash3(X1, Y, Z1);
+      h[6] = hash3(X0, Y + 1, Z1);
+      h[7] = hash3(X1, Y + 1, Z1);
+      for (let i = 0; i < per; i++) {
+        const fx = i / per;
+        const u = fu[i]!;
+        const k = (row * size + cx * per + i) * 4;
+        for (let ch = 0; ch < 4; ch++) {
+          const shift = ch * 8;
+          const pick = (n: number) => (ch === 3 ? n : (n >>> shift) & 0xff);
+          const a = g(pick(h[0]!), fx, fy, fz);
+          const b = g(pick(h[1]!), fx - 1, fy, fz);
+          const c = g(pick(h[2]!), fx, fy - 1, fz);
+          const d = g(pick(h[3]!), fx - 1, fy - 1, fz);
+          const e = g(pick(h[4]!), fx, fy, fz - 1);
+          const f = g(pick(h[5]!), fx - 1, fy, fz - 1);
+          const gg = g(pick(h[6]!), fx, fy - 1, fz - 1);
+          const hh = g(pick(h[7]!), fx - 1, fy - 1, fz - 1);
+          const near = (1 - fv) * (a * (1 - u) + b * u) + fv * (c * (1 - u) + d * u);
+          const far = (1 - fv) * (e * (1 - u) + f * u) + fv * (gg * (1 - u) + hh * u);
+          out[k + ch] = q((1 - w) * near + w * far);
+        }
+      }
+    }
+  }
+}

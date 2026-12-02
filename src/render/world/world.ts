@@ -6,6 +6,7 @@ import type { Edge } from '../../domain/course/network';
 import { createTones, DAY, type Ambiance, type Tones } from '../core/ambiance';
 import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
+import { bakeNoise } from '../core/noise-texture';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
 import { buildChristmas } from './christmas';
@@ -623,6 +624,8 @@ export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldO
  * avec `Background.run` pour ne pas bloquer la page. Rien n'est ajouté à `scene` avant la dernière étape.
  */
 export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets): Steps<World> {
+  // Le bruit que le sol et la route lisent au pixel (`tiledNoise`).
+  yield* bakeNoise();
   const group = new THREE.Group();
   const tones = createTones(DAY);
   const clouds = buildClouds(layout, opts.clouds, tones);
