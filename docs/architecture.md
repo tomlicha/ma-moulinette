@@ -49,7 +49,7 @@ src/
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
-│  ├─ sensors/        hub, simulateur, registre d'appareils ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift)
+│  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
 │  ├─ sync/           synchronisation avec le compte

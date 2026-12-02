@@ -10,6 +10,10 @@ export interface Measurement {
   speedKmh?: number;
   distanceM?: number;
   heartRateBpm?: number;
+  /** Course : inclinaison de la bande du tapis, en %. */
+  inclinePct?: number;
+  /** Course : pas par minute (deux par foulée), déjà ramenés à des pas quand le capteur compte des foulées. */
+  stepCadenceSpm?: number;
 }
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error';
