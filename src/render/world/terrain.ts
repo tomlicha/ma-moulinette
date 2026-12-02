@@ -355,6 +355,30 @@ export class Terrain {
     return drain(this.updateSteps(x, z, budget));
   }
 
+  /** Reste-t-il des morceaux à construire (ou une construction en cours) ? */
+  get pendingBuild(): boolean {
+    return this.job !== undefined || this.pending;
+  }
+
+  /** Construction en cours, étalée sur plusieurs images par `advance`. */
+  private job?: Steps<boolean>;
+
+  /**
+   * Comme `update`, mais sans jamais dépasser `sliceMs` par appel : un morceau fin coûte plusieurs dizaines de ms sur un
+   * téléphone, et à 45 m/s il en faut un neuf toutes les 3 s, d'où un gel net de l'image. La construction reprend à
+   * l'image suivante, là où elle s'est arrêtée.
+   */
+  advance(x: number, z: number, sliceMs: number): void {
+    this.job ??= this.updateSteps(x, z, 1);
+    const stop = performance.now() + sliceMs;
+    do {
+      if (this.job.next().done) {
+        this.job = undefined;
+        return;
+      }
+    } while (performance.now() < stop);
+  }
+
   /** `update` par étapes, une rangée de sommets à la fois. `withinM` : ne construire que jusqu'à cette distance. */
   private *updateSteps(x: number, z: number, budget: number, withinM = this.radiusM): Steps<boolean> {
     if (!this.pending && Math.hypot(x - this.lastX, z - this.lastZ) < MOVE_STEP_M) return false;
@@ -385,8 +409,10 @@ export class Terrain {
         this.pending = true;
         continue;
       }
+      // On construit avant de retirer l'ancien : la construction s'étale sur plusieurs images, sans trou entre-temps.
+      const built = yield* this.build(c.i, c.j, near);
       if (cur) this.drop(cur);
-      this.chunks.set(key, yield* this.build(c.i, c.j, near));
+      this.chunks.set(key, built);
       left--;
       changed = true;
     }

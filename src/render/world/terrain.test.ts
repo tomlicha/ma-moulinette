@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { splitByWild } from './terrain';
+import { drain } from '../../shared/util/background';
+import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import { Terrain, splitByWild } from './terrain';
+import { WorldLayout } from './world-layout';
 
 /** Deux carrés de deux triangles côte à côte ; `wild` donne la valeur de chaque sommet. */
 function strip(wild: number[]): THREE.BufferGeometry {
@@ -29,5 +32,25 @@ describe('splitByWild', () => {
   it('ne rend pas de partie vide', () => {
     expect(splitByWild(strip([0, 0, 0, 0, 0, 0])).wild).toBeUndefined();
     expect(splitByWild(strip([1, 1, 1, 1, 1, 1])).home).toBeUndefined();
+  });
+});
+
+describe('Terrain.advance', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+
+  it('étale la construction sur plusieurs appels, sans jamais retirer un morceau avant que son remplaçant existe', () => {
+    const terrain = drain(Terrain.build(layout, 400));
+    const p = { x: 0, z: 0 };
+    let calls = 0;
+    let seen = 0;
+    // Tranche nulle : une seule étape par appel, donc plus d'un appel pour un seul morceau.
+    do {
+      terrain.advance(p.x, p.z, 0);
+      calls++;
+      expect(terrain.chunkCount).toBeGreaterThanOrEqual(seen); // aucun trou : le nombre de morceaux ne baisse pas
+      seen = terrain.chunkCount;
+    } while (terrain.pendingBuild && calls < 100_000);
+    expect(calls).toBeGreaterThan(terrain.chunkCount); // plusieurs appels par morceau
+    expect(terrain.chunkCount).toBeGreaterThan(0);
   });
 });
