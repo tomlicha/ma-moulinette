@@ -143,13 +143,14 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 
 Demande de Tom (1er décembre 2026) : des **repères qu'un cycliste qui connaît le parcours reconnaît**, et une **route qui change d'allure là où elle change en vrai** (à Tremblant, l'échangeur de la 117 doit faire sentir qu'on prend l'autoroute). Même règle que le tracé : rien d'inventé, tout vient d'OpenStreetMap, par un script qu'on peut relancer.
 
-Livrés d'abord : **l'Alpe et Montréal**. Mont-Tremblant est mis de côté pour l'instant (décision de Tom, 2 décembre 2026) ; le mécanisme de la voie rapide (accotement, glissières, panneaux verts, bretelles) est en place et attend ses données.
+Livrés d'abord : **l'Alpe et Montréal** (2 décembre 2026), puis **Mont-Tremblant** le même jour.
 
 ### Ce qui est posé
 
 | Route | Lieux (élément OSM) | Allure de la chaussée |
 |---|---|---|
 | Alpe d'Huez | Église Saint-Pierre de La Garde (way/219664661), **église Saint-Ferréol** au virage du même nom, celui des Hollandais (way/613776579), église Sainte-Anne de Huez (way/105756495), stèle des vainqueurs d'étape au sommet (node/13252297953) ; panneaux d'entrée de commune | Rues du Bourg, de **Huez** (30 km/h) et de la station |
+| Mont-Tremblant | **Chapelle Saint-Bernard** au village piéton de la station (way/287955425, à 330 m du chemin des Voyageurs), **monument Ironman** (node/11860852248) et église de Saint-Jovite (node/2382543838), rue Saint-Jovite ; panneaux d'entrée verts sur la 117 (Mont-Tremblant → La Conception → Labelle) | 117 : bretelle à l'échangeur (220 → 600 m), **voie rapide** jusqu'à 22,6 km, bretelle de sortie à Labelle ; panneaux verts « 117 Nord · Labelle » et « 117 Sud · Mont-Tremblant ». Chemin Duplessis : route de campagne. Station, bas de la montée Ryan, centre de Saint-Jovite : rues de ville |
 | Montréal | Monument George-Étienne-Cartier (way/143352036), **belvédère Camillien-Houde** (way/410948563), **croix du mont Royal** (node/1330276952), **oratoire Saint-Joseph** (relation/6275154), **pavillon Roger-Gaudry** et sa tour (way/4637289), Polytechnique (relation/17696790), pavillon Marie-Victorin (relation/34365) | Côte Camillien-Houde et chemin Remembrance : route de parc ; tout le reste : rues de ville |
 
 L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-Neiges » et « Saint-Ferréol » : OSM la nomme Saint-Ferréol et place à côté le « virage de Saint-Ferréol » (node/1092674892) ; Notre-Dame-des-Neiges est l'église de la station.
@@ -178,8 +179,8 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 ## Reste à faire
 
 - **Repères, à vérifier sur l'appareil** : l'image des rues et des lieux sur les cinq profils, et le temps de construction de la vue.
-- **Mont-Tremblant** (mis de côté), relevé dans OSM le 2 décembre 2026, à rajouter dans `tools/routes/landmarks.mjs` : chapelle Saint-Bernard (way/287955425), monument Ironman (node/11860852248), église de Saint-Jovite (node/2382543838) ; d'après OSM, la 117 est une voie rapide (`trunk`) de 620 m après l'échangeur (bretelle `primary_link`, `trunk_link`) jusqu'à la sortie de Labelle, le chemin Duplessis une route de campagne, Saint-Jovite et la station des rues de ville. Destinations des panneaux verts : « 117 Nord · Labelle », « 117 Sud · Mont-Tremblant ».
-- Repères suivants : la foule et les barrières à l'arrivée de Montréal, la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- **Mont-Tremblant**, repères suivants : la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- Repères suivants à Montréal : la foule et les barrières à l'arrivée.
 - Repères déjà vérifiés pour les routes à venir (à rattacher à leur élément OSM avec le même script) :
   - **Route des Crêtes** : Cap Canaille (394 m, office de tourisme de Cassis), falaises Soubeyranes au-dessus de l'Anse de l'Arène ; le sémaphore reste à vérifier ; « Grande Tête » introuvable.
   - **Red Rock Canyon** : Calico Hills (Calico I et II), Sandstone Quarry (2,5 miles après le départ), Keystone Thrust (la roche grise sur la rouge) ; Ice Box Canyon, Pine Creek, Willow Spring à préciser ; « Red Rock Overlook » introuvable, le BLM cite High Point Overlook.

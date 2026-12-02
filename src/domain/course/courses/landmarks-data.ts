@@ -38,7 +38,7 @@ export interface MeasuredLandmarks {
   stretches: MeasuredStretch[];
 }
 
-export const REAL_LANDMARKS: Record<'alpe' | 'montreal', MeasuredLandmarks> = {
+export const REAL_LANDMARKS: Record<'alpe' | 'montreal' | 'tremblant', MeasuredLandmarks> = {
   alpe: {
     sites: [
       { road: 'd211', s: 3870, x: 896, z: -1064, name: 'Église Saint-Pierre de La Garde', model: 'church' }, // way/219664661
@@ -76,6 +76,26 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal', MeasuredLandmarks> = {
       { road: 'polytechnique', from: 0, to: 3337, character: 'town' },
       { road: 'pagnuelo', from: 0, to: 3551, character: 'town' },
       { road: 'parcBas', from: 0, to: 477, character: 'town' },
+    ],
+  },
+  tremblant: {
+    sites: [
+      { road: 'station', s: 143, x: -425, z: -133, name: 'Chapelle Saint-Bernard', model: 'chapel' }, // way/287955425
+      { road: 'jovite', s: 3013, x: -1407, z: 10115, name: 'Monument Ironman', model: 'monument' }, // node/11860852248
+      { road: 'jovite', s: 3247, x: -866, z: 9964, name: 'Église de Saint-Jovite', model: 'church' }, // node/2382543838
+    ],
+    entries: [
+      { road: 'route117', s: 3137, model: 'entry-qc', name: 'La Conception', back: 'Mont-Tremblant' },
+      { road: 'route117', s: 16012, model: 'entry-qc', name: 'Labelle', back: 'La Conception' },
+    ],
+    stretches: [
+      { road: 'station', from: 0, to: 640, character: 'town' },
+      { road: 'ryan', from: 0, to: 840, character: 'town' },
+      { road: 'route117', from: 220, to: 600, character: 'ramp' },
+      { road: 'route117', from: 600, to: 22640, character: 'highway' },
+      { road: 'route117', from: 22640, to: 23159, character: 'ramp' },
+      { road: 'jovite', from: 2220, to: 3247, character: 'town' },
+      { road: 'duplessis', from: 0, to: 8817, character: 'country' },
     ],
   },
 };

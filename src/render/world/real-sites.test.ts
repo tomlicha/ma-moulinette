@@ -33,11 +33,11 @@ describe('lieux réels des vraies routes', () => {
     }
   });
 
-  it('le bord des routes se construit avec les tronçons (ville, parc)', () => {
+  it('le bord des routes se construit avec les tronçons (voie rapide, ville, parc)', () => {
     const roadside = drain(buildRoadside(layout));
-    // Poteaux et lampadaires des rues de Montréal, de Huez et du Bourg : des instances posées.
+    // Glissières de la 117 (poteaux, lisses), poteaux et lampadaires des rues : des instances posées.
     const lots = roadside.children.flatMap((o) => (o instanceof THREE.Group ? o.children : [])).filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
-    expect(lots.length).toBe(2);
+    expect(lots.length).toBe(4);
     for (const m of lots) expect(m.count).toBeGreaterThan(100);
   });
 });

@@ -1,6 +1,8 @@
-import { regionToWorld, type CourseDef, type EdgeDef, type NodeDef, type RealRegion } from '../network';
+import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
 import { smoothAltitudes } from './alpe-dhuez';
 import { undelta } from './alpe-dhuez-data';
+import { REAL_LANDMARKS } from './landmarks-data';
+import { placeLandmarks } from './real-landmarks';
 import { TREMBLANT_ROADS, type MeasuredRoad } from './tremblant-data';
 
 /**
@@ -139,6 +141,19 @@ export const TREMBLANT_COURSE: CourseDef = {
     `-${ID.station}`,
   ],
 };
+
+/**
+ * Sites (la chapelle de la station, le monument Ironman et l'église de Saint-Jovite), panneaux d'entrée de commune et
+ * allure des routes, relevés dans OpenStreetMap : la 117 en voie rapide de l'échangeur à la sortie de Labelle, avec ses
+ * panneaux verts, le chemin Duplessis en route de campagne, Saint-Jovite et la station en rues de ville.
+ */
+export const TREMBLANT_LANDMARKS: Landmark[] = placeLandmarks(REAL_LANDMARKS.tremblant, PLACE, {
+  station: { edge: ID.station, ...R.station },
+  ryan: { edge: ID.ryan, ...R.ryan },
+  route117: { edge: ID.route117, ...R.route117, signs: { ahead: ['117 Nord', 'Labelle'], behind: ['117 Sud', 'Mont-Tremblant'] } },
+  jovite: { edge: ID.jovite, ...R.jovite },
+  duplessis: { edge: ID.duplessis, ...R.duplessis },
+});
 
 export const TREMBLANT_REGION: RealRegion = {
   id: 'tremblant',

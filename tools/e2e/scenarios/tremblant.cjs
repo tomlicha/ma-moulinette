@@ -94,10 +94,15 @@ module.exports = async function tremblant({ browser, url }) {
         return inside && c.top >= -1 && c.bottom <= innerHeight + 1 && card.scrollHeight <= card.clientHeight + 1;
       })(),
       names: document.querySelector('#map-plan svg')?.textContent ?? '',
+      // Les lieux réels (OpenStreetMap) : un pictogramme sur le plan, un point sur le profil.
+      sites: [...document.querySelectorAll('#map-plan svg .map-site title')].map((e) => e.textContent),
+      profileSites: document.querySelectorAll('#map-profile svg .profile-site').length,
     };
   });
   if (!map.open || !map.fits || !map.planInWidth || !map.profileInWidth || map.profileWidth < 200) steps.failures.push(`carte de Mont-Tremblant mal placée : ${JSON.stringify({ ...map, names: undefined })}`);
   for (const name of ['La Rive', 'Station Mont-Tremblant', 'Labelle', 'Saint-Jovite', 'Lac-Supérieur']) if (!map.names.includes(name)) steps.failures.push(`carte : « ${name} » absent`);
+  for (const name of ['Chapelle Saint-Bernard', 'Monument Ironman', 'Église de Saint-Jovite']) if (!map.sites.includes(name)) steps.failures.push(`carte : repère « ${name} » absent`);
+  if (map.profileSites < 3) steps.failures.push(`profil de Mont-Tremblant : ${map.profileSites} repères au lieu d’au moins 3`);
   await click('map-close');
 
   // Une sortie : le trajet part de la station, par le chemin des Voyageurs.
