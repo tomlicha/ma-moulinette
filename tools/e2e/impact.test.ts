@@ -1,8 +1,8 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, selectScenarios, splitSteps, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -58,6 +58,43 @@ describe('carte fichiers → scénarios e2e', () => {
 
   it('un fichier de src/ que personne ne désigne rejoue la fumée', () => {
     expect([...selectScenarios(['src/domain/season/christmas.ts']).names].sort()).toEqual([...SMOKE].sort());
+  });
+
+  const pkg = (over: object = {}) => JSON.stringify({ scripts: { e2e: 'node run', assets: 'a' }, devDependencies: { vite: '1' }, ...over });
+  const source: string = readFileSync(new URL('./impact.cjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const withBlock = source.replace('const SCENARIOS = {\n', "const SCENARIOS = {\n  neuf: ['src/domain/neuf/**'],\n");
+  const reading = (before: string, after: string) => ({ read: () => ({ before, after }) });
+
+  it('package.json : un script que les e2e n’exécutent pas ne réveille rien', () => {
+    const after = pkg({ scripts: { e2e: 'node run', assets: 'b' } });
+    expect(packageMatters(pkg(), after)).toBe(false);
+    expect(selectScenarios(['package.json'], reading(pkg(), after)).names).toEqual([]);
+  });
+
+  it('package.json : dépendances, script e2e ou contenu illisible rejouent tout', () => {
+    for (const after of [pkg({ devDependencies: { vite: '2' } }), pkg({ scripts: { e2e: 'autre', assets: 'a' } }), 'pas du JSON']) {
+      expect(selectScenarios(['package.json'], reading(pkg(), after)).all, after).toBe(true);
+    }
+    expect(selectScenarios(['package.json']).all).toBe(true);
+  });
+
+  it('impact.cjs : un bloc ajouté ou modifié ne rejoue que son scénario', () => {
+    expect(changedBlocks(source, withBlock)).toEqual(['neuf']);
+    expect(changedBlocks(withBlock, source)).toEqual([]);
+    const edited = source.replace("  boot: ['src/composition/**', ", '  boot: [');
+    const r = selectScenarios(['tools/e2e/impact.cjs'], reading(source, edited));
+    expect(r.all).toBe(false);
+    expect(r.names).toEqual(['boot']);
+  });
+
+  it('impact.cjs : une règle de sélection modifiée rejoue tout', () => {
+    const edited = source.replace("const SMOKE = ['boot', 'autostart'];", "const SMOKE = ['boot'];");
+    expect(changedBlocks(source, edited)).toBeNull();
+    expect(selectScenarios(['tools/e2e/impact.cjs'], reading(source, edited)).all).toBe(true);
+  });
+
+  it('les réglages du coureur réveillent leurs écrans, pas seulement la fumée', () => {
+    expect(selectScenarios(['src/app/settings-store.ts']).names).toEqual(['boot', 'app', 'account', 'devices']);
   });
 
   it('les chemins Windows sont acceptés', () => {

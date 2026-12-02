@@ -14,8 +14,10 @@ let result;
 if (argv.includes('--all') || !at('--base')) {
   result = { all: true, names: Object.keys(SCENARIOS), reason: { '*': ['(exécution complète)'] } };
 } else {
-  const diff = execFileSync('git', ['diff', '--name-only', `${at('--base')}...HEAD`], { encoding: 'utf8' });
-  result = selectScenarios(diff.split('\n'));
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const from = git('merge-base', at('--base'), 'HEAD').trim();
+  const read = (file) => ({ before: git('show', `${from}:${file}`), after: git('show', `HEAD:${file}`) });
+  result = selectScenarios(git('diff', '--name-only', from, 'HEAD').split('\n'), { read });
 }
 const steps = splitSteps(result.names);
 const lines = {

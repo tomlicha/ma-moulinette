@@ -6,7 +6,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, loadPlaywright, startServer, PROFILES, useProfile } = require('./lib.cjs');
 
-const SCENARIOS = { boot: './scenarios/boot.cjs', app: './scenarios/app.cjs', autostart: './scenarios/autostart.cjs', account: './scenarios/account.cjs', gears: './scenarios/gears.cjs', recap: './scenarios/recap.cjs', gpu: './scenarios/gpu.cjs', editor: './scenarios/editor.cjs', group: './scenarios/group.cjs', online: './scenarios/online.cjs', route: './scenarios/route.cjs', integrations: './scenarios/integrations.cjs', garmin: './scenarios/garmin.cjs', intervals: './scenarios/intervals.cjs', planreturn: './scenarios/planreturn.cjs', bluefy: './scenarios/bluefy.cjs', gate: './scenarios/gate.cjs', devices: './scenarios/devices.cjs', alpe: './scenarios/alpe.cjs', bluetooth: './scenarios/bluetooth.cjs', tremblant: './scenarios/tremblant.cjs', montreal: './scenarios/montreal.cjs' };
+// Un scénario = un fichier de scenarios/, nommé comme lui : rien à déclarer ici.
+const SCENARIOS = Object.fromEntries(
+  fs.readdirSync(path.join(__dirname, 'scenarios'))
+    .filter((f) => f.endsWith('.cjs'))
+    .map((f) => [f.slice(0, -4), `./scenarios/${f}`]),
+);
 
 function parseArgs(argv) {
   const args = { names: [], out: path.join(ROOT, '.e2e', 'last'), url: undefined, port: 5199, browser: 'chromium', profile: undefined };
