@@ -6,12 +6,16 @@
 // Garde-fous (impact.test.ts) : chaque scénario de scenarios/ a son bloc, et inversement.
 //
 // Règles de sélection (selectScenarios) :
-//  1. un fichier de CORE (composition, stockage, outillage e2e, build…) change : tous les scénarios ;
+//  1. un fichier de CORE (composition, stockage, outillage e2e, build…) change : tous les scénarios. Deux exceptions, jugées
+//     sur le contenu avant/après : package.json dont seuls des scripts que les e2e n'exécutent pas ont changé ne réveille
+//     rien ; ce fichier-ci, quand seuls des blocs de SCENARIOS ont changé, ne rejoue que les scénarios de ces blocs ;
 //  2. sinon chaque fichier source (hors *.test.ts, hors docs) réveille les scénarios dont un glob le désigne ;
 //  3. un fichier de src/ que personne ne désigne réveille la FUMÉE (démarrage + démarrage au pédalage) : on ne laisse
 //     jamais un changement de code sans aucun scénario ;
 //  4. les docs, tests unitaires et le catalogue des nouveautés ne réveillent rien.
 // La nuit, sur main et à la demande, tout est joué (e2e.yml) : c'est le filet de ce qu'une carte incomplète laisserait passer.
+
+const { isDeepStrictEqual } = require('node:util');
 
 /** Scénarios joués par la fumée (règle 3). */
 const SMOKE = ['boot', 'autostart'];
@@ -35,10 +39,10 @@ const IGNORED = [
 ];
 
 const SCENARIOS = {
-  boot: ['src/composition/**', 'src/ui/home/**'],
+  boot: ['src/composition/**', 'src/ui/home/**', 'src/app/settings-store.ts'],
   autostart: ['src/app/{auto-start,ride-session,workout-session,trainer-controller}.ts', 'src/domain/workout/runner.ts'],
   app: [
-    'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager}.ts',
+    'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager,settings-store}.ts',
     'src/domain/sim/**', 'src/domain/workout/{runner,erg-follower,zones,profile}.ts', 'src/domain/course/**',
     'src/infra/sensors/**', 'src/infra/export/**', 'src/render/**', 'src/ui/ride/**', 'src/ui/recap/**',
     'src/composition/{ride,trainer,hud,workout,recap,rider}.ts',
@@ -46,7 +50,7 @@ const SCENARIOS = {
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
-    'src/app/{account-session,rider-settings-sync}.ts', 'src/ui/account/**', 'src/infra/net/account.ts', 'src/infra/sync/**',
+    'src/app/{account-session,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/account.ts', 'src/infra/sync/**',
     'src/composition/{account,rider}.ts', 'src/infra/export/strava/**',
   ],
   gears: [
@@ -86,7 +90,7 @@ const SCENARIOS = {
     'src/ui/recap/**', 'src/infra/integrations/**', 'src/composition/recap.ts',
   ],
   devices: [
-    'src/ui/devices/**', 'src/app/device-manager.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
+    'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',
   ],
   bluetooth: [
@@ -140,8 +144,57 @@ function globToRegExp(glob) {
 const compiled = (globs) => globs.map(globToRegExp);
 const matches = (res, file) => res.some((re) => re.test(file));
 
-/** @returns {{ all: boolean, names: string[], reason: Record<string, string[]> }} */
-function selectScenarios(changedFiles, { scenarios = SCENARIOS, core = CORE, ignored = IGNORED, smoke = SMOKE } = {}) {
+/** Les scripts de package.json que la CI des e2e exécute : `npm ci` puis `npm run e2e`. */
+const E2E_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare', 'pree2e', 'e2e', 'poste2e'];
+
+/** package.json : le changement peut-il se voir dans les e2e ? Tout compte, sauf les autres scripts. */
+function packageMatters(before, after) {
+  const seen = (source) => {
+    const { scripts = {}, ...rest } = JSON.parse(source);
+    return { ...rest, scripts: E2E_SCRIPTS.map((name) => scripts[name] ?? null) };
+  };
+  return !isDeepStrictEqual(seen(before), seen(after));
+}
+
+const BLOCKS = /^const SCENARIOS = \{$[\s\S]*?^\};$/m;
+
+/** Ce fichier a changé : les scénarios dont le bloc diffère, ou `null` si les règles de sélection elles-mêmes ont changé. */
+function changedBlocks(before, after) {
+  const rules = (source) => source.replace(/\r\n/g, '\n').replace(BLOCKS, '');
+  if (rules(before) !== rules(after)) return null;
+  const blocks = (source) => {
+    const module = { exports: {} };
+    new Function('module', 'require', source)(module, require);
+    return module.exports.SCENARIOS;
+  };
+  const was = blocks(before);
+  const is = blocks(after);
+  return Object.keys(is).filter((name) => !isDeepStrictEqual(was[name], is[name]));
+}
+
+const SELF = 'tools/e2e/impact.cjs';
+
+/**
+ * Les deux exceptions de la règle 1 : les scénarios que le changement de `file` réveille, ou `null` s'il faut tout rejouer.
+ * Sans le contenu avant/après (fichier nouveau, illisible), on rejoue tout.
+ */
+function judgeByContent(file, read) {
+  if (!read || (file !== 'package.json' && file !== SELF)) return null;
+  try {
+    const { before, after } = read(file);
+    if (file === SELF) return changedBlocks(before, after);
+    return packageMatters(before, after) ? null : [];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {string[]} changedFiles
+ * @param {{ read?: (file: string) => { before: string, after: string } }} [options]
+ * @returns {{ all: boolean, names: string[], reason: Record<string, string[]> }}
+ */
+function selectScenarios(changedFiles, { read, scenarios = SCENARIOS, core = CORE, ignored = IGNORED, smoke = SMOKE } = {}) {
   const files = changedFiles.map((f) => f.replace(/\\/g, '/').trim()).filter(Boolean);
   const coreRe = compiled(core);
   const ignoredRe = compiled(ignored);
@@ -155,6 +208,11 @@ function selectScenarios(changedFiles, { scenarios = SCENARIOS, core = CORE, ign
   let all = false;
   for (const file of files) {
     if (matches(coreRe, file)) {
+      const woken = judgeByContent(file, read);
+      if (woken) {
+        for (const name of woken) if (name in scenarios) add(name, file);
+        continue;
+      }
       all = true;
       (reason['*'] ||= []).push(file);
       continue;
@@ -183,4 +241,4 @@ function splitSteps(names) {
   };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, globToRegExp, selectScenarios, splitSteps };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps };
