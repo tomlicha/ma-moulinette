@@ -22,6 +22,7 @@ import { buildCableCar, type CabinPose } from './cable-car';
 import { buildRealMountains, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
+import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
 import { buildSkyRoad } from './sky-road';
@@ -642,6 +643,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
   const realSites = yield* buildRealSites(layout, places.clearings);
+  // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
+  const realBuildings = yield* buildRealBuildings(layout, places.clearings);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
@@ -685,7 +688,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const bridges = yield* buildBridges(layout);
   const skiArea = yield* buildSkiArea(layout);
   yield;
-  group.add(plane, water, places.group, realSites, roadside, bridges, skiArea, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, realBuildings, roadside, bridges, skiArea, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
 

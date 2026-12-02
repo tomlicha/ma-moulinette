@@ -175,6 +175,12 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 
 Rendu (`ski-area.ts`) : chaque piste est un ruban d'herbe pâle posé 1,6 m au-dessus du relief (le maillage est plus grossier loin de la route). Chaque remontée a une gare de bois à chaque bout, ses pylônes (ceux d'OSM, plus un tous les 180 m là où il n'y en a pas), deux brins de câble à 16 m (télécabine) ou 11 m (télésiège) du sol, des cabines rouges tous les 60 m ou des sièges tous les 28 m. Les cabines ne bougent pas. On les voit surtout au retour vers la station, la montagne à droite.
 
+### Les bâtiments de Mont-Tremblant
+
+`node tools/routes/tremblant-buildings.mjs` écrit `tremblant-buildings-data.ts` (chargé avec la vue 3D) : les bâtiments OSM à moins de 160 m d'une route (479 : 259 à Saint-Jovite, 108 le long de la montée Ryan, 42 à la station), chacun ramené au rectangle orienté d'aire minimale qui l'enveloppe, de 30 à 12 000 m², ses coins à plus de 7 m de l'axe de la route. Hauteur : `height`, ou `building:levels` × 3 m + 1, sinon 1,5 étage ; toit plat au-delà de 600 m² et pour les commerces, écoles, hôtels, immeubles ; couleur du toit d'OSM (`roof:colour`) quand elle y est.
+
+Rendu (`real-buildings.ts`) : murs de bardage clair (blanc, crème, gris perle, jaune paille, bleu pâle, bois), toit de tôle à deux pans, faîte le long du grand côté, débord de 0,5 m, rouge, vert, gris, bleu ou tôle claire (tiré du lieu quand OSM ne dit rien, plus souvent gris ou rouge) ; dalle grise pour un toit plat. Les murs descendent sous le point le plus bas de l'emprise. Pas de bâtiment sur l'emprise d'un lieu (l'église de Saint-Jovite, la chapelle) ; le décor ne plante rien sur la leur.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).
