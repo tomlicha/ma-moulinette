@@ -1,8 +1,9 @@
-import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion } from '../network';
+import { regionToWorld, type CourseDef, type EdgeDef, type Landmark, type NodeDef, type RealRegion, type WaterDef } from '../network';
 import { smoothAltitudes } from './alpe-dhuez';
 import { undelta } from './alpe-dhuez-data';
 import { REAL_LANDMARKS } from './landmarks-data';
 import { placeLandmarks } from './real-landmarks';
+import { TREMBLANT_LAKES } from './tremblant-water-data';
 import { TREMBLANT_ROADS, type MeasuredRoad } from './tremblant-data';
 
 /**
@@ -154,6 +155,22 @@ export const TREMBLANT_LANDMARKS: Landmark[] = placeLandmarks(REAL_LANDMARKS.tre
   jovite: { edge: ID.jovite, ...R.jovite },
   duplessis: { edge: ID.duplessis, ...R.duplessis },
 });
+
+/** Abscisse d'où le relief est tout réel (fin du fondu, `terrainFadeX`), plus la portée de la berge d'un lac. */
+const LAKES_FROM_X = 4500 + 300;
+
+/**
+ * Les lacs autour des routes (lac Tremblant, lac Ouimet, lac Duhamel…), relevés dans OpenStreetMap
+ * (tools/routes/tremblant-water.mjs) : contour tourné et posé comme le tracé, niveau réel ramené au datum.
+ */
+export const TREMBLANT_WATER: WaterDef[] = TREMBLANT_LAKES.map((l) => ({
+  id: `tremblant-${l.id}`,
+  name: l.name || 'Lac',
+  level: Math.round((l.level - TREMBLANT_DATUM_M) * 10) / 10,
+  shore: l.shore.map(([x, z]) => regionToWorld(PLACE, x, z)),
+}))
+  // Seulement là où le relief est tout réel : à l'ouest du fondu, les lacs tomberaient dans le pays inventé.
+  .filter((w) => Math.min(...w.shore.map((p) => p[0])) >= LAKES_FROM_X);
 
 export const TREMBLANT_REGION: RealRegion = {
   id: 'tremblant',

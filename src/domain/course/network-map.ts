@@ -410,7 +410,12 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   }
 
   /* ---------- Lacs et canal ---------- */
+  // Hors du cadre (les lacs autour d'une vraie route d'un autre parcours), rien n'est dessiné, comme pour les routes.
+  const margin = PAD / scale;
   for (const w of network.water) {
+    const xs = w.shore.map((p) => p[0]);
+    const zs = w.shore.map((p) => p[1]);
+    if (Math.max(...xs) < b.minX - margin || Math.min(...xs) > b.maxX + margin || Math.max(...zs) < b.minZ - margin || Math.min(...zs) > b.maxZ + margin) continue;
     const d = w.shore.map((p, i) => `${i ? 'L' : 'M'}${n1(to(p[0], p[1]).x)} ${n1(to(p[0], p[1]).y)}`).join(' ');
     out.push(`<path d="${d} Z" fill="${COLORS.water}" stroke="${COLORS.shore}" stroke-width="${n1(1.5 * lw)}" stroke-linejoin="round"/>`);
   }

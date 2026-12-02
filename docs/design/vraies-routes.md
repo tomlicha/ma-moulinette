@@ -157,6 +157,12 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 
 Écartés : le lac aux Castors (les lacs ne sont pas dessinés), les cimetières (à plus de 450 m), le vélo fantôme de Clément Ouimet sur la côte Camillien-Houde (un mémorial de cycliste tué : pas un décor), l'enseigne « Université de Montréal » (absente d'OSM), les virages nommés de l'Alpe (les panneaux numérotés y sont déjà), les panneaux de commune à Montréal (tout le circuit est dans la ville ; Outremont n'en est qu'un arrondissement).
 
+### Les lacs de Mont-Tremblant
+
+`node tools/routes/tremblant-water.mjs` écrit `tremblant-water-data.ts` : les plans d'eau (`natural=water`, lacs et étangs ; pas les rivières) d'OpenStreetMap autour des routes, à moins de 1,6 km d'une route et de plus de 15 ha (4 ha à moins de 700 m), contour simplifié à 18 m (36 m au-delà de 100 ha). Le niveau est le quart le plus bas du relief MRDEM dans le lac (le modèle le montre plat). Un plan d'eau à moins de 25 m d'une route, ou qu'elle traverse, est écarté (les rivières et leurs ponts viendront à part).
+
+15 lacs, dont le **lac Tremblant** (à 50 m de la montée Ryan, à droite en montant vers la 117), le **lac Duhamel** (le long de la 117, au 2e km) et le **lac Ouimet**. Dans le monde, ce sont des `WaterDef` ordinaires (grève, berge, eau) : seuls ceux qui tombent dans le relief tout réel (à l'est de x = 4 800) sont gardés. La surface d'un grand lac prend une maille plus large (20 000 mailles au plus par lac) ; la carte ne dessine que les lacs de son cadre. Poids au lancement : 3 Kio.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).
@@ -187,6 +193,6 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
-- **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : les lacs (Tremblant, Mercier, Ouimet ; le relief les montre plats, sans eau), le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
+- **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
 - **Montréal**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image et la fluidité sur les cinq profils. Puis : la croix et le belvédère du mont Royal, les immeubles et le stade de l'université, le fleuve, une chaussée par sens au pied de la côte, la foule et les barrières de l'arrivée.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.

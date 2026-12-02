@@ -374,6 +374,8 @@ function buildArches(layout: WorldLayout): THREE.Group {
 
 /** Maille de la surface d'un lac, en m. */
 const WATER_CELL_M = 10;
+/** Mailles au plus dans la boîte d'un lac. */
+const WATER_MAX_CELLS = 20_000;
 /** La surface déborde de la rive de cette distance : son bord se perd dans la berge, en m. */
 const WATER_OVERLAP_M = 12;
 /** Distance à la rive à laquelle l'eau prend sa couleur du large, en m. */
@@ -405,13 +407,20 @@ function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
   const hit: WaterHit = { sd: Infinity, level: 0, beach: 0 };
   const mat = waterMaterial(tones);
   for (const lake of layout.lakes) {
-    const x0 = Math.min(...lake.shore.map((q) => q[0])) - 3 * WATER_CELL_M;
-    const z0 = Math.min(...lake.shore.map((q) => q[1])) - 3 * WATER_CELL_M;
-    const nx = Math.ceil((Math.max(...lake.shore.map((q) => q[0])) + 3 * WATER_CELL_M - x0) / WATER_CELL_M);
-    const nz = Math.ceil((Math.max(...lake.shore.map((q) => q[1])) + 3 * WATER_CELL_M - z0) / WATER_CELL_M);
+    const minX = Math.min(...lake.shore.map((q) => q[0]));
+    const minZ = Math.min(...lake.shore.map((q) => q[1]));
+    const spanX = Math.max(...lake.shore.map((q) => q[0])) - minX;
+    const spanZ = Math.max(...lake.shore.map((q) => q[1])) - minZ;
+    // Un grand lac (le lac Tremblant fait 10 km) prend une maille plus large : le bord de la surface, qui déborde sous la
+    // berge, reste caché, et le nombre de mailles reste borné.
+    const cell = Math.max(WATER_CELL_M, Math.ceil(Math.sqrt((spanX * spanZ) / WATER_MAX_CELLS)));
+    const x0 = minX - 3 * cell;
+    const z0 = minZ - 3 * cell;
+    const nx = Math.ceil((spanX + 6 * cell) / cell);
+    const nz = Math.ceil((spanZ + 6 * cell) / cell);
     const cols = nx + 1;
     const sd = new Float32Array(cols * (nz + 1));
-    for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * WATER_CELL_M, z0 + b * WATER_CELL_M, hit).sd;
+    for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * cell, z0 + b * cell, hit).sd;
 
     const y = layout.y(lake.level, x0, z0);
     const slot = new Int32Array(cols * (nz + 1)).fill(-1);
@@ -422,7 +431,7 @@ function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
       const k = b * cols + a;
       if (slot[k]! < 0) {
         slot[k] = pos.length / 3;
-        pos.push(x0 + a * WATER_CELL_M, y, z0 + b * WATER_CELL_M);
+        pos.push(x0 + a * cell, y, z0 + b * cell);
         depth.push(Math.min(1, Math.max(0, -sd[k]! / WATER_DEEP_M)));
       }
       return slot[k]!;
@@ -430,7 +439,7 @@ function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
     for (let b = 0; b < nz; b++) {
       for (let a = 0; a < nx; a++) {
         const k = b * cols + a;
-        if (Math.min(sd[k]!, sd[k + 1]!, sd[k + cols]!, sd[k + cols + 1]!) > WATER_OVERLAP_M) continue;
+        if (Math.min(sd[k]!, sd[k + 1]!, sd[k + cols]!, sd[k + cols + 1]!) > Math.max(WATER_OVERLAP_M, cell)) continue;
         const v00 = vertex(a, b);
         const v10 = vertex(a + 1, b);
         const v01 = vertex(a, b + 1);
