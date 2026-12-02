@@ -9,7 +9,9 @@ import { G, resistanceForce, type RiderParams } from './physics';
  * FTMS, Wahoo ou FE-C, et la méthode vaut pour tout trainer pilotable, pas seulement ceux que Zwift déclare
  * compatibles. Principe repris de SHIFTR (JuergenLeber/SHIFTR, VirtualShifting.md) : à cadence égale la
  * puissance au pédalier doit être celle du vélo virtuel, donc la force demandée au trainer est celle du vélo virtuel
- * multipliée par le rapport braquet virtuel / braquet réel.
+ * multipliée par le rapport braquet virtuel / braquet réel. La vitesse du vélo virtuel est celle que donne la cadence
+ * dans ce braquet, pas la vitesse affichée : celle-ci vient de la puissance et met des dizaines de secondes à suivre un
+ * changement, qui ne se sentait alors presque pas (0,15 % de pente par vitesse sur le plat).
  *
  * Non essayé sur matériel au 14 novembre 2026 : seuls les calculs sont couverts par les tests.
  */
@@ -61,13 +63,13 @@ export const trainerModelFor = (rider: RiderParams): TrainerSimModel => ({
 export interface GearedGradeInput {
   /** Pente du parcours, en %. */
   gradePct: number;
-  /** Vitesse du vélo virtuel, en m/s. */
+  /** Vitesse simulée, en m/s : ne sert que sans cadence exploitable. */
   speedMs: number;
   /** Braquet virtuel choisi. */
   virtualRatio: number;
   /** Braquet réel (plateau / Cog). */
   realRatio: number;
-  /** Cadence mesurée ; absente ou trop basse, la vitesse du volant est déduite de la vitesse virtuelle. */
+  /** Cadence mesurée ; absente ou trop basse, la vitesse simulée tient lieu de vitesse du vélo virtuel. */
   cadenceRpm?: number;
   rider: RiderParams;
   trainer: TrainerSimModel;
@@ -77,13 +79,15 @@ export interface GearedGradeInput {
  * Pente à envoyer au trainer pour qu'il oppose, avec son braquet réel, l'effort du vélo virtuel dans le braquet choisi.
  *
  * Le trainer calcule F = m·g·(crr + sin θ') + ½·cw·v_volant² ; on cherche θ' tel que F = F_virtuelle · k, avec
- * k = braquet virtuel / braquet réel. À k = 1 et vitesses égales, la pente rendue est celle du parcours.
+ * k = braquet virtuel / braquet réel et F_virtuelle prise à la vitesse cadence × braquet virtuel. À k = 1, la pente
+ * rendue est celle du parcours.
  */
 export function gearedGradePct(i: GearedGradeInput): number {
   const k = i.virtualRatio / i.realRatio;
-  const target = resistanceForce(i.speedMs, i.gradePct, i.rider) * k;
-  const flywheelMs =
-    i.cadenceRpm !== undefined && i.cadenceRpm >= MIN_CADENCE_RPM ? (i.cadenceRpm / 60) * i.realRatio * WHEEL_CIRC_M : i.speedMs / k;
+  const cadence = i.cadenceRpm !== undefined && i.cadenceRpm >= MIN_CADENCE_RPM ? i.cadenceRpm : undefined;
+  const virtualMs = cadence === undefined ? i.speedMs : (cadence / 60) * i.virtualRatio * WHEEL_CIRC_M;
+  const flywheelMs = virtualMs / k;
+  const target = resistanceForce(virtualMs, i.gradePct, i.rider) * k;
   const sin = (target - 0.5 * i.trainer.cw * flywheelMs * flywheelMs) / (i.rider.massKg * G) - i.trainer.crr;
   const bounded = Math.min(0.7, Math.max(-0.7, sin)); // ±100 % : au-delà aucun protocole ne porte la valeur
   return Math.tan(Math.asin(bounded)) * 100;

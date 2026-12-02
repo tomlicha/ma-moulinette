@@ -48,6 +48,7 @@ describe('vitesses virtuelles', () => {
   it('braquet virtuel égal au réel : la pente du parcours est rendue telle quelle', () => {
     for (const gradePct of [-4, 0, 3, 8]) {
       expect(gearedGradePct(base({ gradePct }))).toBeCloseTo(gradePct, 1);
+      expect(gearedGradePct(base({ gradePct, cadenceRpm: 85 }))).toBeCloseTo(gradePct, 1);
     }
   });
 
@@ -67,6 +68,15 @@ describe('vitesses virtuelles', () => {
     const at = (gear: number) => gearedGradePct(base({ gradePct: 4, speedMs: 6, virtualRatio: VIRTUAL_GEARS[gear]!, cadenceRpm: 85 }));
     expect(at(13)).toBeGreaterThan(at(12));
     expect(at(11)).toBeLessThan(at(12));
+  });
+
+  it('un cran se sent aussitôt, sans attendre que la vitesse simulée suive', () => {
+    // Sur le plat, à 85 tr/min, la vitesse affichée encore celle de la vitesse de départ : le pire cas.
+    const speedMs = (85 / 60) * 2.4 * WHEEL_CIRC_M;
+    const at = (gear: number) => gearedGradePct(base({ speedMs, virtualRatio: VIRTUAL_GEARS[gear]!, cadenceRpm: 85 }));
+    // Au-delà de 0,2 %, le seuil sous lequel la consigne n'est pas renvoyée au trainer.
+    expect(at(12) - at(11)).toBeGreaterThan(0.3);
+    expect(at(16) - at(11)).toBeGreaterThan(2.5);
   });
 
   it('sans cadence exploitable, la vitesse du volant vient de la vitesse virtuelle', () => {
