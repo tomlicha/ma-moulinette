@@ -181,6 +181,10 @@ Rendu (`ski-area.ts`) : chaque piste est un ruban d'herbe pâle posé 1,6 m au-d
 
 Rendu (`real-buildings.ts`) : murs de bardage clair (blanc, crème, gris perle, jaune paille, bleu pâle, bois), toit de tôle à deux pans, faîte le long du grand côté, débord de 0,5 m, rouge, vert, gris, bleu ou tôle claire (tiré du lieu quand OSM ne dit rien, plus souvent gris ou rouge) ; dalle grise pour un toit plat. Les murs descendent sous le point le plus bas de l'emprise. Pas de bâtiment sur l'emprise d'un lieu (l'église de Saint-Jovite, la chapelle) ; le décor ne plante rien sur la leur.
 
+### La forêt d'automne des Laurentides
+
+`RealRegion.fall` : part des feuillus en couleurs d'automne dans une région réelle (0,8 à Mont-Tremblant, comme le dit sa carte : « Laurentides · Automne »), fondue à sa lisière (`WorldLayout.fallAt`). Les feuillus y prennent les teintes des érables (rouge, orangé, jaune) ; les conifères restent verts et gardent leur part. Le pays inventé, l'Alpe et Montréal ne changent pas.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).

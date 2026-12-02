@@ -194,4 +194,6 @@ export const TREMBLANT_REGION: RealRegion = {
   // Vallée de la Rivière du Diable vers 200 m ; la forêt couvre tout, sommet du mont Tremblant (875 m) compris.
   floorM: 200,
   treeLineM: 1400,
+  // Les Laurentides en automne (« Laurentides · Automne ») : érables rouges et orangés, bouleaux jaunes, entre les sapins.
+  fall: 0.8,
 };

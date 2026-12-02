@@ -238,6 +238,11 @@ export interface RealRegion {
   /** Altitudes mesurées du fond de vallée et de la limite des arbres, en m : les étages de végétation. */
   floorM: number;
   treeLineM: number;
+  /**
+   * Part des feuillus en couleurs d'automne (érables rouges et orangés, bouleaux jaunes), de 0 à 1 ; les conifères
+   * restent verts. Sans elle, la région a ses feuillages d'été.
+   */
+  fall?: number;
 }
 
 /**

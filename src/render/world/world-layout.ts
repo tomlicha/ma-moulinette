@@ -545,6 +545,13 @@ export class WorldLayout {
     return k;
   }
 
+  /** Part des feuillus en couleurs d'automne en (x, z), d'après la région réelle (`RealRegion.fall`), fondue à sa lisière. */
+  fallAt(x: number, z: number): number {
+    let k = 0;
+    for (const r of this.regions) if (r.def.fall) k = Math.max(k, r.def.fall * WorldLayout.regionWeight(r.def, x, z));
+    return k;
+  }
+
   /** Exagération du relief à l'image en (x, z) : celle du pays inventé, 1 dans une région réelle. */
   reliefAt(x: number, z: number): number {
     if (!this.regions.length) return this.relief;

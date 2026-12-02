@@ -200,6 +200,13 @@ describe('WorldLayout', () => {
     expect(up).toBeGreaterThan(down + 100);
   });
 
+  it('met les feuillus des Laurentides en couleurs d’automne, pas ceux du pays inventé', () => {
+    const station = COL_DES_ERABLES.nodes.get('tremblant-station')!;
+    expect(layout.fallAt(station.x, station.z)).toBeCloseTo(0.8);
+    const rive = COL_DES_ERABLES.nodes.get('rive')!;
+    expect(layout.fallAt(rive.x, rive.z)).toBe(0);
+  });
+
   it('creuse les lacs sous leur surface et tient la berge au-dessus', () => {
     for (const lake of COL_DES_ERABLES.water.filter((w) => !w.kind)) {
       // Le point le plus au large : un lac réel en croissant n'a pas son centre dans l'eau.
