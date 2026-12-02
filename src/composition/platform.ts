@@ -101,11 +101,17 @@ export function composePlatform(w: Wiring): void {
 
   // Service worker (build de production seulement) : relancement instantané et hors ligne. Il est généré au build avec la
   // liste des fichiers de la version (tools/offline/). En développement, il servirait des fichiers périmés.
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-    const register = () =>
-      void navigator.serviceWorker.register('/sw.js').catch((e: unknown) => log(`hors ligne indisponible : ${e instanceof Error ? e.message : e}`));
-    // Démarrage différé (extension Safari arrivée après coup) : `load` est déjà passé.
-    if (document.readyState === 'complete') register();
-    else addEventListener('load', register);
-  }
+  w.swRegistration =
+    import.meta.env.PROD && 'serviceWorker' in navigator
+      ? new Promise((resolve) => {
+          const register = () =>
+            void navigator.serviceWorker.register('/sw.js').then(resolve, (e: unknown) => {
+              log(`hors ligne indisponible : ${e instanceof Error ? e.message : e}`);
+              resolve(undefined);
+            });
+          // Démarrage différé (extension Safari arrivée après coup) : `load` est déjà passé.
+          if (document.readyState === 'complete') register();
+          else addEventListener('load', register);
+        })
+      : Promise.resolve(undefined);
 }

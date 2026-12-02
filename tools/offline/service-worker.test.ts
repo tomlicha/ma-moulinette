@@ -42,6 +42,7 @@ describe('precacheManifest', () => {
 function runWorker(precache: string[], version = 'v2') {
   const stores = new Map<string, Map<string, string>>();
   const network: string[] = [];
+  const skipped: boolean[] = [];
   const keyOf = (r: string | { url: string }) => new URL(typeof r === 'string' ? r : r.url, 'https://app.test').pathname;
   const open = async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -60,6 +61,7 @@ function runWorker(precache: string[], version = 'v2') {
   const self = {
     location: { origin: 'https://app.test' },
     clients: { claim: async () => {} },
+    skipWaiting: () => void skipped.push(true),
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
   };
   const fetch = async (r: { url: string }) => (network.push(keyOf(r)), `réseau ${keyOf(r)}`);
@@ -76,7 +78,10 @@ function runWorker(precache: string[], version = 'v2') {
     listeners.fetch!({ request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'cors' }, respondWith: (p: Promise<unknown>) => (answer = p) });
     return answer && (await answer);
   }
-  return { stores, network, lifecycle, request };
+  function message(data: unknown) {
+    listeners.message!({ data });
+  }
+  return { stores, network, skipped, lifecycle, request, message };
 }
 
 describe('sw.js', () => {
@@ -113,5 +118,15 @@ describe('sw.js', () => {
     await w.lifecycle('install');
     await w.lifecycle('activate');
     expect([...w.stores.keys()].sort()).toEqual(['ma-moulinette-app-v2', 'ma-moulinette-portrait']);
+  });
+
+  it('ne prend le relais qu’à la demande de la page (message « skip-waiting »)', async () => {
+    const w = runWorker(['/']);
+    await w.lifecycle('install');
+    expect(w.skipped).toEqual([]);
+    w.message('autre chose');
+    expect(w.skipped).toEqual([]);
+    w.message('skip-waiting');
+    expect(w.skipped).toEqual([true]);
   });
 });

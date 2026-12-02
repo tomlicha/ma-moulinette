@@ -12,7 +12,9 @@
  * - Requêtes : la page vient du cache (index.html de la version), les fichiers aussi ; /api/* (comptes, Strava, salle
  *   temps réel, journaux), les autres sites et tout ce qui n'est pas GET passent directement au réseau.
  * - Mise à jour : le navigateur revérifie sw.js à chaque lancement (servi sans cache) ; une nouvelle version
- *   s'installe en arrière-plan et prend le relais au lancement suivant.
+ *   s'installe en arrière-plan. Elle prend le relais quand le dernier onglet se ferme, ou tout de suite quand la page le
+ *   demande (message 'skip-waiting', bouton « Mettre à jour » de l'accueil : src/app/app-updater.ts). Un simple F5 n'y
+ *   suffit pas : la page rechargée reste servie par l'ancienne version, qui garde la main.
  */
 /* global VERSION, PRECACHE */
 const PREFIX = 'ma-moulinette-app-';
@@ -21,6 +23,10 @@ const SHELL = '/';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

@@ -83,6 +83,8 @@ export interface Wiring {
   noControl: (what: string) => BlockReason;
   offerRecap: (done?: { workout: Workout; ftpW: number }) => void;
   params: URLSearchParams;
+  /** L'inscription du service worker (build de production), ou `undefined` sans lui. Rangée par `platform`, lue par `update`. */
+  swRegistration: Promise<ServiceWorkerRegistration | undefined>;
   prefs: KeyValueStore;
   quality: Quality;
   readFtp: () => number;
