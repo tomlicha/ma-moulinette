@@ -83,6 +83,7 @@ module.exports = async function passing({ playwright, browser, url }) {
   });
   const read = () => page.evaluate(() => ({ now: window.__lanes.at(-1) ?? null, max: Math.max(...window.__lanes) }));
   const steps = new Steps(async (label) => ({ label, riding: room.riding, ...(await read()) }));
+  await waitFor(async () => (await read()).now !== null); // le premier relevé arrive 50 ms plus tard
 
   /** Pose les coureurs de `phase`, attend le déport puis le rabattement. */
   const overtake = async (phase) => {
