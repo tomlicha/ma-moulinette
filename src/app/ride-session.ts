@@ -34,6 +34,8 @@ export interface RideSessionDeps {
   trainer: RideTrainer;
   /** Les vitesses virtuelles, telles que le coureur les a réglées. */
   gearing: () => VirtualGearing;
+  /** FTP du cycliste, en watts. */
+  ftp: () => number;
   /** Les autres coureurs de la salle, pour l'aspiration. */
   riders: () => readonly NearbyRider[];
   /** Aide de rappel du suivi (part de traînée épargnée en plus), 0 hors suivi : voir `FollowSession.assist`. */
@@ -213,6 +215,7 @@ export class RideSession extends TypedEmitter<{
       cadenceRpm: readings.liveCadenceRpm(),
       rider: ride.rider,
       gearing: this.deps.gearing(),
+      ftpW: this.deps.ftp(),
       trainerAppliesGears: !!trainer.capabilities?.virtualGears,
       canSimulate: trainer.canSimulate,
     });

@@ -9,7 +9,8 @@ const base: GradeUpdate = {
   speedMs: 6,
   cadenceRpm: 85,
   rider: DEFAULT_RIDER,
-  gearing: { enabled: false, virtualRatio: 2.4, realRatio: 2.43 },
+  gearing: { enabled: false, gear: 12, virtualRatio: 2.4, realRatio: 2.43 },
+  ftpW: 200,
   trainerAppliesGears: false,
   canSimulate: true,
 };
@@ -57,7 +58,7 @@ describe('GradeController', () => {
 
   it('plafonne aussi la pente donnée au trainer qui applique lui-même le braquet virtuel', () => {
     const g = new GradeController();
-    const sent = g.update(at(0, { courseGradePct: 13, gearing: { enabled: true, virtualRatio: 2, realRatio: 2.43 }, trainerAppliesGears: true }));
+    const sent = g.update(at(0, { courseGradePct: 13, gearing: { enabled: true, gear: 10, virtualRatio: 2, realRatio: 2.43 }, trainerAppliesGears: true }));
     expect(sent?.gradePct).toBe(10);
   });
 
@@ -78,18 +79,30 @@ describe('GradeController', () => {
 
   it('avec le Cog et un trainer qui applique les vitesses : pente réelle et braquet virtuel', () => {
     const g = new GradeController();
-    const cmd = g.update(at(0, { gearing: { enabled: true, virtualRatio: 3.2, realRatio: 2.43 }, trainerAppliesGears: true }));
-    expect(cmd).toEqual({ gradePct: 4, massKg: DEFAULT_RIDER.massKg, gearRatio: 3.2 });
+    const cmd = g.update(at(0, { gearing: { enabled: true, gear: 16, virtualRatio: 3.24, realRatio: 2.43 }, trainerAppliesGears: true }));
+    expect(cmd).toEqual({ gradePct: 4, massKg: DEFAULT_RIDER.massKg, gearRatio: 3.24 });
   });
 
   it('avec le Cog sans protocole Zwift : pente corrigée et coefficients du modèle, sans braquet', () => {
     const g = new GradeController();
-    const cmd = g.update(at(0, { gearing: { enabled: true, virtualRatio: 3.2, realRatio: 2.43 } }));
+    const cmd = g.update(at(0, { gearing: { enabled: true, gear: 16, virtualRatio: 3.24, realRatio: 2.43 } }));
     const model = trainerModelFor(DEFAULT_RIDER);
     expect(cmd).toMatchObject({ massKg: DEFAULT_RIDER.massKg, crr: model.crr, cw: model.cw });
     expect(cmd?.gearRatio).toBeUndefined();
     expect(cmd?.gradePct).not.toBe(4); // un braquet plus grand que le réel demande plus d'effort : la pente est corrigée
     expect(cmd!.gradePct).toBeGreaterThan(4);
+  });
+
+  it('avec le Cog, un cran part en entier au pas suivant, sans lissage', () => {
+    const gear = (n: number) => ({ gearing: { enabled: true, gear: n, virtualRatio: 2.4, realRatio: 2.43 } });
+    const g = new GradeController();
+    g.setVirtualGears(true);
+    const before = g.update(at(0, gear(20)))!.gradePct;
+    g.setVirtualGears(true);
+    const after = g.update(at(100, gear(24)))!.gradePct;
+    const fresh = new GradeController().update(at(0, gear(24)))!.gradePct;
+    expect(after).toBe(fresh);
+    expect(after - before).toBeGreaterThan(1);
   });
 
   it('avec le Cog, la pente part à 0,2 % près et toutes les 500 ms', () => {
