@@ -185,6 +185,21 @@ Rendu (`real-buildings.ts`) : murs de bardage clair (blanc, crème, gris perle, 
 
 `RealRegion.fall` : part des feuillus en couleurs d'automne dans une région réelle (0,8 à Mont-Tremblant, comme le dit sa carte : « Laurentides · Automne »), fondue à sa lisière (`WorldLayout.fallAt`). Les feuillus y prennent les teintes des érables (rouge, orangé, jaune) ; les conifères restent verts et gardent leur part. Le pays inventé, l'Alpe et Montréal ne changent pas.
 
+### Le bord de la route à Mont-Tremblant
+
+`node tools/routes/tremblant-roadside.mjs` écrit `tremblant-roadside-data.ts` (chargé avec la vue 3D) ; `tremblant-roadside.ts` le pose :
+
+- **Lignes à haute tension** (`power=line` à moins de 600 m) : 9 lignes, un pylône effilé de 28 m à chaque sommet, une console, trois conducteurs.
+- **Le P'tit Train du Nord** (son nom, ou `railway=abandoned`, à moins de 500 m) : 19,8 km de piste en poussière de pierre de 3,6 m, posée sur le relief.
+- **Limites de vitesse** : la `maxspeed` de la voie sous le tracé ; à chaque changement (tenu plus de 150 m), le panneau blanc « VITESSE MAXIMUM » dans chaque sens (la nouvelle limite devant, l'ancienne pour qui revient).
+- **Arrêts et feux** sur le parcours (`highway=stop`, `traffic_signals` à moins de 10 m du tracé) : panneau rouge « ARRÊT » ou feu, dans chaque sens.
+- **La chaussée d'en face de la 117** (les voies `trunk` à plus de 12 m de la nôtre) : 30 km d'asphalte à deux voies et ses lignes de rive, à côté de la voie où l'on roule.
+- **Boîtes aux lettres** au bout des 28 entrées de terrain (`service`, `track`) de la montée Ryan, de la 117 et du chemin Duplessis.
+- **Tranchées de roc** de la voie rapide : là où le relief mesuré, à 18 m de l'axe, domine la chaussée de plus de 4 m, des blocs de roche grise au bord (sans donnée nouvelle ; peu nombreux, le relief MRDEM à 100 m lisse les tranchées).
+- **Le jour de course** : 24 cônes autour de chacune des trois placettes de demi-tour, et une table de ravitaillement de chaque côté, 45 m avant. Leur place n'est pas relevée : les vrais ravitaillements de l'épreuve ne sont pas dans OSM.
+
+Coût : la montée Ryan, déjà la plus chargée (874 appels de dessin, mesurés avant ces ajouts), en compte environ 1 100 avec les panneaux (un maillage chacun, pour son texte). À voir sur téléphone.
+
 ### Données : `tools/routes/landmarks.mjs`
 
 `node tools/routes/landmarks.mjs` écrit `src/domain/course/courses/landmarks-data.ts` (outils : `landmarks-lib.mjs`, qui relit les tracés mesurés depuis leurs fichiers de données).
