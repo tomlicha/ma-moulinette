@@ -1,12 +1,15 @@
 'use strict';
-// Changement de version de l'application : la pastille « Mettre à jour » de l'accueil (src/app/app-updater.ts).
+// Changement de version de l'application : l'invitation en grand (src/app/update-invite.ts) et la pastille « Mettre à jour »
+// de l'accueil (src/app/app-updater.ts).
 // Le serveur de dev n'a pas de service worker : ce scénario construit l'application (vite build, une fois par exécution),
 // la sert lui-même en deux versions (la seconde ne diffère que par l'empreinte de sw.js, donc par son cache) et pilote le
 // vrai service worker du navigateur. Il ignore l'adresse du serveur de dev.
 //   1. première version installée et active : pas de pastille ;
-//   2. la seconde est publiée, F5 : elle s'installe et attend ; la pastille apparaît, l'ancienne version garde la main
-//      (c'est le défaut qu'elle corrige : F5 ne suffit pas) ; cibles de 44 px, dans l'écran, absente de l'écran Appareils ;
-//   3. un toucher : la page se recharge sur la seconde version, sans réseau (cache), l'ancien cache est supprimé ;
+//   2. la seconde est publiée, F5 : elle s'installe et attend ; l'invitation s'ouvre (sans défilement, plein écran sur
+//      téléphone couché), l'ancienne version garde la main (c'est le défaut qu'elle corrige : F5 ne suffit pas) ;
+//      « Plus tard » la ferme pour de bon, la pastille reste : cibles de 44 px, dans l'écran, absente de l'écran Appareils ;
+//   3. un toucher (pastille en mode « douce », bouton de l'invitation après un autre F5 en mode « repli ») : la page se
+//      recharge sur la seconde version, sans réseau (cache), l'ancien cache est supprimé ;
 //   4. repli : la même mise à jour avec un service worker en attente qui ne répond pas à la demande : au bout de 3 s,
 //      tout est purgé et la page se recharge depuis le réseau, sur la seconde version.
 const fs = require('node:fs');
@@ -85,8 +88,18 @@ module.exports = async function update({ browser }) {
           const box = chip.getBoundingClientRect();
           const shown = !chip.hidden && getComputedStyle(chip).display !== 'none' && box.width > 0;
           const reg = await navigator.serviceWorker.getRegistration();
+          const dialog = document.getElementById('update-invite');
+          const card = dialog.querySelector('.upd-card')?.getBoundingClientRect();
+          const buttons = [...dialog.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
           return {
             label,
+            inviteOpen: dialog.open,
+            inviteScrolls: dialog.open ? dialog.scrollHeight > dialog.clientHeight + 1 : null,
+            inviteFull: card ? card.width >= innerWidth - 1 && card.height >= innerHeight - 1 : null,
+            phone: matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches,
+            inviteButtons: dialog.open
+              ? buttons.every((b) => b.height >= 44 && b.width >= 44 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight)
+              : null,
             chipShown: shown,
             chipLabel: chip.querySelector('.update-label')?.textContent ?? null,
             chipAria: chip.getAttribute('aria-label'),
@@ -120,7 +133,12 @@ module.exports = async function update({ browser }) {
         const c = document.getElementById('home-update-chip');
         return !c.hidden;
       }, undefined, 5000);
-      await steps.mark(tag('après F5 : la pastille se montre, l’ancienne version garde la main'), (s) => {
+      await until(page, () => document.getElementById('update-invite').open, undefined, 5000);
+      await steps.mark(tag('après F5 : l’invitation s’ouvre, l’ancienne version garde la main'), (s) => {
+        if (!s.inviteOpen) return 'l’invitation à mettre à jour ne s’ouvre pas';
+        if (s.inviteScrolls) return 'l’invitation défile';
+        if (!s.inviteButtons) return 'un bouton de l’invitation fait moins de 44 px ou déborde de l’écran';
+        if (s.phone && !s.inviteFull) return 'sur téléphone couché, l’invitation n’est pas en plein écran';
         if (!s.chipShown) return 'la pastille « Mettre à jour » n’apparaît pas';
         if (s.chipLabel !== 'Mettre à jour') return `libellé : ${JSON.stringify(s.chipLabel)}`;
         if (!/Nouvelle version disponible/.test(s.chipAria)) return `aria-label : ${JSON.stringify(s.chipAria)}`;
@@ -131,6 +149,10 @@ module.exports = async function update({ browser }) {
         return undefined;
       });
 
+      await page.locator('#update-invite [data-u="later"]').click();
+      await sleep(400);
+      await steps.mark(tag('« Plus tard » : l’invitation se ferme, la pastille reste'), { inviteOpen: false, chipShown: true });
+
       // Pas sur les écrans qui n'ont pas les pastilles de l'accueil (jamais pendant une sortie).
       await page.evaluate(() => (location.hash = '#appareils'));
       await sleep(400);
@@ -139,8 +161,13 @@ module.exports = async function update({ browser }) {
       if (away.chipShown) steps.fail(tag('la pastille est visible sur l’écran Appareils'));
       await page.evaluate(() => (location.hash = '#accueil'));
       await sleep(400);
+      await steps.mark(tag('retour à l’accueil : l’invitation ne revient pas'), { inviteOpen: false, chipShown: true });
 
       if (mode === 'repli') {
+        // Un nouveau lancement la remontre : le changement part cette fois de son gros bouton.
+        await page.reload({ waitUntil: 'load' });
+        await until(page, () => document.getElementById('update-invite').open, undefined, 10_000);
+        await steps.mark(tag('au lancement suivant : l’invitation revient'), { inviteOpen: true });
         // Le service worker en attente ne répond plus à la demande d'activation : seule la purge peut aboutir.
         await page.evaluate(async () => {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -152,7 +179,7 @@ module.exports = async function update({ browser }) {
       await page.evaluate(() => (window.__avantMiseAJour = true));
       state.assetRequests = 0;
       const t0 = Date.now();
-      await page.locator('#home-update-chip').click();
+      await page.locator(mode === 'repli' ? '#update-invite [data-u="go"]' : '#home-update-chip').click({ force: mode === 'repli' });
       const reloaded = await until(page, () => window.__avantMiseAJour === undefined && document.readyState === 'complete', undefined, 30_000);
       const took = Date.now() - t0;
       if (!reloaded) steps.fail(tag('la page ne se recharge pas après le toucher'));
@@ -162,6 +189,7 @@ module.exports = async function update({ browser }) {
         if (!s.controlled) return 'la page n’est pas contrôlée';
         if (s.caches.length !== 1 || s.caches[0] === v1Cache || !s.caches[0].endsWith('essai-v2')) return `caches : ${s.caches}`;
         if (s.chipShown) return 'la pastille est encore là';
+        if (s.inviteOpen) return 'l’invitation est encore ouverte';
         if (s.hasWaiting) return 'une version attend encore';
         return undefined;
       });

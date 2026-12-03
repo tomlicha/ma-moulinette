@@ -107,7 +107,7 @@ const SCENARIOS = {
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   update: [
-    'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/composition/{update,platform}.ts', 'tools/offline/**',
+    'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/update-invite.ts', 'src/composition/{update,platform}.ts', 'tools/offline/**',
   ],
   run: [
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',

@@ -1,0 +1,55 @@
+/*
+ * L'invitation à passer à la nouvelle version (ui/shared/update-invite-view.ts), chargée à la demande.
+ * Elle doit sauter aux yeux : fond assombri, grand bandeau orange animé, un seul gros bouton.
+ * iPhone en paysage : plein écran, bord à bord, bandeau à gauche et texte à droite, sans défilement.
+ */
+.upd { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--fg); font: 500 16px/1.4 Barlow, system-ui, sans-serif; overflow: auto; overscroll-behavior: contain; }
+.upd[open] { display: grid; place-items: center; }
+.upd::backdrop { background: rgb(24 14 6 / .68); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.upd-card { width: min(520px, 100%); outline: 0; overflow: hidden; border-radius: 28px; background: var(--card); text-align: center; box-shadow: 0 0 0 4px var(--accent), 0 30px 80px rgb(0 0 0 / .45); }
+
+.upd-hero { position: relative; display: grid; place-items: center; height: 200px; overflow: hidden; background: linear-gradient(135deg, #f97316, #c2410c 55%, #7c2d12); }
+/* Rayons qui tournent lentement derrière l'icône. */
+.upd-hero::before { content: ''; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; translate: -50% -50%; background: repeating-conic-gradient(rgb(255 255 255 / .13) 0 9deg, transparent 9deg 24deg); }
+.upd-orb { position: relative; display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #fff; color: #c2410c; }
+.upd-orb svg { width: 66px; height: 66px; }
+
+.upd-body { display: flex; flex-direction: column; align-items: center; padding: 24px 32px 20px; }
+.upd-eyebrow { margin: 0; font: 700 14px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); }
+.upd-title { margin: 6px 0 0; font: 700 42px/1.02 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; text-wrap: balance; }
+.upd-text { margin: 12px 0 20px; font-size: 17px; color: var(--muted); text-wrap: balance; }
+.upd button { font-family: inherit; cursor: pointer; }
+.upd button:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+.upd-go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 68px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 23px; }
+.upd-go svg { width: 28px; height: 28px; }
+.upd-go:disabled { cursor: progress; }
+.upd-later { min-height: 44px; margin-top: 8px; padding: 0 20px; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; }
+.upd-later[hidden] { display: inline-block; visibility: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .upd[open] .upd-card { animation: upd-in .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .upd::backdrop { animation: upd-fade .3s ease-out both; }
+  .upd-hero::before { animation: upd-turn 24s linear infinite; }
+  .upd-orb { animation: upd-ring 1.8s ease-out infinite; }
+  .upd-orb svg { animation: upd-turn 4s cubic-bezier(.6, 0, .3, 1) infinite; }
+  .upd-go:not(:disabled) { animation: upd-beat 1.8s ease-in-out infinite; }
+  .upd[data-busy='true'] .upd-go svg { animation: upd-turn 1s linear infinite; }
+}
+@keyframes upd-in { from { opacity: 0; scale: .8; translate: 0 40px; } }
+@keyframes upd-fade { from { opacity: 0; } }
+@keyframes upd-turn { to { rotate: 360deg; } }
+@keyframes upd-ring { from { box-shadow: 0 0 0 0 rgb(255 255 255 / .6); } to { box-shadow: 0 0 0 34px rgb(255 255 255 / 0); } }
+@keyframes upd-beat { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
+
+/* iPhone en paysage : plein écran, sans bordures ni coins arrondis ; zones sûres dans le contenu. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .upd { padding: 0; overflow: hidden; background: var(--card); }
+  .upd[open] { display: block; }
+  .upd-card { display: grid; grid-template-columns: 2fr 3fr; width: 100%; height: 100%; border-radius: 0; box-shadow: none; background: var(--card); }
+  .upd[open] .upd-card { animation-name: upd-fade; }
+  .upd-hero { height: auto; }
+  .upd-body { justify-content: center; min-width: 0; padding: 12px max(28px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 28px; }
+  .upd-title { font-size: 36px; }
+  .upd-text { margin: 10px 0 16px; font-size: 15px; }
+  .upd-go { max-width: 360px; min-height: 60px; font-size: 21px; }
+}

@@ -1,14 +1,18 @@
-/* La pastille « Mettre à jour » de l'accueil : elle reprend `.home-chip` (home.css) et s'en distingue par l'orange de l'accent. */
-.chip-update { gap: 8px; padding: 0 16px 0 12px; border-color: var(--accent); }
+/* La pastille « Mettre à jour » de l'accueil, qui reste après « Plus tard » : elle reprend `.home-chip` (home.css), pleine d'orange, avec un halo qui bat. */
+.home-chip.chip-update, .home-chip.chip-update:hover { gap: 8px; padding: 0 16px 0 12px; border-color: #c2410c; background: #c2410c; color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .chip-update:not(:disabled) { animation: update-halo 1.8s ease-out infinite; }
+}
+@keyframes update-halo { from { box-shadow: 0 0 0 0 rgb(234 88 12 / .75); } to { box-shadow: 0 0 0 14px rgb(234 88 12 / 0); } }
 .chip-update[hidden] { display: none; }
 .chip-update:disabled { cursor: progress; opacity: 0.7; }
-.update-ico svg { display: block; width: 22px; height: 22px; color: var(--accent); }
+.update-ico svg { display: block; width: 22px; height: 22px; color: #fff; }
 .chip-update:disabled .update-ico svg { animation: update-spin 1s linear infinite; }
 @keyframes update-spin { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .chip-update:disabled .update-ico svg { animation: none; } }
 
 /* iPhone en paysage : seule l'icône, ronde comme la pastille des nouveautés. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  .chip-update { width: 52px; height: 52px; padding: 0; justify-content: center; border: 2px solid var(--accent); }
+  .home-chip.chip-update { width: 52px; height: 52px; padding: 0; justify-content: center; border: 2px solid #fff; }
   .update-label { display: none; }
 }
