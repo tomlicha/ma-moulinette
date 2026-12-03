@@ -14,7 +14,7 @@ export interface Sample {
   altitudeM?: number;
   /** Séance : consigne du moment, en W. Sert au récapitulatif ; non encodée dans le FIT. */
   targetW?: number;
-  /** Séance : rang du palier en cours dans la séance. Sert au récapitulatif ; non encodé dans le FIT. */
+  /** Séance : rang du palier en cours dans la séance. Sert au récapitulatif et découpe le FIT en tours. */
   stepIndex?: number;
 }
 

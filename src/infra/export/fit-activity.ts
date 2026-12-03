@@ -1,5 +1,5 @@
 import { Encoder, Profile, type Mesg } from '@garmin/fitsdk';
-import type { Recording, Sample } from './recorder';
+import type { Pause, Recording, Sample } from './recorder';
 
 /** Numéros de message du profil FIT ; le typage du SDK est un `Record<string, number>`. */
 const MESG = Profile.MesgNum as { [name: string]: number };
@@ -70,6 +70,60 @@ function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
     totalAscent: alts.length ? ascent : undefined,
     totalWork: power ? defined(samples.map((s) => s.powerW)).reduce((a, b) => a + b, 0) : undefined, // 1 échantillon = 1 s
     totalCalories: run ? Math.max(0, ...defined(samples.map((s) => s.energyKcal))) : undefined,
+  };
+}
+
+/** Trou sans palier assez court pour n'être qu'un retard de la consigne. */
+const LATE_STEP_S = 3;
+
+/** Un tour du fichier : des échantillons consécutifs d'un même palier de séance (ou hors séance). */
+interface Lap {
+  samples: Sample[];
+  startMs: number;
+  endMs: number;
+}
+
+/**
+ * Découpe la sortie en tours : un nouveau à chaque changement de palier de séance, y compris quand la séance finit et que
+ * la sortie continue. Sans séance, un seul tour. Les tours se suivent sans trou, du départ à l'arrivée.
+ */
+function splitLaps({ samples, startMs, endMs }: Recording): Lap[] {
+  const steps = samples.map((s) => s.stepIndex);
+  // Au départ et à la reprise d'une pause, quelques secondes peuvent précéder la consigne : elles vont au palier qui suit.
+  for (let from = 0; from < steps.length; from++) {
+    if (steps[from] !== undefined) continue;
+    let to = from;
+    while (to < steps.length && steps[to] === undefined) to++;
+    if (to < steps.length && to - from <= LATE_STEP_S) steps.fill(steps[to], from, to);
+    from = to;
+  }
+  const firsts = samples.map((_, i) => i).filter((i) => i === 0 || steps[i] !== steps[i - 1]);
+  return firsts.map((from, k) => {
+    const to = firsts[k + 1] ?? samples.length;
+    return { samples: samples.slice(from, to), startMs: k ? samples[from]!.t : startMs, endMs: samples[to]?.t ?? endMs };
+  });
+}
+
+/** Temps de chronomètre d'une tranche : sa durée moins les pauses qui la recoupent. */
+function timerS({ startMs, endMs }: Lap, pauses: Pause[]): number {
+  const paused = pauses.reduce((sum, p) => sum + Math.max(0, Math.min(p.toMs, endMs) - Math.max(p.fromMs, startMs)), 0);
+  return Math.max(0, (endMs - startMs - paused) / 1000);
+}
+
+/**
+ * Résumé d'un tour. La distance, le dénivelé et l'énergie comptent depuis le dernier échantillon du tour précédent :
+ * la somme des tours redonne ainsi la session.
+ */
+function lapSummary(lap: Lap, previous: Sample | undefined, seconds: number, run: boolean): Summary {
+  const own = summarize(lap.samples, seconds, run);
+  if (!previous) return own;
+  const joined = summarize([previous, ...lap.samples], seconds, run);
+  return {
+    ...own,
+    totalDistance: joined.totalDistance,
+    totalAscent: joined.totalAscent,
+    avgSpeed: joined.avgSpeed,
+    totalCalories: run ? Math.max(0, (own.totalCalories ?? 0) - (previous.energyKcal ?? 0)) : undefined,
   };
 }
 
@@ -144,25 +198,38 @@ export function encodeActivity(rec: Recording): Uint8Array {
   }
   write(enc, 'EVENT', { timestamp: end, event: 'timer', eventType: 'stopAll' });
 
-  const sum = summaryFields(summarize(rec.samples, rec.timerS, run));
-  const common = {
-    timestamp: end,
-    startTime: start,
-    totalElapsedTime: rec.elapsedS,
-    totalTimerTime: rec.timerS,
-    sport: run ? 'running' : 'cycling',
-    subSport: 'virtualActivity',
-    ...sum,
-  };
-  write(enc, 'LAP', { messageIndex: 0, event: 'lap', eventType: 'stop', lapTrigger: 'sessionEnd', ...common });
+  const sport = { sport: run ? 'running' : 'cycling', subSport: 'virtualActivity' };
+  const laps = splitLaps(rec);
+  let previous: Sample | undefined;
+  laps.forEach((lap, i) => {
+    const seconds = timerS(lap, pauses);
+    write(enc, 'LAP', {
+      messageIndex: i,
+      event: 'lap',
+      eventType: 'stop',
+      lapTrigger: i === laps.length - 1 ? 'sessionEnd' : 'time',
+      timestamp: new Date(lap.endMs),
+      startTime: new Date(lap.startMs),
+      totalElapsedTime: (lap.endMs - lap.startMs) / 1000,
+      totalTimerTime: seconds,
+      ...sport,
+      ...summaryFields(lapSummary(lap, previous, seconds, run)),
+    });
+    previous = lap.samples.at(-1);
+  });
   write(enc, 'SESSION', {
     messageIndex: 0,
     event: 'session',
     eventType: 'stop',
     trigger: 'activityEnd',
     firstLapIndex: 0,
-    numLaps: 1,
-    ...common,
+    numLaps: laps.length,
+    timestamp: end,
+    startTime: start,
+    totalElapsedTime: rec.elapsedS,
+    totalTimerTime: rec.timerS,
+    ...sport,
+    ...summaryFields(summarize(rec.samples, rec.timerS, run)),
   });
   write(enc, 'ACTIVITY', {
     timestamp: end,
