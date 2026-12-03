@@ -26,9 +26,36 @@ class FakeController implements ShiftController {
     if (this.outcome === 'cancelled') this.say('disconnected', 'aucun appareil choisi');
     else this.say('connected');
   }
+  waitingForDevice = false;
+  recalled: BluetoothDevice | undefined;
+  async connectDevice(device: BluetoothDevice) {
+    this.recalled = device;
+    this.say('connecting');
+  }
   async disconnect() {
     this.disconnected++;
   }
+}
+
+function remembered(...ids: string[]) {
+  const list = ids.map((id) => ({ id, name: 'Zwift Click' }));
+  return {
+    list: () => [...list],
+    remember: (s: { id: string; name: string }) => void (list.some((x) => x.id === s.id) || list.push(s)),
+    forget: () => void list.splice(0),
+  };
+}
+
+function withMemory(memory: ReturnType<typeof remembered>, ...devices: FakeController[]) {
+  const queue = [...devices];
+  return new ShiftControllers({
+    create: () => queue.shift()!,
+    shift: () => {},
+    connected: () => {},
+    log: () => {},
+    memory,
+    recall: async (ids) => ids.map((id) => ({ id }) as BluetoothDevice),
+  });
 }
 
 function setup(...devices: FakeController[]) {
@@ -116,5 +143,47 @@ describe('ShiftControllers', () => {
     await controllers.disconnectAll();
     expect([a.disconnected, b.disconnected]).toEqual([1, 1]);
     expect(controllers.state().connected).toBe(0);
+  });
+
+  it('retient une manette connectée, et la garde après « Déconnecter »', async () => {
+    const memory = remembered();
+    const controllers = withMemory(memory, new FakeController('a'));
+    await controllers.add();
+    await controllers.disconnectAll();
+    expect(memory.list().map((s) => s.id)).toEqual(['a']);
+    expect(controllers.state()).toMatchObject({ known: true, missing: false, connected: 0 });
+  });
+
+  it('retrouve au lancement la manette retenue et la dit manquante tant qu’elle dort', async () => {
+    const a = new FakeController('a');
+    const controllers = withMemory(remembered('a'), a);
+    await controllers.reconnectKnown();
+    expect(a.recalled?.id).toBe('a');
+    a.waitingForDevice = true;
+    expect(controllers.state()).toMatchObject({ waiting: true, connecting: false, missing: true, canAdd: true });
+    a.waitingForDevice = false;
+    a.say('connected');
+    expect(controllers.state()).toMatchObject({ connected: 1, missing: false });
+  });
+
+  it('ajouter à la main lâche la manette attendue ; sélecteur fermé, elle est de nouveau guettée', async () => {
+    const a = new FakeController('a');
+    const again = new FakeController('a');
+    const controllers = withMemory(remembered('a'), a, new FakeController('x', 'cancelled'), again);
+    await controllers.reconnectKnown();
+    await controllers.add();
+    expect(a.disconnected).toBe(1);
+    expect(again.recalled?.id).toBe('a');
+    expect(controllers.state().missing).toBe(true);
+  });
+
+  it('oublier : plus rien à retrouver', async () => {
+    const memory = remembered('a');
+    const a = new FakeController('a');
+    const controllers = withMemory(memory, a);
+    await controllers.reconnectKnown();
+    await controllers.forget();
+    expect(a.disconnected).toBe(1);
+    expect(controllers.state()).toMatchObject({ known: false, missing: false });
   });
 });

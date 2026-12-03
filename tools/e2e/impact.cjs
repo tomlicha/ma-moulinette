@@ -54,7 +54,8 @@ const SCENARIOS = {
     'src/composition/{account,rider}.ts', 'src/infra/export/strava/**',
   ],
   gears: [
-    'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/zwift-click.ts', 'src/ui/ride/{gears-view,click-view}.ts',
+    'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
+    'src/ui/devices/cog*',
     'src/domain/sim/virtual-gears.ts', 'src/composition/ride.ts',
   ],
   editor: [
