@@ -1,6 +1,6 @@
 # Motivation et gamification
 
-Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Les décisions sont dans le tableau ci-dessous ; les barèmes, les objets et les défis sont des **propositions à régler**.
+Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Le barème et les défis sont validés ; le nom des points reste à choisir.
 
 ## Décisions
 
@@ -12,6 +12,7 @@ Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Les dé
 | 2026-12-03 | **Tout le monde part de zéro** : aucune reprise des sorties passées. |
 | 2026-12-03 | Cible : **10 coureurs aujourd'hui, 100 bientôt**. |
 | 2026-12-03 | La **revue Strava** pour dépasser 10 athlètes est **déjà demandée** ; réponse attendue. |
+| 2026-12-03 | **Barème, courbe des niveaux et défis cachés validés.** |
 
 ## Point de départ
 
@@ -40,7 +41,7 @@ Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Les dé
 
 ## Points et niveaux
 
-### Barème proposé
+### Barème
 
 | Ce qui rapporte | Points |
 |---|---|
@@ -91,7 +92,7 @@ Passer du niveau *n* au suivant coûte `100 + 30 × (n − 1)` points. Avec envi
 - **Visibles** : avec leur barre d'avancement (boucler chaque parcours, 100, 500, 1 000 km, paliers de records).
 - **Cachés** : une case « ? » et une énigme. Pour les cumuls, un indice apparaît à mi-chemin. La découverte est la récompense : un écran à elle à la fin de la sortie, puis la pièce au Vestiaire.
 
-### Défis cachés proposés
+### Défis cachés
 
 **Montagnes** (dénivelé cumulé depuis le début ; ascenseur et téléphérique exclus)
 
@@ -213,7 +214,17 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 - `src/ui/progress/` chargé à la demande (budget de lancement presque au plafond) ; un module dans `src/composition/`.
 - Chaque lot : scénarios sur les cinq profils et une entrée de nouveauté.
 
-## Questions ouvertes
+## Nom des points (à choisir)
 
-1. Le barème et la liste des défis te vont-ils ? Lesquels retirer ou ajouter ?
-2. Un nom propre pour les points ?
+| Nom | À l'écran | Pour | Contre |
+|---|---|---|---|
+| **Grains** (recommandé) | « +85 grains » | Le moulin de Ma Moulinette moud l'effort ; court ; icône simple | Le lien se comprend à la première explication |
+| Rayons | « +85 rayons » | La roue et le soleil ; lumineux | Moins lié à la marque |
+| Moulinets | « +85 moulinets » | Sonne comme la marque | Long, proche du nom de l'application |
+| Gouttes | « +85 gouttes » | La sueur : l'effort se comprend seul | Évoque aussi le bidon, peu précieux |
+| Pignons | « +85 pignons » | Belle icône de jeton | Se confond avec les vitesses virtuelles |
+| Pépites | « +85 pépites » | Évoque le trésor | Rien du vélo |
+
+Écartés : « tours » (déjà ceux du vélodrome et de la cadence), « watts » (la puissance).
+
+Avec les grains, les paliers peuvent porter un titre : Apprenti (1), Meunier (10), Maître meunier (20), Grand meunier (30), Légende du moulin (50).
