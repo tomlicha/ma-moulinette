@@ -26,7 +26,7 @@ export interface RideControlsActions {
 
 /**
  * Les commandes de la sortie : démarrer ou arrêter, engager l'ERG (cible en watts), imposer une pente à la main, et la
- * ligne du menu qui dit qui applique le braquet virtuel. Chaque bouton indisponible dit pourquoi (et mène à l'écran des
+ * ligne de la fenêtre du Cog qui dit qui applique le braquet virtuel. Chaque bouton indisponible dit pourquoi (et mène à l'écran des
  * appareils quand c'est un trainer qui manque).
  */
 export class RideControlsView {
@@ -83,8 +83,8 @@ export class RideControlsView {
       : m.capabilities?.virtualGears
         ? 'Braquet géré par le trainer (protocole Zwift).'
         : m.forcedProtocol === 'zwift'
-          ? 'Ce trainer ne répond pas au protocole Zwift : braquet simulé par la pente envoyée.'
-          : 'Braquet simulé par la pente envoyée au trainer. Pour que le trainer le gère lui-même, choisis « Zwift » comme protocole de pilotage sur l’écran Appareils, puis reconnecte-le.';
+          ? 'Ce trainer ne répond pas au protocole Zwift : braquet simulé par la pente.'
+          : 'Braquet simulé par la pente. Avec le pilotage « Zwift » (puis reconnexion), le trainer le gère lui-même.';
     setBlocked(
       this.ergBtn,
       !m.trainerConnected

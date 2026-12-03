@@ -56,6 +56,15 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
 
+### Zwift Cog
+
+Depuis le 3 décembre 2026, proposition **A · dans l'affiche du trainer**.
+
+- **Sans Cog** (rien ne permet de détecter le pignon) : un seul lien, « J'ai un Zwift Cog », parmi les boutons de l'affiche du trainer. Le toucher déclare le Cog et ouvre sa fenêtre.
+- **Cog déclaré** : sur le dessin, le pignon unique remplace le moyeu ; une ligne « Zwift Cog · plateau 34 » suivie de l'état de la manette ([`cog-model.ts`](../../src/ui/devices/cog-model.ts)) ouvre la fenêtre.
+- **Fenêtre** (plein écran sur téléphone) : plateau (− / +, 22 à 60 dents), manette Click (état, « Connecter », « Ajouter la 2ᵉ manette », « Reconnecter la manette », « Déconnecter », « Oublier »), qui applique le braquet, et « Je n'ai plus de Cog » (coupe les vitesses virtuelles et oublie la manette). Fenêtre ouverte, un appui sur la manette allume le bouton dessiné sans changer de vitesse.
+- **Manette retenue** (`mamoulinette.shifters`, deux au plus) : retrouvée au lancement si le Cog est déclaré et que le navigateur rend les appareils autorisés (`getDevices`), attendue tant qu'elle dort. « Déconnecter » la garde, « Oublier » non. Non essayé sur une vraie manette.
+
 ### Course à pied
 
 Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **interrupteur « Vélo · Course à pied »** sous le titre (à la place du titre sur téléphone) change les affiches montrées ; le choix est retenu sur l'appareil (`mamoulinette.sport`).

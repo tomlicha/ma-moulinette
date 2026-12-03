@@ -183,7 +183,8 @@
                     <polygon points="180,238 192,204 228,204 240,238" fill="#3A3F47" />
                     <circle cx="210" cy="168" r="52" fill="#2E3238" />
                     <circle cx="210" cy="168" r="39" fill="none" stroke="#C2410C" stroke-width="7" />
-                    <circle cx="210" cy="168" r="13" fill="#9AA1AB" /><circle cx="210" cy="168" r="6" fill="#5E626E" />
+                    <circle class="poster-hub" cx="210" cy="168" r="13" fill="#9AA1AB" /><circle class="poster-hub" cx="210" cy="168" r="6" fill="#5E626E" />
+                    <g class="poster-cog"><polygon points="230.7,164.7 234.7,166.1 234.7,169.9 230.7,171.3 230.1,174.0 233.1,177.0 231.4,180.5 227.3,180.0 225.5,182.2 226.9,186.1 223.9,188.5 220.4,186.3 217.8,187.5 217.4,191.7 213.6,192.5 211.4,189.0 208.6,189.0 206.4,192.5 202.6,191.7 202.2,187.5 199.6,186.3 196.1,188.5 193.1,186.1 194.5,182.2 192.7,180.0 188.6,180.5 186.9,177.0 189.9,174.0 189.3,171.3 185.3,169.9 185.3,166.1 189.3,164.7 189.9,162.0 186.9,159.0 188.6,155.5 192.7,156.0 194.5,153.8 193.1,149.9 196.1,147.5 199.6,149.7 202.2,148.5 202.6,144.3 206.4,143.5 208.6,147.0 211.4,147.0 213.6,143.5 217.4,144.3 217.8,148.5 220.4,149.7 223.9,147.5 226.9,149.9 225.5,153.8 227.3,156.0 231.4,155.5 233.1,159.0 230.1,162.0" fill="#F4F1EA" /><circle cx="210" cy="168" r="13" fill="#8B8F98" /><circle cx="210" cy="168" r="4.6" fill="#F4F1EA" /></g>
                   </g>
                   <g class="poster-ghost" fill="rgba(255,255,255,.35)" stroke="#FFFFFF" stroke-width="3.5" stroke-dasharray="9 7" stroke-linejoin="round">
                     <rect x="140" y="236" width="140" height="12" rx="6" />
@@ -210,6 +211,11 @@
                     <option value="zwift">Zwift (Zwift Cog), expérimental</option>
                   </select>
                 </div>
+                <!-- Zwift Cog déclaré (ui/devices/cog-view.ts) : le plateau et la manette, réglés dans leur fenêtre. -->
+                <button id="cog-row" class="cog-row" type="button" aria-haspopup="dialog" hidden>
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="34.8,17.7 37.6,18.6 37.6,21.4 34.8,22.3 34.4,24.3 36.5,26.4 35.3,28.9 32.3,28.5 31.1,30.1 32.1,32.9 29.9,34.7 27.4,33.0 25.6,33.9 25.3,36.9 22.6,37.5 21.0,35.0 19.0,35.0 17.4,37.5 14.7,36.9 14.4,33.9 12.6,33.0 10.1,34.7 7.9,32.9 8.9,30.1 7.7,28.5 4.7,28.9 3.5,26.4 5.6,24.3 5.2,22.3 2.4,21.4 2.4,18.6 5.2,17.7 5.6,15.7 3.5,13.6 4.7,11.1 7.7,11.5 8.9,9.9 7.9,7.1 10.1,5.3 12.6,7.0 14.4,6.1 14.7,3.1 17.4,2.5 19.0,5.0 21.0,5.0 22.6,2.5 25.3,3.1 25.6,6.1 27.4,7.0 29.9,5.3 32.1,7.1 31.1,9.9 32.3,11.5 35.3,11.1 36.5,13.6 34.4,15.7" fill="#14171A" /><circle cx="20" cy="20" r="9.3" fill="#F8F3EC" /><circle cx="20" cy="20" r="3.3" fill="#14171A" /></svg>
+                  <span><b id="cog-row-title">Zwift Cog</b><small id="cog-row-click"></small></span><i aria-hidden="true">›</i>
+                </button>
                 <p id="trainer-advice" class="poster-hint"></p>
                 <div class="poster-actions">
                   <button id="connect-ble">Chercher mon trainer</button>
@@ -217,6 +223,7 @@
                   <button id="connect-sim" class="secondary" hidden>Trainer simulé</button>
                   <button id="disconnect" class="secondary" hidden disabled>Déconnecter</button>
                   <button id="forget-trainer" class="poster-link" hidden>Oublier</button>
+                  <button id="cog-declare" class="poster-link" type="button" aria-haspopup="dialog">J'ai un Zwift Cog</button>
                 </div>
               </div>
             </article>
@@ -339,6 +346,47 @@
               </div>
             </article>
           </div>
+
+          <!-- Zwift Cog (ui/devices/cog-view.ts) : plateau et manette Click ; plein écran sur téléphone. -->
+          <dialog id="cog-dialog" class="rider-dialog cog-dialog" aria-labelledby="cog-title">
+            <div class="rider-card">
+              <div class="cog-art">
+                <svg viewBox="0 0 250 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <polygon points="0,200 70,125 130,190 200,105 250,160 250,340 0,340" fill="#6B7AB0" />
+                  <rect y="245" width="250" height="95" fill="#5A679A" />
+                  <path d="M10 188 H240" stroke="#2E3238" stroke-width="18" stroke-linecap="round" />
+                  <g transform="translate(75 170) scale(1.15)"><rect x="-30" y="-52" width="60" height="104" rx="30" fill="#23262C" /><circle id="cog-try-up" cx="0" cy="-14" r="21" fill="#FF6A1A" /><g stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M-11 -14H11M0 -25V-3" /></g><circle cx="0" cy="28" r="8" fill="#4A4F58" /></g>
+                  <g transform="translate(175 170) scale(1.15)"><rect x="-30" y="-52" width="60" height="104" rx="30" fill="#23262C" /><circle id="cog-try-down" cx="0" cy="-14" r="21" fill="#FF6A1A" /><g stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M-11 -14H11" /></g><circle cx="0" cy="28" r="8" fill="#4A4F58" /></g>
+                </svg>
+              </div>
+              <div class="cog-body">
+                <div class="cog-head">
+                  <div><span class="home-kicker">Home trainer</span><h2 id="cog-title">Zwift Cog</h2></div>
+                  <button type="button" class="secondary" data-close>Fermer</button>
+                </div>
+                <div class="cog-line">
+                  <span><b>Plateau utilisé</b><small>nombre de dents, devant</small></span>
+                  <div class="cog-stepper">
+                    <button id="cog-ring-less" type="button" aria-label="Plateau : une dent de moins">−</button>
+                    <output id="cog-ring" aria-live="polite">34</output>
+                    <button id="cog-ring-more" type="button" aria-label="Plateau : une dent de plus">+</button>
+                  </div>
+                </div>
+                <div class="cog-line">
+                  <span><b>Manette Zwift Click</b><small id="click-status" role="status"></small></span>
+                  <span id="click-pill" class="cog-pill"></span>
+                </div>
+                <div class="cog-actions">
+                  <button id="click-connect" type="button">Connecter un Zwift Click</button>
+                  <button id="click-disconnect" type="button" class="secondary" hidden>Déconnecter</button>
+                  <button id="click-forget" type="button" class="cog-link" hidden>Oublier</button>
+                </div>
+                <p id="cog-mode" class="note"></p>
+                <p class="note">Sans manette : boutons sur la vue, ou flèches haut et bas. Sans effet en ERG.</p>
+                <div class="cog-foot"><button id="cog-remove" type="button" class="cog-link">Je n'ai plus de Cog</button></div>
+              </div>
+            </div>
+          </dialog>
 
           <dialog id="garage-help" class="rider-dialog garage-help" aria-labelledby="garage-help-title">
             <div class="rider-card">
@@ -585,7 +633,7 @@
             <small class="rq-legend">+ / − difficulté · Espace pause · N bloc suivant</small>
           </div>
 
-          <!-- Zwift Cog : sélecteur de vitesse virtuelle, affiché quand l'option est activée dans le menu (ui/ride/gears.ts). -->
+          <!-- Zwift Cog : sélecteur de vitesse virtuelle, affiché quand le Cog est déclaré au garage (ui/ride/gears-view.ts). -->
           <div id="ride-gears" class="ride-gears" role="group" aria-label="Vitesses virtuelles" hidden>
             <button id="gear-up" type="button" aria-label="Vitesse plus dure">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
@@ -594,6 +642,12 @@
             <button id="gear-down" type="button" aria-label="Vitesse plus facile">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
+          </div>
+
+          <!-- Manette Zwift Click attendue mais muette (ui/ride/click-lost-view.ts) ; elle se règle au garage. -->
+          <div id="click-lost" class="click-lost" role="status" hidden>
+            <span>Click non connecté</span>
+            <button id="click-lost-retry" type="button">Reconnecter</button>
           </div>
 
           <!-- Valeurs du coureur : elles se règlent dans la fiche de l'écran Appareils, ces champs en sont la source de vérité. -->
@@ -632,23 +686,6 @@
                 <h3 id="rm-grp-t">Rouler avec d’autres</h3>
                 <label class="rm-switch"><span>Qui peut me rejoindre <small>quand je roule : depuis l’encart des coureurs proches ou la liste « En ligne »</small></span>
                   <select id="joinable-select"><option value="all">Tout le monde</option><option value="friends">Mes amis</option><option value="none">Personne</option></select></label>
-              </section>
-
-              <section class="rm-sec" aria-labelledby="rm-cog-t">
-                <h3 id="rm-cog-t">Zwift Cog</h3>
-                <label class="rm-switch"><span>Vitesses virtuelles <small>pignon unique : la pente envoyée au trainer simule le braquet</small></span><input id="cog-toggle" type="checkbox" role="switch" /></label>
-                <div id="cog-ring-row" class="row" hidden>
-                  <label for="cog-ring">Plateau utilisé</label>
-                  <input id="cog-ring" type="number" min="22" max="60" step="1" value="34" />
-                  <span>dents</span>
-                </div>
-                <p class="note">Manette Zwift Click, flèches haut et bas, ou boutons sur la vue, pour changer de vitesse. Sans effet en ERG.</p>
-                <div class="row">
-                  <button id="click-connect" type="button" class="secondary">Connecter un Zwift Click</button>
-                  <button id="click-disconnect" type="button" class="secondary" hidden>Déconnecter la manette</button>
-                </div>
-                <p id="click-status" class="note" role="status"></p>
-                <p id="cog-mode" class="note"></p>
               </section>
 
               <section class="rm-sec" aria-labelledby="rm-wo-t">

@@ -1,0 +1,56 @@
+/* Le Zwift Cog dans le garage (docs/design/accueil-appareils.md, « Zwift Cog ») : la ligne sur l'affiche du trainer et sa fenêtre. */
+.poster .poster-cog { display: none; }
+.poster[data-cog] .poster-cog { display: inline; }
+.poster[data-cog] .poster-hub { display: none; }
+
+.garage button.cog-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px 6px 10px; border: 0; border-radius: 16px; background: #F8F3EC; color: var(--fg); font-family: Barlow, system-ui, sans-serif; text-align: left; }
+.garage button.cog-row[hidden] { display: none; }
+.cog-row svg { width: 36px; height: 36px; flex: none; }
+.cog-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.cog-row b { font-size: .95rem; }
+.cog-row small { font-size: .85rem; font-weight: 600; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cog-row small[data-tone='live'] { color: #1F6B33; }
+.cog-row small[data-tone='wait'] { color: #B42366; }
+.cog-row i { flex: none; color: var(--accent); font-style: normal; font-size: 1.5rem; line-height: 1; }
+
+.cog-dialog .rider-card { width: min(760px, calc(100vw - 32px)); padding: 0; gap: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.cog-art { position: relative; min-height: 340px; background: #7E8FC4; }
+.cog-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cog-art circle[data-lit] { fill: #3BB273; }
+.cog-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px 20px; }
+.cog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cog-head h2 { margin: 0; font: 700 2rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.cog-body button { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; font-weight: 600; }
+.cog-body button.secondary { border: 1.5px solid var(--btn-line); }
+.cog-body button.cog-link { padding: 0 4px; background: none; border: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.cog-body button[hidden] { display: none; }
+.cog-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 16px; background: #F8F3EC; }
+.cog-line > span:first-child { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.cog-line small { color: var(--muted); font-size: .85rem; }
+.cog-stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+.cog-body .cog-stepper button { width: 44px; padding: 0; border: 1.5px solid var(--btn-line); background: #fff; color: var(--fg); font-size: 1.4rem; line-height: 1; }
+.cog-body .cog-stepper button:disabled { opacity: .4; }
+.cog-stepper output { min-width: 2.2ch; text-align: center; font: 700 2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.cog-pill { flex: none; padding: 5px 12px; border-radius: 15px; border: 1.5px dashed var(--btn-line); color: var(--muted); font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.cog-pill[data-tone='live'] { border-color: transparent; background: rgb(43 138 62 / .12); color: #1F6B33; }
+.cog-pill[data-tone='wait'] { border-color: #C2257A; color: #B42366; }
+.cog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.cog-body .note { margin: 0; font-size: .85rem; line-height: 1.35; }
+.cog-body .note:empty { display: none; }
+.cog-foot { margin-top: auto; display: flex; }
+
+/* Téléphone en paysage : la ligne se resserre, la fenêtre occupe tout l'écran, bord à bord. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .garage button.cog-row { min-height: 48px; padding: 4px 10px 4px 8px; }
+  .cog-row svg { width: 30px; height: 30px; }
+  .cog-row b { font-size: .875rem; }
+  .cog-row small { font-size: .8125rem; }
+  .cog-dialog { width: 100%; height: 100%; max-height: none; margin: 0; }
+  .cog-dialog .rider-card { width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; grid-template-rows: minmax(0, 1fr); }
+  .cog-art { min-height: 0; }
+  .cog-body { overflow-y: auto; gap: 6px; padding: 10px max(16px, env(safe-area-inset-right)) 6px 16px; }
+  .cog-head h2 { font-size: 1.6rem; }
+  .cog-head .home-kicker { font-size: .75rem; }
+  .cog-line { min-height: 52px; padding: 3px 12px; }
+  .cog-body .note { font-size: .75rem; line-height: 1.3; }
+}
