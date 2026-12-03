@@ -177,3 +177,14 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .bt-alert li { font-size: .875rem; gap: 6px; }
   .bt-alert li svg { max-height: 120px; }
 }
+
+/* Étalonnage du capteur de foulée (footpod-calibration-view.ts). */
+.calibration-card label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.calibration-card input { min-width: 0; width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1.5px solid var(--btn-line); border-radius: 14px; background: #fff; color: var(--fg); font: 600 1.15rem Barlow, system-ui, sans-serif; }
+.calibration-paces { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.calibration-card [data-c='effect'] { min-height: 1.4em; }
+/* Téléphone couché : bord à bord, tout sur un écran. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .calibration-card.rider-card { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; justify-content: safe center; gap: 8px; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
+  #footpod-calibration { margin: 0; max-height: none; }
+}

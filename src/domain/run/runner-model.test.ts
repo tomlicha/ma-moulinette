@@ -3,7 +3,7 @@ import { formatPace, paceFromSpeed, parsePace, speedFromPace } from './pace';
 import { FLAT_RUNNING_COST, gradeAdjustedSpeed, metabolicPowerW, runningCost, runningPowerW, walkingCost } from './energetics';
 import { estimatedCadence, nextGait, stepLength } from './stride';
 import { paceZoneOf, paceZoneRanges } from './pace-zones';
-import { calibratedSpeed, calibrationFactor } from './calibration';
+import { calibratedSpeed, calibrationFactor, calibrationFromPaces } from './calibration';
 import { DEFAULT_RUNNER, normalizeRunner, thresholdSpeed } from './runner-params';
 
 describe('allure', () => {
@@ -148,5 +148,18 @@ describe('réglages du coureur', () => {
     expect(normalizeRunner({ massKg: 500, heightM: 1.823, thresholdPaceSPerKm: 60 })).toEqual({ massKg: 200, heightM: 1.82, thresholdPaceSPerKm: 150 });
     expect(normalizeRunner({})).toEqual(DEFAULT_RUNNER);
     expect(normalizeRunner({ massKg: NaN, heightM: 0.5 })).toEqual({ ...DEFAULT_RUNNER, heightM: 1.2 });
+  });
+});
+
+describe('étalonnage d’après deux allures', () => {
+  it('un pod à 5:18 quand le tapis dit 5:00 compte 6 % de plus, correction en cours comprise', () => {
+    expect(calibrationFromPaces(318, 300)).toBe(1.06);
+    expect(calibrationFromPaces(300, 300, 1.06)).toBe(1.06);
+    expect(calibrationFromPaces(306, 300, 1.04)).toBe(1.061);
+  });
+
+  it('écarte une allure vide ou un écart invraisemblable', () => {
+    expect(calibrationFromPaces(0, 300)).toBeUndefined();
+    expect(calibrationFromPaces(420, 300)).toBeUndefined();
   });
 });

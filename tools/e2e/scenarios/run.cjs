@@ -81,6 +81,8 @@ module.exports = async function run({ browser, url }) {
     const body = upload ? { activityId: '1', activityUrl: 'https://www.strava.com/activities/1' } : { configured: true, connected: true };
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
+  // Un capteur de foulée déjà connu : son étalonnage se règle sur son affiche.
+  await page.evaluate(() => localStorage.setItem('mamoulinette.devices', JSON.stringify([{ role: 'footpod', id: 'e2e', name: 'Stryd', lastConnectedAt: 1 }])));
   await page.reload({ waitUntil: 'load', timeout: 30_000 });
 
   await sleep(1500);
@@ -89,6 +91,20 @@ module.exports = async function run({ browser, url }) {
   await sleep(500);
   await pickSport('run');
   await sleep(500);
+  // Étalonnage : le capteur affiche 5:18 quand le tapis dit 5:00, le coefficient est 1,060.
+  const calibrate = () => text('calibrate-footpod');
+  if (!(await waitFor(async () => (await calibrate()) === 'Étalonner', 15_000))) steps.fail('pas de lien « Étalonner » sur le capteur connu');
+  await click('calibrate-footpod');
+  await page.fill('#footpod-calibration [data-c="shown"]', '5:18');
+  await page.fill('#footpod-calibration [data-c="reference"]', '5:00');
+  const fits = await page.evaluate(() => {
+    const r = document.querySelector('#footpod-calibration [data-c="save"]').getBoundingClientRect();
+    return r.bottom <= innerHeight && r.right <= innerWidth;
+  });
+  if (!fits) steps.fail('« Enregistrer » de l’étalonnage dépasse de l’écran');
+  await shot('etalonnage');
+  await page.click('#footpod-calibration [data-c="save"]');
+  if (!(await waitFor(async () => (await calibrate()) === 'Étalonné × 1,060'))) steps.fail(`coefficient non gardé : ${await calibrate()}`);
   await click('connect-treadmill-sim');
   await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
   await go('#accueil');
