@@ -21,10 +21,11 @@ export function composeRecap(w: Wiring): void {
   // Avant le routeur, qui applique l'écran courant dès sa création et ferme le récapitulatif hors de la Sortie.
   const recap = setupRecap($<HTMLDialogElement>('recap'), {
     send: (name) => exporter.sendEverywhere(name),
+    pedaling: () => exporter.pedaling(),
     downloadFit: () => void exporter.downloadFit(),
     exportGarmin: () => void garminExport.run(),
     // Après un arrêt de la sortie, « Reprendre la sortie » la relance ; après une séance, elle n'a jamais cessé.
-    // Un envoi programmé est déjà parti avec la sortie figée ; sinon, l'export suivant couvrira toute la sortie.
+    // La sortie figée qui n'est pas partie est abandonnée : l'export suivant couvrira toute la sortie.
     onContinue: () => {
       exporter.releaseFrozen();
       // Après une course arrêtée, « Reprendre la course » la relance (« Rouler » sait que le garage est en course).
@@ -66,6 +67,9 @@ export function composeRecap(w: Wiring): void {
     planReturn.track(own ? w.library.get(choice.slice(4))?.source : undefined);
   });
 
+  // La sortie prolongée après une fin de séance ne pédale plus : le récapitulatif revient, avec toute la sortie.
+  exporter.on('idle', () => offerRecap());
+
   // Arrêt puis 5 s de pédalage après la fin : le récapitulatif s'efface de lui-même (docs/design/recap.md).
   exporter.on('resumed', () => {
     if (!recap.open) return;
@@ -101,6 +105,7 @@ export function composeRecap(w: Wiring): void {
       strava: exporter.strava(),
       intervals: exporter.intervals() === 'ready',
       rideRunning: run ? w.runActive() : w.rideSession.active,
+      followUp: exporter.followUp(),
     });
     w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, intervals.icu ${exporter.intervals()}`);
   }

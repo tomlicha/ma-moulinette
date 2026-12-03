@@ -81,6 +81,14 @@ export class RideRecorder {
     }
   }
 
+  /** Le sportif bouge-t-il en ce moment ? D'après les dernières valeurs fraîches, enregistrement en pause compris. */
+  pedaling(nowMs: number): boolean {
+    return (['powerW', 'cadenceRpm', 'cadenceSpm'] as const).some((k) => {
+      const entry = this.latest[k];
+      return !!entry && nowMs - entry.at <= this.staleMs && entry.v > 0;
+    });
+  }
+
   /** Ajoute un échantillon si l'enregistrement est actif et qu'une seconde nouvelle est écoulée. */
   tick(nowMs: number): Sample | undefined {
     if (this.pausedAt !== undefined) return undefined;
@@ -122,9 +130,11 @@ export class RideRecorder {
   }
 
   /** Sortie enregistrée jusqu'ici, sans arrêter l'enregistrement ; `undefined` si aucun échantillon n'a été pris. */
-  snapshot(nowMs: number): Recording | undefined {
-    const first = this.samples[0];
-    const last = this.samples.at(-1);
+  snapshot(nowMs: number, { trimIdle = false } = {}): Recording | undefined {
+    // `trimIdle` : la sortie s'arrête au dernier mouvement, l'attente à l'arrêt qui le suit est écartée.
+    const samples = trimIdle ? this.samples.slice(0, this.samples.reduce((end, s, i) => (moving(s) ? i + 1 : end), 0)) : this.samples.slice();
+    const first = samples[0];
+    const last = samples.at(-1);
     if (!first || !last) return undefined;
     const startMs = first.t;
     const endMs = last.t + 1000; // chaque échantillon couvre la seconde qu'il ouvre
@@ -139,7 +149,7 @@ export class RideRecorder {
       endMs,
       elapsedS: (endMs - startMs) / 1000,
       timerS: Math.max(0, (endMs - startMs - pausedMs) / 1000),
-      samples: this.samples.slice(),
+      samples,
       pauses,
     };
   }

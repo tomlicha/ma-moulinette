@@ -174,6 +174,41 @@ describe('RecapSender : refus', () => {
   });
 });
 
+describe('RecapSender : un seul fichier', () => {
+  it('tant qu’on pédale, le compte à rebours reste à son début ; il part une fois à l’arrêt', async () => {
+    let pedaling = true;
+    const send = vi.fn(async () => OK);
+    const sender = new RecapSender({ send, name: () => 'x', pedaling: () => pedaling });
+    sender.begin('ready', 'x');
+    await vi.advanceTimersByTimeAsync(3 * COUNTDOWN_S * 1000);
+    expect(send).not.toHaveBeenCalled();
+    pedaling = false;
+    await vi.advanceTimersByTimeAsync((COUNTDOWN_S - 1) * 1000);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('la suite d’une sortie déjà envoyée attend un geste', async () => {
+    const { sender, send, states } = setup();
+    sender.begin('ready', 'x', true);
+    await vi.advanceTimersByTimeAsync(3 * COUNTDOWN_S * 1000);
+    expect(states).toEqual(['manual']);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('dismiss() : envoie à l’arrêt, retient si l’on pédale', async () => {
+    for (const pedaling of [false, true]) {
+      const send = vi.fn(async () => OK);
+      const sender = new RecapSender({ send, name: () => 'x', pedaling: () => pedaling });
+      sender.begin('ready', 'x');
+      sender.dismiss();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(pedaling ? 0 : 1);
+    }
+  });
+});
+
 describe('RecapSender : fermeture', () => {
   it('release() pendant le compte à rebours envoie tout de suite', async () => {
     const { sender, send } = setup();

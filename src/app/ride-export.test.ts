@@ -3,7 +3,7 @@ import type { StravaStatus } from '../infra/export/strava/client';
 import type { StravaPort } from '../infra/export/strava/port';
 import type { Measurement } from '../infra/sensors/types';
 import type { IntervalsStatus, IntervalsUploaded } from '../infra/net/intervals';
-import { RESUME_S, RideExport, type ExportPlatform, type FitEncoder, type IntervalsPort } from './ride-export';
+import { IDLE_END_S, RESUME_S, RideExport, type ExportPlatform, type FitEncoder, type IntervalsPort } from './ride-export';
 
 const T0 = 1_700_000_000_000;
 
@@ -656,6 +656,90 @@ describe('RideExport', () => {
       expect(ctx.strava.send).toHaveBeenCalledTimes(2);
       expect(ctx.intervals.upload).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('RideExport : une sortie, un seul fichier', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const connected = { configured: true, connected: true };
+
+  async function finished() {
+    const ctx = await started(connected);
+    const idle = vi.fn();
+    ctx.exporter.on('idle', idle);
+    ctx.pedal(60);
+    ctx.exporter.onWorkoutFinished();
+    return { ...ctx, idle };
+  }
+
+  it('continuer après la séance : un seul fichier, qui couvre aussi la suite', async () => {
+    const { exporter, strava, pedal, encoder } = await finished();
+    exporter.releaseFrozen();
+    pedal(40);
+    await exporter.sendToStrava();
+    expect(strava.send).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(encoder.encodeActivity).mock.calls[0]![0].samples.length).toBeGreaterThanOrEqual(99);
+    expect(await exporter.sendToStrava()).toMatchObject({ ok: false });
+  });
+
+  it('après « continuer », l’arrêt prolongé refige la sortie à son dernier mouvement et le dit une fois', async () => {
+    const { exporter, pedal, idle } = await finished();
+    exporter.releaseFrozen();
+    pedal(30);
+    pedal(IDLE_END_S - 10, 0);
+    expect(idle).not.toHaveBeenCalled();
+    pedal(60, 0);
+    expect(idle).toHaveBeenCalledTimes(1);
+    expect(exporter.current()!.samples.length).toBeLessThanOrEqual(91);
+    expect(exporter.current()!.samples.at(-1)!.powerW).toBe(200);
+  });
+
+  it('un nouveau coup de pédale remet l’attente à zéro', async () => {
+    const { exporter, pedal, idle } = await finished();
+    exporter.releaseFrozen();
+    pedal(IDLE_END_S - 10, 0);
+    pedal(2);
+    pedal(IDLE_END_S - 10, 0);
+    expect(idle).not.toHaveBeenCalled();
+  });
+
+  it('sans « continuer » ni reprise, la sortie figée n’est pas refigée', async () => {
+    const { pedal, idle } = await finished();
+    pedal(IDLE_END_S * 2, 0);
+    expect(idle).not.toHaveBeenCalled();
+  });
+
+  it('une fois la sortie envoyée, la suite est signalée comme telle, jusqu’à la sortie ou la séance suivante', async () => {
+    const { exporter, pedal } = await finished();
+    expect(exporter.followUp()).toBe(false);
+    await exporter.sendToStrava();
+    pedal(20);
+    expect(exporter.followUp()).toBe(true);
+    exporter.endOuting();
+    expect(exporter.followUp()).toBe(false);
+    await exporter.sendToStrava();
+    exporter.onWorkoutStarted('Suivante');
+    expect(exporter.followUp()).toBe(false);
+  });
+
+  it('un envoi qui aboutit après le retour à l’accueil ne fait pas de la sortie suivante une suite', async () => {
+    const { exporter } = await finished();
+    const sending = exporter.sendToStrava();
+    exporter.endOuting();
+    await sending;
+    expect(exporter.followUp()).toBe(false);
+  });
+
+  it('dit si le cycliste pédale en ce moment', async () => {
+    const { exporter, pedal } = await finished();
+    expect(exporter.pedaling()).toBe(true);
+    pedal(1, 0);
+    expect(exporter.pedaling()).toBe(false);
   });
 });
 
