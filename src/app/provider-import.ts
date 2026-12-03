@@ -110,7 +110,9 @@ export function importProviderWorkouts(options: {
       previous.source?.scheduledAt === source.scheduledAt;
 
     if (!unchanged) {
-      options.library.save({ id, name: mapped.name, description, blocks, source });
+      // Ce que le cycliste en a fait (faite, interrompue) reste, sauf si la plateforme l'a déplacée à un autre jour.
+      const progress = previous && previous.source?.scheduledAt === source.scheduledAt ? previous.progress : undefined;
+      options.library.save({ id, name: mapped.name, description, blocks, source, ...(progress ? { progress } : {}) });
       if (previous) result.updated++;
       else result.created++;
     } else {

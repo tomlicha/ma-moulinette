@@ -3,7 +3,7 @@ import { BlockLibrary } from '../domain/workout/block-library';
 import { ManualControl } from '../app/manual-control';
 import { WorkoutCatalog } from '../app/workout-catalog';
 import { HomeWorkoutsView } from '../ui/home/home-workouts-view';
-import { workoutCard } from '../ui/home/home-workouts-model';
+import { datedCard, workoutCard } from '../ui/home/home-workouts-model';
 import { WorkoutControlsView } from '../ui/ride/workout-controls-view';
 import { WorkoutLibrary } from '../domain/workout/library';
 import { WorkoutSession } from '../app/workout-session';
@@ -136,10 +136,10 @@ export function composeWorkout(w: Wiring): void {
 
   /** Les séances que l'on peut choisir (les nôtres, puis les modèles livrés), présentées pour la FTP du coureur. */
   function refreshWorkoutChoices() {
-    const { mine, samples } = catalog.choices(sport());
+    const { mine, samples } = catalog.choices(sport(), homeWorkouts.choice);
     const cards = [...mine, ...samples].flatMap((c) => {
       const wo = catalog.resolve(c.value);
-      return wo ? [workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace()))] : [];
+      return wo ? [datedCard(workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace())), c.when)] : [];
     });
     homeWorkouts.showCards(cards);
     showTripLine();
@@ -250,6 +250,13 @@ export function composeWorkout(w: Wiring): void {
   w.editor = editor;
 
   refreshEditorRide = editor.refreshRide;
+
+  // Application restée ouverte d'un jour à l'autre : au retour, les séances planifiées se rangent à la date du jour.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || workoutSession.running) return;
+    refreshWorkoutChoices();
+    editor.libraryChanged();
+  });
 
   refreshWorkoutChoices();
 }

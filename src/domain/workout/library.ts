@@ -2,6 +2,7 @@ import type { KeyValueStore } from '../../shared/util/key-value-store';
 import type { ChangeJournal } from './change-journal';
 import type { EditorBlock } from './blocks';
 import type { Sport } from './model';
+import type { PlanProgress } from './schedule';
 import { newId as randomId } from '../../shared/util/uuid';
 
 /** Fournisseurs dont on importe les séances planifiées. */
@@ -22,6 +23,8 @@ export interface SavedWorkout {
   sport?: Sport;
   /** Identité de la séance chez son fournisseur, pour mettre à jour l'import au lieu de le dupliquer. */
   source?: WorkoutSource;
+  /** Séance planifiée : faite, interrompue ou remise à faire (schedule.ts). */
+  progress?: PlanProgress;
   updatedAt: number;
 }
 
@@ -34,6 +37,7 @@ export const workoutBody = (w: SavedWorkout) => ({
   blocks: w.blocks,
   ...(w.sport === 'run' ? { sport: w.sport } : {}),
   ...(w.source ? { source: w.source } : {}),
+  ...(w.progress ? { progress: w.progress } : {}),
 });
 
 /**
@@ -69,6 +73,12 @@ export class WorkoutLibrary {
     this.write([saved, ...this.list().filter((x) => x.id !== saved.id)]);
     this.journal?.record('workout', saved.id, workoutBody(saved), saved.updatedAt);
     return saved;
+  }
+
+  /** Note où en est une séance planifiée, sans toucher à son contenu ; sans effet si elle n'existe plus. */
+  setProgress(id: string, progress: PlanProgress | undefined, now = Date.now()) {
+    const w = this.get(id);
+    if (w) this.save({ ...w, progress }, now);
   }
 
   remove(id: string, now = Date.now()) {

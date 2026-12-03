@@ -779,6 +779,7 @@
                   <span id="ed-kicker" class="home-kicker">Mes séances</span>
                   <label class="ed-name"><span class="visually-hidden">Nom de la séance</span><input id="ed-name" type="text" maxlength="80" autocomplete="off" /></label>
                   <span id="ed-sub" class="ed-sub"></span>
+                  <span id="ed-plan" class="ed-plan" hidden></span>
                   <label class="ed-desc"><span class="visually-hidden">Description de la séance</span><input id="ed-desc" type="text" maxlength="500" placeholder="Ajouter une description" autocomplete="off" /></label>
                 </div>
                 <div class="sea-hero-r">
@@ -800,6 +801,7 @@
                   <div id="ed-bactions" class="ed-bactions"></div>
                   <div class="hm-t">Séance</div>
                   <button id="ed-save" class="secondary" type="button">Enregistrer</button>
+                  <button id="ed-restore" class="secondary" type="button" hidden>Remettre à faire</button>
                   <button id="ed-copy" class="secondary" type="button" hidden>Dupliquer pour modifier</button>
                   <button id="ed-export" class="secondary" type="button">Exporter .zwo</button>
                   <button id="ed-garmin" class="secondary" type="button">Envoyer à Garmin</button>
@@ -859,7 +861,8 @@
 
           <aside class="sea-lib" aria-label="Bibliothèque de séances">
             <div class="lib-head">
-              <h2 class="lib-title">Séances</h2>
+              <button id="lib-back" class="secondary lib-back" type="button" aria-label="Retour aux séances" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+              <h2 id="lib-title" class="lib-title">Séances</h2>
               <button id="lib-new" type="button">+ Nouvelle</button>
             </div>
             <label class="lib-search">
@@ -867,14 +870,22 @@
               <span class="visually-hidden">Rechercher une séance</span>
               <input id="lib-search" type="search" placeholder="Rechercher une séance" autocomplete="off" />
             </label>
+            <div id="lib-filters" class="lib-filters" role="group" aria-label="Filtrer l'archive" hidden>
+              <button type="button" class="chip" data-filter="all">Toutes · <span></span></button>
+              <button type="button" class="chip" data-filter="done">Faites · <span></span></button>
+              <button type="button" class="chip" data-filter="missed">Manquées · <span></span></button>
+            </div>
             <p id="lib-msg" class="lib-msg" role="status" hidden></p>
             <div class="lib-scroll">
+              <div id="lib-archive" class="lib-groups"></div>
+              <div id="lib-agenda" class="lib-groups"></div>
               <h3 class="lib-grp"><span>Mes séances</span><span id="lib-count"></span></h3>
               <ul id="lib-list" class="lib-list"></ul>
               <h3 class="lib-grp"><span>Modèles</span><span id="lib-sample-count"></span></h3>
               <ul id="lib-samples" class="lib-list"></ul>
             </div>
             <div class="lib-foot">
+              <button id="lib-archive-open" class="secondary lib-archive-open" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" /><path d="M3 4h18v4H3z" /><path d="M10 12h4" /></svg><b>Archive</b><span id="lib-archive-count"></span></button>
               <span class="note">.zwo · .erg · .mrc</span>
               <button id="lib-import-btn" class="secondary" type="button">Importer</button>
               <input id="lib-import" type="file" accept=".zwo,.erg,.mrc" hidden />

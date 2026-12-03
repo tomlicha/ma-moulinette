@@ -215,7 +215,41 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
 .lib-del { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--muted); font-size: .85rem; opacity: 0; }
 .lib-row:hover .lib-del, .lib-row:focus-within .lib-del, .lib-item[aria-pressed='true'] + .lib-del { opacity: 1; }
 .lib-del:hover { background: rgba(255, 138, 133, .2); color: var(--err); }
-.lib-foot { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--tint-2); }
+/* Séances planifiées (date en tête de ligne) et archive. */
+.lib-groups { display: flex; flex-direction: column; gap: 6px; }
+.lib-groups:empty { display: none; }
+.lib-groups .note { margin: 4px 2px; font-size: .85rem; }
+.lib-grp.late { color: #9D1C56; }
+.lib-grp.today { color: var(--kicker); }
+.lib-item.dated { grid-template-columns: 46px minmax(0, 1fr) 54px; padding-left: 6px; }
+.lib-item.dated .lib-mini { width: 54px; height: 28px; }
+.lib-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 46px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8CFC2; background: #FFFFFF; color: var(--fg); }
+.lib-day span { font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.lib-day b { font: 700 1.45rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.lib-day.today { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lib-day.late { background: #FCE7F0; border-color: #E7A3C2; color: #9D1C56; }
+.lib-day.done { background: #E3F2E6; border-color: #B5D9BD; color: #1F6B31; }
+.lib-day.missed { background: #EEEBE6; color: var(--muted); }
+.lib-text small.lib-state { font-weight: 600; }
+.lib-state.done { color: #1F6B31; }
+.lib-state.stopped { color: #9A3412; }
+.lib-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; padding: 0; }
+.lib-back[hidden], .lib-filters[hidden] { display: none; }
+.lib-back svg, .lib-archive-open svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lib-head .lib-title { margin-right: auto; }
+.lib-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib-filters .chip[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.lib-foot .lib-archive-open { order: -1; flex: 1 0 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: left; }
+.lib-archive-open b { flex: 1; }
+.lib-archive-open span { font-size: .82rem; color: var(--muted); }
+.sea-lib[data-mode='archive'] :is(#lib-new, .lib-scroll > .lib-grp, #lib-list, #lib-samples, .lib-foot) { display: none; }
+.ed-plan { align-self: flex-start; margin-top: 4px; padding: 4px 12px; border-radius: 99px; font-size: .88rem; font-weight: 700; background: var(--tint-2); color: var(--fg); }
+.ed-plan[hidden] { display: none; }
+.ed-plan.today { background: #F9E7DD; color: #9A3412; }
+.ed-plan.late { background: #FCE7F0; color: #9D1C56; }
+.ed-plan.done { background: #E3F2E6; color: #1F6B31; }
+
+.lib-foot { flex-wrap: wrap; display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--tint-2); }
 .lib-foot .note { flex: 1; font-size: .8rem; }
 .lib-foot button { padding: 6px 14px; }
 
@@ -390,6 +424,20 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .lib-mini { width: 58px; height: 28px; }
   .lib-text strong { font-size: .85rem; }
   .lib-text small { font-size: .75rem; }
+  /* Les séances datées prennent toute la largeur du tiroir : leur nom, leur plateforme et leur état se lisent en entier. */
+  .lib-groups .lib-list { grid-template-columns: 1fr; }
+  .lib-item.dated { grid-template-columns: 38px minmax(0, 1fr) 58px; gap: 9px; padding: 4px 32px 4px 4px; }
+  .lib-item.dated .lib-mini { width: 58px; height: 24px; }
+  .lib-day { width: 38px; height: 38px; }
+  .lib-day b { font-size: 1.2rem; }
+  .lib-back { width: 36px; height: 36px; }
+  .lib-filters .chip { height: 34px; }
+  /* Tiroir bas : l'archive partage la ligne de l'import. */
+  .lib-foot { flex-wrap: nowrap; padding-top: 6px; }
+  .lib-foot .lib-archive-open { order: 0; flex: 1 1 auto; min-height: 36px; }
+  .lib-foot .note { display: none; }
+  .sea-lib[data-mode='archive'] .lib-foot { display: none; }
+  .ed-plan { display: none; }
 }
 /* Tablette tactile (iPad) : cibles d'au moins 44 px, le minimum d'Apple, pour des doigts moites pendant la séance. La place
    ne manque pas : on grandit les vraies boîtes, et une marge invisible seulement pour les onglets du profil. */

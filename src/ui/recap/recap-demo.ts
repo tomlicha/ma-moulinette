@@ -37,6 +37,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     onContinue: () => {},
     onFinish: () => {},
     sendToPlan: () => {},
+    toggleArchive: () => {},
   });
   recap.show({
     summary: run ? summarizeRun(rec, { thresholdPaceSPerKm: 300 }) : summarize(rec, { ftpW, ...(free ? {} : { workout }) }),

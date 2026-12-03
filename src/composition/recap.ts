@@ -4,7 +4,9 @@ import { GarminExport } from '../app/garmin-export';
 import { GarminExportButton } from '../ui/ride/garmin-export-button';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { onConnectionChange } from '../ui/account/integration-events';
+import { PlanProgressTracker } from '../app/plan-progress';
 import { PlanReturn } from '../app/plan-return';
+import { localDay } from '../domain/workout/plan-return';
 import { sendActivity } from '../infra/net/activity-upload';
 import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
@@ -39,6 +41,7 @@ export function composeRecap(w: Wiring): void {
       w.router.go('accueil');
     },
     sendToPlan: () => void planReturn.send(),
+    toggleArchive: () => planProgress.toggle(),
   });
   w.recap = recap;
 
@@ -59,12 +62,31 @@ export function composeRecap(w: Wiring): void {
   /** Renvoi d'une séance venue de TrainingPeaks ou de Final Surge à sa plateforme, une fois roulée (app/plan-return.ts). */
   const planReturn = new PlanReturn({ send: sendActivity, encode: () => exporter.encodeCurrent(), log: w.log });
   planReturn.on('state', (s) => recap.showPlanReturn(s));
+  /** Une séance planifiée roulée passe dans l'archive (app/plan-progress.ts). */
+  const planProgress = new PlanProgressTracker({
+    library: w.library,
+    today: () => localDay(Date.now()),
+    log: w.log,
+    changed: (id, archived) => {
+      // Rangée : elle n'est plus la séance choisie, l'accueil revient à la sortie libre.
+      if (archived && w.homeWorkouts.choice === `lib:${id}`) w.chooseWorkout('');
+      w.refreshWorkoutChoices();
+      w.editor.libraryChanged();
+    },
+  });
+  planProgress.on('state', (s) => recap.showArchive(s));
+  w.workoutSession.on('state', (s) => {
+    if (s) planProgress.progress(s.elapsedS);
+  });
+  w.workoutSession.on('ended', ({ completed }) => planProgress.finish(!!completed));
+
   // D'où vient la séance qui démarre : une séance de la bibliothèque importée d'une plateforme garde sa source. Une séance
   // de groupe (horloge du groupe) n'est pas celle du cycliste, même si son choix de l'accueil en est une.
   w.workoutSession.on('started', () => {
     const choice = w.homeWorkouts.choice;
     const own = !w.workoutSession.synced && choice.startsWith('lib:');
     planReturn.track(own ? w.library.get(choice.slice(4))?.source : undefined);
+    planProgress.track(own ? choice.slice(4) : undefined);
   });
 
   // La sortie prolongée après une fin de séance ne pédale plus : le récapitulatif revient, avec toute la sortie.

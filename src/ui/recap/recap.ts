@@ -6,6 +6,7 @@ import '@fontsource/barlow-condensed/700.css';
 import './recap.css';
 import { COUNTDOWN_S, RecapSender, type SendState } from '../../app/recap-sender';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
+import type { ArchiveState } from '../../app/plan-progress';
 import type { PlanReturnState } from '../../app/plan-return';
 import { PROVIDER_LABEL } from '../../infra/net/activity-upload';
 import { formatDuration } from '../shared/duration';
@@ -54,6 +55,8 @@ export interface RecapActions {
   onFinish(): void;
   /** Envoyer (ou renvoyer) la sortie à la plateforme de la séance planifiée. */
   sendToPlan(): void;
+  /** Annuler le rangement de la séance planifiée dans l'archive, ou l'archiver quand même. */
+  toggleArchive(): void;
 }
 
 /** Ce que dit la pastille du renvoi à la plateforme de la séance, et si elle attend un geste. */
@@ -116,6 +119,7 @@ const TEMPLATE = `
       <p class="rc-when" data-r="when"></p>
     </div>
     <button type="button" class="rc-plan" data-r="plan" hidden><span class="rc-plan-icon" data-r="planIcon"></span><span data-r="planText"></span></button>
+    <button type="button" class="rc-plan rc-arch" data-r="arch" hidden></button>
     <span class="rc-chip" data-r="chip" hidden></span>
     <p class="rc-meta" data-r="meta"></p>
   </header>
@@ -298,6 +302,14 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     // Bouton seulement quand un geste a un sens (envoi proposé, nouvel essai) ; sinon une simple information.
     planBtn.disabled = !label.enabled;
     planBtn.setAttribute('aria-label', [label.text, s.kind === 'error' ? label.title : ''].filter(Boolean).join(' : '));
+  }
+
+  const archBtn = el<HTMLButtonElement>('arch');
+  archBtn.addEventListener('click', () => actions.toggleArchive());
+  function showArchive(s: ArchiveState) {
+    archBtn.hidden = s.kind === 'none';
+    archBtn.dataset.kind = s.kind;
+    archBtn.textContent = s.kind === 'archived' ? '✓ Archivée · Annuler' : s.kind === 'offer' ? 'Archiver quand même' : '';
   }
 
   // « Continuer » et Échap annulent l'envoi programmé : la sortie continue et partira entière. « Terminer » l'envoie.
@@ -579,6 +591,8 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     },
     /** Où en est le renvoi de la sortie à la plateforme de la séance (TrainingPeaks, Final Surge). */
     showPlanReturn: showPlan,
+    /** La séance planifiée roulée est rangée dans l'archive, ou peut l'être. */
+    showArchive,
     /** En quittant l'écran Sortie : un envoi programmé part, sauf si le cycliste pédale encore. */
     close() {
       if (dialog.open) leave(() => sender.dismiss(), () => {});
