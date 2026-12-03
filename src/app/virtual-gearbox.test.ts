@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAINRING_LIMITS, VIRTUAL_GEARS, nearestGear, realRatio } from '../domain/sim/virtual-gears';
+import { CHAINRING_LIMITS, START_GEAR, VIRTUAL_GEARS, realRatio } from '../domain/sim/virtual-gears';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import { VirtualGearbox, type GearChange, type GearState } from './virtual-gearbox';
 
@@ -36,11 +36,11 @@ describe('VirtualGearbox', () => {
     expect(VirtualGearbox.KEYS).toEqual({ cog: 'mamoulinette.cog', chainring: 'mamoulinette.chainring' });
   });
 
-  it('démarre sans Cog, plateau par défaut, sur la vitesse qui ressemble au braquet réel', () => {
+  it('démarre sans Cog, plateau par défaut, sur la vitesse de départ', () => {
     const s = new VirtualGearbox(memory()).state();
     expect(s.enabled).toBe(false);
     expect(s.realRatio).toBeCloseTo(realRatio(CHAINRING_LIMITS.default));
-    expect(s.gear).toBe(nearestGear(realRatio(CHAINRING_LIMITS.default)) + 1);
+    expect(s.gear).toBe(START_GEAR);
     expect(s.virtualRatio).toBe(VIRTUAL_GEARS[s.gear - 1]);
   });
 
@@ -70,13 +70,15 @@ describe('VirtualGearbox', () => {
     expect(store.data.get('mamoulinette.cog')).toBe('0');
   });
 
-  it('changer de plateau le mémorise et repart de la vitesse qui ressemble au nouveau braquet', () => {
+  it('changer de plateau le mémorise et repart de la vitesse de départ', () => {
     const store = memory();
     const box = new VirtualGearbox(store);
+    box.setEnabled(true);
+    box.shift(4);
     const seen = watch(box);
     box.setChainring(52);
     expect(store.data.get('mamoulinette.chainring')).toBe('52');
-    expect(box.state().gear).toBe(nearestGear(realRatio(52)) + 1);
+    expect(box.state().gear).toBe(START_GEAR);
     expect(seen.map(([, why]) => why)).toEqual(['setup']);
   });
 

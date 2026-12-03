@@ -22,7 +22,8 @@ function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assi
     readings,
     grade,
     trainer,
-    gearing: () => ({ enabled: false, virtualRatio: 2.4, realRatio: 2.43 }),
+    gearing: () => ({ enabled: false, gear: 12, virtualRatio: 2.4, realRatio: 2.43 }),
+    ftp: () => 200,
     riders: over.riders ?? (() => []),
     ...(over.assist ? { assist: over.assist } : {}),
   });

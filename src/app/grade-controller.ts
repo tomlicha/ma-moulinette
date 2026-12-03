@@ -6,6 +6,8 @@ import type { SimulationParams } from '../infra/sensors/types';
 /** Les vitesses virtuelles (Zwift Cog), telles que la fiche des réglages les décrit. */
 export interface VirtualGearing {
   enabled: boolean;
+  /** Vitesse choisie, de 1 à 24. */
+  gear: number;
   virtualRatio: number;
   realRatio: number;
 }
@@ -19,6 +21,8 @@ export interface GradeUpdate {
   cadenceRpm: number | undefined;
   rider: RiderParams;
   gearing: VirtualGearing;
+  /** FTP du cycliste, en watts : elle règle l'échelle des vitesses virtuelles. */
+  ftpW: number;
   /** Le trainer applique lui-même le braquet virtuel (protocole Zwift) : on lui donne la pente réelle et le braquet. */
   trainerAppliesGears: boolean;
   /** Un trainer est connecté et sait simuler une pente. */
@@ -61,6 +65,7 @@ export class GradeController {
 
   /** Active ou coupe les vitesses virtuelles : le prochain pas renvoie la pente sans attendre, pour que le changement se sente. */
   setVirtualGears(enabled: boolean): void {
+    this.slew.reset(); // un cran s'applique d'un coup : lissé, le reste d'un petit écart passerait sous le seuil d'envoi
     this.throttle = enabled ? new GradeThrottle(GEARED_THROTTLE.minDeltaPct, GEARED_THROTTLE.minIntervalMs) : new GradeThrottle();
   }
 
@@ -90,7 +95,8 @@ export class GradeController {
           gearedGradePct({
             gradePct: course,
             speedMs: u.speedMs,
-            virtualRatio: u.gearing.virtualRatio,
+            gear: u.gearing.gear,
+            ftpW: u.ftpW,
             realRatio: u.gearing.realRatio,
             cadenceRpm: u.cadenceRpm,
             rider: u.rider,

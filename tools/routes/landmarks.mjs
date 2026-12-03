@@ -48,13 +48,20 @@ const SITES = {
     { road: 'polytechnique', osm: 'relation/17696790', name: 'Polytechnique Montréal', model: 'campus' },
     { road: 'pagnuelo', osm: 'relation/34365', name: 'Pavillon Marie-Victorin', model: 'campus' },
   ],
+  tremblant: [
+    // La chapelle du village piéton de la station, place Saint-Bernard.
+    { road: 'station', osm: 'way/287955425', name: 'Chapelle Saint-Bernard', model: 'chapel' },
+    // Saint-Jovite, rue Saint-Jovite : le monument Ironman et l'église de la paroisse.
+    { road: 'jovite', osm: 'node/11860852248', name: 'Monument Ironman', model: 'monument' },
+    { road: 'jovite', osm: 'node/2382543838', name: 'Église de Saint-Jovite', model: 'church' },
+  ],
 };
 
 /**
  * Style des panneaux d'entrée de commune, par région. Montréal n'en a pas : tout le circuit est dans la ville de
  * Montréal (Outremont n'en est qu'un arrondissement), et la relation de la ville est trop lourde pour Overpass.
  */
-const ENTRY = { alpe: 'entry-fr', montreal: null };
+const ENTRY = { alpe: 'entry-fr', montreal: null, tremblant: 'entry-qc' };
 
 const speed = (t) => Number.parseInt(t.maxspeed ?? '', 10);
 /**
@@ -65,6 +72,8 @@ const speed = (t) => Number.parseInt(t.maxspeed ?? '', 10);
  * - `park` : route de parc sous les arbres.
  */
 const town = (t) => speed(t) <= 50 || /^(Rue|Avenue|Boulevard|Chemin de la Forêt|Chemin des Voyageurs)\b/.test(t.name ?? '');
+/** Voie rapide ou bretelle d'après la classe OSM ; `undefined` sinon. */
+const fast = (t) => (/^(trunk|motorway)$/.test(t.highway) ? 'highway' : /_link$/.test(t.highway) ? 'ramp' : undefined);
 const CHARACTER = {
   alpe: {
     // Le Bourg et Huez (50 et 30 km/h), puis la station (la D 211F et ses avenues). Les « avenues » des lacets entre
@@ -77,6 +86,15 @@ const CHARACTER = {
     polytechnique: () => 'town',
     pagnuelo: () => 'town',
     parcBas: () => 'town',
+  },
+  tremblant: {
+    station: (t) => (town(t) ? 'town' : null),
+    ryan: (t) => fast(t) ?? (town(t) ? 'town' : null),
+    // La 117 : voie rapide (`trunk`) de l'échangeur à la sortie de Labelle, ses bretelles.
+    route117: (t) => fast(t) ?? (town(t) ? 'town' : null),
+    jovite: (t) => fast(t) ?? (town(t) ? 'town' : null),
+    // Le chemin Duplessis : une route de campagne.
+    duplessis: (t) => (town(t) ? 'town' : 'country'),
   },
 };
 
@@ -220,15 +238,43 @@ async function stretchesOf(regionId) {
   return out;
 }
 
+/** Régions dont on relève les ponts (Mont-Tremblant : la rivière du Diable et ses affluents). */
+const BRIDGES = new Set(['tremblant']);
+
+/**
+ * Les ponts de chaque route : les voies OSM `bridge` qui la portent (même tracé à 15 m près, de la classe d'une
+ * chaussée : pas les passerelles, pistes cyclables ni sentiers qui la longent ou la croisent).
+ */
+async function bridgesOf(regionId) {
+  if (!BRIDGES.has(regionId)) return [];
+  const region = REGIONS[regionId];
+  const { toLatLon, toLocal } = frameOf(region);
+  const out = [];
+  for (const [road, line] of Object.entries(region.roads)) {
+    const ways = await overpass(`way(around:12,${coordList(resample(line, 60), toLatLon)})["bridge"]["bridge"!="no"]["highway"];out tags geom;`);
+    for (const w of ways) {
+      if (/^(footway|path|cycleway|track|service|steps|bridleway)$/.test(w.tags.highway)) continue;
+      const ss = w.geometry.map((g) => project(line, toLocal([g.lon, g.lat])));
+      if (Math.max(...ss.map((x) => x.dist)) > 15) continue;
+      const from = Math.round(Math.min(...ss.map((x) => x.s)));
+      const to = Math.round(Math.max(...ss.map((x) => x.s)));
+      const name = w.tags['bridge:name'] ?? (/^Pont /.test(w.tags.name ?? '') ? w.tags.name : '');
+      console.log(`  ${road} ${String(from).padStart(6)} → ${String(to).padStart(6)} m  pont ${name} (way/${w.id})`);
+      out.push({ road, from, to, name, osm: `way/${w.id}` });
+    }
+  }
+  return out.sort((a, b) => a.road.localeCompare(b.road) || a.from - b.from);
+}
+
 const data = {};
-/** Régions traitées : Mont-Tremblant est mis de côté pour l'instant (décision de Tom, 2 décembre 2026). */
-const DONE = ['alpe', 'montreal'];
+const DONE = ['alpe', 'montreal', 'tremblant'];
 for (const id of DONE) {
   console.log(`\n== ${id}`);
   const sites = await sitesOf(id);
   const entries = await entriesOf(id);
   const stretches = await stretchesOf(id);
-  data[id] = { sites, entries, stretches };
+  const bridges = await bridgesOf(id);
+  data[id] = { sites, entries, stretches, bridges };
 }
 
 const q = (s) => `'${s.replace(/'/g, '’')}'`;
@@ -270,10 +316,19 @@ export interface MeasuredStretch {
   character: RoadCharacter;
 }
 
+/** Un pont de \`from\` à \`to\` le long du tracé mesuré, et son nom s'il en a un. */
+export interface MeasuredBridge {
+  road: string;
+  from: number;
+  to: number;
+  name: string;
+}
+
 export interface MeasuredLandmarks {
   sites: MeasuredSite[];
   entries: MeasuredEntry[];
   stretches: MeasuredStretch[];
+  bridges: MeasuredBridge[];
 }
 
 export const REAL_LANDMARKS: Record<${Object.keys(data).map(q).join(' | ')}, MeasuredLandmarks> = {
@@ -283,6 +338,7 @@ ${Object.entries(data)
     sites: ${list(d.sites, (s) => `{ road: ${q(s.road)}, s: ${s.s}, x: ${s.x}, z: ${s.z}, name: ${q(s.name)}, model: ${q(s.model)} }`, (s) => ` // ${s.osm}`)},
     entries: ${list(d.entries, (e) => `{ road: ${q(e.road)}, s: ${e.s}, model: ${q(e.model)}, name: ${q(e.name)}, back: ${q(e.back)} }`)},
     stretches: ${list(d.stretches, (t) => `{ road: ${q(t.road)}, from: ${t.from}, to: ${t.to}, character: ${q(t.character)} }`)},
+    bridges: ${list(d.bridges, (b) => `{ road: ${q(b.road)}, from: ${b.from}, to: ${b.to}, name: ${q(b.name)} }`, (b) => ` // ${b.osm}`)},
   },`,
   )
   .join('\n')}

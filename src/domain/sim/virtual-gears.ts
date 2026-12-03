@@ -1,4 +1,4 @@
-import { G, resistanceForce, type RiderParams } from './physics';
+import { G, type RiderParams } from './physics';
 
 /**
  * Vitesses virtuelles pour un vélo monté avec un Zwift Cog : un seul pignon réel, donc un braquet réel fixe, et le
@@ -7,9 +7,10 @@ import { G, resistanceForce, type RiderParams } from './physics';
  * Deux façons de faire. Avec le protocole Zwift (infra/sensors/protocols/zwift.ts), choisi comme prioritaire sur l'écran Appareils, le
  * trainer reçoit le braquet et fait le calcul lui-même. Sinon, ce module : le trainer reste en mode SIM, piloté par
  * FTMS, Wahoo ou FE-C, et la méthode vaut pour tout trainer pilotable, pas seulement ceux que Zwift déclare
- * compatibles. Principe repris de SHIFTR (JuergenLeber/SHIFTR, VirtualShifting.md) : à cadence égale la
- * puissance au pédalier doit être celle du vélo virtuel, donc la force demandée au trainer est celle du vélo virtuel
- * multipliée par le rapport braquet virtuel / braquet réel.
+ * compatibles. La compensation du braquet réel vient de SHIFTR (JuergenLeber/SHIFTR, VirtualShifting.md) ; l'échelle
+ * des vitesses, elle, n'est pas celle d'un vrai vélo : à cadence de référence sur le plat, chaque vitesse vaut une part
+ * de la FTP, de 35 % (la 1ʳᵉ) à 160 % (la 24ᵉ), avec le même écart en proportion d'un cran à l'autre. La physique d'un
+ * vrai vélo donnait sur le plat des vitesses basses sous 50 W et des crans très inégaux.
  *
  * Non essayé sur matériel au 14 novembre 2026 : seuls les calculs sont couverts par les tests.
  */
@@ -31,17 +32,23 @@ export const CHAINRING_LIMITS = { min: 22, max: 60, default: 34 } as const;
 /** Sous cette cadence la mesure est trop bruitée (ou le cycliste est en roue libre) pour en déduire une vitesse. */
 const MIN_CADENCE_RPM = 20;
 
+/** Vitesse de départ, de 1 à 24 : le milieu de l'échelle, quel que soit le plateau. */
+export const START_GEAR = 12;
+
+/** Cadence à laquelle l'échelle en watts est définie. */
+export const REFERENCE_CADENCE_RPM = 85;
+
+/** Part de la FTP demandée sur le plat, à la cadence de référence, par la première et la dernière vitesse. */
+export const GEAR_FTP_SHARE = { first: 0.35, last: 1.6 } as const;
+
+/** Puissance demandée sur le plat, à la cadence de référence, par la vitesse `gear` (de 1 à 24). */
+export function gearPowerW(gear: number, ftpW: number): number {
+  const { first, last } = GEAR_FTP_SHARE;
+  return ftpW * first * (last / first) ** ((gear - 1) / (VIRTUAL_GEARS.length - 1));
+}
+
 /** Braquet réel avec le Cog : dents du plateau / 14. */
 export const realRatio = (chainringTeeth: number) => chainringTeeth / ZWIFT_COG_TEETH;
-
-/** Vitesse virtuelle la plus proche du braquet réel : le point de départ, où le trainer se comporte comme sans Cog. */
-export function nearestGear(ratio: number): number {
-  let best = 0;
-  VIRTUAL_GEARS.forEach((r, i) => {
-    if (Math.abs(r - ratio) < Math.abs(VIRTUAL_GEARS[best]! - ratio)) best = i;
-  });
-  return best;
-}
 
 export const clampGear = (index: number) => Math.min(VIRTUAL_GEARS.length - 1, Math.max(0, Math.round(index)));
 
@@ -61,30 +68,36 @@ export const trainerModelFor = (rider: RiderParams): TrainerSimModel => ({
 export interface GearedGradeInput {
   /** Pente du parcours, en %. */
   gradePct: number;
-  /** Vitesse du vélo virtuel, en m/s. */
+  /** Vitesse simulée, en m/s : ne sert que sans cadence exploitable. */
   speedMs: number;
-  /** Braquet virtuel choisi. */
-  virtualRatio: number;
+  /** Vitesse choisie, de 1 à 24. */
+  gear: number;
+  /** FTP du cycliste, en watts : elle règle l'échelle des vitesses. */
+  ftpW: number;
   /** Braquet réel (plateau / Cog). */
   realRatio: number;
-  /** Cadence mesurée ; absente ou trop basse, la vitesse du volant est déduite de la vitesse virtuelle. */
+  /** Cadence mesurée ; absente ou trop basse, la vitesse du volant est déduite de la vitesse simulée. */
   cadenceRpm?: number;
   rider: RiderParams;
   trainer: TrainerSimModel;
 }
 
 /**
- * Pente à envoyer au trainer pour qu'il oppose, avec son braquet réel, l'effort du vélo virtuel dans le braquet choisi.
+ * Pente à envoyer au trainer pour qu'il oppose, avec son braquet réel, l'effort de la vitesse choisie.
  *
- * Le trainer calcule F = m·g·(crr + sin θ') + ½·cw·v_volant² ; on cherche θ' tel que F = F_virtuelle · k, avec
- * k = braquet virtuel / braquet réel. À k = 1 et vitesses égales, la pente rendue est celle du parcours.
+ * Sur le plat, la force au volant est celle qui demande `gearPowerW` à la cadence de référence ; elle ne dépend pas de
+ * la cadence, la puissance monte donc avec elle. La pente du parcours s'ajoute comme sur un vrai vélo, démultipliée par
+ * k = braquet virtuel / braquet réel : les petites vitesses permettent de monter. Le trainer calcule
+ * F = m·g·(crr + sin θ') + ½·cw·v_volant² ; on cherche θ' tel que F soit cette force.
  */
 export function gearedGradePct(i: GearedGradeInput): number {
-  const k = i.virtualRatio / i.realRatio;
-  const target = resistanceForce(i.speedMs, i.gradePct, i.rider) * k;
-  const flywheelMs =
-    i.cadenceRpm !== undefined && i.cadenceRpm >= MIN_CADENCE_RPM ? (i.cadenceRpm / 60) * i.realRatio * WHEEL_CIRC_M : i.speedMs / k;
-  const sin = (target - 0.5 * i.trainer.cw * flywheelMs * flywheelMs) / (i.rider.massKg * G) - i.trainer.crr;
+  const virtualRatio = VIRTUAL_GEARS[clampGear(i.gear - 1)]!;
+  const k = virtualRatio / i.realRatio;
+  const flywheelAt = (cadenceRpm: number) => (cadenceRpm / 60) * i.realRatio * WHEEL_CIRC_M;
+  const flat = gearPowerW(i.gear, i.ftpW) / flywheelAt(REFERENCE_CADENCE_RPM);
+  const climb = i.rider.massKg * G * Math.sin(Math.atan(i.gradePct / 100)) * k;
+  const flywheelMs = i.cadenceRpm !== undefined && i.cadenceRpm >= MIN_CADENCE_RPM ? flywheelAt(i.cadenceRpm) : i.speedMs / k;
+  const sin = (flat + climb - 0.5 * i.trainer.cw * flywheelMs * flywheelMs) / (i.rider.massKg * G) - i.trainer.crr;
   const bounded = Math.min(0.7, Math.max(-0.7, sin)); // ±100 % : au-delà aucun protocole ne porte la valeur
   return Math.tan(Math.asin(bounded)) * 100;
 }

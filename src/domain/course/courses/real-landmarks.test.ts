@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Landmark } from '../network';
+import { shoreDistance, type Landmark } from '../network';
 import { COL_DES_ERABLES } from './col-des-erables';
 
 type Site = Extract<Landmark, { kind: 'site' }>;
@@ -48,15 +48,54 @@ describe('repères des vraies routes', () => {
     expect(COL_DES_ERABLES.characterAt('alpe-d211', 6000)).toBeUndefined();
   });
 
+  it('Mont-Tremblant : la 117 en voie rapide jusqu’à Labelle, avec ses bretelles et ses destinations', () => {
+    const highway = stretches.filter((l) => l.edge === 'tremblant-117' && l.character === 'highway');
+    expect(covered('tremblant-117', 'highway')).toBeGreaterThan(20000);
+    for (const l of highway) expect(l.road).toEqual({ ahead: ['117 Nord', 'Labelle'], behind: ['117 Sud', 'Mont-Tremblant'] });
+    // La bretelle de l'échangeur, puis l'autoroute ; la sortie de Labelle au bout.
+    expect(COL_DES_ERABLES.characterAt('tremblant-117', 400)).toBe('ramp');
+    expect(COL_DES_ERABLES.characterAt('tremblant-117', 10000)).toBe('highway');
+    expect(COL_DES_ERABLES.characterAt('tremblant-117', edge('tremblant-117').lengthM - 200)).toBe('ramp');
+    // Le chemin Duplessis à la campagne, Saint-Jovite et la station en ville.
+    expect(covered('tremblant-duplessis', 'country')).toBeGreaterThan(8000);
+    expect(COL_DES_ERABLES.characterAt('tremblant-jovite', edge('tremblant-jovite').lengthM - 300)).toBe('town');
+    expect(COL_DES_ERABLES.characterAt('tremblant-station', 300)).toBe('town');
+    // La chapelle de la station, le monument Ironman et l'église au cœur de Saint-Jovite.
+    expect(site('Chapelle Saint-Bernard')?.edge).toBe('tremblant-station');
+    expect(site('Monument Ironman')?.edge).toBe('tremblant-jovite');
+    expect(site('Église de Saint-Jovite')?.edge).toBe('tremblant-jovite');
+  });
+
+  it('Mont-Tremblant : les ponts sur la rivière du Diable et la rivière Rouge, la rivière sous le tablier', () => {
+    const bridges = COL_DES_ERABLES.landmarks.filter((l): l is Extract<Landmark, { kind: 'bridge' }> => l.kind === 'bridge');
+    expect(bridges.map((b) => b.name).filter(Boolean)).toEqual(['Pont Beauvallon', 'Pont de la Diable']);
+    expect(bridges.length).toBe(6);
+    const rivers = COL_DES_ERABLES.water.filter((w) => w.kind === 'river');
+    expect(rivers.filter((w) => w.name === 'Rivière du Diable')).toHaveLength(3);
+    // Chaque rivière passe sous un pont, et le tablier reste au-dessus de l'eau.
+    for (const w of rivers) {
+      const over = bridges.find((b) => {
+        const e = edge(b.edge);
+        const p = e.pointAt((b.from + b.to) / 2);
+        return shoreDistance(w.shore, p.x, p.z) < 0;
+      });
+      expect(over, w.id).toBeDefined();
+      expect(edge(over!.edge).altitudeAt((over!.from + over!.to) / 2), w.id).toBeGreaterThan(w.level + 2);
+    }
+  });
 
   it('un panneau d’entrée à chaque changement de commune, avec le nom de chacune des deux', () => {
-    const entries = sites.filter((l) => l.model === 'entry-fr' || l.model === 'entry-qc');
+    const entries = (model: Site['model']) => sites.filter((l) => l.model === model).map((l) => [l.name, l.back]);
     // Dans l'Alpe : de Bourg-d'Oisans à La Garde, puis à Huez ; les allers-retours des lacets sur la limite ne comptent pas.
-    expect(entries.map((l) => [l.name, l.back])).toEqual([
+    expect(entries('entry-fr')).toEqual([
       ['La Garde', 'Le Bourg-d’Oisans'],
       ['Huez', 'La Garde'],
     ]);
-    for (const l of entries) expect(l.model).toBe('entry-fr');
+    // Sur la 117, panneaux verts du Québec : de Mont-Tremblant à La Conception, puis à Labelle.
+    expect(entries('entry-qc')).toEqual([
+      ['La Conception', 'Mont-Tremblant'],
+      ['Labelle', 'La Conception'],
+    ]);
   });
 
   it('les tronçons d’une route ne se chevauchent pas, et restent sur elle', () => {

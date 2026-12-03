@@ -312,7 +312,8 @@ export class Decor {
         dummy.scale.set(scale, scale * (0.85 + rand() * 0.3), scale);
         dummy.updateMatrix();
         out.leaf.matrices.push(...dummy.matrix.elements);
-        if (rand() < autumn) color.copy(PALETTE.maple[Math.floor(rand() * PALETTE.maple.length)]!).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.08);
+        // Les érables d'un bosquet, ou les feuillus d'une région réelle en automne (les Laurentides) : rouges, orangés, jaunes.
+        if (rand() < Math.max(autumn, layout.fallAt(x, z))) color.copy(PALETTE.maple[Math.floor(rand() * PALETTE.maple.length)]!).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.08);
         else color.copy(PALETTE.leaf).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.15, (rand() - 0.45) * 0.14);
         out.leaf.colors.push(color.r, color.g, color.b);
       }

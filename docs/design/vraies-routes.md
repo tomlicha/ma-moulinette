@@ -143,18 +143,62 @@ Les vrais panneaux portent aussi les noms des vainqueurs d'étape au sommet ; il
 
 Demande de Tom (1er décembre 2026) : des **repères qu'un cycliste qui connaît le parcours reconnaît**, et une **route qui change d'allure là où elle change en vrai** (à Tremblant, l'échangeur de la 117 doit faire sentir qu'on prend l'autoroute). Même règle que le tracé : rien d'inventé, tout vient d'OpenStreetMap, par un script qu'on peut relancer.
 
-Livrés d'abord : **l'Alpe et Montréal**. Mont-Tremblant est mis de côté pour l'instant (décision de Tom, 2 décembre 2026) ; le mécanisme de la voie rapide (accotement, glissières, panneaux verts, bretelles) est en place et attend ses données.
+Livrés d'abord : **l'Alpe et Montréal** (2 décembre 2026), puis **Mont-Tremblant** le même jour.
 
 ### Ce qui est posé
 
 | Route | Lieux (élément OSM) | Allure de la chaussée |
 |---|---|---|
 | Alpe d'Huez | Église Saint-Pierre de La Garde (way/219664661), **église Saint-Ferréol** au virage du même nom, celui des Hollandais (way/613776579), église Sainte-Anne de Huez (way/105756495), stèle des vainqueurs d'étape au sommet (node/13252297953) ; panneaux d'entrée de commune | Rues du Bourg, de **Huez** (30 km/h) et de la station |
+| Mont-Tremblant | **Chapelle Saint-Bernard** au village piéton de la station (way/287955425, à 330 m du chemin des Voyageurs), **monument Ironman** (node/11860852248) et église de Saint-Jovite (node/2382543838), rue Saint-Jovite ; panneaux d'entrée verts sur la 117 (Mont-Tremblant → La Conception → Labelle) | 117 : bretelle à l'échangeur (220 → 600 m), **voie rapide** jusqu'à 22,6 km, bretelle de sortie à Labelle ; panneaux verts « 117 Nord · Labelle » et « 117 Sud · Mont-Tremblant ». Chemin Duplessis : route de campagne. Station, bas de la montée Ryan, centre de Saint-Jovite : rues de ville |
 | Montréal | Monument George-Étienne-Cartier (way/143352036), **belvédère Camillien-Houde** (way/410948563), **croix du mont Royal** (node/1330276952), **oratoire Saint-Joseph** (relation/6275154), **pavillon Roger-Gaudry** et sa tour (way/4637289), Polytechnique (relation/17696790), pavillon Marie-Victorin (relation/34365) | Côte Camillien-Houde et chemin Remembrance : route de parc ; tout le reste : rues de ville |
 
 L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-Neiges » et « Saint-Ferréol » : OSM la nomme Saint-Ferréol et place à côté le « virage de Saint-Ferréol » (node/1092674892) ; Notre-Dame-des-Neiges est l'église de la station.
 
 Écartés : le lac aux Castors (les lacs ne sont pas dessinés), les cimetières (à plus de 450 m), le vélo fantôme de Clément Ouimet sur la côte Camillien-Houde (un mémorial de cycliste tué : pas un décor), l'enseigne « Université de Montréal » (absente d'OSM), les virages nommés de l'Alpe (les panneaux numérotés y sont déjà), les panneaux de commune à Montréal (tout le circuit est dans la ville ; Outremont n'en est qu'un arrondissement).
+
+### Les lacs de Mont-Tremblant
+
+`node tools/routes/tremblant-water.mjs` écrit `tremblant-water-data.ts` : les plans d'eau (`natural=water`, lacs et étangs ; pas les rivières) d'OpenStreetMap autour des routes, à moins de 1,6 km d'une route et de plus de 15 ha (4 ha à moins de 700 m), contour simplifié à 18 m (36 m au-delà de 100 ha). Le niveau est le quart le plus bas du relief MRDEM dans le lac (le modèle le montre plat). Un plan d'eau à moins de 25 m d'une route, ou qu'elle traverse, est écarté (les rivières et leurs ponts viendront à part).
+
+15 lacs, dont le **lac Tremblant** (à 50 m de la montée Ryan, à droite en montant vers la 117), le **lac Duhamel** (le long de la 117, au 2e km) et le **lac Ouimet**. Dans le monde, ce sont des `WaterDef` ordinaires (grève, berge, eau) : seuls ceux qui tombent dans le relief tout réel (à l'est de x = 4 800) sont gardés. La surface d'un grand lac prend une maille plus large (20 000 mailles au plus par lac) ; la carte ne dessine que les lacs de son cadre. Poids au lancement : 3 Kio.
+
+### Les ponts et les rivières de Mont-Tremblant
+
+- **Ponts** : `landmarks.mjs` relève les voies OSM `bridge` qui portent chaque route de Mont-Tremblant (pas les passerelles ni pistes cyclables) : 6 ponts, dont le **pont Beauvallon** et le **pont de la Diable** sur la montée Ryan, trois sur la 117, un rue de Saint-Jovite. `Landmark` `bridge` (`from`, `to`, nom).
+- **Rivières** : `tremblant-water.mjs` pose sous chaque pont le bout de rivière qui passe (le plan d'eau OSM franchi, découpé dans un carré de 440 m autour du pont ; à défaut, le cours d'eau élargi à sa largeur), au niveau du relief, au plus 4 m sous le tablier : la rivière du Diable trois fois, la rivière Rouge sur la 117. Deux ponts de la 117 n'ont pas d'eau dessous dans OSM. `WaterDef` `river` : rive nette, berge de 4 m ; la route n'y tient pas le sol (`groundAlt`), qui se creuse sous le tablier jusqu'à la culée (10 m au-delà de la berge). Le contrôle de cohérence n'exige pas de distance entre la route et une rivière, seulement que la route reste au-dessus de l'eau. La carte ne dessine pas ces bouts de rivière (une tache coupée net).
+- **Rendu** (`bridges.ts`) : tablier de béton de 1,1 m sous la chaussée, parapets de 0,95 m de chaque côté, piles tous les 24 m là où le tablier domine le sol de plus de 1,5 m ; tronçons de 4 m inclinés comme la pente. Sur un pont et ses culées (12 m), les glissières laissent place au parapet.
+
+### La montagne : pistes et remontées du mont Tremblant
+
+`node tools/routes/tremblant-mountain.mjs` écrit `tremblant-mountain-data.ts` (chargé avec la vue 3D, pas au lancement) : les 116 pistes de ski (`piste:type=downhill`, tracé simplifié à 8 m, largeur OSM ou selon la difficulté, 20 à 35 m) et les 12 remontées (télécabines et télésièges, pas les tapis ni les tyroliennes), avec le rang de leurs pylônes (`aerialway=pylon`).
+
+Rendu (`ski-area.ts`) : chaque piste est un ruban d'herbe pâle posé 1,6 m au-dessus du relief (le maillage est plus grossier loin de la route). Chaque remontée a une gare de bois à chaque bout, ses pylônes (ceux d'OSM, plus un tous les 180 m là où il n'y en a pas), deux brins de câble à 16 m (télécabine) ou 11 m (télésiège) du sol, des cabines rouges tous les 60 m ou des sièges tous les 28 m. Les cabines ne bougent pas. On les voit surtout au retour vers la station, la montagne à droite.
+
+### Les bâtiments de Mont-Tremblant
+
+`node tools/routes/tremblant-buildings.mjs` écrit `tremblant-buildings-data.ts` (chargé avec la vue 3D) : les bâtiments OSM à moins de 160 m d'une route (479 : 259 à Saint-Jovite, 108 le long de la montée Ryan, 42 à la station), chacun ramené au rectangle orienté d'aire minimale qui l'enveloppe, de 30 à 12 000 m², ses coins à plus de 7 m de l'axe de la route. Hauteur : `height`, ou `building:levels` × 3 m + 1, sinon 1,5 étage ; toit plat au-delà de 600 m² et pour les commerces, écoles, hôtels, immeubles ; couleur du toit d'OSM (`roof:colour`) quand elle y est.
+
+Rendu (`real-buildings.ts`) : murs de bardage clair (blanc, crème, gris perle, jaune paille, bleu pâle, bois), toit de tôle à deux pans, faîte le long du grand côté, débord de 0,5 m, rouge, vert, gris, bleu ou tôle claire (tiré du lieu quand OSM ne dit rien, plus souvent gris ou rouge) ; dalle grise pour un toit plat. Les murs descendent sous le point le plus bas de l'emprise. Pas de bâtiment sur l'emprise d'un lieu (l'église de Saint-Jovite, la chapelle) ; le décor ne plante rien sur la leur.
+
+### La forêt d'automne des Laurentides
+
+`RealRegion.fall` : part des feuillus en couleurs d'automne dans une région réelle (0,8 à Mont-Tremblant, comme le dit sa carte : « Laurentides · Automne »), fondue à sa lisière (`WorldLayout.fallAt`). Les feuillus y prennent les teintes des érables (rouge, orangé, jaune) ; les conifères restent verts et gardent leur part. Le pays inventé, l'Alpe et Montréal ne changent pas.
+
+### Le bord de la route à Mont-Tremblant
+
+`node tools/routes/tremblant-roadside.mjs` écrit `tremblant-roadside-data.ts` (chargé avec la vue 3D) ; `tremblant-roadside.ts` le pose :
+
+- **Lignes à haute tension** (`power=line` à moins de 600 m) : 9 lignes, un pylône effilé de 28 m à chaque sommet, une console, trois conducteurs.
+- **Le P'tit Train du Nord** (son nom, ou `railway=abandoned`, à moins de 500 m) : 19,8 km de piste en poussière de pierre de 3,6 m, posée sur le relief.
+- **Limites de vitesse** : la `maxspeed` de la voie sous le tracé ; à chaque changement (tenu plus de 150 m), le panneau blanc « VITESSE MAXIMUM » dans chaque sens (la nouvelle limite devant, l'ancienne pour qui revient).
+- **Arrêts et feux** sur le parcours (`highway=stop`, `traffic_signals` à moins de 10 m du tracé) : panneau rouge « ARRÊT » ou feu, dans chaque sens.
+- **La chaussée d'en face de la 117** (les voies `trunk` à plus de 12 m de la nôtre) : 30 km d'asphalte à deux voies et ses lignes de rive, à côté de la voie où l'on roule.
+- **Boîtes aux lettres** au bout des 28 entrées de terrain (`service`, `track`) de la montée Ryan, de la 117 et du chemin Duplessis.
+- **Tranchées de roc** de la voie rapide : là où le relief mesuré, à 18 m de l'axe, domine la chaussée de plus de 4 m, des blocs de roche grise au bord (sans donnée nouvelle ; peu nombreux, le relief MRDEM à 100 m lisse les tranchées).
+- **Le jour de course** : 24 cônes autour de chacune des trois placettes de demi-tour, et une table de ravitaillement de chaque côté, 45 m avant. Leur place n'est pas relevée : les vrais ravitaillements de l'épreuve ne sont pas dans OSM.
+
+Coût : la montée Ryan, déjà la plus chargée (874 appels de dessin, mesurés avant ces ajouts), en compte environ 1 100 avec les panneaux (un maillage chacun, pour son texte). À voir sur téléphone.
 
 ### Données : `tools/routes/landmarks.mjs`
 
@@ -178,14 +222,15 @@ L'église du virage, que le fichier de travail laissait entre « Notre-Dame-des-
 ## Reste à faire
 
 - **Repères, à vérifier sur l'appareil** : l'image des rues et des lieux sur les cinq profils, et le temps de construction de la vue.
-- **Mont-Tremblant** (mis de côté), relevé dans OSM le 2 décembre 2026, à rajouter dans `tools/routes/landmarks.mjs` : chapelle Saint-Bernard (way/287955425), monument Ironman (node/11860852248), église de Saint-Jovite (node/2382543838) ; d'après OSM, la 117 est une voie rapide (`trunk`) de 620 m après l'échangeur (bretelle `primary_link`, `trunk_link`) jusqu'à la sortie de Labelle, le chemin Duplessis une route de campagne, Saint-Jovite et la station des rues de ville. Destinations des panneaux verts : « 117 Nord · Labelle », « 117 Sud · Mont-Tremblant ».
-- Repères suivants : la foule et les barrières à l'arrivée de Montréal, la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- **Mont-Tremblant**, repères suivants : la gare du P'tit Train du Nord à Saint-Jovite, la télécabine et le village piéton de la station, les deux chaussées de la montée Ryan.
+- Mont-Tremblant, la montagne : les cabines immobiles ; les pistes sont des rubans d'herbe, pas encore une forêt où elles se découpent (voir la forêt d'automne).
+- Repères suivants à Montréal : la foule et les barrières à l'arrivée.
 - Repères déjà vérifiés pour les routes à venir (à rattacher à leur élément OSM avec le même script) :
   - **Route des Crêtes** : Cap Canaille (394 m, office de tourisme de Cassis), falaises Soubeyranes au-dessus de l'Anse de l'Arène ; le sémaphore reste à vérifier ; « Grande Tête » introuvable.
   - **Red Rock Canyon** : Calico Hills (Calico I et II), Sandstone Quarry (2,5 miles après le départ), Keystone Thrust (la roche grise sur la rouge) ; Ice Box Canyon, Pine Creek, Willow Spring à préciser ; « Red Rock Overlook » introuvable, le BLM cite High Point Overlook.
 
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
-- **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : les lacs (Tremblant, Mercier, Ouimet ; le relief les montre plats, sans eau), le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
+- **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
 - **Montréal**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image et la fluidité sur les cinq profils. Puis : la croix et le belvédère du mont Royal, les immeubles et le stade de l'université, le fleuve, une chaussée par sens au pied de la côte, la foule et les barrières de l'arrivée.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.

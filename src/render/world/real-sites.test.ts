@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildRealSites, SITE_RADIUS_M } from './real-sites';
+import { buildBridges } from './bridges';
 import { buildRoadside } from './roadside';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -33,11 +34,51 @@ describe('lieux réels des vraies routes', () => {
     }
   });
 
-  it('le bord des routes se construit avec les tronçons (ville, parc)', () => {
+  it('le bord des routes se construit avec les tronçons (voie rapide, ville, parc)', () => {
     const roadside = drain(buildRoadside(layout));
-    // Poteaux et lampadaires des rues de Montréal, de Huez et du Bourg : des instances posées.
+    // Glissières de la 117 (poteaux, lisses), poteaux et lampadaires des rues : des instances posées.
     const lots = roadside.children.flatMap((o) => (o instanceof THREE.Group ? o.children : [])).filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
-    expect(lots.length).toBe(2);
+    expect(lots.length).toBe(4);
     for (const m of lots) expect(m.count).toBeGreaterThan(100);
+  });
+
+  it('les lisses des glissières se suivent sans marche, en montée comme en descente', () => {
+    const roadside = drain(buildRoadside(layout));
+    const lots = roadside.children.flatMap((o) => (o instanceof THREE.Group ? o.children : [])).filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+    // Les lisses : le deuxième lot (après les poteaux), une par côté et par poteau, de gauche et de droite en alternance.
+    const rails = lots[1]!;
+    const m = new THREE.Matrix4();
+    const ends = (i: number) => {
+      rails.getMatrixAt(i, m);
+      return [new THREE.Vector3(0.08, 0.6, -0.5).applyMatrix4(m), new THREE.Vector3(0.08, 0.6, 0.5).applyMatrix4(m)] as const;
+    };
+    let joints = 0;
+    let steep = 0;
+    for (let i = 0; i + 2 < rails.count; i++) {
+      const [, end] = ends(i);
+      const [start, next] = ends(i + 2);
+      // Deux lisses voisines (même côté, poteaux qui se suivent) : la fin de l'une rejoint le début de l'autre.
+      if (Math.hypot(end.x - start.x, end.z - start.z) > 1) continue;
+      joints++;
+      if (Math.abs(next.y - start.y) > 0.2) steep++;
+      expect(Math.abs(end.y - start.y)).toBeLessThan(0.03);
+    }
+    expect(joints).toBeGreaterThan(1000);
+    // La 117 monte et descend à 7 % : des lisses en pente, pas seulement du plat.
+    expect(steep).toBeGreaterThan(50);
+  });
+
+  it('pose un tablier et deux parapets sur chaque pont, et creuse le lit de la rivière dessous', () => {
+    const bridges = COL_DES_ERABLES.landmarks.filter((l) => l.kind === 'bridge');
+    const group = drain(buildBridges(layout));
+    const [decks, parapets] = group.children as THREE.InstancedMesh[];
+    expect(decks!.count).toBeGreaterThan(bridges.length * 5);
+    expect(parapets!.count).toBe(2 * decks!.count);
+    // Sous le pont de la Diable, le sol est au fond de la rivière, loin sous la chaussée.
+    const diable = bridges.find((l) => l.kind === 'bridge' && l.name === 'Pont de la Diable')!;
+    if (diable.kind !== 'bridge') throw new Error('pont');
+    const e = COL_DES_ERABLES.edges.get(diable.edge)!;
+    const p = e.pointAt((diable.from + diable.to) / 2);
+    expect(layout.groundAlt(p.x, p.z)).toBeLessThan(e.altitudeAt((diable.from + diable.to) / 2) - 3);
   });
 });

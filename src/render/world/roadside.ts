@@ -3,6 +3,7 @@ import type { Steps } from '../../shared/util/background';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
+import { onBridge } from './bridges';
 import { gradeSign } from './grade-sign';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
@@ -271,24 +272,43 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
     for (let s = l.from + offset; s <= l.to; s += step) if (clear(edgeOf(l.edge), s)) out.push(s);
     return out;
   };
-  /** Pose l'instance `k` de `mesh` en `s` sur `e`, à `lat` de l'axe (positif à gauche), tournée de `yaw` en plus du cap. */
-  const at = (mesh: THREE.InstancedMesh, e: Edge, s: number, lat: number, scaleZ = 1) => {
+  /** Pied d'un objet en `s` sur `e`, à `lat` de l'axe (positif à gauche) : sur le sol, sans dépasser la chaussée. */
+  const foot = (e: Edge, s: number, lat: number) => {
     const p = e.pointAt(s);
-    const h = e.headingAt(s);
-    const side = sideOf(h);
+    const side = sideOf(e.headingAt(s));
     const x = p.x + side.x * lat;
     const z = p.z + side.z * lat;
-    dummy.position.set(x, Math.min(layout.y(e.altitudeAt(s), p.x, p.z), layout.groundY(x, z) + 0.2) - 0.05, z);
-    dummy.rotation.set(0, Math.PI / 2 - h, 0);
-    dummy.scale.set(1, 1, scaleZ);
+    return { x, y: Math.min(layout.y(e.altitudeAt(s), p.x, p.z), layout.groundY(x, z) + 0.2) - 0.05, z };
+  };
+  /** Pose l'instance suivante de `mesh` en `s` sur `e`, à `lat` de l'axe (positif à gauche), tournée comme la route. */
+  const at = (mesh: THREE.InstancedMesh, e: Edge, s: number, lat: number) => {
+    const f = foot(e, s, lat);
+    dummy.position.set(f.x, f.y, f.z);
+    dummy.rotation.set(0, Math.PI / 2 - e.headingAt(s), 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(mesh.count++, dummy.matrix);
+  };
+  /**
+   * Pose une lisse (le long de son z, de longueur 1) de `s` à `s + len` : tendue d'un poteau à l'autre, inclinée comme la
+   * pente et tournée comme la corde, pour que les lisses se suivent sans marche en montée ni en virage.
+   */
+  const span = (mesh: THREE.InstancedMesh, e: Edge, s: number, lat: number, len: number) => {
+    const a = foot(e, s, lat);
+    const b = foot(e, Math.min(s + len, e.lengthM), lat);
+    const flat = Math.hypot(b.x - a.x, b.z - a.z);
+    dummy.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    dummy.rotation.set(-Math.atan2(b.y - a.y, flat), Math.PI / 2 - Math.atan2(b.z - a.z, b.x - a.x), 0, 'YXZ');
+    dummy.scale.set(1, 1, Math.hypot(flat, b.y - a.y) + 0.1);
     dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
     dummy.scale.set(1, 1, 1);
+    dummy.rotation.order = 'XYZ';
   };
 
   // Glissières des deux côtés : un poteau tous les 4 m, une lisse de 4 m (le long de z, étirée par instance).
   const guarded = stretches.filter((l) => l.character === 'highway' || l.character === 'ramp');
-  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).map((s) => ({ e: edgeOf(l.edge), s })));
+  // Sur un pont, le parapet tient lieu de glissière.
+  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).filter((s) => !onBridge(layout, l.edge, s) && !onBridge(layout, l.edge, s + GUARD_STEP_M)).map((s) => ({ e: edgeOf(l.edge), s })));
   if (guardSpots.length) {
     const posts = lot(colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
     const rails = lot(colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);
@@ -296,7 +316,7 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
       if (k % 500 === 0) yield;
       for (const side of [1, -1]) {
         at(posts, e, s, side * GUARD_LAT_M);
-        at(rails, e, s + GUARD_STEP_M / 2, side * GUARD_LAT_M, GUARD_STEP_M + 0.1);
+        span(rails, e, s, side * GUARD_LAT_M, GUARD_STEP_M);
       }
     }
     group.add(posts, rails);

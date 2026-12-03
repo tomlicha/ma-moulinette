@@ -62,7 +62,9 @@ Naviguer vers un autre écran ferme le menu (le routeur appelle `rideMenu.close(
 
 ## Zwift Cog
 
-Interrupteur « Vitesses virtuelles » et nombre de dents du plateau dans le menu, rubrique **Zwift Cog** (mémorisés). Activé, un sélecteur apparaît à droite de la vue, à mi-hauteur : plus dur, numéro de la vitesse (1 à 24), plus facile. Au clavier : flèches haut et bas, ou + et −. La vitesse de départ est celle dont le braquet est le plus proche du braquet réel (plateau / 14).
+Interrupteur « Vitesses virtuelles » et nombre de dents du plateau dans le menu, rubrique **Zwift Cog** (mémorisés). Activé, un sélecteur apparaît à droite de la vue, à mi-hauteur : plus dur, numéro de la vitesse (1 à 24), plus facile. Au clavier : flèches haut et bas, ou + et −. La vitesse de départ est la 12, quel que soit le plateau.
+
+**Échelle des vitesses** (hors protocole Zwift) : sur le plat à 85 tr/min, la vitesse 1 demande 35 % de la FTP et la 24 en demande 160 %, avec environ 7 % de plus à chaque cran (à 200 W de FTP : 70 W en 1, 145 W en 12, 246 W en 20, 320 W en 24). La puissance monte avec la cadence, et la pente du parcours s'ajoute, démultipliée par braquet virtuel / braquet réel : les petites vitesses permettent de monter. Ce n'est pas la physique d'un vrai vélo, qui donnait sur le plat des crans très inégaux et des vitesses basses sous 50 W.
 
 **Manette Zwift Click** (premier modèle et v2) : « Connecter un Zwift Click » dans la même rubrique. La connecter active les vitesses virtuelles ; « + » durcit, « − » facilite, un cran par appui. La v2 vient en deux manettes, à connecter l'une après l'autre. La manette n'est pas mémorisée d'un lancement à l'autre. Le bouton est dans le menu de la sortie, à côté des vitesses, et non sur l'écran Appareils : choix à revoir si la manette doit rejoindre le garage. Non essayé sur matériel : protocole tiré d'implémentations ouvertes (`src/infra/sensors/protocols/zwift-click.ts`). D'après BikeControl, Zwift verrouille la manette gauche de la v2 : elle redémarre environ chaque minute tant qu'elle n'a pas été ouverte dans l'app Zwift (valable 24 h).
 

@@ -2,7 +2,7 @@ import { RoadNetwork, type NetworkDef } from '../network';
 import { ALPE_COURSE, ALPE_EDGES, ALPE_LANDMARKS, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
 import { U_TOP, VelodromeSite, type VelodromeDef } from '../velodrome-track';
 import { ARC_EN_CIEL_COURSE, ARC_EN_CIEL_EDGES, ARC_EN_CIEL_NODES } from './arc-en-ciel';
-import { TREMBLANT_COURSE, TREMBLANT_EDGES, TREMBLANT_NODES, TREMBLANT_REGION } from './tremblant';
+import { TREMBLANT_COURSE, TREMBLANT_EDGES, TREMBLANT_LANDMARKS, TREMBLANT_NODES, TREMBLANT_REGION, TREMBLANT_WATER } from './tremblant';
 import { MONTREAL_COURSE, MONTREAL_EDGES, MONTREAL_LANDMARKS, MONTREAL_NODES, MONTREAL_REGION } from './montreal';
 
 /**
@@ -98,6 +98,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     // Les vraies routes : leurs lieux et l'allure de leur chaussée, relevés dans OpenStreetMap (tools/routes/landmarks.mjs).
     ...ALPE_LANDMARKS,
     ...MONTREAL_LANDMARKS,
+    ...TREMBLANT_LANDMARKS,
   ],
   water: [
     {
@@ -155,6 +156,8 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
         [105, 282], [121, 351], [138, 420], [155, 489], [171, 558], [188, 627],
       ],
     },
+    // Les vrais lacs autour de Mont-Tremblant, relevés dans OpenStreetMap (tools/routes/tremblant-water.mjs).
+    ...TREMBLANT_WATER,
   ],
   nodes: [
     { id: 'village', name: 'Village', x: 0, z: 0, altitude: 0, place: 'village' },
