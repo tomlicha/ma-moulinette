@@ -38,6 +38,7 @@ export class Ride {
   private idleSteps = 0;
   private accMs = 0;
   private draft = 0;
+  private flat = false;
 
   constructor(
     readonly route: Course,
@@ -52,6 +53,14 @@ export class Ride {
     this.draft = Math.min(1, Math.max(0, reduction));
   }
 
+  /**
+   * Roule à plat : la pente du parcours est ignorée (vitesse, pente publiée), comme si la route était horizontale.
+   * Reste appliqué aux pas suivants : mettre `false` pour retrouver la pente. Sert au palier en roue libre d'une séance.
+   */
+  setFlat(flat: boolean): void {
+    this.flat = flat;
+  }
+
   /** Fait avancer la simulation de `dtS` secondes réelles avec la puissance maintenue `powerW`. */
   advance(dtS: number, powerW: number): RideSnapshot {
     this.accMs += Math.min(Math.max(0, Math.round(dtS * 1000)), MAX_CATCHUP_MS);
@@ -59,7 +68,7 @@ export class Ride {
       this.route.update?.(this.dist); // un trajet valide ici ses carrefours, avant que la pente en dépende
       // Dans un ascenseur, la cabine monte en un temps fixe : le cycliste pédale à plat, sa vitesse ne la presse pas.
       const lift = this.route.liftAt?.(this.dist);
-      const grade = lift ? 0 : this.route.gradeAt(this.dist);
+      const grade = lift || this.flat ? 0 : this.route.gradeAt(this.dist);
       this.idleSteps = powerW <= IDLE_POWER_W ? this.idleSteps + 1 : 0;
       const idle = this.idleSteps * STEP_S >= IDLE_DELAY_S && grade > DESCENT_GRADE_PCT;
       const r = step(this.v, powerW, grade, STEP_S, this.rider, 0, idle ? IDLE_BRAKE_MS2 : 0, this.draft);
@@ -76,7 +85,7 @@ export class Ride {
     return {
       speedKmh: this.v * 3.6,
       distanceM: this.dist,
-      gradePct: lift ? 0 : this.route.gradeAt(this.dist),
+      gradePct: lift || this.flat ? 0 : this.route.gradeAt(this.dist),
       altitudeM: this.route.altitudeAt(this.dist),
       elapsedS: this.steps * STEP_S,
       ...(lift ? { liftProgress: lift.progress } : {}),
