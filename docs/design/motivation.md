@@ -1,6 +1,6 @@
 # Motivation et gamification
 
-Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Le barème et les défis sont validés ; le nom des points reste à choisir.
+Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Le barème et les défis sont validés.
 
 ## Décisions
 
@@ -13,6 +13,7 @@ Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Le bar�
 | 2026-12-03 | Cible : **10 coureurs aujourd'hui, 100 bientôt**. |
 | 2026-12-03 | La **revue Strava** pour dépasser 10 athlètes est **déjà demandée** ; réponse attendue. |
 | 2026-12-03 | **Barème, courbe des niveaux et défis cachés validés.** |
+| 2026-12-03 | **Pas de nom propre pour les points pour l'instant** : on dit « points ». |
 
 ## Point de départ
 
@@ -213,18 +214,3 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 - **Tenue** : identifiants des pièces envoyés à l'arrivée dans la salle (nouvelle version du protocole) ; le portrait du coureur la reprend.
 - `src/ui/progress/` chargé à la demande (budget de lancement presque au plafond) ; un module dans `src/composition/`.
 - Chaque lot : scénarios sur les cinq profils et une entrée de nouveauté.
-
-## Nom des points (à choisir)
-
-| Nom | À l'écran | Pour | Contre |
-|---|---|---|---|
-| **Grains** (recommandé) | « +85 grains » | Le moulin de Ma Moulinette moud l'effort ; court ; icône simple | Le lien se comprend à la première explication |
-| Rayons | « +85 rayons » | La roue et le soleil ; lumineux | Moins lié à la marque |
-| Moulinets | « +85 moulinets » | Sonne comme la marque | Long, proche du nom de l'application |
-| Gouttes | « +85 gouttes » | La sueur : l'effort se comprend seul | Évoque aussi le bidon, peu précieux |
-| Pignons | « +85 pignons » | Belle icône de jeton | Se confond avec les vitesses virtuelles |
-| Pépites | « +85 pépites » | Évoque le trésor | Rien du vélo |
-
-Écartés : « tours » (déjà ceux du vélodrome et de la cadence), « watts » (la puissance).
-
-Avec les grains, les paliers peuvent porter un titre : Apprenti (1), Meunier (10), Maître meunier (20), Grand meunier (30), Légende du moulin (50).
