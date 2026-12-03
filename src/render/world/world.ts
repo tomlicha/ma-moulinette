@@ -1,5 +1,6 @@
 ﻿import { GroundedInstances } from './grounded-instances';
 import * as THREE from 'three/webgpu';
+import { enableShadowLayer } from '../core/shadow-layer';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
@@ -714,6 +715,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Ombres portées sur 80 m seulement : la première cascade s'arrête vers 22 m, ce qui garde l'ombre du cycliste
   // (au centre de l'écran) nette. Plus loin, les arbres tiennent au sol par leur ombre de contact (`decor.ts`).
   sun.shadow.camera.far = SHADOW_RANGE_M;
+  // Les cascades dessinent aussi les silhouettes d'ombre des coureurs, que la vue ne voit pas.
+  enableShadowLayer(sun.shadow);
   const fill = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiIntensity);
 
   const sky = buildSky(tones);

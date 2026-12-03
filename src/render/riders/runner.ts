@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Gait } from '../../domain/run/energetics';
+import { dressRiderModel } from '../core/shadow-layer';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
@@ -50,14 +51,10 @@ export class Runner {
   constructor(source: THREE.Group, kit?: Kit) {
     const avatar = cloneSkinned(source) as THREE.Group;
     this.material = new RegionMaterial(kit);
+    dressRiderModel(avatar, this.material);
     avatar.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = this.material;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
       // Bras et jambes balancent loin de la pose de liaison : la boîte d'origine ne les contient pas toujours.
-      mesh.frustumCulled = false;
+      if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
     });
     this.group.add(avatar);
     this.bones = SKELETON.map((b) => {

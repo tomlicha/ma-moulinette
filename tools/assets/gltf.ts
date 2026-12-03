@@ -2,8 +2,8 @@
 import { Document, NodeIO, type Buffer as GBuffer, type Material, type Mesh } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { quantize, reorder } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { DEFAULT_FINISH, REGION_NAMES } from '../../src/render/core/asset-contract.ts';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { DEFAULT_FINISH, REGION_NAMES, SHADOW_SUFFIX } from '../../src/render/core/asset-contract.ts';
 import type { MeshBuilder } from './mesh.ts';
 
 const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
@@ -48,6 +48,65 @@ export class GlbWriter {
     return doc.createMesh(name).addPrimitive(prim);
   }
 
+  private readonly shadowRequests: { mesh: Mesh; ratio: number; errorM: number; extent: number }[] = [];
+  /** Triangles de chaque silhouette d'ombre écrite, par nom de maillage (connu après `write`). */
+  readonly shadowTriangles: Record<string, number> = {};
+
+  /**
+   * Demande la silhouette d'ombre de `mesh` (contrat : nœud `<nom>_shadow`, voir `asset-contract.ts`), écrite par
+   * `write` : les mêmes sommets que le maillage complet (rien de plus dans le fichier qu'une liste de triangles), mais
+   * beaucoup moins de triangles. Les coutures de couleur (sommets dédoublés) sont recousues par position avant la
+   * simplification, pour qu'elles ne la freinent pas, et les morceaux détachés plus petits que l'écart toléré (yeux,
+   * boucles…) disparaissent : l'ombre n'en garde rien.
+   *
+   * `ratio` : part des triangles visée ; `errorM` : écart toléré en mètres (un texel de la première cascade d'ombre
+   * en fait 2 à 4 cm).
+   */
+  shadow(mesh: Mesh, ratio: number, errorM: number) {
+    this.shadowRequests.push({ mesh, ratio, errorM, extent: extentOf(mesh) });
+  }
+
+  /**
+   * Silhouettes ajoutées après la quantification : elle réordonne et recode les sommets maillage par maillage, et
+   * dédoublerait ceux qu'une silhouette partagerait avant elle. Le nœud de la silhouette est le voisin de celui du
+   * maillage complet, avec le même placement (qui porte la déquantification) et le même squelette.
+   */
+  private async writeShadows() {
+    await MeshoptSimplifier.ready;
+    const doc = this.doc;
+    for (const { mesh, ratio, errorM, extent } of this.shadowRequests) {
+      const node = doc.getRoot().listNodes().find((n) => n.getMesh() === mesh);
+      if (!node) throw new Error(`silhouette d'ombre : maillage ${mesh.getName()} sans nœud`);
+      const src = mesh.listPrimitives()[0]!;
+      const pos = src.getAttribute('POSITION')!;
+      const n = pos.getCount();
+      const positions = new Float32Array(n * 3);
+      const e: number[] = [];
+      for (let i = 0; i < n; i++) positions.set(pos.getElement(i, e), i * 3);
+      // Écart en unités quantifiées : l'échelle se lit sur l'étendue du maillage, avant et après.
+      const scale = extent / extentOf(mesh);
+      const remap = MeshoptSimplifier.generatePositionRemap(positions, 3);
+      const indices = Uint32Array.from(src.getIndices()!.getArray()!, (i) => remap[i]!);
+      const target = Math.max(3, Math.floor((indices.length * ratio) / 3) * 3);
+      const [out] = MeshoptSimplifier.simplify(indices, positions, 3, target, errorM / scale, ['ErrorAbsolute', 'Prune']);
+      const name = `${mesh.getName()}${SHADOW_SUFFIX}`;
+      const prim = doc.createPrimitive().setMaterial(this.material);
+      for (const semantic of src.listSemantics()) prim.setAttribute(semantic, src.getAttribute(semantic));
+      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(n > 65535 ? out : Uint16Array.from(out)).setBuffer(this.buffer));
+      const shadow = doc
+        .createNode(name)
+        .setMesh(doc.createMesh(name).addPrimitive(prim))
+        .setTranslation(node.getTranslation())
+        .setRotation(node.getRotation())
+        .setScale(node.getScale())
+        .setSkin(node.getSkin());
+      const parent = node.getParentNode();
+      if (parent) parent.addChild(shadow);
+      else for (const scene of doc.getRoot().listScenes()) if (scene.listChildren().includes(node)) scene.addChild(shadow);
+      this.shadowTriangles[mesh.getName()] = out.length / 3;
+    }
+  }
+
   async write(path: string): Promise<Uint8Array> {
     const doc = this.doc;
     await MeshoptEncoder.ready;
@@ -56,6 +115,7 @@ export class GlbWriter {
       // `_REGION` et `_AO` restent en flottant : quantifiés, ils deviendraient des entiers normalisés que le moteur lirait mal.
       quantize({ pattern: /^(POSITION|NORMAL|COLOR_0|JOINTS_0|WEIGHTS_0)$/, quantizationVolume: 'mesh' }),
     );
+    await this.writeShadows();
     doc.createExtension(KHRMeshQuantization).setRequired(true);
     doc
       .createExtension(EXTMeshoptCompression)
@@ -67,6 +127,22 @@ export class GlbWriter {
     await writeFile(path, glb);
     return glb;
   }
+}
+
+/** Plus grande dimension de la boîte du maillage, dans les unités de son accesseur de positions. */
+function extentOf(mesh: Mesh): number {
+  const pos = mesh.listPrimitives()[0]!.getAttribute('POSITION')!;
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  const e: number[] = [];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, e);
+    for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k]!, e[k]!);
+      hi[k] = Math.max(hi[k]!, e[k]!);
+    }
+  }
+  return Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
 }
 
 export async function createIO(): Promise<NodeIO> {

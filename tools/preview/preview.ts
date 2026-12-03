@@ -23,6 +23,7 @@ import { ambianceFor, type Mood } from '../../src/render/core/ambiance';
 import { loadRiderAssets } from '../../src/render/core/assets';
 import type { Kit } from '../../src/render/core/region-material';
 import { createRenderer } from '../../src/render/core/renderer';
+import { enableShadowLayer } from '../../src/render/core/shadow-layer';
 import { Rider } from '../../src/render/riders/rider';
 import { buildWorld, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW } from '../../src/render/world/world';
 import { fovFor, LOOK_AHEAD_M, lookHeight } from '../../src/render/core/ride-feel';
@@ -70,6 +71,7 @@ if (!inWorld) {
 const sun = new THREE.DirectionalLight(0xfff3e2, 2.6);
 sun.position.set(3, 6, 4);
 sun.castShadow = params.get('shadows') !== '0';
+enableShadowLayer(sun.shadow); // les coureurs projettent leur silhouette d'ombre
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -4;
 sun.shadow.camera.right = 4;
@@ -230,6 +232,7 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
   const vSun = new THREE.DirectionalLight(DAY.sunColor, DAY.sunIntensity);
   vSun.position.copy(DAY.sunDirection).multiplyScalar(400);
   vSun.castShadow = params.get('shadows') !== '0';
+  enableShadowLayer(vSun.shadow);
   vSun.shadow.mapSize.set(4096, 4096);
   Object.assign(vSun.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, near: 1, far: 1000 });
   vSun.shadow.bias = -0.0005;

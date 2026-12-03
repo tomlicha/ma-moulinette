@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
+import { dressRiderModel } from '../core/shadow-layer';
 import { RegionMaterial } from '../core/region-material';
 import { aimBasis, DEFAULT_BODY as BODY, offset, SKELETON, sub, twoBone, v3, type Basis, type Joint, type V3 } from '../riders/rider-pose';
 import type { Edge } from '../../domain/course/network';
@@ -118,14 +119,7 @@ export interface Marie {
 export function buildMarie(layout: WorldLayout, assets: RiderAssets, edge: Edge, s: number): Marie {
   const root = new THREE.Group();
   const kit = new RegionMaterial(); // la palette du cycliste
-  const paint = (o: THREE.Object3D) =>
-    o.traverse((c) => {
-      const mesh = c as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = kit;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-    });
+  const paint = (o: THREE.Object3D) => dressRiderModel(o, kit);
 
   /* ---------- Vélo retourné ---------- */
   const bike = assets.bike.clone(true);

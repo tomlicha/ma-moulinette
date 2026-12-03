@@ -52,6 +52,14 @@ export const BIKE_NODE = {
   hoodR: 'anchor_hood_r',
 } as const;
 
+/**
+ * Silhouette d'ombre (facultative) : un nœud `<nom>_shadow` porte une version grossière du maillage `<nom>`, qui sert
+ * seulement aux passes d'ombre : mêmes sommets (accesseurs partagés, c'est ce qui les apparie), triangles simplifiés.
+ * Même parent et même placement que le maillage complet, même squelette s'il en a un. Le moteur dessine alors la silhouette dans les ombres
+ * et le maillage complet dans la vue ; un modèle sans silhouette projette son ombre complète.
+ */
+export const SHADOW_SUFFIX = '_shadow';
+
 export const REGION = {
   skin: 0,
   hair: 1,

@@ -666,8 +666,11 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   worlds.forEach((m, i) => ibm.set(m.clone().invert().elements, i * 16));
   const skin = doc.createSkin('avatar').setSkeleton(nodes[0]!).setInverseBindMatrices(doc.createAccessor().setType('MAT4').setArray(ibm).setBuffer(w.buffer));
   for (const n of nodes) skin.addJoint(n);
-  root.addChild(doc.createNode('body').setMesh(w.mesh('body', b, true)).setSkin(skin));
+  const full = w.mesh('body', b, true);
+  root.addChild(doc.createNode('body').setMesh(full).setSkin(skin));
+  // Silhouette d'ombre sur le même squelette : visage, doigts et liserés n'y laissent rien, 6 mm d'écart suffisent.
+  w.shadow(full, 0.12, 0.006);
 
   const glb = await w.write(out);
-  return { triangles: b.triangleCount, bytes: glb.byteLength, torsoAngleDeg: (torsoAngle * 180) / Math.PI, pose, implicit };
+  return { triangles: b.triangleCount, shadowTriangles: w.shadowTriangles.body, bytes: glb.byteLength, torsoAngleDeg: (torsoAngle * 180) / Math.PI, pose, implicit };
 }

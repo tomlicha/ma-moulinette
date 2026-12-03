@@ -682,7 +682,11 @@ export async function buildBike(out: string) {
   const parts: Record<string, number> = {};
   const add = (name: string, mesh: MeshBuilder, translation: Vector3, parent = root) => {
     parts[name] = mesh.triangleCount;
-    const node = doc.createNode(name).setMesh(w.mesh(name, mesh)).setTranslation([translation.x, translation.y, translation.z]);
+    const full = w.mesh(name, mesh);
+    // Silhouette d'ombre de chaque pièce : rayons, chaîne et dents de plateau n'y laissent qu'un voile, 5 mm d'écart
+    // suffisent.
+    w.shadow(full, 0.1, 0.005);
+    const node = doc.createNode(name).setMesh(full).setTranslation([translation.x, translation.y, translation.z]);
     parent.addChild(node);
     return node;
   };
@@ -706,5 +710,5 @@ export async function buildBike(out: string) {
     root.addChild(doc.createNode(name).setTranslation([p.x, p.y, p.z]));
   }
   const glb = await w.write(out);
-  return { parts, bytes: glb.byteLength };
+  return { parts, shadows: w.shadowTriangles, bytes: glb.byteLength };
 }

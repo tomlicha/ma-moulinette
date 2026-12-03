@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { RegionMaterial, type Kit } from '../core/region-material';
+import { dressRiderModel } from '../core/shadow-layer';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
@@ -112,15 +113,8 @@ export class Rider {
     const bike = assets.bike.clone(true);
     const avatar = cloneSkinned(assets.avatar) as THREE.Group;
     this.material = new RegionMaterial(kit);
-    for (const root of [bike, avatar]) {
-      root.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.material = this.material;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-      });
-    }
+    // Ombre portée par la silhouette légère du modèle, pas par le modèle complet (88 000 triangles, deux cascades).
+    for (const root of [bike, avatar]) dressRiderModel(root, this.material);
     this.rig.add(bike, avatar);
     this.group.add(this.rig);
 
