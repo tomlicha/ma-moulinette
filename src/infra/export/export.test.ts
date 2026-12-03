@@ -192,6 +192,45 @@ describe('FIT Activity', () => {
     expect(m.activityMesgs?.[0]).toMatchObject({ numSessions: 1, type: 'manual' });
   });
 
+  it('écrit un tour par palier de séance, puis un pour ce qui suit la séance', () => {
+    const rec = record(10, (i) => ({ powerW: 100, distanceM: i * 10, altitudeM: 100 + i, stepIndex: 0 }));
+    record(20, (i) => ({ powerW: 300, distanceM: i * 10, altitudeM: 100 + i, stepIndex: 1 }), rec, 10);
+    const recording = rec.finish(T0 + 30_000)!;
+    // Après la séance, plus de palier : la dernière valeur périme.
+    recording.samples.slice(25).forEach((s) => delete s.stepIndex);
+    const m = decode(encodeActivity(recording));
+    const laps = m.lapMesgs!;
+
+    expect(laps.map((l) => l.totalTimerTime)).toEqual([10, 15, 5]);
+    expect(laps.map((l) => l.avgPower)).toEqual([100, 300, 300]);
+    expect(laps.map((l) => (l.startTime as Date).getTime())).toEqual([T0, T0 + 10_000, T0 + 25_000]);
+    expect(laps.map((l) => l.messageIndex)).toEqual([0, 1, 2]);
+    expect(laps.map((l) => l.lapTrigger)).toEqual(['time', 'time', 'sessionEnd']);
+    const session = m.sessionMesgs![0]!;
+    expect(session).toMatchObject({ numLaps: 3, totalTimerTime: 30 });
+    expect(laps.reduce((sum, l) => sum + l.totalDistance!, 0)).toBeCloseTo(session.totalDistance!, 1);
+    expect(laps.reduce((sum, l) => sum + l.totalAscent!, 0)).toBe(session.totalAscent);
+    expect(laps.reduce((sum, l) => sum + l.totalWork!, 0)).toBe(session.totalWork);
+  });
+
+  it('ne fait pas un tour des secondes qui précèdent la consigne, au départ ou à la reprise', () => {
+    const rec = record(20, () => ({ powerW: 200, stepIndex: 0 }));
+    const recording = rec.finish(T0 + 20_000)!;
+    for (const i of [0, 1, 10]) delete recording.samples[i]!.stepIndex;
+    expect(decode(encodeActivity(recording)).lapMesgs).toHaveLength(1);
+  });
+
+  it('retire une pause du temps du tour où elle tombe', () => {
+    const rec = record(10, () => ({ powerW: 200, stepIndex: 0 }));
+    rec.pause(T0 + 10_000);
+    rec.resume(T0 + 20_000);
+    record(10, () => ({ powerW: 200, stepIndex: 0 }), rec, 20);
+    record(10, () => ({ powerW: 200, stepIndex: 1 }), rec, 30);
+    const laps = decode(encodeActivity(rec.finish(T0 + 40_000)!)).lapMesgs!;
+    expect(laps.map((l) => l.totalElapsedTime)).toEqual([30, 10]);
+    expect(laps.map((l) => l.totalTimerTime)).toEqual([20, 10]);
+  });
+
   it('encadre la sortie par un évènement de début et de fin du chronomètre', () => {
     const recording = record(5, () => ({ powerW: 100 })).finish(T0 + 5000)!;
     const events = decode(encodeActivity(recording)).eventMesgs!;

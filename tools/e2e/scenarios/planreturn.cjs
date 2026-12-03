@@ -16,11 +16,17 @@ const STEPS = [
   { kind: 'steady', durationS: 120, target: { kind: 'ftp', from: 0.9, to: 0.9 } },
 ];
 
+/** Les tours du fichier FIT reçu (base64), relus avec le SDK de Garmin. */
+async function fitLaps(base64) {
+  const { Decoder, Stream } = await import('@garmin/fitsdk');
+  return new Decoder(Stream.fromByteArray(Array.from(Buffer.from(base64, 'base64')))).read().messages.lapMesgs ?? [];
+}
+
 module.exports = async function planreturn({ browser, url }) {
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
 
   // Le serveur simulé : compte connecté, TrainingPeaks et Final Surge connectés, une séance chacun ; les renvois reçus.
-  const server = { uploads: [], refuseNext: { 'final-surge': 0 } };
+  const server = { uploads: [], files: {}, refuseNext: { 'final-surge': 0 } };
   const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
   await page.route('**/api/auth/**', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
@@ -44,6 +50,7 @@ module.exports = async function planreturn({ browser, url }) {
     }
     if (name === 'activity') {
       const body = JSON.parse(req.postData() || '{}');
+      server.files[provider] = body.fit ?? '';
       server.uploads.push({ provider, csrf: !!req.headers()['x-mamoulinette'], ...body, fit: body.fit?.length ?? 0, fitHead: (body.fit ?? '').slice(0, 8) });
       if (server.refuseNext[provider] > 0) {
         server.refuseNext[provider]--;
@@ -137,7 +144,7 @@ module.exports = async function planreturn({ browser, url }) {
     await rideWorkout(tpKey);
     await waitRecording(4);
     await click('wo-skip');
-    await sleep(400);
+    await waitRecording(8); // quelques secondes dans le second palier, qui fait son propre tour
     await click('wo-skip');
     // Deux repères distincts : la requête partie seule (l'application), puis la pastille à jour (la page).
     if (!(await waitFor(async () => server.uploads.some((u) => u.provider === 'trainingpeaks'), 60_000))) s.fail('TrainingPeaks : rien n’est parti en 60 s');
@@ -155,6 +162,8 @@ module.exports = async function planreturn({ browser, url }) {
       // Un FIT commence par son en-tête de 14 octets (taille 14 = « Dg » en base64).
       if (u.fit < 100 || !u.fitHead.startsWith('Dg')) s.fail(`TrainingPeaks : fichier FIT de ${u.fit} caractères commençant par ${JSON.stringify(u.fitHead)}`);
       if (!u.csrf) s.fail('TrainingPeaks : renvoi sans l’en-tête anti-CSRF');
+      const laps = await fitLaps(server.files.trainingpeaks);
+      if (laps.length !== STEPS.length) s.fail(`TrainingPeaks : ${laps.length} tour(s) dans le fichier, attendu un par palier (${STEPS.length})`);
     }
     await closeRecap();
 
