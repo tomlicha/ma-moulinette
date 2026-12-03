@@ -1,9 +1,9 @@
-import { FTP_LIMITS, MASS_LIMITS } from '../domain/sim/rider-limits';
+import { DEFAULT_THRESHOLD_PACE_S_PER_KM, FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS } from '../domain/sim/rider-limits';
 import { ALL_PROTOCOLS, type ControlProtocol } from '../infra/sensors/protocols/trainer-profiles';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 
 /** Réglages numériques du coureur, ceux que la synchronisation avec le compte porte aussi. */
-export type RiderSetting = 'ftp' | 'mass';
+export type RiderSetting = 'ftp' | 'mass' | 'run-pace';
 
 /** Le sport dont on règle le matériel : vélo (home trainer) ou course à pied (tapis, capteur de foulée). */
 export type Sport = 'bike' | 'run';
@@ -19,6 +19,7 @@ export class SettingsStore {
   static readonly KEYS: Record<RiderSetting | 'protocol' | 'sport', string> = {
     ftp: 'mamoulinette.ftp',
     mass: 'mamoulinette.mass',
+    'run-pace': 'mamoulinette.runThresholdPace',
     protocol: 'mamoulinette.trainerProtocol',
     sport: 'mamoulinette.sport',
   };
@@ -35,6 +36,12 @@ export class SettingsStore {
   massKg(): number | undefined {
     const v = this.number('mass');
     return v !== undefined && v >= MASS_LIMITS.min && v <= MASS_LIMITS.max ? v : undefined;
+  }
+
+  /** Allure au seuil du coureur à pied, en s/km : celle gardée si elle est plausible, sinon celle par défaut. */
+  runPace(): number {
+    const v = this.number('run-pace');
+    return v !== undefined && v >= THRESHOLD_PACE_LIMITS.min && v <= THRESHOLD_PACE_LIMITS.max ? v : DEFAULT_THRESHOLD_PACE_S_PER_KM;
   }
 
   /** Valeur brute telle que gardée (`null` : jamais réglée), pour la synchronisation. */

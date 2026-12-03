@@ -10,7 +10,6 @@ import { SAMPLE_WORKOUTS } from '../domain/workout/samples';
 import { parseWorkout } from '../domain/workout/runner';
 import { setupRecap } from '../ui/recap/recap';
 import { summarize, summarizeRun } from '../ui/recap/recap-model';
-import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { byId as $ } from '../ui/shared/dom';
 import type { Workout } from '../domain/workout/model';
 import type { Wiring } from './wiring';
@@ -93,9 +92,8 @@ export function composeRecap(w: Wiring): void {
     const run = rec.sport === 'run';
     w.rideMenu.close();
     recap.show({
-      // L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les zones.
       summary: run
-        ? summarizeRun(rec, { thresholdPaceSPerKm: DEFAULT_RUNNER.thresholdPaceSPerKm })
+        ? summarizeRun(rec, { thresholdPaceSPerKm: w.settings.runPace() })
         : summarize(rec, { ftpW, ...(done ? { workout: done.workout } : {}) }),
       eyebrow: done ? 'Séance terminée' : run ? 'Course terminée' : 'Sortie terminée',
       title: done?.workout.name ?? w.journey.name,

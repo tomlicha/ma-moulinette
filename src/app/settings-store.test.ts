@@ -30,8 +30,15 @@ describe('SettingsStore', () => {
       ftp: 'mamoulinette.ftp',
       mass: 'mamoulinette.mass',
       protocol: 'mamoulinette.trainerProtocol',
+      'run-pace': 'mamoulinette.runThresholdPace',
       sport: 'mamoulinette.sport',
     });
+  });
+
+  it('l’allure au seuil : 5:00 /km tant qu’aucune allure plausible n’est gardée', () => {
+    expect(new SettingsStore(memory()).runPace()).toBe(300);
+    expect(new SettingsStore(memory({ 'mamoulinette.runThresholdPace': '265' })).runPace()).toBe(265);
+    expect(new SettingsStore(memory({ 'mamoulinette.runThresholdPace': '12' })).runPace()).toBe(300);
   });
 
   it('retient le sport choisi, le vélo par défaut', () => {

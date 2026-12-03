@@ -12,7 +12,6 @@ import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
 import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { nextIntervalGate } from '../domain/workout/gate';
-import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { scaleFor } from '../domain/workout/scale';
 import type { Sport } from '../domain/workout/model';
 import type { BlockReason } from '../ui/shared/blocked';
@@ -26,8 +25,8 @@ export function composeWorkout(w: Wiring): void {
   w.ftpChanged = ftpChanged;
 
   const fmtTime = (s: number) => formatDuration(Math.floor(s));
-  /** Allure au seuil du coureur à pied : celle du coureur par défaut tant qu'elle ne se règle pas (docs/design/course-a-pied.md). */
-  const thresholdPace = () => DEFAULT_RUNNER.thresholdPaceSPerKm;
+  /** Allure au seuil du coureur à pied (écran « Zones de course »). */
+  const thresholdPace = () => w.settings.runPace();
   /** Le sport du garage, dans le vocabulaire des séances. */
   const sport = (): Sport => (w.devicesView.sport === 'run' ? 'run' : 'ride');
   let shownSport: Sport | undefined;

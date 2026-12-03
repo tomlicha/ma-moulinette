@@ -86,6 +86,8 @@ export interface Wiring {
   /** L'inscription du service worker (build de production), ou `undefined` sans lui. Rangée par `platform`, lue par `update`. */
   swRegistration: Promise<ServiceWorkerRegistration | undefined>;
   prefs: KeyValueStore;
+  /** Les zones cardiaques et leur fenêtre, chargées à la première demande. */
+  heartRate: () => Promise<import('./heart-rate').HeartRate>;
   /** « Z3 » pour ce battement, si le coureur a importé ses zones cardiaques (composition/heart-rate.ts). */
   hrZone?: (bpm: number, sport: 'bike' | 'run') => string | undefined;
   quality: Quality;

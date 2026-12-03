@@ -17,9 +17,15 @@ Garage, affiche du cardio, « Zones » : les zones en place par sport, « Import
 
 Elles sont gardées **sur l'appareil** (`mamoulinette.hrZones`), pas synchronisées avec le compte. Tout est chargé à part (`composition/heart-rate.ts`).
 
+## L'écran « Zones de course »
+
+Depuis la fiche du coureur (accueil), « Zones de course » : à gauche l'**allure au seuil** (pas de 5 s ou saisie « 4:45 », de 2:30 à 10:00) et les six zones d'allure qui en découlent ; à droite les **zones cardiaques de course**, cinq par défaut (ou le nombre importé), saisies plafond par plafond ou importées (« Importer… »). Rien n'est gardé avant « Enregistrer ».
+
+L'allure au seuil cale le HUD, le récapitulatif, les séances de course et leurs durées estimées ; elle **suit le compte** (réglage synchronisé `run-pace`). Les zones cardiaques restent sur l'appareil.
+
 ## Pas encore
 
 - Temps passé par zone cardiaque dans le récapitulatif.
-- Saisie à la main.
+- Saisie à la main des zones **vélo** (celles de course se saisissent sur l'écran « Zones de course »).
 
 Ni la forme des réponses d'intervals.icu ni celle de Strava n'a été essayée sur un vrai compte.

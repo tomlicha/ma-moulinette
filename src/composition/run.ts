@@ -27,7 +27,7 @@ export function composeRun(w: Wiring): void {
     const s = await load();
     if (s.active || w.rideSession.active) return;
     w.autoStart.disarm();
-    s.start(w.home.selectedCourseId(), { massKg: w.riderInputs.rideMassKg });
+    s.start(w.home.selectedCourseId(), { massKg: w.riderInputs.rideMassKg, thresholdPaceSPerKm: w.settings.runPace() });
   };
 
   /** Qui avance dans la vue : le coureur dès que le garage est en course (même avant le départ), sauf pendant une sortie à vélo. */

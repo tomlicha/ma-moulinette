@@ -2,7 +2,6 @@ import { BEACIO_APP_STORE, BLUEFY_APP_STORE, bluefyLink, browserToOpen, browserU
 import { isNativeShell } from '../infra/native/shell';
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
 import { adoptBluetooth, watchForBluetooth } from '../infra/sensors/ble/safari-extension';
-import { showBrowserGate } from '../ui/shared/browser-gate';
 
 /**
  * Sans Bluetooth, l'application ne démarre pas là où un autre navigateur l'aurait : un écran y envoie (Safari sur Mac →
@@ -23,7 +22,11 @@ export function composeBrowserGate(start: () => void): boolean {
   const dialog = document.createElement('dialog');
   document.body.append(dialog);
   const url = location.origin + location.pathname;
-  showBrowserGate(dialog, target, url, { bluefy: BLUEFY_APP_STORE, bluefyOpen: bluefyLink(url), beacio: BEACIO_APP_STORE }, navigator.clipboard);
+  // L'écran se charge à part : seuls ces navigateurs en ont besoin, le lancement des autres ne le porte pas.
+  void import('../ui/shared/browser-gate').then(({ showBrowserGate }) => {
+    if (!dialog.isConnected) return; // l'extension a apporté le Bluetooth entre-temps
+    showBrowserGate(dialog, target, url, { bluefy: BLUEFY_APP_STORE, bluefyOpen: bluefyLink(url), beacio: BEACIO_APP_STORE }, navigator.clipboard);
+  });
   if (target === 'bluefy') {
     watchForBluetooth(navigator, () => {
       dialog.remove(); // retirée de la page, la boîte n'émet pas `close` : elle ne se rouvre pas

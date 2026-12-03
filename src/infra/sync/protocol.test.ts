@@ -43,3 +43,11 @@ describe('provenance des séances Final Surge', () => {
     expect(checkItem({ kind: 'workout', id: 'workout_1', body: { ...workout, source: { provider: 'final-surge', externalId: 'x', scheduledAt: 'yesterday' } }, updatedAt: 1000 })).toBeUndefined();
   });
 });
+
+describe('allure au seuil synchronisée', () => {
+  it('accepte une allure plausible, refuse le reste', () => {
+    const item = (body: unknown) => checkItem({ kind: 'setting', id: 'run-pace', body, updatedAt: 1 });
+    expect(item(285)).toBeDefined();
+    expect(item(30)).toBeUndefined();
+  });
+});
