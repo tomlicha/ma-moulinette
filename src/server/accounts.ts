@@ -239,7 +239,8 @@ export function createAccounts(opts: AccountOptions) {
       const native = url.searchParams.get('native') === '1' && !popup;
       // `?via=app` : passer par l'app Strava (Android). Jamais pour la fenêtre : l'app rendrait la main au navigateur, pas à elle.
       const viaApp = url.searchParams.get('via') === 'app' && !popup && !native;
-      const to = authorizeUrl(cfg.clientId, `${originOf(req)}${AUTH_PREFIX}callback`, state, viaApp);
+      // `?zones=1` : le coureur importe ses zones cardiaques, une autorisation de plus.
+      const to = authorizeUrl(cfg.clientId, `${originOf(req)}${AUTH_PREFIX}callback`, state, viaApp, url.searchParams.get('zones') === '1');
       const flagged = popup ? `${state}.p` : native ? `${state}.n` : state;
       return redirect(to, [cookie(OAUTH_COOKIE, flagged, OAUTH_TTL_S, AUTH_PREFIX)]);
     }

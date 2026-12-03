@@ -49,6 +49,12 @@ export function composeDevices(w: Wiring): void {
   // Remplacée par composition/run.ts ; d'ici là, aucune course n'est en cours.
   w.runActive = () => false;
 
+  // Les zones cardiaques importées : chargées au premier « Zones », ou au lancement si le coureur en a.
+  let heartRate: Promise<{ open(): void }> | undefined;
+  const loadHeartRate = () => (heartRate ??= import('./heart-rate').then((m) => m.createHeartRate(w)));
+  $('hr-zones').addEventListener('click', () => void loadHeartRate().then((h) => h.open()));
+  if (w.prefs.getItem('mamoulinette.hrZones')) void loadHeartRate();
+
   // Sur l'accueil, des pastilles disent l'état des appareils (home-devices-chips.ts).
   const statusDisplays = [createDeviceChips()];
 

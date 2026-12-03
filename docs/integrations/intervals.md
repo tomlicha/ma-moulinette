@@ -14,7 +14,7 @@ Reprise le 25 novembre 2026 : intervals.icu avait été abandonné le 12 novembr
 
 Application OAuth approuvée le 26 novembre 2026 ([fil officiel](https://forum.intervals.icu/t/intervals-icu-oauth-support/2759)). Elle remplace la saisie d'une clé d'API personnelle.
 
-- Le bouton ouvre `GET /api/integrations/intervals/login` dans une fenêtre : redirection vers `https://intervals.icu/oauth/authorize` avec `scope=CALENDAR:WRITE,ACTIVITY:WRITE` (virgules, sans espace), un état et un défi PKCE (S256), gardés dans un cookie `HttpOnly` limité aux routes intervals.icu.
+- Le bouton ouvre `GET /api/integrations/intervals/login` dans une fenêtre : redirection vers `https://intervals.icu/oauth/authorize` avec `scope=CALENDAR:WRITE,ACTIVITY:WRITE,SETTINGS:READ` (virgules, sans espace ; `SETTINGS:READ`, qui lit les zones cardiaques, est facultatif), un état et un défi PKCE (S256), gardés dans un cookie `HttpOnly` limité aux routes intervals.icu.
 - Retour sur `callback` : le Worker échange le code (`POST https://intervals.icu/api/oauth/token`, formulaire, dans les 2 minutes) avec le secret de l'application. Un accès à qui il manque une des deux autorisations est refusé et retiré. La page prévient la fenêtre d'origine (`intervals-connected` / `intervals-failed`) puis se ferme.
 - Jeton **sans expiration annoncée ni jeton de rafraîchissement** ; une nouvelle autorisation remplace le précédent. Chiffré AES-GCM (`src/server/credential-vault.ts`) avant D1 (`user_intervals`, migration `0010`), jamais renvoyé au navigateur. Un 401 d'intervals.icu l'efface : le menu propose de reconnecter.
 - Déconnexion : `DELETE /api/v1/disconnect-app`, puis effacement chez nous quoi qu'il réponde.
@@ -33,6 +33,7 @@ L'identifiant de l'application (`INTERVALS_CLIENT_ID`, 2039, public) est dans `[
 
 Authentification : `Authorization: Bearer <jeton>` (anciens comptes : `Basic base64("API_KEY:" + clé)`). L'athlète `0` désigne le propriétaire du jeton.
 
+- `GET /api/v1/athlete/0/sport-settings` : `types`, `hr_zones` (voir [zones-cardiaques.md](../design/zones-cardiaques.md)).
 - `DELETE /api/v1/disconnect-app` : retrait de l'application du compte.
 - `GET /api/v1/athlete/0/events?oldest&newest&category=WORKOUT` : séances du calendrier, avec `workout_doc` (étapes analysées par intervals.icu).
 - `POST /api/v1/athlete/0/events` : `{ category: 'WORKOUT', type: 'Ride', start_date_local, name, description }`, la description étant le texte de la séance.
@@ -56,7 +57,7 @@ Authentification : `Authorization: Bearer <jeton>` (anciens comptes : `Basic bas
 
 ## Routes Ma Moulinette
 
-Sous `/api/integrations/intervals/` : `GET status` → `{ configured, connected }`, `GET login`, `GET callback`, `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Les mutations exigent la session et l'en-tête anti-CSRF. Erreurs : `intervals_authentication_failed` (401, compte à reconnecter), `intervals_rate_limited` (429), `intervals_rejected` (422), `intervals_unavailable` (502), `not_connected` (409).
+Sous `/api/integrations/intervals/` : `GET status` → `{ configured, connected }`, `GET login`, `GET callback`, `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST zones`, `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Les mutations exigent la session et l'en-tête anti-CSRF. Erreurs : `intervals_authentication_failed` (401, compte à reconnecter), `intervals_rate_limited` (429), `intervals_rejected` (422), `intervals_unavailable` (502), `not_connected` (409).
 
 ## Tests
 

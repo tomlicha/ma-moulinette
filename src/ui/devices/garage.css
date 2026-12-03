@@ -188,3 +188,16 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .calibration-card.rider-card { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; justify-content: safe center; gap: 8px; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
   #footpod-calibration { margin: 0; max-height: none; }
 }
+
+/* Zones cardiaques (hr-zones-view.ts). */
+.hr-zones-card.rider-card { width: min(640px, calc(100vw - 32px)); }
+.hr-zones-card table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.hr-zones-card th, .hr-zones-card td { padding: 4px 3px; text-align: center; white-space: nowrap; }
+.hr-zones-card th:first-child { text-align: left; }
+.hr-zones-sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hr-zones-sources button { min-height: 44px; }
+.hr-zones-card [data-z='status'] { min-height: 1.4em; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .hr-zones-card.rider-card { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; justify-content: safe center; gap: 8px; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
+  #hr-zones-dialog { margin: 0; max-height: none; }
+}
