@@ -6,7 +6,7 @@ import { GradeController } from './grade-controller';
 import { RideSession, type NearbyRider, type RideFrame, type RideTrainer } from './ride-session';
 import { SensorReadings } from './sensor-readings';
 
-function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number } = {}) {
+function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number; flat?: () => boolean } = {}) {
   const journey = new Journey(COL_DES_ERABLES);
   const readings = new SensorReadings();
   const grade = new GradeController();
@@ -26,6 +26,7 @@ function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assi
     ftp: () => 200,
     riders: over.riders ?? (() => []),
     ...(over.assist ? { assist: over.assist } : {}),
+    ...(over.flat ? { flat: over.flat } : {}),
   });
   return { session, journey, readings, grade, trainer };
 }
@@ -101,6 +102,32 @@ describe('RideSession', () => {
     vi.advanceTimersByTime(100);
     expect(trainer.sendCourseGrade).toHaveBeenCalledTimes(1);
     expect(trainer.sendCourseGrade.mock.calls[0]![0]).toMatchObject({ massKg: 80 });
+  });
+
+  it('palier en roue libre : roule à plat, la pente du parcours n\'est ni publiée ni envoyée au trainer', () => {
+    let flat = false;
+    const { session, readings, trainer } = setup({ flat: () => flat });
+    readings.record({ powerW: 250, cadenceRpm: 90 });
+    session.start(80, COURSE);
+    // Roule assez longtemps pour atteindre une pente non nulle du parcours.
+    let onSlope = false;
+    for (let i = 0; i < 600 && !onSlope; i++) {
+      readings.record({ powerW: 250, cadenceRpm: 90 });
+      vi.advanceTimersByTime(1000);
+      onSlope = Math.abs(session.snapshot!.gradePct) > 0.5;
+    }
+    expect(onSlope).toBe(true);
+    flat = true;
+    trainer.sendCourseGrade.mockClear();
+    readings.record({ powerW: 250, cadenceRpm: 90 });
+    vi.advanceTimersByTime(5000);
+    expect(session.snapshot!.gradePct).toBe(0);
+    const sent = trainer.sendCourseGrade.mock.calls.map((c) => c[0].gradePct as number);
+    expect(sent.at(-1)).toBe(0);
+    flat = false;
+    readings.record({ powerW: 250, cadenceRpm: 90 });
+    vi.advanceTimersByTime(1000);
+    expect(session.snapshot!.gradePct).not.toBe(0);
   });
 
   it('n\'envoie rien à un trainer qui ne simule pas', () => {

@@ -40,6 +40,8 @@ export interface RideSessionDeps {
   riders: () => readonly NearbyRider[];
   /** Aide de rappel du suivi (part de traînée épargnée en plus), 0 hors suivi : voir `FollowSession.assist`. */
   assist?: () => number;
+  /** Le cycliste doit rouler comme à plat (palier en roue libre d'une séance) : la pente du parcours est alors ignorée. */
+  flat?: () => boolean;
   clock?: () => number;
 }
 
@@ -193,6 +195,7 @@ export class RideSession extends TypedEmitter<{
     const now = this.clock();
     const powerW = readings.powerW();
     let snapshot: RideSnapshot;
+    ride.setFlat(this.deps.flat?.() ?? false);
     if (this.pacing) {
       // Séance de groupe : tout le groupe est au même endroit au même instant, sans aspiration entre coureurs superposés.
       this.draftReduction = 0;
