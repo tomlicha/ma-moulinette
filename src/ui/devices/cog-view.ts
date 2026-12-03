@@ -22,12 +22,12 @@ const FLASH_MS = 600;
 
 /**
  * Le Zwift Cog dans le garage : sur l'affiche du trainer, le pignon unique dessiné et la ligne qui résume plateau et
- * manette ; la fenêtre où les régler et essayer la manette ; sans Cog déclaré, rien sur l'affiche : le lien « Dis-le ici » n'est que dans l'aide du garage.
+ * manette ; la fenêtre où les régler et essayer la manette ; sans Cog déclaré, rien sur l'affiche : seul un lien discret « J'ai un Zwift Cog » dans la ligne d'état du garage.
  * Il affiche et demande (`CogViewActions`).
  */
 export class CogView {
   private readonly card = byId('card-trainer');
-  /** Dans l'aide du garage : un cycliste sans Cog ne le croise jamais sur l'affiche. */
+  /** Dans la ligne d'état du garage, hors des affiches : un cycliste sans Cog n'a rien d'autre à l'écran. */
   private readonly declareBtn = byId<HTMLButtonElement>('cog-declare');
   private readonly row = byId<HTMLButtonElement>('cog-row');
   private readonly dialog = byId<HTMLDialogElement>('cog-dialog');
@@ -44,7 +44,6 @@ export class CogView {
   ) {
     this.declareBtn.addEventListener('click', () => {
       actions.declare();
-      byId<HTMLDialogElement>('garage-help').close();
       this.dialog.showModal();
     });
     this.row.addEventListener('click', () => this.dialog.showModal());

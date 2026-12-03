@@ -51,7 +51,7 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .garage-sport { display: inline-flex; gap: 4px; padding: 4px; border-radius: 26px; background: #fff; box-shadow: 0 2px 8px rgb(80 50 20 / .12); }
 .garage-sport button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; }
 .garage-sport button[aria-pressed='true'] { background: #14171A; color: #fff; }
-.garage[data-sport='bike'] :is(.poster, .garage-tips)[data-sport='run'], .garage[data-sport='run'] :is(.poster, .garage-tips)[data-sport='bike'] { display: none; }
+.garage[data-sport='bike'] :is(.poster, .garage-tips, #cog-declare)[data-sport='run'], .garage[data-sport='run'] :is(.poster, .garage-tips, #cog-declare)[data-sport='bike'] { display: none; }
 /* En course (trois affiches), l'intitulé court du cardio : « Cardio · facultatif », « Cardio » seul sur téléphone. */
 .kicker-short { display: none; }
 .garage[data-sport='run'] .kicker-long { display: none; }
@@ -137,7 +137,10 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   /* Le « ? » suit « Accueil » : à droite, le compte prend déjà la marge automatique. */
   .garage .garage-help-icon { display: inline-flex; justify-content: center; width: 44px; padding: 0; color: var(--accent); }
   .garage-head { position: absolute; top: 14px; left: 50%; z-index: 21; transform: translateX(-50%); }
-  .garage-head .home-kicker, .garage-status { display: none; }
+  .garage-head .home-kicker { display: none; }
+  /* La ligne d'état tient trop de place : seul le lien du Cog reste, en petite pastille sous le sélecteur de sport. */
+  .garage-status > :not(#cog-declare) { display: none; }
+  .garage-status #cog-declare { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); font-size: .875rem; text-decoration: none; }
   .garage-title { display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); font-size: 1.375rem; white-space: nowrap; }
   .garage-posters { height: 100%; grid-template-columns: 1fr 1fr; justify-content: stretch; gap: 2px; }
   .poster { max-height: none; border-radius: 0; box-shadow: none; }

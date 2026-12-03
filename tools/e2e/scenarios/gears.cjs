@@ -124,12 +124,11 @@ module.exports = async function gears({ browser, url }) {
   const window_ = { dialogOpen: true, dialogFits: true, dialogFull: (v) => v === null || v === true, small: '' };
 
   await go('#appareils');
-  await steps.mark('au départ : sans Cog', { ...garage, declareShown: false, posterHasDeclare: false, rowShown: false, shifterHidden: true, menuHasCog: false });
+  await steps.mark('au départ : sans Cog', { ...garage, declareShown: true, posterHasDeclare: false, rowShown: false, shifterHidden: true, menuHasCog: false });
 
   // Un trainer branché : l'affiche la plus chargée, avec la ligne du Cog.
   await click('connect-sim');
   await waitFor(() => document.getElementById('state').textContent === 'Connecté');
-  await click('garage-help-open');
   await click('cog-declare');
   await sleep(300);
   await steps.mark('Cog déclaré : sa fenêtre s’ouvre', { ...window_, ring: '34', shifterHidden: false, connect: 'Connecter un Zwift Click', disconnectShown: false, forgetShown: false });
@@ -201,7 +200,7 @@ module.exports = async function gears({ browser, url }) {
   await steps.mark('manette déconnectée, encore retenue', { ...window_, connect: 'Reconnecter la manette', disconnectShown: false, forgetShown: true });
   await click('cog-remove');
   await sleep(300);
-  await steps.mark('plus de Cog', { ...garage, dialogOpen: false, declareShown: false, rowShown: false, shifterHidden: true, remembered: '[]' });
+  await steps.mark('plus de Cog', { ...garage, dialogOpen: false, declareShown: true, rowShown: false, shifterHidden: true, remembered: '[]' });
 
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw
