@@ -92,6 +92,15 @@ module.exports = async function gears({ browser, url }) {
       return {
         label,
         declareShown: shown('cog-declare'),
+        // Le lien tient à l'écran et ne recouvre ni le sélecteur Vélo / Course ni une affiche (pastille sous le sélecteur sur téléphone).
+        declareClear: (() => {
+          const d = el('cog-declare');
+          if (!d.checkVisibility()) return null;
+          const b = d.getBoundingClientRect();
+          const apart = (o) => b.bottom <= o.top + 0.5 || b.top >= o.bottom - 0.5 || b.right <= o.left + 0.5 || b.left >= o.right - 0.5;
+          const sport = el('garage-sport').getBoundingClientRect();
+          return inside(b) && apart(sport) && b.height >= 43.5;
+        })(),
         posterHasDeclare: !!document.querySelector('.poster #cog-declare'),
         rowShown: shown('cog-row'),
         rowTitle: t('cog-row-title'),
@@ -124,7 +133,15 @@ module.exports = async function gears({ browser, url }) {
   const window_ = { dialogOpen: true, dialogFits: true, dialogFull: (v) => v === null || v === true, small: '' };
 
   await go('#appareils');
-  await steps.mark('au départ : sans Cog', { ...garage, declareShown: true, posterHasDeclare: false, rowShown: false, shifterHidden: true, menuHasCog: false });
+  await steps.mark('au départ : sans Cog', { ...garage, declareShown: true, declareClear: true, posterHasDeclare: false, rowShown: false, shifterHidden: true, menuHasCog: false });
+
+  // Course à pied : le Cog ne concerne que le vélo, son lien disparaît ; il revient avec le vélo.
+  await page.evaluate(() => document.querySelector('#garage-sport [data-sport="run"]').click());
+  await sleep(300);
+  await steps.mark('course à pied : pas de lien Cog', { ...garage, declareShown: false, declareClear: null });
+  await page.evaluate(() => document.querySelector('#garage-sport [data-sport="bike"]').click());
+  await sleep(300);
+  await steps.mark('retour au vélo : le lien revient', { ...garage, declareShown: true, declareClear: true });
 
   // Un trainer branché : l'affiche la plus chargée, avec la ligne du Cog.
   await click('connect-sim');
