@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
 import { onBridge } from './bridges';
+import { gradeSign } from './grade-sign';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
@@ -27,8 +28,8 @@ const POST_LAT_M = ROAD_HALF + 1.5;
 const WALL_LAT_M = ROAD_HALF + 1.7;
 const WALL_STEP_M = 2.4;
 const WALL_LEAD_M = 20;
-/** Panneau de pente : distance à l'axe, en m. */
-const GRADE_SIGN_LAT_M = ROAD_HALF + 2.6;
+/** Panneau de pente : distance de son milieu à l'axe, en m. */
+const GRADE_SIGN_LAT_M = ROAD_HALF + 2.9;
 
 const COLORS = {
   post: 0xf4f4f0,
@@ -37,7 +38,6 @@ const COLORS = {
   cap: 0xf2c230,
   pole: 0x6e7480,
   panel: 0x1f3a5f,
-  grade: 0x9c3b2a,
   wall: 0xcbc4b4,
   coping: 0xe8e2d4,
 };
@@ -192,14 +192,10 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       const x = p.x + side.x * lat;
       const z = p.z + side.z * lat;
       const y = layout.y(e.altitudeAt(s), p.x, p.z);
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.84, 8).translate(0, 0.92, 0), pole);
-      mast.position.set(x, y - 0.1, z);
-      mast.castShadow = true;
-      const km = ((r.to - r.from) / 1000).toFixed(1).replace('.', ',');
-      const panel = sign([`${Math.round(Math.abs(r.gradePct))} %`, `sur ${km} km`], 1.5, 1.15, COLORS.grade);
-      panel.position.set(x, y + 2.3, z);
-      panel.rotation.y = Math.PI / 2 - h; // face à la route, lisible dans les deux sens
-      group.add(mast, panel);
+      const board = gradeSign(r.gradePct, r.to - r.from, pole);
+      board.position.set(x, y, z);
+      board.rotation.y = Math.PI / 2 - h; // face à la route, lisible dans les deux sens
+      group.add(board);
     }
   }
 
