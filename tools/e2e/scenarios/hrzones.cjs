@@ -69,5 +69,8 @@ module.exports = async function hrzones({ browser, url }) {
   await steps.mark('effacées', { source: 'Aucune pour l’instant', rows: (r) => r.length === 0 });
 
   const errors = pageErrors.filter((e) => !/403/.test(e));
-  return { steps: steps.list, failures: steps.failures, errors };
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { trace: { errors, steps: steps.list }, failures };
 };
