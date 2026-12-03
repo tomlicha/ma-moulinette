@@ -11,6 +11,7 @@ Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Les dé
 | 2026-12-03 | **Des défis cachés** (exemple : l'Everest). |
 | 2026-12-03 | **Tout le monde part de zéro** : aucune reprise des sorties passées. |
 | 2026-12-03 | Cible : **10 coureurs aujourd'hui, 100 bientôt**. |
+| 2026-12-03 | La **revue Strava** pour dépasser 10 athlètes est **déjà demandée** ; réponse attendue. |
 
 ## Point de départ
 
@@ -161,12 +162,15 @@ Passer du niveau *n* au suivant coûte `100 + 30 × (n − 1)` points. Avec envi
 
 ## Passer à 100 coureurs
 
-### Le blocage à lever d'abord
+### Au-delà de 10 athlètes
 
-L'application Strava est limitée à **10 athlètes** et le compte se crée **par Strava seulement** : la onzième personne roulerait sans compte, donc sans synchronisation, sans les autres coureurs et sans classement. Deux chantiers, complémentaires :
+L'application Strava est limitée à **10 athlètes** et le compte se crée **par Strava seulement**. La revue pour le palier 9 999 est **demandée** ; Strava ne donne pas de délai ([integrations.md](../integrations.md), « Devenir partenaire »). Ce qui reste de notre côté, au 3 décembre 2026 :
 
-1. **Revue Strava** (palier 9 999) : formulaire avec captures, politique de confidentialité, effacement des données à la désautorisation. **Ni délai ni acceptation garantis** ([integrations.md](../integrations.md), « Devenir partenaire »). Je n'ai trouvé côté serveur ni suppression de compte ni webhook de désautorisation Strava.
-2. **Un second moyen de connexion** (e-mail, Google ou Apple) : la table `identities` le permet déjà. Le compte ne dépend plus de Strava ; l'envoi vers Strava, lui, reste soumis à la revue.
+- **Webhook de désautorisation** (les conditions exigent d'effacer les données) : absent du serveur.
+- **Suppression de compte** : absente du serveur.
+- **Politique de confidentialité** : encore notée « à écrire » dans la documentation.
+
+En secours si la réponse tarde : un second moyen de connexion (e-mail, Google ou Apple), que la table `identities` permet déjà. Il donnerait un compte, pas l'envoi vers Strava.
 
 ### Ce que 100 coureurs rendent intéressant
 
@@ -192,10 +196,10 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 
 | Lot | Contenu | Ce que le cycliste y gagne | Taille |
 |---|---|---|---|
-| 0 | **Ouvrir au-delà de 10** : confidentialité, suppression de compte, second moyen de connexion, revue Strava | Les amis peuvent entrer | M, à lancer tout de suite (délai non maîtrisé) |
+| 0 | **Accompagner la revue Strava** (demandée) : webhook de désautorisation, suppression de compte, politique de confidentialité | Les amis peuvent entrer, et effacer leurs données | S à M |
 | 1 | **Carnet, points, niveaux, faits marquants** | Chaque sortie compte | L |
 | 2 | **Vestiaire** (couleurs et finitions), **première série de défis cachés**, tenue vue par les autres | Quelque chose à gagner et à montrer | M à L |
-| 3 | **Objectif de la semaine**, plan compris | Une raison de monter sur le vélo | S à M |
+| 3 | **Objectif de la semaine**, plan compris (s'appuie sur les séances datées de la PR #124) | Une raison de monter sur le vélo | S à M |
 | 4 | **Chronos et fantôme** (Alpe et Col des Érables d'abord) | Un adversaire à sa mesure | L |
 | 5 | **Classements, défi collectif, encouragements** | Rouler avec les autres, même décalé | L |
 | 6 | **Motifs, objets modelés, effets** | Des pièces qui se voient de loin | selon l'objet |
@@ -212,5 +216,4 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 ## Questions ouvertes
 
 1. Le barème et la liste des défis te vont-ils ? Lesquels retirer ou ajouter ?
-2. Second moyen de connexion : e-mail, Google, Apple ?
-3. Un nom propre pour les points ?
+2. Un nom propre pour les points ?
