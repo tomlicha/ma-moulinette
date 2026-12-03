@@ -92,7 +92,7 @@ module.exports = async function run({ browser, url }) {
   await pickSport('run');
   await sleep(500);
   // Étalonnage : le capteur affiche 5:18 quand le tapis dit 5:00, le coefficient est 1,060.
-  const calibrate = () => text('calibrate-footpod');
+  const calibrate = () => page.evaluate(() => { const b = document.getElementById('calibrate-footpod'); return b && !b.hidden ? b.textContent.trim() : null; });
   if (!(await waitFor(async () => (await calibrate()) === 'Étalonner', 15_000))) steps.fail('pas de lien « Étalonner » sur le capteur connu');
   await click('calibrate-footpod');
   await page.fill('#footpod-calibration [data-c="shown"]', '5:18');
