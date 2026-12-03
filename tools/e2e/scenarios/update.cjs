@@ -89,6 +89,8 @@ module.exports = async function update({ browser }) {
           const shown = !chip.hidden && getComputedStyle(chip).display !== 'none' && box.width > 0;
           const reg = await navigator.serviceWorker.getRegistration();
           const dialog = document.getElementById('update-invite');
+          // L'entrée de la carte part à 80 % de sa taille : on mesure une fois posée (les animations en boucle, elles, ne finissent pas).
+          await Promise.allSettled(dialog.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished));
           const card = dialog.querySelector('.upd-card')?.getBoundingClientRect();
           const buttons = [...dialog.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
           return {
