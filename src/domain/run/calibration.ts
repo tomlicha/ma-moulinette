@@ -27,3 +27,18 @@ export function calibratedSpeed(rawMs: number, factor: number): number {
   const f = factor >= CALIBRATION_LIMITS.min && factor <= CALIBRATION_LIMITS.max ? factor : NO_CALIBRATION;
   return Number.isFinite(rawMs) ? Math.max(0, rawMs) * f : 0;
 }
+
+/**
+ * Facteur d'étalonnage d'après deux allures du même moment (s/km) : celle que le capteur fait afficher, correction
+ * `current` comprise, et celle de référence (le tapis, une distance mesurée). `undefined` hors des bornes plausibles.
+ */
+export function calibrationFromPaces(shownSPerKm: number, referenceSPerKm: number, current = NO_CALIBRATION): number | undefined {
+  if (!(shownSPerKm > 0) || !(referenceSPerKm > 0)) return undefined;
+  return boundedFactor((current * shownSPerKm) / referenceSPerKm);
+}
+
+/** Le facteur au millième, s'il est plausible. */
+export function boundedFactor(factor: number): number | undefined {
+  const f = Math.round(factor * 1000) / 1000;
+  return f >= CALIBRATION_LIMITS.min && f <= CALIBRATION_LIMITS.max ? f : undefined;
+}

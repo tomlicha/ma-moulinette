@@ -77,6 +77,12 @@ Le sélecteur Bluetooth montre les appareils par service **et** par préfixe de 
 
 Le garage a un interrupteur « Vélo · Course à pied » : côté course, les affiches Tapis, Capteur de foulée et Cardio ([accueil-appareils.md](accueil-appareils.md#course-à-pied)). `DeviceManager` porte les rôles `treadmill` et `footpod` (connexion, appareils connus, reconnexion au lancement) et branche leurs mesures sur `RunSensors`. Proposé à tous depuis le 2 décembre 2026.
 
+## L'étalonnage du capteur de foulée
+
+Un capteur de foulée et un tapis ne disent pas la même allure (Stryd à 5:15–5:20 pour un tapis à 5:00, soit 5 à 7 %). **Aucun coefficient connu ne vaut pour un modèle** : l'écart dépend du tapis (son affichage est souvent optimiste) autant que du capteur. Stryd conseille de ne rien corriger si l'on cherche la vérité du capteur ; le coureur qui veut coller à sa référence le règle lui-même.
+
+Sur l'affiche du capteur, « Étalonner » : l'allure affichée ici et celle de la référence au même moment, ou le coefficient (0,800 à 1,200). Il est gardé **sur l'appareil, par nom de capteur** (`app/footpod-calibration.ts`), et ne corrige que la vitesse du capteur.
+
 ## Dans le monde virtuel
 
 Quand le garage est en mode course, le monde montre un **coureur à pied** à la place du cycliste, et « Rouler » démarre une **course** :
@@ -117,7 +123,7 @@ Scénario `run` (`tools/e2e/`) : l'écran Séances en course (modèles de course
 
 ## La suite
 
-1. **Étalonnage guidé** du capteur de foulée, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
+1. **Étalonnage sur une distance** (piste), en plus des deux allures, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
 3. **Allure au seuil réglable** : les zones d'allure du HUD et du récapitulatif en dépendent.
 4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
