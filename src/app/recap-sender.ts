@@ -15,6 +15,8 @@ export interface RecapSenderDeps {
   send(name: string): Promise<StravaOutcome>;
   /** Le nom que le cycliste a choisi, lu au moment de l'envoi. */
   name(): string;
+  /** Le cycliste pédale en ce moment : le compte à rebours attend qu'il s'arrête. */
+  pedaling?(): boolean;
   countdownS?: number;
 }
 
@@ -22,10 +24,13 @@ export interface RecapSenderDeps {
  * L'envoi du récapitulatif à Strava : le compte à rebours, l'envoi automatique, ce qui le suspend, les essais.
  * L'écran (ui/recap/recap.ts) affiche ses états et lui signale les gestes ; elle ne décide de rien.
  *
+ * Rien ne part tout seul tant que le cycliste pédale ou continue : la sortie doit faire un seul fichier.
+ *
  * Événements : `state` à chaque changement d'état (avec le résultat de l'envoi, s'il y en a un) ; `tick` chaque seconde
- * du compte à rebours, avec les secondes restantes (la première fois tout de suite).
+ * du compte à rebours, avec les secondes restantes (la première fois tout de suite) et `waiting` quand le pédalage le
+ * retient à son début.
  */
-export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcome?: StravaOutcome]; tick: [secondsLeft: number] }> {
+export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcome?: StravaOutcome]; tick: [secondsLeft: number, waiting: boolean] }> {
   private current: SendState = 'none';
   private strava: StravaReadiness = 'none';
   private defaultName = '';
@@ -48,13 +53,16 @@ export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcom
     return this.strava;
   }
 
-  /** Un nouveau récapitulatif : compte à rebours si Strava est prêt, sinon on attend un geste (ou il n'y a rien à envoyer). */
-  begin(readiness: StravaReadiness, defaultName: string): void {
+  /**
+   * Un nouveau récapitulatif : compte à rebours si Strava est prêt, sinon on attend un geste (ou il n'y a rien à envoyer).
+   * `followUp` : la suite d'une sortie déjà envoyée, qui ne part que sur un geste.
+   */
+  begin(readiness: StravaReadiness, defaultName: string, followUp = false): void {
     this.stopCountdown();
     this.strava = readiness;
     this.defaultName = defaultName;
     this.began = true;
-    if (readiness === 'ready') {
+    if (readiness === 'ready' && !followUp) {
       this.left = this.countdownS;
       this.setState('countdown');
       this.tick();
@@ -86,14 +94,25 @@ export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcom
     }
   }
 
-  /** Le récapitulatif se ferme : un envoi programmé part tout de suite plutôt que d'être annulé. */
+  /** La sortie est terminée : un envoi programmé part tout de suite. */
   release(): void {
     if (this.current === 'countdown') void this.send();
     this.stopCountdown();
   }
 
+  /** Le récapitulatif se ferme sans geste du cycliste (écran quitté) : l'envoi programmé part, sauf s'il pédale encore. */
+  dismiss(): void {
+    if (this.deps.pedaling?.()) this.hold();
+    else this.release();
+  }
+
   private tick(): void {
-    this.emit('tick', this.left);
+    if (this.deps.pedaling?.()) {
+      this.left = this.countdownS;
+      this.emit('tick', this.left, true);
+      return;
+    }
+    this.emit('tick', this.left, false);
     if (this.left <= 0) {
       this.stopCountdown();
       void this.send();

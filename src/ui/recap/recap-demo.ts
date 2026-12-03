@@ -7,7 +7,8 @@ import { summarize, summarizeRun } from './recap-model';
 /**
  * Aperçu du récapitulatif sans rouler, en développement seulement : `?recap` (séance, Strava connecté),
  * `?recap=libre` (sortie libre), `?recap=connexion` (Strava à connecter), `?recap=echec` (envoi refusé),
- * `?recap=aucun` (pas de relais Strava), `?recap=course` (course à pied). L'envoi est simulé : rien ne part chez Strava.
+ * `?recap=aucun` (pas de relais Strava), `?recap=course` (course à pied), `?recap=pedale` (le cycliste pédale encore),
+ * `?recap=suite` (la suite d'une sortie déjà envoyée). L'envoi est simulé : rien ne part chez Strava.
  */
 export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout, ftpW: number, place: string) {
   const run = mode === 'course';
@@ -30,6 +31,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
           1200,
         ),
       ),
+    pedaling: () => mode === 'pedale',
     downloadFit: () => {},
     exportGarmin: () => {},
     onContinue: () => {},
@@ -45,6 +47,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     defaultName: name,
     strava,
     rideRunning: !free,
+    followUp: mode === 'suite',
   });
 }
 

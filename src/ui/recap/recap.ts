@@ -17,7 +17,8 @@ import { paceZoneOf } from '../../domain/run/pace-zones';
 /**
  * Écran récapitulatif de fin de sortie (docs/design/recap.md) : une boîte de dialogue modale posée sur l'écran Sortie.
  * Grand écran : carte « Ligne d'arrivée » sur la scène floutée. Téléphone couché : « Bilan » plein écran.
- * Si Strava est connecté, l'envoi part seul au bout du compte à rebours ; « Continuer » ne l'annule pas. L'envoi, son compte
+ * Si Strava est connecté, l'envoi part seul au bout du compte à rebours, qui attend que le cycliste ne pédale plus ;
+ * « Continuer » l'annule, la sortie partira entière plus tard. L'envoi, son compte
  * à rebours et ses essais sont dans app/recap-sender.ts : cet écran affiche ses états et lui signale les gestes.
  */
 
@@ -34,12 +35,16 @@ export interface RecapContent {
   strava: StravaReadiness;
   /** intervals.icu est relié : la sortie y part aussi, avec Strava ou seule. */
   intervals?: boolean;
+  /** La suite d'une sortie déjà envoyée : elle ne part que sur un geste. */
+  followUp?: boolean;
   /** La sortie roule encore : « Continuer à rouler » ; sinon « Reprendre la sortie ». */
   rideRunning: boolean;
 }
 
 export interface RecapActions {
   send(name: string): Promise<StravaOutcome>;
+  /** Le cycliste pédale en ce moment. */
+  pedaling(): boolean;
   downloadFit(): void;
   /** Télécharge le FIT et ouvre la page d'import de Garmin Connect (app/garmin-export.ts). */
   exportGarmin(): void;
@@ -149,7 +154,7 @@ const TEMPLATE = `
     </div>
     <button type="button" class="rc-send" data-r="send">
       ${ICON.upload}<span data-r="sendLabel">Envoyer à Strava</span>
-      <span class="rc-count" data-r="count"><span class="rc-count-long">envoi seul dans <span data-r="secs"></span> s</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
+      <span class="rc-count" data-r="count"><span class="rc-count-long" data-r="countLong">envoi seul dans <span data-r="secs"></span> s</span><span class="rc-count-long" data-r="waitLong" hidden>envoi à l’arrêt</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
       <span class="rc-drain" data-r="drain" aria-hidden="true"></span>
     </button>
     <a class="rc-ghost rc-view" data-r="view" hidden href="https://www.strava.com/athlete/training" target="_blank" rel="noopener">${ICON.out}<span>Voir sur Strava</span></a>
@@ -188,7 +193,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   drain.style.animationDuration = `${COUNTDOWN_S}s`;
 
   let content: RecapContent | undefined;
-  const sender = new RecapSender({ send: (name) => actions.send(name), name: () => nameInput.value });
+  const sender = new RecapSender({ send: (name) => actions.send(name), name: () => nameInput.value, pedaling: () => actions.pedaling() });
 
   /** Ce que dit l'écran d'un résultat d'envoi : le message d'état, et l'adresse de l'activité si Strava en a donné une. */
   function describe(s: SendState, out: StravaOutcome | undefined): { title: string; sub: string; url?: string; urlLabel?: string } | undefined {
@@ -223,7 +228,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     sendBtn.disabled = s === 'sending';
     set(
       'sendLabel',
-      s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : `Envoyer à ${destinations()}`,
+      s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : content?.followUp ? `Envoyer la suite à ${destinations()}` : `Envoyer à ${destinations()}`,
     );
     set('nameLabel', `Nom sur ${destinations()}`);
     viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'Voir sur Strava';
@@ -251,9 +256,13 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   }
 
   sender.on('state', (s, out) => render(s, describe(s, out)));
-  sender.on('tick', (left) => {
+  sender.on('tick', (left, waiting) => {
     set('secs', String(left));
     set('secs2', String(left));
+    el('countLong').hidden = waiting;
+    el('waitLong').hidden = !waiting;
+    // La barre se vide avec le décompte : retenue pleine tant que le cycliste pédale, elle repart de zéro ensuite.
+    drain.classList.toggle('run', !waiting);
   });
 
   sendBtn.addEventListener('click', () => void sender.send());
@@ -270,9 +279,9 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   nameInput.addEventListener('input', () => sender.hold());
   nameInput.addEventListener('pointerdown', () => sender.hold());
 
-  /** Fermer par « Continuer » ou Échap n'annule pas un envoi programmé : il part tout de suite. */
-  function leave(then: () => void) {
-    sender.release();
+  /** Ferme la boîte ; `settle` règle d'abord le sort d'un envoi programmé. */
+  function leave(settle: () => void, then: () => void) {
+    settle();
     if (dialog.open) dialog.close();
     then();
   }
@@ -291,11 +300,13 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     planBtn.setAttribute('aria-label', [label.text, s.kind === 'error' ? label.title : ''].filter(Boolean).join(' : '));
   }
 
-  el('continue').addEventListener('click', () => leave(actions.onContinue));
-  el('finish').addEventListener('click', () => leave(actions.onFinish));
+  // « Continuer » et Échap annulent l'envoi programmé : la sortie continue et partira entière. « Terminer » l'envoie.
+  const carryOn = () => leave(() => sender.hold(), actions.onContinue);
+  el('continue').addEventListener('click', carryOn);
+  el('finish').addEventListener('click', () => leave(() => sender.release(), actions.onFinish));
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    leave(actions.onContinue);
+    carryOn();
   });
 
   /** Course : la vitesse au fil de la course, en couleur de zone d'allure, et la ligne du seuil en pointillé. */
@@ -561,20 +572,20 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       set('continueLabel', c.rideRunning ? (run ? 'Continuer à courir' : 'Continuer à rouler') : run ? 'Reprendre la course' : 'Reprendre la sortie');
       // Strava absent mais intervals.icu relié : la sortie part quand même (compte à rebours compris).
       const readiness: StravaReadiness = c.strava === 'none' && c.intervals ? 'ready' : c.strava;
-      sender.begin(readiness, c.defaultName);
+      sender.begin(readiness, c.defaultName, c.followUp);
       if (!dialog.open) dialog.showModal();
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.
-      (readiness === 'none' ? el<HTMLButtonElement>('continue') : sendBtn).focus();
+      (readiness === 'none' || c.followUp ? el<HTMLButtonElement>('continue') : sendBtn).focus();
     },
     /** Où en est le renvoi de la sortie à la plateforme de la séance (TrainingPeaks, Final Surge). */
     showPlanReturn: showPlan,
-    /** En quittant l'écran Sortie : un envoi programmé part quand même. */
+    /** En quittant l'écran Sortie : un envoi programmé part, sauf si le cycliste pédale encore. */
     close() {
-      if (dialog.open) leave(() => {});
+      if (dialog.open) leave(() => sender.dismiss(), () => {});
     },
-    /** Le cycliste est reparti (arrêt puis quelques secondes de pédalage) : comme « Continuer », un envoi programmé part. */
+    /** Le cycliste est reparti (arrêt puis quelques secondes de pédalage) : comme « Continuer ». */
     dismissByPedaling() {
-      if (dialog.open) leave(actions.onContinue);
+      if (dialog.open) carryOn();
     },
   };
 }

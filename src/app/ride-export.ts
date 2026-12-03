@@ -92,6 +92,12 @@ export interface ExportStatus {
  */
 export const RESUME_S = 5;
 
+/**
+ * Après une sortie figée que le cycliste a prolongée (« Continuer », reprise), ces secondes sans pédaler la font juger
+ * finie : le récapitulatif revient avec toute la sortie. Assez long pour ne pas prendre une gorgée d'eau pour la fin.
+ */
+export const IDLE_END_S = 120;
+
 /** Sortie encodée, gardée en mémoire tant qu'elle n'est pas arrivée chez Strava (réessai possible sans rien perdre). */
 interface Exported {
   bytes: Uint8Array;
@@ -103,6 +109,8 @@ interface Exported {
   description: string;
   /** Où la sortie est déjà arrivée : elle reste en mémoire tant qu'une destination l'attend, sans jamais repartir deux fois. */
   sent: { strava?: true; intervals?: true };
+  /** La sortie du cycliste dont ce fichier vient (voir `endOuting`). */
+  outing: number;
 }
 
 export interface FitEncoder {
@@ -130,10 +138,10 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * L'export de la sortie : enregistrement à 1 Hz, sortie figée à la fin d'une séance ou à l'arrêt, fichier FIT, envoi à Strava.
  *
  * Une seule responsabilité : garder la sortie et la remettre au coureur (fichier ou Strava). Il ne dessine rien :
- * il publie `changed` (de quoi redessiner les boutons) et `resumed` (le cycliste est reparti après la sortie figée,
- * à dire avant que la sortie figée soit abandonnée).
+ * il publie `changed` (de quoi redessiner les boutons), `resumed` (le cycliste est reparti après la sortie figée,
+ * à dire avant que la sortie figée soit abandonnée) et `idle` (la sortie prolongée semble finie, elle vient d'être figée).
  */
-export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
+export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [] }> {
   private readonly recorder = new RideRecorder();
   private exported?: Exported;
   /**
@@ -143,6 +151,12 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   private frozen?: Recording;
   /** Instant de la dernière sortie figée, d'où l'on guette la reprise ; il survit à l'envoi de la sortie figée. */
   private watchFrom?: number;
+  /** La sortie prolongée attend sa fin : posé quand une sortie figée est abandonnée sans être partie. */
+  private awaitingEnd = false;
+  private idleSince?: number;
+  /** Une partie de cette sortie est déjà arrivée à destination : ce qui suit ne part pas sans un geste. */
+  private delivered = false;
+  private outing = 0;
   private stravaStatus?: StravaStatus;
   private intervalsStatus?: IntervalsStatus;
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
@@ -182,11 +196,47 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       // D'abord le récapitulatif : s'il avait un envoi programmé, il part avec la sortie figée, qu'il prend tout de suite.
       this.emit('resumed');
       if (this.frozen) {
-        this.frozen = undefined;
         this.deps.log('pédalage repris : l’export couvrira toute la sortie');
+        this.unfreeze();
       }
     }
+    this.watchEnd();
     this.emit('changed');
+  }
+
+  /** La sortie prolongée : sans pédaler pendant `IDLE_END_S`, elle est figée à son dernier mouvement. */
+  private watchEnd(): void {
+    const now = this.clock();
+    if (!this.awaitingEnd || this.pedaling()) {
+      this.idleSince = undefined;
+      return;
+    }
+    this.idleSince ??= now;
+    if (now - this.idleSince < IDLE_END_S * 1000) return;
+    this.freeze('plus de pédalage', true);
+    if (this.frozen) this.emit('idle');
+  }
+
+  private unfreeze(): void {
+    this.frozen = undefined;
+    this.awaitingEnd = true;
+    this.idleSince = undefined;
+  }
+
+  /** Le cycliste pédale (ou court) en ce moment : rien ne part tout seul tant que c'est le cas. */
+  pedaling(): boolean {
+    return this.recorder.pedaling(this.clock());
+  }
+
+  /** La sortie en cours prolonge une sortie déjà envoyée : l'envoyer ferait un second fichier, à ne faire que sur un geste. */
+  followUp(): boolean {
+    return this.delivered;
+  }
+
+  /** Le cycliste a quitté la sortie : la prochaine n'est la suite de rien. */
+  endOuting(): void {
+    this.outing++;
+    this.delivered = false;
   }
 
   status(): ExportStatus {
@@ -280,7 +330,14 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     this.workoutIdle = false;
     this.frozen = undefined;
     this.watchFrom = undefined;
+    this.awaitingEnd = false;
+    this.endOuting(); // une nouvelle séance est une nouvelle activité
     this.emit('changed');
+  }
+
+  /** `out` est arrivée : ce qui suit la prolonge, sauf si le cycliste est déjà passé à autre chose (envoi parti en quittant). */
+  private noteDelivered(out: Exported): void {
+    if (out.outing === this.outing) this.delivered = true;
   }
 
   /** Sortie que l'export prendrait maintenant : la sortie figée, sinon l'enregistrement en cours. */
@@ -303,7 +360,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
   /** Le cycliste choisit de continuer : la sortie figée (si elle n'est pas déjà partie) cède la place à toute la sortie. */
   releaseFrozen(): void {
     if (!this.frozen) return;
-    this.frozen = undefined;
+    this.unfreeze();
     this.deps.log('le cycliste continue : l’export couvrira toute la sortie');
     this.emit('changed');
   }
@@ -400,6 +457,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       const result = await strava.send(out.bytes, { name: out.name, description: out.description, externalId: `mamoulinette-${out.startMs}` });
       if (result.ok) {
         out.sent.strava = true;
+        this.noteDelivered(out);
         log(
           result.processing
             ? 'Strava : fichier reçu, traitement en cours chez Strava'
@@ -410,6 +468,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       if (result.reason === 'not_connected') await this.refreshStrava(); // le prochain clic rouvrira la connexion
       const duplicate = result.reason === 'rejected' && /duplicate/i.test(result.message);
       if (result.reason === 'rejected') out.sent.strava = true; // Strava a statué : inutile de renvoyer le même fichier
+      if (duplicate) this.noteDelivered(out);
       return fail(`${duplicate ? 'déjà envoyée' : 'échec'} (${result.message})`, result.reason !== 'rejected');
     } catch (e) {
       popup?.close();
@@ -468,6 +527,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       log('intervals.icu : envoi en cours…');
       const result = await port.upload(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
       out.sent.intervals = true;
+      this.noteDelivered(out);
       log(result.created ? `intervals.icu : activité créée ${result.activityUrl ?? ''}` : 'intervals.icu : sortie déjà reçue');
       return { ok: true, name: out.name, ...(result.activityUrl ? { activityUrl: result.activityUrl } : {}), ...(result.created ? {} : { duplicate: true }) };
     } catch (e) {
@@ -510,6 +570,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
     // La sortie figée est prise avant tout `await` : une reprise du pédalage pendant le chargement ne doit pas l'abandonner.
     const pending = this.frozen;
     this.frozen = undefined;
+    this.awaitingEnd = false;
+    const outing = this.outing;
     // Le SDK FIT est chargé avant `finish`, qui vide l'enregistrement.
     const { encodeActivity } = await this.encoder();
     const rec = pending ?? this.recorder.finish(this.clock());
@@ -525,15 +587,17 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: [] }> {
       name: name || this.defaultName(),
       description: activityDescription(this.route()),
       sent: {},
+      outing,
     };
     this.workoutName = undefined;
     return this.exported;
   }
 
-  private freeze(why: string): void {
+  private freeze(why: string, trimIdle = false): void {
     const now = this.clock();
     this.recorder.tick(now); // la dernière seconde, si le tick à 1 Hz ne l'a pas encore prise
-    this.frozen = this.recorder.snapshot(now);
+    this.awaitingEnd = false;
+    this.frozen = this.recorder.snapshot(now, { trimIdle });
     if (!this.frozen) return;
     this.watchFrom = this.frozen.endMs;
     const effort = this.recorder.sport === 'run' ? 'course' : 'pédalage';

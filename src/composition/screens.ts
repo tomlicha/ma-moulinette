@@ -55,6 +55,7 @@ export function composeScreens(w: Wiring): void {
       w.recap.close();
     }
     else w.autoStart.arm();
+    if (v === 'accueil') w.exporter.endOuting(); // après la fermeture du récapitulatif, qui peut encore envoyer
     if (v === 'seances') w.editor.sync();
   });
   w.router = router;

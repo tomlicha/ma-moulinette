@@ -1,7 +1,7 @@
 'use strict';
 // Récapitulatif de fin de sortie et envoi à Strava, par l'aperçu `?recap=…` du serveur de dev (envoi simulé : rien ne part) :
-// compte à rebours, envoi automatique, suspension par un geste (passer, FIT, nom), « Continuer » et Échap qui envoient tout de
-// suite, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
+// compte à rebours, envoi automatique, suspension par un geste (passer, FIT, nom), « Continuer » et Échap qui annulent
+// l'envoi, compte à rebours retenu tant qu'on pédale, suite d'une sortie déjà envoyée, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const KEYS = ['status', 'send', 'view', 'nameRow', 'skip', 'finish', 'count'];
@@ -35,6 +35,8 @@ module.exports = async function recap({ browser, url }) {
             viewHref: r('view')?.getAttribute('href') ?? null,
             draining: r('drain')?.classList.contains('run') ?? null,
             badge: r('badge')?.innerHTML.length ?? null,
+            secs: r('secs')?.textContent ?? null,
+            waiting: r('waitLong') ? !r('waitLong').hidden : null,
             // Le lien « Garmin » est affiché, entier dans la fenêtre de l'appareil et sans chevaucher « FIT ».
             garminInView: (() => {
               const g = r('garmin')?.getBoundingClientRect();
@@ -117,22 +119,33 @@ module.exports = async function recap({ browser, url }) {
     await s.mark('envoi automatique terminé', { state: 'sent' });
   });
 
-  // « Continuer » pendant le compte à rebours : l'envoi part tout de suite, la boîte se ferme.
-  await scene('', async ({ s, click, until, tick }) => {
+  // « Continuer » pendant le compte à rebours : rien ne part, la sortie continue et partira entière.
+  await scene('', async ({ s, click, tick }) => {
     await tick(500);
     await click('continue');
-    await s.mark('Continuer : la boîte se ferme', { open: false });
-    await until('sent');
-    await s.mark('l’envoi est parti', { state: 'sent' });
+    await s.mark('Continuer : la boîte se ferme', { open: false, state: 'manual' });
+    await tick(2000);
+    await s.mark('rien n’est parti', { state: 'manual' });
   });
 
   // Échap pendant le compte à rebours : pareil.
-  await scene('', async ({ page, s, until, tick }) => {
+  await scene('', async ({ page, s, tick }) => {
     await tick(500);
     await page.keyboard.press('Escape');
-    await s.mark('Échap : la boîte se ferme', { open: false });
-    await until('sent');
-    await s.mark('l’envoi est parti', { state: 'sent' });
+    await s.mark('Échap : la boîte se ferme', { open: false, state: 'manual' });
+    await tick(2000);
+    await s.mark('rien n’est parti', { state: 'manual' });
+  });
+
+  // Le cycliste pédale encore : le compte à rebours reste à son début.
+  await scene('pedale', async ({ s, tick }) => {
+    await tick(4000);
+    await s.mark('on pédale : envoi retenu', { state: 'countdown', draining: false, secs: '30', waiting: true });
+  });
+
+  // La suite d'une sortie déjà envoyée : pas d'envoi automatique, le bouton le dit.
+  await scene('suite', async ({ s }) => {
+    await s.mark('suite : sur un geste seulement', { state: 'manual', sendLabel: 'Envoyer la suite à Strava', hidden_count: true });
   });
 
   // Strava à connecter : pas de compte à rebours, le bouton le dit.
