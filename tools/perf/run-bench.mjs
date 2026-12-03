@@ -4,11 +4,11 @@
  *
  *   node tools/perf/run-bench.mjs [requête] [répétitions] [largeur] [hauteur]
  *
- * `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
+ * `SHOT=fichier.png` enregistre l'image de fin de passage. `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
  * Écrit une ligne JSON par passage, puis la médiane des passages.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -134,6 +134,11 @@ try {
       if (Date.now() - t0 > 600_000) throw new Error(`le banc n'a pas fini : ${errors.join(' | ')}`);
     }
     const res = await evaluate(send, 'window.__bench');
+    // `SHOT=fichier.png` : l'image de la fin du passage, pour vérifier ce que l'on mesure.
+    if (process.env.SHOT) {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(process.env.SHOT, Buffer.from(data, 'base64'));
+    }
     if (r === 0) {
       res.gpu = await evaluate(
         send,

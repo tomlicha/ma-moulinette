@@ -31,6 +31,31 @@ export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = fal
   // Filtre PCF simple : la variante douce tire ses échantillons au hasard et donne une ombre granuleuse sans
   // anticrénelage temporel.
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  keepInstancesOnGpu(renderer);
   const backend: Backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'webgpu' : 'webgl2';
   return { renderer, backend };
+}
+
+interface NodeBuilderLike {
+  getUniformBufferLimit(): number;
+}
+
+/**
+ * Les matrices (et couleurs) d'un lot d'instances restent sur le GPU tant qu'elles ne changent pas.
+ *
+ * three.js (r186) range celles d'un lot qui tient dans un tampon d'uniformes (moins de 1 024 instances en WebGPU, 256 en
+ * WebGL2) dans ce tampon, et un tampon d'uniformes se renvoie au GPU à chaque dessin (`Buffer.update()` répond toujours
+ * oui) : jusqu'à 64 Kio par lot, par passe (vue et deux cascades d'ombre), à chaque image. Arbres, rochers et mobilier
+ * en sont tous : 35 à 40 % du temps processeur d'une image en sortie (banc du 3 décembre 2026). Pour un lot, on lui fait
+ * prendre l'autre chemin, des attributs d'instance, envoyés seulement quand leur version change. Les squelettes animés,
+ * qui consultent la même limite, gardent le leur.
+ */
+export function keepInstancesOnGpu(renderer: THREE.WebGPURenderer): void {
+  const backend = renderer.backend as unknown as { createNodeBuilder(object: THREE.Object3D | null, r: unknown): NodeBuilderLike };
+  const create = backend.createNodeBuilder.bind(backend);
+  backend.createNodeBuilder = (object, r) => {
+    const builder = create(object, r);
+    if ((object as THREE.InstancedMesh | null)?.isInstancedMesh) builder.getUniformBufferLimit = () => 0;
+    return builder;
+  };
 }

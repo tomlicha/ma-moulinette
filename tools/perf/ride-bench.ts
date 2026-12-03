@@ -5,7 +5,9 @@
  * Paramètres d'URL : `course` (parcours, défaut celui de l'application), `speed` (km/h, défaut 45), `seconds` (durée
  * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `hud=blur|flat` (le HUD de la
  * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `ablate` (ce que coûte
- * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire).
+ * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
+ * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `hitches` (pour chaque image de
+ * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé).
  */
 import * as THREE from 'three/webgpu';
 import { Journey } from '../../src/domain/sim/journey';
@@ -153,6 +155,107 @@ if (params.has('ablate')) {
   world.sun.castShadow = true;
   rows.push({ part: 'ombres', gainMs: Math.round((full - noShadow) * 10) / 10 });
   (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, ablation: rows };
+  document.title = 'done';
+  await new Promise(() => {});
+}
+// `draws=1` : appels de dessin d'une image moyenne, par partie du monde et par passe (vue, ombres), au lieu de la mesure.
+if (params.has('draws')) {
+  type Parts = { world: { group: THREE.Group }; scene: THREE.Scene; renderer: { renderObject: (...a: unknown[]) => void } };
+  const { world, scene, renderer } = view as unknown as Parts;
+  const partOf = new Map<THREE.Object3D, string>();
+  world.group.children.forEach((part, i) => part.traverse((o) => partOf.set(o, `${i}:${part.name || part.type}`)));
+  const tally = new Map<string, { view: number; shadow: number; instances: number; tris: number }>();
+  const original = renderer.renderObject.bind(renderer);
+  renderer.renderObject = (...a: unknown[]) => {
+    const [object, , camera] = a as [THREE.Object3D, THREE.Scene, THREE.Camera];
+    let key = partOf.get(object);
+    if (!key) {
+      let o: THREE.Object3D | null = object;
+      while (o && o.parent && o.parent !== scene) o = o.parent;
+      key = `hors monde:${scene.children.indexOf(o!)}:${object.name || (object as THREE.Mesh).geometry?.type}`;
+    }
+    const t = tally.get(key) ?? { view: 0, shadow: 0, instances: 0, tris: 0 };
+    const g = a[3] as THREE.BufferGeometry;
+    const grp = a[5] as { count: number } | null;
+    const per = grp ? grp.count : g.index ? g.index.count : (g.attributes.position?.count ?? 0);
+    t.tris += (per / 3) * ((object as THREE.InstancedMesh).isInstancedMesh ? (object as THREE.InstancedMesh).count : 1);
+    if ((camera as THREE.OrthographicCamera).isOrthographicCamera) t.shadow++;
+    else t.view++;
+    t.instances += (object as THREE.InstancedMesh).isInstancedMesh ? (object as THREE.InstancedMesh).count : 1;
+    tally.set(key, t);
+    original(...a);
+  };
+  // Tampons renvoyés au GPU : nom et octets par image.
+  const backend = (renderer as unknown as { backend: { updateBinding: (b: { name: string; buffer?: { byteLength: number } }) => void } }).backend;
+  const upload = backend.updateBinding.bind(backend);
+  const sent = new Map<string, { n: number; bytes: number }>();
+  backend.updateBinding = (b) => {
+    const key = b.name.replace(/_\d+$/, '');
+    const e = sent.get(key) ?? { n: 0, bytes: 0 };
+    e.n++;
+    e.bytes += b.buffer?.byteLength ?? 0;
+    sent.set(key, e);
+    upload(b);
+  };
+  const frames = (await roll(2)).length;
+  renderer.renderObject = original;
+  backend.updateBinding = upload;
+  const uploads = [...sent.entries()].map(([name, e]) => ({ name, perFrame: Math.round(e.n / frames), kioPerFrame: Math.round(e.bytes / frames / 1024) })).sort((a, b) => b.kioPerFrame - a.kioPerFrame).slice(0, 12);
+  const rows = [...tally.entries()]
+    .map(([part, t]) => ({ part, view: Math.round(t.view / frames), shadow: Math.round(t.shadow / frames), instances: Math.round(t.instances / frames), ktris: Math.round(t.tris / frames / 1000) }))
+    .sort((a, b) => b.view + b.shadow - (a.view + a.shadow));
+  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, frames, draws: rows, uploads };
+  document.title = 'done';
+  await new Promise(() => {});
+}
+// `hitches=1` : pendant `seconds`, pour chaque image de plus de 100 ms, les fonctions du moteur où le temps est passé
+// (durées inclusives : une fonction compte aussi ce qu'elle appelle).
+if (params.has('hitches')) {
+  const r = (view as unknown as { renderer: Record<string, object> }).renderer;
+  const acc = new Map<string, number>();
+  const wrap = (label: string, target: object | undefined) => {
+    if (!target) return;
+    const seen = new Set<string>();
+    for (let p = Object.getPrototypeOf(target); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+      for (const k of Object.getOwnPropertyNames(p)) {
+        const d = Object.getOwnPropertyDescriptor(p, k);
+        if (seen.has(k) || k === 'constructor' || !d || typeof d.value !== 'function') continue;
+        seen.add(k);
+        const fn = d.value as (...a: unknown[]) => unknown;
+        const key = `${label}.${k}`;
+        (target as Record<string, unknown>)[k] = function (this: unknown, ...a: unknown[]) {
+          const t = performance.now();
+          try {
+            return fn.apply(this, a);
+          } finally {
+            acc.set(key, (acc.get(key) ?? 0) + performance.now() - t);
+          }
+        };
+      }
+    }
+  };
+  wrap('backend', r.backend);
+  for (const k of ['_nodes', '_pipelines', '_textures', '_bindings', '_geometries', '_objects', '_renderLists']) wrap(k.slice(1), r[k]);
+  const hitches: { ms: number; at: string; top: string[] }[] = [];
+  const t0h = performance.now();
+  let last = performance.now();
+  const end = last + seconds * 1000;
+  await new Promise<void>((resolve) => {
+    const step = (now: number) => {
+      const dt = now - last;
+      last = now;
+      if (dt > 100) {
+        const top = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${Math.round(v)}`);
+        hitches.push({ ms: Math.round(dt), at: `${((now - t0h) / 1000).toFixed(1)} s, ${Math.round(d)} m`, top });
+      }
+      acc.clear();
+      ride(Math.min(dt, 100) / 1000);
+      if (now < end) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, longTasks, hitches };
   document.title = 'done';
   await new Promise(() => {});
 }

@@ -16,7 +16,10 @@
 export interface GovernorOptions {
   /** Densité de repos, en pixels par pixel CSS : le plafond. */
   max: number;
-  /** Plancher (défaut : 0,75, ou `max` s'il est plus bas). */
+  /**
+   * Plancher (défaut : 1, ou `max` s'il est plus bas). Sous un pixel par point, l'image d'un téléphone devient floue
+   * (0,75 sur un Pixel 9 : moins d'un tiers de sa définition en largeur), pour un gain que l'on voit moins que le flou.
+   */
   min?: number;
   /** Écart d'un cran, par défaut 0,25. */
   step?: number;
@@ -64,7 +67,7 @@ export class ResolutionGovernor {
   constructor(private readonly o: GovernorOptions) {
     this.current = o.max;
     this.cap = o.max;
-    this.min = Math.min(o.max, o.min ?? 0.75);
+    this.min = Math.min(o.max, o.min ?? 1);
     this.step = o.step ?? 0.25;
     this.slowMs = o.slowMs ?? 40;
     this.fastMs = o.fastMs ?? 22;
