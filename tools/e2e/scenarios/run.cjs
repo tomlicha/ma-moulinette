@@ -3,7 +3,7 @@
 // scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : « Rouler » démarre une course ;
 // le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
 // marche ; arrêt de la course : son récapitulatif (« Course terminée », allure moyenne, courbe de vitesse, « Reprendre la
-// course »), refermé sans rien envoyer ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
+// course »), envoyée à Strava (simulé) en course à pied ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
 // axe en allure), « Courir » sur « 5 × 1 000 m » lance la course et la séance, dont le HUD donne l'allure visée et la
 // vitesse de bande ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
 // puissance. Captures dans `.e2e/run-<profil>-*.png` (la vue 3D n'est redessinée que toutes les 30 s en CI).
@@ -73,6 +73,16 @@ module.exports = async function run({ browser, url }) {
     }, label),
   );
 
+  // Strava relié (simulé) : le scénario garde l'adresse de l'envoi, qui doit dire le sport.
+  const uploads = [];
+  await page.route('**/api/strava/**', (r) => {
+    const upload = r.request().url().includes('/api/strava/upload');
+    if (upload) uploads.push(new URL(r.request().url()));
+    const body = upload ? { activityId: '1', activityUrl: 'https://www.strava.com/activities/1' } : { configured: true, connected: true };
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.reload({ waitUntil: 'load', timeout: 30_000 });
+
   await sleep(1500);
   // 1. Garage en course, tapis simulé.
   await go('#appareils');
@@ -135,9 +145,11 @@ module.exports = async function run({ browser, url }) {
     recapContinue: 'Reprendre la course',
   });
   await shot('recap');
-  // Rien ne part : « Ne pas envoyer », puis « Terminer » (retour à l'accueil).
-  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
-  await sleep(300);
+  // Envoi à Strava, en course à pied ; puis « Terminer » (retour à l'accueil).
+  await page.evaluate(() => document.querySelector('#recap [data-r="send"]')?.click());
+  if (!(await waitFor(() => uploads.length > 0, 20_000))) steps.fail('la course n’est pas partie vers Strava');
+  else if (uploads[0].searchParams.get('sport') !== 'run') steps.fail(`envoi Strava sans sport=run : ${uploads[0].search}`);
+  await sleep(500);
   await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await sleep(500);
   await steps.mark('récapitulatif refermé', { recapOpen: false, hash: '#accueil' });

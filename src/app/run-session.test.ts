@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RunSession, type RunCourse, type RunFrame } from './run-session';
 
-function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: number; powerW?: number } = { speedMs: 3 }) {
+function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: number; powerW?: number; steps?: boolean } = { speedMs: 3 }) {
   let now = 0;
   const courses: string[] = [];
   const course: RunCourse = {
@@ -27,6 +27,31 @@ function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: num
 afterEach(() => vi.useRealTimers());
 
 describe('RunSession', () => {
+  it('attend le premier pas du capteur de foulée pour juger la course partie, puis le reste', () => {
+    const { session, input, run } = setup({ speedMs: 3, steps: false });
+    session.start('plat');
+    run(5);
+    expect(session.frame!.underway).toBe(false);
+    input.steps = true;
+    run(1);
+    expect(session.frame!.underway).toBe(true);
+    Object.assign(input, { speedMs: 0, steps: false });
+    run(10);
+    expect(session.frame!.underway).toBe(true);
+    session.stop();
+  });
+
+  it('sans capteur de foulée, la course part avec la bande', () => {
+    const { session, input, run } = setup({ speedMs: 0 });
+    session.start('plat');
+    run(5);
+    expect(session.frame!.underway).toBe(false);
+    input.speedMs = 2;
+    run(1);
+    expect(session.frame!.underway).toBe(true);
+    session.stop();
+  });
+
   it('démarre au départ du parcours choisi, avec un coureur par défaut complété', () => {
     const { session, courses } = setup();
     const started = vi.fn();

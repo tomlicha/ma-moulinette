@@ -7,6 +7,9 @@ import type { Measurement } from './types';
 /** Au-delà de ce délai sans nouvelle valeur, un champ n'est plus jugé frais (comme pour le trainer). */
 export const RUN_FRESH_MS = 3000;
 
+/** Un capteur de foulée entendu depuis moins longtemps que cela reste celui qui dit si le coureur a fait un pas. */
+export const FOOTPOD_PRESENT_MS = 60_000;
+
 export type RunSpeedSource = 'footpod' | 'treadmill';
 
 /** Ce que les capteurs de course disent à un instant : de quoi faire avancer `Run`, et la puissance s'il y en a une. */
@@ -14,6 +17,11 @@ export interface RunReading extends RunInput {
   t: number;
   /** Qui a donné la vitesse ; absent quand aucune mesure n'est fraîche (la vitesse vaut alors 0). */
   speedSource?: RunSpeedSource;
+  /**
+   * Le coureur fait-il des pas, d'après le capteur de foulée ? Absent sans capteur de foulée : seule la bande parle,
+   * et elle ne dit pas si quelqu'un court dessus.
+   */
+  steps?: boolean;
   /** Puissance de course mesurée (Stryd), en W. */
   powerW?: number;
 }
@@ -108,6 +116,8 @@ export class RunSensors extends TypedEmitter<{ reading: [reading: RunReading] }>
     if (cadence !== undefined) r.cadenceSpm = cadence;
     if (incline !== undefined) r.inclinePct = incline;
     if (power !== undefined) r.powerW = power;
+    const heard = this.footpod.speedKmh;
+    if (heard && t - heard.t <= FOOTPOD_PRESENT_MS) r.steps = (podSpeed ?? 0) > 0 && (fresh(this.footpod, 'stepCadenceSpm') ?? 0) > 0;
     return r;
   }
 }

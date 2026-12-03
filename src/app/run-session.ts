@@ -13,6 +13,8 @@ export interface RunCourse extends Course {
 /** Ce que la course publie à chaque pas : où en est le coureur, et où en est son effort. */
 export interface RunFrame {
   snapshot: RunSnapshot;
+  /** Le premier pas a été fait : d'ici là, ni l'enregistrement ni la séance ne partent. Reste vrai jusqu'à l'arrêt. */
+  underway: boolean;
   /** Zone d'allure de la vitesse du moment ; absente à l'arrêt. */
   zone?: PaceZoneInfo;
   /** Vitesse rapportée à la vitesse au seuil (1 : au seuil). */
@@ -26,7 +28,7 @@ export interface RunFrame {
 export interface RunSessionDeps {
   course: RunCourse;
   /** Les capteurs de course, lus à chaque pas (`RunSensors.reading`). */
-  reading: () => RunInput & { powerW?: number };
+  reading: () => RunInput & { powerW?: number; steps?: boolean };
   clock?: () => number;
 }
 
@@ -49,6 +51,7 @@ export class RunSession extends TypedEmitter<{
   private timer?: ReturnType<typeof setInterval>;
   private lastTickMs = 0;
   private last?: RunFrame;
+  private underway = false;
   private readonly climb = new ClimbCounter();
   private readonly clock: () => number;
 
@@ -77,6 +80,7 @@ export class RunSession extends TypedEmitter<{
     const params = { ...DEFAULT_RUNNER, ...runner };
     this.deps.course.setCourse(courseId);
     this.run = new Run(this.deps.course, params);
+    this.underway = false;
     this.last = this.frameOf(this.run.snapshot(), undefined);
     this.climb.reset();
     this.lastTickMs = this.clock();
@@ -101,6 +105,8 @@ export class RunSession extends TypedEmitter<{
     const snapshot = run.advance((now - this.lastTickMs) / 1000, reading);
     this.lastTickMs = now;
     this.climb.add(snapshot.altitudeM);
+    // Une bande qui tourne sous un coureur encore sur les repose-pieds n'est pas un départ : le capteur de foulée en juge.
+    this.underway ||= snapshot.gait !== 'stand' && reading.steps !== false;
     this.last = this.frameOf(snapshot, reading.powerW);
     this.emit('tick', this.last);
   }
@@ -112,6 +118,7 @@ export class RunSession extends TypedEmitter<{
     const zoneId = moving ? paceZoneOf(speedMs, runner.thresholdPaceSPerKm) : undefined;
     return {
       snapshot,
+      underway: this.underway,
       ...(zoneId ? { zone: PACE_ZONES.find((z) => z.id === zoneId)! } : {}),
       thresholdRatio: speedMs / thresholdSpeed(runner),
       powerW: Math.round(measuredPowerW ?? snapshot.powerW),
