@@ -1,4 +1,5 @@
-﻿import * as THREE from 'three/webgpu';
+﻿import { GroundedInstances } from './grounded-instances';
+import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
@@ -649,6 +650,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const realSites = yield* buildRealSites(layout, places.clearings);
   // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
   const realBuildings = yield* buildRealBuildings(layout, places.clearings);
+  const houses = new GroundedInstances(realBuildings.children as THREE.InstancedMesh[]);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
@@ -745,6 +747,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     },
     prime(x, z) {
       terrain.prime(x, z);
+      houses.update(terrain);
       decor.prime(x, z);
       christmas?.update(x, z);
     },
@@ -752,6 +755,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       // Avant la précompilation des shaders : sinon elle prépare le décor de Noël de tout le réseau.
       christmas?.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
+      houses.update(terrain);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
     },
     *fillSteps(x, z) {
@@ -769,6 +773,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);
       }
+      houses.update(terrain);
       marie?.update(dtS, rider);
       richard?.update(dtS, rider);
       clouds.rotation.y += dtS * CLOUD_DRIFT_RAD_S;

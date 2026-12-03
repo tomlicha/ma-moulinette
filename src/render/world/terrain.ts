@@ -12,7 +12,7 @@ import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type World
 export const CHUNK_M = 128;
 /** Maille près d'une route (on la voit de près) et ailleurs, en m. */
 const NEAR_CELL_M = 4;
-const FAR_CELL_M = 16;
+export const FAR_CELL_M = 16;
 /** Maille du relief lointain, qui couvre tout le réseau, en m. */
 const BACKDROP_CELL_M = 96;
 /** Le relief lointain est posé plus bas que les morceaux, pour ne jamais scintiller avec eux, en m. */
@@ -252,6 +252,13 @@ export class Terrain {
   private lastX = Infinity;
   private lastZ = Infinity;
   private pending = true;
+  /** Change à chaque morceau posé ou retiré : ce qui suit le sol dessiné sait quand se remettre à jour. */
+  revision = 0;
+
+  /** Le sol est-il dessiné par un morceau en (x, z), et non par le seul relief lointain, posé plus bas ? */
+  covers(x: number, z: number): boolean {
+    return this.chunks.has(chunkKey(Math.floor(x / CHUNK_M), Math.floor(z / CHUNK_M)));
+  }
 
   /** Le relief, construit par étapes (le relief lointain, une rangée à la fois) : à dérouler avec `Background.run`. */
   static *build(layout: WorldLayout, radiusM = TERRAIN_RADIUS_M): Steps<Terrain> {
@@ -413,6 +420,7 @@ export class Terrain {
       const built = yield* this.build(c.i, c.j, near);
       if (cur) this.drop(cur);
       this.chunks.set(key, built);
+      this.revision++;
       left--;
       changed = true;
     }
@@ -424,6 +432,7 @@ export class Terrain {
       if (Math.hypot((i + 0.5) * CHUNK_M - x, (j + 0.5) * CHUNK_M - z) > keep) {
         this.drop(chunk);
         this.chunks.delete(key);
+        this.revision++;
         changed = true;
       }
     }

@@ -5,6 +5,7 @@ import { faceted, instanced, lumpy, merge, painted } from '../core/geometry-util
 import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
+import { CoarseGround } from './coarse-ground';
 import { firShare, forestCover, treeMinNormalY, treelineFactor } from './vegetation';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -159,6 +160,11 @@ function contactMesh(capacity: number): THREE.InstancedMesh {
   return m;
 }
 
+/** À moins de cette distance d'une rive, on vérifie que le maillage grossier reste hors de l'eau, en m. */
+const SHORE_CHECK_M = 40;
+/** Hauteur au-dessus de la surface d'un lac sous laquelle on ne plante pas d'arbre, en m (à l'image). */
+const DRY_M = 0.1;
+
 /** Instances d'un morceau : matrices (16 flottants) et couleurs (3) à la suite. */
 interface Batch {
   matrices: number[];
@@ -213,6 +219,7 @@ export class Decor {
   private readonly normal = new THREE.Vector3();
   private readonly scratch: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
   private readonly water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
+  private readonly coarse: CoarseGround;
   private readonly dummy = new THREE.Object3D();
   private readonly color = new THREE.Color();
   private readonly order: ChunkDecor[] = [];
@@ -231,6 +238,7 @@ export class Decor {
     shadowRangeM = 80,
     private readonly clearings: { x: number; z: number; r: number }[] = [],
   ) {
+    this.coarse = new CoarseGround(layout);
     const fir = firGeometry();
     const leafy = leafyGeometry();
     const rock = lumpy(new THREE.IcosahedronGeometry(1, 1), 0.16, 5);
@@ -297,9 +305,13 @@ export class Decor {
       if (normal.y < treeMinNormalY(wild)) continue;
       if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
 
+      // Le pied sur le sol dessiné, même en maille grossière ; au bord d'un lac, jamais là où elle passe sous l'eau.
+      const foot = this.coarse.standY(x, z, y);
+      if (this.water.sd < SHORE_CHECK_M && this.coarse.heightAt(x, z) < layout.y(this.water.level, x, z) + DRY_M) continue;
+
       // Les arbres d'une forêt sont plus hauts que ceux d'un pré.
       const scale = (0.75 + rand() * 0.8) * (1 + 0.2 * cover);
-      dummy.position.set(x, y - 0.1, z);
+      dummy.position.set(x, foot - 0.1, z);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
       const isFir = rand() < firShare(x, z, alt) * (1 - 0.92 * autumn);
       if (isFir) {
@@ -318,7 +330,7 @@ export class Decor {
         out.leaf.colors.push(color.r, color.g, color.b);
       }
       const reach = scale * (isFir ? FIR_CONTACT_M : LEAF_CONTACT_M);
-      dummy.position.set(x, y + 0.08, z);
+      dummy.position.set(x, foot + 0.08, z);
       dummy.quaternion.setFromUnitVectors(this.up, normal);
       dummy.scale.set(reach, 1, reach);
       dummy.updateMatrix();
@@ -346,7 +358,7 @@ export class Decor {
         const r = big * (k ? 0.45 + rand() * 0.35 : 1);
         const py = layout.groundY(px, pz, scratch);
         if (scratch.dist < ROAD_HALF + 1.5) continue;
-        dummy.position.set(px, py - r * 0.25, pz);
+        dummy.position.set(px, this.coarse.standY(px, pz, py) - r * 0.25, pz);
         dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
         dummy.scale.set(r * (1.1 + rand() * 0.4), r * (0.55 + rand() * 0.25), r * (0.9 + rand() * 0.3));
         dummy.updateMatrix();
