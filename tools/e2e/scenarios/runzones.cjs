@@ -59,5 +59,8 @@ module.exports = async function runzones({ browser, url }) {
   await steps.mark('gardées après rechargement', { pace: '4:30', heart: '142,156,170,182', fits: true });
   await click('[data-r="close"]');
 
-  return { steps: steps.list, failures: steps.failures, errors };
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { trace: { errors, steps: steps.list }, failures };
 };
