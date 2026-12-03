@@ -12,7 +12,10 @@ import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 // (`NEAREST_CAP_M`) la change, loin des routes de l'Alpe.
 // Montréal ajouté le 29 novembre 2026 (avant lui : cfba4688:2959992) ; sans lui, le passage aux fondus en z redonne
 // cette empreinte-là au bit près.
-const EXPECTED = 'c8bd8ba7:2959992';
+// Les lacs de Mont-Tremblant ajoutés le 2 décembre 2026 (avant eux : c8bd8ba7:2959992) : le relief change seulement dans
+// la région de Mont-Tremblant, autour de ses lacs.
+// Puis les rivières sous les ponts de Mont-Tremblant (avant elles : 159157ae:2959992).
+const EXPECTED = '81ce615b:2959992';
 
 /** FNV-1a sur les bits exacts des nombres. */
 function fingerprint(values: number[]): string {

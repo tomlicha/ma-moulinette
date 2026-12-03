@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import { shoreDistance } from '../../domain/course/network';
 import { DEFAULT_RELIEF, forwardOf, ROAD_HALF, ROAD_TRENCH_M, sideOf, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -199,10 +200,25 @@ describe('WorldLayout', () => {
     expect(up).toBeGreaterThan(down + 100);
   });
 
+  it('met les feuillus des Laurentides en couleurs d’automne, pas ceux du pays inventé', () => {
+    const station = COL_DES_ERABLES.nodes.get('tremblant-station')!;
+    expect(layout.fallAt(station.x, station.z)).toBeCloseTo(0.8);
+    const rive = COL_DES_ERABLES.nodes.get('rive')!;
+    expect(layout.fallAt(rive.x, rive.z)).toBe(0);
+  });
+
   it('creuse les lacs sous leur surface et tient la berge au-dessus', () => {
-    for (const lake of COL_DES_ERABLES.water.filter((w) => w.kind !== 'canal')) {
-      const cx = lake.shore.reduce((s, p) => s + p[0], 0) / lake.shore.length;
-      const cz = lake.shore.reduce((s, p) => s + p[1], 0) / lake.shore.length;
+    for (const lake of COL_DES_ERABLES.water.filter((w) => !w.kind)) {
+      // Le point le plus au large : un lac réel en croissant n'a pas son centre dans l'eau.
+      const xs = lake.shore.map((p) => p[0]);
+      const zs = lake.shore.map((p) => p[1]);
+      let [cx, cz, best] = [0, 0, Infinity];
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += (Math.max(...xs) - Math.min(...xs)) / 24) {
+        for (let z = Math.min(...zs); z <= Math.max(...zs); z += (Math.max(...zs) - Math.min(...zs)) / 24) {
+          const sd = shoreDistance(lake.shore, x, z);
+          if (sd < best) [cx, cz, best] = [x, z, sd];
+        }
+      }
       expect(layout.waterAt(cx, cz).sd, lake.id).toBeLessThan(-40);
       expect(layout.groundAlt(cx, cz), lake.id).toBeLessThan(lake.level - 1);
       // Tout autour, à 30 m de la rive côté terre, le sol domine l'eau : le lac ne déborde nulle part.

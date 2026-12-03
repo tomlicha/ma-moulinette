@@ -55,5 +55,9 @@ export function placeLandmarks(data: MeasuredLandmarks, place: Pick<RealRegion, 
     const fast = t.character === 'highway' || t.character === 'ramp';
     out.push({ kind: 'stretch', edge: r.edge, from: within(r, t.from), to: within(r, t.to), character: t.character, ...(fast && r.signs ? { road: r.signs } : {}) });
   }
+  for (const b of data.bridges) {
+    const r = road(b.road);
+    out.push({ kind: 'bridge', edge: r.edge, from: within(r, b.from), to: within(r, b.to), ...(b.name ? { name: b.name } : {}) });
+  }
   return out;
 }

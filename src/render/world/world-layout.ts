@@ -202,6 +202,9 @@ const BED_DEPTH_M = 4;
 /** Largeur de la grève d'un lac et de la berge d'un canal, de la ligne d'eau au haut de la berge, en m. */
 const BEACH_M = 14;
 const CANAL_BANK_M = 3;
+const RIVER_BANK_M = 4;
+/** Au-delà de la berge d'une rivière, la route reprend le sol sur cette distance, en m (la culée du pont). */
+const RIVER_ABUTMENT_M = 10;
 /** Hauteur du haut de berge au-dessus de l'eau, en m. */
 const BANK_M = 1.2;
 /** Le contour d'un lac ondule de cette amplitude autour de son tracé, en m. */
@@ -216,6 +219,8 @@ export interface WaterHit {
   level: number;
   /** Largeur de sa grève ou de sa berge, en m. */
   beach: number;
+  /** Une rivière sous un pont : la route n'y tient pas le sol, qui se creuse sous le tablier. */
+  river?: boolean;
 }
 
 /**
@@ -540,6 +545,13 @@ export class WorldLayout {
     return k;
   }
 
+  /** Part des feuillus en couleurs d'automne en (x, z), d'après la région réelle (`RealRegion.fall`), fondue à sa lisière. */
+  fallAt(x: number, z: number): number {
+    let k = 0;
+    for (const r of this.regions) if (r.def.fall) k = Math.max(k, r.def.fall * WorldLayout.regionWeight(r.def, x, z));
+    return k;
+  }
+
   /** Exagération du relief à l'image en (x, z) : celle du pays inventé, 1 dans une région réelle. */
   reliefAt(x: number, z: number): number {
     if (!this.regions.length) return this.relief;
@@ -727,11 +739,13 @@ export class WorldLayout {
     for (const w of this.waters) {
       if (x < w.minX || x > w.maxX || z < w.minZ || z > w.maxZ) continue;
       const canal = w.def.kind === 'canal';
-      const sd = shoreDistance(w.def.shore, x, z) + (canal ? 0 : SHORE_WOBBLE_M * fbm(x * 0.03, z * 0.03, 2));
+      const river = w.def.kind === 'river';
+      const sd = shoreDistance(w.def.shore, x, z) + (canal || river ? 0 : SHORE_WOBBLE_M * fbm(x * 0.03, z * 0.03, 2));
       if (sd < out.sd && sd < WATER_REACH_M) {
         out.sd = sd;
         out.level = w.def.level;
-        out.beach = canal ? CANAL_BANK_M : BEACH_M;
+        out.beach = canal ? CANAL_BANK_M : river ? RIVER_BANK_M : BEACH_M;
+        out.river = river;
       }
     }
     return out;
@@ -751,6 +765,8 @@ export class WorldLayout {
       }
     }
     let w = hit.dist === Infinity ? 0 : 1 - smoothstep(ROAD_HALF + 2, reach, hit.dist);
+    // Sous un pont, la rivière garde son lit : la route, portée par le tablier, ne tient plus le sol jusqu'à la culée.
+    if (this.waterScratch.sd !== Infinity && this.waterScratch.river && this.waters.length) w *= smoothstep(this.waterScratch.beach, this.waterScratch.beach + RIVER_ABUTMENT_M, this.waterScratch.sd);
     // Entre deux branches d'un lacet de vraie montagne, le sol va d'un accotement à l'autre en pente régulière : ni mur
     // au ras de la chaussée, ni dalle qui la recouvre.
     const ramp = hit.edge >= 0 && this.inRegion[hit.edge] && hit.dist < BRANCH_REACH_M ? this.branchRamp(x, z, hit) : undefined;

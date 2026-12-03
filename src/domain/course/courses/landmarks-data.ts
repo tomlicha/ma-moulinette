@@ -32,13 +32,22 @@ export interface MeasuredStretch {
   character: RoadCharacter;
 }
 
+/** Un pont de `from` à `to` le long du tracé mesuré, et son nom s'il en a un. */
+export interface MeasuredBridge {
+  road: string;
+  from: number;
+  to: number;
+  name: string;
+}
+
 export interface MeasuredLandmarks {
   sites: MeasuredSite[];
   entries: MeasuredEntry[];
   stretches: MeasuredStretch[];
+  bridges: MeasuredBridge[];
 }
 
-export const REAL_LANDMARKS: Record<'alpe' | 'montreal', MeasuredLandmarks> = {
+export const REAL_LANDMARKS: Record<'alpe' | 'montreal' | 'tremblant', MeasuredLandmarks> = {
   alpe: {
     sites: [
       { road: 'd211', s: 3870, x: 896, z: -1064, name: 'Église Saint-Pierre de La Garde', model: 'church' }, // way/219664661
@@ -57,6 +66,7 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal', MeasuredLandmarks> = {
       { road: 'd211', from: 13600, to: 13760, character: 'town' },
       { road: 'd211', from: 14000, to: 14624, character: 'town' },
     ],
+    bridges: [],
   },
   montreal: {
     sites: [
@@ -76,6 +86,35 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal', MeasuredLandmarks> = {
       { road: 'polytechnique', from: 0, to: 3337, character: 'town' },
       { road: 'pagnuelo', from: 0, to: 3551, character: 'town' },
       { road: 'parcBas', from: 0, to: 477, character: 'town' },
+    ],
+    bridges: [],
+  },
+  tremblant: {
+    sites: [
+      { road: 'station', s: 143, x: -425, z: -133, name: 'Chapelle Saint-Bernard', model: 'chapel' }, // way/287955425
+      { road: 'jovite', s: 3013, x: -1407, z: 10115, name: 'Monument Ironman', model: 'monument' }, // node/11860852248
+      { road: 'jovite', s: 3247, x: -866, z: 9964, name: 'Église de Saint-Jovite', model: 'church' }, // node/2382543838
+    ],
+    entries: [
+      { road: 'route117', s: 3137, model: 'entry-qc', name: 'La Conception', back: 'Mont-Tremblant' },
+      { road: 'route117', s: 16012, model: 'entry-qc', name: 'Labelle', back: 'La Conception' },
+    ],
+    stretches: [
+      { road: 'station', from: 0, to: 640, character: 'town' },
+      { road: 'ryan', from: 0, to: 840, character: 'town' },
+      { road: 'route117', from: 220, to: 600, character: 'ramp' },
+      { road: 'route117', from: 600, to: 22640, character: 'highway' },
+      { road: 'route117', from: 22640, to: 23159, character: 'ramp' },
+      { road: 'jovite', from: 2220, to: 3247, character: 'town' },
+      { road: 'duplessis', from: 0, to: 8817, character: 'country' },
+    ],
+    bridges: [
+      { road: 'jovite', from: 2935, to: 2996, name: '' }, // way/229690425
+      { road: 'route117', from: 7013, to: 7074, name: '' }, // way/228157594
+      { road: 'route117', from: 7454, to: 7604, name: '' }, // way/228157067
+      { road: 'route117', from: 20458, to: 20504, name: '' }, // way/446230966
+      { road: 'ryan', from: 2247, to: 2340, name: 'Pont Beauvallon' }, // way/226420358
+      { road: 'ryan', from: 5268, to: 5386, name: 'Pont de la Diable' }, // way/226312832
     ],
   },
 };
