@@ -88,7 +88,7 @@ export function composeDevices(w: Wiring): void {
     disconnectRun: (role) => devices.disconnectRun(role),
     sportChanged: (sport) => {
       w.settings.saveSport(sport);
-      if (sport === 'run') void loadRunKit();
+      if (sport === 'run') void w.runSensors();
       w.applyFigure(); // la vue montre le coureur ou le cycliste
       w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
