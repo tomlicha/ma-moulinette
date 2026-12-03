@@ -28,6 +28,7 @@ import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
 import { buildTremblantRoadside } from './tremblant-roadside';
+import { NearField } from './near-field';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
 import { Terrain } from './terrain';
@@ -695,6 +696,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const skiArea = yield* buildSkiArea(layout);
   const tremblantRoadside = yield* buildTremblantRoadside(layout);
   yield;
+  // Le mobilier fixe ne se dessine qu'autour du cycliste : le petit jusqu'à la lisière du décor, les maisons, pylônes,
+  // ponts et repères jusqu'à celle du relief détaillé (`NearField`).
+  const near = new NearField();
+  for (const g of [fence, roadside, tremblantRoadside]) near.adopt(g, opts.decorRadiusM);
+  for (const g of [arches, realSites, realBuildings, bridges, skiArea]) near.adopt(g, opts.terrainRadiusM);
+  yield;
   group.add(plane, water, places.group, realSites, realBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
@@ -746,6 +753,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       backdrop.copy(a.horizon);
     },
     prime(x, z) {
+      near.update(x, z);
       terrain.prime(x, z);
       houses.update(terrain);
       decor.prime(x, z);
@@ -754,6 +762,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     *primeSteps(x, z, nearOnly = false) {
       // Avant la précompilation des shaders : sinon elle prépare le décor de Noël de tout le réseau.
       christmas?.update(x, z);
+      near.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
       houses.update(terrain);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
@@ -769,6 +778,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     },
     update(dtS, rider) {
       if (rider) lastRider = { x: rider.x, z: rider.z };
+      if (rider) near.update(rider.x, rider.z);
       if (rider && !filling) {
         terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);

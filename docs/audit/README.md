@@ -6,6 +6,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 |---|---|---|---|---|---|
 | 16 novembre 2026 | `6b48683` | 33 / 28 | 100 (accueil) | 75 | [2026-11-16/rapport.md](2026-11-16/rapport.md) ; suivi : [réactivité du démarrage](2026-11-16/mesure-demarrage.md), [état du plan d'action](2026-11-16/suivi.md) |
 | 17 novembre 2026 (iPad) | `7e9c992` | — | 0 violation axe (paysage) | — | [2026-11-17/ipad.md](2026-11-17/ipad.md) ; suivi : [corrections](2026-11-17/ipad-suivi.md) |
+| 3 décembre 2026 (téléphone) | `2193261` | sortie : 20–27 → 41–46 i/s à Tremblant (Intel, profil mobile) | — | — | [2026-12-03/perf-telephone.md](2026-12-03/perf-telephone.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 

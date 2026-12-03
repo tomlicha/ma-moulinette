@@ -173,8 +173,13 @@ export function sign(lines: string[], w: number, h: number, bg: number, ink = '#
     mat.map = tex;
     mat.color.set(0xffffff);
   }
-  const plain = new THREE.MeshStandardNodeMaterial({ color: bg, roughness: 0.7 });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), [plain, plain, plain, plain, mat, mat]);
+  // Un seul matériau, un seul appel de dessin (six avec un matériau par face) : les tranches lisent le coin du dessin, du
+  // fond uni, et les deux faces le dessin entier.
+  const geo = new THREE.BoxGeometry(w, h, 0.08);
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < 16; i++) uv.setXY(i, 0.002, 0.002); // faces ±x et ±y : les quatre premières de la boîte
+  geo.clearGroups();
+  const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
   return m;
 }

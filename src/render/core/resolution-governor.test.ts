@@ -37,10 +37,10 @@ describe('ResolutionGovernor', () => {
     expect(changes[1]![0] - changes[0]![0]).toBeGreaterThanOrEqual(5000);
   });
 
-  it('ne descend pas sous le plancher', () => {
+  it('ne descend pas sous le plancher : un pixel par point, en deçà l’image devient floue', () => {
     const { g, t } = make({ cooldownMs: 1000 });
     run(g, t, 80, 60);
-    expect(g.ratio).toBe(0.75);
+    expect(g.ratio).toBe(1);
   });
 
   it('le plancher est borné par le plafond : une densité de repos de 0,5 reste à 0,5', () => {
