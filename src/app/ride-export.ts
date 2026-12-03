@@ -107,6 +107,8 @@ interface Exported {
   name: string;
   /** Description de l'activité chez Strava : la route roulée et le lien vers le site. */
   description: string;
+  /** Course à pied : Strava doit l'entendre dire à l'envoi, pas seulement dans le fichier. Absent : vélo. */
+  sport?: 'run';
   /** Où la sortie est déjà arrivée : elle reste en mémoire tant qu'une destination l'attend, sans jamais repartir deux fois. */
   sent: { strava?: true; intervals?: true };
   /** La sortie du cycliste dont ce fichier vient (voir `endOuting`). */
@@ -454,7 +456,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       }
 
       log('Strava : envoi en cours…');
-      const result = await strava.send(out.bytes, { name: out.name, description: out.description, externalId: `mamoulinette-${out.startMs}` });
+      const result = await strava.send(out.bytes, { name: out.name, description: out.description, externalId: `mamoulinette-${out.startMs}`, ...(out.sport ? { sport: out.sport } : {}) });
       if (result.ok) {
         out.sent.strava = true;
         this.noteDelivered(out);
@@ -586,6 +588,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       samples: rec.samples.length,
       name: name || this.defaultName(),
       description: activityDescription(this.route()),
+      ...(rec.sport === 'run' ? { sport: 'run' as const } : {}),
       sent: {},
       outing,
     };

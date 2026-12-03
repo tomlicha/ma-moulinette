@@ -21,7 +21,7 @@ function setup(initial: StravaStatus | Error = { configured: false, connected: f
     ownerKey: vi.fn(() => 'ancienne-clé'),
     setOwnerKey: vi.fn(),
     waitForLogin: vi.fn(async (_w: Window) => true),
-    send: vi.fn(async (_fit: Uint8Array, _meta: { name: string; description: string; externalId: string }): Promise<Awaited<ReturnType<StravaPort['send']>>> => ({ ok: true, activityUrl: 'https://strava.test/a/1' })),
+    send: vi.fn(async (_fit: Uint8Array, _meta: Parameters<StravaPort['send']>[1]): Promise<Awaited<ReturnType<StravaPort['send']>>> => ({ ok: true, activityUrl: 'https://strava.test/a/1' })),
     nativeLogin: vi.fn(async () => true),
     isNative: vi.fn(() => over.native ?? false),
   } satisfies StravaPort;
@@ -356,6 +356,20 @@ describe('RideExport', () => {
         expect(meta.externalId).toMatch(/^mamoulinette-\d+$/);
         expect(log).toHaveBeenCalledWith('Strava : envoi en cours…');
         expect(exporter.status().kept).toBe(false);
+      });
+
+      it('dit à Strava qu’une course en est une, et rien pour le vélo', async () => {
+        const { exporter, pedal, strava } = await started({ configured: true, connected: true });
+        pedal(4);
+        await exporter.sendToStrava();
+        expect(strava.send.mock.calls[0]![1]).not.toHaveProperty('sport');
+        exporter.setSport('run');
+        for (let i = 0; i < 4; i++) {
+          exporter.onRun({ speedKmh: 10, distanceM: i * 3, altitudeM: 0, cadenceSpm: 170, energyKcal: i } as never);
+          pedal(1);
+        }
+        await exporter.sendToStrava();
+        expect(strava.send.mock.calls[1]![1].sport).toBe('run');
       });
 
       it('joint la route roulée et le lien du site, même si une autre route est choisie avant l\'envoi', async () => {

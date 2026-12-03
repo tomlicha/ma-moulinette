@@ -140,6 +140,7 @@ export function createStravaRelay(opts: RelayOptions) {
       ...(description ? { description } : {}),
       name: url.searchParams.get('name') || 'Ma Moulinette',
       externalId: url.searchParams.get('externalId') || `mamoulinette-${now()}`,
+      ...(url.searchParams.get('sport') === 'run' ? { sport: 'run' as const } : {}),
     };
 
     let tokens: Tokens | undefined;

@@ -45,9 +45,9 @@ export function composeRun(w: Wiring): void {
       w.refreshRideBlock();
       w.log(`course virtuelle démarrée (${runner.massKg} kg)`);
     });
-    s.on('tick', ({ snapshot: r, measuredPowerW }) => {
-      w.exporter.onRun(r, measuredPowerW);
-      w.workoutSession.onRunMeasurement(r.speedKmh); // séance de course : départ à la première foulée, pause quand la bande s'arrête
+    s.on('tick', ({ snapshot: r, measuredPowerW, underway }) => {
+      if (underway) w.exporter.onRun(r, measuredPowerW); // l'enregistrement part au premier pas, pas à « Démarrer la course »
+      w.workoutSession.onRunMeasurement(underway ? r.speedKmh : 0); // séance de course : départ à la première foulée, pause quand la bande s'arrête
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
     });
     s.on('stopped', (distanceM) => {

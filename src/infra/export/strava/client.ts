@@ -56,7 +56,7 @@ export async function getStatus(f: Fetch = fetch): Promise<StravaStatus> {
 /** Envoie le FIT au relais local, qui le dépose chez Strava. Ne lève jamais : l'échec est dans le résultat. */
 export async function sendToStrava(
   fit: Uint8Array,
-  meta: { name: string; description?: string; externalId: string },
+  meta: { name: string; description?: string; externalId: string; sport?: 'run' },
   f: Fetch = fetch,
 ): Promise<SendResult> {
   let res: Response;
