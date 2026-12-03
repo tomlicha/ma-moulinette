@@ -1,134 +1,216 @@
 # Motivation et gamification
 
-Réflexion ouverte le 3 décembre 2026. **Rien n'est codé, rien n'est décidé** : ce fichier propose une direction et les questions à trancher. Une fois les choix faits, il devient la référence permanente du sujet.
+Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Les décisions sont dans le tableau ci-dessous ; les barèmes, les objets et les défis sont des **propositions à régler**.
 
-## Ce qu'on cherche
+## Décisions
 
-Le home trainer pose trois problèmes différents. Une mécanique n'a d'intérêt que si elle en résout un.
-
-| Problème | La question du cycliste |
+| Date | Décision |
 |---|---|
-| Monter sur le vélo | « Pourquoi ce soir ? » |
-| Tenir pendant la sortie | « Encore 20 minutes à regarder la route ? » |
-| Revenir pendant des mois | « Est-ce que je progresse ? » |
-
-Réussite : le cycliste roule **plus régulièrement** et **se voit progresser**. Pas : il passe le plus de temps possible dans l'application.
+| 2026-12-03 | Les quatre envies comptent : **battre ses temps, tenir son plan, explorer, rouler à plusieurs**. |
+| 2026-12-03 | **Des points et des niveaux**, qui **débloquent des objets** (la première proposition les écartait). |
+| 2026-12-03 | **Des défis cachés** (exemple : l'Everest). |
+| 2026-12-03 | **Tout le monde part de zéro** : aucune reprise des sorties passées. |
+| 2026-12-03 | Cible : **10 coureurs aujourd'hui, 100 bientôt**. |
 
 ## Point de départ
 
-**Ce qui motive déjà** : les décors et les vraies routes (Alpe d'Huez et ses 21 virages, Mont-Tremblant, GP de Montréal), le vélodrome un jour d'arrivée, la route arc-en-ciel, Noël ; la séance de groupe, le suivi d'un coureur, l'aspiration, les dépassements ; en séance, les arches des paliers et les « blocs tenus » du récapitulatif.
+**Ce qui motive déjà** : les décors et les vraies routes (Alpe d'Huez, Mont-Tremblant, GP de Montréal), le vélodrome un jour d'arrivée, la route arc-en-ciel, Noël ; la séance de groupe, le suivi, l'aspiration ; en séance, les arches des paliers et les « blocs tenus ».
 
-**Ce qui manque : l'application n'a aucune mémoire.** L'enregistrement d'une sortie ne vit qu'en mémoire : il sert au récapitulatif et à l'export, puis disparaît. Aucune sortie d'aujourd'hui ne peut être comparée à une précédente. Strava et intervals.icu ne nous donnent que des droits d'écriture. Tout ce qui suit dépend donc d'un **carnet des sorties**.
+**Ce qui manque : l'application n'a aucune mémoire.** L'enregistrement d'une sortie sert au récapitulatif et à l'export, puis disparaît. Tout ce qui suit dépend d'un **carnet des sorties**. Puisqu'on part de zéro, chaque sortie roulée avant lui est perdue pour la progression : il passe en premier.
 
-## Contraintes qui orientent les choix
+## Principes
 
-| Contrainte | Conséquence |
+1. **Les points récompensent l'effort utile, la régularité et la découverte**, pas le temps passé.
+2. **La semaine, pas le jour.** Aucune série quotidienne : le repos fait partie de l'entraînement.
+3. **Rien ne se perd.** Les points n'expirent pas, un niveau ne redescend pas, un objet gagné reste.
+4. **Les objets sont décoratifs.** Aucun n'avantage la physique, sinon les temps ne se comparent plus (l'[analyse](../analyse-technique.md) envisageait vélos et roues comme levier : on y renonce).
+5. **Que du vrai** : puissance mesurée, route réellement roulée.
+6. **Pendant l'effort, une information à la fois**, courte, jamais de fenêtre.
+7. **Aucun défi ne pousse au danger** : rien sur la fréquence cardiaque, rien qui demande de rouler tous les jours, les très grands cumuls ne se font jamais d'une traite.
+
+## Les quatre envies
+
+| Envie | Pendant la sortie | Sur la durée | Objets typiques |
+|---|---|---|---|
+| Battre ses temps | Fantôme, temps intermédiaires, record en vue | Records de puissance et de route | Casques, roues |
+| Tenir son plan | Bloc tenu : l'arche suivante s'allume | Objectif de la semaine, semaines d'affilée | Chaussures, chaussettes, gants |
+| Explorer | Prochain tampon, prochain sommet | Carnet de routes, montagnes cumulées | Cadres et tenues propres à chaque lieu |
+| Rouler à plusieurs | Encouragement, abri, peloton | Défi collectif, classements de la semaine | Maillots d'équipier |
+
+## Points et niveaux
+
+### Barème proposé
+
+| Ce qui rapporte | Points |
 |---|---|
-| Très peu de coureurs (application Strava limitée à 10 athlètes) | Un classement serait vide. La motivation doit marcher **seul**, puis en petit cercle. |
-| Public qui s'entraîne (séances TrainingPeaks, Final Surge, intervals.icu, Garmin) | La gamification ne doit jamais pousser contre le plan ni contre le repos. |
-| Budget JS de lancement presque au plafond (160 Kio) | Tout se charge à la demande. |
-| Synchronisation : 1 000 éléments par compte, 32 000 caractères chacun ([`protocol.ts`](../../src/infra/sync/protocol.ts)) | Un élément par sortie, partagé avec les séances, finirait par saturer : regrouper par mois, ou une table dédiée. |
-| Puissance, masse, fréquence cardiaque : données de santé | Carnet local d'abord, synchronisé avec le compte seulement, effaçable. |
-| HUD très tenu, écrans sans défilement, téléphone en paysage | Peu d'éléments, bien choisis. |
+| Effort, rapporté à la FTP (une heure à la FTP = 100) | Plein tarif jusqu'à **150 par jour**, au quart au-delà |
+| Séance planifiée faite le jour prévu | +40 |
+| Tous les blocs d'une séance tenus | +20 |
+| Objectif de la semaine atteint | +100 |
+| Record personnel (puissance ou route) | +25, trois par sortie au plus, à partir de la 4ᵉ sortie |
+| Parcours bouclé pour la première fois | +50 |
+| Dix minutes en groupe ou en suivi | +30, une fois par jour |
+| Défi réussi | 50, 150 ou 500 selon la rareté |
 
-## Principes proposés
+L'effort rapporté à la FTP met un coureur léger et un coureur puissant à égalité. Le plafond du jour protège le repos et limite l'intérêt de déclarer une FTP trop basse. Une récupération prévue au plan rapporte autant de bonus qu'un fractionné.
 
-1. **Récompenser le progrès et la régularité, pas le temps passé.**
-2. **La semaine, pas le jour.** Le repos fait partie de l'entraînement : aucune série quotidienne.
-3. **Contre soi d'abord.** Les autres viennent en plus.
-4. **Que du vrai.** Chaque récompense correspond à une mesure ou à une route réellement roulée.
-5. **Pendant l'effort, une information à la fois**, courte, jamais de fenêtre.
-6. **Jamais de culpabilité.** Rien ne se perd, rien en rouge ; un retour après une pause est bien accueilli.
-7. **Tout se coupe** pour qui veut seulement rouler.
+### Courbe des niveaux
 
-## Quatre boucles de motivation
+Passer du niveau *n* au suivant coûte `100 + 30 × (n − 1)` points. Avec environ 300 points par semaine (trois à quatre heures de selle, l'objectif atteint, quelques bonus) :
 
-| Échelle | Ce qui accroche | Mécanique |
+| Niveau | Points cumulés | Atteint après environ |
 |---|---|---|
-| La minute | « Je peux le battre » | Fantôme, temps intermédiaires, record en vue, bloc tenu |
-| La sortie | « J'ai fait quelque chose » | Faits marquants au récapitulatif |
-| La semaine | « J'ai tenu mon rythme » | Objectif choisi, semaines d'affilée |
-| La saison | « Regarde le chemin parcouru » | Carnet de routes, cumuls, courbe de puissance, rendez-vous saisonniers |
+| 2 | 100 | une ou deux sorties |
+| 5 | 580 | 2 semaines |
+| 10 | 1 980 | 7 semaines |
+| 20 | 7 030 | 5 à 6 mois |
+| 30 | 15 080 | 1 an |
+| 50 | 40 180 | 2 ans et demi |
 
-### Pendant la sortie
+## Objets débloquables
 
-- **Fantôme** : ton meilleur passage sur une montée ou un tour, dessiné comme un coureur translucide, avec l'écart (« −4 s »). La pièce maîtresse, et à moindre coût : la physique est déterministe et la vue sait déjà dessiner d'autres coureurs. Sortie libre seulement.
-- **Sans passage précédent**, un meneur d'allure à la puissance choisie (% FTP) tient ce rôle (EF-12 de l'[analyse](../analyse-technique.md)) ; la séance de groupe en a déjà la logique.
-- **Temps intermédiaires** : un par virage de l'Alpe d'Huez, par tour au vélodrome, au sommet du col.
-- **Record en vue** : « meilleur 5 min en vue » quand la puissance glissante s'en approche.
-- **En séance** : la séance reste le seul objectif. Un bloc tenu allume l'arche suivante ; pas de chrono ni de fantôme.
+### Ce que le coureur 3D permet
 
-### À la fin de la sortie
+| Famille | Exemples | Travail |
+|---|---|---|
+| **Couleurs et finitions** | Maillot, cuissard, casque, verres, chaussures, chaussettes, gants, cadre, guidoline, selle, pneus ; mat, métal, chrome, or | Très faible : l'avatar et le vélo ont déjà leurs zones recolorables ([`asset-contract.ts`](../../src/render/core/asset-contract.ts)) |
+| **Motifs** | Pois, bandes, dégradés | Moyen : un motif à ajouter à la matière |
+| **Objets et effets** | Roues à jantes hautes, casque profilé, bidons, bonnet de Noël, traînée de lumière | Moyen à fort, objet par objet |
 
-**Trois faits marquants au plus** dans le récapitulatif ([recap.md](recap.md)), le meilleur d'abord : record de puissance, record sur une route, objectif de la semaine atteint, palier de cumul franchi, tous les blocs tenus. Exemple : « Meilleure puissance sur 5 min : 262 W (+4) ».
+### Comment on les gagne
 
-- Les records se comptent **sur 90 jours et depuis toujours** : après une blessure ou un hiver, il reste des records à portée.
-- Aucun record annoncé sur les toutes premières sorties : tout en serait un.
-- Un jour sans exploit reçoit un fait simple et juste (« 2ᵉ sortie de la semaine »), pas un compliment inventé.
+- **À chaque niveau, une pièce au choix parmi trois** : le cycliste compose sa tenue.
+- **Tous les cinq niveaux, une pièce plus rare** (motif, finition métal, objet).
+- **Les défis donnent des pièces exclusives**, introuvables autrement : une tenue raconte une histoire.
+- Un **Vestiaire** montre le coureur et ce qu'il porte, sur un seul écran.
+- **Les autres doivent voir la tenue.** Aujourd'hui leur couleur dépend de leur place dans la salle : il faudra l'envoyer à leur arrivée. Sans cela, un objet rare ne vaut presque rien.
 
-### La semaine
+## Défis
 
-- Objectif **choisi par le cycliste** (nombre de sorties ou durée), un anneau discret sur l'accueil.
-- Avec des séances planifiées importées (elles portent leur date), **l'objectif est le plan** : la récupération prévue compte autant que le fractionné.
-- **Semaines d'affilée**, avec un joker : une semaine manquée par mois ne casse pas la série.
+- **Visibles** : avec leur barre d'avancement (boucler chaque parcours, 100, 500, 1 000 km, paliers de records).
+- **Cachés** : une case « ? » et une énigme. Pour les cumuls, un indice apparaît à mi-chemin. La découverte est la récompense : un écran à elle à la fin de la sortie, puis la pièce au Vestiaire.
 
-### La saison
+### Défis cachés proposés
 
-- **Carnet de routes** : un tampon par parcours bouclé, le meilleur temps, la date.
-- **Cumuls parlants** : dénivelé en « Everest » (8 848 m), distance en trajets réels.
-- **Courbe de puissance personnelle** (déjà prévue par l'analyse).
-- **Rendez-vous** : Noël existe ; une semaine de juillet ; une date d'objectif choisie (un 70.3) avec le chemin jusqu'à elle.
-- **Récompenses visibles dans le monde** : maillots et casquettes gagnés (à pois après l'Alpe). **Jamais d'avantage physique** : l'analyse envisageait vélos et roues comme levier de progression, je propose d'y renoncer, car les temps et les fantômes ne seraient plus comparables.
+**Montagnes** (dénivelé cumulé depuis le début ; ascenseur et téléphérique exclus)
 
-### Le cercle
+| Défi | Condition | Pièce |
+|---|---|---|
+| Mont Royal | 233 m | Chaussettes érable |
+| Mont Blanc | 4 806 m | Chaussures blanc neige |
+| Kilimandjaro | 5 895 m | Verres ambrés |
+| **Everest** | 8 848 m, soit environ huit montées de l'Alpe d'Huez | Casque blanc et or |
+| Olympus Mons | 21 900 m | Cadre rouge de Mars |
 
-À faire après le reste, et pensé pour dix personnes :
+**Lieux**
 
-- **« Allez ! »** : un encouragement envoyé à un coureur en ligne.
-- **Défi commun** : le dénivelé cumulé de tout le cercle sur le mois. Coopératif : le moins fort y contribue.
-- **Fantôme d'un ami**, s'il l'a autorisé.
+| Défi | Condition | Pièce |
+|---|---|---|
+| L'Enfer du Nord | 100 tours cumulés au vélodrome | Tenue brique |
+| Sans les câbles | Monter l'Alpe puis la redescendre à vélo | Chaussettes edelweiss |
+| Liftier | 10 trajets dans l'ascenseur céleste | Casque chrome |
+| Chasseur d'arc-en-ciel | 5 fois la route arc-en-ciel en entier | Traînée de lumière |
+| Tournée du mont Royal | 5 tours du GP de Montréal dans la même sortie | Cadre bleu nuit |
+| Tour du propriétaire | Les sept parcours bouclés | Cadre aux sept couleurs |
 
-## Ce que je déconseille
+**Façon de rouler**
 
-| Mécanique | Pourquoi |
-|---|---|
-| Points d'expérience et niveaux | Récompensent surtout le temps passé ; peu crédibles auprès de qui suit ses watts. |
-| Série quotidienne | Pousse à rouler fatigué ou malade, et décourage d'un coup quand elle casse. |
-| Classement mondial | Vide aujourd'hui ; demanderait ensuite un anti-triche (masse déclarée). |
-| Monnaie et boutique | Beaucoup de travail, aucun des trois problèmes résolu. |
-| Notifications insistantes | Culpabilité. |
+| Défi | Condition | Pièce |
+|---|---|---|
+| **La Moulinette** | 5 minutes d'affilée au-dessus de 100 tours par minute | Maillot signature |
+| Métronome | 10 minutes à puissance constante (moyenne sur 30 s à ±3 %), ERG désengagé | Verres miroir |
+| Plein vent | 60 km/h dans une descente | Casque profilé |
+| Montée en puissance | Une montée finie plus fort qu'elle n'a commencé | Gants |
+| π | Arrêter une sortie entre 31,40 et 31,42 km | Maillot π |
+
+**Calendrier**
+
+| Défi | Condition | Pièce |
+|---|---|---|
+| L'aube | Partir avant 6 h | Selle aurore |
+| Lutin | Rouler un 25 décembre | Bonnet de Noël |
+| Réveillon | Rouler un 31 décembre | Tenue pailletée |
+| Quatre saisons | Rouler à chaque saison d'une même année | Cadre automne |
+| Bissextile | Rouler un 29 février (le prochain en 2028) | Cadre or |
+
+**À plusieurs**
+
+| Défi | Condition | Pièce |
+|---|---|---|
+| Porteur d'eau | Abriter un autre coureur 10 minutes dans sa roue | Bidon doré |
+| Capitaine | Mener une séance de groupe à quatre ou plus | Brassard |
+| Peloton | Rouler à huit au même endroit | Maillot peloton |
+| La chasse | Rattraper un coureur parti à plus de 500 m | Roues rouges |
+
+**S'entraîner**
+
+| Défi | Condition | Pièce |
+|---|---|---|
+| Parole tenue | 4 séances planifiées de suite, au jour dit | Chaussures vertes |
+| Sage comme une image | Une récupération sans quitter les zones 1 et 2 | Chaussettes zen |
+| Sans faute | Tous les blocs tenus sur au moins cinq efforts | Gants dorés |
+| Le retour | Reprendre après trois semaines d'arrêt | Maillot « Revoilà » |
+| Carré d'as | Records de 5 s, 1, 5 et 20 minutes dans le même mois | Casque noir et or |
+
+## La sortie et la semaine
+
+- **Fantôme** : ton meilleur passage sur une montée ou un tour, en coureur translucide, avec l'écart. La physique est déterministe et la vue sait déjà dessiner d'autres coureurs. Sans passage précédent, un meneur d'allure à un % de FTP choisi. Sortie libre seulement.
+- **Temps intermédiaires** : un par virage de l'Alpe, par tour au vélodrome, au sommet du col.
+- **Récapitulatif** ([recap.md](recap.md)) : les points gagnés, un éventuel niveau, **trois faits marquants au plus**. Records comptés sur 90 jours et depuis toujours. Un jour sans exploit reçoit un fait simple et juste.
+- **Semaine** : un objectif choisi (sorties ou durée) ou, avec des séances planifiées, **le plan lui-même** ; semaines d'affilée, avec une semaine de grâce par mois.
+
+## Passer à 100 coureurs
+
+### Le blocage à lever d'abord
+
+L'application Strava est limitée à **10 athlètes** et le compte se crée **par Strava seulement** : la onzième personne roulerait sans compte, donc sans synchronisation, sans les autres coureurs et sans classement. Deux chantiers, complémentaires :
+
+1. **Revue Strava** (palier 9 999) : formulaire avec captures, politique de confidentialité, effacement des données à la désautorisation. **Ni délai ni acceptation garantis** ([integrations.md](../integrations.md), « Devenir partenaire »). Je n'ai trouvé côté serveur ni suppression de compte ni webhook de désautorisation Strava.
+2. **Un second moyen de connexion** (e-mail, Google ou Apple) : la table `identities` le permet déjà. Le compte ne dépend plus de Strava ; l'envoi vers Strava, lui, reste soumis à la revue.
+
+### Ce que 100 coureurs rendent intéressant
+
+- **Classements de la semaine** par route, remis à zéro le lundi pour que les nouveaux aient leur chance, par catégorie de W/kg.
+- **Classement du progrès** (écart à son propre record) : tout le monde peut le gagner.
+- **Défi collectif du mois** : le dénivelé cumulé de tous.
+- **« Allez ! »** envoyé à un coureur en ligne ; fantôme d'un ami qui l'autorise.
+- Le niveau affiché à côté du nom. Pas de classement général aux points : il retomberait sur le temps passé.
 
 ## Ce qui compte comme un exploit
 
 - Puissance **mesurée** seulement ; le trainer simulé est exclu.
-- Chronos **en solo** : la séance de groupe impose son allure et l'aspiration retire jusqu'à 35 % de traînée.
+- Chronos **en solo** : le groupe impose son allure et l'aspiration retire jusqu'à 35 % de traînée.
 - La masse est gardée avec chaque temps, puisqu'elle le change.
-- La montée en ascenseur ne compte pas (déjà le cas).
-- Vélo et course à pied ont des carnets séparés.
+- Le serveur écarte les valeurs invraisemblables avant de les classer.
+- Vélo et course à pied ont des carnets séparés ; la course viendra avec sa mise à disposition.
+
+## Ce qu'on ne fait pas
+
+Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifications insistantes.
 
 ## Lots proposés
 
 | Lot | Contenu | Ce que le cycliste y gagne | Taille |
 |---|---|---|---|
-| 1 | **Carnet des sorties** (résumé, meilleures puissances, temps par route) et **faits marquants** au récapitulatif | Chaque sortie dit ce qu'elle a apporté | M |
-| 2 | **Objectif de la semaine** sur l'accueil, plan compris | Une raison de monter sur le vélo | S à M |
-| 3 | **Chronos et fantôme**, d'abord l'Alpe et le Col des Érables | Un adversaire à sa mesure, tous les soirs | L |
-| 4 | **Carnet de routes**, cumuls, courbe de puissance, maillots | Le chemin parcouru, visible | M à L |
-| 5 | **Cercle** : encouragements, défi commun, fantômes d'amis | Ne plus rouler tout à fait seul | M à L |
-
-Le lot 1 va avec ses faits marquants : un carnet seul ne se verrait pas. Les lots 2 et 3 peuvent s'échanger selon la réponse à la question 2.
+| 0 | **Ouvrir au-delà de 10** : confidentialité, suppression de compte, second moyen de connexion, revue Strava | Les amis peuvent entrer | M, à lancer tout de suite (délai non maîtrisé) |
+| 1 | **Carnet, points, niveaux, faits marquants** | Chaque sortie compte | L |
+| 2 | **Vestiaire** (couleurs et finitions), **première série de défis cachés**, tenue vue par les autres | Quelque chose à gagner et à montrer | M à L |
+| 3 | **Objectif de la semaine**, plan compris | Une raison de monter sur le vélo | S à M |
+| 4 | **Chronos et fantôme** (Alpe et Col des Érables d'abord) | Un adversaire à sa mesure | L |
+| 5 | **Classements, défi collectif, encouragements** | Rouler avec les autres, même décalé | L |
+| 6 | **Motifs, objets modelés, effets** | Des pièces qui se voient de loin | selon l'objet |
 
 ## Esquisse technique
 
-- `src/domain/progress/` : résumé d'une sortie, meilleures puissances sur fenêtres glissantes, chronos par tronçon, règles de la semaine, choix des faits marquants. Pur et testé.
-- `src/infra/storage/` : le carnet, et la trace (distance à 1 Hz) des seuls meilleurs passages pour les fantômes.
-- `src/app/` : tenir le carnet **au fil de la sortie**, pas seulement au récapitulatif. Au passage, cela permettrait de retrouver une sortie après une page fermée par erreur.
-- `src/ui/progress/` chargé à la demande ; un module dans `src/composition/`.
+- `src/domain/progress/` : résumé d'une sortie, meilleures puissances, points, niveaux, règles de la semaine, chronos. Pur et testé.
+- **Un fichier par défi**, comme le catalogue des nouveautés. Les conditions voyagent avec le code : un curieux peut les lire, sans gravité à cette échelle.
+- **Carnet** tenu au fil de la sortie (il survit alors à une page fermée), local puis envoyé au compte. Plutôt **une table dédiée** que la synchronisation actuelle, limitée à 1 000 éléments par compte et qui ne permet pas de classer.
+- **Tenue** : identifiants des pièces envoyés à l'arrivée dans la salle (nouvelle version du protocole) ; le portrait du coureur la reprend.
+- `src/ui/progress/` chargé à la demande (budget de lancement presque au plafond) ; un module dans `src/composition/`.
 - Chaque lot : scénarios sur les cinq profils et une entrée de nouveauté.
 
-## Questions à trancher
+## Questions ouvertes
 
-1. **Pour qui ?** Toi et quelques proches, ou un public plus large à terme ? Cela décide du poids du cercle.
-2. **Qu'est-ce qui te ferait monter sur le vélo** : battre tes temps, tenir ton plan, explorer des routes, rouler avec d'autres ?
-3. **Sans points ni niveaux**, d'accord ?
-4. **Historique** : partir de zéro, ou reprendre les sorties passées (import de fichiers FIT ; lecture depuis intervals.icu, droit à vérifier) ?
+1. Le barème et la liste des défis te vont-ils ? Lesquels retirer ou ajouter ?
+2. Second moyen de connexion : e-mail, Google, Apple ?
+3. Un nom propre pour les points ?
