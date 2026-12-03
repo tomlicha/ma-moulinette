@@ -3,6 +3,7 @@ import { BUILDING_FIELDS, TREMBLANT_BUILDINGS } from '../../domain/course/course
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
+import { CoarseGround } from './coarse-ground';
 import type { WorldLayout } from './world-layout';
 
 /**
@@ -100,11 +101,17 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
   const slabs = lot(new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), list.length);
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
+  const coarse = new CoarseGround(layout);
   for (const [k, b] of list.entries()) {
     if (k % 60 === 0) yield;
     const c = Math.cos(b.angle);
     const s = Math.sin(b.angle);
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => layout.groundY(b.x + (u! * b.w * c) / 2 - (v! * b.d * s) / 2, b.z + (u! * b.w * s) / 2 + (v! * b.d * c) / 2));
+    // Sous le plus bas des deux sols : le relief exact, et le maillage grossier qui le remplace au loin.
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => {
+      const x = b.x + (u! * b.w * c) / 2 - (v! * b.d * s) / 2;
+      const z = b.z + (u! * b.w * s) / 2 + (v! * b.d * c) / 2;
+      return [layout.groundY(x, z), coarse.heightAt(x, z)];
+    });
     const base = Math.min(...corners) - FOOTING_M;
     const top = layout.groundY(b.x, b.z) + b.wallM;
     const r = hash(b.x, b.z);
