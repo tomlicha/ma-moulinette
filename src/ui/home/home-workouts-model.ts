@@ -85,6 +85,11 @@ export function workoutCard(value: string, w: Workout, scale: number | Intensity
   };
 }
 
+/** Une séance planifiée dit sa date en tête de sa ligne. */
+export function datedCard(card: WorkoutCardModel, when: string | undefined): WorkoutCardModel {
+  return when ? { ...card, line: `${when} · ${card.line}`, phoneLine: `${when} · ${card.phoneLine}` } : card;
+}
+
 /** Les cartes qui passent le filtre. */
 export function filterCards(cards: WorkoutCardModel[], filter: CategoryFilter): WorkoutCardModel[] {
   return filter === 'all' ? cards : cards.filter((c) => c.category === filter);

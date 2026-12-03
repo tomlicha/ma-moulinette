@@ -2,6 +2,8 @@ import { DEFAULT_RUNNER } from '../domain/run/runner-params';
 import { splitIntervals } from '../domain/workout/block-ops';
 import { blocksToWorkout, syncRunDurations, validateBlocks, workoutStats, workoutToBlocks, type EditorBlock, type WorkoutStats } from '../domain/workout/blocks';
 import { UndoHistory } from '../domain/workout/history';
+import { localDay } from '../domain/workout/plan-return';
+import { agenda, firstToOpen, isArchived } from '../domain/workout/schedule';
 import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
 import type { Sport, Workout } from '../domain/workout/model';
 import { parseWorkout } from '../domain/workout/runner';
@@ -17,6 +19,8 @@ export interface EditorDraft {
   /** Modèle livré avec l'application : affiché en lecture seule, on le duplique pour le modifier. */
   sampleId?: string;
   readOnly?: boolean;
+  /** Séance planifiée rangée dans l'archive (faite ou manquée) : en lecture seule, elle aussi. */
+  archived?: boolean;
   name: string;
   description: string;
   blocks: EditorBlock[];
@@ -34,6 +38,8 @@ export interface EditorSessionDeps {
   thresholdPace?: () => number;
   /** Le sport du garage : celui d'une nouvelle séance, et des séances proposées quand rien n'est ouvert. */
   sport?: () => Sport;
+  /** Le jour d'aujourd'hui, « AAAA-MM-JJ » : il dit quelles séances planifiées sont archivées. */
+  today?: () => string;
   log: (message: string) => void;
   /** Des modifications en cours seraient perdues : le coureur les abandonne-t-il ? */
   confirmDiscard: () => boolean;
@@ -43,7 +49,10 @@ export interface EditorSessionDeps {
 const sportOf = (sport: Sport | undefined) => (sport === 'run' ? { sport } : {});
 
 /** Le brouillon d'une séance de la bibliothèque. */
-const draftOf = (w: SavedWorkout): EditorDraft => ({ id: w.id, name: w.name, description: w.description ?? '', blocks: structuredClone(w.blocks), ...sportOf(w.sport) });
+const draftOf = (w: SavedWorkout, today: string): EditorDraft => ({
+  id: w.id, name: w.name, description: w.description ?? '', blocks: structuredClone(w.blocks), ...sportOf(w.sport),
+  ...(isArchived(w, today) ? { readOnly: true, archived: true } : {}),
+});
 
 /**
  * L'état de l'éditeur de séance : la séance ouverte, le bloc sélectionné, l'historique d'annulation, et ce qui la lie à
@@ -71,6 +80,10 @@ export class EditorSession extends TypedEmitter<{
 
   constructor(private readonly deps: EditorSessionDeps) {
     super();
+  }
+
+  private today(): string {
+    return this.deps.today?.() ?? localDay(Date.now());
   }
 
   /** Clé d'une séance ouverte : `lib:<id>` (enregistrée) ou `sample:<id>` (modèle) ; rien pour un brouillon. */
@@ -155,17 +168,17 @@ export class EditorSession extends TypedEmitter<{
     const [kind, id = ''] = key.split(':');
     if (kind === 'lib') {
       const w = this.deps.library.get(id);
-      return !!w && this.open(draftOf(w));
+      return !!w && this.open(draftOf(w, this.today()));
     }
     const w = this.sampleWorkout(id);
     if (!w) return false;
     return this.open({ sampleId: id, readOnly: true, name: w.name, description: w.description ?? '', blocks: workoutToBlocks(w, this.deps.ftp()).blocks, ...sportOf(w.sport) });
   }
 
-  /** Rien d'utilisable ouvert : la première séance du coureur dans le sport du garage, sinon le premier modèle de ce sport. */
+  /** Rien d'utilisable ouvert : la séance du jour (ou la première à faire) dans le sport du garage, sinon un modèle. */
   openFallback(syncChoice: boolean): void {
     const sport = (this.deps.sport?.() ?? 'ride');
-    const first = this.deps.library.list().find((w) => (w.sport ?? 'ride') === sport);
+    const first = firstToOpen(agenda(this.deps.library.list().filter((w) => (w.sport ?? 'ride') === sport), this.today()));
     const sample = samplesFor(sport)[0];
     const key = first ? `lib:${first.id}` : sample ? `sample:${sample.id}` : undefined;
     if (key && this.openKey(key) && syncChoice) this.emit('focused', key);
@@ -227,7 +240,7 @@ export class EditorSession extends TypedEmitter<{
       this.openFallback(false);
       return;
     }
-    const next = draftOf(w);
+    const next = draftOf(w, this.today());
     if (JSON.stringify(next) === this.baseline) return;
     const keep = this.selected;
     this.open(next);
@@ -241,7 +254,11 @@ export class EditorSession extends TypedEmitter<{
     const d = this.draft;
     if (!d || d.readOnly || validateBlocks(d.blocks, d.sport).length) return undefined;
     try {
+      // La provenance et le suivi d'une séance planifiée restent : la modifier ne lui fait pas perdre sa date.
+      const previous = d.id ? this.deps.library.get(d.id) : undefined;
       const saved = this.deps.library.save({
+        ...(previous?.source ? { source: previous.source } : {}),
+        ...(previous?.progress ? { progress: previous.progress } : {}),
         id: d.id,
         name: d.name.trim() || 'Séance sans nom',
         description: d.description.trim() || undefined,
@@ -268,6 +285,15 @@ export class EditorSession extends TypedEmitter<{
       this.baseline = '';
     }
     return wasOpen;
+  }
+
+  /** « Remettre à faire » la séance archivée ouverte : elle quitte l'archive et redevient modifiable. */
+  restore(): boolean {
+    const d = this.draft;
+    if (!d?.id || !d.archived) return false;
+    this.deps.library.setProgress(d.id, { restoredOn: this.today() });
+    this.adoptLibraryChange();
+    return true;
   }
 
   // --- Modifier ---

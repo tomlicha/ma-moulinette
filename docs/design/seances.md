@@ -130,6 +130,26 @@ Code : [`src/domain/workout/presets.ts`](../../src/domain/workout/presets.ts) (b
 - **Modèle en lecture seule** : les cartes sont bloquées et le disent au toucher.
 - **Raccourcis** : Ctrl+Z et Ctrl+Maj+Z fonctionnent même quand le focus est sur l'étagère ; les flèches et Suppr n'y agissent pas sur les blocs.
 
+## Séances planifiées et archive
+
+Maquettes : [Séances : date prévue et archive](https://claude.ai/artifact/X8mbcVvWMzZ5CF9mwHMihk), retenues et livrées le 3 décembre 2026. Règles : [`schedule.ts`](../../src/domain/workout/schedule.ts) ; suivi de la séance roulée : [`plan-progress.ts`](../../src/app/plan-progress.ts) ; lignes datées et archive : [`planned-rows.ts`](../../src/ui/editor/planned-rows.ts).
+
+| Situation d'une séance venue d'une plateforme | Où elle est |
+|---|---|
+| Prévue aujourd'hui ou dans les 6 jours suivants | Bibliothèque, « Aujourd'hui » ou « 7 prochains jours » |
+| Prévue plus loin | Nulle part ; elle apparaît quand sa date entre dans les 7 jours |
+| Non faite, moins de 7 jours après sa date | « En retard », en tête |
+| Non faite 7 jours après | Archive, « Manquée » |
+| Menée au bout | Archive, « Faite » ; le récapitulatif permet d'annuler |
+| Arrêtée après au moins une minute | Reste à faire, « Interrompue à N min » ; le récapitulatif propose « Archiver quand même » |
+
+- Une ligne datée porte une **pastille de date** ; la séance ouverte dit sa date sous son titre (dans le sous-titre sur téléphone).
+- **Archive** : bouton en bas de la bibliothèque ; filtres Toutes, Faites, Manquées ; groupée par mois. Une séance archivée s'ouvre en lecture seule : « Refaire », « Remettre à faire » (le délai d'une semaine repart), « Dupliquer ».
+- « Mes séances » et les modèles, sans date, ne sont jamais archivés.
+- L'**accueil** suit la même règle : mêmes séances, la date en tête de ligne.
+- Le suivi (`progress`) est enregistré avec la séance et suit le compte. Une resynchronisation le garde, sauf si la plateforme a changé la date.
+- Modifier et enregistrer une séance importée lui garde sa plateforme et sa date.
+
 ## Séances de course
 
 Quand le garage est en course à pied, l'écran Séances est celui des séances de course : allures au lieu des watts, paliers au temps ou à la distance, étagère de blocs de coureur, « Courir ». Tout est décrit dans [course-a-pied.md](course-a-pied.md), « Séances en allure ».

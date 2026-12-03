@@ -153,6 +153,14 @@ module.exports = async function planreturn({ browser, url }) {
       recapOpen: true, eyebrow: 'Séance terminée', pillHidden: false, pillKind: 'sent', pillText: 'Réalisée sur TrainingPeaks', pillDisabled: true, pillVisible: true,
     });
     await capture('realisee');
+    // Menée au bout, la séance planifiée est rangée dans l'archive ; le récapitulatif permet d'annuler.
+    const archived = () => page.evaluate((id) => JSON.parse(localStorage.getItem('mamoulinette.workouts') || '[]').find((w) => `lib:${w.id}` === id)?.progress?.doneOn ?? null, tpKey);
+    const archText = () => page.evaluate(() => document.querySelector('#recap [data-r="arch"]')?.textContent ?? null);
+    if ((await archived()) !== TODAY) s.fail(`TrainingPeaks : séance non archivée (${await archived()})`);
+    if ((await archText()) !== '✓ Archivée · Annuler') s.fail(`récapitulatif : rangement annoncé ${JSON.stringify(await archText())}`);
+    await page.evaluate(() => document.querySelector('#recap [data-r="arch"]').click());
+    await sleep(300);
+    if ((await archived()) !== null) s.fail('« Annuler » n’a pas remis la séance à faire');
     const tp = server.uploads.filter((u) => u.provider === 'trainingpeaks');
     if (tp.length !== 1) s.fail(`TrainingPeaks : ${tp.length} renvoi(s) reçu(s), attendu 1`);
     else {

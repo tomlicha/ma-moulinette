@@ -1,5 +1,8 @@
 import { blocksToWorkout } from '../domain/workout/blocks';
-import type { WorkoutLibrary } from '../domain/workout/library';
+import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
+import { localDay } from '../domain/workout/plan-return';
+import { agenda, listed, scheduleOf } from '../domain/workout/schedule';
+import { capital, shortDay } from '../domain/workout/schedule-labels';
 import type { Sport, Workout } from '../domain/workout/model';
 import { parseWorkout } from '../domain/workout/runner';
 import { SAMPLE_WORKOUTS, samplesFor } from '../domain/workout/samples';
@@ -8,11 +11,23 @@ import { SAMPLE_WORKOUTS, samplesFor } from '../domain/workout/samples';
 export interface WorkoutChoice {
   value: string;
   label: string;
+  /** Séance planifiée : « Aujourd’hui », « Sam. 5 déc. », « En retard · mar. 1er déc. ». */
+  when?: string;
 }
 
 export interface WorkoutCatalogDeps {
   library: Pick<WorkoutLibrary, 'get' | 'list'>;
   log: (message: string) => void;
+  /** Le jour d'aujourd'hui, « AAAA-MM-JJ ». */
+  today?: () => string;
+}
+
+function whenOf(w: SavedWorkout, today: string): string | undefined {
+  const s = scheduleOf(w, today);
+  if (s.kind === 'today') return 'Aujourd’hui';
+  if (s.kind === 'upcoming') return capital(shortDay(s.day));
+  if (s.kind === 'late') return `En retard · ${shortDay(s.day)}`;
+  return undefined;
 }
 
 /**
@@ -22,12 +37,23 @@ export interface WorkoutCatalogDeps {
 export class WorkoutCatalog {
   constructor(private readonly d: WorkoutCatalogDeps) {}
 
-  /** Les séances du coureur, puis les modèles ; avec `sport`, seulement celles de ce sport (vélo : sans sport noté). */
-  choices(sport?: Sport): { mine: WorkoutChoice[]; samples: WorkoutChoice[] } {
-    const mine = this.d.library.list().filter((w) => sport === undefined || (w.sport ?? 'ride') === sport);
+  /**
+   * Les séances du coureur, puis les modèles ; avec `sport`, seulement celles de ce sport (vélo : sans sport noté). Des
+   * séances planifiées, seules celles à faire sont proposées (schedule.ts) ; `keep` reste proposée même archivée, quand le
+   * cycliste l'a choisie pour la refaire.
+   */
+  choices(sport?: Sport, keep?: string): { mine: WorkoutChoice[]; samples: WorkoutChoice[] } {
+    const today = this.d.today?.() ?? localDay(Date.now());
+    const all = this.d.library.list().filter((w) => sport === undefined || (w.sport ?? 'ride') === sport);
+    const mine = listed(agenda(all, today));
+    const kept = all.find((w) => `lib:${w.id}` === keep);
+    if (kept && !mine.includes(kept)) mine.unshift(kept);
     const samples = sport === undefined ? SAMPLE_WORKOUTS : samplesFor(sport);
     return {
-      mine: mine.map((w) => ({ value: `lib:${w.id}`, label: w.name })),
+      mine: mine.map((w) => {
+        const when = whenOf(w, today);
+        return { value: `lib:${w.id}`, label: w.name, ...(when ? { when } : {}) };
+      }),
       samples: samples.map((s) => ({ value: `sample:${s.id}`, label: parseWorkout(s.fileName, s.text).name })),
     };
   }

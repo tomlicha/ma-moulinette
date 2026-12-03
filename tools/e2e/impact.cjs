@@ -62,6 +62,11 @@ const SCENARIOS = {
     'src/ui/editor/**', 'src/domain/workout/**', 'src/app/{editor-session,workout-catalog}.ts', 'src/composition/workout.ts',
     'src/ui/home/home-workouts-*.ts',
   ],
+  schedule: [
+    'src/ui/editor/{library-view,planned-rows,plan-badge,workout-editor,lazy-editor}.ts', 'src/ui/editor/seances.css',
+    'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
+    'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
+  ],
   group: [
     'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
@@ -91,7 +96,7 @@ const SCENARIOS = {
     'src/infra/net/{intervals,intervals-status}.ts', 'src/infra/integrations/intervals/**', 'src/composition/account.ts',
   ],
   planreturn: [
-    'src/app/{plan-return,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
+    'src/app/{plan-return,plan-progress,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
     'src/ui/recap/**', 'src/infra/integrations/**', 'src/composition/recap.ts',
   ],
   devices: [

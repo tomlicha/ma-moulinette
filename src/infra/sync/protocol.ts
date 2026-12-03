@@ -69,6 +69,15 @@ function isWorkoutSource(value: unknown): boolean {
   return /^\d{4}-\d{2}-\d{2}/.test(scheduledAt);
 }
 
+const isDay = (v: unknown) => v === undefined || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v));
+
+/** Où en est une séance planifiée (src/domain/workout/schedule.ts). */
+function isPlanProgress(value: unknown): boolean {
+  if (!isObject(value) || !isDay(value.doneOn) || !isDay(value.restoredOn)) return false;
+  const s = value.stoppedAtS;
+  return s === undefined || (typeof s === 'number' && s >= 0 && s <= 86_400);
+}
+
 function isBody(kind: SyncKind, id: string, body: unknown): boolean {
   switch (kind) {
     case 'setting': {
@@ -81,7 +90,8 @@ function isBody(kind: SyncKind, id: string, body: unknown): boolean {
       return isObject(body) && isText(body.name, 200, 1) &&
         (body.description === undefined || isText(body.description, 4000)) &&
         isBlocks(body.blocks, 0) && isSport(body.sport) &&
-        (body.source === undefined || isWorkoutSource(body.source));
+        (body.source === undefined || isWorkoutSource(body.source)) &&
+        (body.progress === undefined || isPlanProgress(body.progress));
     case 'block':
       return isObject(body) && isText(body.name, 200, 1) && isBlocks(body.blocks, 1) && isSport(body.sport);
   }

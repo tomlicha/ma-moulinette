@@ -6,6 +6,7 @@ import { EditorSession, type EditorDraft } from '../../app/editor-session';
 import type { BlockLibrary } from '../../domain/workout/block-library';
 import type { SavedWorkout, WorkoutLibrary } from '../../domain/workout/library';
 import type { Sport, Workout } from '../../domain/workout/model';
+import { localDay } from '../../domain/workout/plan-return';
 import type { ZoneTimes } from '../../domain/workout/zones';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import './seances.css';
@@ -20,6 +21,8 @@ import { DURATION_STEP_S, POWER_STEP, RUN_POWER_STEP } from './constants';
 import { PhoneBlockControls } from './phone-controls';
 import { ProfileChart } from './profile-chart';
 import { WorkoutSummary } from './workout-summary';
+import { planBadge, renderPlanBadge } from './plan-badge';
+import { providerOf } from './planned-rows';
 import { download, el, fmtLong, isElsewhere, isTyping, slug } from './dom';
 import { setupGarminSend } from './garmin-send-dialog';
 import { setupIntervalsSend } from './intervals-send-dialog';
@@ -32,6 +35,8 @@ export interface EditorOptions {
   /** « Mes blocs » : blocs mis de côté par l'utilisateur, proposés dans l'étagère. */
   blocks: BlockLibrary;
   readFtp: () => number;
+  /** Le jour d'aujourd'hui, « AAAA-MM-JJ » (par défaut, celui de l'appareil). */
+  today?: () => string;
   /** Allure au seuil du coureur à pied, en s/km : les séances de course s'y rapportent. */
   thresholdPace: () => number;
   /** Le sport du garage : la bibliothèque montre ses séances, une nouvelle séance est de ce sport. */
@@ -79,9 +84,11 @@ export function setupWorkoutEditor(o: EditorOptions) {
   setPanel();
 
   const ftp = () => o.readFtp();
+  const today = o.today ?? (() => localDay(Date.now()));
   const session = new EditorSession({
     library: o.library,
     ftp,
+    today,
     thresholdPace: o.thresholdPace,
     sport: o.sport,
     log: o.log,
@@ -101,7 +108,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
 
   // La bibliothèque (mes séances, modèles, recherche, message) : library-view.ts.
   // `pick` et `remove` sont plus bas : la vue les pose, la bibliothèque les appelle.
-  const library = new LibraryView({ session, library: o.library, ftp, thresholdPace: o.thresholdPace, sport: o.sport, log: o.log, onPick: (key) => pick(key), onRemove: (w) => remove(w) });
+  const library = new LibraryView({ session, library: o.library, ftp, today, thresholdPace: o.thresholdPace, sport: o.sport, log: o.log, onPick: (key) => pick(key), onRemove: (w) => remove(w) });
   const say = (msg?: string) => library.say(msg);
   const renderLibrary = () => library.render();
 
@@ -184,16 +191,24 @@ export function setupWorkoutEditor(o: EditorOptions) {
     const ro = !!session.draft.readOnly;
     const run = isRun();
     const km = run ? ` · ≈ ${formatKm(estimatedDistanceM(w.steps, o.thresholdPace()))}` : '';
-    $('ed-sub').textContent = `${run ? 'Course · ' : ''}${fmtLong(stats.durationS)}${km} · charge ${stats.load}${ro ? ' · lecture seule' : isDirty() ? ' · modifiée' : ''}`;
+    const source = session.draft.id ? o.library.get(session.draft.id) : undefined;
+    const badge = source ? planBadge(source, today()) : undefined;
+    const archived = !!session.draft.archived;
+    renderPlanBadge($('ed-plan'), badge);
+    $('ed-sub').textContent = `${badge ? `${badge.short} · ` : ''}${run ? 'Course · ' : ''}${fmtLong(stats.durationS)}${km} · charge ${stats.load}${ro && !archived ? ' · lecture seule' : isDirty() ? ' · modifiée' : ''}`;
     sea.classList.toggle('run', run);
-    $('ed-ride-label').textContent = run ? 'Courir' : 'Rouler';
+    $('ed-ride-label').textContent = archived ? 'Refaire' : run ? 'Courir' : 'Rouler';
     $('ed-ride').title = run ? 'Enregistre la séance puis la lance sur la course' : 'Enregistre la séance puis la lance sur la sortie';
     // Les calendriers Garmin et intervals.icu reçoivent des séances de vélo en watts : pas encore celles de course.
     $('ed-garmin').hidden = run;
     $('ed-intervals').hidden = run;
     $('ed-dirty').hidden = !isDirty();
     $('ed-readonly').hidden = !ro;
-    $('ed-kicker').textContent = ro ? 'Modèle' : session.draft.id ? 'Mes séances' : 'Nouvelle séance';
+    const from = source ? providerOf(source) : '';
+    $('ed-kicker').textContent = archived ? `Archive · ${from}` : ro ? 'Modèle' : badge ? `Séance planifiée · ${from}` : session.draft.id ? 'Mes séances' : 'Nouvelle séance';
+    $('ed-readonly').textContent = archived ? 'Archivée · lecture seule' : 'Modèle · lecture seule';
+    $('ed-restore').hidden = !archived;
+    $('ed-copy').textContent = archived ? 'Dupliquer' : 'Dupliquer pour modifier';
     $('ed-bbar').classList.toggle('locked', ro);
     nameIn.readOnly = ro;
     descIn.readOnly = ro;
@@ -202,7 +217,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     $('ed-copy').hidden = !ro;
     inspector.inert = ro;
     inspector.classList.toggle('ro', ro);
-    const roReason = 'Un modèle est en lecture seule : duplique-le pour le modifier.';
+    const roReason = archived ? 'Une séance archivée est en lecture seule : remets-la à faire ou duplique-la.' : 'Un modèle est en lecture seule : duplique-le pour le modifier.';
     for (const id of ['ed-undo', 'ed-undo2']) setBlocked($<HTMLButtonElement>(id), session.history.canUndo ? undefined : ro ? roReason : 'Rien à annuler pour l’instant.');
     for (const id of ['ed-redo', 'ed-redo2']) setBlocked($<HTMLButtonElement>(id), session.history.canRedo ? undefined : ro ? roReason : 'Rien à rétablir : tu n’as rien annulé.');
     setBlocked($<HTMLButtonElement>('ed-del'), ro ? roReason : session.draft.blocks.length ? undefined : 'Aucun bloc à supprimer.');
@@ -384,10 +399,18 @@ export function setupWorkoutEditor(o: EditorOptions) {
   $('ed-copy').addEventListener('click', () => {
     setPanel();
     session.duplicateModel();
+    library.show('todo');
+  });
+  $('ed-restore').addEventListener('click', () => {
+    setPanel();
+    if (!session.restore()) return;
+    o.log(`séance remise à faire : ${session.draft?.name}`);
+    library.show('todo');
+    o.onLibraryChange();
   });
   $('ed-ride').addEventListener('click', () => {
     if (!session.draft) return;
-    if (session.draft.readOnly) return o.onRide(`sample:${session.draft.sampleId}`);
+    if (session.draft.readOnly) return o.onRide(session.keyOf()!);
     const id = save();
     if (id) o.onRide(`lib:${id}`);
   });

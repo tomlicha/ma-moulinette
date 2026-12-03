@@ -93,6 +93,9 @@
   border: 1px solid var(--rc-ghost-line); background: var(--rc-ghost-bg); color: var(--rc-fg); font: 700 15px Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer;
 }
 .rc-plan[hidden] { display: none; }
+/* Rangement de la séance planifiée dans l'archive : à côté du renvoi à la plateforme. */
+.rc-plan:not([hidden]) + .rc-arch { margin-left: 0; }
+.rc-arch[data-kind='archived'] { border-color: transparent; background: var(--rc-ok-bg); color: var(--rc-ok); }
 .rc-plan-icon { display: flex; }
 .rc-plan svg { width: 17px; height: 17px; }
 /* « Réalisée » ou « Envoyée » est une information, pas un bouton éteint : pas l'opacité des boutons désactivés (style.css). */
