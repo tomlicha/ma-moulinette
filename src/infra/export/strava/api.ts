@@ -39,13 +39,14 @@ export class StravaError extends Error {
  * Android quand elle est installée : le coureur déjà connecté n'a qu'à toucher « Autoriser ». Sans l'app, Strava affiche
  * sa page web. https://developers.strava.com/docs/authentication/
  */
-export function authorizeUrl(clientId: string, redirectUri: string, state: string, mobile = false): string {
+export function authorizeUrl(clientId: string, redirectUri: string, state: string, mobile = false, zones = false): string {
   const q = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
     approval_prompt: 'auto',
-    scope: 'activity:write',
+    // `profile:read_all` : lire les zones cardiaques, demandé seulement quand le coureur les importe.
+    scope: zones ? 'activity:write,profile:read_all' : 'activity:write',
     state,
   });
   return `${STRAVA_OAUTH}/${mobile ? 'mobile/' : ''}authorize?${q}`;
@@ -162,4 +163,11 @@ export async function waitForUpload(
     cur = await uploadStatus(accessToken, cur.id, f);
   }
   return cur;
+}
+
+/** Les zones du coureur (cardiaques et de puissance), telles que Strava les rend. Demande `profile:read_all`. */
+export async function athleteZones(accessToken: string, f: Fetch): Promise<unknown> {
+  const res = await f(`${STRAVA_API}/athlete/zones`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new StravaError(`Zones refusées (HTTP ${res.status})`, res.status);
+  return res.json();
 }

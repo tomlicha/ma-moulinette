@@ -41,6 +41,8 @@ export interface HudInput {
   /** Puissance moyenne sur 3 s. */
   powerW?: number;
   heartRateBpm?: number;
+  /** « Z3 » : la zone cardiaque, si le coureur a importé les siennes. */
+  heartRateZone?: string;
   cadenceRpm?: number;
   speedKmh?: number;
   ftpW: number;
@@ -140,7 +142,7 @@ const TEMPLATE = `
       <div class="divider"></div>
       <div class="hud-metrics">
         <div class="col" data-when="workout"><span class="lab">Cible</span><span class="n hud-zfg" style="font-weight:700" data-h="target">–</span><span class="u" data-h="targetUnit">W</span></div>
-        <div class="col"><span class="lab">FC</span><span class="n" data-h="hr">–</span><span class="u">bpm</span></div>
+        <div class="col"><span class="lab">FC</span><span class="n" data-h="hr">–</span><span class="u" data-h="hrUnit">bpm</span></div>
         <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
         <div class="col" data-when="not-workout"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
       </div>
@@ -356,6 +358,7 @@ export class RideHud {
     this.text('pctLab', run ? '% du seuil' : '% de la FTP');
     this.text('dotTrainerLab', run ? 'Tapis' : 'Home trainer');
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
+    this.text('hrUnit', i.heartRateZone ? `bpm · ${i.heartRateZone}` : 'bpm');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
     this.text('speed', i.speedKmh === undefined ? '–' : fmt1(i.speedKmh));
     if (run) {

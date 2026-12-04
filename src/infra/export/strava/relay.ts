@@ -3,6 +3,7 @@ import {
   exchangeCode,
   refreshTokens,
   StravaError,
+  athleteZones,
   uploadFit,
   waitForUpload,
   type ClientConfig,
@@ -11,6 +12,7 @@ import {
   type UploadStatus,
 } from './api';
 import { hasCsrfHeader } from '../../../shared/protocol/csrf';
+import { mapStravaHrZones } from './zones';
 
 export interface TokenStore {
   load(): Promise<Tokens | undefined>;
@@ -179,6 +181,20 @@ export function createStravaRelay(opts: RelayOptions) {
     });
   }
 
+  /** Les zones cardiaques du coureur. Un refus ne retire pas l'accès : il ne couvre peut-être que l'envoi. */
+  async function zones(req: Request): Promise<Response> {
+    if (!cfg) return json({ error: 'not_configured' }, 503);
+    if (!authorized(req)) return json({ error: 'locked' }, 403);
+    try {
+      const tokens = await freshTokens();
+      if (!tokens) return json({ error: 'not_connected' }, 401);
+      return json({ zones: mapStravaHrZones(await athleteZones(tokens.accessToken, f)) ?? {} });
+    } catch (e) {
+      if (e instanceof StravaError && (e.status === 400 || e.status === 401 || e.status === 403)) return json({ error: 'scope_missing' }, 403);
+      return json({ error: 'strava', message: e instanceof Error ? e.message : String(e) }, 502);
+    }
+  }
+
   return async function handle(req: Request): Promise<Response | undefined> {
     const url = new URL(req.url);
     if (!url.pathname.startsWith(PREFIX)) return undefined;
@@ -219,6 +235,7 @@ export function createStravaRelay(opts: RelayOptions) {
     }
 
     if (route === 'upload' && req.method === 'POST') return upload(req);
+    if (route === 'zones' && req.method === 'GET') return zones(req);
 
     if (route === 'logout' && req.method === 'POST') {
       if (!sameOrigin(req) || !hasCsrfHeader(req)) return json({ error: 'forbidden' }, 403);

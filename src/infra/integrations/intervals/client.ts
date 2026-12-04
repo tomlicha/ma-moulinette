@@ -40,6 +40,13 @@ export class IntervalsClient {
     await this.call('/disconnect-app', { method: 'DELETE' });
   }
 
+  /** Réglages par sport (zones, seuils). Demande `SETTINGS:READ`. */
+  async listSportSettings(): Promise<IntervalsRecord[]> {
+    const body: unknown = await (await this.call('/athlete/0/sport-settings')).json().catch(() => undefined);
+    if (!Array.isArray(body)) throw new IntervalsHttpError('Réponse intervals.icu non reconnue', 502);
+    return body.filter(isRecord);
+  }
+
   /** Séances du calendrier (catégorie WORKOUT) entre deux dates incluses, AAAA-MM-JJ. */
   async listWorkouts(oldest: string, newest: string): Promise<IntervalsRecord[]> {
     const q = new URLSearchParams({ oldest, newest, category: 'WORKOUT' });

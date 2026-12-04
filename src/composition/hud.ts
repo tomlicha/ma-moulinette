@@ -32,6 +32,7 @@ export function composeHud(w: Wiring): void {
     sport: () => w.devicesView.sport,
     run: () => w.runLive(),
     runDeviceConnected: () => w.runDeviceConnected(),
+    hrZone: (bpm, sport) => w.hrZone?.(bpm, sport),
   });
 
   /** Écran de chargement de la sortie (index.html, sortie.css) : visible tant que la vue 3D n'a pas dessiné sa première image. */

@@ -115,6 +115,17 @@ describe('relais Strava, configuration et connexion', () => {
     expect(sent.get('client_secret')).toBe(SECRET); // le secret ne part que vers Strava, côté serveur
   });
 
+  it('rend les zones cardiaques ; un accès qui ne les couvre pas le dit, sans être retiré', async () => {
+    const zones = { heart_rate: { zones: [{ min: 0, max: 120 }, { min: 120, max: -1 }] } };
+    const ok = setup({ tokens: valid, strava: { 'GET /api/v3/athlete/zones': () => j(zones) } });
+    expect(await (await ok.relay(get('/api/strava/zones')))!.json()).toEqual({ zones: { bike: [120], run: [120] } });
+    const refused = setup({ tokens: valid, strava: { 'GET /api/v3/athlete/zones': () => new Response('{}', { status: 401 }) } });
+    const res = (await refused.relay(get('/api/strava/zones')))!;
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'scope_missing' });
+    expect(refused.mem.get()).toBeTruthy();
+  });
+
   it("refuse un retour OAuth dont l'état est inconnu ou déjà utilisé", async () => {
     const { relay, mem, strava } = setup({ strava: { 'POST /oauth/token': () => j(tokenBody()) } });
     expect((await relay(get('/api/strava/callback?code=abc&state=forge')))!.status).toBe(400);
