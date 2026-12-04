@@ -201,3 +201,29 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .hr-zones-card.rider-card { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; justify-content: safe center; gap: 8px; padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left)); }
   #hr-zones-dialog { margin: 0; max-height: none; }
 }
+
+/* Zones de course (run-zones-view.ts). */
+.run-zones-card.rider-card { width: min(760px, calc(100vw - 32px)); }
+.run-zones-head h2 { margin: 0; }
+.run-zones-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.run-zones-cols section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.run-zones-cols h3 { margin: 0; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.run-zones-card .run-zones-cols .rider-zones { display: grid; grid-template-columns: 1fr; gap: 4px; }
+.run-zones-heart { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.run-zones-heart li { display: flex; align-items: center; gap: 6px; min-height: 34px; white-space: nowrap; }
+.run-zones-heart span { width: 28px; font-weight: 700; }
+.run-zones-heart em { font-style: normal; min-width: 3ch; text-align: right; }
+.run-zones-heart input { width: 4.5ch; height: 32px; box-sizing: content-box; padding: 0 6px; border: 1.5px solid var(--btn-line); border-radius: 10px; background: #fff; color: var(--fg); text-align: center; font: 600 1rem Barlow, system-ui, sans-serif; }
+.run-zones-cols section > button { align-self: flex-start; min-height: 40px; }
+.run-zones-card [data-r='error'] { min-height: 1.2em; color: #c92a2a; font-weight: 600; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .run-zones-card.rider-card { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; gap: 4px; padding: 8px max(20px, env(safe-area-inset-right)) 8px max(20px, env(safe-area-inset-left)); }
+  .run-zones-head { display: flex; align-items: baseline; gap: 12px; }
+  .run-zones-card .run-zones-head h2 { font-size: 1.4rem; }
+  .run-zones-cols section { gap: 4px; }
+  .run-zones-heart { gap: 2px; }
+  .run-zones-heart li { min-height: 28px; font-size: .9rem; }
+  .run-zones-heart input { height: 26px; }
+  .run-zones-card .row { margin-top: auto; }
+  #run-zones { margin: 0; max-height: none; }
+}

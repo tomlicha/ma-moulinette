@@ -1,4 +1,4 @@
-import { clampValue } from '../sim/rider-limits';
+import { clampValue, DEFAULT_THRESHOLD_PACE_S_PER_KM, THRESHOLD_PACE_LIMITS } from '../sim/rider-limits';
 import { speedFromPace } from './pace';
 
 /**
@@ -17,15 +17,14 @@ export interface RunnerParams {
 export const DEFAULT_RUNNER: RunnerParams = {
   massKg: 70,
   heightM: 1.75,
-  thresholdPaceSPerKm: 300, // 5:00 /km
+  thresholdPaceSPerKm: DEFAULT_THRESHOLD_PACE_S_PER_KM,
 };
 
 /** Bornes des réglages du coureur à pied, imposées à la saisie comme à la synchronisation. */
 export const RUNNER_MASS_LIMITS = { min: 30, max: 200 } as const;
 /** Taille en cm (saisie entière). */
 export const HEIGHT_LIMITS_CM = { min: 120, max: 220 } as const;
-/** Allure au seuil, en s/km : de 2:30 (élite) à 10:00 (marche rapide). */
-export const THRESHOLD_PACE_LIMITS = { min: 150, max: 600 } as const;
+export { THRESHOLD_PACE_LIMITS };
 
 /** Vitesse au seuil, en m/s. */
 export const thresholdSpeed = (p: RunnerParams): number => speedFromPace(p.thresholdPaceSPerKm);

@@ -50,6 +50,7 @@ export class RiderInputs implements RiderInputsPort {
   }
 
   setValue(id: SyncSetting, value: number | undefined): void {
+    if (id === 'run-pace') return; // réglée sur l'écran « Zones de course », sans champ permanent
     const input = id === 'ftp' ? this.ftpInput : this.massInput;
     input.value = String(value ?? input.defaultValue);
   }

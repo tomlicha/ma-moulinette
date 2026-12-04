@@ -1,4 +1,4 @@
-import { HR_SOURCE_NAME, hrZoneRanges, type HrSource, type HrZones } from '../../domain/hr/hr-zones';
+import { HR_SOURCE_NAME, hrZoneRanges, type HrOrigin, type HrSource, type HrZones } from '../../domain/hr/hr-zones';
 
 export interface HrZonesIntents {
   import(source: HrSource): void;
@@ -8,14 +8,14 @@ export interface HrZonesIntents {
 }
 
 export interface HrZonesDialog {
-  open(zones: HrZones | undefined): void;
+  open(zones: HrZones | undefined, closed?: () => void): void;
   show(zones: HrZones | undefined): void;
   /** Un message, avec au besoin le bouton qui autorise la plateforme. */
   say(message: string, authorize?: HrSource): void;
   busy(on: boolean): void;
 }
 
-const FROM: Record<HrSource, string> = { intervals: 'Importées d’intervals.icu', strava: 'Importées de Strava' };
+const FROM: Record<HrOrigin, string> = { intervals: 'Importées d’intervals.icu', strava: 'Importées de Strava', manual: 'Saisies à la main' };
 
 /** La fenêtre « Zones cardiaques » : celles qu'on a, sport par sport, et d'où les importer. */
 export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
@@ -57,7 +57,8 @@ export function createHrZonesDialog(intents: HrZonesIntents): HrZonesDialog {
   }
 
   const view: HrZonesDialog = {
-    open(zones) {
+    open(zones, closed) {
+      if (closed) dialog.addEventListener('close', closed, { once: true });
       view.say('');
       view.show(zones);
       dialog.showModal();

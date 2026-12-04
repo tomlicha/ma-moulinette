@@ -1,4 +1,4 @@
-import { HR_SOURCE_NAME, hrZoneOf, hrZonesBySport, type HrSource, type HrSport, type HrZones } from '../domain/hr/hr-zones';
+import { HR_SOURCE_NAME, hrZoneOf, hrZonesBySport, isHrOrigin, type HrScale, type HrSource, type HrSport, type HrZones } from '../domain/hr/hr-zones';
 import type { HrZonesResult } from '../infra/net/hr-zones';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 
@@ -21,7 +21,7 @@ export class HeartRateZones {
     try {
       const raw = JSON.parse(deps.store.getItem(HR_ZONES_KEY) ?? 'null') as { source?: unknown } | null;
       const scales = hrZonesBySport(raw);
-      if (scales && typeof raw?.source === 'string' && Object.hasOwn(HR_SOURCE_NAME, raw.source)) this.zones = { ...scales, source: raw.source as HrSource };
+      if (scales && isHrOrigin(raw?.source)) this.zones = { ...scales, source: raw.source };
     } catch {
       // stockage bloqué ou contenu illisible : pas de zones
     }
@@ -45,6 +45,13 @@ export class HeartRateZones {
     }
     this.deps.log(`zones cardiaques ${HR_SOURCE_NAME[source]} : ${result.ok ? 'importées' : result.reason}`);
     return result;
+  }
+
+  /** Les zones de course saisies à la main (`undefined` : aucune) ; celles du vélo restent. */
+  setRun(scale: HrScale | undefined): void {
+    const bike = this.zones?.bike;
+    this.zones = scale || bike ? { source: 'manual', ...(bike ? { bike } : {}), ...(scale ? { run: scale } : {}) } : undefined;
+    this.keep();
   }
 
   clear(): void {

@@ -39,4 +39,5 @@ export function composeRider(w: Wiring): void {
     openers: [$('home-rider-open')],
   });
   w.riderProfile = riderProfile;
+  $('rider-run-zones').addEventListener('click', () => void import('./run-zones').then((m) => m.openRunZones(w)));
 }

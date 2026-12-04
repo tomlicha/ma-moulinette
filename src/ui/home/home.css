@@ -105,6 +105,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 .rider-zones .z1 { background: var(--z1); } .rider-zones .z2 { background: var(--z2); } .rider-zones .z3 { background: var(--z3); }
 .rider-zones .z4 { background: var(--z4); } .rider-zones .z5 { background: var(--z5); } .rider-zones .z6 { background: var(--z6); }
 .rider-card .row { margin: 0; justify-content: flex-end; }
+.rider-card .rider-row { justify-content: space-between; }
 
 
 /* Roulette de chiffres en surimpression (masse, FTP) : les valeurs défilent et s'accrochent au centre, sans clavier. */

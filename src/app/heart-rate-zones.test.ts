@@ -22,6 +22,15 @@ describe('HeartRateZones', () => {
     expect(new HeartRateZones({ store, fetch, log: () => {} }).current()).toBeUndefined();
   });
 
+  it('les zones de course saisies à la main laissent celles du vélo', async () => {
+    const zones = new HeartRateZones({ store: memory(), fetch: async () => ({ ok: true, zones: { bike: [130], run: [140] } }), log: () => {} });
+    await zones.import('intervals');
+    zones.setRun([150, 165]);
+    expect(zones.current()).toEqual({ source: 'manual', bike: [130], run: [150, 165] });
+    zones.setRun(undefined);
+    expect(zones.current()).toEqual({ source: 'manual', bike: [130] });
+  });
+
   it('un import raté n’efface pas les zones en place', async () => {
     const answers: HrZonesResult[] = [{ ok: true, zones: { run: [140] } }, { ok: false, reason: 'unavailable' }];
     const zones = new HeartRateZones({ store: memory(), fetch: async () => answers.shift()!, log: () => {} });

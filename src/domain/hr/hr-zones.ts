@@ -10,9 +10,12 @@ export type HrZonesBySport = Partial<Record<HrSport, HrScale>>;
 
 export type HrSource = 'intervals' | 'strava';
 export const HR_SOURCE_NAME: Record<HrSource, string> = { intervals: 'intervals.icu', strava: 'Strava' };
+/** D'où viennent les zones gardées : une plateforme, ou la main du coureur. */
+export type HrOrigin = HrSource | 'manual';
+export const isHrOrigin = (v: unknown): v is HrOrigin => v === 'manual' || v === 'intervals' || v === 'strava';
 
 export interface HrZones extends HrZonesBySport {
-  source: HrSource;
+  source: HrOrigin;
 }
 
 /** L'échelle si elle est plausible : de 1 à 9 plafonds entiers, croissants, entre 30 et 250 bpm. */

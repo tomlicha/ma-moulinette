@@ -17,7 +17,13 @@ const CONNECTED: Record<string, HrSource> = { 'intervals-connected': 'intervals'
  * Les zones cardiaques, chargées à part : à la première ouverture de leur fenêtre, ou au lancement si le coureur en a
  * déjà (composition/devices.ts). Le HUD les lit par `w.hrZone`.
  */
-export function createHeartRate(w: Wiring): { open(): void } {
+export interface HeartRate {
+  zones: HeartRateZones;
+  /** Ouvre la fenêtre d'import ; `closed` : à sa fermeture. */
+  open(closed?: () => void): void;
+}
+
+export function createHeartRate(w: Wiring): HeartRate {
   const zones = new HeartRateZones({ store: w.prefs, fetch: fetchHrZones, log: w.log });
   w.hrZone = (bpm, sport) => zones.label(bpm, sport);
   /** La plateforme dont on attend l'autorisation, pour reprendre l'import à son retour. */
@@ -54,5 +60,5 @@ export function createHeartRate(w: Wiring): { open(): void } {
     void run(source);
   });
 
-  return { open: () => dialog.open(zones.current()) };
+  return { zones, open: (closed) => dialog.open(zones.current(), closed) };
 }
