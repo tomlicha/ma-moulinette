@@ -20,6 +20,7 @@ import type { IntervalGate } from '../domain/workout/gate';
 import type { Surface } from '../domain/course/velodrome-track';
 import { DrawPacer } from './core/draw-pacer';
 import { pixelRatioFor, type Quality } from './core/quality';
+import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 
@@ -242,9 +243,12 @@ export class RideView {
     progress(0.9, 'Première image');
     view.raf = requestAnimationFrame((t) => view.frame(t));
     view.warmUpWhenIdle();
-    void view.fill.run(world.fillSteps(view.p.x, view.p.z)).catch((e: unknown) => {
-      if (!(e instanceof BackgroundStopped)) console.warn('rendu 3D : décor lointain incomplet', e);
-    });
+    void view.fill
+      .run(world.fillSteps(view.p.x, view.p.z))
+      .then(() => view.compileTheRest())
+      .catch((e: unknown) => {
+        if (!(e instanceof BackgroundStopped)) console.warn('rendu 3D : décor lointain incomplet', e);
+      });
     return view;
   }
 
@@ -262,6 +266,12 @@ export class RideView {
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
     else setTimeout(warm, 500);
+  }
+
+  /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
+  private async compileTheRest() {
+    await compileRest(this.renderer, this.scene, this.camera, () => !this.disposed && !this.lost);
+    performance.mark('ride:rest');
   }
 
   /**

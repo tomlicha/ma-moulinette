@@ -36,7 +36,7 @@ Mise à jour du 17 novembre 2026. Référence : [analyse technique](analyse-tech
 Suivi dans [performance.md](performance.md) : état par itinéraire, règles tirées des mesures, méthode, essais écartés. À compléter après chaque enquête et à relire avant d'ajouter un parcours. À faire, par gain attendu (mesures du 4 décembre 2026) :
 
 1. **Parois de l'Alpe d'Huez** : là où la roche couvre l'écran, ses bruits au pixel restent chers (24 à 27 images par seconde au pied des grandes parois, Intel).
-2. **Gels en roulant** (p99 de 0,6 s à Montréal et à l'Alpe) : cause à trouver.
+2. **Gels restants en roulant** : les compilations à la première apparition sont réglées pour l'essentiel (4 décembre) ; restent des images de 100 à 500 ms de cause inconnue au Tremblant et à l'Alpe, les premières secondes, les variantes d'ombre et WebGL2.
 3. **Téléphone** : cycliste, villages et routes, à mesurer sur le Pixel 9.
 
 ## Prochaines étapes
