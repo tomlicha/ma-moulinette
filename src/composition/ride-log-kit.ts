@@ -10,7 +10,7 @@ import type { Wiring } from './wiring';
 export function createRideLogKit(w: Wiring) {
   const rides = new RideLog(w.prefs, w.log);
   const client = createRidesClient({ rides, log: w.log });
-  const keeper = new RideKeeper({ save: (entry) => void rides.put(entry) });
+  const keeper = new RideKeeper({ save: (entry) => void rides.put(entry), progressed: (rideId) => w.progressLive(rideId) });
 
   /** La séance qui démarre : la FTP avec laquelle elle se roule, et son jour prévu si c'est une des nôtres. */
   function workoutStarted(): void {

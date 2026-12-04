@@ -1,4 +1,5 @@
 /** La progression à l'écran : calcul à partir du carnet, pastille, écrans et récapitulatif. Chargé à part (composition/progress.ts). */
+import { ChallengeWatch } from '../app/challenge-watch';
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
@@ -6,6 +7,7 @@ import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/pr
 import { choose, offerAt, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
 import { RideLog } from '../infra/storage/ride-log';
+import { setupChallengeBanner } from '../ui/progress/challenge-banner';
 import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
 import { setupDiscoveryScreen } from '../ui/progress/discovery-screen';
 import { LevelChip } from '../ui/progress/level-chip';
@@ -48,6 +50,10 @@ export function createProgressKit(w: Wiring) {
   });
   const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id)) });
 
+  const watch = new ChallengeWatch();
+  const banner = setupChallengeBanner($('hud'));
+  w.rideSession.on('stopped', () => banner.clear());
+
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({ openRider: () => w.riderProfile.open(), openCloset: (tab) => closet.show(tab) });
   $<HTMLDialogElement>('rider-dialog').addEventListener('close', () => screen.setRiderBrief(riderBrief()));
@@ -72,6 +78,10 @@ export function createProgressKit(w: Wiring) {
 
   return {
     refresh,
+    /** La sortie en cours vient de s'écrire : ce qu'elle a réussi passe au bandeau. */
+    live(rideId: string): void {
+      if (w.rideSession.active) banner.show(watch.fresh(progression().challenges, rideId));
+    },
     open: () => screen.show(content()),
     recap(fromMs: number, toMs: number): void {
       const p = progression();

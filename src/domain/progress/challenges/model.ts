@@ -28,6 +28,8 @@ export interface ChallengeDef {
   /** La condition en clair, montrée une fois le défi réussi. */
   condition: string;
   target: number;
+  /** La condition juge la sortie finie (sa distance à l'arrêt) : rien n'est annoncé en route. */
+  atEnd?: boolean;
   /** La pièce du vestiaire qu'il donne. */
   reward: string;
   counter: (context: ChallengeContext) => ChallengeCounter;

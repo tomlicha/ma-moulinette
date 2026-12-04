@@ -9,6 +9,7 @@ export default {
   riddle: 'Un nombre sans fin, une sortie qui en a une.',
   condition: 'Arrêter une sortie entre 31,40 et 31,42 km.',
   target: 1,
+  atEnd: true,
   reward: 'maillot-pi',
   counter: () => once(({ ride }) => ride.distanceM >= 31_400 && ride.distanceM <= 31_420),
 } satisfies ChallengeDef;
