@@ -18,7 +18,6 @@
   p, ul { margin: 8px 0; }
   li { margin: 4px 0; }
   .date { color: #4F5865; margin-top: 4px; }
-  .todo { background: #FFE58F; padding: 0 4px; }
   footer { margin-top: 40px; border-top: 1px solid rgb(90 60 30 / .2); display: flex; flex-wrap: wrap; gap: 4px 20px; }
 </style>
 </head>
@@ -28,7 +27,7 @@
 <h1>Politique de confidentialité</h1>
 <p class="date">Dernière mise à jour : 3 décembre 2026</p>
 <p>Ma Moulinette est une application gratuite d’entraînement sur home trainer. Cette page dit ce qu’elle sait de toi, où c’est gardé, et comment tout effacer.</p>
-<p>Responsable du traitement : <span class="todo">[à compléter : nom de la personne responsable]</span>. Contact : <span class="todo">[à compléter : adresse de contact]</span>.</p>
+<p>Responsable du traitement : l’éditeur de Ma Moulinette. Contact : <a href="mailto:tom.licha.pro@gmail.com">tom.licha.pro@gmail.com</a>.</p>
 
 <h2>En bref</h2>
 <ul>
@@ -47,7 +46,7 @@
 <h3>Ce que nous envoyons à Strava</h3>
 <p>À la fin d’une sortie, si ton compte est relié, la sortie part vers Strava après un compte à rebours que tu peux annuler : le fichier FIT (heure, puissance, cadence, vitesse, distance, tracé sur le parcours virtuel et fréquence cardiaque si un capteur est relié), le nom et la description de l’activité.</p>
 <h3>Zones cardiaques</h3>
-<p>Tu peux saisir tes zones de course à la main, ou importer tes zones depuis Strava ou intervals.icu. Pour « Importer de Strava », Strava te demande une autorisation de plus, la lecture de ton profil complet (<code>profile:read_all</code>) : Ma Moulinette ne s’en sert que pour lire tes zones, et n’en retient que les zones cardiaques. Chez intervals.icu, elle lit tes réglages par sport et n’en retient, de même, que les zones cardiaques. Notre serveur les transmet à ton appareil sans les garder : elles restent dans ton navigateur, sans synchronisation avec ton compte, jusqu’à ce que tu les remplaces ou les effaces (écran « Appareils », cardio, « Zones », « Effacer »).</p>
+<p>Tu peux saisir tes zones de course à la main, ou importer tes zones depuis Strava ou intervals.icu. Pour « Importer de Strava », Strava te demande une autorisation de plus, la lecture de ton profil complet (<code>profile:read_all</code>) : Ma Moulinette ne s’en sert que pour lire tes zones, et n’en retient que les zones cardiaques. Chez intervals.icu, elle lit tes réglages par sport et n’en retient, de même, que les zones cardiaques. Notre serveur les transmet à ton appareil sans les garder : elles restent dans ton navigateur, sans synchronisation avec ton compte, jusqu’à ce que tu les remplaces ou les effaces (écran « Appareils », cardio, « Zones », « Effacer »). Celles venues de Strava ne sont pas gardées plus de 7 jours : l’application les relit chez Strava tant que ton compte est relié, et sinon les efface (à son ouverture suivante, si elle est restée fermée).</p>
 <h3>Ce que garde notre serveur</h3>
 <ul>
   <li>ton nom affiché et ton identifiant d’athlète Strava ;</li>
@@ -83,12 +82,12 @@
 <h2>Retirer un accès, supprimer ton compte</h2>
 <ul>
   <li><b>Supprimer ton compte</b> (menu du compte, « Mes données ») : le nom, les réglages et séances synchronisés, les amis, les sessions et les services reliés sont effacés immédiatement, et Ma Moulinette retire son accès chez Strava, Garmin et intervals.icu. Tu peux aussi effacer ce qui est sur ton appareil. Les activités déjà envoyées à Strava, et ce qui a été envoyé au calendrier d’un autre service, y restent : supprime-les là-bas.</li>
-  <li><b>Retirer l’accès depuis Strava</b>, dans <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">les réglages de Strava (« Mes applications »)</a> : Ma Moulinette efface les jetons et ferme tes sessions dès que Strava le confirme, puis supprime le compte entier 7 jours plus tard, sauf si tu te reconnectes avant. Ce qui est enregistré sur tes appareils y reste, zones importées comprises : efface-les depuis l’application si tu n’en veux plus.</li>
+  <li><b>Retirer l’accès depuis Strava</b>, dans <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">les réglages de Strava (« Mes applications »)</a> : Ma Moulinette efface les jetons et ferme tes sessions dès que Strava le confirme, puis supprime le compte entier 7 jours plus tard, sauf si tu te reconnectes avant. Ce qui est enregistré sur tes appareils y reste, sauf les zones venues de Strava, effacées au bout de 7 jours au plus (à l’ouverture suivante de l’application, si elle est restée fermée).</li>
   <li>Les copies de secours automatiques de l’hébergeur peuvent garder une trace des données effacées jusqu’à 30 jours.</li>
 </ul>
 
 <h2>Tes droits</h2>
-<p>Tu peux demander à consulter, corriger, recevoir ou effacer tes données, ou retirer ton accord, en écrivant à <span class="todo">[à compléter : adresse de contact]</span>. La réponse, avec confirmation écrite d’un effacement, arrive sous 30 jours. Tu peux aussi saisir l’autorité de protection des données de là où tu vis, par exemple la Commission d’accès à l’information (Québec) ou la CNIL (France).</p>
+<p>Tu peux demander à consulter, corriger, recevoir ou effacer tes données, ou retirer ton accord, en écrivant à <a href="mailto:tom.licha.pro@gmail.com">tom.licha.pro@gmail.com</a>. La réponse, avec confirmation écrite d’un effacement, arrive sous 30 jours. Tu peux aussi saisir l’autorité de protection des données de là où tu vis, par exemple la Commission d’accès à l’information (Québec) ou la CNIL (France).</p>
 
 <footer><a href="/conditions.html">Conditions d’utilisation</a><a href="/">Revenir à l’application</a></footer>
 </main>

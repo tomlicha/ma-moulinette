@@ -24,7 +24,7 @@ export interface HeartRate {
 }
 
 export function createHeartRate(w: Wiring): HeartRate {
-  const zones = new HeartRateZones({ store: w.prefs, fetch: fetchHrZones, log: w.log });
+  const zones = new HeartRateZones({ store: w.prefs, fetch: fetchHrZones, log: w.log, now: () => Date.now() });
   w.hrZone = (bpm, sport) => zones.label(bpm, sport);
   /** La plateforme dont on attend l'autorisation, pour reprendre l'import à son retour. */
   let awaited: HrSource | undefined;
@@ -49,7 +49,7 @@ export function createHeartRate(w: Wiring): HeartRate {
     const result = await zones.import(source);
     dialog.busy(false);
     dialog.show(zones.current());
-    if (result.ok) dialog.say(source === 'strava' ? 'Importées. Strava n’a qu’un jeu de zones : il vaut pour la course et le vélo.' : 'Importées.');
+    if (result.ok) dialog.say(source === 'strava' ? 'Importées. Strava n’a qu’un jeu de zones : il vaut pour la course et le vélo. Elles sont relues tant que ton compte est relié.' : 'Importées.');
     else dialog.say(WHY[result.reason], result.reason === 'authorize' ? source : undefined);
   }
 
@@ -58,6 +58,14 @@ export function createHeartRate(w: Wiring): HeartRate {
     const source = awaited;
     awaited = undefined;
     void run(source);
+  });
+
+  // Les zones venues de Strava sont relues une fois le compte connu, puis au retour sur la page : sept jours sans y
+  // parvenir les effacent (app/heart-rate-zones.ts).
+  const refresh = () => void zones.refresh().then((read) => read && dialog.show(zones.current()));
+  void w.accountSettled.then(refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
   });
 
   return { zones, open: (closed) => dialog.open(zones.current(), closed) };
