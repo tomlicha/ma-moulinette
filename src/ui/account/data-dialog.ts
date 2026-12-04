@@ -3,7 +3,7 @@ import type { LinkedService } from '../../shared/protocol/account-removal';
 import './data-dialog.css';
 import { LEGAL } from './legal-links';
 
-const SERVICE_NAMES: Record<LinkedService, string> = { strava: 'Strava', garmin: 'Garmin Connect', intervals: 'intervals.icu' };
+const SERVICE_NAMES: Record<LinkedService, string> = { strava: 'Strava', garmin: 'Garmin Connect', intervals: 'intervals.icu', nolio: 'Nolio' };
 type Step = 'info' | 'confirm' | 'done';
 
 const external = (href: string, label: string) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;

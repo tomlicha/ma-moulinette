@@ -65,6 +65,13 @@ export class NolioClient {
     return out;
   }
 
+  /** L'identifiant (`usr_…`) du cycliste qui a autorisé l'application. */
+  async me(): Promise<string> {
+    const { id } = await this.record('/me/');
+    if (typeof id !== 'string' || !id) throw new NolioHttpError('Réponse Nolio non reconnue', 502);
+    return id;
+  }
+
   /** Catalogue des sports : les identifiants (`spt_…`) que portent les séances. */
   async sports(): Promise<NolioSport[]> {
     return (await this.list('/sports/')).flatMap((r) =>

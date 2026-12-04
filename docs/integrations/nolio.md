@@ -11,28 +11,40 @@ Codée le 29 novembre 2026 d'après l'[API v2](https://www.nolio.io/api/v2/docs/
 Tant que le serveur n'a pas les trois réglages ci-dessous, `status` répond `{ configured: false }` : ligne du menu et boutons restent cachés.
 
 ```sh
-# Identifiant public de l'application : dans [vars] de wrangler.app.toml (NOLIO_CLIENT_ID)
+# Les trois sont en production (3 décembre 2026) ; l'identifiant public de l'application est dans [vars] de wrangler.app.toml (NOLIO_CLIENT_ID)
 npx wrangler secret put NOLIO_CLIENT_SECRET -c wrangler.app.toml
 npx wrangler secret put NOLIO_ENCRYPTION_KEY -c wrangler.app.toml   # 32 caractères au moins
 ```
 
 Adresse de retour à déclarer : `https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/nolio/callback`.
 
-**Le jour de l'activation**, ajouter aussi l'entrée « Nouveautés » (`src/domain/whatsnew/entries.ts`) : elle n'y est pas tant que rien n'est visible.
+L'entrée « Nouveautés » est `src/domain/whatsnew/catalog/2026-12-04-nolio.ts` : la redater si la fusion tarde.
 
 ## Connexion et données
 
 - OAuth 2.0, code d'autorisation avec état et PKCE (S256) ; échange et rafraîchissement sur `POST https://www.nolio.io/api/token/` avec le secret. Jeton d'accès de 24 h, renouvelé avant son expiration ou après un 401.
 - Droits à cocher sur l'application chez Nolio : `planned:read`, `planned:write`, `real:write`. Rien d'autre.
 - Jetons chiffrés AES-GCM avant D1 (`user_nolio`, migration `0011`), jamais renvoyés au navigateur. Les identifiants des sorties déjà déposées sont gardés (`nolio_uploads`) : Nolio n'écarte pas les doublons.
+- **Suppression du compte** Ma Moulinette (« Mes données ») : l'accès est retiré chez Nolio avec les autres services reliés.
 - **Suppression** (conditions de l'API, article 7) : la déconnexion efface les jetons, les identifiants de sorties et les séances importées de la bibliothèque (donc du compte, par la synchronisation). Un accès retiré chez Nolio efface les jetons au premier refus, et les séances à la synchronisation suivante de l'application.
 
-**Limite connue** : un cycliste qui retire l'accès chez Nolio et n'ouvre plus l'application garde ses séances importées sur le compte. L'article 7.2 demande leur effacement sous 30 jours : il faudra le webhook `access.ended` (`PUT /api/v2/app/webhook/`) ou la comparaison avec `GET /api/v2/app/users/` avant la mise en production.
+**Retrait d'accès chez Nolio** : leur notification `access.ended` (`POST /api/integrations/nolio/webhook`, signée HMAC-SHA256, refusée au-delà de 5 minutes) efface côté serveur les jetons, les références de sorties et les séances importées du compte, même si le cycliste n'ouvre plus l'application. L'identifiant Nolio (`/api/v2/me/`) est retenu à la connexion (migration `0012`) ; sans lui, la connexion est abandonnée.
+
+## Notifications : à déclarer une fois
+
+Après le déploiement, avec un jeton personnel de l'application (PAT) :
+
+```powershell
+$env:NOLIO_PAT = Read-Host 'PAT Nolio'; node tools/nolio/webhook.mjs
+```
+
+Le script déclare l'adresse pour le seul événement `access.ended` et pose `NOLIO_WEBHOOK_SECRET` sur Cloudflare sans l'afficher. Sans ce secret, la route répond 503. Nolio coupe les envois après 20 notifications perdues, et ne rejoue pas celles émises pendant la coupure : `GET /api/v2/app/users/` donne alors la liste des cyclistes encore reliés, à comparer à la table `user_nolio`.
 
 ## Avant la mise en production
 
-- Politique de confidentialité publiée (article 10.5) : elle n'existe pas encore.
-- Effacement côté serveur quand l'accès est retiré (ci-dessus).
+- Fait : politique de confidentialité (`public/confidentialite.html`, liens dans « Mes données »), effacement au retrait d'accès.
+- Fait : `NOLIO_CLIENT_ID`, `NOLIO_CLIENT_SECRET` et `NOLIO_ENCRYPTION_KEY` en production.
+- Reste : déclarer les notifications, essayer sur un vrai compte.
 
 ## À vérifier sur un vrai compte
 
@@ -61,10 +73,10 @@ Le schéma ne dit pas tout ; ces points sont des hypothèses, testées contre un
 
 ## Routes
 
-Sous `/api/integrations/nolio/` : `GET status`, `GET login`, `GET callback`, `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Erreurs : `nolio_authentication_failed` (401), `nolio_rate_limited` (429), `nolio_rejected` (422), `nolio_unavailable` (502), `not_connected` (409).
+Sous `/api/integrations/nolio/` : `POST webhook` (appel de Nolio), `GET status`, `GET login`, `GET callback`, `POST disconnect`, `POST workouts` (fenêtre de 14 jours), `POST send` (`{ workout, date }`), `POST upload` (corps FIT, `?name&externalId`, 10 Mo au plus). Erreurs : `nolio_authentication_failed` (401), `nolio_rate_limited` (429), `nolio_rejected` (422), `nolio_unavailable` (502), `not_connected` (409).
 
 API Nolio appelée : `GET /api/v2/sports/`, `GET /api/v2/planned/trainings/?date_from&date_to` puis `GET …/{id}/`, `POST /api/v2/planned/trainings/`, `POST /api/v2/real/trainings/import/` (FIT en base64).
 
 ## Tests
 
-`src/domain/workout/nolio.test.ts`, `src/infra/integrations/nolio/__tests__/mapper.test.ts`, `src/server/nolio.test.ts` (faux Nolio dans `src/server/testing/nolio-fakes.ts`), `src/app/nolio.test.ts`, `src/app/ride-export.test.ts` ; bout en bout : `npm run e2e -- nolio --profile all`.
+`src/domain/workout/nolio.test.ts`, `src/infra/integrations/nolio/__tests__/mapper.test.ts`, `src/server/nolio.test.ts`, `src/server/nolio-webhook.test.ts` (faux Nolio dans `src/server/testing/nolio-fakes.ts`), `src/app/nolio.test.ts`, `src/app/ride-export.test.ts` ; bout en bout : `npm run e2e -- nolio --profile all`.

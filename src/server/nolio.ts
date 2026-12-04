@@ -2,7 +2,7 @@
  * Nolio : séances planifiées vers l'application, séances de l'éditeur vers le calendrier, sorties FIT vers le carnet.
  * Connexion : OAuth 2.0 (application partenaire), l'échange du code et le rafraîchissement se font ici avec le secret. Les
  * jetons sont chiffrés (AES-GCM) avant D1 et ne reviennent jamais au navigateur.
- * Routes (sous `/api/integrations/nolio/`) : status, login, callback, disconnect, workouts, send, upload.
+ * Routes (sous `/api/integrations/nolio/`) : status, login, callback, disconnect, workouts, send, upload, webhook.
  * Spécification : docs/integrations/nolio.md.
  */
 import { NolioConversionError, toNolioWorkout } from '../domain/workout/nolio.ts';
@@ -14,10 +14,17 @@ import {
 import { toBase64 } from '../shared/util/base64.ts';
 import { cookie, randomToken, readCookie, safeEqual, type User } from './accounts.ts';
 import { seal, unseal } from './credential-vault.ts';
+import { nolioWebhook } from './nolio-webhook.ts';
+import { eraseImportedWorkouts } from './provider-erase.ts';
+import type { SyncStore } from './sync.ts';
 
 export interface NolioStore {
   load(userId: string): Promise<string | undefined>;
   save(userId: string, encrypted: string): Promise<void>;
+  /** Retient l'identifiant du cycliste chez Nolio : ses notifications ne connaissent que lui. */
+  link(userId: string, nolioUserId: string): Promise<void>;
+  /** Les comptes reliés à cet utilisateur Nolio. */
+  usersOf(nolioUserId: string): Promise<string[]>;
   /** Efface les jetons **et** la liste des sorties déposées : la déconnexion ne garde rien. */
   remove(userId: string): Promise<void>;
   /** Cette sortie a-t-elle déjà été déposée ? Nolio n'écarte pas les doublons. */
@@ -31,6 +38,10 @@ export interface NolioConfig {
   clientSecret?: string;
   /** Clé maître de chiffrement des jetons (32 caractères au moins), jamais stockée. */
   secret?: string;
+  /** Secret de signature des notifications (`whsec_…`). */
+  webhookSecret?: string;
+  /** Les données synchronisées des comptes : un accès retiré chez Nolio en efface les séances importées. */
+  workouts: Pick<SyncStore, 'changes' | 'put'>;
   fetch?: typeof fetch;
   now?: () => number;
 }
@@ -144,6 +155,14 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
 
   const revoke = (accessToken: string) => f(DEAUTHORIZE_URL, { method: 'POST', headers: { authorization: `Bearer ${accessToken}` } });
 
+  /** Accès retiré chez Nolio : les séances importées d'abord, pour qu'un échec laisse de quoi recommencer. */
+  async function forget(nolioUserId: string): Promise<void> {
+    for (const userId of await store.usersOf(nolioUserId)) {
+      await eraseImportedWorkouts(cfg.workouts, userId, 'nolio', now());
+      await store.remove(userId);
+    }
+  }
+
   async function login(req: Request): Promise<Response> {
     const state = randomToken(16);
     // 32 octets : 43 caractères au moins une fois encodés, comme PKCE le demande.
@@ -179,27 +198,41 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
         await revoke(tokens.accessToken).catch(() => undefined);
         return done('Nolio n’a pas accordé à Ma Moulinette le calendrier et les sorties : la connexion est abandonnée.', 400);
       }
+      // Sans son identifiant chez Nolio, on ne saurait pas effacer ses données quand il retire l'accès : on abandonne.
+      let nolioUserId: string;
+      try { nolioUserId = await new NolioClient({ accessToken: tokens.accessToken, fetch: f }).me(); }
+      catch (error) {
+        await revoke(tokens.accessToken).catch(() => undefined);
+        throw error;
+      }
       await save(user.id, tokens);
+      await store.link(user.id, nolioUserId);
     } catch {
       return failed();
     }
     return done('Nolio est connecté. Cette fenêtre va se fermer.', 200, true);
   }
 
-  /** La déconnexion a lieu chez nous quoi que Nolio réponde. */
-  async function disconnect(user: User): Promise<Response> {
-    let notified = true;
+  /** L'accès est oublié chez nous quoi que Nolio réponde ; lève s'il n'a pas été prévenu. */
+  async function release(userId: string): Promise<void> {
+    if (!await store.load(userId)) return;
     try {
-      const tokens = await load(user.id);
+      if (!configured) throw new Error('Nolio non configuré');
+      const tokens = await load(userId);
       if (tokens) {
-        const current = tokens.expiresAt - now() < EXPIRY_MARGIN_MS ? await refresh(user.id, tokens) : tokens;
-        notified = (await revoke(current.accessToken)).ok;
+        const current = tokens.expiresAt - now() < EXPIRY_MARGIN_MS ? await refresh(userId, tokens) : tokens;
+        if (!(await revoke(current.accessToken)).ok) throw new Error('Nolio n’a pas été prévenu');
       }
     } catch (error) {
       // Rafraîchissement refusé : l'accès avait déjà été retiré, il n'y a plus rien à prévenir.
-      notified = error instanceof NolioAuthenticationError;
+      if (!(error instanceof NolioAuthenticationError)) throw error;
+    } finally {
+      await store.remove(userId);
     }
-    await store.remove(user.id);
+  }
+
+  async function disconnect(user: User): Promise<Response> {
+    const notified = await release(user.id).then(() => true, () => false);
     return json({ connected: false, notified });
   }
 
@@ -294,9 +327,11 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     return (client) => send({ date, name: workout.name, description: workout.description, workout: converted.workout, notes: converted.notes }, client);
   }
 
-  return async (req: Request): Promise<Response | undefined> => {
+  const route = async (req: Request): Promise<Response | undefined> => {
     const url = new URL(req.url);
     if (!url.pathname.startsWith(ROOT)) return undefined;
+    // Appel de Nolio, sans session ni anti-CSRF : la signature fait foi.
+    if (url.pathname === `${ROOT}webhook` && req.method === 'POST') return nolioWebhook(req, { secret: cfg.webhookSecret, now, forget });
     if (!accounts.mutating(req) && req.method !== 'GET') return json({ error: 'forbidden' }, 403);
     const user = await accounts.userOf(req);
     const route = url.pathname.slice(ROOT.length);
@@ -328,4 +363,5 @@ export function createNolio(accounts: Accounts, store: NolioStore, cfg: NolioCon
     }
     return json({ error: 'not_found' }, 404);
   };
+  return Object.assign(route, { release });
 }

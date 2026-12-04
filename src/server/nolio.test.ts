@@ -90,7 +90,7 @@ describe('routes d’intégration Nolio', () => {
   it('renouvelle le jeton : avant son expiration, ou quand Nolio le refuse', async () => {
     const early = await connected({ expiresIn: 10 });
     expect((await early.handler(post('workouts', range)))?.status).toBe(200);
-    expect(early.site.calls[1]?.body).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'refresh-1' });
+    expect(early.site.calls.filter((c) => c.path === '/api/token/')[1]?.body).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'refresh-1' });
 
     const refused = await connected();
     refused.site.expireAccess();
@@ -120,5 +120,16 @@ describe('routes d’intégration Nolio', () => {
     expect(app.site.calls.at(-1)?.path).toBe('/api/deauthorize/');
     expect(app.stored).toBeUndefined();
     expect(app.uploads.size).toBe(0);
+  });
+
+  it('à la suppression du compte : retire l’accès chez Nolio, et dit s’il n’a pas pu être prévenu', async () => {
+    const app = await connected();
+    await app.handler.release('user-1');
+    expect(app.site.calls.at(-1)?.path).toBe('/api/deauthorize/');
+    expect(app.stored).toBeUndefined();
+
+    const down = await connected({ deauthorizeFails: true });
+    await expect(down.handler.release('user-1')).rejects.toThrow();
+    expect(down.stored).toBeUndefined();
   });
 });

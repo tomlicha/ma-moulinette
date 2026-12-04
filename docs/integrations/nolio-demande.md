@@ -14,7 +14,7 @@ Préparée le 29 novembre 2026. L'intégration est codée ([nolio.md](nolio.md))
 1. Créer un compte Nolio, puis ouvrir la création d'application dans ses réglages (rubrique API). À vérifier : qu'un compte gratuit y donne accès.
 2. Application **partenaire**, droits `planned:read`, `planned:write`, `real:write` ; adresse de retour `https://ma-moulinette-ride.moulinette-ride.workers.dev/api/integrations/nolio/callback`.
 3. Déposer la demande d'activation avec le texte ci-dessous.
-4. Avant la production : politique de confidentialité publiée et effacement côté serveur (voir [nolio.md](nolio.md)).
+4. Avant la production : politique de confidentialité publiée (`/confidentialite`) et notifications `access.ended` déclarées (voir [nolio.md](nolio.md)).
 
 ## Texte à déposer
 

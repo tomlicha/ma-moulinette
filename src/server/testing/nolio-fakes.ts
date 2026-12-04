@@ -1,10 +1,12 @@
 /** Doublures de test de l'intégration Nolio : un faux site (jetons OAuth, API v2), un coffre et des comptes en mémoire.
  * Partagées par les tests du serveur ; jamais importées par le code de l'application. */
 import { CSRF_HEADER } from '../../shared/protocol/csrf.ts';
+import { createMemorySyncStore } from '../memory-store.ts';
 import { createNolio } from '../nolio.ts';
 
 export const TEST_SECRET = 'a-test-encryption-secret-that-is-long-enough';
 export const ORIGIN = 'https://moulinette.test';
+export const WEBHOOK_SECRET = 'whsec_test';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -30,6 +32,10 @@ export interface SiteOptions {
   revoked?: boolean;
   /** Sports désactivés sur le profil : la création y est refusée. */
   disabledSports?: string[];
+  /** Nolio ne dit pas qui a autorisé. */
+  noIdentity?: boolean;
+  /** Nolio refuse le retrait d'accès demandé par l'application. */
+  deauthorizeFails?: boolean;
   /** Statut de tous les appels à l'API v2. */
   apiStatus?: number;
 }
@@ -62,7 +68,8 @@ export function fakeNolioSite(options: SiteOptions = {}) {
       return options.revoked ? json({ error: 'invalid_grant' }, 400) : grant();
     }
     if (!valid.has(auth.replace('Bearer ', ''))) return json({ error: { code: 'not_authenticated' } }, 401);
-    if (url.pathname === '/api/deauthorize/') return json({});
+    if (url.pathname === '/api/deauthorize/') return json({}, options.deauthorizeFails ? 500 : 200);
+    if (url.pathname === '/api/v2/me/') return options.noIdentity ? json({}, 500) : json({ id: 'usr_nolio' });
     if (options.apiStatus) return json({ error: { code: 'throttled' } }, options.apiStatus);
     if (url.pathname === '/api/v2/sports/') return json({ data: SPORTS, has_more: false });
     if (url.pathname === '/api/v2/planned/trainings/' && method === 'GET') return json({ data: PLANNED, has_more: false });
@@ -81,13 +88,17 @@ export function fakeNolioSite(options: SiteOptions = {}) {
 }
 
 /** Le gestionnaire du Worker, avec un coffre en mémoire ; `signedIn: false` donne un visiteur sans compte. */
-export function nolioHandler(options: SiteOptions & { signedIn?: boolean; secret?: string | null; clientId?: string | null } = {}) {
+export function nolioHandler(options: SiteOptions & { signedIn?: boolean; secret?: string | null; clientId?: string | null; webhookSecret?: null } = {}) {
   let stored: string | undefined;
+  let linked: string | undefined;
+  const items = createMemorySyncStore();
   const uploads = new Set<string>();
   const store = {
     async load() { return stored; },
     async save(_userId: string, value: string) { stored = value; },
-    async remove() { stored = undefined; uploads.clear(); },
+    async remove() { stored = undefined; linked = undefined; uploads.clear(); },
+    async link(_userId: string, id: string) { linked = id; },
+    async usersOf(id: string) { return stored && linked === id ? ['user-1'] : []; },
     async uploaded(_userId: string, id: string) { return uploads.has(id); },
     async markUploaded(_userId: string, id: string) { uploads.add(id); },
   };
@@ -101,7 +112,9 @@ export function nolioHandler(options: SiteOptions & { signedIn?: boolean; secret
     clientId: options.clientId === null ? undefined : (options.clientId ?? '42'),
     clientSecret: 'client-secret',
     secret: options.secret === null ? undefined : (options.secret ?? TEST_SECRET),
+    webhookSecret: options.webhookSecret === null ? undefined : WEBHOOK_SECRET,
+    workouts: items,
     fetch: site.fetch,
   });
-  return { handler, site, uploads, get stored() { return stored; } };
+  return { handler, site, uploads, items, get stored() { return stored; } };
 }
