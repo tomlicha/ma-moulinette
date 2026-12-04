@@ -7,10 +7,11 @@
 .account-pitch { display: flex; flex-direction: column; margin: 0; line-height: 1.2; color: var(--fg); }
 .account-pitch b { font-size: .95rem; }
 .account-pitch span { font-size: .8rem; color: var(--muted); }
-/* Les liens légaux pendent sous la pastille, dans l'écart qui suit l'en-tête : l'en-tête garde sa taille sur tous les écrans. */
-.account-legal { position: absolute; top: calc(100% + 1px); right: 8px; margin: 0; padding: 0 8px; border-radius: 999px; background: rgb(255 255 255 / .86); font-size: .7rem; line-height: 13px; color: var(--muted); white-space: nowrap; }
-.account-legal a { position: relative; color: inherit; text-decoration: underline; }
-.account-legal a::before { content: ''; position: absolute; inset: -8px -2px; }
+/* Les liens légaux pendent sous la pastille, dans l'écart qui suit l'en-tête : l'en-tête garde sa taille sur tous les écrans.
+   Chaque lien reste une cible de 44 px sans allonger la ligne : elle monte jusqu'au bord du bouton Strava (--reach-up)
+   et descend dans l'écart sans mordre sur les boutons de la page (au pire 1 px sur le bouton Strava). */
+.account-legal { --legal-line: 13px; --reach-up: 8px; position: absolute; top: calc(100% + 1px); right: 8px; margin: 0; padding: 0 8px; border-radius: 999px; background: rgb(255 255 255 / .86); font-size: .7rem; line-height: var(--legal-line); color: var(--muted); white-space: nowrap; }
+.account-legal a { display: inline-block; vertical-align: top; box-sizing: border-box; min-width: 44px; height: 44px; margin: calc(-1 * var(--reach-up)) 0 calc(var(--legal-line) + var(--reach-up) - 44px); padding: var(--reach-up) 0 0; color: inherit; text-decoration: underline; }
 .strava-connect { display: block; border-radius: 6px; line-height: 0; }
 .strava-connect img { display: block; width: 237px; height: 48px; }
 .strava-connect:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
@@ -50,7 +51,7 @@
   .account-out { padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
   .account-pitch { display: none; }
   /* Un peu plus bas : sous les pastilles voisines de l'en-tête. */
-  .account-legal { top: calc(100% + 8px); right: 0; line-height: 15px; }
+  .account-legal { --legal-line: 15px; top: calc(100% + 8px); right: 0; }
   .strava-connect img { width: 198px; height: 40px; }
   .account-chip { height: 40px; padding-left: 4px; }
   .account-avatar { width: 32px; height: 32px; }
@@ -73,7 +74,7 @@
 @media (max-width: 560px) {
   .account-pitch { display: none; }
   .account-out { flex-direction: column; align-items: flex-end; gap: 3px; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
-  .account-legal { position: static; white-space: normal; text-align: right; }
+  .account-legal { --reach-up: 3px; position: static; white-space: normal; text-align: right; }
 }
 
 
