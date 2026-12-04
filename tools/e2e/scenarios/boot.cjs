@@ -39,6 +39,18 @@ module.exports = async function boot({ playwright, browser, url }) {
       ),
     );
     await s.mark(`${profile.name} : accueil au démarrage`, { state: 'Non connecté', ride: 'Démarrer la sortie', homeVisible: true, connectSim: true });
+    // Un appui sur un bouton ne laisse ni rectangle de surbrillance ni texte sélectionné (boutons ronds).
+    const marked = await page.evaluate(() =>
+      [...document.querySelectorAll('button')]
+        .filter((b) => {
+          const c = getComputedStyle(b);
+          const highlight = c.getPropertyValue('-webkit-tap-highlight-color');
+          const select = c.getPropertyValue('user-select') || c.getPropertyValue('-webkit-user-select');
+          return select !== 'none' || (highlight !== '' && highlight !== 'rgba(0, 0, 0, 0)');
+        })
+        .map((b) => b.id || b.className),
+    );
+    if (marked.length) failures.push(`${profile.name} : boutons à sélection carrée : ${marked.slice(0, 5).join(', ')}`);
     // Chaque écran s'ouvre sans erreur : leurs vues sont toutes créées au démarrage.
     for (const hash of ['#appareils', '#seances', '#sortie', '#accueil']) {
       await page.evaluate((h) => (location.hash = h), hash);
