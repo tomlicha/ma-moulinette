@@ -43,6 +43,8 @@ export interface Overview {
   total: number;
   level: Level;
   weekPoints: number;
+  /** Les points de chaque jour de la semaine en cours, du lundi au dimanche. */
+  weekDays: number[];
   distanceM: number;
   /** Les dernières sorties, la plus récente d'abord. */
   recent: ScoredRide[];
@@ -54,10 +56,15 @@ export function overviewOf(scored: readonly ScoredRide[], today: string, nowMs: 
   const total = scored.at(-1)?.total ?? 0;
   const week = weekOf(today);
   const inWeek = (ride: RideEntry) => weekOf(ride.day) === week;
+  const weekDays = [0, 0, 0, 0, 0, 0, 0];
+  for (const s of scored) {
+    if (inWeek(s.ride)) weekDays[(new Date(`${s.ride.day}T00:00:00Z`).getUTCDay() + 6) % 7]! += s.points;
+  }
   return {
     total,
     level: levelAt(total),
-    weekPoints: scored.filter((s) => inWeek(s.ride)).reduce((sum, s) => sum + s.points, 0),
+    weekPoints: weekDays.reduce((sum, points) => sum + points, 0),
+    weekDays,
     distanceM: scored.reduce((sum, s) => sum + s.ride.distanceM, 0),
     recent: scored.slice(-max).reverse(),
     bestRecent: bestPowers(scored, nowMs - RECENT_DAYS * 86_400_000),
