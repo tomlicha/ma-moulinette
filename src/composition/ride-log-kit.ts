@@ -34,14 +34,19 @@ export function createRideLogKit(w: Wiring) {
     };
   }
 
+  /** La progression à l'écran suit le carnet : ce que la sortie vient d'écrire, puis ce que le compte renvoie. */
+  const follow = (sync: Promise<void>) => {
+    w.progressChanged();
+    void sync.then(() => w.progressChanged());
+  };
   /** Ce que la sortie compte jusqu'ici est écrit, et part si possible. */
   const flush = () => {
     keeper.save();
-    void client.now();
+    follow(client.now());
   };
   document.addEventListener('visibilitychange', flush);
   addEventListener('pagehide', () => keeper.save());
-  addEventListener('online', () => void client.now());
+  addEventListener('online', () => follow(client.now()));
 
   return {
     open: (massKg: number) => keeper.open({ courseId: w.journey.course?.id ?? '', ftpW: w.readFtp(), massKg }),
@@ -49,11 +54,11 @@ export function createRideLogKit(w: Wiring) {
     flush,
     close: () => {
       keeper.close();
-      void client.now();
+      follow(client.now());
     },
     workoutStarted,
     workoutTarget: (targetW: number | undefined, stepIndex: number) => keeper.workoutTarget(targetW, stepIndex),
     workoutEnded: (completed: boolean) => keeper.workoutEnded(completed),
-    account: (user: { id: string } | undefined, adoptDevice: boolean) => void client.setUser(user, { adoptDevice }),
+    account: (user: { id: string } | undefined, adoptDevice: boolean) => follow(client.setUser(user, { adoptDevice })),
   };
 }

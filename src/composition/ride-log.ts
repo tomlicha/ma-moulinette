@@ -15,6 +15,7 @@ export function composeRideLog(w: Wiring): void {
   const use = (act: (k: Kit) => void) => void kit.then((k) => k && act(k));
 
   w.rideLogAccount = (user, adoptDevice) => use((k) => k.account(user, adoptDevice));
+  w.rideLogSettled = () => kit.then((k) => k?.flush());
   w.rideSession.on('started', (massKg) => use((k) => k.open(massKg)));
   w.rideSession.on('tick', (frame) => use((k) => k.tick(frame)));
   w.rideSession.on('paused', () => use((k) => k.flush()));

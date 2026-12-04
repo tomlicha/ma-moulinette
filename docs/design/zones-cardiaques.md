@@ -23,7 +23,7 @@ Strava interdit de garder ses données plus de 7 jours (API Policy 6.2). Elles s
 
 ## L'écran « Zones de course »
 
-Depuis la fiche du coureur (accueil), « Zones de course » : à gauche l'**allure au seuil** (pas de 5 s ou saisie « 4:45 », de 2:30 à 10:00) et les six zones d'allure qui en découlent ; à droite les **zones cardiaques de course**, cinq par défaut (ou le nombre importé), saisies plafond par plafond ou importées (« Importer… »). Rien n'est gardé avant « Enregistrer ».
+Depuis la fiche du coureur (accueil, par la progression), « Zones de course » : à gauche l'**allure au seuil** (pas de 5 s ou saisie « 4:45 », de 2:30 à 10:00) et les six zones d'allure qui en découlent ; à droite les **zones cardiaques de course**, cinq par défaut (ou le nombre importé), saisies plafond par plafond ou importées (« Importer… »). Rien n'est gardé avant « Enregistrer ».
 
 L'allure au seuil cale le HUD, le récapitulatif, les séances de course et leurs durées estimées ; elle **suit le compte** (réglage synchronisé `run-pace`). Les zones cardiaques restent sur l'appareil.
 

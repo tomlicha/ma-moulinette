@@ -7,6 +7,7 @@ import { composeHud } from './hud';
 import { composeLaunch } from './launch';
 import { composeOnline } from './online';
 import { composePlatform } from './platform';
+import { composeProgress } from './progress';
 import { composeRecap } from './recap';
 import { composeRide } from './ride';
 import { composeRideLog } from './ride-log';
@@ -43,6 +44,7 @@ function composeModules(): void {
   composeRideLog(w); // le carnet des sorties, tenu pendant qu'on roule (chargé à part)
   composeHud(w); // le HUD posé sur la vue 3D, son chargement
   composeRecap(w); // l'export de la sortie et son récapitulatif
+  composeProgress(w); // le niveau sur la pastille du coureur, l'écran Progression, les points du récapitulatif (chargé à part)
   composeScreens(w); // l'accueil, le menu de la sortie, le routeur
   composeAccount(w); // synchronisation, compte, salle temps réel
   composeGroup(w); // suivre un coureur, être suivi : bandeau, bouton de l'encart, réglage « me rejoindre »

@@ -54,7 +54,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 - **Consigne** : « Allume-le et pédale quelques tours pour le réveiller » (aucun trainer) ; « … il se reconnecte seul » quand la reconnexion du lancement le guette ; sinon « Allume-le, puis touche « Reconnecter » » ; « Connexion en cours… » ; « La connexion a échoué… ». Le conseil du modèle de trainer (mise à jour du firmware…) s'affiche sous le pilotage, trainer branché.
 - **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne au seul compte du propriétaire (`src/domain/devices/simulator-access.ts`, depuis le 27/11/2026).
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
-- Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis la pastille du coureur de l'accueil.
+- Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis l'accueil (la pastille du coureur, puis « Ma fiche » dans la [progression](progression.md)).
 
 ### Zwift Cog
 
@@ -86,7 +86,7 @@ Quand le navigateur a Web Bluetooth mais ne peut pas s’en servir, une modale l
 
 Refonte du 19 novembre 2026 : voir [accueil-refonte.md](accueil-refonte.md) (maquettes, décisions, implémentation). En bref :
 
-- **Ordinateur** : fond crème ; en-tête avec la marque, la navigation en pastille (page courante en noir) et, à droite, les pastilles Appareils (points Trainer et Cardio, bordure pointillée tant que rien n'est connecté), coureur (« 230 W · 78 kg », ouvre la fiche) et Strava. Dessous, un tableau de 12 colonnes : le **monde** (scène dans une carte, nom du parcours, barre « Ta sortie » et **Rouler**), les **parcours** en quatre vignettes, et la **colonne des séances** (filtres, Sortie libre, séance choisie dépliée avec profil, FTP et chiffres, autres séances repliées).
+- **Ordinateur** : fond crème ; en-tête avec la marque, la navigation en pastille (page courante en noir) et, à droite, les pastilles Appareils (points Trainer et Cardio, bordure pointillée tant que rien n'est connecté), coureur (niveau, FTP et masse ; ouvre la [progression](progression.md), qui mène à la fiche) et Strava. Dessous, un tableau de 12 colonnes : le **monde** (scène dans une carte, nom du parcours, barre « Ta sortie » et **Rouler**), les **parcours** en quatre vignettes, et la **colonne des séances** (filtres, Sortie libre, séance choisie dépliée avec profil, FTP et chiffres, autres séances repliées).
 - **iPhone en paysage** (tactile, 600 px de haut ou moins) : la scène nette en fond, le monde centré avec le sélecteur de parcours ‹ ›, **Rouler** en pilule ; la carte Séance (bas gauche) ouvre le panneau des séances, la pastille Appareils est en bas à droite ; la navigation est une pastille d'icônes en haut à droite, suivie du médaillon.
 - La scène suit le parcours retenu ; le radar n'est plus sur l'accueil (il reste sur Appareils).
 

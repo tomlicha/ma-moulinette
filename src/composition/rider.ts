@@ -27,7 +27,7 @@ export function composeRider(w: Wiring): void {
     w.ftpChanged();
   });
 
-  /** La fiche du coureur (masse, FTP, zones) s'ouvre depuis la pastille du coureur, sur l'accueil. */
+  /** La fiche du coureur (masse, FTP, zones) s'ouvre depuis l'écran Progression, et la pastille du coureur la résume. */
   const riderProfile = setupRiderProfile({
     massSource: riderInputs.massInput,
     ftpSource: riderInputs.ftpInput,
@@ -36,7 +36,8 @@ export function composeRider(w: Wiring): void {
     briefs: [$('home-rider-summary')],
     dialog: $<HTMLDialogElement>('rider-dialog'),
     wheel: setupWheel($<HTMLDialogElement>('wheel-dialog')),
-    openers: [$('home-rider-open')],
+    // La pastille du coureur ouvre la progression, d'où l'on ouvre la fiche (composition/progress.ts).
+    openers: [],
   });
   w.riderProfile = riderProfile;
   $('rider-run-zones').addEventListener('click', () => void import('./run-zones').then((m) => m.openRunZones(w)));

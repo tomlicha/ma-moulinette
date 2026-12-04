@@ -176,6 +176,8 @@ const TEMPLATE = `
       </div>
     </div>
   </footer>
+
+  <aside class="rc-prog" data-r="progress" aria-label="Points de la sortie" hidden></aside>
 </div>`;
 
 const fmtNum = (x: number | undefined, digits = 0) =>
@@ -576,6 +578,9 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     show(c: RecapContent) {
       content = c;
       fill(c);
+      el('progress').hidden = true;
+      el('progress').replaceChildren();
+      delete dialog.dataset.progress;
       nameInput.value = c.defaultName;
       const run = isRunSummary(c.summary);
       // L'icône du bouton suit le sport : un vélo ou un coureur (icônes statiques de ce fichier).
@@ -589,6 +594,14 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       if (!dialog.open) dialog.showModal();
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.
       (readiness === 'none' || c.followUp ? el<HTMLButtonElement>('continue') : sendBtn).focus();
+    },
+    /** Les points de la sortie partie à `startMs`, si c'est toujours elle qu'on montre (ui/progress/recap-progress.ts). */
+    showProgress(startMs: number, render: (host: HTMLElement) => void) {
+      if (!dialog.open || content?.startMs !== startMs) return;
+      const host = el('progress');
+      render(host);
+      host.hidden = false;
+      dialog.dataset.progress = 'true';
     },
     /** Où en est le renvoi de la sortie à la plateforme de la séance (TrainingPeaks, Final Surge). */
     showPlanReturn: showPlan,
