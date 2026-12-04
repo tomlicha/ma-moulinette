@@ -3,6 +3,7 @@ import { ClimbCounter } from '../domain/sim/climb-counter';
 import { paceZoneOf, PACE_ZONES, type PaceZoneInfo } from '../domain/run/pace-zones';
 import { Run, type RunInput, type RunSnapshot } from '../domain/run/run';
 import { DEFAULT_RUNNER, thresholdSpeed, type RunnerParams } from '../domain/run/runner-params';
+import { RunStartDetector } from '../domain/run/start-detector';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 
 /** Le parcours tel que la course le lit : celui de la sortie (`Journey`), qu'on remet au départ choisi. */
@@ -13,7 +14,7 @@ export interface RunCourse extends Course {
 /** Ce que la course publie à chaque pas : où en est le coureur, et où en est son effort. */
 export interface RunFrame {
   snapshot: RunSnapshot;
-  /** Le premier pas a été fait : d'ici là, ni l'enregistrement ni la séance ne partent. Reste vrai jusqu'à l'arrêt. */
+  /** La course est partie (`RunStartDetector`) : d'ici là, ni l'enregistrement ni la séance ne partent. Reste vrai jusqu'à l'arrêt. */
   underway: boolean;
   /** Zone d'allure de la vitesse du moment ; absente à l'arrêt. */
   zone?: PaceZoneInfo;
@@ -52,6 +53,7 @@ export class RunSession extends TypedEmitter<{
   private lastTickMs = 0;
   private last?: RunFrame;
   private underway = false;
+  private departure = new RunStartDetector();
   private readonly climb = new ClimbCounter();
   private readonly clock: () => number;
 
@@ -81,6 +83,7 @@ export class RunSession extends TypedEmitter<{
     this.deps.course.setCourse(courseId);
     this.run = new Run(this.deps.course, params);
     this.underway = false;
+    this.departure = new RunStartDetector();
     this.last = this.frameOf(this.run.snapshot(), undefined);
     this.climb.reset();
     this.lastTickMs = this.clock();
@@ -102,11 +105,12 @@ export class RunSession extends TypedEmitter<{
     if (!run) return;
     const now = this.clock();
     const reading = this.deps.reading();
-    const snapshot = run.advance((now - this.lastTickMs) / 1000, reading);
+    const dtS = (now - this.lastTickMs) / 1000;
+    const snapshot = run.advance(dtS, reading);
     this.lastTickMs = now;
     this.climb.add(snapshot.altitudeM);
-    // Une bande qui tourne sous un coureur encore sur les repose-pieds n'est pas un départ : le capteur de foulée en juge.
-    this.underway ||= snapshot.gait !== 'stand' && reading.steps !== false;
+    // Ni la marche jusqu'au tapis ni la bande qui tourne sous un coureur sur les repose-pieds ne sont un départ.
+    this.underway = this.departure.update(dtS, reading);
     this.last = this.frameOf(snapshot, reading.powerW);
     this.emit('tick', this.last);
   }
