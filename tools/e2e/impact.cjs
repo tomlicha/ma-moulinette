@@ -95,6 +95,11 @@ const SCENARIOS = {
     'src/ui/account/intervals-dialog.ts', 'src/ui/editor/intervals-send-dialog.ts', 'src/app/intervals-*.ts', 'src/domain/workout/intervals.ts',
     'src/infra/net/{intervals,intervals-status}.ts', 'src/infra/integrations/intervals/**', 'src/composition/account.ts',
   ],
+  nolio: [
+    'src/ui/account/nolio-dialog.ts', 'src/ui/editor/{platform,nolio}-send*.ts', 'src/app/nolio*.ts', 'src/app/ride-export.ts',
+    'src/domain/workout/{nolio,log-platforms}.ts', 'src/infra/net/{nolio,nolio-status}.ts', 'src/infra/integrations/nolio/**',
+    'src/ui/ride/export-buttons.ts', 'src/composition/{account,recap}.ts',
+  ],
   planreturn: [
     'src/app/{plan-return,plan-progress,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
     'src/ui/recap/**', 'src/infra/integrations/**', 'src/composition/recap.ts',

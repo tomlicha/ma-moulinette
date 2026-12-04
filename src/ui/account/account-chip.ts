@@ -6,6 +6,7 @@ import { finalSurgeStatus } from '../../infra/net/final-surge';
 import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
 import { garminStatus } from '../../infra/net/garmin';
 import { intervalsStatus } from '../../infra/net/intervals-status';
+import { nolioStatus } from '../../infra/net/nolio-status';
 import { onConnectionChange, type IntegrationId } from './integration-events';
 import { LEGAL } from './legal-links';
 
@@ -59,6 +60,7 @@ const INTEGRATIONS: Integration[] = [
   { id: 'trainingpeaks', name: 'TrainingPeaks', status: trainingPeaksStatus },
   { id: 'garmin', name: 'Garmin Connect', status: garminStatus },
   { id: 'intervals', name: 'intervals.icu', status: intervalsStatus },
+  { id: 'nolio', name: 'Nolio', status: nolioStatus },
 ];
 
 /** Ligne du menu d'une intégration : « Connecter X » ou « X connecté », en vert quand le compte est relié. */
@@ -179,6 +181,7 @@ export function setupAccount(o: {
         <button type="button" role="menuitem" class="account-menu-garmin" data-act="garmin" hidden><img class="menu-logo garmin-mark" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="22" height="22"><span data-garmin-label>Connecter Garmin Connect</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-intervals" data-act="intervals" hidden><span class="menu-logo icu-logo" aria-hidden="true"></span><span data-intervals-label>Connecter intervals.icu</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" data-act="data">Mes données</button>
+        <button type="button" role="menuitem" class="account-menu-nolio" data-act="nolio" hidden><span class="menu-logo nolio-logo" aria-hidden="true"></span><span data-nolio-label>Connecter Nolio</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <p class="account-note">Compatible with Strava</p>
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
@@ -227,6 +230,7 @@ export function setupAccount(o: {
       if (act === 'trainingpeaks') window.dispatchEvent(new Event('mm:trainingpeaks-open'));
       if (act === 'garmin') window.dispatchEvent(new Event('mm:garmin-open'));
       if (act === 'intervals') window.dispatchEvent(new Event('mm:intervals-open'));
+      if (act === 'nolio') window.dispatchEvent(new Event('mm:nolio-open'));
       if (act === 'strava') window.dispatchEvent(new Event('mm:strava-open'));
       if (act === 'data') window.dispatchEvent(new Event('mm:data-open'));
     });

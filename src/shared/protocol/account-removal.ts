@@ -2,7 +2,7 @@
 export const ACCOUNT_DELETE_PATH = '/api/account/delete';
 
 /** Services chez qui un compte peut avoir un accès à retirer quand il est effacé. */
-export type LinkedService = 'strava' | 'garmin' | 'intervals';
+export type LinkedService = 'strava' | 'garmin' | 'intervals' | 'nolio';
 
 export interface AccountDeleted {
   deleted: true;

@@ -44,6 +44,7 @@ Point d'appui pour la suite : le relais Strava est un gestionnaire `Request` ver
 | **Wahoo** | API (dépôt FIT asynchrone) | API (webhook `workout_summary`) | API (plans), comportement à vérifier | API (plans), à vérifier | OAuth, application approuvée |
 | **Final Surge** | Fichier (dépôt manuel) | Fichier | Fichier (.zwo, à vérifier) | Fichier, ou API partenaire si accordée | Pas d'API publique ; contact direct |
 | **intervals.icu** | API (clé personnelle, dépôt FIT ; codé) | Non | API (calendrier ; codé) | API (J à J+13 ; codé) | OAuth, application approuvée le 26/11 |
+| **Nolio** | API (dépôt FIT ; codé) | Non | API (calendrier ; codé) | API (J à J+13 ; codé) | Application partenaire à demander, payante sauf gratuité accordée ([détail](integrations/nolio.md)) |
 | Apple Santé, Health Connect | API native (coquille Capacitor) | — | — | — | Étape 4 de la feuille de route |
 | TrainerRoad, Zwift | — | — | — | — | Pas d'API ouverte ; concurrents directs |
 

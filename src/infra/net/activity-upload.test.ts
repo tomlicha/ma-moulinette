@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendActivity, toBase64 } from './activity-upload';
+import { toBase64 } from '../../shared/util/base64';
+import { sendActivity } from './activity-upload';
 
 afterEach(() => vi.unstubAllGlobals());
 
