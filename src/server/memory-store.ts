@@ -2,6 +2,7 @@ import type { Tokens } from '../infra/export/strava/api';
 import type { AccountStore, Provider, User } from './accounts';
 import type { FriendStore } from './friends';
 import type { RevocationStore } from './strava-revocation';
+import type { RideRow, RideStore } from './rides';
 import type { SyncRow, SyncStore } from './sync';
 
 /** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. `now` : millisecondes epoch. */
@@ -142,6 +143,37 @@ export function createMemoryFriendStore(accounts: { users: Map<string, User> }):
     async remove(userId, friendId) {
       const i = rows.findIndex((r) => r.userId === userId && r.friendId === friendId);
       if (i >= 0) rows.splice(i, 1);
+    },
+  };
+}
+
+/** Carnet des sorties en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
+export function createMemoryRideStore(): RideStore {
+  const rows = new Map<string, RideRow & { userId: string }>();
+  const of = (userId: string) => [...rows.values()].filter((r) => r.userId === userId);
+  const maxRev = (userId: string) => of(userId).reduce((m, r) => Math.max(m, r.rev), 0);
+  return {
+    async put(userId, entry) {
+      const key = `${userId}\n${entry.id}`;
+      const old = rows.get(key);
+      if (old && old.entry.updatedAt >= entry.updatedAt) return;
+      rows.set(key, { entry: structuredClone(entry), userId, rev: maxRev(userId) + 1 });
+    },
+    async changes(userId, since, limit) {
+      return of(userId)
+        .filter((r) => r.rev > since)
+        .sort((a, b) => a.rev - b.rev)
+        .slice(0, limit)
+        .map(({ rev, entry }) => ({ rev, entry: structuredClone(entry) }));
+    },
+    async has(userId, id) {
+      return rows.has(`${userId}\n${id}`);
+    },
+    async maxRev(userId) {
+      return maxRev(userId);
+    },
+    async count(userId) {
+      return of(userId).length;
     },
   };
 }

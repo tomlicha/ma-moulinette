@@ -1,7 +1,12 @@
 import type { Recording, Sample } from '../../infra/export/recorder';
-import { targetWatts, type Workout, type WorkoutStep } from '../../domain/workout/model';
+import type { Workout } from '../../domain/workout/model';
+import { effortsOf } from '../../domain/workout/efforts';
+import { normalizedPower, trainingLoad } from '../../domain/sim/power-metrics';
 import { zoneOf } from '../../domain/workout/profile';
 import { PACE_ZONES, paceZoneOf, type PaceZone } from '../../domain/run/pace-zones';
+
+export { effortsOf, isEffort } from '../../domain/workout/efforts';
+export { normalizedPower } from '../../domain/sim/power-metrics';
 
 /** Les zones d'allure, de la plus lente à la plus rapide. */
 export const PACE_ZONE_IDS: PaceZone[] = PACE_ZONES.map((z) => z.id);
@@ -45,62 +50,9 @@ export interface RecapSummary {
 
 /** Nombre de points de la courbe au plus : assez pour la largeur d'un écran, sans alourdir le SVG. */
 const MAX_BUCKETS = 240;
-/** Seuil de « bloc tenu » : puissance moyenne / consigne moyenne. */
-const HELD_RATIO = 0.95;
-/** Un palier est mené au bout s'il a été roulé au moins sur cette part de sa durée (un palier passé ne compte pas). */
-const DONE_RATIO = 0.9;
-/** Secondes de début de palier écartées du calcul : le temps que le trainer atteigne la consigne. */
-const RAMP_IN_S = 5;
-/** En dessous de cette part de la FTP, un palier n'est pas un effort (tempo et au-dessus, comme `effortSeconds`). */
-const EFFORT_FRACTION = 0.76;
-const NOT_EFFORTS: WorkoutStep['kind'][] = ['warmup', 'cooldown', 'off', 'free'];
-
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 const defined = <K extends keyof Sample>(samples: Sample[], k: K) =>
   samples.map((s) => s[k]).filter((v): v is NonNullable<Sample[K]> => v !== undefined) as number[];
-
-/** Puissance normalisée (moyenne glissante sur 30 s) ; `undefined` sous 30 s de données. Une seconde sans mesure compte pour 0 W. */
-export function normalizedPower(power: number[]): number | undefined {
-  if (power.length < 30) return undefined;
-  let sum = 0;
-  let acc = 0;
-  let n = 0;
-  for (let i = 0; i < power.length; i++) {
-    sum += power[i]!;
-    if (i >= 30) sum -= power[i - 30]!;
-    if (i >= 29) {
-      acc += (sum / 30) ** 4;
-      n++;
-    }
-  }
-  return (acc / n) ** 0.25;
-}
-
-/** Un palier est un effort s'il a une consigne d'au moins le tempo et n'est ni échauffement, ni récupération, ni retour au calme. */
-export function isEffort(step: WorkoutStep, ftpW: number): boolean {
-  if (NOT_EFFORTS.includes(step.kind)) return false;
-  const a = targetWatts(step, 0, ftpW);
-  const b = targetWatts(step, step.durationS, ftpW);
-  return a !== undefined && b !== undefined && (a + b) / 2 / ftpW >= EFFORT_FRACTION;
-}
-
-/** Blocs d'effort de la séance et combien ont été tenus, d'après le palier noté dans chaque échantillon. */
-export function effortsOf(w: Workout, ftpW: number, samples: Sample[]): { held: number; total: number } | undefined {
-  let total = 0;
-  let held = 0;
-  w.steps.forEach((step, i) => {
-    if (!isEffort(step, ftpW)) return;
-    total++;
-    const mine = samples.filter((s) => s.stepIndex === i);
-    if (mine.length < DONE_RATIO * step.durationS) return;
-    const skip = Math.min(RAMP_IN_S, Math.floor(mine.length * 0.15));
-    const kept = mine.slice(skip);
-    const p = avg(kept.map((s) => s.powerW ?? 0));
-    const t = avg(defined(kept, 'targetW'));
-    if (p !== undefined && t !== undefined && t > 0 && p >= HELD_RATIO * t) held++;
-  });
-  return total ? { held, total } : undefined;
-}
 
 /** Courbe ramenée à `max` points au plus : moyennes de puissance et de consigne par paquet de secondes consécutives. */
 export function chartBuckets(samples: Sample[], max = MAX_BUCKETS): ChartBucket[] {
@@ -154,7 +106,7 @@ export function summarize(rec: Recording, opts: { ftpW: number; workout?: Workou
     ...(distanceM !== undefined && rec.timerS > 0 ? { avgSpeedKmh: (distanceM / rec.timerS) * 3.6 } : {}),
     ...(measured.length ? { avgPowerW: Math.round(avg(power)!), workKj: Math.round(power.reduce((a, b) => a + b, 0) / 1000) } : {}),
     ...(np !== undefined && intensity !== undefined
-      ? { normalizedW: Math.round(np), intensityFactor: intensity, tss: Math.round(((samples.length * np * intensity) / (ftpW * 3600)) * 100) }
+      ? { normalizedW: Math.round(np), intensityFactor: intensity, tss: Math.round(trainingLoad(samples.length, np, ftpW)) }
       : {}),
     ...(hr.length ? { avgHeartRate: Math.round(avg(hr)!), maxHeartRate: Math.max(...hr) } : {}),
     ...(cadence.length ? { avgCadence: Math.round(avg(cadence)!) } : {}),

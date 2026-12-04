@@ -99,6 +99,10 @@ const SCENARIOS = {
     'src/app/{plan-return,plan-progress,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
     'src/ui/recap/**', 'src/infra/integrations/**', 'src/composition/recap.ts',
   ],
+  ridelog: [
+    'src/app/{ride-keeper,ride-session,workout-session}.ts', 'src/domain/progress/**', 'src/domain/sim/journey.ts',
+    'src/infra/sync/rides-*.ts', 'src/composition/{ride-log,ride-log-kit,account}.ts',
+  ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',

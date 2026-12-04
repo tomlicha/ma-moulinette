@@ -9,6 +9,7 @@ import { composeOnline } from './online';
 import { composePlatform } from './platform';
 import { composeRecap } from './recap';
 import { composeRide } from './ride';
+import { composeRideLog } from './ride-log';
 import { composeRider } from './rider';
 import { composeRun } from './run';
 import { composeScreens } from './screens';
@@ -39,6 +40,7 @@ function composeModules(): void {
   composeRide(w); // la sortie : trajet, session, vue 3D, commandes
   composeRun(w); // la course à pied : session, coureur dans la vue, « Rouler » en mode course
   composeWorkout(w); // la séance, son choix, les bibliothèques et l'éditeur
+  composeRideLog(w); // le carnet des sorties, tenu pendant qu'on roule (chargé à part)
   composeHud(w); // le HUD posé sur la vue 3D, son chargement
   composeRecap(w); // l'export de la sortie et son récapitulatif
   composeScreens(w); // l'accueil, le menu de la sortie, le routeur

@@ -260,6 +260,7 @@ export function composeAccount(w: Wiring): void {
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined, { adoptDevice: s.kind === 'signed-in' && s.adoptDevice === true });
+    w.rideLogAccount(s.kind === 'signed-in' ? s.user : undefined, s.kind === 'signed-in' && s.adoptDevice === true);
     if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.

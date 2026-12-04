@@ -113,6 +113,8 @@ export interface Wiring {
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */
   runSensors: () => Promise<RunSensors>;
+  /** Le compte connecté (ou non), pour le carnet des sorties. Rangé par `ride-log`. */
+  rideLogAccount: (user: { id: string } | undefined, adoptDevice: boolean) => void;
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;

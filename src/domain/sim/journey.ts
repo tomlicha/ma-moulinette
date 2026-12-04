@@ -238,6 +238,19 @@ export class Journey implements Course {
     return laps;
   }
 
+  /**
+   * Routes parcourues de bout en bout à `distanceM`, dans l'ordre : « > » dans leur sens de définition, « < » à contresens,
+   * puis leur id. Une route prise en cours (coureur rejoint) n'en est pas. Le carnet des sorties les garde.
+   */
+  riddenRoads(distanceM: number): string[] {
+    const roads: string[] = [];
+    for (const leg of this.committed) {
+      if (leg.startM + leg.lengthM > distanceM) break;
+      if (leg.startM >= 0) roads.push(`${leg.forward ? '>' : '<'}${leg.edge.id}`);
+    }
+    return roads;
+  }
+
   /** Vrai si le cycliste est, à `distanceM`, sur la piste d'un vélodrome. */
   onTrack(distanceM: number): boolean {
     return isTrack(this.legAt(Math.max(0, distanceM)));

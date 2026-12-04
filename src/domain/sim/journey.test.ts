@@ -411,3 +411,25 @@ describe("Journey sur l'Alpe d'Huez (aller-retour)", () => {
     expect(new Journey(WORLDS, 'col').world).toBe(COL_DES_ERABLES);
   });
 });
+
+describe('routes parcourues', () => {
+  it('rend les routes bouclées de bout en bout, dans l’ordre et avec leur sens', () => {
+    const j = new Journey(COL_DES_ERABLES, 'col');
+    expect(j.riddenRoads(0)).toEqual([]);
+    const first = j.roadAt(0);
+    j.update(first.lengthM);
+    expect(j.riddenRoads(first.lengthM - 1)).toEqual([]);
+    const roads = j.riddenRoads(first.lengthM);
+    expect(roads).toHaveLength(1);
+    expect(roads[0]).toBe(`${j.locate(0).forward ? '>' : '<'}${j.locate(0).edgeId}`);
+  });
+
+  it('ne compte pas une route prise en cours', () => {
+    const j = new Journey(COL_DES_ERABLES, 'col');
+    const edge = j.locate(0).edgeId;
+    j.placeAt({ edgeId: edge, forward: true, s: 200 });
+    const end = j.committedEndM;
+    j.update(end);
+    expect(j.riddenRoads(end)).toEqual([]);
+  });
+});

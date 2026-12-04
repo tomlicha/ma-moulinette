@@ -11,6 +11,8 @@ import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts
 import { createAccounts } from '../src/server/accounts.ts';
 import { createFriends } from '../src/server/friends.ts';
 import { createSync } from '../src/server/sync.ts';
+import { createRides } from '../src/server/rides.ts';
+import { createD1RideStore } from './ride-store.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
 import { createAccountDeletion, createAccountErasure, stravaAccess } from '../src/server/account-erasure.ts';
 import { createStravaRevocations } from '../src/server/strava-revocation.ts';
@@ -145,6 +147,9 @@ export default {
 
     const synced = await createSync(accounts, createD1SyncStore(env.DB))(req);
     if (synced) return synced;
+
+    const ridden = await createRides(accounts, createD1RideStore(env.DB))(req);
+    if (ridden) return ridden;
 
     const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
     if (friends) return friends;

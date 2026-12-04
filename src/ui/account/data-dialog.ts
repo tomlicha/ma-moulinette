@@ -21,7 +21,7 @@ export function setupDataDialog(o: { removal: Pick<AccountRemoval, 'remove' | 'f
     <form method="dialog" class="rider-card name-card data-card">
       <div><span class="home-kicker">Compte</span><h2 id="data-title">Mes données</h2></div>
       <div class="data-step" data-step="info">
-        <p class="note">Ton compte garde ton nom, tes réglages, tes séances, tes amis et les services que tu relies. Rien n’est vendu.</p>
+        <p class="note">Ton compte garde ton nom, tes réglages, tes séances, tes sorties, tes amis et les services que tu relies. Rien n’est vendu.</p>
         <ul class="data-links">
           <li>${external(LEGAL.privacy, 'Politique de confidentialité')}</li>
           <li>${external(LEGAL.terms, 'Conditions d’utilisation')}</li>
@@ -33,7 +33,7 @@ export function setupDataDialog(o: { removal: Pick<AccountRemoval, 'remove' | 'f
         </div>
       </div>
       <div class="data-step" data-step="confirm" hidden>
-        <p class="note">C’est immédiat et définitif : nom, réglages et séances synchronisés, amis, services reliés. Ma Moulinette retire son accès à ton Strava ; les activités déjà sur Strava y restent.</p>
+        <p class="note">C’est immédiat et définitif : nom, réglages, séances et sorties, amis, services reliés. Ma Moulinette retire son accès à ton Strava ; les activités déjà sur Strava y restent.</p>
         <label class="data-choice"><input type="checkbox" id="data-erase"> <span>Effacer aussi tout ce que Ma Moulinette garde sur cet appareil</span></label>
         <p class="name-error" id="data-error" role="alert" hidden></p>
         <div class="row">

@@ -1,0 +1,96 @@
+import type { RideEntry } from '../domain/progress/ride-entry';
+import { RideTally, type TallySecond } from '../domain/progress/ride-tally';
+import type { Workout } from '../domain/workout/model';
+import { localDay } from '../domain/workout/plan-return';
+
+/** En dessous, ce n'est pas une sortie : un essai du trainer, un départ par erreur. */
+export const MIN_PEDALING_S = 30;
+/** La sortie en cours est écrite au carnet à ce rythme : une page fermée ne perd que la fin. */
+export const SAVE_EVERY_S = 30;
+
+export interface RideOpening {
+  courseId: string;
+  ftpW: number;
+  massKg: number;
+}
+
+export type RideMoment = Omit<TallySecond, 't'>;
+
+export interface RideKeeperDeps {
+  /** Écrit la sortie au carnet, ou la remplace (même `id`). */
+  save: (entry: RideEntry) => void;
+  clock?: () => number;
+  /** Part aléatoire de l'identifiant d'une sortie : deux appareils partis à la même milliseconde ne se mêlent pas. */
+  random?: () => string;
+}
+
+interface Planned {
+  workout: Workout;
+  ftpW: number;
+  plannedDay: string | undefined;
+}
+
+/**
+ * La sortie en cours, tenue pour le carnet : elle s'ouvre au départ, compte une fois par seconde, s'écrit en route et à la
+ * fin. Elle ne sait ni d'où viennent les mesures, ni où le carnet est gardé.
+ */
+export class RideKeeper {
+  private tally: RideTally | undefined;
+  private second = 0;
+  private unsaved = 0;
+  private workout: Planned | undefined;
+  private readonly clock: () => number;
+  private readonly random: () => string;
+
+  constructor(private readonly deps: RideKeeperDeps) {
+    this.clock = deps.clock ?? (() => Date.now());
+    this.random = deps.random ?? (() => Math.random().toString(36).slice(2, 8));
+  }
+
+  open(opening: RideOpening): void {
+    this.close();
+    const startMs = this.clock();
+    const d = new Date(startMs);
+    this.tally = new RideTally({ ...opening, id: `${startMs}-${this.random()}`, startMs, day: localDay(startMs), startMinute: d.getHours() * 60 + d.getMinutes() });
+    this.second = 0;
+    this.unsaved = 0;
+    if (this.workout) this.tally.workoutStarted(this.workout.workout, this.workout.ftpW, this.workout.plannedDay);
+  }
+
+  /** À chaque pas de la sortie (plusieurs par seconde) : seul le premier d'une seconde est compté. */
+  tick(moment: () => RideMoment): void {
+    if (!this.tally) return;
+    const t = Math.floor(this.clock() / 1000);
+    if (t <= this.second) return;
+    this.second = t;
+    this.tally.add({ t, ...moment() });
+    if (++this.unsaved >= SAVE_EVERY_S) this.save();
+  }
+
+  /** La séance peut démarrer avant la sortie qui la porte : elle est retenue jusqu'à sa fin. */
+  workoutStarted(workout: Workout, ftpW: number, plannedDay?: string): void {
+    this.workout = { workout, ftpW, plannedDay };
+    this.tally?.workoutStarted(workout, ftpW, plannedDay);
+  }
+
+  workoutTarget(targetW: number | undefined, stepIndex: number): void {
+    this.tally?.workoutTarget(targetW, stepIndex);
+  }
+
+  workoutEnded(completed: boolean): void {
+    this.workout = undefined;
+    this.tally?.workoutEnded(completed);
+    this.save();
+  }
+
+  /** Écrit ce que la sortie compte jusqu'ici (pause, page qui se cache). */
+  save(): void {
+    this.unsaved = 0;
+    if (this.tally && this.tally.pedaled >= MIN_PEDALING_S) this.deps.save(this.tally.entry(this.clock()));
+  }
+
+  close(): void {
+    this.save();
+    this.tally = undefined;
+  }
+}

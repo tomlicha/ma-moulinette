@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import type { RideEntry } from '../domain/progress/ride-entry';
+import { MIN_PEDALING_S, RideKeeper, SAVE_EVERY_S, type RideMoment } from './ride-keeper';
+
+function setup() {
+  let now = Date.UTC(2026, 11, 4, 12);
+  const saved: RideEntry[] = [];
+  let ids = 0;
+  const keeper = new RideKeeper({ save: (e) => saved.push(e), clock: () => now, random: () => `x${++ids}` });
+  const moment = (distanceM: number): RideMoment => ({
+    powerW: 150,
+    cadenceRpm: 85,
+    speedKmh: 30,
+    distanceM,
+    altitudeM: 100,
+    together: false,
+    simulated: false,
+    roads: () => [],
+  });
+  let d = 0;
+  /** `s` secondes de sortie, dix pas par seconde comme la vraie. */
+  const pedal = (s: number) => {
+    for (let i = 0; i < s * 10; i++) {
+      keeper.tick(() => moment((d += 0.8)));
+      now += 100;
+    }
+  };
+  const open = () => keeper.open({ courseId: 'col', ftpW: 220, massKg: 70 });
+  return { keeper, saved, pedal, open };
+}
+
+describe('tenue de la sortie en cours', () => {
+  it('compte une fois par seconde et écrit à la fin', () => {
+    const { keeper, saved, pedal, open } = setup();
+    open();
+    pedal(MIN_PEDALING_S + 10);
+    keeper.close();
+    expect(saved.at(-1)).toMatchObject({ movingS: MIN_PEDALING_S + 10, ftpW: 220, massKg: 70, courseId: 'col' });
+  });
+
+  it('écrit la sortie en route, sous le même identifiant', () => {
+    const { saved, pedal, open } = setup();
+    open();
+    pedal(SAVE_EVERY_S * 3);
+    expect(saved.map((e) => e.movingS)).toEqual([30, 60, 90]);
+    expect(new Set(saved.map((e) => e.id)).size).toBe(1);
+  });
+
+  it('un départ sans suite ne va pas au carnet', () => {
+    const { keeper, saved, pedal, open } = setup();
+    open();
+    pedal(MIN_PEDALING_S - 1);
+    keeper.close();
+    expect(saved).toEqual([]);
+  });
+
+  it('une nouvelle sortie a sa propre entrée, et rien ne s’écrit entre deux', () => {
+    const { keeper, saved, pedal, open } = setup();
+    open();
+    pedal(40);
+    keeper.close();
+    const before = saved.length;
+    pedal(40);
+    keeper.save();
+    expect(saved.length).toBe(before);
+    open();
+    pedal(40);
+    keeper.close();
+    expect(new Set(saved.map((e) => e.id)).size).toBe(2);
+  });
+
+  it('une séance démarrée avant la sortie y figure', () => {
+    const { keeper, saved, pedal, open } = setup();
+    keeper.workoutStarted({ name: 'Sweet spot', steps: [], warnings: [] } as never, 220);
+    open();
+    pedal(40);
+    keeper.workoutEnded(false);
+    expect(saved.at(-1)!.workouts).toEqual([{ name: 'Sweet spot', completed: false }]);
+  });
+});

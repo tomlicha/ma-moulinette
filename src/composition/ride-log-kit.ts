@@ -1,0 +1,59 @@
+/** Le carnet des sorties : sa tenue pendant la sortie et son envoi au compte. Chargé à part (composition/ride-log.ts). */
+import { RideKeeper, type RideMoment } from '../app/ride-keeper';
+import type { RideFrame } from '../app/ride-session';
+import { plannedDay } from '../domain/workout/schedule';
+import { SimulatedTrainer } from '../infra/sensors/simulator';
+import { RideLog } from '../infra/storage/ride-log';
+import { createRidesClient } from '../infra/sync/rides-client';
+import type { Wiring } from './wiring';
+
+export function createRideLogKit(w: Wiring) {
+  const rides = new RideLog(w.prefs, w.log);
+  const client = createRidesClient({ rides, log: w.log });
+  const keeper = new RideKeeper({ save: (entry) => void rides.put(entry) });
+
+  /** La séance qui démarre : la FTP avec laquelle elle se roule, et son jour prévu si c'est une des nôtres. */
+  function workoutStarted(): void {
+    const workout = w.workoutSession.workout;
+    if (!workout || workout.sport === 'run') return;
+    const choice = w.homeWorkouts.choice;
+    const mine = !w.workoutSession.synced && choice.startsWith('lib:') ? w.library.get(choice.slice(4)) : undefined;
+    keeper.workoutStarted(workout, w.readFtp(), mine && plannedDay(mine));
+  }
+
+  function moment({ snapshot: s, powerW, cadenceRpm }: RideFrame): RideMoment {
+    return {
+      powerW,
+      cadenceRpm,
+      speedKmh: s.speedKmh,
+      distanceM: s.distanceM,
+      altitudeM: s.altitudeM,
+      together: w.rideSession.paced || w.follow.state !== undefined,
+      simulated: w.trainerCtl.device instanceof SimulatedTrainer,
+      roads: () => w.journey.riddenRoads(s.distanceM),
+    };
+  }
+
+  /** Ce que la sortie compte jusqu'ici est écrit, et part si possible. */
+  const flush = () => {
+    keeper.save();
+    void client.now();
+  };
+  document.addEventListener('visibilitychange', flush);
+  addEventListener('pagehide', () => keeper.save());
+  addEventListener('online', () => void client.now());
+
+  return {
+    open: (massKg: number) => keeper.open({ courseId: w.journey.course?.id ?? '', ftpW: w.readFtp(), massKg }),
+    tick: (frame: RideFrame) => keeper.tick(() => moment(frame)),
+    flush,
+    close: () => {
+      keeper.close();
+      void client.now();
+    },
+    workoutStarted,
+    workoutTarget: (targetW: number | undefined, stepIndex: number) => keeper.workoutTarget(targetW, stepIndex),
+    workoutEnded: (completed: boolean) => keeper.workoutEnded(completed),
+    account: (user: { id: string } | undefined, adoptDevice: boolean) => void client.setUser(user, { adoptDevice }),
+  };
+}
