@@ -31,7 +31,7 @@ import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
-import { Terrain } from './terrain';
+import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
 import { forestCover } from './vegetation';
 import { FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -689,6 +689,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   );
   plane.position.set(layout.center.x, -3, layout.center.z);
   plane.receiveShadow = true;
+  plane.renderOrder = GROUND_PLANE_RENDER_ORDER;
   const water = buildWater(layout, tones);
   yield;
   const roadside = yield* buildRoadside(layout);

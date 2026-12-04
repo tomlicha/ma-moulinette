@@ -145,7 +145,7 @@ try {
         `(async () => { const a = await navigator.gpu?.requestAdapter(); const gl = document.createElement('canvas').getContext('webgl2'); const e = gl?.getExtension('WEBGL_debug_renderer_info'); return [a?.info?.description || a?.info?.vendor || '', e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''].filter(Boolean).join(' / '); })()`,
       );
     }
-    console.log(JSON.stringify(res));
+    console.log(res.report ? [res.gpu ?? '', ...res.report].join('\n') : JSON.stringify(res));
     runs.push(res);
   }
   for (const e of errors) console.log(`erreur de la page : ${e}`);
