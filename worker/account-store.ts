@@ -48,6 +48,9 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
     async deleteSession(tokenHash) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     },
+    async hasUser(userId) {
+      return !!(await first('SELECT 1 AS found FROM users WHERE id = ?', userId));
+    },
     async deleteSessionsOf(userId) {
       await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
     },

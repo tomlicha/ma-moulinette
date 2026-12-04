@@ -38,6 +38,7 @@ export interface AccountStore {
   /** Utilisateur d'une session encore valide à l'instant `now` (secondes epoch). */
   userBySession(tokenHash: string, now: number): Promise<User | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
+  hasUser(userId: string): Promise<boolean>;
   /** Ferme toutes les sessions du compte, sur tous les appareils. */
   deleteSessionsOf(userId: string): Promise<void>;
   /** Efface le compte et tout ce qui s'y rattache (identités, sessions, jetons, données synchronisées, amis, services reliés). */

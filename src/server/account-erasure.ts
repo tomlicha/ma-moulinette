@@ -5,10 +5,10 @@
  * après un retrait côté Strava (src/server/strava-revocation.ts).
  */
 import { revokeToken, type ClientConfig, type Fetch } from '../infra/export/strava/api';
-import { ACCOUNT_DELETE_PATH, type AccountDeleted, type LinkedService } from '../shared/protocol/account-removal';
+import { ACCOUNT_DELETE_PATH, ACCOUNT_REMOVED_PATH, type AccountDeleted, type AccountRemoved, type LinkedService } from '../shared/protocol/account-removal';
 import { cookie, SESSION_COOKIE, type AccountStore, type createAccounts } from './accounts';
 
-export { ACCOUNT_DELETE_PATH, type LinkedService } from '../shared/protocol/account-removal';
+export { ACCOUNT_DELETE_PATH, ACCOUNT_REMOVED_PATH, type LinkedService } from '../shared/protocol/account-removal';
 
 export interface LinkedAccess {
   service: LinkedService;
@@ -56,5 +56,23 @@ export function createAccountDeletion(accounts: Pick<ReturnType<typeof createAcc
     const { notNotified } = await erase(user.id);
     const body: AccountDeleted = { deleted: true, notNotified };
     return json(body, 200, { 'set-cookie': cookie(SESSION_COOKIE, '', 0) });
+  };
+}
+
+/**
+ * « Ce compte a-t-il été supprimé ? » : un appareil qui porte les données d'un compte le demande quand un autre s'y
+ * connecte, pour ne pas effacer ce qui n'existe plus que chez lui. Réservé à un coureur connecté ; l'identifiant d'un
+ * compte est tiré au hasard, il ne se devine pas.
+ */
+export function createRemovedAccounts(accounts: Pick<ReturnType<typeof createAccounts>, 'userOf'>, store: Pick<AccountStore, 'hasUser'>) {
+  return async (req: Request): Promise<Response | undefined> => {
+    const url = new URL(req.url);
+    if (url.pathname !== ACCOUNT_REMOVED_PATH) return undefined;
+    if (req.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
+    if (!(await accounts.userOf(req))) return json({ error: 'not_signed_in' }, 401);
+    const id = url.searchParams.get('id');
+    if (!id || id.length > 64) return json({ error: 'invalid_id' }, 400);
+    const body: AccountRemoved = { removed: !(await store.hasUser(id)) };
+    return json(body);
   };
 }

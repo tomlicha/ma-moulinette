@@ -73,6 +73,16 @@ describe('effacement d’un compte dans D1', () => {
     expect(await store.userByIdentity('strava', '2')).toEqual(kept);
   });
 
+  it('dit si un compte existe encore', async () => {
+    const { d1 } = open();
+    for (const store of [createD1AccountStore(d1), createMemoryAccountStore()]) {
+      const a = await store.createUser('strava', '20', 'A', true);
+      expect(await store.hasUser(a.id)).toBe(true);
+      await store.deleteUser(a.id);
+      expect(await store.hasUser(a.id)).toBe(false);
+    }
+  });
+
   it('ferme toutes les sessions d’un compte sans toucher aux autres', async () => {
     const { d1 } = open();
     for (const store of [createD1AccountStore(d1), createMemoryAccountStore()]) {

@@ -39,6 +39,9 @@ export function createMemoryAccountStore(): AccountStore & { users: Map<string, 
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async hasUser(userId) {
+      return users.has(userId);
+    },
     async deleteSessionsOf(userId) {
       for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
     },

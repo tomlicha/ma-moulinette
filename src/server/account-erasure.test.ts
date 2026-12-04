@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CSRF_HEADER } from '../shared/protocol/csrf';
 import { createAccounts, SESSION_COOKIE, sha256Hex } from './accounts';
-import { ACCOUNT_DELETE_PATH, createAccountDeletion, createAccountErasure, stravaAccess, type LinkedAccess } from './account-erasure';
+import { ACCOUNT_DELETE_PATH, ACCOUNT_REMOVED_PATH, createAccountDeletion, createAccountErasure, createRemovedAccounts, stravaAccess, type LinkedAccess } from './account-erasure';
 import { createMemoryAccountStore } from './memory-store';
 
 const ORIGIN = 'https://moulinette.example';
@@ -28,7 +28,7 @@ async function setup(o: { revokeStatus?: number; garmin?: () => Promise<void> } 
       method,
       headers: { origin: ORIGIN, cookie: `${SESSION_COOKIE}=${TOKEN}`, [CSRF_HEADER]: '1', ...headers },
     });
-  return { store, handler, request, calls, user };
+  return { store, accounts, handler, request, calls, user };
 }
 
 describe('suppression du compte', () => {
@@ -62,5 +62,27 @@ describe('suppression du compte', () => {
   it('laisse passer les autres adresses', async () => {
     const t = await setup();
     expect(await t.handler(new Request(`${ORIGIN}/api/account/autre`, { method: 'POST' }))).toBeUndefined();
+  });
+});
+
+describe('« ce compte a-t-il été supprimé ? »', () => {
+  const ask = (query: string, cookie = `${SESSION_COOKIE}=${TOKEN}`, method = 'GET') =>
+    new Request(`${ORIGIN}${ACCOUNT_REMOVED_PATH}${query}`, { method, headers: { cookie } });
+
+  it('répond à un coureur connecté, pour un compte présent ou disparu', async () => {
+    const t = await setup();
+    const handler = createRemovedAccounts(t.accounts, t.store);
+    expect(await (await handler(ask(`?id=${t.user.id}`)))!.json()).toEqual({ removed: false });
+    expect(await (await handler(ask('?id=disparu')))!.json()).toEqual({ removed: true });
+  });
+
+  it('refuse sans session, sans identifiant ou en POST, et laisse passer les autres adresses', async () => {
+    const t = await setup();
+    const handler = createRemovedAccounts(t.accounts, t.store);
+    expect((await handler(ask('?id=x', '')))!.status).toBe(401);
+    expect((await handler(ask('')))!.status).toBe(400);
+    expect((await handler(ask(`?id=${'x'.repeat(65)}`)))!.status).toBe(400);
+    expect((await handler(ask('?id=x', undefined, 'POST')))!.status).toBe(405);
+    expect(await handler(new Request(`${ORIGIN}${ACCOUNT_DELETE_PATH}`))).toBeUndefined();
   });
 });

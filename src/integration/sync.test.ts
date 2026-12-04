@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createRemovedAccounts } from '../server/account-erasure';
 import { createAccounts, CSRF_HEADER } from '../server/accounts';
 import { createMemoryAccountStore, createMemorySyncStore } from '../server/memory-store';
 import { createSync } from '../server/sync';
@@ -28,9 +29,12 @@ class MemStore implements KeyValueStore {
 
 /** Un serveur : comptes (connexion de développement) et synchronisation, en mémoire. */
 function server() {
-  const accounts = createAccounts({ store: createMemoryAccountStore(), devLogin: true });
+  const store = createMemoryAccountStore();
+  const accounts = createAccounts({ store, devLogin: true });
   const sync = createSync(accounts, createMemorySyncStore());
+  const removed = createRemovedAccounts(accounts, store);
   let calls = 0;
+  let removedDown = false;
   async function login(name: string) {
     const res = (await accounts.handle(
       new Request(`${ORIGIN}/api/auth/dev-login`, {
@@ -50,9 +54,11 @@ function server() {
       headers.set('origin', ORIGIN);
       const cookie = session();
       if (cookie) headers.set('cookie', cookie);
-      return (await sync(new Request(`${ORIGIN}${String(input)}`, { ...init, headers })))!;
+      const req = new Request(`${ORIGIN}${String(input)}`, { ...init, headers });
+      if (removedDown && String(input).startsWith('/api/account/')) return new Response('panne', { status: 500 });
+      return (await removed(req)) ?? (await sync(req))!;
     }) as typeof fetch;
-  return { login, fetchFor, calls: () => calls };
+  return { login, fetchFor, calls: () => calls, erase: (id: string) => store.deleteUser(id), breakRemoved: (down: boolean) => void (removedDown = down) };
 }
 
 /** Un appareil : son stockage, ses bibliothèques, sa FTP et son client de synchronisation. */
@@ -193,6 +199,56 @@ describe('synchronisation entre appareils', () => {
     await shared.signIn(tom);
     expect(shared.ftp()).toBe(280);
     expect(shared.names()).toEqual(['Seuil de Tom']);
+  });
+
+  it('le compte de l’appareil a été supprimé : ses données rejoignent le compte suivant, avec celles déjà reprises', async () => {
+    const srv = server();
+    const old = await srv.login('Tom');
+    const phone = device(srv);
+    const tablet = device(srv);
+    phone.setFtp(245, 1000);
+    phone.workouts.save({ name: 'Seuil', blocks: steady }, 1000);
+    await phone.signIn(old);
+    await tablet.signIn(old);
+    tablet.workouts.save({ name: 'Tablette', blocks: steady }, 2000);
+    await srv.erase(old.id);
+
+    const again = await srv.login('Tom, de retour');
+    phone.signOut();
+    await phone.signIn(again);
+    expect(phone.journal.owner).toBe(again.id);
+    expect(phone.names()).toEqual(['Seuil']);
+
+    tablet.signOut();
+    await tablet.signIn(again);
+    await phone.client.now();
+    expect(phone.names().sort()).toEqual(['Seuil', 'Tablette']);
+    expect(tablet.names().sort()).toEqual(['Seuil', 'Tablette']);
+    expect([phone.ftp(), tablet.ftp()]).toEqual([245, 245]);
+  });
+
+  it('sans réponse sur l’ancien compte, rien n’est effacé ni envoyé ; la question est reposée', async () => {
+    const srv = server();
+    const tom = await srv.login('Tom');
+    const lea = await srv.login('Léa');
+    const shared = device(srv);
+    shared.workouts.save({ name: 'Seuil de Tom', blocks: steady }, 1000);
+    await shared.signIn(tom);
+    shared.signOut();
+
+    srv.breakRemoved(true);
+    await shared.signIn(lea);
+    expect(shared.client.status()).toBe('error');
+    expect(shared.journal.owner).toBe(tom.id);
+    expect(shared.names()).toEqual(['Seuil de Tom']);
+    const leaPhone = device(srv);
+    await leaPhone.signIn(lea);
+    expect(leaPhone.names()).toEqual([]);
+
+    srv.breakRemoved(false);
+    await shared.client.now();
+    expect(shared.journal.owner).toBe(lea.id);
+    expect(shared.names()).toEqual([]);
   });
 
   it('une modification faite pendant un envoi reste à envoyer', async () => {
