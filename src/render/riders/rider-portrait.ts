@@ -1,3 +1,5 @@
+import type { Kit } from '../core/region-material';
+
 /**
  * Portrait du coureur pour les écrans Appareils et Accueil, rendu d'après les modèles 3D réels : il reflète toujours la
  * dernière version de l'avatar, sans image à régénérer à la main.
@@ -11,26 +13,39 @@
  */
 const CACHE_NAME = 'ma-moulinette-portrait';
 
-let pending: Promise<string> | undefined;
+const pending = new Map<string, Promise<string>>();
 
-export function riderPortrait(size = 512): Promise<string> {
-  // En développement, le code de rendu change sans que l'empreinte (calculée au démarrage du serveur) ne suive.
-  pending ??= loadPortrait(size, import.meta.env.DEV ? undefined : __RIDER_PORTRAIT_KEY__).catch((e) => {
-    pending = undefined; // une nouvelle tentative reste possible
-    throw e;
-  });
-  return pending;
+export function riderPortrait(size = 512, kit?: Kit): Promise<string> {
+  const outfit = kit && Object.keys(kit).length ? JSON.stringify(kit) : '';
+  let image = pending.get(outfit);
+  if (!image) {
+    // En développement, le code de rendu change sans que l'empreinte (calculée au démarrage du serveur) ne suive.
+    const version = import.meta.env.DEV ? undefined : `${__RIDER_PORTRAIT_KEY__}${outfit ? `-${hashOf(outfit)}` : ''}`;
+    image = loadPortrait(size, version, outfit ? kit : undefined).catch((e) => {
+      pending.delete(outfit); // une nouvelle tentative reste possible
+      throw e;
+    });
+    pending.set(outfit, image);
+  }
+  return image;
 }
 
 /** L'image gardée sous l'empreinte `version`, sinon un nouveau rendu, rangé à sa place. Sans `version`, pas de cache. */
-export async function loadPortrait(size: number, version: string | undefined): Promise<string> {
+export async function loadPortrait(size: number, version: string | undefined, kit?: Kit): Promise<string> {
   const key = version === undefined ? undefined : portraitRequest(version, size);
   const kept = key && (await readCache(key));
   if (kept) return URL.createObjectURL(kept);
   const { renderRiderPortrait } = await import('./rider-portrait-render');
-  const blob = await renderRiderPortrait(size);
+  const blob = await renderRiderPortrait(size, kit);
   if (key) await writeCache(key, blob);
   return URL.createObjectURL(blob);
+}
+
+/** Empreinte courte (FNV-1a) d'une tenue, pour le nom de son image. */
+function hashOf(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
 }
 
 /** Adresse fictive sous laquelle l'image est rangée : jamais demandée au serveur, elle ne sert que de clé. */

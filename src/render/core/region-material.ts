@@ -9,6 +9,8 @@ const AO_DIRECT_FLOOR = 0.55;
 /** Force du liseré de contre-jour. */
 const RIM_STRENGTH = 0.55;
 
+const finishesOf = (kit: Kit) => REGION_NAMES.map((name) => ({ ...DEFAULT_FINISH[name], ...kit[name] }));
+
 /**
  * Matière à zones : chaque sommet porte le numéro de sa zone (`_region`), la matière y lit couleur, rugosité et
  * métal dans trois tableaux. Un coureur entier (corps, vêtements, vélo) se dessine ainsi avec une seule matière
@@ -27,9 +29,18 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionRoughness: number[];
   private readonly regionMetalness: number[];
 
+  /** Repeint les zones en place : une zone absente de la tenue reprend sa finition d'origine. */
+  paint(kit: Kit): void {
+    finishesOf(kit).forEach((f, i) => {
+      this.regionColors[i]!.set(f.color);
+      this.regionRoughness[i] = f.roughness;
+      this.regionMetalness[i] = f.metalness;
+    });
+  }
+
   constructor(kit: Kit = {}) {
     super();
-    const finishes = REGION_NAMES.map((name) => ({ ...DEFAULT_FINISH[name], ...kit[name] }));
+    const finishes = finishesOf(kit);
     this.regionColors = finishes.map((f) => new THREE.Color(f.color));
     this.regionRoughness = finishes.map((f) => f.roughness);
     this.regionMetalness = finishes.map((f) => f.metalness);

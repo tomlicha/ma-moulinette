@@ -88,8 +88,14 @@ export interface Wiring {
   /** Les repères de lecture des nouveautés. Rangés par `whatsnew`, lus par l'invitation à mettre à jour. */
   whatsNewMarks: import('../app/whats-new-marks').WhatsNewMarks;
   prefs: KeyValueStore;
+  /** La tenue gardée du coureur (composition/wardrobe.ts). */
+  wardrobe: import('../app/wardrobe-keeper').WardrobeKeeper;
+  /** Refait le portrait du coureur dans cette tenue (composition/devices.ts). */
+  dressPortrait: (kit?: import('../domain/progress/wardrobe/pieces').Paints) => void;
   /** Le carnet a changé : la pastille et l'écran Progression suivent (composition/progress.ts). */
   progressChanged: () => void;
+  /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
+  progressLive: (rideId: string) => void;
   /** Pose les points de la sortie sur le récapitulatif, pour la période qu'il montre. */
   progressRecap: (fromMs: number, toMs: number) => void;
   /** Écrit au carnet ce que la sortie compte jusqu'ici, après ce qu'il a déjà entendu. */

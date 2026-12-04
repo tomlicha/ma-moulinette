@@ -25,7 +25,9 @@ export const POWER_WINDOWS = Object.keys(BEST_WINDOWS) as PowerWindow[];
 export type Gain =
   | { kind: 'effort' | 'planned' | 'blocks' | 'together'; points: number }
   | { kind: 'record'; points: number; window: PowerWindow }
-  | { kind: 'loop'; points: number; courseId: string };
+  | { kind: 'loop'; points: number; courseId: string }
+  /** Ajouté par progression.ts : un défi réussi. */
+  | { kind: 'challenge'; points: number; challengeId: string };
 
 /** Une puissance qui dépasse tout ce que le carnet avait sur la même durée. */
 export interface PowerRecord {

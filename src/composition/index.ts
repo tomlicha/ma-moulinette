@@ -16,6 +16,7 @@ import { composeRun } from './run';
 import { composeScreens } from './screens';
 import { composeTrainer } from './trainer';
 import { composeUpdate } from './update';
+import { composeWardrobe } from './wardrobe';
 import { composeWhatsNew } from './whatsnew';
 import { composeWorkout } from './workout';
 import type { Wiring } from './wiring';
@@ -49,6 +50,7 @@ function composeModules(): void {
   composeAccount(w); // synchronisation, compte, salle temps réel
   composeGroup(w); // suivre un coureur, être suivi : bandeau, bouton de l'encart, réglage « me rejoindre »
   composeOnline(w); // la pastille « En ligne », le panneau, la séance de groupe
+  composeWardrobe(w); // la tenue choisie, sur le coureur et son portrait ; sa source rejoint la synchronisation d'account
   composeWhatsNew(w); // la carte et le journal des nouveautés ; leurs repères rejoignent la synchronisation d'account
   composeUpdate(w); // la pastille « Mettre à jour » et la recherche de nouvelles versions
   composeLaunch(w); // la première connexion

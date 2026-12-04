@@ -7,6 +7,7 @@
  * qui l'a faite). Une suppression est un élément sans contenu (`body: null`), gardée pour que les autres appareils
  * l'apprennent. Spécification : docs/design/compte.md, section « Données synchronisées ».
  */
+import { checkWardrobe } from '../../domain/progress/wardrobe/saved';
 import { FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS } from '../../domain/sim/rider-limits';
 import { WORKOUT_PROVIDERS } from '../../domain/workout/library';
 
@@ -83,6 +84,7 @@ function isPlanProgress(value: unknown): boolean {
 function isBody(kind: SyncKind, id: string, body: unknown): boolean {
   switch (kind) {
     case 'setting': {
+      if (id === 'wardrobe') return checkWardrobe(body) !== undefined;
       if ((SYNC_TEXT_SETTINGS as readonly string[]).includes(id)) return typeof body === 'string' && ID.test(body);
       if (!Object.hasOwn(SYNC_SETTINGS, id)) return false;
       const limits = SYNC_SETTINGS[id as SyncSetting];

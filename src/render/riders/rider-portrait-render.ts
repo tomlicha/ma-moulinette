@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { createRenderer } from '../core/renderer';
 import { loadRiderAssets } from '../core/assets';
 import { Rider } from './rider';
+import type { Kit } from '../core/region-material';
 
 /** Fond du médaillon (identique à celui de `.rider-avatar` dans home.css), pour qu'on ne voie pas de raccord pendant le chargement. */
 const BACKDROP = 0xe2e4e7;
@@ -13,7 +14,7 @@ const CRANK = Math.PI / 2;
  * vue de sortie, et le rend en PNG. Coûteux (un moteur de rendu complet, créé puis libéré) : `rider-portrait.ts` ne
  * l'appelle que si le navigateur n'a pas déjà gardé l'image de cette version.
  */
-export async function renderRiderPortrait(size: number): Promise<Blob> {
+export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const [{ renderer }, assets] = await Promise.all([createRenderer(canvas), loadRiderAssets()]);
@@ -28,7 +29,7 @@ export async function renderRiderPortrait(size: number): Promise<Blob> {
     key.position.set(1.6, 2.4, 2.2);
     scene.add(key);
 
-    const rider = new Rider(assets);
+    const rider = new Rider(assets, kit);
     rider.setCrank(CRANK);
     scene.add(rider.group);
     rider.group.updateMatrixWorld(true);

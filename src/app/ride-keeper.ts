@@ -19,6 +19,8 @@ export type RideMoment = Omit<TallySecond, 't'>;
 export interface RideKeeperDeps {
   /** Écrit la sortie au carnet, ou la remplace (même `id`). */
   save: (entry: RideEntry) => void;
+  /** La sortie vient de s'écrire et continue : ce qu'elle a déjà réussi peut s'annoncer. */
+  progressed?: (rideId: string) => void;
   clock?: () => number;
   /** Part aléatoire de l'identifiant d'une sortie : deux appareils partis à la même milliseconde ne se mêlent pas. */
   random?: () => string;
@@ -64,7 +66,7 @@ export class RideKeeper {
     if (t <= this.second) return;
     this.second = t;
     this.tally.add({ t, ...moment() });
-    if (++this.unsaved >= SAVE_EVERY_S) this.save();
+    if (++this.unsaved >= SAVE_EVERY_S) this.saveOnTheWay();
   }
 
   /** La séance peut démarrer avant la sortie qui la porte : elle est retenue jusqu'à sa fin. */
@@ -80,17 +82,25 @@ export class RideKeeper {
   workoutEnded(completed: boolean): void {
     this.workout = undefined;
     this.tally?.workoutEnded(completed);
-    this.save();
+    this.saveOnTheWay();
   }
 
   /** Écrit ce que la sortie compte jusqu'ici (pause, page qui se cache). */
-  save(): void {
+  save(): string | undefined {
     this.unsaved = 0;
-    if (this.tally && this.tally.pedaled >= MIN_PEDALING_S) this.deps.save(this.tally.entry(this.clock()));
+    if (!this.tally || this.tally.pedaled < MIN_PEDALING_S) return undefined;
+    const entry = this.tally.entry(this.clock());
+    this.deps.save(entry);
+    return entry.id;
   }
 
   close(): void {
     this.save();
     this.tally = undefined;
+  }
+
+  private saveOnTheWay(): void {
+    const id = this.save();
+    if (id) this.deps.progressed?.(id);
   }
 }

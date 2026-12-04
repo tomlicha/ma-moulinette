@@ -29,7 +29,11 @@ const TEMPLATE = `
     <button type="button" class="pg-pill" data-p="back"><span aria-hidden="true">‹</span> Accueil</button>
     <h2 id="pg-title">Progression</h2>
     <p class="pg-week-line"><b data-p="weekLine"></b> cette semaine</p>
-    <button type="button" class="pg-pill pg-rider" data-p="rider">Ma fiche<span data-p="brief"></span></button>
+    <div class="pg-nav">
+      <button type="button" class="pg-pill" data-p="outfit">Vestiaire<i class="pg-count" data-p="count" hidden></i></button>
+      <button type="button" class="pg-pill" data-p="challenges">Défis</button>
+      <button type="button" class="pg-pill pg-rider" data-p="rider">Ma fiche<span data-p="brief"></span></button>
+    </div>
   </header>
   <section class="pg-level" aria-label="Niveau">
     <div class="lv-medal" data-p="medal"></div>
@@ -65,6 +69,8 @@ const TEMPLATE = `
 export interface ProgressScreenDeps {
   /** Ouvre la fiche du coureur (masse, FTP, zones), par-dessus. */
   openRider: () => void;
+  /** Ouvre le vestiaire ou le mur des défis, par-dessus. */
+  openCloset: (tab: 'outfit' | 'challenges') => void;
 }
 
 export interface ProgressScreenContent {
@@ -72,6 +78,8 @@ export interface ProgressScreenContent {
   courseName: CourseName;
   /** « 200 W · 80 kg ». */
   riderBrief: string;
+  /** Niveaux dont la pièce reste à choisir. */
+  choices: number;
 }
 
 export function setupProgressScreen(deps: ProgressScreenDeps) {
@@ -104,10 +112,15 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
   toggle.addEventListener('click', () => showRules(!dialog.classList.contains('rules')));
   el('back').addEventListener('click', () => dialog.close());
   el('rider').addEventListener('click', () => deps.openRider());
+  el('outfit').addEventListener('click', () => deps.openCloset('outfit'));
+  el('challenges').addEventListener('click', () => deps.openCloset('challenges'));
   // La sortie peut démarrer d'elle-même (au pédalage) : l'écran ne reste pas par-dessus.
   addEventListener('hashchange', () => dialog.open && dialog.close());
 
-  function fill({ overview: o, courseName, riderBrief }: ProgressScreenContent) {
+  function fill({ overview: o, courseName, riderBrief, choices }: ProgressScreenContent) {
+    el('count').hidden = !choices;
+    el('count').textContent = String(choices);
+    el('outfit').setAttribute('aria-label', choices ? `Vestiaire, ${choices} à choisir` : 'Vestiaire');
     el('medal').innerHTML = levelMedal(o.level); // dessin issu de nos seuls nombres
     el('total').textContent = `${number(o.total)} points`;
     el('next').textContent = toNext(o.level);

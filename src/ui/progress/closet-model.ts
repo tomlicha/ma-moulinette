@@ -1,0 +1,95 @@
+import type { ChallengeState } from '../../domain/progress/challenges/challenges';
+import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
+import { pieceById, SLOTS, type Paint, type Piece, type Slot } from '../../domain/progress/wardrobe/pieces';
+import { number } from './progress-text';
+
+/** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
+
+export const SLOT_LABEL: Record<Slot, string> = {
+  jersey: 'Maillot',
+  shorts: 'Cuissard',
+  helmet: 'Casque',
+  lens: 'Verres',
+  shoe: 'Chaussures',
+  sock: 'Chaussettes',
+  glove: 'Gants',
+  frame: 'Cadre',
+  tape: 'Guidoline',
+  saddle: 'Selle',
+  tyre: 'Pneus',
+};
+
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+const finish = (p: Paint) => ((p.metalness ?? 0) > 0.5 ? `linear-gradient(135deg, #fff 0%, ${hex(p.color)} 45%, #fff 58%, ${hex(p.color)} 100%)` : hex(p.color));
+
+/** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs. */
+export function swatchOf(piece: Piece): string {
+  const paints = Object.values(piece.paint);
+  if (paints.length === 1) return finish(paints[0]!);
+  const share = 100 / paints.length;
+  return `linear-gradient(135deg, ${paints.map((p, i) => `${hex(p.color)} ${Math.round(i * share)}% ${Math.round((i + 1) * share)}%`).join(', ')})`;
+}
+
+/** La tenue d'origine, par emplacement : les couleurs par défaut des modèles. */
+export const ORIGIN_SWATCH: Record<Slot, string> = {
+  jersey: '#5be3c9',
+  shorts: '#16181d',
+  helmet: '#f4f4f0',
+  lens: '#ff8a3c',
+  shoe: '#f4f4f0',
+  sock: '#5be3c9',
+  glove: '#16181d',
+  frame: '#5be3c9',
+  tape: '#16181d',
+  saddle: '#16181d',
+  tyre: '#141518',
+};
+
+export function slotCounts(owned: readonly Piece[]): { slot: Slot; label: string; count: number }[] {
+  return SLOTS.map((slot) => ({ slot, label: SLOT_LABEL[slot], count: owned.filter((p) => p.slot === slot).length }));
+}
+
+export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');
+
+export interface ChallengeCard {
+  id: string;
+  kind: 'done' | 'hidden' | 'hinted';
+  /** Le nom du défi réussi, « ? » sinon. */
+  title: string;
+  /** L'énigme, ou la date de la réussite. */
+  line: string;
+  /** Avancement d'un cumul dont l'indice est donné, de 0 à 1. */
+  progress?: { share: number; label: string };
+  /** Ce que le détail ajoute. */
+  detail: string[];
+  swatch?: string;
+}
+
+const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+export function challengeCard(state: ChallengeState): ChallengeCard {
+  const { challenge: c, value } = state;
+  const points = `${CHALLENGE_POINTS[c.rarity]} points`;
+  if (state.unlockedBy) {
+    const piece = pieceById(c.reward);
+    return {
+      id: c.id,
+      kind: 'done',
+      title: c.title,
+      line: `Réussi le ${dayText(state.unlockedBy.day)}`,
+      detail: [c.condition, `${piece?.name ?? 'Une pièce'} · ${points}`],
+      ...(piece ? { swatch: swatchOf(piece) } : {}),
+    };
+  }
+  const base = { id: c.id, title: '?', line: c.riddle };
+  if (!state.hinted) return { ...base, kind: 'hidden', detail: ['Récompense cachée', points] };
+  const unit = c.family === 'mountain' ? ' m' : '';
+  return {
+    ...base,
+    kind: 'hinted',
+    progress: { share: value / c.target, label: `${number(Math.floor(value))} / ${number(c.target)}${unit}` },
+    detail: [c.hint!, 'Récompense cachée', points],
+  };
+}
+
+export const doneCount = (states: readonly ChallengeState[]) => `${states.filter((s) => s.done).length} sur ${states.length}`;

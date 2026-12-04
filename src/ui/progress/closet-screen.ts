@@ -1,0 +1,268 @@
+import './closet.css';
+import type { ChallengeState } from '../../domain/progress/challenges/challenges';
+import type { Level } from '../../domain/progress/level';
+import { pieceById, type Piece, type Slot } from '../../domain/progress/wardrobe/pieces';
+import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, SLOT_LABEL, slotCounts, swatchOf, type ChallengeCard } from './closet-model';
+
+/**
+ * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
+ * emplacements, le coureur, les pièces), le choix de la pièce d'un niveau, et le mur des défis. Une boîte de dialogue
+ * plein écran, sans défilement. La Vue affiche et signale les gestes ; les règles sont dans domain/progress.
+ */
+
+export type ClosetTab = 'outfit' | 'challenges';
+
+export interface ClosetContent {
+  level: Level;
+  owned: Piece[];
+  outfit: Record<string, string | undefined>;
+  /** Le premier niveau qui attend un choix, ses pièces, et combien de niveaux attendent. */
+  pending: { count: number; level: number; offer: Piece[] } | undefined;
+  challenges: ChallengeState[];
+}
+
+export interface ClosetStage {
+  paint(outfit: ClosetContent['outfit']): void;
+  dispose(): void;
+}
+
+export interface ClosetDeps {
+  content: () => ClosetContent;
+  wear: (slot: Slot, pieceId: string | undefined) => void;
+  choose: (level: number, pieceId: string) => void;
+  /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
+  stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit']) => Promise<ClosetStage>;
+}
+
+// Gabarit statique : les noms et les nombres sont posés ensuite par textContent.
+const TEMPLATE = `
+<div class="cl" tabindex="-1" autofocus>
+  <header class="cl-head">
+    <button type="button" class="cl-pill" data-c="back"></button>
+    <h2 id="cl-title" data-c="title"></h2>
+    <div class="cl-tabs">
+      <button type="button" class="cl-pill" data-c="tabOutfit">Ma tenue</button>
+      <button type="button" class="cl-pill" data-c="tabChallenges"></button>
+    </div>
+  </header>
+  <div class="cl-outfit" data-c="outfit">
+    <nav class="cl-slots" aria-label="Emplacements" data-c="slots"></nav>
+    <section class="cl-card cl-mirror" aria-label="Ton coureur">
+      <b class="cl-level" data-c="level"></b>
+      <div class="cl-stage" data-c="stage"><p data-c="noStage" hidden>Ton coureur ne peut pas être dessiné sur cet appareil.</p></div>
+      <button type="button" class="cl-shine" data-c="choose"></button>
+    </section>
+    <section class="cl-card cl-pieces" aria-labelledby="cl-pieces-title">
+      <h3 id="cl-pieces-title" data-c="slotTitle"></h3>
+      <div class="cl-grid" data-c="pieces"></div>
+      <div class="cl-pager" data-c="pager"><button type="button" data-c="prev" aria-label="Pièces précédentes">‹</button><span data-c="page"></span><button type="button" data-c="next" aria-label="Pièces suivantes">›</button></div>
+      <p class="cl-note">Une pièce à chaque niveau. Les défis en cachent d’autres.</p>
+    </section>
+  </div>
+  <div class="cl-choice" data-c="choice">
+    <p>Une pièce au choix. Les deux autres reviendront.</p>
+    <div class="cl-offers" data-c="offers"></div>
+    <p class="cl-note" data-c="after"></p>
+  </div>
+  <div class="cl-challenges" data-c="challenges">
+    <div class="cl-wall" data-c="wall"></div>
+    <aside class="cl-card cl-detail" aria-live="polite" data-c="detail"></aside>
+  </div>
+</div>`;
+
+/** Pièces montrées à la fois dans la grille d'un emplacement : au-delà, des pages. */
+const PER_PAGE = 6;
+
+export function setupClosetScreen(deps: ClosetDeps) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'closet-screen';
+  dialog.setAttribute('aria-labelledby', 'cl-title');
+  dialog.innerHTML = TEMPLATE;
+  document.body.append(dialog);
+  const el = <T extends HTMLElement = HTMLElement>(k: string) => dialog.querySelector<T>(`[data-c="${k}"]`)!;
+  const node = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+    const n = document.createElement(tag);
+    n.className = cls;
+    n.textContent = text;
+    return n;
+  };
+  const button = (cls: string, act: () => void) => {
+    const b = node('button', cls);
+    b.type = 'button';
+    b.addEventListener('click', act);
+    return b;
+  };
+  const dot = (swatch: string | undefined) => {
+    const d = node('i', 'cl-dot');
+    if (swatch) d.style.background = swatch;
+    return d;
+  };
+
+  let view: ClosetTab | 'choice' = 'outfit';
+  let slot: Slot = 'jersey';
+  let page = 0;
+  let selected: string | undefined;
+  let stage: Promise<ClosetStage | undefined> | undefined;
+
+  function openStage() {
+    if (stage) return;
+    // Un canevas neuf à chaque ouverture : un canevas garde le contexte 3D qu'on a libéré.
+    const canvas = document.createElement('canvas');
+    el('stage').prepend(canvas);
+    el('noStage').hidden = true;
+    stage = deps.stage(canvas, deps.content().outfit).catch(() => {
+      canvas.remove();
+      el('noStage').hidden = false;
+      return undefined;
+    });
+  }
+
+  function closeStage() {
+    void stage?.then((s) => s?.dispose());
+    stage = undefined;
+    el('stage').querySelector('canvas')?.remove();
+  }
+
+  function renderOutfit(c: ClosetContent) {
+    el('slots').replaceChildren(
+      ...slotCounts(c.owned).map((s) => {
+        const b = button('cl-slot', () => {
+          slot = s.slot;
+          page = 0;
+          render();
+        });
+        b.setAttribute('aria-pressed', String(s.slot === slot));
+        b.append(node('span', '', s.label), node('small', '', String(s.count)));
+        return b;
+      }),
+    );
+    el('level').textContent = `Niveau ${c.level.level}`;
+    el('choose').hidden = !c.pending;
+    el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
+    el('slotTitle').textContent = SLOT_LABEL[slot];
+    const mine: (Piece | undefined)[] = [undefined, ...c.owned.filter((p) => p.slot === slot)];
+    const pages = Math.ceil(mine.length / PER_PAGE);
+    page = Math.min(page, pages - 1);
+    el('pieces').replaceChildren(
+      ...mine.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((p) => {
+        const worn = (c.outfit[slot] && pieceById(c.outfit[slot]!)?.slot === slot ? c.outfit[slot] : undefined) === p?.id;
+        const b = button('cl-piece', () => {
+          deps.wear(slot, p?.id);
+          render();
+        });
+        b.setAttribute('aria-pressed', String(worn));
+        b.dataset.piece = p?.id ?? 'origine';
+        b.append(dot(p ? swatchOf(p) : ORIGIN_SWATCH[slot]), node('span', '', p?.name ?? 'Origine'));
+        if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? 'Porté' : 'Défi'));
+        return b;
+      }),
+    );
+    el('pager').hidden = pages < 2;
+    el('page').textContent = `${page + 1} / ${pages}`;
+    el<HTMLButtonElement>('prev').disabled = page === 0;
+    el<HTMLButtonElement>('next').disabled = page >= pages - 1;
+    openStage();
+    void stage?.then((s) => s?.paint(c.outfit));
+  }
+
+  function renderChoice(pending: NonNullable<ClosetContent['pending']>) {
+    el('offers').replaceChildren(
+      ...pending.offer.map((p) => {
+        const card = node('article', 'cl-card cl-offer');
+        const take = button('cl-shine', () => {
+          deps.choose(pending.level, p.id);
+          slot = p.slot;
+          page = 0;
+          view = deps.content().pending ? 'choice' : 'outfit';
+          render();
+        });
+        take.textContent = 'Je la prends';
+        take.dataset.piece = p.id;
+        card.append(dot(swatchOf(p)), node('b', '', p.name), node('span', '', SLOT_LABEL[p.slot]), take);
+        return card;
+      }),
+    );
+    el('after').textContent = pending.count > 1 ? `Encore ${choicesLabel(pending.count - 1)} après celle-ci.` : '';
+  }
+
+  const cardNode = (card: ChallengeCard) => {
+    const b = button(`cl-defi cl-${card.kind}`, () => {
+      selected = card.id;
+      render();
+    });
+    b.dataset.defi = card.id;
+    b.setAttribute('aria-pressed', String(card.id === selected));
+    b.setAttribute('aria-label', card.kind === 'done' ? `${card.title}, ${card.line}` : `Défi caché : ${card.line}`);
+    if (card.swatch) b.append(dot(card.swatch));
+    b.append(node('b', '', card.title), node('span', 'cl-line', card.line));
+    if (card.progress) {
+      const bar = node('i', 'cl-bar');
+      const fill = node('i');
+      fill.style.width = `${Math.round(card.progress.share * 100)}%`;
+      bar.append(fill);
+      b.append(bar, node('small', '', card.progress.label));
+    }
+    return b;
+  };
+
+  function renderChallenges(c: ClosetContent) {
+    const cards = c.challenges.map(challengeCard);
+    selected ??= (cards.find((x) => x.kind === 'hinted') ?? cards[0])?.id;
+    const summary = node('div', 'cl-summary');
+    summary.append(node('b', '', `${doneCount(c.challenges)} réussis`), node('span', '', 'Chacun donne des points et une pièce qu’on n’obtient pas autrement.'));
+    el('wall').replaceChildren(...cards.map(cardNode), summary);
+    const card = cards.find((x) => x.id === selected);
+    el('detail').replaceChildren(
+      ...(card ? [node('b', '', card.title), node('p', '', card.line), ...(card.progress ? [node('strong', '', card.progress.label)] : []), ...card.detail.map((t) => node('span', '', t))] : []),
+    );
+  }
+
+  function render() {
+    const c = deps.content();
+    if (view === 'choice' && !c.pending) view = 'outfit';
+    dialog.dataset.view = view;
+    el('title').textContent = view === 'choice' ? `Niveau ${c.pending!.level}` : view === 'outfit' ? 'Vestiaire' : 'Défis';
+    el('back').textContent = view === 'choice' ? '‹ Plus tard' : '‹ Progression';
+    el('tabChallenges').textContent = `Défis · ${doneCount(c.challenges)}`;
+    el('tabOutfit').setAttribute('aria-pressed', String(view === 'outfit'));
+    el('tabChallenges').setAttribute('aria-pressed', String(view === 'challenges'));
+    if (view === 'outfit') renderOutfit(c);
+    else if (view === 'choice') renderChoice(c.pending!);
+    else renderChallenges(c);
+  }
+
+  const show = (next: typeof view) => {
+    view = next;
+    render();
+  };
+  el('back').addEventListener('click', () => (view === 'choice' ? show('outfit') : dialog.close()));
+  el('tabOutfit').addEventListener('click', () => show('outfit'));
+  el('tabChallenges').addEventListener('click', () => show('challenges'));
+  el('choose').addEventListener('click', () => show('choice'));
+  el('prev').addEventListener('click', () => {
+    page--;
+    render();
+  });
+  el('next').addEventListener('click', () => {
+    page++;
+    render();
+  });
+  dialog.addEventListener('close', closeStage);
+  // La sortie peut démarrer d'elle-même (au pédalage) : l'écran ne reste pas par-dessus.
+  addEventListener('hashchange', () => dialog.open && dialog.close());
+
+  return {
+    get open() {
+      return dialog.open;
+    },
+    show(tab: ClosetTab) {
+      view = tab;
+      if (!dialog.open) dialog.showModal();
+      render();
+    },
+    /** Le carnet ou la tenue ont changé (autre appareil) : l'écran ouvert suit. */
+    refresh() {
+      if (dialog.open) render();
+    },
+  };
+}
