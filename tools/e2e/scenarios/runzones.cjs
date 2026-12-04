@@ -27,7 +27,10 @@ module.exports = async function runzones({ browser, url }) {
     }, label),
   );
   const open = async () => {
+    // La pastille du coureur ouvre la progression ; la fiche y a son bouton.
     await page.evaluate(() => document.getElementById('home-rider-open')?.click());
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 30_000 });
+    await page.evaluate(() => document.querySelector('dialog.progress-screen [data-p="rider"]')?.click());
     await sleep(300);
     await page.evaluate(() => document.getElementById('rider-run-zones')?.click());
     await page.waitForSelector('#run-zones[open]', { timeout: 20_000 });

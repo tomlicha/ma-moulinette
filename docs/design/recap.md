@@ -53,6 +53,10 @@ Même condition que les autres écrans : `(pointer: coarse) and (orientation: la
 - À droite : 9 tuiles (P moy., NP, TSS, IF, travail, cadence, FC moy., FC max, puis « 3/3 blocs tenus » en séance ou la vitesse moyenne en sortie libre).
 - En bas, sur toute la largeur : le nom de l'activité, « Ne pas envoyer », Continuer, le bouton Strava avec « 30 s ». « Terminer » perd sa suite (« , retour à l'accueil ») et le FIT n'apparaît qu'une fois l'envoi réglé.
 
+## Points de la sortie
+
+Depuis le 4 décembre 2026 ([progression.md](progression.md)). Un instant après l'ouverture, une sortie à vélo qui compte ajoute ses points : à partir de 1 100 px de large, une **colonne à droite** de la carte, qui s'élargit à 1 160 px ; en dessous, un **bandeau** au-dessus des actions et son « Détail ». Le récapitulatif ne les calcule pas : il leur réserve un emplacement (`showProgress`, [`src/ui/progress/recap-progress.ts`](../../src/ui/progress/recap-progress.ts)). L'aperçu `?recap` ne les montre pas.
+
 ## Envoi à Strava
 
 | État | Quand | Actions |

@@ -108,6 +108,10 @@ const SCENARIOS = {
     'src/app/{ride-keeper,ride-session,workout-session}.ts', 'src/domain/progress/**', 'src/domain/sim/journey.ts',
     'src/infra/sync/rides-*.ts', 'src/composition/{ride-log,ride-log-kit,account}.ts',
   ],
+  progress: [
+    'src/domain/progress/**', 'src/ui/progress/**', 'src/ui/recap/**', 'src/composition/{progress,progress-kit,recap,rider,ride-log,ride-log-kit}.ts',
+    'src/ui/home/home.css', 'src/ui/account/account-chip.ts',
+  ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',

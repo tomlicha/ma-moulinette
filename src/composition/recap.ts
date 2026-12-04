@@ -135,6 +135,8 @@ export function composeRecap(w: Wiring): void {
       rideRunning: run ? w.runActive() : w.rideSession.active,
       followUp: exporter.followUp(),
     });
+    // Les points de la sortie arrivent un instant après : le carnet doit d'abord l'avoir écrite.
+    if (!run) w.progressRecap(rec.startMs, rec.endMs);
     w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, ${LOG_PLATFORMS.map((id) => `${id} ${exporter.platform(id)}`).join(', ')}`);
   }
 

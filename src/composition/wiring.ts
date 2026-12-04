@@ -88,6 +88,12 @@ export interface Wiring {
   /** Les repères de lecture des nouveautés. Rangés par `whatsnew`, lus par l'invitation à mettre à jour. */
   whatsNewMarks: import('../app/whats-new-marks').WhatsNewMarks;
   prefs: KeyValueStore;
+  /** Le carnet a changé : la pastille et l'écran Progression suivent (composition/progress.ts). */
+  progressChanged: () => void;
+  /** Pose les points de la sortie sur le récapitulatif, pour la période qu'il montre. */
+  progressRecap: (fromMs: number, toMs: number) => void;
+  /** Écrit au carnet ce que la sortie compte jusqu'ici, après ce qu'il a déjà entendu. */
+  rideLogSettled: () => Promise<void>;
   /** Les zones cardiaques et leur fenêtre, chargées à la première demande. */
   heartRate: () => Promise<import('./heart-rate').HeartRate>;
   /** « Z3 » pour ce battement, si le coureur a importé ses zones cardiaques (composition/heart-rate.ts). */

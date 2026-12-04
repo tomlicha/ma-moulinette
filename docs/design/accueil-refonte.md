@@ -29,7 +29,7 @@ Spécification de la nouvelle page d'accueil, retenue le 19 novembre 2026 et **i
 
 ## Ordinateur · D2.4
 
-- **En-tête** (52 px) : marque à gauche ; navigation en pastille (Accueil, Sortie, Séances, Appareils ; page courante en noir) ; à droite trois pastilles : **appareils** (point d'état Trainer, Cardio, bordure pointillée tant que rien n'est connecté, vers Appareils), **coureur** (médaillon, « 230 W · 78 kg », ouvre la fiche du coureur), **Strava**.
+- **En-tête** (52 px) : marque à gauche ; navigation en pastille (Accueil, Sortie, Séances, Appareils ; page courante en noir) ; à droite trois pastilles : **appareils** (point d'état Trainer, Cardio, bordure pointillée tant que rien n'est connecté, vers Appareils), **coureur** (médaillon, « 230 W · 78 kg » ; depuis le 4 décembre 2026 avec le niveau, et ouvre la [progression](progression.md) qui mène à la fiche), **Strava**.
 - **Grille** de 12 colonnes, 2 rangées (`1fr` et 250 px), 20 px d'écart :
   - **Monde** (8 colonnes, rangée 1) : la scène dans une carte arrondie, le titre (« MONDE · AUTOMNE », nom en 72 px, phrase) en haut à gauche sur le ciel. En bas, une barre blanche **« Ta sortie »** résume le choix (« Col des Érables · 16,0 km · +370 m », « avec Sweet spot 2×20 · 50 min en ERG ») à côté du bouton **Rouler**, seul bouton orange de l'écran.
   - **Parcours** (8 colonnes, rangée 2) : quatre vignettes illustrées (Col des Érables en automne, Rive du lac au couchant, piste du Vélodrome, Route arc-en-ciel de nuit), nom et chiffres dessous ; la choisie est cerclée d'orange. Lien « Voir la carte du monde ».
