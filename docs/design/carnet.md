@@ -1,6 +1,6 @@
 # Carnet des sorties
 
-Référence du carnet, premier morceau de la progression (réflexion sur la motivation : PR #122). Livré le 4 décembre 2026, **sans écran** : il garde les sorties pour que points, niveaux, records et défis puissent les compter.
+Référence du carnet, premier morceau de la progression ([motivation.md](motivation.md) ; calcul des points : [progression.md](progression.md)). Livré le 4 décembre 2026, **sans écran** : il garde les sorties pour que points, niveaux, records et défis puissent les compter.
 
 ## Décisions
 

@@ -1,6 +1,6 @@
 # Motivation et gamification
 
-Référence du sujet, ouverte le 3 décembre 2026. **Rien n'est codé.** Le barème et les défis sont validés.
+Référence du sujet, ouverte le 3 décembre 2026. Le barème et les défis sont validés. Codés à ce jour : le [carnet des sorties](carnet.md) et le [calcul des points](progression.md) ; aucun écran.
 
 ## Décisions
 
