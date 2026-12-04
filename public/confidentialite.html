@@ -39,19 +39,21 @@
 </ul>
 
 <h2>Sans compte</h2>
-<p>Sont gardés dans le navigateur de ton appareil : ta FTP et ta masse, tes réglages, tes séances et tes blocs, les appareils Bluetooth que tu as reliés. Les mesures d’une sortie (puissance, cadence, vitesse, fréquence cardiaque) restent en mémoire sur l’appareil ; elles n’en partent que si tu exportes ou envoies la sortie. Les rapports de diagnostic décrits plus bas concernent aussi les visiteurs sans compte.</p>
+<p>Sont gardés dans le navigateur de ton appareil : ta FTP et ta masse, ton allure au seuil en course, tes zones cardiaques, tes réglages, tes séances et tes blocs, les appareils Bluetooth que tu as reliés. Les mesures d’une sortie (puissance, cadence, vitesse, fréquence cardiaque) restent en mémoire sur l’appareil ; elles n’en partent que si tu exportes ou envoies la sortie. Les rapports de diagnostic décrits plus bas concernent aussi les visiteurs sans compte.</p>
 
 <h2>Avec un compte</h2>
 <h3>Ce que Strava nous transmet</h3>
-<p>Quand tu te connectes avec Strava, nous recevons ton identifiant d’athlète, ton prénom et ton nom, et des jetons d’accès. Le prénom et le nom servent à te proposer un nom affiché (« Prénom N. »), que tu peux changer ; ils ne sont pas conservés tels quels. Les autres informations de profil que Strava joint à sa réponse (ville, photo…) ne sont ni lues ni gardées. L’autorisation demandée sert à envoyer tes sorties : Ma Moulinette ne lit pas tes activités, tes segments, tes photos ni tes abonnés.</p>
+<p>Quand tu te connectes avec Strava, nous recevons ton identifiant d’athlète, ton prénom et ton nom, et des jetons d’accès. Le prénom et le nom servent à te proposer un nom affiché (« Prénom N. »), que tu peux changer ; ils ne sont pas conservés tels quels. Les autres informations de profil que Strava joint à sa réponse (ville, photo…) ne sont ni lues ni gardées. L’autorisation demandée à la connexion sert à envoyer tes sorties. Ma Moulinette ne lit pas tes activités, tes segments, tes photos ni tes abonnés. Elle ne lit tes zones que si tu le demandes (voir « Zones cardiaques »).</p>
 <h3>Ce que nous envoyons à Strava</h3>
 <p>À la fin d’une sortie, si ton compte est relié, la sortie part vers Strava après un compte à rebours que tu peux annuler : le fichier FIT (heure, puissance, cadence, vitesse, distance, tracé sur le parcours virtuel et fréquence cardiaque si un capteur est relié), le nom et la description de l’activité.</p>
+<h3>Zones cardiaques</h3>
+<p>Tu peux saisir tes zones de course à la main, ou importer tes zones depuis Strava ou intervals.icu. Pour « Importer de Strava », Strava te demande une autorisation de plus, la lecture de ton profil complet (<code>profile:read_all</code>) : Ma Moulinette ne s’en sert que pour lire tes zones, et n’en retient que les zones cardiaques. Chez intervals.icu, elle lit tes réglages par sport et n’en retient, de même, que les zones cardiaques. Notre serveur les transmet à ton appareil sans les garder : elles restent dans ton navigateur, sans synchronisation avec ton compte, jusqu’à ce que tu les remplaces ou les effaces (écran « Appareils », cardio, « Zones », « Effacer »).</p>
 <h3>Ce que garde notre serveur</h3>
 <ul>
   <li>ton nom affiché et ton identifiant d’athlète Strava ;</li>
   <li>les jetons d’accès à Strava, jamais confiés au navigateur ;</li>
   <li>tes sessions (seulement une empreinte du cookie), pendant 30 jours ;</li>
-  <li>ce qui se synchronise entre tes appareils : FTP, masse, séances (avec leur suivi), blocs, nouveautés déjà lues ;</li>
+  <li>ce qui se synchronise entre tes appareils : FTP, masse, allure au seuil en course, séances (avec leur suivi), blocs, nouveautés déjà lues ;</li>
   <li>la liste des coureurs que tu as ajoutés en amis ;</li>
   <li>si tu relies un autre service : pour Final Surge et TrainingPeaks, ton identifiant et ton mot de passe, chiffrés ; pour Garmin Connect, des jetons chiffrés, ton identifiant Garmin et les autorisations accordées ; pour intervals.icu, un jeton ou une ancienne clé d’accès, chiffrés.</li>
 </ul>
@@ -71,9 +73,9 @@
 
 <h2>Qui d’autre reçoit des données</h2>
 <ul>
-  <li><b>Cloudflare</b> héberge l’application, la base de données et la salle en ligne ; comme tout hébergeur, il voit ton adresse IP.</li>
+  <li><b>Cloudflare</b> héberge l’application, la base de données et la salle en ligne ; comme tout hébergeur, il voit ton adresse IP. La base de données (comptes, données synchronisées, rapports de diagnostic) est en Amérique du Nord (région est) : si tu es en Europe, ces données sortent de l’Espace économique européen.</li>
   <li><b>Strava</b>, si tu te connectes. Strava applique <a href="https://www.strava.com/legal/privacy" target="_blank" rel="noopener">sa propre politique de confidentialité</a>, que cette page ne remplace pas. Strava peut surveiller et recueillir des données sur l’utilisation de son interface (API) par Ma Moulinette, et les utiliser à ses propres fins, selon ses conditions.</li>
-  <li><b>Final Surge, TrainingPeaks, Garmin Connect, intervals.icu</b>, seulement si tu les relies, pour lire tes séances prévues ou leur envoyer ce que tu demandes.</li>
+  <li><b>Final Surge, TrainingPeaks, Garmin Connect, intervals.icu</b>, seulement si tu les relies, pour lire tes séances prévues (et, chez intervals.icu, tes zones cardiaques si tu les importes) ou leur envoyer ce que tu demandes.</li>
   <li>Le menu du compte affiche le logo de Final Surge, chargé depuis son hébergeur (Microsoft Azure), qui voit alors ton adresse IP.</li>
 </ul>
 <p>Nous ne vendons ni ne louons aucune donnée.</p>
@@ -81,12 +83,12 @@
 <h2>Retirer un accès, supprimer ton compte</h2>
 <ul>
   <li><b>Supprimer ton compte</b> (menu du compte, « Mes données ») : le nom, les réglages et séances synchronisés, les amis, les sessions et les services reliés sont effacés immédiatement, et Ma Moulinette retire son accès chez Strava, Garmin et intervals.icu. Tu peux aussi effacer ce qui est sur ton appareil. Les activités déjà envoyées à Strava, et ce qui a été envoyé au calendrier d’un autre service, y restent : supprime-les là-bas.</li>
-  <li><b>Retirer l’accès depuis Strava</b>, dans <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">les réglages de Strava (« Mes applications »)</a> : Ma Moulinette efface les jetons et ferme tes sessions dès que Strava le confirme, puis supprime le compte entier 7 jours plus tard, sauf si tu te reconnectes avant. Ce qui est enregistré sur tes appareils y reste.</li>
+  <li><b>Retirer l’accès depuis Strava</b>, dans <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">les réglages de Strava (« Mes applications »)</a> : Ma Moulinette efface les jetons et ferme tes sessions dès que Strava le confirme, puis supprime le compte entier 7 jours plus tard, sauf si tu te reconnectes avant. Ce qui est enregistré sur tes appareils y reste, zones importées comprises : efface-les depuis l’application si tu n’en veux plus.</li>
   <li>Les copies de secours automatiques de l’hébergeur peuvent garder une trace des données effacées jusqu’à 30 jours.</li>
 </ul>
 
 <h2>Tes droits</h2>
-<p>Tu peux demander à consulter, corriger, recevoir ou effacer tes données, ou retirer ton accord, en écrivant à <span class="todo">[à compléter : adresse de contact]</span>. La réponse, avec confirmation écrite d’un effacement, arrive sous 30 jours. Tu peux aussi saisir l’autorité de protection des données de ton pays.</p>
+<p>Tu peux demander à consulter, corriger, recevoir ou effacer tes données, ou retirer ton accord, en écrivant à <span class="todo">[à compléter : adresse de contact]</span>. La réponse, avec confirmation écrite d’un effacement, arrive sous 30 jours. Tu peux aussi saisir l’autorité de protection des données de là où tu vis, par exemple la Commission d’accès à l’information (Québec) ou la CNIL (France).</p>
 
 <footer><a href="/conditions.html">Conditions d’utilisation</a><a href="/">Revenir à l’application</a></footer>
 </main>
