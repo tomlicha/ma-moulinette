@@ -166,11 +166,7 @@ Passer du niveau *n* au suivant coûte `100 + 30 × (n − 1)` points. Avec envi
 
 ### Au-delà de 10 athlètes
 
-L'application Strava est limitée à **10 athlètes** et le compte se crée **par Strava seulement**. La revue pour le palier 9 999 est **demandée** ; Strava ne donne pas de délai ([integrations.md](../integrations.md), « Devenir partenaire »). Ce qui reste de notre côté, au 3 décembre 2026 :
-
-- **Webhook de désautorisation** (les conditions exigent d'effacer les données) : absent du serveur.
-- **Suppression de compte** : absente du serveur.
-- **Politique de confidentialité** : encore notée « à écrire » dans la documentation.
+L'application Strava est limitée à **10 athlètes** et le compte se crée **par Strava seulement**. La revue pour le palier 9 999 est **demandée** ; Strava ne donne pas de délai ([integrations.md](../integrations.md), « Devenir partenaire »). De notre côté, le **webhook de désautorisation**, la **suppression de compte**, la **politique de confidentialité** et les **conditions d'utilisation** sont livrés (PR #127, 4 décembre 2026). Restent l'abonnement au webhook et l'adresse de la politique à donner à Strava.
 
 En secours si la réponse tarde : un second moyen de connexion (e-mail, Google ou Apple), que la table `identities` permet déjà. Il donnerait un compte, pas l'envoi vers Strava.
 
@@ -198,7 +194,7 @@ Série quotidienne, monnaie et boutique, avantage physique à débloquer, notifi
 
 | Lot | Contenu | Ce que le cycliste y gagne | Taille |
 |---|---|---|---|
-| 0 | **Accompagner la revue Strava** (demandée) : webhook de désautorisation, suppression de compte, politique de confidentialité | Les amis peuvent entrer, et effacer leurs données | S à M |
+| 0 | **Accompagner la revue Strava** : fait (PR #127), sauf l'abonnement au webhook | Les amis peuvent entrer, et effacer leurs données | S à M |
 | 1 | **Carnet, points, niveaux, faits marquants** | Chaque sortie compte | L |
 | 2 | **Vestiaire** (couleurs et finitions), **première série de défis cachés**, tenue vue par les autres | Quelque chose à gagner et à montrer | M à L |
 | 3 | **Objectif de la semaine**, plan compris (s'appuie sur les séances datées de la PR #124) | Une raison de monter sur le vélo | S à M |
