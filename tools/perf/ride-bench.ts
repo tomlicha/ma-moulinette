@@ -4,7 +4,8 @@
  *
  * Paramètres d'URL : `course` (parcours, défaut celui de l'application), `speed` (km/h, défaut 45), `seconds` (durée
  * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `hud=blur|flat` (le HUD de la
- * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `ablate` (ce que coûte
+ * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `gpu` (à l'arrêt en
+ * `from`, temps de chaque passe et des plus gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
  * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
  * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `hitches` (pour chaque image de
  * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé).
@@ -14,6 +15,7 @@ import { Journey } from '../../src/domain/sim/journey';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { RideView, type RenderStats } from '../../src/render/ride-view';
 import { RideHud } from '../../src/ui/ride/hud';
+import { measureGpuPasses } from './gpu-passes';
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => (params.has(k) ? Number(params.get(k)) : d);
@@ -112,6 +114,24 @@ const roll = (s: number) =>
 
 await roll(5); // la fin de la construction en tâche de fond, les caches chauds
 
+// `gpu=1` : à l'arrêt en `from`, une fois le monde complet autour (voir `gpu-passes.ts`).
+if (params.has('gpu')) {
+  d = from;
+  const still = (count: number) =>
+    new Promise<void>((resolve) => {
+      let n = 0;
+      const step = () => {
+        view.setState({ distanceM: d, speedKmh: 0, cadenceRpm: 0, powerW: 0, ftpW: 250 });
+        if (++n < count) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  await still(200);
+  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, report: await measureGpuPasses(view, still) };
+  document.title = 'done';
+  await new Promise(() => {});
+}
 // `ablate=1` : ce que coûte chaque partie du monde. Chaque partie est masquée tour à tour pendant `ablate` secondes
 // (défaut 4), puis les ombres du soleil ; on compare la durée moyenne des images à celle de la scène complète. Les
 // triangles sont ceux des objets que la caméra voit (instances comprises), ombres non comprises.
