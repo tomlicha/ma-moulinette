@@ -8,6 +8,7 @@
 //   2. la seconde est publiée, F5 : elle s'installe et attend ; l'invitation s'ouvre (sans défilement, plein écran sur
 //      téléphone couché), l'ancienne version garde la main (c'est le défaut qu'elle corrige : F5 ne suffit pas) ;
 //      « Plus tard » la ferme pour de bon, la pastille reste : cibles de 44 px, dans l'écran, absente de l'écran Appareils ;
+//      l'invitation liste les nouveautés de la seconde version (nouveautes.json, lu sur le réseau) ;
 //   3. un toucher (pastille en mode « douce », bouton de l'invitation après un autre F5 en mode « repli ») : la page se
 //      recharge sur la seconde version, sans réseau (cache), l'ancien cache est supprimé ;
 //   4. repli : la même mise à jour avec un service worker en attente qui ne répond pas à la demande : au bout de 3 s,
@@ -20,6 +21,10 @@ const { spawnSync } = require('node:child_process');
 const { ROOT, sleep, openPage, Steps } = require('../lib.cjs');
 
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg' };
+
+// Après toute entrée du catalogue : le jour de l'essai (le plafond de 60 jours s'applique), suffixe en fin d'alphabet.
+const NEWS_ID = `${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}-zzzz-essai`;
+const NEWS_TITLE = 'Nouveauté d’essai';
 
 /** Construit l'application une fois, puis en fait deux versions : v2 = v1 avec une autre empreinte dans sw.js. */
 let built;
@@ -34,6 +39,11 @@ function buildVersions() {
     const source = fs.readFileSync(sw, 'utf8');
     if (!/^const VERSION = "[^"]+";/.test(source)) throw new Error('sw.js : forme inattendue');
     fs.writeFileSync(sw, source.replace(/^const VERSION = "[^"]+";/, 'const VERSION = "essai-v2";'));
+    // La seconde version publie une nouveauté de plus, datée du jour : l'invitation de la première doit l'annoncer.
+    const news = path.join(root, 'v2', 'nouveautes.json');
+    const entries = JSON.parse(fs.readFileSync(news, 'utf8'));
+    entries.push({ id: NEWS_ID, kind: 'new', title: NEWS_TITLE, text: 'Une phrase assez longue pour tenir sur deux lignes et vérifier que rien ne déborde de l’écran.', icon: 'map', featured: true });
+    fs.writeFileSync(news, JSON.stringify(entries));
     return root;
   })();
   return built;
@@ -96,6 +106,9 @@ module.exports = async function update({ browser }) {
           return {
             label,
             inviteOpen: dialog.open,
+            inviteNews: [...dialog.querySelectorAll('.upd-news b')].map((b) => b.textContent),
+            newsCardOpen: !!document.getElementById('whatsnew-card').open,
+            announced: localStorage.getItem('mamoulinette.whatsnew.announced'),
             inviteScrolls: dialog.open ? dialog.scrollHeight > dialog.clientHeight + 1 : null,
             inviteFull: card ? card.width >= innerWidth - 1 && card.height >= innerHeight - 1 : null,
             phone: matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches,
@@ -138,6 +151,7 @@ module.exports = async function update({ browser }) {
       await until(page, () => document.getElementById('update-invite').open, undefined, 5000);
       await steps.mark(tag('après F5 : l’invitation s’ouvre, l’ancienne version garde la main'), (s) => {
         if (!s.inviteOpen) return 'l’invitation à mettre à jour ne s’ouvre pas';
+        if (s.inviteNews[0] !== NEWS_TITLE) return `nouveautés de l’invitation : ${JSON.stringify(s.inviteNews)}`;
         if (s.inviteScrolls) return 'l’invitation défile';
         if (!s.inviteButtons) return 'un bouton de l’invitation fait moins de 44 px ou déborde de l’écran';
         if (s.phone && !s.inviteFull) return 'sur téléphone couché, l’invitation n’est pas en plein écran';
@@ -192,6 +206,8 @@ module.exports = async function update({ browser }) {
         if (s.caches.length !== 1 || s.caches[0] === v1Cache || !s.caches[0].endsWith('essai-v2')) return `caches : ${s.caches}`;
         if (s.chipShown) return 'la pastille est encore là';
         if (s.inviteOpen) return 'l’invitation est encore ouverte';
+        // Bouton de l'invitation : les nouveautés y ont été présentées, la carte ne les répète pas.
+        if (mode === 'repli' && (s.announced !== NEWS_ID || s.newsCardOpen)) return `repère ${s.announced}, carte ${s.newsCardOpen}`;
         if (s.hasWaiting) return 'une version attend encore';
         return undefined;
       });

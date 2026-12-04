@@ -79,6 +79,16 @@ Entrées dont l'id est **plus grand que `announced`**. Le nombre de versions man
 - **Jamais pendant une sortie.** Si la mise à jour tombe pendant un trajet, la carte attend le retour à l'accueil.
 - **Après la première synchronisation** du lancement, pour ne pas s'ouvrir puis se corriger quand `announced` arrive du compte. Attente de 3 secondes au plus ; hors ligne ou sans compte, on décide avec la valeur locale.
 
+## Dans l'invitation à mettre à jour (4 décembre 2026)
+
+L'invitation « Mise à jour prête » et la carte N1 se marchaient dessus : au lancement, l'ancienne version (servie du cache) ouvrait l'invitation à la place de la carte, sans connaître les nouveautés à venir. Les deux sont réunies :
+
+- Le build publie le catalogue en `/nouveautes.json` ([`tools/news/`](../../tools/news/)). La page encore sur l'ancienne version le lit sur le réseau.
+- L'invitation liste jusqu'à **trois** nouveautés (la vedette d'abord) et compte les autres : celles que la version ouverte ne connaît pas, et celles pas encore présentées. Mêmes plafonds que N1 (60 jours, 8).
+- **Mettre à jour** (bouton de l'invitation) : `announced` passe à la plus récente, la carte ne les répète pas après le rechargement ; `read` ne bouge pas, le point orange et le journal les gardent.
+- **Plus tard**, ou la pastille « Mettre à jour » : aucun repère posé.
+- Catalogue illisible (hors ligne, plus de 3 secondes) : l'invitation garde son texte général, et la carte N1 s'ouvre après la mise à jour comme avant. Il en va de même quand la nouvelle version prend le relais sans invitation.
+
 ## Marquer comme vu
 
 - **C'est parti**, la croix ou Échap : `announced` et `read` passent à la plus récente entrée.

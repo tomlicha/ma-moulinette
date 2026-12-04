@@ -36,7 +36,7 @@ const NO_SCROLL = (selector) => {
 };
 
 /** Un toucher sur un appareil tactile, un clic sur un profil à souris (le contexte du profil desktop n'a pas d'écran tactile). */
-const touch = (locator) => (!activeProfile() || activeProfile().touch ? locator.tap() : locator.click());
+const touch = (locator, options) => (!activeProfile() || activeProfile().touch ? locator.tap(options) : locator.click(options));
 
 module.exports = async function account({ playwright, browser, url }) {
   const steps = [];
@@ -367,7 +367,8 @@ module.exports = async function account({ playwright, browser, url }) {
     const reloaded = page.waitForEvent('load', { timeout: 30_000 });
     // Si le toucher échoue, c'est son erreur qui doit sortir, pas celle de cette attente abandonnée.
     reloaded.catch(() => {});
-    await touch(page.locator('#data-done'));
+    // Le clic recharge la page et l'attend : sur le runner mac, cela dépasse les 5 s d'un geste ordinaire.
+    await touch(page.locator('#data-done'), { timeout: 30_000 });
     await reloaded;
     await sleep(1200);
     const wiped = await page.evaluate(() => localStorage.getItem('mamoulinette.e2e-temoin'));
