@@ -16,6 +16,7 @@ const SYNC_WAIT_MS = 3000;
 export function composeWhatsNew(w: Wiring): void {
   const marks = new WhatsNewMarks(w.prefs, w.syncJournal);
   w.syncSources.push(marks);
+  w.whatsNewMarks = marks;
 
   const chip = setupNewsChip($<HTMLButtonElement>('home-news-chip'), () => void ready().then((r) => r.openJournal()));
   chip.setUnread(false);
