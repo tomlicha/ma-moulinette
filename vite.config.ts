@@ -8,6 +8,7 @@ import { createFileStore } from './tools/logs/file-store.ts';
 import { serveWith } from './tools/logs/node-http.ts';
 import { createLogReceiver, PREFIX as LOGS_PREFIX } from './src/infra/telemetry/receiver.ts';
 import { LIMITS } from './src/infra/telemetry/report.ts';
+import { newsJson } from './tools/news/news-json.ts';
 import { serviceWorker } from './tools/offline/service-worker.ts';
 
 /**
@@ -75,6 +76,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     logReceiver(loadEnv(mode, process.cwd(), ['LOG_'])),
     siteUrl(loadEnv(mode, process.cwd(), ['SITE_'])),
+    newsJson(),
     serviceWorker(),
   ],
   server: {

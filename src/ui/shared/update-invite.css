@@ -41,6 +41,24 @@
 @keyframes upd-ring { from { box-shadow: 0 0 0 0 rgb(255 255 255 / .6); } to { box-shadow: 0 0 0 34px rgb(255 255 255 / 0); } }
 @keyframes upd-beat { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
 
+/* Avec les nouveautés de la version qui attend : bandeau réduit, la liste prend la place du texte général. */
+.upd[data-news='true'] .upd-card { width: min(560px, 100%); }
+.upd[data-news='true'] .upd-hero { height: 96px; }
+.upd[data-news='true'] .upd-orb { width: 64px; height: 64px; }
+.upd[data-news='true'] .upd-orb svg { width: 38px; height: 38px; }
+.upd[data-news='true'] .upd-body { padding-top: 16px; }
+.upd[data-news='true'] .upd-title { font-size: 34px; }
+.upd-news { align-self: stretch; margin: 14px 0 18px; text-align: left; }
+.upd-news[hidden] { display: none; }
+.upd-news ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.upd-news li { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.upd-ico { display: grid; flex: 0 0 40px; place-items: center; height: 40px; border-radius: 12px; background: #f4ede3; color: var(--accent); }
+.upd-ico svg { width: 22px; height: 22px; }
+.upd-item { display: flex; flex-direction: column; min-width: 0; }
+.upd-item b { font-size: 16px; line-height: 1.25; }
+.upd-item span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; line-height: 1.3; color: var(--muted); }
+.upd-more { margin: 8px 0 0 52px; font-size: 14px; color: var(--muted); }
+
 /* iPhone en paysage : plein écran, sans bordures ni coins arrondis ; zones sûres dans le contenu. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .upd { padding: 0; overflow: hidden; background: var(--card); }
@@ -52,4 +70,14 @@
   .upd-title { font-size: 36px; }
   .upd-text { margin: 10px 0 16px; font-size: 15px; }
   .upd-go { max-width: 360px; min-height: 60px; font-size: 21px; }
+  .upd[data-news='true'] .upd-card { grid-template-columns: 1fr 3fr; width: 100%; }
+  .upd[data-news='true'] .upd-hero { height: auto; }
+  .upd[data-news='true'] .upd-body { padding-top: 10px; }
+  .upd[data-news='true'] .upd-title { font-size: 28px; }
+  .upd-news { margin: 10px 0 12px; }
+  .upd-news ul { gap: 6px; }
+  .upd-item span { -webkit-line-clamp: 1; }
+  .upd-more { margin-top: 4px; }
+  .upd[data-news='true'] .upd-go { min-height: 52px; }
+  .upd[data-news='true'] .upd-later { margin-top: 2px; }
 }
