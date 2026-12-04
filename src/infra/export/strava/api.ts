@@ -126,13 +126,16 @@ export interface UploadMeta {
   description?: string;
   /** Identifiant unique côté client : Strava s'en sert pour détecter les doublons. */
   externalId: string;
+  /** Course à pied (`run`) ; absent : vélo. */
+  sport?: 'run';
 }
 
 export async function uploadFit(accessToken: string, fit: Uint8Array, meta: UploadMeta, f: Fetch): Promise<UploadStatus> {
   const form = new FormData();
   form.set('file', new Blob([fit as BlobPart], { type: 'application/octet-stream' }), `${meta.externalId}.fit`);
   form.set('data_type', 'fit');
-  form.set('sport_type', 'VirtualRide');
+  // `sport_type` l'emporte sur le sport écrit dans le fichier : il doit le répéter.
+  form.set('sport_type', meta.sport === 'run' ? 'VirtualRun' : 'VirtualRide');
   form.set('trainer', '1');
   form.set('name', meta.name);
   form.set('external_id', meta.externalId);

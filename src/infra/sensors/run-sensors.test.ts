@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Emitter } from './emitter';
-import { RunSensors, RUN_FRESH_MS } from './run-sensors';
+import { FOOTPOD_PRESENT_MS, RunSensors, RUN_FRESH_MS } from './run-sensors';
 import { SimulatedTreadmill } from './simulated-treadmill';
 import type { Measurement } from './types';
 
@@ -23,6 +23,19 @@ function setup() {
 describe('RunSensors', () => {
   it('sans mesure, la vitesse est nulle et sans source', () => {
     expect(new RunSensors(() => 0).reading()).toEqual({ t: 0, speedMs: 0 });
+  });
+
+  it('le capteur de foulée dit si le coureur fait des pas, même quand il se tait un moment ; le tapis seul ne le dit pas', () => {
+    const { sensors, mill, pod } = setup();
+    mill.send({ t: 0, speedKmh: 10 });
+    expect(sensors.reading(0).steps).toBeUndefined();
+    pod.send({ t: 0, speedKmh: 0 });
+    expect(sensors.reading(0).steps).toBe(false);
+    pod.send({ t: 100, speedKmh: 9, stepCadenceSpm: 168 });
+    expect(sensors.reading(100).steps).toBe(true);
+    mill.send({ t: 20_000, speedKmh: 10 });
+    expect(sensors.reading(20_000).steps).toBe(false);
+    expect(sensors.reading(100 + FOOTPOD_PRESENT_MS + 1).steps).toBeUndefined();
   });
 
   it('tapis seul : vitesse, inclinaison et cadence du tapis', () => {
@@ -48,7 +61,7 @@ describe('RunSensors', () => {
     mill.send({ t: 2000, speedKmh: 10.8 });
     expect(sensors.reading(RUN_FRESH_MS).speedSource).toBe('footpod');
     expect(sensors.reading(RUN_FRESH_MS + 1).speedSource).toBe('treadmill');
-    expect(sensors.reading(2000 + RUN_FRESH_MS + 1)).toEqual({ t: 2000 + RUN_FRESH_MS + 1, speedMs: 0 });
+    expect(sensors.reading(2000 + RUN_FRESH_MS + 1)).toEqual({ t: 2000 + RUN_FRESH_MS + 1, speedMs: 0, steps: false });
   });
 
   it('publie une lecture à chaque mesure', () => {

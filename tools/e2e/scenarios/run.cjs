@@ -3,7 +3,7 @@
 // scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : « Rouler » démarre une course ;
 // le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
 // marche ; arrêt de la course : son récapitulatif (« Course terminée », allure moyenne, courbe de vitesse, « Reprendre la
-// course »), refermé sans rien envoyer ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
+// course »), envoyée à Strava (simulé) en course à pied ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
 // axe en allure), « Courir » sur « 5 × 1 000 m » lance la course et la séance, dont le HUD donne l'allure visée et la
 // vitesse de bande ; sans tapis, « Rouler » est bloqué avec sa raison ; retour au vélo : le HUD reparle de
 // puissance. Captures dans `.e2e/run-<profil>-*.png` (la vue 3D n'est redessinée que toutes les 30 s en CI).
@@ -73,12 +73,38 @@ module.exports = async function run({ browser, url }) {
     }, label),
   );
 
+  // Strava relié (simulé) : le scénario garde l'adresse de l'envoi, qui doit dire le sport.
+  const uploads = [];
+  await page.route('**/api/strava/**', (r) => {
+    const upload = r.request().url().includes('/api/strava/upload');
+    if (upload) uploads.push(new URL(r.request().url()));
+    const body = upload ? { activityId: '1', activityUrl: 'https://www.strava.com/activities/1' } : { configured: true, connected: true };
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  // Un capteur de foulée déjà connu : son étalonnage se règle sur son affiche.
+  await page.evaluate(() => localStorage.setItem('mamoulinette.devices', JSON.stringify([{ role: 'footpod', id: 'e2e', name: 'Stryd', lastConnectedAt: 1 }])));
+  await page.reload({ waitUntil: 'load', timeout: 30_000 });
+
   await sleep(1500);
   // 1. Garage en course, tapis simulé.
   await go('#appareils');
   await sleep(500);
   await pickSport('run');
   await sleep(500);
+  // Étalonnage : le capteur affiche 5:18 quand le tapis dit 5:00, le coefficient est 1,060.
+  const calibrate = () => page.evaluate(() => { const b = document.getElementById('calibrate-footpod'); return b && !b.hidden ? b.textContent.trim() : null; });
+  if (!(await waitFor(async () => (await calibrate()) === 'Étalonner', 15_000))) steps.fail('pas de lien « Étalonner » sur le capteur connu');
+  await click('calibrate-footpod');
+  await page.fill('#footpod-calibration [data-c="shown"]', '5:18');
+  await page.fill('#footpod-calibration [data-c="reference"]', '5:00');
+  const fits = await page.evaluate(() => {
+    const r = document.querySelector('#footpod-calibration [data-c="save"]').getBoundingClientRect();
+    return r.bottom <= innerHeight && r.right <= innerWidth;
+  });
+  if (!fits) steps.fail('« Enregistrer » de l’étalonnage dépasse de l’écran');
+  await shot('etalonnage');
+  await page.click('#footpod-calibration [data-c="save"]');
+  if (!(await waitFor(async () => (await calibrate()) === 'Étalonné × 1,060'))) steps.fail(`coefficient non gardé : ${await calibrate()}`);
   await click('connect-treadmill-sim');
   await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
   await go('#accueil');
@@ -135,9 +161,11 @@ module.exports = async function run({ browser, url }) {
     recapContinue: 'Reprendre la course',
   });
   await shot('recap');
-  // Rien ne part : « Ne pas envoyer », puis « Terminer » (retour à l'accueil).
-  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
-  await sleep(300);
+  // Envoi à Strava, en course à pied ; puis « Terminer » (retour à l'accueil).
+  await page.evaluate(() => document.querySelector('#recap [data-r="send"]')?.click());
+  if (!(await waitFor(() => uploads.length > 0, 20_000))) steps.fail('la course n’est pas partie vers Strava');
+  else if (uploads[0].searchParams.get('sport') !== 'run') steps.fail(`envoi Strava sans sport=run : ${uploads[0].search}`);
+  await sleep(500);
   await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await sleep(500);
   await steps.mark('récapitulatif refermé', { recapOpen: false, hash: '#accueil' });

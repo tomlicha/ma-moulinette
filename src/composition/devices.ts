@@ -17,13 +17,13 @@ export function composeDevices(w: Wiring): void {
   w.renderDevices = renderDevices;
 
   /**
-   * La course à pied, chargée à part (\`run-kit.ts\`) : le lancement du vélo ne la paie pas (budget du lancement). Ses
+   * La course à pied, chargée à part (\`run-garage.ts\`) : le lancement du vélo ne la paie pas (budget du lancement). Ses
    * pilotes et la fusion de leurs mesures (\`RunSensors\`, que la session de course lira) n'existent qu'à la demande.
    */
-  let runKit: Promise<typeof import('../infra/sensors/run-kit')> | undefined;
-  const loadRunKit = () => (runKit ??= import('../infra/sensors/run-kit'));
+  let runKit: Promise<typeof import('./run-garage')> | undefined;
+  const loadRunKit = () => (runKit ??= import('./run-garage'));
   let runSensors: Promise<RunSensors> | undefined;
-  w.runSensors = () => (runSensors ??= loadRunKit().then((kit) => new kit.RunSensors()));
+  w.runSensors = () => (runSensors ??= loadRunKit().then((kit) => kit.createRunSensors(w)));
   // Un appareil de course n'existe qu'une fois le module chargé : la fusion est alors prête, l'attente ne dure qu'une
   // micro-tâche, avant la moindre mesure.
   const attachLater = (attach: (s: RunSensors) => void) => void w.runSensors().then(attach);
@@ -88,7 +88,7 @@ export function composeDevices(w: Wiring): void {
     disconnectRun: (role) => devices.disconnectRun(role),
     sportChanged: (sport) => {
       w.settings.saveSport(sport);
-      if (sport === 'run') void loadRunKit();
+      if (sport === 'run') void w.runSensors();
       w.applyFigure(); // la vue montre le coureur ou le cycliste
       w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
@@ -100,7 +100,7 @@ export function composeDevices(w: Wiring): void {
 
   function renderDevices() {
     // Le garage montre la course : ses pilotes se chargent maintenant, le clic sur « Chercher » les trouvera prêts.
-    if (devicesView.sport === 'run') void loadRunKit();
+    if (devicesView.sport === 'run') void w.runSensors();
     const states = devices.states;
     devicesView.render({
       trainer: {

@@ -174,6 +174,15 @@ describe('relais Strava, dépôt', () => {
     expect(polls).toBe(3);
   });
 
+  it('une course part chez Strava en course à pied virtuelle', async () => {
+    const { relay, strava } = setup({
+      tokens: valid,
+      strava: { 'POST /api/v3/uploads': uploadOk({ activity_id: 7, activity_id_str: '7' }) },
+    });
+    await relay(post('/api/strava/upload?externalId=mamoulinette-2&sport=run', new Uint8Array([9])));
+    expect((strava.calls[0]!.body as FormData).get('sport_type')).toBe('VirtualRun');
+  });
+
   it('remonte un doublon comme une erreur lisible, sans activité', async () => {
     const { relay } = setup({
       tokens: valid,
