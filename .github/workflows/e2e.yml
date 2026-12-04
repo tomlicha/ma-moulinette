@@ -75,14 +75,6 @@ jobs:
       - run: npm i --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
       - name: Scénarios (${{ matrix.part }})
         run: npm run e2e -- ${{ matrix.scenarios }} --profile ${{ matrix.profile }} --out ${{ matrix.out }}
-      - name: Capture du bandeau (temporaire)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bandeau-${{ matrix.profile }}-${{ matrix.part }}
-          path: .e2e/progress-bandeau-*.png
-          if-no-files-found: ignore
-          include-hidden-files: true
       - name: Traces
         if: failure()
         uses: actions/upload-artifact@v4
