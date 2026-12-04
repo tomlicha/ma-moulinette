@@ -161,7 +161,7 @@ const TEMPLATE = `
       <span class="rc-count" data-r="count"><span class="rc-count-long" data-r="countLong">envoi seul dans <span data-r="secs"></span> s</span><span class="rc-count-long" data-r="waitLong" hidden>envoi à l’arrêt</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
       <span class="rc-drain" data-r="drain" aria-hidden="true"></span>
     </button>
-    <a class="rc-ghost rc-view" data-r="view" hidden href="https://www.strava.com/athlete/training" target="_blank" rel="noopener">${ICON.out}<span>Voir sur Strava</span></a>
+    <a class="rc-ghost rc-view" data-r="view" hidden href="https://www.strava.com/athlete/training" target="_blank" rel="noopener">${ICON.out}<span>View on Strava</span></a>
     <button type="button" class="rc-ghost rc-continue" data-r="continue">${ICON.ride}<span data-r="continueLabel">Continuer à rouler</span></button>
     <div class="rc-bottom">
       <div class="rc-name" data-r="nameRow">
@@ -235,7 +235,8 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : content?.followUp ? `Envoyer la suite à ${destinations()}` : `Envoyer à ${destinations()}`,
     );
     set('nameLabel', `Nom sur ${destinations()}`);
-    viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'Voir sur Strava';
+    // « View on Strava », en anglais et en gras : la formule imposée par les règles de marque de l'API Strava.
+    viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'View on Strava';
     el('count').hidden = s !== 'countdown';
     drain.classList.toggle('run', s === 'countdown');
     el('badge').innerHTML = s === 'error' ? ICON.warn : ICON.check;

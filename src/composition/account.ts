@@ -178,6 +178,18 @@ export function composeAccount(w: Wiring): void {
       w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
     });
   });
+  // « Mes données » (pages légales, suppression du compte) : chargée à la première ouverture depuis le menu.
+  let dataDialog: Promise<void> | undefined;
+  window.addEventListener('mm:data-open', () => {
+    if (dataDialog) return;
+    dataDialog = import('./account-data').then(({ composeAccountData }) => {
+      composeAccountData(w, session);
+      window.dispatchEvent(new Event('mm:data-open'));
+    }).catch((error) => {
+      dataDialog = undefined;
+      w.log(`Mes données : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
   // Fenêtre Garmin Connect : même chargement à la demande que les deux précédentes.
   let garminDialog: Promise<void> | undefined;
   window.addEventListener('mm:garmin-open', () => {

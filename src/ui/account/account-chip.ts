@@ -7,13 +7,14 @@ import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
 import { garminStatus } from '../../infra/net/garmin';
 import { intervalsStatus } from '../../infra/net/intervals-status';
 import { onConnectionChange, type IntegrationId } from './integration-events';
+import { LEGAL } from './legal-links';
 
 /**
  * Compte du joueur, en haut à droite des écrans plein écran (Accueil, Appareils, Séances), en face de la marque.
  * - Sans compte : le bouton officiel « Connect with Strava » et une ligne qui dit ce qu'on gagne, et ce qu'on garde sans
  *   compte (rouler seul, exporter le FIT). Aucune obligation : l'application marche entièrement sans.
  * - Connecté : une pastille avec l'initiale, le nom montré aux autres et l'état en ligne ; elle ouvre un petit menu
- *   (changer de nom, Strava, Final Surge : chaque service ouvre sa fenêtre, avec sa déconnexion).
+ *   (changer de nom, Strava, Final Surge : chaque service ouvre sa fenêtre, avec sa déconnexion ; « Mes données »).
  * - Sans serveur de comptes : rien du tout.
  * L'état et les gestes du compte sont dans app/account-session.ts : cet écran les affiche et lui signale les gestes.
  * Spécification : docs/design/compte.md.
@@ -144,7 +145,8 @@ export function setupAccount(o: {
     el.innerHTML = `
       <p class="account-pitch"><b>Rouler avec les autres</b><span>Sans compte : seul, export FIT</span></p>
       ${s.methods.strava ? `<a class="strava-connect" href="${loginUrl()}"><img src="/strava/connect-with-strava-orange.svg" alt="Connect with Strava" width="237" height="48" /></a>` : ''}
-      ${s.methods.dev ? `<button type="button" class="secondary account-dev">Connexion de développement</button>` : ''}`;
+      ${s.methods.dev ? `<button type="button" class="secondary account-dev">Connexion de développement</button>` : ''}
+      <p class="account-legal">En te connectant, tu acceptes <a href="${LEGAL.terms}" target="_blank" rel="noopener">les conditions</a> · <a href="${LEGAL.privacy}" target="_blank" rel="noopener">la confidentialité</a></p>`;
     // Le chemin se décide au toucher (app/account-session.ts) : session système en coquille native, sinon app Strava ou page web.
     el.querySelector<HTMLAnchorElement>('.strava-connect')?.addEventListener('click', (e) => {
       if (session.nativeLogin) {
@@ -176,6 +178,7 @@ export function setupAccount(o: {
         <button type="button" role="menuitem" class="account-menu-trainingpeaks" data-act="trainingpeaks"><span class="menu-logo tp-logo" aria-hidden="true"></span><span data-trainingpeaks-label>Connecter TrainingPeaks</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-garmin" data-act="garmin" hidden><img class="menu-logo garmin-mark" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="22" height="22"><span data-garmin-label>Connecter Garmin Connect</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" class="account-menu-intervals" data-act="intervals" hidden><span class="menu-logo icu-logo" aria-hidden="true"></span><span data-intervals-label>Connecter intervals.icu</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" data-act="data">Mes données</button>
         <p class="account-note">Compatible with Strava</p>
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
@@ -225,6 +228,7 @@ export function setupAccount(o: {
       if (act === 'garmin') window.dispatchEvent(new Event('mm:garmin-open'));
       if (act === 'intervals') window.dispatchEvent(new Event('mm:intervals-open'));
       if (act === 'strava') window.dispatchEvent(new Event('mm:strava-open'));
+      if (act === 'data') window.dispatchEvent(new Event('mm:data-open'));
     });
   }
 

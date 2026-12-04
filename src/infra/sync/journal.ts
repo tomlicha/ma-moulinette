@@ -87,6 +87,12 @@ export class SyncJournal {
     this.save();
   }
 
+  /** Le compte de l'appareil n'existe plus : ses données restent, la prochaine connexion les reprendra à son nom. */
+  release(): void {
+    this.s = empty();
+    this.save();
+  }
+
   /**
    * Réponse du serveur à l'envoi de `sent` : retire de la file ce qui est confirmé et rend les éléments à appliquer sur
    * l'appareil (venus d'ailleurs, ou une version du serveur plus récente que la nôtre).

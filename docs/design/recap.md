@@ -60,7 +60,7 @@ Même condition que les autres écrans : `(pointer: coarse) and (orientation: la
 | `countdown` | Strava connecté | Bouton orange « Envoyer à Strava » + « envoi seul dans 30 s » et une barre qui se vide (« envoi à l'arrêt » tant qu'on pédale) ; nom ; « Ne pas envoyer » ; FIT ; Continuer. |
 | `manual` | Strava à connecter ou clé du propriétaire à saisir (il faut un geste pour ouvrir la fenêtre), ou compte à rebours suspendu | Le même bouton sans compte à rebours (« Connecter Strava et envoyer » si besoin). |
 | `sending` | Envoi parti | Bouton « Envoi… » inactif. |
-| `sent` | Strava a reçu le fichier | « Envoyée sur Strava à 18:43 » et le nom ; « Voir sur Strava » si Strava donne le lien ; Continuer ; Terminer ; FIT. |
+| `sent` | Strava a reçu le fichier | « Envoyée sur Strava à 18:43 » et le nom ; « View on Strava » (formule imposée par les règles de marque, en gras) si Strava donne le lien ; Continuer ; Terminer ; FIT. |
 | `error` | Échec, sortie gardée en mémoire | Message, bouton « Réessayer ». |
 | `none` | Pas de relais Strava (build statique), ou Strava a refusé le fichier | Continuer, Terminer, FIT ; le message d'échec s'il y en a un. |
 

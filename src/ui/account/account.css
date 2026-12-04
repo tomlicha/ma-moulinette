@@ -7,6 +7,10 @@
 .account-pitch { display: flex; flex-direction: column; margin: 0; line-height: 1.2; color: var(--fg); }
 .account-pitch b { font-size: .95rem; }
 .account-pitch span { font-size: .8rem; color: var(--muted); }
+/* Les liens légaux pendent sous la pastille, dans l'écart qui suit l'en-tête : l'en-tête garde sa taille sur tous les écrans. */
+.account-legal { position: absolute; top: calc(100% + 1px); right: 8px; margin: 0; padding: 0 8px; border-radius: 999px; background: rgb(255 255 255 / .86); font-size: .7rem; line-height: 13px; color: var(--muted); white-space: nowrap; }
+.account-legal a { position: relative; color: inherit; text-decoration: underline; }
+.account-legal a::before { content: ''; position: absolute; inset: -8px -2px; }
 .strava-connect { display: block; border-radius: 6px; line-height: 0; }
 .strava-connect img { display: block; width: 237px; height: 48px; }
 .strava-connect:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
@@ -45,6 +49,8 @@
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .account-out { padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
   .account-pitch { display: none; }
+  /* Un peu plus bas : sous les pastilles voisines de l'en-tête. */
+  .account-legal { top: calc(100% + 8px); right: 0; line-height: 15px; }
   .strava-connect img { width: 198px; height: 40px; }
   .account-chip { height: 40px; padding-left: 4px; }
   .account-avatar { width: 32px; height: 32px; }
@@ -66,7 +72,8 @@
 /* Portrait étroit : la marque et le compte partagent la ligne ; le pitch passe sous le bouton s'il ne tient pas. */
 @media (max-width: 560px) {
   .account-pitch { display: none; }
-  .account-out { padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+  .account-out { flex-direction: column; align-items: flex-end; gap: 3px; padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+  .account-legal { position: static; white-space: normal; text-align: right; }
 }
 
 
