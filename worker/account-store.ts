@@ -48,6 +48,14 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
     async deleteSession(tokenHash) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     },
+    async deleteSessionsOf(userId) {
+      await db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+    },
+    async deleteUser(userId) {
+      // Une seule ligne à effacer : toutes les tables d'un compte la référencent avec ON DELETE CASCADE (D1 applique les
+      // clés étrangères ; worker/account-store.test.ts refuse une table qui l'oublierait).
+      await db.prepare('DELETE FROM users WHERE id = ?').bind(userId).run();
+    },
     async saveStravaTokens(userId, tokens: Tokens | undefined) {
       if (!tokens) await db.prepare('DELETE FROM user_strava_tokens WHERE user_id = ?').bind(userId).run();
       else

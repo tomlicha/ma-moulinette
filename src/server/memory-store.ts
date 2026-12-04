@@ -1,6 +1,7 @@
 import type { Tokens } from '../infra/export/strava/api';
 import type { AccountStore, Provider, User } from './accounts';
 import type { FriendStore } from './friends';
+import type { RevocationStore } from './strava-revocation';
 import type { SyncRow, SyncStore } from './sync';
 
 /** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
@@ -38,12 +39,40 @@ export function createMemoryAccountStore(): AccountStore & { users: Map<string, 
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async deleteSessionsOf(userId) {
+      for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
+    },
+    async deleteUser(userId) {
+      users.delete(userId);
+      tokens.delete(userId);
+      for (const [key, id] of identities) if (id === userId) identities.delete(key);
+      for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
+    },
     async saveStravaTokens(userId, t) {
       if (t) tokens.set(userId, t);
       else tokens.delete(userId);
     },
     async loadStravaTokens(userId) {
       return tokens.get(userId);
+    },
+  };
+}
+
+/** Retraits d'accès Strava en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
+export function createMemoryRevocationStore(): RevocationStore {
+  const rows = new Map<string, number>();
+  return {
+    async report(userId, at) {
+      if (!rows.has(userId)) rows.set(userId, at);
+    },
+    async dismiss(userId) {
+      rows.delete(userId);
+    },
+    async oldest(limit) {
+      return [...rows]
+        .map(([userId, reportedAt]) => ({ userId, reportedAt }))
+        .sort((a, b) => a.reportedAt - b.reportedAt)
+        .slice(0, limit);
     },
   };
 }

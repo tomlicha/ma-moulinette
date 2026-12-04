@@ -4,7 +4,7 @@
  * à renouveler passe par la connexion des comptes, dans une fenêtre qui se referme seule.
  */
 import { createStravaRelay, PREFIX, type RelayOptions } from '../infra/export/strava/relay';
-import type { createAccounts } from './accounts';
+import { keptTokens, type createAccounts } from './accounts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -25,7 +25,10 @@ export function createUserStrava(
     }
     const relay = createStravaRelay({
       ...cfg,
-      store: { load: () => accounts.store.loadStravaTokens(user.id), save: (t) => accounts.store.saveStravaTokens(user.id, t) },
+      store: {
+        load: () => accounts.store.loadStravaTokens(user.id),
+        save: (t) => accounts.store.saveStravaTokens(user.id, t && keptTokens(t)),
+      },
     });
     return relay(req);
   };

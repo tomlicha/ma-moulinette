@@ -38,6 +38,10 @@ export interface AccountStore {
   /** Utilisateur d'une session encore valide à l'instant `now` (secondes epoch). */
   userBySession(tokenHash: string, now: number): Promise<User | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Ferme toutes les sessions du compte, sur tous les appareils. */
+  deleteSessionsOf(userId: string): Promise<void>;
+  /** Efface le compte et tout ce qui s'y rattache (identités, sessions, jetons, données synchronisées, amis, services reliés). */
+  deleteUser(userId: string): Promise<void>;
   saveStravaTokens(userId: string, tokens: Tokens | undefined): Promise<void>;
   loadStravaTokens(userId: string): Promise<Tokens | undefined>;
 }
@@ -102,6 +106,11 @@ export function suggestedName(t: Pick<Tokens, 'firstname' | 'lastname'>): string
   const initial = (t.lastname ?? '').trim().charAt(0);
   const name = [first, initial && `${initial.toUpperCase()}.`].filter(Boolean).join(' ');
   return cleanName(name) ?? 'Coureur';
+}
+
+/** Ce qui est gardé des jetons d'un compte : le nom de l'athlète n'a servi qu'à proposer le nom du compte. */
+export function keptTokens({ accessToken, refreshToken, expiresAt, athleteId }: Tokens): Tokens {
+  return { accessToken, refreshToken, expiresAt, ...(athleteId ? { athleteId } : {}) };
 }
 
 /** Nom affichable : espaces resserrés, sans caractère de contrôle, 1 à `NAME_MAX` caractères ; sinon `undefined`. */
@@ -199,7 +208,7 @@ export function createAccounts(opts: AccountOptions) {
     const user =
       (await store.userByIdentity('strava', tokens.athleteId)) ??
       (await store.createUser('strava', tokens.athleteId, suggestedName(tokens), false));
-    await store.saveStravaTokens(user.id, tokens);
+    await store.saveStravaTokens(user.id, keptTokens(tokens));
     if (native) {
       const ticket = randomToken();
       await store.createSession(await sha256Hex(ticket), user.id, now() + TICKET_TTL_S);

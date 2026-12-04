@@ -135,20 +135,23 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     return done('intervals.icu est connecté. Cette fenêtre va se fermer.', 200, true);
   }
 
-  /** La déconnexion a lieu chez nous quoi qu'intervals.icu réponde ; une ancienne clé d'API, elle, ne se révoque que chez eux. */
-  async function disconnect(user: User): Promise<Response> {
-    let notified = true;
-    const encrypted = await store.load(user.id);
-    if (encrypted) {
-      try {
-        const credential = await credentialOf(encrypted);
-        if ('accessToken' in credential) await new IntervalsClient({ credential, fetch: f }).disconnectApp();
-      } catch (error) {
-        // 401 : l'accès avait déjà été retiré, il n'y a plus rien à prévenir.
-        notified = error instanceof IntervalsAuthenticationError && error.status === 401;
-      }
-      await store.remove(user.id);
+  /** L'accès est oublié chez nous quoi qu'intervals.icu réponde ; lève s'il n'a pas été prévenu. Une ancienne clé d'API, elle, ne se révoque que chez eux. */
+  async function release(userId: string): Promise<void> {
+    const encrypted = await store.load(userId);
+    if (!encrypted || !configured) return;
+    try {
+      const credential = await credentialOf(encrypted);
+      if ('accessToken' in credential) await new IntervalsClient({ credential, fetch: f }).disconnectApp();
+    } catch (error) {
+      // 401 : l'accès avait déjà été retiré, il n'y a plus rien à prévenir.
+      if (!(error instanceof IntervalsAuthenticationError && error.status === 401)) throw error;
+    } finally {
+      await store.remove(userId);
     }
+  }
+
+  async function disconnect(user: User): Promise<Response> {
+    const notified = await release(user.id).then(() => true, () => false);
     return json({ connected: false, notified });
   }
 
@@ -213,32 +216,32 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     return json({ created: result.created, ...(result.activityId ? { activityId: result.activityId, activityUrl: `${INTERVALS_SITE}/activities/${result.activityId}` } : {}) });
   }
 
-  return async (req: Request): Promise<Response | undefined> => {
+  const route = async (req: Request): Promise<Response | undefined> => {
     const url = new URL(req.url);
     if (!url.pathname.startsWith(ROOT)) return undefined;
     if (!accounts.mutating(req) && req.method !== 'GET') return json({ error: 'forbidden' }, 403);
     const user = await accounts.userOf(req);
-    const route = url.pathname.slice(ROOT.length);
+    const action = url.pathname.slice(ROOT.length);
     // Pages ouvertes par le navigateur : un visiteur sans session y lit une phrase, pas du JSON.
-    if (!user && (route === 'login' || route === 'callback') && req.method === 'GET') return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
+    if (!user && (action === 'login' || action === 'callback') && req.method === 'GET') return closePage('Ta session Ma Moulinette a expiré : reconnecte-toi, puis recommence.', 401, false);
     if (!user) return json({ error: 'not_signed_in' }, 401);
 
-    if (route === 'status' && req.method === 'GET') {
+    if (action === 'status' && req.method === 'GET') {
       if (!configured) return json({ configured: false, connected: false });
       return json({ configured: true, connected: !!(await store.load(user.id)) });
     }
     if (!configured) return json({ error: 'integration_not_configured' }, 503);
 
-    if (route === 'login' && req.method === 'GET') return login(req);
-    if (route === 'callback' && req.method === 'GET') return callback(req, url, user);
-    if (route === 'disconnect' && req.method === 'POST') return disconnect(user);
+    if (action === 'login' && req.method === 'GET') return login(req);
+    if (action === 'callback' && req.method === 'GET') return callback(req, url, user);
+    if (action === 'disconnect' && req.method === 'POST') return disconnect(user);
 
     const handlers: Record<string, (client: IntervalsClient) => Promise<Response>> = {
       workouts: (c) => workouts(req, c),
       send: (c) => send(req, c),
       upload: (c) => upload(req, c, url),
     };
-    const handle = handlers[route];
+    const handle = handlers[action];
     if (handle && req.method === 'POST') {
       try {
         const client = await clientOf(user.id);
@@ -252,4 +255,5 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     }
     return json({ error: 'not_found' }, 404);
   };
+  return Object.assign(route, { release });
 }

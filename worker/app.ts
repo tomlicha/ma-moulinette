@@ -5,13 +5,17 @@
  * Seules les adresses /api/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par les ressources.
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
  * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
- * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md).
+ * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »).
  */
 import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts';
 import { createAccounts } from '../src/server/accounts.ts';
 import { createFriends } from '../src/server/friends.ts';
 import { createSync } from '../src/server/sync.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
+import { createAccountDeletion, createAccountErasure, stravaAccess } from '../src/server/account-erasure.ts';
+import { createStravaRevocations } from '../src/server/strava-revocation.ts';
+import { createStravaWebhook } from '../src/server/strava-webhook.ts';
+import { createD1RevocationStore } from './revocation-store.ts';
 import { createFinalSurge } from '../src/server/final-surge.ts';
 import { createD1FinalSurgeStore } from './final-surge-store.ts';
 import { createGarmin } from '../src/server/garmin.ts';
@@ -41,6 +45,8 @@ interface Env {
   WORLD: DurableObjectNamespaceLike;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
+  /** Secret de l'adresse du webhook Strava (16 caractères au moins) ; absent, elle reste fermée. */
+  STRAVA_WEBHOOK_SECRET?: string;
   FINAL_SURGE_ENCRYPTION_KEY?: string;
   TRAINING_PEAKS_ENCRYPTION_KEY?: string;
   INTERVALS_CLIENT_ID?: string;
@@ -73,16 +79,30 @@ function refuse(code: number, reason: string): Response {
   return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
 }
 
+/** Comptes, services reliés et effacement : les mêmes objets pour les requêtes et pour le passage de chaque nuit. */
+function accountServices(env: Env, devLogin: boolean) {
+  const store = createD1AccountStore(env.DB);
+  const strava = { clientId: env.STRAVA_CLIENT_ID, clientSecret: env.STRAVA_CLIENT_SECRET };
+  const accounts = createAccounts({ store, ...strava, publicOrigin: env.PUBLIC_ORIGIN || undefined, devLogin });
+  const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), { clientId: env.INTERVALS_CLIENT_ID, clientSecret: env.INTERVALS_CLIENT_SECRET, secret: env.INTERVALS_ENCRYPTION_KEY });
+  const garmin = createGarmin(accounts, createD1GarminStore(env.DB), { clientId: env.GARMIN_CLIENT_ID, clientSecret: env.GARMIN_CLIENT_SECRET, secret: env.GARMIN_ENCRYPTION_KEY });
+  // Un service qui garde un accès à retirer chez lui s'ajoute à cette liste.
+  const erase = createAccountErasure(store, [
+    stravaAccess(store, strava),
+    { service: 'garmin', revoke: garmin.release },
+    { service: 'intervals', revoke: intervals.release },
+  ]);
+  const revocations = createStravaRevocations({ accounts: store, revocations: createD1RevocationStore(env.DB), ...strava, erase });
+  return { store, strava, accounts, intervals, garmin, erase, revocations };
+}
+
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
-    const accounts = createAccounts({
-      store: createD1AccountStore(env.DB),
-      clientId: env.STRAVA_CLIENT_ID,
-      clientSecret: env.STRAVA_CLIENT_SECRET,
-      publicOrigin: env.PUBLIC_ORIGIN || undefined,
-      devLogin: env.DEV_LOGIN === '1' || url.hostname === FINAL_SURGE_PREVIEW_HOST,
-    });
+    const { accounts, strava, intervals, garmin, erase, revocations } = accountServices(
+      env,
+      env.DEV_LOGIN === '1' || url.hostname === FINAL_SURGE_PREVIEW_HOST,
+    );
 
     if (url.pathname === WORLD_PATH) {
       if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket attendu', { status: 426 });
@@ -103,6 +123,12 @@ export default {
     const auth = await accounts.handle(req);
     if (auth) return auth;
 
+    const webhook = await createStravaWebhook({ secret: env.STRAVA_WEBHOOK_SECRET, revocations, defer: (work) => ctx.waitUntil(work) })(req);
+    if (webhook) return webhook;
+
+    const deletion = await createAccountDeletion(accounts, erase)(req);
+    if (deletion) return deletion;
+
     const finalSurge = createFinalSurge(accounts, createD1FinalSurgeStore(env.DB), env.FINAL_SURGE_ENCRYPTION_KEY);
     const finalSurgeResponse = await finalSurge(req);
     if (finalSurgeResponse) return finalSurgeResponse;
@@ -111,11 +137,9 @@ export default {
     const trainingPeaksResponse = await trainingPeaks(req);
     if (trainingPeaksResponse) return trainingPeaksResponse;
 
-    const intervals = createIntervals(accounts, createD1IntervalsStore(env.DB), { clientId: env.INTERVALS_CLIENT_ID, clientSecret: env.INTERVALS_CLIENT_SECRET, secret: env.INTERVALS_ENCRYPTION_KEY });
     const intervalsResponse = await intervals(req);
     if (intervalsResponse) return intervalsResponse;
 
-    const garmin = createGarmin(accounts, createD1GarminStore(env.DB), { clientId: env.GARMIN_CLIENT_ID, clientSecret: env.GARMIN_CLIENT_SECRET, secret: env.GARMIN_ENCRYPTION_KEY });
     const garminResponse = await garmin(req);
     if (garminResponse) return garminResponse;
 
@@ -125,12 +149,13 @@ export default {
     const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
     if (friends) return friends;
 
-    const strava = createUserStrava(accounts, { clientId: env.STRAVA_CLIENT_ID, clientSecret: env.STRAVA_CLIENT_SECRET });
-    return (await strava(req)) ?? new Response('not found', { status: 404 });
+    return (await createUserStrava(accounts, strava)(req)) ?? new Response('not found', { status: 404 });
   },
 
-  /** Purge des sessions expirées (déclencheur `crons` de wrangler.app.toml). */
+  /** Passage de chaque nuit (déclencheur `crons` de wrangler.app.toml) : sessions expirées, accès Strava retirés. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
-    await createD1AccountStore(env.DB).purgeSessions(Math.floor(Date.now() / 1000));
+    const { store, revocations } = accountServices(env, false);
+    await store.purgeSessions(Math.floor(Date.now() / 1000));
+    await revocations.sweep();
   },
 };

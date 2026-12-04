@@ -193,17 +193,20 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     }
   }
 
-  /** Garmin demande qu'une déconnexion faite chez nous le prévienne aussi ; chez nous, elle a lieu quoi qu'il réponde. */
-  async function disconnect(user: User): Promise<Response> {
-    const record = await store.load(user.id);
-    let notified = true;
-    if (record) {
-      try {
-        const tokens = await freshTokens(user.id, record);
-        if (tokens) await api(`${GATEWAY}/registration`, tokens.accessToken, { method: 'DELETE' });
-      } catch { notified = false; }
-      await store.remove(user.id);
+  /** Garmin demande à être prévenu d'un accès abandonné. Les jetons sont oubliés quoi qu'il réponde ; lève s'il n'a pas été prévenu. */
+  async function release(userId: string): Promise<void> {
+    const record = await store.load(userId);
+    if (!record || !configured) return;
+    try {
+      const tokens = await freshTokens(userId, record);
+      if (tokens) await api(`${GATEWAY}/registration`, tokens.accessToken, { method: 'DELETE' });
+    } finally {
+      await store.remove(userId);
     }
+  }
+
+  async function disconnect(user: User): Promise<Response> {
+    const notified = await release(user.id).then(() => true, () => false);
     return json({ connected: false, notified });
   }
 
@@ -219,7 +222,7 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     return json({});
   }
 
-  return async (req: Request): Promise<Response | undefined> => {
+  const handle = async (req: Request): Promise<Response | undefined> => {
     const url = new URL(req.url);
     if (!url.pathname.startsWith(GARMIN_PREFIX)) return undefined;
     const route = url.pathname.slice(GARMIN_PREFIX.length);
@@ -251,4 +254,5 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
     if (route === 'disconnect' && req.method === 'POST') return disconnect(user);
     return json({ error: 'not_found' }, 404);
   };
+  return Object.assign(handle, { release });
 }

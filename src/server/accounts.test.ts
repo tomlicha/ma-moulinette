@@ -74,7 +74,8 @@ describe('comptes par Strava', () => {
     expect(session).toMatch(/^[0-9a-f]{64}$/);
     const me = await (await accounts.handle(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie: `${SESSION_COOKIE}=${session}` } })))!.json();
     expect(me.user).toMatchObject({ displayName: 'Tom L.', nameConfirmed: false });
-    expect(await store.loadStravaTokens(me.user.id)).toMatchObject({ accessToken: 'acc', athleteId: '4242' });
+    // Le nom complet de l'athlète a servi à proposer « Tom L. » ; il n'est pas gardé avec les jetons.
+    expect(await store.loadStravaTokens(me.user.id)).toEqual({ accessToken: 'acc', refreshToken: 'ref', expiresAt: NOW + 21600, athleteId: '4242' });
   });
 
   it('retrouve le même compte à la connexion suivante, sans toucher au nom choisi', async () => {
