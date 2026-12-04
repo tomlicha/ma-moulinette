@@ -1,0 +1,115 @@
+/**
+ * Les pièces du vestiaire (docs/design/defis.md) : couleurs et finitions, rien qui avantage la physique. Les zones
+ * peintes portent les noms du contrat des modèles 3D (`render/core/asset-contract.ts`), ce qu'un test compare. Un id ne
+ * change jamais : il est gardé avec la tenue.
+ */
+
+/** Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). */
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'] as const;
+export type Slot = (typeof SLOTS)[number];
+
+export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
+
+export interface Paint {
+  color: number;
+  roughness?: number;
+  metalness?: number;
+}
+
+export type Paints = Partial<Record<PaintZone, Paint>>;
+
+export interface Piece {
+  id: string;
+  slot: Slot;
+  name: string;
+  /** Au choix à un niveau, au choix à un niveau multiple de cinq, ou donnée par un défi. */
+  from: 'level' | 'milestone' | 'challenge';
+  paint: Paints;
+}
+
+const ZONE: Record<Slot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
+const NAMES: Record<Slot, string> = { jersey: 'Maillot', shorts: 'Cuissard', helmet: 'Casque', lens: 'Verres', shoe: 'Chaussures', sock: 'Chaussettes', glove: 'Gants', frame: 'Cadre', tape: 'Guidoline', saddle: 'Selle', tyre: 'Pneus' };
+
+/** Noms de couleur tirés d'une chose : ils ne s'accordent pas (« Chaussures crème », « Gants framboise »). */
+const COLORS = {
+  corail: ['corail', 0xff6b5a],
+  soleil: ['soleil', 0xffc93c],
+  azur: ['azur', 0x2f9bff],
+  prairie: ['prairie', 0x4cc35a],
+  framboise: ['framboise', 0xe8427a],
+  lavande: ['lavande', 0x9b7bff],
+  creme: ['crème', 0xfff1d6],
+  ocre: ['ocre', 0xf0a830],
+  encre: ['encre', 0x1d2a4a],
+  brique: ['brique', 0xc4553a],
+  sable: ['sable', 0xd9b88a],
+} as const;
+type Color = keyof typeof COLORS;
+
+const piece = (slot: Slot, color: Color): Piece => ({ id: `${slot}-${color}`, slot, name: `${NAMES[slot]} ${COLORS[color][0]}`, from: 'level', paint: { [ZONE[slot]]: { color: COLORS[color][1] } } });
+
+/** Dans l'ordre où elles sont proposées : trois voisines habillent trois endroits différents. */
+const LEVEL: [Slot, Color][] = [
+  ['jersey', 'corail'], ['sock', 'soleil'], ['frame', 'azur'],
+  ['helmet', 'creme'], ['shorts', 'encre'], ['shoe', 'ocre'],
+  ['glove', 'framboise'], ['tape', 'soleil'], ['jersey', 'azur'],
+  ['lens', 'lavande'], ['frame', 'corail'], ['sock', 'prairie'],
+  ['saddle', 'creme'], ['helmet', 'corail'], ['tyre', 'sable'],
+  ['jersey', 'soleil'], ['shoe', 'azur'], ['tape', 'creme'],
+  ['frame', 'creme'], ['glove', 'soleil'], ['shorts', 'brique'],
+  ['sock', 'framboise'], ['helmet', 'azur'], ['lens', 'prairie'],
+  ['jersey', 'prairie'], ['saddle', 'ocre'], ['frame', 'framboise'],
+  ['shoe', 'corail'], ['tape', 'azur'], ['helmet', 'soleil'],
+  ['jersey', 'lavande'], ['tyre', 'brique'], ['glove', 'azur'],
+  ['frame', 'ocre'], ['sock', 'creme'], ['shorts', 'sable'],
+  ['helmet', 'prairie'], ['shoe', 'framboise'], ['jersey', 'creme'],
+  ['frame', 'prairie'], ['tape', 'framboise'], ['lens', 'soleil'],
+];
+
+const metal = (color: number): Paint => ({ color, roughness: 0.18, metalness: 0.9 });
+const mat = (color: number): Paint => ({ color, roughness: 0.85, metalness: 0 });
+const special = (from: 'milestone' | 'challenge', id: string, slot: Slot, name: string, paint: Paints): Piece => ({ id, slot, name, from, paint });
+
+const MILESTONE: Piece[] = [
+  special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
+  special('milestone', 'helmet-cuivre', 'helmet', 'Casque cuivre', { helmet: metal(0xe0875a) }),
+  special('milestone', 'lens-miroir-bleu', 'lens', 'Verres bleu miroir', { lens: metal(0x4fa8ff) }),
+  special('milestone', 'shoe-argent', 'shoe', 'Chaussures argent', { shoe: metal(0xd5d9e0) }),
+  special('milestone', 'frame-noir-mat', 'frame', 'Cadre noir mat', { frame: mat(0x17181c) }),
+  special('milestone', 'jersey-tricolore', 'jersey', 'Maillot trois couleurs', { jersey: { color: 0x2f6bff }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xff4d4d } }),
+  special('milestone', 'helmet-rouge-metal', 'helmet', 'Casque rouge métal', { helmet: metal(0xd8283c) }),
+  special('milestone', 'frame-emeraude', 'frame', 'Cadre émeraude métal', { frame: metal(0x1fbf8a) }),
+  special('milestone', 'tape-or', 'tape', 'Guidoline dorée', { tape: metal(0xf2c14e) }),
+  special('milestone', 'frame-violet-metal', 'frame', 'Cadre violet métal', { frame: metal(0x8e5cff) }),
+  special('milestone', 'jersey-nuit-or', 'jersey', 'Maillot nuit et or', { jersey: { color: 0x14202e }, jerseyAccent: metal(0xf2c14e) }),
+  special('milestone', 'shoe-or', 'shoe', 'Chaussures dorées', { shoe: metal(0xf2c14e) }),
+];
+
+const CHALLENGE: Piece[] = [
+  special('challenge', 'chaussettes-erable', 'sock', 'Chaussettes érable', { sock: { color: 0xe8452c } }),
+  special('challenge', 'chaussures-neige', 'shoe', 'Chaussures blanc neige', { shoe: { color: 0xffffff, roughness: 0.2 } }),
+  special('challenge', 'verres-ambres', 'lens', 'Verres ambrés', { lens: metal(0xffb02e) }),
+  special('challenge', 'casque-blanc-or', 'helmet', 'Casque blanc et or', { helmet: { color: 0xfffaf0, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
+  special('challenge', 'cadre-mars', 'frame', 'Cadre rouge de Mars', { frame: { color: 0xb8402a, roughness: 0.7 }, frameAlt: { color: 0x5a1e14 } }),
+  special('challenge', 'tenue-brique', 'jersey', 'Tenue brique', { jersey: { color: 0xb5523b }, jerseyAccent: { color: 0xf1e4d0 }, shorts: { color: 0x6e2f22 } }),
+  special('challenge', 'chaussettes-edelweiss', 'sock', 'Chaussettes edelweiss', { sock: { color: 0xf3f6e8 } }),
+  special('challenge', 'casque-chrome', 'helmet', 'Casque chrome', { helmet: metal(0xeef1f6) }),
+  special('challenge', 'verres-arc-en-ciel', 'lens', 'Verres arc-en-ciel', { lens: { color: 0xff5fd2, roughness: 0.05, metalness: 1 } }),
+  special('challenge', 'cadre-bleu-nuit', 'frame', 'Cadre bleu nuit', { frame: metal(0x24366e), frameAlt: { color: 0x0e1630 } }),
+  special('challenge', 'cadre-sept-couleurs', 'frame', 'Cadre aux sept couleurs', { frame: metal(0xff4fa0), frameAlt: metal(0x28d0c0) }),
+  special('challenge', 'maillot-signature', 'jersey', 'Maillot signature', { jersey: { color: 0xfff1d6 }, jerseyAlt: { color: 0xf0a830 }, jerseyAccent: { color: 0x1d2a4a } }),
+  special('challenge', 'casque-profile', 'helmet', 'Casque profilé', { helmet: mat(0x2b2f38), helmetAlt: { color: 0xffe14d } }),
+  special('challenge', 'maillot-pi', 'jersey', 'Maillot π', { jersey: { color: 0x31416c }, jerseyAccent: { color: 0xffd15c } }),
+  special('challenge', 'selle-aurore', 'saddle', 'Selle aurore', { saddle: { color: 0xff9a76 } }),
+  special('challenge', 'casque-noel', 'helmet', 'Casque de Noël', { helmet: { color: 0xd8202c }, helmetAlt: { color: 0xffffff } }),
+  special('challenge', 'tenue-pailletee', 'jersey', 'Tenue pailletée', { jersey: { color: 0xc9a8ff, roughness: 0.2, metalness: 0.8 }, shorts: { color: 0x3a2a5e, roughness: 0.25, metalness: 0.6 } }),
+  special('challenge', 'cadre-automne', 'frame', 'Cadre automne', { frame: { color: 0xd9702a }, frameAlt: { color: 0x7a2e12 } }),
+  special('challenge', 'cadre-or', 'frame', 'Cadre or', { frame: metal(0xf6c453), frameAlt: metal(0xb88a2a) }),
+  special('challenge', 'gants-dores', 'glove', 'Gants dorés', { glove: metal(0xf2c14e) }),
+  special('challenge', 'maillot-revoila', 'jersey', 'Maillot « Revoilà »', { jersey: { color: 0x39d0b0 }, jerseyAccent: { color: 0xfff1d6 } }),
+  special('challenge', 'casque-noir-or', 'helmet', 'Casque noir et or', { helmet: { color: 0x131418, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
+];
+
+export const PIECES: readonly Piece[] = [...LEVEL.map(([slot, color]) => piece(slot, color)), ...MILESTONE, ...CHALLENGE];
+
+export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);
