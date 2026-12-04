@@ -11,6 +11,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 3 décembre 2026 (téléphone) | `2193261` | sortie : 20–27 → 41–46 i/s à Tremblant (Intel, profil mobile) | — | — | [2026-12-03/perf-telephone.md](2026-12-03/perf-telephone.md) |
 | 4 décembre 2026 (GP de Montréal) | `91a3971` | sortie : 15 → 28 i/s à Montréal (Intel, ordinateur) | — | — | [2026-12-04/perf-montreal.md](2026-12-04/perf-montreal.md) |
 | 4 décembre 2026 (sol des vraies routes) | `b4d404b` | sortie : 19 → 37 i/s à Tremblant, 20 → 33 à l'Alpe (Intel, ordinateur) | — | — | [2026-12-04/perf-sol-roche.md](2026-12-04/perf-sol-roche.md) |
+| 4 décembre 2026 (gels en roulant) | `eb66f3b` | compilations d’un bloc en route : 9 → 0 à Montréal, 10 → 4 ou 5 à Tremblant (Intel, ordinateur) | — | — | [2026-12-04/perf-gels.md](2026-12-04/perf-gels.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 
