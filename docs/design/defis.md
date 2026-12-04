@@ -1,15 +1,32 @@
 # Défis cachés et vestiaire
 
-Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points : [progression.md](progression.md)). Ouverte le 4 décembre 2026. Codés à ce jour : le **calcul** des défis et les **règles** du vestiaire, sans écran et sans effet sur les points.
+Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points : [progression.md](progression.md)). Ouverte le 4 décembre 2026. Codés à ce jour : le calcul des défis, le vestiaire, ses écrans et la découverte en fin de sortie. [Maquettes](https://claude.ai/artifact/3M38GJetbkAFyNQDFq3xgp).
 
 ## Découpage
 
 | Morceau | Contenu | État |
 |---|---|---|
 | 1 | Calcul des défis, catalogue des pièces, règles du vestiaire | fait |
-| 2 | Écrans (Vestiaire, défis, découverte en fin de sortie), points des défis, tenue sur le coureur et son portrait, choix gardés avec le compte | maquettes à choisir |
+| 2 | Écrans (vestiaire, défis, découverte en fin de sortie), points des défis, tenue sur le coureur et son portrait, choix gardés avec le compte | fait |
+| 2 bis | Bandeau pendant la sortie quand un défi tombe | maquettes à choisir |
 | 3 | Tenue vue par les autres (nouvelle version du protocole) | à faire |
 | 4 | Les défis qui demandent une mesure de plus | à faire |
+
+## Décisions
+
+| Date | Décision |
+|---|---|
+| 2026-12-04 | Vestiaire **A · l'atelier** ; défis **C · le mur**. |
+| 2026-12-04 | Un **bandeau de notification pendant la sortie** quand un défi tombe, en plus de l'écran de fin. |
+
+## Écrans
+
+- **Progression** : « Vestiaire » (avec le nombre de pièces à choisir) et « Défis » en tête d'écran.
+- **Ma tenue** (A) : les emplacements à gauche, le coureur en 3D au centre, les pièces de l'emplacement à droite (six par page). Le bouton sous le coureur ouvre le choix du plus ancien niveau en attente : trois cartes, « Plus tard » pour revenir.
+- **Défis** (C) : les 22 cases sur un écran. Une case cachée montre « ? » et son énigme, la barre d'un cumul à partir de la mi-chemin ; une case réussie son nom, sa date et sa pièce. Sur une fenêtre basse (téléphone couché), les cases ne gardent que « ? » et la touchée se lit à droite.
+- **Découverte** : par-dessus le récapitulatif, un défi après l'autre ; « Le porter » ou « Voir ma sortie ». La maquette montrait le coureur : une grande pastille le remplace, pour ne pas monter un second moteur 3D au moment du récapitulatif.
+- La tenue habille le coureur de la sortie et son portrait (accueil, Appareils). Elle suit le compte (réglage `wardrobe`) : les choix de deux appareils s'additionnent.
+- **Les autres coureurs ne la voient pas encore** (morceau 3). La course à pied n'est pas habillée.
 
 ## Défis
 

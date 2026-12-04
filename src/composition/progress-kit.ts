@@ -1,10 +1,13 @@
-/** La progression à l'écran : calcul à partir du carnet, pastille, écran et récapitulatif. Chargé à part (composition/progress.ts). */
+/** La progression à l'écran : calcul à partir du carnet, pastille, écrans et récapitulatif. Chargé à part (composition/progress.ts). */
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
-import { scoreRides } from '../domain/progress/score';
+import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
+import { choose, offerAt, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
 import { RideLog } from '../infra/storage/ride-log';
+import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
+import { setupDiscoveryScreen } from '../ui/progress/discovery-screen';
 import { LevelChip } from '../ui/progress/level-chip';
 import { RIDES_SHOWN, setupProgressScreen } from '../ui/progress/progress-screen';
 import { renderRecapProgress } from '../ui/progress/recap-progress';
@@ -16,20 +19,54 @@ export function createProgressKit(w: Wiring) {
   const network = w.journey.network;
   const loops = courseLoops(network);
   const courseName = (id: string) => network.courses.find((c) => c.id === id)?.name;
-  const scored = () => scoreRides(rides.list(), loops);
+  const progression = () => progressionOf(rides.list(), loops);
+  const rewards = () => rewardsOf(progression().challenges);
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
+  function closetContent(p = progression()): ClosetContent {
+    const wardrobe = w.wardrobe.current();
+    const level = levelAt(p.scored.at(-1)?.total ?? 0);
+    const pending = pendingLevels(wardrobe, level.level);
+    return {
+      level,
+      owned: ownedPieces(wardrobe, rewardsOf(p.challenges)),
+      outfit: wardrobe.outfit,
+      pending: pending.length ? { count: pending.length, level: pending[0]!, offer: offerAt(wardrobe, pending[0]!) } : undefined,
+      challenges: p.challenges,
+    };
+  }
+
+  const closet = setupClosetScreen({
+    content: () => closetContent(),
+    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId)),
+    choose: (level, pieceId) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId)),
+    async stage(canvas, outfit) {
+      const { createRiderStage } = await import('../render/riders/rider-stage');
+      const stage = await createRiderStage(canvas, paintsOf(outfit));
+      return { paint: (next) => stage.paint(paintsOf(next)), dispose: () => stage.dispose() };
+    },
+  });
+  const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id)) });
+
   const chip = new LevelChip($('home-rider-open'));
-  const screen = setupProgressScreen({ openRider: () => w.riderProfile.open() });
+  const screen = setupProgressScreen({ openRider: () => w.riderProfile.open(), openCloset: (tab) => closet.show(tab) });
   $<HTMLDialogElement>('rider-dialog').addEventListener('close', () => screen.setRiderBrief(riderBrief()));
 
-  const content = (all = scored()) => ({ overview: overviewOf(all, localDay(Date.now()), Date.now(), RIDES_SHOWN), courseName, riderBrief: riderBrief() });
+  function content(p = progression()) {
+    return {
+      overview: overviewOf(p.scored, localDay(Date.now()), Date.now(), RIDES_SHOWN),
+      courseName,
+      riderBrief: riderBrief(),
+      choices: closetContent(p).pending?.count ?? 0,
+    };
+  }
 
-  /** Le carnet a changé (sortie écrite, reçue du compte) : la pastille et l'écran ouvert suivent. */
+  /** Le carnet ou le vestiaire ont changé (sortie écrite, reçue du compte) : la pastille et les écrans ouverts suivent. */
   function refresh(): void {
-    const all = scored();
-    chip.show(levelAt(all.at(-1)?.total ?? 0));
-    if (screen.open) screen.show(content(all));
+    const p = progression();
+    chip.show(levelAt(p.scored.at(-1)?.total ?? 0));
+    if (screen.open) screen.show(content(p));
+    closet.refresh();
   }
   refresh();
 
@@ -37,8 +74,13 @@ export function createProgressKit(w: Wiring) {
     refresh,
     open: () => screen.show(content()),
     recap(fromMs: number, toMs: number): void {
-      const gains = gainsBetween(scored(), fromMs, toMs);
-      if (gains) w.recap.showProgress(fromMs, (host) => renderRecapProgress(host, gains, courseName));
+      const p = progression();
+      const gains = gainsBetween(p.scored, fromMs, toMs);
+      if (!gains) return;
+      w.recap.showProgress(fromMs, (host) => {
+        renderRecapProgress(host, gains, courseName);
+        discovery.show(unlockedBetween(p, fromMs, toMs));
+      });
     },
   };
 }

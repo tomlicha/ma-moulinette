@@ -151,7 +151,9 @@
 .pg-head h2 { margin: 0; font: 700 42px/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
 .pg-week-line { display: none; }
 .pg-pill { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); font: 700 15px Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
-.pg-rider { margin-left: auto; }
+.pg-nav { display: flex; gap: 10px; margin-left: auto; min-width: 0; }
+.pg-count { min-width: 24px; box-sizing: border-box; padding: 0 7px; border-radius: 999px; background: var(--lv-shine); color: var(--lv-ink); font-style: normal; font-size: 13px; line-height: 24px; text-align: center; }
+.pg-count[hidden] { display: none; }
 .pg-rider span { font-weight: 600; color: var(--muted); }
 .pg-level, .pg-card { min-height: 0; overflow: hidden; border-radius: 20px; background: var(--card); }
 .pg-level { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 22px; }
@@ -188,6 +190,11 @@
 .pg-rules p { margin: auto 0 0; font-size: 13px; color: var(--muted); }
 .pg-toggle { display: none; }
 @media (max-height: 760px) { .pg-rides li:nth-child(n + 6) { display: none; } }
+/* Étroit : la FTP et la masse laissent la place au vestiaire et aux défis, la semaine aussi sur téléphone. */
+@media (max-width: 1000px) {
+  .pg-rider span, .progress-screen .pg-week-line { display: none; }
+  .pg-nav { margin-left: auto; }
+}
 
 /* Écran bas (téléphone couché, petite fenêtre) : le barème prend la place des records à la demande. */
 @media (max-height: 700px) {
@@ -209,7 +216,7 @@
   .pg-pill { height: 44px; padding: 0 14px; }
   .pg-rider span { display: none; }
   .pg-week-line { display: block; margin: 0 0 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .pg-rider { margin-left: 0; }
+  .pg-nav { gap: 8px; margin-left: 0; }
   .pg-level { justify-content: center; gap: 4px; padding: 8px; border-radius: 16px; }
   .pg-level .lv-medal { width: min(124px, 100%, 34vh); }
   .pg-level .lv-core small { font-size: 12px; }

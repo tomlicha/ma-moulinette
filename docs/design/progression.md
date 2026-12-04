@@ -50,7 +50,7 @@ Les points ne sont gardés nulle part : ils se **recalculent à partir du carnet
 | Parcours bouclé la première fois | +50 | Toutes ses routes d'affilée et dans le bon sens, quel que soit le parcours choisi au départ, même pris en route. |
 | Dix minutes à plusieurs | +30 | Groupe ou suivi, cumulés sur le jour ; une fois par jour. |
 
-Pas encore comptés : l'objectif de la semaine (lot 3), les défis (lot 2), les records de route (lot 4).
+Les [défis](defis.md) ajoutent leurs points à la sortie qui les réussit. Pas encore comptés : l'objectif de la semaine (lot 3), les records de route (lot 4).
 
 ## Niveaux
 

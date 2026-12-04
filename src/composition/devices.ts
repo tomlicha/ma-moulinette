@@ -1,4 +1,5 @@
 import { DeviceManager } from '../app/device-manager';
+import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { DeviceRegistry } from '../infra/sensors/device-registry';
 import { DevicesView } from '../ui/devices/devices-view';
 import { PROTOCOL_LABEL } from '../infra/sensors/protocols/trainer-profiles';
@@ -63,12 +64,16 @@ export function composeDevices(w: Wiring): void {
 
   setAvatar(portraitFallback);
 
-  void import('../render/riders/rider-portrait')
-    .then((m) => m.riderPortrait())
-    .then(setAvatar)
-    .catch(() => {});
-
-   // l'image de repli reste affichée
+  let portraits = 0;
+  w.dressPortrait = (kit) => {
+    const mine = ++portraits;
+    void import('../render/riders/rider-portrait')
+      .then((m) => m.riderPortrait(512, kit))
+      .then((url) => mine === portraits && setAvatar(url))
+      .catch(() => {}); // l'image de repli reste affichée
+  };
+  // Avec un vestiaire gardé, c'est lui qui demande le portrait, dans sa tenue (composition/wardrobe.ts).
+  if (!w.prefs.getItem(WardrobeKeeper.KEY)) w.dressPortrait();
 
   /** Les affiches de l'écran Appareils (devices-view.ts) : elles demandent, composition/ relie aux contrôleurs.
    *  Le trainer simulé : en développement (serveur de Vite, scénarios de bout en bout) et sur le compte du propriétaire. */

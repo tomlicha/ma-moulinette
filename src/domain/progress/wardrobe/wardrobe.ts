@@ -1,4 +1,7 @@
 import { PIECES, pieceById, SLOTS, type Paints, type Piece, type Slot } from './pieces';
+import type { Wardrobe } from './saved';
+
+export { EMPTY_WARDROBE, type Wardrobe } from './saved';
 
 /**
  * Le vestiaire (docs/design/defis.md) : à chaque niveau une pièce au choix parmi trois, plus rare tous les cinq
@@ -8,15 +11,6 @@ import { PIECES, pieceById, SLOTS, type Paints, type Piece, type Slot } from './
 export const OFFERED = 3;
 export const MILESTONE_EVERY = 5;
 const FIRST_CHOICE_LEVEL = 2;
-
-export interface Wardrobe {
-  /** La pièce prise à chaque niveau, par niveau. */
-  choices: Record<number, string>;
-  /** Ce qu'on porte ; un emplacement vide garde la tenue d'origine. */
-  outfit: Partial<Record<Slot, string>>;
-}
-
-export const EMPTY_WARDROBE: Wardrobe = { choices: {}, outfit: {} };
 
 /** Les niveaux atteints dont la pièce n'est pas encore choisie, le plus ancien d'abord. */
 export function pendingLevels(wardrobe: Wardrobe, level: number): number[] {

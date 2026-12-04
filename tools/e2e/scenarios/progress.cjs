@@ -1,7 +1,8 @@
 'use strict';
 // Progression (docs/design/progression.md), carnet pré-rempli et trainer simulé : le niveau sur la pastille du coureur,
 // l'écran Progression qu'elle ouvre (sorties, records, barème, fiche du coureur), puis les points au récapitulatif d'une
-// sortie (colonne à droite sur grand écran, bandeau et « Détail » sur téléphone). Rien ne dépasse de l'écran.
+// sortie (colonne à droite sur grand écran, bandeau et « Détail » sur téléphone). Puis le vestiaire (choix d'une pièce,
+// tenue gardée), le mur des défis, et la découverte d'un défi à la fin de la sortie. Rien ne dépasse de l'écran.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
 
@@ -15,7 +16,7 @@ function seed(now) {
     const day = new Date(startMs).toISOString().slice(0, 10);
     return {
       v: 1, id: `vieux${i}`, startMs, endMs: startMs + 3_600_000, updatedAt: startMs, day, startMinute: 720,
-      movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 310, workKj: 540, load: 60, ftpW: 200, massKg: 75,
+      movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 60, workKj: 540, load: 60, ftpW: 200, massKg: 75,
       best: { s5: 20, s60: 15, s300: 10, s1200: 5 }, maxSpeedKmh: 52, spinS: 0, togetherS: 0, courseId: 'col', roads: [], workouts: [], simulated: false,
     };
   });
@@ -30,7 +31,13 @@ module.exports = async function progress({ browser, url }) {
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      set.call(this, key, key.startsWith('mamoulinette.ride.') ? String(value).replace('"simulated":true', '"simulated":false') : value);
+      let kept = value;
+      if (key.startsWith('mamoulinette.ride.') && String(value).includes('"simulated":true')) {
+        const ride = JSON.parse(value);
+        // À midi quel que soit le fuseau (pas de « L'aube » surprise), avec la montée qui passe le mont Royal (3 × 60 m avant).
+        kept = JSON.stringify({ ...ride, simulated: false, startMinute: 720, climbM: ride.climbM + 100 });
+      }
+      set.call(this, key, kept);
     };
   });
   await page.evaluate((rides) => {
@@ -121,6 +128,44 @@ module.exports = async function progress({ browser, url }) {
       };
     }, label),
   );
+  /** L'état du vestiaire et de la découverte, avec ce qui dépasse de l'écran. */
+  const closet = new Steps((label) =>
+    page.evaluate((label) => {
+      const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const outside = (root) =>
+        [...root.querySelectorAll('button, h2, h3, p, b, .cl-card, .cl-defi')]
+          .filter(shown)
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            const box = el.closest('.cl-card, .cl-defi, .cl, .dc').getBoundingClientRect();
+            const out = (b) => r.left < b.left - 1.5 || r.top < b.top - 1.5 || r.right > b.right + 1.5 || r.bottom > b.bottom + 1.5;
+            return out(box) || out({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+          })
+          .map((el) => `${el.className || el.tagName} « ${el.textContent.trim().slice(0, 30)} »`)
+          .join(' | ');
+      const screen = document.querySelector('dialog.closet-screen');
+      const found = document.querySelector('dialog.discovery-screen');
+      const c = (k) => screen?.querySelector(`[data-c="${k}"]`);
+      const wardrobe = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"choices":{},"outfit":{}}');
+      return {
+        label,
+        open: screen?.open ?? false,
+        view: screen?.open ? screen.dataset.view : null,
+        slots: c('slots')?.children.length ?? 0,
+        pieces: screen?.open ? c('pieces').children.length : 0,
+        toChoose: screen?.open && shown(c('choose')) ? c('choose').textContent : '',
+        offers: screen?.open ? [...c('offers').children].filter(shown).length : 0,
+        cards: screen?.open ? [...screen.querySelectorAll('.cl-defi')].filter(shown).length : 0,
+        done: screen?.open ? screen.querySelectorAll('.cl-defi.cl-done').length : 0,
+        detail: screen?.open && shown(c('detail')) ? c('detail').textContent : '',
+        outside: screen?.open ? outside(screen) : '',
+        choices: Object.keys(wardrobe.choices).length,
+        worn: Object.values(wardrobe.outfit).join(','),
+        discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
+        discoveryOutside: found?.open ? outside(found) : '',
+      };
+    }, label),
+  );
   const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `progress-${name}-${profile}.png`));
 
   // L'accueil : le niveau sur la pastille du coureur (la progression se charge à part).
@@ -149,6 +194,37 @@ module.exports = async function progress({ browser, url }) {
   await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
   await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
   await page.evaluate(() => document.getElementById('rider-dialog')?.close());
+  // Le vestiaire : un choix attend, la pièce prise est portée et gardée.
+  await press('dialog.progress-screen [data-p="outfit"]');
+  await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+  await sleep(1500);
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 11, pieces: 1, toChoose: /à choisir/, outside: '' });
+  await capture('vestiaire');
+  await press('dialog.closet-screen [data-c="choose"]');
+  await sleep(300);
+  await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
+  await capture('choix');
+  await press('dialog.closet-screen .cl-offer button');
+  await sleep(500);
+  await closet.mark('pièce prise', { choices: 1, worn: 'jersey-corail' });
+  await press('dialog.closet-screen [data-c="tabOutfit"]');
+  await sleep(300);
+  await closet.mark('de retour à la tenue', { view: 'outfit', pieces: (n) => n >= 2, outside: '' });
+  await press('dialog.closet-screen [data-piece="origine"]');
+  await closet.mark('tenue d’origine', { worn: '' });
+  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await closet.mark('maillot remis', { worn: 'jersey-corail' });
+
+  // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
+  await press('dialog.closet-screen [data-c="tabChallenges"]');
+  await sleep(300);
+  const wall = await closet.mark('mur des défis', { view: 'challenges', cards: 22, done: 0, outside: '' });
+  await press('dialog.closet-screen [data-defi="everest"]');
+  const everest = await closet.mark('énigme choisie', { cards: 22, outside: '' });
+  if (wall.detail && !/Plus haut/.test(everest.detail)) steps.fail(`détail du défi : « ${everest.detail} »`);
+  await capture('defis');
+  await press('dialog.closet-screen [data-c="back"]');
+  await closet.mark('retour à la progression', { open: false });
   await press('dialog.progress-screen [data-p="back"]');
   await steps.mark('retour à l’accueil', { screen: false, riderOpen: false });
 
@@ -162,6 +238,13 @@ module.exports = async function progress({ browser, url }) {
   await click('ride-toggle');
   await until(async () => (await ride()) === RIDE_START, 30_000);
   await page.waitForSelector('dialog.recap[open] [data-r="progress"]:not([hidden])', { state: 'attached', timeout: 60_000 });
+  // La sortie a passé le mont Royal : l'écran du défi découvert est par-dessus le récapitulatif.
+  await page.waitForSelector('dialog.discovery-screen[open]', { timeout: 30_000 });
+  await sleep(400);
+  await closet.mark('découverte d’un défi', { discovery: 'Mont Royal', discoveryOutside: '' });
+  await capture('decouverte');
+  await press('dialog.discovery-screen [data-d="wear"]');
+  await closet.mark('récompense portée', { discovery: '', worn: /chaussettes-erable/ });
   await sleep(600);
   const end = await steps.mark('récapitulatif : les points de la sortie', {
     recap: true,
@@ -193,5 +276,5 @@ module.exports = async function progress({ browser, url }) {
 
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
   await page.context().close();
-  return { trace: { errors, steps: steps.list }, failures: steps.failures };
+  return { trace: { errors, steps: [...steps.list, ...closet.list] }, failures: [...steps.failures, ...closet.failures] };
 };
