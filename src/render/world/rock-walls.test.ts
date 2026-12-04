@@ -1,5 +1,6 @@
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { wallVertices } from './rock-walls';
+import { groupByRock, wallVertices } from './rock-walls';
 
 /** Grille de 4 × 1 mailles de 4 m, hauteur par colonne. */
 function grid(heights: number[], cutCols: number[] = []) {
@@ -33,5 +34,47 @@ describe('wallVertices', () => {
   it('ne compte pas en mur de lacet une facette dont un sommet est hors du talus', () => {
     const g = grid([0, 0, 7, 7, 7], [2]);
     expect(g.col(wallVertices(g.pos, g.nx, g.nz, g.cut))).toEqual([0, 0, 0, 0, 0]);
+  });
+});
+
+/** Une bande de quatre triangles sur six sommets, avec leurs attributs. */
+function strip({ wild = [1, 1, 1, 1, 1, 1], wall = [0, 0, 0, 0, 0, 0], ny = [1, 1, 1, 1, 1, 1] }) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('wild', new THREE.BufferAttribute(new Float32Array(wild), 1));
+  g.setAttribute('wall', new THREE.BufferAttribute(new Float32Array(wall), 1));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(ny.flatMap((y) => [0, y, 0])), 3));
+  // Sommets 0-1-2 en bas, 3-4-5 en haut.
+  g.setIndex([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]);
+  return g;
+}
+
+const indices = (g: THREE.BufferGeometry) => [...g.getIndex()!.array];
+
+describe('groupByRock', () => {
+  it('met à la fin, dans le groupe à roche, tout triangle dont un sommet est raide', () => {
+    const g = strip({ ny: [0.9, 0.9, 0.5, 0.9, 0.9, 0.9] });
+    expect(groupByRock(g, 0.75, 0.18)).toBe(6);
+    expect(indices(g)).toEqual([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]);
+    expect(g.groups).toEqual([{ start: 0, count: 6, materialIndex: 0 }, { start: 6, count: 6, materialIndex: 1 }]);
+  });
+
+  it('range de même un triangle qui touche une paroi, même à plat', () => {
+    const g = strip({ wall: [1, 0, 0, 0, 0, 0] });
+    expect(groupByRock(g, 0.75, 0.18)).toBe(9);
+    expect(indices(g).slice(9)).toEqual([0, 3, 1]);
+  });
+
+  it('laisse sans roche le pays inventé, si raide soit-il', () => {
+    const g = strip({ wild: [0, 0, 0, 0, 0, 0], ny: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3], wall: [1, 1, 1, 1, 1, 1] });
+    expect(groupByRock(g, 0.75, 0.18)).toBe(12);
+    expect(g.groups).toEqual([]);
+  });
+
+  it('ne pose aucun groupe quand tout est du même côté', () => {
+    const flat = strip({});
+    expect(groupByRock(flat, 0.75, 0.18)).toBe(12);
+    const steep = strip({ ny: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3] });
+    expect(groupByRock(steep, 0.75, 0.18)).toBe(0);
+    expect([...flat.groups, ...steep.groups]).toEqual([]);
   });
 });

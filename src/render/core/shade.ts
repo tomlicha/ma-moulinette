@@ -84,6 +84,24 @@ export function meadowRelief(strength: Node<'float'>, base: Node<'vec4'>) {
 /** Hauteur d'un banc de roche dans une paroi, en m. */
 const STRATUM_M = 7;
 
+/** Lisière de la roche : ce que ses bruits (festons de 70, 20 et 5 m) déplacent au plus le seuil de pente. */
+const ROCK_EDGE = { far: 0.04, mid: 0.05, near: 0.02 };
+/** Éboulis et ombre dans l'herbe : jusqu'à cet écart de pente au-dessus du seuil. */
+const ROCK_HALO_NY = 0.09;
+/** Marge pour le fondu d'un pixel ou deux de la lisière, au loin. */
+const ROCK_SOFT_NY = 0.03;
+/** Marque de paroi (`wallVertices`) sous laquelle son bruit, de 0,3 au plus, ne l'amène jamais au seuil. */
+export const WALL_MARK_MIN = 0.18;
+
+/**
+ * Pente (composante verticale de la normale) à partir de laquelle `cliffGround` ne montre ni roche ni éboulis, quels que
+ * soient ses bruits : un sol partout plus plat, sans marque de paroi, y rend exactement le pré. Le terrain le dessine
+ * alors sans ce calcul (`groupByRock`).
+ */
+export function rockFreeNy(threshold: number): number {
+  return threshold + ROCK_HALO_NY + ROCK_EDGE.far + ROCK_EDGE.mid + ROCK_EDGE.near + ROCK_SOFT_NY;
+}
+
 /** Couleurs de la roche et de l'éboulis à son pied. */
 export interface RockColors {
   dark: THREE.Color;
@@ -128,11 +146,11 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   // Le dessin de la lisière grossit avec la distance : de près des festons de 5 et 20 m ; au loin, ceux-là ne feraient
   // plus qu'un semis de confettis verts et gris, ils s'effacent derrière de grandes indentations de 70 m.
   const dist = length(positionView);
-  const edge = mx_noise_float(p.mul(0.014)).mul(0.04).toVar();
+  const edge = mx_noise_float(p.mul(0.014)).mul(ROCK_EDGE.far).toVar();
   If(dist.lessThan(1400), () => {
-    edge.addAssign(mx_noise_float(p.mul(0.05)).mul(0.05).mul(smoothstep(1400, 500, dist)));
+    edge.addAssign(mx_noise_float(p.mul(0.05)).mul(ROCK_EDGE.mid).mul(smoothstep(1400, 500, dist)));
     If(dist.lessThan(700), () => {
-      edge.addAssign(mx_noise_float(p.mul(0.2)).mul(0.02).mul(smoothstep(700, 250, dist)));
+      edge.addAssign(mx_noise_float(p.mul(0.2)).mul(ROCK_EDGE.near).mul(smoothstep(700, 250, dist)));
     });
   });
   const slope = ny.add(edge);
@@ -142,9 +160,9 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   // pente lissée n'y voit rien) est marquée sur les sommets de ses facettes (`wallVertices`). Interpolée, la marque vaut
   // 1 sur toute facette de paroi et descend dans les triangles voisins : coupée à mi-chemin, avec un bruit, elle donne
   // une lisière souple au pied du mur, jamais le long des arêtes des triangles.
-  // Le bruit déplace la marque de 0,3 au plus : loin d'une paroi (marque sous 0,18), il ne changerait rien.
+  // Le bruit déplace la marque de 0,3 au plus : loin d'une paroi (marque sous `WALL_MARK_MIN`), il ne changerait rien.
   const wall = float(0).toVar();
-  If(wallVertex.greaterThan(0.18), () => {
+  If(wallVertex.greaterThan(WALL_MARK_MIN), () => {
     const wobble = mx_noise_float(p.mul(0.13)).mul(0.22).add(mx_noise_float(p.mul(0.45)).mul(0.08));
     wall.assign(smoothstep(0.495, 0.505, wallVertex.add(wobble)));
   });
@@ -170,7 +188,7 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   const stain = smoothstep(0.1, 0.5, mx_noise_float(vec3(p.x.mul(0.02), p.y.mul(0.01), p.z.mul(0.02)))).mul(0.15);
   // Autour d'une paroi, l'herbe s'assombrit et grisaille en quelques mètres : la roche sort du versant au lieu d'y être
   // posée comme un autocollant.
-  const halo = wild.mul(smoothstep(float(threshold + 0.09), float(threshold), slope)).mul(float(1).sub(mask));
+  const halo = wild.mul(smoothstep(float(threshold + ROCK_HALO_NY), float(threshold), slope)).mul(float(1).sub(mask));
   return { mask, halo, color: joint.mul(float(1).sub(stain)) };
 }
 

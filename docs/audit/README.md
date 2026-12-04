@@ -10,6 +10,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 17 novembre 2026 (iPad) | `7e9c992` | — | 0 violation axe (paysage) | — | [2026-11-17/ipad.md](2026-11-17/ipad.md) ; suivi : [corrections](2026-11-17/ipad-suivi.md) |
 | 3 décembre 2026 (téléphone) | `2193261` | sortie : 20–27 → 41–46 i/s à Tremblant (Intel, profil mobile) | — | — | [2026-12-03/perf-telephone.md](2026-12-03/perf-telephone.md) |
 | 4 décembre 2026 (GP de Montréal) | `91a3971` | sortie : 15 → 28 i/s à Montréal (Intel, ordinateur) | — | — | [2026-12-04/perf-montreal.md](2026-12-04/perf-montreal.md) |
+| 4 décembre 2026 (sol des vraies routes) | `b4d404b` | sortie : 19 → 37 i/s à Tremblant, 20 → 33 à l'Alpe (Intel, ordinateur) | — | — | [2026-12-04/perf-sol-roche.md](2026-12-04/perf-sol-roche.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 

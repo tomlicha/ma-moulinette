@@ -6,22 +6,30 @@ Fichier vivant : tout ce que les enquêtes ont appris sur la fluidité, pour en 
 
 Banc de la sortie, Intel UHD 630 (témoin de GPU modeste), Chrome sans fenêtre, WebGPU, qualité haute, 1920 × 960, images par seconde. Les mesures bougent de quelques images d'un passage à l'autre.
 
-| Itinéraire | À l'arrêt à 100 m : avant → après le 4/12 | 60 s en roulant : avant → après | Sol sans roche (essai, non livré), à l'arrêt |
-|---|---|---|---|
-| GP de Montréal | 17 → 38 | 15 → 28 | 42 |
-| Mont-Tremblant | 21 → 23 | 17 → 19 | 41 |
-| Alpe d'Huez | 21 → 22 | non mesuré | 51 |
-| Col des Érables (témoin) | 49 → 50 | 38 → 40 | 46 |
-| La Rive | 47 → 50 | non mesuré | non mesuré |
+Deux corrections ce jour-là, chacune mesurée avant et après dans la même série : (1) l'ordre de dessin du relief lointain, (2) le matériau à roche réservé aux parois et aux pentes raides.
 
-Montréal, 30 s en roulant : WebGL2 en 1920 × 960, 16 → 29 ; profil des écrans tactiles (`quality=low`, 915 × 412, toujours sur l'Intel), 46 → 66. Sur la carte NVIDIA T1000 du même ordinateur, 124 → 175.
+| Itinéraire | (1) à l'arrêt à 100 m | (1) 60 s en roulant | (2) à l'arrêt à 100 m | (2) 60 s en roulant |
+|---|---|---|---|---|
+| GP de Montréal | 17 → 38 | 15 → 28 | 32 → 42 | 26 → 33 |
+| Mont-Tremblant | 21 → 23 | 17 → 19 | 21 → 43 | 19 → 37 |
+| Alpe d'Huez | 21 → 22 | non mesuré | 21 → 50 | 20 → 33 |
+| Col des Érables (témoin) | 49 → 50 | 38 → 40 | 50 → 49 | 39 → 39 |
+| La Rive | 47 → 50 | non mesuré | non mesuré | non mesuré |
+
+Correction 2, ailleurs sur les parcours (à l'arrêt) : Tremblant à 3 km 22 → 40, Montréal à 3 et 11 km 31 → 47 et 23 → 35, Alpe à 8 km 29 → 38, **Alpe à 3 km, au pied des grandes parois, 24 → 27 seulement**.
+
+| 30 s en roulant, avant → après chaque correction | Montréal (1) | Montréal (2) | Tremblant (2) | Alpe (2) |
+|---|---|---|---|---|
+| WebGL2, 1920 × 960 | 16 → 29 | 29 → 36 | 20 → 39 | 21 → 36 |
+| Profil des écrans tactiles (`quality=low`, 915 × 412, toujours sur l'Intel) | 46 → 66 | 63 → 77 | 48 → 75 | 55 → 81 |
+
+Sur la carte NVIDIA T1000 du même ordinateur, correction 1 : Montréal 124 → 175.
 
 ## Ce qui reste à faire, par gain attendu
 
-1. **Le sol des vraies routes (Tremblant, Alpe, et le reste de Montréal).** Dans une région réelle, relief proche et lointain prennent le matériau « à roche » (`cliffGround`, `render/core/shade.ts`), qui calcule des bruits `mx_noise_*` **à chaque pixel**, même sur un pré plat sans aucune paroi. Un seul morceau proche de 3 000 triangles coûte 17 à 19 ms. Essai : tout le sol avec le matériau sans roche, au même point : Tremblant 23 → 41, Alpe 20 → 51 ; à l'Alpe à 100 m, où aucune paroi n'est en vue, image quasi identique. Pistes : lire ces bruits dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If`), ou ne donner le matériau à roche qu'aux morceaux qui ont une paroi ou une pente au-dessus du seuil. Vérifier à l'œil les parois de l'Alpe.
-2. **Gels d'environ 1 s en roulant.** Après le correctif du 4/12 : p99 de 775 ms à Montréal, près de 1 s à Tremblant, 230 ms sur le Col. Pendant un gel, le fil principal attend le processus graphique du navigateur (`getCurrentTexture`, `submit`, `createCommandEncoder`, `writeBuffer`). Cause inconnue.
-3. **Le relief lointain, même dessiné en dernier**, coûte encore environ 6 ms à Montréal (matériau à roche, grande surface) : la piste 1 devrait en reprendre une partie.
-4. **Téléphone** (à vérifier sur le Pixel 9) : le cycliste (88 000 triangles, dessiné trois fois), les villages (220 000 triangles, animés, hors du `NearField`), les routes (270 000 triangles), et le temps processeur de three.js.
+1. **Les parois elles-mêmes (Alpe d'Huez).** Là où la roche couvre l'écran, `cliffRock` calcule jusqu'à huit bruits `mx_noise_*` par pixel. Pistes : les lire dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If` et ne connaît que le plan (x, z) : une paroi verticale demande une autre projection). Vérifier à l'œil les parois et les lacets.
+2. **Gels en roulant.** Après les deux corrections : p99 de 650 ms à Montréal, 560 ms à l'Alpe, 220 à 250 ms sur le Col. À Tremblant, passé de 1 s à 135 ms avec la correction 2 (un seul passage, à confirmer). Pendant un gel, le fil principal attend le processus graphique du navigateur (`getCurrentTexture`, `submit`, `createCommandEncoder`, `writeBuffer`). Cause inconnue.
+3. **Téléphone** (à vérifier sur le Pixel 9) : le cycliste (88 000 triangles, dessiné trois fois), les villages (220 000 triangles, animés, hors du `NearField`), les routes (270 000 triangles), et le temps processeur de three.js.
 
 ## Règles à suivre (chacune vient d'une mesure)
 
@@ -33,7 +41,8 @@ Montréal, 30 s en roulant : WebGL2 en 1920 × 960, 16 → 29 ; profil des écra
 ### Pixels (le poste principal sur un GPU intégré)
 
 - **Pas de bruit calculé au pixel** (`mx_noise_*`) sur une grande surface : le lire dans la texture précalculée (`render/core/noise-texture.ts`). Pour les prés, nuages et asphalte : ~1/3 de l'image sur Intel, 33 → 46 images par seconde et compilation 15,7 → 7,6 s (2/12).
-- **Un matériau coûteux ne sert que là où il se voit.** Une branche `If` ne suffit pas : un rendu logiciel exécute les deux côtés, et ce qui est hors de la branche est payé partout. D'où un matériau sans roche hors des vraies montagnes (28/11).
+- **Un matériau coûteux ne sert que là où il se voit, triangle par triangle.** Une branche `If` ne suffit pas : un rendu logiciel exécute les deux côtés, et ce qui est hors de la branche est payé partout. D'où un matériau sans roche hors des vraies montagnes (28/11), puis, le 4/12, partout où elle ne peut pas paraître : le processeur range les triangles de chaque morceau en deux groupes (`groupByRock`), d'après les bornes des bruits du matériau (`rockFreeNy`, `WALL_MARK_MIN`, à côté du matériau dans `render/core/shade.ts`). Image identique ; à Tremblant, 22 triangles sur 47 000 autour du départ pouvaient montrer de la roche. Coût : un appel de dessin de plus par morceau mixte (une cinquantaine au pied des parois de l'Alpe).
+- **Tout nouvel effet qui ne se voit que par endroits** (neige, eau, boue) suit la même règle, et ses bornes se calculent à partir des mêmes constantes que son shader.
 - **Rien ne se redessine hors champ** : l'écran géant du vélodrome, redessiné deux fois par seconde même invisible, figeait une image sur deux sur Intel (28/11).
 
 ### Objets, appels de dessin, processeur
@@ -99,6 +108,7 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 - Un `+` dans la requête du banc devient un espace : séparer les listes par des virgules.
 - Sous Git Bash, `timeout` peut laisser tourner le banc (node et Chrome), qui fausse les mesures suivantes : vérifier les processus après une interruption.
 - D'autres travaux sur la même machine faussent les mesures : alterner les variantes sur plusieurs tours.
+- **Un même code donne parfois deux régimes** : 60 s en roulant sur le Col, 39 ou 46 images par seconde ; à l'arrêt à 3 km, de 39 à 47 (appels de dessin différents à la dernière image). Au moins trois tours alternés avant de conclure à un écart de quelques images.
 - Sur Pixel 9 : `navigator.gpu` existe mais `requestAdapter()` rend `null` (WebGL2) ; environ 40 images par seconde à froid, 28 après quelques minutes (chauffe).
 
 ## Avant de livrer un nouvel itinéraire
