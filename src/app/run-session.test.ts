@@ -27,13 +27,17 @@ function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: num
 afterEach(() => vi.useRealTimers());
 
 describe('RunSession', () => {
-  it('attend le premier pas du capteur de foulée pour juger la course partie, puis le reste', () => {
+  it('attend que le capteur de foulée mesure une course pour la juger partie, puis le reste', () => {
     const { session, input, run } = setup({ speedMs: 3, steps: false });
     session.start('plat');
-    run(5);
+    run(10);
     expect(session.frame!.underway).toBe(false);
-    input.steps = true;
-    run(1);
+    // La marche jusqu'au tapis n'est pas un départ.
+    Object.assign(input, { speedMs: 1.2, cadenceSpm: 105, steps: true });
+    run(30);
+    expect(session.frame!.underway).toBe(false);
+    Object.assign(input, { speedMs: 3, cadenceSpm: 170 });
+    run(6);
     expect(session.frame!.underway).toBe(true);
     Object.assign(input, { speedMs: 0, steps: false });
     run(10);
@@ -47,7 +51,7 @@ describe('RunSession', () => {
     run(5);
     expect(session.frame!.underway).toBe(false);
     input.speedMs = 2;
-    run(1);
+    run(6);
     expect(session.frame!.underway).toBe(true);
     session.stop();
   });
