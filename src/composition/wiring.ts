@@ -85,6 +85,8 @@ export interface Wiring {
   params: URLSearchParams;
   /** L'inscription du service worker (build de production), ou `undefined` sans lui. Rangée par `platform`, lue par `update`. */
   swRegistration: Promise<ServiceWorkerRegistration | undefined>;
+  /** Les repères de lecture des nouveautés. Rangés par `whatsnew`, lus par l'invitation à mettre à jour. */
+  whatsNewMarks: import('../app/whats-new-marks').WhatsNewMarks;
   prefs: KeyValueStore;
   /** Les zones cardiaques et leur fenêtre, chargées à la première demande. */
   heartRate: () => Promise<import('./heart-rate').HeartRate>;
