@@ -1,3 +1,5 @@
+import * as THREE from 'three/webgpu';
+
 /**
  * Parois de roche franche d'un maillage régulier de relief, par sommet.
  *
@@ -8,6 +10,39 @@
  * mi-chemin, avec un bruit (`cliffRock`) : toute facette raide est de roche, et la lisière passe en ligne souple dans
  * les triangles voisins, au pied du mur, sans suivre leurs arêtes.
  */
+
+/**
+ * Range à la fin de l'index de `g` les triangles qui peuvent montrer de la roche ou son éboulis : ceux d'une vraie
+ * montagne (attribut `wild`) dont un sommet porte une marque de paroi (`wall` au-dessus de `wallMin`) ou est plus raide
+ * que `freeNy` (verticale de sa normale). Sur tous les autres, le matériau à roche rendrait exactement le pré : placés
+ * devant, ils se dessinent sans lui. Pose deux groupes quand il y a des deux, 0 sans roche et 1 avec.
+ *
+ * Renvoie le nombre d'indices sans roche, ceux du début.
+ */
+export function groupByRock(g: THREE.BufferGeometry, freeNy: number, wallMin: number): number {
+  const index = g.getIndex()!;
+  const wild = g.getAttribute('wild');
+  const wall = g.getAttribute('wall');
+  const normal = g.getAttribute('normal');
+  const bare: number[] = [];
+  const rock: number[] = [];
+  // Entre ses sommets, la normale interpolée n'est jamais plus raide que le plus raide d'entre eux, la marque de paroi
+  // jamais plus forte que la plus forte : les trois sommets suffisent à juger le triangle.
+  const rocky = (v: number) => wall.getX(v) > wallMin || normal.getY(v) < freeNy;
+  for (let t = 0; t < index.count; t += 3) {
+    const a = index.getX(t);
+    const b = index.getX(t + 1);
+    const c = index.getX(t + 2);
+    const real = wild.getX(a) > 0 || wild.getX(b) > 0 || wild.getX(c) > 0;
+    (real && (rocky(a) || rocky(b) || rocky(c)) ? rock : bare).push(a, b, c);
+  }
+  if (bare.length && rock.length) {
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array([...bare, ...rock]), 1));
+    g.addGroup(0, bare.length, 0);
+    g.addGroup(bare.length, rock.length, 1);
+  }
+  return bare.length;
+}
 
 /** Verticale de la normale d'une facette sous laquelle elle est une paroi : 70° ailleurs, 50° entre deux branches. */
 export const WALL_NY = 0.34;
