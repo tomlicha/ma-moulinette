@@ -225,6 +225,15 @@ interface Chunk {
   fine: boolean;
 }
 
+/**
+ * Rangs de dessin des deux sols qui couvrent tout le réseau, après les objets ordinaires (0) : le relief lointain, puis
+ * le sol de fond, qui est dessous. three.js classe les objets sur le centre de leur sphère englobante ; le leur est au
+ * milieu du réseau, à des kilomètres : dès qu'on lui tourne le dos (la route de Montréal), ils passaient pour les plus
+ * proches, coloriaient tout le sol en premier, et le vrai sol le recoloriait par-dessus (`docs/performance.md`).
+ */
+export const BACKDROP_RENDER_ORDER = 0.5;
+export const GROUND_PLANE_RENDER_ORDER = 0.6;
+
 /** Au-delà de cette distance au cycliste, un morceau passe en maille grossière ; en deçà de `FINE_IN_M` il repasse en fine. */
 const FINE_OUT_M = 650;
 const FINE_IN_M = 520;
@@ -316,6 +325,7 @@ export class Terrain {
     for (const [part, material] of [[home, this.homeMaterial], [wild, this.material]] as const) {
       if (!part) continue;
       const far = new THREE.Mesh(part, material);
+      far.renderOrder = BACKDROP_RENDER_ORDER;
       far.receiveShadow = true;
       // Toujours dans la scène, même hors du champ : les shaders précompilés avant la première image sont ceux de ce que
       // la caméra voit ; sans lui, le premier morceau de vraie montagne compilerait le sien en pleine sortie (2 s figées

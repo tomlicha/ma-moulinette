@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { drain } from '../../shared/util/background';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { Terrain, splitByWild } from './terrain';
+import { BACKDROP_RENDER_ORDER, GROUND_PLANE_RENDER_ORDER, Terrain, splitByWild } from './terrain';
 import { WorldLayout } from './world-layout';
 
 /** Deux carrés de deux triangles côte à côte ; `wild` donne la valeur de chaque sommet. */
@@ -52,5 +52,21 @@ describe('Terrain.advance', () => {
     } while (terrain.pendingBuild && calls < 100_000);
     expect(calls).toBeGreaterThan(terrain.chunkCount); // plusieurs appels par morceau
     expect(terrain.chunkCount).toBeGreaterThan(0);
+  });
+});
+
+describe('ordre de dessin du sol', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+
+  it('dessine le relief lointain après les morceaux proches, et le sol de fond après lui, où que soit la caméra', () => {
+    const terrain = drain(Terrain.build(layout, 200));
+    const backdrop = [...terrain.group.children] as THREE.Mesh[]; // avant tout morceau : le seul relief lointain
+    terrain.prime(0, 0);
+    const chunks = (terrain.group.children as THREE.Mesh[]).filter((m) => !backdrop.includes(m));
+    expect(backdrop.length).toBeGreaterThan(0);
+    expect(chunks.length).toBeGreaterThan(0);
+    // Le rang passe avant la distance dans le tri de three.js : il vaut donc quel que soit le sens où l'on regarde.
+    for (const far of backdrop) for (const near of chunks) expect(far.renderOrder).toBeGreaterThan(near.renderOrder);
+    expect(GROUND_PLANE_RENDER_ORDER).toBeGreaterThan(BACKDROP_RENDER_ORDER);
   });
 });
