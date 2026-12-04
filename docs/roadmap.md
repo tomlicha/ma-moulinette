@@ -35,8 +35,8 @@ Mise à jour du 17 novembre 2026. Référence : [analyse technique](analyse-tech
 
 Suivi dans [performance.md](performance.md) : état par itinéraire, règles tirées des mesures, méthode, essais écartés. À compléter après chaque enquête et à relire avant d'ajouter un parcours. À faire, par gain attendu (mesures du 4 décembre 2026) :
 
-1. **Sol des vraies routes** : le matériau à roche calcule ses bruits à chaque pixel. Sans lui, Tremblant passerait de 23 à 41 images par seconde et l'Alpe de 20 à 51 (Intel, à l'arrêt).
-2. **Gels d'environ 1 s en roulant** : cause à trouver.
+1. **Parois de l'Alpe d'Huez** : là où la roche couvre l'écran, ses bruits au pixel restent chers (24 à 27 images par seconde au pied des grandes parois, Intel).
+2. **Gels en roulant** (p99 de 0,6 s à Montréal et à l'Alpe) : cause à trouver.
 3. **Téléphone** : cycliste, villages et routes, à mesurer sur le Pixel 9.
 
 ## Prochaines étapes
