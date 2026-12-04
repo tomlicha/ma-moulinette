@@ -96,7 +96,10 @@ export function setupDataDialog(o: { removal: Pick<AccountRemoval, 'remove' | 'f
       for (const b of buttons) b.disabled = false;
     }
   });
-  // Échap ne referme pas la fenêtre au milieu de l'effacement. Chrome passe outre à la seconde pression : elle revient.
+  // Échap ne referme pas la fenêtre au milieu de l'effacement. La touche est retenue avant le navigateur : refuser le
+  // seul `cancel` ne tient qu'une fois, Chrome ferme sans demander à la seconde pression. Une autre fermeture forcée
+  // (geste « retour » d'Android) fait revenir la fenêtre.
+  window.addEventListener('keydown', (e) => busy && e.key === 'Escape' && e.preventDefault(), true);
   dialog.addEventListener('cancel', (e) => busy && e.preventDefault());
   dialog.addEventListener('close', () => {
     if (busy) dialog.showModal();

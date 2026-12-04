@@ -362,8 +362,11 @@ module.exports = async function account({ playwright, browser, url }) {
     if (!(await page.evaluate(() => document.querySelector('dialog.data-dialog').open))) s.fail('« effacement en cours » : Échap a refermé la fenêtre');
     release();
     // Confirmation perdue : la session n'existe plus, le compte est tenu pour effacé.
-    await waitFor(() => document.querySelector('.data-step[data-step="done"]:not([hidden])'));
+    await waitFor(() => document.querySelector('dialog.data-dialog[open] .data-step[data-step="done"]:not([hidden])'));
+    await expectStep('confirmation perdue', 'done');
     const reloaded = page.waitForEvent('load', { timeout: 30_000 });
+    // Si le toucher échoue, c'est son erreur qui doit sortir, pas celle de cette attente abandonnée.
+    reloaded.catch(() => {});
     await touch(page.locator('#data-done'));
     await reloaded;
     await sleep(1200);
