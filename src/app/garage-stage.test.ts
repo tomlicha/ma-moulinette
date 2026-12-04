@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import type { GarageFrame } from '../domain/garage/director';
+import type { GarageItem } from '../domain/garage/layout';
+import { GarageStage, type GarageScreen } from './garage-stage';
+
+/** Une scène factice qui retient ce qu'on lui montre, et une horloge d'images pilotée à la main. */
+function setup(reducedMotion = false, idleWakeMs: number | undefined = undefined) {
+  const shown: { items: Record<GarageItem, boolean>[]; frames: GarageFrame[]; dts: number[] } = { items: [], frames: [], dts: [] };
+  const screen: GarageScreen = {
+    setItems: (items) => shown.items.push({ ...items }),
+    show: (f, dt) => (shown.frames.push(f), shown.dts.push(dt)),
+    settling: false,
+    idleWakeMs,
+  };
+  let pending: ((t: number) => void) | undefined;
+  let timer: { at: number; cb: () => void } | undefined;
+  let now = 0;
+  const stage = new GarageStage({
+    requestFrame: (cb) => ((pending = cb), 1),
+    cancelFrame: () => (pending = undefined),
+    setTimer: (cb, ms) => (timer = { at: now + ms, cb }),
+    clearTimer: () => (timer = undefined),
+    reducedMotion,
+  });
+  /** Joue `s` secondes à `fps` images par seconde (la minuterie part à son heure). */
+  const play = async (s: number, fps = 60) => {
+    for (let k = 0; k < s * fps; k++) {
+      await Promise.resolve();
+      now += 1000 / fps;
+      if (timer && timer.at <= now) {
+        const t = timer;
+        timer = undefined;
+        t.cb();
+      }
+      const cb = pending;
+      pending = undefined;
+      cb?.(now);
+    }
+  };
+  return { stage, screen, shown, play, idle: () => pending === undefined && timer === undefined };
+}
+
+const owned = (o: Partial<Record<GarageItem, boolean>> = {}) => ({ trainer: false, hr: false, footpod: false, treadmill: false, ...o });
+
+describe('GarageStage', () => {
+  it('rien n’est dessiné tant que l’accueil est caché', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    await play(1);
+    expect(shown.frames).toHaveLength(0);
+    stage.setActive(true);
+    await play(1);
+    expect(shown.frames.length).toBeGreaterThan(0);
+  });
+
+  it('au repos, plus aucune image', async () => {
+    const { stage, screen, shown, play, idle } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    await play(2);
+    expect(shown.frames).toHaveLength(1);
+    expect(idle()).toBe(true);
+  });
+
+  it('au repos, le prochain coup d’œil réveille la scène, qui compte tout le temps passé', async () => {
+    const { stage, screen, shown, play } = setup(false, 3000);
+    stage.attach(screen);
+    stage.setActive(true);
+    await play(2.9);
+    expect(shown.frames).toHaveLength(1);
+    await play(0.2);
+    expect(shown.frames).toHaveLength(2);
+    expect(shown.dts[1]).toBeCloseTo(3, 1);
+  });
+
+  it('une demande pendant le repos ne fait pas sauter le personnage du temps passé', async () => {
+    const { stage, screen, shown, play } = setup(false, 3000);
+    stage.attach(screen);
+    stage.setActive(true);
+    await play(1);
+    stage.write('a');
+    stage.write('b');
+    await play(0.1);
+    expect(Math.max(...shown.dts)).toBeLessThanOrEqual(0.1);
+  });
+
+  it('un appareil qu’on va chercher n’apparaît qu’une fois rapporté, même si la connexion aboutit avant', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    let found!: (ok: boolean) => void;
+    stage.fetch('trainer', new Promise((ok) => (found = ok)));
+    await play(3);
+    stage.setOwned(owned({ trainer: true })); // la connexion aboutit pendant qu'il est au placard
+    expect(shown.items.at(-1)!.trainer).toBe(false);
+    found(true);
+    await play(8);
+    expect(shown.items.at(-1)!.trainer).toBe(true);
+    expect(shown.frames.flatMap((f) => f.events)).toEqual([{ kind: 'installed', item: 'trainer' }]);
+  });
+
+  it('recherche annulée : il revient les mains vides, rien n’apparaît', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.fetch('hr', Promise.resolve(false));
+    await play(12);
+    expect(shown.items.at(-1)!.hr).toBe(false);
+    expect(shown.frames.at(-1)!.busy).toBe(false);
+  });
+
+  it('la première séance est déjà au tableau ; la suivante s’écrit', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.write('a');
+    await play(0.2);
+    expect(shown.frames.at(-1)!.board).toEqual({ key: 'a', reveal: 1 });
+    stage.write('b');
+    await play(0.3);
+    expect(shown.frames.at(-1)!.board.key).toBe('a'); // il marche encore vers le tableau
+    await play(6);
+    expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });
+    expect(shown.frames.some((f) => f.act === 'write')).toBe(true);
+  });
+
+  it('mouvements réduits : pas de trajet, le tableau change d’un coup', async () => {
+    const { stage, screen, shown, play } = setup(true);
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.write('a');
+    stage.write('b');
+    stage.fetch('treadmill', Promise.resolve(true));
+    await play(0.5);
+    expect(shown.frames.every((f) => f.speed === 0)).toBe(true);
+    expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });
+    await expect(stage.mount()).resolves.toBeUndefined();
+  });
+
+  it('« Rouler » : il monte sur le vélo, la promesse se tient une fois qu’il y est', async () => {
+    const { stage, screen, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    let done = false;
+    void stage.mount().then(() => (done = true));
+    await play(0.2);
+    expect(done).toBe(false);
+    await play(3);
+    expect(done).toBe(true);
+  });
+
+  it('« Rouler » sans scène : rien à attendre', async () => {
+    const { stage } = setup();
+    await expect(stage.mount()).resolves.toBeUndefined();
+  });
+
+  it('quitter l’accueil pendant qu’il monte sur le vélo ne bloque pas le départ', async () => {
+    const { stage, screen, idle } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    const p = stage.mount();
+    stage.setActive(false);
+    await expect(p).resolves.toBeUndefined();
+    expect(idle()).toBe(true);
+  });
+
+  it('un appareil trop lent (2 images par seconde) : il cesse d’animer, le trajet se finit d’un coup', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    let done = false;
+    stage.write('a');
+    stage.write('b'); // il part écrire : un long trajet
+    await play(4, 2);
+    expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });
+    expect(shown.frames.at(-1)!.busy).toBe(false);
+    void stage.mount().then(() => (done = true));
+    await play(0.1);
+    expect(done).toBe(true); // plus de montée animée
+  });
+});

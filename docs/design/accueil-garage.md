@@ -21,6 +21,11 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | **Vraie 3D**, pas une illustration. | Le personnage est le même que sur la route (avatar, tenue du vestiaire), et le garage peut s'animer. |
 | 2026-12-04 | « Ajouter » un appareil : le personnage **va au placard** et en sort le matériel. | L'ajout devient un geste du personnage, pas un formulaire. |
 | 2026-12-04 | **La scène est le seul composant de l'accueil** ; les connexions passent par un **ordinateur** dans le garage. | Plus de cartes, de colonnes ni de pastilles : on touche les objets. |
+| 2026-12-04 | Toucher **le vélo ou le tapis choisit le sport** (« Rouler » ou « Courir ») ; absent, il mène au placard. | Le choix se fait sur l'objet, plus sur l'écran des réglages. |
+| 2026-12-04 | **La porte du garage** mène à « Rouler avec d'autres » (elle se relève quand d'autres roulent) ; la mise à jour reste une petite pastille. | Dehors, les autres roulent : l'image dit d'elle-même où les trouver. |
+| 2026-12-04 | Le personnage porte **la tenue de vélo** : le cycliste (`avatar.glb`) lié debout, `garage.glb`. | C'est le même que sur la route, casque compris. |
+| 2026-12-04 | Au repos, il est **adossé au mur** entre le tableau et l'affiche, bras et chevilles croisés, et **regarde à gauche puis à droite** de temps en temps (Tom : « complètement raide » debout au centre). | Détendu, et il ne cache plus ni le tableau ni l'affiche. |
+| 2026-12-04 | Tout dans **une seule PR** (#139) : les trois lots. | Demande de Tom. |
 
 ## Plan du garage
 
@@ -30,10 +35,11 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 |---|---|---|---|
 | **Placard** « Matériel » | à gauche, contre le mur | portes fermées ; ouvert : étagères et cartons | ouvre « Ton matériel » : les quatre appareils, « Ajouter » ou « Installé » |
 | **Tableau blanc** | mur du fond, à gauche | la séance écrite au feutre, ou « Sortie libre » effacé | ouvre « Ta séance » : sortie libre et séances |
-| **Tapis de course** | sous le tableau | s'il est ajouté ; sinon en pointillés | (voir « À décider » : choisir la course à pied) |
-| **Personnage** | au centre, sous la lampe | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » : FTP, poids, vestiaire |
+| **Tapis de course** | au premier plan à gauche | s'il est ajouté ; sinon son contour au sol | choisit la course à pied ; absent : ouvre le placard |
+| **Personnage** | adossé au mur du fond, entre le tableau et l'affiche, sous la lampe | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » : FTP, poids, vestiaire |
 | **Affiche** | mur du fond, au centre | le parcours retenu | ouvre « Ton parcours » ; lien vers la carte du monde |
-| **Vélo sur le home trainer** | au centre droit, sur un tapis de sol | s'il est ajouté ; sinon en pointillés | (voir « À décider ») |
+| **Vélo sur le home trainer** | au centre droit, sur un tapis de sol | s'il est ajouté ; sinon le tapis de sol seul | choisit le vélo ; absent : ouvre le placard |
+| **Porte du garage** | mur de droite | se relève quand d'autres roulent | ouvre « Rouler avec d'autres » (seulement quand on est en ligne) |
 | **Bureau, ordinateur** | à droite | une ligne par service, cochée s'il est relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
 | **Étagère** | au-dessus du bureau | casque et bidon (décor ; plus tard, la tenue du vestiaire) | — |
 
@@ -47,7 +53,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 
 | Déclencheur | Ce qu'il fait | Durée |
 |---|---|---|
-| Rien | debout, respire, regarde autour de lui ; de temps en temps un geste (ajuste sa ceinture, boit au bidon) | — |
+| Rien | adossé au mur, bras et chevilles croisés ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
 | « Ajouter » un appareil | marche jusqu'au placard, ouvre la porte, sort le carton, revient ; l'appareil apparaît à sa place (le trainer sous le vélo, la ceinture sur lui) | ≈ 3 s |
 | Appareil connecté par ailleurs (reconnexion au lancement, écran du garage) | apparaît directement, sans le trajet | — |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
@@ -58,12 +64,14 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 
 ## Technique
 
-- **Personnage** : `runner.glb` (le corps du cycliste, lié debout), déjà chargé pour la course à pied, avec la tenue du vestiaire. La marche existe (`WALK_SHAPE`, `run-pose.ts`) ; il faut ajouter des poses calculées de la même façon : debout au repos, bras tendu vers le placard, porter un carton, écrire au tableau (cinématique inverse du bras vers la pointe du feutre), monter sur le vélo.
-- **Chorégraphie** : une classe pure dans `src/domain/` (file de gestes, positions, durées, interruption), testée seule ; la vue 3D ne fait que jouer ce qu'elle dit.
+- **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (bras et chevilles croisés), bras tendus vers le placard, carton porté, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
+- **Chorégraphie** : `domain/garage/director.ts` (file de gestes, positions, durées, interruption), testé seul ; `app/garage-stage.ts` cadence les images et décide de ce qui est installé (un appareil cherché n'apparaît qu'une fois rapporté). La vue 3D (`render/garage/`) ne fait que jouer ce qu'ils disent ; les boutons des objets (`ui/home/garage-spots.ts`) suivent ses rectangles projetés.
 - **Décor** : pièces simples (boîtes, cylindres) à facettes, palette du jeu, éclairage chaud d'une lampe ; vélo `bike.glb` ; trainer et tapis modélisés simplement. Tableau et affiche : textures dessinées dans un canevas (le profil de la séance vient de `digestWorkout`, celui du parcours de `renderCourseSparkline`).
-- **Poids et lancement** : le moteur 3D n'est **pas** dans le lancement (budget de 165 Kio) ; il se charge après le premier affichage, derrière une image fixe du garage. Le garage ne rend une image que quand quelque chose bouge (30 images/s au repos, rien quand l'onglet est caché ou pendant la sortie), et il libère le moteur quand on part rouler.
+- **Poids et lancement** : le moteur 3D n'est **pas** dans le lancement (budget de 165 Kio) : `composition/garage.ts` charge à part `garage-kit.ts` (panneaux, metteur en scène), qui charge à son tour la scène (`garage-view`, avec three.js). Le garage ne rend une image que quand quelque chose bouge : **aucune au repos**, une minuterie le réveille pour le prochain coup d'œil ; rien quand l'accueil est caché.
+- **Appareil qui peine** : sur un GPU logiciel (SwiftShader, llvmpipe, adaptateur de secours WebGPU), ou après six images de plus de 0,2 s de suite, le garage passe en rendu léger (définition 1:1, sans ombres) et ne s'anime plus : comme en mouvements réduits, tout se fait d'un coup. Les runners de CI sont dans ce cas : les trajets y sont vérifiés par les tests unitaires, la marche se voit sur l'appareil.
 - **Accessibilité** : chaque objet est un vrai bouton posé sur la scène (nom et rôle lus par un lecteur d'écran) ; mouvements réduits : pas de trajet, l'appareil apparaît, le tableau s'écrit d'un coup.
-- **Repli** : sans WebGPU ni WebGL2, ou sur un appareil trop lent, l'image fixe du garage reste, avec les mêmes boutons.
+- **Repli** : sans WebGPU ni WebGL2, les objets deviennent une rangée de boutons au milieu de l'écran (`.home[data-garage='failed']`) : rien ne se perd.
+- **Compte** : sur l'accueil, le compte (bouton Strava, menu des intégrations) est posé dans le panneau de l'ordinateur ; l'écran de l'ordinateur en recopie les services reliés. Ailleurs, il reste dans l'en-tête.
 
 ## Ce qui disparaît de l'accueil actuel
 
@@ -77,8 +85,7 @@ Les vignettes de parcours, la colonne des séances, la carte « Ta sortie » sé
 
 Chaque lot : scénario de bout en bout sur desktop, mac, pixel9, iphone13, ipad ; une entrée de nouveauté au lot 1 (puis modifiée).
 
-## À décider
+## À vérifier sur l'appareil
 
-- **Vélo ou course à pied** : toucher le vélo ou le tapis pourrait choisir le sport (« Rouler » devient « Courir »). Aujourd'hui l'interrupteur est sur l'écran du garage.
-- **Rouler avec d'autres** (pastille « En ligne ») et la mise à jour : la porte du garage (on voit passer les autres dehors) ? une pastille discrète ?
-- **Le personnage** : `runner.glb` porte une casquette et des chaussures de course ; au garage, faut-il la tenue de vélo (`avatar.glb`, lié en position de pédalage, à relier debout) ?
+- La marche, l'écriture au tableau, les coups d'œil : WebKit et Chromium de Playwright rendent sans vrai GPU, le garage y est immobile.
+- La recherche Bluetooth qui s'ouvre pendant que le personnage part au placard (Chrome Android, Bluefy).

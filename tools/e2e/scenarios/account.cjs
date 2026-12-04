@@ -2,7 +2,7 @@
 // Compte du joueur (pastille en haut à droite) contre un serveur de comptes simulé : visiteur, connexion Strava par la page
 // web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), menu, déconnexion,
 // « Mes données » (pages légales, suppression du compte avec ou sans effacement de l'appareil).
-const { activeProfile, openPage, sleep, Steps } = require('../lib.cjs');
+const { activeProfile, openComputer, openPage, sleep, Steps } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: true };
 
@@ -211,6 +211,7 @@ module.exports = async function account({ playwright, browser, url }) {
       await page.evaluate((v) => (location.hash = `#${v}`), view);
       await waitFor((v) => !document.querySelector(`[data-view="${v}"]`).hidden, view);
       await sleep(300);
+      await openComputer(page); // sur l'accueil, le compte est dans l'ordinateur du garage
     };
 
     // Visiteur. Accueil et Appareils portent le bouton Strava. Sur Séances, le rail de 54 px n'a pas la place de le loger
@@ -293,6 +294,7 @@ module.exports = async function account({ playwright, browser, url }) {
       await sleep(300);
     };
     const openData = async () => {
+      await openComputer(page);
       await touch(page.locator(`${home} .account-chip`));
       await sleep(300);
       // Sur un écran bas, le menu défile : la ligne est amenée à l'écran par le toucher lui-même.
@@ -306,6 +308,7 @@ module.exports = async function account({ playwright, browser, url }) {
       if (got !== want) s.fail(`« ${label} » : étape ${got}, attendu ${want}`);
     };
 
+    await openComputer(page);
     await seen('visiteur : liens légaux sous le bouton Strava', [`${home} .account .strava-connect`, `${home} .account .account-legal a`]);
     await page.evaluate(() => localStorage.setItem('mamoulinette.e2e-temoin', '1'));
     await signIn();
@@ -341,6 +344,7 @@ module.exports = async function account({ playwright, browser, url }) {
     await touch(page.locator('#data-done'));
     await waitFor(() => !document.querySelector('dialog.data-dialog').open);
     await sleep(300);
+    await openComputer(page);
     await seen('après suppression : visiteur', [`${home} .account .strava-connect`]);
     const kept = await page.evaluate(() => ({ temoin: localStorage.getItem('mamoulinette.e2e-temoin'), owner: JSON.parse(localStorage.getItem('mamoulinette.sync') ?? '{}').owner ?? null }));
     if (kept.temoin !== '1' || kept.owner !== null) s.fail(`« après suppression » : appareil ${JSON.stringify(kept)}, attendu gardé et sans propriétaire`);
@@ -373,6 +377,7 @@ module.exports = async function account({ playwright, browser, url }) {
     await sleep(1200);
     const wiped = await page.evaluate(() => localStorage.getItem('mamoulinette.e2e-temoin'));
     if (wiped !== null) s.fail('« appareil effacé » : le témoin est resté dans le navigateur');
+    await openComputer(page);
     await seen('appareil effacé : visiteur', [`${home} .account .strava-connect`]);
     if (deletions.some((m) => m !== 'POST')) s.fail(`« mes données » : méthodes ${deletions.join(', ')}`);
 

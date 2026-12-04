@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import bikeUrl from '../../assets/bike.glb?url';
 import avatarUrl from '../../assets/avatar.glb?url';
 import runnerUrl from '../../assets/runner.glb?url';
+import garageUrl from '../../assets/garage.glb?url';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -39,4 +40,18 @@ export function loadRunnerAvatar(): Promise<THREE.Group> {
     throw e;
   });
   return runnerCache;
+}
+
+let garageCache: Promise<THREE.Group> | undefined;
+
+/**
+ * Le personnage du garage de l'accueil (`garage.glb` : le cycliste lié debout, en tenue de vélo), chargé avec le garage.
+ * Un échec n'est pas gardé : la visite suivante réessaie.
+ */
+export function loadGarageAvatar(): Promise<THREE.Group> {
+  garageCache ??= load(garageUrl).catch((e: unknown) => {
+    garageCache = undefined;
+    throw e;
+  });
+  return garageCache;
 }

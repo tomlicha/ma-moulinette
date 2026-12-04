@@ -3,7 +3,7 @@
 // ouverture seulement, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation
 // sans changement, déconnexion, mot de passe jamais gardé. Le serveur est simulé à la main : sa fidélité au vrai Worker est
 // l'affaire du test de contrat (src/integration/trainingpeaks-contract.test.ts), pas de ce scénario.
-const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const PASSWORD = 'mot-de-passe-secret-e2e';
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -63,7 +63,7 @@ module.exports = async function integrations({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /(trainingpeaks|final-surge)-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await page.locator('.account-chip:visible').first().waitFor();
+  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -115,7 +115,7 @@ module.exports = async function integrations({ browser, url }) {
   };
   const state = async () => snapshot('attente');
   const openFromMenu = async (act) => {
-    await page.locator('.account-chip:visible').first().click();
+    await openComputer(page); await page.locator('.account-chip:visible').first().click();
     await page.locator(`.account-menu:visible [data-act="${act}"]`).click();
   };
   const closeDialog = async () => {
@@ -123,7 +123,7 @@ module.exports = async function integrations({ browser, url }) {
     await waitFor(async () => !(await page.locator('dialog[open]').count()));
   };
   const menuLabel = async (act) => {
-    await page.locator('.account-chip:visible').first().click();
+    await openComputer(page); await page.locator('.account-chip:visible').first().click();
     const label = await page.locator(`.account-menu:visible [data-act="${act}"]`).textContent();
     await page.keyboard.press('Escape');
     return label.replace(/\s+/g, ' ').trim();
@@ -131,7 +131,7 @@ module.exports = async function integrations({ browser, url }) {
 
   // Le logo TrainingPeaks du menu : le fichier est servi, et il s'affiche (masque appliqué, taille non nulle).
   const menuMark = async () => {
-    await page.locator('.account-chip:visible').first().click();
+    await openComputer(page); await page.locator('.account-chip:visible').first().click();
     const found = await page.evaluate(async () => {
       const el = document.querySelector('.account-menu:not([hidden]) .tp-logo');
       const st = el && getComputedStyle(el);
@@ -149,7 +149,7 @@ module.exports = async function integrations({ browser, url }) {
 
     // Le menu se referme au toucher hors du compte, mais pas au toucher d'une de ses lignes (le clic doit l'atteindre).
     const menuOpen = () => page.locator('.account-menu:visible').count().then((n) => n > 0);
-    await page.locator('.account-chip:visible').first().click();
+    await openComputer(page); await page.locator('.account-chip:visible').first().click();
     if (!(await menuOpen())) s.fail('menu : la pastille ne l\'ouvre pas');
     await page.mouse.click(5, 790);
     await waitFor(async () => !(await menuOpen()));
@@ -242,7 +242,7 @@ module.exports = async function integrations({ browser, url }) {
     // Rechargement avec TrainingPeaks connecté : le menu le dit, la séance est déjà là, et rien n'est resynchronisé en double.
     server.tp.connected = true;
     await page.reload();
-    await page.locator('.account-chip:visible').first().waitFor();
+    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
     await waitFor(async () => server.calls.some((c) => c.provider === 'trainingpeaks' && c.name === 'workouts' && c.method === 'POST') && (await state()).tpWorkouts === 1);
     const label = await menuLabel('trainingpeaks');
     if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);

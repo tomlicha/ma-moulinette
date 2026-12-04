@@ -71,6 +71,12 @@ export interface Wiring {
   grade: GradeController;
   group: GroupSession;
   home: HomeView;
+  /** Avant de partir rouler : le personnage du garage monte sur son vélo (composition/garage.ts) ; sans garage, rien. */
+  beforeRide?: () => Promise<void>;
+  /** Le parcours montré à l'accueil vient de changer : l'affiche du garage suit (composition/garage.ts). */
+  courseShown?: (course: import('../domain/course/network').CourseDef) => void;
+  /** La séance retenue (ou la sortie libre) vient de changer : le tableau du garage suit (composition/garage.ts). */
+  tripChanged?: () => void;
   homeWorkouts: HomeWorkoutsView;
   hub: SensorHub;
   hud: RideHud;

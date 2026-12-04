@@ -154,7 +154,7 @@ describe('DeviceManager', () => {
       const { manager, hub, log, registry, changed } = setup();
       const states: [ConnectionState, string | undefined][] = [];
       manager.on('heartRateState', (s, d) => states.push([s, d]));
-      manager.connectHeartRate('HRM');
+      void manager.connectHeartRate('HRM');
       const hr = manager.heartRate as unknown as FakeBle;
       expect(hr.connect).toHaveBeenCalledWith('HRM');
       expect(hub.attachHeartRate).toHaveBeenCalledWith(hr);
@@ -168,9 +168,9 @@ describe('DeviceManager', () => {
 
     it('lâche l\'ancienne ceinture et ignore ses derniers états', () => {
       const { manager } = setup({ hr: [new FakeBle('A', 'a'), new FakeBle('B', 'b')] });
-      manager.connectHeartRate();
+      void manager.connectHeartRate();
       const first = manager.heartRate as unknown as FakeBle;
-      manager.connectHeartRate();
+      void manager.connectHeartRate();
       const second = manager.heartRate as unknown as FakeBle;
       expect(first.disconnect).toHaveBeenCalled();
       first.setState('connected');
@@ -183,7 +183,7 @@ describe('DeviceManager', () => {
       const bad = new FakeBle('HRM');
       bad.connect.mockRejectedValueOnce(new Error('refusé'));
       const { manager, log } = setup({ hr: [bad] });
-      manager.connectHeartRate();
+      void manager.connectHeartRate();
       await Promise.resolve();
       await Promise.resolve();
       expect(log).toHaveBeenCalledWith('échec cardio : refusé');
@@ -192,7 +192,7 @@ describe('DeviceManager', () => {
     it('se déconnecte à la demande, et sans ceinture ne fait rien', () => {
       const { manager } = setup();
       expect(() => manager.disconnectHeartRate()).not.toThrow();
-      manager.connectHeartRate();
+      void manager.connectHeartRate();
       manager.disconnectHeartRate();
       expect((manager.heartRate as unknown as FakeBle).disconnect).toHaveBeenCalled();
     });

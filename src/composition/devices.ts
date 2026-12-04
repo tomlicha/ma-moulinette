@@ -81,7 +81,7 @@ export function composeDevices(w: Wiring): void {
     connectTrainer: (useKnown) => void devices.connectTrainer(useKnown ? devices.known('trainer')?.name : undefined),
     connectSimulator: () => void w.trainerCtl.connect(new SimulatedTrainer()),
     disconnectTrainer: () => w.trainerCtl.disconnect(),
-    connectHeartRate: (useKnown) => devices.connectHeartRate(useKnown ? devices.known('hr')?.name : undefined),
+    connectHeartRate: (useKnown) => void devices.connectHeartRate(useKnown ? devices.known('hr')?.name : undefined),
     disconnectHeartRate: () => devices.disconnectHeartRate(),
     forget: (role) => devices.forget(role),
     protocolChanged: (protocol) => {

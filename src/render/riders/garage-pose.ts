@@ -1,0 +1,132 @@
+/**
+ * Poses du personnage du garage de l'accueil (docs/design/accueil-garage.md) : debout, les bras qui font quelque chose.
+ * Elles partent de la pose debout du coureur (`solveStandPose`) et ne changent que les bras, par cinématique inverse de
+ * l'épaule vers une cible : la vue mêle ensuite les jambes de la marche et les bras du geste.
+ *
+ * Repère de l'avatar : y vers le haut, z vers l'avant, x vers la gauche ; origine au sol sous le bassin.
+ * Aucun import de three.js : le calcul se teste seul.
+ */
+import { aimBasis, DEFAULT_BODY, normalize, offset, sub, twoBone, v3, type Body, type Pose, type V3 } from './rider-pose';
+import { solveStandPose } from './run-pose';
+
+export type Side = 'l' | 'r';
+
+/** Pose `base` dont le bras `side` va chercher `target` (le poignet), coude plié du côté de `pole`, main dans `handDir`. */
+export function withArm(base: Pose, side: Side, target: V3, pole: V3, handDir?: V3, body: Body = DEFAULT_BODY): Pose {
+  const joints = { ...base.joints };
+  const bases = { ...base.bases };
+  const sh = joints[`shoulder_${side}`];
+  const elbow = twoBone(sh, target, body.upperArm, body.forearm, pole);
+  // Le poignet au bout de l'avant-bras (la cible peut être hors de portée : le bras se tend vers elle).
+  const fore = normalize(sub(target, elbow));
+  const wrist = offset(elbow, [fore, body.forearm]);
+  const hd = normalize(handDir ?? fore);
+  const knuckle = offset(wrist, [hd, body.hand]);
+  joints[`elbow_${side}`] = elbow;
+  joints[`wrist_${side}`] = wrist;
+  joints[`knuckle_${side}`] = knuckle;
+  bases[`upperarm_${side}`] = aimBasis(sub(elbow, sh), v3(1, 0, 0));
+  bases[`forearm_${side}`] = aimBasis(sub(wrist, elbow), v3(1, 0, 0));
+  bases[`hand_${side}`] = aimBasis(sub(knuckle, wrist), v3(1, 0, 0));
+  return { joints, bases, torsoAngle: base.torsoAngle };
+}
+
+/** Le signe du côté : +1 à gauche (x positif), −1 à droite. */
+const sgn = (s: Side) => (s === 'l' ? 1 : -1);
+
+/** Les deux bras tendus devant, à hauteur de poitrine : il saisit le carton sur l'étagère du placard. */
+export function solveReachPose(body: Body = DEFAULT_BODY): Pose {
+  let p = solveStandPose(body);
+  for (const s of ['l', 'r'] as const) p = withArm(p, s, v3(sgn(s) * 0.15, 1.28, 0.5), v3(sgn(s) * 0.6, -0.8, 0), v3(0, 0, 1), body);
+  return p;
+}
+
+/** Le carton porté contre lui, coudes pliés le long du corps. */
+export function solveCarryPose(body: Body = DEFAULT_BODY): Pose {
+  let p = solveStandPose(body);
+  for (const s of ['l', 'r'] as const) p = withArm(p, s, v3(sgn(s) * 0.17, 1.02, 0.3), v3(sgn(s) * 0.3, -1, -0.4), v3(-sgn(s), 0.2, 0.3), body);
+  return p;
+}
+
+/** Point du tableau où la main droite écrit, devant lui, à `phase` (0 à 1) d'un aller-retour du feutre. */
+export function writingTarget(phase: number): V3 {
+  const a = Math.PI * 2 * phase;
+  return v3(-0.1 + 0.07 * Math.sin(a), 1.42 + 0.03 * Math.sin(2 * a), 0.47);
+}
+
+/** La main droite au tableau (le feutre en avant), la gauche le long du corps. */
+export function solveWritePose(phase: number, body: Body = DEFAULT_BODY): Pose {
+  return withArm(solveStandPose(body), 'r', writingTarget(phase), v3(-0.6, -1, 0), v3(0.05, 0.3, 1), body);
+}
+
+/** Pose `base` dont la jambe `side` pose la cheville en `ankle`, le pied incliné de `pitch` (rad, pointe vers le bas). */
+export function withLeg(base: Pose, side: Side, ankle: V3, pitch: number, pole: V3, body: Body = DEFAULT_BODY): Pose {
+  const joints = { ...base.joints };
+  const bases = { ...base.bases };
+  const hip = joints[`hip_${side}`];
+  const knee = twoBone(hip, ankle, body.thigh, body.shin, pole);
+  const shin = normalize(sub(ankle, knee));
+  const at = offset(knee, [shin, body.shin]);
+  const fwd = v3(0, -Math.sin(pitch), Math.cos(pitch));
+  const up = v3(0, Math.cos(pitch), Math.sin(pitch));
+  const ball = offset(at, [fwd, body.foot], [up, -body.ankleHeight]);
+  joints[`knee_${side}`] = knee;
+  joints[`ankle_${side}`] = at;
+  joints[`ball_${side}`] = ball;
+  bases[`thigh_${side}`] = aimBasis(sub(knee, hip), v3(1, 0, 0));
+  bases[`shin_${side}`] = aimBasis(sub(at, knee), v3(1, 0, 0));
+  bases[`foot_${side}`] = aimBasis(sub(ball, at), v3(1, 0, 0));
+  return { joints, bases, torsoAngle: base.torsoAngle };
+}
+
+/**
+ * Au repos, adossé au mur : bras croisés (la main gauche sous le coude droit, la droite sur le bras gauche), la cheville
+ * droite croisée devant la gauche, pointe au sol. L'inclinaison du corps vers le mur est donnée par la vue (tout le
+ * personnage pivote autour de ses pieds).
+ */
+export function solveLeanPose(body: Body = DEFAULT_BODY): Pose {
+  let p = solveStandPose(body);
+  p = withArm(p, 'l', v3(-0.07, 1.17, 0.18), v3(1, -0.7, 0.2), v3(-0.45, 0, -0.9), body);
+  p = withArm(p, 'r', v3(0.09, 1.21, 0.21), v3(-1, -0.7, 0.2), v3(0.5, -0.2, -0.85), body);
+  return withLeg(p, 'r', v3(0.13, body.ankleHeight + 0.07, 0.12), 0.75, v3(0.25, 0, 1), body);
+}
+
+/** Les coups d'œil au repos : [instant (s), tourné de (rad, + vers sa gauche)], en boucle. */
+const GLANCES: readonly (readonly [number, number])[] = [[0, 0], [3, 0], [3.6, 0.6], [5.2, 0.6], [6.1, -0.55], [7.6, -0.55], [8.2, 0], [10.5, 0]];
+const GLANCE_LOOP = GLANCES[GLANCES.length - 1]![0];
+
+/** La tête au temps `t` du cycle des coups d'œil : tournée de combien, et en train de tourner ? */
+export function glanceAt(t: number): { yaw: number; moving: boolean } {
+  const u = ((t % GLANCE_LOOP) + GLANCE_LOOP) % GLANCE_LOOP;
+  for (let k = 1; k < GLANCES.length; k++) {
+    const [t1, y1] = GLANCES[k]!;
+    if (u > t1) continue;
+    const [t0, y0] = GLANCES[k - 1]!;
+    const a = (u - t0) / (t1 - t0 || 1);
+    const e = a * a * (3 - 2 * a);
+    return { yaw: y0 + (y1 - y0) * e, moving: y0 !== y1 };
+  }
+  return { yaw: 0, moving: false };
+}
+
+/** Au temps `t` du cycle, dans combien de secondes la tête se met à tourner (0 si elle tourne déjà). */
+export function glanceWait(t: number): number {
+  const u = ((t % GLANCE_LOOP) + GLANCE_LOOP) % GLANCE_LOOP;
+  for (let k = 1; k < GLANCES.length; k++) {
+    const [t0, y0] = GLANCES[k - 1]!;
+    const [t1, y1] = GLANCES[k]!;
+    if (y0 === y1) continue;
+    if (u >= t0 && u < t1) return 0;
+    if (u < t0) return t0 - u;
+  }
+  return GLANCE_LOOP - u + firstMoveStart();
+}
+
+/** Début du premier mouvement du cycle, en s. */
+function firstMoveStart(): number {
+  for (let k = 1; k < GLANCES.length; k++) if (GLANCES[k - 1]![1] !== GLANCES[k]![1]) return GLANCES[k - 1]![0];
+  return 0;
+}
+
+/** Les os d'un bras : ceux que le geste remplace dans la pose de la marche. */
+export const ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l', 'upperarm_r', 'forearm_r', 'hand_r'] as const;

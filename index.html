@@ -481,8 +481,8 @@
         </section>
       </section>
 
-      <!-- Écran 2 : accueil, plein écran (docs/design/accueil-refonte.md). Ordinateur : tableau (monde, parcours en vignettes, séances) ;
-           iPhone en paysage : la scène en fond, le monde centré, la carte Séance qui ouvre un panneau. -->
+      <!-- Écran 2 : accueil, plein écran : le garage du coureur en 3D (docs/design/accueil-garage.md). Les objets de la scène
+           ouvrent des panneaux (placard, tableau, affiche, ordinateur) ; « Ta sortie » et « Rouler » en bas. -->
       <section data-view="accueil" hidden>
         <h1 class="visually-hidden">Accueil</h1>
         <div class="home">
@@ -514,25 +514,24 @@
             </div>
           </header>
 
-          <section class="home-world" aria-labelledby="home-title">
+          <!-- Le garage du coureur (docs/design/accueil-garage.md) : la scène 3D occupe tout l'écran ; on touche ses objets
+               (placard, tableau, affiche, ordinateur, personnage, vélo, tapis, porte, enveloppe), posés en boutons par
+               ui/home/garage-spots.ts. Seule la barre « Ta sortie » et « Rouler » restent par-dessus. -->
+          <section class="home-world" aria-label="Ton garage">
             <div id="home-scenes" class="home-scenes" aria-hidden="true"></div>
-            <div class="home-shade"></div>
-            <div class="home-world-txt">
-              <span id="home-world-kicker" class="home-kicker">Monde · Automne</span>
-              <h2 id="home-title" class="home-title"></h2>
-              <p id="home-desc"></p>
-              <small id="home-credit" class="home-credit" hidden></small>
-            </div>
-            <div class="home-course-nav" role="group" aria-label="Parcours">
-              <button id="home-course-prev" type="button" aria-label="Parcours précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-              <div class="home-course-mid"><span id="home-course-spark" class="spark" aria-hidden="true"></span><span><span id="home-course-rank" class="home-kicker"></span><b id="home-course-summary"></b></span></div>
-              <button id="home-course-next" type="button" aria-label="Parcours suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-            </div>
+            <canvas id="garage-canvas" class="garage-canvas" aria-hidden="true"></canvas>
+            <p id="garage-loading" class="garage-loading" role="status">Le garage se prépare…</p>
+            <div id="garage-spots" class="garage-spots" role="group" aria-label="Les objets du garage"></div>
             <div class="home-trip">
-              <div class="home-trip-txt">
-                <span id="home-trip-kicker" class="home-kicker">Ta sortie</span>
-                <b id="home-trip-course"></b>
-                <span id="home-trip-workout"></span>
+              <div class="home-course-nav" role="group" aria-label="Parcours">
+                <button id="home-course-prev" type="button" aria-label="Parcours précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                <div class="home-course-mid"><span id="home-course-spark" class="spark" aria-hidden="true"></span><span><span id="home-course-rank" class="home-kicker"></span><b id="home-course-summary"></b></span></div>
+                <div class="home-trip-txt">
+                  <span id="home-trip-kicker" class="home-kicker">Ta sortie</span>
+                  <b id="home-trip-course"></b>
+                  <span id="home-trip-workout"></span>
+                </div>
+                <button id="home-course-next" type="button" aria-label="Parcours suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               </div>
               <button id="home-ride" class="home-ride" type="button" disabled>
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span id="home-ride-label">Rouler</span>
@@ -540,11 +539,41 @@
             </div>
           </section>
 
-          <section class="home-courses" aria-labelledby="home-courses-title">
-            <div class="home-sec-head"><h2 id="home-courses-title" class="home-kicker">Parcours</h2><button id="home-map-link" class="linklike" type="button" aria-haspopup="dialog">Voir la carte du monde</button></div>
+          <div id="garage-scrim" class="garage-scrim"></div>
+          <!-- L'affiche : le parcours retenu (monde, nom, description) et tous les parcours. -->
+          <aside id="home-courses" class="home-courses garage-panel" data-side="left" aria-labelledby="home-title">
+            <header class="garage-panel-head">
+              <div class="home-world-txt">
+                <span id="home-world-kicker" class="home-kicker">Monde · Automne</span>
+                <h2 id="home-title" class="home-title"></h2>
+              </div>
+              <button id="home-courses-close" class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <p id="home-desc" class="home-desc"></p>
+            <small id="home-credit" class="home-credit" hidden></small>
+            <div class="home-sec-head"><h3 id="home-courses-title" class="home-kicker">Parcours</h3><button id="home-map-link" class="linklike" type="button" aria-haspopup="dialog">Voir la carte du monde</button></div>
             <div id="course-thumbs" class="course-thumbs" role="radiogroup" aria-label="Parcours"></div>
             <button id="course-map" type="button" hidden aria-hidden="true" tabindex="-1"></button>
-          </section>
+          </aside>
+          <!-- Le placard : le matériel, à aller chercher (ui/home/garage-locker-view.ts). -->
+          <aside id="garage-locker" class="garage-panel" data-side="right" aria-labelledby="garage-locker-title">
+            <header class="garage-panel-head">
+              <div><span class="home-kicker">Le placard</span><h2 id="garage-locker-title">Ton matériel</h2></div>
+              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <p class="garage-panel-hint">Choisis un appareil : tu vas le chercher pendant que la recherche Bluetooth s’ouvre.</p>
+            <div id="garage-locker-list" class="garage-locker-list"></div>
+            <a class="garage-panel-more" href="#appareils">Tous les réglages des appareils</a>
+          </aside>
+          <!-- L'ordinateur : le compte et les services reliés (Strava, intervals.icu, Garmin, TrainingPeaks…). -->
+          <aside id="garage-computer" class="garage-panel" data-side="left" aria-labelledby="garage-computer-title">
+            <header class="garage-panel-head">
+              <div><span class="home-kicker">L’ordinateur</span><h2 id="garage-computer-title">Tes connexions</h2></div>
+              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <p class="garage-panel-hint">Ton compte, et ce que le garage envoie et reçoit : tes sorties vers Strava, tes séances planifiées.</p>
+            <div id="garage-computer-account" class="garage-computer-account"></div>
+          </aside>
 
           <button id="home-seance-card" class="home-seance-card" type="button" aria-controls="home-seances" aria-expanded="false">
             <span class="head"><span class="home-kicker">Séance</span><b id="home-seance-name"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
@@ -556,9 +585,9 @@
           </a>
 
           <div id="home-seances-scrim" class="home-seances-scrim"></div>
-          <aside id="home-seances" class="home-seances" aria-labelledby="home-seances-title">
+          <aside id="home-seances" class="home-seances" data-side="right" aria-labelledby="home-seances-title">
             <header class="home-seances-head">
-              <h2 id="home-seances-title" class="home-kicker">Séances</h2>
+              <div><span class="home-kicker">Le tableau</span><h2 id="home-seances-title">Ta séance</h2></div>
               <a href="#seances" class="home-create">+ Créer</a>
               <button id="home-seances-close" class="home-seances-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </header>

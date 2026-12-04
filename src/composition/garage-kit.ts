@@ -1,0 +1,239 @@
+import { GarageStage } from '../app/garage-stage';
+import { WardrobeKeeper } from '../app/wardrobe-keeper';
+import { WORLDS } from '../domain/course/courses/worlds';
+import type { CourseDef } from '../domain/course/network';
+import { renderCourseSparkline } from '../domain/course/network-map';
+import type { GarageItem } from '../domain/garage/layout';
+import { scaleFor } from '../domain/workout/scale';
+import type { GarageView } from '../render/garage/garage-view';
+import { courseSummary } from '../ui/home/course-selection';
+import { COURSE_SCENE } from '../ui/home/home-course-art';
+import { HOME_SCENES } from '../ui/home/home-scenes';
+import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
+import { readComputerScreen } from '../ui/home/garage-computer';
+import { GarageLockerView } from '../ui/home/garage-locker-view';
+import { GaragePanelsView } from '../ui/home/garage-panels';
+import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
+import { byId as $ } from '../ui/shared/dom';
+import type { Wiring } from './wiring';
+
+const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
+/** « Rouler » n'attend jamais plus longtemps que la montée sur le vélo. */
+const MOUNT_MAX_MS = 2500;
+
+/**
+ * Le garage de l'accueil (docs/design/accueil-garage.md), chargé à part par `garage.ts` (budget du lancement) : ses
+ * objets en boutons, ses panneaux, le metteur en scène, et ce que la scène 3D (un second morceau, avec three.js) montre :
+ * les appareils du coureur, la séance au tableau, le parcours à l'affiche, les connexions sur l'ordinateur, sa tenue.
+ */
+export function composeGarageKit(w: Wiring): void {
+  const section = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
+  const home = section.querySelector<HTMLElement>('.home')!;
+  const canvas = $<HTMLCanvasElement>('garage-canvas');
+  const loading = $('garage-loading');
+  const newsChip = $('home-news-chip');
+  const onlineChip = $('home-online-chip');
+  const computer = $('garage-computer-account');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let view: GarageView | undefined;
+
+  const spots = new GarageSpotsView($('garage-spots'), (spot) => pick(spot));
+  const stage = new GarageStage({
+    requestFrame: (cb) => requestAnimationFrame(cb),
+    cancelFrame: (id) => cancelAnimationFrame(id),
+    setTimer: (cb, ms) => setTimeout(cb, ms),
+    clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    reducedMotion,
+    afterFrame: () => view && spots.place(view.rects()),
+  });
+  // Les scénarios de bout en bout lisent où en est le personnage (développement seulement).
+  if (import.meta.env.DEV) (globalThis as { __moulinetteGarage?: GarageStage }).__moulinetteGarage = stage;
+  const panels = new GaragePanelsView($('garage-scrim'), (panel) => {
+    // Le placard montre aussi la course : ses pilotes se chargent, « Ajouter » les trouvera prêts (geste Bluetooth).
+    if (panel === 'locker') void w.runSensors();
+  });
+  const locker = new GarageLockerView($('garage-locker-list'), (item) => add(item));
+
+  // --- Les objets touchés ---
+  function pick(spot: GarageSpot): void {
+    const opener = spots.button(spot);
+    switch (spot) {
+      case 'locker':
+        return panels.show('locker', opener);
+      case 'poster':
+        return panels.show('courses', opener);
+      case 'computer':
+        return panels.show('computer', opener);
+      case 'board':
+        return $('home-seance-card').click();
+      case 'envelope':
+        return newsChip.click();
+      case 'door':
+        return onlineChip.click();
+      case 'rider':
+        return $('home-rider-open').click();
+      case 'bike':
+      case 'treadmill': {
+        const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
+        if (!installed) return panels.show('locker', opener);
+        document.querySelector<HTMLButtonElement>(`#garage-sport [data-sport="${spot === 'bike' ? 'bike' : 'run'}"]`)?.click();
+        return showSport();
+      }
+    }
+  }
+
+  // --- Les appareils : ce qui est installé, le placard, « Ajouter » ---
+  const owned = (): Record<GarageItem, boolean> => {
+    const s = w.devices.states;
+    return Object.fromEntries(ITEMS.map((i) => [i, s[i] === 'connected' || !!w.devices.known(i)])) as Record<GarageItem, boolean>;
+  };
+  const deviceName = (item: GarageItem): string | undefined => {
+    const live = item === 'trainer' ? w.trainerCtl.name : item === 'hr' ? w.devices.heartRate?.name : w.devices.runDevice(item)?.name;
+    return (w.devices.states[item] === 'connected' ? live : undefined) ?? w.devices.known(item)?.name;
+  };
+  const renderDevices = () => {
+    stage.setOwned(owned());
+    locker.render(ITEMS.map((item) => ({ item, state: w.devices.states[item], name: deviceName(item) })));
+    showSport();
+  };
+  w.devices.on('changed', renderDevices);
+
+  /** Le sport choisi se lit sur le vélo et le tapis (le tapis touché choisit la course). */
+  function showSport(): void {
+    const run = w.devicesView.sport === 'run';
+    const o = owned();
+    spots.setLabel('bike', o.trainer ? (run ? 'Le vélo : rouler à vélo' : 'Le vélo : choisi pour la sortie') : 'Le vélo : à sortir du placard');
+    spots.setLabel('treadmill', o.treadmill ? (run ? 'Le tapis : choisi pour courir' : 'Le tapis : courir') : 'Le tapis : à sortir du placard');
+  }
+
+  /** « Ajouter » : la recherche Bluetooth s'ouvre dans le geste, il va au placard pendant ce temps. */
+  function add(item: GarageItem): void {
+    const hint = w.devices.known(item)?.name;
+    let attempt: Promise<unknown>;
+    if (item === 'trainer') attempt = w.devices.connectTrainer(hint);
+    else if (item === 'hr') attempt = w.devices.connectHeartRate(hint);
+    else attempt = w.devices.connectRun(item, hint);
+    panels.close();
+    stage.fetch(item, outcome(item, attempt));
+  }
+
+  /** La recherche aboutit-elle ? Une connexion encore en cours se laisse finir. */
+  function outcome(item: GarageItem, attempt: Promise<unknown>): Promise<boolean> {
+    return attempt
+      .catch(() => undefined)
+      .then(
+        () =>
+          new Promise<boolean>((done) => {
+            const settle = () => {
+              const s = w.devices.states[item];
+              if (s === 'connecting') return false;
+              done(s === 'connected');
+              return true;
+            };
+            if (settle()) return;
+            const off = w.devices.on('changed', () => settle() && off());
+          }),
+      );
+  }
+
+  // --- Le tableau : la séance retenue ---
+  const showBoard = () => {
+    const value = w.homeWorkouts.choice;
+    const wo = w.workoutSession.workout;
+    const content = wo
+      ? (() => {
+          const card = workoutCard(value, wo, scaleFor(wo.sport, w.readFtp(), w.settings.runPace()));
+          return { title: card.name, sub: card.phoneLine, shapes: card.shapes, frame: { w: PROFILE_W, h: PROFILE_H }, ftpY: card.ftpY };
+        })()
+      : null;
+    const key = wo ? value || wo.name : '';
+    view?.setBoardContent(key, content);
+    stage.write(key);
+  };
+  w.tripChanged = showBoard;
+
+  // --- L'affiche : le parcours retenu ---
+  let course: CourseDef | undefined = WORLDS.course(w.home.selectedCourseId());
+  const showPoster = () => {
+    if (!view || !course) return;
+    const scene = HOME_SCENES.find((s) => s.name === COURSE_SCENE[course!.id]) ?? HOME_SCENES[0]!;
+    const world = WORLDS.worldOf(course.id);
+    void view.setPoster({
+      kicker: `Parcours · ${course.tagline ?? world.def.tagline ?? world.name}`,
+      name: course.name,
+      stats: courseSummary(WORLDS.courseStats(course)),
+      sceneSvg: scene.svg,
+      sparkSvg: renderCourseSparkline(WORLDS, course.id, 300, 90).svg,
+    });
+  };
+  w.courseShown = (c) => {
+    course = c;
+    showPoster();
+  };
+
+  // --- L'ordinateur, l'enveloppe, la porte ---
+  const showScreen = () => {
+    const s = readComputerScreen(computer);
+    view?.setScreen(s.title, s.lines);
+  };
+  new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  const showChips = () => {
+    const unread = newsChip.dataset.unread !== undefined && newsChip.dataset.unread !== '0' && newsChip.dataset.unread !== '';
+    spots.setDot('envelope', unread);
+    view?.setNews(unread);
+    spots.setShown('door', !onlineChip.hidden);
+    view?.setOnline(!onlineChip.hidden);
+  };
+  new MutationObserver(showChips).observe(newsChip, { attributes: true, attributeFilter: ['data-unread'] });
+  new MutationObserver(showChips).observe(onlineChip, { attributes: true, attributeFilter: ['hidden'] });
+
+  // --- La tenue ---
+  const dress = () => {
+    if (!view || w.prefs.getItem(WardrobeKeeper.KEY) === null) return;
+    const v = view;
+    void import('../domain/progress/wardrobe/wardrobe').then((m) => v.dress(m.paintsOf(w.wardrobe.current().outfit)));
+  };
+  w.wardrobe.on('changed', dress);
+
+  // --- « Rouler » : il monte d'abord sur son vélo ---
+  w.beforeRide = () => Promise.race([stage.mount(), new Promise<void>((ok) => setTimeout(ok, MOUNT_MAX_MS))]);
+
+  // --- Accueil affiché ou non : on ne dessine que s'il se voit ---
+  const active = () => !section.hidden && document.visibilityState === 'visible';
+  const sync = () => stage.setActive(active());
+  new MutationObserver(sync).observe(section, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', sync);
+
+  renderDevices();
+  showChips();
+  showBoard();
+  sync();
+
+  // --- La scène 3D, chargée à part ---
+  void import('../render/garage/garage-view')
+    .then((m) => m.GarageView.create(canvas))
+    .then((v) => {
+      view = v;
+      const resize = () => {
+        const r = canvas.getBoundingClientRect();
+        if (r.width && r.height) v.resize(r.width, r.height);
+        spots.place(v.rects());
+      };
+      new ResizeObserver(resize).observe(canvas);
+      resize();
+      showBoard();
+      showPoster();
+      showScreen();
+      showChips();
+      dress();
+      stage.attach(v);
+      loading.hidden = true;
+      home.dataset.garage = 'ready';
+    })
+    .catch((e: unknown) => {
+      // Sans 3D, les objets deviennent une rangée de boutons : rien ne se perd.
+      w.log(`garage : scène indisponible (${e instanceof Error ? e.message : String(e)})`);
+      loading.hidden = true;
+      home.dataset.garage = 'failed';
+    });
+}

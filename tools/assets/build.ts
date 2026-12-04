@@ -1,6 +1,6 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, avatar, runner).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, avatar, runner, garage).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
@@ -29,4 +29,10 @@ if (wanted('avatar')) {
 if (wanted('runner')) {
   const runner = await buildAvatar(path('runner.glb'), { runner: true });
   console.log(`runner.glb  ${kb(runner.bytes)}  ${runner.triangles} triangles, corps ${runner.implicit.dense} → ${runner.implicit.simplified} triangles`);
+}
+
+// Le personnage du garage de l'accueil : le cycliste lié debout, en tenue de vélo (docs/design/accueil-garage.md).
+if (wanted('garage')) {
+  const garage = await buildAvatar(path('garage.glb'), { standing: true });
+  console.log(`garage.glb  ${kb(garage.bytes)}  ${garage.triangles} triangles, corps ${garage.implicit.dense} → ${garage.implicit.simplified} triangles`);
 }

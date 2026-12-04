@@ -235,4 +235,16 @@ class Steps {
   }
 }
 
-module.exports = { ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
+/**
+ * Sur l'accueil, le compte (Strava, intégrations) est dans l'ordinateur du garage (docs/design/accueil-garage.md) : ouvre
+ * son panneau, si l'accueil est affiché et que le panneau est fermé. Ailleurs, rien : le compte est dans l'en-tête.
+ */
+async function openComputer(page) {
+  const need = await page.evaluate(() => !document.querySelector('[data-view="accueil"]').hidden && !document.getElementById('garage-computer').hasAttribute('data-open'));
+  if (!need) return;
+  await page.locator('[data-spot="computer"]').click({ timeout: 30_000 });
+  await page.waitForFunction(() => document.getElementById('garage-computer').hasAttribute('data-open'), null, { timeout: 10_000 });
+  await sleep(350); // le panneau glisse
+}
+
+module.exports = { openComputer, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
