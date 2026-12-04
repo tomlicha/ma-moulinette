@@ -1,5 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { nativeStravaLogin } from './account';
+import { fetchAccount, nativeStravaLogin } from './account';
+
+describe('fetchAccount', () => {
+  const answer = (extra: object = {}) => vi.fn(async () => new Response(JSON.stringify({ user: { id: 'u2' }, methods: { strava: true, dev: false }, ...extra })));
+
+  it('dit de quel compte l’appareil porte les données, et rapporte la réponse du serveur', async () => {
+    const f = answer({ adoptDevice: true });
+    expect(await fetchAccount(f as unknown as typeof fetch, { owner: 'u1', since: 42 })).toMatchObject({ kind: 'signed-in', adoptDevice: true });
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('/api/auth/me?device=u1&since=42');
+  });
+
+  it('ne demande rien de plus pour un appareil sans compte', async () => {
+    const f = answer();
+    expect(await fetchAccount(f as unknown as typeof fetch)).not.toHaveProperty('adoptDevice');
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('/api/auth/me');
+  });
+});
 
 describe('nativeStravaLogin', () => {
   const T = 'a'.repeat(64);

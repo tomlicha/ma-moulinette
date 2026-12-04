@@ -83,6 +83,19 @@ export const exchangeCode = (cfg: ClientConfig, code: string, f: Fetch) =>
 export const refreshTokens = (cfg: ClientConfig, refreshToken: string, f: Fetch) =>
   tokenRequest(cfg, { grant_type: 'refresh_token', refresh_token: refreshToken }, f);
 
+/**
+ * Retire l'autorisation donnée à l'application : révoquer le jeton de rafraîchissement révoque aussi les jetons d'accès.
+ * Strava répond 200 même pour un jeton qu'il ne connaît plus.
+ */
+export async function revokeToken(cfg: ClientConfig, refreshToken: string, f: Fetch): Promise<void> {
+  const res = await f(`${STRAVA_OAUTH}/revoke`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${btoa(`${cfg.clientId}:${cfg.clientSecret}`)}` },
+    body: new URLSearchParams({ token: refreshToken, token_type_hint: 'refresh_token' }),
+  });
+  if (!res.ok) throw new StravaError(`Strava a refusé le retrait de l'accès (HTTP ${res.status})`, res.status);
+}
+
 export interface UploadStatus {
   id: string;
   activityId?: string;

@@ -1,11 +1,13 @@
 import type { Tokens } from '../infra/export/strava/api';
 import type { AccountStore, Provider, User } from './accounts';
 import type { FriendStore } from './friends';
+import type { RevocationStore } from './strava-revocation';
 import type { SyncRow, SyncStore } from './sync';
 
-/** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
-export function createMemoryAccountStore(): AccountStore & { users: Map<string, User> } {
+/** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. `now` : millisecondes epoch. */
+export function createMemoryAccountStore(now: () => number = () => Date.now()): AccountStore & { users: Map<string, User> } {
   const users = new Map<string, User>();
+  const created = new Map<string, number>();
   const identities = new Map<string, string>();
   const sessions = new Map<string, { userId: string; expiresAt: number }>();
   const tokens = new Map<string, Tokens>();
@@ -19,6 +21,7 @@ export function createMemoryAccountStore(): AccountStore & { users: Map<string, 
     async createUser(provider, subject, displayName, nameConfirmed) {
       const user = { id: `u${next++}`, displayName, nameConfirmed };
       users.set(user.id, user);
+      created.set(user.id, now());
       identities.set(`${provider}:${subject}`, user.id);
       return { ...user };
     },
@@ -38,12 +41,47 @@ export function createMemoryAccountStore(): AccountStore & { users: Map<string, 
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async userCreatedAt(userId) {
+      return users.has(userId) ? created.get(userId) : undefined;
+    },
+    async deleteSessionsOf(userId) {
+      for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
+    },
+    async deleteUser(userId) {
+      users.delete(userId);
+      tokens.delete(userId);
+      for (const [key, id] of identities) if (id === userId) identities.delete(key);
+      for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
+    },
     async saveStravaTokens(userId, t) {
       if (t) tokens.set(userId, t);
       else tokens.delete(userId);
     },
     async loadStravaTokens(userId) {
       return tokens.get(userId);
+    },
+  };
+}
+
+/** Retraits d'accès Strava en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
+export function createMemoryRevocationStore(): RevocationStore {
+  const rows = new Map<string, { reportedAt: number; checkedAt: number }>();
+  return {
+    async report(userId, at) {
+      if (!rows.has(userId)) rows.set(userId, { reportedAt: at, checkedAt: 0 });
+    },
+    async dismiss(userId) {
+      rows.delete(userId);
+    },
+    async due(limit) {
+      return [...rows]
+        .sort(([, a], [, b]) => a.checkedAt - b.checkedAt || a.reportedAt - b.reportedAt)
+        .slice(0, limit)
+        .map(([userId, { reportedAt }]) => ({ userId, reportedAt }));
+    },
+    async checked(userId, at) {
+      const row = rows.get(userId);
+      if (row) row.checkedAt = at;
     },
   };
 }

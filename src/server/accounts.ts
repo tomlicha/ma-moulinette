@@ -38,6 +38,12 @@ export interface AccountStore {
   /** Utilisateur d'une session encore valide à l'instant `now` (secondes epoch). */
   userBySession(tokenHash: string, now: number): Promise<User | undefined>;
   deleteSession(tokenHash: string): Promise<void>;
+  /** Date d'ouverture du compte, millisecondes epoch ; `undefined` s'il n'existe pas ou plus. */
+  userCreatedAt(userId: string): Promise<number | undefined>;
+  /** Ferme toutes les sessions du compte, sur tous les appareils. */
+  deleteSessionsOf(userId: string): Promise<void>;
+  /** Efface le compte et tout ce qui s'y rattache (identités, sessions, jetons, données synchronisées, amis, services reliés). */
+  deleteUser(userId: string): Promise<void>;
   saveStravaTokens(userId: string, tokens: Tokens | undefined): Promise<void>;
   loadStravaTokens(userId: string): Promise<Tokens | undefined>;
 }
@@ -104,6 +110,11 @@ export function suggestedName(t: Pick<Tokens, 'firstname' | 'lastname'>): string
   return cleanName(name) ?? 'Coureur';
 }
 
+/** Ce qui est gardé des jetons d'un compte : le nom de l'athlète n'a servi qu'à proposer le nom du compte. */
+export function keptTokens({ accessToken, refreshToken, expiresAt, athleteId }: Tokens): Tokens {
+  return { accessToken, refreshToken, expiresAt, ...(athleteId ? { athleteId } : {}) };
+}
+
 /** Nom affichable : espaces resserrés, sans caractère de contrôle, 1 à `NAME_MAX` caractères ; sinon `undefined`. */
 export function cleanName(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -160,6 +171,20 @@ export function createAccounts(opts: AccountOptions) {
     return store.userBySession(await sha256Hex(token), now());
   }
 
+  /**
+   * Un appareil porte les données d'un autre compte que `userId`. Elles ne le rejoignent que si ce compte n'existe plus
+   * et que celui-ci a été ouvert depuis leur dernière synchronisation : c'est le coureur qui revient après un
+   * effacement. Sinon elles sont remplacées par celles du compte connecté, comme sur tout appareil qui en change.
+   */
+  async function adoptsDevice(userId: string, query: URLSearchParams): Promise<boolean> {
+    const device = query.get('device');
+    const since = query.get('since');
+    if (!device || device === userId || device.length > 64 || !since || !/^\d{1,15}$/.test(since)) return false;
+    if ((await store.userCreatedAt(device)) !== undefined) return false;
+    const createdAt = await store.userCreatedAt(userId);
+    return createdAt !== undefined && createdAt >= Number(since);
+  }
+
   /** Connexion de développement : un compte par nom, nom déjà validé. */
   async function devUser(name: string): Promise<User> {
     return (await store.userByIdentity('dev', name)) ?? store.createUser('dev', name, name, true);
@@ -199,7 +224,7 @@ export function createAccounts(opts: AccountOptions) {
     const user =
       (await store.userByIdentity('strava', tokens.athleteId)) ??
       (await store.createUser('strava', tokens.athleteId, suggestedName(tokens), false));
-    await store.saveStravaTokens(user.id, tokens);
+    await store.saveStravaTokens(user.id, keptTokens(tokens));
     if (native) {
       const ticket = randomToken();
       await store.createSession(await sha256Hex(ticket), user.id, now() + TICKET_TTL_S);
@@ -226,8 +251,9 @@ export function createAccounts(opts: AccountOptions) {
     if (route === 'me' && req.method === 'GET') {
       const user = await userOf(req);
       const methods = { strava: !!cfg, dev: !!opts.devLogin };
+      const adoptDevice = !!user && (await adoptsDevice(user.id, url.searchParams));
       // 200 même sans session : ne pas être connecté est un état normal, pas une erreur (et la console reste propre).
-      return json({ user: user ?? null, methods });
+      return json({ user: user ?? null, methods, ...(adoptDevice ? { adoptDevice } : {}) });
     }
 
     if (route === 'login' && req.method === 'GET') {

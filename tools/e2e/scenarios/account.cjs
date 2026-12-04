@@ -1,6 +1,7 @@
 'use strict';
 // Compte du joueur (pastille en haut à droite) contre un serveur de comptes simulé : visiteur, connexion Strava par la page
-// web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), menu, déconnexion.
+// web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), menu, déconnexion,
+// « Mes données » (pages légales, suppression du compte avec ou sans effacement de l'appareil).
 const { activeProfile, openPage, sleep, Steps } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: true };
@@ -25,6 +26,13 @@ const ONE_LINE = (selector) => {
   if (!el) return `${selector} : absent de la page`;
   const h = el.getBoundingClientRect().height;
   return h > 56 ? `${selector} : sur plusieurs lignes (${Math.round(h)} px de haut)` : null;
+};
+
+// Une carte de dialogue qui défile cache ses boutons : elle doit tenir entière à l'écran.
+const NO_SCROLL = (selector) => {
+  const el = document.querySelector(selector);
+  if (!el) return `${selector} : absent de la page`;
+  return el.scrollHeight > el.clientHeight + 1 ? `${selector} : défile (${el.scrollHeight} px de contenu pour ${el.clientHeight})` : null;
 };
 
 /** Un toucher sur un appareil tactile, un clic sur un profil à souris (le contexte du profil desktop n'a pas d'écran tactile). */
@@ -110,7 +118,7 @@ module.exports = async function account({ playwright, browser, url }) {
     // Un clic sur le lien Strava ne doit pas quitter la page : on l'annule une fois les gestionnaires passés.
     await page.evaluate(() => document.addEventListener('click', (e) => e.target.closest?.('.strava-connect') && e.preventDefault()));
     try {
-      await run({ page, s, sleep, waitFor });
+      await run({ page, s, sleep, waitFor, server });
     } finally {
       for (const x of s.list) steps.push({ ...x, label: `${label} · ${x.label}` });
       failures.push(...s.failures.map((f) => `${label} : ${f}`));
@@ -246,6 +254,132 @@ module.exports = async function account({ playwright, browser, url }) {
       if (s.failures.length) return; // sous-menu absent : rien à fermer
       await touch(page.locator('#strava-close'));
       await sleep(200);
+    }
+  });
+
+  // « Mes données » et la suppression du compte, sur l'appareil du profil demandé ; puis les deux pages légales.
+  await scene('mes données', {}, async ({ page, s, sleep, waitFor, server }) => {
+    const seen = async (label, selectors) => {
+      for (const selector of selectors) {
+        const problem = await page.evaluate(VISIBLE, selector);
+        if (problem) s.fail(`« ${label} » : ${problem}`);
+      }
+      if (selectors.some((x) => x.includes('.data-dialog'))) {
+        const scroll = await page.evaluate(NO_SCROLL, 'dialog.data-dialog .data-card');
+        if (scroll) s.fail(`« ${label} » : ${scroll}`);
+      }
+    };
+    // Le serveur qui efface : une panne d'abord ; l'effacement, avec un service qu'il n'a pas pu prévenir ; enfin un
+    // effacement dont la confirmation se perd en route. `gate` retient la réponse tant qu'on ne la libère pas.
+    const deletions = [];
+    let answer = 'panne';
+    let gate;
+    await page.route('**/api/account/delete', async (route) => {
+      deletions.push(route.request().method());
+      await gate;
+      if (answer !== 'panne') server.user = null;
+      if (answer !== 'effacé') return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true, notNotified: ['garmin'] }) });
+    });
+    const home = '[data-view="accueil"]';
+    const signIn = async () => {
+      await page.evaluate((h) => document.querySelector(`${h} .account-dev`).click(), home);
+      await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
+      await page.evaluate(() => {
+        document.getElementById('name-input').value = 'Tom L.';
+        document.getElementById('name-save').click();
+      });
+      await waitFor(() => !document.querySelector('dialog.name-dialog').open);
+      await sleep(300);
+    };
+    const openData = async () => {
+      await touch(page.locator(`${home} .account-chip`));
+      await sleep(300);
+      // Sur un écran bas, le menu défile : la ligne est amenée à l'écran par le toucher lui-même.
+      await touch(page.locator(`${home} .account-menu [data-act="data"]`));
+      await waitFor(() => document.querySelector('dialog.data-dialog')?.open);
+      await sleep(200);
+    };
+    const step = () => page.evaluate(() => document.querySelector('.data-step:not([hidden])')?.dataset.step ?? null);
+    const expectStep = async (label, want) => {
+      const got = await step();
+      if (got !== want) s.fail(`« ${label} » : étape ${got}, attendu ${want}`);
+    };
+
+    await seen('visiteur : liens légaux sous le bouton Strava', [`${home} .account .strava-connect`, `${home} .account .account-legal a`]);
+    await page.evaluate(() => localStorage.setItem('mamoulinette.e2e-temoin', '1'));
+    await signIn();
+    await openData();
+    await expectStep('mes données', 'info');
+    await seen('mes données', ['dialog.data-dialog #data-delete', 'dialog.data-dialog #data-close', 'dialog.data-dialog .data-links li:last-child a']);
+    const links = await page.evaluate(() => [...document.querySelectorAll('dialog.data-dialog .data-links a')].map((a) => `${a.getAttribute('href')} ${a.target}`));
+    const expected = ['/confidentialite.html _blank', '/conditions.html _blank', 'https://www.strava.com/settings/apps _blank'];
+    if (JSON.stringify(links) !== JSON.stringify(expected)) s.fail(`« mes données » : liens ${JSON.stringify(links)}`);
+    if (s.failures.length) return; // fenêtre absente ou mal formée : la suite n'aurait plus de sens
+
+    // Demander, renoncer, redemander ; une panne n'efface rien et le dit.
+    await touch(page.locator('#data-delete'));
+    await expectStep('confirmation', 'confirm');
+    await seen('confirmation', ['dialog.data-dialog #data-confirm', 'dialog.data-dialog #data-cancel', 'dialog.data-dialog #data-erase']);
+    await touch(page.locator('#data-cancel'));
+    await expectStep('renoncement', 'info');
+    if (deletions.length) s.fail('« renoncement » : une suppression est partie sans confirmation');
+    await touch(page.locator('#data-delete'));
+    await touch(page.locator('#data-confirm'));
+    await waitFor(() => !document.getElementById('data-error').hidden);
+    await expectStep('panne', 'confirm');
+    await seen('panne', ['dialog.data-dialog #data-error', 'dialog.data-dialog #data-confirm']);
+
+    // L'effacement, en gardant l'appareil.
+    answer = 'effacé';
+    await touch(page.locator('#data-confirm'));
+    await waitFor(() => document.querySelector('.data-step[data-step="done"]:not([hidden])'));
+    await expectStep('compte supprimé', 'done');
+    await seen('compte supprimé', ['dialog.data-dialog #data-left', 'dialog.data-dialog #data-done']);
+    const left = await page.evaluate(() => document.getElementById('data-left').textContent);
+    if (!/Garmin Connect/.test(left)) s.fail(`« compte supprimé » : service non prévenu non nommé (${left})`);
+    await touch(page.locator('#data-done'));
+    await waitFor(() => !document.querySelector('dialog.data-dialog').open);
+    await sleep(300);
+    await seen('après suppression : visiteur', [`${home} .account .strava-connect`]);
+    const kept = await page.evaluate(() => ({ temoin: localStorage.getItem('mamoulinette.e2e-temoin'), owner: JSON.parse(localStorage.getItem('mamoulinette.sync') ?? '{}').owner ?? null }));
+    if (kept.temoin !== '1' || kept.owner !== null) s.fail(`« après suppression » : appareil ${JSON.stringify(kept)}, attendu gardé et sans propriétaire`);
+
+    // L'effacement avec l'appareil : à la fermeture, l'application repart à neuf.
+    await signIn();
+    await openData();
+    await touch(page.locator('#data-delete'));
+    await touch(page.locator('#data-erase'));
+    answer = 'perdu';
+    let release;
+    gate = new Promise((resolve) => (release = resolve));
+    await touch(page.locator('#data-confirm'));
+    await waitFor(() => document.getElementById('data-confirm').disabled);
+    // Pendant l'effacement, Échap ne referme pas la fenêtre, même pressé deux fois.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    if (!(await page.evaluate(() => document.querySelector('dialog.data-dialog').open))) s.fail('« effacement en cours » : Échap a refermé la fenêtre');
+    release();
+    // Confirmation perdue : la session n'existe plus, le compte est tenu pour effacé.
+    await waitFor(() => document.querySelector('dialog.data-dialog[open] .data-step[data-step="done"]:not([hidden])'));
+    await expectStep('confirmation perdue', 'done');
+    const reloaded = page.waitForEvent('load', { timeout: 30_000 });
+    // Si le toucher échoue, c'est son erreur qui doit sortir, pas celle de cette attente abandonnée.
+    reloaded.catch(() => {});
+    await touch(page.locator('#data-done'));
+    await reloaded;
+    await sleep(1200);
+    const wiped = await page.evaluate(() => localStorage.getItem('mamoulinette.e2e-temoin'));
+    if (wiped !== null) s.fail('« appareil effacé » : le témoin est resté dans le navigateur');
+    await seen('appareil effacé : visiteur', [`${home} .account .strava-connect`]);
+    if (deletions.some((m) => m !== 'POST')) s.fail(`« mes données » : méthodes ${deletions.join(', ')}`);
+
+    // Les pages légales s'ouvrent d'elles-mêmes (pas l'application), sans défiler en largeur.
+    for (const [path, title] of [['/confidentialite.html', 'Politique de confidentialité'], ['/conditions.html', 'Conditions d’utilisation']]) {
+      await page.goto(new URL(path, url).href, { waitUntil: 'load' });
+      const got = await page.evaluate(() => ({ h1: document.querySelector('h1')?.textContent, wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+      if (got.h1 !== title || got.wide) s.fail(`« ${path} » : ${JSON.stringify(got)}`);
     }
   });
 

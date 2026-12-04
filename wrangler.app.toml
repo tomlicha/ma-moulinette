@@ -33,7 +33,7 @@ class_name = "WorldRoom"
 tag = "v1"
 new_sqlite_classes = ["WorldRoom"]
 
-# Purge quotidienne des sessions expirées.
+# Chaque nuit : sessions expirées, et comptes dont l'accès a été retiré côté Strava (secret STRAVA_WEBHOOK_SECRET).
 [triggers]
 crons = ["30 3 * * *"]
 

@@ -118,25 +118,39 @@ export function createSyncClient(o: {
 
   o.journal.onRecord = schedule;
 
+  /** Les données de l'appareil deviennent celles de `owner`, ou leur laissent la place. */
+  function takeDevice(owner: string, adoptDevice: boolean): void {
+    const previous = o.journal.owner;
+    if (previous === owner) return;
+    if (previous === null || adoptDevice) {
+      // Relevées avant de changer de propriétaire : chaque élément garde sa date.
+      const local = o.sources.flatMap((s) => s.all());
+      if (previous !== null) {
+        o.journal.release();
+        o.log('synchronisation : l’ancien compte de l’appareil a été supprimé, ses données rejoignent le compte connecté');
+      }
+      o.journal.adopt(owner, local);
+    } else {
+      for (const s of o.sources) s.clear();
+      o.journal.reset(owner);
+      o.log('synchronisation : autre compte, données de l’appareil remplacées par celles du compte');
+    }
+  }
+
   return {
     /**
-     * Compte connecté (ou `undefined`). Premier passage d'un compte sur l'appareil : ses données le rejoignent ; un autre
-     * compte que le précédent : les données de l'appareil sont effacées, puis remplacées par celles du compte.
+     * Compte connecté (ou `undefined`). Appareil sans compte : ses données le rejoignent. Appareil d'un autre compte :
+     * elles sont remplacées aussitôt, sauf si le serveur dit que ce compte-là n'existe plus et que le coureur revient
+     * (`adoptDevice`, src/server/accounts.ts).
      */
-    setUser(user: { id: string } | undefined) {
+    setUser(user: { id: string } | undefined, { adoptDevice = false } = {}) {
       userId = user?.id;
       if (!user) {
         clearTimeout(timer);
         setStatus('off');
         return Promise.resolve();
       }
-      if (o.journal.owner === null) {
-        o.journal.adopt(user.id, o.sources.flatMap((s) => s.all()));
-      } else if (o.journal.owner !== user.id) {
-        for (const s of o.sources) s.clear();
-        o.journal.reset(user.id);
-        o.log('synchronisation : autre compte, données de l’appareil remplacées par celles du compte');
-      }
+      takeDevice(user.id, adoptDevice);
       return now();
     },
     now,

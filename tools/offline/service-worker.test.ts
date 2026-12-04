@@ -23,7 +23,7 @@ const BUNDLE = {
 };
 
 describe('precacheManifest', () => {
-  const pub = publicDir({ 'favicon.svg': '<svg/>', 'strava/logo.svg': '<svg/>', _headers: 'x', 'robots.txt': 'x', 'og-image.jpg': 'x' });
+  const pub = publicDir({ 'favicon.svg': '<svg/>', 'strava/logo.svg': '<svg/>', _headers: 'x', 'robots.txt': 'x', 'og-image.jpg': 'x', 'confidentialite.html': 'x', 'conditions.html': 'x' });
 
   it('liste la page, les fichiers du paquet et ceux de public/, sans cartes de sources ni polices .woff', () => {
     const { urls } = precacheManifest(BUNDLE, pub);
@@ -93,6 +93,14 @@ describe('sw.js', () => {
     expect(await w.request('https://app.test/seances', { mode: 'navigate' })).toBe('réseau /');
     expect(await w.request('https://app.test/assets/index-abc.js')).toBe('réseau /assets/index-abc.js');
     expect(w.network).toEqual([]);
+  });
+
+  it('laisse les pages légales au réseau, sous leurs deux adresses', async () => {
+    const w = runWorker(['/']);
+    await w.lifecycle('install');
+    for (const path of ['confidentialite', 'confidentialite.html', 'conditions', 'conditions.html']) {
+      expect(await w.request(`https://app.test/${path}`, { mode: 'navigate' })).toBeUndefined();
+    }
   });
 
   it('va au réseau pour un fichier hors précache', async () => {

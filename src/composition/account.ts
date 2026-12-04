@@ -139,7 +139,7 @@ export function composeAccount(w: Wiring): void {
   /** Le compte : qui est connecté et les gestes qui changent cela (app/account-session.ts). */
   const session = new AccountSession({
     api: {
-      fetchAccount: () => fetchAccount(),
+      fetchAccount: () => fetchAccount(undefined, w.syncJournal.device),
       saveDisplayName: (name) => saveDisplayName(name),
       logout: () => logout(),
       devLogin: (name) => devLogin(name),
@@ -186,6 +186,18 @@ export function composeAccount(w: Wiring): void {
     }).catch((error) => {
       finalSurgeDialog = undefined;
       w.log(`Final Surge : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
+  // « Mes données » (pages légales, suppression du compte) : chargée à la première ouverture depuis le menu.
+  let dataDialog: Promise<void> | undefined;
+  window.addEventListener('mm:data-open', () => {
+    if (dataDialog) return;
+    dataDialog = import('./account-data').then(({ composeAccountData }) => {
+      composeAccountData(w, session);
+      window.dispatchEvent(new Event('mm:data-open'));
+    }).catch((error) => {
+      dataDialog = undefined;
+      w.log(`Mes données : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
     });
   });
   // Fenêtre Garmin Connect : même chargement à la demande que les deux précédentes.
@@ -247,7 +259,7 @@ export function composeAccount(w: Wiring): void {
     w.renderDevices();
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
-    firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined);
+    firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined, { adoptDevice: s.kind === 'signed-in' && s.adoptDevice === true });
     if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.

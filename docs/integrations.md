@@ -85,8 +85,8 @@ Sources : [export de séances TrainingPeaks (FAQ)](https://help.trainingpeaks.co
 - **Accès** : OAuth 2.0 avec `client_secret`, sans PKCE : le secret vit forcément sur un serveur. Depuis le 1er juin 2026, un abonnement Strava du propriétaire est exigé pour créer une application. Paliers : 1 athlète par défaut, 10 sans revue, jusqu'à 9 999 après revue, accès étendu au-delà. Démarche détaillée : « Devenir partenaire ».
 - **Sorties** : dépôt FIT (`POST /uploads`) puis interrogation du statut ; `external_id` pour l'idempotence. Le changelog officiel ajoute en mai 2026 la prise en charge du message de traitement (`setmessage`) pour les fichiers FIT.
 - **Import** : lecture des sorties de l'utilisateur (`activity:read`). Les données ne peuvent être montrées qu'à leur propriétaire, et leur usage pour entraîner un modèle d'IA est interdit (conditions de novembre 2024).
-- **Changements à intégrer** : nouvelle adresse de l'API `api-v3.strava.com` disponible à partir du 4 janvier 2027 (changelog et FAQ ; l'annonce du 1er juin la place au 1er juin 2027) ; au 1er juin 2027, jetons dans l'en-tête `Authorization` uniquement (plus en paramètre de formulaire) et `/oauth/deauthorize` remplacé par `/oauth/revoke`. Garder l'adresse de base dans la configuration, pas en dur. Le relais actuel envoie déjà le jeton en en-tête (`strava/api.ts`) ; sa déconnexion efface les jetons locaux sans les révoquer chez Strava : appeler `/oauth/revoke` dans le connecteur.
-- **Désautorisation** : Strava envoie un évènement webhook quand l'utilisateur révoque l'accès ; la passerelle doit alors effacer ses jetons.
+- **Changements à intégrer** : nouvelle adresse de l'API `api-v3.strava.com` disponible à partir du 4 janvier 2027 (changelog et FAQ ; l'annonce du 1er juin la place au 1er juin 2027) ; au 1er juin 2027, jetons dans l'en-tête `Authorization` uniquement (plus en paramètre de formulaire) et `/oauth/deauthorize` remplacé par `/oauth/revoke`. Garder l'adresse de base dans la configuration, pas en dur. Le relais envoie déjà le jeton en en-tête (`strava/api.ts`) ; la suppression d'un compte retire l'accès par `/oauth/revoke`. « Se déconnecter de Strava » ferme la session sans retirer l'accès.
+- **Désautorisation** : Strava envoie un évènement webhook quand l'utilisateur révoque l'accès. Traité depuis le 3 décembre 2026 : voir « Retrait de l'accès » sous « Devenir partenaire ».
 - **Rôle** : première plateforme branchée sur la passerelle, parce que le connecteur existe déjà. C'est elle qui valide OAuth, la file d'envoi et les nouveaux essais.
 - **Quotas** (page officielle) : 200 requêtes par 15 min et 2 000 par jour (lecture : 100 et 1 000) ; 400 et 4 000 après le passage à 10 athlètes (lecture : 200 et 2 000). Dépassement : 429 ; remise à zéro aux quarts d'heure et à minuit UTC ; en-têtes `X-RateLimit-*` à lire pour espacer les appels.
 
@@ -350,7 +350,7 @@ Toutes les plateformes demandent à peu près la même chose ; mieux vaut l'avoi
 | Élément | Pourquoi | État |
 |---|---|---|
 | Nom de l'application et site public | TrainingPeaks demande le site de la société et l'adresse du projet ; un projet sans adresse publique passe pour un usage personnel, refusé | À faire : la PWA déployée sur un domaine, avec une page de présentation |
-| Politique de confidentialité | Exigée par les conditions de TrainingPeaks (3.d), par Garmin et Strava | À écrire (données de santé : FC, poids) |
+| Politique de confidentialité et conditions d'utilisation | Exigées par les conditions de TrainingPeaks (3.d), par Garmin et Strava | Écrites : [`public/confidentialite.html`](../public/confidentialite.html), [`public/conditions.html`](../public/conditions.html) ; responsable et adresse de contact à compléter |
 | Adresse e-mail du projet | Contact des plateformes ; éviter l'adresse personnelle | À créer |
 | Société ou particulier | Le formulaire TrainingPeaks a un champ « Company » (obligatoire ou non : inconnu) ; Garmin Starter exigerait une société selon un témoignage | Décision de Tom |
 | Adresses de retour OAuth | Demandées à la création des applications | Fournies par la passerelle déployée |
@@ -402,9 +402,10 @@ Démarche pour dépasser 10 athlètes :
 
 À préparer pour la revue :
 - **Bouton officiel « Connect with Strava »** (orange ou blanc, 48 px de haut), qui mène à `strava.com/oauth/authorize`.
-- **Lien « View on Strava »** à côté de chaque sortie envoyée (gras, souligné ou couleur #FC5200).
+- **Lien « View on Strava »** à côté de chaque sortie envoyée (gras, souligné ou couleur #FC5200) : en place dans le récapitulatif.
 - Mentions permises : « Powered by Strava » ou « Compatible with Strava » seulement ; logo Strava jamais plus visible que le nôtre ; pas de « Strava » dans le nom de l'application.
-- **Webhook de désautorisation** : exigé par les conditions ; effacer les données dans les 48 h pour une suppression, 30 jours au plus après une révocation.
+- **Retrait et suppression** : après une révocation ou une demande, effacer sans tarder les données venues de Strava, 30 jours au plus (API Policy 7.4) ; les suppressions faites chez Strava se répercutent sous 48 h (6.3, sans objet : nous ne lisons aucune activité). Le webhook est conseillé par la documentation ; l'obligation, elle, vaut avec ou sans lui.
+- **Politique de confidentialité** liée de façon visible, qui ne remplace pas celle de Strava et dit que Strava peut surveiller l'usage de son API (6.5, 7.3) ; **conditions d'utilisation** qui écartent les garanties et la responsabilité des prestataires tiers (9.1, 9.2).
 
 Conditions qui nous concernent :
 - Coût : l'abonnement du propriétaire, sans frais d'API en plus ; Strava se réserve de facturer plus tard. Interdit de faire payer l'utilisateur pour une fonction qui dépend de l'API.
@@ -412,7 +413,17 @@ Conditions qui nous concernent :
 - Pas d'usage concurrent de Strava ni d'imitation de son interface ; pas de statistiques agrégées sur les données Strava (5.4) ; pas d'IA, d'index de recherche ni de serveur MCP sur ces données ; cache de 7 jours au plus ; aucune transmission à un tiers, même avec l'accord de l'utilisateur.
 - Données montrées à leur seul propriétaire (2.3) ; la clause 6.1 semble dire autre chose pour les petites applications : à faire préciser par developers@strava.com si l'application montre un jour des sorties d'autres coureurs.
 
-Pour nous, le palier Standard 10 suffit longtemps : il couvre Tom et les premiers testeurs, sans revue.
+La revue pour dépasser 10 athlètes a été demandée (état au 3 décembre 2026 : en attente).
+
+#### Retrait de l'accès
+
+Code : [`src/server/strava-webhook.ts`](../src/server/strava-webhook.ts) (adresse appelée par Strava), [`strava-revocation.ts`](../src/server/strava-revocation.ts) (vérification, délai, passage de nuit), [`account-erasure.ts`](../src/server/account-erasure.ts) (effacement, et `POST /api/account/delete`).
+
+- Adresse : `/api/strava-webhook/<STRAVA_WEBHOOK_SECRET>`. Strava ne signe pas ses envois : le secret dans l'adresse en tient lieu, et **rien n'est fait sans que Strava confirme** (le jeton est rafraîchi ; accepté, l'accès tient).
+- Retrait confirmé : jetons et sessions effacés aussitôt ; compte entier effacé **7 jours** plus tard par le passage de nuit, sauf reconnexion. Strava injoignable : nouvel essai la nuit suivante. Les appareils gardent leurs données : à une reconnexion ultérieure (compte neuf), elles le rejoignent (`adoptDevice` de `/api/auth/me`, src/server/accounts.ts). Un compte déjà ouvert avant le dernier échange de l'appareil avec le compte effacé les remplace, comme tout autre compte.
+- Mise en service, une fois le Worker déployé :
+  1. `npx wrangler secret put STRAVA_WEBHOOK_SECRET -c wrangler.app.toml` (16 caractères au moins, lettres et chiffres) ;
+  2. avec `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` et le même `STRAVA_WEBHOOK_SECRET` dans l'environnement : `node tools/strava-webhook.mjs create https://<adresse de l'application>` (un seul abonnement par application ; `view`, `delete <numéro>`).
 
 Sources : [premiers pas](https://developers.strava.com/docs/getting-started/) · [quotas et revue](https://developers.strava.com/docs/rate-limits/) · [règles de marque](https://developers.strava.com/guidelines/) · [API Agreement](https://www.strava.com/legal/api) · [API Policy](https://www.strava.com/legal/api_policy) · [annonce du 1er juin 2026](https://communityhub.strava.com/insider-journal-9/an-update-to-our-developer-program-13428) · [FAQ de l'API](https://communityhub.strava.com/developers-knowledge-base-14/strava-api-faq-12906)
 

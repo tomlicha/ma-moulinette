@@ -38,6 +38,8 @@ export interface SyncResponse {
   more: boolean;
   items: SyncItem[];
   rejected: string[];
+  /** Heure du serveur, millisecondes epoch : l'appareil en garde la date de sa dernière synchronisation. */
+  at?: number;
 }
 
 export const SYNC_LIMITS = {

@@ -82,6 +82,7 @@ export default defineConfig(({ mode }) => ({
     // sur le port 8787), comme en ligne. Sans lui, l'application tourne en mode sans compte (export FIT seulement).
     proxy: {
       '/api/auth': 'http://localhost:8787',
+      '/api/account': 'http://localhost:8787',
       '/api/strava': 'http://localhost:8787',
       '/api/integrations': 'http://localhost:8787',
       '/api/garmin': 'http://localhost:8787',

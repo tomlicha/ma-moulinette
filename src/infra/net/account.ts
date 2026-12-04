@@ -3,6 +3,7 @@
  * Parle aux adresses /api/auth/* du Worker (src/server/accounts.ts). Sans Worker (build statique, serveur de dev seul),
  * tout répond « indisponible » : l'application reste en mode sans compte.
  */
+import type { DeviceAccount } from '../../shared/protocol/account-removal';
 import type { User } from '../../shared/protocol/user';
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
 
@@ -22,20 +23,23 @@ export type AccountState =
   /** Aucun serveur de comptes : mode sans compte, rien à proposer. */
   | { kind: 'unavailable' }
   | { kind: 'signed-out'; methods: Methods }
-  | { kind: 'signed-in'; user: User; methods: Methods };
+  /** `adoptDevice` : les données de l'appareil, d'un compte effacé, rejoignent celui-ci (infra/sync/client.ts). */
+  | { kind: 'signed-in'; user: User; methods: Methods; adoptDevice?: boolean };
 
 type Fetch = typeof fetch;
 
-export async function fetchAccount(f: Fetch = fetch): Promise<AccountState> {
+/** `device` : le compte dont l'appareil porte les données, s'il en porte. */
+export async function fetchAccount(f: Fetch = fetch, device?: DeviceAccount): Promise<AccountState> {
   let res: Response;
   try {
-    res = await f(`${AUTH}me`, { credentials: 'same-origin' });
+    const query = device ? `?${new URLSearchParams({ device: device.owner, since: String(device.since) })}` : '';
+    res = await f(`${AUTH}me${query}`, { credentials: 'same-origin' });
   } catch {
     return { kind: 'unavailable' };
   }
-  const body = (await res.json().catch(() => undefined)) as { user?: User; methods?: Methods } | undefined;
+  const body = (await res.json().catch(() => undefined)) as { user?: User; methods?: Methods; adoptDevice?: boolean } | undefined;
   if (!body?.methods) return { kind: 'unavailable' };
-  if (res.ok && body.user) return { kind: 'signed-in', user: body.user, methods: body.methods };
+  if (res.ok && body.user) return { kind: 'signed-in', user: body.user, methods: body.methods, ...(body.adoptDevice === true ? { adoptDevice: true } : {}) };
   if (!body.methods.strava && !body.methods.dev) return { kind: 'unavailable' };
   return { kind: 'signed-out', methods: body.methods };
 }

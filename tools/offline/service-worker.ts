@@ -7,8 +7,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
 
-/** Fichiers de public/ inutiles hors ligne : aperçu de partage, robots, configuration de l'hébergeur. */
-const PUBLIC_SKIP = new Set(['_headers', 'robots.txt', 'og-image.jpg']);
+/** Fichiers de public/ inutiles hors ligne : aperçu de partage, robots, configuration de l'hébergeur, pages légales (réseau). */
+const PUBLIC_SKIP = new Set(['_headers', 'robots.txt', 'og-image.jpg', 'confidentialite.html', 'conditions.html']);
 
 const TEMPLATE = new URL('./sw.js', import.meta.url);
 

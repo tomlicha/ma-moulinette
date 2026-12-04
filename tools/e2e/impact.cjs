@@ -50,8 +50,8 @@ const SCENARIOS = {
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
-    'src/app/{account-session,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/account.ts', 'src/infra/sync/**',
-    'src/composition/{account,rider}.ts', 'src/infra/export/strava/**',
+    'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
+    'src/composition/{account,account-data,rider}.ts', 'src/infra/export/strava/**',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',

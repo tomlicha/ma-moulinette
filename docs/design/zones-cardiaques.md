@@ -17,6 +17,10 @@ Garage, affiche du cardio, « Zones » : les zones en place par sport, « Import
 
 Elles sont gardées **sur l'appareil** (`mamoulinette.hrZones`), pas synchronisées avec le compte. Tout est chargé à part (`composition/heart-rate.ts`).
 
+## Les zones venues de Strava : 7 jours au plus
+
+Strava interdit de garder ses données plus de 7 jours (API Policy 6.2). Elles sont donc **relues** au lancement et au retour sur la page quand leur lecture date de plus d'un jour, et **effacées** après 7 jours sans l'avoir été (hors ligne, compte déconnecté, accès retiré) ; Strava sera redemandé à la prochaine occasion, sauf accès refusé. Une échelle de course retouchée à la main devient celle du coureur : elle reste. intervals.icu et la saisie à la main n'expirent pas. Décidé le 3 décembre 2026.
+
 ## L'écran « Zones de course »
 
 Depuis la fiche du coureur (accueil), « Zones de course » : à gauche l'**allure au seuil** (pas de 5 s ou saisie « 4:45 », de 2:30 à 10:00) et les six zones d'allure qui en découlent ; à droite les **zones cardiaques de course**, cinq par défaut (ou le nombre importé), saisies plafond par plafond ou importées (« Importer… »). Rien n'est gardé avant « Enregistrer ».

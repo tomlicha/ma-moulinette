@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAccounts, CSRF_HEADER } from '../server/accounts';
 import { createMemoryAccountStore, createMemorySyncStore } from '../server/memory-store';
 import { createSync } from '../server/sync';
+import { fetchAccount } from '../infra/net/account';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import { BlockLibrary } from '../domain/workout/block-library';
 import type { EditorBlock } from '../domain/workout/blocks';
@@ -26,10 +27,13 @@ class MemStore implements KeyValueStore {
   key = (i: number) => [...this.data.keys()][i] ?? null;
 }
 
-/** Un serveur : comptes (connexion de développement) et synchronisation, en mémoire. */
+/** Un serveur : comptes (connexion de développement) et synchronisation, en mémoire, avec sa propre horloge. */
 function server() {
-  const accounts = createAccounts({ store: createMemoryAccountStore(), devLogin: true });
-  const sync = createSync(accounts, createMemorySyncStore());
+  let t = 1_000_000;
+  const clock = () => ++t;
+  const store = createMemoryAccountStore(clock);
+  const accounts = createAccounts({ store, devLogin: true });
+  const sync = createSync(accounts, createMemorySyncStore(), clock);
   let calls = 0;
   async function login(name: string) {
     const res = (await accounts.handle(
@@ -50,9 +54,17 @@ function server() {
       headers.set('origin', ORIGIN);
       const cookie = session();
       if (cookie) headers.set('cookie', cookie);
-      return (await sync(new Request(`${ORIGIN}${String(input)}`, { ...init, headers })))!;
+      const req = new Request(`${ORIGIN}${String(input)}`, { ...init, headers });
+      return (await accounts.handle(req)) ?? (await sync(req))!;
     }) as typeof fetch;
-  return { login, fetchFor, calls: () => calls };
+  return { login, fetchFor, calls: () => calls, erase: (id: string) => store.deleteUser(id) };
+}
+
+/** Comme la page à la connexion : elle demande qui est connecté, en disant de quel compte elle porte les données. */
+async function signInPage(client: ReturnType<typeof createSyncClient>, journal: SyncJournal, f: typeof fetch) {
+  const state = await fetchAccount(f, journal.device);
+  if (state.kind !== 'signed-in') throw new Error(`connexion attendue, reçu ${state.kind}`);
+  await client.setUser(state.user, { adoptDevice: state.adoptDevice === true });
 }
 
 /** Un appareil : son stockage, ses bibliothèques, sa FTP et son client de synchronisation. */
@@ -91,7 +103,7 @@ function device(srv: ReturnType<typeof server>, store = new MemStore()) {
     ftp: () => Number(store.getItem('ftp')),
     async signIn(user: { id: string; cookie: string }) {
       cookie = user.cookie;
-      await client.setUser(user);
+      await signInPage(client, journal, srv.fetchFor(() => cookie));
     },
     signOut() {
       cookie = undefined;
@@ -195,6 +207,66 @@ describe('synchronisation entre appareils', () => {
     expect(shared.names()).toEqual(['Seuil de Tom']);
   });
 
+  it('le compte de l’appareil a été supprimé : ses données rejoignent le compte suivant, avec celles déjà reprises', async () => {
+    const srv = server();
+    const old = await srv.login('Tom');
+    const phone = device(srv);
+    const tablet = device(srv);
+    phone.setFtp(245, 1000);
+    phone.workouts.save({ name: 'Seuil', blocks: steady }, 1000);
+    await phone.signIn(old);
+    await tablet.signIn(old);
+    tablet.workouts.save({ name: 'Tablette', blocks: steady }, 2000);
+    await srv.erase(old.id);
+
+    const again = await srv.login('Tom, de retour');
+    phone.signOut();
+    await phone.signIn(again);
+    expect(phone.journal.owner).toBe(again.id);
+    expect(phone.names()).toEqual(['Seuil']);
+
+    tablet.signOut();
+    await tablet.signIn(again);
+    await phone.client.now();
+    expect(phone.names().sort()).toEqual(['Seuil', 'Tablette']);
+    expect(tablet.names().sort()).toEqual(['Seuil', 'Tablette']);
+    expect([phone.ftp(), tablet.ftp()]).toEqual([245, 245]);
+  });
+
+  it('un compte déjà ouvert avant ne reçoit pas les données d’un compte supprimé : il les remplace', async () => {
+    const srv = server();
+    const lea = await srv.login('Léa');
+    const tom = await srv.login('Tom');
+    const leaPhone = device(srv);
+    leaPhone.workouts.save({ name: 'Côtes', blocks: steady }, 1000);
+    await leaPhone.signIn(lea);
+    const shared = device(srv);
+    shared.workouts.save({ name: 'Seuil de Tom', blocks: steady }, 1000);
+    await shared.signIn(tom);
+    shared.signOut();
+    await srv.erase(tom.id);
+
+    await shared.signIn(lea);
+    expect(shared.names()).toEqual(['Côtes']);
+    await leaPhone.client.now();
+    expect(leaPhone.names()).toEqual(['Côtes']);
+  });
+
+  it('au retour après un effacement, ce qui restait à envoyer suit, suppressions comprises', async () => {
+    const srv = server();
+    const old = await srv.login('Tom');
+    const a = device(srv);
+    a.workouts.save({ name: 'Gardée', blocks: steady }, 1000);
+    a.workouts.save({ name: 'Retirée', blocks: steady }, 1000);
+    await a.signIn(old);
+    a.signOut();
+    a.workouts.remove(a.workouts.list().find((w) => w.name === 'Retirée')!.id, 2000);
+    await srv.erase(old.id);
+    await a.signIn(await srv.login('Tom, de retour'));
+    expect(a.names()).toEqual(['Gardée']);
+    expect(a.journal.pending()).toEqual([]);
+  });
+
   it('une modification faite pendant un envoi reste à envoyer', async () => {
     const srv = server();
     const tom = await srv.login('Tom');
@@ -261,7 +333,7 @@ describe('nouveautés lues : les repères suivent le compte', () => {
       client,
       async signIn(user: { id: string; cookie: string }) {
         cookie = user.cookie;
-        await client.setUser(user);
+        await signInPage(client, journal, srv.fetchFor(() => cookie));
       },
     };
   }

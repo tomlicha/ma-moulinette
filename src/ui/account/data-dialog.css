@@ -1,0 +1,19 @@
+/* Fenêtre « Mes données » : la carte des fenêtres du compte. Elle tient sur un téléphone couché sans défiler. */
+.data-step { display: flex; flex-direction: column; gap: 12px; }
+.data-step[hidden], .data-step > [hidden] { display: none; }
+.data-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.data-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: underline; }
+.data-links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.data-choice { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 4px; font-weight: 600; cursor: pointer; }
+.data-choice input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+.data-card .row { flex-wrap: wrap; justify-content: space-between; }
+.data-card button.data-danger { color: #b42318; }
+.data-card button.data-destroy { background: #b42318; border-color: #b42318; color: #fff; }
+
+/* Écran bas : une carte un peu plus large et plus serrée. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .rider-dialog.data-dialog { max-height: 100dvh; }
+  .rider-card.data-card { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); gap: 8px; padding: 14px 20px; }
+  .data-step { gap: 8px; }
+  .data-card .note { font-size: .9rem; line-height: 1.35; }
+}
