@@ -8,6 +8,7 @@ import { COUNTDOWN_S, RecapSender, type SendState } from '../../app/recap-sender
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import type { ArchiveState } from '../../app/plan-progress';
 import type { PlanReturnState } from '../../app/plan-return';
+import { LOG_PLATFORM_LABEL, type LogPlatformId } from '../../domain/workout/log-platforms';
 import { PROVIDER_LABEL } from '../../infra/net/activity-upload';
 import { formatDuration } from '../shared/duration';
 import { isRunSummary, PACE_ZONE_IDS, POWER_ZONES, type AnyRecapSummary, type RecapSummary, type RunRecapSummary } from './recap-model';
@@ -34,8 +35,8 @@ export interface RecapContent {
   startMs: number;
   defaultName: string;
   strava: StravaReadiness;
-  /** intervals.icu est relié : la sortie y part aussi, avec Strava ou seule. */
-  intervals?: boolean;
+  /** Les carnets reliés (intervals.icu, Nolio) : la sortie y part aussi, avec Strava ou sans lui. */
+  platforms?: LogPlatformId[];
   /** La suite d'une sortie déjà envoyée : elle ne part que sur un geste. */
   followUp?: boolean;
   /** La sortie roule encore : « Continuer à rouler » ; sinon « Reprendre la sortie ». */
@@ -184,6 +185,9 @@ const fmtNum = (x: number | undefined, digits = 0) =>
   x === undefined ? '–' : x.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const fmtClock = (ms: number) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
+/** « Strava », « Strava et Nolio », « Strava, intervals.icu et Nolio ». */
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names.at(-1)}` : names[0] ?? '');
+
 export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   dialog.classList.add('recap');
   dialog.setAttribute('aria-labelledby', 'rc-title');
@@ -204,16 +208,18 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   /** Ce que dit l'écran d'un résultat d'envoi : le message d'état, et l'adresse de l'activité si Strava en a donné une. */
   function describe(s: SendState, out: StravaOutcome | undefined): { title: string; sub: string; url?: string; urlLabel?: string } | undefined {
     if (!out) return undefined;
-    if (out.ok && out.only === 'intervals') {
+    if (out.ok && out.withoutStrava) {
+      const names = listed((out.platforms ?? []).map((p) => LOG_PLATFORM_LABEL[p.id]));
       return {
-        title: `${out.duplicate ? 'Déjà reçue par' : 'Envoyée sur'} intervals.icu à ${fmtClock(Date.now())}`,
+        title: `${out.duplicate ? 'Déjà reçue par' : 'Envoyée sur'} ${names} à ${fmtClock(Date.now())}`,
         sub: out.name,
-        ...(out.activityUrl ? { url: out.activityUrl, urlLabel: 'Voir sur intervals.icu' } : {}),
+        ...(out.activityUrl ? { url: out.activityUrl, urlLabel: `Voir sur ${names}` } : {}),
       };
     }
     if (out.ok) {
-      const icu = out.intervals;
-      const note = icu ? ` · ${icu.ok ? 'envoyée aussi sur intervals.icu' : `intervals.icu : ${icu.message} (réessaie depuis le menu Enregistrement)`}` : '';
+      const note = (out.platforms ?? [])
+        .map(({ id, outcome }) => ` · ${outcome.ok ? `envoyée aussi sur ${LOG_PLATFORM_LABEL[id]}` : `${LOG_PLATFORM_LABEL[id]} : ${outcome.message} (réessaie depuis le menu Enregistrement)`}`)
+        .join('');
       return {
         title: out.processing ? `Reçue par Strava à ${fmtClock(Date.now())}` : `Envoyée sur Strava à ${fmtClock(Date.now())}`,
         sub: (out.processing ? `${out.name} · traitement en cours chez Strava` : out.name) + note,
@@ -223,10 +229,11 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     return s === 'error' || s === 'none' ? { title: out.login ? 'Connexion Strava à refaire' : 'Envoi impossible', sub: out.message } : undefined;
   }
 
-  /** Où la sortie part : Strava, intervals.icu, ou les deux, selon ce qui est relié. */
+  /** Où la sortie part, selon ce qui est relié. */
   const destinations = () => {
     const strava = content ? content.strava !== 'none' : true;
-    return strava && content?.intervals ? 'Strava et intervals.icu' : !strava && content?.intervals ? 'intervals.icu' : 'Strava';
+    const logs = (content?.platforms ?? []).map((id) => LOG_PLATFORM_LABEL[id]);
+    return logs.length ? listed(strava ? ['Strava', ...logs] : logs) : 'Strava';
   };
 
   function render(s: SendState, info?: { title?: string; sub?: string; url?: string; urlLabel?: string }) {
@@ -588,8 +595,8 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       cont.querySelector('svg')?.remove();
       cont.insertAdjacentHTML('afterbegin', run ? ICON.run : ICON.ride);
       set('continueLabel', c.rideRunning ? (run ? 'Continuer à courir' : 'Continuer à rouler') : run ? 'Reprendre la course' : 'Reprendre la sortie');
-      // Strava absent mais intervals.icu relié : la sortie part quand même (compte à rebours compris).
-      const readiness: StravaReadiness = c.strava === 'none' && c.intervals ? 'ready' : c.strava;
+      // Strava absent mais un carnet relié : la sortie part quand même (compte à rebours compris).
+      const readiness: StravaReadiness = c.strava === 'none' && c.platforms?.length ? 'ready' : c.strava;
       sender.begin(readiness, c.defaultName, c.followUp);
       if (!dialog.open) dialog.showModal();
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.

@@ -93,7 +93,8 @@ Refonte du 19 novembre 2026 : voir [accueil-refonte.md](accueil-refonte.md) (maq
 ### Fonds et logo
 
 - **Fonds** : trois scènes SVG ([`src/ui/home/home-scenes.ts`](../../src/ui/home/home-scenes.ts)) — Rive du lac (couchant), Quais de nuit, Col des Érables (automne) — qui se relaient **toutes les minutes** par fondu de 1,6 s ([`src/ui/home/home-background.ts`](../../src/ui/home/home-background.ts)), en repartant d'une scène tirée au hasard. Le titre et la description suivent l'image. Ils nomment l'ambiance : le seul parcours réellement roulé reste « Colline ». Sans mouvement si le système le demande.
-- **Logo** « Ma Moulinette » : capitales Barlow Condensed penchées, « LA » en petit à la couleur d'accent, et un plateau de pédalier (anneau denté, bras, moyeu) à la place du O, qui tourne au survol. Balisage dans `index.html` (barre du haut et accueil), style `.logo` dans `home.css`, icône de l'onglet `public/favicon.svg`.
+- **Logo** « Ma Moulinette » : capitales Barlow Condensed penchées, « LA » en petit à la couleur d'accent, et un plateau de pédalier (anneau denté, bras, moyeu) à la place du O, qui tourne au survol. Balisage dans `index.html` (barre du haut et accueil), style `.logo` dans `home.css`.
+- **Icône de l'application** « Le M des cols » (2026-12-04) : un M taillé en deux sommets à facettes, orange aux sommets enneigés, sur un ciel clair. Source `public/favicon.svg`, PNG refaits par `node tools/assets/app-icons.cjs`.
 
 ## Style
 

@@ -3,6 +3,8 @@ import { RideExport } from '../app/ride-export';
 import { GarminExport } from '../app/garmin-export';
 import { GarminExportButton } from '../ui/ride/garmin-export-button';
 import { intervalsStatus } from '../infra/net/intervals-status';
+import { nolioStatus } from '../infra/net/nolio-status';
+import { LOG_PLATFORMS } from '../domain/workout/log-platforms';
 import { onConnectionChange } from '../ui/account/integration-events';
 import { PlanProgressTracker } from '../app/plan-progress';
 import { PlanReturn } from '../app/plan-return';
@@ -47,7 +49,10 @@ export function composeRecap(w: Wiring): void {
   /** L'export de la sortie : enregistrement, fichier FIT, envoi à Strava. */
   const exporter = new RideExport({
     hub: w.hub, route: () => ({ name: w.journey.name, emoji: w.journey.course?.emoji }), log: w.log, platform: browserExportPlatform,
-    intervals: { status: intervalsStatus, upload: (fit, meta) => import('../infra/net/intervals').then((m) => m.uploadToIntervals(fit, meta)) },
+    platforms: {
+      intervals: { status: intervalsStatus, upload: (fit, meta) => import('../infra/net/intervals').then((m) => m.uploadToIntervals(fit, meta)) },
+      nolio: { status: nolioStatus, upload: (fit, meta) => import('../infra/net/nolio').then((m) => m.uploadToNolio(fit, meta)) },
+    },
   });
   w.exporter = exporter;
 
@@ -98,9 +103,12 @@ export function composeRecap(w: Wiring): void {
     recap.dismissByPedaling();
   });
 
-  new ExportButtons(exporter, $<HTMLButtonElement>('export-fit'), $<HTMLButtonElement>('export-strava'), $<HTMLButtonElement>('export-intervals'));
-  // Le compte intervals.icu vient d'être relié ou délié depuis le menu : le bouton suit sans rechargement.
-  onConnectionChange('intervals', () => void exporter.refreshIntervals());
+  new ExportButtons(exporter, $<HTMLButtonElement>('export-fit'), $<HTMLButtonElement>('export-strava'), {
+    intervals: $<HTMLButtonElement>('export-intervals'),
+    nolio: $<HTMLButtonElement>('export-nolio'),
+  });
+  // Un carnet vient d'être relié ou délié depuis le menu : son bouton suit sans rechargement.
+  for (const id of LOG_PLATFORMS) onConnectionChange(id, () => void exporter.refreshPlatform(id));
 
   exporter.start();
 
@@ -123,13 +131,13 @@ export function composeRecap(w: Wiring): void {
       startMs: rec.startMs,
       defaultName: exporter.defaultName(),
       strava: exporter.strava(),
-      intervals: exporter.intervals() === 'ready',
+      platforms: LOG_PLATFORMS.filter((id) => exporter.platform(id) === 'ready'),
       rideRunning: run ? w.runActive() : w.rideSession.active,
       followUp: exporter.followUp(),
     });
     // Les points de la sortie arrivent un instant après : le carnet doit d'abord l'avoir écrite.
     if (!run) w.progressRecap(rec.startMs, rec.endMs);
-    w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, intervals.icu ${exporter.intervals()}`);
+    w.log(`récapitulatif : ${Math.round(rec.timerS)} s, Strava ${exporter.strava()}, ${LOG_PLATFORMS.map((id) => `${id} ${exporter.platform(id)}`).join(', ')}`);
   }
 
   // Aperçu du récapitulatif sans rouler, en développement seulement (voir ui/recap/recap-demo.ts) : ?recap, ?recap=libre…

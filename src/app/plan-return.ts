@@ -1,4 +1,5 @@
 import type { WorkoutSource } from '../domain/workout/library';
+import { isLogPlatform } from '../domain/workout/log-platforms';
 import { planReturnTarget } from '../domain/workout/plan-return';
 import type { ActivityProvider, ActivityUpload } from '../infra/net/activity-upload';
 import { TypedEmitter } from '../shared/util/typed-emitter';
@@ -51,8 +52,8 @@ export class PlanReturn extends TypedEmitter<{ state: [state: PlanReturnState] }
 
   /** Une séance démarre : on retient d'où elle vient (rien pour une séance de l'éditeur ou un modèle livré). */
   track(source: WorkoutSource | undefined): void {
-    // Une séance venue d'intervals.icu y revient par le récapitulatif, pas par le renvoi : sinon la sortie y partirait deux fois.
-    this.planned = source && source.provider !== 'intervals' ? { ...source, provider: source.provider } : undefined;
+    // Une séance venue d'intervals.icu ou de Nolio y revient par le récapitulatif, pas par le renvoi : sinon la sortie y partirait deux fois.
+    this.planned = source && !isLogPlatform(source.provider) ? { ...source, provider: source.provider as ActivityProvider } : undefined;
     this.file = undefined;
     this.set({ kind: 'none' });
   }
