@@ -1,9 +1,11 @@
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
 import type { WorkoutSource } from '../../domain/workout/library';
+import type { LogPlatformId } from '../../domain/workout/log-platforms';
+import { toBase64 } from '../../shared/util/base64';
 import { integrationError } from './integration-error';
 
-/** Les plateformes qui reçoivent une sortie par renvoi de séance. intervals.icu n'en fait pas partie : la sortie y part par le récapitulatif (app/ride-export.ts, `sendEverywhere`). */
-export type ActivityProvider = Exclude<WorkoutSource['provider'], 'intervals'>;
+/** Les plateformes qui reçoivent une sortie par renvoi de séance. intervals.icu et Nolio n'en font pas partie : la sortie y part par le récapitulatif (app/ride-export.ts, `sendEverywhere`). */
+export type ActivityProvider = Exclude<WorkoutSource['provider'], LogPlatformId>;
 
 /** Le nom que voit le cycliste. */
 export const PROVIDER_LABEL: Record<ActivityProvider, string> = { trainingpeaks: 'TrainingPeaks', 'final-surge': 'Final Surge' };
@@ -15,13 +17,6 @@ export interface ActivityUpload {
   workoutDay: string;
   /** Séance planifiée que la sortie réalise (TrainingPeaks y pose le fichier). */
   workoutKey?: string;
-}
-
-/** Le fichier en base64, par tranches : `String.fromCharCode(...bytes)` déborderait la pile sur un gros fichier. */
-export function toBase64(bytes: Uint8Array): string {
-  let raw = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) raw += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(raw);
 }
 
 /**

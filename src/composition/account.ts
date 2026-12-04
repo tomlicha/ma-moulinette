@@ -10,14 +10,18 @@ import { importFinalSurgeWorkouts as mapAndSaveFinalSurgeWorkouts } from '../app
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
 import { importTrainingPeaksWorkouts as mapAndSaveTrainingPeaksWorkouts } from '../app/trainingpeaks-import';
 import { importIntervalsWorkouts as mapAndSaveIntervalsWorkouts } from '../app/intervals-import';
+import { importNolioWorkouts as mapAndSaveNolioWorkouts } from '../app/nolio-import';
+import { purgeProviderWorkouts } from '../app/provider-purge';
 import { synchronizeProvider } from '../app/provider-sync';
 import { ProviderAutoSync } from '../app/provider-auto-sync';
 import { importTrainingPeaksWorkouts as fetchTrainingPeaksWorkouts, trainingPeaksStatus } from '../infra/net/trainingpeaks';
 import { finalSurgeStatus, importFinalSurgeWorkouts as fetchFinalSurgeWorkouts } from '../infra/net/final-surge';
 import { intervalsStatus } from '../infra/net/intervals-status';
+import { nolioStatus } from '../infra/net/nolio-status';
 
 // Le reste du client intervals.icu n'est chargé qu'à la première synchronisation : il ne pèse pas sur le lancement.
 const fetchIntervalsWorkouts = (startDate: string, endDate: string) => import('../infra/net/intervals').then((m) => m.importIntervalsWorkouts(startDate, endDate));
+const fetchNolioWorkouts = (startDate: string, endDate: string) => import('../infra/net/nolio').then((m) => m.importNolioWorkouts(startDate, endDate));
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
@@ -29,6 +33,8 @@ const TRAINING_PEAKS_ERG_KEY = 'mamoulinette.trainingpeaks-erg';
 const trainingPeaksErgMode = (w: Wiring) => w.prefs.getItem(TRAINING_PEAKS_ERG_KEY) !== 'false';
 const INTERVALS_ERG_KEY = 'mamoulinette.intervals-erg';
 const intervalsErgMode = (w: Wiring) => w.prefs.getItem(INTERVALS_ERG_KEY) !== 'false';
+const NOLIO_ERG_KEY = 'mamoulinette.nolio-erg';
+const nolioErgMode = (w: Wiring) => w.prefs.getItem(NOLIO_ERG_KEY) !== 'false';
 
 export function composeAccount(w: Wiring): void {
   // Données du coureur synchronisées avec son compte : FTP, masse, séances, « Mes blocs » (docs/design/compte.md).
@@ -109,12 +115,40 @@ export function composeAccount(w: Wiring): void {
     log: w.log,
   });
 
+  const syncNolio = () => synchronizeProvider({
+    fetchWorkouts: fetchNolioWorkouts,
+    importWorkouts: (workouts) => mapAndSaveNolioWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: nolioErgMode(w) }),
+  });
+  /** Accès retiré : les séances venues de Nolio doivent disparaître (conditions de leur API). */
+  const forgetNolioWorkouts = () => {
+    const removed = purgeProviderWorkouts(w.library, 'nolio');
+    if (removed) {
+      w.refreshWorkoutChoices();
+      w.log(`Nolio : ${removed} séance(s) importée(s) retirée(s)`);
+    }
+    return removed;
+  };
+  const nolioAutoSync = new ProviderAutoSync({
+    label: 'Nolio',
+    isSignedIn: () => signedIn,
+    isConnected: async () => {
+      const state = await nolioStatus();
+      // Accès retiré chez Nolio, ou déconnexion faite sur un autre appareil : on ne garde pas leurs séances.
+      if (state.configured && !state.connected) forgetNolioWorkouts();
+      return state.connected;
+    },
+    sync: syncNolio,
+    onChanged: w.refreshWorkoutChoices,
+    log: w.log,
+  });
+
   // À chaque retour au premier plan, les données du compte et les séances Final Surge peuvent avoir changé.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       void synchronizeConnectedFinalSurge();
       void trainingPeaksAutoSync.run();
       void intervalsAutoSync.run();
+      void nolioAutoSync.run();
     }
     void sync.now();
     const dev = w.trainerCtl.device;
@@ -126,6 +160,7 @@ export function composeAccount(w: Wiring): void {
     void synchronizeConnectedFinalSurge();
     void trainingPeaksAutoSync.run();
     void intervalsAutoSync.run();
+    void nolioAutoSync.run();
   });
 
   setInterval(() => {
@@ -230,6 +265,25 @@ export function composeAccount(w: Wiring): void {
       w.log(`intervals.icu : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
     });
   });
+  // Fenêtre Nolio : même chargement à la demande.
+  let nolioDialog: Promise<void> | undefined;
+  window.addEventListener('mm:nolio-open', () => {
+    if (nolioDialog) return;
+    nolioDialog = import('../ui/account/nolio-dialog').then(({ setupNolioDialog }) => {
+      setupNolioDialog({
+        syncWorkouts: syncNolio,
+        onImported: w.refreshWorkoutChoices,
+        log: w.log,
+        ergMode: () => nolioErgMode(w),
+        setErgMode: (enabled) => w.prefs.setItem(NOLIO_ERG_KEY, String(enabled)),
+        forgetWorkouts: forgetNolioWorkouts,
+      });
+      window.dispatchEvent(new Event('mm:nolio-open'));
+    }).catch((error) => {
+      nolioDialog = undefined;
+      w.log(`Nolio : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
   // Le dialogue TrainingPeaks n'est chargé qu'à la première ouverture depuis le menu : il ne pèse pas sur le lancement
   // (budget : tools/ci/bundle-budget.mjs). Une fois monté, il écoute lui-même l'événement ; on le lui rejoue une fois.
   let trainingPeaksDialog: Promise<void> | undefined;
@@ -260,7 +314,7 @@ export function composeAccount(w: Wiring): void {
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined, { adoptDevice: s.kind === 'signed-in' && s.adoptDevice === true });
-    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run());
+    if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run()).then(() => nolioAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.
   w.accountSettled = session

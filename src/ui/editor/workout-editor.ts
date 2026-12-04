@@ -13,6 +13,7 @@ import './seances.css';
 import { BlockInspector } from './block-inspector';
 import { GarminSender, type GarminPort } from '../../app/garmin-send';
 import { IntervalsSender, type IntervalsSendPort } from '../../app/intervals-send';
+import { NolioSender, type NolioSendPort } from '../../app/nolio-send';
 import { BlockMover } from './block-mover';
 import { BlockShelf } from './block-shelf';
 import { CadenceDialog } from './cadence-dialog';
@@ -25,7 +26,7 @@ import { planBadge, renderPlanBadge } from './plan-badge';
 import { providerOf } from './planned-rows';
 import { download, el, fmtLong, isElsewhere, isTyping, slug } from './dom';
 import { setupGarminSend } from './garmin-send-dialog';
-import { setupIntervalsSend } from './intervals-send-dialog';
+import { setupPlatformSend } from './platform-send-dialog';
 
 
 type Draft = EditorDraft;
@@ -45,6 +46,8 @@ export interface EditorOptions {
   garmin: { port: GarminPort };
   /** Envoi d'une séance au calendrier intervals.icu : le serveur ; la conversion (app/intervals-send.ts) vit avec l'éditeur, chargé à la demande. */
   intervals: IntervalsSendPort;
+  /** Envoi d'une séance au calendrier Nolio, sur le même modèle. */
+  nolio: NolioSendPort;
   log: (msg: string) => void;
   /** La bibliothèque a changé : la liste des séances de l'écran de sortie doit être reconstruite. */
   onLibraryChange: () => void;
@@ -229,7 +232,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     renderZones(zones);
     const errors = session.errors();
     $('ed-errors').replaceChildren(...errors.map((e) => el('li', { textContent: e })));
-    for (const id of ['ed-save', 'ed-export', 'ed-garmin', 'ed-intervals']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
+    for (const id of ['ed-save', 'ed-export', 'ed-garmin', 'ed-intervals', 'ed-nolio']) setBlocked($<HTMLButtonElement>(id), errors.length ? `À corriger d’abord : ${errors[0]}` : undefined);
     renderRide(errors);
     renderOverlay();
   }
@@ -421,8 +424,11 @@ export function setupWorkoutEditor(o: EditorOptions) {
   // Comme « Enregistrer » et « Exporter » : le menu « ⋯ » se referme sur le geste, la fenêtre d'envoi prend la place.
   $('ed-garmin').addEventListener('click', () => setPanel());
   $('ed-intervals').addEventListener('click', () => setPanel());
+  $('ed-nolio').addEventListener('click', () => setPanel());
   setupGarminSend({ sender: new GarminSender({ port: o.garmin.port, ftp: o.readFtp, log: o.log }), workout: () => (session.draft ? workout() : undefined), button: $('ed-garmin') });
-  setupIntervalsSend({ sender: new IntervalsSender({ port: o.intervals, log: o.log }), workout: () => (session.draft ? workout() : undefined), button: $('ed-intervals') });
+  const drafted = () => (session.draft ? workout() : undefined);
+  setupPlatformSend({ id: 'intervals', name: 'intervals.icu', logo: 'icu', sender: new IntervalsSender({ port: o.intervals, log: o.log }), workout: drafted, button: $('ed-intervals') });
+  setupPlatformSend({ id: 'nolio', name: 'Nolio', logo: 'nolio', sender: new NolioSender({ port: o.nolio, log: o.log }), workout: drafted, button: $('ed-nolio'), hideUntilConfigured: true });
   addEventListener('beforeunload', (e) => {
     if (isDirty()) e.preventDefault();
   });

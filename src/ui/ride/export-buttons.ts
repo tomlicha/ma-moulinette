@@ -1,4 +1,5 @@
 import type { ExportPlatform, RideExport } from '../../app/ride-export';
+import { LOG_PLATFORMS, LOG_PLATFORM_LABEL, type LogPlatformId } from '../../domain/workout/log-platforms';
 import { setBlocked } from '../shared/blocked';
 
 /** Ce que l'export demande au navigateur : fenêtre de connexion, saisie de la clé, téléchargement. */
@@ -17,22 +18,24 @@ export const browserExportPlatform: ExportPlatform = {
 
 const NOTHING = 'Rien à exporter pour l’instant : l’enregistrement démarre dès qu’un trainer connecté envoie des mesures.';
 
-/** Les boutons de l'export (fichier FIT, envoi à Strava, envoi à intervals.icu) : ils se redessinent quand l'export change, et lui passent les clics. */
+/** Les boutons de l'export (fichier FIT, envoi à Strava et aux carnets) : ils se redessinent quand l'export change, et lui passent les clics. */
 export class ExportButtons {
   constructor(
     private readonly exporter: RideExport,
     private readonly fit: HTMLButtonElement,
     private readonly strava: HTMLButtonElement,
-    private readonly intervals: HTMLButtonElement,
+    private readonly platforms: Record<LogPlatformId, HTMLButtonElement>,
   ) {
     exporter.on('changed', () => this.render());
     fit.addEventListener('click', () => void exporter.downloadFit());
     strava.addEventListener('click', () => void exporter.sendToStrava());
     // Compte non relié : le bouton mène à la fenêtre de connexion du menu plutôt que d'échouer.
-    intervals.addEventListener('click', () => {
-      if (exporter.intervals() === 'login') window.dispatchEvent(new Event('mm:intervals-open'));
-      else void exporter.sendToIntervals();
-    });
+    for (const id of LOG_PLATFORMS) {
+      platforms[id].addEventListener('click', () => {
+        if (exporter.platform(id) === 'login') window.dispatchEvent(new Event(`mm:${id}-open`));
+        else void exporter.sendToPlatform(id);
+      });
+    }
   }
 
   private render(): void {
@@ -47,9 +50,14 @@ export class ExportButtons {
     this.strava.hidden = !s.stravaConfigured;
     setBlocked(this.strava, s.busy ? 'Envoi en cours…' : s.samples === 0 && !s.kept && s.frozenSamples === undefined ? NOTHING : undefined);
     this.strava.textContent = s.samples === 0 && s.kept ? 'Réessayer l’envoi à Strava' : 'Envoyer à Strava';
-    this.intervals.hidden = s.intervals === 'none';
-    const toLink = s.intervals === 'login';
-    setBlocked(this.intervals, !toLink && s.busy ? 'Envoi en cours…' : !toLink && s.samples === 0 && !s.intervalsKept && s.frozenSamples === undefined ? NOTHING : undefined);
-    this.intervals.textContent = toLink ? 'Connecter intervals.icu' : s.samples === 0 && s.intervalsKept ? 'Réessayer l’envoi à intervals.icu' : 'Envoyer à intervals.icu';
+    for (const id of LOG_PLATFORMS) {
+      const button = this.platforms[id];
+      const { readiness, kept } = s.platforms[id];
+      const label = LOG_PLATFORM_LABEL[id];
+      button.hidden = readiness === 'none';
+      const toLink = readiness === 'login';
+      setBlocked(button, !toLink && s.busy ? 'Envoi en cours…' : !toLink && s.samples === 0 && !kept && s.frozenSamples === undefined ? NOTHING : undefined);
+      button.textContent = toLink ? `Connecter ${label}` : s.samples === 0 && kept ? `Réessayer l’envoi à ${label}` : `Envoyer à ${label}`;
+    }
   }
 }

@@ -11,6 +11,7 @@ import { formatDuration } from '../ui/shared/duration';
 import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
 import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { intervalsStatus } from '../infra/net/intervals-status';
+import { nolioStatus } from '../infra/net/nolio-status';
 import { nextIntervalGate } from '../domain/workout/gate';
 import { scaleFor } from '../domain/workout/scale';
 import type { Sport } from '../domain/workout/model';
@@ -232,6 +233,7 @@ export function composeWorkout(w: Wiring): void {
     sport,
     garmin: { port: { status: garminStatus, send: sendToGarmin } },
     intervals: { status: intervalsStatus, send: (input) => import('../infra/net/intervals').then((m) => m.sendToIntervals(input)) },
+    nolio: { status: nolioStatus, send: (input) => import('../infra/net/nolio').then((m) => m.sendToNolio(input)) },
     log: w.log,
     onLibraryChange: refreshWorkoutChoices,
     currentChoice: () => homeWorkouts.choice,
