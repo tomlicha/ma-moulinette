@@ -196,8 +196,9 @@ export function createGarmin(accounts: Accounts, store: GarminStore, cfg: Garmin
   /** Garmin demande à être prévenu d'un accès abandonné. Les jetons sont oubliés quoi qu'il réponde ; lève s'il n'a pas été prévenu. */
   async function release(userId: string): Promise<void> {
     const record = await store.load(userId);
-    if (!record || !configured) return;
+    if (!record) return;
     try {
+      if (!configured) throw new Error('Garmin non configuré');
       const tokens = await freshTokens(userId, record);
       if (tokens) await api(`${GATEWAY}/registration`, tokens.accessToken, { method: 'DELETE' });
     } finally {

@@ -54,7 +54,7 @@ const MEASURE = () => {
   const report = {};
   for (const prof of PROFILES) {
     const ctx = await b.newContext({ ...prof.ctx, locale: 'fr-FR' });
-    if (ACCOUNT) await ctx.route('**/api/auth/me', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ACCOUNT) }));
+    if (ACCOUNT) await ctx.route('**/api/auth/me*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(ACCOUNT) }));
     const p = await ctx.newPage();
     const errors = []; p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text().slice(0, 200)}`); }); p.on('pageerror', e => errors.push('[pageerror] ' + e.message.slice(0, 200)));
     const t0 = Date.now(); await p.goto(URL, { waitUntil: 'load' }); const loadMs = Date.now() - t0;

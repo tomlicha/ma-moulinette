@@ -81,7 +81,7 @@ describe('webhook Strava', () => {
     expect(t.calls[0]).toContain('grant_type=refresh_token');
     expect(await t.store.loadStravaTokens(t.user.id)).toBeUndefined();
     expect(await t.sessionAlive()).toBe(false);
-    expect(await t.rows.oldest(10)).toEqual([{ userId: t.user.id, reportedAt: NOW }]);
+    expect(await t.rows.due(10)).toEqual([{ userId: t.user.id, reportedAt: NOW }]);
     expect(t.erased).toEqual([]); // le compte attend la fin du délai de grâce
   });
 
@@ -91,7 +91,7 @@ describe('webhook Strava', () => {
     expect(await t.sessionAlive()).toBe(true);
     expect(await t.store.loadStravaTokens(t.user.id)).toEqual({ accessToken: 'acc2', refreshToken: 'ref2', expiresAt: NOW + 21600, athleteId: '4242' });
     await t.revocations.sweep();
-    expect(await t.rows.oldest(10)).toEqual([]);
+    expect(await t.rows.due(10)).toEqual([]);
     expect(t.erased).toEqual([]);
   });
 
@@ -106,7 +106,7 @@ describe('webhook Strava', () => {
     }
     await t.revoke(999);
     expect(t.calls).toEqual([]);
-    expect(await t.rows.oldest(10)).toEqual([]);
+    expect(await t.rows.due(10)).toEqual([]);
   });
 });
 
@@ -120,7 +120,7 @@ describe('passage de chaque nuit', () => {
     t.tick(1);
     await t.revocations.sweep();
     expect(t.erased).toEqual([t.user.id]);
-    expect(await t.rows.oldest(10)).toEqual([]);
+    expect(await t.rows.due(10)).toEqual([]);
   });
 
   it('garde le compte du coureur qui s’est reconnecté entre-temps', async () => {
@@ -131,7 +131,7 @@ describe('passage de chaque nuit', () => {
     t.tick(REVOCATION_GRACE_S * 2);
     await t.revocations.sweep();
     expect(t.erased).toEqual([]);
-    expect(await t.rows.oldest(10)).toEqual([]);
+    expect(await t.rows.due(10)).toEqual([]);
   });
 
   it('attend quand Strava ne répond pas, puis tranche', async () => {
@@ -146,11 +146,28 @@ describe('passage de chaque nuit', () => {
     expect(t.erased).toEqual([t.user.id]);
   });
 
+  it('dix signalements restés sans réponse n’empêchent pas d’examiner les suivants', async () => {
+    const t = await setup({ strava: 'panne' });
+    for (let i = 0; i < 10; i++) {
+      const stuck = await t.store.createUser('strava', `9${i}`, 'En attente', true);
+      await t.store.saveStravaTokens(stuck.id, { accessToken: 'a', refreshToken: 'r', expiresAt: NOW });
+      await t.rows.report(stuck.id, NOW - 100);
+    }
+    await t.store.saveStravaTokens(t.user.id, undefined); // celui-ci est tranché sans rien demander à Strava
+    await t.rows.report(t.user.id, NOW);
+    t.tick(REVOCATION_GRACE_S);
+    await t.revocations.sweep();
+    expect(t.erased).toEqual([]);
+    t.tick(86_400);
+    await t.revocations.sweep();
+    expect(t.erased).toEqual([t.user.id]);
+  });
+
   it('garde la date du premier signalement', async () => {
     const t = await setup({ strava: 400 });
     await t.revoke();
     t.tick(3600);
     await t.revoke();
-    expect(await t.rows.oldest(10)).toEqual([{ userId: t.user.id, reportedAt: NOW }]);
+    expect(await t.rows.due(10)).toEqual([{ userId: t.user.id, reportedAt: NOW }]);
   });
 });

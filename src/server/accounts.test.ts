@@ -150,6 +150,50 @@ describe('comptes par Strava', () => {
   });
 });
 
+describe('appareil qui porte les données d’un autre compte', () => {
+  async function devServer() {
+    let t = 1000;
+    const store = createMemoryAccountStore(() => ++t);
+    const { accounts } = setup({ store, devLogin: true });
+    const login = async (name: string) => {
+      const res = (await accounts.handle(post('/api/auth/dev-login', { name })))!;
+      return { id: ((await res.json()) as { user: { id: string } }).user.id, cookie: `${SESSION_COOKIE}=${cookieValue(res, SESSION_COOKIE)}` };
+    };
+    const me = async (query: string, cookie?: string) =>
+      (await (await accounts.handle(new Request(`${ORIGIN}/api/auth/me${query}`, cookie ? { headers: { cookie } } : undefined)))!.json()) as { adoptDevice?: boolean };
+    return { store, login, me, now: () => t };
+  }
+
+  it('ses données rejoignent le compte ouvert après la disparition de l’autre', async () => {
+    const t = await devServer();
+    const old = await t.login('Ancien');
+    const since = t.now();
+    await t.store.deleteUser(old.id);
+    const again = await t.login('De retour');
+    expect((await t.me(`?device=${old.id}&since=${since}`, again.cookie)).adoptDevice).toBe(true);
+  });
+
+  it('sont remplacées quand l’autre compte existe encore, ou quand le compte connecté était déjà là', async () => {
+    const t = await devServer();
+    const settled = await t.login('Déjà là');
+    const other = await t.login('Autre');
+    const since = t.now();
+    const newer = await t.login('Neuf');
+    expect((await t.me(`?device=${other.id}&since=${since}`, newer.cookie)).adoptDevice).toBeUndefined();
+    await t.store.deleteUser(other.id);
+    expect((await t.me(`?device=${other.id}&since=${since}`, settled.cookie)).adoptDevice).toBeUndefined();
+  });
+
+  it('ne dit rien sans session, sans date, pour le même compte ou sur une demande mal formée', async () => {
+    const t = await devServer();
+    const me = await t.login('Moi');
+    expect((await t.me('?device=disparu&since=0')).adoptDevice).toBeUndefined();
+    for (const query of ['', '?device=disparu', '?device=disparu&since=', '?device=disparu&since=-1', '?device=disparu&since=hier', `?device=${'x'.repeat(65)}&since=0`, `?device=${me.id}&since=0`]) {
+      expect([query, (await t.me(query, me.cookie)).adoptDevice]).toEqual([query, undefined]);
+    }
+  });
+});
+
 describe('noms', () => {
   it('propose prénom et initiale, jamais le nom complet', () => {
     expect(suggestedName({ firstname: 'Tom', lastname: 'licha' })).toBe('Tom L.');

@@ -1,3 +1,4 @@
+import type { DeviceAccount } from '../../shared/protocol/account-removal';
 import { browserStore } from '../storage/key-value-store';
 import type { KeyValueStore } from '../../shared/util/key-value-store';
 import { checkItem, keyOf, type SyncItem, type SyncKind, type SyncResponse } from './protocol';
@@ -7,6 +8,8 @@ interface JournalState {
   owner: string | null;
   /** Dernière révision reçue du serveur. */
   rev: number;
+  /** Heure du serveur à la dernière synchronisation avec `owner`. */
+  syncedAt?: number;
   /** Version (`updatedAt`) de chaque élément tel qu'il est sur l'appareil. */
   known: Record<string, number>;
   /** Modifications faites sur l'appareil, pas encore confirmées par le serveur ; une par élément, la dernière. */
@@ -40,6 +43,12 @@ export class SyncJournal {
 
   get rev(): number {
     return this.s.rev;
+  }
+
+  /** Le compte dont l'appareil porte les données ; sans date de synchronisation gardée, celle de sa donnée la plus récente. */
+  get device(): DeviceAccount | undefined {
+    if (this.s.owner === null) return undefined;
+    return { owner: this.s.owner, since: this.s.syncedAt ?? Math.max(0, ...Object.values(this.s.known)) };
   }
 
   /** Version de l'élément sur l'appareil, s'il en a une. */
@@ -78,6 +87,7 @@ export class SyncJournal {
     }
     this.s.owner = owner;
     this.s.rev = 0;
+    delete this.s.syncedAt;
     this.save();
   }
 
@@ -87,9 +97,14 @@ export class SyncJournal {
     this.save();
   }
 
-  /** Le compte de l'appareil n'existe plus : ses données restent, la prochaine connexion les reprendra à son nom. */
+  /**
+   * Le compte de l'appareil n'existe plus : ses données restent, avec leurs dates et ce qui restait à envoyer, et la
+   * prochaine connexion les reprendra à son nom.
+   */
   release(): void {
-    this.s = empty();
+    this.s.owner = null;
+    this.s.rev = 0;
+    delete this.s.syncedAt;
     this.save();
   }
 
@@ -119,6 +134,7 @@ export class SyncJournal {
       apply.push(item);
     }
     this.s.rev = res.rev;
+    if (typeof res.at === 'number') this.s.syncedAt = res.at;
     this.save();
     return apply;
   }
@@ -130,6 +146,7 @@ export class SyncJournal {
       return {
         owner: typeof raw.owner === 'string' ? raw.owner : null,
         rev: Number.isSafeInteger(raw.rev) && raw.rev! >= 0 ? raw.rev! : 0,
+        ...(Number.isSafeInteger(raw.syncedAt) ? { syncedAt: raw.syncedAt! } : {}),
         known: raw.known && typeof raw.known === 'object' ? raw.known : {},
         outbox: raw.outbox && typeof raw.outbox === 'object' ? raw.outbox : {},
       };

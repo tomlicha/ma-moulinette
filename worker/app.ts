@@ -12,7 +12,7 @@ import { createAccounts } from '../src/server/accounts.ts';
 import { createFriends } from '../src/server/friends.ts';
 import { createSync } from '../src/server/sync.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
-import { createAccountDeletion, createAccountErasure, createRemovedAccounts, stravaAccess } from '../src/server/account-erasure.ts';
+import { createAccountDeletion, createAccountErasure, stravaAccess } from '../src/server/account-erasure.ts';
 import { createStravaRevocations } from '../src/server/strava-revocation.ts';
 import { createStravaWebhook } from '../src/server/strava-webhook.ts';
 import { createD1RevocationStore } from './revocation-store.ts';
@@ -99,7 +99,7 @@ function accountServices(env: Env, devLogin: boolean) {
 export default {
   async fetch(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
-    const { store, accounts, strava, intervals, garmin, erase, revocations } = accountServices(
+    const { accounts, strava, intervals, garmin, erase, revocations } = accountServices(
       env,
       env.DEV_LOGIN === '1' || url.hostname === FINAL_SURGE_PREVIEW_HOST,
     );
@@ -126,7 +126,7 @@ export default {
     const webhook = await createStravaWebhook({ secret: env.STRAVA_WEBHOOK_SECRET, revocations, defer: (work) => ctx.waitUntil(work) })(req);
     if (webhook) return webhook;
 
-    const removal = (await createAccountDeletion(accounts, erase)(req)) ?? (await createRemovedAccounts(accounts, store)(req));
+    const removal = await createAccountDeletion(accounts, erase)(req);
     if (removal) return removal;
 
     const finalSurge = createFinalSurge(accounts, createD1FinalSurgeStore(env.DB), env.FINAL_SURGE_ENCRYPTION_KEY);

@@ -269,13 +269,16 @@ module.exports = async function account({ playwright, browser, url }) {
         if (scroll) s.fail(`« ${label} » : ${scroll}`);
       }
     };
-    // Le serveur qui efface : une panne d'abord, puis l'effacement, avec un service qu'il n'a pas pu prévenir.
+    // Le serveur qui efface : une panne d'abord ; l'effacement, avec un service qu'il n'a pas pu prévenir ; enfin un
+    // effacement dont la confirmation se perd en route. `gate` retient la réponse tant qu'on ne la libère pas.
     const deletions = [];
-    let broken = true;
-    await page.route('**/api/account/delete', (route) => {
+    let answer = 'panne';
+    let gate;
+    await page.route('**/api/account/delete', async (route) => {
       deletions.push(route.request().method());
-      if (broken) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-      server.user = null;
+      await gate;
+      if (answer !== 'panne') server.user = null;
+      if (answer !== 'effacé') return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ deleted: true, notNotified: ['garmin'] }) });
     });
     const home = '[data-view="accueil"]';
@@ -328,7 +331,7 @@ module.exports = async function account({ playwright, browser, url }) {
     await seen('panne', ['dialog.data-dialog #data-error', 'dialog.data-dialog #data-confirm']);
 
     // L'effacement, en gardant l'appareil.
-    broken = false;
+    answer = 'effacé';
     await touch(page.locator('#data-confirm'));
     await waitFor(() => document.querySelector('.data-step[data-step="done"]:not([hidden])'));
     await expectStep('compte supprimé', 'done');
@@ -347,7 +350,18 @@ module.exports = async function account({ playwright, browser, url }) {
     await openData();
     await touch(page.locator('#data-delete'));
     await touch(page.locator('#data-erase'));
+    answer = 'perdu';
+    let release;
+    gate = new Promise((resolve) => (release = resolve));
     await touch(page.locator('#data-confirm'));
+    await waitFor(() => document.getElementById('data-confirm').disabled);
+    // Pendant l'effacement, Échap ne referme pas la fenêtre, même pressé deux fois.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    if (!(await page.evaluate(() => document.querySelector('dialog.data-dialog').open))) s.fail('« effacement en cours » : Échap a refermé la fenêtre');
+    release();
+    // Confirmation perdue : la session n'existe plus, le compte est tenu pour effacé.
     await waitFor(() => document.querySelector('.data-step[data-step="done"]:not([hidden])'));
     const reloaded = page.waitForEvent('load', { timeout: 30_000 });
     await touch(page.locator('#data-done'));

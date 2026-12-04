@@ -240,6 +240,14 @@ describe('routes Garmin Connect', () => {
     expect(app.rows.size).toBe(0);
   });
 
+  it('à l’effacement du compte sans clés Garmin, oublie l’accès et dit que Garmin n’a pas été prévenu', async () => {
+    const app = setup({ configured: false });
+    app.rows.set('u1', { encrypted: 'x', garminUserId: 'g1', permissions: [] });
+    await expect(app.handler.release('u1')).rejects.toThrow('non configuré');
+    expect(app.rows.size).toBe(0);
+    await expect(app.handler.release('u1')).resolves.toBeUndefined();
+  });
+
   it('se déconnecte sans erreur quand rien n’était connecté', async () => {
     expect(await (await setup().post('disconnect'))!.json()).toEqual({ connected: false, notified: true });
   });

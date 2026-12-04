@@ -6,7 +6,6 @@
  * l'appelant), et régulièrement tant que la page est visible. Sans compte, rien ne part : le journal garde tout pour
  * la connexion suivante.
  */
-import { ACCOUNT_REMOVED_PATH, type AccountRemoved } from '../../shared/protocol/account-removal';
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
 import type { SyncJournal } from './journal';
 import { SYNC_LIMITS, SYNC_PATH, type SyncItem, type SyncKind, type SyncRequest, type SyncResponse } from './protocol';
@@ -78,39 +77,11 @@ export function createSyncClient(o: {
     return out.more || o.journal.pending(1).length > 0;
   }
 
-  /**
-   * L'appareil porte les données d'un autre compte que celui qui est connecté. Ce compte existe toujours : elles sont
-   * effacées, puis remplacées par celles du compte connecté. Il a été supprimé : elles n'existent plus qu'ici et
-   * rejoignent le compte connecté. Sans réponse sûre, lève : rien ne bouge, la question sera reposée.
-   * Rend `false` si le compte connecté a changé pendant la question.
-   */
-  async function takeOver(owner: string, previous: string): Promise<boolean> {
-    const res = await f(`${ACCOUNT_REMOVED_PATH}?id=${encodeURIComponent(previous)}`, { credentials: 'same-origin' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { removed } = (await res.json()) as Partial<AccountRemoved>;
-    if (typeof removed !== 'boolean') throw new Error('réponse inattendue');
-    if (userId !== owner || o.journal.owner !== previous) return false;
-    if (removed) {
-      // Relevées avant de vider le journal : chaque élément garde sa date.
-      const local = o.sources.flatMap((s) => s.all());
-      o.journal.release();
-      o.journal.adopt(owner, local);
-      o.log('synchronisation : l’ancien compte de l’appareil a été supprimé, ses données rejoignent le compte connecté');
-    } else {
-      for (const s of o.sources) s.clear();
-      o.journal.reset(owner);
-      o.log('synchronisation : autre compte, données de l’appareil remplacées par celles du compte');
-    }
-    return true;
-  }
-
   async function run(): Promise<void> {
     const owner = userId;
     if (!owner) return;
     setStatus('syncing');
     try {
-      const previous = o.journal.owner;
-      if (previous !== null && previous !== owner && !(await takeOver(owner, previous))) return;
       for (let i = 0; i < MAX_ROUNDS && (await round(owner)); i++);
       setStatus('ok');
     } catch (e) {
@@ -147,19 +118,39 @@ export function createSyncClient(o: {
 
   o.journal.onRecord = schedule;
 
+  /** Les données de l'appareil deviennent celles de `owner`, ou leur laissent la place. */
+  function takeDevice(owner: string, adoptDevice: boolean): void {
+    const previous = o.journal.owner;
+    if (previous === owner) return;
+    if (previous === null || adoptDevice) {
+      // Relevées avant de changer de propriétaire : chaque élément garde sa date.
+      const local = o.sources.flatMap((s) => s.all());
+      if (previous !== null) {
+        o.journal.release();
+        o.log('synchronisation : l’ancien compte de l’appareil a été supprimé, ses données rejoignent le compte connecté');
+      }
+      o.journal.adopt(owner, local);
+    } else {
+      for (const s of o.sources) s.clear();
+      o.journal.reset(owner);
+      o.log('synchronisation : autre compte, données de l’appareil remplacées par celles du compte');
+    }
+  }
+
   return {
     /**
      * Compte connecté (ou `undefined`). Appareil sans compte : ses données le rejoignent. Appareil d'un autre compte :
-     * la synchronisation décide avant tout envoi (`takeOver`).
+     * elles sont remplacées aussitôt, sauf si le serveur dit que ce compte-là n'existe plus et que le coureur revient
+     * (`adoptDevice`, src/server/accounts.ts).
      */
-    setUser(user: { id: string } | undefined) {
+    setUser(user: { id: string } | undefined, { adoptDevice = false } = {}) {
       userId = user?.id;
       if (!user) {
         clearTimeout(timer);
         setStatus('off');
         return Promise.resolve();
       }
-      if (o.journal.owner === null) o.journal.adopt(user.id, o.sources.flatMap((s) => s.all()));
+      takeDevice(user.id, adoptDevice);
       return now();
     },
     now,

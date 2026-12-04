@@ -140,8 +140,9 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
   /** L'accès est oublié chez nous quoi qu'intervals.icu réponde ; lève s'il n'a pas été prévenu. Une ancienne clé d'API, elle, ne se révoque que chez eux. */
   async function release(userId: string): Promise<void> {
     const encrypted = await store.load(userId);
-    if (!encrypted || !configured) return;
+    if (!encrypted) return;
     try {
+      if (!configured) throw new Error('intervals.icu non configuré');
       const credential = await credentialOf(encrypted);
       if ('accessToken' in credential) await new IntervalsClient({ credential, fetch: f }).disconnectApp();
     } catch (error) {

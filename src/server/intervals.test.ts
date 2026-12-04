@@ -89,6 +89,13 @@ describe('routes d’intégration intervals.icu', () => {
     expect(app.stored).toBeUndefined();
   });
 
+  it('à l’effacement du compte sans configuration, oublie l’accès et dit qu’intervals.icu n’a pas été prévenu', async () => {
+    const app = intervalsHandler({ clientId: null, stored: 'x' });
+    await expect(app.handler.release('user-1')).rejects.toThrow('non configuré');
+    expect(app.stored).toBeUndefined();
+    await expect(app.handler.release('user-1')).resolves.toBeUndefined();
+  });
+
   it('efface le jeton même quand intervals.icu ne peut pas être prévenu', async () => {
     const app = await connected({ apiStatus: 500 });
     expect(await (await app.handler(post('disconnect', {})))?.json()).toEqual({ connected: false, notified: false });

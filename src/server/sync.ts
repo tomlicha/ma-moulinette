@@ -35,7 +35,7 @@ const json = (body: unknown, status = 200) =>
 
 const strip = ({ kind, id, body, updatedAt }: SyncRow): SyncItem => ({ kind, id, body, updatedAt });
 
-export function createSync(accounts: Accounts, store: SyncStore) {
+export function createSync(accounts: Accounts, store: SyncStore, now: () => number = () => Date.now()) {
   return async function handle(req: Request): Promise<Response | undefined> {
     if (new URL(req.url).pathname !== SYNC_PATH) return undefined;
     if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -94,7 +94,7 @@ export function createSync(accounts: Accounts, store: SyncStore) {
       const row = await store.get(user.id, s.kind, s.id);
       if (row) items.push(strip(row));
     }
-    const res: SyncResponse = { rev: page.at(-1)?.rev ?? since, more, items, rejected };
+    const res: SyncResponse = { rev: page.at(-1)?.rev ?? since, more, items, rejected, at: now() };
     return json(res);
   };
 }

@@ -89,16 +89,19 @@ export function setupDataDialog(o: { removal: Pick<AccountRemoval, 'remove' | 'f
       error.textContent =
         e instanceof Error && e.message === 'not_signed_in'
           ? 'Ta session a expiré : reconnecte-toi, puis recommence.'
-          : 'Suppression impossible pour l’instant : rien n’a été effacé. Réessaie dans un instant.';
+          : 'La suppression n’est pas confirmée. Vérifie ta connexion et réessaie dans un instant.';
       error.hidden = false;
     } finally {
       busy = false;
       for (const b of buttons) b.disabled = false;
     }
   });
-  // Échap ne referme pas la fenêtre au milieu de l'effacement.
+  // Échap ne referme pas la fenêtre au milieu de l'effacement. Chrome passe outre à la seconde pression : elle revient.
   dialog.addEventListener('cancel', (e) => busy && e.preventDefault());
-  dialog.addEventListener('close', () => step === 'done' && o.removal.finish());
+  dialog.addEventListener('close', () => {
+    if (busy) dialog.showModal();
+    else if (step === 'done') o.removal.finish();
+  });
   window.addEventListener('mm:data-open', () => {
     if (dialog.open) return;
     dialog.showModal();

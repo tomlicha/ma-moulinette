@@ -73,13 +73,16 @@ describe('effacement d’un compte dans D1', () => {
     expect(await store.userByIdentity('strava', '2')).toEqual(kept);
   });
 
-  it('dit si un compte existe encore', async () => {
+  it('dit de quand date un compte, et rien d’un compte effacé', async () => {
     const { d1 } = open();
     for (const store of [createD1AccountStore(d1), createMemoryAccountStore()]) {
+      const before = Date.now();
       const a = await store.createUser('strava', '20', 'A', true);
-      expect(await store.hasUser(a.id)).toBe(true);
+      const at = (await store.userCreatedAt(a.id))!;
+      expect(at).toBeGreaterThanOrEqual(before);
+      expect(at).toBeLessThanOrEqual(Date.now());
       await store.deleteUser(a.id);
-      expect(await store.hasUser(a.id)).toBe(false);
+      expect(await store.userCreatedAt(a.id)).toBeUndefined();
     }
   });
 
@@ -123,10 +126,20 @@ for (const [name, make] of [
       await store.report(b!, 200);
       await store.report(a!, 100);
       await store.report(b!, 900);
-      expect(await store.oldest(10)).toEqual([{ userId: a, reportedAt: 100 }, { userId: b, reportedAt: 200 }]);
-      expect(await store.oldest(1)).toHaveLength(1);
+      expect(await store.due(10)).toEqual([{ userId: a, reportedAt: 100 }, { userId: b, reportedAt: 200 }]);
+      expect(await store.due(1)).toHaveLength(1);
       await store.dismiss(a!);
-      expect(await store.oldest(10)).toEqual([{ userId: b, reportedAt: 200 }]);
+      expect(await store.due(10)).toEqual([{ userId: b, reportedAt: 200 }]);
+    });
+
+    it('fait passer après les autres un signalement déjà examiné', async () => {
+      const { store, ids: [a, b] } = await make();
+      await store.report(a!, 100);
+      await store.report(b!, 200);
+      await store.checked(a!, 1000);
+      expect(await store.due(1)).toEqual([{ userId: b, reportedAt: 200 }]);
+      await store.checked(b!, 2000);
+      expect(await store.due(2)).toEqual([{ userId: a, reportedAt: 100 }, { userId: b, reportedAt: 200 }]);
     });
   });
 }

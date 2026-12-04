@@ -19,7 +19,10 @@ export interface RevocationStore {
   /** Note un signalement ; un second pour le même compte garde la date du premier. */
   report(userId: string, at: number): Promise<void>;
   dismiss(userId: string): Promise<void>;
-  oldest(limit: number): Promise<{ userId: string; reportedAt: number }[]>;
+  /** Les signalements à examiner : les moins récemment examinés d'abord, puis les plus anciens. */
+  due(limit: number): Promise<{ userId: string; reportedAt: number }[]>;
+  /** Note l'examen d'un signalement : s'il reste, il repasse après les autres. */
+  checked(userId: string, at: number): Promise<void>;
 }
 
 /** `authorized` : Strava accepte toujours l'accès ; `revoked` : il le refuse ; `unknown` : pas de réponse nette. */
@@ -73,8 +76,9 @@ export function createStravaRevocations(opts: RevocationOptions) {
 
   /** Passage de chaque nuit : écarte les fausses alertes et les reconnexions, efface les comptes dont le délai est écoulé. */
   async function sweep(): Promise<void> {
-    for (const { userId, reportedAt } of await revocations.oldest(SWEEP_LIMIT)) {
+    for (const { userId, reportedAt } of await revocations.due(SWEEP_LIMIT)) {
       try {
+        await revocations.checked(userId, now());
         const verdict = await check(userId);
         if (verdict === 'unknown') continue;
         if (verdict === 'revoked') {
