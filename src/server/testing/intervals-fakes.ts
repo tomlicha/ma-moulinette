@@ -26,6 +26,8 @@ export interface SiteOptions {
   scope?: string;
   /** Statut de tous les appels à l'API (401 : accès retiré). */
   apiStatus?: number;
+  /** Statut de la lecture des réglages par sport (403 : accès sans `SETTINGS:READ`). */
+  settingsStatus?: number;
 }
 
 export function fakeIntervalsSite(options: SiteOptions = {}): FakeIntervals {
@@ -44,6 +46,9 @@ export function fakeIntervalsSite(options: SiteOptions = {}): FakeIntervals {
     if (auth !== `Bearer ${GOOD_TOKEN}` && auth !== `Basic ${btoa(`API_KEY:${GOOD_KEY}`)}`) return new Response('no', { status: 401 });
     if (options.apiStatus) return new Response('no', { status: options.apiStatus });
     if (url.pathname === '/api/v1/disconnect-app' && method === 'DELETE') return json({});
+    if (url.pathname === '/api/v1/athlete/0/sport-settings' && method === 'GET') {
+      return options.settingsStatus ? new Response('no', { status: options.settingsStatus }) : json([{ types: ['Run'], hr_zones: [140, 160, 190] }]);
+    }
     if (url.pathname === '/api/v1/athlete/0/events' && method === 'GET') return json(PLANNED_EVENTS);
     if (url.pathname === '/api/v1/athlete/0/events' && method === 'POST') return json({ id: 9001 }, 200);
     if (url.pathname === '/api/v1/athlete/0/activities' && method === 'POST') return json({ id: 'i55', activities: [{ id: 'i55' }] }, options.uploadStatus ?? 201);

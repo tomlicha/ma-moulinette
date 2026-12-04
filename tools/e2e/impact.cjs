@@ -115,6 +115,14 @@ const SCENARIOS = {
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/update-invite.ts', 'src/composition/{update,platform}.ts', 'tools/offline/**',
   ],
+  runzones: [
+    'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
+    'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
+  ],
+  hrzones: [
+    'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/{hr-zones-view.ts,garage.css}',
+    'src/infra/net/hr-zones.ts', 'src/infra/export/strava/zones.ts', 'src/infra/integrations/intervals/hr-zones.ts', 'src/ui/ride/{hud,hud-presenter}.ts',
+  ],
   run: [
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',

@@ -3,13 +3,13 @@
  * Connexion : OAuth 2.0 avec PKCE, l'échange du code se fait ici avec le secret de l'application. Le jeton, qui n'expire pas
  * et ne se renouvelle pas, est chiffré (AES-GCM) avant D1 et ne revient jamais au navigateur. Les comptes reliés avant OAuth
  * par une clé d'API personnelle continuent de marcher jusqu'à leur déconnexion.
- * Routes (sous `/api/integrations/intervals/`) : status, login, callback, disconnect, workouts, send, upload.
+ * Routes (sous `/api/integrations/intervals/`) : status, login, callback, disconnect, workouts, send, upload, zones.
  * Spécification : docs/integrations/intervals.md.
  */
 import { IntervalsConversionError, toIntervalsText } from '../domain/workout/intervals.ts';
 import { readWireWorkout } from '../domain/workout/wire.ts';
 import {
-  INTERVALS_SITE, IntervalsAuthenticationError, IntervalsClient, IntervalsHttpError, diagnoseIntervalsWorkout, mapIntervalsWorkout,
+  INTERVALS_SITE, IntervalsAuthenticationError, IntervalsClient, IntervalsHttpError, diagnoseIntervalsWorkout, mapIntervalsHrZones, mapIntervalsWorkout,
   type IntervalsCredential, type MappedIntervalsWorkout,
 } from '../infra/integrations/intervals/index.ts';
 import { cookie, randomToken, readCookie, safeEqual, type User } from './accounts.ts';
@@ -37,6 +37,8 @@ const AUTHORIZE_URL = `${INTERVALS_SITE}/oauth/authorize`;
 const TOKEN_URL = `${INTERVALS_SITE}/api/oauth/token`;
 /** Calendrier (lire les séances, en placer) et activités (déposer les sorties) ; WRITE comprend READ. */
 const SCOPES = ['CALENDAR:WRITE', 'ACTIVITY:WRITE'];
+/** Lire les zones cardiaques : demandé avec les autres, mais le cycliste peut s'en passer. */
+const OPTIONAL_SCOPES = ['SETTINGS:READ'];
 const OAUTH_COOKIE = 'mm_intervals';
 const OAUTH_TTL_S = 600;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -96,7 +98,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     const verifier = randomToken(32);
     const to = new URL(AUTHORIZE_URL);
     to.search = new URLSearchParams({
-      client_id: cfg.clientId!, redirect_uri: redirectUri(req), scope: SCOPES.join(','), state,
+      client_id: cfg.clientId!, redirect_uri: redirectUri(req), scope: [...SCOPES, ...OPTIONAL_SCOPES].join(','), state,
       code_challenge: await challengeOf(verifier), code_challenge_method: 'S256',
     }).toString();
     return new Response(null, { status: 302, headers: { location: to.toString(), 'set-cookie': cookie(OAUTH_COOKIE, `${state}.${verifier}`, OAUTH_TTL_S, ROOT) } });
@@ -206,6 +208,16 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
     return json({ sent: true, ...(created.id ? { eventId: created.id } : {}), date: body.date, notes: converted.notes });
   }
 
+  /** Un 403 ici dit seulement que l'accès, donné avant ou sans les réglages, ne les couvre pas. */
+  async function zones(client: IntervalsClient): Promise<Response> {
+    try {
+      return json({ zones: mapIntervalsHrZones(await client.listSportSettings()) ?? {} });
+    } catch (error) {
+      if (error instanceof IntervalsAuthenticationError && error.status === 403) return json({ error: 'scope_missing' }, 403);
+      throw error;
+    }
+  }
+
   async function upload(req: Request, client: IntervalsClient, url: URL): Promise<Response> {
     const fit = new Uint8Array(await req.arrayBuffer());
     if (!fit.length) return json({ error: 'empty' }, 400);
@@ -240,6 +252,7 @@ export function createIntervals(accounts: Accounts, store: IntervalsStore, cfg: 
       workouts: (c) => workouts(req, c),
       send: (c) => send(req, c),
       upload: (c) => upload(req, c, url),
+      zones,
     };
     const handle = handlers[action];
     if (handle && req.method === 'POST') {

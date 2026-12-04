@@ -29,6 +29,8 @@ export interface HudPresenterContext {
   run?: () => { frame: RunFrame; climbM: number } | undefined;
   /** Un tapis ou un capteur de foulée répond. */
   runDeviceConnected?: () => boolean;
+  /** La zone cardiaque d'un battement, si le coureur a importé les siennes. */
+  hrZone?: (bpm: number, sport: Sport) => string | undefined;
 }
 
 /**
@@ -59,7 +61,7 @@ export class HudPresenter {
     const woState = workoutSession.state;
     hud.update({
       powerW: readings.averagePowerW(),
-      heartRateBpm: readings.heartRateBpm(),
+      ...this.heart('bike'),
       cadenceRpm: readings.liveCadenceRpm(),
       // Pendant la sortie, la vitesse virtuelle (celle qui fait avancer la vue) ; sinon celle mesurée par le trainer.
       speedKmh: live ? live.speedKmh : readings.speedKmh(),
@@ -82,9 +84,14 @@ export class HudPresenter {
     });
   }
 
+  private heart(sport: Sport) {
+    const bpm = this.c.readings.heartRateBpm();
+    return { heartRateBpm: bpm, heartRateZone: bpm === undefined ? undefined : this.c.hrZone?.(bpm, sport) };
+  }
+
   /** Course à pied : l'allure, les pas par minute et la zone d'allure ; le parcours et les carrefours comme à vélo. */
   private renderRun(): void {
-    const { hud, ridePanel, journey, readings, devices } = this.c;
+    const { hud, ridePanel, journey, devices } = this.c;
     const live = this.c.run?.();
     const s = live?.frame.snapshot;
     // Séance de course : les consignes en allure, et l'annonce du palier suivant (le coureur règle lui-même sa bande).
@@ -95,7 +102,7 @@ export class HudPresenter {
       : undefined;
     hud.update({
       ...(workout ? { workout, message: woState!.message ?? runCue(woState!) } : {}),
-      heartRateBpm: readings.heartRateBpm(),
+      ...this.heart('run'),
       ftpW: this.c.readFtp(),
       trainerConnected: this.c.runDeviceConnected?.() ?? false,
       heartRateConnected: devices.states.hr === 'connected',

@@ -1,0 +1,64 @@
+import { HeartRateZones } from '../app/heart-rate-zones';
+import { HR_SOURCE_NAME, type HrSource } from '../domain/hr/hr-zones';
+import { fetchHrZones, HR_AUTHORIZE_URL, type HrZonesResult } from '../infra/net/hr-zones';
+import { createHrZonesDialog } from '../ui/devices/hr-zones-view';
+import type { Wiring } from './wiring';
+
+const WHY: Record<Extract<HrZonesResult, { ok: false }>['reason'], string> = {
+  authorize: 'Il faut d’abord autoriser la lecture de tes zones.',
+  signin: 'Connecte-toi d’abord avec Strava, depuis l’accueil.',
+  empty: 'Aucune zone cardiaque trouvée : règle-les d’abord sur la plateforme.',
+  unavailable: 'Import impossible pour l’instant : réessaie dans un moment.',
+};
+/** Messages des fenêtres d'autorisation qui disent que l'accès est donné. */
+const CONNECTED: Record<string, HrSource> = { 'intervals-connected': 'intervals', 'strava-connected': 'strava' };
+
+/**
+ * Les zones cardiaques, chargées à part : à la première ouverture de leur fenêtre, ou au lancement si le coureur en a
+ * déjà (composition/devices.ts). Le HUD les lit par `w.hrZone`.
+ */
+export interface HeartRate {
+  zones: HeartRateZones;
+  /** Ouvre la fenêtre d'import ; `closed` : à sa fermeture. */
+  open(closed?: () => void): void;
+}
+
+export function createHeartRate(w: Wiring): HeartRate {
+  const zones = new HeartRateZones({ store: w.prefs, fetch: fetchHrZones, log: w.log });
+  w.hrZone = (bpm, sport) => zones.label(bpm, sport);
+  /** La plateforme dont on attend l'autorisation, pour reprendre l'import à son retour. */
+  let awaited: HrSource | undefined;
+
+  const dialog = createHrZonesDialog({
+    import: (source) => void run(source),
+    authorize: (source) => {
+      awaited = source;
+      const popup = window.open(HR_AUTHORIZE_URL[source], `${source}-zones`, 'popup,width=520,height=720');
+      dialog.say(popup ? `Termine la connexion dans la fenêtre ${HR_SOURCE_NAME[source]}.` : 'Fenêtre bloquée par le navigateur : autorise-les, puis réessaie.', source);
+    },
+    clear: () => {
+      zones.clear();
+      dialog.show(undefined);
+      dialog.say('');
+    },
+  });
+
+  async function run(source: HrSource) {
+    dialog.busy(true);
+    dialog.say(`Lecture de tes zones chez ${HR_SOURCE_NAME[source]}…`);
+    const result = await zones.import(source);
+    dialog.busy(false);
+    dialog.show(zones.current());
+    if (result.ok) dialog.say(source === 'strava' ? 'Importées. Strava n’a qu’un jeu de zones : il vaut pour la course et le vélo.' : 'Importées.');
+    else dialog.say(WHY[result.reason], result.reason === 'authorize' ? source : undefined);
+  }
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !awaited || CONNECTED[String(e.data)] !== awaited) return;
+    const source = awaited;
+    awaited = undefined;
+    void run(source);
+  });
+
+  return { zones, open: (closed) => dialog.open(zones.current(), closed) };
+}

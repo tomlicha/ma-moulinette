@@ -29,7 +29,7 @@ describe('routes d’intégration intervals.icu', () => {
     expect(to.origin + to.pathname).toBe('https://intervals.icu/oauth/authorize');
     expect(to.searchParams.get('client_id')).toBe('42');
     expect(to.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/integrations/intervals/callback`);
-    expect(to.searchParams.get('scope')).toBe('CALENDAR:WRITE,ACTIVITY:WRITE');
+    expect(to.searchParams.get('scope')).toBe('CALENDAR:WRITE,ACTIVITY:WRITE,SETTINGS:READ');
     expect(to.searchParams.get('code_challenge_method')).toBe('S256');
     expect(response.headers.get('set-cookie')).toMatch(/^mm_intervals=.+HttpOnly/);
   });
@@ -166,5 +166,20 @@ describe('routes d’intégration intervals.icu', () => {
   it('refuse un dépôt vide', async () => {
     const app = await connected();
     expect((await app.handler(new Request(`${BASE}upload`, { method: 'POST', headers: { [CSRF_HEADER]: '1' } })))?.status).toBe(400);
+  });
+});
+
+describe('zones cardiaques', () => {
+  it('rend les zones par sport des réglages', async () => {
+    const response = (await (await connected()).handler(post('zones', {})))!;
+    expect(await response.json()).toEqual({ zones: { run: [140, 160] } });
+  });
+
+  it('un accès donné sans les réglages demande à être renouvelé, sans être oublié', async () => {
+    const app = await connected({ settingsStatus: 403 });
+    const response = (await app.handler(post('zones', {})))!;
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'scope_missing' });
+    expect(app.stored).toBeTruthy();
   });
 });

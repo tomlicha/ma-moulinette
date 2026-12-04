@@ -21,7 +21,6 @@ const fetchIntervalsWorkouts = (startDate: string, endDate: string) => import('.
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
-import { setupStravaDialog } from '../ui/account/strava-dialog';
 import type { Wiring } from './wiring';
 
 const FINAL_SURGE_ERG_KEY = 'mamoulinette.final-surge-erg';
@@ -155,7 +154,18 @@ export function composeAccount(w: Wiring): void {
     log: w.log,
   });
   const account = setupAccount({ hosts: [...document.querySelectorAll<HTMLElement>('.home-top')], session });
-  setupStravaDialog({ session });
+  // La fenêtre « Strava connecté » n'est chargée qu'à sa première ouverture, comme les autres (budget du lancement).
+  let stravaDialog: Promise<void> | undefined;
+  window.addEventListener('mm:strava-open', () => {
+    if (stravaDialog) return;
+    stravaDialog = import('../ui/account/strava-dialog').then(({ setupStravaDialog }) => {
+      setupStravaDialog({ session });
+      window.dispatchEvent(new Event('mm:strava-open'));
+    }).catch((error) => {
+      stravaDialog = undefined;
+      w.log(`Strava : fenêtre indisponible (${error instanceof Error ? error.message : 'erreur inconnue'})`);
+    });
+  });
   const syncFinalSurge = () => synchronizeFinalSurge({
     fetchWorkouts: fetchFinalSurgeWorkouts,
     importWorkouts: (workouts) => mapAndSaveFinalSurgeWorkouts({ library: w.library, workouts, ftpW: w.readFtp(), ergMode: finalSurgeErgMode(w) }),

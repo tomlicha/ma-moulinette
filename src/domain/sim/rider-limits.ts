@@ -5,6 +5,10 @@ export const MASS_LIMITS = { min: 30, max: 200 } as const;
 export const FTP_LIMITS = { min: 50, max: 600 } as const;
 /** FTP supposée tant que le coureur n'a pas donné la sienne. */
 export const DEFAULT_FTP_W = 200;
+/** Allure au seuil du coureur à pied, en s/km : de 2:30 (élite) à 10:00 (marche rapide). Ici, et non avec la course : le lancement en a besoin. */
+export const THRESHOLD_PACE_LIMITS = { min: 150, max: 600 } as const;
+/** Supposée tant que le coureur n'a pas donné la sienne : 5:00 /km. */
+export const DEFAULT_THRESHOLD_PACE_S_PER_KM = 300;
 
 /** Rapport puissance / masse, à la française : « 2,95 ». */
 export const wattsPerKg = (ftpW: number, massKg: number): string => (ftpW / massKg).toFixed(2).replace('.', ',');

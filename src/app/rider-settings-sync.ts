@@ -19,10 +19,10 @@ export interface RiderSettingsSyncDeps {
   refreshProfile: () => void;
 }
 
-const IDS: readonly SyncSetting[] = ['ftp', 'mass'];
+const IDS: readonly SyncSetting[] = ['ftp', 'mass', 'run-pace'];
 
 /**
- * La FTP et la masse du coureur, vues par la synchronisation avec son compte (docs/design/compte.md) : ce que
+ * La FTP, la masse et l'allure au seuil du coureur, vues par la synchronisation avec son compte (docs/design/compte.md) : ce que
  * l'appareil en sait, et ce qu'il fait de ce qui vient d'un autre appareil. Une seule responsabilité : relier les
  * réglages gardés (`SettingsStore`) et leurs champs à la synchronisation.
  */
@@ -48,7 +48,7 @@ export class RiderSettingsSync implements SyncSource {
       this.d.inputs.setValue(id, v);
       this.d.settings.save(id, v);
     }
-    if (items.some((i) => i.id === 'ftp')) this.d.ftpChanged();
+    if (items.some((i) => i.id === 'ftp' || i.id === 'run-pace')) this.d.ftpChanged();
     this.d.refreshProfile();
   }
 

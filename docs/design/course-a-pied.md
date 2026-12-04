@@ -101,7 +101,7 @@ Arrêter la course la **fige** et ouvre son **récapitulatif**, comme une sortie
 - **Fichier FIT** : `sport: running`, `subSport: virtualActivity` (Strava en fait une « Virtual Run » ; l'envoi le redit par `sport_type=VirtualRun`, qui l'emporte sur le fichier). Cadence en **foulées par minute** (la moitié des pas, partie décimale dans `fractionalCadence`), comme les montres ; calories du modèle du coureur (coût selon la pente), pas du travail mécanique.
 - **Envoi** : Strava, intervals.icu, fichier FIT et Garmin, exactement comme la sortie à vélo (compte à rebours, nouvel essai, nom).
 - **Récapitulatif** (« Course terminée ») : durée, distance, **allure moyenne**, dénivelé ; vitesse, FC, cadence (pas/min), énergie (kcal), puissance si mesurée ; tuiles allure, vitesse, cadence, pas, énergie, puissance, FC moy. et max, D+ ; **courbe de vitesse** en couleur de zone d'allure avec la ligne du seuil ; temps par zone d'allure (arrêts exclus). « Reprendre la course » / « Continuer à courir », icône de coureur. Aperçu en développement : `?recap=course`.
-- L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les zones.
+- Les zones sont calées sur l'allure au seuil réglée sur l'écran « Zones de course » ([zones-cardiaques.md](zones-cardiaques.md#lécran--zones-de-course-)) ; 5:00 /km tant qu'elle ne l'est pas.
 
 Scénario `run` (`tools/e2e/`) : course avec le tapis simulé, HUD en allure, marche à 5 km/h, arrêt, « Rouler » bloqué sans tapis, retour au vélo.
 
@@ -117,7 +117,7 @@ Décidé le 02/12/2026 : pistes **A** (paliers au temps, cible en allure, le cou
 - **Export .zwo** : `<sportType>run</sportType>` ; une partie à la distance garde `Duration` (l'estimation, que lit Zwift) et porte `Distance`, `OnDistance`, `OffDistance`, que relit notre lecteur.
 - **Accueil** : les cartes de séance sont celles du sport du garage, effort en allure ; « avec 5 × 1 000 m · 54 min » sous le parcours (« course libre, sans consigne » sans séance). « Démarrer la séance » lance la course et la séance ; changer de sport dans le garage retire une séance de l'autre sport.
 - **HUD** : à gauche, « 640 m restants » sur un palier à la distance (le temps sinon), « bande à 12,6 km/h » ; au centre, la cible en allure, l'écart en s/km (positif : trop lent), la plage à ± 2 % ; pas de pastille ERG ; « À suivre » en allures et en distances. Juste avant un changement de palier (15 s, ou 50 m sur un palier à la distance), le message de la séance annonce : « Dans 12 s : Récupération. Ralentis la bande à 8,4 km/h. »
-- L'allure au seuil n'est pas encore réglable : celle du coureur par défaut (5:00 /km) cale les allures et les durées estimées.
+- L'allure au seuil (écran « Zones de course », 5:00 /km par défaut) cale les allures et les durées estimées.
 
 Scénario `run` (`tools/e2e/`) : l'écran Séances en course (modèles de course, axe en allure, « Courir »), puis « Courir » sur 5 × 1 000 m : la course part avec la séance, le HUD donne l'allure visée et la vitesse de bande ; arrêter la course arrête la séance.
 
@@ -125,7 +125,6 @@ Scénario `run` (`tools/e2e/`) : l'écran Séances en course (modèles de course
 
 1. **Étalonnage sur une distance** (piste), en plus des deux allures, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
-3. **Allure au seuil réglable** : les zones d'allure du HUD et du récapitulatif en dépendent.
 4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
 5. **Tapis qui suit le relief** : consigne d'inclinaison FTMS (Set Target Inclination), désactivée par défaut et soumise à confirmation.
 6. **Tapis piloté par la séance** (piste C des maquettes) : la consigne de vitesse FTMS suit les paliers, avec l'accord du coureur à chaque séance et une vitesse maximale ; désactivé par défaut.
