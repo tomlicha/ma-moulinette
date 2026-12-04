@@ -4,6 +4,7 @@ import { createRenderer, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
 import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import { Rider } from './riders/rider';
+import type { Kit } from './core/region-material';
 import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
@@ -300,6 +301,12 @@ export class RideView {
     this.rider.group.visible = !running;
     if (this.runner) this.runner.group.visible = running;
     this.place(this.dist, 0);
+    this.pacer.invalidate();
+  }
+
+  /** La tenue du cycliste, choisie au vestiaire. */
+  dress(kit: Kit) {
+    this.rider.material.paint(kit);
     this.pacer.invalidate();
   }
 

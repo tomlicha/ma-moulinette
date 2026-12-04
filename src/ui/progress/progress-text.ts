@@ -27,6 +27,7 @@ const GAIN_LABEL: Record<Gain['kind'], string> = {
   record: 'Record personnel',
   loop: 'Parcours bouclé la première fois',
   together: 'Dix minutes à plusieurs',
+  challenge: 'Défi découvert',
 };
 const GAIN_ORDER = Object.keys(GAIN_LABEL) as Gain['kind'][];
 
@@ -35,7 +36,7 @@ export function gainLines(gains: readonly Gain[]): { label: string; points: numb
   return GAIN_ORDER.flatMap((kind) => {
     const mine = gains.filter((g) => g.kind === kind);
     if (!mine.length) return [];
-    const times = kind === 'record' || kind === 'loop' ? mine.length : 1;
+    const times = kind === 'record' || kind === 'loop' || kind === 'challenge' ? mine.length : 1;
     return [{ label: times > 1 ? `${GAIN_LABEL[kind]} × ${times}` : GAIN_LABEL[kind], points: mine.reduce((sum, g) => sum + g.points, 0) }];
   });
 }

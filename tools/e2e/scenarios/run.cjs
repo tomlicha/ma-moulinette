@@ -40,6 +40,8 @@ module.exports = async function run({ browser, url }) {
         homeRideBlocked: el('home-ride')?.getAttribute('aria-disabled') === 'true',
         homeRide: el('home-ride')?.textContent?.trim() ?? null,
         homeKicker: el('home-trip-kicker')?.textContent?.trim() ?? null,
+        // L'interrupteur du garage : de quel côté est le curseur (translation de la pastille glissante).
+        thumb: el('garage-sport') ? getComputedStyle(el('garage-sport'), '::before').translate : null,
         rideToggle: el('ride-toggle')?.textContent?.trim() ?? null,
         powerLab: h('powerLab'),
         pace: h('power'),
@@ -92,6 +94,8 @@ module.exports = async function run({ browser, url }) {
   await sleep(500);
   await pickSport('run');
   await sleep(500);
+  await steps.mark('interrupteur du garage sur « Course à pied »', { thumb: /^100%/ });
+  await shot('interrupteur');
   // Étalonnage : le capteur affiche 5:18 quand le tapis dit 5:00, le coefficient est 1,060.
   const calibrate = () => page.evaluate(() => { const b = document.getElementById('calibrate-footpod'); return b && !b.hidden ? b.textContent.trim() : null; });
   if (!(await waitFor(async () => (await calibrate()) === 'Étalonner', 15_000))) steps.fail('pas de lien « Étalonner » sur le capteur connu');
@@ -233,6 +237,8 @@ module.exports = async function run({ browser, url }) {
   await go('#appareils');
   await sleep(300);
   await pickSport('bike');
+  await sleep(500);
+  await steps.mark('interrupteur revenu sur « Vélo »', { thumb: /^(none|0px|0%)/ });
   await go('#sortie');
   await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);
   await steps.mark('retour au vélo', {

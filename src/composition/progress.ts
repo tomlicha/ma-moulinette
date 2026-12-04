@@ -14,6 +14,7 @@ export function composeProgress(w: Wiring): void {
     });
 
   w.progressChanged = () => void kit.then((k) => k?.refresh());
+  w.progressLive = (rideId) => void kit.then((k) => k?.live(rideId));
   // Au tour suivant : une séance qui finit ouvre le récapitulatif avant que le carnet n'ait entendu qu'elle est finie.
   w.progressRecap = (fromMs, toMs) =>
     void setTimeout(() => void w.rideLogSettled().then(async () => (await kit)?.recap(fromMs, toMs)));

@@ -6,7 +6,8 @@ function setup() {
   let now = Date.UTC(2026, 11, 4, 12);
   const saved: RideEntry[] = [];
   let ids = 0;
-  const keeper = new RideKeeper({ save: (e) => saved.push(e), clock: () => now, random: () => `x${++ids}` });
+  const told: string[] = [];
+  const keeper = new RideKeeper({ save: (e) => saved.push(e), progressed: (id) => told.push(id), clock: () => now, random: () => `x${++ids}` });
   const moment = (distanceM: number): RideMoment => ({
     powerW: 150,
     cadenceRpm: 85,
@@ -26,7 +27,7 @@ function setup() {
     }
   };
   const open = () => keeper.open({ courseId: 'col', ftpW: 220, massKg: 70 });
-  return { keeper, saved, pedal, open };
+  return { keeper, saved, told, pedal, open };
 }
 
 describe('tenue de la sortie en cours', () => {
@@ -44,6 +45,15 @@ describe('tenue de la sortie en cours', () => {
     pedal(SAVE_EVERY_S * 3);
     expect(saved.map((e) => e.movingS)).toEqual([30, 60, 90]);
     expect(new Set(saved.map((e) => e.id)).size).toBe(1);
+  });
+
+  it('signale les écritures en route, pas celle de la fin', () => {
+    const { keeper, saved, told, pedal, open } = setup();
+    open();
+    pedal(SAVE_EVERY_S * 2 + 5);
+    keeper.close();
+    expect(saved).toHaveLength(3);
+    expect(told).toEqual([saved[0]!.id, saved[0]!.id]);
   });
 
   it('un départ sans suite ne va pas au carnet', () => {

@@ -48,9 +48,13 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
 .bt-alert-actions a.bt-alert-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 /* --- Vélo ou course à pied : un interrupteur sous le titre --- */
-.garage-sport { display: inline-flex; gap: 4px; padding: 4px; border-radius: 26px; background: #fff; box-shadow: 0 2px 8px rgb(80 50 20 / .12); }
-.garage-sport button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; }
-.garage-sport button[aria-pressed='true'] { background: #14171A; color: #fff; }
+/* Une glissière en creux et un curseur qui passe d'un côté à l'autre : les deux moitiés ont la même largeur. */
+.garage-sport { --inset: 4px; position: relative; isolation: isolate; display: inline-grid; grid-template-columns: 1fr 1fr; padding: var(--inset); border-radius: 999px; background: #E6DACA; box-shadow: inset 0 1px 4px rgb(80 50 20 / .22); }
+.garage-sport::before { content: ''; position: absolute; z-index: -1; top: var(--inset); bottom: var(--inset); left: var(--inset); width: calc(50% - var(--inset)); border-radius: 999px; background: #14171A; box-shadow: 0 2px 6px rgb(80 50 20 / .35); transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
+.garage[data-sport='run'] .garage-sport::before { translate: 100% 0; }
+.garage-sport button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 600 .95rem Barlow, system-ui, sans-serif; white-space: nowrap; transition: color .2s; }
+.garage-sport button[aria-pressed='true'] { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .garage-sport::before, .garage-sport button { transition: none; } }
 .garage[data-sport='bike'] :is(.poster, .garage-tips, #cog-declare)[data-sport='run'], .garage[data-sport='run'] :is(.poster, .garage-tips, #cog-declare)[data-sport='bike'] { display: none; }
 /* En course (trois affiches), l'intitulé court du cardio : « Cardio · facultatif », « Cardio » seul sur téléphone. */
 .kicker-short { display: none; }
@@ -157,7 +161,8 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .poster-actions button { min-height: 44px; padding: 0 14px; font-size: .875rem; }
   /* L'interrupteur Vélo / Course prend la place du titre en haut, au centre : la hauteur manque pour les deux. */
   .garage-head .garage-title { display: none; }
-  .garage-sport { padding: 0; box-shadow: var(--shadow-card); }
+  /* Téléphone : la glissière garde la hauteur des pastilles voisines, le curseur reste en retrait de 3 px. */
+  .garage-sport { --inset: 3px; padding: 0; box-shadow: inset 0 1px 4px rgb(80 50 20 / .22), var(--shadow-card); }
   .garage-sport button { padding: 0 14px; font-size: .875rem; }
   /* Course : trois tiers bord à bord, plaques plus serrées. */
   .garage[data-sport='run'] .garage-posters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }

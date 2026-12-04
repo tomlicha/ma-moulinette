@@ -1,7 +1,9 @@
 'use strict';
 // Progression (docs/design/progression.md), carnet pré-rempli et trainer simulé : le niveau sur la pastille du coureur,
-// l'écran Progression qu'elle ouvre (sorties, records, barème, fiche du coureur), puis les points au récapitulatif d'une
-// sortie (colonne à droite sur grand écran, bandeau et « Détail » sur téléphone). Rien ne dépasse de l'écran.
+// l'écran Progression qu'elle ouvre (la montée : niveau, bornes, barre du bas et ses panneaux, pièces du niveau qui vient,
+// énigme, fiche du coureur), puis les points au récapitulatif d'une
+// sortie (colonne à droite sur grand écran, bandeau et « Détail » sur téléphone). Puis le vestiaire (choix d'une pièce,
+// tenue gardée), le mur des défis, le bandeau d'un défi réussi en route et sa découverte à la fin. Rien ne dépasse de l'écran.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
 
@@ -15,7 +17,7 @@ function seed(now) {
     const day = new Date(startMs).toISOString().slice(0, 10);
     return {
       v: 1, id: `vieux${i}`, startMs, endMs: startMs + 3_600_000, updatedAt: startMs, day, startMinute: 720,
-      movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 310, workKj: 540, load: 60, ftpW: 200, massKg: 75,
+      movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 60, workKj: 540, load: 60, ftpW: 200, massKg: 75,
       best: { s5: 20, s60: 15, s300: 10, s1200: 5 }, maxSpeedKmh: 52, spinS: 0, togetherS: 0, courseId: 'col', roads: [], workouts: [], simulated: false,
     };
   });
@@ -30,7 +32,13 @@ module.exports = async function progress({ browser, url }) {
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      set.call(this, key, key.startsWith('mamoulinette.ride.') ? String(value).replace('"simulated":true', '"simulated":false') : value);
+      let kept = value;
+      if (key.startsWith('mamoulinette.ride.') && String(value).includes('"simulated":true')) {
+        const ride = JSON.parse(value);
+        // À midi quel que soit le fuseau (pas de « L'aube » surprise), avec la montée qui passe le mont Royal (3 × 60 m avant).
+        kept = JSON.stringify({ ...ride, simulated: false, startMinute: 720, climbM: ride.climbM + 100 });
+      }
+      set.call(this, key, kept);
     };
   });
   await page.evaluate((rides) => {
@@ -83,7 +91,6 @@ module.exports = async function progress({ browser, url }) {
       return {
         label,
         wide: innerWidth >= 1100,
-        low: innerHeight <= 700,
         chip: chip?.getAttribute('aria-label') ?? null,
         chipInView: home ? inView(chip) : null,
         // La pastille ne recouvre ni la marque ni le compte.
@@ -100,12 +107,25 @@ module.exports = async function progress({ browser, url }) {
         screen: screen?.open ?? false,
         rides: p('rides')?.children.length ?? 0,
         records: screen?.open ? [...p('records').querySelectorAll('td')].filter((td) => / W$/.test(td.textContent)).length : null,
-        rules: screen?.open ? shown(screen.querySelector('.pg-rules')) : null,
-        recordsShown: screen?.open ? shown(screen.querySelector('.pg-records')) : null,
-        toggle: screen?.open ? shown(p('toggle')) : null,
-        screenClipped: screen?.open ? clipped([screen.querySelector('.pg'), ...screen.querySelectorAll('.pg-level, .pg-card')]).join(' | ') : null,
-        screenScroll: screen?.open ? screen.querySelector('.pg').scrollHeight > screen.querySelector('.pg').clientHeight + 1 : null,
-        screenButtons: screen?.open ? [p('back'), p('rider')].every(inView) : null,
+        panel: screen?.open ? ([...screen.querySelectorAll('[data-panel]')].find(shown)?.dataset.panel ?? (shown(p('reward')) ? 'reward' : '')) : null,
+        offers: screen?.open ? [...screen.querySelectorAll('.cb-offer')].filter(shown).length : null,
+        markers: screen?.open ? screen.querySelectorAll('[data-marker]').length : null,
+        // Chaque chose posée sur la montée tient à l'écran, et rien n'y recouvre autre chose.
+        screenOut: screen?.open && !p('front').inert ? ['back', 'nav', 'level', 'next', 'summit', 'balloon', 'dock'].filter((k) => !inView(p(k))).join(' ') : null,
+        screenOver: screen?.open && !p('front').inert
+          ? ['back', 'nav', 'level', 'next', 'summit', 'balloon', 'dock']
+              .flatMap((k, i, all) => all.slice(i + 1).map((other) => [k, other]))
+              .filter(([a, b]) => {
+                const r = p(a).getBoundingClientRect();
+                const o = p(b).getBoundingClientRect();
+                return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1;
+              })
+              .map((pair) => pair.join('/'))
+              .join(' ')
+          : null,
+        screenClipped: screen?.open
+          ? clipped([...screen.querySelectorAll('.cb-level, .cb-next, .cb-summit, .cb-dock, .cb-panel, .cb-reward')].filter(shown)).join(' | ')
+          : null,
         riderOpen: document.getElementById('rider-dialog')?.open ?? false,
         recap: !!recap,
         points: shown(column) ? q('[data-p="points"]').textContent : null,
@@ -121,6 +141,67 @@ module.exports = async function progress({ browser, url }) {
       };
     }, label),
   );
+  /** L'état du vestiaire et de la découverte, avec ce qui dépasse de l'écran. */
+  const closet = new Steps((label) =>
+    page.evaluate((label) => {
+      const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const outside = (root) =>
+        [...root.querySelectorAll('button, h2, h3, p, b, .cl-card, .cl-defi')]
+          .filter(shown)
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            const box = el.closest('.cl-card, .cl-defi, .cl, .dc').getBoundingClientRect();
+            const out = (b) => r.left < b.left - 1.5 || r.top < b.top - 1.5 || r.right > b.right + 1.5 || r.bottom > b.bottom + 1.5;
+            return out(box) || out({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+          })
+          .map((el) => `${el.className || el.tagName} « ${el.textContent.trim().slice(0, 30)} »`)
+          .join(' | ');
+      const screen = document.querySelector('dialog.closet-screen');
+      const found = document.querySelector('dialog.discovery-screen');
+      const c = (k) => screen?.querySelector(`[data-c="${k}"]`);
+      const wardrobe = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"choices":{},"outfit":{}}');
+      return {
+        label,
+        open: screen?.open ?? false,
+        view: screen?.open ? screen.dataset.view : null,
+        slots: c('slots')?.children.length ?? 0,
+        pieces: screen?.open ? c('pieces').children.length : 0,
+        toChoose: screen?.open && shown(c('choose')) ? c('choose').textContent : '',
+        offers: screen?.open ? [...c('offers').children].filter(shown).length : 0,
+        cards: screen?.open ? [...screen.querySelectorAll('.cl-defi')].filter(shown).length : 0,
+        done: screen?.open ? screen.querySelectorAll('.cl-defi.cl-done').length : 0,
+        detail: screen?.open && shown(c('detail')) ? c('detail').textContent : '',
+        outside: screen?.open ? outside(screen) : '',
+        choices: Object.keys(wardrobe.choices).length,
+        worn: Object.values(wardrobe.outfit).join(','),
+        discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
+        discoveryOutside: found?.open ? outside(found) : '',
+      };
+    }, label),
+  );
+  /** Le bandeau d'un défi pendant la sortie : entier à l'écran, sans recouvrir le reste du HUD ni les commandes. */
+  const banner = new Steps((label) =>
+    page.evaluate((label) => {
+      const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const el = document.querySelector('#hud .hud-challenge');
+      if (!shown(el)) return { label, banner: '', inView: null, over: '', cut: '' };
+      const r = el.getBoundingClientRect();
+      const over = ['#hud .hud-center', '#hud .hud-left', '#hud .hud-bottom', '#hud .hud-message', '#hud .hud-junction', '#ride-menu-open', '#near'].filter((selector) => {
+        const other = document.querySelector(selector);
+        if (!shown(other)) return false;
+        const o = other.getBoundingClientRect();
+        return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1;
+      });
+      const title = el.querySelector('[data-hc="title"]');
+      return {
+        label,
+        banner: `${title.textContent} ${el.querySelector('[data-hc="points"]').textContent}`,
+        inView: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+        over: over.join(' '),
+        cut: title.scrollWidth > title.clientWidth + 1 ? title.textContent : '',
+      };
+    }, label),
+  );
   const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `progress-${name}-${profile}.png`));
 
   // L'accueil : le niveau sur la pastille du coureur (la progression se charge à part).
@@ -130,25 +211,74 @@ module.exports = async function progress({ browser, url }) {
   if (home.chipShows === 'rien') steps.fail('accueil : la pastille ne montre aucun niveau');
   await capture('accueil');
 
-  // L'écran Progression.
+  // L'écran Progression : la montée.
   await click('home-rider-open');
   await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
-  await sleep(300);
-  const opened = await steps.mark('écran Progression', { screen: true, rides: 3, records: 8, recordsShown: true, screenClipped: '', screenScroll: false, screenButtons: true });
-  if (opened.toggle !== opened.low) steps.fail(`écran Progression : bouton du barème ${opened.toggle ? 'montré' : 'absent'} sur un écran ${opened.low ? 'bas' : 'haut'}`);
-  if (!opened.low && !opened.rules) steps.fail('écran Progression : le barème manque sur un écran haut');
+  await sleep(500);
+  await steps.mark('écran Progression', { screen: true, panel: '', markers: (n) => n >= 2, screenOut: '', screenOver: '', screenClipped: '' });
   await capture('ecran');
-  if (opened.low) {
-    await press('dialog.progress-screen [data-p="toggle"]');
-    await steps.mark('barème à la place des records', { rules: true, recordsShown: false, screenClipped: '', screenScroll: false });
-    await capture('bareme');
-    await press('dialog.progress-screen [data-p="toggle"]');
-    await steps.mark('retour aux records', { rules: false, recordsShown: true });
+  // La barre du bas ouvre la semaine, les sorties, les records et le barème.
+  for (const [name, extra] of [['week', {}], ['rides', { rides: 3 }], ['records', { records: 8 }], ['rules', {}]]) {
+    await press(`dialog.progress-screen [data-open="${name}"]`);
+    await sleep(200);
+    await steps.mark(`panneau ${name}`, { panel: name, screenClipped: '', ...extra });
+    await capture(name);
+    await press('dialog.progress-screen [data-p="close"]');
   }
+  // Le sommet et la montgolfière.
+  for (const [button, name] of [['summit', 'summit'], ['balloon', 'riddle']]) {
+    await press(`dialog.progress-screen [data-p="${button}"]`);
+    await sleep(200);
+    await steps.mark(`panneau ${name}`, { panel: name, screenClipped: '' });
+    await capture(name);
+    await press('dialog.progress-screen [data-p="close"]');
+  }
+  // La carte du niveau : un choix attend (niveau 2), les trois pièces en plein écran. Échap les referme sans quitter la montée.
+  await press('dialog.progress-screen [data-p="next"]');
+  await sleep(300);
+  await steps.mark('les trois pièces', { panel: 'reward', offers: 3, screenClipped: '' });
+  await capture('pieces');
+  await page.keyboard.press('Escape');
+  await steps.mark('Échap referme les pièces', { screen: true, panel: '', screenOut: '', screenOver: '' });
+  // « Fermer » aussi, depuis les pièces.
+  await press('dialog.progress-screen [data-p="next"]');
+  await press('dialog.progress-screen [data-p="rewardClose"]');
+  await steps.mark('pièces refermées', { screen: true, panel: '' });
   await press('dialog.progress-screen [data-p="rider"]');
   await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
   await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
   await page.evaluate(() => document.getElementById('rider-dialog')?.close());
+  // Le vestiaire : un choix attend, la pièce prise est portée et gardée.
+  await press('dialog.progress-screen [data-p="outfit"]');
+  await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+  await sleep(1500);
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 11, pieces: 1, toChoose: /à choisir/, outside: '' });
+  await capture('vestiaire');
+  await press('dialog.closet-screen [data-c="choose"]');
+  await sleep(300);
+  await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
+  await capture('choix');
+  await press('dialog.closet-screen .cl-offer button');
+  await sleep(500);
+  await closet.mark('pièce prise', { choices: 1, worn: 'jersey-corail' });
+  await press('dialog.closet-screen [data-c="tabOutfit"]');
+  await sleep(300);
+  await closet.mark('de retour à la tenue', { view: 'outfit', pieces: (n) => n >= 2, outside: '' });
+  await press('dialog.closet-screen [data-piece="origine"]');
+  await closet.mark('tenue d’origine', { worn: '' });
+  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await closet.mark('maillot remis', { worn: 'jersey-corail' });
+
+  // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
+  await press('dialog.closet-screen [data-c="tabChallenges"]');
+  await sleep(300);
+  const wall = await closet.mark('mur des défis', { view: 'challenges', cards: 22, done: 0, outside: '' });
+  await press('dialog.closet-screen [data-defi="everest"]');
+  const everest = await closet.mark('énigme choisie', { cards: 22, outside: '' });
+  if (wall.detail && !/Plus haut/.test(everest.detail)) steps.fail(`détail du défi : « ${everest.detail} »`);
+  await capture('defis');
+  await press('dialog.closet-screen [data-c="back"]');
+  await closet.mark('retour à la progression', { open: false });
   await press('dialog.progress-screen [data-p="back"]');
   await steps.mark('retour à l’accueil', { screen: false, riderOpen: false });
 
@@ -158,10 +288,24 @@ module.exports = async function progress({ browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   const ride = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim());
   await until(async () => (await ride()) === RIDE_STOP, 10_000);
-  await until(async () => (await count()) > 3, 180_000);
+  // Au premier enregistrement en route, le mont Royal est passé : le bandeau l'annonce sous le bloc central.
+  await page.waitForSelector('#hud .hud-challenge:not([hidden])', { timeout: 180_000 });
+  await sleep(600);
+  await banner.mark('bandeau du défi en route', { banner: 'Mont Royal +50', inView: true, over: '', cut: '' });
+  await capture('bandeau');
+  await until(() => page.evaluate(() => document.querySelector('#hud .hud-challenge').hidden), 15_000);
+  await banner.mark('le bandeau s’efface seul', { banner: '' });
+  await until(async () => (await count()) > 3, 10_000);
   await click('ride-toggle');
   await until(async () => (await ride()) === RIDE_START, 30_000);
   await page.waitForSelector('dialog.recap[open] [data-r="progress"]:not([hidden])', { state: 'attached', timeout: 60_000 });
+  // La sortie a passé le mont Royal : l'écran du défi découvert est par-dessus le récapitulatif.
+  await page.waitForSelector('dialog.discovery-screen[open]', { timeout: 30_000 });
+  await sleep(400);
+  await closet.mark('découverte d’un défi', { discovery: 'Mont Royal', discoveryOutside: '' });
+  await capture('decouverte');
+  await press('dialog.discovery-screen [data-d="wear"]');
+  await closet.mark('récompense portée', { discovery: '', worn: /chaussettes-erable/ });
   await sleep(600);
   const end = await steps.mark('récapitulatif : les points de la sortie', {
     recap: true,
@@ -193,5 +337,6 @@ module.exports = async function progress({ browser, url }) {
 
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
   await page.context().close();
-  return { trace: { errors, steps: steps.list }, failures: steps.failures };
+  const all = [steps, banner, closet];
+  return { trace: { errors, steps: all.flatMap((s) => s.list) }, failures: all.flatMap((s) => s.failures) };
 };

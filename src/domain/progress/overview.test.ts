@@ -30,6 +30,9 @@ describe('vue d’ensemble', () => {
   it('compte la semaine en cours, la distance et les dernières sorties', () => {
     const view = overviewOf(scored, '2027-01-06', at(2).endMs, 2);
     expect(view).toMatchObject({ total: 150, weekPoints: 70, distanceM: 35_000, level: { level: 2, into: 50 }, bestEver: { s60: 300 }, bestRecent: { s60: 300 } });
+    // Le 4 et le 5 janvier 2027 : lundi et mardi.
+    expect(view.weekDays[0]! + view.weekDays[1]!).toBe(70);
+    expect(view.weekDays.slice(2)).toEqual([0, 0, 0, 0, 0]);
     expect(view.recent.map((s) => s.ride.id)).toEqual(['r5', 'r4']);
   });
 
