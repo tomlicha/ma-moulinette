@@ -19,6 +19,7 @@ import type { IntervalGate } from '../domain/workout/gate';
 import type { Surface } from '../domain/course/velodrome-track';
 import { DrawPacer } from './core/draw-pacer';
 import { pixelRatioFor, type Quality } from './core/quality';
+import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 
 export type { Quality } from './core/quality';
@@ -255,7 +256,7 @@ export class RideView {
     const warm = () => {
       if (this.drawn || this.disposed || this.lost) return; // la sortie a déjà dessiné : plus rien à préparer
       this.follow(0);
-      this.renderer.render(this.scene, this.camera);
+      renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
       performance.mark('ride:warm');
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
@@ -514,7 +515,7 @@ export class RideView {
     this.follow(dt);
     this.camera.updateMatrixWorld(); // les noms se projettent avec la caméra de cette image, pas celle de la précédente
     this.onTags?.(this.others.tags(others, this.camera, this.size.w, this.size.h));
-    if (this.pacer.due(now)) this.renderer.render(this.scene, this.camera);
+    if (this.pacer.due(now)) renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
     if (!this.drawn) {
       this.drawn = true;
       performance.mark('ride-first-frame'); // relevé par tools/audit/startup.cjs
