@@ -25,6 +25,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | **La porte du garage** mène à « Rouler avec d'autres » (elle se relève quand d'autres roulent) ; la mise à jour reste une petite pastille. | Dehors, les autres roulent : l'image dit d'elle-même où les trouver. |
 | 2026-12-04 | Le personnage porte **la tenue de vélo** : le cycliste (`avatar.glb`) lié debout, `garage.glb`. | C'est le même que sur la route, casque compris. |
 | 2026-12-04 | Au repos, il est **adossé au mur** entre le tableau et l'affiche, bras et chevilles croisés, et **regarde à gauche puis à droite** de temps en temps (Tom : « complètement raide » debout au centre). | Détendu, et il ne cache plus ni le tableau ni l'affiche. |
+| 2026-12-04 | **La porte passe au mur du fond** et se lève au toucher sur les amis dehors ; le bureau avance à droite. | Demande de Tom ; sur le mur de côté, vu de profil, on ne voyait rien dehors. |
 | 2026-12-04 | Tout dans **une seule PR** (#139) : les trois lots. | Demande de Tom. |
 | 2026-12-04 | **Toucher un objet y fait marcher le personnage** ; il reste devant tant que le panneau ou la fenêtre est ouvert, puis retourne au mur. | Demande de Tom : le personnage suit ce qu'on touche. |
 
@@ -38,11 +39,11 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 | **Tableau blanc** | mur du fond, à gauche | la séance écrite au feutre, ou « Sortie libre » effacé | ouvre « Ta séance » : sortie libre et séances |
 | **Tapis de course** | au premier plan à gauche | s'il est ajouté ; sinon son contour au sol | choisit la course à pied ; absent : ouvre le placard |
 | **Personnage** | adossé au mur du fond, entre le tableau et l'affiche, sous la lampe | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » : FTP, poids, vestiaire |
-| **Affiche** | mur du fond, au centre | le parcours retenu | ouvre « Ton parcours » ; lien vers la carte du monde |
+| **Affiche** | mur du fond, entre le personnage et la porte | le parcours retenu | ouvre « Ton parcours » ; lien vers la carte du monde |
 | **Vélo sur le home trainer** | au centre droit, sur un tapis de sol | s'il est ajouté ; sinon le tapis de sol seul | choisit le vélo ; absent : ouvre le placard |
-| **Porte du garage** | mur de droite | se relève quand d'autres roulent | ouvre « Rouler avec d'autres » (seulement quand on est en ligne) |
-| **Bureau, ordinateur** | à droite | une ligne par service, cochée s'il est relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
-| **Étagère** | au-dessus du bureau | casque et bidon (décor ; plus tard, la tenue du vestiaire) | — |
+| **Porte du garage** | mur du fond, à droite | levée : mes amis en ligne sur leurs home trainers, trois au plus ; ceux qui roulent pédalent | la lève ou la ferme ; un ami qui roule touché : le rejoindre ; « Tout le monde » : la liste « Rouler avec d’autres » |
+| **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service, cochée s'il est relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
+| **Casque et bidon** | sur le placard | décor (plus tard, la tenue du vestiaire) | — |
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 

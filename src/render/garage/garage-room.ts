@@ -107,9 +107,8 @@ export interface GarageRoom {
   ghostTreadmill: THREE.Group;
   /** Le point rouge sur l'enveloppe : des nouveautés attendent. */
   newsDot: THREE.Mesh;
-  /** La porte du garage (relevée quand d'autres roulent) et la lumière du dehors derrière. */
-  garageDoor: THREE.Object3D;
-  outsideGlow: THREE.Mesh;
+  /** La porte du garage : 0 fermée, 1 levée. */
+  setDoor(open: number): void;
   /** Où poser le vélo : l'axe arrière du trainer, et le cap du vélo (roue avant vers +x). */
   bikeAt: THREE.Vector3;
 }
@@ -130,10 +129,18 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   apron.position.set(0, -0.002, ROOM.front + 4);
   apron.receiveShadow = true;
   root.add(apron);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, H), mat(C.wall));
-  back.position.set(0, H / 2, ROOM.back);
-  back.receiveShadow = true;
-  root.add(back);
+  // Le mur du fond, percé de la porte du garage : à sa gauche, à sa droite, au-dessus.
+  const D = OBJECTS.door;
+  const doorW = D.max[0] - D.min[0];
+  const doorH = D.max[1];
+  const doorX = (D.max[0] + D.min[0]) / 2;
+  const spans = [[-W, D.min[0]], [D.max[0], W]] as const;
+  for (const [x0, x1, y0, y1] of [[-W, D.min[0], 0, doorH], [D.max[0], W, 0, doorH], [-W, W, doorH, H]] as const) {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat(C.wall));
+    wall.position.set((x0 + x1) / 2, (y0 + y1) / 2, ROOM.back);
+    wall.receiveShadow = true;
+    root.add(wall);
+  }
   for (const side of [-1, 1]) {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.front - ROOM.back, H), mat(C.sideWall));
     wall.rotation.y = -side * Math.PI / 2;
@@ -144,10 +151,10 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
     // Le chant du mur, côté rue : la maquette de maison coupée.
     box(0.12, H, 0.12, C.woodDark, side * (W + 0.06), H / 2, ROOM.front, root);
   }
-  box(2 * W, 0.12, 0.04, C.skirting, 0, 0.06, ROOM.back + 0.02, root);
-  box(2 * W + 0.24, 0.14, 0.14, C.woodDark, 0, H, ROOM.front, root);
-  // Lattes du mur du fond.
-  for (let y = 0.6; y < H; y += 0.6) box(2 * W, 0.012, 0.01, 0xe4d1b0, 0, y, ROOM.back + 0.006, root);
+  // Plinthe et lattes du mur du fond, interrompues par la porte.
+  for (const [x0, x1] of spans) box(x1 - x0, 0.12, 0.04, C.skirting, (x0 + x1) / 2, 0.06, ROOM.back + 0.02, root);
+  for (let y = 0.6; y < H; y += 0.6)
+    for (const [x0, x1] of y < doorH ? spans : [[-W, W] as const]) box(x1 - x0, 0.012, 0.01, 0xe4d1b0, (x0 + x1) / 2, y, ROOM.back + 0.006, root);
 
   // Le placard du matériel.
   const L = OBJECTS.locker;
@@ -199,14 +206,14 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
 
   // La lampe au-dessus du personnage.
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 10, 1, true), mat(0x2f3a4a));
-  shade.position.set(0.05, H - 0.38, -0.2);
+  shade.position.set(-0.25, H - 0.38, -0.5);
   root.add(shade);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b0 }));
-  bulb.position.set(0.05, H - 0.47, -0.2);
+  bulb.position.set(-0.25, H - 0.47, -0.5);
   root.add(bulb);
-  box(0.01, 0.3, 0.01, 0x2f3a4a, 0.05, H - 0.15, -0.2, root);
+  box(0.01, 0.3, 0.01, 0x2f3a4a, -0.25, H - 0.15, -0.5, root);
 
-  // Le bureau, l'écran, le clavier, l'enveloppe ; l'étagère au-dessus.
+  // Le bureau, l'écran, le clavier, l'enveloppe.
   const [dw2, dh, dd] = size(DESK);
   const [dx, , dz] = centerOf(DESK);
   box(dw2, 0.04, dd, C.wood, dx, dh - 0.02, dz, root);
@@ -219,7 +226,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   screen.mesh.position.set(sx, sy, sz + 0.019);
   box(0.05, sy - sh / 2 - dh, 0.04, C.darker, sx, (dh + sy - sh / 2) / 2, sz - 0.01, root);
   box(0.22, 0.012, 0.14, C.darker, sx, dh + 0.006, sz, root);
-  box(0.42, 0.015, 0.13, C.dark, sx + 0.04, dh + 0.008, sz + 0.24, root);
+  box(0.36, 0.015, 0.12, C.dark, sx + 0.12, dh + 0.008, sz + 0.22, root);
   const E = OBJECTS.envelope;
   const [ex, , ez] = centerOf(E);
   const env = box(E.max[0] - E.min[0], 0.012, E.max[2] - E.min[2], 0xfffdf8, ex, dh + 0.006, ez, root);
@@ -227,33 +234,34 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   const newsDot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: C.accent }));
   newsDot.position.set(E.max[0] - 0.02, dh + 0.04, E.min[2] + 0.02);
   root.add(newsDot);
-  box(0.85, 0.035, 0.25, C.wood, dx, 1.62, ROOM.back + 0.13, root);
+  // Le casque et le bidon, rangés sur le placard.
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.accent));
-  helmet.position.set(dx - 0.2, 1.64, ROOM.back + 0.13);
-  helmet.scale.set(1, 0.8, 1.25);
+  helmet.position.set(lx - 0.14, lh, lz);
+  helmet.scale.set(1.25, 0.8, 1);
   helmet.castShadow = true;
   root.add(helmet);
   const bottle = cylinder(0.035, 0.2, C.bottle, root);
-  bottle.position.set(dx + 0.22, 1.74, ROOM.back + 0.13);
+  bottle.position.set(lx + 0.22, lh + 0.1, lz);
 
-  // La porte du garage, dans le mur de droite : des lames, une rangée de hublots ; dehors, une lumière de jour.
-  const D = OBJECTS.door;
-  const doorW = D.max[2] - D.min[2];
-  const doorH = D.max[1];
-  const doorZ = (D.max[2] + D.min[2]) / 2;
-  const outsideGlow = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), new THREE.MeshBasicMaterial({ color: 0xfff1c9 }));
-  outsideGlow.rotation.y = -Math.PI / 2;
-  outsideGlow.position.set(W + 0.03, doorH / 2, doorZ);
-  root.add(outsideGlow);
-  const garageDoor = new THREE.Group();
-  garageDoor.position.set(W - 0.03, 0, doorZ);
-  root.add(garageDoor);
+  // La porte du garage : des lames, une rangée de hublots, son cadre. Elle s'enroule en haut.
+  const slatH = doorH / 5;
+  const slats: THREE.Group[] = [];
   for (let k = 0; k < 5; k++) {
-    const slat = box(0.04, doorH / 5 - 0.012, doorW, C.door, 0, (k + 0.5) * (doorH / 5), 0, garageDoor);
-    slat.receiveShadow = true;
-    if (k === 3) for (let w = 0; w < 4; w++) box(0.045, doorH / 5 - 0.12, doorW / 5, C.glass, 0, (k + 0.5) * (doorH / 5), -doorW / 2 + (w + 0.75) * (doorW / 4.4), garageDoor);
+    const slat = new THREE.Group();
+    slat.position.set(doorX, (k + 0.5) * slatH, ROOM.back + 0.022);
+    box(doorW, slatH - 0.012, 0.035, C.door, 0, 0, 0, slat).castShadow = false;
+    if (k === 3) for (let w = 0; w < 4; w++) box(doorW / 6, slatH - 0.14, 0.04, C.glass, -doorW / 2 + (w + 0.5) * (doorW / 4), 0, 0, slat);
+    root.add(slat);
+    slats.push(slat);
   }
-  box(0.06, 0.06, doorW + 0.12, C.woodDark, -0.01, doorH + 0.03, 0, root).position.set(W - 0.03, doorH + 0.03, doorZ);
+  for (const x of [D.min[0], D.max[0]]) box(0.07, doorH, 0.07, C.woodDark, x, doorH / 2, ROOM.back + 0.03, root);
+  box(doorW + 0.14, 0.09, 0.09, C.woodDark, doorX, doorH + 0.03, ROOM.back + 0.045, root);
+  const setDoor = (open: number) => {
+    slats.forEach((slat, k) => {
+      slat.position.y = (k + 0.5) * slatH + open * (doorH - slatH * 0.8);
+      slat.visible = slat.position.y < doorH;
+    });
+  };
 
   // Le tapis de sol sous le vélo, le home trainer (le vélo s'y pose : roue arrière sur l'axe du trainer).
   const K = OBJECTS.bike;
@@ -297,8 +305,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
     ghostTrainer,
     ghostTreadmill,
     newsDot,
-    garageDoor,
-    outsideGlow,
+    setDoor,
     bikeAt,
   };
 }

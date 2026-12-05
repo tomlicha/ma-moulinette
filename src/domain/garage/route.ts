@@ -8,8 +8,8 @@ export interface Point {
 
 /** Ce qu'on ne traverse pas en marchant. */
 const OBSTACLES: readonly Box[] = [OBJECTS.bike, DESK];
-/** Le passage entre le vélo et le bureau, par où l'on gagne la porte. */
-const CORNER: Point = { x: 2.02, z: -1.33 };
+/** Le passage derrière le vélo, par où l'on gagne le bureau. */
+const CORNER: Point = { x: 1.9, z: -1.2 };
 /** Pas, en m, auquel un trajet est vérifié. */
 const PROBE_M = 0.02;
 

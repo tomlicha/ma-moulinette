@@ -221,6 +221,18 @@ button.garage-spot:focus-visible { outline: 3px solid var(--fg); outline-offset:
 .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .garage-spot-tag { transition: none; } }
+/* La porte ouverte : le bandeau entre la marque et la fiche, les noms des amis au-dessus d'eux. */
+.garage-door-bar { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(440px, 100% - 440px); min-width: 280px; padding: 4px 4px 4px 16px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
+.garage-door-bar[hidden], .garage-visitors[hidden] { display: none; }
+.garage-door-bar p { flex: 1; margin: 0; font: 600 .85rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); }
+.garage-door-bar button { min-height: 44px; margin: 0; padding: 0 14px; border-radius: 999px; font: 600 .85rem Barlow, system-ui, sans-serif; white-space: nowrap; }
+.garage-door-bar button[hidden] { display: none; }
+.garage-door-bar .garage-door-close { min-width: 44px; padding: 0; background: #f4ede3; color: var(--fg); box-shadow: none; }
+.garage-visitors-host, .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
+.garage-door-bar { pointer-events: auto; }
+.garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
+button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
+button.garage-visitor[data-riding='true'] { background: var(--accent); }
 /* Sans 3D : les objets deviennent une rangée de boutons au milieu de l'écran. */
 .home[data-garage='failed'] .garage-spots { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; padding: 80px 24px 110px; box-sizing: border-box; height: 100%; }
 .home[data-garage='failed'] button.garage-spot:not([hidden]) { position: static; display: inline-flex !important; align-items: center; width: auto !important; height: 48px !important; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }

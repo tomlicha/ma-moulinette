@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
-import { cornersOf, OBJECTS, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
-import { loadGarageAvatar, loadRiderAssets } from '../core/assets';
+import { cornersOf, OBJECTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
+import { loadGarageAvatar, loadRiderAssets, type RiderAssets } from '../core/assets';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
 import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import { garageCamera } from './garage-camera';
+import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
 import { buildGarageRoom, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
@@ -24,8 +25,8 @@ export type GarageTarget = GarageObject | 'rider';
 
 /** Ouverture des portes du placard, en radians. */
 const DOOR_SWING = 1.85;
-/** Hauteur dont la porte du garage se relève quand d'autres roulent, en m. */
-const DOOR_LIFT = 0.45;
+/** Vitesse de la porte du garage, en ouvertures par seconde. */
+const DOOR_RATE = 1.4;
 
 /**
  * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son trainer, le personnage, et ce
@@ -46,7 +47,10 @@ export class GarageView {
   private drawn = { key: '\0', reveal: -1 };
   private lastFrame: GarageFrame | undefined;
   private items: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: false, treadmill: false };
-  private online = false;
+  private doorOpen = false;
+  /** Les amis pédalent (non : GPU qui peine ou mouvements réduits). */
+  private animated = true;
+  private readonly outside: GarageOutside;
   private doorLift = 0;
   private posterPop = 1;
   private size = { w: 1, h: 1 };
@@ -55,7 +59,7 @@ export class GarageView {
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
     avatar: THREE.Group,
-    bikeSource: THREE.Group,
+    assets: RiderAssets,
   ) {
     this.scene.background = new THREE.Color(0xe6d6bb);
     this.room = buildGarageRoom({ board: this.boardCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
@@ -77,7 +81,7 @@ export class GarageView {
 
     // Le vélo, posé sur le trainer : roue arrière ôtée (trainer à entraînement direct), roue avant vers +x.
     const material = new RegionMaterial();
-    this.bike = bikeSource.clone(true);
+    this.bike = assets.bike.clone(true);
     this.bike.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -91,6 +95,9 @@ export class GarageView {
     this.bike.position.set(this.room.bikeAt.x - axle.z, TRAINER_AXLE_Y - axle.y, this.room.bikeAt.z);
     this.room.trainer.add(this.bike);
     this.bike.position.sub(this.room.trainer.position);
+
+    this.outside = new GarageOutside(assets);
+    this.scene.add(this.outside.group);
 
     this.rider = new GarageRider(avatar);
     this.scene.add(this.rider.group);
@@ -112,7 +119,7 @@ export class GarageView {
     const [{ renderer }, avatar, assets] = await Promise.all([createRenderer(canvas), loadGarageAvatar(), loadRiderAssets()]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
-    const view = new GarageView(renderer, avatar, assets.bike);
+    const view = new GarageView(renderer, avatar, assets);
     view.slow = softwareRendering(renderer);
     if (view.slow) view.economize();
     return view;
@@ -123,6 +130,7 @@ export class GarageView {
 
   /** L'appareil peine : définition 1:1 et plus d'ombres portées. */
   economize(): void {
+    this.animated = false;
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = false;
     this.resize(this.size.w, this.size.h);
@@ -159,8 +167,11 @@ export class GarageView {
     this.room.newsDot.visible = on;
   }
 
-  setOnline(on: boolean): void {
-    this.online = on;
+  /** La porte du garage et, dehors, les amis ; `animate` : faux en mouvements réduits. */
+  setDoor(open: boolean, friends: readonly OutsideFriend[], animate: boolean): void {
+    this.doorOpen = open;
+    if (!animate) this.animated = false;
+    if (open) this.outside.setFriends(friends);
   }
 
   dress(kit: Kit): void {
@@ -188,9 +199,11 @@ export class GarageView {
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
-    const lift = this.online ? 1 : 0;
-    this.doorLift += Math.sign(lift - this.doorLift) * Math.min(Math.abs(lift - this.doorLift), dtS * 1.5);
-    this.room.garageDoor.position.y = this.doorLift * DOOR_LIFT;
+    const lift = this.doorOpen ? 1 : 0;
+    this.doorLift += Math.sign(lift - this.doorLift) * Math.min(Math.abs(lift - this.doorLift), dtS * DOOR_RATE);
+    this.room.setDoor(this.doorLift);
+    this.outside.group.visible = this.doorLift > 0;
+    if (this.animated) this.outside.animate(dtS);
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
     this.room.poster.mesh.scale.set(k, k, 1);
@@ -205,7 +218,8 @@ export class GarageView {
 
   /** Il reste un mouvement à finir sans que le metteur en scène bouge (fondu d'un geste, porte, affiche). */
   get settling(): boolean {
-    return this.rider.settling || this.posterPop < 1 || Math.abs(this.doorLift - (this.online ? 1 : 0)) > 1e-3;
+    const door = Math.abs(this.doorLift - (this.doorOpen ? 1 : 0)) > 1e-3;
+    return this.rider.settling || this.posterPop < 1 || door || (this.animated && this.outside.pedalling);
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */
@@ -224,6 +238,11 @@ export class GarageView {
     const f = this.lastFrame;
     out.rider = f ? this.project({ min: [f.x - 0.28, 0, f.z - 0.2], max: [f.x + 0.28, 1.85, f.z + 0.2] }) : null;
     return out;
+  }
+
+  /** Où sont les places des amis à l'écran. */
+  visitorRects(): (ScreenRect | null)[] {
+    return VISITOR_PLACES.map((b) => this.project(b));
   }
 
   private project(b: Box): ScreenRect | null {

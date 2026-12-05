@@ -71,6 +71,8 @@ module.exports = async function garage({ browser, url }) {
         busy: stage?.frame?.busy ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
         hash: location.hash,
+        visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
+        visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-door-bar')].filter(vis).every((b) => inScreen(b)),
       };
     }, label),
   );
@@ -154,6 +156,15 @@ module.exports = async function garage({ browser, url }) {
   await steps.mark('nouveautés', { dialog: /whatsnew/ });
   await page.keyboard.press('Escape');
   await sleep(300);
+
+  // La porte : elle se lève sur les amis (factices en développement), leurs noms tiennent dans l'écran ; Échap la ferme.
+  await tap('door');
+  await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
+  await sleep(800);
+  await steps.mark('porte ouverte', (s) => (s.visitors === 'Léa,Marc,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await steps.mark('porte fermée', { visitors: '', focus: 'door' });
 
   // « Rouler » : il monte sur son vélo, puis la sortie s'ouvre.
   await page.locator('#home-ride').click();

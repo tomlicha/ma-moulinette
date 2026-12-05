@@ -1,4 +1,5 @@
 import { GarageAttention } from '../app/garage-attention';
+import { GarageDoor, type DoorState } from '../app/garage-door';
 import { GarageStage } from '../app/garage-stage';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
@@ -15,6 +16,7 @@ import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLockerView } from '../ui/home/garage-locker-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
+import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
@@ -45,7 +47,7 @@ export function composeGarageKit(w: Wiring): void {
     setTimer: (cb, ms) => setTimeout(cb, ms),
     clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
     reducedMotion,
-    afterFrame: () => view && spots.place(view.rects()),
+    afterFrame: () => view && placeAll(view),
   });
   // Les scénarios de bout en bout lisent où en est le personnage (développement seulement).
   if (import.meta.env.DEV) (globalThis as { __moulinetteGarage?: GarageStage }).__moulinetteGarage = stage;
@@ -54,6 +56,40 @@ export function composeGarageKit(w: Wiring): void {
     if (panel === 'locker') void w.runSensors();
   });
   const locker = new GarageLockerView($('garage-locker-list'), (item) => add(item));
+
+  const placeAll = (v: GarageView) => {
+    spots.place(v.rects());
+    visitors.place(v.visitorRects());
+  };
+
+  // --- La porte : levée, les amis dehors sur leurs home trainers ---
+  let doorState: DoorState | undefined;
+  const door = w.garageOnline
+    ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
+    : undefined;
+  const visitors = new GarageVisitorsView($('garage-visitors'), {
+    pick: (slot) => door?.pick(slot),
+    list: () => onlineChip.click(),
+    close: () => closeDoor(),
+  });
+  function showDoor(s: DoorState): void {
+    const wasOpen = !!doorState?.open;
+    doorState = s;
+    visitors.render(s);
+    spots.setLabel('door', s.open ? 'La porte du garage : la fermer' : 'La porte du garage : voir mes amis', s.open ? 'Fermer' : 'Amis');
+    spots.button('door').setAttribute('aria-expanded', String(s.open));
+    view?.setDoor(s.open, s.shown, !reducedMotion);
+    stage.redraw();
+    if (view) placeAll(view);
+    if (wasOpen && !s.open) stage.leave();
+  }
+  function closeDoor(): void {
+    door?.close();
+    spots.button('door').focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && door?.open && !document.querySelector('dialog[open], .garage-panel[data-open]')) closeDoor();
+  });
 
   // --- Les objets touchés ---
   // Le personnage va voir l'objet et y reste tant que ce qu'il a ouvert l'est.
@@ -75,6 +111,12 @@ export function composeGarageKit(w: Wiring): void {
 
   function pick(spot: GarageSpot): void {
     const opener = spots.button(spot);
+    if (spot === 'door') {
+      door?.toggle();
+      if (door?.open) stage.visit('door');
+      return;
+    }
+    door?.close();
     const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'treadmill' && owned().treadmill);
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
@@ -91,8 +133,6 @@ export function composeGarageKit(w: Wiring): void {
         return $('home-seance-card').click();
       case 'envelope':
         return newsChip.click();
-      case 'door':
-        return onlineChip.click();
       case 'rider':
         return $('home-rider-open').click();
       case 'bike':
@@ -204,11 +244,8 @@ export function composeGarageKit(w: Wiring): void {
     const unread = newsChip.dataset.unread !== undefined && newsChip.dataset.unread !== '0' && newsChip.dataset.unread !== '';
     spots.setDot('envelope', unread);
     view?.setNews(unread);
-    spots.setShown('door', !onlineChip.hidden);
-    view?.setOnline(!onlineChip.hidden);
   };
   new MutationObserver(showChips).observe(newsChip, { attributes: true, attributeFilter: ['data-unread'] });
-  new MutationObserver(showChips).observe(onlineChip, { attributes: true, attributeFilter: ['hidden'] });
 
   // --- La tenue ---
   const dress = () => {
@@ -223,7 +260,10 @@ export function composeGarageKit(w: Wiring): void {
 
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ---
   const active = () => !section.hidden && document.visibilityState === 'visible';
-  const sync = () => stage.setActive(active());
+  const sync = () => {
+    if (!active()) door?.close();
+    stage.setActive(active());
+  };
   new MutationObserver(sync).observe(section, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('visibilitychange', sync);
 
@@ -240,7 +280,7 @@ export function composeGarageKit(w: Wiring): void {
       const resize = () => {
         const r = canvas.getBoundingClientRect();
         if (r.width && r.height) v.resize(r.width, r.height);
-        spots.place(v.rects());
+        placeAll(v);
       };
       new ResizeObserver(resize).observe(canvas);
       resize();

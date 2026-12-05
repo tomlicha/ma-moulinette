@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GarageDirector, WRITE_S, type GarageFrame } from './director';
-import { OBJECTS, SPOTS, type SpotId } from './layout';
+import { DESK, OBJECTS, SPOTS, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
 function run(d: GarageDirector, s: number) {
@@ -154,7 +154,7 @@ describe('GarageDirector', () => {
         run(d, 20);
         d.visit(to);
         for (const f of run(d, 20).frames) {
-          for (const o of [OBJECTS.bike, { min: [2.05, 0, -2], max: [2.85, 0.76, -1.4] } as const]) {
+          for (const o of [OBJECTS.bike, DESK]) {
             const inside = f.x > o.min[0] && f.x < o.max[0] && f.z > o.min[2] && f.z < o.max[2];
             expect(inside, `${from} → ${to} en (${f.x.toFixed(2)}, ${f.z.toFixed(2)})`).toBe(false);
           }

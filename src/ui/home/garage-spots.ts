@@ -24,7 +24,7 @@ const SPOTS: Record<GarageSpot, SpotSpec> = {
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
   computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
-  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'En ligne', always: true },
+  door: { label: 'La porte du garage : voir mes amis', tag: 'Amis', always: true },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
   treadmill: { label: 'Le tapis de course', tag: 'Tapis' },
   bike: { label: 'Le vélo', tag: 'Vélo' },

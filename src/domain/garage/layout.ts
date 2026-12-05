@@ -24,23 +24,23 @@ export const OBJECTS: Record<GarageObject, Box> = {
   // Le placard du matériel, contre le mur du fond à gauche ; ses portes regardent la caméra.
   locker: { min: [-2.6, 0, -2], max: [-1.85, 1.95, -1.5] },
   // Le tableau blanc, au mur du fond.
-  board: { min: [-1.75, 1.0, -2], max: [-0.35, 1.9, -1.96] },
-  // L'affiche du parcours, au mur, au-dessus du vélo.
-  poster: { min: [0.35, 1.05, -2], max: [1.05, 2.05, -1.98] },
-  // L'écran de l'ordinateur, sur le bureau de droite.
-  computer: { min: [2.12, 0.78, -1.86], max: [2.74, 1.22, -1.66] },
+  board: { min: [-1.8, 1.0, -2], max: [-0.55, 1.9, -1.96] },
+  // L'affiche du parcours, au mur, entre le personnage et la porte.
+  poster: { min: [-0.02, 1.05, -2], max: [0.63, 1.98, -1.98] },
+  // L'écran de l'ordinateur, sur le bureau, à droite et en avant : il ne cache pas la porte.
+  computer: { min: [2.17, 0.78, -0.4], max: [2.73, 1.22, -0.2] },
   // L'enveloppe des nouveautés, posée sur le bureau.
-  envelope: { min: [2.16, 0.76, -1.56], max: [2.4, 0.8, -1.4] },
-  // La porte du garage, dans le mur de droite : dehors, les autres roulent.
-  door: { min: [2.96, 0, -1.3], max: [3, 2.1, 0.9] },
+  envelope: { min: [2.2, 0.76, -0.1], max: [2.44, 0.8, 0.06] },
+  // La porte du garage, dans le mur du fond à droite : levée, on voit les amis sur leurs home trainers.
+  door: { min: [0.8, 0, -2], max: [2.95, 2.1, -1.96] },
   // Le vélo sur son home trainer, de profil, roue avant vers la droite.
-  bike: { min: [0.35, 0, -1.25], max: [2.0, 1.1, -0.6] },
+  bike: { min: [0.05, 0, -1.0], max: [1.7, 1.1, -0.35] },
   // Le tapis de course, à gauche, devant le tableau, dans la longueur : entier à l’écran sur les cinq appareils.
   treadmill: { min: [-1.98, 0, -0.55], max: [-0.53, 1.3, 0.2] },
 };
 
 /** Le bureau sous l'ordinateur (décor). */
-export const DESK: Box = { min: [2.05, 0, -2], max: [2.85, 0.76, -1.4] };
+export const DESK: Box = { min: [2.1, 0, -0.5], max: [2.82, 0.76, 0.1] };
 
 /** Où se tient le personnage, et vers où il regarde. */
 export interface Spot {
@@ -53,22 +53,29 @@ export type SpotId = 'home' | 'locker' | 'board' | 'bike' | 'poster' | 'computer
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au mur du fond, entre le tableau et l'affiche (il ne cache ni l'un ni l'autre), face à la caméra.
-  home: { x: 0, z: -1.74, yaw: 0 },
+  home: { x: -0.28, z: -1.74, yaw: 0 },
   // Devant le placard ouvert.
   locker: { x: -2.22, z: -0.95, yaw: Math.PI },
   // Devant le tableau, la main droite sur sa moitié droite.
   board: { x: -1.15, z: -1.48, yaw: Math.PI },
   // Derrière le vélo, face au guidon, prêt à l'enjamber : du mur, il y va sans le traverser.
-  bike: { x: 0.12, z: -0.85, yaw: Math.PI / 2 },
-  // À droite de l'affiche, tourné vers elle, sans la cacher.
-  poster: { x: 1.28, z: -1.7, yaw: -2.05 },
+  bike: { x: -0.18, z: -0.6, yaw: Math.PI / 2 },
+  // Entre l'affiche et la porte, tourné vers l'affiche.
+  poster: { x: 0.8, z: -1.68, yaw: -2.1 },
   // Devant le bureau, à gauche de l'écran.
-  computer: { x: 1.85, z: -1.5, yaw: 1.99 },
-  // Devant la porte du garage.
-  door: { x: 2.55, z: -0.35, yaw: Math.PI / 2 },
+  computer: { x: 1.9, z: -0.55, yaw: 1.09 },
+  // Devant la porte, sur le côté pour voir dehors.
+  door: { x: 0.5, z: -1.4, yaw: 2.25 },
   // Derrière le tapis de course, face à la caméra.
   treadmill: { x: -1.26, z: -0.78, yaw: 0 },
 };
+
+/** Les places des amis, dehors derrière la porte : leur boîte (pour leur nom à l'écran). */
+export const VISITOR_PLACES: readonly Box[] = [
+  { min: [1.25, 0, -4.2], max: [1.75, 1.65, -3.4] },
+  { min: [2.15, 0, -4.8], max: [2.65, 1.65, -4.0] },
+  { min: [3.0, 0, -4.2], max: [3.5, 1.65, -3.4] },
+];
 
 /** Ce qu'on range dans le placard et que le personnage installe. */
 export type GarageItem = 'trainer' | 'hr' | 'footpod' | 'treadmill';

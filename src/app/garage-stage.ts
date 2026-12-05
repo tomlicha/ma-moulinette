@@ -67,6 +67,11 @@ export class GarageStage {
     this.wake();
   }
 
+  /** La scène a changé sans que le personnage bouge (la porte du garage) : on redessine. */
+  redraw(): void {
+    this.wake();
+  }
+
   /** L'accueil est affiché (et la page visible) : on dessine ; sinon, rien. */
   setActive(active: boolean): void {
     this.active = active;
