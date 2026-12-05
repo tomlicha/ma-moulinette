@@ -211,6 +211,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 /* Les objets touchables : invisibles, cerclés au survol et au focus ; une étiquette pour les principaux. */
 .garage-spots { position: absolute; inset: 0; pointer-events: none; }
+/* Tant que la scène n'est pas dessinée, pas d'étiquettes flottant sur le vide. */
+.home:not([data-garage]) .garage-spots { visibility: hidden; }
 button.garage-spot { position: absolute; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 14px; background: none; box-shadow: none; color: var(--fg); pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button.garage-spot[hidden] { display: none; }
 button.garage-spot:hover { border-color: rgb(255 255 255 / .85); background: rgb(255 255 255 / .1); }
