@@ -19,6 +19,8 @@ export interface GarageFrame {
   yaw: number;
   /** Vitesse de marche, en m/s (0 à l'arrêt) : la vue en tire l'allure et la foulée. */
   speed: number;
+  /** Vitesse à laquelle il tourne, en rad/s : tourné sur place, il piétine. */
+  turn: number;
   act: GarageAct;
   /** Ouverture des portes du placard, de 0 à 1. */
   doorOpen: number;
@@ -36,7 +38,16 @@ export interface GarageFrame {
 
 /** Vitesse de marche, en m/s ; vitesse à laquelle il se tourne, en rad/s. */
 export const WALK_SPEED = 1.15;
-export const TURN_RATE = 6;
+export const TURN_RATE = 4.5;
+/** Prise d'élan et freinage avant d'arriver, en m/s². */
+const ACCEL = 3;
+const BRAKE = 2;
+/** Allure à laquelle il finit son dernier pas, en m/s. */
+const ARRIVE_SPEED = 0.25;
+/** Il avance quand le cosinus de l'écart entre son cap et sa route dépasse celui-ci ; en deçà, il pivote. */
+const PIVOT_COS = 0.4;
+/** Pas de calcul de la marche, en s. */
+const WALK_DT = 1 / 60;
 /** Durées, en s : ouvrir ou fermer le placard, saisir le carton, poser l'appareil, écrire la séance. */
 export const DOOR_S = 0.5;
 export const TAKE_S = 0.45;
@@ -81,6 +92,8 @@ export class GarageDirector {
   private z = SPOTS.home.z;
   private yaw = SPOTS.home.yaw;
   private speed = 0;
+  /** L'élan de la marche en cours, en m/s : gardé quand il change de cap sans s'arrêter. */
+  private pace = 0;
   private door = 0;
   private carrying: GarageItem | null = null;
   private board = { key: '', reveal: 1 };
@@ -152,7 +165,9 @@ export class GarageDirector {
   update(dtS: number): GarageFrame {
     this.events = [];
     let left = Math.max(0, dtS);
+    const yawBefore = this.yaw;
     this.speed = 0;
+    let walked = false;
     // Plusieurs étapes peuvent tenir dans un même pas : on avance tant qu'il reste du temps et qu'une étape se termine.
     for (let guard = 0; guard < 32; guard++) {
       if (!this.current) {
@@ -164,17 +179,20 @@ export class GarageDirector {
         this.current = undefined;
         continue;
       }
+      if (step.k === 'walk') walked = true;
       const r = this.play(step, left);
       if (r === null) break; // l'étape attend (résultat de la recherche) : rien d'autre ne bouge
       left -= r.used;
       if (r.finished) this.current.steps.shift();
       else break;
     }
+    if (!walked && dtS > 0) this.pace = 0;
     return {
       x: this.x,
       z: this.z,
       yaw: this.yaw,
       speed: this.speed,
+      turn: dtS > 0 ? angleTo(yawBefore, this.yaw) / dtS : 0,
       act: this.act(),
       doorOpen: this.door,
       carrying: this.carrying,
@@ -224,21 +242,27 @@ export class GarageDirector {
             step.path.shift();
             continue;
           }
-          const slice = dt - used;
+          const slice = Math.min(WALK_DT, dt - used);
           if (slice <= 0) break;
-          this.turn(Math.atan2(dx, dz), slice);
-          const go = Math.min(dist, WALK_SPEED * slice);
+          const heading = Math.atan2(dx, dz);
+          this.turn(heading, slice);
+          const align = Math.max(0, (Math.cos(angleTo(this.yaw, heading)) - PIVOT_COS) / (1 - PIVOT_COS));
+          const brake = step.path.length === 1 ? Math.sqrt(ARRIVE_SPEED ** 2 + 2 * BRAKE * dist) : WALK_SPEED;
+          this.pace = Math.min(this.pace + ACCEL * slice, WALK_SPEED * align, brake);
+          const go = Math.min(dist, this.pace * slice);
           this.x += (dx / dist) * go;
           this.z += (dz / dist) * go;
-          this.speed = WALK_SPEED;
-          used += go / WALK_SPEED;
+          this.speed = this.pace;
+          used += go < dist ? slice : go / this.pace;
           if (go >= dist - 1e-9) {
             this.x = to.x;
             this.z = to.z;
             step.path.shift();
           }
         }
-        return step.path.length ? { used: dt, finished: false } : { used, finished: true };
+        if (step.path.length) return { used: dt, finished: false };
+        this.pace = 0;
+        return { used, finished: true };
       }
       case 'face': {
         const { yaw } = this.spot(step.to);

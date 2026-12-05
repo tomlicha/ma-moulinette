@@ -28,6 +28,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | **La porte passe au mur du fond** et se lève au toucher sur les amis dehors ; le bureau avance à droite. | Demande de Tom ; sur le mur de côté, vu de profil, on ne voyait rien dehors. |
 | 2026-12-04 | Tout dans **une seule PR** (#139) : les trois lots. | Demande de Tom. |
 | 2026-12-04 | **Toucher un objet y fait marcher le personnage** ; il reste devant tant que le panneau ou la fenêtre est ouvert, puis retourne au mur. | Demande de Tom : le personnage suit ce qu'on touche. |
+| 2026-12-04 | **Démarche revue**, au garage comme en course : les pieds ne glissent plus (talon, pied à plat, avant-pied), la jambe d’appui est presque tendue en marchant, le bassin et les épaules tournent du bon côté ; il pivote avant de partir, prend son élan, ralentit à l’arrivée et piétine quand il se tourne. | Demande de Tom : déplacement « pas assez naturel ». |
 
 ## Plan du garage
 

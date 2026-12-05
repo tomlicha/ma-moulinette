@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GarageDirector, WRITE_S, type GarageFrame } from './director';
+import { GarageDirector, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
 import { DESK, OBJECTS, SPOTS, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
@@ -161,6 +161,41 @@ describe('GarageDirector', () => {
         }
       }
     }
+  });
+
+  it('il prend son élan et ralentit avant d’arriver', () => {
+    const d = new GarageDirector();
+    d.visit('computer');
+    const speeds = run(d, 6).frames.map((f) => f.speed).filter((v) => v > 0);
+    expect(speeds[0]).toBeLessThan(WALK_SPEED * 0.4);
+    expect(speeds[speeds.length - 1]).toBeLessThan(WALK_SPEED * 0.5);
+    expect(Math.max(...speeds)).toBeCloseTo(WALK_SPEED, 5);
+    for (let k = 1; k < speeds.length; k++) expect(speeds[k]! - speeds[k - 1]!).toBeLessThan(WALK_SPEED * 0.2);
+  });
+
+  it('il marche vers où il regarde : tourné ailleurs, il pivote avant d’avancer', () => {
+    const ids = Object.keys(SPOTS) as SpotId[];
+    for (const to of ids) {
+      const d = new GarageDirector();
+      d.visit(to);
+      let before = d.update(0);
+      for (const f of run(d, 8).frames) {
+        const dx = f.x - before.x;
+        const dz = f.z - before.z;
+        if (Math.hypot(dx, dz) > 0.005) expect(Math.cos(Math.atan2(dx, dz) - f.yaw), to).toBeGreaterThan(0.3);
+        before = f;
+      }
+    }
+  });
+
+  it('il dit à quelle vitesse il tourne', () => {
+    const d = new GarageDirector();
+    expect(d.update(1 / 30).turn).toBe(0);
+    d.visit('locker');
+    const first = d.update(1 / 30);
+    expect(Math.abs(first.turn)).toBeGreaterThan(1);
+    expect(first.speed).toBeLessThan(0.15);
+    expect(run(d, 8).last.turn).toBe(0);
   });
 
   it('un grand pas de temps joue plusieurs étapes d’un coup', () => {
