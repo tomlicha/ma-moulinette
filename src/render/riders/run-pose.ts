@@ -114,8 +114,8 @@ const FAST: RunKeys = {
   lean: 10 * DEG,
   armSwing: 48 * DEG,
   armBias: -14 * DEG,
-  elbow: 86 * DEG,
-  elbowSwing: 18 * DEG,
+  elbow: 80 * DEG,
+  elbowSwing: 12 * DEG,
   twist: 9 * DEG,
 };
 
