@@ -89,6 +89,13 @@ module.exports = async function garage({ browser, url }) {
 
   await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '' });
 
+  // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
+  const twice = await page.evaluate(() => {
+    const names = performance.getEntriesByType('resource').map((e) => /\/(garage|bike)[^/]*\.glb$/.exec(e.name.split('?')[0])?.[1]).filter(Boolean);
+    return ['garage', 'bike'].filter((n) => names.filter((x) => x === n).length > 1);
+  });
+  if (twice.length) steps.fail(`modèle téléchargé deux fois : ${twice.join(', ')}`);
+
   // L'affiche : les parcours ; on en choisit un autre, puis Échap rend le focus à l'affiche.
   await tap('poster');
   await panelSettled('home-courses');

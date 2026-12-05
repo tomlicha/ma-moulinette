@@ -4,7 +4,7 @@
  *
  *   node tools/perf/run-bench.mjs [requête] [répétitions] [largeur] [hauteur]
  *
- * `SHOT=fichier.png` enregistre l'image de fin de passage. `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
+ * `PAGE=garage-bench` mesure le garage de l'accueil (`garage-bench.ts`) au lieu de la sortie. `SHOT=fichier.png` enregistre l'image de fin de passage. `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
  * Écrit une ligne JSON par passage, puis la médiane des passages.
  */
 import { spawn } from 'node:child_process';
@@ -78,7 +78,7 @@ try {
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: 1, mobile: false });
   for (let r = 0; r < Number(repeats); r++) {
-    await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/ride-bench.html?${query}` });
+    await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/${process.env.PAGE ?? 'ride-bench'}.html?${query}` });
     const t0 = Date.now();
     let profiled = !process.env.PROFILE;
     for (;;) {

@@ -55,7 +55,7 @@ const SCENARIOS = {
   ],
   garage: [
     'src/domain/garage/**', 'src/app/garage-stage.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
-    'src/render/core/{assets,renderer,region-material}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
+    'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
     'src/composition/{garage,garage-kit,account,devices,workout,wardrobe}.ts', 'src/app/device-manager.ts', 'tools/assets/{avatar,build}.ts',
   ],
   gears: [

@@ -304,6 +304,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('image');
       stage.attach(v);
       await presented(v);
+      // La suite se prépare sans retarder le garage ; la porte déjà levée montre alors ses amis.
+      void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
     detach: () => {
       resizer?.disconnect();

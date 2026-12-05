@@ -34,14 +34,12 @@ export function gradedProfile(L: number, a: number, b: number, parts: [number, n
     for (let s = 1; s <= L; s++) alts.push(alts[s - 1]! + slopeOf(s - 0.5, last));
     return alts;
   };
-  let lo = -0.2;
-  let hi = 0.2;
-  for (let k = 0; k < 60; k++) {
-    const mid = (lo + hi) / 2;
-    if (integrate(mid)[Math.floor(L)]! < b) lo = mid;
-    else hi = mid;
-  }
-  const alts = integrate(lo);
+  // L'altitude d'arrivée suit la dernière pente en ligne droite : deux essais la donnent, sans tâtonner (le lancement
+  // paie ce calcul à chaque ouverture).
+  const end = Math.floor(L);
+  const flat = integrate(0)[end]!;
+  const perUnit = integrate(1)[end]! - flat;
+  const alts = integrate(Math.min(0.2, Math.max(-0.2, (b - flat) / perUnit)));
   const out: [number, number][] = [];
   for (let s = 40; s < L - 40; s += s < 120 || s > L - 160 ? 20 : 80) out.push([+(s / L).toFixed(4), +alts[Math.round(s)]!.toFixed(2)]);
   return out;

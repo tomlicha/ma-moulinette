@@ -1,4 +1,5 @@
 import { HomeStyle } from '../app/home-style';
+import { preloadGarageModels } from '../render/core/garage-preload';
 import { setupHomeStyle } from '../ui/home/home-style-view';
 import type { Wiring } from './wiring';
 
@@ -27,6 +28,7 @@ export function composeGarage(w: Wiring): void {
 function load(w: Wiring, style: HomeStyle): void {
   // La scène (et three.js) se demande en même temps que son ensemble, pas après lui.
   void import('../render/garage/garage-view').catch(() => {}); // l'échec se dit dans garage-kit
+  preloadGarageModels(document); // tout de suite : après three.js, la demande partait une seconde trop tard
   void import('./garage-kit')
     .then((m) => m.composeGarageKit(w, style))
     .catch((e: unknown) => {

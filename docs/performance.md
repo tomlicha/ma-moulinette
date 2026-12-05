@@ -51,6 +51,21 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 
 **Un moteur three.js détruit reste en mémoire** (r186) : il reste abonné à la table d'éclairage partagée. Détruire par `releasable` (`render/core/release.ts`).
 
+## Le garage : chargement et animations (5 décembre 2026)
+
+Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/perf-garage.md)).
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Garage à l'écran, appareil lent simulé (processeur ÷4, 12 Mbit/s) | 5,6 à 6,2 s | 4,9 à 5,3 s |
+| Plus longue tâche pendant ce chargement | 1,8 à 2,0 s | 1,4 à 1,6 s |
+| Téléchargé avant l'image | 1 473 Kio | 1 163 Kio |
+| Garage à l'écran, ordinateur sans bride | 1,4 s | 1,4 s |
+| Appels de dessin au repos · porte ouverte | 209 · 366 | 61 · 104 |
+| Image au repos, jusqu'à la puce libre | 31 à 35 ms | 29 à 33 ms |
+| Processeur par image au repos | 1,7 à 2,6 ms | 1,3 à 1,8 ms |
+| Porte qui s'ouvre : image la plus lente | 130 à 210 ms (jusqu'à 1,7 s cache de programmes vide) | 55 à 105 ms |
+
 ## Ce qui reste à faire, par gain attendu
 
 1. **Les parois elles-mêmes (Alpe d'Huez).** Là où la roche couvre l'écran, `cliffRock` calcule jusqu'à huit bruits `mx_noise_*` par pixel. Pistes : les lire dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If` et ne connaît que le plan (x, z) : une paroi verticale demande une autre projection). Vérifier à l'œil les parois et les lacets.
@@ -75,12 +90,19 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 - **Tout nouvel effet qui ne se voit que par endroits** (neige, eau, boue) suit la même règle, et ses bornes se calculent à partir des mêmes constantes que son shader.
 - **Rien ne se redessine hors champ** : l'écran géant du vélodrome, redessiné deux fois par seconde même invisible, figeait une image sur deux sur Intel (28/11).
 
+- **Réunir des maillages leur ôte leur ordre de dessin.** three.js dessine les objets opaques du plus proche au plus lointain ; une fois la pièce du garage fusionnée, sol et murs étaient coloriés avant les meubles puis recoloriés : 31 → 41 ms par image sur Intel alors que les appels de dessin tombaient de 209 à 60. Les grandes surfaces vont dans un groupe à part, dessiné après (`renderOrder`) : 29 ms (5/12).
+- **Une texture peinte qui s'anime ne se repeint pas.** Le tableau du garage, 1 024 × 640 renvoyés au GPU à chaque image, coûtait 20 ms par image ; son dessin se découvre désormais en étirant un plan et sa texture (5/12).
+
 ### Objets, appels de dessin, processeur
 
 - **Tout décor fixe passe par `NearField`** (`render/world/near-field.ts`) : un lot d'instances couvrant tout le réseau est dessiné en entier partout, ombres comprises. À Tremblant, 884 → 280 appels (3/12).
 - **Un panneau, un matériau, un appel de dessin** (3/12).
 - **Les lots d'instances restent sur le GPU** (`keepInstancesOnGpu`) : sinon three.js r186 renvoie à chaque dessin les matrices des lots de moins de 1 024 instances, 35 à 40 % du temps processeur (3/12).
 - **Les positions de la scène se calculent une fois par image**, pas une fois par passe (`renderWithSingleMatrixPass`) : sur Pixel 9, ce calcul pesait environ 35 % du processeur.
+- **Les volumes fixes d'un décor se réunissent** (`mergeStatic`, `render/core/merge-static.ts`) : couleur dans les sommets, un maillage par pièce mobile (5/12).
+- **Ce qui est derrière un mur ne projette pas d'ombre** si rien ne la reçoit : les amis du garage coûtaient leur double.
+- **Une ouverture de porte, de panneau ou de placard ne crée rien** : objets prêts et cachés, repeints au besoin, préparés après la première image (5/12).
+- **Un calcul fait au lancement ne tâtonne pas** : la bissection à 60 tours des profils de la Route arc-en-ciel pesait environ 0,35 s au démarrage (processeur ÷4) ; la réponse suit la pente en ligne droite, deux essais suffisent (5/12).
 - **Viser les appels de dessin avant les triangles.**
 - **Les morceaux de relief gardent chacun leur maillage** : réunis dans un `BatchedMesh`, chaque remplacement figeait l'image de 100 à 600 ms sur Intel. Gain en WebGL2 seulement, compilation doublée.
 
@@ -117,6 +139,8 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&seconds=10" 1 1920 960
 ```
 
+Le garage a son banc : `PAGE=garage-bench` (démarrage puis repos, marche, écriture au tableau, porte), et son chargement réel se mesure sur le build avec `tools/perf/garage-load.mjs`. La marche à suivre pour toute scène animée est dans le skill `.claude/skills/scenes-animees/`.
+
 | Besoin | Paramètre |
 |---|---|
 | Mesure ordinaire en roulant | `course=…&seconds=60` |
@@ -143,6 +167,8 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 
 ### Pièges
 
+- **Sans synchronisation verticale, le temps processeur d'une image devient celui de l'attente** dès que la file se remplit : la même scène immobile donnait 1 ms puis 15 ms quelques secondes plus tard. Attendre `onSubmittedWorkDone` à chaque image (`garage-bench`).
+- `tools/audit/serve.mjs` garde en mémoire les fichiers compressés : le relancer après chaque reconstruction.
 - **La première mesure après un démarrage ou une modification est fausse** (Vite réoptimise) : la jeter.
 - **Sans synchronisation verticale, le banc fabrique des gels** : certains passages montrent une image figée de 0,5 à 1 s toutes les 2 s en roulant (33 à 42 par minute), d'autres du même code aucune. Plus de 200 images sont alors en attente d'affichage. Mécanisme inconnu ; avec `VSYNC=1`, ils disparaissent.
 - **Les gels se comptent sur plusieurs tours alternés** : au Tremblant, le même code donne de 4 à 23 images de plus de 100 ms par minute.
