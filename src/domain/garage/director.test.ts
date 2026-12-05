@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GarageDirector, WRITE_S, type GarageFrame } from './director';
-import { SPOTS } from './layout';
+import { OBJECTS, SPOTS, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
 function run(d: GarageDirector, s: number) {
@@ -96,6 +96,71 @@ describe('GarageDirector', () => {
     const { last, events } = run(d, 3);
     expect(events).toEqual([{ kind: 'mounted' }]);
     expect(last).toMatchObject({ x: SPOTS.bike.x, z: SPOTS.bike.z, yaw: SPOTS.bike.yaw, board: { key: 'a' } });
+  });
+
+  it('un objet touché : il y va, reste debout devant, puis revient s’adosser quand on le laisse', () => {
+    const d = new GarageDirector();
+    d.visit('poster');
+    const there = run(d, 6).last;
+    expect(there).toMatchObject({ x: SPOTS.poster.x, z: SPOTS.poster.z, yaw: SPOTS.poster.yaw, atHome: false, busy: false });
+    d.leave();
+    expect(run(d, 6).last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, atHome: true, busy: false });
+  });
+
+  it('un autre objet touché en route : il change de cap sans finir le premier trajet', () => {
+    const d = new GarageDirector();
+    d.visit('locker');
+    run(d, 0.5);
+    d.visit('computer');
+    const { frames, last } = run(d, 8);
+    expect(frames.some((f) => f.x === SPOTS.locker.x)).toBe(false);
+    expect(last).toMatchObject({ x: SPOTS.computer.x, z: SPOTS.computer.z });
+  });
+
+  it('un passage sans rester : il va voir et revient de lui-même', () => {
+    const d = new GarageDirector();
+    d.visit('treadmill', false);
+    const { frames, last } = run(d, 12);
+    expect(frames.some((f) => f.x === SPOTS.treadmill.x && f.z === SPOTS.treadmill.z)).toBe(true);
+    expect(last).toMatchObject({ atHome: true, busy: false });
+  });
+
+  it('écrire pendant qu’il est au tableau : il y reste après avoir écrit', () => {
+    const d = new GarageDirector();
+    d.visit('board');
+    run(d, 4);
+    d.write('x');
+    expect(run(d, 6).last).toMatchObject({ x: SPOTS.board.x, board: { key: 'x', reveal: 1 }, busy: false });
+  });
+
+  it('aller chercher un appareil en quittant le placard : il fait le trajet puis revient s’adosser', () => {
+    const d = new GarageDirector();
+    d.visit('locker');
+    run(d, 1);
+    d.fetch('hr');
+    d.leave();
+    d.fetchResult('hr', true);
+    const { last, events } = run(d, 20);
+    expect(events).toEqual([{ kind: 'installed', item: 'hr' }]);
+    expect(last).toMatchObject({ atHome: true, busy: false });
+  });
+
+  it('d’un objet à l’autre, il ne traverse jamais le vélo ni le bureau', () => {
+    const ids = Object.keys(SPOTS) as SpotId[];
+    for (const from of ids) {
+      for (const to of ids) {
+        const d = new GarageDirector();
+        d.visit(from);
+        run(d, 20);
+        d.visit(to);
+        for (const f of run(d, 20).frames) {
+          for (const o of [OBJECTS.bike, { min: [2.05, 0, -2], max: [2.85, 0.76, -1.4] } as const]) {
+            const inside = f.x > o.min[0] && f.x < o.max[0] && f.z > o.min[2] && f.z < o.max[2];
+            expect(inside, `${from} → ${to} en (${f.x.toFixed(2)}, ${f.z.toFixed(2)})`).toBe(false);
+          }
+        }
+      }
+    }
   });
 
   it('un grand pas de temps joue plusieurs étapes d’un coup', () => {

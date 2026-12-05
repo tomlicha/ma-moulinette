@@ -3,7 +3,7 @@ import type { CatalogEntry } from '../entries';
 export default {
   kind: 'new',
   title: 'Ton garage',
-  text: 'L’accueil devient ton garage en 3D : touche le placard pour sortir ton matériel, le tableau pour y écrire ta séance, l’affiche pour choisir ton parcours et l’ordinateur pour relier Strava ; ton cycliste t’y attend, adossé au mur.',
+  text: 'L’accueil devient ton garage en 3D : touche le placard pour sortir ton matériel, le tableau pour y écrire ta séance, l’affiche pour choisir ton parcours et l’ordinateur pour relier Strava ; ton cycliste t’y attend, adossé au mur, et marche jusqu’à ce que tu touches.',
   icon: 'home',
   art: 'home',
   target: { view: 'accueil', label: 'Entrer dans le garage' },

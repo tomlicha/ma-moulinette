@@ -49,7 +49,7 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'locker' | 'board' | 'bike';
+export type SpotId = 'home' | 'locker' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'treadmill';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au mur du fond, entre le tableau et l'affiche (il ne cache ni l'un ni l'autre), face à la caméra.
@@ -60,6 +60,14 @@ export const SPOTS: Record<SpotId, Spot> = {
   board: { x: -1.15, z: -1.48, yaw: Math.PI },
   // Derrière le vélo, face au guidon, prêt à l'enjamber : du mur, il y va sans le traverser.
   bike: { x: 0.12, z: -0.85, yaw: Math.PI / 2 },
+  // À droite de l'affiche, tourné vers elle, sans la cacher.
+  poster: { x: 1.28, z: -1.7, yaw: -2.05 },
+  // Devant le bureau, à gauche de l'écran.
+  computer: { x: 1.85, z: -1.5, yaw: 1.99 },
+  // Devant la porte du garage.
+  door: { x: 2.55, z: -0.35, yaw: Math.PI / 2 },
+  // Derrière le tapis de course, face à la caméra.
+  treadmill: { x: -1.6, z: 0, yaw: 0 },
 };
 
 /** Ce qu'on range dans le placard et que le personnage installe. */

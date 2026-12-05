@@ -1,5 +1,5 @@
 import { GarageDirector, type GarageFrame } from '../domain/garage/director';
-import type { GarageItem } from '../domain/garage/layout';
+import type { GarageItem, SpotId } from '../domain/garage/layout';
 
 /** Ce que la scène doit savoir faire : montrer ce qui est installé et jouer une image du metteur en scène. */
 export interface GarageScreen {
@@ -105,6 +105,19 @@ export class GarageStage {
       this.boardSet = true;
       this.director.setBoard(key);
     } else this.director.write(key);
+    this.wake();
+  }
+
+  /** Un objet touché : il va le voir (`stay` : il reste devant jusqu'à `leave`). */
+  visit(spot: SpotId, stay = true): void {
+    if (this.still) return;
+    this.director.visit(spot, stay);
+    this.wake();
+  }
+
+  /** On a fini avec l'objet : il retourne s'adosser. */
+  leave(): void {
+    this.director.leave();
     this.wake();
   }
 

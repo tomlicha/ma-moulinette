@@ -136,7 +136,7 @@ export class GarageRider {
     this.w.reach = toward(this.w.reach, f.act === 'reach' ? 1 : 0);
     this.w.carry = toward(this.w.carry, f.act === 'carry' || !!carrying ? 1 : 0);
     this.w.write = toward(this.w.write, f.act === 'write' ? 1 : 0);
-    this.leanW = toward(this.leanW, !f.busy && f.speed === 0 ? 1 : 0);
+    this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 ? 1 : 0);
     // Les coups d'œil reprennent du début chaque fois qu'il revient s'adosser.
     this.glanceT = this.leanW > 0 ? this.glanceT + dtS : 0;
     this.group.rotation.x = -LEAN_TILT * this.leanW;

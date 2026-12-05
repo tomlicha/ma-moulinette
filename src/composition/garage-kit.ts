@@ -1,9 +1,10 @@
+import { GarageAttention } from '../app/garage-attention';
 import { GarageStage } from '../app/garage-stage';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { renderCourseSparkline } from '../domain/course/network-map';
-import type { GarageItem } from '../domain/garage/layout';
+import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { courseSummary } from '../ui/home/course-selection';
@@ -55,8 +56,30 @@ export function composeGarageKit(w: Wiring): void {
   const locker = new GarageLockerView($('garage-locker-list'), (item) => add(item));
 
   // --- Les objets touchés ---
+  // Le personnage va voir l'objet et y reste tant que ce qu'il a ouvert l'est.
+  const attention = new GarageAttention(
+    {
+      anyOpen: () => !!document.querySelector('dialog[open], .garage-panel[data-open], .home-seances[data-open]'),
+      watch: (changed) => {
+        const o = new MutationObserver(changed);
+        o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'data-open'] });
+        return () => o.disconnect();
+      },
+    },
+    () => stage.leave(),
+  );
+  function walkTo(spot: SpotId): void {
+    stage.visit(spot);
+    attention.follow();
+  }
+
   function pick(spot: GarageSpot): void {
     const opener = spots.button(spot);
+    const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'treadmill' && owned().treadmill);
+    // La fiche du coureur, c'est lui : il ne bouge pas.
+    if (sportChoice) stage.visit(spot, false);
+    else if (spot === 'bike' || spot === 'treadmill') walkTo('locker');
+    else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
       case 'locker':
         return panels.show('locker', opener);

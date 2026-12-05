@@ -26,6 +26,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | Le personnage porte **la tenue de vélo** : le cycliste (`avatar.glb`) lié debout, `garage.glb`. | C'est le même que sur la route, casque compris. |
 | 2026-12-04 | Au repos, il est **adossé au mur** entre le tableau et l'affiche, bras et chevilles croisés, et **regarde à gauche puis à droite** de temps en temps (Tom : « complètement raide » debout au centre). | Détendu, et il ne cache plus ni le tableau ni l'affiche. |
 | 2026-12-04 | Tout dans **une seule PR** (#139) : les trois lots. | Demande de Tom. |
+| 2026-12-04 | **Toucher un objet y fait marcher le personnage** ; il reste devant tant que le panneau ou la fenêtre est ouvert, puis retourne au mur. | Demande de Tom : le personnage suit ce qu'on touche. |
 
 ## Plan du garage
 
@@ -56,6 +57,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Rien | adossé au mur, bras et chevilles croisés ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
 | « Ajouter » un appareil | marche jusqu'au placard, ouvre la porte, sort le carton, revient ; l'appareil apparaît à sa place (le trainer sous le vélo, la ceinture sur lui) | ≈ 3 s |
 | Appareil connecté par ailleurs (reconnexion au lancement, écran du garage) | apparaît directement, sans le trajet | — |
+| Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou tapis installé : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
 | « Rouler » | monte sur le vélo, la caméra s'approche, fondu vers la sortie | ≈ 1,5 s |

@@ -67,6 +67,7 @@ module.exports = async function garage({ browser, url }) {
         })(),
         bikeLabel: spot('bike')?.getAttribute('aria-label') ?? null,
         board: stage?.frame?.board?.key ?? null,
+        atHome: stage?.frame?.atHome ?? null,
         busy: stage?.frame?.busy ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
         hash: location.hash,
@@ -87,6 +88,9 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(400);
   await steps.mark('affiche fermée', { open: '', focus: 'poster' });
+  // Il était allé voir l'affiche : le panneau fermé, il retourne s'adosser au mur.
+  await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
+  await steps.mark('retour au mur', { atHome: true, busy: false });
   await page.locator('.course-thumb').first().evaluate((b) => b.click()); // le parcours d'origine
 
   // Le tableau : les séances ; celle qu'on choisit s'écrit au tableau.

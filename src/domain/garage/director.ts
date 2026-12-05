@@ -1,8 +1,9 @@
 import { SPOTS, type GarageItem, type SpotId } from './layout';
+import { routeTo, type Point } from './route';
 
 /**
  * Le metteur en scène du garage de l'accueil (docs/design/accueil-garage.md, « Les gestes du personnage ») : il reçoit des
- * demandes (aller chercher un appareil au placard, écrire une séance au tableau, monter sur le vélo), les enchaîne une à
+ * demandes (aller voir un objet, aller chercher un appareil au placard, écrire une séance au tableau, monter sur le vélo), les enchaîne une à
  * une et dit, à chaque pas de temps, où est le personnage, ce qu'il fait, si la porte du placard est ouverte et ce qui
  * est écrit au tableau. La vue 3D ne fait que jouer ce qu'il rend ; rien ici ne dépend de l'horloge ni de l'écran.
  */
@@ -29,6 +30,8 @@ export interface GarageFrame {
   events: GarageEvent[];
   /** Un geste est en cours ou attend son tour. */
   busy: boolean;
+  /** Il est à sa place au repos, contre le mur (ailleurs, il reste debout). */
+  atHome: boolean;
 }
 
 /** Vitesse de marche, en m/s ; vitesse à laquelle il se tourne, en rad/s. */
@@ -40,9 +43,12 @@ export const TAKE_S = 0.45;
 export const INSTALL_S = 0.35;
 export const WRITE_S = 2.4;
 
+/** Une destination, ou `back` : là où il retourne après un geste (devant l'objet qu'on regarde, sinon au mur). */
+type Target = SpotId | 'back';
+
 type Step =
-  | { k: 'walk'; to: SpotId }
-  | { k: 'face'; yaw: number }
+  | { k: 'walk'; to: Target; path?: Point[] }
+  | { k: 'face'; to: Target }
   | { k: 'door'; open: boolean; t: number }
   | { k: 'await'; item: GarageItem }
   | { k: 'take'; item: GarageItem; t: number }
@@ -51,7 +57,7 @@ type Step =
   | { k: 'mount' };
 
 interface Task {
-  kind: 'fetch' | 'write' | 'mount';
+  kind: 'fetch' | 'write' | 'mount' | 'visit';
   steps: Step[];
   item?: GarageItem;
 }
@@ -65,7 +71,10 @@ const angleTo = (from: number, to: number) => {
   return d;
 };
 
-const home = () => [{ k: 'walk', to: 'home' } as Step, { k: 'face', yaw: SPOTS.home.yaw } as Step];
+const goTo = (to: Target): Step[] => [
+  { k: 'walk', to },
+  { k: 'face', to },
+];
 
 export class GarageDirector {
   private x = SPOTS.home.x;
@@ -77,6 +86,8 @@ export class GarageDirector {
   private board = { key: '', reveal: 1 };
   private queue: Task[] = [];
   private current: Task | undefined;
+  /** L'objet devant lequel il reste tant qu'on s'en sert. */
+  private staying: SpotId | undefined;
   private readonly results = new Map<GarageItem, boolean>();
   private events: GarageEvent[] = [];
 
@@ -89,7 +100,7 @@ export class GarageDirector {
   fetch(item: GarageItem): void {
     if (this.current?.item === item || this.queue.some((t) => t.item === item)) return;
     this.results.delete(item);
-    this.queue.push({ kind: 'fetch', item, steps: [{ k: 'walk', to: 'locker' }, { k: 'face', yaw: SPOTS.locker.yaw }, { k: 'door', open: true, t: 0 }, { k: 'await', item }] });
+    this.queue.push({ kind: 'fetch', item, steps: [...goTo('locker'), { k: 'door', open: true, t: 0 }, { k: 'await', item }] });
   }
 
   /** L'appareil a été trouvé (`ok`) ou la recherche a échoué : il revient avec, ou les mains vides. */
@@ -108,10 +119,30 @@ export class GarageDirector {
     this.queue.push({ kind: 'write', steps: this.writeSteps(key) });
   }
 
+  /**
+   * Un objet touché : il y va, à la place de la visite précédente. `stay` : il reste devant jusqu'à `leave` ; sinon il
+   * revient de lui-même. Un geste en cours (appareil, tableau) s'achève d'abord.
+   */
+  visit(to: SpotId, stay = true): void {
+    this.dropVisits();
+    this.staying = stay ? to : undefined;
+    this.queue.push({ kind: 'visit', steps: stay ? goTo(to) : [...goTo(to), ...goTo('back')] });
+  }
+
+  /** On a fini avec l'objet : il retourne s'adosser au mur. */
+  leave(): void {
+    if (this.staying === undefined) return;
+    this.staying = undefined;
+    this.dropVisits();
+    this.queue.push({ kind: 'visit', steps: goTo('back') });
+  }
+
   /** Monter sur le vélo : il laisse le reste et y va ; l'événement `mounted` dit qu'il y est. */
   mount(): void {
+    this.staying = undefined;
+    this.dropVisits();
     this.queue = this.queue.filter((t) => t.kind === 'fetch'); // un appareil promis arrive quand même
-    this.queue.push({ kind: 'mount', steps: [{ k: 'walk', to: 'bike' }, { k: 'face', yaw: SPOTS.bike.yaw }, { k: 'mount' }] });
+    this.queue.push({ kind: 'mount', steps: [...goTo('bike'), { k: 'mount' }] });
   }
 
   get busy(): boolean {
@@ -150,11 +181,21 @@ export class GarageDirector {
       board: { ...this.board },
       events: this.events,
       busy: this.busy,
+      atHome: this.x === SPOTS.home.x && this.z === SPOTS.home.z,
     };
   }
 
   private writeSteps(key: string): Step[] {
-    return [{ k: 'walk', to: 'board' }, { k: 'face', yaw: SPOTS.board.yaw }, { k: 'write', key, t: 0 }, ...home()];
+    return [...goTo('board'), { k: 'write', key, t: 0 }, ...goTo('back')];
+  }
+
+  private dropVisits(): void {
+    this.queue = this.queue.filter((t) => t.kind !== 'visit');
+    if (this.current?.kind === 'visit') this.current = undefined;
+  }
+
+  private spot(to: Target) {
+    return SPOTS[to === 'back' ? (this.staying ?? 'home') : to];
   }
 
   private act(): GarageAct {
@@ -172,27 +213,38 @@ export class GarageDirector {
   private play(step: Step, dt: number): { used: number; finished: boolean } | null {
     switch (step.k) {
       case 'walk': {
-        const to = SPOTS[step.to];
-        const dx = to.x - this.x;
-        const dz = to.z - this.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 1e-6) return { used: 0, finished: true };
-        this.turn(Math.atan2(dx, dz), dt);
-        const go = Math.min(dist, WALK_SPEED * dt);
-        this.x += (dx / dist) * go;
-        this.z += (dz / dist) * go;
-        this.speed = WALK_SPEED;
-        if (go >= dist - 1e-9) {
-          this.x = to.x;
-          this.z = to.z;
-          return { used: go / WALK_SPEED, finished: true };
+        step.path ??= routeTo({ x: this.x, z: this.z }, this.spot(step.to));
+        let used = 0;
+        while (step.path.length) {
+          const to = step.path[0]!;
+          const dx = to.x - this.x;
+          const dz = to.z - this.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 1e-6) {
+            step.path.shift();
+            continue;
+          }
+          const slice = dt - used;
+          if (slice <= 0) break;
+          this.turn(Math.atan2(dx, dz), slice);
+          const go = Math.min(dist, WALK_SPEED * slice);
+          this.x += (dx / dist) * go;
+          this.z += (dz / dist) * go;
+          this.speed = WALK_SPEED;
+          used += go / WALK_SPEED;
+          if (go >= dist - 1e-9) {
+            this.x = to.x;
+            this.z = to.z;
+            step.path.shift();
+          }
         }
-        return { used: dt, finished: false };
+        return step.path.length ? { used: dt, finished: false } : { used, finished: true };
       }
       case 'face': {
-        const d = Math.abs(angleTo(this.yaw, step.yaw));
-        this.turn(step.yaw, dt);
-        return { used: Math.min(dt, d / TURN_RATE), finished: this.yaw === step.yaw };
+        const { yaw } = this.spot(step.to);
+        const d = Math.abs(angleTo(this.yaw, yaw));
+        this.turn(yaw, dt);
+        return { used: Math.min(dt, d / TURN_RATE), finished: this.yaw === yaw };
       }
       case 'door': {
         const used = Math.min(dt, DOOR_S - step.t);
@@ -207,8 +259,8 @@ export class GarageDirector {
         this.results.delete(step.item);
         // La suite dépend du résultat ; l'étape d'attente reste en tête, la boucle l'enlève.
         this.current!.steps = ok
-          ? [step, { k: 'take', item: step.item, t: 0 }, { k: 'door', open: false, t: 0 }, ...home(), { k: 'install', item: step.item, t: 0 }]
-          : [step, { k: 'door', open: false, t: 0 }, ...home()];
+          ? [step, { k: 'take', item: step.item, t: 0 }, { k: 'door', open: false, t: 0 }, ...goTo('back'), { k: 'install', item: step.item, t: 0 }]
+          : [step, { k: 'door', open: false, t: 0 }, ...goTo('back')];
         return { used: 0, finished: true };
       }
       case 'take':

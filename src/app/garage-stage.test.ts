@@ -149,6 +149,27 @@ describe('GarageStage', () => {
     expect(done).toBe(true);
   });
 
+  it('un objet touché : il y va ; on le laisse : il revient', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.visit('poster');
+    await play(6);
+    expect(shown.frames.at(-1)!.atHome).toBe(false);
+    stage.leave();
+    await play(6);
+    expect(shown.frames.at(-1)!.atHome).toBe(true);
+  });
+
+  it('mouvements réduits : un objet touché ne le fait pas bouger', async () => {
+    const { stage, screen, shown, play } = setup(true);
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.visit('poster');
+    await play(2);
+    expect(shown.frames.every((f) => f.atHome)).toBe(true);
+  });
+
   it('« Rouler » sans scène : rien à attendre', async () => {
     const { stage } = setup();
     await expect(stage.mount()).resolves.toBeUndefined();
