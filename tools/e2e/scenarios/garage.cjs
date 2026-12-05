@@ -22,6 +22,13 @@ module.exports = async function garage({ browser, url }) {
     return false;
   };
   const tap = (spot) => page.locator(`[data-spot="${spot}"]`).click();
+  /** La fin réelle du glissement d'un panneau : quand la scène 3D occupe la page, un délai fixe le mesurait en route. */
+  const panelSettled = (id) =>
+    waitFor((id) => {
+      const panel = document.getElementById(id);
+      const r = panel.getBoundingClientRect();
+      return panel.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && panel.getAnimations().length === 0;
+    }, id);
 
   const steps = new Steps((label) =>
     page.evaluate((label) => {
@@ -84,12 +91,7 @@ module.exports = async function garage({ browser, url }) {
 
   // L'affiche : les parcours ; on en choisit un autre, puis Échap rend le focus à l'affiche.
   await tap('poster');
-  // La fin réelle du glissement : quand la scène 3D occupe la page, un délai fixe mesurait le panneau en route.
-  await waitFor(() => {
-    const panel = document.getElementById('home-courses');
-    const r = panel.getBoundingClientRect();
-    return panel.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && panel.getAnimations().length === 0;
-  });
+  await panelSettled('home-courses');
   const first = await steps.mark('affiche ouverte', { open: 'home-courses', panelFits: true, focus: /home-courses-close/ });
   await page.locator('.course-thumb').nth(1).click();
   await sleep(300);
@@ -104,8 +106,7 @@ module.exports = async function garage({ browser, url }) {
 
   // Le tableau : les séances ; celle qu'on choisit s'écrit au tableau.
   await tap('board');
-  await waitFor(() => document.getElementById('home-seances').hasAttribute('data-open'));
-  await sleep(400);
+  await panelSettled('home-seances');
   await steps.mark('tableau ouvert', { open: 'home-seances', panelFits: true });
   await page.locator('[data-wo="sample:sweet-spot"]').first().click();
   await sleep(300);
@@ -115,8 +116,7 @@ module.exports = async function garage({ browser, url }) {
 
   // Le placard : quatre appareils, sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
   await tap('locker');
-  await waitFor(() => document.getElementById('garage-locker').hasAttribute('data-open'));
-  await sleep(400);
+  await panelSettled('garage-locker');
   await steps.mark('placard ouvert', { open: 'garage-locker', panelFits: true, lockerFits: true, lockerRows: 'trainer:disconnected,hr:disconnected,treadmill:disconnected,footpod:disconnected' });
   await page.evaluate(() => {
     if (navigator.bluetooth) navigator.bluetooth.requestDevice = () => Promise.reject(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'));
@@ -145,8 +145,7 @@ module.exports = async function garage({ browser, url }) {
 
   // L'ordinateur : le compte (visiteur : le bouton Strava).
   await tap('computer');
-  await waitFor(() => document.getElementById('garage-computer').hasAttribute('data-open'));
-  await sleep(400);
+  await panelSettled('garage-computer');
   await steps.mark('ordinateur ouvert', { open: 'garage-computer', panelFits: true });
   if (!(await page.locator('#garage-computer .account .strava-connect').isVisible())) steps.fail('ordinateur : bouton Strava invisible');
   await page.keyboard.press('Escape');
