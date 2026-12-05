@@ -143,7 +143,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'envelope':
         return newsChip.click();
       case 'rider':
-        return $('home-rider-open').click();
+        return w.riderProfile.open(); // la pastille, elle, ouvre la progression
       case 'bike':
       case 'treadmill': {
         const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
