@@ -170,6 +170,21 @@ describe('la course suit la vitesse', () => {
     expect(0.5 - F.stance).toBeGreaterThan(0.5 - J.stance);
   });
 
+  it('la cheville reste dans ce qu’un pied sait faire : il suit le tibia quand le talon remonte', () => {
+    for (const v of RUN_SPEEDS) {
+      const g = runShapeAt(v);
+      for (let k = 0; k < 400; k++) {
+        const ph = k / 400;
+        const { knee_l: knee, ankle_l: ankle } = solveStridePose(ph, g).joints;
+        const shin = Math.atan2(knee.z - ankle.z, knee.y - ankle.y);
+        // Angle du pied par rapport à l'équerre avec le tibia : positif pointe tendue, négatif orteils vers le tibia.
+        const deg = ((footAt(ph, g).pitch - shin) * 180) / Math.PI;
+        expect(deg).toBeGreaterThan(ph < g.stance ? -38 : -22);
+        expect(deg).toBeLessThan(42);
+      }
+    }
+  });
+
   it('la foulée s’allonge avec la vitesse et les pieds ne glissent pas', () => {
     let prev = 0;
     for (let v = 2.5; v <= 5.0001; v += 0.125) {

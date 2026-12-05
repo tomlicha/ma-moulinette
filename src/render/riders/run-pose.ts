@@ -251,6 +251,28 @@ function along(u: number, path: readonly FootPoint[] | undefined, key: 'z' | 'y'
   return hermite((u - us[i]!) / h, vs[i]!, m(i) * h, vs[i + 1]!, m(i + 1) * h);
 }
 
+/** Pointe que le pied tend encore juste après avoir quitté le sol, en radians. */
+const FLICK = 6 * DEG;
+
+/** De combien le tibia penche (genou en avant de la cheville), en radians, pour une cheville à `ankle` sous la hanche à `hipY`. */
+function shinTilt(ankle: { z: number; y: number }, hipY: number, body: Body) {
+  const d = clamp(Math.hypot(ankle.z, hipY - ankle.y), Math.abs(body.thigh - body.shin) + 1e-6, body.thigh + body.shin);
+  const atAnkle = Math.acos(clamp((body.shin ** 2 + d * d - body.thigh ** 2) / (2 * body.shin * d), -1, 1));
+  return atAnkle - Math.atan2(ankle.z, hipY - ankle.y);
+}
+
+/**
+ * Pointe du pied en l'air, à la part `u` du retour : le pied est porté par le tibia, et la cheville passe en douceur de
+ * son angle au décollage (pointe tendue) à celui de la pose.
+ */
+function carried(u: number, g: GaitShape, body: Body, ankle: { z: number; y: number }, from: Foot, to: Foot) {
+  const phase = g.stance + u * (1 - g.stance);
+  const off = from.pitch - shinTilt(from, hipHeightAt(g.stance, g), body);
+  const on = to.pitch - shinTilt(to, hipHeightAt(0, g), body);
+  const flick = (FLICK * u * (1 - u) ** 3) / 0.10546875;
+  return shinTilt(ankle, hipHeightAt(phase, g), body) + off + (on - off) * smooth(u, 0, 0.7) + flick;
+}
+
 /** Où est la cheville d'une jambe, et comment le pied penche (pointe vers le bas, en radians), à la phase `psi` de cette jambe. */
 export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): Foot {
   const p = ((psi % 1) + 1) % 1;
@@ -269,7 +291,8 @@ export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): Fo
   const back = { z: follow * slope(to.z, after.z), y: follow * slope(to.y, after.y) };
   const z = along(u, g.path, 'z', from.z, out.z, to.z, back.z);
   const y = along(u, g.path, 'y', from.y, out.y, to.y, back.y) + g.lift * bump(u);
-  const pitch = from.pitch + (to.pitch - from.pitch) * smooth(u, 0, 0.8);
+  // En courant le tibia bascule jusqu'à l'horizontale quand le talon remonte : le pied le suit.
+  const pitch = g.path ? carried(u, g, body, { z, y }, from, to) : from.pitch + (to.pitch - from.pitch) * smooth(u, 0, 0.8);
   return { z, y, pitch };
 }
 

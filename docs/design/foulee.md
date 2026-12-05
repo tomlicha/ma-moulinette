@@ -26,6 +26,8 @@ Ces angles sont des repères d'usage, peu sourcés : les 45° d'appui viennent d
 - Entre les deux allures, la foulée passe de l'une à l'autre sans saut ; en dehors, elle reste à la plus proche.
 - **Les pieds au sol ne glissent pas** : la longueur de foulée à l'écran correspond à la vitesse et à la cadence mesurées, à 10 % près entre 9 et 18 km/h à cadence usuelle. La part du cycle passée au sol se raccourcit quand la foulée s'allonge, car la jambe ne peut pas couvrir plus que sa portée.
 
+- **Le pied suit le tibia** quand le talon remonte : en l'air, la cheville garde un angle de vrai pied (de la pointe tendue au décollage à l'équerre à la pose), les orteils ne se replient jamais contre le tibia.
+
 ## Ce qui ne change pas
 
 Marche, arrêt, passage de l'un à l'autre, cycliste, garage, modèle `runner.glb` et sa pose de liaison.
