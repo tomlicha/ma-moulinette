@@ -4,7 +4,7 @@ import type { Gait } from '../../domain/run/energetics';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
-import { RUN_SHAPE, solveStandPose, solveStridePose, WALK_SHAPE } from './run-pose';
+import { JOG_SPEED_MS, RUN_SPEEDS, runLevelAt, runShapeAt, solveStandPose, solveStridePose, WALK_SHAPE, type GaitShape } from './run-pose';
 
 /** Poses précalculées par foulée (deux pas) : interpolées entre deux échantillons. */
 const SAMPLES = 48;
@@ -12,7 +12,8 @@ const SAMPLES = 48;
 const BLEND_RATE = 3.5;
 
 interface Tables {
-  run: PoseTable;
+  /** Une table par vitesse de `RUN_SPEEDS`. */
+  run: PoseTable[];
   walk: PoseTable;
   stand: PoseTable;
 }
@@ -21,8 +22,8 @@ interface Tables {
 const tables = new WeakMap<THREE.Object3D, Tables>();
 
 function buildTables(): Tables {
-  const cycle = (shape: typeof RUN_SHAPE) => poseTable(Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape)));
-  return { run: cycle(RUN_SHAPE), walk: cycle(WALK_SHAPE), stand: poseTable([solveStandPose()]) };
+  const cycle = (shape: GaitShape) => poseTable(Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape)));
+  return { run: RUN_SPEEDS.map((v) => cycle(runShapeAt(v))), walk: cycle(WALK_SHAPE), stand: poseTable([solveStandPose()]) };
 }
 
 /**
@@ -40,6 +41,8 @@ export class Runner {
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
   private runW = 1;
   private standW = 1;
+  /** Vitesse de la dernière foulée courue : elle choisit les deux allures de course mélangées. */
+  private runSpeed = JOG_SPEED_MS;
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
   private readonly qc = new THREE.Quaternion();
@@ -71,8 +74,10 @@ export class Runner {
     this.pose();
   }
 
-  /** Fait avancer la foulée : `cadenceSpm` en pas par minute, `gait` l'allure du moment (arrêt, marche, course). */
-  animate(dtS: number, cadenceSpm: number, gait: Gait) {
+  /** Fait avancer la foulée : `cadenceSpm` en pas par minute, `gait` l'allure du moment (arrêt, marche, course),
+   *  `speedMs` la vitesse, qui ouvre la foulée de course. */
+  animate(dtS: number, cadenceSpm: number, gait: Gait, speedMs: number) {
+    if (gait === 'run' && Number.isFinite(speedMs)) this.runSpeed = speedMs;
     this.phase = (this.phase + (Math.max(0, cadenceSpm) / 120) * dtS) % 1;
     const step = dtS * BLEND_RATE;
     const toward = (from: number, to: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), step);
@@ -90,9 +95,14 @@ export class Runner {
     const t = f - Math.floor(f);
     const n = this.bones.length;
     const sample = (table: PoseTable, k: number, i: number, out: THREE.Quaternion) => out.fromArray(table.quats, (k * n + i) * 4);
+    const level = runLevelAt(this.runSpeed);
+    const slow = run[level.low]!;
+    const fast = run[level.high]!;
     for (let i = 0; i < n; i++) {
       sample(walk, k0, i, this.qa).slerp(sample(walk, k1, i, this.qb), t);
-      sample(run, k0, i, this.qc).slerp(sample(run, k1, i, this.qb), t);
+      sample(slow, k0, i, this.qc).slerp(sample(slow, k1, i, this.qb), t);
+      sample(fast, k0, i, this.qd).slerp(sample(fast, k1, i, this.qb), t);
+      this.qc.slerp(this.qd, level.t);
       this.qa.slerp(this.qc, this.runW);
       if (this.standW > 0) this.qa.slerp(sample(stand, 0, i, this.qd), this.standW);
       this.bones[i]!.quaternion.copy(this.qa);
@@ -103,9 +113,14 @@ export class Runner {
     const walkY = this.pa.y;
     // Le bassin se porte au-dessus du pied d'appui en marchant, à peine en courant.
     const walkX = this.pa.x;
-    root(run, k0, k1, this.pa);
-    const x = (walkX + (this.pa.x - walkX) * this.runW) * (1 - this.standW);
-    let y = walkY + (this.pa.y - walkY) * this.runW;
+    root(slow, k0, k1, this.pa);
+    const slowX = this.pa.x;
+    const slowY = this.pa.y;
+    root(fast, k0, k1, this.pa);
+    const runX = slowX + (this.pa.x - slowX) * level.t;
+    const runY = slowY + (this.pa.y - slowY) * level.t;
+    const x = (walkX + (runX - walkX) * this.runW) * (1 - this.standW);
+    let y = walkY + (runY - walkY) * this.runW;
     y += (stand.roots[1]! - y) * this.standW;
     this.bones[0]!.position.set(x, y, 0);
   }

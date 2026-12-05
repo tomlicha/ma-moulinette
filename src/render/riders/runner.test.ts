@@ -1,0 +1,44 @@
+import * as THREE from 'three/webgpu';
+import { describe, expect, it } from 'vitest';
+import { SKELETON } from './rider-pose';
+import { Runner } from './runner';
+
+/** Un avatar réduit à ses os, nommés comme ceux de `runner.glb`. */
+function fakeAvatar() {
+  const g = new THREE.Group();
+  for (const b of SKELETON) {
+    const o = new THREE.Object3D();
+    o.name = b.bone;
+    g.add(o);
+  }
+  return g;
+}
+
+const bones = (r: Runner) => SKELETON.map((b) => r.group.getObjectByName(b.bone)!.quaternion.clone());
+const thigh = (r: Runner) => r.group.getObjectByName('thigh_l')!.quaternion.clone();
+
+describe('coureur 3D', () => {
+  const source = fakeAvatar();
+
+  it('à la même phase, sa foulée dépend de la vitesse', () => {
+    const slow = new Runner(source);
+    const fast = new Runner(source);
+    slow.animate(0.2, 170, 'run', 2.5);
+    fast.animate(0.2, 170, 'run', 5);
+    expect(thigh(slow).angleTo(thigh(fast))).toBeGreaterThan(0.05);
+  });
+
+  it('à l’arrêt, la jambe garde l’allure d’avant pendant le fondu', () => {
+    const r = new Runner(source);
+    r.animate(2, 0, 'run', 5);
+    const before = thigh(r);
+    r.animate(0.01, 0, 'stand', 0);
+    expect(thigh(r).angleTo(before)).toBeLessThan(0.1);
+  });
+
+  it('sans vitesse lisible, la pose reste entière', () => {
+    const r = new Runner(source);
+    r.animate(0.1, 0, 'run', NaN);
+    for (const q of bones(r)) expect(q.toArray().every(Number.isFinite)).toBe(true);
+  });
+});
