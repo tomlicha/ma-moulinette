@@ -1,7 +1,7 @@
 'use strict';
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (placard, tableau,
 // affiche, ordinateur, enveloppe, personnage, vélo, tapis), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
-// défiler), Échap et le focus rendu à l'objet, la séance écrite au tableau, l'appareil cherché au placard (recherche
+// défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
 // annulée : il revient les mains vides), le trainer installé qui fait choisir le vélo, puis « Rouler ». L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
 // d'un coup, ce qui est vérifié ici ; la marche elle-même l'est par les tests unitaires et sur l'appareil.
@@ -180,6 +180,44 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,poster,computer,rider', noScroll: true });
+
+  // « Ancien menu » : la page d'avant le garage, et la scène détruite en entier ; au rechargement, rien du garage n'est demandé.
+  const classic = () =>
+    page.evaluate(() => {
+      const seen = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const st = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+      };
+      const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
+      const need = ['#home-style-chip', '#home-ride', '#home-title', ...(phone ? ['#home-course-next', '#home-seance-card', '.home-devices-card'] : ['#course-thumbs', '#home-seances', '#home-news-chip', '#home-devices-chip', '.home-top .account'])];
+      const kit = performance.getEntriesByType('resource').filter((e) => /garage-(kit|view)/.test(e.name)).length;
+      return {
+        missing: need.filter((sel) => !seen(sel)).join(','),
+        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading'].filter((sel) => seen(sel)).join(','),
+        scene: !!document.querySelector('.home').dataset.garage || !!globalThis.__moulinetteGarage?.attached,
+        noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
+        kit,
+      };
+    });
+  const expectClassic = async (label, more = {}) => {
+    const s = await classic();
+    const wrong = Object.entries({ missing: '', garageLeft: '', scene: false, noScroll: true, ...more }).filter(([k, v]) => s[k] !== v);
+    if (wrong.length) steps.fail(`${label} : ${wrong.map(([k]) => `${k} = ${s[k]}`).join(', ')}`);
+  };
+  await page.locator('#home-style-chip').click();
+  await sleep(600);
+  await expectClassic('ancien menu');
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.home === 'classic' && !document.querySelector('[data-view="accueil"]').hidden, null, { timeout: 60_000 });
+  await sleep(1500);
+  await expectClassic('ancien menu au rechargement', { kit: 0 });
+  await page.locator('#home-style-chip').click();
+  await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+  await sleep(800);
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

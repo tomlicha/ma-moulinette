@@ -3,6 +3,7 @@ import { GarageDoor, type DoorState } from '../app/garage-door';
 import { GarageLoading } from '../app/garage-loading';
 import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
+import type { HomeStyle } from '../app/home-style';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
@@ -34,7 +35,7 @@ const PRESENT_MAX_MS = 8000;
  * objets en boutons, ses panneaux, le metteur en scène, et ce que la scène 3D (un second morceau, avec three.js) montre :
  * les appareils du coureur, la séance au tableau, le parcours à l'affiche, les connexions sur l'ordinateur, sa tenue.
  */
-export function composeGarageKit(w: Wiring): void {
+export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const section = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
   const home = section.querySelector<HTMLElement>('.home')!;
   const ride = document.querySelector<HTMLElement>('[data-view="sortie"]')!;
@@ -264,7 +265,7 @@ export function composeGarageKit(w: Wiring): void {
   w.wardrobe.on('changed', dress);
 
   // --- « Rouler » : il monte d'abord sur son vélo ---
-  w.beforeRide = () => Promise.race([stage.mount(), new Promise<void>((ok) => setTimeout(ok, MOUNT_MAX_MS))]);
+  w.beforeRide = () => (style.classic ? Promise.resolve() : Promise.race([stage.mount(), new Promise<void>((ok) => setTimeout(ok, MOUNT_MAX_MS))]));
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
   let resizer: ResizeObserver | undefined;
@@ -329,11 +330,11 @@ export function composeGarageKit(w: Wiring): void {
     },
   });
 
-  // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie, la scène sort de la mémoire ---
-  const active = () => !section.hidden && document.visibilityState === 'visible';
+  // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
+  const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
   const sync = () => {
     if (!active()) door?.close();
-    if (!ride.hidden) scene.release();
+    if (style.classic || !ride.hidden) scene.release();
     else if (!section.hidden) scene.load();
     // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.
     if (section.hidden) w.garageGate.open();
@@ -342,6 +343,7 @@ export function composeGarageKit(w: Wiring): void {
   const shownOrHidden = new MutationObserver(sync);
   for (const el of [section, ride]) shownOrHidden.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('visibilitychange', sync);
+  style.onChange(sync);
 
   renderDevices();
   showChips();

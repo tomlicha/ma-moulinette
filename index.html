@@ -512,6 +512,8 @@
                 <img id="home-rider-avatar" alt="" width="36" height="36" /><span id="home-rider-summary"></span>
               </button>
             </div>
+            <!-- Le garage ou l’ancien menu (docs/design/accueil-garage.md) : ui/home/home-style-view.ts. -->
+            <button id="home-style-chip" class="home-chip home-style-chip" type="button" aria-label="Revenir à l’ancien menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Ancien menu</span></button>
           </header>
 
           <!-- Le garage du coureur (docs/design/accueil-garage.md) : la scène 3D occupe tout l'écran ; on touche ses objets
@@ -519,6 +521,7 @@
                ui/home/garage-spots.ts. Seule la barre « Ta sortie » et « Rouler » restent par-dessus. -->
           <section class="home-world" aria-label="Ton garage">
             <div id="home-scenes" class="home-scenes" aria-hidden="true"></div>
+            <div class="home-shade"></div>
             <canvas id="garage-canvas" class="garage-canvas" aria-hidden="true"></canvas>
             <div id="garage-loading" class="garage-loading">
               <p class="garage-loading-title">Le garage se prépare</p>
