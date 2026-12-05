@@ -148,6 +148,13 @@ module.exports = async function run({ browser, url }) {
     dot: 'Tapis',
   });
   await shot('course');
+
+  // La bande accélère : le coureur ouvre sa foulée (à voir sur la capture).
+  await setBelt(16);
+  await waitFor(async () => /^(15,[7-9]|16,\d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await sleep(2500);
+  await steps.mark('course rapide à 16 km/h', { pace: /^3:[4-5]\d$/, cadUnit: 'pas/min' });
+  await shot('course-rapide');
   const t1 = steps.last.time;
 
   // 3. La bande ralentit : le coureur marche, sa zone baisse.

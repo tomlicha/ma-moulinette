@@ -503,7 +503,7 @@ export class RideView {
     this.setLane(lanes.self);
     this.place(this.dist, dt);
     if (this.figure === 'run' && this.runner) {
-      this.runner.animate(dt, this.state.stepCadenceSpm ?? 0, this.state.gait ?? 'stand');
+      this.runner.animate(dt, this.state.stepCadenceSpm ?? 0, this.state.gait ?? 'stand', speedMs);
     } else {
       this.standing = standingStep(
         this.standing,
