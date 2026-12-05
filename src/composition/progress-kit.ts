@@ -1,5 +1,6 @@
 /** La progression à l'écran : calcul à partir du carnet, pastille, écrans et récapitulatif. Chargé à part (composition/progress.ts). */
 import { ChallengeWatch } from '../app/challenge-watch';
+import { teasedChallenge } from '../domain/progress/climb';
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
@@ -38,10 +39,12 @@ export function createProgressKit(w: Wiring) {
     };
   }
 
+  const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId));
+
   const closet = setupClosetScreen({
     content: () => closetContent(),
     wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId)),
-    choose: (level, pieceId) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId)),
+    choose: take,
     async stage(canvas, outfit) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
       const stage = await createRiderStage(canvas, paintsOf(outfit));
@@ -55,15 +58,26 @@ export function createProgressKit(w: Wiring) {
   w.rideSession.on('stopped', () => banner.clear());
 
   const chip = new LevelChip($('home-rider-open'));
-  const screen = setupProgressScreen({ openRider: () => w.riderProfile.open(), openCloset: (tab) => closet.show(tab) });
+  const screen = setupProgressScreen({
+    openRider: () => w.riderProfile.open(),
+    openCloset: (tab) => closet.show(tab),
+    choose(level, pieceId) {
+      take(level, pieceId);
+      refresh();
+    },
+  });
   $<HTMLDialogElement>('rider-dialog').addEventListener('close', () => screen.setRiderBrief(riderBrief()));
 
   function content(p = progression()) {
+    const { level, outfit, pending } = closetContent(p);
     return {
       overview: overviewOf(p.scored, localDay(Date.now()), Date.now(), RIDES_SHOWN),
       courseName,
       riderBrief: riderBrief(),
-      choices: closetContent(p).pending?.count ?? 0,
+      paints: paintsOf(outfit),
+      pending,
+      nextOffer: offerAt(w.wardrobe.current(), level.level + 1),
+      teaser: teasedChallenge(p.challenges, level.level),
     };
   }
 

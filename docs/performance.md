@@ -25,6 +25,22 @@ Correction 2, ailleurs sur les parcours (à l'arrêt) : Tremblant à 3 km 22 →
 
 Sur la carte NVIDIA T1000 du même ordinateur, correction 1 : Montréal 124 → 175.
 
+Les chiffres « en roulant » ci-dessus ont été mesurés sans synchronisation verticale : un mode qui fabrique parfois des gels (voir les pièges) et abaisse alors la moyenne, avant comme après. Les mesures à l'arrêt n'en montraient pas.
+
+### Gels en roulant
+
+Images de plus de 100 ms sur 60 s de route, `VSYNC=1`, avant → après la préparation de tous les programmes (correction 3, [détail](audit/2026-12-04/perf-gels.md)). Les images par seconde ne changent pas.
+
+| Cas | Images de plus de 100 ms | Compilations d'un bloc en route |
+|---|---|---|
+| GP de Montréal (un seul tour) | 4 → 0 | 9 → 0 |
+| Mont-Tremblant, cinq tours alternés (total) | 62 (11,4 s) → 49 (8,1 s) ; d'un tour à l'autre, 4 à 23 avant, 3 à 16 après | 10 → 4 ou 5 |
+| Alpe d'Huez, 90 s, trois tours | 12 · 11 · 11 → 9 · 4 · 10 | 2 → 0 |
+| Alpe d'Huez, 60 s, trois tours | 0 · 0 · 2 → 1 · 4 · 3 | 2 → 0 |
+| Col des Érables (témoin) | 0 → 0 | 0 → 0 |
+| WebGL2 : Montréal · Tremblant | 7 · 5 → 6 · 2 | non compté |
+| Profil des écrans tactiles, Montréal (sur l'Intel) | 1 → 0 | 8 → 0 |
+
 ## Lancement : le garage (4 décembre 2026)
 
 Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sans réseau. Le garage mettait environ 8,5 s à paraître ; après correction, 2,9 à 3,9 s (un passage à 6,3 s sur machine chargée). Trois causes :
@@ -38,7 +54,11 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 ## Ce qui reste à faire, par gain attendu
 
 1. **Les parois elles-mêmes (Alpe d'Huez).** Là où la roche couvre l'écran, `cliffRock` calcule jusqu'à huit bruits `mx_noise_*` par pixel. Pistes : les lire dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If` et ne connaît que le plan (x, z) : une paroi verticale demande une autre projection). Vérifier à l'œil les parois et les lacets.
-2. **Gels en roulant.** Après les deux corrections : p99 de 650 ms à Montréal, 560 ms à l'Alpe, 220 à 250 ms sur le Col. À Tremblant, passé de 1 s à 135 ms avec la correction 2 (un seul passage, à confirmer). Pendant un gel, le fil principal attend le processus graphique du navigateur (`getCurrentTexture`, `submit`, `createCommandEncoder`, `writeBuffer`). Cause inconnue.
+2. **Les gels qui restent** (Intel, `VSYNC=1`) :
+   - au Tremblant, des images de 100 à 500 ms tout au long de la route, très variables d'un passage à l'autre, et à l'Alpe de 100 à 130 ms après la 30e seconde, avec ou sans la correction 3 : **cause inconnue**, sans compilation en cause à l'Alpe ;
+   - les premières secondes : la préparation des programmes finit 6 à 14 s après la première image, et ce qu'on croise avant compile encore (au Tremblant, les panneaux vers 100 m) ;
+   - les variantes d'ombre ne sont pas préparées (une compilation vers 500 m au Tremblant) ;
+   - en WebGL2, des gels subsistent à Montréal (6 par minute).
 3. **Téléphone** (à vérifier sur le Pixel 9) : le cycliste (88 000 triangles, dessiné trois fois), les villages (220 000 triangles, animés, hors du `NearField`), les routes (270 000 triangles), et le temps processeur de three.js.
 
 ## Règles à suivre (chacune vient d'une mesure)
@@ -64,6 +84,13 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 - **Viser les appels de dessin avant les triangles.**
 - **Les morceaux de relief gardent chacun leur maillage** : réunis dans un `BatchedMesh`, chaque remplacement figeait l'image de 100 à 600 ms sur Intel. Gain en WebGL2 seulement, compilation doublée.
 
+### Programmes graphiques (les gels à la première apparition)
+
+- **Tout se prépare après la première image**, en tâche de fond (`compileRest`, `render/core/precompile.ts`) : `compileAsync` ne prépare que ce qui est affiché et dans le champ, et un panneau rencontré plus loin figeait l'image de 0,1 à 0,35 s sur Intel.
+- **Un objet par forme de programme, jamais un par panneau** : préparer les 342 combinaisons envoyait toutes les images à la puce (156 Mio de plus) ; en réunissant les matériaux qui ne diffèrent que par leur image, 91 objets, 12 à 35 Mio.
+- **Tous les réglages simples du matériau entrent dans cette forme**, et le fait d'être un lot d'instances : une clé trop grossière laissait un matériau se compiler en route.
+- Un matériau à nœuds (`colorNode`…) a toujours son programme à lui : en créer un par objet coûte une compilation par objet.
+
 ### Résolution
 
 - La résolution dynamique ne descend pas sous 1 pixel par point : plus bas, l'image est floue sur téléphone (3/12).
@@ -76,6 +103,7 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 | Ombres en 1024, sans PCF, sans MSAA | 1 à 3 ms, image dégradée |
 | Route découpée en tuiles | rien |
 | Silhouette allégée du cycliste pour les ombres | 0 à 3 %, dans le bruit de mesure |
+| Attendre `onSubmittedWorkDone` à chaque image du banc pour supprimer les gels du mode sans limite | aucun effet fiable (Montréal 36 → 37 gels, Alpe 33 → 1 puis revenu) |
 | Gels « tous les 16 m » imputés à la mise à jour du sol et du décor | fausse piste : la couper réduisait surtout ce qu'il y avait à dessiner |
 | Montréal lent à cause de son décor, des ombres, du processeur ou de WebGPU | non : passes d'ombre 0,5 ms, même lenteur en WebGL2, processeur en attente |
 
@@ -83,7 +111,7 @@ Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sa
 
 ### Le banc
 
-`tools/perf/` fait rouler la vraie `RideView` dans Chrome sans fenêtre, sans synchronisation verticale. Serveur de dev lancé, puis :
+`tools/perf/` fait rouler la vraie `RideView` dans Chrome sans fenêtre, par défaut sans synchronisation verticale (bon pour les images par seconde, **pas pour les gels** : `VSYNC=1`). Serveur de dev lancé, puis :
 
 ```bash
 PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&seconds=10" 1 1920 960
@@ -92,6 +120,9 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 | Besoin | Paramètre |
 |---|---|
 | Mesure ordinaire en roulant | `course=…&seconds=60` |
+| **Gels** : images cadencées comme à l'écran | variable `VSYNC=1` (`HEADFUL=1` : dans une vraie fenêtre) |
+| Programmes compilés d'un bloc en route, et fin de leur préparation | champs `blockingPipelines` (WebGPU) et `restMs` du résultat |
+| Ne rouler qu'une fois tous les programmes préparés | `pret=1` |
 | À l'arrêt à un endroit | `speed=0&from=<mètres>` |
 | **Temps de chaque passe et des gros dessins sur la puce graphique** | `gpu=1&from=<mètres>` (WebGPU) |
 | Appels de dessin, triangles, envois au GPU par partie du monde | `draws=1` |
@@ -113,6 +144,9 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 ### Pièges
 
 - **La première mesure après un démarrage ou une modification est fausse** (Vite réoptimise) : la jeter.
+- **Sans synchronisation verticale, le banc fabrique des gels** : certains passages montrent une image figée de 0,5 à 1 s toutes les 2 s en roulant (33 à 42 par minute), d'autres du même code aucune. Plus de 200 images sont alors en attente d'affichage. Mécanisme inconnu ; avec `VSYNC=1`, ils disparaissent.
+- **Les gels se comptent sur plusieurs tours alternés** : au Tremblant, le même code donne de 4 à 23 images de plus de 100 ms par minute.
+- Instrumenter une fonction du moteur dans le banc part de celle que porte l'objet, pas de celle de sa classe : sinon `keepInstancesOnGpu` saute et des compilations inexistantes apparaissent (corrigé le 4/12).
 - **Masquer des parties ou changer un réglage en cours de page donne des chiffres instables ou muets** (4/12 : environ 60 ms quel que soit l'objet masqué). Ne pas conclure d'un masquage seul ; l'horodatage des passes tranche.
 - Sur un portable à deux cartes, Windows donne au navigateur la puce intégrée. `GPU=high` mesure l'autre. Le coureur peut forcer la carte dédiée : Paramètres → Système → Affichage → Graphiques.
 - Un `+` dans la requête du banc devient un espace : séparer les listes par des virgules.
@@ -127,4 +161,5 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 - [ ] Les autres itinéraires remesurés : le réseau a grandi.
 - [ ] Tout maillage couvrant le réseau a son rang de dessin ; tout décor fixe passe par `NearField`.
 - [ ] Aucun bruit calculé au pixel sur une grande surface.
+- [ ] Gels comptés avec `VSYNC=1`, et `blockingPipelines` relu : ce qui y figure après les premières secondes n'a pas été préparé.
 - [ ] Résultats ajoutés au tableau d'état ci-dessus.

@@ -1,6 +1,6 @@
 /*
  * Progression (docs/design/progression.md) : le niveau sur la pastille du coureur de l'accueil (maquette E), les points dans le
- * récapitulatif (colonne A sur grand écran, bandeau D sur téléphone) et l'écran Progression. Crème et ocre brillant.
+ * récapitulatif (colonne A sur grand écran, bandeau D sur téléphone). L'écran Progression : climb.css. Crème et ocre brillant.
  */
 :root { --lv-shine: linear-gradient(135deg, #FFE45C 0%, #FFC21A 55%, #FFA600 100%); --lv-gold: #FFC21A; --lv-ink: #14171A; --lv-glow: 0 6px 18px rgb(255 170 0 / .45); }
 .progress-screen, .rc-prog, .chip-level { --lv-label: #965F00; --lv-soft: #FFF8E6; --lv-track: #F8E8BC; }
@@ -135,108 +135,4 @@
   .rp-points { font-size: 34px; }
   .rp-level { width: 180px; }
   .recap[data-progress] .rc-prog.open { position: static; grid-area: 1 / 1 / 4 / -1; padding: 4px 0; border: 0; border-radius: 0; background: var(--rc-page); backdrop-filter: none; }
-}
-
-/* --- L'écran Progression --- */
-.progress-screen { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--bg); color: var(--fg); font-family: Barlow, system-ui, sans-serif; }
-.progress-screen :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
-/* Le foyer posé à l'ouverture, sur l'écran entier : rien à entourer. */
-.progress-screen .pg:focus-visible { outline: none; }
-.pg {
-  box-sizing: border-box; height: 100%; display: grid; gap: 18px; overflow: hidden;
-  grid-template-columns: clamp(230px, 27vw, 360px) minmax(0, 1fr) clamp(270px, 28vw, 360px); grid-template-rows: auto minmax(0, 1fr);
-  padding: max(20px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
-}
-.pg-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; min-width: 0; }
-.pg-head h2 { margin: 0; font: 700 42px/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
-.pg-week-line { display: none; }
-.pg-pill { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); font: 700 15px Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
-.pg-nav { display: flex; gap: 10px; margin-left: auto; min-width: 0; }
-.pg-count { min-width: 24px; box-sizing: border-box; padding: 0 7px; border-radius: 999px; background: var(--lv-shine); color: var(--lv-ink); font-style: normal; font-size: 13px; line-height: 24px; text-align: center; }
-.pg-count[hidden] { display: none; }
-.pg-rider span { font-weight: 600; color: var(--muted); }
-.pg-level, .pg-card { min-height: 0; overflow: hidden; border-radius: 20px; background: var(--card); }
-.pg-level { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 22px; }
-.pg-level .lv-medal { width: min(220px, 100%); height: auto; aspect-ratio: 1; }
-.pg-level .lv-core small { font-size: 15px; }
-.pg-level .lv-core b { font-size: clamp(52px, 12vh, 92px); }
-.pg-total { font-size: 20px; }
-.pg-next { font-size: 15px; color: var(--muted); text-align: center; }
-.pg-tiles { align-self: stretch; margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.pg-tiles p { margin: 0; display: flex; flex-direction: column; border-radius: 14px; padding: 10px 14px; background: var(--lv-soft); font-size: 13px; color: var(--muted); }
-.pg-tiles b { font: 700 30px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; color: var(--fg); white-space: nowrap; }
-.pg-card { padding: 20px 24px; }
-.pg-card h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--lv-label); }
-.pg-card ul { list-style: none; margin: 0; padding: 0; }
-.pg-rides li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
-.pg-rides li + li { border-top: 1px solid var(--line); }
-.pg-rides li div { display: flex; flex-direction: column; min-width: 0; }
-.pg-rides li b, .pg-rides li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pg-rides li b { font-size: 18px; }
-.pg-rides li span { font-size: 14px; color: var(--muted); }
-.pg-points { flex: none; padding: 1px 12px; border-radius: 999px; background: var(--lv-shine); color: var(--lv-ink); font: 700 26px 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
-.pg-empty { margin: 12px 0 0; color: var(--muted); }
-.pg-empty[hidden] { display: none; }
-.pg-side { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
-.pg-records table { width: 100%; border-collapse: collapse; font-size: 16px; }
-.pg-records th, .pg-records td { padding: 5px 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pg-records td { font-weight: 700; padding-left: 8px; }
-.pg-records tbody th { text-align: left; font-weight: 500; }
-.pg-records thead th { font-size: 13px; font-weight: 600; color: var(--muted); }
-.pg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pg-rules { flex: 1 1 0; display: flex; flex-direction: column; gap: 8px; background: var(--lv-soft); font-size: 15px; }
-.pg-rules ul { display: flex; flex-direction: column; gap: 9px; }
-.pg-rules li { display: flex; justify-content: space-between; gap: 10px; }
-.pg-rules p { margin: auto 0 0; font-size: 13px; color: var(--muted); }
-.pg-toggle { display: none; }
-@media (max-height: 760px) { .pg-rides li:nth-child(n + 6) { display: none; } }
-/* Étroit : la FTP et la masse laissent la place au vestiaire et aux défis, la semaine aussi sur téléphone. */
-@media (max-width: 1000px) {
-  .pg-rider span, .progress-screen .pg-week-line { display: none; }
-  .pg-nav { margin-left: auto; }
-}
-
-/* Écran bas (téléphone couché, petite fenêtre) : le barème prend la place des records à la demande. */
-@media (max-height: 700px) {
-  .pg-rides li { padding: 8px 0; }
-  .pg-rides li:nth-child(n + 6) { display: none; }
-  .pg-side { gap: 8px; }
-  .pg-side .pg-card { flex: 1 1 0; }
-  .pg-side .pg-rules, .progress-screen.rules .pg-records { display: none; }
-  .progress-screen.rules .pg-side .pg-rules { display: flex; }
-  .pg-toggle { display: block; flex: none; height: 48px; border: 0; border-radius: 14px; background: var(--lv-shine); color: var(--lv-ink); font: 700 15px Barlow, system-ui, sans-serif; cursor: pointer; }
-}
-@media (max-height: 560px) {
-  .pg {
-    gap: 8px; grid-template-columns: minmax(150px, 20vw) minmax(0, 1fr) minmax(240px, 30vw);
-    padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  }
-  .pg-head { gap: 12px; }
-  .pg-head h2 { font-size: 28px; }
-  .pg-pill { height: 44px; padding: 0 14px; }
-  .pg-rider span { display: none; }
-  .pg-week-line { display: block; margin: 0 0 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .pg-nav { gap: 8px; margin-left: 0; }
-  .pg-level { justify-content: center; gap: 4px; padding: 8px; border-radius: 16px; }
-  .pg-level .lv-medal { width: min(124px, 100%, 34vh); }
-  .pg-level .lv-core small { font-size: 12px; }
-  .pg-level .lv-core b { font-size: 48px; }
-  .pg-total { font-size: 16px; }
-  .pg-next { font-size: 12px; }
-  .pg-tiles { display: none; }
-  .pg-card { padding: 8px 14px; border-radius: 16px; }
-  .pg-card h3 { margin-bottom: 2px; font-size: 12px; }
-  .pg-rides { display: flex; flex-direction: column; }
-  .pg-rides h3 { display: none; }
-  .pg-rides ul { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .pg-rides li { flex: 0 1 20%; min-height: 0; padding: 0; }
-  .pg-rides li b { font-size: 14px; }
-  .pg-rides li span { font-size: 12px; }
-  .pg-points { font-size: 19px; padding: 0 9px; }
-  .pg-records table { font-size: 14px; }
-  .pg-records th, .pg-records td { padding: 4px 0; }
-  .pg-records thead th { font-size: 12px; }
-  .pg-rules { font-size: 13px; gap: 2px; }
-  .pg-rules ul { gap: 3px; }
-  .pg-rules p { font-size: 12px; }
 }

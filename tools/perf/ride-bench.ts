@@ -4,8 +4,9 @@
  *
  * Paramètres d'URL : `course` (parcours, défaut celui de l'application), `speed` (km/h, défaut 45), `seconds` (durée
  * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `hud=blur|flat` (le HUD de la
- * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `gpu` (à l'arrêt en
- * `from`, temps de chaque passe et des plus gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
+ * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `pret` (ne rouler
+ * qu'une fois tous les programmes graphiques préparés), `gpu` (à l'arrêt en `from`, temps de chaque passe et des plus
+ * gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
  * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
  * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `hitches` (pour chaque image de
  * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé).
@@ -85,6 +86,18 @@ const startup = {
   startupBlockedMs: Math.round(startupTasks.reduce((a, b) => a + b, 0)),
 };
 
+const device = (view as unknown as { renderer: { backend: { device?: GPUDevice } } }).renderer.backend.device;
+// Programmes graphiques compilés d'un bloc en route (WebGPU) : chacun fige l'image sur un GPU modeste. Ceux préparés
+// d'avance (`compileAsync`) passent par `createRenderPipelineAsync` et ne comptent pas.
+const blocking: string[] = [];
+if (device) {
+  const create = device.createRenderPipeline.bind(device);
+  device.createRenderPipeline = (descriptor) => {
+    blocking.push(`${descriptor.label ?? ''} à ${Math.round(d)} m`);
+    return create(descriptor);
+  };
+}
+
 const longTasks: number[] = [];
 new PerformanceObserver((list) => {
   for (const e of list.getEntries()) longTasks.push(e.duration);
@@ -112,6 +125,9 @@ const roll = (s: number) =>
     requestAnimationFrame(step);
   });
 
+// `pret=1` : attendre, à l'arrêt, que tous les programmes soient préparés (`compileRest`), comme quand la vue a été
+// préparée avant le départ.
+if (params.has('pret')) while (Number.isNaN(mark('ride:rest'))) await new Promise((resolve) => setTimeout(resolve, 200));
 await roll(5); // la fin de la construction en tâche de fond, les caches chauds
 
 // `gpu=1` : à l'arrêt en `from`, une fois le monde complet autour (voir `gpu-passes.ts`).
@@ -241,7 +257,9 @@ if (params.has('hitches')) {
         const d = Object.getOwnPropertyDescriptor(p, k);
         if (seen.has(k) || k === 'constructor' || !d || typeof d.value !== 'function') continue;
         seen.add(k);
-        const fn = d.value as (...a: unknown[]) => unknown;
+        // La fonction que porte l'objet, qui peut déjà être remplacée (`keepInstancesOnGpu`) : repartir de celle de la
+        // classe annulait ce remplacement, et inventait des compilations.
+        const fn = (target as Record<string, unknown>)[k] as (...a: unknown[]) => unknown;
         const key = `${label}.${k}`;
         (target as Record<string, unknown>)[k] = function (this: unknown, ...a: unknown[]) {
           const t = performance.now();
@@ -257,6 +275,7 @@ if (params.has('hitches')) {
   wrap('backend', r.backend);
   for (const k of ['_nodes', '_pipelines', '_textures', '_bindings', '_geometries', '_objects', '_renderLists']) wrap(k.slice(1), r[k]);
   const hitches: { ms: number; at: string; top: string[] }[] = [];
+  blocking.length = 0;
   const t0h = performance.now();
   let last = performance.now();
   const end = last + seconds * 1000;
@@ -275,7 +294,7 @@ if (params.has('hitches')) {
     };
     requestAnimationFrame(step);
   });
-  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, longTasks, hitches };
+  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, longTasks, hitches, blockingPipelines: blocking };
   document.title = 'done';
   await new Promise(() => {});
 }
@@ -284,6 +303,7 @@ longTasks.length = 0;
 for (const v of Object.values(cpu)) v.length = 0;
 document.title = 'rolling'; // le banc peut lancer son profil
 slow.length = 0;
+blocking.length = 0;
 t0 = performance.now();
 const frames = await roll(seconds);
 
@@ -319,6 +339,9 @@ const pct = (v: number[], p: number) => {
   render50: pct(cpu.render, 0.5),
   render95: pct(cpu.render, 0.95),
   slowFrames: slow,
+  blockingPipelines: blocking,
+  /** Fin de la préparation des programmes restants, après l'ouverture de la page ; -1 : pas finie. */
+  restMs: Math.round(mark('ride:rest') || -1),
 };
 // Recensement : objets dessinables de chaque partie du monde, et ceux que la caméra voit (sphère englobante).
 type Census = { world: { group: THREE.Group }; camera: THREE.PerspectiveCamera };

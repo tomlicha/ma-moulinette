@@ -1,6 +1,7 @@
 'use strict';
 // Progression (docs/design/progression.md), carnet pré-rempli et trainer simulé : le niveau sur la pastille du coureur,
-// l'écran Progression qu'elle ouvre (sorties, records, barème, fiche du coureur), puis les points au récapitulatif d'une
+// l'écran Progression qu'elle ouvre (la montée : niveau, bornes, barre du bas et ses panneaux, pièces du niveau qui vient,
+// énigme, fiche du coureur), puis les points au récapitulatif d'une
 // sortie (colonne à droite sur grand écran, bandeau et « Détail » sur téléphone). Puis le vestiaire (choix d'une pièce,
 // tenue gardée), le mur des défis, le bandeau d'un défi réussi en route et sa découverte à la fin. Rien ne dépasse de l'écran.
 const path = require('node:path');
@@ -90,7 +91,6 @@ module.exports = async function progress({ browser, url }) {
       return {
         label,
         wide: innerWidth >= 1100,
-        low: innerHeight <= 700,
         chip: chip?.getAttribute('aria-label') ?? null,
         chipInView: home ? inView(chip) : null,
         // La pastille ne recouvre ni la marque ni le compte.
@@ -107,12 +107,25 @@ module.exports = async function progress({ browser, url }) {
         screen: screen?.open ?? false,
         rides: p('rides')?.children.length ?? 0,
         records: screen?.open ? [...p('records').querySelectorAll('td')].filter((td) => / W$/.test(td.textContent)).length : null,
-        rules: screen?.open ? shown(screen.querySelector('.pg-rules')) : null,
-        recordsShown: screen?.open ? shown(screen.querySelector('.pg-records')) : null,
-        toggle: screen?.open ? shown(p('toggle')) : null,
-        screenClipped: screen?.open ? clipped([screen.querySelector('.pg'), ...screen.querySelectorAll('.pg-level, .pg-card')]).join(' | ') : null,
-        screenScroll: screen?.open ? screen.querySelector('.pg').scrollHeight > screen.querySelector('.pg').clientHeight + 1 : null,
-        screenButtons: screen?.open ? [p('back'), p('rider')].every(inView) : null,
+        panel: screen?.open ? ([...screen.querySelectorAll('[data-panel]')].find(shown)?.dataset.panel ?? (shown(p('reward')) ? 'reward' : '')) : null,
+        offers: screen?.open ? [...screen.querySelectorAll('.cb-offer')].filter(shown).length : null,
+        markers: screen?.open ? screen.querySelectorAll('[data-marker]').length : null,
+        // Chaque chose posée sur la montée tient à l'écran, et rien n'y recouvre autre chose.
+        screenOut: screen?.open && !p('front').inert ? ['back', 'nav', 'level', 'next', 'summit', 'balloon', 'dock'].filter((k) => !inView(p(k))).join(' ') : null,
+        screenOver: screen?.open && !p('front').inert
+          ? ['back', 'nav', 'level', 'next', 'summit', 'balloon', 'dock']
+              .flatMap((k, i, all) => all.slice(i + 1).map((other) => [k, other]))
+              .filter(([a, b]) => {
+                const r = p(a).getBoundingClientRect();
+                const o = p(b).getBoundingClientRect();
+                return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1;
+              })
+              .map((pair) => pair.join('/'))
+              .join(' ')
+          : null,
+        screenClipped: screen?.open
+          ? clipped([...screen.querySelectorAll('.cb-level, .cb-next, .cb-summit, .cb-dock, .cb-panel, .cb-reward')].filter(shown)).join(' | ')
+          : null,
         riderOpen: document.getElementById('rider-dialog')?.open ?? false,
         recap: !!recap,
         points: shown(column) ? q('[data-p="points"]').textContent : null,
@@ -198,21 +211,39 @@ module.exports = async function progress({ browser, url }) {
   if (home.chipShows === 'rien') steps.fail('accueil : la pastille ne montre aucun niveau');
   await capture('accueil');
 
-  // L'écran Progression.
+  // L'écran Progression : la montée.
   await click('home-rider-open');
   await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
-  await sleep(300);
-  const opened = await steps.mark('écran Progression', { screen: true, rides: 3, records: 8, recordsShown: true, screenClipped: '', screenScroll: false, screenButtons: true });
-  if (opened.toggle !== opened.low) steps.fail(`écran Progression : bouton du barème ${opened.toggle ? 'montré' : 'absent'} sur un écran ${opened.low ? 'bas' : 'haut'}`);
-  if (!opened.low && !opened.rules) steps.fail('écran Progression : le barème manque sur un écran haut');
+  await sleep(500);
+  await steps.mark('écran Progression', { screen: true, panel: '', markers: (n) => n >= 2, screenOut: '', screenOver: '', screenClipped: '' });
   await capture('ecran');
-  if (opened.low) {
-    await press('dialog.progress-screen [data-p="toggle"]');
-    await steps.mark('barème à la place des records', { rules: true, recordsShown: false, screenClipped: '', screenScroll: false });
-    await capture('bareme');
-    await press('dialog.progress-screen [data-p="toggle"]');
-    await steps.mark('retour aux records', { rules: false, recordsShown: true });
+  // La barre du bas ouvre la semaine, les sorties, les records et le barème.
+  for (const [name, extra] of [['week', {}], ['rides', { rides: 3 }], ['records', { records: 8 }], ['rules', {}]]) {
+    await press(`dialog.progress-screen [data-open="${name}"]`);
+    await sleep(200);
+    await steps.mark(`panneau ${name}`, { panel: name, screenClipped: '', ...extra });
+    await capture(name);
+    await press('dialog.progress-screen [data-p="close"]');
   }
+  // Le sommet et la montgolfière.
+  for (const [button, name] of [['summit', 'summit'], ['balloon', 'riddle']]) {
+    await press(`dialog.progress-screen [data-p="${button}"]`);
+    await sleep(200);
+    await steps.mark(`panneau ${name}`, { panel: name, screenClipped: '' });
+    await capture(name);
+    await press('dialog.progress-screen [data-p="close"]');
+  }
+  // La carte du niveau : un choix attend (niveau 2), les trois pièces en plein écran. Échap les referme sans quitter la montée.
+  await press('dialog.progress-screen [data-p="next"]');
+  await sleep(300);
+  await steps.mark('les trois pièces', { panel: 'reward', offers: 3, screenClipped: '' });
+  await capture('pieces');
+  await page.keyboard.press('Escape');
+  await steps.mark('Échap referme les pièces', { screen: true, panel: '', screenOut: '', screenOver: '' });
+  // « Fermer » aussi, depuis les pièces.
+  await press('dialog.progress-screen [data-p="next"]');
+  await press('dialog.progress-screen [data-p="rewardClose"]');
+  await steps.mark('pièces refermées', { screen: true, panel: '' });
   await press('dialog.progress-screen [data-p="rider"]');
   await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
   await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });

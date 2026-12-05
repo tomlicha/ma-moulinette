@@ -19,9 +19,13 @@ const [query = '', repeats = '3', width = '1280', height = '800'] = process.argv
 
 function launch(profile) {
   const flags = [
-    '--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit',
+    '--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
     '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
   ];
+  // `VSYNC=1` : images cadencées comme à l'écran, au lieu d'être enchaînées sans limite.
+  if (!process.env.VSYNC) flags.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
+  // `HEADFUL=1` : une vraie fenêtre, présentée à l'écran.
+  if (process.env.HEADFUL) flags.splice(flags.indexOf('--headless=new'), 1, `--window-size=${width},${height}`);
   if (process.env.GPU === 'high') flags.push('--force_high_performance_gpu');
   // `GPU=soft` : rendu logiciel (SwiftShader), comme les machines d'intégration sans GPU.
   if (process.env.GPU === 'soft') flags.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu');
