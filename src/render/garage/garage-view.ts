@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import { cornersOf, OBJECTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
-import { loadGarageAssets, type RiderAssets } from '../core/assets';
+import { loadGarageAssets, loadGarageFriendAvatar } from '../core/assets';
+import { compileRest } from '../core/precompile';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
@@ -39,13 +40,15 @@ export class GarageView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
   private readonly boardCanvas = makeCanvas(1024, 640);
+  private readonly blankCanvas = makeCanvas(1024, 640);
   private readonly posterCanvas = makeCanvas(512, 732);
   private readonly screenCanvas = makeCanvas(512, 352);
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
   private readonly bike: THREE.Object3D;
   private readonly boards = new Map<string, BoardContent | null>();
-  private drawn = { key: '\0', reveal: -1 };
+  /** La séance peinte sur la texture du tableau. */
+  private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
   private items: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: false, treadmill: false };
   private doorOpen = false;
@@ -54,16 +57,18 @@ export class GarageView {
   private readonly outside: GarageOutside;
   private doorLift = 0;
   private posterPop = 1;
+  private disposed = false;
   private size = { w: 1, h: 1 };
   private readonly v = new THREE.Vector3();
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
-    avatar: THREE.Group,
-    private readonly assets: RiderAssets,
+    private readonly avatar: THREE.Group,
+    private readonly bikeModel: THREE.Group,
   ) {
     this.scene.background = new THREE.Color(0xe6d6bb);
-    this.room = buildGarageRoom({ board: this.boardCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
+    drawBoard(this.blankCanvas, null, 0);
+    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
     this.scene.add(this.room.root);
 
     // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus du personnage, un fond doux.
@@ -82,7 +87,7 @@ export class GarageView {
 
     // Le vélo, posé sur le trainer : roue arrière ôtée (trainer à entraînement direct), roue avant vers +x.
     const material = new RegionMaterial();
-    this.bike = assets.bike.clone(true);
+    this.bike = bikeModel.clone(true);
     this.bike.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -97,14 +102,14 @@ export class GarageView {
     this.room.trainer.add(this.bike);
     this.bike.position.sub(this.room.trainer.position);
 
-    this.outside = new GarageOutside(assets);
+    this.outside = new GarageOutside();
     this.scene.add(this.outside.group);
 
     this.rider = new GarageRider(avatar);
     this.scene.add(this.rider.group);
     this.bikeMaterial = material;
 
-    drawBoard(this.boardCanvas, null, 1);
+    this.room.revealBoard(0);
     // L'affiche attend son dessin (images chargées à part) : papier crème en attendant, jamais un carré noir.
     const pg = this.posterCanvas.getContext('2d')!;
     pg.fillStyle = '#fffdf8';
@@ -117,11 +122,11 @@ export class GarageView {
 
   /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage, vélo). */
   static async create(canvas: HTMLCanvasElement): Promise<GarageView> {
-    const [{ renderer }, { avatar, riders }] = await Promise.all([createRenderer(canvas), loadGarageAssets()]);
+    const [{ renderer }, { avatar, bike }] = await Promise.all([createRenderer(canvas), loadGarageAssets()]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
     const release = releasable(renderer);
-    const view = new GarageView(renderer, avatar, riders);
+    const view = new GarageView(renderer, avatar, bike);
     view.release = release;
     view.slow = softwareRendering(renderer);
     if (view.slow) view.economize();
@@ -129,6 +134,7 @@ export class GarageView {
   }
 
   private release: () => void = () => {};
+  private friendAvatar: THREE.Group | undefined;
 
   /** Rendu logiciel (pas de vrai GPU) : la scène ne s'anime pas. */
   slow = false;
@@ -154,7 +160,7 @@ export class GarageView {
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */
   setBoardContent(key: string, content: BoardContent | null): void {
     this.boards.set(key, content);
-    if (this.drawn.key === key) this.drawn.reveal = -1; // à redessiner
+    if (this.drawn === key) this.drawn = '\0'; // à repeindre
   }
 
   async setPoster(content: PosterContent): Promise<void> {
@@ -213,11 +219,12 @@ export class GarageView {
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
     this.room.poster.mesh.scale.set(k, k, 1);
     this.room.poster.mesh.rotation.z = 0.06 * Math.sin(Math.PI * this.posterPop) * (1 - this.posterPop);
-    if (f.board.key !== this.drawn.key || Math.abs(f.board.reveal - this.drawn.reveal) > 1e-3) {
-      drawBoard(this.boardCanvas, this.boards.get(f.board.key) ?? null, f.board.reveal);
+    if (f.board.key !== this.drawn) {
+      drawBoard(this.boardCanvas, this.boards.get(f.board.key) ?? null, 1);
       this.room.board.texture.needsUpdate = true;
-      this.drawn = { key: f.board.key, reveal: f.board.reveal };
+      this.drawn = f.board.key;
     }
+    this.room.revealBoard(f.board.reveal);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -277,6 +284,23 @@ export class GarageView {
     await this.renderer.compileAsync(this.scene, this.camera, null, progressed).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
   }
 
+  /**
+   * Ce que la première image ne montre pas, en tâche de fond : le modèle des amis, puis les matières de tout ce qui est
+   * caché (dehors, amis, carton, appareils à venir), qui sinon figeaient l'image à leur première apparition.
+   */
+  async warm(): Promise<void> {
+    try {
+      const avatar = await loadGarageFriendAvatar();
+      if (this.disposed) return disposeTree(avatar);
+      this.friendAvatar = avatar;
+      this.outside.setRiders({ bike: this.bikeModel, avatar });
+    } catch (e) {
+      console.warn('garage : modèle des amis indisponible', e);
+    }
+    // En rendu logiciel, compiler d'avance coûte plus qu'il ne rend : chaque matière attendra son tour d'être vue.
+    if (!this.slow) await compileRest(this.renderer, this.scene, this.camera, () => !this.disposed);
+  }
+
   /** Se tient quand le GPU a fini de dessiner ce qui lui a été demandé (aussitôt en WebGL2, qui ne le dit pas). */
   async presented(): Promise<void> {
     const device = (this.renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } }).device;
@@ -285,12 +309,14 @@ export class GarageView {
 
   /** Rend tout : géométries, matières, textures, canevas peints, modèles, et le moteur avec son contexte graphique. */
   dispose(): void {
+    this.disposed = true;
     disposeTree(this.scene);
-    disposeTree(this.assets.bike);
-    disposeTree(this.assets.avatar);
+    disposeTree(this.bikeModel);
+    if (this.friendAvatar) disposeTree(this.friendAvatar);
+    disposeTree(this.avatar);
     this.scene.clear();
     this.boards.clear();
-    for (const c of [this.boardCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
+    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
     this.release();
   }
 }

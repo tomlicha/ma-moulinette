@@ -43,10 +43,16 @@ export function loadRunnerAvatar(): Promise<THREE.Group> {
 }
 
 /**
- * Les modèles du garage de l'accueil : le personnage (`garage.glb`, le cycliste lié debout), le vélo et le cycliste des
- * amis. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles de celle-ci.
+ * Les modèles du garage de l'accueil qu'il faut avant sa première image : le personnage (`garage.glb`, le cycliste lié
+ * debout) et le vélo. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles
+ * de celle-ci.
  */
-export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; riders: RiderAssets }> {
-  const [avatar, bike, rider] = await Promise.all([load(garageUrl), load(bikeUrl), load(avatarUrl)]);
-  return { avatar, riders: { bike, avatar: rider } };
+export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: THREE.Group }> {
+  const [avatar, bike] = await Promise.all([load(garageUrl), load(bikeUrl)]);
+  return { avatar, bike };
+}
+
+/** Le cycliste des amis, derrière la porte : demandé après la première image, il ne la retarde pas. */
+export function loadGarageFriendAvatar(): Promise<THREE.Group> {
+  return load(avatarUrl);
 }

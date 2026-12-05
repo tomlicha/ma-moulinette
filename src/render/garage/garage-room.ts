@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { mergeStatic } from '../core/merge-static';
 import { buildTrainer } from './garage-trainer';
 
 /**
@@ -78,18 +80,19 @@ function ghost(b: Box, parent: THREE.Object3D): THREE.Group {
   const m = new THREE.MeshBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.75 });
   const dash = 0.12;
   const gap = 0.08;
+  const dashes: THREE.BufferGeometry[] = [];
   const edge = (len: number, horizontal: boolean, at: number) => {
     for (let t = -len / 2 + dash / 2; t < len / 2; t += dash + gap) {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(horizontal ? dash : 0.025, horizontal ? 0.025 : dash), m);
-      s.rotation.x = -Math.PI / 2;
-      s.position.set(horizontal ? cx + t : cx + at, 0.004, horizontal ? cz + at : cz + t);
-      g.add(s);
+      const s = new THREE.PlaneGeometry(horizontal ? dash : 0.025, horizontal ? 0.025 : dash).rotateX(-Math.PI / 2);
+      dashes.push(s.translate(horizontal ? cx + t : cx + at, 0.004, horizontal ? cz + at : cz + t));
     }
   };
   edge(w, true, -d / 2);
   edge(w, true, d / 2);
   edge(d, false, -w / 2);
   edge(d, false, w / 2);
+  g.add(new THREE.Mesh(mergeGeometries(dashes)!, m));
+  for (const s of dashes) s.dispose();
   parent.add(g);
   return g;
 }
@@ -98,7 +101,10 @@ export interface GarageRoom {
   root: THREE.Group;
   /** Portes du placard : pivots à tourner autour de y (0 fermées). */
   lockerDoors: [THREE.Object3D, THREE.Object3D];
+  /** Le dessin du tableau, posé sur son fond blanc : on le découvre de gauche à droite (`revealBoard`). */
   board: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
+  /** Découvre le dessin du tableau : 0 rien, 1 tout. Sans repeindre : renvoyer la texture au GPU coûtait 20 ms par image. */
+  revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   /** Le home trainer seul (le vélo s'y pose), le tapis, et leurs places vides en tirets. */
@@ -114,22 +120,28 @@ export interface GarageRoom {
   bikeAt: THREE.Vector3;
 }
 
-export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement }): GarageRoom {
+export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement }): GarageRoom {
   const root = new THREE.Group();
   const W = ROOM.halfWidth;
   const H = ROOM.height;
+
+  // La coque (sol, murs) : les plus grandes surfaces, dessinées après les meubles qui les cachent en partie. Sans ce
+  // rang, une fois la pièce réunie en peu de maillages, leurs pixels étaient coloriés puis recoloriés (7 ms sur Intel).
+  const shell = new THREE.Group();
+  shell.renderOrder = 1;
+  root.add(shell);
 
   // La pièce : sol (prolongé dehors, vers la caméra), mur du fond, murs de côté, plinthe.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, ROOM.front - ROOM.back), mat(C.floor));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, (ROOM.front + ROOM.back) / 2);
   floor.receiveShadow = true;
-  root.add(floor);
+  shell.add(floor);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(4 * W, 8), mat(C.outside));
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(0, -0.002, ROOM.front + 4);
   apron.receiveShadow = true;
-  root.add(apron);
+  shell.add(apron);
   // Le mur du fond, percé de la porte du garage : à sa gauche, à sa droite, au-dessus.
   const D = OBJECTS.door;
   const doorW = D.max[0] - D.min[0];
@@ -140,14 +152,14 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat(C.wall));
     wall.position.set((x0 + x1) / 2, (y0 + y1) / 2, ROOM.back);
     wall.receiveShadow = true;
-    root.add(wall);
+    shell.add(wall);
   }
   for (const side of [-1, 1]) {
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.front - ROOM.back, H), mat(C.sideWall));
     wall.rotation.y = -side * Math.PI / 2;
     wall.position.set(side * W, H / 2, (ROOM.front + ROOM.back) / 2);
     wall.receiveShadow = true;
-    root.add(wall);
+    shell.add(wall);
     box(0.04, 0.12, ROOM.front - ROOM.back, C.skirting, side * (W - 0.02), 0.06, (ROOM.front + ROOM.back) / 2, root);
     // Le chant du mur, côté rue : la maquette de maison coupée.
     box(0.12, H, 0.12, C.woodDark, side * (W + 0.06), H / 2, ROOM.front, root);
@@ -187,8 +199,17 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   const [bw, bh] = size(B);
   const [bx, by] = centerOf(B);
   box(bw, bh, 0.03, C.metal, bx, by, ROOM.back + 0.015, root);
+  const blank = paintedPlane(bw - 0.06, bh - 0.06, canvases.blankBoard, root);
+  blank.mesh.position.set(bx, by, ROOM.back + 0.032);
   const board = paintedPlane(bw - 0.06, bh - 0.06, canvases.board, root);
-  board.mesh.position.set(bx, by, ROOM.back + 0.032);
+  board.mesh.position.set(bx, by, ROOM.back + 0.033);
+  const revealBoard = (reveal: number) => {
+    const k = Math.max(0, Math.min(1, reveal));
+    board.mesh.visible = k > 0;
+    board.mesh.scale.x = k || 1;
+    board.mesh.position.x = bx - ((bw - 0.06) * (1 - (k || 1))) / 2;
+    board.texture.repeat.x = k || 1;
+  };
   box(bw * 0.7, 0.03, 0.07, C.metal, bx, B.min[1] - 0.02, ROOM.back + 0.05, root);
   box(0.12, 0.02, 0.02, 0x1f3a6b, bx - 0.25, B.min[1], ROOM.back + 0.06, root);
   box(0.12, 0.02, 0.02, C.accent, bx - 0.08, B.min[1], ROOM.back + 0.06, root);
@@ -295,12 +316,17 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   lcd.castShadow = false;
   const ghostTreadmill = ghost(T, root);
 
+  // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
+  for (const part of [...doors, ...slats, treadmill, shell]) mergeStatic(part);
+  mergeStatic(root, [shell, ...doors, ...slats, trainer, treadmill, ghostTrainer, ghostTreadmill, newsDot]);
+
   materials.clear();
 
   return {
     root,
     lockerDoors: doors as [THREE.Object3D, THREE.Object3D],
     board,
+    revealBoard,
     poster,
     screen,
     trainer,

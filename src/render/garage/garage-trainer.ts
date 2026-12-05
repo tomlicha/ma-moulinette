@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { mergeStatic } from '../core/merge-static';
 
 /**
  * Le home trainer du garage (docs/design/accueil-garage.md) : un trainer à entraînement direct, à facettes. Le vélo,
@@ -79,5 +80,8 @@ export function buildTrainer(): THREE.Group {
   add(trainer, profile([[-0.19, 0], [0.19, 0], [0.15, 0.062], [0.07, 0.04], [-0.07, 0.04], [-0.15, 0.062]], 0.15), foot, 0.98, 0, 0);
   add(trainer, new THREE.BoxGeometry(0.1, 0.006, 0.155), cream, 0.98, 0.018, 0);
 
+  const parts = [shell, fly, cassette];
+  for (const g of parts) mergeStatic(g);
+  mergeStatic(trainer, parts);
   return trainer;
 }
