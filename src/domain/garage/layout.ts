@@ -35,8 +35,8 @@ export const OBJECTS: Record<GarageObject, Box> = {
   door: { min: [2.96, 0, -1.3], max: [3, 2.1, 0.9] },
   // Le vélo sur son home trainer, de profil, roue avant vers la droite.
   bike: { min: [0.35, 0, -1.25], max: [2.0, 1.1, -0.6] },
-  // Le tapis de course, au premier plan à gauche, dans la longueur.
-  treadmill: { min: [-2.35, 0, 0.3], max: [-0.85, 1.3, 1.05] },
+  // Le tapis de course, à gauche, devant le tableau, dans la longueur : entier à l’écran sur les cinq appareils.
+  treadmill: { min: [-2.1, 0, -0.5], max: [-0.65, 1.3, 0.25] },
 };
 
 /** Le bureau sous l'ordinateur (décor). */
@@ -67,7 +67,7 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Devant la porte du garage.
   door: { x: 2.55, z: -0.35, yaw: Math.PI / 2 },
   // Derrière le tapis de course, face à la caméra.
-  treadmill: { x: -1.6, z: 0, yaw: 0 },
+  treadmill: { x: -1.38, z: -0.73, yaw: 0 },
 };
 
 /** Ce qu'on range dans le placard et que le personnage installe. */
