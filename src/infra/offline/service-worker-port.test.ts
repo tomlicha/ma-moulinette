@@ -43,6 +43,26 @@ describe('browserUpdatePort', () => {
     expect(waiting).toBe(1);
   });
 
+  it('annonce une version dont le téléchargement avait commencé avant la mise à l’écoute', () => {
+    const t = setup({ controller: true });
+    let waiting = 0;
+    t.port.onWaiting(() => waiting++);
+    t.worker.state = 'installed';
+    t.worker.dispatch('statechange');
+    expect(waiting).toBe(1);
+  });
+
+  it('n’annonce qu’une fois une version vue en téléchargement puis par `updatefound`', () => {
+    const t = setup({ controller: true });
+    let waiting = 0;
+    t.port.onWaiting(() => waiting++);
+    t.registration.dispatch('updatefound');
+    t.registration.dispatch('updatefound');
+    t.worker.state = 'installed';
+    t.worker.dispatch('statechange');
+    expect(waiting).toBe(1);
+  });
+
   it('annonce une version déjà en attente au lancement', () => {
     const t = setup({ controller: true, waiting: true });
     let waiting = 0;

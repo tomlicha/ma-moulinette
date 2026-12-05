@@ -20,15 +20,21 @@ export function browserUpdatePort(container: ServiceWorkerContainer, registratio
   return {
     onWaiting(fn) {
       if (registration.waiting && container.controller) fn();
-      registration.addEventListener('updatefound', () => {
+      const followed = new WeakSet<ServiceWorker>();
+      const follow = () => {
         const next = registration.installing;
+        if (!next || followed.has(next)) return;
+        followed.add(next);
         // Sans contrôleur à ce moment, c'est la première installation : rien à remplacer. On le lit ici et non à `installed` :
         // WebKit donne déjà un contrôleur à la page quand il annonce `installed` de la toute première version.
         const replacing = !!container.controller;
-        next?.addEventListener('statechange', () => {
+        next.addEventListener('statechange', () => {
           if (next.state === 'installed' && replacing) fn();
         });
-      });
+      };
+      registration.addEventListener('updatefound', follow);
+      // Le navigateur a pu commencer le téléchargement avant qu'on écoute : `updatefound` ne reviendra pas pour lui.
+      follow();
     },
     onTakeover(fn) {
       container.addEventListener('controllerchange', fn);
