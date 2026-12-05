@@ -26,7 +26,7 @@ const vec = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.
  * une tête un peu grosse, qui se lit de loin. Les cotes de ce fichier restent celles d'une tête réelle ; seul le
  * passage du repère de la tête au monde applique ce facteur.
  */
-export const HEAD_SCALE = 1.14;
+export const HEAD_SCALE = 1.07;
 const K = HEAD_SCALE;
 
 /** Repère de la tête dans la pose de référence. */

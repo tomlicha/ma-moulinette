@@ -5,8 +5,8 @@
  * anatomiques : quadriceps et mollets galbés, tibia plus plat, deltoïdes, avant-bras effilés. Les vêtements sont
  * des couches à part, un peu plus larges, terminées par un ourlet : leur bord se voit, comme un vrai tissu.
  *
- * Style arcade : les cotes anatomiques sont grossies par les facteurs `CHUNK` (membres plus épais, mains et
- * chaussures plus grandes), la tête par `HEAD_SCALE` ; la silhouette se lit ainsi de dos, à cinq mètres.
+ * Style arcade, mesuré pour rester naturel debout : les cotes anatomiques sont un peu grossies par les facteurs
+ * `CHUNK` (les jambes surtout), la tête par `HEAD_SCALE` ; la silhouette se lit ainsi de dos, à cinq mètres.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
@@ -22,7 +22,7 @@ import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitReg
 const vec = (p: V3) => new Vector3(p.x, p.y, p.z);
 
 /** Grossissement des volumes par rapport à l'anatomie réelle. */
-const CHUNK = { leg: 1.13, arm: 1.17, torso: 1.04, neck: 1.12, hand: 1.24, shoe: 1.18 };
+const CHUNK = { leg: 1.2, arm: 1.09, torso: 1.02, neck: 1.1, hand: 1.08, shoe: 1.0 };
 const BONE_INDEX = Object.fromEntries(SKELETON.map((b, i) => [b.bone, i])) as Record<string, number>;
 const bone = (name: string) => BONE_INDEX[name]!;
 
@@ -79,16 +79,16 @@ function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + sh, v] as [number, number]));
   const prof: Profile = {
     front: u([[-0.04, 0.066], [0, 0.072], [0.15, 0.072], [0.3, 0.06], [0.4, 0.05], [0.445, 0.05], [0.49, 0.041], [0.64, 0.038], [0.79, 0.029], [0.9, 0.03]]),
-    back: u([[-0.04, 0.075], [0, 0.08], [0.1, 0.074], [0.3, 0.057], [0.42, 0.045], [0.47, 0.046], [0.54, 0.058], [0.6, 0.06], [0.7, 0.044], [0.8, 0.03], [0.9, 0.03]]),
-    outer: u([[-0.04, 0.072], [0, 0.078], [0.15, 0.07], [0.32, 0.056], [0.44, 0.047], [0.54, 0.049], [0.64, 0.044], [0.79, 0.031], [0.86, 0.033], [0.9, 0.031]]),
+    back: u([[-0.04, 0.068], [0, 0.073], [0.1, 0.071], [0.3, 0.057], [0.42, 0.045], [0.47, 0.046], [0.54, 0.058], [0.6, 0.06], [0.7, 0.044], [0.8, 0.03], [0.9, 0.03]]),
+    outer: u([[-0.04, 0.062], [0, 0.068], [0.15, 0.067], [0.32, 0.056], [0.44, 0.047], [0.54, 0.049], [0.64, 0.044], [0.79, 0.031], [0.86, 0.033], [0.9, 0.031]]),
     inner: u([[-0.04, 0.06], [0, 0.066], [0.08, 0.062], [0.2, 0.058], [0.36, 0.05], [0.44, 0.046], [0.56, 0.051], [0.66, 0.042], [0.79, 0.03], [0.86, 0.032], [0.9, 0.03]]),
     bumps: [
       { s: sh + 0.34, theta: -0.75, h: 0.011, ws: 0.05, wt: 0.5 }, // vaste interne
       { s: sh + 0.2, theta: 1.0, h: 0.008, ws: 0.1, wt: 0.6 }, // vaste externe
       { s: sh + 0.18, theta: 0, h: 0.006, ws: 0.1, wt: 0.5 }, // droit fémoral
       { s: sh + 0.18, theta: Math.PI, h: 0.005, ws: 0.1, wt: 0.6 }, // ischio-jambiers
-      { s: sk + 0.005, theta: 0, h: 0.008, ws: 0.022, wt: 0.42 }, // rotule
-      { s: sk - 0.02, theta: 0.9, h: -0.004, ws: 0.02, wt: 0.25 }, // creux latéral du genou
+      { s: sk + 0.005, theta: 0, h: 0.005, ws: 0.025, wt: 0.42 }, // rotule
+      { s: sk - 0.02, theta: 0.9, h: -0.002, ws: 0.025, wt: 0.3 }, // creux latéral du genou
       { s: sk + 0.13, theta: -2.45, h: 0.011, ws: 0.06, wt: 0.5 }, // jumeau interne
       { s: sk + 0.11, theta: 2.4, h: 0.007, ws: 0.055, wt: 0.45 }, // jumeau externe
       { s: sk + 0.12, theta: 0.35, h: 0.003, ws: 0.12, wt: 0.2 }, // crête du tibia
@@ -126,7 +126,7 @@ function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
 }
 
 /** Ourlet du maillot, le long de l'axe du buste (depuis le bas du bassin). */
-const TORSO_HEM = 0.24;
+const TORSO_HEM = 0.21;
 
 function torsoTube(pose: Pose): TubeSpec {
   const J = pose.joints;
@@ -143,16 +143,16 @@ function torsoTube(pose: Pose): TubeSpec {
   const sT = sL + DEFAULT_BODY.spine;
   const sN = sT + DEFAULT_BODY.chest;
   const end = sN + 0.02;
-  const width = keys([[0, 0.095], [0.05, 0.135], [0.12, 0.15], [0.2, 0.145], [0.28, 0.14], [0.36, 0.143], [0.45, 0.148], [0.55, 0.149], [0.6, 0.136], [0.635, 0.103], [end, 0.06]]);
+  const width = keys([[0, 0.088], [0.05, 0.122], [0.12, 0.134], [0.2, 0.132], [0.28, 0.132], [0.36, 0.141], [0.45, 0.153], [0.53, 0.152], [0.58, 0.133], [0.625, 0.095], [end, 0.055]]);
   const prof: Profile = {
-    front: keys([[0, 0.07], [0.06, 0.088], [0.12, 0.098], [0.23, 0.094], [0.32, 0.094], [0.45, 0.104], [0.55, 0.108], [0.615, 0.08], [end, 0.045]]),
-    back: keys([[0, 0.07], [0.06, 0.09], [0.14, 0.095], [0.23, 0.092], [0.32, 0.09], [0.45, 0.098], [0.55, 0.104], [0.625, 0.08], [end, 0.045]]),
+    front: keys([[0, 0.068], [0.06, 0.084], [0.12, 0.092], [0.23, 0.087], [0.32, 0.09], [0.45, 0.102], [0.53, 0.1], [0.6, 0.074], [end, 0.042]]),
+    back: keys([[0, 0.068], [0.06, 0.085], [0.14, 0.088], [0.23, 0.083], [0.32, 0.086], [0.45, 0.097], [0.54, 0.099], [0.62, 0.074], [end, 0.042]]),
     outer: width,
     inner: width,
     n: 2.5,
     bumps: [
-      { s: 0.53, theta: 0.5, h: 0.01, ws: 0.05, wt: 0.42 }, // pectoraux
-      { s: 0.53, theta: -0.5, h: 0.01, ws: 0.05, wt: 0.42 },
+      { s: 0.5, theta: 0.5, h: 0.003, ws: 0.06, wt: 0.45 }, // pectoraux
+      { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
     ],
   };
   // Poches dorsales : trois bosses sous l'ourlet du maillot.
@@ -256,7 +256,7 @@ function neckTube(pose: Pose, collar: boolean): TubeSpec {
   const headBase = vec(pose.joints.headBase);
   const neckStart = neckBase.clone().addScaledVector(chestDir, -0.05);
   const sn = neckStart.distanceTo(neckBase);
-  const collarTop = sn + 0.022;
+  const collarTop = sn + 0.036;
   const skin = chainSkin([bone('chest'), bone('neck'), bone('head')], [{ s: sn, w: 0.03 }, { s: sn + DEFAULT_BODY.neck, w: 0.03 }]);
   return {
     points: [neckStart, neckBase, headBase, headBase.clone().addScaledVector(F.axis, 0.03)],
@@ -267,8 +267,9 @@ function neckTube(pose: Pose, collar: boolean): TubeSpec {
       // Cou de sportif sec : 11 cm de large, plus profond vers la nuque ; pomme d'Adam devant, et les deux
       // sterno-cléido-mastoïdiens qui montent en biais du creux du sternum vers l'arrière des oreilles.
       const side = lerp(0.054, 0.05, t);
-      const bare = CHUNK.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side) + bumps(NECK_RELIEF(sn), s, th);
-      if (!collar) return bare;
+      const bare = CHUNK.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side);
+      // Les reliefs de la peau ne vont pas sous le col : ils froisseraient le tissu.
+      if (!collar) return bare + bumps(NECK_RELIEF(sn), s, th);
       return bare + (s < collarTop ? 0.004 * smooth(collarTop, collarTop - 0.004, s) : 0) + ridge(s, collarTop - 0.002, 0.0015);
     },
     region: (s) => (collar && s < collarTop ? REGION.jersey : REGION.skin),
@@ -342,7 +343,7 @@ const SEAT_FILL = 0.02;
  * haut. Style arcade : pas de sillon entre les fessiers. Les deux cuisses, fondues dans le bassin, en creusent un
  * d'elles-mêmes ; un apport de matière au milieu de l'arrière le comble, et l'assise se lit comme un seul volume.
  */
-function pelvisMass(pose: Pose): Shape {
+function pelvisMass(pose: Pose, seated: boolean): Shape {
   const B = pose.bases.pelvis;
   const x = vec(B.x);
   const y = vec(B.y);
@@ -352,10 +353,10 @@ function pelvisMass(pose: Pose): Shape {
     center,
     axes: [x, y, z],
     // Allongé vers le bas : il descend entre les deux cuisses jusqu'à la selle, sans laisser d'entaille à leur départ.
-    radii: [0.12, 0.116, 0.1],
+    radii: [0.104, 0.108, 0.094],
     shape: (lx, _ly, lz, d) => {
       const back = smooth(-0.02, -0.09, lz); // 0 devant, 1 à l'arrière
-      return d - SEAT_FILL * Math.exp(-((lx / 0.055) ** 2)) * back;
+      return d - (seated ? SEAT_FILL : SEAT_FILL * 0.35) * Math.exp(-((lx / 0.055) ** 2)) * back;
     },
     region: () => REGION.shorts,
     skin: { joints: [bone('pelvis')], weights: [1] },
@@ -366,13 +367,12 @@ function pelvisMass(pose: Pose): Shape {
 function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): Shape {
   const sh = vec(pose.joints[`shoulder_${s}`]);
   const el = vec(pose.joints[`elbow_${s}`]);
-  const chestUp = vec(pose.bases.chest.y);
   const ua = el.clone().sub(sh).normalize();
   const out = new Vector3(mirror, 0, 0).addScaledVector(ua, -mirror * ua.x).normalize();
   return new Ellipsoid({
-    center: sh.clone().addScaledVector(ua, 0.028).addScaledVector(chestUp, 0.004),
+    center: sh.clone().addScaledVector(ua, 0.032),
     axes: [out, ua, out.clone().cross(ua).normalize()],
-    radii: [0.041, 0.07, 0.053],
+    radii: [0.041, 0.076, 0.05],
     region: () => REGION.jersey,
     skin: { joints: [bone(`upperarm_${s}`), bone('chest')], weights: [0.65, 0.35] },
   });
@@ -388,9 +388,9 @@ function trapezius(pose: Pose): Shape {
   const up = vec(C.y);
   const front = vec(C.z);
   return new Ellipsoid({
-    center: vec(pose.joints.neckBase).addScaledVector(up, -0.045).addScaledVector(front, -0.012),
+    center: vec(pose.joints.neckBase).addScaledVector(up, -0.05).addScaledVector(front, -0.014),
     axes: [x, up, front],
-    radii: [DEFAULT_BODY.shoulderHalfWidth * 0.92, 0.05, 0.07],
+    radii: [DEFAULT_BODY.shoulderHalfWidth * 0.82, 0.052, 0.062],
     region: () => REGION.jersey,
     skin: { joints: [bone('chest')], weights: [1] },
   });
@@ -404,9 +404,9 @@ function trapezius(pose: Pose): Shape {
  * d'un seul volume), plus serrées pour les cuisses et les bras (qui gardent leur forme). Jambes et bras restent dans
  * des branches distinctes, réunies sans fusion.
  */
-async function body(b: MeshBuilder, pose: Pose) {
+async function body(b: MeshBuilder, pose: Pose, seated: boolean) {
   const torso = new Tube(torsoTube(pose));
-  const pelvis = pelvisMass(pose);
+  const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
   const armL = new Tube(armTube(pose, 'l', 1));
@@ -415,7 +415,7 @@ async function body(b: MeshBuilder, pose: Pose) {
   const collared = new Tube(neckTube(pose, true));
   const neckBase = vec(pose.joints.neckBase);
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
-  const cut = neckBase.clone().addScaledVector(neckDir, 0.014);
+  const cut = neckBase.clone().addScaledVector(neckDir, 0.028);
   const neckStub: Shape = {
     sdf: (x, y, z) => smax(collared.sdf(x, y, z), (x - cut.x) * neckDir.x + (y - cut.y) * neckDir.y + (z - cut.z) * neckDir.z, 0.004),
     // Tout ce que le corps garde du cou est du maillot : la peau du cou appartient à la tête.
@@ -431,7 +431,7 @@ async function body(b: MeshBuilder, pose: Pose) {
     const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, 0.11);
     trunk = smin(trunk, dTr, 0.09);
-    trunk = smin(trunk, dN, 0.06);
+    trunk = smin(trunk, dN, 0.035);
     trunk = smin(trunk, dDL, 0.08);
     trunk = smin(trunk, dDR, 0.08);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
@@ -632,7 +632,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
-  const implicit = await body(b, pose);
+  const implicit = await body(b, pose, !(opts.runner || opts.standing));
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.runner || opts.standing);
     hand(b, pose, s, mirror, opts.runner);
