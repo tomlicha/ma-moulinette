@@ -4,7 +4,8 @@
  * ordinateur (pointeur précis), rien ne change.
  *
  * Deux chemins vers le plein écran :
- * - le navigateur le permet (Android, iPad, ordinateur) : `requestFullscreen` au premier toucher et sur le bouton ;
+ * - le navigateur le permet (Android, iPad, ordinateur) : `requestFullscreen` au premier toucher qui l'obtient, de nouveau
+ *   à chaque sortie du plein écran, et sur le bouton ;
  * - il ne le permet pas (tous les navigateurs sur iPhone) : seule l'application lancée depuis l'écran d'accueil
  *   s'affiche sans barres. Le guide d'installation explique comment l'y ajouter ; il s'affiche à chaque lancement
  *   dans le navigateur, tant qu'on ne l'a pas écarté pour la session.
@@ -146,6 +147,24 @@ export function setupAppShell() {
     update();
   });
   if (!touch.matches || standalone() || !canFullscreen) return;
-  // Premier geste de l'utilisateur sur mobile : on passe en plein écran paysage.
-  addEventListener('pointerup', () => void goFullscreen(), { once: true });
+  // Le plein écran n'est accordé que pendant un geste : on le redemande à chaque toucher tant qu'il n'est pas obtenu
+  // (un premier toucher perdu, sur la scène du garage ou pendant son chargement, ne doit pas l'abandonner), et de
+  // nouveau quand on en sort.
+  let armed = false;
+  const onTap = async () => {
+    await goFullscreen();
+    if (document.fullscreenElement) {
+      armed = false;
+      removeEventListener('pointerup', onTap);
+    }
+  };
+  const arm = () => {
+    if (armed || standalone()) return;
+    armed = true;
+    addEventListener('pointerup', onTap);
+  };
+  arm();
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) arm();
+  });
 }
