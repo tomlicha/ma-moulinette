@@ -10,6 +10,8 @@ import { JOG_SPEED_MS, RUN_SPEEDS, runLevelAt, runShapeAt, solveStandPose, solve
 const SAMPLES = 48;
 /** Vitesse du fondu entre l'arrêt, la marche et la course, en 1/s (environ 0,3 s). */
 const BLEND_RATE = 3.5;
+/** Longueur de l'avant-bras à l'écran, rapportée à celle du modèle : plié au coude, il paraissait long. */
+const FOREARM_SCALE = 0.9;
 
 interface Tables {
   /** Une table par vitesse de `RUN_SPEEDS`. */
@@ -71,6 +73,8 @@ export class Runner {
     let t = tables.get(source);
     if (!t) tables.set(source, (t = buildTables()));
     this.tables = t;
+    // La main se rapproche du coude : la peau de l'avant-bras suit, sur ce coureur seul.
+    for (const name of ['hand_l', 'hand_r']) this.bones[SKELETON.findIndex((b) => b.bone === name)]!.position.multiplyScalar(FOREARM_SCALE);
     this.pose();
   }
 

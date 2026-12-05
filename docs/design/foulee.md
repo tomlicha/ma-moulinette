@@ -28,6 +28,10 @@ Ces angles sont des repères d'usage, peu sourcés : les 45° d'appui viennent d
 
 - **Le pied suit le tibia** quand le talon remonte : en l'air, la cheville garde un angle de vrai pied (de la pointe tendue au décollage à l'équerre à la pose), les orteils ne se replient jamais contre le tibia.
 
+## L'avant-bras
+
+Le coureur affiche un avant-bras raccourci de 10 % (main rapprochée du coude, à l'écran seulement) : plié, il paraissait long. Le modèle, le cycliste et le garage ne changent pas.
+
 ## Ce qui ne change pas
 
 Marche, arrêt, passage de l'un à l'autre, cycliste, garage, modèle `runner.glb` et sa pose de liaison.

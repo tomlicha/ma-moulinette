@@ -36,6 +36,16 @@ describe('coureur 3D', () => {
     expect(thigh(r).angleTo(before)).toBeLessThan(0.1);
   });
 
+  it('l’avant-bras est un peu raccourci, sans toucher au modèle partagé', () => {
+    const avatar = fakeAvatar();
+    for (const n of ['hand_l', 'hand_r']) avatar.getObjectByName(n)!.position.set(0, 0.27, 0);
+    const r = new Runner(avatar);
+    for (const n of ['hand_l', 'hand_r']) {
+      expect(r.group.getObjectByName(n)!.position.y).toBeCloseTo(0.27 * 0.9, 6);
+      expect(avatar.getObjectByName(n)!.position.y).toBeCloseTo(0.27, 6);
+    }
+  });
+
   it('sans vitesse lisible, la pose reste entière', () => {
     const r = new Runner(source);
     r.animate(0.1, 0, 'run', NaN);
