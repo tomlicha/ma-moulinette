@@ -10,9 +10,19 @@
  * talon remonte haut derrière en courant). En marchant le corps passe par-dessus la jambe d'appui, presque tendue ; en
  * courant il s'y enfonce. Les bras balancent à l'opposé des jambes, les épaules à l'opposé du bassin.
  *
+ * La course change avec la vitesse (`runShapeAt`) : la foulée s'ouvre, le talon monte plus haut, les bras balancent plus.
+ *
  * Aucun import de three.js : le calcul se teste seul.
  */
+import { estimatedCadence } from '../../domain/run/stride';
+import { DEFAULT_RUNNER } from '../../domain/run/runner-params';
 import { aimBasis, DEFAULT_BODY, normalize, offset, sub, twoBone, v3, type Basis, type Body, type BoneName, type Joint, type Pose, type V3 } from './rider-pose';
+
+export interface FootPoint {
+  u: number;
+  z: number;
+  y: number;
+}
 
 /** Allure de la foulée : de quoi décrire la course, la marche et l'arrêt avec les mêmes calculs. */
 export interface GaitShape {
@@ -21,8 +31,12 @@ export interface GaitShape {
   /** Où le pied à plat serait devant la hanche quand il se pose, et derrière elle quand il quitte le sol, en m. */
   reach: number;
   push: number;
-  /** Hauteur que le retour de la jambe ajoute à la cheville, au plus haut, en m. */
+  /** Hauteur que le retour de la jambe ajoute à la cheville, au plus haut, en m (sans `path`). */
   lift: number;
+  /** Boucle de la cheville en l'air, point par point (`u` : part du retour, `z` devant la hanche, `y` au-dessus du
+   *  sol, en m), et part de la vitesse au sol qu'elle garde au décollage et à la pose. */
+  path?: readonly FootPoint[];
+  follow?: number;
   /** Pointe levée quand le talon se pose, et pointe baissée quand l'avant-pied quitte le sol, en radians. */
   strike: number;
   toeOff: number;
@@ -47,24 +61,108 @@ export interface GaitShape {
 }
 
 const DEG = Math.PI / 180;
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-export const RUN_SHAPE: GaitShape = {
-  stance: 0.34,
+/** Vitesses, en m/s, des deux allures de course décrites : footing et allure rapide. */
+export const JOG_SPEED_MS = 2.5;
+export const FAST_SPEED_MS = 5;
+/** Vitesses des allures précalculées : le coureur mélange les deux voisines de la sienne. */
+export const RUN_SPEEDS: readonly number[] = [JOG_SPEED_MS, 3.125, 3.75, 4.375, FAST_SPEED_MS];
+
+type RunKeys = Omit<GaitShape, 'stance' | 'path'> & { path: readonly FootPoint[] };
+
+/** Footing, vers 9 km/h : foulée déjà ouverte, talon à mi-mollet, bras calmes. */
+const JOG: RunKeys = {
   reach: 0.22,
-  push: 0.43,
-  lift: 0.32,
+  push: 0.5,
+  lift: 0,
+  follow: 0.3,
+  path: [
+    { u: 0.08, z: -0.45, y: 0.18 },
+    { u: 0.3, z: -0.38, y: 0.43 },
+    { u: 0.65, z: 0.07, y: 0.29 },
+  ],
   strike: 5 * DEG,
-  toeOff: 42 * DEG,
-  hipHeight: 0.877,
-  bounce: 0.033,
+  toeOff: 52 * DEG,
+  hipHeight: 0.895,
+  bounce: 0.02,
   sway: 0,
-  lean: 9 * DEG,
-  armSwing: 32 * DEG,
-  armBias: -6 * DEG,
-  elbow: 85 * DEG,
+  lean: 7 * DEG,
+  armSwing: 30 * DEG,
+  armBias: -10 * DEG,
+  elbow: 88 * DEG,
   elbowSwing: 8 * DEG,
   twist: 6 * DEG,
 };
+
+/** Allure rapide, vers 18 km/h : talon près de la fesse, genou haut, poussée loin derrière, bras amples. */
+const FAST: RunKeys = {
+  reach: 0.27,
+  push: 0.59,
+  lift: 0,
+  follow: 0.3,
+  path: [
+    { u: 0.08, z: -0.515, y: 0.252 },
+    { u: 0.31, z: -0.32, y: 0.6 },
+    { u: 0.64, z: 0.12, y: 0.38 },
+  ],
+  strike: 3 * DEG,
+  toeOff: 66 * DEG,
+  hipHeight: 0.89,
+  bounce: 0.025,
+  sway: 0,
+  lean: 10 * DEG,
+  armSwing: 48 * DEG,
+  armBias: -14 * DEG,
+  elbow: 80 * DEG,
+  elbowSwing: 12 * DEG,
+  twist: 9 * DEG,
+};
+
+/** Place d'une vitesse entre le footing (0) et l'allure rapide (1) ; sans vitesse lisible, le footing. */
+const paceAt = (speedMs: number) => (Number.isFinite(speedMs) ? clamp((speedMs - JOG_SPEED_MS) / (FAST_SPEED_MS - JOG_SPEED_MS), 0, 1) : 0);
+
+/**
+ * La foulée de course à `speedMs` : entre le footing et l'allure rapide, la plus proche en dehors. La part du cycle au
+ * sol se déduit de la cadence usuelle à cette vitesse : le pied d'appui recule à la vitesse du coureur.
+ */
+export function runShapeAt(speedMs: number): GaitShape {
+  const k = paceAt(speedMs);
+  const mix = (a: number, b: number) => a + (b - a) * k;
+  const v = mix(JOG_SPEED_MS, FAST_SPEED_MS);
+  const reach = mix(JOG.reach, FAST.reach);
+  const push = mix(JOG.push, FAST.push);
+  const stride = (v * 120) / estimatedCadence(v, 'run', DEFAULT_RUNNER.heightM);
+  return {
+    stance: clamp((reach + push) / stride, 0.22, 0.42),
+    reach,
+    push,
+    lift: 0,
+    follow: mix(JOG.follow!, FAST.follow!),
+    path: JOG.path.map((a, i) => {
+      const b = FAST.path[i]!;
+      return { u: mix(a.u, b.u), z: mix(a.z, b.z), y: mix(a.y, b.y) };
+    }),
+    strike: mix(JOG.strike, FAST.strike),
+    toeOff: mix(JOG.toeOff, FAST.toeOff),
+    hipHeight: mix(JOG.hipHeight, FAST.hipHeight),
+    bounce: mix(JOG.bounce, FAST.bounce),
+    sway: 0,
+    lean: mix(JOG.lean, FAST.lean),
+    armSwing: mix(JOG.armSwing, FAST.armSwing),
+    armBias: mix(JOG.armBias, FAST.armBias),
+    elbow: mix(JOG.elbow, FAST.elbow),
+    elbowSwing: mix(JOG.elbowSwing, FAST.elbowSwing),
+    twist: mix(JOG.twist, FAST.twist),
+  };
+}
+
+/** Les deux allures précalculées qui encadrent `speedMs` (indices de `RUN_SPEEDS`) et le poids de la plus rapide. */
+export function runLevelAt(speedMs: number): { low: number; high: number; t: number } {
+  const f = paceAt(speedMs) * (RUN_SPEEDS.length - 1);
+  const low = Math.min(RUN_SPEEDS.length - 2, Math.floor(f));
+  return { low, high: low + 1, t: f - low };
+}
 
 export const WALK_SHAPE: GaitShape = {
   stance: 0.62,
@@ -137,6 +235,44 @@ const hermite = (u: number, a: number, ma: number, b: number, mb: number) => {
 /** Bosse du retour de la jambe : nulle et plate aux deux bouts, 1 à son sommet (aux deux cinquièmes). */
 const bump = (u: number) => (u * u * (1 - u) ** 3) / 0.03456;
 
+/**
+ * Une coordonnée de la cheville en l'air : courbe lisse du décollage (`a`, pente `ma`) à la pose (`b`, pente `mb`) par
+ * les points de `path`, où sa pente va du point précédent au suivant.
+ */
+function along(u: number, path: readonly FootPoint[] | undefined, key: 'z' | 'y', a: number, ma: number, b: number, mb: number) {
+  if (!path?.length) return hermite(u, a, ma, b, mb);
+  const us = [0, ...path.map((p) => p.u), 1];
+  const vs = [a, ...path.map((p) => p[key]), b];
+  const last = us.length - 1;
+  const m = (i: number) => (i === 0 ? ma : i === last ? mb : (vs[i + 1]! - vs[i - 1]!) / (us[i + 1]! - us[i - 1]!));
+  let i = 0;
+  while (i < last - 1 && u > us[i + 1]!) i++;
+  const h = us[i + 1]! - us[i]!;
+  return hermite((u - us[i]!) / h, vs[i]!, m(i) * h, vs[i + 1]!, m(i + 1) * h);
+}
+
+/** Pointe que le pied tend encore juste après avoir quitté le sol, en radians. */
+const FLICK = 6 * DEG;
+
+/** De combien le tibia penche (genou en avant de la cheville), en radians, pour une cheville à `ankle` sous la hanche à `hipY`. */
+function shinTilt(ankle: { z: number; y: number }, hipY: number, body: Body) {
+  const d = clamp(Math.hypot(ankle.z, hipY - ankle.y), Math.abs(body.thigh - body.shin) + 1e-6, body.thigh + body.shin);
+  const atAnkle = Math.acos(clamp((body.shin ** 2 + d * d - body.thigh ** 2) / (2 * body.shin * d), -1, 1));
+  return atAnkle - Math.atan2(ankle.z, hipY - ankle.y);
+}
+
+/**
+ * Pointe du pied en l'air, à la part `u` du retour : le pied est porté par le tibia, et la cheville passe en douceur de
+ * son angle au décollage (pointe tendue) à celui de la pose.
+ */
+function carried(u: number, g: GaitShape, body: Body, ankle: { z: number; y: number }, from: Foot, to: Foot) {
+  const phase = g.stance + u * (1 - g.stance);
+  const off = from.pitch - shinTilt(from, hipHeightAt(g.stance, g), body);
+  const on = to.pitch - shinTilt(to, hipHeightAt(0, g), body);
+  const flick = (FLICK * u * (1 - u) ** 3) / 0.10546875;
+  return shinTilt(ankle, hipHeightAt(phase, g), body) + off + (on - off) * smooth(u, 0, 0.7) + flick;
+}
+
 /** Où est la cheville d'une jambe, et comment le pied penche (pointe vers le bas, en radians), à la phase `psi` de cette jambe. */
 export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): Foot {
   const p = ((psi % 1) + 1) % 1;
@@ -150,9 +286,13 @@ export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): Fo
   const before = planted(1 - e, g, body);
   const after = planted(e, g, body);
   const slope = (a: number, b: number) => ((b - a) / e) * (swing / g.stance);
-  const z = hermite(u, from.z, slope(before.z, from.z), to.z, slope(to.z, after.z));
-  const y = hermite(u, from.y, slope(before.y, from.y), to.y, slope(to.y, after.y)) + g.lift * bump(u);
-  const pitch = from.pitch + (to.pitch - from.pitch) * smooth(u, 0, 0.8);
+  const follow = g.follow ?? 1;
+  const out = { z: follow * slope(before.z, from.z), y: follow * slope(before.y, from.y) };
+  const back = { z: follow * slope(to.z, after.z), y: follow * slope(to.y, after.y) };
+  const z = along(u, g.path, 'z', from.z, out.z, to.z, back.z);
+  const y = along(u, g.path, 'y', from.y, out.y, to.y, back.y) + g.lift * bump(u);
+  // En courant le tibia bascule jusqu'à l'horizontale quand le talon remonte : le pied le suit.
+  const pitch = g.path ? carried(u, g, body, { z, y }, from, to) : from.pitch + (to.pitch - from.pitch) * smooth(u, 0, 0.8);
   return { z, y, pitch };
 }
 

@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BODY, dist } from './rider-pose';
-import { boneLength, footAt, HEEL_BACK, RUN_SHAPE, solveStandPose, solveStridePose, strideLength, WALK_SHAPE } from './run-pose';
+import { estimatedCadence } from '../../domain/run/stride';
+import { boneLength, footAt, HEEL_BACK, RUN_SPEEDS, runLevelAt, runShapeAt, solveStandPose, solveStridePose, strideLength, WALK_SHAPE, type GaitShape } from './run-pose';
 
 const B = DEFAULT_BODY;
 const phases = Array.from({ length: 48 }, (_, i) => i / 48);
+const J = runShapeAt(2.5);
+const F = runShapeAt(5);
+
+type P = ReturnType<typeof solveStridePose>;
+/** Flexion du genou gauche, en degrés (0 : jambe tendue). */
+const kneeFlex = (p: P) => {
+  const d = dist(p.joints.hip_l, p.joints.ankle_l);
+  return 180 - (Math.acos(Math.max(-1, (B.thigh ** 2 + B.shin ** 2 - d ** 2) / (2 * B.thigh * B.shin))) * 180) / Math.PI;
+};
+/** Extension de la hanche gauche par rapport au buste, en degrés (positive : cuisse derrière). */
+const hipExtension = (p: P, g: GaitShape) => {
+  const y = p.joints.knee_l.y - p.joints.hip_l.y;
+  const z = p.joints.knee_l.z - p.joints.hip_l.z;
+  return -((Math.atan2(z, -y) + g.lean) * 180) / Math.PI;
+};
 
 describe('foulée : course et marche', () => {
-  for (const [name, g] of [['course', RUN_SHAPE], ['marche', WALK_SHAPE]] as const) {
+  for (const [name, g] of [['footing', J], ['allure intermédiaire', runShapeAt(3.6)], ['allure rapide', F], ['marche', WALK_SHAPE]] as const) {
     it(`${name} : les pieds restent à portée des hanches, les os ne s’étirent pas`, () => {
       for (const ph of phases) {
         const pose = solveStridePose(ph, g);
@@ -86,8 +102,8 @@ describe('foulée : course et marche', () => {
   }
 
   it('en courant, les deux pieds quittent le sol entre deux appuis ; en marchant, jamais', () => {
-    const flight = (RUN_SHAPE.stance + 0.5) / 2;
-    const run = solveStridePose(flight, RUN_SHAPE);
+    const flight = (J.stance + 0.5) / 2;
+    const run = solveStridePose(flight, J);
     expect(run.joints.ankle_l.y).toBeGreaterThan(B.ankleHeight + 0.01);
     expect(run.joints.ankle_r.y).toBeGreaterThan(B.ankleHeight + 0.01);
     for (const ph of phases) {
@@ -104,7 +120,7 @@ describe('foulée : course et marche', () => {
     const mid = solveStridePose(WALK_SHAPE.stance / 2, WALK_SHAPE);
     expect(flex(mid)).toBeLessThan(22);
     expect(mid.joints.root.y).toBeGreaterThan(solveStridePose(0, WALK_SHAPE).joints.root.y + 0.025);
-    expect(solveStridePose(RUN_SHAPE.stance / 2, RUN_SHAPE).joints.root.y).toBeLessThan(solveStridePose(RUN_SHAPE.stance + 0.05, RUN_SHAPE).joints.root.y);
+    expect(solveStridePose(J.stance / 2, J).joints.root.y).toBeLessThan(solveStridePose(J.stance + 0.05, J).joints.root.y);
   });
 
   it('en marchant, le poids passe au-dessus du pied d’appui', () => {
@@ -115,13 +131,87 @@ describe('foulée : course et marche', () => {
   it('une foulée a la longueur de celle d’un adulte', () => {
     expect(strideLength(WALK_SHAPE)).toBeGreaterThan(1.05);
     expect(strideLength(WALK_SHAPE)).toBeLessThan(1.3);
-    expect(strideLength(RUN_SHAPE)).toBeGreaterThan(1.8);
+    expect(strideLength(J)).toBeGreaterThan(1.7);
+    expect(strideLength(F)).toBeGreaterThan(3);
   });
 
   it('en courant, le talon remonte haut derrière ; en marchant, à peine', () => {
-    const top = (g: typeof RUN_SHAPE) => Math.max(...phases.map((p) => footAt(p, g).y));
-    expect(top(RUN_SHAPE)).toBeGreaterThan(0.3);
+    const top = (g: GaitShape) => Math.max(...phases.map((p) => footAt(p, g).y));
+    expect(top(J)).toBeGreaterThan(0.3);
     expect(top(WALK_SHAPE)).toBeLessThan(0.2);
+  });
+});
+
+describe('la course suit la vitesse', () => {
+  it('à l’appui, le genou plie sans que le coureur s’assoie', () => {
+    for (const g of [J, F]) {
+      const k = kneeFlex(solveStridePose(g.stance / 2, g));
+      expect(k).toBeGreaterThan(35);
+      expect(k).toBeLessThan(47);
+    }
+  });
+
+  it('à la poussée, la jambe s’étend loin derrière', () => {
+    // Le plus loin se lit juste après le décollage : la cuisse continue sur son élan.
+    const peak = (g: GaitShape) => Math.max(...phases.map((i) => hipExtension(solveStridePose(g.stance + i * 0.12, g), g)));
+    expect(peak(J)).toBeGreaterThanOrEqual(10);
+    expect(peak(F)).toBeGreaterThanOrEqual(17);
+  });
+
+  it('vite : talon près de la fesse, genou plus haut, bras plus loin derrière, buste plus penché, plus long en l’air', () => {
+    const max = (g: GaitShape, f: (p: P) => number) => Math.max(...phases.map((ph) => f(solveStridePose(ph, g))));
+    expect(max(F, kneeFlex)).toBeGreaterThanOrEqual(120);
+    expect(max(J, kneeFlex)).toBeGreaterThanOrEqual(85);
+    expect(max(J, kneeFlex)).toBeLessThan(max(F, kneeFlex));
+    expect(max(F, (p) => p.joints.knee_l.y)).toBeGreaterThan(max(J, (p) => p.joints.knee_l.y) + 0.05);
+    const back = (p: P) => p.joints.shoulder_l.z - p.joints.wrist_l.z;
+    expect(max(F, back)).toBeGreaterThan(max(J, back));
+    expect(F.lean).toBeGreaterThan(J.lean);
+    expect(0.5 - F.stance).toBeGreaterThan(0.5 - J.stance);
+  });
+
+  it('la cheville reste dans ce qu’un pied sait faire : il suit le tibia quand le talon remonte', () => {
+    for (const v of RUN_SPEEDS) {
+      const g = runShapeAt(v);
+      for (let k = 0; k < 400; k++) {
+        const ph = k / 400;
+        const { knee_l: knee, ankle_l: ankle } = solveStridePose(ph, g).joints;
+        const shin = Math.atan2(knee.z - ankle.z, knee.y - ankle.y);
+        // Angle du pied par rapport à l'équerre avec le tibia : positif pointe tendue, négatif orteils vers le tibia.
+        const deg = ((footAt(ph, g).pitch - shin) * 180) / Math.PI;
+        expect(deg).toBeGreaterThan(ph < g.stance ? -38 : -22);
+        expect(deg).toBeLessThan(42);
+      }
+    }
+  });
+
+  it('la foulée s’allonge avec la vitesse et les pieds ne glissent pas', () => {
+    let prev = 0;
+    for (let v = 2.5; v <= 5.0001; v += 0.125) {
+      const s = strideLength(runShapeAt(v));
+      expect(s).toBeGreaterThan(prev);
+      prev = s;
+      expect(Math.abs(s / ((v * 120) / estimatedCadence(v, 'run', 1.75)) - 1)).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it('hors de la plage ou sans vitesse : l’allure la plus proche', () => {
+    expect(runShapeAt(1.4)).toEqual(J);
+    expect(runShapeAt(7)).toEqual(F);
+    expect(runShapeAt(NaN)).toEqual(J);
+    expect(runLevelAt(NaN)).toEqual({ low: 0, high: 1, t: 0 });
+    expect(runLevelAt(7)).toEqual({ low: 3, high: 4, t: 1 });
+    expect(runLevelAt(3.4375)).toEqual({ low: 1, high: 2, t: 0.5 });
+  });
+
+  it('d’un palier à l’autre, les chevilles ne sautent pas', () => {
+    for (const ph of phases) {
+      for (let i = 1; i < RUN_SPEEDS.length; i++) {
+        const a = solveStridePose(ph, runShapeAt(RUN_SPEEDS[i - 1]!)).joints.ankle_l;
+        const b = solveStridePose(ph, runShapeAt(RUN_SPEEDS[i]!)).joints.ankle_l;
+        expect(dist(a, b)).toBeLessThan(0.2);
+      }
+    }
   });
 });
 
