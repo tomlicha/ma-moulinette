@@ -188,7 +188,9 @@ export function composeAccount(w: Wiring): void {
     native: isNativeShell(),
     log: w.log,
   });
-  const account = setupAccount({ hosts: [...document.querySelectorAll<HTMLElement>('.home-top')], session });
+  // Sur l'accueil, le compte vit dans l'ordinateur du garage (docs/design/accueil-garage.md) ; ailleurs, dans l'en-tête.
+  const hosts = [...document.querySelectorAll<HTMLElement>('.home-top')].map((h) => (h.closest('[data-view="accueil"]') ? document.getElementById('garage-computer-account')! : h));
+  const account = setupAccount({ hosts, session });
   // La fenêtre « Strava connecté » n'est chargée qu'à sa première ouverture, comme les autres (budget du lancement).
   let stravaDialog: Promise<void> | undefined;
   window.addEventListener('mm:strava-open', () => {

@@ -5,7 +5,7 @@
 // relié qui mène à la connexion), le bouton d'envoi de la sortie qui suit le compte, la déconnexion qui retire les séances
 // importées. Le serveur est simulé à la main : sa fidélité au vrai Worker est celle de src/server/nolio.test.ts. Sur téléphone,
 // le bouton de l'éditeur est dans le menu « ⋯ ».
-const { openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
@@ -61,7 +61,7 @@ module.exports = async function nolio({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /nolio-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await page.locator('.account-chip:visible').first().waitFor();
+  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -132,7 +132,7 @@ module.exports = async function nolio({ browser, url }) {
     return false;
   };
   const state = () => snapshot('attente');
-  const openMenu = async () => { await page.locator('.account-chip:visible').first().click(); await sleep(250); };
+  const openMenu = async () => { await openComputer(page); await page.locator('.account-chip:visible').first().click(); await sleep(250); };
   /** Touche la ligne du menu ; si le menu s'est refermé entre-temps (le compte se redessine à chaque changement), il est rouvert d'abord. */
   const touchMenuRow = async (act) => {
     const row = page.locator(`.account-menu:visible [data-act="${act}"]`);
@@ -163,7 +163,7 @@ module.exports = async function nolio({ browser, url }) {
     // 2. Avec la clé : la ligne arrive, le code de la fenêtre n'est pas encore chargé.
     server.configured = true;
     await page.reload();
-    await page.locator('.account-chip:visible').first().waitFor();
+    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
     await openMenu();
     await waitFor(async () => !(await state()).menuHidden);
     await s.mark('serveur avec clé Nolio', { menuHidden: false, menuText: 'Connecter Nolio', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });

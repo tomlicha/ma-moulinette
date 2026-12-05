@@ -1,4 +1,5 @@
 import type { AutoStart } from '../app/auto-start';
+import type { DoorOnline } from '../app/garage-door';
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';
 import type { BlockLibrary } from '../domain/workout/block-library';
@@ -71,6 +72,16 @@ export interface Wiring {
   grade: GradeController;
   group: GroupSession;
   home: HomeView;
+  /** Avant de partir rouler : le personnage du garage monte sur son vélo (composition/garage.ts) ; sans garage, rien. */
+  beforeRide?: () => Promise<void>;
+  /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
+  garageGate: import('../shared/util/gate').Gate;
+  /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */
+  garageOnline?: DoorOnline;
+  /** Le parcours montré à l'accueil vient de changer : l'affiche du garage suit (composition/garage.ts). */
+  courseShown?: (course: import('../domain/course/network').CourseDef) => void;
+  /** La séance retenue (ou la sortie libre) vient de changer : le tableau du garage suit (composition/garage.ts). */
+  tripChanged?: () => void;
   homeWorkouts: HomeWorkoutsView;
   hub: SensorHub;
   hud: RideHud;

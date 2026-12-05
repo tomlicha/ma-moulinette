@@ -132,6 +132,7 @@ export function composeWorkout(w: Wiring): void {
     const min = wo ? Math.max(1, Math.round(wo.steps.reduce((t, s) => t + s.durationS, 0) / 60)) : 0;
     const run = sport() === 'run';
     w.home?.setWorkoutLine(wo ? `avec ${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
+    w.tripChanged?.();
   }
 
   /** Les séances que l'on peut choisir (les nôtres, puis les modèles livrés), présentées pour la FTP du coureur. */

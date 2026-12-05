@@ -101,9 +101,12 @@ export class Runner {
       out.fromArray(table.roots, k0 * 3).lerp(this.pb.fromArray(table.roots, k1 * 3), t);
     root(walk, k0, k1, this.pa);
     const walkY = this.pa.y;
+    // Le bassin se porte au-dessus du pied d'appui en marchant, à peine en courant.
+    const walkX = this.pa.x;
     root(run, k0, k1, this.pa);
+    const x = (walkX + (this.pa.x - walkX) * this.runW) * (1 - this.standW);
     let y = walkY + (this.pa.y - walkY) * this.runW;
     y += (stand.roots[1]! - y) * this.standW;
-    this.bones[0]!.position.set(0, y, 0);
+    this.bones[0]!.position.set(x, y, 0);
   }
 }

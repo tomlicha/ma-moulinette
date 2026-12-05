@@ -51,7 +51,12 @@ const SCENARIOS = {
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
     'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
-    'src/composition/{account,account-data,rider}.ts', 'src/infra/export/strava/**',
+    'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*.ts',
+  ],
+  garage: [
+    'src/domain/garage/**', 'src/app/garage-stage.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
+    'src/render/core/{assets,renderer,region-material}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
+    'src/composition/{garage,garage-kit,account,devices,workout,wardrobe}.ts', 'src/app/device-manager.ts', 'tools/assets/{avatar,build}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',

@@ -6,6 +6,9 @@ import { RiderTags } from '../ui/ride/rider-tags';
 import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
+/** Un garage qui n'arrive pas ne retient pas la sortie plus longtemps. */
+const GARAGE_WAIT_MAX_MS = 15_000;
+
 export function composeHud(w: Wiring): void {
   const hud = new RideHud($('hud'), w.journey, { flat: w.quality === 'low' });
   w.hud = hud;
@@ -65,7 +68,11 @@ export function composeHud(w: Wiring): void {
 
   // three.js (~1 Mio) n'est demandé qu'après le premier affichage, pendant un temps mort : l'accueil répond tout de suite.
   const startViewBuild = () => w.rideViews.start();
-
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(startViewBuild, { timeout: 2000 });
-  else setTimeout(startViewBuild, 300);
+  const whenIdle = () => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(startViewBuild, { timeout: 2000 });
+    else setTimeout(startViewBuild, 300);
+  };
+  // Le garage d'abord : le monde se construit une fois l'accueil à l'écran (ouvrir la sortie n'attend pas : `hurry`).
+  const garageFirst = Promise.race([w.garageGate.opened, new Promise<void>((ok) => setTimeout(ok, GARAGE_WAIT_MAX_MS))]);
+  void garageFirst.then(whenIdle);
 }

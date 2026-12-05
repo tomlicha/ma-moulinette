@@ -469,9 +469,9 @@ async function body(b: MeshBuilder, pose: Pose) {
  * course (`running`) : posée à plat, tige de la couleur du maillot, épaisse semelle intermédiaire blanche qui remonte
  * sur les flancs, semelle d'usure sombre, lacets blancs, pas de molette.
  */
-function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false) {
+function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false, flat = running) {
   const a = BIND_CRANK + (s === 'l' ? 0 : Math.PI);
-  const pitch = running ? 0 : footPitch(a);
+  const pitch = flat ? 0 : footPitch(a);
   const fwd = new Vector3(0, -Math.sin(pitch), Math.cos(pitch));
   const up = new Vector3(0, Math.cos(pitch), Math.sin(pitch));
   const ball = vec(pose.joints[`ball_${s}`]);
@@ -621,15 +621,20 @@ export interface AvatarOptions extends HeadOptions {
    * de la pose assise du cycliste), casquette, chaussures de course, mains nues.
    */
   runner?: boolean;
+  /**
+   * Cycliste debout (`garage.glb`, le personnage du garage de l'accueil) : lié au squelette debout comme le coureur,
+   * mais en tenue de vélo : chaussures de vélo posées à plat, gants, sans casquette.
+   */
+  standing?: boolean;
 }
 
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
-  const pose = opts.runner ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
+  const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
   const implicit = await body(b, pose);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
-    shoe(b, pose, s, mirror, opts.runner);
+    shoe(b, pose, s, mirror, opts.runner, opts.runner || opts.standing);
     hand(b, pose, s, mirror, opts.runner);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });

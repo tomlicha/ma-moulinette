@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { loadEnv, type Plugin } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { createFileDeviceStore } from './tools/logs/device-store.ts';
+import { bootVeil } from './tools/dev/boot-veil.ts';
 import { createFileStore } from './tools/logs/file-store.ts';
 import { serveWith } from './tools/logs/node-http.ts';
 import { createLogReceiver, PREFIX as LOGS_PREFIX } from './src/infra/telemetry/receiver.ts';
@@ -77,6 +78,7 @@ export default defineConfig(({ mode }) => ({
     logReceiver(loadEnv(mode, process.cwd(), ['LOG_'])),
     siteUrl(loadEnv(mode, process.cwd(), ['SITE_'])),
     newsJson(),
+    bootVeil(),
     serviceWorker(),
   ],
   server: {

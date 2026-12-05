@@ -5,8 +5,10 @@
  * bassin changent, comme pour le pédalage.
  *
  * Une foulée compte deux pas : à la phase 0, le pied gauche se pose ; à 0,5, le droit. Chaque jambe passe une part
- * du cycle au sol (`stance`), puis la ramène vers l'avant (le talon remonte haut derrière en courant). Les bras
- * balancent à l'opposé des jambes, coudes pliés en courant, presque tendus en marchant.
+ * du cycle au sol (`stance`) : le pied se pose sur le talon, se met à plat, puis roule sur l'avant-pied, sans glisser
+ * quand le corps avance de `strideLength` par foulée. Elle repart ensuite vers l'avant à la vitesse qu'elle avait (le
+ * talon remonte haut derrière en courant). En marchant le corps passe par-dessus la jambe d'appui, presque tendue ; en
+ * courant il s'y enfonce. Les bras balancent à l'opposé des jambes, les épaules à l'opposé du bassin.
  *
  * Aucun import de three.js : le calcul se teste seul.
  */
@@ -16,21 +18,28 @@ import { aimBasis, DEFAULT_BODY, normalize, offset, sub, twoBone, v3, type Basis
 export interface GaitShape {
   /** Part du cycle où le pied est au sol (0 à 1). */
   stance: number;
-  /** Où le pied se pose devant la hanche, et où il quitte le sol derrière, en m. */
+  /** Où le pied à plat serait devant la hanche quand il se pose, et derrière elle quand il quitte le sol, en m. */
   reach: number;
   push: number;
-  /** Hauteur dont la cheville monte au plus haut du retour de la jambe, en m. */
+  /** Hauteur que le retour de la jambe ajoute à la cheville, au plus haut, en m. */
   lift: number;
-  /** Hauteur du talon qui décolle en fin d'appui, en m. */
-  heelRise: number;
-  /** Hauteur moyenne des hanches et leur oscillation (deux fois par foulée), en m. */
+  /** Pointe levée quand le talon se pose, et pointe baissée quand l'avant-pied quitte le sol, en radians. */
+  strike: number;
+  toeOff: number;
+  /** Hauteur moyenne des hanches et leur oscillation (deux fois par foulée), en m : positive, elles sont au plus bas
+   *  au milieu de l'appui (course) ; négative, au plus haut (marche). */
   hipHeight: number;
   bounce: number;
+  /** Déport du bassin au-dessus du pied d'appui, en m. */
+  sway: number;
   /** Inclinaison du buste vers l'avant, en radians depuis la verticale. */
   lean: number;
-  /** Amplitude du balancement des bras et pliure des coudes, en radians. */
+  /** Amplitude du balancement des bras, ce qu'il penche vers l'avant, pliure des coudes et ce qu'elle gagne quand la
+   *  main passe devant, en radians. */
   armSwing: number;
+  armBias: number;
   elbow: number;
+  elbowSwing: number;
   /** Rotation du bassin (autour de la verticale) à chaque pas, compensée par les épaules, en radians. */
   twist: number;
   /** Écartement des bras sur le côté, en radians (0 : le long du corps). */
@@ -40,33 +49,49 @@ export interface GaitShape {
 const DEG = Math.PI / 180;
 
 export const RUN_SHAPE: GaitShape = {
-  stance: 0.38,
+  stance: 0.34,
   reach: 0.22,
-  push: 0.32,
+  push: 0.43,
   lift: 0.32,
-  heelRise: 0.1,
-  hipHeight: 0.885,
-  bounce: 0.03,
+  strike: 5 * DEG,
+  toeOff: 42 * DEG,
+  hipHeight: 0.877,
+  bounce: 0.033,
+  sway: 0,
   lean: 9 * DEG,
-  armSwing: 34 * DEG,
-  elbow: 95 * DEG,
+  armSwing: 32 * DEG,
+  armBias: -6 * DEG,
+  elbow: 85 * DEG,
+  elbowSwing: 8 * DEG,
   twist: 6 * DEG,
 };
 
 export const WALK_SHAPE: GaitShape = {
   stance: 0.62,
-  reach: 0.25,
-  push: 0.25,
-  lift: 0.07,
-  heelRise: 0.06,
-  hipHeight: 0.895,
-  bounce: 0.012,
+  reach: 0.318,
+  push: 0.392,
+  lift: 0.025,
+  strike: 20 * DEG,
+  toeOff: 45 * DEG,
+  hipHeight: 0.912,
+  bounce: -0.021,
+  sway: 0.022,
   lean: 3 * DEG,
-  armSwing: 18 * DEG,
-  elbow: 22 * DEG,
-  twist: 3 * DEG,
+  armSwing: 20 * DEG,
+  armBias: 1 * DEG,
+  elbow: 14 * DEG,
+  elbowSwing: 15 * DEG,
+  twist: 4.5 * DEG,
 };
 
+/** Du dessous de la cheville à l'arrière du talon, le long du pied, en m. */
+export const HEEL_BACK = 0.05;
+/** Parts de l'appui : le pied est à plat à partir de `FLAT_FROM`, le talon décolle à partir de `HEEL_OFF`. */
+const FLAT_FROM = 0.16;
+const HEEL_OFF = 0.55;
+
+/** Longueur d'une foulée (deux pas), en m, pour laquelle le pied au sol ne glisse pas. */
+export const strideLength = (g: GaitShape) => (g.reach + g.push) / g.stance;
 
 /** Direction dans le plan de marche, à `angle` radians au-dessus de l'avant (π/2 : vers le haut). */
 const dirAt = (angle: number) => v3(0, Math.sin(angle), Math.cos(angle));
@@ -80,26 +105,58 @@ const smooth = (x: number, a: number, b: number) => {
   return t * t * (3 - 2 * t);
 };
 
+export interface Foot {
+  z: number;
+  y: number;
+  pitch: number;
+}
+
+/** La cheville et le pied pendant l'appui, à la part `t` (0 : il se pose, 1 : il quitte le sol). */
+function planted(t: number, g: GaitShape, body: Body): Foot {
+  // Où serait la cheville d'un pied resté à plat : elle recule sous le corps à la vitesse de la marche.
+  const flat = g.reach - (g.reach + g.push) * t;
+  const heelDown = g.strike * (1 - smooth(t, 0, FLAT_FROM));
+  const heelUp = g.toeOff * smooth(t, HEEL_OFF, 1);
+  const pitch = heelUp - heelDown;
+  // Le pied pivote sur ce qui touche le sol : le talon tant que la pointe est levée, l'avant-pied ensuite.
+  const pivot = pitch < 0 ? -HEEL_BACK : body.foot;
+  return {
+    z: flat + pivot * (1 - Math.cos(pitch)) + body.ankleHeight * Math.sin(pitch),
+    y: pivot * Math.sin(pitch) + body.ankleHeight * Math.cos(pitch),
+    pitch,
+  };
+}
+
+/** Courbe de Hermite de `a` à `b`, de pentes `ma` et `mb`, à `u` (0 à 1). */
+const hermite = (u: number, a: number, ma: number, b: number, mb: number) => {
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * b + (u3 - u2) * mb;
+};
+
+/** Bosse du retour de la jambe : nulle et plate aux deux bouts, 1 à son sommet (aux deux cinquièmes). */
+const bump = (u: number) => (u * u * (1 - u) ** 3) / 0.03456;
+
 /** Où est la cheville d'une jambe, et comment le pied penche (pointe vers le bas, en radians), à la phase `psi` de cette jambe. */
-export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): { z: number; y: number; pitch: number } {
+export function footAt(psi: number, g: GaitShape, body: Body = DEFAULT_BODY): Foot {
   const p = ((psi % 1) + 1) % 1;
-  if (p < g.stance) {
-    // Au sol : le pied recule sous le coureur ; en fin d'appui, le talon décolle et le pied pivote sur l'avant-pied.
-    const t = p / g.stance;
-    const rise = g.heelRise * smooth(t, 0.55, 1);
-    const pitch = Math.asin(Math.min(0.95, rise / body.foot));
-    return { z: g.reach - (g.reach + g.push) * t, y: body.ankleHeight + rise, pitch };
-  }
-  // En l'air : le pied revient vers l'avant ; il monte d'abord derrière (talon vers la fesse en courant), puis se pose.
-  const u = (p - g.stance) / (1 - g.stance);
-  const z = -g.push + (g.reach + g.push) * (1 - Math.cos(Math.PI * u)) / 2;
-  const startY = body.ankleHeight + g.heelRise;
-  const y = startY + (body.ankleHeight - startY) * u + g.lift * Math.sin(Math.PI * Math.pow(u, 0.6));
-  const pitch = 0.7 * Math.pow(1 - u, 1.5);
+  if (p < g.stance || g.stance >= 1) return planted(p / g.stance, g, body);
+  // En l'air : de là où il a quitté le sol à là où il se pose, en gardant à chaque bout la vitesse qu'il a au sol.
+  const swing = 1 - g.stance;
+  const u = (p - g.stance) / swing;
+  const e = 1e-5;
+  const from = planted(1, g, body);
+  const to = planted(0, g, body);
+  const before = planted(1 - e, g, body);
+  const after = planted(e, g, body);
+  const slope = (a: number, b: number) => ((b - a) / e) * (swing / g.stance);
+  const z = hermite(u, from.z, slope(before.z, from.z), to.z, slope(to.z, after.z));
+  const y = hermite(u, from.y, slope(before.y, from.y), to.y, slope(to.y, after.y)) + g.lift * bump(u);
+  const pitch = from.pitch + (to.pitch - from.pitch) * smooth(u, 0, 0.8);
   return { z, y, pitch };
 }
 
-/** Hauteur des hanches : au plus bas au milieu de chaque appui, au plus haut en l'air. */
+/** Hauteur des hanches : deux oscillations par foulée, calées sur le milieu de chaque appui. */
 export const hipHeightAt = (phase: number, g: GaitShape) => g.hipHeight - g.bounce * Math.cos(4 * Math.PI * (phase - g.stance / 2));
 
 /**
@@ -108,11 +165,12 @@ export const hipHeightAt = (phase: number, g: GaitShape) => g.hipHeight - g.boun
  */
 export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAULT_BODY): Pose {
   const cycle = 2 * Math.PI * phase;
-  // La jambe gauche est devant à la phase 0 : le bassin tourne vers la droite (sa hanche gauche avance), les épaules à l'inverse.
-  const yaw = g.twist * Math.cos(cycle);
+  // La jambe gauche est devant à la phase 0 : sa hanche avance avec elle, les épaules à l'inverse.
+  const yaw = -g.twist * Math.cos(cycle);
   // Le bassin s'abaisse du côté de la jambe qui revient, d'un pas sur l'autre.
   const roll = 0.4 * g.twist * Math.sin(cycle);
-  const root = v3(0, hipHeightAt(phase, g), 0);
+  // Au milieu de l'appui gauche (x positif), le bassin est au-dessus de ce pied.
+  const root = v3(g.sway * Math.cos(2 * Math.PI * (phase - g.stance / 2)), hipHeightAt(phase, g), 0);
   const upright = Math.PI / 2 - g.lean;
   const lumbar = offset(root, [dirAt(upright + 2 * DEG), body.pelvis]);
   const thorax = offset(lumbar, [dirAt(upright), body.spine]);
@@ -150,11 +208,13 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
     // Bras : il avance quand la jambe opposée avance. Épaule, coude, poignet dans le plan de marche, l'avant-bras un peu
     // rentré vers le buste.
     const sh = offset(neckBase, [chest.x, side * body.shoulderHalfWidth], [chest.y, -body.shoulderDrop]);
-    const swing = -side * g.armSwing * Math.cos(cycle);
+    const forward = -side * Math.cos(cycle);
+    const swing = g.armBias + g.armSwing * forward;
+    const bend = g.elbow + g.elbowSwing * Math.max(0, forward);
     const abduct = Math.tan(g.armAbduct ?? 0);
     const upperDir = normalize(v3(side * (0.06 + abduct), -Math.cos(swing), Math.sin(swing)));
     const elbow = offset(sh, [upperDir, body.upperArm]);
-    const foreDir = normalize(v3(side * (abduct - 0.18 * Math.sin(g.elbow)), -Math.cos(swing + g.elbow), Math.sin(swing + g.elbow)));
+    const foreDir = normalize(v3(side * (abduct - 0.18 * Math.sin(bend)), -Math.cos(swing + bend), Math.sin(swing + bend)));
     const wrist = offset(elbow, [foreDir, body.forearm]);
     const knuckle = offset(wrist, [foreDir, body.hand]);
     joints[`shoulder_${s}`] = sh;
@@ -168,10 +228,12 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
   return { joints, bases, torsoAngle: upright };
 }
 
+/** Debout et immobile : les deux pieds à plat sous les hanches. */
+const still = (body: Body): GaitShape => ({ ...WALK_SHAPE, stance: 1, reach: 0.01, push: -0.01, strike: 0, toeOff: 0, bounce: 0, sway: 0, lean: 2 * DEG, armSwing: 0, armBias: 0, elbowSwing: 0, twist: 0, hipHeight: body.thigh + body.shin + body.ankleHeight - 0.012 });
+
 /** Debout, à l'arrêt : jambes droites, pieds à plat sous les hanches, bras le long du corps. */
 export function solveStandPose(body: Body = DEFAULT_BODY): Pose {
-  const g: GaitShape = { ...WALK_SHAPE, stance: 1, reach: 0.01, push: -0.01, heelRise: 0, bounce: 0, lean: 2 * DEG, armSwing: 0, elbow: 12 * DEG, twist: 0, hipHeight: body.thigh + body.shin + body.ankleHeight - 0.012 };
-  return solveStridePose(0.25, g, body);
+  return solveStridePose(0.25, { ...still(body), elbow: 12 * DEG }, body);
 }
 
 /**
@@ -179,8 +241,7 @@ export function solveStandPose(body: Body = DEFAULT_BODY): Pose {
  * sinon la surface du modèle les soude, et un bras qui balance tirerait une toile jusqu'à la hanche.
  */
 export function solveBindPose(body: Body = DEFAULT_BODY): Pose {
-  const g: GaitShape = { ...WALK_SHAPE, stance: 1, reach: 0.01, push: -0.01, heelRise: 0, bounce: 0, lean: 2 * DEG, armSwing: 0, elbow: 15 * DEG, twist: 0, armAbduct: 38 * DEG, hipHeight: body.thigh + body.shin + body.ankleHeight - 0.012 };
-  return solveStridePose(0.25, g, body);
+  return solveStridePose(0.25, { ...still(body), elbow: 15 * DEG, armAbduct: 38 * DEG }, body);
 }
 
 /** La longueur d'un os dans la pose : sert aux tests (les os ne s'étirent pas). */

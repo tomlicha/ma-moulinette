@@ -1,0 +1,38 @@
+import { HomeStyle } from '../app/home-style';
+import { setupHomeStyle } from '../ui/home/home-style-view';
+import type { Wiring } from './wiring';
+
+/**
+ * Le garage de l'accueil (docs/design/accueil-garage.md), ou l'ancien menu si le coureur le préfère. Le garage est chargé
+ * à part (garage-kit.ts, puis la scène 3D), le lancement n'en porte que ce module ; en ancien menu, rien n'en est demandé.
+ * La scène passe avant tout le reste de la 3D (`garageGate`). Vient après `whatsnew` (sa pastille porte l'enveloppe),
+ * `account` (le compte se pose sur l'ordinateur) et `screens` (l'accueil et le routeur). Avant son arrivée, « Rouler »
+ * part sans attendre.
+ */
+export function composeGarage(w: Wiring): void {
+  const style = new HomeStyle(w.prefs);
+  const show = setupHomeStyle(() => style.toggle());
+  let asked = false;
+  const apply = () => {
+    show(style.classic);
+    if (style.classic) return w.garageGate.open(); // personne n'attend le garage
+    if (asked) return;
+    asked = true;
+    load(w, style);
+  };
+  style.onChange(apply); // la page d'abord, puis le garage libère ou refait sa scène (garage-kit.ts)
+  apply();
+}
+
+function load(w: Wiring, style: HomeStyle): void {
+  // La scène (et three.js) se demande en même temps que son ensemble, pas après lui.
+  void import('../render/garage/garage-view').catch(() => {}); // l'échec se dit dans garage-kit
+  void import('./garage-kit')
+    .then((m) => m.composeGarageKit(w, style))
+    .catch((e: unknown) => {
+      w.garageGate.open();
+      w.log(`garage : chargement impossible (${e instanceof Error ? e.message : String(e)})`);
+      document.querySelector<HTMLElement>('[data-view="accueil"] .home')?.setAttribute('data-garage', 'failed');
+      document.getElementById('garage-loading')?.setAttribute('hidden', '');
+    });
+}

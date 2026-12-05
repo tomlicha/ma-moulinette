@@ -201,8 +201,8 @@ export class DeviceManager extends TypedEmitter<{
   }
 
   /** Cherche une ceinture cardio ; `nameHint` limite le sélecteur à l'appareil connu. */
-  connectHeartRate(nameHint?: string): void {
-    this.newHeartRateMonitor()
+  connectHeartRate(nameHint?: string): Promise<void> {
+    return this.newHeartRateMonitor()
       .connect(nameHint)
       .catch((e) => this.deps.log(`échec cardio : ${reason(e)}`));
   }

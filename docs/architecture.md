@@ -39,7 +39,7 @@ Le client (`src/`) est rangé en **couches**. Une couche n'importe que des couch
 ```
 src/
 ├─ main.ts            quatre lignes : appelle composeApp()
-├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, run, workout, hud, recap, progress, screens, account, group, online, whatsnew, update, launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
+├─ composition/       la racine de composition, un module par ensemble : platform, rider, trainer, devices, ride, run, workout, hud, recap, progress, screens, account, group, online, whatsnew, update, garage (chargé à part : garage-kit), launch ; wiring.ts (ce qu'ils se passent), index.ts (l'ordre)
 ├─ app/               SensorReadings, SettingsStore, GradeController, TrainerController, RideSession, RunSession, WorkoutSession, DeviceManager, RideViewLoader, RideExport, EditorSession, ManualControl, WorkoutCatalog, RiderSettingsSync, AppUpdater, AutoStart, VirtualGearbox, RecapSender, AccountSession, FollowSession, GroupSession, WhatsNew, WhatsNewMarks
 ├─ domain/
 │  ├─ sim/            physique, Ride, Journey, aspiration, vitesses virtuelles, lissage de la pente
@@ -47,6 +47,7 @@ src/
 │  ├─ progress/       carnet des sorties (docs/design/carnet.md) ; points, niveaux, faits marquants (progression.md)
 │  ├─ group/          règles du suivi (écart, aide, décrochage) et point de groupe (allure commune d'une séance de groupe)
 │  ├─ whatsnew/       catalogue des nouveautés et sélection de ce qu'on présente
+│  ├─ garage/         le garage de l’accueil : plan de la pièce, metteur en scène des gestes du personnage (docs/design/accueil-garage.md)
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
@@ -122,7 +123,7 @@ Les scénarios de `tools/e2e/` (voir son README) pilotent l'application dans Chr
 
 `src/composition/` est le seul endroit qui connaît toutes les couches : il crée les objets et les branche. Elle est au-dessus de `ui` et `render`, et personne ne l'importe (règle ESLint) ; `main.ts` ne fait qu'appeler `composeApp()`.
 
-- Chaque module (`platform`, `rider`, `trainer`, `devices`, `ride`, `workout`, `hud`, `recap`, `progress`, `screens`, `account`, `group`, `online`, `whatsnew`, `launch`) est une fonction `composeX(w)` qui crée ses objets, les range dans `w` (le `Wiring`, typé dans `wiring.ts`) quand un autre module en a besoin, et lit ceux des autres.
+- Chaque module (`platform`, `rider`, `trainer`, `devices`, `ride`, `workout`, `hud`, `recap`, `progress`, `screens`, `account`, `group`, `online`, `whatsnew`, `garage`, `launch`) est une fonction `composeX(w)` qui crée ses objets, les range dans `w` (le `Wiring`, typé dans `wiring.ts`) quand un autre module en a besoin, et lit ceux des autres.
 - **L'ordre d'`index.ts` compte** : un module ne lit *tout de suite* (à la création d'un objet, hors fonction ou écouteur) que ce que les modules précédents ont rangé. Le reste se lit à l'usage, dans une fonction ou un écouteur : `w.router.go(…)`, `w.world.riders()`. Le routeur (`screens`) vient presque en dernier : il applique l'écran courant dès sa création, donc tout ce que son écouteur touche doit exister.
 - Un objet qu'un seul module utilise reste une variable locale de ce module ; un objet partagé va dans `Wiring`.
 - Les règles qui touchent plusieurs morceaux (`setState` : l'état du trainer se répercute sur les vues, la sortie, l'export ; `startRide`, `toggleRide`, `chooseWorkout`, `startWorkout`, `offerRecap`, `ftpChanged`) sont des fonctions de leur module de composition. Elles passent dans une classe de `app/` quand l'une gagne un test propre, comme `AutoStart`.

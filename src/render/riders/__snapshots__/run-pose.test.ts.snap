@@ -1,0 +1,31 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pose de liaison du modèle > ne bouge pas : les modèles liés (\`runner.glb\`, \`garage.glb\`) en dépendent 1`] = `
+[
+  [
+    0.088,
+    0.075,
+    0.01,
+  ],
+  [
+    -0.088,
+    0.075,
+    0.01,
+  ],
+  [
+    0.51699,
+    0.97747,
+    0.07855,
+  ],
+  [
+    -0.51699,
+    0.97747,
+    0.07855,
+  ],
+  [
+    0,
+    1.72188,
+    0.02895,
+  ],
+]
+`;

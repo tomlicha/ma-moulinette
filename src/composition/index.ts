@@ -2,6 +2,7 @@ import { composeAccount } from './account';
 import { composeBluetooth } from './bluetooth';
 import { composeBrowserGate } from './browser-gate';
 import { composeDevices } from './devices';
+import { composeGarage } from './garage';
 import { composeGroup } from './group';
 import { composeHud } from './hud';
 import { composeLaunch } from './launch';
@@ -53,5 +54,6 @@ function composeModules(): void {
   composeWardrobe(w); // la tenue choisie, sur le coureur et son portrait ; sa source rejoint la synchronisation d'account
   composeWhatsNew(w); // la carte et le journal des nouveautés ; leurs repères rejoignent la synchronisation d'account
   composeUpdate(w); // la pastille « Mettre à jour » et la recherche de nouvelles versions
+  composeGarage(w); // le garage 3D de l'accueil : appareils, tableau, affiche, ordinateur (chargé à part)
   composeLaunch(w); // la première connexion
 }

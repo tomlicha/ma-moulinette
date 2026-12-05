@@ -107,6 +107,30 @@ export function composeOnline(w: Wiring): void {
     online.open();
   });
 
+  // La porte du garage montre mes amis dehors, et on les rejoint d'un toucher (composition/garage-kit.ts).
+  w.garageOnline = {
+    connected: () => w.world.status === 'online',
+    riders: () => withFriends(groups.online.riders),
+    refresh: () => groups.refreshOnline(),
+    onChange: (cb) => {
+      groups.on('online', cb);
+      friends.on('changed', cb);
+    },
+    blockReason,
+    join: (slot, name) => w.follow.request(slot, name, 'place'),
+  };
+  // En développement, sans salle, des amis factices : la porte s'essaie (et ses scénarios) sans serveur de comptes.
+  if (import.meta.env.DEV) {
+    const real = w.garageOnline;
+    const demo = ['Léa', 'Marc', 'Zoé'].map((name, k) => ({ slot: 9001 + k, name, friend: true, riding: k < 2, open: true }));
+    w.garageOnline = {
+      ...real,
+      connected: () => true,
+      riders: () => (real.connected() ? real.riders() : demo),
+      join: (slot, name) => (real.connected() ? real.join(slot, name) : w.log(`garage : ami factice « ${name} », rien à rejoindre`)),
+    };
+  }
+
   // Pastille et panneau suivent l'état de la salle, de la séance et du trainer : un coup d'œil par seconde suffit.
   setInterval(() => {
     chip.setOthers(w.world.status === 'online' ? Math.max(0, w.world.population - 1) : undefined);

@@ -172,109 +172,365 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 
 /*
+ * --- Le garage (docs/design/accueil-garage.md) ---
+ * La scène 3D occupe tout l'écran. Par-dessus : la marque et deux pastilles (mise à jour, coureur) en haut, la barre
+ * « Ta sortie » et « Rouler » en bas, des boutons invisibles posés sur les objets (ui/home/garage-spots.ts). Chaque
+ * objet ouvre un panneau latéral, du côté opposé à l'objet : l'affiche (parcours), le placard (matériel), l'ordinateur
+ * (compte et connexions), le tableau (séances).
+ */
+:where(:root:not([data-home=classic])) .home {
+  height: 100vh; height: 100dvh; min-height: 0; padding: 0; display: block; background: #E6D6BB;
+}
+:where(:root:not([data-home=classic])) .home > .home-top { position: absolute; z-index: 20; top: 0; left: 0; right: 0; padding: 14px 20px; gap: 16px; pointer-events: none; }
+:where(:root:not([data-home=classic])) .home > .home-top > * { pointer-events: auto; }
+:where(:root:not([data-home=classic])) .home-brand { background: rgb(255 250 242 / .9); }
+:where(:root:not([data-home=classic])) .home-chips { display: flex; flex: none; gap: 10px; margin-inline: auto; }
+:where(:root:not([data-home=classic])) .home .home-chips { margin-inline: auto 0; }
+/* Sur l'accueil, la scène porte les nouveautés (l'enveloppe), les autres en ligne (la porte) et les appareils (le placard). */
+:where(:root:not([data-home=classic])) .home .chip-news, :where(:root:not([data-home=classic])) .home .chip-online, :where(:root:not([data-home=classic])) .home .chip-devices { display: none; }
+:where(:root:not([data-home=classic])) .home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
+:where(:root:not([data-home=classic])) .home-chip:hover { background: #FBF6EF; }
+:where(:root:not([data-home=classic])) .home-chip:focus-visible, :where(:root:not([data-home=classic])) .course-thumb:focus-visible, :where(:root:not([data-home=classic])) .home-wo-list :focus-visible, :where(:root:not([data-home=classic])) .home-wo-filters :focus-visible, :where(:root:not([data-home=classic])) .home-course-nav button:focus-visible, :where(:root:not([data-home=classic])) .garage-panel :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+:where(:root:not([data-home=classic])) .chip-devices[data-any='false'] { border: 2px dashed var(--btn-line); }
+:where(:root:not([data-home=classic])) .dev-pill { display: inline-flex; align-items: center; gap: 7px; }
+:where(:root:not([data-home=classic])) .dev-pill i { width: 10px; height: 10px; border-radius: 50%; background: #8B8478; }
+:where(:root:not([data-home=classic])) .dev-pill[data-tone='ok'] i { background: #2B8A3E; box-shadow: 0 0 0 3px rgb(43 138 62 / .2); }
+:where(:root:not([data-home=classic])) .dev-pill[data-tone='busy'] i { background: #C2257A; }
+:where(:root:not([data-home=classic])) .dev-pill[data-tone='error'] i { background: #C92A2A; }
+:where(:root:not([data-home=classic])) .chip-rider { padding: 0 18px 0 6px; white-space: nowrap; flex: none; }
+:where(:root:not([data-home=classic])) .chip-rider img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #E2E4E7; }
+
+/* La scène : le canevas sur tout l'écran ; les anciennes scènes peintes ne servent plus ici. */
+:where(:root:not([data-home=classic])) .home-world { position: absolute; z-index: 0; inset: 0; overflow: hidden; }
+:where(:root:not([data-home=classic])) .home-world > .home-scenes, :where(:root:not([data-home=classic])) .home-world > .home-shade { display: none; }
+:where(:root:not([data-home=classic])) .garage-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: manipulation; }
+:where(:root:not([data-home=classic])) .garage-loading { position: absolute; left: 50%; top: 46%; translate: -50% -50%; box-sizing: border-box; width: min(340px, calc(100% - 48px)); padding: 16px 20px 18px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); text-align: center; }
+:where(:root:not([data-home=classic])) .garage-loading-title { margin: 0; font: 700 1.4rem/1.1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; color: var(--fg); }
+:where(:root:not([data-home=classic])) .garage-loading-step { margin: 4px 0 12px; min-height: 1.3em; color: var(--muted); font-weight: 600; }
+:where(:root:not([data-home=classic])) .garage-loading-bar { height: 8px; border-radius: 4px; background: #efe3cc; overflow: hidden; }
+/* En `transform` : la barre glisse même pendant que le fil principal travaille. */
+:where(:root:not([data-home=classic])) .garage-loading-bar span { display: block; height: 100%; background: var(--accent, #c2410c); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform .5s ease-out; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-loading-bar span { transition: none; } }
+:where(:root:not([data-home=classic])) .garage-loading[hidden] { display: none; }
+/* Sans 3D (moteur indisponible) : un fond chaud et les panneaux, ouverts par la barre du bas. */
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-canvas { display: none; }
+
+/* Les objets touchables : invisibles, cerclés au survol et au focus ; une étiquette pour les principaux. */
+:where(:root:not([data-home=classic])) .garage-spots { position: absolute; inset: 0; pointer-events: none; }
+/* Tant que la scène n'est pas dessinée, pas d'étiquettes flottant sur le vide. */
+:where(:root:not([data-home=classic])) .home:not([data-garage]) .garage-spots { visibility: hidden; }
+:where(:root:not([data-home=classic])) button.garage-spot { position: absolute; box-sizing: border-box; min-width: 44px; min-height: 44px; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 14px; background: none; box-shadow: none; color: var(--fg); pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(:root:not([data-home=classic])) button.garage-spot[hidden] { display: none; }
+:where(:root:not([data-home=classic])) button.garage-spot:hover { border-color: rgb(255 255 255 / .85); background: rgb(255 255 255 / .1); }
+:where(:root:not([data-home=classic])) button.garage-spot:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; border-color: #fff; }
+:where(:root:not([data-home=classic])) .garage-spot-tag { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; padding: 3px 10px; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem/1.3 Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
+:where(:root:not([data-home=classic])) .garage-spot[data-tag='always'] .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:hover .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:focus-visible .garage-spot-tag { opacity: 1; }
+/* L'étiquette d'un objet bas (vélo, tapis) se pose dessous, celle d'un objet haut dessus. */
+:where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
+:where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-spot-tag { transition: none; } }
+/* La porte ouverte : le bandeau entre la marque et la fiche, les noms des amis au-dessus d'eux. */
+:where(:root:not([data-home=classic])) .garage-door-bar { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(440px, 100% - 440px); min-width: 280px; padding: 4px 4px 4px 16px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
+:where(:root:not([data-home=classic])) .garage-door-bar[hidden], :where(:root:not([data-home=classic])) .garage-visitors[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .garage-door-bar p { flex: 1; margin: 0; font: 600 .85rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); }
+:where(:root:not([data-home=classic])) .garage-door-bar button { min-height: 44px; margin: 0; padding: 0 14px; border-radius: 999px; font: 600 .85rem Barlow, system-ui, sans-serif; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .garage-door-bar button[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .garage-door-bar .garage-door-close { min-width: 44px; padding: 0; background: #f4ede3; color: var(--fg); box-shadow: none; }
+:where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
+:where(:root:not([data-home=classic])) .garage-door-bar { pointer-events: auto; }
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
+:where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
+:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }
+/* Sans 3D : les objets deviennent une rangée de boutons au milieu de l'écran. */
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spots { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; padding: 80px 24px 110px; box-sizing: border-box; height: 100%; }
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] button.garage-spot:not([hidden]) { position: static; display: inline-flex !important; align-items: center; width: auto !important; height: 48px !important; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spot-tag { position: static; translate: none; opacity: 1; padding: 0; background: none; color: var(--fg); font-size: 1rem; }
+
+/* « Ta sortie » et « Rouler », en bas au centre : le parcours se change par ‹ ›, l'affiche les montre tous. */
+:where(:root:not([data-home=classic])) .home-trip { position: absolute; z-index: 5; left: 50%; bottom: 18px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 6px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
+:where(:root:not([data-home=classic])) .home-course-nav { display: flex; align-items: center; gap: 4px; min-width: 0; }
+:where(:root:not([data-home=classic])) .home-course-nav > button { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+:where(:root:not([data-home=classic])) .home-course-nav > button:hover { background: rgb(90 60 30 / .08); }
+:where(:root:not([data-home=classic])) .home-course-nav svg, :where(:root:not([data-home=classic])) .garage-panel-close svg, :where(:root:not([data-home=classic])) .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+:where(:root:not([data-home=classic])) .home-course-mid { display: none; }
+:where(:root:not([data-home=classic])) .home-trip-txt { display: flex; flex-direction: column; min-width: 0; width: clamp(180px, 28vw, 360px); }
+:where(:root:not([data-home=classic])) .home-trip-txt .home-kicker { font-size: .75rem; }
+:where(:root:not([data-home=classic])) .home-trip-txt b { font-size: 1.2rem; line-height: 1.2; }
+:where(:root:not([data-home=classic])) .home-trip-txt span:last-child { color: var(--muted); font-size: .95rem; }
+:where(:root:not([data-home=classic])) .home-trip-txt b, :where(:root:not([data-home=classic])) .home-trip-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .home-trip .home-ride { flex: none; height: 56px; padding: 0 30px 0 22px; border-radius: 999px; font-size: 1.55rem; font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif; box-shadow: 0 8px 20px rgb(194 65 12 / .35); }
+
+/* Les panneaux : ils glissent depuis un bord, la scène reste visible, assombrie. */
+:where(:root:not([data-home=classic])) .garage-scrim, :where(:root:not([data-home=classic])) .home-seances-scrim { position: fixed; z-index: 55; inset: 0; display: block; background: rgb(20 23 26 / .4); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+:where(:root:not([data-home=classic])) .garage-scrim[data-open], :where(:root:not([data-home=classic])) .home-seances-scrim[data-open] { opacity: 1; pointer-events: auto; }
+:where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances {
+  --panel-w: 440px;
+  position: fixed; z-index: 60; top: 16px; bottom: 16px; width: min(var(--panel-w), calc(100vw - 32px)); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 18px 22px; overflow: hidden;
+  border-radius: var(--radius-card); background: #fff; color: var(--fg); box-shadow: 0 18px 48px rgb(0 0 0 / .25);
+  visibility: hidden; transition: transform .28s ease, visibility 0s .28s;
+}
+:where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='left'] { left: 16px; transform: translateX(calc(-100% - 24px)); }
+:where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='right'] { right: 16px; transform: translateX(calc(100% + 24px)); }
+:where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-open] { transform: none; visibility: visible; transition: transform .28s ease; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances, :where(:root:not([data-home=classic])) .garage-scrim, :where(:root:not([data-home=classic])) .home-seances-scrim { transition: none !important; } }
+:where(:root:not([data-home=classic])) .garage-panel-head, :where(:root:not([data-home=classic])) .home-seances-head { display: flex; align-items: flex-start; gap: 12px; }
+:where(:root:not([data-home=classic])) .garage-panel-head > div:first-child, :where(:root:not([data-home=classic])) .home-seances-head > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+:where(:root:not([data-home=classic])) .garage-panel h2, :where(:root:not([data-home=classic])) .home-seances-head h2 { margin: 0; font: 700 2rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--fg); }
+:where(:root:not([data-home=classic])) button.garage-panel-close, :where(:root:not([data-home=classic])) button.home-seances-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); color: var(--fg); box-shadow: none; cursor: pointer; }
+:where(:root:not([data-home=classic])) .garage-panel-hint { margin: 0; color: var(--muted); line-height: 1.35; }
+:where(:root:not([data-home=classic])) .garage-panel-more { margin-top: auto; align-self: flex-start; color: var(--accent); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+
+/* L'affiche : le parcours choisi, puis tous les parcours en vignettes. */
+:where(:root:not([data-home=classic])) .home-courses { --panel-w: 680px; }
+:where(:root:not([data-home=classic])) .home-courses .home-world-txt .home-kicker { letter-spacing: .14em; }
+:where(:root:not([data-home=classic])) .home-courses .home-desc { margin: 0; line-height: 1.35; }
+:where(:root:not([data-home=classic])) .home-courses .home-credit { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+:where(:root:not([data-home=classic])) .home-courses .home-credit[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .home-sec-head { display: flex; align-items: baseline; justify-content: space-between; }
+:where(:root:not([data-home=classic])) .home-sec-head h3 { margin: 0; }
+:where(:root:not([data-home=classic])) button.linklike { padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: underline; cursor: pointer; min-height: 44px; }
+:where(:root:not([data-home=classic])) .course-thumbs { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 168px; gap: 12px; overflow-y: auto; padding: 3px; scrollbar-width: thin; }
+:where(:root:not([data-home=classic])) button.course-thumb { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; overflow: hidden; text-align: left; border-radius: 18px; background: #fff; color: var(--fg); border: 3px solid rgb(90 60 30 / .1); box-shadow: none; cursor: pointer; }
+:where(:root:not([data-home=classic])) .course-thumb .art { flex: 1 1 0; min-height: 0; display: block; overflow: hidden; }
+:where(:root:not([data-home=classic])) .course-thumb .art svg { display: block; width: 100%; height: 100%; }
+:where(:root:not([data-home=classic])) .course-thumb .nm { padding: 8px 12px 0; font-weight: 700; font-size: 1.05rem; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .course-thumb .meta { padding: 1px 12px 10px; color: var(--muted); font-size: .9rem; }
+:where(:root:not([data-home=classic])) button.course-thumb.on { border-color: var(--accent); }
+
+/* Le placard : une ligne par appareil, « Ajouter » ou « Installé ». */
+:where(:root:not([data-home=classic])) .garage-locker-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+:where(:root:not([data-home=classic])) .locker-sport { margin: 6px 0 0; }
+:where(:root:not([data-home=classic])) .locker-row { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 16px; background: #F8F3EB; }
+:where(:root:not([data-home=classic])) .locker-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+:where(:root:not([data-home=classic])) .locker-row-txt b { font-size: 1.05rem; }
+:where(:root:not([data-home=classic])) .locker-row-txt span { color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .locker-row button { flex: none; min-width: 112px; height: 44px; min-height: 0; padding: 0 16px; border: 0; border-radius: 12px; background: #14171A; color: #fff; font: 700 1rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root:not([data-home=classic])) .locker-row[data-state='connected'] button { background: none; color: #2B8A3E; cursor: default; }
+:where(:root:not([data-home=classic])) .locker-row[data-state='connecting'] button { background: #8B8478; }
+
+/* L'ordinateur : le compte ; son menu se déplie sur place, sous la pastille. */
+:where(:root:not([data-home=classic])) .garage-computer-account { min-height: 0; overflow-y: auto; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account { margin: 0; flex-direction: column; align-items: stretch; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-out { padding: 14px; border-radius: 16px; background: #F8F3EB; border: 0; box-shadow: none; backdrop-filter: none; align-items: flex-start; gap: 12px; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-pitch { display: flex; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-legal { position: static; background: none; padding: 0; white-space: normal; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-chip { width: 100%; box-shadow: none; background: #F8F3EB; border: 0; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-status { display: flex; }
+:where(:root:not([data-home=classic])) .garage-computer-account .account-menu { position: static; width: auto; min-width: 0; max-height: none !important; overflow: visible !important; margin-top: 6px; padding: 4px 0 0; box-shadow: none; background: none; }
+
+/* Le tableau : les séances, une colonne, la choisie dépliée. */
+:where(:root:not([data-home=classic])) .home-seances { --panel-w: 480px; gap: 10px; }
+:where(:root:not([data-home=classic])) .home-seances-head { align-items: center; }
+:where(:root:not([data-home=classic])) .home-create { color: var(--accent); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+:where(:root:not([data-home=classic])) .home-wo-detailpane, :where(:root:not([data-home=classic])) .home-seance-card, :where(:root:not([data-home=classic])) .home-devices-card { display: none; }
+:where(:root:not([data-home=classic])) .home-wo-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+:where(:root:not([data-home=classic])) .home-wo-filters button { min-height: 0; height: 36px; padding: 0 16px; border-radius: 999px; background: rgb(90 60 30 / .08); color: var(--fg); border: 0; box-shadow: none; font: 600 .95rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root:not([data-home=classic])) .home-wo-filters button[aria-pressed='true'] { background: #14171A; color: #fff; }
+:where(:root:not([data-home=classic])) .home-seances-body { flex: 1; min-height: 0; display: flex; }
+:where(:root:not([data-home=classic])) .home-wo-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 2px 4px 6px 0; scrollbar-width: thin; }
+:where(:root:not([data-home=classic])) .wo-item { flex: none; border: 2px solid rgb(90 60 30 / .12); border-radius: 18px; background: #fff; }
+:where(:root:not([data-home=classic])) .wo-item[data-on='true'] { border-color: var(--accent); background: #FFFBF6; }
+:where(:root:not([data-home=classic])) button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 12px 16px; border: 0; border-radius: 16px; background: none; box-shadow: none; color: var(--fg); text-align: left; cursor: pointer; }
+:where(:root:not([data-home=classic])) .wo-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+:where(:root:not([data-home=classic])) .wo-name { font-size: 1.15rem; line-height: 1.2; }
+:where(:root:not([data-home=classic])) .wo-line { color: var(--muted); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .wo-mini { flex: none; width: 88px; height: 28px; }
+:where(:root:not([data-home=classic])) .wo-dur { flex: none; color: var(--muted); font-weight: 600; }
+:where(:root:not([data-home=classic])) .wo-free-ico { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+:where(:root:not([data-home=classic])) .wo-empty { margin: 8px 0; color: var(--muted); }
+:where(:root:not([data-home=classic])) .wo-item.has-detail[data-on='true'] > .wo-item-head { display: none; }
+:where(:root:not([data-home=classic])) .wo-detail { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+:where(:root:not([data-home=classic])) .wo-detail-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+:where(:root:not([data-home=classic])) .wo-detail .wo-profile { display: block; width: 100%; height: 88px; margin-top: 6px; overflow: visible; }
+:where(:root:not([data-home=classic])) .wo-detail .ftp-line { stroke: #5B6470; stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+:where(:root:not([data-home=classic])) .wo-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+:where(:root:not([data-home=classic])) .wo-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+:where(:root:not([data-home=classic])) .wo-stats div { display: flex; flex-direction: column; min-width: 0; }
+:where(:root:not([data-home=classic])) .wo-stats b { font: 700 1.9rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+:where(:root:not([data-home=classic])) .wo-stats span { color: var(--muted); font-size: .85rem; line-height: 1.25; }
+:where(:root:not([data-home=classic])) .wo-zonebar { display: flex; height: 8px; margin-top: 4px; overflow: hidden; border-radius: 4px; background: rgb(90 60 30 / .1); }
+:where(:root:not([data-home=classic])) .wo-zonebar span { display: block; height: 100%; }
+:where(:root:not([data-home=classic])) .wo-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+:where(:root:not([data-home=classic])) .wo-actions button { flex: 1; height: 48px; min-height: 0; border: 0; border-radius: 14px; background: #14171A; color: #fff; font: 700 1.05rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root:not([data-home=classic])) .wo-actions button[aria-disabled='true'] { opacity: .45; }
+:where(:root:not([data-home=classic])) .wo-edit { flex: none; position: relative; color: var(--accent); font-weight: 600; }
+:where(:root:not([data-home=classic])) .wo-edit::before { content: ''; position: absolute; inset: -12px -6px; }
+
+/* Fenêtre étroite (portable réduit, tablette en portrait) : la barre du bas se resserre. */
+@media (max-width: 700px) and (not ((pointer: coarse) and (orientation: landscape) and (max-height: 600px))) {
+  :where(:root:not([data-home=classic])) .home-trip-txt { width: clamp(120px, 40vw, 220px); }
+  :where(:root:not([data-home=classic])) .course-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/*
+ * Téléphone en paysage (iPhone 13 844 × 390, Pixel 9 915 × 412) : la même scène ; la barre du bas plus basse, la marque
+ * sans fond. Les panneaux vont bord à bord, sur toute la hauteur, sans coins arrondis, en dehors des zones sûres.
+ */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :where(:root:not([data-home=classic])) .home > .home-top { padding: 8px 12px; }
+  :where(:root:not([data-home=classic])) .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
+  :where(:root:not([data-home=classic])) .chip-devices, :where(:root:not([data-home=classic])) .chip-rider span { display: none; }
+  :where(:root:not([data-home=classic])) .home-chips { margin-inline: auto 0; }
+  :where(:root:not([data-home=classic])) .chip-rider { width: 48px; height: 48px; padding: 0; justify-content: center; border: 2px solid #fff; }
+  :where(:root:not([data-home=classic])) .chip-rider img { width: 100%; height: 100%; border: 0; }
+  /* La barre à droite : au centre, elle couvrait le tapis, au premier plan à gauche. */
+  :where(:root:not([data-home=classic])) .home-trip { left: auto; right: 12px; translate: none; bottom: 10px; padding: 5px 5px 5px 4px; gap: 6px; }
+  :where(:root:not([data-home=classic])) .home-trip-txt { width: clamp(150px, 40vw, 340px); }
+  :where(:root:not([data-home=classic])) .home-trip-txt b { font-size: 1.05rem; }
+  :where(:root:not([data-home=classic])) .home-trip-txt span:last-child { font-size: .85rem; }
+  :where(:root:not([data-home=classic])) .home-trip .home-ride { height: 50px; padding: 0 24px 0 18px; font-size: 1.45rem; }
+  :where(:root:not([data-home=classic])) .garage-spot-tag { font-size: .72rem; padding: 2px 8px; }
+
+  :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances { top: 0; bottom: 0; width: min(var(--panel-w), 100vw); border-radius: 0; padding: 10px 14px 10px 18px; gap: 8px; }
+  :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='left'] { left: 0; padding-left: max(18px, env(safe-area-inset-left)); transform: translateX(-100%); }
+  :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='right'] { right: 0; padding-right: max(14px, env(safe-area-inset-right)); transform: translateX(100%); }
+  :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-open] { transform: none; }
+  :where(:root:not([data-home=classic])) .garage-panel h2, :where(:root:not([data-home=classic])) .home-seances-head h2 { font-size: 1.7rem; }
+  :where(:root:not([data-home=classic])) .home-kicker { font-size: .75rem; }
+  :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }
+  /* Le placard tient sans défiler : l'explication cède sa place aux quatre appareils. */
+  :where(:root:not([data-home=classic])) #garage-locker .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
+  /* L'ordinateur : le menu du compte sur deux colonnes, pour qu'il tienne sans défiler. */
+  :where(:root:not([data-home=classic])) #garage-computer { --panel-w: 640px; }
+  :where(:root:not([data-home=classic])) .garage-computer-account .account-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  :where(:root:not([data-home=classic])) .garage-computer-account .account-note { grid-column: 1 / -1; }
+  :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
+  :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
+  :where(:root:not([data-home=classic])) .garage-panel-more { min-height: 40px; }
+  :where(:root:not([data-home=classic])) .home-courses { --panel-w: 640px; }
+  :where(:root:not([data-home=classic])) .home-courses .home-desc { font-size: .9rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  :where(:root:not([data-home=classic])) .home-courses .home-credit { display: none; }
+  :where(:root:not([data-home=classic])) .course-thumbs { grid-auto-rows: 128px; gap: 8px; }
+  :where(:root:not([data-home=classic])) .course-thumb .nm { font-size: .95rem; padding-top: 6px; }
+  :where(:root:not([data-home=classic])) .course-thumb .meta { font-size: .8rem; padding-bottom: 6px; }
+
+  /* Le tableau : la liste à gauche, la séance choisie à droite. */
+  :where(:root:not([data-home=classic])) .home-seances { --panel-w: 560px; }
+  :where(:root:not([data-home=classic])) .home-seances-head { gap: 12px; }
+  :where(:root:not([data-home=classic])) .home-create { margin-left: auto; }
+  :where(:root:not([data-home=classic])) .home-seances-body { gap: 10px; }
+  :where(:root:not([data-home=classic])) .home-wo-list { flex: 1 1 50%; }
+  :where(:root:not([data-home=classic])) .home-wo-detailpane { display: flex; flex-direction: column; flex: 1 1 50%; min-width: 0; overflow-y: auto; border-radius: 18px; background: #F8F3EB; }
+  :where(:root:not([data-home=classic])) .wo-item.has-detail[data-on='true'] > .wo-item-head { display: flex; }
+  :where(:root:not([data-home=classic])) .wo-item > .wo-detail { display: none; }
+  :where(:root:not([data-home=classic])) .wo-name { font-size: 1.05rem; }
+  :where(:root:not([data-home=classic])) .wo-mini { display: none; }
+  :where(:root:not([data-home=classic])) .wo-item { border-radius: 16px; }
+  :where(:root:not([data-home=classic])) button.wo-item-head { padding: 9px 12px; }
+  :where(:root:not([data-home=classic])) .wo-detail { flex: 1; padding: 10px 12px 12px; gap: 4px; }
+  :where(:root:not([data-home=classic])) .wo-detail .wo-profile { height: 56px; margin-top: 2px; }
+  :where(:root:not([data-home=classic])) .wo-axis { display: none; }
+  :where(:root:not([data-home=classic])) .wo-actions { margin-top: auto; }
+  :where(:root:not([data-home=classic])) .wo-stats b { font-size: 1.5rem; }
+  :where(:root:not([data-home=classic])) .wo-stats span { font-size: .78rem; }
+  :where(:root:not([data-home=classic])) .wo-actions button { height: 44px; }
+}
+
+/*
  * --- Accueil refondu (docs/design/accueil-refonte.md) ---
  * Ordinateur · D2.4 : sur fond crème, un tableau de 12 colonnes : le monde (scène dans une carte, « Ta sortie » et « Rouler »),
  * les parcours en vignettes dessous, la colonne des séances à droite. Coureur, appareils et Strava sont des pastilles d'en-tête.
  * iPhone en paysage · M3.4 et M3.5 : plus bas, dans la requête du téléphone.
  */
-.home {
+:where(:root[data-home=classic]) .home {
   height: 100vh; height: 100dvh; min-height: 0; padding: 14px 32px 24px; gap: 14px 20px; background: #F4EDE3;
   grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr) clamp(170px, 30dvh, 250px);
 }
-.home-top { gap: 24px; justify-content: flex-start; }
-.home-chips { display: flex; flex: none; gap: 10px; margin-inline: auto; }
-.home .home-top .account { margin-left: 0; }
-.home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.home-chip:hover { background: #FBF6EF; }
-.home-chip:focus-visible, .home-seance-card:focus-visible, .home-devices-card:focus-visible, .course-thumb:focus-visible, .home-wo-list :focus-visible, .home-wo-filters :focus-visible, .home-course-nav button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
-.chip-devices[data-any='false'] { border: 2px dashed var(--btn-line); }
-.dev-pill { display: inline-flex; align-items: center; gap: 7px; }
-.dev-pill i { width: 10px; height: 10px; border-radius: 50%; background: #8B8478; }
-.dev-pill[data-tone='ok'] i { background: #2B8A3E; box-shadow: 0 0 0 3px rgb(43 138 62 / .2); }
-.dev-pill[data-tone='busy'] i { background: #C2257A; }
-.dev-pill[data-tone='error'] i { background: #C92A2A; }
-.chip-rider { padding: 0 18px 0 6px; white-space: nowrap; flex: none; }
-.chip-rider img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #E2E4E7; }
+:where(:root[data-home=classic]) .home-top { gap: 24px; justify-content: flex-start; }
+:where(:root[data-home=classic]) .home-chips { display: flex; flex: none; gap: 10px; margin-inline: auto; }
+:where(:root[data-home=classic]) .home .home-top .account { margin-left: 0; }
+:where(:root[data-home=classic]) .home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
+:where(:root[data-home=classic]) .home-chip:hover { background: #FBF6EF; }
+:where(:root[data-home=classic]) .home-chip:focus-visible, :where(:root[data-home=classic]) .home-seance-card:focus-visible, :where(:root[data-home=classic]) .home-devices-card:focus-visible, :where(:root[data-home=classic]) .course-thumb:focus-visible, :where(:root[data-home=classic]) .home-wo-list :focus-visible, :where(:root[data-home=classic]) .home-wo-filters :focus-visible, :where(:root[data-home=classic]) .home-course-nav button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+:where(:root[data-home=classic]) .chip-devices[data-any='false'] { border: 2px dashed var(--btn-line); }
+:where(:root[data-home=classic]) .dev-pill { display: inline-flex; align-items: center; gap: 7px; }
+:where(:root[data-home=classic]) .dev-pill i { width: 10px; height: 10px; border-radius: 50%; background: #8B8478; }
+:where(:root[data-home=classic]) .dev-pill[data-tone='ok'] i { background: #2B8A3E; box-shadow: 0 0 0 3px rgb(43 138 62 / .2); }
+:where(:root[data-home=classic]) .dev-pill[data-tone='busy'] i { background: #C2257A; }
+:where(:root[data-home=classic]) .dev-pill[data-tone='error'] i { background: #C92A2A; }
+:where(:root[data-home=classic]) .chip-rider { padding: 0 18px 0 6px; white-space: nowrap; flex: none; }
+:where(:root[data-home=classic]) .chip-rider img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #E2E4E7; }
 
 /* Le monde : la scène dans une carte arrondie ; le titre sur le ciel, « Ta sortie » en bas. */
-.home-world { position: relative; z-index: 1; grid-column: 1 / 9; grid-row: 2; min-height: 0; overflow: hidden; border-radius: var(--radius-card); background: #3F86D0; box-shadow: var(--shadow-card); }
-.home-world .home-shade { background: linear-gradient(180deg, rgba(255, 246, 235, .25) 0%, rgba(255, 246, 235, 0) 55%); }
-.home-world-txt { position: absolute; z-index: 1; left: 28px; top: 24px; right: 28px; display: flex; flex-direction: column; gap: 2px; }
-.home-world-txt .home-kicker { color: #14171A; letter-spacing: .16em; }
-.home .home-world h2.home-title { margin: 0; font-size: clamp(2.6rem, 4.6vw, 4.5rem); }
-.home-world-txt p { margin: 4px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.35; color: #14171A; }
+:where(:root[data-home=classic]) .home-world { position: relative; z-index: 1; grid-column: 1 / 9; grid-row: 2; min-height: 0; overflow: hidden; border-radius: var(--radius-card); background: #3F86D0; box-shadow: var(--shadow-card); }
+:where(:root[data-home=classic]) .home-world .home-shade { background: linear-gradient(180deg, rgba(255, 246, 235, .25) 0%, rgba(255, 246, 235, 0) 55%); }
+:where(:root[data-home=classic]) .home-world-txt { position: absolute; z-index: 1; left: 28px; top: 24px; right: 28px; display: flex; flex-direction: column; gap: 2px; }
+:where(:root[data-home=classic]) .home-world-txt .home-kicker { color: #14171A; letter-spacing: .16em; }
+:where(:root[data-home=classic]) .home .home-world h2.home-title { margin: 0; font-size: clamp(2.6rem, 4.6vw, 4.5rem); }
+:where(:root[data-home=classic]) .home-world-txt p { margin: 4px 0 0; max-width: 34em; font-size: 1.1rem; line-height: 1.35; color: #14171A; }
 /* Sources d'un monde réel (tracé, relief) : discrètes, sous la description. */
-.home-world-txt .home-credit { margin-top: 6px; max-width: 40em; font-size: .8rem; line-height: 1.3; color: #3A4048; }
-.home-trip { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 22px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); }
-.home-trip-txt { display: flex; flex-direction: column; min-width: 0; }
-.home-trip-txt b { font-size: 1.3rem; line-height: 1.2; }
-.home-trip-txt span:last-child { color: var(--muted); }
-.home-trip-txt b, .home-trip-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-trip .home-ride { flex: none; height: 60px; padding: 0 36px 0 28px; font-size: 1.6rem; font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif; }
-.home-course-nav { display: none; }
+:where(:root[data-home=classic]) .home-world-txt .home-credit { margin-top: 6px; max-width: 40em; font-size: .8rem; line-height: 1.3; color: #3A4048; }
+:where(:root[data-home=classic]) .home-trip { position: absolute; z-index: 1; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 14px 22px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); }
+:where(:root[data-home=classic]) .home-trip-txt { display: flex; flex-direction: column; min-width: 0; }
+:where(:root[data-home=classic]) .home-trip-txt b { font-size: 1.3rem; line-height: 1.2; }
+:where(:root[data-home=classic]) .home-trip-txt span:last-child { color: var(--muted); }
+:where(:root[data-home=classic]) .home-trip-txt b, :where(:root[data-home=classic]) .home-trip-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root[data-home=classic]) .home-trip .home-ride { flex: none; height: 60px; padding: 0 36px 0 28px; font-size: 1.6rem; font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif; }
+:where(:root[data-home=classic]) .home-course-nav { display: none; }
 
 /* Les parcours : une vignette illustrée chacun, la choisie cerclée d'orange. */
-.home-courses { position: relative; z-index: 1; grid-column: 1 / 9; grid-row: 3; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-.home-sec-head { display: flex; align-items: baseline; justify-content: space-between; }
-.home-sec-head h2 { margin: 0; }
-button.linklike { padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: underline; cursor: pointer; min-height: 0; }
-.course-thumbs { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-button.course-thumb { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; overflow: hidden; text-align: left; border-radius: 22px; background: #fff; color: var(--fg); border: 3px solid transparent; box-shadow: var(--shadow-card); cursor: pointer; }
-.course-thumb .art { flex: 1 1 0; min-height: 0; display: block; overflow: hidden; }
-.course-thumb .art svg { display: block; width: 100%; height: 100%; }
-.course-thumb .nm { padding: 10px 16px 0; font-weight: 700; font-size: 1.2rem; line-height: 1.15; }
-.course-thumb .meta { padding: 2px 16px 12px; color: var(--muted); }
-button.course-thumb.on { border-color: var(--accent); }
+:where(:root[data-home=classic]) .home-courses { position: relative; z-index: 1; grid-column: 1 / 9; grid-row: 3; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+:where(:root[data-home=classic]) .home-sec-head { display: flex; align-items: baseline; justify-content: space-between; }
+:where(:root[data-home=classic]) .home-sec-head h2 { margin: 0; }
+:where(:root[data-home=classic]) button.linklike { padding: 0; border: 0; background: none; box-shadow: none; color: var(--accent); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: underline; cursor: pointer; min-height: 0; }
+:where(:root[data-home=classic]) .course-thumbs { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+:where(:root[data-home=classic]) button.course-thumb { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; overflow: hidden; text-align: left; border-radius: 22px; background: #fff; color: var(--fg); border: 3px solid transparent; box-shadow: var(--shadow-card); cursor: pointer; }
+:where(:root[data-home=classic]) .course-thumb .art { flex: 1 1 0; min-height: 0; display: block; overflow: hidden; }
+:where(:root[data-home=classic]) .course-thumb .art svg { display: block; width: 100%; height: 100%; }
+:where(:root[data-home=classic]) .course-thumb .nm { padding: 10px 16px 0; font-weight: 700; font-size: 1.2rem; line-height: 1.15; }
+:where(:root[data-home=classic]) .course-thumb .meta { padding: 2px 16px 12px; color: var(--muted); }
+:where(:root[data-home=classic]) button.course-thumb.on { border-color: var(--accent); }
 
 /* Les séances : une colonne, la choisie dépliée. */
-.home-seances { position: relative; z-index: 1; grid-column: 9 / 13; grid-row: 2 / 4; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 22px 18px 0 22px; border-radius: var(--radius-card); background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
-.home-seances-head { display: flex; align-items: baseline; justify-content: space-between; padding-right: 4px; }
-.home-seances-head h2 { margin: 0; }
-.home-create { color: var(--accent); font-weight: 600; }
-.home-seances-close, .home-seances-scrim, .home-wo-detailpane, .home-seance-card, .home-devices-card { display: none; }
-.home-wo-filters { display: flex; flex-wrap: wrap; gap: 8px; }
-.home-wo-filters button { min-height: 0; height: 36px; padding: 0 16px; border-radius: 999px; background: rgb(90 60 30 / .08); color: var(--fg); border: 0; box-shadow: none; font: 600 .95rem Barlow, system-ui, sans-serif; cursor: pointer; }
-.home-wo-filters button[aria-pressed='true'] { background: #14171A; color: #fff; }
-.home-seances-body { flex: 1; min-height: 0; display: flex; }
-.home-wo-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 2px 4px 18px 0; scrollbar-width: thin; }
-.wo-item { flex: none; border: 2px solid rgb(90 60 30 / .12); border-radius: 18px; background: #fff; }
-.wo-item[data-on='true'] { border-color: var(--accent); background: #FFFBF6; }
-button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 12px 16px; border: 0; border-radius: 16px; background: none; box-shadow: none; color: var(--fg); text-align: left; cursor: pointer; }
-.wo-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.wo-name { font-size: 1.15rem; line-height: 1.2; }
-.wo-line { color: var(--muted); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wo-mini { flex: none; width: 88px; height: 28px; }
-.wo-dur { flex: none; color: var(--muted); font-weight: 600; }
-.wo-free-ico { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
-.wo-empty { margin: 8px 0; color: var(--muted); }
-.wo-item.has-detail[data-on='true'] > .wo-item-head { display: none; }
-.wo-detail { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
-.wo-detail-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.wo-detail .wo-profile { display: block; width: 100%; height: 88px; margin-top: 6px; overflow: visible; }
-.wo-detail .ftp-line { stroke: #5B6470; stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
-.wo-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
-.wo-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
-.wo-stats div { display: flex; flex-direction: column; min-width: 0; }
-.wo-stats b { font: 700 1.9rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
-.wo-stats span { color: var(--muted); font-size: .85rem; line-height: 1.25; }
-.wo-zonebar { display: flex; height: 8px; margin-top: 4px; overflow: hidden; border-radius: 4px; background: rgb(90 60 30 / .1); }
-.wo-zonebar span { display: block; height: 100%; }
-.wo-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
-.wo-actions button { flex: 1; height: 48px; min-height: 0; border: 0; border-radius: 14px; background: #14171A; color: #fff; font: 700 1.05rem Barlow, system-ui, sans-serif; cursor: pointer; }
-.wo-actions button[aria-disabled='true'] { opacity: .45; }
-.wo-edit { flex: none; position: relative; color: var(--accent); font-weight: 600; }
-.wo-edit::before { content: ''; position: absolute; inset: -12px -6px; }
+:where(:root[data-home=classic]) .home-seances { position: relative; z-index: 1; grid-column: 9 / 13; grid-row: 2 / 4; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 22px 18px 0 22px; border-radius: var(--radius-card); background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
+:where(:root[data-home=classic]) .home-seances-head { display: flex; align-items: baseline; justify-content: space-between; padding-right: 4px; }
+:where(:root[data-home=classic]) .home-seances-head h2 { margin: 0; }
+:where(:root[data-home=classic]) .home-create { color: var(--accent); font-weight: 600; }
+:where(:root[data-home=classic]) .home-seances-close, :where(:root[data-home=classic]) .home-seances-scrim, :where(:root[data-home=classic]) .home-wo-detailpane, :where(:root[data-home=classic]) .home-seance-card, :where(:root[data-home=classic]) .home-devices-card { display: none; }
+:where(:root[data-home=classic]) .home-wo-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+:where(:root[data-home=classic]) .home-wo-filters button { min-height: 0; height: 36px; padding: 0 16px; border-radius: 999px; background: rgb(90 60 30 / .08); color: var(--fg); border: 0; box-shadow: none; font: 600 .95rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root[data-home=classic]) .home-wo-filters button[aria-pressed='true'] { background: #14171A; color: #fff; }
+:where(:root[data-home=classic]) .home-seances-body { flex: 1; min-height: 0; display: flex; }
+:where(:root[data-home=classic]) .home-wo-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 2px 4px 18px 0; scrollbar-width: thin; }
+:where(:root[data-home=classic]) .wo-item { flex: none; border: 2px solid rgb(90 60 30 / .12); border-radius: 18px; background: #fff; }
+:where(:root[data-home=classic]) .wo-item[data-on='true'] { border-color: var(--accent); background: #FFFBF6; }
+:where(:root[data-home=classic]) button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 12px 16px; border: 0; border-radius: 16px; background: none; box-shadow: none; color: var(--fg); text-align: left; cursor: pointer; }
+:where(:root[data-home=classic]) .wo-item-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+:where(:root[data-home=classic]) .wo-name { font-size: 1.15rem; line-height: 1.2; }
+:where(:root[data-home=classic]) .wo-line { color: var(--muted); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root[data-home=classic]) .wo-mini { flex: none; width: 88px; height: 28px; }
+:where(:root[data-home=classic]) .wo-dur { flex: none; color: var(--muted); font-weight: 600; }
+:where(:root[data-home=classic]) .wo-free-ico { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
+:where(:root[data-home=classic]) .wo-empty { margin: 8px 0; color: var(--muted); }
+:where(:root[data-home=classic]) .wo-item.has-detail[data-on='true'] > .wo-item-head { display: none; }
+:where(:root[data-home=classic]) .wo-detail { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+:where(:root[data-home=classic]) .wo-detail-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+:where(:root[data-home=classic]) .wo-detail .wo-profile { display: block; width: 100%; height: 88px; margin-top: 6px; overflow: visible; }
+:where(:root[data-home=classic]) .wo-detail .ftp-line { stroke: #5B6470; stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+:where(:root[data-home=classic]) .wo-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+:where(:root[data-home=classic]) .wo-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+:where(:root[data-home=classic]) .wo-stats div { display: flex; flex-direction: column; min-width: 0; }
+:where(:root[data-home=classic]) .wo-stats b { font: 700 1.9rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+:where(:root[data-home=classic]) .wo-stats span { color: var(--muted); font-size: .85rem; line-height: 1.25; }
+:where(:root[data-home=classic]) .wo-zonebar { display: flex; height: 8px; margin-top: 4px; overflow: hidden; border-radius: 4px; background: rgb(90 60 30 / .1); }
+:where(:root[data-home=classic]) .wo-zonebar span { display: block; height: 100%; }
+:where(:root[data-home=classic]) .wo-actions { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+:where(:root[data-home=classic]) .wo-actions button { flex: 1; height: 48px; min-height: 0; border: 0; border-radius: 14px; background: #14171A; color: #fff; font: 700 1.05rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root[data-home=classic]) .wo-actions button[aria-disabled='true'] { opacity: .45; }
+:where(:root[data-home=classic]) .wo-edit { flex: none; position: relative; color: var(--accent); font-weight: 600; }
+:where(:root[data-home=classic]) .wo-edit::before { content: ''; position: absolute; inset: -12px -6px; }
 
 /* Fenêtre étroite sans être un téléphone couché (portable réduit, tablette en portrait) : les blocs s'empilent, la page défile. */
 @media (max-width: 900px) and (not ((pointer: coarse) and (orientation: landscape) and (max-height: 600px))) {
-  .home { height: auto; min-height: 100dvh; padding: 14px 16px 24px; grid-template-columns: 1fr; grid-template-rows: auto; }
-  .home-top { flex-wrap: wrap; gap: 10px; }
-  .home .home-top .account { margin-left: auto; }
-  .home-world, .home-courses, .home-seances { grid-column: 1; grid-row: auto; }
-  .home-world { min-height: 380px; }
-  .home-courses { height: 460px; }
-  .home-seances { max-height: 560px; }
-  .course-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root[data-home=classic]) .home { height: auto; min-height: 100dvh; padding: 14px 16px 24px; grid-template-columns: 1fr; grid-template-rows: auto; }
+  :where(:root[data-home=classic]) .home-top { flex-wrap: wrap; gap: 10px; }
+  :where(:root[data-home=classic]) .home .home-top .account { margin-left: auto; }
+  :where(:root[data-home=classic]) .home-world, :where(:root[data-home=classic]) .home-courses, :where(:root[data-home=classic]) .home-seances { grid-column: 1; grid-row: auto; }
+  :where(:root[data-home=classic]) .home-world { min-height: 380px; }
+  :where(:root[data-home=classic]) .home-courses { height: 460px; }
+  :where(:root[data-home=classic]) .home-seances { max-height: 560px; }
+  :where(:root[data-home=classic]) .course-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /*
@@ -282,75 +538,97 @@ button.wo-item-head { display: flex; align-items: center; gap: 12px; width: 100%
  * en pilule au centre du bas. La carte Séance (bas gauche) ouvre le panneau des séances ; la pastille Appareils est en bas à droite.
  */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  .home { display: block; height: 100dvh; padding: 10px 12px 20px; background: #3F86D0; }
-  .home-top { position: relative; justify-content: space-between; gap: 10px; }
-  .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
-  .dev .home-top { justify-content: space-between; gap: 10px; }
-  .home-chips { margin-inline: auto 0; }
-  .chip-devices, .chip-rider span { display: none; }
+  :where(:root[data-home=classic]) .home { display: block; height: 100dvh; padding: 10px 12px 20px; background: #3F86D0; }
+  :where(:root[data-home=classic]) .home-top { position: relative; justify-content: space-between; gap: 10px; }
+  :where(:root[data-home=classic]) .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
+  :where(:root[data-home=classic]) .dev .home-top { justify-content: space-between; gap: 10px; }
+  :where(:root[data-home=classic]) .home-chips { margin-inline: auto 0; }
+  :where(:root[data-home=classic]) .chip-devices, :where(:root[data-home=classic]) .chip-rider span { display: none; }
   /* Le compte reste dans l'en-tête : c'est là que vivent le bouton Strava et le menu Final Surge (account.css le réduit à 40 px). */
-  .home .home-top .account { margin-left: 0; }
-  .chip-rider { width: 52px; height: 52px; padding: 0; justify-content: center; border: 2px solid #fff; }
-  .chip-rider img { width: 100%; height: 100%; border: 0; }
-  .home-world { position: absolute; z-index: 0; inset: 0; border-radius: 0; box-shadow: none; }
-  .home-world .home-shade { background: linear-gradient(180deg, rgba(255, 246, 235, .2), rgba(255, 246, 235, 0) 50%); }
-  .home-world-txt { left: 0; right: 0; top: clamp(44px, 14dvh, 64px); align-items: center; text-align: center; pointer-events: none; }
-  .home .home-world h2.home-title { font-size: clamp(2.4rem, 15dvh, 3.75rem); }
-  .home-world-txt p, .home-world-txt .home-credit { display: none; } /* sur téléphone, les crédits sont dans la carte du monde */
-  .home-course-nav { position: absolute; z-index: 1; left: 50%; top: clamp(150px, 46dvh, 190px); translate: -50% 0; width: min(350px, 46vw); height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
-  .home-course-nav > button { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
-  .home-course-nav svg, .home-seance-card svg, .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .home-course-mid { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .home-course-mid > span:last-child { display: flex; flex-direction: column; line-height: 1.15; }
-  .home-course-mid b { font-size: 1.05rem; }
-  .home-course-mid .home-kicker { font-size: .75rem; }
-  .home-course-mid .spark { width: 40px; height: 24px; display: block; }
-  .home-course-mid .spark svg { width: 100%; height: 100%; }
-  .home-trip { left: 0; right: 0; bottom: 20px; padding: 0; background: none; box-shadow: none; justify-content: center; pointer-events: none; }
-  .home-trip-txt { display: none; }
-  .home-trip .home-ride { pointer-events: auto; height: 60px; padding: 0 34px 0 24px; border-radius: 999px; font-size: 1.7rem; box-shadow: 0 8px 20px rgb(194 65 12 / .4); }
-  .home-courses { display: none; }
+  :where(:root[data-home=classic]) .home .home-top .account { margin-left: 0; }
+  :where(:root[data-home=classic]) .chip-rider { width: 52px; height: 52px; padding: 0; justify-content: center; border: 2px solid #fff; }
+  :where(:root[data-home=classic]) .chip-rider img { width: 100%; height: 100%; border: 0; }
+  :where(:root[data-home=classic]) .home-world { position: absolute; z-index: 0; inset: 0; border-radius: 0; box-shadow: none; }
+  :where(:root[data-home=classic]) .home-world .home-shade { background: linear-gradient(180deg, rgba(255, 246, 235, .2), rgba(255, 246, 235, 0) 50%); }
+  :where(:root[data-home=classic]) .home-world-txt { left: 0; right: 0; top: clamp(44px, 14dvh, 64px); align-items: center; text-align: center; pointer-events: none; }
+  :where(:root[data-home=classic]) .home .home-world h2.home-title { font-size: clamp(2.4rem, 15dvh, 3.75rem); }
+  :where(:root[data-home=classic]) .home-world-txt p, :where(:root[data-home=classic]) .home-world-txt .home-credit { display: none; } /* sur téléphone, les crédits sont dans la carte du monde */
+  :where(:root[data-home=classic]) .home-course-nav { position: absolute; z-index: 1; left: 50%; top: clamp(150px, 46dvh, 190px); translate: -50% 0; width: min(350px, 46vw); height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
+  :where(:root[data-home=classic]) .home-course-nav > button { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
+  :where(:root[data-home=classic]) .home-course-nav svg, :where(:root[data-home=classic]) .home-seance-card svg, :where(:root[data-home=classic]) .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  :where(:root[data-home=classic]) .home-course-mid { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  :where(:root[data-home=classic]) .home-course-mid > span:last-child { display: flex; flex-direction: column; line-height: 1.15; }
+  :where(:root[data-home=classic]) .home-course-mid b { font-size: 1.05rem; }
+  :where(:root[data-home=classic]) .home-course-mid .home-kicker { font-size: .75rem; }
+  :where(:root[data-home=classic]) .home-course-mid .spark { width: 40px; height: 24px; display: block; }
+  :where(:root[data-home=classic]) .home-course-mid .spark svg { width: 100%; height: 100%; }
+  :where(:root[data-home=classic]) .home-trip { left: 0; right: 0; bottom: 20px; padding: 0; background: none; box-shadow: none; justify-content: center; pointer-events: none; }
+  :where(:root[data-home=classic]) .home-trip-txt { display: none; }
+  :where(:root[data-home=classic]) .home-trip .home-ride { pointer-events: auto; height: 60px; padding: 0 34px 0 24px; border-radius: 999px; font-size: 1.7rem; box-shadow: 0 8px 20px rgb(194 65 12 / .4); }
+  :where(:root[data-home=classic]) .home-courses { display: none; }
 
-  .home-seance-card, .home-devices-card { position: absolute; z-index: 2; bottom: 20px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); color: var(--fg); text-align: left; text-decoration: none; }
-  button.home-seance-card { left: 12px; width: 250px; gap: 6px; padding: 10px 12px; border: 0; cursor: pointer; font-family: Barlow, system-ui, sans-serif; min-height: 0; }
-  .home-seance-card .head { display: flex; align-items: baseline; gap: 8px; }
-  .home-seance-card .head b { flex: 1; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .home-seance-card .head svg { align-self: center; width: 16px; height: 16px; }
-  .home-seance-card .body { display: flex; flex-direction: column; gap: 3px; }
-  .home-seance-card .wo-profile { display: block; width: 100%; height: 30px; overflow: visible; }
-  .home-seance-card .ftp-line { stroke: #5B6470; stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
-  .home-seance-card .wo-line { font-size: .85rem; color: var(--fg); }
-  .home-devices-card { right: 12px; gap: 4px; padding: 10px 16px; }
-  .home-devices-card .pills { display: flex; gap: 14px; font-weight: 600; }
-  .home-devices-card[data-any='false'] { border: 2px dashed var(--btn-line); }
+  :where(:root[data-home=classic]) .home-seance-card, :where(:root[data-home=classic]) .home-devices-card { position: absolute; z-index: 2; bottom: 20px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); color: var(--fg); text-align: left; text-decoration: none; }
+  :where(:root[data-home=classic]) button.home-seance-card { left: 12px; width: 250px; gap: 6px; padding: 10px 12px; border: 0; cursor: pointer; font-family: Barlow, system-ui, sans-serif; min-height: 0; }
+  :where(:root[data-home=classic]) .home-seance-card .head { display: flex; align-items: baseline; gap: 8px; }
+  :where(:root[data-home=classic]) .home-seance-card .head b { flex: 1; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(:root[data-home=classic]) .home-seance-card .head svg { align-self: center; width: 16px; height: 16px; }
+  :where(:root[data-home=classic]) .home-seance-card .body { display: flex; flex-direction: column; gap: 3px; }
+  :where(:root[data-home=classic]) .home-seance-card .wo-profile { display: block; width: 100%; height: 30px; overflow: visible; }
+  :where(:root[data-home=classic]) .home-seance-card .ftp-line { stroke: #5B6470; stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+  :where(:root[data-home=classic]) .home-seance-card .wo-line { font-size: .85rem; color: var(--fg); }
+  :where(:root[data-home=classic]) .home-devices-card { right: 12px; gap: 4px; padding: 10px 16px; }
+  :where(:root[data-home=classic]) .home-devices-card .pills { display: flex; gap: 14px; font-weight: 600; }
+  :where(:root[data-home=classic]) .home-devices-card[data-any='false'] { border: 2px dashed var(--btn-line); }
 
   /* Panneau des séances : il glisse depuis la droite, le monde reste visible, assombri. */
-  .home-seances-scrim { position: fixed; z-index: 55; inset: 0; display: block; background: rgb(20 23 26 / .45); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
-  .home-seances-scrim[data-open] { opacity: 1; pointer-events: auto; }
-  .home-seances { position: fixed; z-index: 60; grid-column: auto; top: 0; right: 0; bottom: 0; width: min(540px, 92vw); box-sizing: border-box; padding: 12px 14px 12px 20px; gap: 8px; border-radius: 28px 0 0 28px; transform: translateX(105%); visibility: hidden; transition: transform .28s ease, visibility 0s .28s; }
-  .home-seances[data-open] { transform: none; visibility: visible; transition: transform .28s ease; }
-  .home-seances-head { gap: 12px; justify-content: flex-start; }
-  .home-seances-head h2 { font: 700 1.9rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--fg); }
-  .home-create { margin-left: auto; }
-  button.home-seances-close { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); color: var(--fg); box-shadow: none; cursor: pointer; }
-  .home-seances-body { gap: 10px; }
-  .home-wo-list { flex: 1 1 50%; }
-  .home-wo-detailpane { display: flex; flex-direction: column; flex: 1 1 50%; min-width: 0; overflow-y: auto; border-radius: 18px; background: #F8F3EB; }
-  .wo-item.has-detail[data-on='true'] > .wo-item-head { display: flex; }
-  .wo-item > .wo-detail { display: none; }
-  .wo-name { font-size: 1.05rem; }
-  .wo-mini { display: none; }
-  .wo-item { border-radius: 16px; }
-  button.wo-item-head { padding: 9px 12px; }
-  .wo-detail { flex: 1; padding: 10px 12px 12px; gap: 4px; }
-  .wo-detail .wo-profile { height: 56px; margin-top: 2px; }
-  .wo-axis { display: none; }
-  .wo-actions { margin-top: auto; }
-  .wo-stats b { font-size: 1.5rem; }
-  .wo-stats span { font-size: .78rem; }
-  .wo-actions button { height: 44px; }
+  :where(:root[data-home=classic]) .home-seances-scrim { position: fixed; z-index: 55; inset: 0; display: block; background: rgb(20 23 26 / .45); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+  :where(:root[data-home=classic]) .home-seances-scrim[data-open] { opacity: 1; pointer-events: auto; }
+  :where(:root[data-home=classic]) .home-seances { position: fixed; z-index: 60; grid-column: auto; top: 0; right: 0; bottom: 0; width: min(540px, 92vw); box-sizing: border-box; padding: 12px 14px 12px 20px; gap: 8px; border-radius: 28px 0 0 28px; transform: translateX(105%); visibility: hidden; transition: transform .28s ease, visibility 0s .28s; }
+  :where(:root[data-home=classic]) .home-seances[data-open] { transform: none; visibility: visible; transition: transform .28s ease; }
+  :where(:root[data-home=classic]) .home-seances-head { gap: 12px; justify-content: flex-start; }
+  :where(:root[data-home=classic]) .home-seances-head h2 { font: 700 1.9rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--fg); }
+  :where(:root[data-home=classic]) .home-create { margin-left: auto; }
+  :where(:root[data-home=classic]) button.home-seances-close { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); color: var(--fg); box-shadow: none; cursor: pointer; }
+  :where(:root[data-home=classic]) .home-seances-body { gap: 10px; }
+  :where(:root[data-home=classic]) .home-wo-list { flex: 1 1 50%; }
+  :where(:root[data-home=classic]) .home-wo-detailpane { display: flex; flex-direction: column; flex: 1 1 50%; min-width: 0; overflow-y: auto; border-radius: 18px; background: #F8F3EB; }
+  :where(:root[data-home=classic]) .wo-item.has-detail[data-on='true'] > .wo-item-head { display: flex; }
+  :where(:root[data-home=classic]) .wo-item > .wo-detail { display: none; }
+  :where(:root[data-home=classic]) .wo-name { font-size: 1.05rem; }
+  :where(:root[data-home=classic]) .wo-mini { display: none; }
+  :where(:root[data-home=classic]) .wo-item { border-radius: 16px; }
+  :where(:root[data-home=classic]) button.wo-item-head { padding: 9px 12px; }
+  :where(:root[data-home=classic]) .wo-detail { flex: 1; padding: 10px 12px 12px; gap: 4px; }
+  :where(:root[data-home=classic]) .wo-detail .wo-profile { height: 56px; margin-top: 2px; }
+  :where(:root[data-home=classic]) .wo-axis { display: none; }
+  :where(:root[data-home=classic]) .wo-actions { margin-top: auto; }
+  :where(:root[data-home=classic]) .wo-stats b { font-size: 1.5rem; }
+  :where(:root[data-home=classic]) .wo-stats span { font-size: .78rem; }
+  :where(:root[data-home=classic]) .wo-actions button { height: 44px; }
 }
 
+/* L'ancien menu n'a rien du garage : ni scène, ni objets, ni ses panneaux. */
+:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-locker, #garage-computer, .home-courses .garage-panel-head) { display: none; }
+:root:where([data-home=classic]) .home .garage-computer-account { display: contents; }
+
+/* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */
+.home .home-style-chip { flex: none; }
+.home-style-chip svg { width: 22px; height: 22px; }
+/* Dans l'ancien menu, dont l'en-tête est plein, et sur un écran étroit ou un téléphone : le signe seul. */
+:root:where([data-home=classic]) .home .home-style-chip { width: 48px; padding: 0; justify-content: center; }
+:root:where([data-home=classic]) .home-style-chip span { display: none; }
+@media (min-width: 901px) and (min-height: 601px) {
+  :root:where([data-home=classic]) .home > .home-top { gap: 12px; }
+}
+/* Ordinateur étroit et tablette : « Nouveautés » aussi se réduit à son signe, pour que le compte garde sa place. */
+@media (min-width: 901px) and (max-width: 1300px) and (min-height: 601px) {
+  :root:where([data-home=classic]) .home .chip-news { width: 48px; padding: 0; justify-content: center; }
+  :root:where([data-home=classic]) .home .news-label { display: none; }
+}
+@media (max-width: 1100px), (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .home .home-style-chip { width: 48px; padding: 0; justify-content: center; }
+  .home-style-chip span { display: none; }
+}
 
 /* Contenu éditorial SEO : intégré à l'écran Appareils, sous l'interface existante.
    Il reste dans le flux normal de la page et ne recouvre pas les commandes de l'application. */

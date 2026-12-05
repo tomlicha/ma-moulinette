@@ -1,6 +1,7 @@
 import { LogView } from '../ui/devices/log-view';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { SensorHub } from '../infra/sensors/hub';
+import { Gate } from '../shared/util/gate';
 import { SettingsStore } from '../app/settings-store';
 import { SyncJournal } from '../infra/sync/journal';
 import { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
@@ -17,6 +18,7 @@ import type { Wiring } from './wiring';
 
 export function composePlatform(w: Wiring): void {
   w.log = log;
+  w.garageGate = new Gate();
 
   // Données gardées sous l'ancien préfixe `zwift2.` : reprises sous `mamoulinette.` avant toute lecture.
   try {
