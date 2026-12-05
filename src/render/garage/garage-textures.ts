@@ -65,10 +65,12 @@ export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, re
     g.fillStyle = INK;
     g.font = `600 ${Math.round(H * 0.2)}px ${HAND}`;
     g.textBaseline = 'middle';
-    g.fillText('Sortie libre', pad, H * 0.45);
+    fitText(g, 'Sortie libre', pad, H * 0.4, W - 2 * pad);
     g.font = `600 ${Math.round(H * 0.09)}px ${HAND}`;
     g.fillStyle = '#4a5a78';
-    g.fillText('pas de consigne, la pente fait le reste', pad, H * 0.68);
+    // Sur deux lignes, et resserrées au besoin : la police « feutre » change d'un système à l'autre.
+    fitText(g, 'pas de consigne,', pad, H * 0.62, W - 2 * pad);
+    fitText(g, 'la pente fait le reste', pad, H * 0.75, W - 2 * pad);
   } else {
     g.fillStyle = INK;
     g.textBaseline = 'alphabetic';

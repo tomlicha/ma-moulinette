@@ -70,6 +70,7 @@ module.exports = async function garage({ browser, url }) {
         atHome: stage?.frame?.atHome ?? null,
         busy: stage?.frame?.busy ?? null,
         loading: !document.getElementById('garage-loading').hidden,
+        tripCut: (() => { const e = document.getElementById('home-trip-course'); return e.scrollWidth > e.clientWidth + 1; })(),
         attached: stage?.attached ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
         hash: location.hash,
@@ -79,7 +80,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '' });
 
   // L'affiche : les parcours ; on en choisit un autre, puis Échap rend le focus à l'affiche.
   await tap('poster');
