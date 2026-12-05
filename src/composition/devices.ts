@@ -67,7 +67,8 @@ export function composeDevices(w: Wiring): void {
   let portraits = 0;
   w.dressPortrait = (kit) => {
     const mine = ++portraits;
-    void import('../render/riders/rider-portrait')
+    void w.garageGate.opened // le garage d'abord
+      .then(() => import('../render/riders/rider-portrait'))
       .then((m) => m.riderPortrait(512, kit))
       .then((url) => mine === portraits && setAvatar(url))
       .catch(() => {}); // l'image de repli reste affichée

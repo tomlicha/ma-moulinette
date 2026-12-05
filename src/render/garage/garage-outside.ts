@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { VISITOR_PLACES } from '../../domain/garage/layout';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
-import { kitFor } from '../riders/others';
+import { kitFor } from '../riders/jersey';
 import { Rider } from '../riders/rider';
 import { buildTrainer, TRAINER_AXLE_Y } from './garage-trainer';
 

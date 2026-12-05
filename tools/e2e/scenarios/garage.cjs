@@ -69,6 +69,7 @@ module.exports = async function garage({ browser, url }) {
         board: stage?.frame?.board?.key ?? null,
         atHome: stage?.frame?.atHome ?? null,
         busy: stage?.frame?.busy ?? null,
+        attached: stage?.attached ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
         hash: location.hash,
         visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
@@ -170,6 +171,13 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-ride').click();
   await waitFor(() => location.hash === '#sortie', undefined, 10_000);
   await steps.mark('rouler', { hash: '#sortie' });
+  // En sortie, la scène du garage sort de la mémoire ; au retour à l'accueil, elle se refait sur un canevas neuf.
+  await waitFor(() => !document.querySelector('.home').dataset.garage && !globalThis.__moulinetteGarage?.attached);
+  await steps.mark('garage libéré', (s) => (s.garage === undefined && s.attached === false ? undefined : `garage : ${s.garage}, scène branchée : ${s.attached}`));
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+  await sleep(800);
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,poster,computer,rider', noScroll: true });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

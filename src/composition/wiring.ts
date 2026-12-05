@@ -74,6 +74,8 @@ export interface Wiring {
   home: HomeView;
   /** Avant de partir rouler : le personnage du garage monte sur son vélo (composition/garage.ts) ; sans garage, rien. */
   beforeRide?: () => Promise<void>;
+  /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
+  garageGate: import('../shared/util/gate').Gate;
   /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */
   garageOnline?: DoorOnline;
   /** Le parcours montré à l'accueil vient de changer : l'affiche du garage suit (composition/garage.ts). */

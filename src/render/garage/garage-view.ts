@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import { cornersOf, OBJECTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
-import { loadGarageAvatar, loadRiderAssets, type RiderAssets } from '../core/assets';
+import { loadGarageAssets, type RiderAssets } from '../core/assets';
 import type { Kit } from '../core/region-material';
+import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
@@ -59,7 +60,7 @@ export class GarageView {
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
     avatar: THREE.Group,
-    assets: RiderAssets,
+    private readonly assets: RiderAssets,
   ) {
     this.scene.background = new THREE.Color(0xe6d6bb);
     this.room = buildGarageRoom({ board: this.boardCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
@@ -116,14 +117,18 @@ export class GarageView {
 
   /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage, vélo). */
   static async create(canvas: HTMLCanvasElement): Promise<GarageView> {
-    const [{ renderer }, avatar, assets] = await Promise.all([createRenderer(canvas), loadGarageAvatar(), loadRiderAssets()]);
+    const [{ renderer }, { avatar, riders }] = await Promise.all([createRenderer(canvas), loadGarageAssets()]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
-    const view = new GarageView(renderer, avatar, assets);
+    const release = releasable(renderer);
+    const view = new GarageView(renderer, avatar, riders);
+    view.release = release;
     view.slow = softwareRendering(renderer);
     if (view.slow) view.economize();
     return view;
   }
+
+  private release: () => void = () => {};
 
   /** Rendu logiciel (pas de vrai GPU) : la scène ne s'anime pas. */
   slow = false;
@@ -263,9 +268,44 @@ export class GarageView {
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
-  dispose(): void {
-    void this.renderer.dispose();
+  /**
+   * Les matières compilées d'avance, sans figer la page : sinon le premier rendu les compile toutes d'un bloc. À appeler
+   * une fois la taille et le contenu donnés.
+   */
+  async prepare(): Promise<void> {
+    await this.renderer.compileAsync(this.scene, this.camera).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
   }
+
+  /** Se tient quand le GPU a fini de dessiner ce qui lui a été demandé (aussitôt en WebGL2, qui ne le dit pas). */
+  async presented(): Promise<void> {
+    const device = (this.renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } }).device;
+    await device?.queue.onSubmittedWorkDone();
+  }
+
+  /** Rend tout : géométries, matières, textures, canevas peints, modèles, et le moteur avec son contexte graphique. */
+  dispose(): void {
+    disposeTree(this.scene);
+    disposeTree(this.assets.bike);
+    disposeTree(this.assets.avatar);
+    this.scene.clear();
+    this.boards.clear();
+    for (const c of [this.boardCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
+    this.release();
+  }
+}
+
+/** Détruit les géométries, les matières et leurs textures de tout ce qui pend sous `root`. */
+function disposeTree(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh & { skeleton?: THREE.Skeleton; shadow?: { dispose(): void } };
+    mesh.geometry?.dispose();
+    mesh.skeleton?.dispose();
+    mesh.shadow?.dispose();
+    for (const m of [mesh.material ?? []].flat()) {
+      (m as THREE.MeshStandardMaterial).map?.dispose();
+      m.dispose();
+    }
+  });
 }
 
 /** Le moteur dessine-t-il sans vrai GPU (SwiftShader, llvmpipe, adaptateur de secours WebGPU) ? */

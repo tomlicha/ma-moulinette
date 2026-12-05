@@ -199,4 +199,22 @@ describe('GarageStage', () => {
     await play(0.1);
     expect(done).toBe(true); // plus de montée animée
   });
+
+  it('scène libérée : plus une image ; une nouvelle scène reprend avec ce qui est installé', async () => {
+    const { stage, screen, shown, play, idle } = setup(false, 3000);
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.setOwned(owned({ trainer: true }));
+    await play(1);
+    stage.detach();
+    expect(idle()).toBe(true);
+    const frames = shown.frames.length;
+    await play(5);
+    expect(shown.frames).toHaveLength(frames);
+    await expect(stage.mount()).resolves.toBeUndefined();
+    stage.attach(screen);
+    await play(1);
+    expect(shown.frames.length).toBeGreaterThan(frames);
+    expect(shown.items.at(-1)).toEqual(owned({ trainer: true }));
+  });
 });

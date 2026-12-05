@@ -42,16 +42,11 @@ export function loadRunnerAvatar(): Promise<THREE.Group> {
   return runnerCache;
 }
 
-let garageCache: Promise<THREE.Group> | undefined;
-
 /**
- * Le personnage du garage de l'accueil (`garage.glb` : le cycliste lié debout, en tenue de vélo), chargé avec le garage.
- * Un échec n'est pas gardé : la visite suivante réessaie.
+ * Les modèles du garage de l'accueil : le personnage (`garage.glb`, le cycliste lié debout), le vélo et le cycliste des
+ * amis. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles de celle-ci.
  */
-export function loadGarageAvatar(): Promise<THREE.Group> {
-  garageCache ??= load(garageUrl).catch((e: unknown) => {
-    garageCache = undefined;
-    throw e;
-  });
-  return garageCache;
+export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; riders: RiderAssets }> {
+  const [avatar, bike, rider] = await Promise.all([load(garageUrl), load(bikeUrl), load(avatarUrl)]);
+  return { avatar, riders: { bike, avatar: rider } };
 }

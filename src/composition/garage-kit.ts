@@ -1,5 +1,6 @@
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDoor, type DoorState } from '../app/garage-door';
+import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
@@ -23,6 +24,8 @@ import type { Wiring } from './wiring';
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 /** « Rouler » n'attend jamais plus longtemps que la montée sur le vélo. */
 const MOUNT_MAX_MS = 2500;
+/** La première image n'est jamais attendue plus longtemps. */
+const PRESENT_MAX_MS = 8000;
 
 /**
  * Le garage de l'accueil (docs/design/accueil-garage.md), chargé à part par `garage.ts` (budget du lancement) : ses
@@ -32,7 +35,8 @@ const MOUNT_MAX_MS = 2500;
 export function composeGarageKit(w: Wiring): void {
   const section = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
   const home = section.querySelector<HTMLElement>('.home')!;
-  const canvas = $<HTMLCanvasElement>('garage-canvas');
+  const ride = document.querySelector<HTMLElement>('[data-view="sortie"]')!;
+  let canvas = $<HTMLCanvasElement>('garage-canvas');
   const loading = $('garage-loading');
   const newsChip = $('home-news-chip');
   const onlineChip = $('home-online-chip');
@@ -217,11 +221,11 @@ export function composeGarageKit(w: Wiring): void {
 
   // --- L'affiche : le parcours retenu ---
   let course: CourseDef | undefined = WORLDS.course(w.home.selectedCourseId());
-  const showPoster = () => {
+  const showPoster = async () => {
     if (!view || !course) return;
     const scene = HOME_SCENES.find((s) => s.name === COURSE_SCENE[course!.id]) ?? HOME_SCENES[0]!;
     const world = WORLDS.worldOf(course.id);
-    void view.setPoster({
+    await view.setPoster({
       kicker: `Parcours · ${course.tagline ?? world.def.tagline ?? world.name}`,
       name: course.name,
       stats: courseSummary(WORLDS.courseStats(course)),
@@ -231,7 +235,7 @@ export function composeGarageKit(w: Wiring): void {
   };
   w.courseShown = (c) => {
     course = c;
-    showPoster();
+    void showPoster();
   };
 
   // --- L'ordinateur, l'enveloppe, la porte ---
@@ -258,45 +262,83 @@ export function composeGarageKit(w: Wiring): void {
   // --- « Rouler » : il monte d'abord sur son vélo ---
   w.beforeRide = () => Promise.race([stage.mount(), new Promise<void>((ok) => setTimeout(ok, MOUNT_MAX_MS))]);
 
-  // --- Accueil affiché ou non : on ne dessine que s'il se voit ---
-  const active = () => !section.hidden && document.visibilityState === 'visible';
-  const sync = () => {
-    if (!active()) door?.close();
-    stage.setActive(active());
-  };
-  new MutationObserver(sync).observe(section, { attributes: true, attributeFilter: ['hidden'] });
-  document.addEventListener('visibilitychange', sync);
-
-  renderDevices();
-  showChips();
-  showBoard();
-  sync();
-
-  // --- La scène 3D, chargée à part ---
-  void import('../render/garage/garage-view')
-    .then((m) => m.GarageView.create(canvas))
-    .then((v) => {
+  // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
+  let resizer: ResizeObserver | undefined;
+  const scene = new GarageScene<GarageView>({
+    create: async () => {
+      loading.hidden = false;
+      const m = await import('../render/garage/garage-view');
+      return m.GarageView.create(canvas);
+    },
+    attach: async (v) => {
       view = v;
       const resize = () => {
         const r = canvas.getBoundingClientRect();
         if (r.width && r.height) v.resize(r.width, r.height);
         placeAll(v);
       };
-      new ResizeObserver(resize).observe(canvas);
       resize();
       showBoard();
-      showPoster();
+      await showPoster();
       showScreen();
       showChips();
       dress();
+      v.setDoor(!!doorState?.open, doorState?.shown ?? [], false);
+      await v.prepare();
+      if (view !== v) return; // libérée entre-temps
+      resizer = new ResizeObserver(resize);
+      resizer.observe(canvas);
+      resize();
       stage.attach(v);
+      await presented(v);
+    },
+    detach: () => {
+      resizer?.disconnect();
+      resizer = undefined; // son rappel tient la vue
+      view = undefined;
+      stage.detach();
+      // Un canevas garde le contexte graphique qu'on vient de détruire : la prochaine scène en prend un neuf.
+      const fresh = canvas.cloneNode() as HTMLCanvasElement;
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+      delete home.dataset.garage;
+    },
+    shown: () => {
       loading.hidden = true;
       home.dataset.garage = 'ready';
-    })
-    .catch((e: unknown) => {
+      w.garageGate.open();
+    },
+    failed: (e) => {
       // Sans 3D, les objets deviennent une rangée de boutons : rien ne se perd.
       w.log(`garage : scène indisponible (${e instanceof Error ? e.message : String(e)})`);
       loading.hidden = true;
       home.dataset.garage = 'failed';
-    });
+      w.garageGate.open();
+    },
+  });
+
+  // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie, la scène sort de la mémoire ---
+  const active = () => !section.hidden && document.visibilityState === 'visible';
+  const sync = () => {
+    if (!active()) door?.close();
+    if (!ride.hidden) scene.release();
+    else if (!section.hidden) scene.load();
+    // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.
+    if (section.hidden) w.garageGate.open();
+    stage.setActive(active());
+  };
+  const shownOrHidden = new MutationObserver(sync);
+  for (const el of [section, ride]) shownOrHidden.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', sync);
+
+  renderDevices();
+  showChips();
+  showBoard();
+  sync();
+}
+
+/** La première image est à l'écran : le GPU a fini, puis la page s'est redessinée (sans attendre un onglet caché). */
+async function presented(v: GarageView): Promise<void> {
+  const frames = new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+  await Promise.race([v.presented().then(() => frames), new Promise<void>((ok) => setTimeout(ok, PRESENT_MAX_MS))]);
 }

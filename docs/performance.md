@@ -25,6 +25,16 @@ Correction 2, ailleurs sur les parcours (à l'arrêt) : Tremblant à 3 km 22 →
 
 Sur la carte NVIDIA T1000 du même ordinateur, correction 1 : Montréal 124 → 175.
 
+## Lancement : le garage (4 décembre 2026)
+
+Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sans réseau. Le garage mettait environ 8,5 s à paraître ; après correction, 2,9 à 3,9 s (un passage à 6,3 s sur machine chargée). Trois causes :
+
+- **Tout le code du monde partait avec le garage** (596 Kio) pour la seule couleur de maillot d'un ami : un module partagé avec le garage n'importe rien qui tire le monde. Vérifier la taille des morceaux après un nouvel import depuis `render/riders/`.
+- **Portrait du coureur et construction du monde en même temps que le garage** : ils attendent désormais sa première image.
+- **Rendre puis copier un canevas sans `compileAsync`** : la copie attend la compilation du GPU et fige la page (1,2 à 3,4 s pour le portrait).
+
+**Un moteur three.js détruit reste en mémoire** (r186) : il reste abonné à la table d'éclairage partagée. Détruire par `releasable` (`render/core/release.ts`).
+
 ## Ce qui reste à faire, par gain attendu
 
 1. **Les parois elles-mêmes (Alpe d'Huez).** Là où la roche couvre l'écran, `cliffRock` calcule jusqu'à huit bruits `mx_noise_*` par pixel. Pistes : les lire dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If` et ne connaît que le plan (x, z) : une paroi verticale demande une autre projection). Vérifier à l'œil les parois et les lacets.

@@ -67,6 +67,13 @@ export class GarageStage {
     this.wake();
   }
 
+  /** La scène est libérée (pendant la sortie) : plus rien ne la retient ni ne la dessine. */
+  detach(): void {
+    this.sleep();
+    this.screen = undefined;
+    this.fetching.clear();
+  }
+
   /** La scène a changé sans que le personnage bouge (la porte du garage) : on redessine. */
   redraw(): void {
     this.wake();
@@ -134,6 +141,11 @@ export class GarageStage {
       this.director.mount();
       this.wake();
     });
+  }
+
+  /** Une scène est branchée (aucune pendant la sortie). */
+  get attached(): boolean {
+    return !!this.screen;
   }
 
   /** La dernière image jouée (où est le personnage). */

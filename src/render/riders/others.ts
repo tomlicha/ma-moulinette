@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
-import type { Kit } from '../core/region-material';
-import { declutter, hueOf, laneOf } from './others-model';
+import { kitFor } from './jersey';
+import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
 import type { Surface } from '../../domain/course/velodrome-track';
 
@@ -37,14 +37,6 @@ const wrapPi = (a: number) => {
   if (x < 0) x += 2 * Math.PI;
   return x - Math.PI;
 };
-
-/** Maillot d'un coureur : une teinte par place, espacées par le nombre d'or pour que deux voisins se distinguent. */
-export function kitFor(slot: number): Kit {
-  const hue = hueOf(slot);
-  const jersey = new THREE.Color().setHSL(hue, 0.7, 0.52).getHex();
-  const frame = new THREE.Color().setHSL((hue + 0.5) % 1, 0.55, 0.42).getHex();
-  return { jersey: { color: jersey }, frame: { color: frame } };
-}
 
 /** Un coureur posé dans la scène (coordonnées du monde dessiné). */
 export interface PlacedRider {

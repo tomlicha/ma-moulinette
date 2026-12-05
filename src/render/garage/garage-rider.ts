@@ -28,16 +28,14 @@ interface Tables {
   lean: PoseTable;
 }
 
-let shared: Tables | undefined;
-const tables = (): Tables =>
-  (shared ??= {
+const tables = (): Tables => ({
     walk: poseTable(Array.from({ length: WALK_SAMPLES }, (_, k) => solveStridePose(k / WALK_SAMPLES, WALK_SHAPE))),
     stand: poseTable([solveStandPose()]),
     reach: poseTable([solveReachPose()]),
     carry: poseTable([solveCarryPose()]),
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
     lean: poseTable([solveLeanPose()]),
-  });
+});
 
 const ARM_INDEX = new Set(ARM_BONES.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');

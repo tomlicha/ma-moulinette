@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { loadRiderAssets } from '../core/assets';
 import { Rider } from './rider';
@@ -18,6 +19,7 @@ export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const [{ renderer }, assets] = await Promise.all([createRenderer(canvas), loadRiderAssets()]);
+  const release = releasable(renderer);
   try {
     renderer.setPixelRatio(1);
     renderer.setSize(size, size, false);
@@ -41,6 +43,8 @@ export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob
     camera.position.set(head.x + 0.45, head.y + 0.1, head.z + 1.15);
     camera.lookAt(head.x, head.y - 0.07, head.z);
 
+    // Matières compilées d'avance : sinon la copie du canevas, plus bas, attend le GPU et fige la page des secondes.
+    await renderer.compileAsync(scene, camera);
     renderer.render(scene, camera);
     // Copie immédiate : le contenu d'un canevas WebGPU n'est garanti qu'avant la fin de la tâche en cours.
     const copy = document.createElement('canvas');
@@ -50,6 +54,6 @@ export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob
     if (!blob) throw new Error('portrait du coureur : encodage impossible');
     return blob;
   } finally {
-    void renderer.dispose();
+    release();
   }
 }

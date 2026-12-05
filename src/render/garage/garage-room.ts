@@ -32,6 +32,7 @@ const C = {
   glass: 0xffe9b0,
 };
 
+/** Une matière par couleur, le temps de construire la pièce : rien ne survit à la scène. */
 const materials = new Map<number, THREE.MeshStandardMaterial>();
 const mat = (color: number) => {
   let m = materials.get(color);
@@ -293,6 +294,8 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   lcd.rotation.z = 0.5;
   lcd.castShadow = false;
   const ghostTreadmill = ghost(T, root);
+
+  materials.clear();
 
   return {
     root,
