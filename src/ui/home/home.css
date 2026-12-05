@@ -374,7 +374,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .home-chips { margin-inline: auto 0; }
   :where(:root:not([data-home=classic])) .chip-rider { width: 48px; height: 48px; padding: 0; justify-content: center; border: 2px solid #fff; }
   :where(:root:not([data-home=classic])) .chip-rider img { width: 100%; height: 100%; border: 0; }
-  :where(:root:not([data-home=classic])) .home-trip { bottom: 10px; padding: 5px 5px 5px 4px; gap: 6px; }
+  /* La barre à droite : au centre, elle couvrait le tapis, au premier plan à gauche. */
+  :where(:root:not([data-home=classic])) .home-trip { left: auto; right: 12px; translate: none; bottom: 10px; padding: 5px 5px 5px 4px; gap: 6px; }
   :where(:root:not([data-home=classic])) .home-trip-txt { width: clamp(150px, 40vw, 340px); }
   :where(:root:not([data-home=classic])) .home-trip-txt b { font-size: 1.05rem; }
   :where(:root:not([data-home=classic])) .home-trip-txt span:last-child { font-size: .85rem; }
@@ -390,6 +391,10 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }
   /* Le placard tient sans défiler : l'explication cède sa place aux quatre appareils. */
   :where(:root:not([data-home=classic])) #garage-locker .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
+  /* L'ordinateur : le menu du compte sur deux colonnes, pour qu'il tienne sans défiler. */
+  :where(:root:not([data-home=classic])) #garage-computer { --panel-w: 640px; }
+  :where(:root:not([data-home=classic])) .garage-computer-account .account-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  :where(:root:not([data-home=classic])) .garage-computer-account .account-note { grid-column: 1 / -1; }
   :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
   :where(:root:not([data-home=classic])) .garage-panel-more { min-height: 40px; }

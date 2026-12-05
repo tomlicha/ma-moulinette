@@ -84,9 +84,13 @@ module.exports = async function garage({ browser, url }) {
 
   // L'affiche : les parcours ; on en choisit un autre, puis Échap rend le focus à l'affiche.
   await tap('poster');
-  await waitFor(() => document.getElementById('home-courses').hasAttribute('data-open'));
-  await sleep(400);
-  const first = await steps.mark('affiche ouverte', { open: 'home-courses', panelFits: true, focus: /garage-panel-close/ });
+  // La fin réelle du glissement : quand la scène 3D occupe la page, un délai fixe mesurait le panneau en route.
+  await waitFor(() => {
+    const panel = document.getElementById('home-courses');
+    const r = panel.getBoundingClientRect();
+    return panel.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && panel.getAnimations().length === 0;
+  });
+  const first = await steps.mark('affiche ouverte', { open: 'home-courses', panelFits: true, focus: /home-courses-close/ });
   await page.locator('.course-thumb').nth(1).click();
   await sleep(300);
   await steps.mark('autre parcours', (s) => (s.homeTitle && s.homeTitle !== first.homeTitle ? undefined : 'le titre n’a pas changé'));
@@ -192,7 +196,7 @@ module.exports = async function garage({ browser, url }) {
         return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
       };
       const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches;
-      const need = ['#home-style-chip', '#home-ride', '#home-title', ...(phone ? ['#home-course-next', '#home-seance-card', '.home-devices-card'] : ['#course-thumbs', '#home-seances', '#home-news-chip', '#home-devices-chip', '.home-top .account'])];
+      const need = ['#home-style-chip', '#home-ride', '#home-title', ...(phone ? ['#home-course-next', '#home-seance-card', '.home-devices-card'] : ['#course-thumbs', '#home-seances', '#home-news-chip', '#home-devices-chip', '[data-view="accueil"] .home-top .account'])];
       const kit = performance.getEntriesByType('resource').filter((e) => /garage-(kit|view)/.test(e.name)).length;
       return {
         missing: need.filter((sel) => !seen(sel)).join(','),
