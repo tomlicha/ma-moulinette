@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { buildTrainer } from './garage-trainer';
 
 /**
  * Le décor du garage (docs/design/accueil-garage.md), d'après le plan de `domain/garage/layout.ts` : la pièce et ses
@@ -259,24 +260,10 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; poster: HT
   const [kw, , kd] = size(K);
   const [kx, , kz] = centerOf(K);
   box(kw, 0.012, kd, C.mat, kx, 0.006, kz, root);
-  const trainer = new THREE.Group();
+  const trainer = buildTrainer();
   const bikeAt = new THREE.Vector3(K.min[0] + 0.42, 0, kz);
   trainer.position.copy(bikeAt);
   root.add(trainer);
-  box(0.36, 0.3, 0.16, C.dark, 0, 0.33, 0, trainer);
-  const fly = cylinder(0.2, 0.06, 0x3b4452, trainer, 18);
-  fly.rotation.x = Math.PI / 2;
-  fly.position.set(0, 0.35, 0.1);
-  const hub = cylinder(0.05, 0.08, C.accent, trainer, 12);
-  hub.rotation.x = Math.PI / 2;
-  hub.position.set(0, 0.35, 0.11);
-  for (const s of [-1, 1]) {
-    const leg = box(0.55, 0.04, 0.05, C.dark, 0, 0.03, s * 0.22, trainer);
-    leg.rotation.y = s * 0.25;
-  }
-  box(0.04, 0.3, 0.04, C.dark, 0, 0.18, 0, trainer);
-  // Cale de la roue avant.
-  box(0.3, 0.07, 0.14, C.dark, 0.98, 0.035, 0, trainer);
   const ghostTrainer = ghost(K, root);
 
   // Le tapis de course, dans la longueur ; console côté gauche (on y court vers −x).

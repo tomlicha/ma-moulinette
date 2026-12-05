@@ -4,6 +4,7 @@ import { cornersOf, OBJECTS, type Box, type GarageItem, type GarageObject } from
 import { loadGarageAvatar, loadRiderAssets } from '../core/assets';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
+import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import { garageCamera } from './garage-camera';
@@ -87,7 +88,7 @@ export class GarageView {
     const axle = rear ? rear.position.clone() : new THREE.Vector3(0, 0.34, -0.41);
     if (rear) rear.visible = false;
     this.bike.rotation.y = Math.PI / 2;
-    this.bike.position.set(this.room.bikeAt.x - axle.z, 0.35 - axle.y, this.room.bikeAt.z);
+    this.bike.position.set(this.room.bikeAt.x - axle.z, TRAINER_AXLE_Y - axle.y, this.room.bikeAt.z);
     this.room.trainer.add(this.bike);
     this.bike.position.sub(this.room.trainer.position);
 
