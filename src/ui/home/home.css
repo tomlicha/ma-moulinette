@@ -204,7 +204,13 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 .home-world { position: absolute; z-index: 0; inset: 0; overflow: hidden; }
 .home-world > .home-scenes, .home-world > .home-shade { display: none; }
 .garage-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: manipulation; }
-.garage-loading { position: absolute; left: 50%; top: 46%; translate: -50% -50%; margin: 0; padding: 10px 18px; border-radius: 999px; background: rgb(255 250 242 / .9); color: var(--muted); font-weight: 600; }
+.garage-loading { position: absolute; left: 50%; top: 46%; translate: -50% -50%; box-sizing: border-box; width: min(340px, calc(100% - 48px)); padding: 16px 20px 18px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); text-align: center; }
+.garage-loading-title { margin: 0; font: 700 1.4rem/1.1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; color: var(--fg); }
+.garage-loading-step { margin: 4px 0 12px; min-height: 1.3em; color: var(--muted); font-weight: 600; }
+.garage-loading-bar { height: 8px; border-radius: 4px; background: #efe3cc; overflow: hidden; }
+/* En `transform` : la barre glisse même pendant que le fil principal travaille. */
+.garage-loading-bar span { display: block; height: 100%; background: var(--accent, #c2410c); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform .5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .garage-loading-bar span { transition: none; } }
 .garage-loading[hidden] { display: none; }
 /* Sans 3D (moteur indisponible) : un fond chaud et les panneaux, ouverts par la barre du bas. */
 .home[data-garage='failed'] .garage-canvas { display: none; }

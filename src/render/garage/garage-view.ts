@@ -272,8 +272,9 @@ export class GarageView {
    * Les matières compilées d'avance, sans figer la page : sinon le premier rendu les compile toutes d'un bloc. À appeler
    * une fois la taille et le contenu donnés.
    */
-  async prepare(): Promise<void> {
-    await this.renderer.compileAsync(this.scene, this.camera).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
+  async prepare(onProgress?: (ratio: number) => void): Promise<void> {
+    const progressed = (e: ProgressEvent) => onProgress?.(e.loaded / Math.max(1, e.total));
+    await this.renderer.compileAsync(this.scene, this.camera, null, progressed).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
   }
 
   /** Se tient quand le GPU a fini de dessiner ce qui lui a été demandé (aussitôt en WebGL2, qui ne le dit pas). */

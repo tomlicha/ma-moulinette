@@ -520,7 +520,11 @@
           <section class="home-world" aria-label="Ton garage">
             <div id="home-scenes" class="home-scenes" aria-hidden="true"></div>
             <canvas id="garage-canvas" class="garage-canvas" aria-hidden="true"></canvas>
-            <p id="garage-loading" class="garage-loading" role="status">Le garage se prépare…</p>
+            <div id="garage-loading" class="garage-loading">
+              <p class="garage-loading-title">Le garage se prépare</p>
+              <p class="garage-loading-step" role="status">On ouvre le garage</p>
+              <div class="garage-loading-bar" role="progressbar" aria-label="Chargement du garage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" style="--p: .05"><span></span></div>
+            </div>
             <div id="garage-spots" class="garage-spots" role="group" aria-label="Les objets du garage"></div>
             <div id="garage-visitors" class="garage-visitors-host"></div>
             <div class="home-trip">

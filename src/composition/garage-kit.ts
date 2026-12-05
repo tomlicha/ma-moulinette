@@ -1,5 +1,6 @@
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDoor, type DoorState } from '../app/garage-door';
+import { GarageLoading } from '../app/garage-loading';
 import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
@@ -14,6 +15,7 @@ import { COURSE_SCENE } from '../ui/home/home-course-art';
 import { HOME_SCENES } from '../ui/home/home-scenes';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { readComputerScreen } from '../ui/home/garage-computer';
+import { GarageLoadingView } from '../ui/home/garage-loading-view';
 import { GarageLockerView } from '../ui/home/garage-locker-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
@@ -37,7 +39,9 @@ export function composeGarageKit(w: Wiring): void {
   const home = section.querySelector<HTMLElement>('.home')!;
   const ride = document.querySelector<HTMLElement>('[data-view="sortie"]')!;
   let canvas = $<HTMLCanvasElement>('garage-canvas');
-  const loading = $('garage-loading');
+  const loading = new GarageLoading(new GarageLoadingView($('garage-loading')));
+  loading.start();
+  loading.reach('kit');
   const newsChip = $('home-news-chip');
   const onlineChip = $('home-online-chip');
   const computer = $('garage-computer-account');
@@ -264,10 +268,15 @@ export function composeGarageKit(w: Wiring): void {
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
   let resizer: ResizeObserver | undefined;
+  let returning = false;
   const scene = new GarageScene<GarageView>({
     create: async () => {
-      loading.hidden = false;
+      // Au retour de la sortie, la barre repart ; au lancement, elle continue.
+      if (returning) loading.start();
+      returning = true;
+      loading.reach('kit');
       const m = await import('../render/garage/garage-view');
+      loading.reach('models');
       return m.GarageView.create(canvas);
     },
     attach: async (v) => {
@@ -277,6 +286,7 @@ export function composeGarageKit(w: Wiring): void {
         if (r.width && r.height) v.resize(r.width, r.height);
         placeAll(v);
       };
+      loading.reach('room');
       resize();
       showBoard();
       await showPoster();
@@ -284,11 +294,13 @@ export function composeGarageKit(w: Wiring): void {
       showChips();
       dress();
       v.setDoor(!!doorState?.open, doorState?.shown ?? [], false);
-      await v.prepare();
+      loading.reach('paint');
+      await v.prepare((ratio) => loading.within(ratio));
       if (view !== v) return; // libérée entre-temps
       resizer = new ResizeObserver(resize);
       resizer.observe(canvas);
       resize();
+      loading.reach('image');
       stage.attach(v);
       await presented(v);
     },
@@ -304,14 +316,14 @@ export function composeGarageKit(w: Wiring): void {
       delete home.dataset.garage;
     },
     shown: () => {
-      loading.hidden = true;
+      loading.finish();
       home.dataset.garage = 'ready';
       w.garageGate.open();
     },
     failed: (e) => {
       // Sans 3D, les objets deviennent une rangée de boutons : rien ne se perd.
       w.log(`garage : scène indisponible (${e instanceof Error ? e.message : String(e)})`);
-      loading.hidden = true;
+      loading.finish();
       home.dataset.garage = 'failed';
       w.garageGate.open();
     },
