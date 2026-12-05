@@ -233,7 +233,7 @@ const still = (body: Body): GaitShape => ({ ...WALK_SHAPE, stance: 1, reach: 0.0
 
 /** Debout, à l'arrêt : jambes droites, pieds à plat sous les hanches, bras le long du corps. */
 export function solveStandPose(body: Body = DEFAULT_BODY): Pose {
-  return solveStridePose(0.25, { ...still(body), elbow: 12 * DEG }, body);
+  return solveStridePose(0.25, { ...still(body), elbow: 18 * DEG, armBias: 2 * DEG, armAbduct: 4.5 * DEG }, body);
 }
 
 /**
