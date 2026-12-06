@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BODY, dist } from './rider-pose';
+import { DEFAULT_BODY, dist, dot, sub } from './rider-pose';
 import { estimatedCadence } from '../../domain/run/stride';
-import { boneLength, footAt, HEEL_BACK, RUN_SPEEDS, runLevelAt, runShapeAt, solveStandPose, solveStridePose, strideLength, WALK_SHAPE, type GaitShape } from './run-pose';
+import { boneLength, footAt, HEEL_BACK, RUN_SPEEDS, runLevelAt, runShapeAt, shoulderShift, solveStandPose, solveStridePose, strideLength, WALK_SHAPE, type GaitShape } from './run-pose';
 
 const B = DEFAULT_BODY;
 const phases = Array.from({ length: 48 }, (_, i) => i / 48);
@@ -211,6 +211,62 @@ describe('la course suit la vitesse', () => {
         const b = solveStridePose(ph, runShapeAt(RUN_SPEEDS[i]!)).joints.ankle_l;
         expect(dist(a, b)).toBeLessThan(0.2);
       }
+    }
+  });
+});
+
+describe('le haut du corps accompagne la course', () => {
+  const fine = Array.from({ length: 96 }, (_, i) => i / 96);
+  const span = (g: GaitShape, f: (p: P, ph: number) => number) => {
+    const v = fine.map((ph) => f(solveStridePose(ph, g), ph));
+    return Math.max(...v) - Math.min(...v);
+  };
+  /** Rotation de la ligne des épaules autour de la verticale, en degrés (positive : épaule gauche en arrière). */
+  const turn = (p: P) => (Math.atan2(-p.bases.chest.x.z, p.bases.chest.x.x) * 180) / Math.PI;
+  /** Distance d’une articulation au plan médian du buste, vers son côté, en m. */
+  const aside = (p: P, joint: 'elbow' | 'wrist', s: 'l' | 'r') => (s === 'l' ? 1 : -1) * dot(sub(p.joints[`${joint}_${s}`], p.joints.thorax), p.bases.chest.x);
+
+  it('les épaules tournent nettement, à l’opposé du bassin, davantage quand on va vite', () => {
+    expect(span(J, turn)).toBeGreaterThanOrEqual(18);
+    expect(span(F, turn)).toBeGreaterThanOrEqual(26);
+    expect(turn(solveStridePose(0, J))).toBeGreaterThan(8); // pied gauche devant : épaule gauche en arrière
+  });
+
+  it('chaque épaule avance avec son bras et monte et descend à chaque pas', () => {
+    for (const g of [J, F]) {
+      expect(shoulderShift(solveStridePose(0.5, g), 'l').z).toBeGreaterThan(0.012); // bras gauche devant
+      expect(shoulderShift(solveStridePose(0, g), 'l').z).toBeLessThan(-0.012);
+      expect(span(g, (p) => shoulderShift(p, 'l').y)).toBeGreaterThan(0.012);
+    }
+  });
+
+  it('le buste se penche un peu plus à l’appui qu’en l’air, la tête reste droite', () => {
+    for (const g of [J, F]) {
+      const lean = (p: P) => (p.torsoAngle * 180) / Math.PI;
+      expect(span(g, lean)).toBeGreaterThanOrEqual(2.5);
+      expect(lean(solveStridePose(g.stance * 0.8, g))).toBeLessThan(lean(solveStridePose(g.stance + 0.25, g)));
+      expect(span(g, (p) => p.joints.headTop.z - p.joints.headBase.z)).toBeLessThan(0.01);
+    }
+  });
+
+  it('les bras restent détachés du tronc, sans que les mains se croisent devant', () => {
+    for (const v of RUN_SPEEDS) {
+      const g = runShapeAt(v);
+      for (const ph of fine) {
+        const p = solveStridePose(ph, g);
+        for (const s of ['l', 'r'] as const) {
+          expect(aside(p, 'elbow', s)).toBeGreaterThan(0.22);
+          expect(aside(p, 'wrist', s)).toBeGreaterThan(0.09);
+          // À hauteur de hanche, la main passe nettement à côté du short.
+          if (p.joints[`wrist_${s}`].z < 0.05) expect(aside(p, 'wrist', s)).toBeGreaterThan(0.2);
+        }
+      }
+    }
+  });
+
+  it('en marchant et à l’arrêt, les épaules restent à leur place', () => {
+    for (const p of [solveStandPose(), ...fine.map((ph) => solveStridePose(ph, WALK_SHAPE))]) {
+      for (const s of ['l', 'r'] as const) expect(Math.hypot(...Object.values(shoulderShift(p, s)))).toBeLessThan(1e-9);
     }
   });
 });

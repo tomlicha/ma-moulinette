@@ -4,7 +4,7 @@ import type { Gait } from '../../domain/run/energetics';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
-import { JOG_SPEED_MS, RUN_SPEEDS, runLevelAt, runShapeAt, solveStandPose, solveStridePose, WALK_SHAPE, type GaitShape } from './run-pose';
+import { JOG_SPEED_MS, RUN_SPEEDS, runLevelAt, runShapeAt, shoulderShift, solveStandPose, solveStridePose, WALK_SHAPE, type GaitShape } from './run-pose';
 
 /** Poses précalculées par foulée (deux pas) : interpolées entre deux échantillons. */
 const SAMPLES = 48;
@@ -13,9 +13,14 @@ const BLEND_RATE = 3.5;
 /** Longueur de l'avant-bras à l'écran, rapportée à celle du modèle : plié au coude, il paraissait long. */
 const FOREARM_SCALE = 0.9;
 
+const SHOULDERS = ['l', 'r'] as const;
+
+/** Poses d'une allure de course, et le déplacement des deux épaules sur le buste à chaque échantillon. */
+type RunTable = PoseTable & { shoulders: Float32Array };
+
 interface Tables {
   /** Une table par vitesse de `RUN_SPEEDS`. */
-  run: PoseTable[];
+  run: RunTable[];
   walk: PoseTable;
   stand: PoseTable;
 }
@@ -24,8 +29,13 @@ interface Tables {
 const tables = new WeakMap<THREE.Object3D, Tables>();
 
 function buildTables(): Tables {
-  const cycle = (shape: GaitShape) => poseTable(Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape)));
-  return { run: RUN_SPEEDS.map((v) => cycle(runShapeAt(v))), walk: cycle(WALK_SHAPE), stand: poseTable([solveStandPose()]) };
+  const poses = (shape: GaitShape) => Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape));
+  const run = (v: number): RunTable => {
+    const list = poses(runShapeAt(v));
+    const shifts = list.flatMap((p) => SHOULDERS.flatMap((s) => Object.values(shoulderShift(p, s))));
+    return { ...poseTable(list), shoulders: new Float32Array(shifts) };
+  };
+  return { run: RUN_SPEEDS.map(run), walk: poseTable(poses(WALK_SHAPE)), stand: poseTable([solveStandPose()]) };
 }
 
 /**
@@ -38,6 +48,8 @@ export class Runner {
   readonly group = new THREE.Group();
   readonly material: RegionMaterial;
   private readonly bones: THREE.Object3D[];
+  /** Les deux bras sur le buste, et leur place dans le modèle : la course les en écarte un peu. */
+  private readonly shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[];
   private readonly tables: Tables;
   private phase = 0;
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
@@ -69,6 +81,10 @@ export class Runner {
       const o = avatar.getObjectByName(b.bone);
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
+    });
+    this.shoulders = SHOULDERS.map((s) => {
+      const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
+      return { bone, rest: bone.position.clone() };
     });
     let t = tables.get(source);
     if (!t) tables.set(source, (t = buildTables()));
@@ -127,5 +143,16 @@ export class Runner {
     let y = walkY + (runY - walkY) * this.runW;
     y += (stand.roots[1]! - y) * this.standW;
     this.bones[0]!.position.set(x, y, 0);
+    // Les épaules ne bougent sur le buste qu'en courant : elles reviennent à leur place avec la marche et l'arrêt.
+    const running = this.runW * (1 - this.standW);
+    this.shoulders.forEach(({ bone, rest }, side) => {
+      const at = (table: RunTable, k: number, axis: number) => table.shoulders[(k * SHOULDERS.length + side) * 3 + axis]!;
+      const shift = (axis: number) => {
+        const a = at(slow, k0, axis) + (at(slow, k1, axis) - at(slow, k0, axis)) * t;
+        const b = at(fast, k0, axis) + (at(fast, k1, axis) - at(fast, k0, axis)) * t;
+        return (a + (b - a) * level.t) * running;
+      };
+      bone.position.set(rest.x + shift(0), rest.y + shift(1), rest.z + shift(2));
+    });
   }
 }

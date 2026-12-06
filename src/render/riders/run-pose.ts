@@ -10,13 +10,16 @@
  * talon remonte haut derrière en courant). En marchant le corps passe par-dessus la jambe d'appui, presque tendue ; en
  * courant il s'y enfonce. Les bras balancent à l'opposé des jambes, les épaules à l'opposé du bassin.
  *
+ * En courant le haut du corps accompagne : les épaules tournent franchement et s'inclinent, chacune avance avec son
+ * bras et amortit chaque appui, le buste se penche un peu à l'appui, les bras restent détachés du tronc.
+ *
  * La course change avec la vitesse (`runShapeAt`) : la foulée s'ouvre, le talon monte plus haut, les bras balancent plus.
  *
  * Aucun import de three.js : le calcul se teste seul.
  */
 import { estimatedCadence } from '../../domain/run/stride';
 import { DEFAULT_RUNNER } from '../../domain/run/runner-params';
-import { aimBasis, DEFAULT_BODY, normalize, offset, sub, twoBone, v3, type Basis, type Body, type BoneName, type Joint, type Pose, type V3 } from './rider-pose';
+import { aimBasis, DEFAULT_BODY, dot, normalize, offset, sub, twoBone, v3, type Basis, type Body, type BoneName, type Joint, type Pose, type V3 } from './rider-pose';
 
 export interface FootPoint {
   u: number;
@@ -58,6 +61,19 @@ export interface GaitShape {
   twist: number;
   /** Écartement des bras sur le côté, en radians (0 : le long du corps). */
   armAbduct?: number;
+  /** Le haut du corps en course (absents en marche et à l'arrêt). Ce que le coude s'écarte en plus quand le bras part
+   *  derrière, en radians, et ce que l'avant-bras rentre vers le milieu quand la main passe devant. */
+  armFlare?: number;
+  foreIn?: number;
+  /** Rotation des épaules autour de la verticale, à l'opposé du bassin, et leur bascule d'un côté à l'autre, en
+   *  radians ; sans elles, le buste ne fait que compenser le bassin. */
+  shoulderTurn?: number;
+  shoulderTilt?: number;
+  /** Ce qu'une épaule avance avec son bras, et ce que les deux s'affaissent à l'appui et remontent en l'air, en m. */
+  shoulderReach?: number;
+  shrug?: number;
+  /** Ce que le buste se penche en plus à la fin de l'appui et se redresse en l'air, en radians. */
+  nod?: number;
 }
 
 const DEG = Math.PI / 180;
@@ -86,13 +102,21 @@ const JOG: RunKeys = {
   toeOff: 52 * DEG,
   hipHeight: 0.895,
   bounce: 0.02,
-  sway: 0,
+  sway: 0.012,
   lean: 7 * DEG,
-  armSwing: 30 * DEG,
+  armSwing: 32 * DEG,
   armBias: -10 * DEG,
   elbow: 88 * DEG,
-  elbowSwing: 8 * DEG,
-  twist: 6 * DEG,
+  elbowSwing: 10 * DEG,
+  twist: 7 * DEG,
+  armAbduct: 12 * DEG,
+  armFlare: 4 * DEG,
+  foreIn: 0.27,
+  shoulderTurn: 11 * DEG,
+  shoulderTilt: 4 * DEG,
+  shoulderReach: 0.022,
+  shrug: 0.009,
+  nod: 1.8 * DEG,
 };
 
 /** Allure rapide, vers 18 km/h : talon près de la fesse, genou haut, poussée loin derrière, bras amples. */
@@ -110,13 +134,21 @@ const FAST: RunKeys = {
   toeOff: 66 * DEG,
   hipHeight: 0.89,
   bounce: 0.025,
-  sway: 0,
+  sway: 0.008,
   lean: 10 * DEG,
   armSwing: 48 * DEG,
   armBias: -14 * DEG,
   elbow: 80 * DEG,
-  elbowSwing: 12 * DEG,
-  twist: 9 * DEG,
+  elbowSwing: 14 * DEG,
+  twist: 10 * DEG,
+  armAbduct: 13 * DEG,
+  armFlare: 5 * DEG,
+  foreIn: 0.32,
+  shoulderTurn: 15 * DEG,
+  shoulderTilt: 5 * DEG,
+  shoulderReach: 0.03,
+  shrug: 0.01,
+  nod: 2.2 * DEG,
 };
 
 /** Place d'une vitesse entre le footing (0) et l'allure rapide (1) ; sans vitesse lisible, le footing. */
@@ -147,13 +179,21 @@ export function runShapeAt(speedMs: number): GaitShape {
     toeOff: mix(JOG.toeOff, FAST.toeOff),
     hipHeight: mix(JOG.hipHeight, FAST.hipHeight),
     bounce: mix(JOG.bounce, FAST.bounce),
-    sway: 0,
+    sway: mix(JOG.sway, FAST.sway),
     lean: mix(JOG.lean, FAST.lean),
     armSwing: mix(JOG.armSwing, FAST.armSwing),
     armBias: mix(JOG.armBias, FAST.armBias),
     elbow: mix(JOG.elbow, FAST.elbow),
     elbowSwing: mix(JOG.elbowSwing, FAST.elbowSwing),
     twist: mix(JOG.twist, FAST.twist),
+    armAbduct: mix(JOG.armAbduct!, FAST.armAbduct!),
+    armFlare: mix(JOG.armFlare!, FAST.armFlare!),
+    foreIn: mix(JOG.foreIn!, FAST.foreIn!),
+    shoulderTurn: mix(JOG.shoulderTurn!, FAST.shoulderTurn!),
+    shoulderTilt: mix(JOG.shoulderTilt!, FAST.shoulderTilt!),
+    shoulderReach: mix(JOG.shoulderReach!, FAST.shoulderReach!),
+    shrug: mix(JOG.shrug!, FAST.shrug!),
+    nod: mix(JOG.nod!, FAST.nod!),
   };
 }
 
@@ -311,7 +351,9 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
   const roll = 0.4 * g.twist * Math.sin(cycle);
   // Au milieu de l'appui gauche (x positif), le bassin est au-dessus de ce pied.
   const root = v3(g.sway * Math.cos(2 * Math.PI * (phase - g.stance / 2)), hipHeightAt(phase, g), 0);
-  const upright = Math.PI / 2 - g.lean;
+  // Deux fois par foulée : 1 au milieu de chaque appui, -1 entre deux.
+  const stancing = Math.cos(4 * Math.PI * (phase - g.stance / 2));
+  const upright = Math.PI / 2 - g.lean - (g.nod ?? 0) * Math.cos(4 * Math.PI * (phase - 0.8 * g.stance));
   const lumbar = offset(root, [dirAt(upright + 2 * DEG), body.pelvis]);
   const thorax = offset(lumbar, [dirAt(upright), body.spine]);
   const neckBase = offset(thorax, [dirAt(upright - 3 * DEG), body.chest]);
@@ -320,8 +362,11 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
   // La tête se redresse : le regard reste à l'horizontale.
   const headTop = offset(headBase, [dirAt(88 * DEG), body.head]);
   const pelvis = aimBasis(sub(lumbar, root), leftTurned(yaw, roll));
-  const spine = aimBasis(sub(thorax, lumbar), leftTurned(yaw * 0.3));
-  const chest = aimBasis(sub(neckBase, thorax), leftTurned(-yaw * 0.6, -roll * 0.5));
+  // Les épaules tournent à l'opposé du bassin ; le bas du dos fait la moitié du chemin.
+  const chestYaw = g.shoulderTurn === undefined ? -yaw * 0.6 : g.shoulderTurn * Math.cos(cycle);
+  const chestRoll = g.shoulderTilt === undefined ? -roll * 0.5 : -g.shoulderTilt * Math.sin(cycle);
+  const spine = aimBasis(sub(thorax, lumbar), leftTurned(g.shoulderTurn === undefined ? yaw * 0.3 : (yaw + chestYaw) / 2));
+  const chest = aimBasis(sub(neckBase, thorax), leftTurned(chestYaw, chestRoll));
 
   const joints = { root, lumbar, thorax, neckBase, headBase, headTop } as Record<Joint, V3>;
   const bases = { pelvis, spine, chest } as Record<BoneName, Basis>;
@@ -345,16 +390,26 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
     bases[`shin_${s}`] = aimBasis(sub(ankle, knee), v3(1, 0, 0));
     bases[`foot_${s}`] = aimBasis(sub(ball, ankle), v3(1, 0, 0));
 
-    // Bras : il avance quand la jambe opposée avance. Épaule, coude, poignet dans le plan de marche, l'avant-bras un peu
-    // rentré vers le buste.
-    const sh = offset(neckBase, [chest.x, side * body.shoulderHalfWidth], [chest.y, -body.shoulderDrop]);
+    // Bras : il avance quand la jambe opposée avance, son épaule avec lui. En course le coude s'écarte en partant
+    // derrière, la main rentre un peu en passant devant, et le balancier suit à moitié la rotation des épaules.
     const forward = -side * Math.cos(cycle);
+    const sh = offset(
+      neckBase,
+      [chest.x, side * body.shoulderHalfWidth],
+      [chest.y, -body.shoulderDrop - (g.shrug ?? 0) * stancing],
+      [chest.z, (g.shoulderReach ?? 0) * forward],
+    );
     const swing = g.armBias + g.armSwing * forward;
     const bend = g.elbow + g.elbowSwing * Math.max(0, forward);
-    const abduct = Math.tan(g.armAbduct ?? 0);
-    const upperDir = normalize(v3(side * (0.06 + abduct), -Math.cos(swing), Math.sin(swing)));
+    const abduct = Math.tan(g.armAbduct ?? 0) + Math.tan(g.armFlare ?? 0) * Math.max(0, -forward);
+    const inward = g.foreIn === undefined ? 0.18 : (g.foreIn * (1 + forward)) / 2;
+    const armYaw = g.shoulderTurn === undefined ? 0 : chestYaw / 2;
+    /** Une direction du plan de marche (`out` : vers l'extérieur du bras), tournée avec les épaules. */
+    const armDir = (out: number, y: number, z: number) =>
+      normalize(v3(side * out * Math.cos(armYaw) + z * Math.sin(armYaw), y, z * Math.cos(armYaw) - side * out * Math.sin(armYaw)));
+    const upperDir = armDir(0.06 + abduct, -Math.cos(swing), Math.sin(swing));
     const elbow = offset(sh, [upperDir, body.upperArm]);
-    const foreDir = normalize(v3(side * (abduct - 0.18 * Math.sin(bend)), -Math.cos(swing + bend), Math.sin(swing + bend)));
+    const foreDir = armDir(abduct - inward * Math.sin(bend), -Math.cos(swing + bend), Math.sin(swing + bend));
     const wrist = offset(elbow, [foreDir, body.forearm]);
     const knuckle = offset(wrist, [foreDir, body.hand]);
     joints[`shoulder_${s}`] = sh;
@@ -366,6 +421,14 @@ export function solveStridePose(phase: number, g: GaitShape, body: Body = DEFAUL
     bases[`hand_${s}`] = aimBasis(sub(knuckle, wrist), v3(1, 0, 0));
   }
   return { joints, bases, torsoAngle: upright };
+}
+
+/** De combien l'épaule a quitté sa place sur le buste, dans le repère du buste (x : gauche, y : haut, z : avant), en m. */
+export function shoulderShift(pose: Pose, s: 'l' | 'r', body: Body = DEFAULT_BODY): V3 {
+  const { chest } = pose.bases;
+  const rest = offset(pose.joints.neckBase, [chest.x, (s === 'l' ? 1 : -1) * body.shoulderHalfWidth], [chest.y, -body.shoulderDrop]);
+  const d = sub(pose.joints[`shoulder_${s}`], rest);
+  return v3(dot(d, chest.x), dot(d, chest.y), dot(d, chest.z));
 }
 
 /** Debout et immobile : les deux pieds à plat sous les hanches. */
