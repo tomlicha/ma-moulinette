@@ -186,3 +186,48 @@ export function bakeNoiseRows(out: Uint8Array, size: number, period: number, y: 
     }
   }
 }
+
+/**
+ * Un cube de bruit qui se répète dans les trois directions (`period` mailles de `perlin`, `size` texels de côté), un
+ * octet par texel : le bruit de [-1, 1] ramené à [0, 255]. Écrit les tranches `z0` à `z1` (exclue), pour le faire par
+ * étapes. Les parois de la roche en ont besoin : le bruit d'un plan (`bakeNoiseRows`) n'y varierait pas avec la hauteur.
+ */
+export function bakeCubeSlices(out: Uint8Array, size: number, period: number, z0: number, z1: number): void {
+  const per = size / period;
+  const ease = new Float64Array(per);
+  for (let i = 0; i < per; i++) ease[i] = fade(i / per);
+  const h = new Uint32Array(8);
+  for (let z = z0; z < z1; z++) {
+    const cz = Math.floor(z / per);
+    const Z1 = (cz + 1) % period;
+    const fz = (z % per) / per;
+    const w = ease[z % per]!;
+    for (let cy = 0; cy < period; cy++) {
+      const Y1 = (cy + 1) % period;
+      for (let cx = 0; cx < period; cx++) {
+        const X1 = (cx + 1) % period;
+        h[0] = hash3(cx, cy, cz);
+        h[1] = hash3(X1, cy, cz);
+        h[2] = hash3(cx, Y1, cz);
+        h[3] = hash3(X1, Y1, cz);
+        h[4] = hash3(cx, cy, Z1);
+        h[5] = hash3(X1, cy, Z1);
+        h[6] = hash3(cx, Y1, Z1);
+        h[7] = hash3(X1, Y1, Z1);
+        for (let iy = 0; iy < per; iy++) {
+          const fy = iy / per;
+          const v = ease[iy]!;
+          for (let ix = 0; ix < per; ix++) {
+            const fx = ix / per;
+            const u = ease[ix]!;
+            const near = (1 - v) * (grad(h[0]!, fx, fy, fz) * (1 - u) + grad(h[1]!, fx - 1, fy, fz) * u) + v * (grad(h[2]!, fx, fy - 1, fz) * (1 - u) + grad(h[3]!, fx - 1, fy - 1, fz) * u);
+            const far = (1 - v) * (grad(h[4]!, fx, fy, fz - 1) * (1 - u) + grad(h[5]!, fx - 1, fy, fz - 1) * u) + v * (grad(h[6]!, fx, fy - 1, fz - 1) * (1 - u) + grad(h[7]!, fx - 1, fy - 1, fz - 1) * u);
+            const n = 0.982 * ((1 - w) * near + w * far);
+            out[(z * size + cy * per + iy) * size + cx * per + ix] = Math.max(0, Math.min(255, Math.round((n * 0.5 + 0.5) * 255)));
+          }
+        }
+      }
+    }
+  }
+}
+

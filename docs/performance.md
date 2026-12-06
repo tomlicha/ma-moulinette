@@ -68,7 +68,7 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
 
 ## Ce qui reste à faire, par gain attendu
 
-1. **Les parois elles-mêmes (Alpe d'Huez).** Là où la roche couvre l'écran, `cliffRock` calcule jusqu'à huit bruits `mx_noise_*` par pixel. Pistes : les lire dans la texture précalculée (`tiledNoise`, qui ne se lit pas dans une branche `If` et ne connaît que le plan (x, z) : une paroi verticale demande une autre projection). Vérifier à l'œil les parois et les lacets.
+1. **Les cartes, une à la fois** : classement et suite dans [docs/audit/2026-12-06/perf-cartes.md](audit/2026-12-06/perf-cartes.md). Alpe d'Huez corrigée (bruits de roche dans un cube précalculé, 3 à 9 ms par image) ; il reste son coût fixe de 17 ms et, ensuite, Montréal.
 2. **Les gels qui restent** (Intel, `VSYNC=1`) :
    - au Tremblant, des images de 100 à 500 ms tout au long de la route, très variables d'un passage à l'autre, et à l'Alpe de 100 à 130 ms après la 30e seconde, avec ou sans la correction 3 : **cause inconnue**, sans compilation en cause à l'Alpe ;
    - les premières secondes : la préparation des programmes finit 6 à 14 s après la première image, et ce qu'on croise avant compile encore (au Tremblant, les panneaux vers 100 m) ;
@@ -86,6 +86,7 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
 ### Pixels (le poste principal sur un GPU intégré)
 
 - **Pas de bruit calculé au pixel** (`mx_noise_*`) sur une grande surface : le lire dans la texture précalculée (`render/core/noise-texture.ts`). Pour les prés, nuages et asphalte : ~1/3 de l'image sur Intel, 33 → 46 images par seconde et compilation 15,7 → 7,6 s (2/12).
+- **Les bruits de la roche se lisent dans un cube précalculé** (`cubeNoise`, 64³, 6/12) : la texture de plan (`tiledNoise`) ne varie pas avec la hauteur et rayerait les parois. Hors de toute branche `If` ; un décalage par bruit pour qu'ils restent indépendants. Alpe d'Huez, 5,9 km : 34 → 25 ms ; WebGL2 28 → 40 i/s.
 - **Un matériau coûteux ne sert que là où il se voit, triangle par triangle.** Une branche `If` ne suffit pas : un rendu logiciel exécute les deux côtés, et ce qui est hors de la branche est payé partout. D'où un matériau sans roche hors des vraies montagnes (28/11), puis, le 4/12, partout où elle ne peut pas paraître : le processeur range les triangles de chaque morceau en deux groupes (`groupByRock`), d'après les bornes des bruits du matériau (`rockFreeNy`, `WALL_MARK_MIN`, à côté du matériau dans `render/core/shade.ts`). Image identique ; à Tremblant, 22 triangles sur 47 000 autour du départ pouvaient montrer de la roche. Coût : un appel de dessin de plus par morceau mixte (une cinquantaine au pied des parois de l'Alpe).
 - **Tout nouvel effet qui ne se voit que par endroits** (neige, eau, boue) suit la même règle, et ses bornes se calculent à partir des mêmes constantes que son shader.
 - **Rien ne se redessine hors champ** : l'écran géant du vélodrome, redessiné deux fois par seconde même invisible, figeait une image sur deux sur Intel (28/11).
@@ -166,6 +167,8 @@ Le garage a son banc : `PAGE=garage-bench` (démarrage puis repos, marche, écri
 5. Confirmer la cause par un essai qui la supprime, et comparer les images (`SHOT`).
 
 ### Pièges
+
+- **À l'arrêt, mesurer avec `pret=1`** : sinon la préparation des programmes finit pendant la mesure et un même point donne de 132 à 244 appels de dessin et deux régimes (14 ou 30 ms). `tools/perf/survey.mjs` fait le tour des cartes (voir le rapport du 6/12).
 
 - **Sans synchronisation verticale, le temps processeur d'une image devient celui de l'attente** dès que la file se remplit : la même scène immobile donnait 1 ms puis 15 ms quelques secondes plus tard. Attendre `onSubmittedWorkDone` à chaque image (`garage-bench`).
 - `tools/audit/serve.mjs` garde en mémoire les fichiers compressés : le relancer après chaque reconstruction.

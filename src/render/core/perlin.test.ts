@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bakeNoiseRows, perlin, perlinTile, perlinVec3 } from './perlin';
+import { bakeCubeSlices, bakeNoiseRows, perlin, perlinTile, perlinVec3 } from './perlin';
 
 describe('bruit de Perlin (copie de MaterialX)', () => {
   it('vaut 0 sur les nœuds de la grille, comme tout bruit de gradient', () => {
@@ -67,3 +67,47 @@ describe('bruit de Perlin (copie de MaterialX)', () => {
     }
   });
 });
+
+describe('bruit de Perlin en cube qui se répète', () => {
+  const size = 16;
+  const period = 4;
+  const per = size / period;
+  const bake = () => {
+    const out = new Uint8Array(size ** 3);
+    bakeCubeSlices(out, size, period, 0, size);
+    return out;
+  };
+
+  it('se précalcule par tranches, comme d’un seul bloc', () => {
+    const whole = bake();
+    const sliced = new Uint8Array(size ** 3);
+    for (let z = 0; z < size; z += 3) bakeCubeSlices(sliced, size, period, z, Math.min(size, z + 3));
+    expect(sliced).toEqual(whole);
+  });
+
+  it('donne le bruit de MaterialX (perlin) partout où aucune maille ne se replie', () => {
+    const cube = bake();
+    for (let z = 0; z < size - per; z += 3) {
+      for (let y = 0; y < size - per; y += 2) {
+        for (let x = 0; x < size - per; x += 3) {
+          const ref = perlin(x / per, y / per, z / per);
+          expect(Math.abs((cube[(z * size + y) * size + x]! / 255) * 2 - 1 - ref)).toBeLessThan(1 / 255 + 1e-9);
+        }
+      }
+    }
+  });
+
+  it('se raccorde bord à bord, dans les trois directions', () => {
+    const cube = bake();
+    // Le texel qui suivrait le dernier est le premier (la texture se répète) : la valeur du dernier ne s'en écarte pas
+    // plus que deux voisins quelconques.
+    let step = 0;
+    for (let i = 0; i < size - 1; i++) step = Math.max(step, Math.abs(cube[i]! - cube[i + 1]!));
+    for (let k = 0; k < size; k += 5) {
+      expect(Math.abs(cube[k * size * size + size - 1]! - cube[k * size * size]!)).toBeLessThanOrEqual(step + 8);
+      expect(Math.abs(cube[(k * size + size - 1) * size]! - cube[k * size * size]!)).toBeLessThanOrEqual(step + 8);
+      expect(Math.abs(cube[(size - 1) * size * size + k]! - cube[k]!)).toBeLessThanOrEqual(step + 8);
+    }
+  });
+});
+

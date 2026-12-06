@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec2, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
-import { tiledNoise } from './noise-texture';
+import { cubeNoise, tiledNoise } from './noise-texture';
 import { perlin, perlinVec3 } from './perlin';
 
 /**
@@ -146,13 +146,10 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   // Le dessin de la lisière grossit avec la distance : de près des festons de 5 et 20 m ; au loin, ceux-là ne feraient
   // plus qu'un semis de confettis verts et gris, ils s'effacent derrière de grandes indentations de 70 m.
   const dist = length(positionView);
-  const edge = mx_noise_float(p.mul(0.014)).mul(ROCK_EDGE.far).toVar();
-  If(dist.lessThan(1400), () => {
-    edge.addAssign(mx_noise_float(p.mul(0.05)).mul(ROCK_EDGE.mid).mul(smoothstep(1400, 500, dist)));
-    If(dist.lessThan(700), () => {
-      edge.addAssign(mx_noise_float(p.mul(0.2)).mul(ROCK_EDGE.near).mul(smoothstep(700, 250, dist)));
-    });
-  });
+  // Les bruits viennent du cube précalculé (`cubeNoise`), lus hors de toute branche : la distance éteint les plus fins.
+  const edge = cubeNoise(p.mul(0.014)).mul(ROCK_EDGE.far)
+    .add(cubeNoise(p.mul(0.05), 5.3).mul(ROCK_EDGE.mid).mul(smoothstep(1400, 500, dist)))
+    .add(cubeNoise(p.mul(0.2), 9.1).mul(ROCK_EDGE.near).mul(smoothstep(700, 250, dist)));
   const slope = ny.add(edge);
   // Lisière nette de près ; au loin, fondue sur un pixel ou deux au lieu d'un escalier.
   const soft = fwidth(slope).mul(0.75).max(0.002);
@@ -161,13 +158,10 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   // 1 sur toute facette de paroi et descend dans les triangles voisins : coupée à mi-chemin, avec un bruit, elle donne
   // une lisière souple au pied du mur, jamais le long des arêtes des triangles.
   // Le bruit déplace la marque de 0,3 au plus : loin d'une paroi (marque sous `WALL_MARK_MIN`), il ne changerait rien.
-  const wall = float(0).toVar();
-  If(wallVertex.greaterThan(WALL_MARK_MIN), () => {
-    const wobble = mx_noise_float(p.mul(0.13)).mul(0.22).add(mx_noise_float(p.mul(0.45)).mul(0.08));
-    wall.assign(smoothstep(0.495, 0.505, wallVertex.add(wobble)));
-  });
+  const wobble = cubeNoise(p.mul(0.13), 2.7).mul(0.22).add(cubeNoise(p.mul(0.45), 7.9).mul(0.08));
+  const wall = wallVertex.greaterThan(WALL_MARK_MIN).select(smoothstep(0.495, 0.505, wallVertex.add(wobble)), float(0));
   const mask = wild.mul(smoothstep(soft.add(threshold), soft.negate().add(threshold), slope).max(wall));
-  const warp = mx_noise_float(vec3(p.x.mul(0.012), p.z.mul(0.012), 1.7)).mul(6).add(mx_noise_float(p.mul(0.05)).mul(1.2));
+  const warp = cubeNoise(vec3(p.x.mul(0.012), p.z.mul(0.012), 1.7), 3.1).mul(6).add(cubeNoise(p.mul(0.05), 11.3).mul(1.2));
   const y = p.y.add(warp);
   // Les bancs de 7 m, de près. Quand ils deviennent plus fins que trois pixels, ils laisseraient un zébrage gris et
   // blanc : ils cèdent la place à des bancs quatre fois plus épais et plus doux, qui eux-mêmes se fondent, au très
@@ -185,7 +179,7 @@ function cliffRock(wild: Node<'float'>, wallVertex: Node<'float'>, threshold: nu
   const shaded = banded.mul(mix(f.mul(0.12).add(0.92), float(0.98), toCoarse));
   const joint = mix(shaded, color(dark), smoothstep(0.06, 0.0, f).mul(0.7).mul(smoothstep(0.08, 0.02, fwidth(band))));
   // Grandes taches plus sombres : de l'eau qui ruisselle, de la roche plus nue.
-  const stain = smoothstep(0.1, 0.5, mx_noise_float(vec3(p.x.mul(0.02), p.y.mul(0.01), p.z.mul(0.02)))).mul(0.15);
+  const stain = smoothstep(0.1, 0.5, cubeNoise(vec3(p.x.mul(0.02), p.y.mul(0.01), p.z.mul(0.02)), 6.7)).mul(0.15);
   // Autour d'une paroi, l'herbe s'assombrit et grisaille en quelques mètres : la roche sort du versant au lieu d'y être
   // posée comme un autocollant.
   const halo = wild.mul(smoothstep(float(threshold + ROCK_HALO_NY), float(threshold), slope)).mul(float(1).sub(mask));
