@@ -76,6 +76,10 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
    - en WebGL2, des gels subsistent à Montréal (6 par minute).
 3. **Téléphone** (à vérifier sur le Pixel 9) : le cycliste (88 000 triangles, dessiné trois fois), les villages (220 000 triangles, animés, hors du `NearField`), les routes (270 000 triangles), et le temps processeur de three.js.
 
+### Où part le temps de la puce graphique (6 décembre 2026, Intel UHD 630, `gpu=1`)
+
+À une résolution minuscule (320 × 160) comme à 1920 × 960, les dessins du décor coûtent la même chose : **environ 80 à 100 millions de triangles par seconde**, quel que soit le nombre de pixels. Sur ce GPU, ce qui est vu et dessiné se paie au triangle ; ce qui est hors champ ne se paie presque pas (voir la route découpée, écartée). Postes mesurés au Col à 3,2 km (passe principale 18,8 ms) : arbres complets et feuillus (parties 2) ≈ 4,5 ms, villages (partie 9) ≈ 2 ms, nuages (81 000 triangles pour 90 nuages) ≈ 0,7 ms, relief lointain 0,6 ms dans la scène (14 ms « seul » : ses pixels sont presque tous écartés par la profondeur). Pistes classées : niveau intermédiaire des arbres (≈ 0,7 ms), nuages à 36 faces par boule au lieu de 180 (≈ 0,5 ms, à juger à l'œil), villages en `NearField` (≈ 1 à 2 ms, voir la section Téléphone).
+
 ## Règles à suivre (chacune vient d'une mesure)
 
 ### Dessin et ordre
@@ -124,9 +128,10 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
 |---|---|
 | Flou du HUD | environ 1,5 ms |
 | Ombres en 1024, sans PCF, sans MSAA | 1 à 3 ms, image dégradée |
-| Route découpée en tuiles | rien |
+| Route découpée en tuiles | rien. Refait le 6/12 (cases de 400 m, test à l'appui) : triangles de la route 238 000 → 19 000, mais appels de dessin 247 → 295 à l'Alpe, 238 → 696 au Col, 257 → 1 436 à Tremblant, et le temps d'image ne baisse pas (Alpe 5,9 km 26,7 → 30,1 ms, Col 25,4 → 25,0, Montréal 25,6 → 26,6, Tremblant 26,6 → 24,0 ; 960 × 480 : 15,6 → 16,0). **Les triangles hors champ ne coûtent pas ce qu'on croit** : relire cette table avant toute idée de géométrie |
 | Silhouette allégée du cycliste pour les ombres | 0 à 3 %, dans le bruit de mesure |
 | Attendre `onSubmittedWorkDone` à chaque image du banc pour supprimer les gels du mode sans limite | aucun effet fiable (Montréal 36 → 37 gels, Alpe 33 → 1 puis revenu) |
+| Arbres complets seulement à moins de 80 m au lieu de 260 (`FULL_RANGE_M`, 6/12) | 80 000 à 115 000 triangles de moins, **1 à 1,4 ms** par image (Col 25,2 · 28,2 → 24,2 · 24,4 ; Alpe 27,1 · 27,3 → 26,0 · 25,9). Constant mais petit, et l'aspect des arbres change : pas livré. Piste moins visible : un niveau intermédiaire (6 segments au lieu de 10) entre 80 et 260 m |
 | Gels « tous les 16 m » imputés à la mise à jour du sol et du décor | fausse piste : la couper réduisait surtout ce qu'il y avait à dessiner |
 | Montréal lent à cause de son décor, des ombres, du processeur ou de WebGPU | non : passes d'ombre 0,5 ms, même lenteur en WebGL2, processeur en attente |
 
