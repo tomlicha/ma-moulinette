@@ -46,6 +46,20 @@ describe('coureur 3D', () => {
     }
   });
 
+  it('en courant les épaules bougent sur le buste, à l’arrêt elles reviennent à leur place, modèle partagé intact', () => {
+    const avatar = fakeAvatar();
+    for (const n of ['upperarm_l', 'upperarm_r']) avatar.getObjectByName(n)!.position.set(0.17, 0.158, 0);
+    const r = new Runner(avatar);
+    const shoulder = () => r.group.getObjectByName('upperarm_l')!.position.clone();
+    const rest = new THREE.Vector3(0.17, 0.158, 0);
+    r.animate(2, 0, 'run', 3.5);
+    const seen = Array.from({ length: 20 }, () => (r.animate(0.035, 170, 'run', 3.5), shoulder()));
+    expect(Math.max(...seen.map((p) => p.distanceTo(rest)))).toBeGreaterThan(0.015);
+    r.animate(2, 0, 'stand', 0);
+    expect(shoulder().distanceTo(rest)).toBeLessThan(1e-6);
+    expect(avatar.getObjectByName('upperarm_l')!.position.distanceTo(rest)).toBeLessThan(1e-9);
+  });
+
   it('sans vitesse lisible, la pose reste entière', () => {
     const r = new Runner(source);
     r.animate(0.1, 0, 'run', NaN);

@@ -28,13 +28,28 @@ Ces angles sont des repères d'usage, peu sourcés : les 45° d'appui viennent d
 
 - **Le pied suit le tibia** quand le talon remonte : en l'air, la cheville garde un angle de vrai pied (de la pointe tendue au décollage à l'équerre à la pose), les orteils ne se replient jamais contre le tibia.
 
+## Le haut du corps
+
+Retour du 5 décembre 2026 : la course ne paraissait pas naturelle, épaules et buste figés, bras collés au tronc. En course seulement :
+
+| | Footing | Allure rapide |
+|---|---|---|
+| Rotation des épaules, de part et d'autre (à l'opposé du bassin) | 11° | 15° |
+| Bascule de la ligne des épaules | 4° | 5° |
+| Épaule qui avance avec son bras, de part et d'autre | 2,2 cm | 3 cm |
+| Épaules qui s'affaissent à l'appui et remontent en l'air | ± 0,9 cm | ± 1 cm |
+| Buste qui se penche à la fin de l'appui | ± 1,8° | ± 2,2° |
+| Bras écartés du tronc (plus encore en partant derrière) | 12° | 13° |
+
+La main rentre un peu en passant devant, sans croiser ; la tête reste droite. Le déplacement des épaules sur le buste se lit par `shoulderShift` et s'applique aux os des bras dans `runner.ts`, en fondu avec la course.
+
 ## L'avant-bras
 
 Le coureur affiche un avant-bras raccourci de 10 % (main rapprochée du coude, à l'écran seulement) : plié, il paraissait long. Le modèle, le cycliste et le garage ne changent pas.
 
 ## Ce qui ne change pas
 
-Marche, arrêt, passage de l'un à l'autre, cycliste, garage, modèle `runner.glb` et sa pose de liaison.
+Marche et arrêt (haut du corps compris), cycliste, garage, modèle `runner.glb` et sa pose de liaison.
 
 ## Contraintes
 
