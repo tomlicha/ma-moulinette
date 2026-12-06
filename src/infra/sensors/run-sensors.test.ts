@@ -99,7 +99,7 @@ describe('SimulatedTreadmill', () => {
 
   it('la bande rejoint la vitesse demandée, inclinaison comprise', async () => {
     vi.useFakeTimers();
-    const sim = new SimulatedTreadmill(() => 0);
+    const sim = new SimulatedTreadmill(() => Date.now());
     const got: Measurement[] = [];
     sim.on('measurement', (m) => got.push(m));
     await sim.connect();
@@ -112,5 +112,26 @@ describe('SimulatedTreadmill', () => {
     const n = got.length;
     await vi.advanceTimersByTimeAsync(2000);
     expect(got).toHaveLength(n);
+  });
+
+  it('suit le temps écoulé, même quand la page ne laisse passer qu’une minuterie de temps en temps', async () => {
+    vi.useFakeTimers();
+    let now = 0;
+    const sim = new SimulatedTreadmill(() => now);
+    const got: Measurement[] = [];
+    sim.on('measurement', (m) => got.push(m));
+    await sim.connect();
+    sim.setSpeed(11);
+    now = 20_000; // vingt secondes, et une seule minuterie servie
+    await vi.advanceTimersByTimeAsync(250);
+    expect(got.at(-1)).toMatchObject({ speedKmh: 11 });
+    // La bande est montée de 1 km/h par seconde pendant 11 s, puis a tourné à 11 km/h pendant 9 s.
+    expect(got.at(-1)!.distanceM).toBeGreaterThanOrEqual(44);
+    expect(got.at(-1)!.distanceM).toBeLessThanOrEqual(45);
+    sim.setSpeed(5);
+    now += 3000;
+    await vi.advanceTimersByTimeAsync(250);
+    expect(got.at(-1)).toMatchObject({ speedKmh: 8 });
+    await sim.disconnect();
   });
 });
