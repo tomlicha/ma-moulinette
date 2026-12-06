@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { texture, vec2 } from 'three/tsl';
+import { texture, texture3D, vec2 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import type { Steps } from '../../shared/util/background';
-import { bakeNoiseRows } from './perlin';
+import { bakeCubeSlices, bakeNoiseRows } from './perlin';
 
 /**
  * Bruit de Perlin précalculé dans une texture qui se répète, lu au pixel par le sol et la route à la place de
@@ -28,6 +28,22 @@ map.magFilter = THREE.LinearFilter;
 map.minFilter = THREE.LinearMipmapLinearFilter;
 map.generateMipmaps = true;
 map.colorSpace = THREE.NoColorSpace;
+
+/**
+ * Le même bruit en trois dimensions, pour les parois de la roche (une texture de plan n'y varierait pas avec la hauteur) :
+ * un octet par texel, quatre texels par maille, 16 mailles de période.
+ */
+export const CUBE_SIZE = 64;
+export const CUBE_PERIOD = 16;
+const CUBE_SLICES_PER_STEP = 8;
+const cubeData = new Uint8Array(CUBE_SIZE ** 3);
+const cube = new THREE.Data3DTexture(cubeData, CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
+cube.format = THREE.RedFormat;
+cube.type = THREE.UnsignedByteType;
+cube.wrapS = cube.wrapT = cube.wrapR = THREE.RepeatWrapping;
+cube.magFilter = cube.minFilter = THREE.LinearFilter;
+cube.generateMipmaps = false;
+cube.colorSpace = THREE.NoColorSpace;
 let baked = false;
 
 /** Calcule la texture, par tranches (une seule fois pour toute la page). À dérouler avant la première image. */
@@ -37,8 +53,13 @@ export function* bakeNoise(): Steps {
     bakeNoiseRows(data, NOISE_SIZE, NOISE_PERIOD, SLICE_Y, row, Math.min(NOISE_SIZE, row + ROWS_PER_STEP));
     yield;
   }
+  for (let z = 0; z < CUBE_SIZE; z += CUBE_SLICES_PER_STEP) {
+    bakeCubeSlices(cubeData, CUBE_SIZE, CUBE_PERIOD, z, z + CUBE_SLICES_PER_STEP);
+    yield;
+  }
   baked = true;
   map.needsUpdate = true;
+  cube.needsUpdate = true;
 }
 
 /**
@@ -48,4 +69,12 @@ export function* bakeNoise(): Steps {
  */
 export function tiledNoise(xz: Node<'vec2'>) {
   return texture(map, vec2(xz).div(NOISE_PERIOD)).mul(2).sub(1);
+}
+
+/**
+ * `mx_noise_float` au point `p` (en mailles), lu dans le cube précalculé, dans [-1, 1]. `offset` décale le point : deux
+ * bruits à la même échelle ne sont pas le même. Pas de lecture dans une branche `If` (voir `tiledNoise`).
+ */
+export function cubeNoise(p: Node<'vec3'>, offset = 0) {
+  return texture3D(cube, p.add(offset).div(CUBE_PERIOD)).r.mul(2).sub(1);
 }

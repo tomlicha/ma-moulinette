@@ -13,6 +13,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 4 décembre 2026 (sol des vraies routes) | `b4d404b` | sortie : 19 → 37 i/s à Tremblant, 20 → 33 à l'Alpe (Intel, ordinateur) | — | — | [2026-12-04/perf-sol-roche.md](2026-12-04/perf-sol-roche.md) |
 | 4 décembre 2026 (gels en roulant) | `eb66f3b` | compilations d’un bloc en route : 9 → 0 à Montréal, 10 → 4 ou 5 à Tremblant (Intel, ordinateur) | — | — | [2026-12-04/perf-gels.md](2026-12-04/perf-gels.md) |
 | 5 décembre 2026 (garage) | `0ea8bcb` | garage : 209 → 61 appels de dessin, à l'écran en 4,9–5,3 s au lieu de 5,6–6,2 (appareil lent simulé) | — | — | [2026-12-05/perf-garage.md](2026-12-05/perf-garage.md) |
+| 6 décembre 2026 (cartes) | `7c8b437` | Alpe d'Huez : 34 → 25 ms par image à 5,9 km, WebGL2 28 → 40 i/s ; Col et Montréal inchangés (Intel, ordinateur) | — | — | [2026-12-06/perf-cartes.md](2026-12-06/perf-cartes.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 
