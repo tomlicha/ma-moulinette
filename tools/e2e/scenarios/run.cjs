@@ -29,6 +29,11 @@ module.exports = async function run({ browser, url }) {
     return false;
   };
 
+  // Attente d'une vitesse de bande au HUD. Sans carte graphique, la page occupée par la vue 3D ne sert la course que de
+  // loin en loin, et la course n'avance que d'une seconde au plus par pas servi : sa vitesse peut demander plus d'une
+  // minute à rejoindre celle de la bande. L'attente rend la main dès que la vitesse y est.
+  const BELT_WAIT_MS = 150_000;
+
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const el = (id) => document.getElementById(id);
@@ -132,7 +137,7 @@ module.exports = async function run({ browser, url }) {
   // La bande du tapis simulé accélère d'environ 1 km/h par seconde : on attend qu'elle soit à 10 km/h. La page peut être
   // occupée par la construction de la vue 3D (sans GPU en CI) : délai large.
   const hudText = (k) => page.evaluate((k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null, k);
-  await waitFor(async () => /^(9,[5-9]|10,\d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await waitFor(async () => /^(9,[5-9]|10,\d)$/.test((await hudText('speed')) ?? ''), BELT_WAIT_MS);
   await sleep(5000); // assez de course pour que l'enregistrement soit parti
   await steps.mark('course à 10 km/h', {
     hash: '#sortie',
@@ -151,7 +156,7 @@ module.exports = async function run({ browser, url }) {
 
   // La bande accélère : le coureur ouvre sa foulée (à voir sur la capture).
   await setBelt(16);
-  await waitFor(async () => /^(15,[7-9]|16,\d)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await waitFor(async () => /^(15,[7-9]|16,\d)$/.test((await hudText('speed')) ?? ''), BELT_WAIT_MS);
   await sleep(2500);
   await steps.mark('course rapide à 16 km/h', { pace: /^3:[4-5]\d$/, cadUnit: 'pas/min' });
   await shot('course-rapide');
@@ -159,7 +164,7 @@ module.exports = async function run({ browser, url }) {
 
   // 3. La bande ralentit : le coureur marche, sa zone baisse.
   await setBelt(5);
-  await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), 45_000);
+  await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), BELT_WAIT_MS);
   await sleep(2500);
   await steps.mark('le tapis ralentit : marche', {
     pace: /^1[1-3]:\d\d$/,
