@@ -52,6 +52,9 @@ export class GarageStage implements DepartureStage {
   private lastMs: number | undefined;
   private lastFrame: GarageFrame | undefined;
   private mounted: (() => void) | undefined;
+  /** Promesses du départ en attente : `ready` (il attend à la porte) et `gone` (il est sorti). */
+  private ready: (() => void) | undefined;
+  private left: (() => void) | undefined;
   private timer: unknown;
   private resting = false;
   /** L'appareil peine (images trop lentes) : comme en mouvements réduits, tout se fait d'un coup. */
@@ -146,22 +149,34 @@ export class GarageStage implements DepartureStage {
 
   /** Le départ vers la route se joue (scène branchée, accueil affiché, mouvements permis). */
   get animated(): boolean {
-    return false;
+    return !!this.screen && this.active && !this.still;
   }
 
   /** Départ vers la route : se tient quand il attend à la porte (aussitôt sans animation). */
-  depart(_sport: 'bike' | 'run'): Promise<void> {
-    throw new Error('à faire');
+  depart(sport: 'bike' | 'run'): Promise<void> {
+    if (!this.animated) return Promise.resolve();
+    return new Promise((done) => {
+      this.ready = done;
+      this.director.depart(sport);
+      this.wake();
+    });
   }
 
-  /** Il part : se tient quand il est sorti (`gone`). */
+  /** Il part : se tient quand il est sorti (`gone`), aussitôt sans animation. */
   go(): Promise<void> {
-    throw new Error('à faire');
+    if (!this.animated) return Promise.resolve();
+    return new Promise((done) => {
+      this.left = done;
+      this.director.go();
+      this.wake();
+    });
   }
 
-  /** « Annuler » le départ. */
+  /** « Annuler » le départ : le vélo revient, il retourne au mur. */
   cancelDepart(): void {
-    throw new Error('à faire');
+    this.director.cancelDepart();
+    this.release();
+    this.wake();
   }
 
   /** Une scène est branchée (aucune pendant la sortie). */
@@ -203,9 +218,18 @@ export class GarageStage implements DepartureStage {
     this.clearTimer();
     if (this.frameId !== undefined) this.deps.cancelFrame(this.frameId);
     this.frameId = undefined;
-    // Monter sur le vélo n'attend pas une scène cachée.
+    // Monter sur le vélo, partir : rien n'attend une scène cachée.
     this.mounted?.();
     this.mounted = undefined;
+    this.release();
+  }
+
+  /** Les promesses du départ se tiennent (annulé, ou scène cachée). */
+  private release(): void {
+    this.ready?.();
+    this.ready = undefined;
+    this.left?.();
+    this.left = undefined;
   }
 
   private tick(nowMs: number): void {
@@ -234,9 +258,15 @@ export class GarageStage implements DepartureStage {
       if (e.kind === 'installed') {
         this.fetching.delete(e.item);
         this.screen.setItems(this.visible());
-      } else {
+      } else if (e.kind === 'mounted') {
         this.mounted?.();
         this.mounted = undefined;
+      } else if (e.kind === 'ready') {
+        this.ready?.();
+        this.ready = undefined;
+      } else {
+        this.left?.();
+        this.left = undefined;
       }
     }
     // Recherche ratée : il revient les mains vides, l'appareil reste absent.

@@ -200,6 +200,88 @@ describe('GarageStage', () => {
     expect(done).toBe(true); // plus de montée animée
   });
 
+  it('depart se tient quand il attend, go quand il est sorti', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    expect(stage.animated).toBe(true);
+    let ready = false;
+    let gone = false;
+    void stage.depart('bike').then(() => (ready = true));
+    await play(0.5);
+    expect(ready).toBe(false);
+    await play(12);
+    expect(ready).toBe(true);
+    expect(shown.frames.at(-1)).toMatchObject({ act: 'wait', busy: false });
+    void stage.go().then(() => (gone = true));
+    await play(0.5);
+    expect(gone).toBe(false);
+    await play(8);
+    expect(gone).toBe(true);
+    expect(shown.frames.flatMap((f) => f.events).filter((e) => e.kind === 'gone')).toHaveLength(1);
+  });
+
+  it('Annuler pendant le départ : il retourne au mur, le vélo est revenu', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    void stage.depart('bike');
+    await play(3);
+    stage.cancelDepart();
+    await play(10);
+    expect(shown.frames.at(-1)).toMatchObject({ atHome: true, bike: { on: 'trainer' }, exitDoor: false, busy: false });
+  });
+
+  it('sans animation, depart et go se tiennent aussitôt', async () => {
+    const reduced = setup(true);
+    reduced.stage.attach(reduced.screen);
+    reduced.stage.setActive(true);
+    expect(reduced.stage.animated).toBe(false);
+    await expect(reduced.stage.depart('bike')).resolves.toBeUndefined();
+    await expect(reduced.stage.go()).resolves.toBeUndefined();
+    const bare = setup();
+    expect(bare.stage.animated).toBe(false);
+    await expect(bare.stage.depart('run')).resolves.toBeUndefined();
+    await expect(bare.stage.go()).resolves.toBeUndefined();
+  });
+
+  it('un appareil trop lent : le départ se joue d’un coup, les événements arrivent', async () => {
+    const { stage, screen, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    let ready = false;
+    let gone = false;
+    void stage.depart('bike').then(() => (ready = true));
+    await play(6, 2); // images trop lentes : on cesse d'animer, le trajet se finit d'un coup
+    expect(stage.animated).toBe(false);
+    expect(ready).toBe(true);
+    void stage.go().then(() => (gone = true)); // plus animé : aussitôt
+    await play(1, 2);
+    expect(gone).toBe(true);
+  });
+
+  it('sleep tient les promesses du départ', async () => {
+    const { stage, screen, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    let ready = false;
+    void stage.depart('bike').then(() => (ready = true));
+    await play(0.2);
+    expect(ready).toBe(false);
+    stage.setActive(false);
+    await Promise.resolve();
+    expect(ready).toBe(true);
+
+    stage.setActive(true);
+    void stage.depart('run');
+    await play(10);
+    let gone = false;
+    void stage.go().then(() => (gone = true));
+    stage.setActive(false);
+    await Promise.resolve();
+    expect(gone).toBe(true);
+  });
+
   it('scène libérée : plus une image ; une nouvelle scène reprend avec ce qui est installé', async () => {
     const { stage, screen, shown, play, idle } = setup(false, 3000);
     stage.attach(screen);
