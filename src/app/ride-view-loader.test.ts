@@ -13,7 +13,7 @@ class GpuLostError extends Error {
 }
 
 function fakeView() {
-  return { dispose: vi.fn(), onLost: undefined as ((l: GpuLoss) => void) | undefined } as unknown as RideView & {
+  return { dispose: vi.fn(), prepared: vi.fn(() => Promise.resolve()), onLost: undefined as ((l: GpuLoss) => void) | undefined } as unknown as RideView & {
     dispose: ReturnType<typeof vi.fn>;
   };
 }
@@ -293,5 +293,82 @@ describe('RideViewLoader', () => {
       await closed.settle();
       expect(closed.backgrounds[1]!.hurried).toBe(false);
     });
+  });
+});
+
+describe('whenPrepared', () => {
+  /** Une vue dont on tient la préparation à la main. */
+  function heldView() {
+    let finish!: () => void;
+    let fail!: (e: Error) => void;
+    const v = fakeView();
+    (v as unknown as { prepared: () => Promise<void> }).prepared = vi.fn(() => new Promise<void>((ok, ko) => ((finish = ok), (fail = ko))));
+    return { v, finish: () => finish(), fail: (e: Error) => fail(e) };
+  }
+
+  it('whenPrepared se tient avec la vue préparée', async () => {
+    const { loader, views, settle } = setup();
+    const p = loader.whenPrepared();
+    await settle();
+    await expect(p).resolves.toBe(views[0]);
+    expect((views[0] as unknown as { prepared: ReturnType<typeof vi.fn> }).prepared).toHaveBeenCalledTimes(1);
+  });
+
+  it('whenPrepared attend la préparation', async () => {
+    const h = heldView();
+    const { loader, settle } = setup({ create: async () => h.v });
+    let got: RideView | undefined;
+    void loader.whenPrepared().then((v) => (got = v));
+    await settle();
+    expect(got).toBeUndefined();
+    h.finish();
+    await settle();
+    expect(got).toBe(h.v);
+  });
+
+  it('whenPrepared suit une reconstruction et une perte', async () => {
+    const held = [heldView(), heldView(), heldView()];
+    let n = 0;
+    const { loader, settle } = setup({ create: async () => held[n++]!.v });
+    let got: RideView | undefined;
+    void loader.whenPrepared().then((v) => (got = v));
+    await settle();
+    loader.rebuild(); // autre monde pendant la préparation de la première vue
+    await settle();
+    held[0]!.finish();
+    await settle();
+    expect(got).toBeUndefined();
+    held[1]!.v.onLost!(loss); // GPU perdu avant la fin de la préparation de la deuxième
+    held[1]!.fail(new Error('vue 3D jetée avant sa préparation'));
+    await settle();
+    expect(got).toBeUndefined();
+    held[2]!.finish();
+    await settle();
+    expect(got).toBe(held[2]!.v);
+  });
+
+  it('whenPrepared rejette quand la vue est indisponible', async () => {
+    const boom = new Error('pas de WebGL');
+    const { loader, settle } = setup({
+      create: async () => {
+        throw boom;
+      },
+    });
+    const p = loader.whenPrepared();
+    p.catch(() => {});
+    await settle();
+    await expect(p).rejects.toBe(boom);
+  });
+
+  it('pressé depuis l’accueil, une reconstruction reste pressée', async () => {
+    const { loader, backgrounds, settle } = setup({ rideScreenOpen: false });
+    loader.start();
+    loader.hurry();
+    await settle();
+    loader.rebuild();
+    expect(backgrounds[1]!.hurried).toBe(true);
+    loader.calm();
+    loader.rebuild();
+    expect(backgrounds[2]!.hurried).toBe(false);
   });
 });

@@ -52,6 +52,12 @@ export class RideViewLoader extends TypedEmitter<{
   private lossCount = 0;
   private readonly maxLosses: number;
   private readonly makeBackground: () => Background;
+  /** On a pressé la construction (`hurry`) sans la calmer depuis : une construction refaite reste pressée. */
+  private pressed = false;
+  /** L'attente en cours d'une vue prête (`whenPrepared`), partagée. */
+  private preparing: Promise<RideView> | undefined;
+  /** Pourquoi on a renoncé à la vue (`unavailable`), tant qu'aucune autre construction n'est lancée. */
+  private failure: { error: unknown } | undefined;
 
   constructor(private readonly deps: RideViewLoaderDeps) {
     super();
@@ -84,19 +90,21 @@ export class RideViewLoader extends TypedEmitter<{
         this.state = 'done';
         // GPU perdu pendant la construction : même reprise qu'après.
         if (e instanceof Error && e.name === 'GpuLostError') this.handleLost((e as Error & { loss: GpuLoss }).loss);
-        else this.emit('unavailable', e);
+        else this.giveUp(e);
       },
     );
   }
 
   /** L'écran Sortie vient de s'ouvrir : la construction se presse, et démarre si le temps mort n'est pas encore venu. */
   hurry(): void {
+    this.pressed = true;
     this.background.hurry();
     this.start();
   }
 
   /** On a quitté la Sortie avant la fin : la construction repasse derrière l'interface. */
   calm(): void {
+    this.pressed = false;
     this.background.calm();
   }
 
@@ -120,12 +128,39 @@ export class RideViewLoader extends TypedEmitter<{
     this.current = undefined;
     this.emit('rebuilding');
     this.background = this.makeBackground();
-    if (this.deps.rideScreenOpen()) this.background.hurry();
+    if (this.deps.rideScreenOpen() || this.pressed) this.background.hurry();
     this.state = 'none';
     this.start();
   }
 
+  /**
+   * La vue en place une fois prête à montrer sans rien compiler (`RideView.prepared`) : le départ du garage l'attend.
+   * Lance la construction si rien n'est lancé. Une vue refaite entre-temps (autre monde, GPU perdu) : on attend la
+   * suivante. Rejette quand on renonce à la vue (`unavailable`).
+   */
+  whenPrepared(): Promise<RideView> {
+    if (this.failure && !this.current && this.state === 'done') return Promise.reject(this.failure.error);
+    return (this.preparing ??= new Promise<RideView>((resolve, reject) => {
+      const offs: (() => void)[] = [];
+      const finish = (settle: () => void) => {
+        for (const off of offs) off();
+        this.preparing = undefined;
+        settle();
+      };
+      const wait = (view: RideView) =>
+        view.prepared().then(
+          () => this.current === view && finish(() => resolve(view)),
+          () => {}, // vue jetée ou perdue : la suivante est attendue (`ready`)
+        );
+      offs.push(this.on('ready', (view) => void wait(view)));
+      offs.push(this.on('unavailable', (e) => finish(() => reject(e))));
+      if (this.current) void wait(this.current);
+      this.start();
+    }));
+  }
+
   private async build(generation: number): Promise<void> {
+    this.failure = undefined;
     this.builtFor = this.deps.subject?.();
     const view = await this.deps.create({
       forceWebGL: this.lossCount >= 2,
@@ -143,15 +178,20 @@ export class RideViewLoader extends TypedEmitter<{
     this.emit('ready', view);
   }
 
+  private giveUp(error: unknown): void {
+    this.failure = { error };
+    this.emit('unavailable', error);
+  }
+
   private handleLost(loss: GpuLoss): void {
     this.lossCount++;
     this.emit('lost', loss, this.lossCount, this.maxLosses);
     this.current?.dispose();
     this.current = undefined;
-    if (this.lossCount > this.maxLosses) return this.emit('unavailable', new Error('GPU perdu trop souvent'));
+    if (this.lossCount > this.maxLosses) return this.giveUp(new Error('GPU perdu trop souvent'));
     this.emit('retrying'); // le canevas est remplacé avant la nouvelle construction
     this.background = this.makeBackground();
-    if (this.deps.rideScreenOpen()) this.background.hurry();
+    if (this.deps.rideScreenOpen() || this.pressed) this.background.hurry();
     this.state = 'none';
     this.start();
   }
