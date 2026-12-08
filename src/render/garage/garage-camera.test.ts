@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { cornersOf, OBJECTS } from '../../domain/garage/layout';
 import { describe, expect, it } from 'vitest';
-import { garageCamera, HALF_HEIGHT, HALF_WIDTH } from './garage-camera';
+import { chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
+import { blendFrames, chaseFrame, garageCamera, HALF_HEIGHT, HALF_WIDTH } from './garage-camera';
 
 /** Demi-largeur et demi-hauteur vues à la distance de la cible. */
 function seen(aspect: number) {
@@ -40,5 +41,36 @@ describe('le tapis de course tient à l’écran', () => {
       expect(Math.abs(p.x)).toBeLessThan(0.94);
       expect(p.y).toBeGreaterThan(-0.92); // sur téléphone, le sol de devant arrive près du bord : « Rouler » est à sa droite
     }
+  });
+});
+
+describe('chaseFrame', () => {
+  it('à la fin du départ, la caméra du garage est celle de la poursuite', () => {
+    const pose = chaseStart(0, 0);
+    const c = chaseFrame({ x: 1.875, z: -3.4, yaw: Math.PI }, pose);
+    expect(c.position.x).toBeCloseTo(1.875, 6);
+    expect(c.position.y).toBeCloseTo(1.85, 6);
+    expect(c.position.z).toBeCloseTo(1.0, 6);
+    expect(c.fov).toBe(58);
+    expect(c.target.z).toBeLessThan(-3.4);
+    expect(c.target.x).toBeCloseTo(1.875, 6);
+    // Le regard plonge de l'angle de la poursuite, sur la distance qui va jusqu'au point visé.
+    const dz = c.position.z - c.target.z;
+    expect(Math.atan2(c.target.y - c.position.y, dz)).toBeCloseTo(pose.pitchRad, 6);
+    expect(Math.hypot(dz, c.target.y - c.position.y)).toBeCloseTo(pose.backM + LOOK_AHEAD_M, 6);
+  });
+});
+
+describe('blendFrames', () => {
+  it('blendFrames : 0 rend le garage, 1 la poursuite, borné au-delà', () => {
+    const a = garageCamera(16 / 9);
+    const b = chaseFrame({ x: 1.875, z: -3.4, yaw: Math.PI }, chaseStart(0, 0));
+    expect(blendFrames(a, b, 0)).toEqual(a);
+    expect(blendFrames(a, b, 1)).toEqual(b);
+    expect(blendFrames(a, b, -1)).toEqual(a);
+    expect(blendFrames(a, b, 2)).toEqual(b);
+    const m = blendFrames(a, b, 0.5);
+    expect(m.fov).toBeCloseTo((a.fov + b.fov) / 2, 9);
+    expect(m.position.z).toBeCloseTo((a.position.z + b.position.z) / 2, 9);
   });
 });

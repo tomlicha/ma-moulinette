@@ -9,7 +9,8 @@ import { createRenderer } from '../core/renderer';
 import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
-import { garageCamera } from './garage-camera';
+import type { ChaseStart } from '../core/ride-feel';
+import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
 import { buildGarageRoom, type GarageRoom } from './garage-room';
@@ -194,9 +195,23 @@ export class GarageView {
   resize(w: number, h: number): void {
     this.size = { w: Math.max(1, w), h: Math.max(1, h) };
     this.renderer.setSize(this.size.w, this.size.h, false);
-    const c = garageCamera(this.size.w / this.size.h);
+    this.placeCamera(this.lastFrame);
+  }
+
+  /** La pose de départ de la caméra de la route : en partant, le plan du garage finit exactement dessus. */
+  setChase(pose: ChaseStart | undefined): void {
+    this.chase = pose;
+  }
+
+  private chase: ChaseStart | undefined;
+
+  /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
+  private placeCamera(f: GarageFrame | undefined): void {
+    const aspect = this.size.w / this.size.h;
+    let c: CameraFrame = garageCamera(aspect);
+    if (f && f.chase > 0 && this.chase) c = blendFrames(c, chaseFrame(f, this.chase), f.chase);
     this.camera.fov = c.fov;
-    this.camera.aspect = this.size.w / this.size.h;
+    this.camera.aspect = aspect;
     this.camera.position.set(c.position.x, c.position.y, c.position.z);
     this.camera.lookAt(c.target.x, c.target.y, c.target.z);
     this.camera.updateProjectionMatrix();
@@ -225,6 +240,7 @@ export class GarageView {
       this.drawn = f.board.key;
     }
     this.room.revealBoard(f.board.reveal);
+    if (f.chase > 0) this.placeCamera(f);
     this.renderer.render(this.scene, this.camera);
   }
 
