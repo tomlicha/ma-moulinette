@@ -1,5 +1,6 @@
 import { GarageDirector, type GarageFrame } from '../domain/garage/director';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
+import type { DepartureStage } from './garage-departure';
 
 /** Ce que la scène doit savoir faire : montrer ce qui est installé et jouer une image du metteur en scène. */
 export interface GarageScreen {
@@ -40,7 +41,7 @@ const NONE: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: 
  * appareil qu'on va chercher n'apparaît qu'une fois rapporté) et cadence les images : chaque image tant que quelque chose
  * bouge ; au repos aucune, jusqu'au prochain coup d'œil du personnage ; aucune quand l'accueil est caché.
  */
-export class GarageStage {
+export class GarageStage implements DepartureStage {
   private readonly director = new GarageDirector();
   private screen: GarageScreen | undefined;
   private owned: Record<GarageItem, boolean> = { ...NONE };
@@ -141,6 +142,26 @@ export class GarageStage {
       this.director.mount();
       this.wake();
     });
+  }
+
+  /** Le départ vers la route se joue (scène branchée, accueil affiché, mouvements permis). */
+  get animated(): boolean {
+    return false;
+  }
+
+  /** Départ vers la route : se tient quand il attend à la porte (aussitôt sans animation). */
+  depart(_sport: 'bike' | 'run'): Promise<void> {
+    throw new Error('à faire');
+  }
+
+  /** Il part : se tient quand il est sorti (`gone`). */
+  go(): Promise<void> {
+    throw new Error('à faire');
+  }
+
+  /** « Annuler » le départ. */
+  cancelDepart(): void {
+    throw new Error('à faire');
   }
 
   /** Une scène est branchée (aucune pendant la sortie). */

@@ -8,9 +8,13 @@ import { routeTo, type Point } from './route';
  * est écrit au tableau. La vue 3D ne fait que jouer ce qu'il rend ; rien ici ne dépend de l'horloge ni de l'écran.
  */
 
-export type GarageAct = 'idle' | 'reach' | 'carry' | 'write';
+export type GarageAct = 'idle' | 'reach' | 'carry' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
-export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'mounted' };
+/** `ready` : il attend à la porte, pied à terre ; `gone` : il a passé `OUT_Z`, la caméra est dehors. */
+export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'mounted' } | { kind: 'ready' } | { kind: 'gone' };
+
+/** Le vélo : sur son trainer, à la main (poussé), ou monté ; hors du trainer, sa place au sol et son cap. */
+export type BikePlace = { on: 'trainer' } | { on: 'hand' | 'ridden'; x: number; z: number; yaw: number };
 
 export interface GarageFrame {
   x: number;
@@ -34,6 +38,14 @@ export interface GarageFrame {
   busy: boolean;
   /** Il est à sa place au repos, contre le mur (ailleurs, il reste debout). */
   atHome: boolean;
+  /** Où est le vélo (départ vers la route). */
+  bike: BikePlace;
+  /** La porte du garage doit être levée pour le départ. */
+  exitDoor: boolean;
+  /** Part de la caméra déjà passée sur la pose de poursuite, de 0 à 1 (il part). */
+  chase: number;
+  /** Temps passé à attendre pied à terre, en s (gestes de vie de la vue). */
+  waitS: number;
 }
 
 /** Vitesse de marche, en m/s ; vitesse à laquelle il se tourne, en rad/s. */
@@ -53,6 +65,15 @@ export const DOOR_S = 0.5;
 export const TAKE_S = 0.45;
 export const INSTALL_S = 0.35;
 export const WRITE_S = 2.4;
+/** Départ vers la route : décrocher le vélo, l'enjamber (s) ; accélération en partant (m/s²) ; trot jusqu'à la porte en course à pied (m/s). */
+export const UNHOOK_S = 0.4;
+export const STRADDLE_S = 0.6;
+export const RIDE_ACCEL = 1.2;
+export const TROT_SPEED = 1.8;
+/** Le vélo poussé, à sa droite, en m ; il est sorti (`gone`) passé ce z ; la caméra rejoint la poursuite en ce temps (s). */
+export const BIKE_SIDE_M = 0.32;
+export const OUT_Z = -3.4;
+export const CHASE_S = 1.2;
 
 /** Une destination, ou `back` : là où il retourne après un geste (devant l'objet qu'on regarde, sinon au mur). */
 type Target = SpotId | 'back';
@@ -158,6 +179,29 @@ export class GarageDirector {
     this.queue.push({ kind: 'mount', steps: [...goTo('bike'), { k: 'mount' }] });
   }
 
+  /**
+   * Départ vers la route. Vélo : il va au vélo, le décroche, le pousse jusqu'à la porte (`exit`), l'enjambe et attend pied à
+   * terre (`ready`, plus `busy`). Course : il trottine jusqu'à la porte et attend debout. La porte se lève dès le départ.
+   */
+  depart(_sport: 'bike' | 'run'): void {
+    throw new Error('à faire');
+  }
+
+  /** Il part, seulement s'il attend à la porte : il sort tout droit en accélérant, `gone` passé `OUT_Z`. */
+  go(): void {
+    throw new Error('à faire');
+  }
+
+  /** « Annuler » : le vélo revient sur le trainer d'un coup, la porte se referme, il retourne au mur. */
+  cancelDepart(): void {
+    throw new Error('à faire');
+  }
+
+  /** Il attend à la porte, prêt à partir. */
+  get waiting(): boolean {
+    return false;
+  }
+
   get busy(): boolean {
     return !!this.current || this.queue.length > 0;
   }
@@ -200,6 +244,10 @@ export class GarageDirector {
       events: this.events,
       busy: this.busy,
       atHome: this.x === SPOTS.home.x && this.z === SPOTS.home.z,
+      bike: { on: 'trainer' },
+      exitDoor: false,
+      chase: 0,
+      waitS: 0,
     };
   }
 
