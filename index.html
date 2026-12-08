@@ -541,8 +541,11 @@
                 </div>
                 <button id="home-course-next" type="button" aria-label="Parcours suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               </div>
+              <!-- Le départ vers la route (ui/home/departure-view.ts) : ce qu'on attend, et « Annuler » tant qu'il n'est pas parti. -->
+              <p id="departure-line" class="departure-line" role="status" hidden></p>
+              <button id="departure-cancel" class="departure-cancel" type="button" hidden>Annuler</button>
               <button id="home-ride" class="home-ride" type="button" disabled>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span id="home-ride-label">Rouler</span>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span id="home-ride-label">Rouler</span><span id="home-ride-departing" hidden>Départ…</span>
               </button>
             </div>
           </section>
@@ -1015,6 +1018,8 @@
           </div>
         </dialog>
     </main>
+    <!-- La lumière du dehors, au-dessus des deux scènes : l'écran Sortie prend le relais dessous (ui/home/departure-view.ts). -->
+    <div id="departure-white" class="departure-white" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
