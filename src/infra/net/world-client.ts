@@ -54,6 +54,8 @@ export interface RemoteRiderView {
 interface Remote {
   slot: number;
   name: string;
+  /** Sa dernière position reçue, telle qu'il l'a envoyée. */
+  pos?: NetPosition;
   track: RemoteTrack;
   interp: Interpolator;
   powerW: number;
@@ -245,6 +247,11 @@ export class WorldClient {
     this.socket.send(this.codec.encodeState({ ...state, tMs: Math.round(t) }));
   }
 
+  /** La dernière position reçue du coureur `slot` (pour repartir derrière lui), `undefined` s'il est inconnu ou oublié. */
+  positionOf(slot: number): NetPosition | undefined {
+    return this.remotes.get(slot)?.pos;
+  }
+
   /** Les autres coureurs, à l'instant local `nowMs`, prêts à dessiner. */
   riders(nowMs = this.now()): RemoteRiderView[] {
     const out: RemoteRiderView[] = [];
@@ -306,6 +313,7 @@ export class WorldClient {
         };
         this.remotes.set(slot, r);
       }
+      r.pos = state.pos;
       const obs = r.track.observe(state.pos);
       if (!obs) continue;
       if (obs.reset) r.interp.reset();
