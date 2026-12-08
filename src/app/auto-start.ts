@@ -22,8 +22,12 @@ export interface AutoStartDeps {
  * Armé en arrivant sur l'écran ou en choisissant une séance ; désarmé dès qu'une sortie ou une séance démarre, donc un
  * arrêt volontaire n'est pas défait par le pédalage qui continue.
  */
+/** Une mesure du trainer est-elle un coup de pédale ? */
+const isStroke = (m: { powerW?: number; cadenceRpm?: number }) => (m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0;
+
 export class AutoStart {
   private armed = false;
+  private readonly watchers = new Set<() => void>();
 
   constructor(private readonly d: AutoStartDeps) {}
 
@@ -40,11 +44,25 @@ export class AutoStart {
     return this.armed;
   }
 
+  /**
+   * Prévient une fois au prochain coup de pédale, armé ou non, sur n'importe quel écran, sans rien démarrer : le départ
+   * du garage attend ce geste (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md). Rend le désabonnement.
+   */
+  watchFirstStroke(cb: () => void): () => void {
+    const once = () => {
+      this.watchers.delete(once);
+      cb();
+    };
+    this.watchers.add(once);
+    return () => void this.watchers.delete(once);
+  }
+
   /** À appeler à chaque mesure reçue du trainer. */
   onMeasurement(m: { powerW?: number; cadenceRpm?: number }): void {
     const { rideSession, workoutSession, trainer, log } = this.d;
+    if (isStroke(m)) for (const w of [...this.watchers]) w();
     if (!this.armed || workoutSession.running || !this.d.rideScreenOpen()) return;
-    if (!((m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0)) return;
+    if (!isStroke(m)) return;
     if (workoutSession.workout && !this.d.workoutBlocked()) {
       log('premier coup de pédale : démarrage de la séance');
       this.d.startWorkout();
