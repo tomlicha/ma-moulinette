@@ -35,6 +35,25 @@ export function lookHeight(riderY: number, aheadRoadY: number, eyeAbove = 1.05):
   return riderY + eyeAbove + LOOK_FOLLOW * (aheadRoadY - riderY);
 }
 
+/** Caméra de poursuite : distance derrière le coureur et hauteur au-dessus de lui, en m. */
+export const CHASE_BACK_M = 4.4;
+export const CHASE_UP_M = 1.85;
+
+/** Pose de la caméra de poursuite relative au coureur, à la première image de la sortie (le garage finit dessus). */
+export interface ChaseStart {
+  backM: number;
+  upM: number;
+  /** Inclinaison du regard, en radians (négative : il plonge). */
+  pitchRad: number;
+  fovDeg: number;
+}
+
+/** Où est la caméra de poursuite au départ, pour un coureur à `riderY` et la route `LOOK_AHEAD_M` devant à `aheadRoadY`. */
+export function chaseStart(riderY: number, aheadRoadY: number): ChaseStart {
+  const pitchRad = Math.atan2(lookHeight(riderY, aheadRoadY) - (riderY + CHASE_UP_M), CHASE_BACK_M + LOOK_AHEAD_M);
+  return { backM: CHASE_BACK_M, upM: CHASE_UP_M, pitchRad, fovDeg: FOV_BASE };
+}
+
 /**
  * Roulis du cycliste en radians au plus fort du balancement. Il grandit avec l'effort : une côte raide, et une
  * cadence basse pour la puissance (on tire sur le guidon). Nul à l'arrêt.

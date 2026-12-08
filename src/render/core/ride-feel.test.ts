@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, SEATED_STATE, standingStep, swayPhaseStep, swayRoll, type StandingInput, type StandingState } from './ride-feel';
+import { chaseStart, FOV_BASE, fovFor, LOOK_FOLLOW, lookHeight, SEATED_STATE, standingStep, swayPhaseStep, swayRoll, type StandingInput, type StandingState } from './ride-feel';
 
 describe('fovFor', () => {
   it('vaut le champ de base à plat et à vitesse tranquille', () => {
@@ -115,5 +115,19 @@ describe('standingStep', () => {
   it('un bref écart ne change rien', () => {
     const up = run(SEATED_STATE, { gradePct: 9, cadenceRpm: 55 }, 3);
     expect(run(run(up, { gradePct: 2, cadenceRpm: 55 }, 1), { gradePct: 9, cadenceRpm: 55 }, 5).on).toBe(true);
+  });
+});
+
+describe('chaseStart', () => {
+  it('pose de départ de la poursuite : derrière, au-dessus, regard un peu plongeant sur le plat', () => {
+    const c = chaseStart(0, 0);
+    expect(c).toMatchObject({ backM: 4.4, upM: 1.85, fovDeg: 58 });
+    expect(c.pitchRad).toBeCloseTo(Math.atan2(lookHeight(0, 0) - 1.85, 4.4 + 14), 6);
+    expect(c.pitchRad).toBeLessThan(0);
+  });
+
+  it('en côte le regard se relève, en descente il plonge', () => {
+    expect(chaseStart(10, 12).pitchRad).toBeGreaterThan(chaseStart(10, 10).pitchRad);
+    expect(chaseStart(10, 8).pitchRad).toBeLessThan(chaseStart(10, 10).pitchRad);
   });
 });

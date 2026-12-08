@@ -15,7 +15,7 @@ import { Background, BackgroundStopped } from '../shared/util/background';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
-import { fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type StandingState } from './core/ride-feel';
+import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
 import type { IntervalGate } from '../domain/workout/gate';
 import type { Surface } from '../domain/course/velodrome-track';
 import { DrawPacer } from './core/draw-pacer';
@@ -258,14 +258,62 @@ export class RideView {
    * de la page (canevas masqué, rien ne s'affiche) : l'ouverture n'a plus rien à compiler.
    */
   private warmUpWhenIdle() {
+    let done!: () => void;
+    let fail!: (e: Error) => void;
+    this.warmed = new Promise<void>((ok, ko) => ((done = ok), (fail = ko)));
+    this.warmed.catch(() => {}); // personne ne l'attend peut-être
+    let ran = false;
     const warm = () => {
-      if (this.drawn || this.disposed || this.lost) return; // la sortie a déjà dessiné : plus rien à préparer
-      this.follow(0);
-      renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
-      performance.mark('ride:warm');
+      if (ran) return;
+      ran = true;
+      if (this.disposed || this.lost) return fail(new Error('vue 3D jetée avant sa préparation'));
+      if (!this.drawn) {
+        // La sortie n'a pas encore dessiné : on fait ce que compilerait sa première image.
+        this.follow(0);
+        renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+        performance.mark('ride:warm');
+      }
+      done();
     };
+    this.warmNow = warm;
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
     else setTimeout(warm, 500);
+  }
+
+  private warmed: Promise<void> = Promise.resolve();
+  private warmNow: () => void = () => {};
+
+  /**
+   * Le monde est prêt à être montré sans rien compiler : construit, programmes compilés, et la première passe faite
+   * (ombres, passe de sortie). Fait cette passe tout de suite si elle attendait un temps mort. Rejette si la vue est jetée
+   * ou perdue avant.
+   */
+  prepared(): Promise<void> {
+    this.warmNow();
+    return this.warmed;
+  }
+
+  /**
+   * La pose de la caméra de poursuite, relative au coureur, à la première image de la prochaine sortie (au point 0 du
+   * trajet) : le garage termine son plan exactement là (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md).
+   */
+  departurePose(): ChaseStart {
+    const y = (d: number) => {
+      const pt = this.journey.pointAt(d);
+      return this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(pt.x, pt.z, this.surfAhead).lift;
+    };
+    return chaseStart(y(0), y(LOOK_AHEAD_M));
+  }
+
+  /**
+   * Une sortie repart du point 0 du trajet : la prochaine image y pose le coureur, son cap et la caméra d'un coup, sans
+   * glisser depuis la pose d'avant (préchauffage, sortie précédente, autre point de départ).
+   */
+  snapCamera(): void {
+    this.dist = 0;
+    this.state = { ...this.state, distanceM: 0 };
+    this.cameraReady = false;
+    this.headingReady = false;
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
@@ -435,8 +483,8 @@ export class RideView {
     const lift = this.journey.liftAt(this.dist);
     // Le téléphérique descend : la caméra reste au plus près, le regard plonge vers la vallée.
     const k = lift && !lift.cable ? Math.sin(Math.PI * lift.progress) : 0;
-    const back = 4.4 + LIFT_CAM_BACK_M * k;
-    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + 1.85 + LIFT_CAM_UP_M * k, this.p.z - this.fwd.z * back);
+    const back = CHASE_BACK_M + LIFT_CAM_BACK_M * k;
+    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + CHASE_UP_M + LIFT_CAM_UP_M * k, this.p.z - this.fwd.z * back);
     if (!this.cameraReady) {
       this.camera.position.copy(this.camTarget);
       this.cameraReady = true;
