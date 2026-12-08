@@ -99,3 +99,25 @@ Pendant toute l'attente (trajet vers la porte compris), la barre « Rouler » af
 - Budget de lancement de 165 Kio : le code du garage reste chargé à part.
 - Le remote HTTPS échoue : pousser par SSH.
 - Tom écrit en français : comptes rendus et textes de l'application en français.
+
+## Orchestration : quel modèle pour quelle étape
+
+**Demande explicite de Tom (8/12)** : la session principale orchestre seule et alterne les modèles. Elle reste sur **Opus**. Elle délègue certaines étapes à des **sous-agents en Sonnet** (outil Agent avec `model: "sonnet"`, sous-agent `general-purpose`), puis relit leur travail. Tom autorise ces sous-agents pour ce chantier : pas besoin de redemander. Cela suppose Claude Code (CLI, VS Code, ou l'onglet Code de l'application Desktop). Sans outil Agent, tout se fait en Opus dans la session.
+
+| Étape (voir Passation) | Qui | Pourquoi |
+|---|---|---|
+| Plan d'implémentation | Opus (session principale) | Il fixe les interfaces dont tout dépend. |
+| 1. `RideView` : « monde prêt », pose de départ de la caméra | Opus | Une erreur ne se voit qu'à l'écran (image figée dans le blanc, saut de cadrage) ; dépend de la compilation et du préchauffage existants. |
+| 2. Classe de relais (`src/app/`) | Opus | Beaucoup de cas croisés : monde prêt, coup de pédale, Annuler, ami, échec, libération du garage. |
+| 3. Gestes du metteur en scène + tests | **Sonnet** | Bien borné, vérifié par les tests unitaires. |
+| 4. Scène du garage (vélo détaché, ciel, caméra jusqu'à la porte) | Opus pour la caméra ; **Sonnet** pour le vélo détaché et le ciel | La caméra doit coïncider avec celle de la route. |
+| 5. Calque blanc, ligne d'attente, « Annuler » (UI) | **Sonnet** | Vue sans règle métier. |
+| 6. Branchement `composition/` | Opus | Touche `screens.ts`, `garage-kit.ts`, `online.ts`, `auto-start.ts`. |
+| 7. Scénario e2e cinq profils, entrée de nouveauté | **Sonnet** | Modèles à copier : scénarios voisins de `tools/e2e/`, fichiers voisins du catalogue. |
+
+**Règles pour chaque délégation**
+- Opus écrit d'abord les **interfaces** (types, signatures) que la tâche utilise et les commite. Le sous-agent code contre elles, sans les changer.
+- Le brief du sous-agent est complet, car il part de zéro : le chemin du worktree, ce fichier, la tâche du plan, les fichiers à toucher et à ne pas toucher, la commande de test (`npx vitest run <chemin>` depuis PowerShell), et l'interdiction de pousser, d'ouvrir une PR ou de faire `git switch`.
+- Les sous-agents travaillent l'un après l'autre dans le même worktree, pas en parallèle : un seul écrit à la fois.
+- Au retour, Opus **relit le diff**, relance les tests et corrige ou renvoie la tâche avant de passer à la suivante. Le compte rendu d'un sous-agent ne vaut pas preuve.
+- À la fin, Opus fait la revue d'ensemble, `npm run lint` et `npx tsc --noEmit` (ou leurs équivalents du `package.json`), le budget de lancement, puis pousse par SSH et ouvre la PR vers `main`.
