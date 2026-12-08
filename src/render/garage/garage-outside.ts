@@ -29,6 +29,13 @@ export interface OutsideRider {
 
 const flat = (color: number) => new THREE.MeshBasicMaterial({ color });
 
+/** Le ciel et la pelouse, et le blanc chaud du calque de départ vers lequel la lumière du dehors tend. */
+const SKY = new THREE.Color(0x9fd4f5);
+const LAWN = new THREE.Color(0x8fc76a);
+export const WARM_WHITE = new THREE.Color(0xfff6e8);
+/** Part du blanc que prend la pelouse quand le ciel est tout blanc. */
+const LAWN_GLOW = 0.45;
+
 /**
  * Le dehors, derrière la porte du garage (docs/design/accueil-garage.md) : une allée au soleil, des arbres à facettes,
  * et les places de mes amis sur leurs home trainers. Une place sans ami garde son trainer libre.
@@ -38,6 +45,9 @@ const flat = (color: number) => new THREE.MeshBasicMaterial({ color });
  */
 export class GarageOutside {
   readonly group = new THREE.Group();
+  /** Le ciel vu par la porte, et la pelouse : surexposés pendant le départ (`setGlow`). */
+  readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private readonly lawn: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number; riding: boolean }[];
   private friends: readonly OutsideFriend[] = [];
 
@@ -46,8 +56,10 @@ export class GarageOutside {
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(2, -0.001, -4.5);
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(10, 3), flat(0x9fd4f5));
+    this.sky = sky;
     sky.position.set(2, 1.5, -6.5);
     const lawn = new THREE.Mesh(new THREE.PlaneGeometry(10, 1), flat(0x8fc76a));
+    this.lawn = lawn;
     lawn.position.set(2, 0.5, -6.45);
     const trees = new THREE.Group();
     for (const [x, h, color] of [[0.7, 1.7, 0x5e9a48], [1.9, 1.1, 0xe58a2b], [2.9, 1.5, 0x6aa84f], [4.1, 1.2, 0xd9a72e]] as const) {
@@ -85,6 +97,13 @@ export class GarageOutside {
       p.root.add(rider.group);
     }
     this.setFriends(this.friends);
+  }
+
+  /** Le dehors vu par la porte, de son jour (0) vers le blanc chaud du calque de départ (1) ; les amis ne changent pas. */
+  setGlow(k: number): void {
+    const g = Math.min(1, Math.max(0, k));
+    this.sky.material.color.lerpColors(SKY, WARM_WHITE, g);
+    this.lawn.material.color.lerpColors(LAWN, WARM_WHITE, g * LAWN_GLOW);
   }
 
   /** Qui occupe les places, dans l'ordre. */

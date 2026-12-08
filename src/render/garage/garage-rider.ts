@@ -1,12 +1,28 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
+import { BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
 import type { GarageItem } from '../../domain/garage/layout';
 import { RegionMaterial, type Kit } from '../core/region-material';
-import { ARM_BONES, glanceAt, glanceWait, solveCarryPose, solveLeanPose, solveReachPose, solveWritePose } from '../riders/garage-pose';
-import { SKELETON } from '../riders/rider-pose';
+import {
+  ARM_BONES,
+  glanceAt,
+  glanceWait,
+  LEFT_ARM_BONES,
+  solveCarryPose,
+  solveHelmetPose,
+  solveLeanPose,
+  solvePushPose,
+  solveReachPose,
+  solveStraddlePose,
+  solveUnhookPose,
+  solveWritePose,
+  STRADDLE_CRANK,
+  waitLifeAt,
+  waitLifeWake,
+} from '../riders/garage-pose';
+import { SKELETON, solvePose, solveTorsoAngle, type BikeFit, type V3 } from '../riders/rider-pose';
 import { poseTable, type PoseTable } from '../riders/rider';
-import { solveStandPose, solveStridePose, strideLength, WALK_SHAPE } from '../riders/run-pose';
+import { runShapeAt, solveStandPose, solveStridePose, strideLength, WALK_SHAPE } from '../riders/run-pose';
 
 /** Échantillons d'une foulée de marche, et d'un aller-retour du feutre. */
 const WALK_SAMPLES = 48;
@@ -23,44 +39,96 @@ const WRITE_HZ = 1.4;
 const BLEND_RATE = 5;
 /** Au repos, adossé au mur : le corps pivote vers lui autour des pieds, en rad. */
 const LEAN_TILT = 0.1;
+/** Il trottine (course à pied) dès cette vitesse, en m/s ; en deçà, il marche. */
+const TROT_FROM = 1.4;
+/** Échantillons d'une foulée de course et d'un tour de pédale. */
+const TROT_SAMPLES = 48;
+const PEDAL_SAMPLES = 72;
+const TAU = Math.PI * 2;
+/** Cadence du pédalier en partant : tr/min, selon la vitesse du vélo (m/s) ; elle ne dépasse pas le plafond. */
+const CADENCE_BASE = 30;
+const CADENCE_PER_MS = 14;
+const CADENCE_MAX = 95;
+
+/** Ce que le personnage sait du vélo : ses points d'appui, et où il est quand on le décroche (repère du personnage). */
+export interface GarageBike {
+  fit: BikeFit;
+  /** Le pied du vélo (sous le pédalier) quand il est sur le trainer, vu du personnage à la place où il le décroche. */
+  onTrainer: V3;
+}
 
 interface Tables {
   walk: PoseTable;
+  trot: PoseTable;
   stand: PoseTable;
   reach: PoseTable;
   carry: PoseTable;
   write: PoseTable;
   lean: PoseTable;
+  unhook: PoseTable;
+  push: PoseTable;
+  straddle: PoseTable;
+  pedal: PoseTable;
+  helmetStand: PoseTable;
+  helmetSeat: PoseTable;
 }
 
-const tables = (): Tables => ({
+const TROT_SHAPE = runShapeAt(0);
+/** Longueur d'une foulée de course, en m. */
+const TROT_STRIDE_M = strideLength(TROT_SHAPE);
+
+const tables = (bike: GarageBike): Tables => {
+  const straddle = solveStraddlePose(bike.fit);
+  const torso = solveTorsoAngle(bike.fit);
+  return {
     walk: poseTable(Array.from({ length: WALK_SAMPLES }, (_, k) => solveStridePose(k / WALK_SAMPLES, WALK_SHAPE))),
+    trot: poseTable(Array.from({ length: TROT_SAMPLES }, (_, k) => solveStridePose(k / TROT_SAMPLES, TROT_SHAPE))),
     stand: poseTable([solveStandPose()]),
     reach: poseTable([solveReachPose()]),
     carry: poseTable([solveCarryPose()]),
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
     lean: poseTable([solveLeanPose()]),
-});
+    unhook: poseTable([solveUnhookPose(bike.fit, bike.onTrainer)]),
+    push: poseTable([solvePushPose(bike.fit, BIKE_SIDE_M)]),
+    straddle: poseTable([straddle]),
+    pedal: poseTable(Array.from({ length: PEDAL_SAMPLES }, (_, k) => solvePose(bike.fit, (k / PEDAL_SAMPLES) * TAU, torso))),
+    helmetStand: poseTable([solveHelmetPose(solveStandPose())]),
+    helmetSeat: poseTable([solveHelmetPose(straddle)]),
+  };
+};
 
-const ARM_INDEX = new Set(ARM_BONES.map((b) => SKELETON.findIndex((s) => s.bone === b)));
+const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
+const ARM_INDEX = indexOf(ARM_BONES);
+const LEFT_ARM_INDEX = indexOf(LEFT_ARM_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * Le personnage du garage : le cycliste debout (`garage.glb`), qui marche, tend les bras, porte un carton, écrit au
- * tableau, d'après l'image que rend le metteur en scène (`GarageFrame`). Il porte ce qui a été installé sur lui : la
- * ceinture cardio et le capteur de foulée.
+ * tableau, d'après l'image que rend le metteur en scène (`GarageFrame`). Au départ : il décroche le vélo, le pousse,
+ * l'enjambe (assis, pied gauche au sol), attend avec quelques gestes de vie, puis pédale ; en course à pied, il trottine.
+ * Il porte ce qui a été installé sur lui : la ceinture cardio et le capteur de foulée.
  */
 export class GarageRider {
   readonly group = new THREE.Group();
   readonly material: RegionMaterial;
   private readonly bones: THREE.Object3D[];
-  private readonly t = tables();
   private walkPhase = 0;
+  private trotPhase = 0;
   private writePhase = 0;
   private walkW = 0;
-  private readonly w = { reach: 0, carry: 0, write: 0 };
+  private trotW = 0;
+  /** Assis sur le vélo (1) ou debout (0) ; `rideW` : pédalant (1) ou pied à terre (0), une fois assis. */
+  private seatW = 0;
+  private rideW = 0;
+  /** Angle du pédalier (rad) : le vélo détaché le reprend. */
+  private crank = STRADDLE_CRANK;
+  private look = 0;
+  private waitS = 0;
+  private waiting = false;
+  private lifeMoving = false;
+  private readonly w = { reach: 0, carry: 0, write: 0, unhook: 0, push: 0, helmet: 0 };
   /** Adossé au mur (1) ou debout (0) ; il l'est dès l'ouverture. */
   private leanW = 1;
   private glanceT = 0;
@@ -68,10 +136,12 @@ export class GarageRider {
   private readonly strap: THREE.Object3D;
   private readonly pod: THREE.Object3D;
   private readonly carton: THREE.Mesh;
-  private readonly q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
-  private readonly p = [new THREE.Vector3(), new THREE.Vector3()];
+  private readonly t: Tables;
+  private readonly q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+  private readonly p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
-  constructor(source: THREE.Group, kit?: Kit) {
+  constructor(source: THREE.Group, bike: GarageBike, kit?: Kit) {
+    this.t = tables(bike);
     const avatar = cloneSkinned(source) as THREE.Group;
     this.material = new RegionMaterial(kit);
     avatar.traverse((o) => {
@@ -113,7 +183,7 @@ export class GarageRider {
     this.group.add(this.carton);
 
     this.setWorn({ hr: false, footpod: false });
-    this.pose(0);
+    this.pose();
   }
 
   /** Ce qu'il porte sur lui. */
@@ -132,73 +202,148 @@ export class GarageRider {
     this.group.rotation.order = 'YXZ';
     this.group.rotation.y = f.yaw;
     this.carton.visible = !!carrying;
+    const toward = (from: number, to: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), dtS * BLEND_RATE);
     const turning = Math.abs(f.turn) > TURN_STEP;
-    const stride = f.speed > 0 ? Math.max(SHORT_STEP, f.speed / WALK_SPEED) : turning ? SHORT_STEP : 0;
+    // Sur le vélo : assis dès qu'il est sous lui (le vélo glisse de son côté vers lui, l'assise suit).
+    const ridden = f.bike.on === 'ridden';
+    const apart = f.bike.on === 'trainer' ? 0 : Math.hypot(f.bike.x - f.x, f.bike.z - f.z);
+    this.seatW = toward(this.seatW, ridden ? Math.max(0, 1 - apart / BIKE_SIDE_M) : 0);
+    // Course à pied : le vélo reste sur son trainer pendant tout le départ ; à cette allure, il trottine.
+    const trotting = !ridden && f.exitDoor && f.bike.on === 'trainer' && f.act !== 'unhook' && f.speed >= TROT_FROM;
+    const stride = ridden || trotting ? 0 : f.speed > 0 ? Math.min(1, Math.max(SHORT_STEP, f.speed / WALK_SPEED)) : turning ? SHORT_STEP : 0;
     // Il repart toujours jambes rassemblées, le pied gauche au sol sous lui.
     if (this.walkW === 0) this.walkPhase = WALK_SHAPE.stance / 2;
+    if (this.trotW === 0) this.trotPhase = TROT_SHAPE.stance / 2;
     const moved = f.speed * dtS + (turning ? Math.abs(f.turn) * dtS * TURN_M : 0);
     // Des pas raccourcis (l'allure se mêle à la pose debout) reviennent plus souvent.
     this.walkPhase = (this.walkPhase + moved / (STRIDE_M * Math.max(SHORT_STEP, this.walkW))) % 1;
+    this.trotPhase = (this.trotPhase + (f.speed * dtS) / TROT_STRIDE_M) % 1;
     this.writePhase = (this.writePhase + dtS * WRITE_HZ) % 1;
-    const toward = (from: number, to: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), dtS * BLEND_RATE);
     this.walkW = toward(this.walkW, stride);
+    this.trotW = toward(this.trotW, trotting ? 1 : 0);
     this.w.reach = toward(this.w.reach, f.act === 'reach' ? 1 : 0);
     this.w.carry = toward(this.w.carry, f.act === 'carry' || !!carrying ? 1 : 0);
     this.w.write = toward(this.w.write, f.act === 'write' ? 1 : 0);
+    this.w.unhook = toward(this.w.unhook, f.act === 'unhook' ? 1 : 0);
+    this.w.push = toward(this.w.push, f.act === 'push' ? 1 : 0);
     this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 ? 1 : 0);
     // Les coups d'œil reprennent du début chaque fois qu'il revient s'adosser.
     this.glanceT = this.leanW > 0 ? this.glanceT + dtS : 0;
     this.group.rotation.x = -LEAN_TILT * this.leanW;
-    this.pose(dtS);
+    // À la porte, pied à terre ou debout : de temps en temps un regard dehors, la main au casque. Jamais de pédalage.
+    this.waiting = f.act === 'wait';
+    this.waitS = f.waitS;
+    const life = waitLifeAt(f.waitS);
+    this.look = toward(this.look, this.waiting ? life.look : 0);
+    this.w.helmet = toward(this.w.helmet, this.waiting ? life.helmet : 0);
+    this.lifeMoving = this.look !== (this.waiting ? life.look : 0) || (this.waiting && life.moving);
+    // Il ne pédale qu'en roulant ; la cadence suit la vitesse du vélo.
+    const rolling = f.act === 'ride' && ridden;
+    this.rideW = toward(this.rideW, rolling ? 1 : 0);
+    if (rolling) this.crank = (this.crank + (Math.min(CADENCE_MAX, CADENCE_BASE + CADENCE_PER_MS * f.speed) / 60) * TAU * dtS) % TAU;
+    this.pose();
   }
 
-  /** Adossé et immobile : dans combien de ms il tourne la tête ; `undefined` s'il n'est pas au repos. */
+  /** L'angle du pédalier (rad), que le vélo détaché reprend. */
+  get crankAngle(): number {
+    return this.crank;
+  }
+
+  /** Pied à terre à la porte (debout ou assis) : dans combien de ms le prochain geste de vie ; sinon, adossé, le prochain coup d'œil. */
   get idleWakeMs(): number | undefined {
+    if (this.waiting) return this.lifeMoving ? undefined : Math.max(1, waitLifeWake(this.waitS) * 1000);
     if (this.leanW < 1 || this.glancing) return undefined;
     return Math.max(1, glanceWait(this.glanceT) * 1000);
   }
 
   /** Le personnage est en mouvement (un fondu n'est pas fini) : la vue doit continuer de dessiner. */
   get settling(): boolean {
-    return this.walkW > 0 || (this.leanW > 0 && this.leanW < 1) || this.glancing || Object.values(this.w).some((v) => v > 0 && v < 1);
+    const fading = (v: number) => v > 0 && v < 1;
+    return (
+      this.walkW > 0 ||
+      this.trotW > 0 ||
+      this.rideW > 0 ||
+      fading(this.seatW) ||
+      this.lifeMoving ||
+      (this.leanW > 0 && this.leanW < 1) ||
+      this.glancing ||
+      Object.values(this.w).some(fading)
+    );
   }
 
-  private pose(_dtS: number) {
-    const { walk, stand, reach, carry, write, lean } = this.t;
+  private pose() {
+    const { walk, trot, stand, reach, carry, write, lean, unhook, push, straddle, pedal, helmetStand, helmetSeat } = this.t;
     const n = this.bones.length;
     const at = (table: PoseTable, k: number, i: number, out: THREE.Quaternion) => out.fromArray(table.quats, (k * n + i) * 4);
     const fw = this.walkPhase * WALK_SAMPLES;
     const w0 = Math.floor(fw) % WALK_SAMPLES;
     const w1 = (w0 + 1) % WALK_SAMPLES;
     const wt = fw - Math.floor(fw);
+    const ft = this.trotPhase * TROT_SAMPLES;
+    const t0 = Math.floor(ft) % TROT_SAMPLES;
+    const t1 = (t0 + 1) % TROT_SAMPLES;
+    const tt = ft - Math.floor(ft);
     const fr = this.writePhase * WRITE_SAMPLES;
     const r0 = Math.floor(fr) % WRITE_SAMPLES;
     const r1 = (r0 + 1) % WRITE_SAMPLES;
     const rt = fr - Math.floor(fr);
-    const [qa, qb, qc] = this.q;
+    const fp = (this.crank / TAU) * PEDAL_SAMPLES;
+    const p0 = Math.floor(fp) % PEDAL_SAMPLES;
+    const p1 = (p0 + 1) % PEDAL_SAMPLES;
+    const pt = fp - Math.floor(fp);
+    const [qa, qb, qc, qd] = this.q;
     for (let i = 0; i < n; i++) {
       at(stand, 0, i, qa!);
       if (this.leanW > 0) qa!.slerp(at(lean, 0, i, qb!), this.leanW);
       if (this.walkW > 0) qa!.slerp(at(walk, w0, i, qb!).slerp(at(walk, w1, i, qc!), wt), this.walkW);
+      if (this.trotW > 0) qa!.slerp(at(trot, t0, i, qb!).slerp(at(trot, t1, i, qc!), tt), this.trotW);
       if (ARM_INDEX.has(i)) {
         if (this.w.carry > 0) qa!.slerp(at(carry, 0, i, qb!), this.w.carry);
         if (this.w.reach > 0) qa!.slerp(at(reach, 0, i, qb!), this.w.reach);
         if (this.w.write > 0) qa!.slerp(at(write, r0, i, qb!).slerp(at(write, r1, i, qc!), rt), this.w.write);
+        if (this.w.unhook > 0) qa!.slerp(at(unhook, 0, i, qb!), this.w.unhook);
+        if (this.w.push > 0 && LEFT_ARM_INDEX.has(i)) qa!.slerp(at(push, 0, i, qb!), this.w.push);
+      }
+      if (this.seatW > 0) {
+        // Assis : pied à terre, ou pédalant (le pédalage ne se mêle qu'en roulant).
+        at(straddle, 0, i, qb!);
+        if (this.rideW > 0) qb!.slerp(at(pedal, p0, i, qc!).slerp(at(pedal, p1, i, qd!), pt), this.rideW);
+        qa!.slerp(qb!, this.seatW);
+      }
+      if (this.w.helmet > 0 && ARM_INDEX.has(i)) {
+        at(helmetStand, 0, i, qb!);
+        if (this.seatW > 0) qb!.slerp(at(helmetSeat, 0, i, qc!), this.seatW);
+        qa!.slerp(qb!, this.w.helmet);
       }
       this.bones[i]!.quaternion.copy(qa!);
     }
-    // Adossé, il regarde à gauche, puis à droite : le cou et la tête se partagent le mouvement.
+    // Adossé, il regarde à gauche, puis à droite ; à la porte, il tourne la tête de temps en temps : le cou et la tête se
+    // partagent le mouvement debout, la tête seule le fait penché sur le vélo.
     const g = glanceAt(this.glanceT);
     this.glancing = this.leanW > 0 && g.moving;
-    const turn = g.yaw * this.leanW;
+    const turn = g.yaw * this.leanW + this.look;
     if (turn) {
-      this.bones[NECK]!.quaternion.multiply(qc!.setFromAxisAngle(UP, turn * 0.4));
-      this.bones[HEAD]!.quaternion.multiply(qc!.setFromAxisAngle(UP, turn * 0.6));
+      this.bones[NECK]!.quaternion.multiply(qc!.setFromAxisAngle(UP, turn * 0.4 * (1 - this.seatW)));
+      this.bones[HEAD]!.quaternion.multiply(qc!.setFromAxisAngle(UP, turn * (0.6 + 0.4 * this.seatW)));
     }
-    const [pa, pb] = this.p;
+    const [pa, pb, pc] = this.p;
     pa!.fromArray(walk.roots, w0 * 3).lerp(pb!.fromArray(walk.roots, w1 * 3), wt);
-    const standY = stand.roots[1]!;
-    const y = standY + (pa!.y - standY) * this.walkW;
-    this.bones[0]!.position.set(pa!.x * this.walkW, y, 0);
+    pc!.fromArray(trot.roots, t0 * 3).lerp(pb!.fromArray(trot.roots, t1 * 3), tt);
+    const sx = stand.roots[0]!;
+    const sy = stand.roots[1]!;
+    const sz = stand.roots[2]!;
+    let x = sx + (pa!.x - sx) * this.walkW + (pc!.x - sx) * this.trotW;
+    let y = sy + (pa!.y - sy) * this.walkW + (pc!.y - sy) * this.trotW;
+    let z = sz + (pa!.z - sz) * this.walkW + (pc!.z - sz) * this.trotW;
+    if (this.seatW > 0) {
+      // Le bassin passe sur la selle, et suit le pédalage une fois en route.
+      pa!.fromArray(straddle.roots, 0);
+      pc!.fromArray(pedal.roots, p0 * 3).lerp(pb!.fromArray(pedal.roots, p1 * 3), pt);
+      pa!.lerp(pc!, this.rideW);
+      x += (pa!.x - x) * this.seatW;
+      y += (pa!.y - y) * this.seatW;
+      z += (pa!.z - z) * this.seatW;
+    }
+    this.bones[0]!.position.set(x, y, z);
   }
 }

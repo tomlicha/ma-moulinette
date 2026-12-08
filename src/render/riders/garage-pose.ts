@@ -6,7 +6,7 @@
  * Repère de l'avatar : y vers le haut, z vers l'avant, x vers la gauche ; origine au sol sous le bassin.
  * Aucun import de three.js : le calcul se teste seul.
  */
-import { aimBasis, DEFAULT_BODY, normalize, offset, sub, twoBone, v3, type Body, type Pose, type V3 } from './rider-pose';
+import { add, aimBasis, DEFAULT_BODY, normalize, offset, solvePose, solveTorsoAngle, sub, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
 
 export type Side = 'l' | 'r';
@@ -130,3 +130,100 @@ function firstMoveStart(): number {
 
 /** Les os d'un bras : ceux que le geste remplace dans la pose de la marche. */
 export const ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l', 'upperarm_r', 'forearm_r', 'hand_r'] as const;
+
+/** Les os du bras gauche seul (la main qui tient le guidon quand il pousse le vélo). */
+export const LEFT_ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l'] as const;
+
+/** Où est le poignet quand la main tient une cocotte : un peu en arrière et au-dessus du point d'appui. */
+const gripAt = (hood: V3): V3 => offset(hood, [v3(0, 1, 0), 0.03], [v3(0, 0, 1), -0.085]);
+
+/**
+ * Il décroche le vélo : la main gauche va à la cocotte gauche, la droite à la selle. `origin` : où est le pied du vélo
+ * (sous le pédalier) dans le repère du personnage ; hors de portée, les bras se tendent vers leur cible.
+ */
+export function solveUnhookPose(fit: BikeFit, origin: V3, body: Body = DEFAULT_BODY): Pose {
+  let p = solveStandPose(body);
+  p = withArm(p, 'l', add(origin, gripAt(fit.hoodL)), v3(0.7, -0.6, 0), undefined, body);
+  return withArm(p, 'r', add(origin, offset(fit.saddle, [v3(0, 0, 1), 0.08])), v3(-0.7, -0.6, 0), undefined, body);
+}
+
+/** Il pousse le vélo à sa droite, écarté de `side` m : la main gauche tient la cocotte gauche, la plus proche de lui. */
+export function solvePushPose(fit: BikeFit, side: number, body: Body = DEFAULT_BODY): Pose {
+  return withArm(solveStandPose(body), 'l', add(v3(-side, 0, 0), gripAt(fit.hoodL)), v3(0.7, -0.6, 0), undefined, body);
+}
+
+/** Angle du pédalier, quand il enjambe et attend : la pédale droite devant et en haut, prête pour le départ. */
+export const STRADDLE_CRANK = 0.9 + Math.PI;
+
+/** Pointe du pied gauche au sol, talon levé, en radians (pointe vers le bas). */
+const TIPTOE = 0.5;
+
+/**
+ * Pied à terre, assis sur le vélo : fesses sur le nez de la selle, mains aux cocottes, pied droit sur la pédale, pied
+ * gauche au sol sur la pointe. Si la selle est trop haute pour que la jambe atteigne le sol, le bassin s'abaisse d'autant
+ * (de quelques cm dans la selle) ; tout le haut du corps est recalculé depuis cette assise.
+ */
+export function solveStraddlePose(fit: BikeFit, body: Body = DEFAULT_BODY): Pose {
+  const toe = body.foot * Math.sin(TIPTOE) + body.ankleHeight * Math.cos(TIPTOE);
+  const probe = solvePose(fit, STRADDLE_CRANK, solveTorsoAngle(fit, body), body);
+  const hip = probe.joints.hip_l;
+  const ankle = v3(hip.x + 0.1, toe, hip.z + 0.02);
+  const reach = body.thigh + body.shin;
+  const across = Math.hypot(ankle.x - hip.x, ankle.z - hip.z);
+  const drop = Math.max(0, hip.y - (toe + 0.985 * Math.sqrt(reach * reach - across * across)));
+  const lowered: BikeFit = { ...fit, saddle: v3(fit.saddle.x, fit.saddle.y - drop, fit.saddle.z) };
+  const seated = solvePose(lowered, STRADDLE_CRANK, solveTorsoAngle(lowered, body), body);
+  return withLeg(seated, 'l', ankle, TIPTOE, v3(0.1, 0.3, 1), body);
+}
+
+/** Pose `base` dont la main droite ajuste le casque, du côté droit de la tête. */
+export function solveHelmetPose(base: Pose, body: Body = DEFAULT_BODY): Pose {
+  const { headBase, headTop } = base.joints;
+  const centre = offset(headBase, [sub(headTop, headBase), 0.5]);
+  return withArm(base, 'r', offset(centre, [v3(-1, 0, 0), 0.16], [v3(0, 1, 0), -0.03], [v3(0, 0, 1), 0.04]), v3(-1, -0.2, -0.3), undefined, body);
+}
+
+/** Les gestes de vie en attendant pied à terre : [instant (s), tête tournée de (rad, + vers sa gauche), main au casque (0 à 1)], en boucle. */
+const WAIT_LIFE: readonly (readonly [number, number, number])[] = [
+  [0, 0, 0],
+  [3, 0, 0],
+  [3.5, -0.5, 0],
+  [4.8, -0.5, 0],
+  [5.4, 0, 0],
+  [8.5, 0, 0],
+  [9.1, 0, 1],
+  [10.2, 0, 1],
+  [10.8, 0, 0],
+  [14, 0, 0],
+];
+const WAIT_LOOP = WAIT_LIFE[WAIT_LIFE.length - 1]![0];
+const stillBetween = (a: readonly number[], b: readonly number[]) => a[1] === b[1] && a[2] === b[2];
+
+/** Ce que fait le personnage après `t` s d'attente : tête tournée, main au casque, et est-ce en mouvement ? */
+export function waitLifeAt(t: number): { look: number; helmet: number; moving: boolean } {
+  const u = ((t % WAIT_LOOP) + WAIT_LOOP) % WAIT_LOOP;
+  for (let k = 1; k < WAIT_LIFE.length; k++) {
+    const b = WAIT_LIFE[k]!;
+    if (u > b[0]) continue;
+    const a = WAIT_LIFE[k - 1]!;
+    const x = (u - a[0]) / (b[0] - a[0] || 1);
+    const e = x * x * (3 - 2 * x);
+    return { look: a[1] + (b[1] - a[1]) * e, helmet: a[2] + (b[2] - a[2]) * e, moving: !stillBetween(a, b) };
+  }
+  return { look: 0, helmet: 0, moving: false };
+}
+
+/** Après `t` s d'attente, dans combien de secondes le prochain geste de vie commence (0 s'il est en cours). */
+export function waitLifeWake(t: number): number {
+  const u = ((t % WAIT_LOOP) + WAIT_LOOP) % WAIT_LOOP;
+  let first = Infinity;
+  for (let k = 1; k < WAIT_LIFE.length; k++) {
+    const a = WAIT_LIFE[k - 1]!;
+    const b = WAIT_LIFE[k]!;
+    if (stillBetween(a, b)) continue;
+    first = Math.min(first, a[0]);
+    if (u >= a[0] && u < b[0]) return 0;
+    if (u < a[0]) return a[0] - u;
+  }
+  return WAIT_LOOP - u + first;
+}

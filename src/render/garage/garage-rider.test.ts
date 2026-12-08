@@ -1,0 +1,118 @@
+import * as THREE from 'three/webgpu';
+import { describe, expect, it } from 'vitest';
+import { BIKE_SIDE_M, type GarageFrame } from '../../domain/garage/director';
+import { STRADDLE_CRANK } from '../riders/garage-pose';
+import { SKELETON, v3, type BikeFit } from '../riders/rider-pose';
+import { GarageRider } from './garage-rider';
+
+/** Les points d'appui de bike.glb, tels que `readBikeFit` les lit. */
+const FIT: BikeFit = { saddle: v3(0, 0.9666, -0.266), hoodL: v3(0.205, 0.892, 0.588), hoodR: v3(-0.205, 0.892, 0.588), bb: v3(0, 0.27, 0), crankLength: 0.1765, pedalHalfWidth: 0.104 };
+
+function avatar(): THREE.Group {
+  const g = new THREE.Group();
+  for (const b of SKELETON) {
+    const o = new THREE.Object3D();
+    o.name = b.bone;
+    g.add(o);
+  }
+  return g;
+}
+
+const frame = (over: Partial<GarageFrame> = {}): GarageFrame => ({
+  x: 1.875,
+  z: -1.5,
+  yaw: Math.PI,
+  speed: 0,
+  turn: 0,
+  act: 'idle',
+  doorOpen: 0,
+  carrying: null,
+  board: { key: '', reveal: 1 },
+  events: [],
+  busy: false,
+  atHome: false,
+  bike: { on: 'trainer' },
+  exitDoor: true,
+  chase: 0,
+  waitS: 0,
+  ...over,
+});
+
+const ridden = (over: Partial<GarageFrame> = {}) => frame({ bike: { on: 'ridden', x: 1.875, z: -1.5, yaw: Math.PI }, ...over });
+const rider = () => new GarageRider(avatar(), { fit: FIT, onTrainer: v3(0.1, 0, 1.06) });
+
+/** Joue `s` secondes à 60 images par seconde ; `at(t)` donne l'image. */
+function play(r: GarageRider, s: number, at: (t: number) => GarageFrame, from = 0): void {
+  for (let t = from; t < from + s; t += 1 / 60) r.animate(1 / 60, at(t));
+}
+
+describe('le personnage du garage au départ', () => {
+  it('en attendant pied à terre, il ne pédale jamais : le pédalier reste où il l’a laissé', () => {
+    const r = rider();
+    play(r, 30, (t) => ridden({ act: 'wait', waitS: t }));
+    expect(r.crankAngle).toBe(STRADDLE_CRANK);
+  });
+
+  it('en roulant, le pédalier tourne plus vite quand le vélo va plus vite', () => {
+    const slow = rider();
+    const fast = rider();
+    play(slow, 0.3, () => ridden({ act: 'ride', speed: 1 }));
+    play(fast, 0.3, () => ridden({ act: 'ride', speed: 4 }));
+    const turned = (r: GarageRider) => (r.crankAngle - STRADDLE_CRANK + 4 * Math.PI) % (2 * Math.PI);
+    expect(turned(slow)).toBeGreaterThan(0);
+    expect(turned(fast)).toBeGreaterThan(turned(slow));
+  });
+
+  it('en poussant le vélo ou en trottinant, le pédalier ne bouge pas non plus', () => {
+    const r = rider();
+    play(r, 2, () => frame({ act: 'push', speed: 1.8, bike: { on: 'hand', x: 1.5, z: -1.2, yaw: Math.PI } }));
+    play(r, 2, () => frame({ act: 'idle', speed: 1.8 }));
+    expect(r.crankAngle).toBe(STRADDLE_CRANK);
+  });
+
+  it('au repos pied à terre, il ne redessine plus ; il se réveille à son prochain geste de vie', () => {
+    const r = rider();
+    play(r, 3, () => ridden({ act: 'wait', waitS: 0 }));
+    expect(r.settling).toBe(false);
+    expect(r.idleWakeMs).toBeCloseTo(3000, -1);
+    play(r, 0.2, (t) => ridden({ act: 'wait', waitS: 3 + t }));
+    expect(r.settling).toBe(true);
+    expect(r.idleWakeMs).toBeUndefined();
+    play(r, 1.2, (t) => ridden({ act: 'wait', waitS: 3.2 + t }));
+    play(r, 1, () => ridden({ act: 'wait', waitS: 5.5 }));
+    expect(r.settling).toBe(false);
+    expect(r.idleWakeMs).toBeCloseTo(3000, -2);
+  });
+
+  it('la main au casque se lève puis redescend, et il ne dessine plus ensuite', () => {
+    const r = rider();
+    const hand = () => (r as unknown as { w: { helmet: number } }).w.helmet;
+    play(r, 1, () => ridden({ act: 'wait', waitS: 9.7 }));
+    expect(hand()).toBe(1);
+    play(r, 1, () => ridden({ act: 'wait', waitS: 12 }));
+    expect(hand()).toBe(0);
+    expect(r.settling).toBe(false);
+  });
+
+  it('en course à pied, il trottine à la vitesse du trot puis attend debout, sans selle ni pédalage', () => {
+    const r = rider();
+    play(r, 1, () => frame({ speed: 1.8 }));
+    expect(r.settling).toBe(true);
+    const seat = () => (r as unknown as { seatW: number }).seatW;
+    expect(seat()).toBe(0);
+    play(r, 2, () => frame({ act: 'wait', waitS: 0 }));
+    expect(r.settling).toBe(false);
+    expect(r.crankAngle).toBe(STRADDLE_CRANK);
+  });
+
+  it('assis pas avant que le vélo soit sous lui', () => {
+    const r = rider();
+    const seat = () => (r as unknown as { seatW: number }).seatW;
+    play(r, 1, () => frame({ act: 'push', bike: { on: 'hand', x: 1.5, z: -1.5, yaw: Math.PI } }));
+    expect(seat()).toBe(0);
+    play(r, 1, () => frame({ act: 'straddle', bike: { on: 'ridden', x: 1.875 - BIKE_SIDE_M * 0.5, z: -1.5, yaw: Math.PI } }));
+    expect(seat()).toBeCloseTo(0.5, 1);
+    play(r, 1, () => ridden({ act: 'wait' }));
+    expect(seat()).toBe(1);
+  });
+});
