@@ -88,6 +88,27 @@ describe('GarageDirector', () => {
     expect(run(d, 15).events).toEqual([{ kind: 'installed', item: 'hr' }]);
   });
 
+  it('après un départ sorti, la scène cachée : de nouveau au mur, vélo sur le trainer, et un second départ repart', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 10);
+    d.go();
+    expect(run(d, 5).events).toEqual([{ kind: 'gone' }]);
+    d.backHome();
+    const back = d.update(1 / 30);
+    expect(back).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, exitDoor: false, bike: { on: 'trainer' }, chase: 0 });
+    d.depart('bike');
+    expect(run(d, 10).events).toEqual([{ kind: 'ready' }]);
+  });
+
+  it('backHome pendant l’attente (monde indisponible, scène cachée) : au mur aussi', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 10);
+    d.backHome();
+    expect(d.update(1 / 30)).toMatchObject({ x: SPOTS.home.x, exitDoor: false, bike: { on: 'trainer' }, act: 'idle' });
+  });
+
   it('« Rouler » : il part vers la porte sans écrire ce qui attendait', () => {
     const d = new GarageDirector();
     d.setBoard('a');

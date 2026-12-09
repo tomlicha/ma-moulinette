@@ -208,8 +208,9 @@ export class GarageStage implements DepartureStage {
     this.clearTimer();
     if (this.frameId !== undefined) this.deps.cancelFrame(this.frameId);
     this.frameId = undefined;
-    // Partir n'attend pas une scène cachée.
+    // Partir n'attend pas une scène cachée ; au retour, le garage est rangé.
     this.release();
+    this.director.backHome();
   }
 
   /** Les promesses du départ se tiennent (annulé, ou scène cachée). */

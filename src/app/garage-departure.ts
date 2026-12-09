@@ -44,7 +44,9 @@ export interface DepartureDeps {
   enterRide(): void;
   /** La première image de la route est à l'écran. */
   firstFrame(): Promise<void>;
-  /** « Annuler » pendant la demande à un ami : la demande est retirée. */
+  /** Demander à rejoindre l'ami `slot` (sa réponse revient par `friendAccepted` / `friendGone`). */
+  requestFriend(slot: number, name: string): void;
+  /** « Annuler » pendant la demande à un ami, ou après son accord : on retire la demande, on quitte son suivi. */
   cancelFriend(): void;
 }
 
@@ -67,6 +69,8 @@ export class GarageDeparture {
   private current: DeparturePhase = 'idle';
   /** Numéro du départ : un résultat arrivé après « Annuler » appartient à un départ abandonné. */
   private generation = 0;
+  /** L'ami a accepté : on le suit, à quitter si le départ s'annule. */
+  private withFriend = false;
   private ready = false;
   private failed = false;
   private stroked = false;
@@ -87,18 +91,20 @@ export class GarageDeparture {
     this.begin();
   }
 
-  /** Un ami touché à la porte : la demande est partie, on attend son accord. */
-  askFriend(name: string): void {
+  /** Un ami touché à la porte : la demande part, on attend son accord. Pendant un départ ou une autre demande : rien. */
+  askFriend(slot: number, name: string): void {
     if (this.current !== 'idle') return;
     this.generation++;
     this.current = 'asking';
     this.d.showLine({ kind: 'friend', name });
+    this.d.requestFriend(slot, name);
   }
 
   /** L'ami est d'accord ; l'appelant a déjà fixé son monde sur le trajet. */
   friendAccepted(): void {
     if (this.current !== 'asking') return;
     this.begin();
+    this.withFriend = true;
   }
 
   /** L'ami refuse, ou quitte la route pendant l'attente : retour au mur, la ligne dit pourquoi. */
@@ -113,6 +119,7 @@ export class GarageDeparture {
 
   private begin(): void {
     const gen = ++this.generation;
+    this.withFriend = false;
     this.current = 'walking';
     this.ready = this.failed = this.stroked = this.slow = false;
     this.d.hurryWorld();
@@ -161,7 +168,7 @@ export class GarageDeparture {
     if (this.current !== 'walking' && this.current !== 'waiting') return;
     // Monde indisponible : pas la peine de finir la marche jusqu'à la porte.
     const canGo = this.current === 'waiting' || this.failed;
-    if (canGo && this.ready && this.stroked) return void this.leave();
+    if (canGo && this.ready && this.stroked) return void this.leave().catch(() => {});
     if (this.current !== 'waiting') return;
     if (!this.ready) this.d.showLine({ kind: this.slow ? 'world' : 'starting' });
     else this.d.showLine({ kind: 'pedal', sport: this.d.sport() });
@@ -171,21 +178,25 @@ export class GarageDeparture {
     this.current = 'leaving';
     this.clearSlow();
     this.d.showLine({ kind: 'going' });
-    if (this.stage && !this.failed) await this.stage.go();
-    this.current = 'white';
-    await this.d.white.fadeIn(WHITE_IN_MS);
-    this.d.enterRide();
-    await new Promise<void>((done) => {
-      const id = this.d.setTimer(done, FIRST_FRAME_MAX_MS);
-      void this.d.firstFrame().then(() => {
-        this.d.clearTimer(id);
-        done();
+    try {
+      if (this.stage && !this.failed) await this.stage.go();
+      this.current = 'white';
+      await this.d.white.fadeIn(WHITE_IN_MS);
+      this.d.enterRide();
+      await new Promise<void>((done) => {
+        const id = this.d.setTimer(done, FIRST_FRAME_MAX_MS);
+        void this.d.firstFrame().then(() => {
+          this.d.clearTimer(id);
+          done();
+        });
       });
-    });
-    await this.d.white.fadeOut(WHITE_OUT_MS);
-    this.current = 'idle';
-    this.stage = undefined;
-    this.d.showLine({ kind: 'none' });
+    } finally {
+      // Quoi qu'il arrive en chemin, la lumière revient : jamais d'écran blanc figé.
+      await this.d.white.fadeOut(WHITE_OUT_MS);
+      this.current = 'idle';
+      this.stage = undefined;
+      this.d.showLine({ kind: 'none' });
+    }
   }
 
   private abandon(notice: string | undefined, withdraw: boolean): void {
@@ -195,9 +206,8 @@ export class GarageDeparture {
     this.current = 'idle';
     this.clearSlow();
     this.stopWatching();
-    if (was === 'asking') {
-      if (withdraw) this.d.cancelFriend();
-    } else this.stage?.cancelDepart();
+    if (withdraw && (was === 'asking' || this.withFriend)) this.d.cancelFriend();
+    if (was !== 'asking') this.stage?.cancelDepart();
     this.stage = undefined;
     this.d.calmWorld();
     this.d.showLine(notice ? { kind: 'notice', text: notice } : { kind: 'none' });

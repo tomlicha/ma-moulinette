@@ -24,7 +24,7 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; fadeIn?: () => Promise<void> } = {}) {
+function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; fadeIn?: () => Promise<void>; enterRide?: () => void } = {}) {
   const calls: string[] = [];
   const lines: WaitLine[] = [];
   const world = held<unknown>();
@@ -68,8 +68,12 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
       fadeOut: async (ms) => void calls.push(`fadeOut:${ms}`),
     },
     showLine: (line) => lines.push(line),
-    enterRide: () => calls.push('enterRide'),
+    enterRide: () => {
+      calls.push('enterRide');
+      over.enterRide?.();
+    },
     firstFrame: () => frame.promise,
+    requestFriend: (slot, name) => calls.push(`request:${slot}:${name}`),
     cancelFriend: () => calls.push('cancelFriend'),
   });
   if (over.firstFrame !== false) frame.resolve();
@@ -94,6 +98,23 @@ async function toWaiting(t: ReturnType<typeof setup>) {
 }
 
 describe('GarageDeparture', () => {
+  it('une erreur en entrant sur la route : le blanc redescend quand même, Rouler reste utilisable', async () => {
+    const t = setup({
+      enterRide: () => {
+        throw new Error('écran Sortie cassé');
+      },
+    });
+    await toWaiting(t);
+    t.world.resolve(undefined);
+    t.stroke();
+    await settle();
+    t.gone().resolve();
+    await settle();
+    expect(t.calls).toContain('fadeOut:700');
+    expect(t.departure.phase).toBe('idle');
+    expect(t.line()).toEqual({ kind: 'none' });
+  });
+
   it('Rouler presse le monde, marche vers la porte et dit Départ…', () => {
     const t = setup();
     t.departure.start();
@@ -252,37 +273,37 @@ describe('GarageDeparture', () => {
     const t = setup();
     t.departure.start();
     t.departure.start();
-    t.departure.askFriend('Léa');
+    t.departure.askFriend(1, 'Léa');
     expect(t.calls.filter((c) => c.startsWith('depart'))).toHaveLength(1);
     expect(t.lines.some((l) => l.kind === 'friend')).toBe(false);
   });
 
   it('ami : En attente de Léa…, puis départ à l’accord', () => {
     const t = setup();
-    t.departure.askFriend('Léa');
+    t.departure.askFriend(1, 'Léa');
     expect(t.line()).toEqual({ kind: 'friend', name: 'Léa' });
     expect(t.departure.phase).toBe('asking');
-    expect(t.calls).toEqual([]);
+    expect(t.calls).toEqual(['request:1:Léa']);
     t.departure.start(); // « Rouler » pendant la demande : rien
-    expect(t.calls).toEqual([]);
+    expect(t.calls).toEqual(['request:1:Léa']);
     t.departure.friendAccepted();
-    expect(t.calls).toEqual(['hurryWorld', 'watch:bike', 'depart:bike']);
+    expect(t.calls).toEqual(['request:1:Léa', 'hurryWorld', 'watch:bike', 'depart:bike']);
   });
 
   it('ami : Annuler retire la demande, son refus ensuite ne fait rien', () => {
     const t = setup();
-    t.departure.askFriend('Léa');
+    t.departure.askFriend(1, 'Léa');
     t.departure.cancel();
-    expect(t.calls).toEqual(['cancelFriend', 'calmWorld']);
+    expect(t.calls).toEqual(['request:1:Léa', 'cancelFriend', 'calmWorld']);
     t.departure.friendGone('Léa n’accepte pas d’être rejoint.');
     expect(t.line()).toEqual({ kind: 'none' });
     t.departure.friendAccepted();
-    expect(t.calls).toEqual(['cancelFriend', 'calmWorld']);
+    expect(t.calls).toEqual(['request:1:Léa', 'cancelFriend', 'calmWorld']);
   });
 
   it('ami parti pendant l’attente : retour au mur, la ligne dit pourquoi', async () => {
     const t = setup();
-    t.departure.askFriend('Léa');
+    t.departure.askFriend(1, 'Léa');
     t.departure.friendAccepted();
     t.walked().resolve();
     await settle();
@@ -290,6 +311,32 @@ describe('GarageDeparture', () => {
     expect(t.calls).toContain('cancelDepart');
     expect(t.calls).not.toContain('cancelFriend');
     expect(t.line()).toEqual({ kind: 'notice', text: 'Léa a quitté la route.' });
+  });
+
+  it('ami touché pendant un départ ou une autre demande : refusé, aucune demande ne part', () => {
+    const t = setup();
+    t.departure.askFriend(1, 'Léa');
+    t.departure.askFriend(2, 'Tom');
+    t.departure.cancel();
+    t.departure.start();
+    t.departure.askFriend(1, 'Léa');
+    expect(t.calls.filter((c) => c.startsWith('request'))).toEqual(['request:1:Léa']);
+    expect(t.lines.filter((l) => l.kind === 'friend')).toHaveLength(1);
+  });
+
+  it('Annuler après l’accord de l’ami : on quitte aussi son suivi', async () => {
+    const t = setup();
+    t.departure.askFriend(1, 'Léa');
+    t.departure.friendAccepted();
+    t.walked().resolve();
+    await settle();
+    t.departure.cancel();
+    expect(t.calls).toContain('cancelFriend');
+    // Une sortie suivante, seule, ne le quitte plus.
+    t.calls.length = 0;
+    await toWaiting(t);
+    t.departure.cancel();
+    expect(t.calls).not.toContain('cancelFriend');
   });
 
   it('cancel avec un message', async () => {

@@ -344,7 +344,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (!active()) {
       door?.close();
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).
-      w.departure.cancel();
+      w.departure.cancel?.();
     }
     if (style.classic || !ride.hidden) scene.release();
     else if (!section.hidden) scene.load();

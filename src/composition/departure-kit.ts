@@ -45,6 +45,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       w.rideViews.view?.snapCamera();
     },
     firstFrame: () => w.rideViews.view?.firstFrame ?? new Promise<void>(() => {}),
+    requestFriend: (slot, name) => w.follow.request(slot, name, 'garage'),
     cancelFriend: () => w.follow.stop('manual'),
   });
   if (import.meta.env.DEV) (globalThis as { __moulinetteDeparture?: GarageDeparture }).__moulinetteDeparture = departure;
@@ -63,10 +64,13 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   // Refus, ou ami parti pendant l'attente : retour au mur, la ligne dit pourquoi (sans effet hors attente).
   w.follow.on('ended', (reason, name) => departure.friendGone(followEndText(reason, name)));
 
-  // Le trainer lâche pendant l'attente : le coup de pédale ne viendra pas.
+  // Le trainer (ou le tapis, le capteur de foulée) lâche pendant l'attente : le coup de pédale ne viendra pas.
   w.devices.on('changed', () => {
     const p = departure.phase;
-    if ((p === 'walking' || p === 'waiting') && w.devicesView.sport !== 'run' && !w.trainerCtl.connected) departure.cancel('Home trainer déconnecté.');
+    if (p !== 'walking' && p !== 'waiting') return;
+    if (w.devicesView.sport === 'run') {
+      if (!w.runDeviceConnected()) departure.cancel('Tapis déconnecté.');
+    } else if (!w.trainerCtl.connected) departure.cancel('Home trainer déconnecté.');
   });
   return departure;
 }

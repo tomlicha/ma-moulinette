@@ -118,10 +118,7 @@ export function composeOnline(w: Wiring): void {
     },
     blockReason,
     // Depuis la porte : le personnage ne va vers la porte qu'une fois l'ami d'accord (composition/departure-kit.ts).
-    join: (slot, name) => {
-      w.departure.askFriend(name);
-      w.follow.request(slot, name, 'garage');
-    },
+    join: (slot, name) => w.departure.askFriend(slot, name),
   };
   // En développement, sans salle, des amis factices : la porte s'essaie (et ses scénarios) sans serveur de comptes.
   if (import.meta.env.DEV) {

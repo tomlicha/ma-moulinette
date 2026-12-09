@@ -254,6 +254,19 @@ export class GarageDirector {
     this.queue.push({ kind: 'visit', steps: goTo('back') });
   }
 
+  /**
+   * La scène se cache (sortie lancée, accueil quitté) : quoi qu'il en soit du départ (sorti, attendant, monde indisponible),
+   * il est de nouveau au mur, le vélo sur son trainer, la porte baissée, pour le prochain retour à l'accueil.
+   */
+  backHome(): void {
+    if (!this.departing && !this.gone) return;
+    this.departing = false;
+    this.resetOutside();
+    this.waitS = 0;
+    this.queue = this.queue.filter((t) => t.kind !== 'depart');
+    if (this.current?.kind === 'depart') this.current = undefined;
+  }
+
   /** Il attend à la porte, prêt à partir. */
   get waiting(): boolean {
     const s = this.current?.steps[0];

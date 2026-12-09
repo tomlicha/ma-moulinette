@@ -180,6 +180,24 @@ describe('GarageStage', () => {
     expect(done).toBe(true); // plus de trajet animé
   });
 
+  it('revenu à l’accueil après un départ sorti : le garage est de nouveau rangé, un second départ repart', async () => {
+    const { stage, screen, shown, play } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    void stage.depart('bike');
+    await play(12);
+    void stage.go();
+    await play(5);
+    stage.setActive(false);
+    stage.setActive(true);
+    await play(0.1);
+    expect(shown.frames.at(-1)).toMatchObject({ exitDoor: false, bike: { on: 'trainer' } });
+    let ready = false;
+    void stage.depart('bike').then(() => (ready = true));
+    await play(12);
+    expect(ready).toBe(true);
+  });
+
   it('depart se tient quand il attend, go quand il est sorti', async () => {
     const { stage, screen, shown, play } = setup();
     stage.attach(screen);
