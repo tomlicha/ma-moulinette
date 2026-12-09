@@ -320,6 +320,8 @@ export class GarageView {
   get settling(): boolean {
     const door = Math.abs(this.doorLift - this.doorTarget()) > 1e-3;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
+    // Porte ouverte sur la route : la route se dessine à chaque image du garage (departure-kit.ts), le monde ne se fige pas.
+    if (this.portal === 'open') return true;
     return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || (this.animated && this.outside.pedalling);
   }
 

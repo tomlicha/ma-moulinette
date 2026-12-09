@@ -3,6 +3,19 @@ import type { DoorOnline } from '../app/garage-door';
 import type { DepartureStage } from '../app/garage-departure';
 import type { Departure } from './departure';
 import type { ChaseStart } from '../render/core/ride-feel';
+import type { GarageFrame } from '../domain/garage/director';
+import type { CameraFrame } from '../render/garage/garage-camera';
+import type { PortalState } from '../render/garage/garage-view';
+
+/** La porte du garage ouverte sur la route (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md), côté scène. */
+export interface GaragePortalScene {
+  setPortal(s: PortalState): void;
+  setRiderHidden(on: boolean): void;
+  /** L'image du metteur en scène et le cadrage de la dernière image dessinée. */
+  last(): { frame: GarageFrame; camera: CameraFrame } | undefined;
+  /** Appelé après chaque image du garage ; rend le désabonnement. */
+  onFrame(cb: () => void): () => void;
+}
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';
 import type { BlockLibrary } from '../domain/workout/block-library';
@@ -78,7 +91,7 @@ export interface Wiring {
   /** « Rouler » : du garage à la route, sans changer d'écran (composition/departure.ts). */
   departure: Departure;
   /** Le garage animé, pour le départ, avec la pose de départ de la caméra de la route ; posé par garage-kit.ts. */
-  departureStage?: DepartureStage & { setChase(pose: ChaseStart | undefined): void };
+  departureStage?: DepartureStage & { setChase(pose: ChaseStart | undefined): void; portal: GaragePortalScene };
   /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
   garageGate: import('../shared/util/gate').Gate;
   /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */

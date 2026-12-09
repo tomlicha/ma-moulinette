@@ -683,3 +683,13 @@ button.home-ride[data-departing]:hover { transform: none; }
   .home-trip .departure-line { bottom: calc(100% + 62px); font-size: .95rem; }
 }
 .home-trip .departure-line, .home-trip .departure-cancel { pointer-events: auto; }
+
+/* La porte du garage ouverte sur la route (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md) : la section
+   Sortie dessous, son canevas seul, au même rectangle que le garage ; l'accueil au-dessus, sans fond, le garage transparent
+   dans l'ouverture de la porte. */
+[data-view="sortie"].ride-underlay { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; visibility: hidden; }
+[data-view="sortie"].ride-underlay #view { visibility: visible; }
+body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1; background: transparent; }
+:where(:root:not([data-home=classic])) body:has(.ride-underlay) .home { background: transparent; }
+/* Au départ, l'interface de l'accueil s'efface ; seule l'image reste. */
+.home[data-leaving] > :not(.home-world), .home[data-leaving] .home-world > :not(.garage-canvas) { opacity: 0; transition: opacity 300ms ease; pointer-events: none; }
