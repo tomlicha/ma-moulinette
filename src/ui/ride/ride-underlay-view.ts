@@ -15,12 +15,10 @@ export class RideUnderlayView {
   show(): void {
     this.section.classList.remove('ride-arriving');
     this.section.classList.add('ride-underlay');
-    this.section.hidden = false;
   }
 
   hide(): void {
     this.section.classList.remove('ride-underlay');
-    this.section.hidden = true;
   }
 
   /** Le passage : la section reste affichée (le routeur l'a montrée) ; son interface apparaît en fondu. */

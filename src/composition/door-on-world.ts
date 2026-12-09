@@ -1,13 +1,7 @@
 import { PORTAL_MAX_SLOW_SHARE, PORTAL_PROBE_MS, PORTAL_SLOW_FRAME_MS, type PortalDeps } from '../app/garage-departure';
-import { DoorPortal } from '../domain/garage/door-portal';
-import { passagePose } from '../domain/garage/portal';
+import type { DoorPortal } from '../domain/garage/door-portal';
 import { RideUnderlayView } from '../ui/ride/ride-underlay-view';
 import type { Wiring } from './wiring';
-
-/*
- * Chargé à part (departure-kit.ts), juste après le lancement : la porte ne sert qu'au départ, et le paquet de lancement
- * a un budget (tools/ci/bundle-budget.mjs).
- */
 
 /** Cadence des jambes de l'avatar de la route entre le seuil et le passage, en tr/min (le garage n'en mesure pas). */
 const DOOR_CADENCE_RPM = 75;
@@ -24,6 +18,8 @@ export class DoorOnWorld {
   private portal: DoorPortal | undefined;
   private unsubscribe: (() => void) | undefined;
   private lastDraw = 0;
+  /** La sonde en cours ; `close` en change, et la sonde s'arrête. */
+  private probeRun = 0;
   private handedOver = false;
   isOpen = false;
 
@@ -40,7 +36,7 @@ export class DoorOnWorld {
         freeze();
         const ride = this.w.rideViews.view;
         if (!ride) return;
-        this.portal = new DoorPortal({ garage: passagePose(), world: ride.departureAnchor() });
+        this.portal = scene.portalTo(ride.departureAnchor());
         this.handedOver = false;
         this.isOpen = true;
         this.underlay.show();
@@ -48,6 +44,7 @@ export class DoorOnWorld {
         this.follow();
       },
       close: () => {
+        this.probeRun++; // une sonde en cours s'arrête : plus rien ne dessine la route
         this.stop();
         this.isOpen = false;
         this.portal = undefined;
@@ -100,15 +97,17 @@ export class DoorOnWorld {
 
   /** Les deux scènes ensemble, porte fermée : l'appareil tient-il ? (mesure du 8/12, docs/performance.md) */
   private probe(): Promise<boolean> {
+    const run = ++this.probeRun;
     const scene = this.w.departureStage?.portal;
     const ride = this.w.rideViews.view;
     if (!scene || !ride) return Promise.resolve(false);
-    const portal = new DoorPortal({ garage: passagePose(), world: ride.departureAnchor() });
+    const portal = scene.portalTo(ride.departureAnchor());
     return new Promise<boolean>((resolve) => {
       const times: number[] = [];
       let last = 0;
       const start = performance.now();
       const loop = (now: number) => {
+        if (run !== this.probeRun) return resolve(false);
         if (last) times.push(now - last);
         last = now;
         const l = scene.last();

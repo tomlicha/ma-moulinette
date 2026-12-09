@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DoorPortal } from './door-portal';
+import { DEFAULT_NEAR_M, DoorPortal } from './door-portal';
 import { passagePose, toWorld, yawToHeading, type Placement } from './portal';
 import type { GarageFrame } from './director';
 
@@ -10,6 +10,18 @@ const frame = (z: number, act: GarageFrame['act'] = 'ride'): GarageFrame =>
 
 describe('DoorPortal', () => {
   const portal = new DoorPortal(placement);
+
+  it('near plane at the door while the camera is inside: nothing of the world between camera and door', () => {
+    // Caméra à z 3, porte à −1,98 : 4,98 m ; le plan proche s'arrête juste avant la porte.
+    const near = portal.frame(frame(-2), camera, 0).ride.camera.near;
+    expect(near).toBeGreaterThan(4.98 * 0.85);
+    expect(near).toBeLessThan(4.98);
+  });
+
+  it('near plane back to normal once the camera is past the door', () => {
+    const out = { ...camera, position: { x: 1.875, y: 1.85, z: -2.1 } };
+    expect(portal.frame(frame(-6.5), out, 80).ride.camera.near).toBe(DEFAULT_NEAR_M);
+  });
 
   it('rider hidden while inside', () => {
     expect(portal.frame(frame(-1.5, 'wait'), camera, 0).ride.rider.visible).toBe(false);

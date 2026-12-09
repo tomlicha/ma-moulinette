@@ -159,6 +159,7 @@ export class GarageView {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
     const release = releasable(renderer);
     const view = new GarageView(renderer, avatar, bike);
+    view.baseRatio = renderer.getPixelRatio();
     view.release = release;
     view.slow = softwareRendering(renderer);
     if (view.slow) view.economize();
@@ -170,10 +171,13 @@ export class GarageView {
 
   /** Rendu logiciel (pas de vrai GPU) : la scène ne s'anime pas. */
   slow = false;
+  /** Définition hors départ par la porte ; pendant, 1:1 (mesure du 8/12, docs/performance.md). */
+  private baseRatio = 1;
 
   /** L'appareil peine : définition 1:1 et plus d'ombres portées. */
   economize(): void {
     this.animated = false;
+    this.baseRatio = 1;
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = false;
     this.resize(this.size.w, this.size.h);
@@ -185,6 +189,11 @@ export class GarageView {
     const see = s === 'open';
     this.scene.background = see ? null : this.wall;
     this.renderer.setClearAlpha(see ? 0 : 1);
+    const ratio = s === 'off' ? this.baseRatio : 1;
+    if (this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setPixelRatio(ratio);
+      this.resize(this.size.w, this.size.h);
+    }
   }
 
   setRiderHidden(on: boolean): void {
@@ -321,7 +330,8 @@ export class GarageView {
     const door = Math.abs(this.doorLift - this.doorTarget()) > 1e-3;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
     // Porte ouverte sur la route : la route se dessine à chaque image du garage (departure-kit.ts), le monde ne se fige pas.
-    if (this.portal === 'open') return true;
+    // Porte baissée aussi : la sonde mesure les deux scènes ensemble, il faut que le garage dessine.
+    if (this.portal !== 'off') return true;
     return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || (this.animated && this.outside.pedalling);
   }
 

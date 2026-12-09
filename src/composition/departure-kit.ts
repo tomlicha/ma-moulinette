@@ -1,5 +1,5 @@
 import { GarageDeparture, type DepartureStage, type Sport } from '../app/garage-departure';
-import type { DoorOnWorld } from './door-on-world';
+import { DoorOnWorld, devUnderlay } from './door-on-world';
 import { whenPrepared } from '../app/view-prepared';
 import { isStroke } from '../app/auto-start';
 import type { NetPosition } from '../domain/course/track';
@@ -19,12 +19,8 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   const bar = new DepartureBarView(() => departure.cancel());
   const home = document.querySelector<HTMLElement>('.home');
   /** La porte ouverte sur la route : la route se dessine dessous à chaque image du garage, jusqu'au passage. */
-  let door: DoorOnWorld | undefined;
-  // Chargée à part, juste après le lancement ; tant qu'elle n'est pas là, le départ passe par le blanc.
-  void import('./door-on-world').then((m) => {
-    door = new m.DoorOnWorld(w);
-    if (import.meta.env.DEV) (globalThis as { __moulinetteUnderlay?: unknown }).__moulinetteUnderlay = m.devUnderlay();
-  });
+  const door: DoorOnWorld | undefined = new DoorOnWorld(w);
+  if (import.meta.env.DEV) (globalThis as { __moulinetteUnderlay?: unknown }).__moulinetteUnderlay = devUnderlay();
 
   const departure = new GarageDeparture({
     setTimer: (cb, ms) => setTimeout(cb, ms),

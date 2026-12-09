@@ -198,12 +198,16 @@ module.exports = async function garage({ browser, url }) {
   await page.waitForFunction(() => globalThis.__moulinetteDeparture && globalThis.__moulinetteUnderlay, null, { timeout: 30_000 });
   const rectOf = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, sel);
   const sameRect = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 1);
+  const garageBefore = await rectOf('#garage-canvas');
   await page.evaluate(() => globalThis.__moulinetteUnderlay.show());
   const under = await rectOf('#view');
   const garageRect = await rectOf('#garage-canvas');
   const underVisible = await page.evaluate(() => getComputedStyle(document.getElementById('view')).visibility === 'visible' && location.hash === '#accueil');
   await page.evaluate(() => globalThis.__moulinetteUnderlay.hide());
   if (!underVisible) steps.fail("porte : la route sous l'accueil n'est pas visible, ou l'écran a changé");
+  if (!sameRect(garageBefore, garageRect)) steps.fail(`porte : le garage change de taille quand la route apparaît (${JSON.stringify(garageBefore)} → ${JSON.stringify(garageRect)})`);
+  const garageState = await page.evaluate(() => document.querySelector('.home').dataset.garage);
+  if (garageState !== 'ready' && garageState !== 'failed') steps.fail(`porte : le garage a été déchargé par la route dessous (${garageState})`);
   if (!sameRect(under, garageRect)) steps.fail(`porte : route ${JSON.stringify(under)} ≠ garage ${JSON.stringify(garageRect)}`);
 
   // Le départ : « Départ… », puis l'écran Sortie, par le blanc (repli) ou par la porte ouverte sur la route.

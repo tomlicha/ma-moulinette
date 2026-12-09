@@ -15,6 +15,11 @@ export interface GaragePortalScene {
   last(): { frame: GarageFrame; camera: CameraFrame } | undefined;
   /** Appelé après chaque image du garage ; rend le désabonnement. */
   onFrame(cb: () => void): () => void;
+  /**
+   * La porte ancrée à la place de l'avatar de la route ; fabriquée côté garage, pour que le départ (chargé à part)
+   * n'importe pas la géométrie du garage : un module partagé ajouterait un préchargement au lancement (budget).
+   */
+  portalTo(world: import('../domain/garage/portal').WorldAnchor): import('../domain/garage/door-portal').DoorPortal;
 }
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';

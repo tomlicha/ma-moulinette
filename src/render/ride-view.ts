@@ -319,7 +319,7 @@ export class RideView {
   }
 
   /** Le départ du garage dessine la route (`drawDeparture`) ; densité de pixels d'avant, rendue à la fin. */
-  private departing: { ratio: number } | undefined;
+  private departing: { ratio: number; near: number } | undefined;
 
   /**
    * La place de l'avatar à la première image de la sortie (point 0, couloir et surface compris, cap de la route) : le
@@ -327,7 +327,9 @@ export class RideView {
    */
   departureAnchor(): WorldAnchor {
     const pt = this.journey.pointAt(0);
-    const a = anchorAt(pt, this.lane, 0);
+    // Le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
+    this.setLane(LANE_M);
+    const a = anchorAt(pt, LANE_M, 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
 
@@ -339,7 +341,7 @@ export class RideView {
   drawDeparture(f: DepartureFrame, dtS: number): void {
     if (this.lost || this.disposed) return;
     if (!this.departing) {
-      this.departing = { ratio: this.renderer.getPixelRatio() };
+      this.departing = { ratio: this.renderer.getPixelRatio(), near: this.camera.near };
       this.renderer.setPixelRatio(1);
     }
     const dt = Math.min(Math.max(0, dtS), MAX_DT_S);
@@ -368,8 +370,9 @@ export class RideView {
     const c = f.camera;
     this.camera.position.set(c.position.x, c.position.y, c.position.z);
     this.camera.lookAt(c.target.x, c.target.y, c.target.z);
-    if (Math.abs(this.camera.fov - c.fovDeg) > 1e-6) {
+    if (Math.abs(this.camera.fov - c.fovDeg) > 1e-6 || this.camera.near !== c.near) {
       this.camera.fov = c.fovDeg;
+      this.camera.near = c.near;
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
@@ -391,6 +394,10 @@ export class RideView {
     this.fov = this.camera.fov;
     this.showFigure();
     if (!was) return;
+    if (this.camera.near !== was.near) {
+      this.camera.near = was.near;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.governor) this.governor.startAt(1);
     else this.renderer.setPixelRatio(was.ratio);
   }

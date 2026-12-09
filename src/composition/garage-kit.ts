@@ -9,6 +9,8 @@ import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { renderCourseSparkline } from '../domain/course/network-map';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
+import { DoorPortal } from '../domain/garage/door-portal';
+import { passagePose } from '../domain/garage/portal';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { courseSummary } from '../ui/home/course-selection';
@@ -277,9 +279,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     cancelDepart: () => stage.cancelDepart(),
     setChase: (pose) => view?.setChase(pose),
     portal: {
-      setPortal: (s) => view?.setPortal(s),
+      setPortal: (s) => {
+        view?.setPortal(s);
+        stage.redraw(); // la scène peut dormir entre deux gestes d'attente : la porte bouge tout de suite
+      },
       setRiderHidden: (on) => view?.setRiderHidden(on),
       last: () => (view && stage.frame ? { frame: stage.frame, camera: view.cameraFrame() } : undefined),
+      portalTo: (world) => new DoorPortal({ garage: passagePose(), world }),
       onFrame: (cb) => {
         frameHooks.add(cb);
         return () => void frameHooks.delete(cb);
