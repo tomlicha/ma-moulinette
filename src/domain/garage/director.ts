@@ -75,8 +75,13 @@ export const BIKE_SIDE_M = 0.32;
 export const OUT_Z = -3.4;
 export const CHASE_S = 1.2;
 
-/** Allure à laquelle il pousse le vélo, en m/s, et vitesse que la course à pied ne dépasse pas en partant. */
-const PUSH_SPEED = 1.8;
+/** Allure à laquelle il pousse le vélo, d'un pas pressé, en m/s. */
+const PUSH_SPEED = 2.3;
+/** En poussant, il prend son élan (m/s²), freine (m/s²) et pivote (rad/s) plus franchement qu'en marchant : du vélo à la porte en 2,5 s. */
+const PUSH_ACCEL = 6;
+const PUSH_BRAKE = 4.5;
+const PUSH_TURN_RATE = 8;
+/** Vitesse que la course à pied ne dépasse pas en partant, en m/s. */
 const RUN_OUT_MAX = 3;
 /**
  * Le trajet du vélo poussé, du vélo à la porte : il se tient à sa gauche (le vélo est à sa droite), donc d'abord un pas de
@@ -84,10 +89,9 @@ const RUN_OUT_MAX = 3;
  * l'écart du trainer et du bureau (`routeTo` ne garde que le personnage à l'écart).
  */
 const PUSH_PATH: readonly Point[] = [
-  { x: -0.38, z: -0.45 },
-  { x: -0.5, z: -0.75 },
-  { x: -0.4, z: -1.15 },
-  { x: -0.1, z: -1.5 },
+  { x: -0.38, z: -0.5 },
+  { x: -0.45, z: -0.95 },
+  { x: -0.15, z: -1.45 },
   { x: SPOTS.exit.x, z: SPOTS.exit.z },
 ];
 
@@ -384,11 +388,11 @@ export class GarageDirector {
           const slice = Math.min(WALK_DT, dt - used);
           if (slice <= 0) break;
           const heading = Math.atan2(dx, dz);
-          this.turn(heading, slice);
+          this.turn(heading, slice, step.pushing ? PUSH_TURN_RATE : TURN_RATE);
           const align = Math.max(0, (Math.cos(angleTo(this.yaw, heading)) - PIVOT_COS) / (1 - PIVOT_COS));
           const cruise = step.cruise ?? WALK_SPEED;
-          const brake = step.path.length === 1 ? Math.sqrt(ARRIVE_SPEED ** 2 + 2 * BRAKE * dist) : cruise;
-          this.pace = Math.min(this.pace + ACCEL * slice, cruise * align, brake);
+          const brake = step.path.length === 1 ? Math.sqrt(ARRIVE_SPEED ** 2 + 2 * (step.pushing ? PUSH_BRAKE : BRAKE) * dist) : cruise;
+          this.pace = Math.min(this.pace + (step.pushing ? PUSH_ACCEL : ACCEL) * slice, cruise * align, brake);
           const go = Math.min(dist, this.pace * slice);
           this.x += (dx / dist) * go;
           this.z += (dz / dist) * go;
@@ -407,8 +411,9 @@ export class GarageDirector {
       case 'face': {
         const { yaw } = this.spot(step.to);
         const d = Math.abs(angleTo(this.yaw, yaw));
-        this.turn(yaw, dt);
-        return { used: Math.min(dt, d / TURN_RATE), finished: this.yaw === yaw };
+        const rate = step.pushing ? PUSH_TURN_RATE : TURN_RATE;
+        this.turn(yaw, dt, rate);
+        return { used: Math.min(dt, d / rate), finished: this.yaw === yaw };
       }
       case 'door': {
         const used = Math.min(dt, DOOR_S - step.t);
@@ -495,9 +500,9 @@ export class GarageDirector {
     }
   }
 
-  private turn(target: number, dt: number) {
+  private turn(target: number, dt: number, rate = TURN_RATE) {
     const d = angleTo(this.yaw, target);
-    const step = Math.sign(d) * Math.min(Math.abs(d), TURN_RATE * dt);
+    const step = Math.sign(d) * Math.min(Math.abs(d), rate * dt);
     this.yaw = this.yaw + step;
     if (Math.abs(angleTo(this.yaw, target)) < 1e-3) this.yaw = target;
   }

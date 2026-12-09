@@ -239,9 +239,9 @@ describe('GarageDirector : le départ vers la route', () => {
     expect(events).toEqual([{ kind: 'ready' }]);
     expect(frames.some((f) => f.act === 'push' && f.bike.on === 'hand' && f.speed > 0)).toBe(true);
     expect(last).toMatchObject({ x: SPOTS.exit.x, z: SPOTS.exit.z, yaw: Math.PI, act: 'wait', busy: false, exitDoor: true, bike: { on: 'ridden' } });
-    // La poussée, du premier pas à la porte, dure moins de 4 s (l'approche du vélo depuis le mur n'y est pas).
+    // La poussée, du premier pas à la porte, tient en 2,5 s (l'approche du vélo depuis le mur n'y est pas).
     const pushes = frames.flatMap((f, i) => (f.act === 'push' ? [i] : []));
-    expect((pushes.at(-1)! - pushes[0]! + 1) / 30).toBeLessThan(4);
+    expect((pushes.at(-1)! - pushes[0]! + 1) / 30).toBeLessThanOrEqual(2.5);
     const unhook = frames.filter((f) => f.act === 'unhook').length / 30;
     const straddle = frames.filter((f) => f.act === 'straddle').length / 30;
     expect(unhook).toBeCloseTo(UNHOOK_S, 1);
