@@ -1,3 +1,4 @@
+import type { DepartureFrame } from '../domain/garage/door-portal';
 import type { Vec3, WorldAnchor } from '../domain/garage/portal';
 import { CHASE_BACK_M, CHASE_UP_M, FOV_BASE, LOOK_AHEAD_M, lookHeight } from './core/ride-feel';
 import { forwardOf, sideOf } from './world/world-layout';
@@ -12,11 +13,7 @@ export interface DepartureCamera {
   fovDeg: number;
 }
 
-export interface DepartureFrame {
-  camera: DepartureCamera;
-  /** Avatar de la route : caché tant que le personnage est dans le garage. */
-  rider: { visible: boolean; position: Vec3; heading: number; cadenceRpm: number; speedMs: number };
-}
+export type { DepartureFrame };
 
 /** La place de l'avatar au point `pt` du trajet, décalé de `lane` sur le côté, à la hauteur `y` (route et surface). */
 export function anchorAt(pt: { x: number; z: number; heading: number }, lane: number, y: number): WorldAnchor {
