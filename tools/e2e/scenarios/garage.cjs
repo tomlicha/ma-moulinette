@@ -194,12 +194,25 @@ module.exports = async function garage({ browser, url }) {
   await sleep(1500);
   await steps.mark('départ annulé', { hash: '#accueil', garage: /^(ready|failed)$/ });
 
-  // Le départ : « Départ… », puis l'écran Sortie sous le blanc qui monte puis redescend, la sortie démarrée.
-  await page.waitForFunction(() => globalThis.__moulinetteDeparture, null, { timeout: 30_000 });
+  // La route sous le garage (porte sur le monde) : le canevas de la sortie, montré sous l'accueil, a le rectangle du garage.
+  await page.waitForFunction(() => globalThis.__moulinetteDeparture && globalThis.__moulinetteUnderlay, null, { timeout: 30_000 });
+  const rectOf = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, sel);
+  const sameRect = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 1);
+  await page.evaluate(() => globalThis.__moulinetteUnderlay.show());
+  const under = await rectOf('#view');
+  const garageRect = await rectOf('#garage-canvas');
+  const underVisible = await page.evaluate(() => getComputedStyle(document.getElementById('view')).visibility === 'visible' && location.hash === '#accueil');
+  await page.evaluate(() => globalThis.__moulinetteUnderlay.hide());
+  if (!underVisible) steps.fail("porte : la route sous l'accueil n'est pas visible, ou l'écran a changé");
+  if (!sameRect(under, garageRect)) steps.fail(`porte : route ${JSON.stringify(under)} ≠ garage ${JSON.stringify(garageRect)}`);
+
+  // Le départ : « Départ… », puis l'écran Sortie, par le blanc (repli) ou par la porte ouverte sur la route.
   await page.evaluate(() => {
     const white = document.getElementById('departure-white');
-    const seen = (globalThis.__whitePeak = { max: 0 });
+    const seen = (globalThis.__whitePeak = { max: 0, door: false });
     new MutationObserver(() => (seen.max = Math.max(seen.max, Number(white.style.opacity) || 0))).observe(white, { attributes: true, attributeFilter: ['style'] });
+    const section = document.querySelector('[data-view="sortie"]');
+    new MutationObserver(() => (seen.door ||= section.classList.contains('ride-underlay'))).observe(section, { attributes: true, attributeFilter: ['class'] });
   });
   await page.locator('#home-ride').click();
   await waitFor(() => document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 5_000);
@@ -216,12 +229,17 @@ module.exports = async function garage({ browser, url }) {
     loadingHidden: document.getElementById('ride-loading').hidden,
     phase: globalThis.__moulinetteDeparture.phase,
     peak: globalThis.__whitePeak.max,
+    door: globalThis.__whitePeak.door,
     line: document.getElementById('departure-line').hidden,
   }));
   if (end.toggle !== 'Arrêter la sortie') steps.fail(`rouler : bouton ${end.toggle}`);
   if (!end.loadingHidden) steps.fail('rouler : écran de chargement encore visible après le blanc');
   if (end.phase !== 'idle') steps.fail(`rouler : phase ${end.phase}`);
-  if (end.peak < 0.9) steps.fail(`rouler : le blanc n'est monté qu'à ${end.peak}`);
+  if (end.door && end.peak > 0) steps.fail(`rouler : par la porte, mais le blanc est monté à ${end.peak}`);
+  if (!end.door && end.peak < 0.9) steps.fail(`rouler : le blanc n'est monté qu'à ${end.peak}`);
+  const onRide = await rectOf('#view');
+  if (!sameRect(onRide, under)) steps.fail(`porte : route en sortie ${JSON.stringify(onRide)} ≠ sous l'accueil ${JSON.stringify(under)}`);
+  console.log(`  départ par ${end.door ? 'la porte' : 'le blanc'}`);
   if (!end.line) steps.fail('rouler : la ligne d’attente est restée');
   // En sortie, la scène du garage sort de la mémoire ; au retour à l'accueil, elle se refait sur un canevas neuf.
   await waitFor(() => !document.querySelector('.home').dataset.garage && !globalThis.__moulinetteGarage?.attached);
