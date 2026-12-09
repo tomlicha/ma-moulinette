@@ -2,9 +2,9 @@
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (placard, tableau,
 // affiche, ordinateur, enveloppe, personnage, vélo, tapis), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
 // défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
-// annulée : il revient les mains vides), le trainer installé qui fait choisir le vélo, puis « Rouler ». L'appareil est
+// annulée : il revient les mains vides), le trainer installé qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
-// d'un coup, ce qui est vérifié ici ; la marche elle-même l'est par les tests unitaires et sur l'appareil.
+// d'un coup : c'est le chemin SANS trajet du départ qui est vérifié ici (monde prêt, blanc, Sortie) ;  la marche elle-même l'est par les tests unitaires et sur l'appareil.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 module.exports = async function garage({ browser, url }) {
@@ -179,10 +179,50 @@ module.exports = async function garage({ browser, url }) {
   await sleep(400);
   await steps.mark('porte fermée', { visitors: '', focus: 'door' });
 
-  // « Rouler » : il monte sur son vélo, puis la sortie s'ouvre.
+  // « Annuler » pendant l'attente : tout dans un seul evaluate (le relais ne peut pas partir entre le toucher et l'annulation,
+  // même si le trainer simulé pédale en continu). Rien ne part, même 1,5 s après.
+  const cancelled = await page.evaluate(async () => {
+    const ride = document.getElementById('home-ride');
+    ride.click();
+    const during = { departing: ride.hasAttribute('data-departing'), label: document.getElementById('home-ride-departing').textContent.trim(), cancel: !document.getElementById('departure-cancel').hidden };
+    document.getElementById('departure-cancel').click();
+    return { during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
+  });
+  if (!cancelled.during.departing || !/Départ/.test(cancelled.during.label) || !cancelled.during.cancel) steps.fail(`annuler : barre pendant l'attente ${JSON.stringify(cancelled.during)}`);
+  const af = cancelled.after;
+  if (af.departing || af.disabled || af.labelHidden || af.label !== 'Rouler' || !af.cancelHidden || (af.phase !== null && af.phase !== 'idle')) steps.fail(`annuler : barre non remise à zéro ${JSON.stringify(af)}`);
+  await sleep(1500);
+  await steps.mark('départ annulé', { hash: '#accueil', garage: /^(ready|failed)$/ });
+
+  // Le départ : « Départ… », puis l'écran Sortie sous le blanc qui monte puis redescend, la sortie démarrée.
+  await page.waitForFunction(() => globalThis.__moulinetteDeparture, null, { timeout: 30_000 });
+  await page.evaluate(() => {
+    const white = document.getElementById('departure-white');
+    const seen = (globalThis.__whitePeak = { max: 0 });
+    new MutationObserver(() => (seen.max = Math.max(seen.max, Number(white.style.opacity) || 0))).observe(white, { attributes: true, attributeFilter: ['style'] });
+  });
   await page.locator('#home-ride').click();
-  await waitFor(() => location.hash === '#sortie', undefined, 10_000);
-  await steps.mark('rouler', { hash: '#sortie' });
+  await waitFor(() => document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 5_000);
+  const departingLabel = await page.evaluate(() => document.getElementById('home-ride-departing').textContent.trim());
+  if (!/Départ/.test(departingLabel)) steps.fail(`départ : libellé « ${departingLabel} »`);
+  // Un second toucher sur « Rouler » ne relance rien.
+  await page.evaluate(() => document.getElementById('home-ride').click());
+  await waitFor(() => location.hash === '#sortie', undefined, 90_000);
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie', undefined, 30_000);
+  await waitFor(() => globalThis.__moulinetteDeparture.phase === 'idle' && Number(document.getElementById('departure-white').style.opacity) === 0, undefined, 30_000);
+  await steps.mark('rouler', (s) => (s.hash === '#sortie' ? undefined : `hash ${s.hash}`));
+  const end = await page.evaluate(() => ({
+    toggle: document.getElementById('ride-toggle').textContent.trim(),
+    loadingHidden: document.getElementById('ride-loading').hidden,
+    phase: globalThis.__moulinetteDeparture.phase,
+    peak: globalThis.__whitePeak.max,
+    line: document.getElementById('departure-line').hidden,
+  }));
+  if (end.toggle !== 'Arrêter la sortie') steps.fail(`rouler : bouton ${end.toggle}`);
+  if (!end.loadingHidden) steps.fail('rouler : écran de chargement encore visible après le blanc');
+  if (end.phase !== 'idle') steps.fail(`rouler : phase ${end.phase}`);
+  if (end.peak < 0.9) steps.fail(`rouler : le blanc n'est monté qu'à ${end.peak}`);
+  if (!end.line) steps.fail('rouler : la ligne d’attente est restée');
   // En sortie, la scène du garage sort de la mémoire ; au retour à l'accueil, elle se refait sur un canevas neuf.
   await waitFor(() => !document.querySelector('.home').dataset.garage && !globalThis.__moulinetteGarage?.attached);
   await steps.mark('garage libéré', (s) => (s.garage === undefined && s.attached === false ? undefined : `garage : ${s.garage}, scène branchée : ${s.attached}`));
@@ -220,6 +260,23 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-style-chip').click();
   await sleep(600);
   await expectClassic('ancien menu');
+  // Ancien menu : pas de scène, donc pas de trajet ; « Rouler » attend le monde, puis le blanc et la sortie. La sortie en cours est arrêtée d'abord.
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie');
+  await page.evaluate(() => document.getElementById('ride-toggle').click());
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() !== 'Arrêter la sortie');
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
+  await sleep(500);
+  await page.locator('#home-ride').click();
+  await waitFor(() => location.hash === '#sortie', undefined, 90_000);
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie', undefined, 30_000);
+  await waitFor(() => Number(document.getElementById('departure-white').style.opacity) === 0 && !document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 30_000);
+  await steps.mark('ancien menu : rouler', { hash: '#sortie' });
+  await page.evaluate(() => document.getElementById('ride-toggle').click());
+  await sleep(500);
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
   await page.reload();
   await page.waitForFunction(() => document.documentElement.dataset.home === 'classic' && !document.querySelector('[data-view="accueil"]').hidden, null, { timeout: 60_000 });
   await sleep(1500);

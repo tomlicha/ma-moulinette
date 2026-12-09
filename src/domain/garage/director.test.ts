@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GarageDirector, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
-import { DESK, OBJECTS, SPOTS, type SpotId } from './layout';
+import { GarageDirector, OUT_Z, STRADDLE_S, TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
+import { DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
 function run(d: GarageDirector, s: number) {
@@ -88,14 +88,35 @@ describe('GarageDirector', () => {
     expect(run(d, 15).events).toEqual([{ kind: 'installed', item: 'hr' }]);
   });
 
-  it('monte sur le vélo : il y va et le signale, sans écrire ce qui attendait', () => {
+  it('après un départ sorti, la scène cachée : de nouveau au mur, vélo sur le trainer, et un second départ repart', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 10);
+    d.go();
+    expect(run(d, 5).events).toEqual([{ kind: 'gone' }]);
+    d.backHome();
+    const back = d.update(1 / 30);
+    expect(back).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, exitDoor: false, bike: { on: 'trainer' }, chase: 0 });
+    d.depart('bike');
+    expect(run(d, 10).events).toEqual([{ kind: 'ready' }]);
+  });
+
+  it('backHome pendant l’attente (monde indisponible, scène cachée) : au mur aussi', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 10);
+    d.backHome();
+    expect(d.update(1 / 30)).toMatchObject({ x: SPOTS.home.x, exitDoor: false, bike: { on: 'trainer' }, act: 'idle' });
+  });
+
+  it('« Rouler » : il part vers la porte sans écrire ce qui attendait', () => {
     const d = new GarageDirector();
     d.setBoard('a');
     d.write('b');
-    d.mount();
-    const { last, events } = run(d, 3);
-    expect(events).toEqual([{ kind: 'mounted' }]);
-    expect(last).toMatchObject({ x: SPOTS.bike.x, z: SPOTS.bike.z, yaw: SPOTS.bike.yaw, board: { key: 'a' } });
+    d.depart('bike');
+    const { last, events } = run(d, 10);
+    expect(events).toEqual([{ kind: 'ready' }]);
+    expect(last).toMatchObject({ x: SPOTS.exit.x, z: SPOTS.exit.z, board: { key: 'a' } });
   });
 
   it('un objet touché : il y va, reste debout devant, puis revient s’adosser quand on le laisse', () => {
@@ -203,5 +224,132 @@ describe('GarageDirector', () => {
     d.write('x');
     const f = d.update(60);
     expect(f).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, board: { key: 'x', reveal: 1 }, busy: false });
+  });
+});
+
+describe('GarageDirector : le départ vers la route', () => {
+  /** Le trainer posé au sol : la boîte du vélo, ramenée à y = 0. */
+  const TRAINER: Box = OBJECTS.bike;
+  const inside = (b: Box, x: number, z: number) => x > b.min[0] && x < b.max[0] && z > b.min[2] && z < b.max[2];
+
+  it('départ à vélo : décroche, pousse jusqu’à la porte, enjambe, attend', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    const { frames, last, events } = run(d, 12);
+    expect(events).toEqual([{ kind: 'ready' }]);
+    expect(frames.some((f) => f.act === 'push' && f.bike.on === 'hand' && f.speed > 0)).toBe(true);
+    expect(last).toMatchObject({ x: SPOTS.exit.x, z: SPOTS.exit.z, yaw: Math.PI, act: 'wait', busy: false, exitDoor: true, bike: { on: 'ridden' } });
+    // La poussée, du premier pas à la porte, tient en 2,5 s (l'approche du vélo depuis le mur n'y est pas).
+    const pushes = frames.flatMap((f, i) => (f.act === 'push' ? [i] : []));
+    expect((pushes.at(-1)! - pushes[0]! + 1) / 30).toBeLessThanOrEqual(2.5);
+    const unhook = frames.filter((f) => f.act === 'unhook').length / 30;
+    const straddle = frames.filter((f) => f.act === 'straddle').length / 30;
+    expect(unhook).toBeCloseTo(UNHOOK_S, 1);
+    expect(straddle).toBeCloseTo(STRADDLE_S, 1);
+  });
+
+  it('en attendant, il ne bouge pas', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    const before = run(d, 12).last;
+    const { frames, last } = run(d, 10);
+    expect(frames.every((f) => f.speed === 0 && f.busy === false)).toBe(true);
+    expect(last).toMatchObject({ x: before.x, z: before.z, yaw: before.yaw, speed: 0 });
+    expect(last.waitS - before.waitS).toBeCloseTo(10, 0);
+  });
+
+  it('pendant la poussée, le vélo ne traverse ni le trainer ni le bureau', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    const hand = run(d, 12).frames.flatMap((f) => (f.bike.on === 'hand' ? [f.bike] : []));
+    expect(hand.length).toBeGreaterThan(30);
+    for (const b of hand) {
+      expect(inside(TRAINER, b.x, b.z), `trainer ${b.x} ${b.z}`).toBe(false);
+      expect(inside(DESK, b.x, b.z), `bureau ${b.x} ${b.z}`).toBe(false);
+    }
+  });
+
+  it('il part : la caméra passe sur la poursuite, il sort', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    const arrived = run(d, 12).last;
+    d.go();
+    const { frames, events } = run(d, 8);
+    expect(events).toEqual([{ kind: 'gone' }]);
+    const chase = frames.map((f) => f.chase);
+    expect(chase[0]).toBeLessThan(0.1);
+    expect(chase).toEqual([...chase].sort((a, b) => a - b));
+    expect(chase.at(-1)).toBe(1);
+    const zs = frames.map((f) => f.z);
+    expect(zs).toEqual([...zs].sort((a, b) => b - a));
+    expect(zs.at(-1)!).toBeLessThanOrEqual(OUT_Z);
+    expect(frames.every((f) => Math.abs(f.x - arrived.x) < 1e-6 && f.bike.on === 'ridden' && f.exitDoor)).toBe(true);
+    expect(frames.some((f) => f.act === 'ride' && f.speed > 0)).toBe(true);
+    expect(frames.at(-1)).toMatchObject({ speed: 0, busy: false });
+  });
+
+  it('go avant d’attendre est ignoré', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 1);
+    d.go();
+    const { frames, last, events } = run(d, 11);
+    expect(frames.some((f) => f.act === 'ride')).toBe(false);
+    expect(events).toEqual([{ kind: 'ready' }]);
+    expect(last.act).toBe('wait');
+  });
+
+  it('Annuler : le vélo revient d’un coup, il retourne au mur', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    let pushing = false;
+    for (let k = 0; k < 600 && !pushing; k++) pushing = d.update(1 / 30).act === 'push';
+    expect(pushing).toBe(true);
+    d.cancelDepart();
+    const { frames, last } = run(d, 10);
+    expect(frames[0]).toMatchObject({ bike: { on: 'trainer' }, exitDoor: false });
+    expect(frames.every((f) => f.bike.on === 'trainer' && !f.exitDoor)).toBe(true);
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, busy: false, bike: { on: 'trainer' } });
+  });
+
+  it('Annuler à l’attente : retour au mur, plus d’attente', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    run(d, 12);
+    expect(d.waiting).toBe(true);
+    d.cancelDepart();
+    const { last } = run(d, 10);
+    expect(d.waiting).toBe(false);
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, busy: false, exitDoor: false, bike: { on: 'trainer' } });
+  });
+
+  it('course à pied : il trottine jusqu’à la porte, sans vélo', () => {
+    const d = new GarageDirector();
+    d.depart('run');
+    const { frames, last, events } = run(d, 10);
+    expect(events).toEqual([{ kind: 'ready' }]);
+    expect(Math.max(...frames.map((f) => f.speed))).toBeCloseTo(TROT_SPEED, 1);
+    expect(frames.every((f) => f.bike.on === 'trainer')).toBe(true);
+    expect(last).toMatchObject({ x: SPOTS.exit.x, z: SPOTS.exit.z, yaw: Math.PI, busy: false, exitDoor: true });
+  });
+
+  it('course à pied : il part en accélérant, sans dépasser 3 m/s', () => {
+    const d = new GarageDirector();
+    d.depart('run');
+    run(d, 10);
+    d.go();
+    const { frames, events } = run(d, 12);
+    expect(events).toEqual([{ kind: 'gone' }]);
+    expect(Math.max(...frames.map((f) => f.speed))).toBeLessThanOrEqual(3);
+  });
+
+  it('un appareil promis arrive quand même ; les visites tombent', () => {
+    const d = new GarageDirector();
+    d.fetch('hr');
+    d.visit('poster');
+    d.depart('run');
+    d.fetchResult('hr', true);
+    const { events } = run(d, 20);
+    expect(events).toContainEqual({ kind: 'installed', item: 'hr' });
   });
 });

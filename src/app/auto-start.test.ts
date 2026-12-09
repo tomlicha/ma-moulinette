@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
-import { AutoStart } from './auto-start';
+import { AutoStart, isStroke } from './auto-start';
 
 function setup(over: { rideActive?: boolean; running?: boolean; workout?: boolean; connected?: boolean; screen?: boolean; blocked?: boolean } = {}) {
   const state = {
@@ -121,5 +121,14 @@ describe('AutoStart', () => {
     state.rideActive = true;
     auto.onMeasurement({ powerW: 150 });
     expect(startRide).not.toHaveBeenCalled();
+  });
+});
+
+describe('isStroke', () => {
+  it('un coup de pédale : de la puissance ou de la cadence, pas un zéro ni une mesure vide', () => {
+    expect(isStroke({ powerW: 0 })).toBe(false);
+    expect(isStroke({})).toBe(false);
+    expect(isStroke({ cadenceRpm: 60 })).toBe(true);
+    expect(isStroke({ powerW: 150, cadenceRpm: 0 })).toBe(true);
   });
 });

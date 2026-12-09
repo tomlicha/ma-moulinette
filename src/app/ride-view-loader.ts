@@ -125,6 +125,11 @@ export class RideViewLoader extends TypedEmitter<{
     this.start();
   }
 
+  /** On a renoncé à la vue (`unavailable`) et rien n'est relancé depuis. */
+  get gaveUp(): boolean {
+    return this.state === 'done' && !this.current;
+  }
+
   private async build(generation: number): Promise<void> {
     this.builtFor = this.deps.subject?.();
     const view = await this.deps.create({

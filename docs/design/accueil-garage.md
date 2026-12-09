@@ -30,6 +30,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | Sur téléphone, **la barre « Ta sortie » va à droite** (au centre, elle couvrait le tapis) et **le menu du compte tient sur deux colonnes** dans le panneau de l’ordinateur. | Tapis intouchable et menu débordant sur iPhone et Pixel 9. |
 | 2026-12-04 | **Un bouton revient à l’ancien menu** (« Ancien menu » / « Le garage », en haut de l’accueil). En ancien menu, la scène est détruite en entier et, au lancement suivant, rien du garage n’est téléchargé. Sans rechargement (les capteurs restent connectés) ; choix gardé sur l’appareil, sans suivre le compte. | Demande de Tom : pouvoir revenir en arrière, sans que le garage ralentisse. La lenteur dépend de la machine. |
 | 2026-12-04 | **Toucher un objet y fait marcher le personnage** ; il reste devant tant que le panneau ou la fenêtre est ouvert, puis retourne au mur. | Demande de Tom : le personnage suit ce qu'on touche. |
+| 2026-12-08 | **Du garage à la route** : « Rouler » mène le personnage à la porte et la sortie part à son premier coup de pédale, sous la lumière du dehors, sans écran de chargement. | Voir [la spec](../superpowers/specs/2026-12-08-garage-vers-sortie-design.md). |
 | 2026-12-04 | **Démarche revue**, au garage comme en course : les pieds ne glissent plus (talon, pied à plat, avant-pied), la jambe d’appui est presque tendue en marchant, le bassin et les épaules tournent du bon côté ; il pivote avant de partir, prend son élan, ralentit à l’arrivée et piétine quand il se tourne. | Demande de Tom : déplacement « pas assez naturel ». |
 
 ## Plan du garage
@@ -64,7 +65,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou tapis installé : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
-| « Rouler » | monte sur le vélo, la caméra s'approche, fondu vers la sortie | ≈ 1,5 s |
+| « Rouler » | décroche le vélo, le pousse jusqu'à la porte et attend pied à terre ; au premier coup de pédale, monde prêt, il sort et la route prend le relais dans la lumière | ≈ 2 s, puis l'attente |
 
 **Bluetooth.** Un navigateur n'ouvre sa recherche d'appareils que pendant le geste de l'utilisateur : la fenêtre de recherche s'ouvre **dès le toucher de « Ajouter »**, et le personnage part au placard en même temps. Appareil trouvé : il revient avec. Recherche annulée ou échouée : il referme le placard, revient les mains vides, et le panneau dit pourquoi. Les règles de l'écran du garage ([accueil-appareils.md](accueil-appareils.md)) ne changent pas : il reste l'endroit des réglages fins (protocole, oubli, trainer simulé).
 

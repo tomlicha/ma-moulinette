@@ -1,5 +1,8 @@
 import type { AutoStart } from '../app/auto-start';
 import type { DoorOnline } from '../app/garage-door';
+import type { DepartureStage } from '../app/garage-departure';
+import type { Departure } from './departure';
+import type { ChaseStart } from '../render/core/ride-feel';
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';
 import type { BlockLibrary } from '../domain/workout/block-library';
@@ -72,8 +75,10 @@ export interface Wiring {
   grade: GradeController;
   group: GroupSession;
   home: HomeView;
-  /** Avant de partir rouler : le personnage du garage monte sur son vélo (composition/garage.ts) ; sans garage, rien. */
-  beforeRide?: () => Promise<void>;
+  /** « Rouler » : du garage à la route, sans changer d'écran (composition/departure.ts). */
+  departure: Departure;
+  /** Le garage animé, pour le départ, avec la pose de départ de la caméra de la route ; posé par garage-kit.ts. */
+  departureStage?: DepartureStage & { setChase(pose: ChaseStart | undefined): void };
   /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
   garageGate: import('../shared/util/gate').Gate;
   /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */

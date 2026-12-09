@@ -1,5 +1,6 @@
 import { GarageDirector, type GarageFrame } from '../domain/garage/director';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
+import type { DepartureStage } from './garage-departure';
 
 /** Ce que la scène doit savoir faire : montrer ce qui est installé et jouer une image du metteur en scène. */
 export interface GarageScreen {
@@ -40,7 +41,7 @@ const NONE: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: 
  * appareil qu'on va chercher n'apparaît qu'une fois rapporté) et cadence les images : chaque image tant que quelque chose
  * bouge ; au repos aucune, jusqu'au prochain coup d'œil du personnage ; aucune quand l'accueil est caché.
  */
-export class GarageStage {
+export class GarageStage implements DepartureStage {
   private readonly director = new GarageDirector();
   private screen: GarageScreen | undefined;
   private owned: Record<GarageItem, boolean> = { ...NONE };
@@ -50,7 +51,9 @@ export class GarageStage {
   private frameId: number | undefined;
   private lastMs: number | undefined;
   private lastFrame: GarageFrame | undefined;
-  private mounted: (() => void) | undefined;
+  /** Promesses du départ en attente : `ready` (il attend à la porte) et `gone` (il est sorti). */
+  private ready: (() => void) | undefined;
+  private left: (() => void) | undefined;
   private timer: unknown;
   private resting = false;
   /** L'appareil peine (images trop lentes) : comme en mouvements réduits, tout se fait d'un coup. */
@@ -133,14 +136,37 @@ export class GarageStage {
     this.wake();
   }
 
-  /** « Rouler » : il monte sur le vélo ; la promesse se tient quand il y est (aussitôt sans scène ou sans mouvement). */
-  mount(): Promise<void> {
-    if (!this.screen || !this.active || this.still) return Promise.resolve();
+
+  /** Le départ vers la route se joue (scène branchée, accueil affiché, mouvements permis). */
+  get animated(): boolean {
+    return !!this.screen && this.active && !this.still;
+  }
+
+  /** Départ vers la route : se tient quand il attend à la porte (aussitôt sans animation). */
+  depart(sport: 'bike' | 'run'): Promise<void> {
+    if (!this.animated) return Promise.resolve();
     return new Promise((done) => {
-      this.mounted = done;
-      this.director.mount();
+      this.ready = done;
+      this.director.depart(sport);
       this.wake();
     });
+  }
+
+  /** Il part : se tient quand il est sorti (`gone`), aussitôt sans animation. */
+  go(): Promise<void> {
+    if (!this.animated) return Promise.resolve();
+    return new Promise((done) => {
+      this.left = done;
+      this.director.go();
+      this.wake();
+    });
+  }
+
+  /** « Annuler » le départ : le vélo revient, il retourne au mur. */
+  cancelDepart(): void {
+    this.director.cancelDepart();
+    this.release();
+    this.wake();
   }
 
   /** Une scène est branchée (aucune pendant la sortie). */
@@ -182,9 +208,17 @@ export class GarageStage {
     this.clearTimer();
     if (this.frameId !== undefined) this.deps.cancelFrame(this.frameId);
     this.frameId = undefined;
-    // Monter sur le vélo n'attend pas une scène cachée.
-    this.mounted?.();
-    this.mounted = undefined;
+    // Partir n'attend pas une scène cachée ; au retour, le garage est rangé.
+    this.release();
+    this.director.backHome();
+  }
+
+  /** Les promesses du départ se tiennent (annulé, ou scène cachée). */
+  private release(): void {
+    this.ready?.();
+    this.ready = undefined;
+    this.left?.();
+    this.left = undefined;
   }
 
   private tick(nowMs: number): void {
@@ -213,9 +247,12 @@ export class GarageStage {
       if (e.kind === 'installed') {
         this.fetching.delete(e.item);
         this.screen.setItems(this.visible());
+      } else if (e.kind === 'ready') {
+        this.ready?.();
+        this.ready = undefined;
       } else {
-        this.mounted?.();
-        this.mounted = undefined;
+        this.left?.();
+        this.left = undefined;
       }
     }
     // Recherche ratée : il revient les mains vides, l'appareil reste absent.

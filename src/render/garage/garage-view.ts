@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
-import { cornersOf, OBJECTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageFriendAvatar } from '../core/assets';
 import { compileRest } from '../core/precompile';
 import type { Kit } from '../core/region-material';
@@ -9,7 +9,11 @@ import { createRenderer } from '../core/renderer';
 import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
-import { garageCamera } from './garage-camera';
+import type { ChaseStart } from '../core/ride-feel';
+import { readBikeFit } from '../riders/rider';
+import { v3 } from '../riders/rider-pose';
+import { DetachedBike } from './garage-bike';
+import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
 import { buildGarageRoom, type GarageRoom } from './garage-room';
@@ -46,12 +50,18 @@ export class GarageView {
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
   private readonly bike: THREE.Object3D;
+  /** Le vélo hors du trainer (poussé, monté), avec sa roue arrière : prêt et caché dès la construction. */
+  private readonly rideBike: DetachedBike;
   private readonly boards = new Map<string, BoardContent | null>();
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
   private items: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: false, treadmill: false };
   private doorOpen = false;
+  /** Le départ vers la route est en cours : la porte est levée, le dehors surexposé. */
+  private departing = false;
+  /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
+  private glow = 0;
   /** Les amis pédalent (non : GPU qui peine ou mouvements réduits). */
   private animated = true;
   private readonly outside: GarageOutside;
@@ -101,11 +111,21 @@ export class GarageView {
     this.bike.position.set(this.room.bikeAt.x - axle.z, TRAINER_AXLE_Y - axle.y, this.room.bikeAt.z);
     this.room.trainer.add(this.bike);
     this.bike.position.sub(this.room.trainer.position);
+    // Le même vélo, détaché du trainer, roue arrière comprise : il part de là où était celui du trainer.
+    const onTrainer = { x: this.room.bikeAt.x - axle.z, z: this.room.bikeAt.z, yaw: Math.PI / 2 };
+    this.rideBike = new DetachedBike(bikeModel, material, onTrainer);
+    this.scene.add(this.rideBike.group);
 
     this.outside = new GarageOutside();
     this.scene.add(this.outside.group);
 
-    this.rider = new GarageRider(avatar);
+    // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
+    const bikeSpot = SPOTS.bike;
+    const dx = onTrainer.x - bikeSpot.x;
+    const dz = onTrainer.z - bikeSpot.z;
+    const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);
+    const left = dx * Math.cos(bikeSpot.yaw) - dz * Math.sin(bikeSpot.yaw);
+    this.rider = new GarageRider(avatar, { fit: readBikeFit(bikeModel), onTrainer: v3(left, 0, ahead) });
     this.scene.add(this.rider.group);
     this.bikeMaterial = material;
 
@@ -194,9 +214,23 @@ export class GarageView {
   resize(w: number, h: number): void {
     this.size = { w: Math.max(1, w), h: Math.max(1, h) };
     this.renderer.setSize(this.size.w, this.size.h, false);
-    const c = garageCamera(this.size.w / this.size.h);
+    this.placeCamera(this.lastFrame);
+  }
+
+  /** La pose de départ de la caméra de la route : en partant, le plan du garage finit exactement dessus. */
+  setChase(pose: ChaseStart | undefined): void {
+    this.chase = pose;
+  }
+
+  private chase: ChaseStart | undefined;
+
+  /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
+  private placeCamera(f: GarageFrame | undefined): void {
+    const aspect = this.size.w / this.size.h;
+    let c: CameraFrame = garageCamera(aspect);
+    if (f && f.chase > 0 && this.chase) c = blendFrames(c, chaseFrame(f, this.chase), f.chase);
     this.camera.fov = c.fov;
-    this.camera.aspect = this.size.w / this.size.h;
+    this.camera.aspect = aspect;
     this.camera.position.set(c.position.x, c.position.y, c.position.z);
     this.camera.lookAt(c.target.x, c.target.y, c.target.z);
     this.camera.updateProjectionMatrix();
@@ -210,8 +244,16 @@ export class GarageView {
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
-    const lift = this.doorOpen ? 1 : 0;
+    // Le vélo : sur le trainer, ou détaché (à la main, monté) ; le trainer reste à sa place, vide.
+    this.bike.visible = f.bike.on === 'trainer';
+    this.rideBike.show(f.bike, dtS, f.speed, this.rider.crankAngle);
+    // La porte se lève à l'ouverture demandée ou au départ ; le dehors s'éblouit avec elle, sans toucher aux amis.
+    this.departing = f.exitDoor;
+    const lift = this.doorOpen || f.exitDoor ? 1 : 0;
     this.doorLift += Math.sign(lift - this.doorLift) * Math.min(Math.abs(lift - this.doorLift), dtS * DOOR_RATE);
+    const glow = f.exitDoor ? 1 : 0;
+    this.glow += Math.sign(glow - this.glow) * Math.min(Math.abs(glow - this.glow), dtS * DOOR_RATE);
+    this.outside.setGlow(this.glow);
     this.room.setDoor(this.doorLift);
     this.outside.group.visible = this.doorLift > 0;
     if (this.animated) this.outside.animate(dtS);
@@ -225,13 +267,15 @@ export class GarageView {
       this.drawn = f.board.key;
     }
     this.room.revealBoard(f.board.reveal);
+    if (f.chase > 0) this.placeCamera(f);
     this.renderer.render(this.scene, this.camera);
   }
 
   /** Il reste un mouvement à finir sans que le metteur en scène bouge (fondu d'un geste, porte, affiche). */
   get settling(): boolean {
-    const door = Math.abs(this.doorLift - (this.doorOpen ? 1 : 0)) > 1e-3;
-    return this.rider.settling || this.posterPop < 1 || door || (this.animated && this.outside.pedalling);
+    const door = Math.abs(this.doorLift - (this.doorOpen || this.departing ? 1 : 0)) > 1e-3;
+    const dazzle = Math.abs(this.glow - (this.departing ? 1 : 0)) > 1e-3;
+    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || (this.animated && this.outside.pedalling);
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */

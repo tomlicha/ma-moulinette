@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { CLOSE_REPLACED } from '../../shared/protocol/close-codes';
+import { StateCodec } from './protocol';
 import { WorldClient, type WorldCloseInfo } from './world-client';
 
 class ScriptedSocket {
@@ -74,5 +75,20 @@ describe('WorldClient : ce que l’on sait d’une connexion qui tombe', () => {
     client.disconnect();
     sockets[0]!.drop(1000, 'fin');
     expect(closed).toEqual([]);
+  });
+});
+
+describe('WorldClient.positionOf', () => {
+  it('rend la dernière position reçue d’un coureur, rien pour un inconnu', () => {
+    const { client, sockets } = setup();
+    sockets[0]!.hear({ type: 'welcome', slot: 1, members: [{ slot: 7, name: 'Léa' }] });
+    const codec = new StateCodec(COL_DES_ERABLES);
+    const edge = [...COL_DES_ERABLES.edges.keys()][0]!;
+    const at = (s: number) => ({ pos: { edgeId: edge, forward: true, s }, tMs: 1000, speedMs: 8, powerW: 200, cadenceRpm: 90, riding: true });
+    sockets[0]!.onmessage?.({ data: codec.encodeSnapshot([{ slot: 7, state: at(40) }]) } as MessageEvent);
+    sockets[0]!.onmessage?.({ data: codec.encodeSnapshot([{ slot: 7, state: at(55) }]) } as MessageEvent);
+    expect(client.positionOf(7)).toMatchObject({ edgeId: edge, forward: true });
+    expect(client.positionOf(7)!.s).toBeCloseTo(55, 0);
+    expect(client.positionOf(8)).toBeUndefined();
   });
 });

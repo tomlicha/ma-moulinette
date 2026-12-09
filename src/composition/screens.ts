@@ -14,7 +14,6 @@ export function composeScreens(w: Wiring): void {
   // L'accueil : parcours retenu, menu du parcours, bouton « Rouler » (home-view.ts). Le HUD n'existe pas encore quand le menu
   // se crée (il annonce le premier choix d'emblée) : on ne le touche qu'ensuite.
   let courseUiReady = false;
-  let starting = false;
 
   const home = new HomeView(WORLDS, w.prefs, () => w.rideSession.active || w.runActive(), {
     courseSelected: (course) => {
@@ -24,16 +23,8 @@ export function composeScreens(w: Wiring): void {
       w.syncViewWorld(); // un parcours d'un autre monde : la vue 3D se refait pour lui
       if (courseUiReady) w.hud.refreshRoute();
     },
-    startRide: () => {
-      // Dans le garage, le personnage monte d'abord sur son vélo ; un second toucher pendant ce temps ne relance rien.
-      if (starting) return;
-      starting = true;
-      void (w.beforeRide?.() ?? Promise.resolve()).then(() => {
-        starting = false;
-        router.go('sortie');
-        w.startRide();
-      });
-    },
+    // Du garage à la route (composition/departure.ts) ; un second toucher pendant le départ ne relance rien.
+    startRide: () => w.departure.start(),
     resumeRide: () => router.go('sortie'),
   });
   w.home = home;

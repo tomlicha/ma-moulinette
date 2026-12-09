@@ -49,7 +49,7 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'locker' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'treadmill';
+export type SpotId = 'home' | 'locker' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'treadmill' | 'exit';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au mur du fond, entre le tableau et l'affiche (il ne cache ni l'un ni l'autre), face à la caméra.
@@ -68,6 +68,8 @@ export const SPOTS: Record<SpotId, Spot> = {
   door: { x: 0.5, z: -1.4, yaw: 2.25 },
   // Derrière le tapis de course, face à la caméra.
   treadmill: { x: -1.26, z: -0.78, yaw: 0 },
+  // Au milieu de la porte du garage, tourné vers dehors : là où il attend pour partir (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md).
+  exit: { x: 1.875, z: -1.5, yaw: Math.PI },
 };
 
 /** Les places des amis, dehors derrière la porte : leur boîte (pour leur nom à l'écran). */

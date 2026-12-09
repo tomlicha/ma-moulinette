@@ -43,7 +43,8 @@ module.exports = async function run({ browser, url }) {
         hash: location.hash,
         treadmill: el('state-treadmill')?.textContent?.trim() ?? null,
         homeRideBlocked: el('home-ride')?.getAttribute('aria-disabled') === 'true',
-        homeRide: el('home-ride')?.textContent?.trim() ?? null,
+        // Le libellé seul : le bouton porte aussi « Départ… », caché hors départ.
+        homeRide: el('home-ride-label')?.textContent?.trim() ?? null,
         homeKicker: el('home-trip-kicker')?.textContent?.trim() ?? null,
         // L'interrupteur du garage : de quel côté est le curseur (translation de la pastille glissante).
         thumb: el('garage-sport') ? getComputedStyle(el('garage-sport'), '::before').translate : null,
@@ -123,8 +124,11 @@ module.exports = async function run({ browser, url }) {
 
   // La bande au pas (4 km/h) : marcher n'est pas un départ, rien n'est enregistré et aucun récapitulatif ne s'ouvre.
   await setBelt(4);
+  // « Courir » part du garage : il attend que le monde soit prêt (long sans carte graphique, comme dans garage.cjs), puis
+  // la course démarre sous le blanc. Sans trajet en CI, la marche ne retient pas le départ.
   await click('home-ride');
-  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 20_000);
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 90_000);
+  await waitFor(() => page.evaluate(() => (globalThis.__moulinetteDeparture?.phase ?? 'idle') === 'idle'), 30_000);
   await sleep(10_000);
   await click('ride-toggle');
   await sleep(1000);

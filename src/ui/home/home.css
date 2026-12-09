@@ -667,3 +667,19 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   .seo-features article { padding: 18px 20px; }
   .seo-faq { margin-top: 36px; }
 }
+
+/* Le départ vers la route : ligne d'attente, « Annuler » et lumière du dehors. */
+.home-trip .departure-line, .home-trip .departure-cancel { position: absolute; left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+.home-trip .departure-line[hidden], .home-trip .departure-cancel[hidden] { display: none; }
+.home-trip .departure-line { bottom: calc(100% + 66px); margin: 0; text-align: center; font: 600 1.05rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); text-shadow: 0 0 10px #fff6e8, 0 0 3px #fff6e8, 0 1px 2px rgb(255 246 232 / .9); }
+.home-trip .departure-cancel { bottom: calc(100% + 12px); height: 44px; min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgb(255 250 242 / .88); color: var(--fg); box-shadow: none; font: 600 1rem Barlow, system-ui, sans-serif; cursor: pointer; }
+.home-trip .departure-cancel:hover { background: #fff; }
+.home-trip .departure-cancel:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button.home-ride[data-departing] { cursor: progress; opacity: .85; }
+button.home-ride[data-departing]:hover { transform: none; }
+.departure-white { position: fixed; inset: 0; z-index: 2000; pointer-events: none; background: #fff6e8; opacity: 0; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .home-trip .departure-line, .home-trip .departure-cancel { max-width: min(320px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+  .home-trip .departure-line { bottom: calc(100% + 62px); font-size: .95rem; }
+}
+.home-trip .departure-line, .home-trip .departure-cancel { pointer-events: auto; }

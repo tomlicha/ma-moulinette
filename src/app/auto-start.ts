@@ -22,6 +22,9 @@ export interface AutoStartDeps {
  * Armé en arrivant sur l'écran ou en choisissant une séance ; désarmé dès qu'une sortie ou une séance démarre, donc un
  * arrêt volontaire n'est pas défait par le pédalage qui continue.
  */
+/** Une mesure du trainer est-elle un coup de pédale ? (Aussi ce qu'attend le départ du garage, composition/departure-kit.ts.) */
+export const isStroke = (m: { powerW?: number; cadenceRpm?: number }) => (m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0;
+
 export class AutoStart {
   private armed = false;
 
@@ -44,7 +47,7 @@ export class AutoStart {
   onMeasurement(m: { powerW?: number; cadenceRpm?: number }): void {
     const { rideSession, workoutSession, trainer, log } = this.d;
     if (!this.armed || workoutSession.running || !this.d.rideScreenOpen()) return;
-    if (!((m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0)) return;
+    if (!isStroke(m)) return;
     if (workoutSession.workout && !this.d.workoutBlocked()) {
       log('premier coup de pédale : démarrage de la séance');
       this.d.startWorkout();

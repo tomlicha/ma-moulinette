@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { Kit } from '../core/region-material';
-import { GarageOutside, type OutsideRider } from './garage-outside';
+import { GarageOutside, WARM_WHITE, type OutsideRider } from './garage-outside';
 
 function fake() {
   const made: (OutsideRider & { kits: Kit[]; turns: number })[] = [];
@@ -59,5 +59,22 @@ describe('le dehors du garage', () => {
     const { outside } = fake();
     outside.setRiders({} as never);
     outside.group.traverse((o) => expect(o.castShadow).toBe(false));
+  });
+
+  it('surexpose le ciel vers le blanc chaud du calque, sans toucher aux amis, et le rend au jour', () => {
+    const { outside, made } = fake();
+    outside.setRiders({} as never);
+    outside.setFriends([{ slot: 1, riding: true }]);
+    const day = outside.sky.material.color.getHex();
+    outside.setGlow(0.5);
+    const half = outside.sky.material.color;
+    expect(half.getHex()).not.toBe(day);
+    expect(half.getHex()).not.toBe(WARM_WHITE.getHex());
+    outside.setGlow(1);
+    expect(outside.sky.material.color.getHex()).toBe(WARM_WHITE.getHex());
+    expect(shown(made)).toEqual([true, false, false]);
+    expect(made[0]!.kits).toHaveLength(1);
+    outside.setGlow(0);
+    expect(outside.sky.material.color.getHex()).toBe(day);
   });
 });
