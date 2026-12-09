@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Workout } from '../domain/workout/model';
-import { AutoStart } from './auto-start';
+import { AutoStart, isStroke } from './auto-start';
 
 function setup(over: { rideActive?: boolean; running?: boolean; workout?: boolean; connected?: boolean; screen?: boolean; blocked?: boolean } = {}) {
   const state = {
@@ -124,27 +124,11 @@ describe('AutoStart', () => {
   });
 });
 
-describe('AutoStart.watchFirstStroke', () => {
-  it('watchFirstStroke prévient au premier coup de pédale, même désarmé et hors de l’écran Sortie', () => {
-    const { auto, startRide, startWorkout } = setup({ screen: false, workout: true });
-    const cb = vi.fn();
-    auto.watchFirstStroke(cb);
-    auto.onMeasurement({ powerW: 0 });
-    expect(cb).not.toHaveBeenCalled();
-    auto.onMeasurement({ cadenceRpm: 60 });
-    expect(cb).toHaveBeenCalledTimes(1);
-    auto.onMeasurement({ powerW: 200 });
-    expect(cb).toHaveBeenCalledTimes(1);
-    expect(startRide).not.toHaveBeenCalled();
-    expect(startWorkout).not.toHaveBeenCalled();
-  });
-
-  it('le désabonnement coupe l’écoute', () => {
-    const { auto } = setup();
-    const cb = vi.fn();
-    const off = auto.watchFirstStroke(cb);
-    off();
-    auto.onMeasurement({ powerW: 150 });
-    expect(cb).not.toHaveBeenCalled();
+describe('isStroke', () => {
+  it('un coup de pédale : de la puissance ou de la cadence, pas un zéro ni une mesure vide', () => {
+    expect(isStroke({ powerW: 0 })).toBe(false);
+    expect(isStroke({})).toBe(false);
+    expect(isStroke({ cadenceRpm: 60 })).toBe(true);
+    expect(isStroke({ powerW: 150, cadenceRpm: 0 })).toBe(true);
   });
 });

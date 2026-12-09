@@ -51,7 +51,6 @@ export class GarageStage implements DepartureStage {
   private frameId: number | undefined;
   private lastMs: number | undefined;
   private lastFrame: GarageFrame | undefined;
-  private mounted: (() => void) | undefined;
   /** Promesses du départ en attente : `ready` (il attend à la porte) et `gone` (il est sorti). */
   private ready: (() => void) | undefined;
   private left: (() => void) | undefined;
@@ -137,15 +136,6 @@ export class GarageStage implements DepartureStage {
     this.wake();
   }
 
-  /** « Rouler » : il monte sur le vélo ; la promesse se tient quand il y est (aussitôt sans scène ou sans mouvement). */
-  mount(): Promise<void> {
-    if (!this.screen || !this.active || this.still) return Promise.resolve();
-    return new Promise((done) => {
-      this.mounted = done;
-      this.director.mount();
-      this.wake();
-    });
-  }
 
   /** Le départ vers la route se joue (scène branchée, accueil affiché, mouvements permis). */
   get animated(): boolean {
@@ -218,9 +208,7 @@ export class GarageStage implements DepartureStage {
     this.clearTimer();
     if (this.frameId !== undefined) this.deps.cancelFrame(this.frameId);
     this.frameId = undefined;
-    // Monter sur le vélo, partir : rien n'attend une scène cachée.
-    this.mounted?.();
-    this.mounted = undefined;
+    // Partir n'attend pas une scène cachée.
     this.release();
   }
 
@@ -258,9 +246,6 @@ export class GarageStage implements DepartureStage {
       if (e.kind === 'installed') {
         this.fetching.delete(e.item);
         this.screen.setItems(this.visible());
-      } else if (e.kind === 'mounted') {
-        this.mounted?.();
-        this.mounted = undefined;
       } else if (e.kind === 'ready') {
         this.ready?.();
         this.ready = undefined;

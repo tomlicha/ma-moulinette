@@ -88,14 +88,14 @@ describe('GarageDirector', () => {
     expect(run(d, 15).events).toEqual([{ kind: 'installed', item: 'hr' }]);
   });
 
-  it('monte sur le vélo : il y va et le signale, sans écrire ce qui attendait', () => {
+  it('« Rouler » : il part vers la porte sans écrire ce qui attendait', () => {
     const d = new GarageDirector();
     d.setBoard('a');
     d.write('b');
-    d.mount();
-    const { last, events } = run(d, 3);
-    expect(events).toEqual([{ kind: 'mounted' }]);
-    expect(last).toMatchObject({ x: SPOTS.bike.x, z: SPOTS.bike.z, yaw: SPOTS.bike.yaw, board: { key: 'a' } });
+    d.depart('bike');
+    const { last, events } = run(d, 10);
+    expect(events).toEqual([{ kind: 'ready' }]);
+    expect(last).toMatchObject({ x: SPOTS.exit.x, z: SPOTS.exit.z, board: { key: 'a' } });
   });
 
   it('un objet touché : il y va, reste debout devant, puis revient s’adosser quand on le laisse', () => {

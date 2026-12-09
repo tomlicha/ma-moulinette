@@ -49,7 +49,8 @@ export function composeRide(w: Wiring): void {
    * monde. L'affichage s'y abonne plus bas.
    */
   const rideViews = new RideViewLoader({
-    rideScreenOpen: () => w.router.current() === 'sortie',
+    // Écran Sortie ouvert, ou départ du garage en cours : une construction refaite (autre monde, GPU perdu) reste pressée.
+    rideScreenOpen: () => w.router.current() === 'sortie' || w.departure.phase !== 'idle',
     subject: () => journey.world,
     create: async ({ forceWebGL, background, onProgress }) => {
       const { RideView } = await import('../render/ride-view');

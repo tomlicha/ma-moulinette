@@ -11,7 +11,7 @@ import { routeTo, type Point } from './route';
 export type GarageAct = 'idle' | 'reach' | 'carry' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
 /** `ready` : il attend à la porte, pied à terre ; `gone` : il a passé `OUT_Z`, la caméra est dehors. */
-export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'mounted' } | { kind: 'ready' } | { kind: 'gone' };
+export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'ready' } | { kind: 'gone' };
 
 /** Le vélo : sur son trainer, à la main (poussé), ou monté ; hors du trainer, sa place au sol et son cap. */
 export type BikePlace = { on: 'trainer' } | { on: 'hand' | 'ridden'; x: number; z: number; yaw: number };
@@ -108,14 +108,13 @@ type Step =
   | { k: 'take'; item: GarageItem; t: number }
   | { k: 'install'; item: GarageItem; t: number }
   | { k: 'write'; key: string; t: number }
-  | { k: 'mount' }
   | { k: 'unhook'; t: number }
   | { k: 'straddle'; t: number }
   | { k: 'wait'; t: number; announced: boolean }
   | { k: 'ride'; t: number; v: number };
 
 interface Task {
-  kind: 'fetch' | 'write' | 'mount' | 'visit' | 'depart';
+  kind: 'fetch' | 'write' | 'visit' | 'depart';
   steps: Step[];
   item?: GarageItem;
 }
@@ -206,13 +205,6 @@ export class GarageDirector {
     this.queue.push({ kind: 'visit', steps: goTo('back') });
   }
 
-  /** Monter sur le vélo : il laisse le reste et y va ; l'événement `mounted` dit qu'il y est. */
-  mount(): void {
-    this.staying = undefined;
-    this.dropVisits();
-    this.queue = this.queue.filter((t) => t.kind === 'fetch'); // un appareil promis arrive quand même
-    this.queue.push({ kind: 'mount', steps: [...goTo('bike'), { k: 'mount' }] });
-  }
 
   /**
    * Départ vers la route. Vélo : il va au vélo, le décroche, le pousse jusqu'à la porte (`exit`), l'enjambe et attend pied à
@@ -442,9 +434,6 @@ export class GarageDirector {
         this.board.reveal = Math.min(1, step.t / WRITE_S);
         return { used, finished: step.t >= WRITE_S };
       }
-      case 'mount':
-        this.events.push({ kind: 'mounted' });
-        return { used: 0, finished: true };
       case 'unhook': {
         const used = Math.min(dt, UNHOOK_S - step.t);
         step.t += used;

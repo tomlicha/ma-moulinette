@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { GpuLoss, RideView } from '../render/ride-view';
 import { Background } from '../shared/util/background';
 import { RideViewLoader, type ViewBuildOptions } from './ride-view-loader';
+import { whenPrepared } from './view-prepared';
 
 const loss: GpuLoss = { api: 'WebGL', message: 'perdu' };
 
@@ -308,7 +309,7 @@ describe('whenPrepared', () => {
 
   it('whenPrepared se tient avec la vue préparée', async () => {
     const { loader, views, settle } = setup();
-    const p = loader.whenPrepared();
+    const p = whenPrepared(loader);
     await settle();
     await expect(p).resolves.toBe(views[0]);
     expect((views[0] as unknown as { prepared: ReturnType<typeof vi.fn> }).prepared).toHaveBeenCalledTimes(1);
@@ -318,7 +319,7 @@ describe('whenPrepared', () => {
     const h = heldView();
     const { loader, settle } = setup({ create: async () => h.v });
     let got: RideView | undefined;
-    void loader.whenPrepared().then((v) => (got = v));
+    void whenPrepared(loader).then((v) => (got = v));
     await settle();
     expect(got).toBeUndefined();
     h.finish();
@@ -331,7 +332,7 @@ describe('whenPrepared', () => {
     let n = 0;
     const { loader, settle } = setup({ create: async () => held[n++]!.v });
     let got: RideView | undefined;
-    void loader.whenPrepared().then((v) => (got = v));
+    void whenPrepared(loader).then((v) => (got = v));
     await settle();
     loader.rebuild(); // autre monde pendant la préparation de la première vue
     await settle();
@@ -354,21 +355,9 @@ describe('whenPrepared', () => {
         throw boom;
       },
     });
-    const p = loader.whenPrepared();
+    const p = whenPrepared(loader);
     p.catch(() => {});
     await settle();
     await expect(p).rejects.toBe(boom);
-  });
-
-  it('pressé depuis l’accueil, une reconstruction reste pressée', async () => {
-    const { loader, backgrounds, settle } = setup({ rideScreenOpen: false });
-    loader.start();
-    loader.hurry();
-    await settle();
-    loader.rebuild();
-    expect(backgrounds[1]!.hurried).toBe(true);
-    loader.calm();
-    loader.rebuild();
-    expect(backgrounds[2]!.hurried).toBe(false);
   });
 });

@@ -23,8 +23,9 @@ export interface FollowWorld {
 /**
  * Comment on a demandé à suivre. `place` : on rejoint depuis l'accueil, la sortie repart derrière le coureur.
  * `chase` : on roule déjà, on le rattrape sans changer de place (la distance du fichier FIT reste continue).
+ * `garage` : depuis la porte du garage ; le départ (composition/departure-kit.ts) part derrière lui, au moment du blanc.
  */
-export type FollowMode = 'place' | 'chase';
+export type FollowMode = 'place' | 'chase' | 'garage';
 
 /** Ce que le suivi affiche : qui, où on en est, de combien. */
 export interface FollowState {

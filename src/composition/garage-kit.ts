@@ -25,8 +25,6 @@ import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
-/** « Rouler » n'attend jamais plus longtemps que la montée sur le vélo. */
-const MOUNT_MAX_MS = 2500;
 /** La première image n'est jamais attendue plus longtemps. */
 const PRESENT_MAX_MS = 8000;
 
@@ -264,8 +262,16 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.wardrobe.on('changed', dress);
 
-  // --- « Rouler » : il monte d'abord sur son vélo ---
-  w.beforeRide = () => (style.classic ? Promise.resolve() : Promise.race([stage.mount(), new Promise<void>((ok) => setTimeout(ok, MOUNT_MAX_MS))]));
+  // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
+  w.departureStage = {
+    get animated() {
+      return stage.animated;
+    },
+    depart: (sport) => stage.depart(sport),
+    go: () => stage.go(),
+    cancelDepart: () => stage.cancelDepart(),
+    setChase: (pose) => view?.setChase(pose),
+  };
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
   let resizer: ResizeObserver | undefined;
@@ -335,7 +341,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
   const sync = () => {
-    if (!active()) door?.close();
+    if (!active()) {
+      door?.close();
+      // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).
+      w.departure.cancel();
+    }
     if (style.classic || !ride.hidden) scene.release();
     else if (!section.hidden) scene.load();
     // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.

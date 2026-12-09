@@ -134,19 +134,7 @@ describe('GarageStage', () => {
     await play(0.5);
     expect(shown.frames.every((f) => f.speed === 0)).toBe(true);
     expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });
-    await expect(stage.mount()).resolves.toBeUndefined();
-  });
-
-  it('« Rouler » : il monte sur le vélo, la promesse se tient une fois qu’il y est', async () => {
-    const { stage, screen, play } = setup();
-    stage.attach(screen);
-    stage.setActive(true);
-    let done = false;
-    void stage.mount().then(() => (done = true));
-    await play(0.2);
-    expect(done).toBe(false);
-    await play(3);
-    expect(done).toBe(true);
+    await expect(stage.depart('bike')).resolves.toBeUndefined();
   });
 
   it('un objet touché : il y va ; on le laisse : il revient', async () => {
@@ -172,17 +160,9 @@ describe('GarageStage', () => {
 
   it('« Rouler » sans scène : rien à attendre', async () => {
     const { stage } = setup();
-    await expect(stage.mount()).resolves.toBeUndefined();
-  });
-
-  it('quitter l’accueil pendant qu’il monte sur le vélo ne bloque pas le départ', async () => {
-    const { stage, screen, idle } = setup();
-    stage.attach(screen);
-    stage.setActive(true);
-    const p = stage.mount();
-    stage.setActive(false);
-    await expect(p).resolves.toBeUndefined();
-    expect(idle()).toBe(true);
+    expect(stage.animated).toBe(false);
+    await expect(stage.depart('bike')).resolves.toBeUndefined();
+    await expect(stage.go()).resolves.toBeUndefined();
   });
 
   it('un appareil trop lent (2 images par seconde) : il cesse d’animer, le trajet se finit d’un coup', async () => {
@@ -195,9 +175,9 @@ describe('GarageStage', () => {
     await play(4, 2);
     expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });
     expect(shown.frames.at(-1)!.busy).toBe(false);
-    void stage.mount().then(() => (done = true));
+    void stage.depart('bike').then(() => (done = true));
     await play(0.1);
-    expect(done).toBe(true); // plus de montée animée
+    expect(done).toBe(true); // plus de trajet animé
   });
 
   it('depart se tient quand il attend, go quand il est sorti', async () => {
@@ -293,7 +273,7 @@ describe('GarageStage', () => {
     const frames = shown.frames.length;
     await play(5);
     expect(shown.frames).toHaveLength(frames);
-    await expect(stage.mount()).resolves.toBeUndefined();
+    await expect(stage.depart('bike')).resolves.toBeUndefined();
     stage.attach(screen);
     await play(1);
     expect(shown.frames.length).toBeGreaterThan(frames);
