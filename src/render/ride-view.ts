@@ -23,6 +23,8 @@ import { pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
+import type { WorldAnchor } from '../domain/garage/portal';
+import { anchorAt, type DepartureFrame } from './ride-departure';
 
 export type { Quality } from './core/quality';
 
@@ -314,6 +316,83 @@ export class RideView {
     this.state = { ...this.state, distanceM: 0 };
     this.cameraReady = false;
     this.headingReady = false;
+  }
+
+  /** Le départ du garage dessine la route (`drawDeparture`) ; densité de pixels d'avant, rendue à la fin. */
+  private departing: { ratio: number } | undefined;
+
+  /**
+   * La place de l'avatar à la première image de la sortie (point 0, couloir et surface compris, cap de la route) : le
+   * garage s'y ancre (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md).
+   */
+  departureAnchor(): WorldAnchor {
+    const pt = this.journey.pointAt(0);
+    const a = anchorAt(pt, this.lane, 0);
+    return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
+  }
+
+  /**
+   * Une image du départ du garage, dessinée tout de suite : le monde s'anime (autres coureurs, décor), mais la caméra et
+   * l'avatar sont ceux du garage ramenés dans le monde, et la sortie n'avance pas. La boucle propre de la vue reste
+   * arrêtée (`setActive(false)`) ; les deux scènes en 1:1 (mesure du 8/12, docs/performance.md).
+   */
+  drawDeparture(f: DepartureFrame, dtS: number): void {
+    if (this.lost || this.disposed) return;
+    if (!this.departing) {
+      this.departing = { ratio: this.renderer.getPixelRatio() };
+      this.renderer.setPixelRatio(1);
+    }
+    const dt = Math.min(Math.max(0, dtS), MAX_DT_S);
+    const running = this.figure === 'run' && this.runner;
+    const group = running ? this.runner!.group : this.rider.group;
+    const above = running ? 0 : 0.04;
+    const r = f.rider;
+    this.p.set(r.position.x, r.position.y, r.position.z);
+    this.heading = r.heading;
+    const fw = forwardOf(r.heading);
+    group.visible = r.visible;
+    group.position.set(this.p.x, this.p.y + above, this.p.z);
+    group.lookAt(this.p.x + fw.x * 2, this.p.y + above, this.p.z + fw.z * 2);
+    if (running) this.runner!.animate(dt, r.cadenceRpm, r.speedMs > 0.3 ? 'run' : 'stand', r.speedMs);
+    else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false);
+    const riders = this.othersSource();
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
+    this.others.place(dt, riders, this.p, lanes.others);
+    const mood = this.journey.course?.ambiance ?? 'day';
+    if (mood !== this.mood) {
+      this.mood = mood;
+      this.world.setAmbiance(ambianceFor(mood));
+    }
+    this.world.setRide(r.speedMs, undefined);
+    this.world.update(dt, this.p);
+    const c = f.camera;
+    this.camera.position.set(c.position.x, c.position.y, c.position.z);
+    this.camera.lookAt(c.target.x, c.target.y, c.target.z);
+    if (Math.abs(this.camera.fov - c.fovDeg) > 1e-6) {
+      this.camera.fov = c.fovDeg;
+      this.camera.updateProjectionMatrix();
+    }
+    this.sky.position.copy(this.camera.position);
+    this.camera.updateMatrixWorld();
+    renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+  }
+
+  /**
+   * Le passage : la boucle de la vue reprend au point 0, la caméra déjà sur sa poursuite (pas de `snapCamera`, qui la
+   * reposerait d'un coup), l'avatar visible. La densité repart de 1:1 et le gouverneur la remonte peu à peu.
+   */
+  endDeparture(): void {
+    const was = this.departing;
+    this.departing = undefined;
+    this.dist = 0;
+    this.state = { ...this.state, distanceM: 0 };
+    this.headingReady = true;
+    this.cameraReady = true;
+    this.fov = this.camera.fov;
+    this.showFigure();
+    if (!was) return;
+    if (this.governor) this.governor.startAt(1);
+    else this.renderer.setPixelRatio(was.ratio);
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
