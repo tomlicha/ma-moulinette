@@ -5,6 +5,7 @@ import {
   SLOW_WORLD_MS,
   type DepartureStage,
   type Sport,
+  type PortalDeps,
   type WaitLine,
 } from './garage-departure';
 
@@ -24,7 +25,7 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; fadeIn?: () => Promise<void>; enterRide?: () => void } = {}) {
+function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; fadeIn?: () => Promise<void>; enterRide?: () => void; portal?: boolean } = {}) {
   const calls: string[] = [];
   const lines: WaitLine[] = [];
   const world = held<unknown>();
@@ -33,6 +34,17 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
   let gone = held();
   let stroke: (() => void) | undefined;
   const unwatch = vi.fn(() => calls.push('unwatch'));
+  let probe = held<boolean>();
+  const portal: PortalDeps = {
+    hold: () => calls.push('portal:hold'),
+    probe: () => {
+      calls.push('portal:probe');
+      probe = held<boolean>();
+      return probe.promise;
+    },
+    open: () => calls.push('portal:open'),
+    close: () => calls.push('portal:close'),
+  };
   const stage: DepartureStage = {
     animated: over.stage !== 'still',
     depart: (sport) => {
@@ -75,6 +87,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
     firstFrame: () => frame.promise,
     requestFriend: (slot, name) => calls.push(`request:${slot}:${name}`),
     cancelFriend: () => calls.push('cancelFriend'),
+    portal: () => (over.portal ? portal : undefined),
   });
   if (over.firstFrame !== false) frame.resolve();
   return {
@@ -87,6 +100,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
     gone: () => gone,
     stroke: () => stroke?.(),
     unwatch,
+    probe: () => probe,
   };
 }
 
@@ -344,5 +358,94 @@ describe('GarageDeparture', () => {
     await toWaiting(t);
     t.departure.cancel('Home trainer déconnecté.');
     expect(t.line()).toEqual({ kind: 'notice', text: 'Home trainer déconnecté.' });
+  });
+});
+
+describe('GarageDeparture : la porte sur le monde', () => {
+  it('door stays closed until world ready and probe', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    expect(t.calls).toContain('portal:hold');
+    expect(t.calls).not.toContain('portal:probe');
+    t.stroke();
+    t.world.resolve(undefined);
+    await settle();
+    expect(t.calls).toContain('portal:probe');
+    expect(t.calls).not.toContain('portal:open');
+    expect(t.calls).not.toContain('go');
+    t.probe().resolve(true);
+    await settle();
+    expect(t.calls.filter((c) => c === 'portal:open')).toHaveLength(1);
+    expect(t.calls.indexOf('portal:open')).toBeLessThan(t.calls.indexOf('go'));
+  });
+
+  it('probe ok : no white, enterRide after the passage', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    t.world.resolve(undefined);
+    await settle();
+    t.probe().resolve(true);
+    await settle();
+    expect(t.line()).toEqual({ kind: 'pedal', sport: 'bike' });
+    t.stroke();
+    await settle();
+    expect(t.calls).not.toContain('enterRide');
+    t.gone().resolve();
+    await settle();
+    expect(t.calls).toContain('enterRide');
+    expect(t.calls.some((c) => c.startsWith('fadeIn') || c.startsWith('fadeOut'))).toBe(false);
+    expect(t.calls).not.toContain('portal:close');
+    expect(t.departure.phase).toBe('idle');
+    expect(t.line()).toEqual({ kind: 'none' });
+  });
+
+  it('probe fails : classic path with the white', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    t.world.resolve(undefined);
+    await settle();
+    t.probe().resolve(false);
+    await settle();
+    expect(t.calls).toContain('portal:close');
+    expect(t.calls).not.toContain('portal:open');
+    t.stroke();
+    await settle();
+    t.gone().resolve();
+    await settle();
+    expect(t.calls).toContain('fadeIn:300');
+    expect(t.calls).toContain('enterRide');
+  });
+
+  it('cancel while open closes the portal and calms the world', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    t.world.resolve(undefined);
+    await settle();
+    t.probe().resolve(true);
+    await settle();
+    t.departure.cancel('Home trainer déconnecté.');
+    expect(t.calls).toContain('portal:close');
+    expect(t.calls).toContain('calmWorld');
+    expect(t.departure.phase).toBe('idle');
+  });
+
+  it('world unavailable : the portal closes, Sortie shows the error', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    t.world.reject(new Error('GPU'));
+    await settle();
+    expect(t.calls).toContain('portal:close');
+    expect(t.calls).not.toContain('portal:probe');
+  });
+
+  it('a probe that answers after Annuler does nothing', async () => {
+    const t = setup({ portal: true });
+    await toWaiting(t);
+    t.world.resolve(undefined);
+    await settle();
+    t.departure.cancel();
+    t.probe().resolve(true);
+    await settle();
+    expect(t.calls).not.toContain('portal:open');
   });
 });

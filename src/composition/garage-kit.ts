@@ -9,6 +9,8 @@ import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { renderCourseSparkline } from '../domain/course/network-map';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
+import { DoorPortal } from '../domain/garage/door-portal';
+import { passagePose } from '../domain/garage/portal';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { courseSummary } from '../ui/home/course-selection';
@@ -48,13 +50,18 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   let view: GarageView | undefined;
 
   const spots = new GarageSpotsView($('garage-spots'), (spot) => pick(spot));
+  /** Ce qui suit chaque image du garage : la route dessinée dessous pendant un départ par la porte (departure-kit.ts). */
+  const frameHooks = new Set<() => void>();
   const stage = new GarageStage({
     requestFrame: (cb) => requestAnimationFrame(cb),
     cancelFrame: (id) => cancelAnimationFrame(id),
     setTimer: (cb, ms) => setTimeout(cb, ms),
     clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
     reducedMotion,
-    afterFrame: () => view && placeAll(view),
+    afterFrame: () => {
+      if (view) placeAll(view);
+      for (const hook of frameHooks) hook();
+    },
   });
   // Les scénarios de bout en bout lisent où en est le personnage (développement seulement).
   if (import.meta.env.DEV) (globalThis as { __moulinetteGarage?: GarageStage }).__moulinetteGarage = stage;
@@ -271,6 +278,19 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     go: () => stage.go(),
     cancelDepart: () => stage.cancelDepart(),
     setChase: (pose) => view?.setChase(pose),
+    portal: {
+      setPortal: (s) => {
+        view?.setPortal(s);
+        stage.redraw(); // la scène peut dormir entre deux gestes d'attente : la porte bouge tout de suite
+      },
+      setRiderHidden: (on) => view?.setRiderHidden(on),
+      last: () => (view && stage.frame ? { frame: stage.frame, camera: view.cameraFrame() } : undefined),
+      portalTo: (world) => new DoorPortal({ garage: passagePose(), world }),
+      onFrame: (cb) => {
+        frameHooks.add(cb);
+        return () => void frameHooks.delete(cb);
+      },
+    },
   };
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---

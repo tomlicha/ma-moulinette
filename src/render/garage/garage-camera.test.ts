@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { cornersOf, OBJECTS } from '../../domain/garage/layout';
 import { describe, expect, it } from 'vitest';
-import { chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
+import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
+import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
 import { blendFrames, chaseFrame, garageCamera, HALF_HEIGHT, HALF_WIDTH } from './garage-camera';
 
 /** Demi-largeur et demi-hauteur vues à la distance de la cible. */
@@ -72,5 +73,20 @@ describe('blendFrames', () => {
     const m = blendFrames(a, b, 0.5);
     expect(m.fov).toBeCloseTo((a.fov + b.fov) / 2, 9);
     expect(m.position.z).toBeCloseTo((a.position.z + b.position.z) / 2, 9);
+  });
+});
+
+describe('porte sur le monde', () => {
+  it('le recul de la poursuite du domaine est celui de la route', () => {
+    expect(PORTAL_CHASE_BACK_M).toBe(CHASE_BACK_M);
+  });
+
+  it('cameraStaysAboveRoad : ramenée dans le monde, la caméra du garage reste au-dessus de la route de départ', () => {
+    const world = { x: 0, y: 12, z: 0, heading: 1.1 };
+    const p = { garage: passagePose(), world };
+    for (const aspect of [16 / 10, 844 / 390, 1194 / 834]) {
+      const c = garageCamera(aspect);
+      expect(toWorld(p, c.position).y).toBeGreaterThanOrEqual(world.y + 1);
+    }
   });
 });

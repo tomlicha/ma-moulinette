@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GarageDirector, OUT_Z, STRADDLE_S, TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
+import { passagePose } from './portal';
+import { GarageDirector, STRADDLE_S, TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
 import { DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
@@ -282,7 +283,12 @@ describe('GarageDirector : le départ vers la route', () => {
     expect(chase.at(-1)).toBe(1);
     const zs = frames.map((f) => f.z);
     expect(zs).toEqual([...zs].sort((a, b) => b - a));
-    expect(zs.at(-1)!).toBeLessThanOrEqual(OUT_Z);
+    expect(zs.at(-1)!).toBeLessThanOrEqual(passagePose().z);
+    // Il sort jusqu’au passage : la caméra, à CHASE_BACK_M derrière, passe la porte à ce moment-là, déjà en poursuite.
+    const out = zs.findIndex((z) => z <= passagePose().z);
+    expect(zs[out - 1]!).toBeGreaterThan(passagePose().z);
+    expect(frames[out]!.chase).toBe(1);
+    expect(frames.every((f) => f.x === SPOTS.exit.x)).toBe(true);
     expect(frames.every((f) => Math.abs(f.x - arrived.x) < 1e-6 && f.bike.on === 'ridden' && f.exitDoor)).toBe(true);
     expect(frames.some((f) => f.act === 'ride' && f.speed > 0)).toBe(true);
     expect(frames.at(-1)).toMatchObject({ speed: 0, busy: false });
@@ -341,6 +347,9 @@ describe('GarageDirector : le départ vers la route', () => {
     const { frames, events } = run(d, 12);
     expect(events).toEqual([{ kind: 'gone' }]);
     expect(Math.max(...frames.map((f) => f.speed))).toBeLessThanOrEqual(3);
+    const gone = frames.findIndex((f) => f.z <= passagePose().z);
+    expect(gone).toBeGreaterThan(0);
+    expect(frames[gone]!.chase).toBe(1);
   });
 
   it('un appareil promis arrive quand même ; les visites tombent', () => {

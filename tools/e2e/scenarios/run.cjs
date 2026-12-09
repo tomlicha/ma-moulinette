@@ -127,12 +127,25 @@ module.exports = async function run({ browser, url }) {
   // « Courir » part du garage : il attend que le monde soit prêt (long sans carte graphique, comme dans garage.cjs), puis
   // la course démarre sous le blanc. Sans trajet en CI, la marche ne retient pas le départ.
   await click('home-ride');
-  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 90_000);
-  await waitFor(() => page.evaluate(() => (globalThis.__moulinetteDeparture?.phase ?? 'idle') === 'idle'), 30_000);
-  await sleep(10_000);
-  await click('ride-toggle');
-  await sleep(1000);
-  await steps.mark('marche avant la course : rien d’enregistré', { rideToggle: 'Démarrer la course', recapOpen: false });
+  const phase = () => page.evaluate(() => globalThis.__moulinetteDeparture?.phase ?? 'idle');
+  // Garage animé : le relais tient une scène (privée côté TypeScript, lisible dans la version de dev que joue la CI).
+  const heldByStage = () => page.evaluate(() => globalThis.__moulinetteDeparture?.phase === 'waiting' && !!globalThis.__moulinetteDeparture?.stage);
+  // Deux cas : garage sans trajet (la course démarre tout de suite) ; garage animé (le personnage attend, pied à terre,
+  // une vraie foulée : la marche ne le fait pas partir, et c'est ce qu'on vérifie).
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course' || (await heldByStage()), 90_000);
+  if (await heldByStage()) {
+    await sleep(5000);
+    if (!(await heldByStage())) steps.fail('la marche a fait partir le coureur du garage');
+    await steps.mark('marche avant la course : rien d’enregistré', { rideToggle: 'Démarrer la course', recapOpen: false });
+    await click('departure-cancel');
+    await waitFor(async () => (await phase()) === 'idle', 10_000);
+  } else {
+    await waitFor(async () => (await phase()) === 'idle', 30_000);
+    await sleep(10_000);
+    await click('ride-toggle');
+    await sleep(1000);
+    await steps.mark('marche avant la course : rien d’enregistré', { rideToggle: 'Démarrer la course', recapOpen: false });
+  }
 
   // 2. La course démarre ; le HUD parle d'allure.
   await setBelt(10);

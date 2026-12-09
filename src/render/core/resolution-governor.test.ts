@@ -140,3 +140,15 @@ describe('ResolutionGovernor', () => {
     expect(g.frame(Number.NaN, 3)).toBeUndefined();
   });
 });
+
+describe('ResolutionGovernor.startAt', () => {
+  it('repart d’une densité donnée (après le départ du garage), bornée, sans dépasser le maximum', () => {
+    const g = new ResolutionGovernor({ max: 2 });
+    g.startAt(1);
+    expect(g.ratio).toBe(1);
+    g.startAt(3);
+    expect(g.ratio).toBe(2);
+    g.startAt(0.2);
+    expect(g.ratio).toBe(1);
+  });
+});

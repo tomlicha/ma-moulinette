@@ -1,4 +1,5 @@
 import { GarageDeparture, type DepartureStage, type Sport } from '../app/garage-departure';
+import { DoorOnWorld, devUnderlay } from './door-on-world';
 import { whenPrepared } from '../app/view-prepared';
 import { isStroke } from '../app/auto-start';
 import type { NetPosition } from '../domain/course/track';
@@ -16,6 +17,10 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   /** L'ami rejoint depuis la porte, une fois d'accord : on repart derrière lui au moment du blanc. */
   let friend: { slot: number; pos: NetPosition } | undefined;
   const bar = new DepartureBarView(() => departure.cancel());
+  const home = document.querySelector<HTMLElement>('.home');
+  /** La porte ouverte sur la route : la route se dessine dessous à chaque image du garage, jusqu'au passage. */
+  const door: DoorOnWorld | undefined = new DoorOnWorld(w);
+  if (import.meta.env.DEV) (globalThis as { __moulinetteUnderlay?: unknown }).__moulinetteUnderlay = devUnderlay();
 
   const departure = new GarageDeparture({
     setTimer: (cb, ms) => setTimeout(cb, ms),
@@ -34,8 +39,23 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     watchFirstStroke: (sport, cb) => watchFirstStroke(w, sport, cb),
     stage: () => stageFor(w),
     white,
-    showLine: (line) => bar.show(line),
+    showLine: (line) => {
+      bar.show(line);
+      // Il part : l'interface de l'accueil s'efface, seule l'image reste.
+      home?.toggleAttribute('data-leaving', line.kind === 'going');
+    },
     enterRide: () => {
+      if (door?.isOpen) {
+        // Le passage : la route est déjà à l'écran, à la même place ; on change d'écran dessous, sans rien reposer.
+        door.pass();
+        const f = friend;
+        friend = undefined;
+        // L'ami : depuis la place figée à l'ouverture de la porte (spec), le suivi collé rattrape l'écart.
+        if (f) w.startRideBehind(f.pos);
+        else w.startRide();
+        w.rideViews.view?.endDeparture();
+        return;
+      }
       w.router.go('sortie');
       const f = friend;
       friend = undefined;
@@ -47,8 +67,19 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     firstFrame: () => w.rideViews.view?.firstFrame ?? new Promise<void>(() => {}),
     requestFriend: (slot, name) => w.follow.request(slot, name, 'garage'),
     cancelFriend: () => w.follow.stop('manual'),
+    portal: () =>
+      door?.deps(() => {
+        // L'ami : sa place est figée à l'ouverture de la porte ; c'est de là que l'ancrage est pris.
+        if (!friend) return;
+        const pos = w.world.positionOf(friend.slot) ?? friend.pos;
+        friend = { slot: friend.slot, pos };
+        w.journey.placeAt(pos);
+        w.syncViewWorld();
+      }),
   });
-  if (import.meta.env.DEV) (globalThis as { __moulinetteDeparture?: GarageDeparture }).__moulinetteDeparture = departure;
+  if (import.meta.env.DEV) {
+    (globalThis as { __moulinetteDeparture?: GarageDeparture }).__moulinetteDeparture = departure;
+  }
 
   // L'ami demandé depuis la porte : à son accord, son monde est fixé tout de suite, c'est lui qui se construit.
   w.follow.on('started', ({ slot, pos, mode }) => {

@@ -84,6 +84,12 @@ export class ResolutionGovernor {
     return this.current;
   }
 
+  /** Repart de la densité `ratio` (bornée), comme une vue qui reprend : après le départ du garage, dessiné en 1:1. */
+  startAt(ratio: number): void {
+    this.current = Math.min(this.o.max, Math.max(this.min, ratio));
+    this.reset();
+  }
+
   /** La vue repart (écran masqué puis rouvert) : les durées d'avant ne disent rien de l'état présent. */
   reset(): void {
     this.times = [];

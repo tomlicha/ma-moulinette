@@ -192,3 +192,16 @@ Le garage a son banc : `PAGE=garage-bench` (démarrage puis repos, marche, écri
 - [ ] Aucun bruit calculé au pixel sur une grande surface.
 - [ ] Gels comptés avec `VSYNC=1`, et `blockingPipelines` relu : ce qui y figure après les premières secondes n'a pas été préparé.
 - [ ] Résultats ajoutés au tableau d'état ci-dessus.
+
+## Porte sur le monde : garage et route dessinés ensemble (8/12/2026)
+
+Mesure jetable `?mesure-porte` (plan `docs/superpowers/plans/2026-12-08-porte-sur-le-monde.md`, tâche 1), Pixel 9 en paysage (857 × 411, ×2,625), départ des Érables, garage forcé à chaque image :
+
+| Temps | Moyenne | 95e centile | Images > 50 ms |
+|---|---|---|---|
+| A route seule (×1,5, gouverneur) | 36,6 ms (27 i/s) | 49,9 ms | 3 / 281 |
+| B deux scènes | 38,7 ms (26 i/s) | 50,8 ms | 25 / 386 |
+| C deux scènes, route 1:1 | 35,7 ms (28 i/s) | 49,9 ms | 7 / 419 |
+| D deux scènes, tout 1:1 | 34,9 ms (29 i/s) | 49,8 ms | 0 / 429 |
+
+Le garage ne coûte qu'environ 2 ms ; c'est la route qui fixe la cadence du téléphone. Retenu : pendant un départ, les deux scènes en 1:1 ; la sonde compare la part d'images > 50 ms, pas une moyenne absolue. iPhone 13, iPad : non mesurés, la sonde en direct décide.
