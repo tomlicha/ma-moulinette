@@ -378,6 +378,12 @@ export class RideView {
     this.sky.position.copy(this.camera.position);
     this.camera.updateMatrixWorld();
     renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+    // Une vue refaite pour un autre parcours n'a rien dessiné par sa propre boucle (arrêtée sur l'accueil) : cette image
+    // est sa première, l'écran « Préparation de la route » s'efface, il ne reparaît pas au passage.
+    if (!this.drawn) {
+      this.drawn = true;
+      this.resolveFirstFrame();
+    }
   }
 
   /**
