@@ -17,10 +17,12 @@ export function webGpuAvailable(): boolean {
  * WebGPU d'abord, repli WebGL2 : détection de capacité, jamais de navigateur.
  * `forceWebGL` sert aux comparaisons et aux appareils exclus.
  */
-export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = false): Promise<RendererHandle> {
+/** `alpha` : le canevas peut laisser voir ce qui est dessous (porte du garage ouverte sur la route). */
+export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = false, opts: { alpha?: boolean } = {}): Promise<RendererHandle> {
   const renderer = new THREE.WebGPURenderer({
     canvas,
     antialias: true,
+    ...(opts.alpha !== undefined && { alpha: opts.alpha }),
     forceWebGL: forceWebGL || !webGpuAvailable(),
   });
   await renderer.init();

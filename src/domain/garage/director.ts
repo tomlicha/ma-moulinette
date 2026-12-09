@@ -1,4 +1,6 @@
 import { SPOTS, type GarageItem, type SpotId } from './layout';
+import { passagePose } from './portal';
+
 import { routeTo, type Point } from './route';
 
 /**
@@ -10,7 +12,7 @@ import { routeTo, type Point } from './route';
 
 export type GarageAct = 'idle' | 'reach' | 'carry' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
-/** `ready` : il attend à la porte, pied à terre ; `gone` : il a passé `OUT_Z`, la caméra est dehors. */
+/** `ready` : il attend à la porte, pied à terre ; `gone` : il a atteint la place du passage, la caméra passe la porte (portal.ts). */
 export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'ready' } | { kind: 'gone' };
 
 /** Le vélo : sur son trainer, à la main (poussé), ou monté ; hors du trainer, sa place au sol et son cap. */
@@ -70,10 +72,11 @@ export const UNHOOK_S = 0.4;
 export const STRADDLE_S = 0.6;
 export const RIDE_ACCEL = 1.2;
 export const TROT_SPEED = 1.8;
-/** Le vélo poussé, à sa droite, en m ; il est sorti (`gone`) passé ce z ; la caméra rejoint la poursuite en ce temps (s). */
+/** Le vélo poussé, à sa droite, en m ; la caméra rejoint la poursuite en ce temps (s). */
 export const BIKE_SIDE_M = 0.32;
-export const OUT_Z = -3.4;
 export const CHASE_S = 1.2;
+/** Il est parti : la caméra de poursuite, à CHASE_BACK_M derrière lui, passe la porte. */
+const PASSAGE_Z = passagePose().z;
 
 /** Allure à laquelle il pousse le vélo, d'un pas pressé, en m/s. */
 const PUSH_SPEED = 2.3;
@@ -237,7 +240,7 @@ export class GarageDirector {
     this.queue.push({ kind: 'depart', steps });
   }
 
-  /** Il part, seulement s'il attend à la porte : il sort tout droit en accélérant, `gone` passé `OUT_Z`. */
+  /** Il part, seulement s'il attend à la porte : il sort tout droit en accélérant, `gone` à la place du passage (`passagePose`). */
   go(): void {
     if (!this.waiting || !this.current) return;
     this.current.steps = [{ k: 'ride', t: 0, v: 0 }];
@@ -490,7 +493,7 @@ export class GarageDirector {
         step.t += dt;
         this.rideS = step.t;
         this.speed = v1;
-        if (this.z <= OUT_Z) {
+        if (this.z <= PASSAGE_Z) {
           this.gone = true;
           this.events.push({ kind: 'gone' });
           return { used: dt, finished: true };
