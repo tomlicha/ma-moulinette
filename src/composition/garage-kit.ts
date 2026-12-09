@@ -262,8 +262,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.wardrobe.on('changed', dress);
 
-  void import('./portal-probe-spike').then((m) => m.portalProbeSpike(w, () => view, () => stage.frame)); // JETABLE
-
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {
     get animated() {
