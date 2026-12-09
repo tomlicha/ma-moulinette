@@ -167,13 +167,6 @@ export class GarageView {
     this.resize(this.size.w, this.size.h);
   }
 
-  /** JETABLE (mesure-porte) : définition imposée au garage. */
-  setPixelRatioForProbe(r: number | undefined): void {
-    if (r === undefined) return;
-    this.renderer.setPixelRatio(r);
-    this.resize(this.size.w, this.size.h);
-  }
-
   /** Ce qui est installé : vélo sur son trainer, tapis, ceinture cardio et capteur sur le personnage. */
   setItems(items: Record<GarageItem, boolean>): void {
     this.items = { ...items };
