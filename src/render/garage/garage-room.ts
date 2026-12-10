@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
 import type { Shelf } from '../../domain/garage/trophies';
 import { mergeStatic } from '../core/merge-static';
+import { tint, veilMaterial } from './garage-veil';
 
 /**
  * Le décor du garage (docs/design/accueil-garage.md), d'après le plan de `domain/garage/layout.ts` : la pièce et ses
@@ -129,18 +130,11 @@ function buildRoof(): THREE.Group {
   for (const z of [-1.2, -0.4, 0.4, 1.2]) bar(2 * W, 0.05, 0.05, 0, H, z);
 
   // La vitre et ses reflets en un seul maillage : la transparence de chacun est portée par ses sommets.
-  const pane = (w: number, d: number, x: number, z: number, y: number, color: number, alpha: number, skew = 0) => {
-    const g = new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2).rotateY(skew).translate(x, y, z);
-    const c = new THREE.Color(color);
-    const count = g.getAttribute('position').count;
-    const colors = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) colors.set([c.r, c.g, c.b, alpha], i * 4);
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-    return g;
-  };
+  const pane = (w: number, d: number, x: number, z: number, y: number, color: number, alpha: number, skew = 0) =>
+    tint(new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2).rotateY(skew).translate(x, y, z), color, alpha);
   const parts = [pane(2 * W, depth, 0, mid, H + 0.05, 0xcdeeff, 0.22)];
   for (const [x, z] of [[-2.3, -0.9], [-0.7, -1.5], [0.9, -0.2], [2.4, -1.1]] as const) parts.push(pane(0.09, 0.8, x, z, H + 0.045, 0xffffff, 0.4, 0.5));
-  const glass = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const glass = new THREE.Mesh(mergeGeometries(parts)!, veilMaterial());
   for (const g of parts) g.dispose();
   roof.add(glass);
   return roof;
@@ -179,27 +173,21 @@ function trophiesOf(shelf: Shelf): THREE.Group {
   return g;
 }
 
-/** Une tache ronde et floue, calculée en mémoire : les ombres de contact, sans canevas ni image. */
-function blurTexture(): THREE.DataTexture {
-  const n = 32;
-  const data = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const k = Math.max(0, 1 - Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2));
-      data.set([0, 0, 0, Math.round(255 * k * k * (3 - 2 * k))], (y * n + x) * 4);
-    }
-  const t = new THREE.DataTexture(data, n, n);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-
-/** Les ombres douces sous les objets posés au sol, d'un seul maillage. */
-function contactShadows(spots: readonly (readonly [x: number, z: number, w: number, d: number])[], parent: THREE.Object3D): void {
-  const parts = spots.map(([x, z, w, d]) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, 0.003, z));
-  const m = new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshBasicMaterial({ map: blurTexture(), transparent: true, opacity: 0.4, depthWrite: false }));
+/** Les ombres douces sous les objets posés au sol, d'un seul maillage : noires au centre, effacées au bord. */
+function contactShadows(spots: readonly (readonly [x: number, z: number, w: number, d: number])[], parent: THREE.Object3D): THREE.Mesh {
+  const parts = spots.map(([x, z, w, d]) => {
+    const disc = new THREE.RingGeometry(0, 0.5, 20, 4);
+    const at = disc.getAttribute('position');
+    const alpha = (i: number) => {
+      const k = Math.max(0, 1 - Math.hypot(at.getX(i), at.getY(i)) / 0.5);
+      return 0.4 * k * k * (3 - 2 * k);
+    };
+    return tint(disc, 0x000000, alpha).scale(w, d, 1).rotateX(-Math.PI / 2).translate(x, 0.003, z);
+  });
+  const m = new THREE.Mesh(mergeGeometries(parts)!, veilMaterial());
   for (const g of parts) g.dispose();
   parent.add(m);
+  return m;
 }
 
 /** Le ciel du garage : le fond de la scène, et le pan qui le remplace porte ouverte sur le monde. */
@@ -211,6 +199,8 @@ export interface GarageRoom {
   roof: THREE.Group;
   /** Le ciel au-dessus du mur du fond, quand le fond de la scène est transparent (porte ouverte sur le monde). */
   skyShield: THREE.Mesh;
+  /** Les ombres douces au pied des objets. */
+  shadows: THREE.Mesh;
   /** Portes du placard : pivots à tourner autour de y (0 fermées). */
   lockerDoors: [THREE.Object3D, THREE.Object3D];
   /** Le dessin du tableau, posé sur son fond blanc : on le découvre de gauche à droite (`revealBoard`). */
@@ -280,7 +270,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
 
   // Le soleil qui entre par la porte : une nappe claire au sol, un peu en biais.
   const sunShape = new THREE.Shape([new THREE.Vector2(D.min[0], -ROOM.back), new THREE.Vector2(D.max[0] - 0.1, -ROOM.back), new THREE.Vector2(2.1, -ROOM.front), new THREE.Vector2(-0.55, -ROOM.front)]);
-  const sunPatch = new THREE.Mesh(new THREE.ShapeGeometry(sunShape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff0c4, transparent: true, opacity: 0.16, depthWrite: false }));
+  const sunPatch = new THREE.Mesh(tint(new THREE.ShapeGeometry(sunShape), 0xfff0c4, 0.16).rotateX(-Math.PI / 2), veilMaterial());
   sunPatch.position.y = 0.002;
   root.add(sunPatch);
 
@@ -486,7 +476,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     root.add(trophies);
   };
 
-  contactShadows(
+  const shadows = contactShadows(
     [
       [lx + 0.05, lz, 0.9, 1],
       [bx0, bz0, 1.6, 0.7],
@@ -508,6 +498,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     root,
     roof,
     skyShield,
+    shadows,
     lockerDoors: doors as [THREE.Object3D, THREE.Object3D],
     board,
     revealBoard,

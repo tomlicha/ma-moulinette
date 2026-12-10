@@ -6,6 +6,7 @@ import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
 import { kitFor } from '../riders/jersey';
 import { Rider } from '../riders/rider';
+import { tint, veilMaterial } from './garage-veil';
 
 /** Un ami à dessiner dehors. */
 export interface OutsideFriend {
@@ -142,9 +143,9 @@ function scenery(): THREE.Group {
 /** La brume claire à l'horizon : un voile blanc, opaque en bas, nul en haut. */
 function haze(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   const g = new THREE.PlaneGeometry(34, 5);
-  const colors = new Float32Array([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 4));
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: HAZE, depthWrite: false }));
+  // Les deux sommets du haut s'effacent.
+  tint(g, 0xffffff, (i) => (i < 2 ? 0 : 1));
+  const m = new THREE.Mesh(g, veilMaterial(HAZE));
   m.position.set(2, 2.5, -15.9);
   return m;
 }
