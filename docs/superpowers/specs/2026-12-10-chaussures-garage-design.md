@@ -13,12 +13,15 @@ Les chaussures posées sur le paillasson du garage sont « trop peu réalistes �
 
 ## Ce qui est construit
 
+**Modèle de référence** (choix de Tom) : la Nike Pegasus, chaussure d'entraînement. On en reprend les proportions et les lignes, **sans logo ni nom de marque**.
+
 **La forme**, écrite une seule fois dans le générateur (`tools/assets/`, dans son propre fichier plutôt que dans `avatar.ts`) :
 
-- semelle intermédiaire épaisse, relevée à la pointe et un peu au talon, sur une semelle d'usure sombre ;
-- tige d'un seul tenant : bout arrondi et large, cou-de-pied qui monte, talon galbé ;
-- ouverture creuse, col rembourré, languette ;
-- lacets en travers, une bande sur le flanc ;
+- semelle intermédiaire haute au talon, nettement plus fine à l'avant (environ 37 mm contre 27), le talon un peu évasé vers l'arrière, la pointe relevée ;
+- semelle d'usure sombre à crampons en gaufre, visibles sur la tranche ;
+- tige enveloppante d'un seul tenant : bout arrondi et large, cou-de-pied qui monte, contrefort de talon ;
+- ouverture creuse, col de talon bien rembourré, languette ;
+- lacets en travers, une bande à nous sur le flanc ;
 - facettes visibles, comme le reste du garage.
 
 **Les couleurs** suivent celles du coureur : tige à la couleur du maillot, mousse, lacets à la couleur des chaussures du vestiaire, semelle d'usure sombre. Les chaussures du paillasson passent donc de l'or fixe à **ta tenue** (choix proposé).
