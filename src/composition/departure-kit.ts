@@ -1,5 +1,4 @@
 import { GarageDeparture, type DepartureStage, type Sport } from '../app/garage-departure';
-import { DoorOnWorld, devUnderlay } from './door-on-world';
 import { whenPrepared } from '../app/view-prepared';
 import { isStroke } from '../app/auto-start';
 import type { NetPosition } from '../domain/course/track';
@@ -22,9 +21,6 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   const prompt = new StartPromptView();
   const bar = new DepartureBarView(() => departure.cancel());
   const home = document.querySelector<HTMLElement>('.home');
-  /** La porte ouverte sur la route : la route se dessine dessous à chaque image du garage, jusqu'au passage. */
-  const door: DoorOnWorld | undefined = new DoorOnWorld(w);
-  if (import.meta.env.DEV) (globalThis as { __moulinetteUnderlay?: unknown }).__moulinetteUnderlay = devUnderlay();
 
   const departure = new GarageDeparture({
     riding: () => w.rideSession.active || w.runActive(),
@@ -45,6 +41,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       w.rideViews.calm();
       if (!friend) return;
       friend = undefined;
+      if (w.doorWorld) return w.doorWorld.change();
       w.journey.setCourse(w.home.selectedCourseId());
       w.syncViewWorld();
     },
@@ -57,14 +54,14 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       // Il part : l'interface de l'accueil s'efface, seule l'image reste.
       home?.toggleAttribute('data-leaving', line.kind === 'going');
     },
-    showRoad: () => {
+    showRoad: (through) => {
       const f = friend;
       friend = undefined;
       // L'ami : par la porte, sa place est celle figée à l'ouverture ; sinon il a avancé depuis son accord, elle se relit.
-      behind = f && (door?.isOpen ? f.pos : (w.world.positionOf(f.slot) ?? f.pos));
-      if (door?.isOpen) {
+      behind = f && (through ? f.pos : (w.world.positionOf(f.slot) ?? f.pos));
+      if (through && w.doorWorld?.isOpen) {
         // Le passage : la route est déjà à l'écran, à la même place ; on change d'écran dessous, sans rien reposer.
-        door.pass();
+        w.doorWorld.pass();
         w.rideViews.view?.setGrounded(true);
         w.rideViews.view?.endDeparture();
         return;
@@ -82,6 +79,8 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       // La séance lance elle-même la sortie (ou la course) qui la porte, si elle ne tourne pas déjà.
       if (workout && w.workoutSession.workout) return workout();
       if (w.rideSession.active || w.runActive()) return;
+      // Une séance au tableau : « Rouler » la lance. Derrière un ami, on roule avec lui.
+      if (!behind && w.autoStart.startChosen()) return;
       if (behind) w.startRideBehind(behind);
       else w.startRide();
     },
@@ -96,15 +95,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     firstFrame: () => w.rideViews.view?.firstFrame ?? new Promise<void>(() => {}),
     requestFriend: (slot, name) => w.follow.request(slot, name, 'garage'),
     cancelFriend: () => w.follow.stop('manual'),
-    portal: () =>
-      door?.deps(() => {
-        // L'ami : sa place est figée à l'ouverture de la porte ; c'est de là que l'ancrage est pris.
-        if (!friend) return;
-        const pos = w.world.positionOf(friend.slot) ?? friend.pos;
-        friend = { slot: friend.slot, pos };
-        w.journey.placeAt(pos);
-        w.syncViewWorld();
-      }),
+    door: () => w.doorWorld,
   });
   if (import.meta.env.DEV) {
     (globalThis as { __moulinetteDeparture?: GarageDeparture }).__moulinetteDeparture = departure;
@@ -115,10 +106,17 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     if (mode !== 'garage') return;
     // Accord arrivé après l'annulation : on ne le suit pas.
     if (departure.phase !== 'asking') return w.follow.stop('manual');
-    w.journey.setCourse(w.home.selectedCourseId());
-    w.journey.placeAt(pos);
-    w.syncViewWorld();
     friend = { slot, pos };
+    // Sa place est lue quand la porte est en bas : c'est de là que l'ancrage est pris.
+    const place = () => {
+      if (!friend) return;
+      friend = { slot, pos: w.world.positionOf(slot) ?? friend.pos };
+      w.journey.setCourse(w.home.selectedCourseId());
+      w.journey.placeAt(friend.pos);
+      w.syncViewWorld();
+    };
+    if (w.doorWorld) w.doorWorld.change(place);
+    else place();
     departure.friendAccepted();
   });
   // Refus, ou ami parti pendant l'attente : retour au mur, la ligne dit pourquoi (sans effet hors attente).

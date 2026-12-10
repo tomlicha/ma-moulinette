@@ -43,6 +43,14 @@ export class AutoStart {
     return this.armed;
   }
 
+  /** « Rouler » au coup de pédale : lance la séance choisie si elle peut l'être ; `false` : à l'appelant de lancer la sortie. */
+  startChosen(): boolean {
+    const { workoutSession } = this.d;
+    if (!workoutSession.workout || workoutSession.running || this.d.workoutBlocked()) return false;
+    this.d.startWorkout();
+    return true;
+  }
+
   /** À appeler à chaque mesure reçue du trainer. */
   onMeasurement(m: { powerW?: number; cadenceRpm?: number }): void {
     const { rideSession, workoutSession, trainer, log } = this.d;

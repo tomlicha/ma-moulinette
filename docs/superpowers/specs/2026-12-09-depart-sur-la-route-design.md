@@ -35,7 +35,7 @@ Aujourd'hui, il attend ce coup de pédale à la porte, dans le garage.
 - **Annuler** : le bouton reste tant qu'il n'est pas sorti (monde en préparation, trajet jusqu'à la porte). Sur la route, on quitte par les commandes de la sortie ; rien n'est enregistré.
 - **Démarrer à la main** (« Démarrer la sortie », ou une séance) pendant l'attente : la sortie ou la séance démarre comme d'habitude, l'attente s'arrête.
 - **Quitter l'écran Sortie** pendant l'attente : l'attente s'arrête, rien ne démarre.
-- **Séance chargée** : « Rouler » démarre la sortie au coup de pédale, comme aujourd'hui ; il ne lance pas la séance de lui-même.
+- **Séance chargée** : « Rouler » lance la séance au coup de pédale (Tom, 10/12 ; avant, il ne démarrait que la sortie libre). Séance impossible (pas d'ERG) : sortie libre.
 - **Avec un ami** : il attend à l'endroit où était l'ami quand la porte s'est ouverte ; au coup de pédale il part de là, et le suivi rattrape l'écart. Si l'ami quitte la route pendant l'attente, il part quand même de là.
 - **Sans animation** (mouvements réduits, appareil trop lent, ancien menu) : fondu par le blanc, puis il attend directement au départ.
 - **Monde indisponible** : comme aujourd'hui, l'écran Sortie montre l'erreur et la sortie démarre sans attendre.

@@ -73,7 +73,10 @@ module.exports = async function passing({ playwright, browser, url }) {
   await click('connect-sim');
   await waitFor(() => page.evaluate(() => document.getElementById('state')?.textContent === 'Connecté'));
   await page.evaluate(() => (location.hash = '#sortie'));
-  if (!(await waitFor(() => room.riding, 6000))) await click('ride-toggle');
+  // Le départ automatique (premier coup de pédale du trainer simulé) lance la sortie ; sur une machine lente il peut
+  // tarder. Le bouton dit si elle tourne : on ne le touche que si elle ne tourne pas, sinon le clic l'arrêterait.
+  const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
+  if (!(await waitFor(rideOn, 20_000))) await click('ride-toggle');
   await waitFor(() => room.riding);
   // La page relève elle-même la place du joueur : un dépassement ne dure que quelques secondes.
   await page.evaluate(() => {

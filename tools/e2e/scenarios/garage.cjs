@@ -10,6 +10,9 @@ const { openPage, sleep, Steps } = require('../lib.cjs');
 module.exports = async function garage({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
   page.setDefaultTimeout(15_000);
+  // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
+  await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
+  await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
 
@@ -230,29 +233,31 @@ module.exports = async function garage({ browser, url }) {
   await sleep(1500);
   await steps.mark('départ annulé', { hash: '#accueil', garage: /^(ready|failed)$/ });
 
-  // La route sous le garage (porte sur le monde) : le canevas de la sortie, montré sous l'accueil, a le rectangle du garage.
-  await page.waitForFunction(() => globalThis.__moulinetteDeparture && globalThis.__moulinetteUnderlay, null, { timeout: 30_000 });
+  // Derrière la porte, le monde du parcours : le canevas de la sortie reste sous l'accueil, au rectangle du garage, sans
+  // changer d'écran ni décharger le garage. Sans carte graphique, le monde met longtemps à se préparer.
   const rectOf = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, sel);
   const sameRect = (a, b) => ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 1);
-  const garageBefore = await rectOf('#garage-canvas');
-  await page.evaluate(() => globalThis.__moulinetteUnderlay.show());
+  const worldBehind = () => document.querySelector('[data-view="sortie"]').classList.contains('ride-underlay');
+  await waitFor(worldBehind, undefined, 150_000);
   const under = await rectOf('#view');
   const garageRect = await rectOf('#garage-canvas');
-  const underVisible = await page.evaluate(() => getComputedStyle(document.getElementById('view')).visibility === 'visible' && location.hash === '#accueil');
-  await page.evaluate(() => globalThis.__moulinetteUnderlay.hide());
-  if (!underVisible) steps.fail("porte : la route sous l'accueil n'est pas visible, ou l'écran a changé");
-  if (!sameRect(garageBefore, garageRect)) steps.fail(`porte : le garage change de taille quand la route apparaît (${JSON.stringify(garageBefore)} → ${JSON.stringify(garageRect)})`);
-  const garageState = await page.evaluate(() => document.querySelector('.home').dataset.garage);
-  if (garageState !== 'ready' && garageState !== 'failed') steps.fail(`porte : le garage a été déchargé par la route dessous (${garageState})`);
+  const seenBehind = await page.evaluate(() => ({ view: getComputedStyle(document.getElementById('view')).visibility, hash: location.hash, garage: document.querySelector('.home').dataset.garage }));
+  if (seenBehind.view !== 'visible' || seenBehind.hash === '#sortie') steps.fail(`porte : la route sous l'accueil ${JSON.stringify(seenBehind)}`);
+  if (seenBehind.garage !== 'ready' && seenBehind.garage !== 'failed') steps.fail(`porte : le garage a été déchargé par la route dessous (${seenBehind.garage})`);
   if (!sameRect(under, garageRect)) steps.fail(`porte : route ${JSON.stringify(under)} ≠ garage ${JSON.stringify(garageRect)}`);
+  // Un autre parcours : la porte se referme, puis se relève sur lui.
+  await tap('posterNext');
+  await sleep(1500);
+  await waitFor(worldBehind, undefined, 150_000);
+  await tap('posterPrev');
+  await sleep(1500);
+  await waitFor(worldBehind, undefined, 150_000);
 
   // Le départ : « Départ… », puis l'écran Sortie, par le blanc (repli) ou par la porte ouverte sur la route.
   await page.evaluate(() => {
     const white = document.getElementById('departure-white');
-    const seen = (globalThis.__whitePeak = { max: 0, door: false });
+    const seen = (globalThis.__whitePeak = { max: 0 });
     new MutationObserver(() => (seen.max = Math.max(seen.max, Number(white.style.opacity) || 0))).observe(white, { attributes: true, attributeFilter: ['style'] });
-    const section = document.querySelector('[data-view="sortie"]');
-    new MutationObserver(() => (seen.door ||= section.classList.contains('ride-underlay'))).observe(section, { attributes: true, attributeFilter: ['class'] });
   });
   await page.locator('#home-ride').click();
   await waitFor(() => document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 5_000);
@@ -269,17 +274,16 @@ module.exports = async function garage({ browser, url }) {
     loadingHidden: document.getElementById('ride-loading').hidden,
     phase: globalThis.__moulinetteDeparture.phase,
     peak: globalThis.__whitePeak.max,
-    door: globalThis.__whitePeak.door,
     line: document.getElementById('departure-line').hidden,
   }));
   if (end.toggle !== 'Arrêter la sortie') steps.fail(`rouler : bouton ${end.toggle}`);
   if (!end.loadingHidden) steps.fail('rouler : écran de chargement encore visible après le blanc');
   if (end.phase !== 'idle') steps.fail(`rouler : phase ${end.phase}`);
-  if (end.door && end.peak > 0) steps.fail(`rouler : par la porte, mais le blanc est monté à ${end.peak}`);
-  if (!end.door && end.peak < 0.9) steps.fail(`rouler : le blanc n'est monté qu'à ${end.peak}`);
+  // Par la porte, pas de blanc du tout ; sans trajet (rendu logiciel), le fondu complet. Rien entre les deux.
+  if (end.peak > 0 && end.peak < 0.9) steps.fail(`rouler : le blanc n'est monté qu'à ${end.peak}`);
   const onRide = await rectOf('#view');
   if (!sameRect(onRide, under)) steps.fail(`porte : route en sortie ${JSON.stringify(onRide)} ≠ sous l'accueil ${JSON.stringify(under)}`);
-  console.log(`  départ par ${end.door ? 'la porte' : 'le blanc'}`);
+  console.log(`  départ par ${end.peak ? 'le blanc' : 'la porte'}`);
   if (!end.line) steps.fail('rouler : la ligne d’attente est restée');
   // Le trainer simulé pédale : parti du départ, il ne reste aucune phrase d'attente.
   if (!(await page.evaluate(() => document.getElementById('ride-start-prompt').hidden))) steps.fail('rouler : « Pédale pour partir » est resté');
@@ -350,18 +354,21 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => document.getElementById('ride-toggle').textContent.trim() !== 'Arrêter la sortie');
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
-  // Une séance choisie : « Rouler » démarre la sortie au coup de pédale, pas la séance ; et le trajet repart du départ.
+  // Une séance choisie : « Rouler » la lance au coup de pédale ; et le trajet repart du départ.
   await page.evaluate(() => document.querySelector('[data-wo="sample:sweet-spot"]')?.click());
   await sleep(500);
   await page.locator('#home-ride').click();
   await waitFor(() => location.hash === '#sortie', undefined, 90_000);
   await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie', undefined, 30_000);
   await sleep(1500);
-  const again = await page.evaluate(() => ({ woStart: document.getElementById('wo-start')?.hidden, dist: Number(document.querySelector('#hud [data-h="dist"]')?.textContent?.replace(',', '.')) }));
-  if (again.woStart !== false) steps.fail('rouler avec une séance choisie : la séance a démarré toute seule');
-  if (!(again.dist < 0.2)) steps.fail(`second départ : distance ${again.dist} km, pas au départ du parcours`);
+  if ((await page.evaluate(() => document.getElementById('wo-start')?.hidden)) !== true) steps.fail('rouler avec une séance choisie : la séance n’a pas démarré');
   await waitFor(() => Number(document.getElementById('departure-white').style.opacity) === 0 && !document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 30_000);
   await steps.mark('ancien menu : rouler', { hash: '#sortie' });
+  await page.evaluate(() => document.getElementById('wo-stop').click());
+  await sleep(500);
+  // La distance se lit en sortie libre, la séance arrêtée : en mode séance, le HUD ne l'écrit pas.
+  const dist = Number(await page.evaluate(() => document.querySelector('#hud [data-h="dist"]')?.textContent?.replace(',', '.')));
+  if (!(dist < 0.2)) steps.fail(`second départ : distance ${dist} km, pas au départ du parcours`);
   await page.evaluate(() => document.getElementById('ride-toggle').click());
   await sleep(500);
   await page.evaluate(() => (location.hash = '#accueil'));

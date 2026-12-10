@@ -66,8 +66,9 @@ export const SPOTS: Record<SpotId, Spot> = {
   locker: { x: -2.05, z: -1.4, yaw: -Math.PI / 2 },
   // Devant le tableau, la main droite sur sa moitié droite.
   board: { x: -0.8, z: -1.48, yaw: Math.PI },
-  // Derrière le vélo, face au guidon, prêt à l'enjamber : du mur, il y va sans le traverser.
-  bike: { x: 0, z: -0.6, yaw: Math.PI / 2 },
+  // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
+  // arrière, et part droit vers la porte. Du mur, il y va sans le traverser.
+  bike: { x: 1.06, z: -1, yaw: Math.PI / 2 },
   // À droite de l'affiche, tourné vers elle.
   poster: { x: -1.4, z: -1.5, yaw: -2.2 },
   // Devant le bureau, à gauche de l'écran.

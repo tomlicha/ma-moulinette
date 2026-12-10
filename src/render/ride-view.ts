@@ -335,10 +335,10 @@ export class RideView {
    * La place de l'avatar à la première image de la sortie (point 0, couloir et surface compris, cap de la route) : le
    * garage s'y ancre (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md).
    */
-  departureAnchor(): WorldAnchor {
-    const pt = this.journey.pointAt(0);
-    // Le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
-    this.setLane(LANE_M);
+  departureAnchor(distanceM = 0): WorldAnchor {
+    const pt = this.journey.pointAt(distanceM);
+    // Au départ : le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
+    if (!distanceM) this.setLane(LANE_M);
     const a = anchorAt(pt, LANE_M, 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
@@ -353,6 +353,7 @@ export class RideView {
     if (!this.departing) {
       this.departing = { ratio: this.renderer.getPixelRatio(), near: this.camera.near };
       this.renderer.setPixelRatio(1);
+      this.pacer.invalidate(); // le canevas est effacé : la première image se dessine
     }
     const dt = Math.min(Math.max(0, dtS), MAX_DT_S);
     const running = this.figure === 'run' && this.runner;
@@ -387,7 +388,7 @@ export class RideView {
     }
     this.sky.position.copy(this.camera.position);
     this.camera.updateMatrixWorld();
-    renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+    if (this.pacer.due(performance.now())) renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
   }
 
   /**
@@ -411,6 +412,7 @@ export class RideView {
     }
     if (this.governor) this.governor.startAt(1);
     else this.renderer.setPixelRatio(was.ratio);
+    this.pacer.invalidate(); // la route se redessine tout de suite
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */

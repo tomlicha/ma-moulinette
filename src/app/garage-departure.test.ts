@@ -5,7 +5,6 @@ import {
   SLOW_WORLD_MS,
   type DepartureStage,
   type Sport,
-  type PortalDeps,
   type WaitLine,
 } from './garage-departure';
 
@@ -25,7 +24,7 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; riding?: boolean; fadeIn?: () => Promise<void>; showRoad?: () => void; portal?: boolean } = {}) {
+function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; riding?: boolean; fadeIn?: () => Promise<void>; showRoad?: () => void; door?: boolean } = {}) {
   const calls: string[] = [];
   const lines: WaitLine[] = [];
   const world = held<unknown>();
@@ -34,17 +33,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
   let gone = held();
   let stroke: (() => void) | undefined;
   const unwatch = vi.fn(() => calls.push('unwatch'));
-  let probe = held<boolean>();
-  const portal: PortalDeps = {
-    hold: () => calls.push('portal:hold'),
-    probe: () => {
-      calls.push('portal:probe');
-      probe = held<boolean>();
-      return probe.promise;
-    },
-    open: () => calls.push('portal:open'),
-    close: () => calls.push('portal:close'),
-  };
+  const door = held();
   const stage: DepartureStage = {
     animated: over.stage !== 'still',
     depart: (sport) => {
@@ -82,8 +71,8 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
       fadeOut: async (ms) => void calls.push(`fadeOut:${ms}`),
     },
     showLine: (line) => lines.push(line),
-    showRoad: () => {
-      calls.push('showRoad');
+    showRoad: (through) => {
+      calls.push(through ? 'showRoad:porte' : 'showRoad');
       over.showRoad?.();
     },
     startRide: (workout) => calls.push(workout ? 'startWorkout' : 'startRide'),
@@ -92,7 +81,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
     firstFrame: () => frame.promise,
     requestFriend: (slot, name) => calls.push(`request:${slot}:${name}`),
     cancelFriend: () => calls.push('cancelFriend'),
-    portal: () => (over.portal ? portal : undefined),
+    door: () => (over.door ? { opened: () => door.promise } : undefined),
   });
   if (over.firstFrame !== false) frame.resolve();
   return {
@@ -105,7 +94,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
     gone: () => gone,
     stroke: () => stroke?.(),
     unwatch,
-    probe: () => probe,
+    door,
   };
 }
 
@@ -468,84 +457,48 @@ describe('GarageDeparture', () => {
 });
 
 describe('GarageDeparture : la porte sur le monde', () => {
-  it('door stays closed until world ready and probe', async () => {
-    const t = setup({ portal: true });
+  it('il attend la porte ouverte, sort sans blanc', async () => {
+    const t = setup({ door: true });
     await toWaiting(t);
-    expect(t.calls).toContain('portal:hold');
-    expect(t.calls).not.toContain('portal:probe');
     t.world.resolve(undefined);
     await settle();
-    expect(t.calls).toContain('portal:probe');
-    expect(t.calls).not.toContain('portal:open');
     expect(t.calls).not.toContain('go');
-    t.probe().resolve(true);
+    t.door.resolve();
     await settle();
-    expect(t.calls.filter((c) => c === 'portal:open')).toHaveLength(1);
-    expect(t.calls.indexOf('portal:open')).toBeLessThan(t.calls.indexOf('go'));
-  });
-
-  it('probe ok : no white, he rolls out and waits on the road', async () => {
-    const t = setup({ portal: true });
-    await toWaiting(t);
-    t.world.resolve(undefined);
-    await settle();
-    t.probe().resolve(true);
-    await settle();
-    expect(t.calls).not.toContain('showRoad');
     t.gone().resolve();
     await settle();
-    expect(t.calls.slice(t.calls.indexOf('go'))).toEqual(['go', 'showRoad', 'holdAutoStart', 'prompt:bike', 'watch:bike']);
-    expect(t.calls).not.toContain('portal:close');
+    expect(t.calls).toContain('showRoad:porte');
+    expect(t.calls.some((c) => c.startsWith('fade'))).toBe(false);
     expect(t.departure.phase).toBe('road');
-    expect(t.line()).toEqual({ kind: 'none' });
   });
 
-  it('probe fails : classic path with the white', async () => {
-    const t = setup({ portal: true });
+  it('monde indisponible : le fondu par le blanc, et la sortie démarre sur l’écran d’erreur', async () => {
+    const t = setup({ door: true });
     await toWaiting(t);
-    t.world.resolve(undefined);
+    t.door.reject(new Error('GPU'));
     await settle();
-    t.probe().resolve(false);
-    await settle();
-    expect(t.calls).toContain('portal:close');
-    expect(t.calls).not.toContain('portal:open');
     t.gone().resolve();
     await settle();
     expect(t.calls).toContain('fadeIn:300');
     expect(t.calls).toContain('showRoad');
+    expect(t.calls).toContain('startRide');
   });
 
-  it('cancel while open closes the portal and calms the world', async () => {
-    const t = setup({ portal: true });
-    t.departure.start(); // il marche encore vers la porte
+  it('sans trajet (mouvements réduits) : la porte n’est pas attendue, le fondu reste', async () => {
+    const t = setup({ door: true, stage: 'still' });
+    t.departure.start();
     t.world.resolve(undefined);
     await settle();
-    t.probe().resolve(true);
-    await settle();
-    expect(t.calls).toContain('portal:open');
-    t.departure.cancel('Home trainer déconnecté.');
-    expect(t.calls).toContain('portal:close');
-    expect(t.calls).toContain('calmWorld');
-    expect(t.departure.phase).toBe('idle');
+    expect(t.calls).toContain('fadeIn:300');
   });
 
-  it('world unavailable : the portal closes, Sortie shows the error', async () => {
-    const t = setup({ portal: true });
+  it('« Annuler » pendant l’attente de la porte : sa réponse ne fait plus rien', async () => {
+    const t = setup({ door: true });
     await toWaiting(t);
-    t.world.reject(new Error('GPU'));
-    await settle();
-    expect(t.calls).toContain('portal:close');
-    expect(t.calls).not.toContain('portal:probe');
-  });
-
-  it('a probe that answers after Annuler does nothing', async () => {
-    const t = setup({ portal: true });
-    await toWaiting(t);
-    t.world.resolve(undefined);
-    await settle();
     t.departure.cancel();
-    t.probe().resolve(true);
+    t.door.resolve();
     await settle();
-    expect(t.calls).not.toContain('portal:open');
+    expect(t.calls).not.toContain('go');
+    expect(t.departure.phase).toBe('idle');
   });
 });

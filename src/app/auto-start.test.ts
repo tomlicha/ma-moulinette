@@ -124,6 +124,27 @@ describe('AutoStart', () => {
   });
 });
 
+describe('AutoStart.startChosen : « Rouler » avec une séance au tableau', () => {
+  it('lance la séance choisie', () => {
+    const { auto, startWorkout, startRide } = setup({ workout: true });
+    expect(auto.startChosen()).toBe(true);
+    expect(startWorkout).toHaveBeenCalledTimes(1);
+    expect(startRide).not.toHaveBeenCalled();
+  });
+
+  for (const [how, over] of [
+    ['sans séance', {}],
+    ['séance déjà en cours', { workout: true, running: true }],
+    ['séance impossible (pas d’ERG)', { workout: true, blocked: true }],
+  ] as const) {
+    it(`${how} : rien, l’appelant lance la sortie libre`, () => {
+      const { auto, startWorkout } = setup(over);
+      expect(auto.startChosen()).toBe(false);
+      expect(startWorkout).not.toHaveBeenCalled();
+    });
+  }
+});
+
 describe('isStroke', () => {
   it('un coup de pédale : de la puissance ou de la cadence, pas un zéro ni une mesure vide', () => {
     expect(isStroke({ powerW: 0 })).toBe(false);
