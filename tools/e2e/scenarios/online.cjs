@@ -193,9 +193,11 @@ module.exports = async function online({ playwright, browser, url }) {
     if (JSON.stringify(friendsSaid) !== JSON.stringify(['u-marc'])) return `salle = ${JSON.stringify(friendsSaid)}`;
   });
   await shot('1b-amis');
-  // Le retirer : il reprend sa place.
+  // Le retirer : il reprend sa place. Si la liste a été rafraîchie pendant qu'il était ami, la salle l'a renvoyé en tête : il
+  // n'en redescend qu'au rafraîchissement suivant (toutes les 5 s), l'étoile, elle, se vide tout de suite.
   await page.evaluate(() => document.querySelector('[data-o="riders"] .op-star')?.click());
-  await sleep(500);
+  await waitFor(() => document.querySelector('[data-o="riders"] .op-who')?.textContent === 'Lucie');
+  await sleep(400);
   await steps.mark('Marc retiré des amis', (s) => {
     if (s.riders.join() !== 'Lucie,Marc' || s.stars.join() !== 'false,false') return `ordre = ${s.riders}, étoiles = ${s.stars}`;
     if (JSON.stringify(friendPosts.at(-1)) !== JSON.stringify({ remove: 'u-marc' })) return `serveur de comptes = ${JSON.stringify(friendPosts)}`;

@@ -36,18 +36,20 @@ module.exports = async function passing({ playwright, browser, url }) {
           const codec = new StateCodec(network);
           const me = codec.decodeState(new Uint8Array(bytes).buffer);
           if (!me) return undefined;
-          if (!phase || !me.riding) return { riding: me.riding };
+          const seen = { riding: me.riding, speedMs: me.speedMs, s: Math.round(me.pos.s), edgeM: Math.round(network.edges.get(me.pos.edgeId).lengthM) };
+          if (!phase || !me.riding) return seen;
           if (!placed) {
             const s = me.pos.s + (me.pos.forward ? aheadM : -aheadM);
-            if (s < 30 || s > network.edges.get(me.pos.edgeId).lengthM - 30) return { riding: true }; // trop près d'un carrefour
+            if (s < 30 || s > network.edges.get(me.pos.edgeId).lengthM - 30) return seen; // trop près d'un carrefour
             placed = phase.map(({ slot, facing }) => ({ slot, pos: { edgeId: me.pos.edgeId, forward: facing ? !me.pos.forward : me.pos.forward, s } }));
           }
           const tMs = Math.round(performance.now());
           const buf = codec.encodeSnapshot(placed.map(({ slot, pos }) => ({ slot, state: { pos, tMs, speedMs: 0, powerW: 0, cadenceRpm: 0, riding: true } })));
-          return { riding: true, placed, snapshot: [...new Uint8Array(buf)] };
+          return { ...seen, placed, snapshot: [...new Uint8Array(buf)] };
         }, { bytes: [...raw], phase: room.phase, placed: room.placed, aheadM: AHEAD_M });
         if (!out) return;
         room.riding = out.riding;
+        room.seen = { speedMs: out.speedMs, s: out.s, edgeM: out.edgeM };
         if (out.placed) room.placed = out.placed;
         if (out.snapshot) ws.send(Buffer.from(out.snapshot));
       } catch (e) {
@@ -97,14 +99,16 @@ module.exports = async function passing({ playwright, browser, url }) {
   await steps.mark('seul : voie de droite', (s) => (s.now === -1.6 ? undefined : `place = ${s.now}`));
 
   await overtake([{ slot: 2 }]);
+  // Ce que la salle a reçu du joueur, écrit dans l'échec : sans cela, « pas de déport » ne dit pas pourquoi.
+  const why = () => `en sortie : ${room.riding}, coureurs posés : ${!!room.placed}, joueur : ${JSON.stringify(room.seen)}`;
   await steps.mark('doubler : déport à gauche, puis rabattement', (s) => {
-    if (!(s.max >= -0.4)) return `place la plus à gauche = ${s.max}, attendu au moins −0,4`;
+    if (!(s.max >= -0.4)) return `place la plus à gauche = ${s.max}, attendu au moins −0,4 (${why()})`;
     if (!(s.now <= -1.5)) return `place après le dépassement = ${s.now}`;
   });
 
   await overtake([{ slot: 7 }, { slot: 8, facing: true }]);
   await steps.mark('doubler avec quelqu’un en face : on reste de son côté', (s) => {
-    if (!(s.max > -1.2)) return `pas de déport : ${s.max}`;
+    if (!(s.max > -1.2)) return `pas de déport : ${s.max} (${why()})`;
     if (!(s.max <= -0.4)) return `place la plus à gauche = ${s.max}, sur la voie d’en face`;
   });
 
