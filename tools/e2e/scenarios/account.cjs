@@ -246,6 +246,9 @@ module.exports = async function account({ playwright, browser, url }) {
         const problem = await page.evaluate(ONE_LINE, `${root} ${row}`);
         if (problem) s.fail(`« ${view}, menu du compte ouvert » : ${problem}`);
       }
+      // Les services se suivent, Nolio compris ; « Mes données » ferme la liste.
+      const rows = await page.evaluate((r) => [...document.querySelectorAll(`${r} .account-menu [data-act]`)].map((b) => b.dataset.act), root);
+      if (rows.at(-1) !== 'data') s.fail(`« ${view}, menu du compte ouvert » : « Mes données » n’est pas la dernière ligne (${rows.join(', ')})`);
       const strava = await page.evaluate((r) => document.querySelector(`${r} .account-menu-strava`)?.textContent.trim(), root);
       if (strava !== 'Strava connecté') s.fail(`« ${view}, menu du compte ouvert » : ligne Strava = ${JSON.stringify(strava)}, attendu « Strava connecté »`);
       // La ligne Strava ouvre son sous-menu : infos et déconnexion, entiers dans l'écran.

@@ -2,12 +2,6 @@ import './account.css';
 import type { AccountSession } from '../../app/account-session';
 import { loginUrl, type AccountState, type User } from '../../infra/net/account';
 import type { WorldStatus } from '../../infra/net/world-client';
-import { finalSurgeStatus } from '../../infra/net/final-surge';
-import { trainingPeaksStatus } from '../../infra/net/trainingpeaks';
-import { garminStatus } from '../../infra/net/garmin';
-import { intervalsStatus } from '../../infra/net/intervals-status';
-import { nolioStatus } from '../../infra/net/nolio-status';
-import { onConnectionChange, type IntegrationId } from './integration-events';
 import { LEGAL } from './legal-links';
 
 /**
@@ -53,31 +47,12 @@ export function worldLine(status: WorldStatus, population: number): { text: stri
   }
 }
 
-/** `configured: false` : le serveur n'a pas les clés du service, sa ligne n'a pas lieu d'être dans le menu. */
-interface Integration { id: IntegrationId; name: string; status: () => Promise<{ connected: boolean; configured?: boolean }> }
-const INTEGRATIONS: Integration[] = [
-  { id: 'final-surge', name: 'Final Surge', status: finalSurgeStatus },
-  { id: 'trainingpeaks', name: 'TrainingPeaks', status: trainingPeaksStatus },
-  { id: 'garmin', name: 'Garmin Connect', status: garminStatus },
-  { id: 'intervals', name: 'intervals.icu', status: intervalsStatus },
-  { id: 'nolio', name: 'Nolio', status: nolioStatus },
-];
-
-/** Ligne du menu d'une intégration : « Connecter X » ou « X connecté », en vert quand le compte est relié. */
-function showConnection(root: ParentNode, integration: Integration, connected: boolean, configured = true): void {
-  const action = root.querySelector<HTMLButtonElement>(`[data-act="${integration.id}"]`);
-  const label = action?.querySelector<HTMLElement>(`[data-${integration.id}-label]`);
-  if (!action || !label || !action.isConnected) return;
-  action.hidden = !configured && !connected;
-  label.textContent = connected ? `${integration.name} connecté` : `Connecter ${integration.name}`;
-  action.classList.toggle('is-connected', connected);
-  action.setAttribute('aria-label', connected ? `Gérer ${integration.name}, compte connecté` : `Connecter ${integration.name}`);
-}
-
 export function setupAccount(o: {
   /** Les en-têtes `.home-top` des écrans plein écran : la pastille s'y ajoute, la même partout. */
   hosts: HTMLElement[];
   session: AccountSession;
+  /** Remplit les lignes des services reliés ; chargé à la demande. */
+  fill(menus: ParentNode[], menu: ParentNode, userId: string): Promise<void>;
 }): AccountUi {
   const { session } = o;
   let world: { status: WorldStatus; population: number } = { status: 'offline', population: 0 };
@@ -176,12 +151,12 @@ export function setupAccount(o: {
       <div class="account-menu" role="menu" hidden>
         <button type="button" role="menuitem" data-act="name">Changer de nom</button>
         <button type="button" role="menuitem" class="account-menu-strava" data-act="strava" aria-label="Strava connecté : infos et déconnexion"><img class="menu-logo strava-mark" src="/strava/strava-logo-orange.svg" alt="" aria-hidden="true" width="88" height="17"><span>Strava connecté</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
-        <button type="button" role="menuitem" class="account-menu-final-surge" data-act="final-surge"><img class="menu-logo fs-brand-mark" src="https://finalsurgelivestore.blob.core.windows.net/branding/fs.large.svg" alt="" aria-hidden="true"><span data-final-surge-label>Connecter Final Surge</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
-        <button type="button" role="menuitem" class="account-menu-trainingpeaks" data-act="trainingpeaks"><span class="menu-logo tp-logo" aria-hidden="true"></span><span data-trainingpeaks-label>Connecter TrainingPeaks</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
-        <button type="button" role="menuitem" class="account-menu-garmin" data-act="garmin" hidden><img class="menu-logo garmin-mark" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="22" height="22"><span data-garmin-label>Connecter Garmin Connect</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
-        <button type="button" role="menuitem" class="account-menu-intervals" data-act="intervals" hidden><span class="menu-logo icu-logo" aria-hidden="true"></span><span data-intervals-label>Connecter intervals.icu</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-final-surge" data-act="final-surge"><img class="menu-logo fs-brand-mark" src="https://finalsurgelivestore.blob.core.windows.net/branding/fs.large.svg" alt="" aria-hidden="true"><span data-final-surge-label>Final Surge</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-trainingpeaks" data-act="trainingpeaks"><span class="menu-logo tp-logo" aria-hidden="true"></span><span data-trainingpeaks-label>TrainingPeaks</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-garmin" data-act="garmin" hidden><img class="menu-logo garmin-mark" src="/garmin/garmin-connect-tile.png" alt="" aria-hidden="true" width="22" height="22"><span data-garmin-label>Garmin Connect</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-intervals" data-act="intervals" hidden><span class="menu-logo icu-logo" aria-hidden="true"></span><span data-intervals-label>intervals.icu</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
+        <button type="button" role="menuitem" class="account-menu-nolio" data-act="nolio" hidden><span class="menu-logo nolio-logo" aria-hidden="true"></span><span data-nolio-label>Nolio</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <button type="button" role="menuitem" data-act="data">Mes données</button>
-        <button type="button" role="menuitem" class="account-menu-nolio" data-act="nolio" hidden><span class="menu-logo nolio-logo" aria-hidden="true"></span><span data-nolio-label>Connecter Nolio</span><svg class="menu-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button>
         <p class="account-note">Compatible with Strava</p>
       </div>`;
     const chip = el.querySelector<HTMLButtonElement>('.account-chip')!;
@@ -216,11 +191,9 @@ export function setupAccount(o: {
         chip.focus();
       }
     });
-    // Le libellé de chaque intégration reflète l'état réel du compte chez le fournisseur, sans bloquer l'ouverture du menu.
-    for (const integration of INTEGRATIONS) {
-      integration.status().then(({ connected, configured }) => { showConnection(menu, integration, connected, configured); if (!menu.hidden) fit(); })
-        .catch(() => { /* Le dialogue affiche l'état de service si l'API est indisponible. */ });
-    }
+    // Les lignes des services suivent l'état réel chez chaque fournisseur, sans bloquer l'ouverture du menu.
+    // Module indisponible : les lignes gardent le nom du service.
+    void o.fill(slots, menu, user.id).then(() => { if (!menu.hidden) fit(); }, () => {});
 
     menu.addEventListener('click', async (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;
@@ -244,11 +217,6 @@ export function setupAccount(o: {
       else if (state.kind === 'signed-in') renderIn(el, state.user);
       else el.innerHTML = '';
     }
-  }
-
-  // Une fenêtre d'intégration vient de connecter ou de déconnecter un compte : la ligne du menu suit, dans chaque hôte.
-  for (const integration of INTEGRATIONS) {
-    onConnectionChange(integration.id, (connected) => { for (const el of slots) showConnection(el, integration, connected); });
   }
 
   // Un toucher hors du compte referme son menu (le focus ne le fait plus, voir `focusout` plus haut).
