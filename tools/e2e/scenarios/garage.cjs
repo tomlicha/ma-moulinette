@@ -358,13 +358,14 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => location.hash === '#sortie', undefined, 90_000);
   await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie', undefined, 30_000);
   await sleep(1500);
-  const again = await page.evaluate(() => ({ woStart: document.getElementById('wo-start')?.hidden, dist: Number(document.querySelector('#hud [data-h="dist"]')?.textContent?.replace(',', '.')) }));
-  if (again.woStart !== true) steps.fail('rouler avec une séance choisie : la séance n’a pas démarré');
-  if (!(again.dist < 0.2)) steps.fail(`second départ : distance ${again.dist} km, pas au départ du parcours`);
+  if ((await page.evaluate(() => document.getElementById('wo-start')?.hidden)) !== true) steps.fail('rouler avec une séance choisie : la séance n’a pas démarré');
   await waitFor(() => Number(document.getElementById('departure-white').style.opacity) === 0 && !document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 30_000);
   await steps.mark('ancien menu : rouler', { hash: '#sortie' });
   await page.evaluate(() => document.getElementById('wo-stop').click());
   await sleep(500);
+  // La distance se lit en sortie libre, la séance arrêtée : en mode séance, le HUD ne l'écrit pas.
+  const dist = Number(await page.evaluate(() => document.querySelector('#hud [data-h="dist"]')?.textContent?.replace(',', '.')));
+  if (!(dist < 0.2)) steps.fail(`second départ : distance ${dist} km, pas au départ du parcours`);
   await page.evaluate(() => document.getElementById('ride-toggle').click());
   await sleep(500);
   await page.evaluate(() => (location.hash = '#accueil'));

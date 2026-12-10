@@ -353,6 +353,7 @@ export class RideView {
     if (!this.departing) {
       this.departing = { ratio: this.renderer.getPixelRatio(), near: this.camera.near };
       this.renderer.setPixelRatio(1);
+      this.pacer.invalidate(); // le canevas est effacé : la première image se dessine
     }
     const dt = Math.min(Math.max(0, dtS), MAX_DT_S);
     const running = this.figure === 'run' && this.runner;
@@ -387,7 +388,7 @@ export class RideView {
     }
     this.sky.position.copy(this.camera.position);
     this.camera.updateMatrixWorld();
-    renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+    if (this.pacer.due(performance.now())) renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
   }
 
   /**
@@ -411,6 +412,7 @@ export class RideView {
     }
     if (this.governor) this.governor.startAt(1);
     else this.renderer.setPixelRatio(was.ratio);
+    this.pacer.invalidate(); // la route se redessine tout de suite
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */

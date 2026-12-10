@@ -92,7 +92,9 @@ module.exports = async function group({ playwright, browser, url }) {
   };
   const snap = (label) =>
     page.evaluate((label) => {
-      const t = (id) => document.getElementById(id)?.innerText?.replace(/\s+/g, ' ').trim() ?? null;
+      // La pastille est lue par `textContent` : sur l'accueil, la section Sortie est dessous (porte sur le monde), en
+      // `visibility: hidden`, où `innerText` rend une chaîne vide.
+      const t = (id) => document.getElementById(id)?.[id === 'crowd' ? 'textContent' : 'innerText']?.replace(/\s+/g, ' ').trim() ?? null;
       const follow = document.getElementById('follow');
       return {
         label,
