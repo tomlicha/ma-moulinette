@@ -10,8 +10,6 @@ const NOTICE_MS = 5000;
 /** Ce que dit la ligne au-dessus de « Rouler » ; rien quand il n'y a rien à dire. */
 export function waitLineText(line: WaitLine): string | undefined {
   switch (line.kind) {
-    case 'pedal':
-      return line.sport === 'run' ? 'Cours pour partir' : 'Pédale pour partir';
     case 'world':
       return 'Le monde se prépare…';
     case 'friend':
@@ -34,7 +32,7 @@ export interface BarState {
 
 export function barState(line: WaitLine): BarState {
   const departing = line.kind !== 'none' && line.kind !== 'notice';
-  const cancel = line.kind === 'starting' || line.kind === 'pedal' || line.kind === 'world' || line.kind === 'friend';
+  const cancel = line.kind === 'starting' || line.kind === 'world' || line.kind === 'friend';
   return { departing, text: waitLineText(line), cancel };
 }
 
