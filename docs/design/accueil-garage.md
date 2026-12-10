@@ -65,7 +65,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou tapis installé : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
-| « Rouler » | décroche le vélo, le pousse jusqu'à la porte et attend pied à terre ; au premier coup de pédale, monde prêt, il sort et la route prend le relais dans la lumière | ≈ 2 s, puis l'attente |
+| « Rouler » | décroche le vélo, le pousse jusqu'à la porte ; monde prêt, il sort, s'arrête au départ du parcours et pose le pied ; l'écran Sortie attend le premier coup de pédale ([spec](../superpowers/specs/2026-12-09-depart-sur-la-route-design.md)) | ≈ 5 s, puis l'attente |
 
 **Bluetooth.** Un navigateur n'ouvre sa recherche d'appareils que pendant le geste de l'utilisateur : la fenêtre de recherche s'ouvre **dès le toucher de « Ajouter »**, et le personnage part au placard en même temps. Appareil trouvé : il revient avec. Recherche annulée ou échouée : il referme le placard, revient les mains vides, et le panneau dit pourquoi. Les règles de l'écran du garage ([accueil-appareils.md](accueil-appareils.md)) ne changent pas : il reste l'endroit des réglages fins (protocole, oubli, trainer simulé).
 

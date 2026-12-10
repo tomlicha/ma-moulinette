@@ -1,7 +1,7 @@
 'use strict';
 // Course à pied dans le monde virtuel (docs/design/course-a-pied.md), avec le tapis simulé (proposé en dev seulement : le
 // scénario tourne contre le serveur de dev). Garage en course, tapis simulé branché : une marche à 4 km/h n'enregistre
-// rien ; « Rouler » démarre une course ;
+// rien ; « Courir » mène au départ, où la première foulée démarre la course ;
 // le HUD montre l'allure, les pas par minute, la zone d'allure et « Tapis » ; le tapis ralentit à 5 km/h : le coureur
 // marche ; arrêt de la course : son récapitulatif (« Course terminée », allure moyenne, courbe de vitesse, « Reprendre la
 // course »), envoyée à Strava (simulé) en course à pied ; séances en allure : l'écran Séances propose les modèles de course (« Courir »,
@@ -124,33 +124,20 @@ module.exports = async function run({ browser, url }) {
 
   // La bande au pas (4 km/h) : marcher n'est pas un départ, rien n'est enregistré et aucun récapitulatif ne s'ouvre.
   await setBelt(4);
-  // « Courir » part du garage : il attend que le monde soit prêt (long sans carte graphique, comme dans garage.cjs), puis
-  // la course démarre sous le blanc. Sans trajet en CI, la marche ne retient pas le départ.
+  // « Courir » part du garage : il attend que le monde soit prêt (long sans carte graphique, comme dans garage.cjs), sort,
+  // puis attend la première foulée au départ, sur l'écran Sortie.
   await click('home-ride');
-  const phase = () => page.evaluate(() => globalThis.__moulinetteDeparture?.phase ?? 'idle');
-  // Garage animé : le relais tient une scène (privée côté TypeScript, lisible dans la version de dev que joue la CI).
-  const heldByStage = () => page.evaluate(() => globalThis.__moulinetteDeparture?.phase === 'waiting' && !!globalThis.__moulinetteDeparture?.stage);
-  // Deux cas : garage sans trajet (la course démarre tout de suite) ; garage animé (le personnage attend, pied à terre,
-  // une vraie foulée : la marche ne le fait pas partir, et c'est ce qu'on vérifie).
-  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course' || (await heldByStage()), 90_000);
-  if (await heldByStage()) {
-    await sleep(5000);
-    if (!(await heldByStage())) steps.fail('la marche a fait partir le coureur du garage');
-    await steps.mark('marche avant la course : rien d’enregistré', { rideToggle: 'Démarrer la course', recapOpen: false });
-    await click('departure-cancel');
-    await waitFor(async () => (await phase()) === 'idle', 10_000);
-  } else {
-    await waitFor(async () => (await phase()) === 'idle', 30_000);
-    await sleep(10_000);
-    await click('ride-toggle');
-    await sleep(1000);
-    await steps.mark('marche avant la course : rien d’enregistré', { rideToggle: 'Démarrer la course', recapOpen: false });
-  }
+  const prompt = () => page.evaluate(() => { const p = document.getElementById('ride-start-prompt'); return p.hidden ? null : p.textContent.trim(); });
+  if (!(await waitFor(async () => (await prompt()) === 'Cours pour partir', 90_000))) steps.fail(`au départ : phrase « ${await prompt()} »`);
+  await sleep(10_000);
+  // La bande au pas : marcher ne démarre rien, il attend toujours.
+  await steps.mark('marche avant la course : rien d’enregistré', { hash: '#sortie', rideToggle: 'Démarrer la course', recapOpen: false });
+  if ((await prompt()) !== 'Cours pour partir') steps.fail('la marche a fait partir le coureur');
 
-  // 2. La course démarre ; le HUD parle d'allure.
+  // 2. La première foulée lance la course, sans toucher à rien ; le HUD parle d'allure.
   await setBelt(10);
-  await click('ride-toggle');
-  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', 20_000);
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', BELT_WAIT_MS);
+  if ((await prompt()) !== null) steps.fail('la phrase du départ est restée pendant la course');
   // La bande du tapis simulé accélère d'environ 1 km/h par seconde : on attend qu'elle soit à 10 km/h. La page peut être
   // occupée par la construction de la vue 3D (sans GPU en CI) : délai large.
   const hudText = (k) => page.evaluate((k) => document.querySelector(`#hud [data-h="${k}"]`)?.textContent?.trim() ?? null, k);
