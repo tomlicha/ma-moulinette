@@ -47,7 +47,7 @@ De gauche à droite, au mur du fond :
 | Tableau | la séance, au feutre (inchangé) | « Ta séance » |
 | Personnage | adossé à droite du tableau, au bord de la porte (inchangé) | « Ta fiche » |
 | Porte | large (de l'actuelle place de l'affiche au bord droit), levée, rideau terracotta enroulé en haut, encadrement acier | « Rouler avec d'autres » |
-| Panneau de route | remplace l'affiche, dehors au bord de la route : mêmes contenus | « Ton parcours » |
+| Bandeau du parcours | remplace l’affiche, en travers du haut de la porte (voir ci-dessous) | « Ton parcours » |
 | Vélo | entier, devant l'ouverture, sur un petit support de sol | choisit le vélo |
 | Chaussures de course | sur un paillasson devant le banc, à la place du tapis | choisit la course à pied |
 | Bureau, ordinateur, enveloppe | à droite (inchangés) | inchangé |
@@ -55,6 +55,16 @@ De gauche à droite, au mur du fond :
 Aussi : plantes en pot, banc, sol en béton, plinthe terracotta, soleil qui entre par la porte (nappe claire au sol), ombres douces sous les objets.
 
 **Toit** : tôle ondulée claire, poutre d'acier anthracite au mur du fond, poutrelles qui viennent vers la caméra. Il ne doit laisser voir aucun ciel au-dessus des murs, sur aucun format d'écran. Sur téléphone, le cadrage prend un peu plus de hauteur (`HALF_HEIGHT` 1,45 → 1,62 environ dans `garage-camera.ts`), sinon le toit sort de l'écran ; l'ordinateur ne change pas.
+
+## Le bandeau du parcours
+
+Le choix du parcours doit se voir d'un coup d'œil (Tom, 9/12 : le panneau au bord de la route était « trop peu visible »).
+
+- En travers du haut de l'ouverture, large d'environ 2,4 m sur 0,48 m. Il ne cache ni les amis ni le vélo.
+- Fond or vif (#ffc21a), liseré crème, texte sombre : le **nom** en très grand, la distance et le dénivelé dessous, le **profil** à droite, et une pastille **« Changer › »**.
+- Un nom long se réduit pour tenir, il n'est jamais coupé (« Ascension de l'Alpe d'Huez »).
+- Dessiné dans un canevas, avec le vrai profil du parcours. En changeant de parcours, il est remplacé avec le petit rebond de l'affiche actuelle.
+- Au « Rouler », il remonte avec le rideau avant que la porte redescende.
 
 ## Les appareils
 
@@ -87,7 +97,7 @@ Elle montre les [défis](../../design/defis.md) réussis, recalculés depuis le 
 
 ## Le départ
 
-Rien ne change dans la règle de la porte sur le vrai monde ([spec](2026-12-08-porte-sur-le-monde-design.md)) : la porte étant levée, elle **redescend, puis se relève sur le vrai monde** quand il est prêt. Le panneau de route et les amis du décor disparaissent avec la porte baissée. Le chemin sans trajet reste tel quel.
+Rien ne change dans la règle de la porte sur le vrai monde ([spec](2026-12-08-porte-sur-le-monde-design.md)) : la porte étant levée, elle **redescend, puis se relève sur le vrai monde** quand il est prêt. Le bandeau remonte et les amis du décor disparaissent avec la porte baissée. Le chemin sans trajet reste tel quel.
 
 Ce qui change : le personnage prend le vélo **sur son support**, plus sur le trainer (et « Annuler » l'y repose).
 
@@ -107,7 +117,7 @@ Le changement en cours « attendre le départ sur la route » ([spec](2026-12-09
 ## Choix de Claude (à relire)
 
 1. La porte reste levée et la toucher ouvre la liste des autres coureurs.
-2. L'affiche du parcours devient un panneau au bord de la route.
+2. L'affiche du parcours devient un bandeau au-dessus de la porte (préféré à un grand panneau planté à droite).
 3. Le dehors est le même quel que soit le parcours.
 4. Un appareil absent : vélo et chaussures restent, pastille grise « À brancher ».
 5. Les amis ne pédalent pas dans le garage.
