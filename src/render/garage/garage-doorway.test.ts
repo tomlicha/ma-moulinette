@@ -1,64 +1,69 @@
 import { describe, expect, it } from 'vitest';
-import { doorTarget, Doorway, outsideShown } from './garage-doorway';
+import { Doorway } from './garage-doorway';
 
-describe('la porte du garage', () => {
-  it('est levée au repos, baissée seulement quand le départ la retient', () => {
-    expect(doorTarget('off', false)).toBe(1);
-    expect(doorTarget('off', true)).toBe(1);
-    expect(doorTarget('closed', true)).toBe(0);
-    expect(doorTarget('open', true)).toBe(1);
-  });
+const FRAME = 1 / 60;
+const run = (door: Doorway, seconds: number) => {
+  for (let t = 0; t < seconds - 1e-9; t += FRAME) door.step(FRAME);
+};
 
-  it('le dehors reste tant que le rideau descend, et cède la place à la route', () => {
-    expect(outsideShown('off', 1)).toBe(true);
-    expect(outsideShown('closed', 0.5)).toBe(true);
-    expect(outsideShown('closed', 0)).toBe(false);
-    expect(outsideShown('open', 1)).toBe(false);
-  });
-});
-
-describe('le rideau au départ', () => {
-  const FRAME = 1 / 60;
-  const run = (door: Doorway, seconds: number, departing = true) => {
-    for (let t = 0; t < seconds - 1e-9; t += FRAME) door.step(departing, FRAME);
-  };
-
-  it('route prête avant qu’il soit baissé : il finit de descendre, puis se lève dessus', () => {
+describe('le rideau de la porte', () => {
+  it('sans monde, il est levé sur le décor peint et rien ne bouge', () => {
     const door = new Doorway();
-    door.setPortal('closed');
-    run(door, 0.5);
-    const halfway = door.lift;
-    expect(halfway).toBeGreaterThan(0);
-    door.setPortal('open');
-    door.step(true, FRAME);
-    expect(door.lift).toBeLessThan(halfway);
-    expect(door.outside).toBe(true);
-    let lowest = door.lift;
-    for (let k = 0; k < 120; k++) {
-      door.step(true, FRAME);
-      lowest = Math.min(lowest, door.lift);
-      // La route ne se découvre qu'une fois le rideau passé par le bas.
-      if (!door.outside) expect(lowest).toBe(0);
-    }
-    expect(lowest).toBe(0);
-    expect(door.lift).toBe(1);
-    expect(door.outside).toBe(false);
+    door.step(FRAME);
+    expect([door.lift, door.decor, door.see, door.moving, door.down]).toEqual([1, true, false, false, false]);
   });
 
-  it('annulé pendant la descente : il remonte sur le dehors', () => {
+  it('shut : baissé d’un coup, rien derrière', () => {
+    const door = new Doorway();
+    door.shut();
+    expect([door.lift, door.decor, door.see, door.moving, door.down]).toEqual([0, false, false, false, true]);
+  });
+
+  it('ouvert sur le monde : il se lève, la route derrière dès qu’il quitte le sol', () => {
+    const door = new Doorway();
+    door.shut();
+    door.setPortal('open');
+    door.step(FRAME);
+    expect([door.see, door.decor]).toEqual([true, false]);
+    run(door, 1);
+    expect([door.lift, door.moving]).toEqual([1, false]);
+  });
+
+  it('se ferme sur le monde : la route reste visible pendant la descente', () => {
+    const door = new Doorway();
+    door.shut();
+    door.setPortal('open');
+    run(door, 1);
+    door.setPortal('closed');
+    run(door, 0.3);
+    expect([door.see, door.decor, door.down]).toEqual([true, false, false]);
+    run(door, 1);
+    expect([door.see, door.down]).toEqual([false, true]);
+  });
+
+  it('une descente commencée se finit avant de se relever', () => {
     const door = new Doorway();
     door.setPortal('closed');
     run(door, 0.3);
-    door.setPortal('off');
-    run(door, 1, false);
-    expect(door.lift).toBe(1);
-    expect(door.outside).toBe(true);
-    expect(door.moving).toBe(false);
+    const halfway = door.lift;
+    door.setPortal('open');
+    door.step(FRAME);
+    expect(door.lift).toBeLessThan(halfway);
+    expect(door.decor).toBe(true);
+    let lowest = door.lift;
+    for (let k = 0; k < 120; k++) {
+      door.step(FRAME);
+      lowest = Math.min(lowest, door.lift);
+      if (door.see) expect(lowest).toBe(0);
+    }
+    expect([lowest, door.lift, door.see]).toEqual([0, 1, true]);
   });
 
-  it('au repos, il est levé et rien ne bouge', () => {
+  it('monde indisponible : le rideau se lève sur le décor peint', () => {
     const door = new Doorway();
-    door.step(false, FRAME);
-    expect([door.lift, door.outside, door.moving]).toEqual([1, true, false]);
+    door.shut();
+    door.setPortal('off');
+    run(door, 1);
+    expect([door.lift, door.decor, door.see]).toEqual([1, true, false]);
   });
 });
