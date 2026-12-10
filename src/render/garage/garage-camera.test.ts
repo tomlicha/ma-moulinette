@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { cornersOf, OBJECTS } from '../../domain/garage/layout';
+import { centerOf, cornersOf, OBJECTS } from '../../domain/garage/layout';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
@@ -44,6 +44,21 @@ describe('chaque objet à toucher tient à l’écran', () => {
         expect(p.y, name).toBeGreaterThan(-0.92); // sur téléphone, le sol de devant arrive près du bord : « Rouler » est à sa droite
         expect(p.y, name).toBeLessThan(1);
       }
+  });
+});
+
+describe('les flèches de l’affiche', () => {
+  it.each([['iphone13', 844, 390], ['pixel9', 915, 412]] as const)('%s : deux cibles distinctes pour un doigt', (_, w, h) => {
+    const c = garageCamera(w / h);
+    const camera = new THREE.PerspectiveCamera(c.fov, w / h);
+    camera.position.set(c.position.x, c.position.y, c.position.z);
+    camera.lookAt(c.target.x, c.target.y, c.target.z);
+    camera.updateMatrixWorld();
+    const [a, b] = [OBJECTS.posterPrev, OBJECTS.posterNext].map((box) => {
+      const p = new THREE.Vector3(...centerOf(box)).project(camera);
+      return [(p.x * w) / 2, (p.y * h) / 2] as const;
+    });
+    expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeGreaterThanOrEqual(44);
   });
 });
 

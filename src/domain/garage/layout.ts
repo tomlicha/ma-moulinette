@@ -18,7 +18,7 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'locker' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes';
+export type GarageObject = 'locker' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // Le placard du matériel, adossé au mur de gauche ; ses portes regardent la pièce (+x).
@@ -27,6 +27,9 @@ export const OBJECTS: Record<GarageObject, Box> = {
   board: { min: [-1.4, 1.045, -2], max: [-0.26, 1.875, -1.96] },
   // La grande affiche du parcours, au mur du fond à gauche.
   poster: { min: [-2.65, 0.58, -2], max: [-1.51, 2.18, -1.95] },
+  // Les flèches ‹ › dessinées sur l'affiche.
+  posterPrev: { min: [-2.59, 1.54, -1.96], max: [-2.37, 1.76, -1.94] },
+  posterNext: { min: [-1.79, 1.54, -1.96], max: [-1.57, 1.76, -1.94] },
   // L'écran de l'ordinateur, sur le bureau, à droite et en avant : il ne cache pas la porte.
   computer: { min: [2.17, 0.78, -0.4], max: [2.73, 1.22, -0.2] },
   // L'enveloppe des nouveautés, posée sur le bureau.

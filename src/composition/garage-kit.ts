@@ -7,16 +7,14 @@ import type { HomeStyle } from '../app/home-style';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
-import { renderCourseSparkline } from '../domain/course/network-map';
 import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { DoorPortal } from '../domain/garage/door-portal';
 import { passagePose } from '../domain/garage/portal';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
+import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
-import { COURSE_SCENE } from '../ui/home/home-course-art';
-import { HOME_SCENES } from '../ui/home/home-scenes';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
@@ -125,6 +123,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   }
 
   function pick(spot: GarageSpot): void {
+    // Les flèches de l'affiche changent de parcours sans rien d'autre : ni marche, ni panneau ; pas pendant un départ.
+    if (spot === 'posterPrev' || spot === 'posterNext') {
+      if (w.departure.phase !== 'idle') return;
+      return $(spot === 'posterPrev' ? 'home-course-prev' : 'home-course-next').click();
+    }
     const opener = spots.button(spot);
     if (spot === 'door') {
       door?.toggle();
@@ -235,15 +238,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   let course: CourseDef | undefined = WORLDS.course(w.home.selectedCourseId());
   const showPoster = async () => {
     if (!view || !course) return;
-    const scene = HOME_SCENES.find((s) => s.name === COURSE_SCENE[course!.id]) ?? HOME_SCENES[0]!;
-    const world = WORLDS.worldOf(course.id);
     await view.setPoster({
-      kicker: `Parcours · ${course.tagline ?? world.def.tagline ?? world.name}`,
+      courseId: course.id,
       name: course.name,
       stats: courseSummary(WORLDS.courseStats(course)),
-      sceneSvg: scene.svg,
-      sparkSvg: renderCourseSparkline(WORLDS, course.id, 300, 90).svg,
+      profile: posterProfile(WORLDS.worldOf(course.id), course),
     });
+    stage.redraw(); // une flèche de l'affiche ne réveille pas la scène d'elle-même
   };
   w.courseShown = (c) => {
     course = c;

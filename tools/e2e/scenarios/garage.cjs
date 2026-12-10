@@ -111,6 +111,16 @@ module.exports = async function garage({ browser, url }) {
   await steps.mark('retour au mur', { atHome: true, busy: false });
   await page.locator('.course-thumb').first().evaluate((b) => b.click()); // le parcours d'origine
 
+  // Les flèches de l'affiche changent de parcours sans ouvrir le panneau.
+  const title = () => page.evaluate(() => document.getElementById('home-title').textContent.trim());
+  const before = await title();
+  await tap('posterNext');
+  await sleep(300);
+  await steps.mark('flèche suivante', (s) => (s.open === '' && s.homeTitle !== before ? undefined : `parcours ${s.homeTitle}, panneau « ${s.open} »`));
+  await tap('posterPrev');
+  await sleep(300);
+  await steps.mark('flèche précédente', { open: '', homeTitle: before });
+
   // Le tableau : les séances ; celle qu'on choisit s'écrit au tableau.
   await tap('board');
   await panelSettled('home-seances');
@@ -193,11 +203,16 @@ module.exports = async function garage({ browser, url }) {
   const cancelled = await page.evaluate(async () => {
     const ride = document.getElementById('home-ride');
     ride.click();
+    // Pendant le départ, les flèches de l'affiche ne changent plus de parcours.
+    const title = document.getElementById('home-title').textContent;
+    document.querySelector('[data-spot="posterNext"]').click();
+    const kept = document.getElementById('home-title').textContent === title;
     const during = { departing: ride.hasAttribute('data-departing'), label: document.getElementById('home-ride-departing').textContent.trim(), cancel: !document.getElementById('departure-cancel').hidden };
     document.getElementById('departure-cancel').click();
-    return { during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
+    return { kept, during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
   });
   if (!cancelled.during.departing || !/Départ/.test(cancelled.during.label) || !cancelled.during.cancel) steps.fail(`annuler : barre pendant l'attente ${JSON.stringify(cancelled.during)}`);
+  if (!cancelled.kept) steps.fail('départ : la flèche de l’affiche a changé le parcours');
   const af = cancelled.after;
   if (af.departing || af.disabled || af.labelHidden || af.label !== 'Rouler' || !af.cancelHidden || (af.phase !== null && af.phase !== 'idle')) steps.fail(`annuler : barre non remise à zéro ${JSON.stringify(af)}`);
   await sleep(1500);

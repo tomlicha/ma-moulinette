@@ -284,16 +284,15 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   box(0.12, 0.02, 0.02, 0x1f3a6b, bx - 0.25, B.min[1], ROOM.back + 0.06, root);
   box(0.12, 0.02, 0.02, C.accent, bx - 0.08, B.min[1], ROOM.back + 0.06, root);
 
-  // L'affiche du parcours, et ses deux bouts de ruban adhésif.
+  // La grande affiche du parcours, dans son cadre d'acier.
   const P = OBJECTS.poster;
   const [pw, ph] = size(P);
   const [px, py] = centerOf(P);
   const poster = paintedPlane(pw, ph, canvases.poster, root);
-  poster.mesh.position.set(px, py, ROOM.back + 0.012);
-  for (const side of [-1, 1]) {
-    const tape = box(0.14, 0.045, 0.004, 0xf3e2a9, px + side * (pw / 2 - 0.06), P.max[1] - 0.01, ROOM.back + 0.016, root);
-    tape.rotation.z = side * 0.18;
-    tape.castShadow = false;
+  poster.mesh.position.set(px, py, ROOM.back + 0.03);
+  for (const s of [-1, 1]) {
+    box(pw + 0.07, 0.035, 0.05, C.darker, px, py + s * (ph / 2 + 0.0175), ROOM.back + 0.025, root);
+    box(0.035, ph, 0.05, C.darker, px + s * (pw / 2 + 0.0175), py, ROOM.back + 0.025, root);
   }
 
   // La lampe suspendue à la verrière, au-dessus de l'affiche (la lumière de la vue la suit).

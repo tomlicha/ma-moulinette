@@ -1,8 +1,10 @@
 /**
  * Ce qui est dessiné sur les objets du garage (docs/design/accueil-garage.md) : le tableau blanc (la séance au feutre),
  * l'affiche du parcours et l'écran de l'ordinateur. Chacun est un canevas 2D qui devient la texture d'un plan de la vue.
- * Le contenu arrive déjà calculé (textes, formes du profil) : rien ici ne connaît une séance ou un parcours.
+ * Le contenu arrive déjà calculé (textes, formes du profil) : rien ici ne connaît une séance.
  */
+
+import { posterPalette, type PosterPalette } from './poster-art';
 
 /** La séance au tableau : le profil vient de `profileShapes` (chemins SVG dans un cadre `w` × `h`). */
 export interface BoardContent {
@@ -15,14 +17,15 @@ export interface BoardContent {
 }
 
 export interface PosterContent {
-  kicker: string;
+  courseId: string;
   name: string;
   stats: string;
-  /** Le paysage du parcours : contenu d'un `<svg viewBox="0 0 800 420">`. */
-  sceneSvg: string;
-  /** Le profil du parcours : un `<svg>` complet. */
-  sparkSvg?: string;
+  /** Le relief du parcours, de 0 à 1 (`posterProfile`). */
+  profile: readonly number[];
 }
+
+/** Les centres des flèches ‹ ›, en pixels du canevas de l'affiche (700 × 980) ; leurs boutons : `posterPrev`, `posterNext`. */
+export const POSTER_PILLS = { prev: { x: 105, y: 325 }, next: { x: 595, y: 325 } } as const;
 
 /** Une ligne de l'écran de l'ordinateur : un service et s'il est relié. */
 export interface ScreenLine {
@@ -130,51 +133,139 @@ function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number
   g.restore();
 }
 
-/** Charge un SVG comme image (pour le peindre dans un canevas). */
-export function svgImage(svg: string): Promise<HTMLImageElement> {
-  return new Promise((ok, fail) => {
-    const img = new Image();
-    img.onload = () => ok(img);
-    img.onerror = () => fail(new Error('affiche : dessin illisible'));
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+/** Taille de départ du nom, et hauteur qui lui revient sous l'illustration, en pixels du canevas. */
+const NAME_SIZE = 150;
+const NAME_ROOM = 305;
+const LINE = 0.9;
+
+/** Le nom en trois lignes au plus, réduit autant qu'il faut : jamais coupé. */
+export function posterNameLines(measure: (text: string, size: number) => number, name: string, maxW: number): { lines: string[]; size: number } {
+  const words = name.split(' ');
+  for (let size = NAME_SIZE; ; size -= 4) {
+    const lines: string[] = [];
+    for (const word of words) {
+      const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && measure(longer, size) <= maxW) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    if (size <= 8 || (lines.length <= 3 && lines.length * size * LINE <= NAME_ROOM && lines.every((l) => measure(l, size) <= maxW))) return { lines, size };
+  }
+}
+
+const CREAM = '#fff6e2';
+/** Le cadre de l'illustration dans le canevas. */
+const ART = { x: 30, y: 30, w: 640, h: 558 };
+
+function polygon(g: CanvasRenderingContext2D, color: string, points: readonly (readonly [number, number])[]): void {
+  g.fillStyle = color;
+  g.beginPath();
+  points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fill();
+}
+
+function disc(g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Dehors : soleil ou lune, trois crêtes (la plus proche suit le relief), la route en lacets. */
+function outdoorArt(g: CanvasRenderingContext2D, pal: PosterPalette, profile: readonly number[]): void {
+  const { x, y, w, h } = ART;
+  const base = y + h;
+  const right = x + w;
+  if (pal.theme === 'night') {
+    for (let i = 0; i < 40; i++) disc(g, '#ffffff', x + ((i * 173) % w), y + ((i * 97) % 260), i % 5 ? 2 : 3.5);
+    disc(g, '#f4f1ff', 500, 150, 60);
+    disc(g, pal.sky[0], 528, 135, 52);
+  } else disc(g, '#fff3d6', 500, 160, 76);
+  polygon(g, pal.ridges[0], [[x, base], [x, 400], [150, 250], [270, 380], [410, 205], [560, 370], [right, 290], [right, base]]);
+  polygon(g, pal.ridges[1], [[x, base], [x, 450], [190, 345], [330, 450], [480, 340], [right, 440], [right, base]]);
+  const crest = profile.length > 1 ? profile : [0, 0];
+  polygon(g, pal.ridges[2], [[x, base], ...crest.map((v, i) => [x + (w * i) / (crest.length - 1), 520 - v * 150] as const), [right, base]]);
+  // La route : un ruban en lacets, large au premier plan.
+  g.strokeStyle = pal.theme === 'night' ? '#fde68a' : CREAM;
+  g.lineJoin = g.lineCap = 'round';
+  const bends = [[330, base + 20], [455, 545], [265, 505], [390, 465], [320, 440], [352, 418]] as const;
+  bends.slice(1).forEach(([bx, by], i) => {
+    const [ax, ay] = bends[i]!;
+    g.lineWidth = 46 - i * 9;
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.lineTo(bx, by);
+    g.stroke();
   });
 }
 
-/** L'affiche : le paysage en haut, puis « PARCOURS », le nom, les chiffres et le profil. */
+/** En salle : les projecteurs et la piste ovale. */
+function indoorArt(g: CanvasRenderingContext2D, pal: PosterPalette): void {
+  for (const px of [140, 350, 560]) {
+    polygon(g, 'rgba(255, 244, 214, 0.16)', [[px - 16, ART.y], [px + 16, ART.y], [px + 110, 420], [px - 110, 420]]);
+    disc(g, '#fff3d6', px, ART.y + 22, 18);
+  }
+  const ring = (color: string, rx: number, ry: number) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(350, 450, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  ring(pal.ridges[0], 330, 175);
+  ring(CREAM, 262, 128);
+  ring(pal.ridges[1], 250, 119);
+  ring(CREAM, 205, 90);
+  ring(pal.ridges[2], 196, 83);
+}
+
+/** L'affiche de course : l'illustration en aplats et ses flèches, le nom en très grand, la distance et le dénivelé. */
 export async function drawPoster(c: HTMLCanvasElement, p: PosterContent): Promise<void> {
+  await globalThis.document?.fonts?.load(`700 ${NAME_SIZE}px "Barlow Condensed"`).catch(() => undefined);
   const g = c.getContext('2d')!;
   const { width: W, height: H } = c;
-  const [scene, spark] = await Promise.all([
-    svgImage(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" preserveAspectRatio="xMidYMid slice" width="800" height="420">${p.sceneSvg}</svg>`).catch(() => null),
-    p.sparkSvg ? svgImage(p.sparkSvg.includes('xmlns') ? p.sparkSvg : p.sparkSvg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')).catch(() => null) : Promise.resolve(null),
-  ]);
-  g.fillStyle = '#fffdf8';
+  const pal = posterPalette(p.courseId);
+  g.fillStyle = CREAM;
   g.fillRect(0, 0, W, H);
-  const m = W * 0.06;
-  const artH = H * 0.6;
-  if (scene) {
-    // Le paysage remplit son cadre (recadré au centre).
-    const k = Math.max((W - 2 * m) / 800, artH / 420);
-    const sw = (W - 2 * m) / k;
-    const sh = artH / k;
-    g.drawImage(scene, (800 - sw) / 2, (420 - sh) / 2, sw, sh, m, m, W - 2 * m, artH);
-  } else {
-    g.fillStyle = '#e9dcc4';
-    g.fillRect(m, m, W - 2 * m, artH);
+  g.save();
+  g.beginPath();
+  g.rect(ART.x, ART.y, ART.w, ART.h);
+  g.clip();
+  const sky = g.createLinearGradient(0, ART.y, 0, ART.y + ART.h);
+  pal.sky.forEach((color, i) => sky.addColorStop(i / 2, color));
+  g.fillStyle = sky;
+  g.fillRect(ART.x, ART.y, ART.w, ART.h);
+  if (pal.theme === 'indoor') indoorArt(g, pal);
+  else outdoorArt(g, pal, p.profile);
+  g.restore();
+
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const [pill, way] of [[POSTER_PILLS.prev, -1], [POSTER_PILLS.next, 1]] as const) {
+    disc(g, CREAM, pill.x, pill.y, 48);
+    g.strokeStyle = '#14263d';
+    g.lineWidth = 11;
+    g.lineJoin = g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(pill.x - way * 9, pill.y - 18);
+    g.lineTo(pill.x + way * 10, pill.y);
+    g.lineTo(pill.x - way * 9, pill.y + 18);
+    g.stroke();
   }
-  let y = m + artH + H * 0.055;
-  g.fillStyle = '#8a7a5c';
-  g.font = `700 ${Math.round(H * 0.032)}px ${SANS}`;
-  g.fillText(p.kicker.toUpperCase(), m, y);
-  y += H * 0.075;
-  g.fillStyle = '#1e2430';
-  g.font = `700 ${Math.round(H * 0.07)}px ${SANS}`;
-  fitText(g, p.name, m, y, W - 2 * m);
-  y += H * 0.055;
-  g.fillStyle = '#4a4f5c';
-  g.font = `600 ${Math.round(H * 0.038)}px ${SANS}`;
-  fitText(g, p.stats, m, y, W - 2 * m);
-  if (spark) g.drawImage(spark, m, y + H * 0.02, W - 2 * m, H - y - H * 0.02 - m * 0.6);
+
+  const font = (size: number) => `700 ${size}px ${SANS}`;
+  const measure = (text: string, size: number) => {
+    g.font = font(size);
+    return g.measureText(text.toUpperCase()).width;
+  };
+  const { lines, size } = posterNameLines(measure, p.name, W - 80);
+  g.fillStyle = '#14263d';
+  g.font = font(size);
+  const top = ART.y + ART.h + 14 + (NAME_ROOM - lines.length * size * LINE) / 2;
+  lines.forEach((line, i) => g.fillText(line.toUpperCase(), W / 2, top + (i + 0.5) * size * LINE));
+  g.fillStyle = '#c2410c';
+  g.font = font(54);
+  fitText(g, p.stats.toUpperCase(), W / 2, H - 40, W - 80);
+  g.textAlign = 'left';
 }
 
 /** L'écran de l'ordinateur : une ligne par service, une coche verte quand il est relié. */

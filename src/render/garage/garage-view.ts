@@ -51,7 +51,7 @@ export class GarageView {
   private readonly camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
   private readonly boardCanvas = makeCanvas(1024, 640);
   private readonly blankCanvas = makeCanvas(1024, 640);
-  private readonly posterCanvas = makeCanvas(512, 732);
+  private readonly posterCanvas = makeCanvas(700, 980);
   private readonly screenCanvas = makeCanvas(512, 352);
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
@@ -140,9 +140,9 @@ export class GarageView {
     this.bikeMaterial = material;
 
     this.room.revealBoard(0);
-    // L'affiche attend son dessin (images chargées à part) : papier crème en attendant, jamais un carré noir.
+    // L'affiche attend son dessin (la police se charge) : papier crème en attendant, jamais un carré noir.
     const pg = this.posterCanvas.getContext('2d')!;
-    pg.fillStyle = '#fffdf8';
+    pg.fillStyle = '#fff6e2';
     pg.fillRect(0, 0, this.posterCanvas.width, this.posterCanvas.height);
     drawScreen(this.screenCanvas, 'Connexions', []);
     this.setItems({ trainer: false, hr: false, footpod: false, treadmill: false });

@@ -23,6 +23,8 @@ const SPOTS: Record<GarageSpot, SpotSpec> = {
   locker: { label: 'Le placard : ton matériel', tag: 'Placard', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
+  posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
+  posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
   computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
   door: { label: 'La porte du garage : voir mes amis', tag: 'Amis', always: true },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },

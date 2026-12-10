@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { drawBoard, type BoardContent } from './garage-textures';
+import { centerOf, OBJECTS } from '../../domain/garage/layout';
+import { drawBoard, POSTER_PILLS, posterNameLines, type BoardContent } from './garage-textures';
 
 /** Un canevas factice : une police plus large que la moyenne, et la place que prend chaque texte écrit. */
 function board(content: BoardContent | null) {
@@ -37,6 +38,26 @@ describe('le tableau du garage', () => {
     for (const t of texts) {
       expect(t.left, t.text).toBeGreaterThanOrEqual(0);
       expect(t.right, t.text).toBeLessThanOrEqual(W * 0.945);
+    }
+  });
+});
+
+describe('l’affiche du parcours', () => {
+  const measure = (t: string, size: number) => t.length * size * 0.5;
+
+  it.each(['Montréal', 'Ascension de l’Alpe d’Huez', 'La très longue boucle des cinq cols et du lac retrouvé'])('%s : entier, trois lignes au plus', (name) => {
+    const { lines, size } = posterNameLines(measure, name, 620);
+    expect(lines.join(' ')).toBe(name);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    for (const l of lines) expect(measure(l, size)).toBeLessThanOrEqual(620);
+  });
+
+  it('les pastilles dessinées tombent sur leurs boutons', () => {
+    const P = OBJECTS.poster;
+    for (const [key, box] of [['prev', OBJECTS.posterPrev], ['next', OBJECTS.posterNext]] as const) {
+      const [x, y] = centerOf(box);
+      expect(Math.abs(((x - P.min[0]) / (P.max[0] - P.min[0])) * 700 - POSTER_PILLS[key].x)).toBeLessThan(5);
+      expect(Math.abs(((P.max[1] - y) / (P.max[1] - P.min[1])) * 980 - POSTER_PILLS[key].y)).toBeLessThan(5);
     }
   });
 });

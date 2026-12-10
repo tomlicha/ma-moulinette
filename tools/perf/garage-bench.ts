@@ -5,7 +5,8 @@
  * Mesure le démarrage (création, contenu peint, précompilation, première image, suite préparée) puis, pour chaque geste,
  * le temps processeur de `show`, celui de l'image entière, les appels de dessin, les triangles et les tâches longues.
  *
- * Paramètres d'URL : `webgl` (force WebGL2), `frames` (images par geste, défaut 240), `scene=repos` (sans ouvrir la porte).
+ * Paramètres d'URL : `webgl` (force WebGL2), `frames` (images par geste, défaut 240), `scene=repos` (sans ouvrir la porte),
+ * `course` et `name` (l'affiche).
  */
 import { GarageDirector, type GarageFrame } from '../../src/domain/garage/director';
 import { GarageView } from '../../src/render/garage/garage-view';
@@ -44,7 +45,8 @@ const board = {
   shapes: Array.from({ length: 9 }, (_, k) => ({ d: `M${k * 33} 100V${k % 2 ? 35 : 70}h30V100Z`, zone: k % 2 ? 'z4' : 'z2' })),
 };
 view.setBoardContent('wo', board);
-await view.setPoster({ kicker: 'Parcours', name: 'Col des Érables', stats: '12,4 km · 410 m', sceneSvg: '<rect width="800" height="420" fill="#9fd4f5"/><path d="M0 420L260 120L520 420Z" fill="#5e9a48"/>' });
+const profile = Array.from({ length: 48 }, (_, k) => Math.max(0, Math.sin(k / 9)) * 0.9);
+await view.setPoster({ courseId: params.get('course') ?? 'col', name: params.get('name') ?? 'Col des Érables', stats: '12,4 km · 410 m', profile });
 view.setScreen('Connexions', [{ name: 'Strava', color: '#fc4c02', on: true }, { name: 'intervals.icu', color: '#3b82c4', on: false }]);
 view.setItems({ trainer: true, hr: true, footpod: true, treadmill: true });
 step('content');
