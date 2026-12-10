@@ -47,6 +47,10 @@ export const PORTAL_SLOW_FRAME_MS = 50;
 export const PORTAL_MAX_SLOW_SHARE = 0.03;
 
 export interface DepartureDeps {
+  /** Une sortie ou une course tourne déjà. */
+  riding(): boolean;
+  /** L'écran Sortie tel qu'il est, sans trajet. */
+  resumeRide(): void;
   setTimer(cb: () => void, ms: number): unknown;
   clearTimer(id: unknown): void;
   sport(): Sport;
@@ -66,8 +70,8 @@ export interface DepartureDeps {
    * (il lancerait la séance chargée) ; c'est le relais qui l'attend.
    */
   holdAutoStart(): void;
-  /** La sortie démarre : seule, course, ou derrière l'ami. */
-  startRide(): void;
+  /** La sortie démarre : seule, course, ou derrière l'ami ; `workout` la lance avec la séance choisie. */
+  startRide(workout?: () => void): void;
   /** La phrase « pour partir » de l'écran Sortie ; `undefined` la retire. */
   showStartPrompt(sport: Sport | undefined): void;
   /** La première image de la route est à l'écran. */
@@ -101,6 +105,8 @@ export class GarageDeparture {
   private generation = 0;
   /** L'ami a accepté : on le suit, à quitter si le départ s'annule. */
   private withFriend = false;
+  /** Ce départ vient de « Démarrer la séance » : ce que le coup de pédale lance. */
+  private workout: (() => void) | undefined;
   private ready = false;
   private failed = false;
   /** La route n'est plus à attendre (démarrée autrement, ou écran quitté) avant même qu'il y soit. */
@@ -118,9 +124,15 @@ export class GarageDeparture {
     return this.current;
   }
 
-  /** « Rouler ». */
-  start(): void {
+  /** « Rouler » ; `workout` : « Démarrer la séance », le même trajet. */
+  start(workout?: () => void): void {
     if (this.current !== 'idle') return;
+    // Sortie en cours : pas de trajet à refaire, la séance démarre sur la route.
+    if (workout && this.d.riding()) {
+      this.d.resumeRide();
+      return workout();
+    }
+    this.workout = workout;
     this.begin();
   }
 
@@ -136,6 +148,7 @@ export class GarageDeparture {
   /** L'ami est d'accord ; l'appelant a déjà fixé son monde sur le trajet. */
   friendAccepted(): void {
     if (this.current !== 'asking') return;
+    this.workout = undefined;
     this.begin();
     this.withFriend = true;
   }
@@ -226,7 +239,7 @@ export class GarageDeparture {
       this.d.showRoad();
       this.d.holdAutoStart();
       there = true;
-      if (this.failed) this.d.startRide();
+      if (this.failed) this.d.startRide(this.workout);
       if (!through) await this.firstFrameShown();
     } finally {
       // Quoi qu'il arrive en chemin, la lumière revient : jamais d'écran blanc figé.
@@ -258,7 +271,7 @@ export class GarageDeparture {
     this.unwatch = this.d.watchFirstStroke(sport, () => {
       if (gen !== this.generation || this.current !== 'road') return;
       this.endWait();
-      this.d.startRide();
+      this.d.startRide(this.workout);
     });
   }
 

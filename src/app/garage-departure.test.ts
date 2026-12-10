@@ -25,7 +25,7 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
-function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; fadeIn?: () => Promise<void>; showRoad?: () => void; portal?: boolean } = {}) {
+function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; firstFrame?: boolean; riding?: boolean; fadeIn?: () => Promise<void>; showRoad?: () => void; portal?: boolean } = {}) {
   const calls: string[] = [];
   const lines: WaitLine[] = [];
   const world = held<unknown>();
@@ -60,6 +60,8 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
     cancelDepart: () => calls.push('cancelDepart'),
   };
   const departure = new GarageDeparture({
+    riding: () => over.riding ?? false,
+    resumeRide: () => calls.push('resumeRide'),
     setTimer: (cb, ms) => setTimeout(cb, ms),
     clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
     sport: () => over.sport ?? 'bike',
@@ -84,7 +86,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
       calls.push('showRoad');
       over.showRoad?.();
     },
-    startRide: () => calls.push('startRide'),
+    startRide: (workout) => calls.push(workout ? 'startWorkout' : 'startRide'),
     holdAutoStart: () => calls.push('holdAutoStart'),
     showStartPrompt: (sport) => calls.push(`prompt:${sport ?? 'none'}`),
     firstFrame: () => frame.promise,
@@ -180,6 +182,36 @@ describe('GarageDeparture', () => {
     expect(t.calls.filter((c) => c === 'startRide')).toHaveLength(1);
     expect(t.calls.slice(-3)).toEqual(['unwatch', 'prompt:none', 'startRide']);
     expect(t.departure.phase).toBe('idle');
+  });
+
+  it('« Démarrer la séance » : le même trajet, et le coup de pédale lance la séance', async () => {
+    const t = setup();
+    t.departure.start(() => {});
+    expect(t.calls).toEqual(['hurryWorld', 'depart:bike']);
+    t.walked().resolve();
+    t.world.resolve(undefined);
+    await settle();
+    t.gone().resolve();
+    await settle();
+    expect(t.calls).not.toContain('startWorkout');
+    t.stroke();
+    expect(t.calls.slice(-1)).toEqual(['startWorkout']);
+  });
+
+  it('sortie déjà en cours : la séance démarre sur la route, sans refaire le trajet', () => {
+    const t = setup({ riding: true });
+    t.departure.start(() => t.calls.push('workout'));
+    expect(t.calls).toEqual(['resumeRide', 'workout']);
+    expect(t.departure.phase).toBe('idle');
+  });
+
+  it('séance annulée puis « Rouler » : la sortie seule démarre', async () => {
+    const t = setup();
+    t.departure.start(() => {});
+    t.departure.cancel();
+    await toRoad(t);
+    t.stroke();
+    expect(t.calls.slice(-1)).toEqual(['startRide']);
   });
 
   for (const [how, end] of [
