@@ -14,6 +14,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 4 décembre 2026 (gels en roulant) | `eb66f3b` | compilations d’un bloc en route : 9 → 0 à Montréal, 10 → 4 ou 5 à Tremblant (Intel, ordinateur) | — | — | [2026-12-04/perf-gels.md](2026-12-04/perf-gels.md) |
 | 5 décembre 2026 (garage) | `0ea8bcb` | garage : 209 → 61 appels de dessin, à l'écran en 4,9–5,3 s au lieu de 5,6–6,2 (appareil lent simulé) | — | — | [2026-12-05/perf-garage.md](2026-12-05/perf-garage.md) |
 | 6 décembre 2026 (cartes) | `7c8b437` | Alpe d'Huez : 34 → 25 ms par image à 5,9 km, WebGL2 28 → 40 i/s ; Col et Montréal inchangés (Intel, ordinateur) | — | — | [2026-12-06/perf-cartes.md](2026-12-06/perf-cartes.md) |
+| 9 décembre 2026 (garage porte ouverte) | `915c795` | garage : 61 → 48 appels de dessin, démarrage à chaud égal (WebGPU), +4 % (WebGL2) | — | — | [2026-12-09/perf-garage-porte-ouverte.md](2026-12-09/perf-garage-porte-ouverte.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 

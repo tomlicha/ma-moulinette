@@ -66,6 +66,10 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
 | Processeur par image au repos | 1,7 à 2,6 ms | 1,3 à 1,8 ms |
 | Porte qui s'ouvre : image la plus lente | 130 à 210 ms (jusqu'à 1,7 s cache de programmes vide) | 55 à 105 ms |
 
+## Le garage porte ouverte (9 décembre 2026)
+
+Porte levée sur la route au repos, verrière, étagère : 48 appels de dessin au lieu de 61, 13 à 15 % de triangles en plus, démarrage à chaud égal en WebGPU et à +4 % en WebGL2. Il était à +17 % en WebGL2 : quatre matières transparentes différentes, quatre programmes à préparer ([détail](audit/2026-12-09/perf-garage-porte-ouverte.md)). Les voiles transparents du garage passent désormais tous par `render/garage/garage-veil.ts`.
+
 ## Ce qui reste à faire, par gain attendu
 
 1. **Les cartes, une à la fois** : classement et suite dans [docs/audit/2026-12-06/perf-cartes.md](audit/2026-12-06/perf-cartes.md). Alpe d'Huez corrigée (bruits de roche dans un cube précalculé, 3 à 9 ms par image) ; il reste son coût fixe de 17 ms et, ensuite, Montréal.
