@@ -27,6 +27,8 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   if (import.meta.env.DEV) (globalThis as { __moulinetteUnderlay?: unknown }).__moulinetteUnderlay = devUnderlay();
 
   const departure = new GarageDeparture({
+    riding: () => w.rideSession.active || w.runActive(),
+    resumeRide: () => w.router.go('sortie'),
     setTimer: (cb, ms) => setTimeout(cb, ms),
     clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
     sport: () => (w.devicesView.sport === 'run' ? 'run' : 'bike'),
@@ -75,8 +77,10 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       w.rideViews.view?.setGrounded(true);
       w.rideViews.view?.snapCamera();
     },
-    startRide: () => {
+    startRide: (workout) => {
       w.rideViews.view?.setGrounded(false);
+      // La séance lance elle-même la sortie (ou la course) qui la porte, si elle ne tourne pas déjà.
+      if (workout && w.workoutSession.workout) return workout();
       if (w.rideSession.active || w.runActive()) return;
       if (behind) w.startRideBehind(behind);
       else w.startRide();

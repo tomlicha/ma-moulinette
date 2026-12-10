@@ -64,10 +64,8 @@ export function composeWorkout(w: Wiring): void {
   /** La colonne des séances de l'accueil : filtres, liste, détail du choix (home-workouts-view.ts). */
   const homeWorkouts = new HomeWorkoutsView({
     choose: (value) => chooseWorkout(value),
-    startFromHome: () => {
-      w.router.go('sortie');
-      startWorkout();
-    },
+    // Du garage à la route, comme « Rouler ».
+    startFromHome: () => w.departure.start(startWorkout),
   });
   w.homeWorkouts = homeWorkouts;
 
