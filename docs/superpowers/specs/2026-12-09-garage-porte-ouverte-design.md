@@ -33,38 +33,39 @@ Le personnage **sort rouler dans le monde** : un vélo monté sur un home traine
 ## Décidé par Tom
 
 - B, avec l'étagère à trophées de C.
-- Un toit.
-- Pas de bois sur la structure : toit en tôle claire sur poutres d'acier, murs en parpaings peints en crème.
+- Pas de bois sur la structure : murs en parpaings peints en crème.
+- Une **verrière** (préférée au toit de tuiles, au plafond lisse et à la tôle).
+- Le parcours sur une **grande affiche à gauche** (préférée à un panneau au bord de la route, un bandeau, une arche de départ et un titre dans le ciel).
 
 ## La pièce
 
-De gauche à droite, au mur du fond :
+De gauche à droite :
 
 | Objet | Ce que c'est | Au toucher |
 |---|---|---|
-| Placard | métal bleu, casque et bidon dessus | « Ton matériel » (inchangé) |
+| Placard | métal bleu, casque et bidon dessus, **contre le mur de gauche**, tourné vers la pièce | « Ton matériel » (inchangé) |
+| Affiche du parcours | **grande** (environ 1,15 × 1,6 m), au mur du fond à gauche | « Ton parcours » |
 | Étagère à trophées, **nouvelle** | au-dessus du tableau | l'écran Défis |
-| Tableau | la séance, au feutre (inchangé) | « Ta séance » |
-| Personnage | adossé à droite du tableau, au bord de la porte (inchangé) | « Ta fiche » |
-| Porte | large (de l'actuelle place de l'affiche au bord droit), levée, rideau terracotta enroulé en haut, encadrement acier | « Rouler avec d'autres » |
-| Bandeau du parcours | remplace l’affiche, en travers du haut de la porte (voir ci-dessous) | « Ton parcours » |
+| Tableau | la séance, au feutre, un peu plus petit et décalé vers la porte | « Ta séance » |
+| Personnage | adossé au montant gauche de la porte | « Ta fiche » |
+| Porte | large (du personnage au bord droit), levée, rideau terracotta enroulé en haut, encadrement acier | « Rouler avec d'autres » |
 | Vélo | entier, devant l'ouverture, sur un petit support de sol | choisit le vélo |
 | Chaussures de course | sur un paillasson devant le banc, à la place du tapis | choisit la course à pied |
 | Bureau, ordinateur, enveloppe | à droite (inchangés) | inchangé |
 
-Aussi : plantes en pot, banc, sol en béton, plinthe terracotta, soleil qui entre par la porte (nappe claire au sol), ombres douces sous les objets.
+Aussi : une petite plante, un banc, le sol en béton, une plinthe terracotta, le soleil qui entre par la porte (nappe claire au sol), des ombres douces sous les objets. La lampe passe au-dessus de l'affiche et l'éclaire.
 
-**Toit** : tôle ondulée claire, poutre d'acier anthracite au mur du fond, poutrelles qui viennent vers la caméra. Il ne doit laisser voir aucun ciel au-dessus des murs, sur aucun format d'écran. Sur téléphone, le cadrage prend un peu plus de hauteur (`HALF_HEIGHT` 1,45 → 1,62 environ dans `garage-camera.ts`), sinon le toit sort de l'écran ; l'ordinateur ne change pas.
+**Toit** : une verrière qui **couvre la pièce**, posée sur les trois murs : ceinture d'acier anthracite, montants qui viennent vers la caméra, traverses d'un mur à l'autre, vitres très claires avec quelques reflets, le ciel à travers. Elle ne part pas vers l'arrière au-delà du mur du fond. Les murs descendent à 2,5 m, et sur téléphone le cadrage prend un peu plus de hauteur (`HALF_HEIGHT` 1,45 → 1,7 dans `garage-camera.ts`) ; l'ordinateur ne change pas.
 
-## Le bandeau du parcours
+## L'affiche du parcours
 
-Le choix du parcours doit se voir d'un coup d'œil (Tom, 9/12 : le panneau au bord de la route était « trop peu visible »).
+Le choix du parcours doit se voir d'un coup d'œil (Tom, 9/12).
 
-- En travers du haut de l'ouverture, large d'environ 2,4 m sur 0,48 m. Il ne cache ni les amis ni le vélo.
-- Fond or vif (#ffc21a), liseré crème, texte sombre : le **nom** en très grand, la distance et le dénivelé dessous, le **profil** à droite, et une pastille **« Changer › »**.
-- Un nom long se réduit pour tenir, il n'est jamais coupé (« Ascension de l'Alpe d'Huez »).
-- Dessiné dans un canevas, avec le vrai profil du parcours. En changeant de parcours, il est remplacé avec le petit rebond de l'affiche actuelle.
-- Au « Rouler », il remonte avec le rideau avant que la porte redescende.
+- Une affiche de course à l'ancienne : en haut une illustration en aplats (ciel chaud, soleil, crêtes, route en lacets), en bas le **nom** en très grand (Barlow Condensed), la distance et le dénivelé.
+- Deux pastilles **‹ ›** sur l'illustration : elles passent au parcours précédent ou suivant sans ouvrir le panneau. Toucher le reste de l'affiche ouvre « Ton parcours », comme aujourd'hui.
+- **Une illustration par parcours**, dessinée dans le canevas à partir de ses données : teintes du monde (nuit pour la route arc-en-ciel, salle pour le Vélodrome), crêtes tirées du vrai profil. Aucune image à télécharger.
+- Un nom long passe sur deux ou trois lignes et se réduit au besoin, il n'est jamais coupé (« Ascension de l'Alpe d'Huez »).
+- En changeant de parcours : le petit rebond de l'affiche actuelle.
 
 ## Les appareils
 
@@ -97,7 +98,7 @@ Elle montre les [défis](../../design/defis.md) réussis, recalculés depuis le 
 
 ## Le départ
 
-Rien ne change dans la règle de la porte sur le vrai monde ([spec](2026-12-08-porte-sur-le-monde-design.md)) : la porte étant levée, elle **redescend, puis se relève sur le vrai monde** quand il est prêt. Le bandeau remonte et les amis du décor disparaissent avec la porte baissée. Le chemin sans trajet reste tel quel.
+Rien ne change dans la règle de la porte sur le vrai monde ([spec](2026-12-08-porte-sur-le-monde-design.md)) : la porte étant levée, elle **redescend, puis se relève sur le vrai monde** quand il est prêt. Les amis du décor disparaissent avec la porte baissée ; l'affiche, au mur, ne bouge pas. Le chemin sans trajet reste tel quel.
 
 Ce qui change : le personnage prend le vélo **sur son support**, plus sur le trainer (et « Annuler » l'y repose).
 
@@ -105,24 +106,24 @@ Le changement en cours « attendre le départ sur la route » ([spec](2026-12-09
 
 ## Contraintes
 
-- Couches ([docs/architecture.md](../../architecture.md)), rien dans `main.ts`. Places des objets dans `domain/garage/layout.ts` ; décor dans `render/garage/` ; choix des trophées en règle pure et testée dans `domain/`.
+- Couches ([docs/architecture.md](../../architecture.md)), rien dans `main.ts`. Places des objets dans `domain/garage/layout.ts` ; décor dans `render/garage/` ; choix des trophées en règle pure et testée dans `domain/`. Le personnage au repos passe de x −0,28 à 0 (`SPOTS.home`).
 - Suivre la compétence `.claude/skills/scenes-animees`. Aucune image au repos. Textures dessinées dans un canevas, rien à télécharger. Le décor fixe se réunit en peu de maillages (`mergeStatic`).
 - Mesurer avant et après avec `tools/perf/garage-bench` (démarrage, appels de dessin, triangles). Le budget de lancement (165 Kio) n'est pas touché : le garage est chargé à part.
 - Rendu léger (GPU faible, mouvements réduits) : même décor, sans ombres.
 - iPhone bord à bord ; la barre « Ta sortie » reste à droite sur téléphone et ne doit couvrir ni les chaussures ni le vélo.
-- Cinq profils : étendre le scénario `garage` (porte, vélo, chaussures, étagère, ami à rejoindre). Le garage est en rendu figé en CI : l'aspect et la fluidité se vérifient sur l'appareil, et la PR le dit.
+- Cinq profils : étendre le scénario `garage` (porte, vélo, chaussures, étagère, affiche et ses flèches, ami à rejoindre). Le garage est en rendu figé en CI : l'aspect et la fluidité se vérifient sur l'appareil, et la PR le dit.
 - Nouveauté : une entrée `improved`, par exemple « Ton garage ouvre sur la route ».
 - Docs : mettre à jour `docs/design/accueil-garage.md` (plan du garage, porte, appareils) à la livraison.
 
 ## Choix de Claude (à relire)
 
 1. La porte reste levée et la toucher ouvre la liste des autres coureurs.
-2. L'affiche du parcours devient un bandeau au-dessus de la porte (préféré à un grand panneau planté à droite).
-3. Le dehors est le même quel que soit le parcours.
+2. Les pastilles ‹ › de l'affiche changent de parcours directement.
+3. Le dehors est le même quel que soit le parcours ; chaque parcours a sa propre illustration d'affiche, tirée de ses données.
 4. Un appareil absent : vélo et chaussures restent, pastille grise « À brancher ».
 5. Les amis ne pédalent pas dans le garage.
 6. L'étagère : règle des coupes et des médailles ci-dessus, vide au début.
 
 ## Laissé au constructeur
 
-Formes détaillées des chaussures, du support et des trophées ; teintes exactes ; position des poutrelles ; noms des identifiants (`treadmill` peut rester ou devenir `shoes`).
+Formes détaillées des chaussures, du support et des trophées ; teintes exactes ; écartement des montants de la verrière ; noms des identifiants (`treadmill` peut rester ou devenir `shoes`).
