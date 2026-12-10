@@ -14,7 +14,7 @@ export function composeDeparture(w: Wiring): void {
   const load = () => (loading ??= import('./departure-kit').then((m) => (w.departure = m.composeDepartureKit(w))));
   w.departure = {
     phase: 'idle',
-    start: () => void load().then((d) => d.start()),
+    start: (workout) => void load().then((d) => d.start(workout)),
     askFriend: (slot, name) => void load().then((d) => d.askFriend(slot, name)),
   };
   void w.garageGate.opened.then(load);

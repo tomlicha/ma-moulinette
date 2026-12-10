@@ -8,7 +8,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export interface HomeWorkoutsActions {
   /** Une séance est choisie (`lib:<id>`, `sample:<id>`, ou vide pour la sortie libre). */
   choose(value: string): void;
-  /** « Démarrer la séance » : ouvre la sortie et lance la séance. */
+  /** « Démarrer la séance » : part sur la route et lance la séance. */
   startFromHome(): void;
 }
 
@@ -206,7 +206,10 @@ export class HomeWorkoutsView {
     } else {
       const go = h('button', 'wo-start', 'Démarrer la séance');
       go.type = 'button';
-      go.addEventListener('click', () => this.actions.startFromHome());
+      go.addEventListener('click', () => {
+        this.openPanel(false); // le trajet se voit dans le garage
+        this.actions.startFromHome();
+      });
       this.startButtons.push(go);
       row.append(go);
     }
