@@ -9,7 +9,14 @@ const AO_DIRECT_FLOOR = 0.55;
 /** Force du liseré de contre-jour. */
 const RIM_STRENGTH = 0.55;
 
-const finishesOf = (kit: Kit) => REGION_NAMES.map((name) => ({ ...DEFAULT_FINISH[name], ...kit[name] }));
+/**
+ * La finition de chaque zone pour cette tenue. La tige de la chaussure de running prend les chaussures choisies au
+ * vestiaire ; sans choix, la couleur du maillot.
+ */
+export function finishesOf(kit: Kit): Finish[] {
+  const jersey = kit.jersey?.color === undefined ? undefined : { color: kit.jersey.color };
+  return REGION_NAMES.map((name) => ({ ...DEFAULT_FINISH[name], ...(name === 'runUpper' ? (kit.shoe ?? jersey) : undefined), ...kit[name] }));
+}
 
 /**
  * Matière à zones : chaque sommet porte le numéro de sa zone (`_region`), la matière y lit couleur, rugosité et

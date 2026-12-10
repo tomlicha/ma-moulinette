@@ -17,6 +17,7 @@ import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garag
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
+import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
 
@@ -51,6 +52,7 @@ export class GarageView {
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
   private readonly bike: THREE.Object3D;
+  private readonly shoes: GarageShoes;
   /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
   private readonly rideBike: DetachedBike;
   private readonly boards = new Map<string, BoardContent | null>();
@@ -79,6 +81,7 @@ export class GarageView {
     private readonly renderer: THREE.WebGPURenderer,
     private readonly avatar: THREE.Group,
     private readonly bikeModel: THREE.Group,
+    shoesModel: THREE.Group,
   ) {
     this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
@@ -98,6 +101,9 @@ export class GarageView {
     const lamp = new THREE.PointLight(0xffd59a, 2.2, 4.5, 1.6);
     lamp.position.set(-2.08, 2.3, -1.4);
     this.scene.add(lamp);
+
+    this.shoes = new GarageShoes(shoesModel);
+    this.scene.add(this.shoes.mesh);
 
     // Le vélo au repos sur son support, entier, roue avant vers +x.
     const material = new RegionMaterial();
@@ -147,11 +153,11 @@ export class GarageView {
 
   /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage, vélo). */
   static async create(canvas: HTMLCanvasElement): Promise<GarageView> {
-    const [{ renderer }, { avatar, bike }] = await Promise.all([createRenderer(canvas, false, { alpha: true }), loadGarageAssets()]);
+    const [{ renderer }, { avatar, bike, shoes }] = await Promise.all([createRenderer(canvas, false, { alpha: true }), loadGarageAssets()]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
     const release = releasable(renderer);
-    const view = new GarageView(renderer, avatar, bike);
+    const view = new GarageView(renderer, avatar, bike, shoes);
     view.baseRatio = renderer.getPixelRatio();
     view.release = release;
     view.slow = softwareRendering(renderer);
@@ -246,6 +252,7 @@ export class GarageView {
   dress(kit: Kit): void {
     this.rider.dress(kit);
     this.bikeMaterial.paint(kit);
+    this.shoes.paint(kit);
   }
 
   /** Taille du canevas en pixels CSS. */

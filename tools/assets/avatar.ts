@@ -15,6 +15,7 @@ import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
+import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape, type TubeSpec } from './sdf.ts';
@@ -465,11 +466,17 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean) {
 
 
 /**
- * Chaussure. De vélo (par défaut) : semelle rigide fine, sangle de la couleur du maillot, molette de serrage. De
- * course (`running`) : posée à plat, tige de la couleur du maillot, épaisse semelle intermédiaire blanche qui remonte
- * sur les flancs, semelle d'usure sombre, lacets blancs, pas de molette.
+ * Chaussure de vélo : semelle rigide fine, sangle de la couleur du maillot, molette de serrage. À pied, la chaussure de
+ * running de `running-shoe.ts`, la même qu'au paillasson du garage.
  */
-function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false, flat = running) {
+function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false, flat = false) {
+  if (running) {
+    const ball = vec(pose.joints[`ball_${s}`]);
+    // Plus courte et plus basse qu’au paillasson mais plus large, pour que la cheville y entre ; la semelle à la hauteur d'avant : le pied ne s'enfonce ni ne flotte.
+    const scale = new Matrix4().makeScale(0.9, 0.9, 1.16);
+    addRunningShoe(b, new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)).setPosition(ball.x, ball.y - 0.016, ball.z - 0.04).multiply(scale), { joints: [bone(`foot_${s}`)], weights: [1] });
+    return;
+  }
   const a = BIND_CRANK + (s === 'l' ? 0 : Math.PI);
   const pitch = flat ? 0 : footPitch(a);
   const fwd = new Vector3(0, -Math.sin(pitch), Math.cos(pitch));
@@ -482,11 +489,9 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
   const L = path.length;
   const top = keys([[0, 0.05], [0.12, 0.072], [0.32, 0.074], [0.55, 0.045], [0.8, 0.03], [1, 0.022]]);
   const width = keys([[0, 0.03], [0.15, 0.036], [0.6, 0.045], [0.85, 0.04], [1, 0.026]]);
-  const soleLine = running ? -0.78 : -0.55;
-  /** Course : haut de la semelle intermédiaire (mousse), sur les flancs. */
-  const foamLine = -0.12;
+  const soleLine = -0.55;
   const solidSole = (th: number) => Math.cos(th) < soleLine;
-  const soleDepth = running ? 0.028 : 0.021;
+  const soleDepth = 0.021;
   b.sweep({
     path,
     ds: 0.014,
@@ -494,9 +499,7 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
     front: up,
     mirror,
     sCuts: [0.4 * L, 0.48 * L],
-    thetaCuts: running
-      ? [Math.acos(soleLine), -Math.acos(soleLine), Math.acos(foamLine), -Math.acos(foamLine)]
-      : [Math.acos(soleLine), -Math.acos(soleLine)],
+    thetaCuts: [Math.acos(soleLine), -Math.acos(soleLine)],
     section: (ss, th) => {
       const t = ss / L;
       const k = roundEnds(ss, 0, L, 0.025 * S, 0.03 * S);
@@ -506,11 +509,6 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
     region: (ss, th) => {
       const t = ss / L;
       if (solidSole(th)) return REGION.sole;
-      if (running) {
-        if (Math.cos(th) < foamLine) return REGION.shoe; // mousse blanche
-        if (Math.cos(th) > 0.82 && t > 0.42 && t < 0.78) return REGION.shoe; // lacets sur le cou-de-pied
-        return REGION.jersey; // tige
-      }
       if (t > 0.4 && t < 0.48 && Math.cos(th) > -0.3) return REGION.jersey; // sangle de la couleur du maillot
       return REGION.shoe;
     },
@@ -518,7 +516,6 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
     capStart: 'pole',
     capEnd: 'pole',
   });
-  if (running) return;
   // Molette de serrage sur le côté extérieur.
   const dialC = ball.clone().addScaledVector(fwd, -0.065 * S).addScaledVector(up, 0.06 * S).add(new Vector3(mirror * 0.036 * S, 0, 0));
   const out = new Vector3(mirror, 0, 0);
@@ -634,7 +631,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const b = new MeshBuilder();
   const implicit = await body(b, pose, !(opts.runner || opts.standing));
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
-    shoe(b, pose, s, mirror, opts.runner, opts.runner || opts.standing);
+    shoe(b, pose, s, mirror, opts.runner, opts.standing);
     hand(b, pose, s, mirror, opts.runner);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });

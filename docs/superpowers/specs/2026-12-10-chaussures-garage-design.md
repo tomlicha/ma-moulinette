@@ -24,7 +24,9 @@ Les chaussures posées sur le paillasson du garage sont « trop peu réalistes �
 - lacets en travers, une bande à nous sur le flanc ;
 - facettes visibles, comme le reste du garage.
 
-**Les couleurs** suivent celles du coureur : tige à la couleur du maillot, mousse, lacets à la couleur des chaussures du vestiaire, semelle d'usure sombre. Les chaussures du paillasson passent donc de l'or fixe à **ta tenue** (choix proposé).
+**Les couleurs** (maquette validée par Tom) : tige aux chaussures choisies au vestiaire, sinon à la couleur du maillot ; mousse et lacets blancs ; semelle d'usure, bande, contrefort et col sombres.
+
+**Le vestiaire** (demandé avec la maquette) : le dessin d'une paire de chaussures est le profil de ce modèle, tiré des mêmes cotes (`src/shared/running-shoe.ts`).
 
 **Deux usages :**
 
@@ -38,7 +40,7 @@ Les chaussures de vélo, la place et la taille du paillasson, la zone qu'on touc
 ## Contraintes
 
 - `shoes.glb` reste petit : moins de 40 Ko et 3 000 triangles pour la paire.
-- La paire immobile ne coûte qu'un dessin de plus au garage (voir `.claude/skills/scenes-animees`).
+- La paire immobile ne coûte qu'un dessin de plus au garage (voir `.claude/skills/scenes-animees`). La pastille passe au bout du paillasson : au milieu, elle cachait une chaussure.
 - Le capteur de foulée reste posé sur le flanc de la chaussure droite du personnage, sans s'y enfoncer.
 - Une entrée de nouveauté (`improved`).
 
