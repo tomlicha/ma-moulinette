@@ -1,0 +1,50 @@
+# Chaussures de course réalistes
+
+Fiche de conception, 10 décembre 2026. À relire avant tout code.
+
+## Pourquoi
+
+Les chaussures posées sur le paillasson du garage sont « trop peu réalistes » : quatre boîtes chacune. Elles doivent se lire tout de suite comme une paire de chaussures de running.
+
+## Approches envisagées
+
+1. **Un modèle dessiné pour le garage seul** : forme libre et très légère, mais deux chaussures différentes entre le paillasson et le coureur.
+2. **La chaussure du coureur 3D, retravaillée et partagée** (retenue par Tom) : la même au paillasson et aux pieds du coureur. Elle est aujourd'hui assez simple et doit être refaite avant d'être reprise.
+
+## Ce qui est construit
+
+**La forme**, écrite une seule fois dans le générateur (`tools/assets/`, dans son propre fichier plutôt que dans `avatar.ts`) :
+
+- semelle intermédiaire épaisse, relevée à la pointe et un peu au talon, sur une semelle d'usure sombre ;
+- tige d'un seul tenant : bout arrondi et large, cou-de-pied qui monte, talon galbé ;
+- ouverture creuse, col rembourré, languette ;
+- lacets en travers, une bande sur le flanc ;
+- facettes visibles, comme le reste du garage.
+
+**Les couleurs** suivent celles du coureur : tige à la couleur du maillot, mousse, lacets à la couleur des chaussures du vestiaire, semelle d'usure sombre. Les chaussures du paillasson passent donc de l'or fixe à **ta tenue** (choix proposé).
+
+**Deux usages :**
+
+- le coureur à pied (`runner.glb`), articulé sur l'os du pied comme aujourd'hui ;
+- la paire du paillasson, dans un petit fichier immobile `shoes.glb`, chargé avec le vélo et le personnage pour être là dès la première image. Les deux sont posées un peu de travers.
+
+## Ce qui ne change pas
+
+Les chaussures de vélo, la place et la taille du paillasson, la zone qu'on touche, la pastille verte « tapis connecté ».
+
+## Contraintes
+
+- `shoes.glb` reste petit : moins de 40 Ko et 3 000 triangles pour la paire.
+- La paire immobile ne coûte qu'un dessin de plus au garage (voir `.claude/skills/scenes-animees`).
+- Le capteur de foulée reste posé sur le flanc de la chaussure droite du personnage, sans s'y enfoncer.
+- Une entrée de nouveauté (`improved`).
+
+## Vérification
+
+- Tests unitaires de la forme (dimensions, semelle au sol, régions de couleur) et du décor (paire présente, pastille).
+- Captures du garage (ordinateur et téléphone en paysage) et du coureur de près, **montrées à Tom avant la PR**.
+- Les scénarios de bout en bout du garage sur les cinq profils, joués par la CI.
+
+## Laissé à la réalisation
+
+Les cotes exactes, le nombre de facettes et l'angle des deux chaussures, réglés sur les captures.
