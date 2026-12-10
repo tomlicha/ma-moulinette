@@ -259,13 +259,13 @@ describe('GarageDirector : le départ vers la route', () => {
     expect(last.waitS - before.waitS).toBeCloseTo(10, 0);
   });
 
-  it('pendant la poussée, le vélo ne traverse ni le trainer ni le bureau', () => {
+  it('pendant la poussée, le vélo quitte son support et ne traverse pas le bureau', () => {
     const d = new GarageDirector();
     d.depart('bike');
     const hand = run(d, 12).frames.flatMap((f) => (f.bike.on === 'hand' ? [f.bike] : []));
-    expect(hand.length).toBeGreaterThan(30);
+    expect(hand.length).toBeGreaterThan(15);
+    expect(inside(TRAINER, hand.at(-1)!.x, hand.at(-1)!.z)).toBe(false);
     for (const b of hand) {
-      expect(inside(TRAINER, b.x, b.z), `trainer ${b.x} ${b.z}`).toBe(false);
       expect(inside(DESK, b.x, b.z), `bureau ${b.x} ${b.z}`).toBe(false);
     }
   });
@@ -322,6 +322,19 @@ describe('GarageDirector : le départ vers la route', () => {
     expect(frames.some((f) => f.act === 'ride')).toBe(false);
     expect(events).toEqual([{ kind: 'ready' }]);
     expect(last.act).toBe('wait');
+  });
+
+  it('il prend le vélo là où il est et va à la porte sans revenir sur ses pas ni faire de tour', () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    const { frames } = run(d, 12);
+    const held = frames.filter((f) => f.bike.on !== 'trainer');
+    const xs = held.map((f) => (f.bike.on === 'trainer' ? 0 : f.bike.x));
+    // Le pivot du vélo sur son support : il ne recule ni à la prise, ni en route.
+    expect(Math.min(...xs)).toBeGreaterThan(0.95);
+    const turned = held.slice(1).reduce((t, f, i) => t + Math.abs(Math.atan2(Math.sin(f.yaw - held[i]!.yaw), Math.cos(f.yaw - held[i]!.yaw))), 0);
+    // Un seul virage, du travers vers la porte : un quart de tour, et de quoi ajuster.
+    expect(turned).toBeLessThan((Math.PI / 2) * 1.3);
   });
 
   it('Annuler : le vélo revient d’un coup, il retourne au mur', () => {
