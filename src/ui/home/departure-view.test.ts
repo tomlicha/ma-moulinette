@@ -9,11 +9,6 @@ describe('waitLineText', () => {
     expect(waitLineText({ kind: 'none' })).toBeUndefined();
   });
 
-  it('invite à pédaler ou à courir selon le sport', () => {
-    expect(waitLineText({ kind: 'pedal', sport: 'bike' })).toBe('Pédale pour partir');
-    expect(waitLineText({ kind: 'pedal', sport: 'run' })).toBe('Cours pour partir');
-  });
-
   it('dit que le monde se prépare', () => {
     expect(waitLineText({ kind: 'world' })).toBe('Le monde se prépare…');
   });
@@ -30,7 +25,6 @@ describe('waitLineText', () => {
 describe('barState', () => {
   const cas: Array<[WaitLine, boolean, boolean]> = [
     [{ kind: 'starting' }, true, true],
-    [{ kind: 'pedal', sport: 'bike' }, true, true],
     [{ kind: 'world' }, true, true],
     [{ kind: 'friend', name: 'Léa' }, true, true],
     [{ kind: 'going' }, true, false],

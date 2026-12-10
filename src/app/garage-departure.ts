@@ -1,16 +1,16 @@
 export type Sport = 'bike' | 'run';
 
 /**
- * `asking` : on attend l'accord d'un ami ; `walking` : il va à la porte ; `waiting` : pied à terre, il attend le monde et le
- * premier coup de pédale ; `leaving` : il part ; `white` : la lumière du dehors, l'écran Sortie prend le relais dessous.
+ * `asking` : on attend l'accord d'un ami ; `walking` : il va à la porte ; `waiting` : à la porte, il attend le monde ;
+ * `leaving` : il sort ; `white` : l'écran Sortie prend le relais ; `road` : pied à terre au départ du parcours, il attend le
+ * premier coup de pédale.
  */
-export type DeparturePhase = 'idle' | 'asking' | 'walking' | 'waiting' | 'leaving' | 'white';
+export type DeparturePhase = 'idle' | 'asking' | 'walking' | 'waiting' | 'leaving' | 'white' | 'road';
 
 /** Ce que dit la barre « Rouler » pendant le départ. `going` : « Départ… » sans « Annuler ». */
 export type WaitLine =
   | { kind: 'none' }
   | { kind: 'starting' }
-  | { kind: 'pedal'; sport: Sport }
   | { kind: 'world' }
   | { kind: 'friend'; name: string }
   | { kind: 'going' }
@@ -19,9 +19,9 @@ export type WaitLine =
 /** Le garage animé, côté départ (`GarageStage`). */
 export interface DepartureStage {
   readonly animated: boolean;
-  /** Décroche le vélo (ou rien, en course), va à la porte, l'ouvre, enjambe ; se tient quand il attend, pied à terre. */
+  /** Décroche le vélo (ou rien, en course), va à la porte, l'ouvre, enjambe ; se tient quand il y est. */
   depart(sport: Sport): Promise<void>;
-  /** Il part ; se tient quand la caméra passe l'ouverture (moment du blanc). */
+  /** Il part ; se tient quand, arrêté au départ, la caméra passe l'ouverture. */
   go(): Promise<void>;
   /** Vélo remis sur le trainer d'un coup, porte refermée, retour au mur. */
   cancelDepart(): void;
@@ -59,8 +59,17 @@ export interface DepartureDeps {
   stage(): DepartureStage | undefined;
   white: { fadeIn(ms: number): Promise<void>; fadeOut(ms: number): Promise<void> };
   showLine(line: WaitLine): void;
-  /** Écran Sortie, puis départ (sortie, course, ou derrière l'ami), caméra posée d'un coup. */
-  enterRide(): void;
+  /** Écran Sortie, le coureur arrêté au départ du parcours, caméra posée. */
+  showRoad(): void;
+  /**
+   * L'écran Sortie vient d'être demandé : son départ automatique, resté armé, ne doit pas partir au premier coup de pédale
+   * (il lancerait la séance chargée) ; c'est le relais qui l'attend.
+   */
+  holdAutoStart(): void;
+  /** La sortie démarre : seule, course, ou derrière l'ami. */
+  startRide(): void;
+  /** La phrase « pour partir » de l'écran Sortie ; `undefined` la retire. */
+  showStartPrompt(sport: Sport | undefined): void;
   /** La première image de la route est à l'écran. */
   firstFrame(): Promise<void>;
   /** Demander à rejoindre l'ami `slot` (sa réponse revient par `friendAccepted` / `friendGone`). */
@@ -80,11 +89,11 @@ export const WHITE_OUT_MS = 700;
 export const FIRST_FRAME_MAX_MS = 1500;
 
 /**
- * Du garage à la route, sans changer d'écran (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md) : au
- * toucher de « Rouler », la construction du monde se presse et le personnage va à la porte avec son vélo ; il part quand
- * le monde est prêt **et** que le cycliste donne son premier coup de pédale. La lumière du dehors monte, l'écran Sortie
- * prend le relais dessous et la sortie démarre, puis la lumière redescend. Sans trajet (mouvements réduits, appareil qui
- * peine, ancien menu), on attend le monde, puis seulement le fondu. « Annuler » tant qu'il n'est pas parti.
+ * Du garage à la route, sans changer d'écran (docs/superpowers/specs/2026-12-09-depart-sur-la-route-design.md) : au
+ * toucher de « Rouler », la construction du monde se presse et le personnage va à la porte avec son vélo ; dès que le
+ * monde est prêt, il sort jusqu'au départ du parcours et l'écran Sortie prend le relais. Là, pied à terre, il attend le
+ * premier coup de pédale (ou la première foulée), qui démarre la sortie. Sans trajet (mouvements réduits, appareil qui
+ * peine, ancien menu), on attend le monde, puis le fondu par le blanc. « Annuler » tant qu'il n'est pas sorti.
  */
 export class GarageDeparture {
   private current: DeparturePhase = 'idle';
@@ -94,7 +103,8 @@ export class GarageDeparture {
   private withFriend = false;
   private ready = false;
   private failed = false;
-  private stroked = false;
+  /** La route n'est plus à attendre (démarrée autrement, ou écran quitté) avant même qu'il y soit. */
+  private over = false;
   private slow = false;
   private slowTimer: unknown;
   private unwatch: (() => void) | undefined;
@@ -144,7 +154,7 @@ export class GarageDeparture {
     const gen = ++this.generation;
     this.withFriend = false;
     this.current = 'walking';
-    this.ready = this.failed = this.stroked = this.slow = false;
+    this.ready = this.failed = this.slow = false;
     this.d.hurryWorld();
     this.d.showLine({ kind: 'starting' });
     this.slowTimer = this.d.setTimer(() => {
@@ -178,23 +188,14 @@ export class GarageDeparture {
         if (gen !== this.generation) return;
         // Monde indisponible : l'écran Sortie montre l'erreur, comme aujourd'hui ; rien à attendre de plus.
         this.dropPortal();
-        this.ready = this.failed = this.stroked = true;
-        this.stopWatching();
+        this.ready = this.failed = true;
         this.check();
       },
     );
     if (!this.stage) {
-      // Sans trajet : il n'y a pas de personnage qui attende un coup de pédale.
-      this.stroked = true;
       this.current = 'waiting';
       return;
     }
-    this.unwatch = this.d.watchFirstStroke(this.d.sport(), () => {
-      if (gen !== this.generation) return;
-      this.stroked = true;
-      this.stopWatching();
-      this.check();
-    });
     void this.stage.depart(this.d.sport()).then(() => {
       if (gen !== this.generation || this.current !== 'walking') return;
       this.current = 'waiting';
@@ -206,50 +207,83 @@ export class GarageDeparture {
     if (this.current !== 'walking' && this.current !== 'waiting') return;
     // Monde indisponible : pas la peine de finir la marche jusqu'à la porte.
     const canGo = this.current === 'waiting' || this.failed;
-    if (canGo && this.ready && this.stroked) return void this.leave().catch(() => {});
-    if (this.current !== 'waiting') return;
-    if (!this.ready) this.d.showLine({ kind: this.slow ? 'world' : 'starting' });
-    else this.d.showLine({ kind: 'pedal', sport: this.d.sport() });
+    if (canGo && this.ready) return void this.leave().catch(() => {});
+    if (this.current === 'waiting') this.d.showLine({ kind: this.slow ? 'world' : 'starting' });
   }
 
+  /** Il sort : par la porte ouverte la route est déjà là ; sinon la lumière du dehors couvre le changement d'écran. */
   private async leave(): Promise<void> {
     this.current = 'leaving';
     this.clearSlow();
     this.d.showLine({ kind: 'going' });
-    if (this.portal) return this.leaveThroughDoor();
+    const through = this.portal !== undefined;
+    let there = false;
+    this.over = false;
     try {
       if (this.stage && !this.failed) await this.stage.go();
       this.current = 'white';
-      await this.d.white.fadeIn(WHITE_IN_MS);
-      this.d.enterRide();
-      await new Promise<void>((done) => {
-        const id = this.d.setTimer(done, FIRST_FRAME_MAX_MS);
-        void this.d.firstFrame().then(() => {
-          this.d.clearTimer(id);
-          done();
-        });
-      });
+      if (!through) await this.d.white.fadeIn(WHITE_IN_MS);
+      this.d.showRoad();
+      this.d.holdAutoStart();
+      there = true;
+      if (this.failed) this.d.startRide();
+      if (!through) await this.firstFrameShown();
     } finally {
       // Quoi qu'il arrive en chemin, la lumière revient : jamais d'écran blanc figé.
-      await this.d.white.fadeOut(WHITE_OUT_MS);
-      this.current = 'idle';
+      if (!through) await this.d.white.fadeOut(WHITE_OUT_MS);
+      this.portal = undefined;
       this.stage = undefined;
+      this.current = 'idle';
       this.d.showLine({ kind: 'none' });
+      if (there && !this.failed && !this.over) this.waitOnRoad();
     }
   }
 
-  /** Par la porte ouverte : il sort, la caméra passe la porte, et la route est déjà là. Pas de blanc. */
-  private async leaveThroughDoor(): Promise<void> {
-    try {
-      await this.stage?.go();
-      this.current = 'white';
-      this.d.enterRide();
-    } finally {
-      this.portal = undefined;
-      this.current = 'idle';
-      this.stage = undefined;
-      this.d.showLine({ kind: 'none' });
+  private firstFrameShown(): Promise<void> {
+    return new Promise<void>((done) => {
+      const id = this.d.setTimer(done, FIRST_FRAME_MAX_MS);
+      void this.d.firstFrame().then(() => {
+        this.d.clearTimer(id);
+        done();
+      });
+    });
+  }
+
+  /** Pied à terre au départ : le premier coup de pédale (ou la première foulée) démarre la sortie. */
+  private waitOnRoad(): void {
+    const gen = ++this.generation;
+    const sport = this.d.sport();
+    this.current = 'road';
+    this.d.showStartPrompt(sport);
+    this.unwatch = this.d.watchFirstStroke(sport, () => {
+      if (gen !== this.generation || this.current !== 'road') return;
+      this.endWait();
+      this.d.startRide();
+    });
+  }
+
+  /** La sortie ou la course a démarré autrement (à la main, séance, groupe) : plus rien à attendre. */
+  roadOver(): void {
+    if (this.current === 'white') {
+      this.over = true;
+      this.d.showStartPrompt(undefined); // le pied revient sur la pédale tout de suite
     }
+    if (this.current === 'road') this.endWait();
+  }
+
+  /** L'écran Sortie est quitté pendant l'attente : rien ne démarrera ; l'ami suivi est quitté aussi. */
+  leftRoad(): void {
+    if (this.current !== 'white' && this.current !== 'road') return;
+    this.roadOver();
+    if (this.withFriend) this.d.cancelFriend();
+    this.withFriend = false;
+  }
+
+  private endWait(): void {
+    this.generation++;
+    this.current = 'idle';
+    this.stopWatching();
+    this.d.showStartPrompt(undefined);
   }
 
   /** La porte sur le monde n'a plus lieu (sonde ratée, monde indisponible, Annuler) : garage seul. */

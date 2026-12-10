@@ -12,7 +12,7 @@ import { routeTo, type Point } from './route';
 
 export type GarageAct = 'idle' | 'reach' | 'carry' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
-/** `ready` : il attend à la porte, pied à terre ; `gone` : il a atteint la place du passage, la caméra passe la porte (portal.ts). */
+/** `ready` : il attend à la porte, pied à terre ; `gone` : arrêté à la place du passage, le pied posé, la caméra passe la porte (portal.ts). */
 export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'ready' } | { kind: 'gone' };
 
 /** Le vélo : sur son trainer, à la main (poussé), ou monté ; hors du trainer, sa place au sol et son cap. */
@@ -48,6 +48,8 @@ export interface GarageFrame {
   chase: number;
   /** Temps passé à attendre pied à terre, en s (gestes de vie de la vue). */
   waitS: number;
+  /** Arrivé au départ, il pose le pied à terre : de 0 (sur les pédales) à 1. */
+  grounded: number;
 }
 
 /** Vitesse de marche, en m/s ; vitesse à laquelle il se tourne, en rad/s. */
@@ -71,6 +73,9 @@ export const WRITE_S = 2.4;
 export const UNHOOK_S = 0.4;
 export const STRADDLE_S = 0.6;
 export const RIDE_ACCEL = 1.2;
+/** Arrivé : son freinage (m/s²), puis le temps de poser le pied (s). */
+export const RIDE_BRAKE = 1.6;
+export const PLANT_S = 0.5;
 export const TROT_SPEED = 1.8;
 /** Le vélo poussé, à sa droite, en m ; la caméra rejoint la poursuite en ce temps (s). */
 export const BIKE_SIDE_M = 0.32;
@@ -118,7 +123,8 @@ type Step =
   | { k: 'unhook'; t: number }
   | { k: 'straddle'; t: number }
   | { k: 'wait'; t: number; announced: boolean }
-  | { k: 'ride'; t: number; v: number };
+  | { k: 'ride'; t: number; v: number }
+  | { k: 'plant'; t: number };
 
 interface Task {
   kind: 'fetch' | 'write' | 'visit' | 'depart';
@@ -165,6 +171,7 @@ export class GarageDirector {
   /** Temps écoulé depuis le départ (`go`), en s ; `gone` : il est sorti. */
   private rideS = 0;
   private gone = false;
+  private grounded = 0;
 
   /** Ce qui est au tableau au départ, déjà écrit (pas de geste). */
   setBoard(key: string): void {
@@ -240,10 +247,13 @@ export class GarageDirector {
     this.queue.push({ kind: 'depart', steps });
   }
 
-  /** Il part, seulement s'il attend à la porte : il sort tout droit en accélérant, `gone` à la place du passage (`passagePose`). */
+  /** Il part, seulement s'il attend à la porte : il sort tout droit, freine, s'arrête à la place du passage (`passagePose`) et pose le pied : `gone`. */
   go(): void {
     if (!this.waiting || !this.current) return;
-    this.current.steps = [{ k: 'ride', t: 0, v: 0 }];
+    this.current.steps = [
+      { k: 'ride', t: 0, v: 0 },
+      { k: 'plant', t: 0 },
+    ];
     this.waitS = 0;
     this.rideS = 0;
   }
@@ -326,6 +336,7 @@ export class GarageDirector {
       exitDoor: this.departing,
       chase: this.gone || this.rideS > 0 ? smoothstep(0, CHASE_S, this.rideS) : 0,
       waitS: this.waitS,
+      grounded: this.grounded,
     };
   }
 
@@ -342,6 +353,7 @@ export class GarageDirector {
     this.yaw = SPOTS.home.yaw;
     this.gone = false;
     this.rideS = 0;
+    this.grounded = 0;
     this.bikeOn = 'trainer';
     this.side = 0;
   }
@@ -361,7 +373,7 @@ export class GarageDirector {
 
   private act(): GarageAct {
     const s = this.current?.steps[0];
-    if (this.gone) return 'ride';
+    if (this.gone || s?.k === 'plant') return 'ride';
     if ((s?.k === 'walk' || s?.k === 'face') && s.pushing) return 'push';
     if (s?.k === 'unhook' || s?.k === 'straddle' || s?.k === 'wait' || s?.k === 'ride') return s.k;
     if (s?.k === 'write') return 'write';
@@ -482,23 +494,34 @@ export class GarageDirector {
         return { used: dt, finished: false };
       }
       case 'ride': {
-        // Tout droit selon son cap, en accélérant ; la caméra rejoint la poursuite en `CHASE_S`.
+        // Tout droit selon son cap : il accélère, puis freine pour s'arrêter pile à la place du passage ; la caméra rejoint
+        // la poursuite en `CHASE_S`.
         const top = this.sport === 'run' ? RUN_OUT_MAX : Infinity;
-        const v1 = Math.min(top, step.v + RIDE_ACCEL * dt);
-        const dist = ((step.v + v1) / 2) * dt;
+        const rest = this.z - PASSAGE_Z;
+        const v1 = Math.min(top, step.v + RIDE_ACCEL * dt, Math.sqrt(ARRIVE_SPEED ** 2 + 2 * RIDE_BRAKE * rest));
+        const dist = Math.min(rest, ((step.v + v1) / 2) * dt);
         const sin = Math.sin(this.yaw);
         this.x += Math.abs(sin) < 1e-9 ? 0 : sin * dist;
         this.z += Math.cos(this.yaw) * dist;
         step.v = v1;
         step.t += dt;
         this.rideS = step.t;
-        this.speed = v1;
-        if (this.z <= PASSAGE_Z) {
+        const arrived = dist >= rest - 1e-9;
+        if (arrived) this.z = PASSAGE_Z;
+        this.speed = arrived ? 0 : v1;
+        return { used: dt, finished: arrived };
+      }
+      case 'plant': {
+        const used = Math.min(dt, PLANT_S - step.t);
+        step.t += used;
+        this.rideS += used;
+        this.grounded = Math.min(1, step.t / PLANT_S);
+        const finished = step.t >= PLANT_S;
+        if (finished) {
           this.gone = true;
           this.events.push({ kind: 'gone' });
-          return { used: dt, finished: true };
         }
-        return { used: dt, finished: false };
+        return { used, finished };
       }
     }
   }

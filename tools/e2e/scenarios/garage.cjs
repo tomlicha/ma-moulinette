@@ -245,6 +245,8 @@ module.exports = async function garage({ browser, url }) {
   if (!sameRect(onRide, under)) steps.fail(`porte : route en sortie ${JSON.stringify(onRide)} ≠ sous l'accueil ${JSON.stringify(under)}`);
   console.log(`  départ par ${end.door ? 'la porte' : 'le blanc'}`);
   if (!end.line) steps.fail('rouler : la ligne d’attente est restée');
+  // Le trainer simulé pédale : parti du départ, il ne reste aucune phrase d'attente.
+  if (!(await page.evaluate(() => document.getElementById('ride-start-prompt').hidden))) steps.fail('rouler : « Pédale pour partir » est resté');
   // En sortie, la scène du garage sort de la mémoire ; au retour à l'accueil, elle se refait sur un canevas neuf.
   await waitFor(() => !document.querySelector('.home').dataset.garage && !globalThis.__moulinetteGarage?.attached);
   await steps.mark('garage libéré', (s) => (s.garage === undefined && s.attached === false ? undefined : `garage : ${s.garage}, scène branchée : ${s.attached}`));
@@ -289,10 +291,16 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => document.getElementById('ride-toggle').textContent.trim() !== 'Arrêter la sortie');
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
+  // Une séance choisie : « Rouler » démarre la sortie au coup de pédale, pas la séance ; et le trajet repart du départ.
+  await page.evaluate(() => document.querySelector('[data-wo="sample:sweet-spot"]')?.click());
   await sleep(500);
   await page.locator('#home-ride').click();
   await waitFor(() => location.hash === '#sortie', undefined, 90_000);
   await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie', undefined, 30_000);
+  await sleep(1500);
+  const again = await page.evaluate(() => ({ woStart: document.getElementById('wo-start')?.hidden, dist: Number(document.querySelector('#hud [data-h="dist"]')?.textContent?.replace(',', '.')) }));
+  if (again.woStart !== false) steps.fail('rouler avec une séance choisie : la séance a démarré toute seule');
+  if (!(again.dist < 0.2)) steps.fail(`second départ : distance ${again.dist} km, pas au départ du parcours`);
   await waitFor(() => Number(document.getElementById('departure-white').style.opacity) === 0 && !document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 30_000);
   await steps.mark('ancien menu : rouler', { hash: '#sortie' });
   await page.evaluate(() => document.getElementById('ride-toggle').click());
