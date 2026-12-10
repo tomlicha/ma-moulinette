@@ -100,6 +100,8 @@ module.exports = async function run({ browser, url }) {
   await sleep(500);
   await pickSport('run');
   await sleep(500);
+  // La pastille glisse : on la mesure une fois arrivée.
+  await waitFor(async () => /^100%/.test(await page.evaluate(() => getComputedStyle(document.getElementById('garage-sport'), '::before').translate)));
   await steps.mark('interrupteur du garage sur « Course à pied »', { thumb: /^100%/ });
   await shot('interrupteur');
   // Étalonnage : le capteur affiche 5:18 quand le tapis dit 5:00, le coefficient est 1,060.
@@ -128,7 +130,10 @@ module.exports = async function run({ browser, url }) {
   // puis attend la première foulée au départ, sur l'écran Sortie.
   await click('home-ride');
   const prompt = () => page.evaluate(() => { const p = document.getElementById('ride-start-prompt'); return p.hidden ? null : p.textContent.trim(); });
-  if (!(await waitFor(async () => (await prompt()) === 'Cours pour partir', 90_000))) steps.fail(`au départ : phrase « ${await prompt()} »`);
+  // Le monde, la sortie du garage, puis le fondu : sans carte graphique, la page y met parfois plus de 100 s (iPad).
+  const leftAt = Date.now();
+  if (!(await waitFor(async () => (await prompt()) === 'Cours pour partir', BELT_WAIT_MS))) steps.fail(`au départ : phrase « ${await prompt()} »`);
+  console.log(`  sur la route en ${Math.round((Date.now() - leftAt) / 1000)} s`);
   await sleep(10_000);
   // La bande au pas : marcher ne démarre rien, il attend toujours.
   await steps.mark('marche avant la course : rien d’enregistré', { hash: '#sortie', rideToggle: 'Démarrer la course', recapOpen: false });
