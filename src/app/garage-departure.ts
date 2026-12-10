@@ -27,24 +27,11 @@ export interface DepartureStage {
   cancelDepart(): void;
 }
 
-/**
- * La porte du garage ouverte sur la route dessinée dessous (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md).
- */
-export interface PortalDeps {
-  /** Le départ commence : porte baissée (même levée pour les amis), dehors générique caché. */
-  hold(): void;
-  /** Les deux scènes ensemble, porte fermée, `PORTAL_PROBE_MS` : vrai si l'appareil les tient. */
-  probe(): Promise<boolean>;
-  /** La route sous le garage, l'ancrage figé (derrière l'ami s'il y en a un), la porte qui se lève. */
-  open(): void;
-  /** Retour au garage seul : porte et dehors comme avant, route cachée qui ne dessine plus. */
-  close(): void;
+/** La porte du garage ouverte sur le monde (app/door-world.ts). */
+export interface DepartureDoor {
+  /** Se tient quand elle est levée sur le monde ; rejette s'il est indisponible. */
+  opened(): Promise<unknown>;
 }
-
-/** Durée de la sonde, et ce que l'appareil doit tenir : la part d'images de plus de 50 ms (mesure du 8/12). */
-export const PORTAL_PROBE_MS = 500;
-export const PORTAL_SLOW_FRAME_MS = 50;
-export const PORTAL_MAX_SLOW_SHARE = 0.03;
 
 export interface DepartureDeps {
   setTimer(cb: () => void, ms: number): unknown;
@@ -59,8 +46,8 @@ export interface DepartureDeps {
   stage(): DepartureStage | undefined;
   white: { fadeIn(ms: number): Promise<void>; fadeOut(ms: number): Promise<void> };
   showLine(line: WaitLine): void;
-  /** Écran Sortie, le coureur arrêté au départ du parcours, caméra posée. */
-  showRoad(): void;
+  /** Écran Sortie, le coureur arrêté au départ ; `through` : sorti par la porte, la route est déjà à l'écran. */
+  showRoad(through: boolean): void;
   /**
    * L'écran Sortie vient d'être demandé : son départ automatique, resté armé, ne doit pas partir au premier coup de pédale
    * (il lancerait la séance chargée) ; c'est le relais qui l'attend.
@@ -76,8 +63,8 @@ export interface DepartureDeps {
   requestFriend(slot: number, name: string): void;
   /** « Annuler » pendant la demande à un ami, ou après son accord : on retire la demande, on quitte son suivi. */
   cancelFriend(): void;
-  /** La porte sur le monde, si la scène l'offre ; `undefined` : départ comme avant (décor générique, blanc). */
-  portal?(): PortalDeps | undefined;
+  /** La porte sur le monde, si le garage est là. */
+  door?(): DepartureDoor | undefined;
 }
 
 /** Au-delà, la ligne d'attente dit que le monde se prépare. */
@@ -109,8 +96,8 @@ export class GarageDeparture {
   private slowTimer: unknown;
   private unwatch: (() => void) | undefined;
   private stage: DepartureStage | undefined;
-  /** La porte sur le monde de ce départ, tant qu'elle tient (sonde réussie ou en cours). */
-  private portal: PortalDeps | undefined;
+  /** Ce départ passe par la porte ouverte sur le monde : la lumière n'a rien à couvrir. */
+  private through = false;
 
   constructor(private readonly d: DepartureDeps) {}
 
@@ -164,30 +151,18 @@ export class GarageDeparture {
     }, SLOW_WORLD_MS);
     const stage = this.d.stage();
     this.stage = stage?.animated ? stage : undefined;
-    this.portal = this.stage ? this.d.portal?.() : undefined;
-    this.portal?.hold();
-    this.d.worldReady().then(
+    const door = this.stage ? this.d.door?.() : undefined;
+    this.through = door !== undefined;
+    (door ? door.opened() : this.d.worldReady()).then(
       () => {
         if (gen !== this.generation) return;
-        const portal = this.portal;
-        if (!portal) {
-          this.ready = true;
-          return this.check();
-        }
-        // Le monde est prêt : la porte ne se lève sur lui que si l'appareil tient les deux scènes.
-        const decided = (ok: boolean) => {
-          if (gen !== this.generation) return;
-          if (ok) portal.open();
-          else this.dropPortal();
-          this.ready = true;
-          this.check();
-        };
-        portal.probe().then(decided, () => decided(false));
+        this.ready = true;
+        this.check();
       },
       () => {
         if (gen !== this.generation) return;
         // Monde indisponible : l'écran Sortie montre l'erreur, comme aujourd'hui ; rien à attendre de plus.
-        this.dropPortal();
+        this.through = false;
         this.ready = this.failed = true;
         this.check();
       },
@@ -216,14 +191,14 @@ export class GarageDeparture {
     this.current = 'leaving';
     this.clearSlow();
     this.d.showLine({ kind: 'going' });
-    const through = this.portal !== undefined;
+    const through = this.through;
     let there = false;
     this.over = false;
     try {
       if (this.stage && !this.failed) await this.stage.go();
       this.current = 'white';
       if (!through) await this.d.white.fadeIn(WHITE_IN_MS);
-      this.d.showRoad();
+      this.d.showRoad(through);
       this.d.holdAutoStart();
       there = true;
       if (this.failed) this.d.startRide();
@@ -231,7 +206,6 @@ export class GarageDeparture {
     } finally {
       // Quoi qu'il arrive en chemin, la lumière revient : jamais d'écran blanc figé.
       if (!through) await this.d.white.fadeOut(WHITE_OUT_MS);
-      this.portal = undefined;
       this.stage = undefined;
       this.current = 'idle';
       this.d.showLine({ kind: 'none' });
@@ -286,12 +260,6 @@ export class GarageDeparture {
     this.d.showStartPrompt(undefined);
   }
 
-  /** La porte sur le monde n'a plus lieu (sonde ratée, monde indisponible, Annuler) : garage seul. */
-  private dropPortal(): void {
-    this.portal?.close();
-    this.portal = undefined;
-  }
-
   private abandon(notice: string | undefined, withdraw: boolean): void {
     const was = this.current;
     if (was !== 'asking' && was !== 'walking' && was !== 'waiting') return;
@@ -300,7 +268,6 @@ export class GarageDeparture {
     this.clearSlow();
     this.stopWatching();
     if (withdraw && (was === 'asking' || this.withFriend)) this.d.cancelFriend();
-    this.dropPortal();
     if (was !== 'asking') this.stage?.cancelDepart();
     this.stage = undefined;
     this.d.calmWorld();

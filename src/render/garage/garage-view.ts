@@ -164,7 +164,7 @@ export class GarageView {
 
   /** Rendu logiciel (pas de vrai GPU) : la scène ne s'anime pas. */
   slow = false;
-  /** Définition hors départ par la porte ; pendant, 1:1 (mesure du 8/12, docs/performance.md). */
+  /** Définition hors départ par la porte. */
   private baseRatio = 1;
 
   /** L'appareil peine : définition 1:1 et plus d'ombres portées. */
@@ -179,15 +179,34 @@ export class GarageView {
   setPortal(s: PortalState): void {
     this.portal = s;
     this.doorway.setPortal(s);
-    const see = s === 'open';
+  }
+
+  /** La porte baissée d'un coup : le monde n'est pas encore montré. */
+  shutDoor(): void {
+    this.portal = 'closed';
+    this.doorway.shut();
+    this.showDoor();
+  }
+
+  get doorDown(): boolean {
+    return this.doorway.down;
+  }
+
+  /** Le rideau et ce qu'il découvre : la route (canevas transparent) ou le décor peint ; les amis dans les deux cas. */
+  private showDoor(): void {
+    const see = this.doorway.see;
     this.scene.background = see ? null : this.sky;
     this.room.skyShield.visible = see;
     this.renderer.setClearAlpha(see ? 0 : 1);
-    const ratio = s === 'off' ? this.baseRatio : 1;
+    // Au départ par la porte, les deux scènes se dessinent à chaque image : 1:1 (mesure du 8/12, docs/performance.md).
+    const ratio = see && this.departing ? 1 : this.baseRatio;
     if (this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setPixelRatio(ratio);
       this.resize(this.size.w, this.size.h);
     }
+    this.room.setDoor(this.doorway.lift);
+    this.outside.group.visible = this.doorway.lift > 0;
+    this.outside.setDecor(this.doorway.decor);
   }
 
   setRiderHidden(on: boolean): void {
@@ -289,12 +308,11 @@ export class GarageView {
     this.room.setBikeOnStand(this.bike.visible);
     // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;
-    this.doorway.step(this.departing, dtS);
+    this.doorway.step(dtS);
     const glow = this.glowTarget();
     this.glow += Math.sign(glow - this.glow) * Math.min(Math.abs(glow - this.glow), dtS * DOOR_RATE);
     this.outside.setGlow(this.glow);
-    this.room.setDoor(this.doorway.lift);
-    this.outside.group.visible = this.doorway.outside;
+    this.showDoor();
     if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
@@ -314,9 +332,6 @@ export class GarageView {
   get settling(): boolean {
     const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
-    // Porte ouverte sur la route : la route se dessine à chaque image du garage (departure-kit.ts), le monde ne se fige pas.
-    // Porte baissée aussi : la sonde mesure les deux scènes ensemble, il faut que le garage dessine.
-    if (this.portal !== 'off') return true;
     return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle;
   }
 

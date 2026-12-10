@@ -47,10 +47,10 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 | **Banc, chaussures** | au premier plan à gauche | les chaussures de course sur le paillasson ; pastille verte : tapis connecté | choisit la course à pied ; à brancher : ouvre le placard |
 | **Personnage** | adossé au montant de la porte | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » |
 | **Vélo** | devant la porte, sur un petit support | pastille verte : home trainer connecté | choisit le vélo ; à brancher : ouvre le placard |
-| **Porte du garage** | mur du fond, à droite, **levée au repos** | une route de montagne et, dehors sur leur vélo, mes amis en ligne (trois au plus), posés | ouvre la liste : un ami qui roule touché, le rejoindre ; « Tout le monde » : « Rouler avec d'autres » |
+| **Porte du garage** | mur du fond, à droite, **levée au repos** | le départ du parcours choisi et, devant sur leur vélo, mes amis en ligne (trois au plus), posés | ouvre la liste : un ami qui roule touché, le rejoindre ; « Tout le monde » : « Rouler avec d'autres » |
 | **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
 
-Au départ, le rideau descend le temps que la route se prépare, puis se relève dessus ([spec](../superpowers/specs/2026-12-08-porte-sur-le-monde-design.md)) ; le vélo quitte son support, « Annuler » l'y repose. Sur téléphone, la barre « Ta sortie » reste à droite et ne couvre ni le vélo ni les chaussures.
+Derrière la porte, le départ du parcours choisi, en direct : le rideau reste baissé tant que le monde se prépare, et ne se referme que pour changer de parcours ou rejoindre un ami ([spec](../superpowers/specs/2026-12-09-porte-monde-vivant-design.md)). Au départ, il sort dans ce qu'on voyait déjà ; le vélo quitte son support, « Annuler » l'y repose. Sur téléphone, la barre « Ta sortie » reste à droite et ne couvre ni le vélo ni les chaussures.
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 

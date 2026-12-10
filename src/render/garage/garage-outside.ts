@@ -164,6 +164,8 @@ export class GarageOutside {
   readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly lawn: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly haze = haze();
+  /** Le décor peint (ciel, pelouse, route, montagnes), effacé quand le vrai monde est derrière la porte. */
+  private readonly decor = new THREE.Group();
   private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number }[];
   private friends: readonly OutsideFriend[] = [];
 
@@ -173,7 +175,8 @@ export class GarageOutside {
     this.lawn = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: LAWN }));
     this.lawn.rotation.x = -Math.PI / 2;
     this.lawn.position.set(2, -0.001, -9);
-    this.group.add(this.sky, this.haze, this.lawn, road(), scenery());
+    this.decor.add(this.sky, this.haze, this.lawn, road(), scenery());
+    this.group.add(this.decor);
     this.places = VISITOR_PLACES.map((b) => {
       const root = new THREE.Group();
       root.position.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2);
@@ -182,6 +185,11 @@ export class GarageOutside {
       return { root } as GarageOutside['places'][number];
     });
     this.group.visible = false;
+  }
+
+  /** Le décor peint ; les amis restent. */
+  setDecor(on: boolean): void {
+    this.decor.visible = on;
   }
 
   /** Le modèle des amis est là : leurs places reçoivent leur cycliste. */

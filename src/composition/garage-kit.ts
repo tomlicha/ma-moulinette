@@ -9,8 +9,6 @@ import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
-import { DoorPortal } from '../domain/garage/door-portal';
-import { passagePose } from '../domain/garage/portal';
 import { shelfLabel, shelfOf } from '../domain/garage/trophies';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
@@ -24,6 +22,7 @@ import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
 import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
+import { composeDoorWorld } from './door-world';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
@@ -303,20 +302,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     go: () => stage.go(),
     cancelDepart: () => stage.cancelDepart(),
     setChase: (pose) => view?.setChase(pose),
-    portal: {
-      setPortal: (s) => {
-        view?.setPortal(s);
-        stage.redraw(); // la scène peut dormir entre deux gestes d'attente : la porte bouge tout de suite
-      },
-      setRiderHidden: (on) => view?.setRiderHidden(on),
-      last: () => (view && stage.frame ? { frame: stage.frame, camera: view.cameraFrame() } : undefined),
-      portalTo: (world) => new DoorPortal({ garage: passagePose(), world }),
-      onFrame: (cb) => {
-        frameHooks.add(cb);
-        return () => void frameHooks.delete(cb);
-      },
-    },
   };
+
+  // --- Derrière la porte : le monde du parcours, en direct ---
+  const doorWorld = composeDoorWorld(w, { stage, view: () => view, frameHooks, reducedMotion });
+  w.doorWorld = doorWorld;
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
   let resizer: ResizeObserver | undefined;
@@ -333,6 +323,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     },
     attach: async (v) => {
       view = v;
+      v.shutDoor(); // le monde n'est pas encore montré
       const resize = () => {
         const r = canvas.getBoundingClientRect();
         if (r.width && r.height) v.resize(r.width, r.height);
@@ -360,6 +351,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
     detach: () => {
+      doorWorld.setVisible(false);
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
       view = undefined;
@@ -374,6 +366,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.finish();
       home.dataset.garage = 'ready';
       w.garageGate.open();
+      doorWorld.setVisible(active());
     },
     failed: (e) => {
       // Sans 3D, les objets deviennent une rangée de boutons : rien ne se perd.
@@ -401,6 +394,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.
     if (section.hidden) w.garageGate.open();
     stage.setActive(active());
+    doorWorld.setVisible(active() && home.dataset.garage === 'ready');
   };
   const shownOrHidden = new MutationObserver(sync);
   for (const el of [section, ride]) shownOrHidden.observe(el, { attributes: true, attributeFilter: ['hidden'] });

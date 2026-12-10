@@ -95,6 +95,9 @@ export default defineConfig(({ mode }) => ({
     },
   },
   build: {
+    // Le complément de `modulepreload` de Vite pèse sur le lancement ; Chrome, Edge et iOS 17 le font d'eux-mêmes, et un
+    // navigateur plus ancien charge simplement le module à la demande.
+    modulePreload: { polyfill: false },
     rolldownOptions: {
       // three.js à part, sous son nom : la vue 3D et le portrait le chargent à la demande (budget : tools/ci/bundle-budget.mjs).
       output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] } },

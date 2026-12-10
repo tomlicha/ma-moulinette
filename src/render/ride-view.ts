@@ -335,10 +335,10 @@ export class RideView {
    * La place de l'avatar à la première image de la sortie (point 0, couloir et surface compris, cap de la route) : le
    * garage s'y ancre (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md).
    */
-  departureAnchor(): WorldAnchor {
-    const pt = this.journey.pointAt(0);
-    // Le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
-    this.setLane(LANE_M);
+  departureAnchor(distanceM = 0): WorldAnchor {
+    const pt = this.journey.pointAt(distanceM);
+    // Au départ : le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
+    if (!distanceM) this.setLane(LANE_M);
     const a = anchorAt(pt, LANE_M, 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
