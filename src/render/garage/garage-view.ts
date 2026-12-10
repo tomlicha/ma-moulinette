@@ -14,7 +14,7 @@ import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
-import { doorTarget, outsideShown, type PortalState } from './garage-doorway';
+import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
 import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
@@ -34,8 +34,6 @@ export type { PortalState } from './garage-doorway';
 
 /** Ouverture des portes du placard, en radians. */
 const DOOR_SWING = 1.85;
-/** Vitesse de la porte du garage, en ouvertures par seconde. */
-const DOOR_RATE = 1.4;
 
 /**
  * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son support, le personnage, et ce
@@ -64,8 +62,8 @@ export class GarageView {
   /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
   private glow = 0;
   private readonly outside: GarageOutside;
-  /** La porte est levée au repos. */
-  private doorLift = 1;
+  /** Le rideau de la porte, levé au repos. */
+  private readonly doorway = new Doorway();
   private posterPop = 1;
   private disposed = false;
   private size = { w: 1, h: 1 };
@@ -124,7 +122,7 @@ export class GarageView {
     this.outside = new GarageOutside();
     this.outside.group.visible = true;
     this.scene.add(this.outside.group);
-    this.room.setDoor(this.doorLift);
+    this.room.setDoor(this.doorway.lift);
 
     // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
     const bikeSpot = SPOTS.bike;
@@ -180,6 +178,7 @@ export class GarageView {
   /** La porte pendant un départ (`PortalState`). */
   setPortal(s: PortalState): void {
     this.portal = s;
+    this.doorway.setPortal(s);
     const see = s === 'open';
     this.scene.background = see ? null : this.sky;
     this.room.skyShield.visible = see;
@@ -290,13 +289,12 @@ export class GarageView {
     this.room.setBikeOnStand(this.bike.visible);
     // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;
-    const lift = doorTarget(this.portal, this.departing);
-    this.doorLift += Math.sign(lift - this.doorLift) * Math.min(Math.abs(lift - this.doorLift), dtS * DOOR_RATE);
+    this.doorway.step(this.departing, dtS);
     const glow = this.glowTarget();
     this.glow += Math.sign(glow - this.glow) * Math.min(Math.abs(glow - this.glow), dtS * DOOR_RATE);
     this.outside.setGlow(this.glow);
-    this.room.setDoor(this.doorLift);
-    this.outside.group.visible = outsideShown(this.portal, this.doorLift);
+    this.room.setDoor(this.doorway.lift);
+    this.outside.group.visible = this.doorway.outside;
     if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
@@ -314,7 +312,7 @@ export class GarageView {
 
   /** Il reste un mouvement à finir sans que le metteur en scène bouge (fondu d'un geste, porte, affiche). */
   get settling(): boolean {
-    const door = Math.abs(this.doorLift - doorTarget(this.portal, this.departing)) > 1e-3;
+    const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
     // Porte ouverte sur la route : la route se dessine à chaque image du garage (departure-kit.ts), le monde ne se fige pas.
     // Porte baissée aussi : la sonde mesure les deux scènes ensemble, il faut que le garage dessine.
