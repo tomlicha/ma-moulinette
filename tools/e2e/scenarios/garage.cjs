@@ -291,6 +291,29 @@ module.exports = async function garage({ browser, url }) {
   await sleep(800);
   await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true });
 
+  // « Démarrer la séance » prend le même chemin que « Rouler » : on reste au garage le temps du trajet, la séance part sur la route.
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() === 'Arrêter la sortie');
+  await page.evaluate(() => document.getElementById('ride-toggle').click());
+  await waitFor(() => document.getElementById('ride-toggle').textContent.trim() !== 'Arrêter la sortie');
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+  await page.evaluate(() => document.querySelector('[data-wo="sample:sweet-spot"]')?.click());
+  await sleep(500);
+  const leftHome = await page.evaluate(() => {
+    document.querySelector('.wo-start').click();
+    return location.hash === '#sortie';
+  });
+  if (leftHome) steps.fail('démarrer la séance : écran Sortie tout de suite, sans le trajet dans le garage');
+  await waitFor(() => location.hash === '#sortie', undefined, 90_000);
+  await waitFor(() => document.getElementById('wo-start')?.hidden === true, undefined, 30_000);
+  await steps.mark('séance depuis le garage', { hash: '#sortie' });
+  await page.evaluate(() => document.getElementById('wo-stop').click());
+  await sleep(500);
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+  await sleep(800);
+
   // « Ancien menu » : la page d'avant le garage, et la scène détruite en entier ; au rechargement, rien du garage n'est demandé.
   const classic = () =>
     page.evaluate(() => {
