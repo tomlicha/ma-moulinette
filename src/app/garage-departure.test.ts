@@ -198,6 +198,20 @@ describe('GarageDeparture', () => {
     expect(t.calls.slice(-1)).toEqual(['startWorkout']);
   });
 
+  it('séance de course : la première foulée lance la séance, pas le coup de pédale', async () => {
+    const t = setup({ sport: 'run' });
+    t.departure.start(() => t.calls.push('workout'));
+    expect(t.calls).toEqual(['hurryWorld', 'depart:run']);
+    t.walked().resolve();
+    t.world.resolve(undefined);
+    await settle();
+    t.gone().resolve();
+    await settle();
+    expect(t.calls.slice(-2)).toEqual(['prompt:run', 'watch:run']);
+    t.stroke();
+    expect(t.calls.slice(-1)).toEqual(['startWorkout']);
+  });
+
   it('sortie déjà en cours : la séance démarre sur la route, sans refaire le trajet', () => {
     const t = setup({ riding: true });
     t.departure.start(() => t.calls.push('workout'));

@@ -245,6 +245,27 @@ module.exports = async function run({ browser, url }) {
   await sleep(500);
   await steps.mark('séance de course arrêtée avec la course', { recapOpen: false, rideToggle: 'Démarrer la course', hudMode: 'ride' });
 
+  // 6 bis. « Démarrer la séance » depuis le garage : le même trajet que « Courir », la séance part à la première foulée.
+  await go('#accueil');
+  await sleep(800);
+  await setBelt(10);
+  await page.evaluate(() => document.querySelector('[data-wo="sample:course-5x1000"]')?.click());
+  await sleep(500);
+  const leftHome = await page.evaluate(() => {
+    document.querySelector('.wo-start')?.click();
+    return location.hash === '#sortie';
+  });
+  if (leftHome) steps.fail('démarrer la séance de course : écran Sortie tout de suite, sans le trajet dans le garage');
+  if (!(await waitFor(async () => (await page.evaluate(() => document.getElementById('hud')?.dataset.mode)) === 'workout', BELT_WAIT_MS))) steps.fail('la séance de course n’a pas démarré au départ');
+  await waitFor(async () => (await text('ride-toggle')) === 'Arrêter la course', BELT_WAIT_MS);
+  await steps.mark('séance de course depuis le garage', { hash: '#sortie', rideToggle: 'Arrêter la course', hudMode: 'workout' });
+  await click('ride-toggle');
+  await waitFor(() => page.evaluate(() => document.getElementById('recap')?.open === true), 10_000);
+  await page.evaluate(() => document.querySelector('#recap [data-r="skip"]')?.click());
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
+  await sleep(500);
+
   // 7. Sans tapis, « Rouler » est bloqué : la course avance avec lui.
   await go('#appareils');
   await sleep(400);
