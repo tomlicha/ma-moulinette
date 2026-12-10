@@ -85,6 +85,7 @@ function setup(over: { sport?: Sport; stage?: 'animated' | 'still' | 'none'; fir
       over.showRoad?.();
     },
     startRide: () => calls.push('startRide'),
+    holdAutoStart: () => calls.push('holdAutoStart'),
     showStartPrompt: (sport) => calls.push(`prompt:${sport ?? 'none'}`),
     firstFrame: () => frame.promise,
     requestFriend: (slot, name) => calls.push(`request:${slot}:${name}`),
@@ -154,7 +155,7 @@ describe('GarageDeparture', () => {
     expect(t.line()).toEqual({ kind: 'going' });
     t.gone().resolve();
     await settle();
-    expect(t.calls.slice(t.calls.indexOf('go'))).toEqual(['go', 'fadeIn:300', 'showRoad', 'fadeOut:700', 'prompt:bike', 'watch:bike']);
+    expect(t.calls.slice(t.calls.indexOf('go'))).toEqual(['go', 'fadeIn:300', 'showRoad', 'holdAutoStart', 'fadeOut:700', 'prompt:bike', 'watch:bike']);
     expect(t.departure.phase).toBe('road');
     expect(t.line()).toEqual({ kind: 'none' });
   });
@@ -209,6 +210,19 @@ describe('GarageDeparture', () => {
     expect(t.calls).not.toContain('watch:bike');
     expect(t.departure.phase).toBe('idle');
   });
+
+  for (const end of ['roadOver', 'leftRoad'] as const) {
+    it(`${end} pendant le fondu : le pied revient tout de suite sur la pédale`, async () => {
+      const white = held();
+      const t = setup({ firstFrame: false, fadeIn: () => white.promise });
+      await toRoad(t);
+      white.resolve();
+      await settle();
+      expect(t.departure.phase).toBe('white');
+      t.departure[end]();
+      expect(t.calls.slice(-1)).toEqual(['prompt:none']);
+    });
+  }
 
   it('sur la route, écran quitté après un ami : on quitte aussi son suivi', async () => {
     const t = setup();
@@ -279,7 +293,7 @@ describe('GarageDeparture', () => {
       expect(t.line()).toEqual({ kind: 'starting' });
       t.world.resolve(undefined);
       await settle();
-      expect(t.calls).toEqual(['hurryWorld', 'fadeIn:300', 'showRoad', 'fadeOut:700', 'prompt:bike', 'watch:bike']);
+      expect(t.calls).toEqual(['hurryWorld', 'fadeIn:300', 'showRoad', 'holdAutoStart', 'fadeOut:700', 'prompt:bike', 'watch:bike']);
     });
   }
 
@@ -290,7 +304,7 @@ describe('GarageDeparture', () => {
     await settle();
     expect(t.calls).not.toContain('go');
     expect(t.calls).not.toContain('watch:bike');
-    expect(t.calls.slice(-4)).toEqual(['fadeIn:300', 'showRoad', 'startRide', 'fadeOut:700']);
+    expect(t.calls.slice(-5)).toEqual(['fadeIn:300', 'showRoad', 'holdAutoStart', 'startRide', 'fadeOut:700']);
     expect(t.departure.phase).toBe('idle');
   });
 
@@ -434,7 +448,7 @@ describe('GarageDeparture : la porte sur le monde', () => {
     expect(t.calls).not.toContain('showRoad');
     t.gone().resolve();
     await settle();
-    expect(t.calls.slice(t.calls.indexOf('go'))).toEqual(['go', 'showRoad', 'prompt:bike', 'watch:bike']);
+    expect(t.calls.slice(t.calls.indexOf('go'))).toEqual(['go', 'showRoad', 'holdAutoStart', 'prompt:bike', 'watch:bike']);
     expect(t.calls).not.toContain('portal:close');
     expect(t.departure.phase).toBe('road');
     expect(t.line()).toEqual({ kind: 'none' });

@@ -81,6 +81,9 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       if (behind) w.startRideBehind(behind);
       else w.startRide();
     },
+    // Le routeur n'arme qu'au `hashchange`, mais l'écran compte déjà comme ouvert : désarmé tout de suite ici, et encore
+    // après le routeur (plus bas).
+    holdAutoStart: () => w.autoStart.disarm(),
     showStartPrompt: (sport) => {
       prompt.show(sport);
       // L'attente finie, de quelque façon que ce soit : le pied revient sur la pédale.

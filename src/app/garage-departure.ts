@@ -61,6 +61,11 @@ export interface DepartureDeps {
   showLine(line: WaitLine): void;
   /** Écran Sortie, le coureur arrêté au départ du parcours, caméra posée. */
   showRoad(): void;
+  /**
+   * L'écran Sortie vient d'être demandé : son départ automatique, resté armé, ne doit pas partir au premier coup de pédale
+   * (il lancerait la séance chargée) ; c'est le relais qui l'attend.
+   */
+  holdAutoStart(): void;
   /** La sortie démarre : seule, course, ou derrière l'ami. */
   startRide(): void;
   /** La phrase « pour partir » de l'écran Sortie ; `undefined` la retire. */
@@ -219,6 +224,7 @@ export class GarageDeparture {
       this.current = 'white';
       if (!through) await this.d.white.fadeIn(WHITE_IN_MS);
       this.d.showRoad();
+      this.d.holdAutoStart();
       there = true;
       if (this.failed) this.d.startRide();
       if (!through) await this.firstFrameShown();
@@ -258,7 +264,10 @@ export class GarageDeparture {
 
   /** La sortie ou la course a démarré autrement (à la main, séance, groupe) : plus rien à attendre. */
   roadOver(): void {
-    if (this.current === 'white') this.over = true;
+    if (this.current === 'white') {
+      this.over = true;
+      this.d.showStartPrompt(undefined); // le pied revient sur la pédale tout de suite
+    }
     if (this.current === 'road') this.endWait();
   }
 
