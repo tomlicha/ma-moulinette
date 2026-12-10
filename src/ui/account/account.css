@@ -142,11 +142,9 @@
 .icu-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 6px; background: #1d4ed8; color: #fff; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .02em; }
 .account-menu .icu-logo { width: 22px; height: 22px; }
 .icu-dialog-logo { width: 48px; height: 48px; border-radius: 11px; font-size: 16px; }
-/* Nolio : monogramme neutre (pas leur logo), comme celui d'intervals.icu. */
-.nolio-logo::before { content: 'no'; }
-.nolio-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 6px; background: #334155; color: #fff; font: 700 12px/1 system-ui, sans-serif; }
-.account-menu .nolio-logo { width: 22px; height: 22px; }
-.nolio-dialog-logo { width: 48px; height: 48px; border-radius: 11px; font-size: 18px; }
+/* Nolio : leur logo rond (public/nolio/), à 48 px dans les fenêtres et 28 px dans le menu. */
+.nolio-logo { display: inline-block; flex: none; width: 48px; height: 48px; background: url('/nolio/nolio-tile.png') left center / contain no-repeat; }
+.account-menu .nolio-logo { height: 28px; }
 .tp-button-mark { width: 88px; height: 24px; }
 
 /* Garmin Connect : la pastille officielle de l'application (public/garmin/, fournie par Garmin), jamais déformée ni recolorée. Le nom s'écrit « Garmin Connect™ » en entier. */
