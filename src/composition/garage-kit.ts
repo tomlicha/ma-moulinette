@@ -22,6 +22,7 @@ import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
 import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
+import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
 import type { Wiring } from './wiring';
 
@@ -306,7 +307,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Derrière la porte : le monde du parcours, en direct ---
   const doorWorld = composeDoorWorld(w, { stage, view: () => view, frameHooks, reducedMotion });
-  w.doorWorld = doorWorld;
+  /** Le monde derrière la porte, selon la scène en place (`liveDoor`). */
+  let live = false;
+  const forced = import.meta.env.DEV && (globalThis as { __moulinetteDoorOnSoftware?: boolean }).__moulinetteDoorOnSoftware === true;
 
   // --- La scène 3D, chargée à part, détruite en entier pendant la sortie ---
   let resizer: ResizeObserver | undefined;
@@ -323,7 +326,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     },
     attach: async (v) => {
       view = v;
-      v.shutDoor(); // le monde n'est pas encore montré
+      live = liveDoor(v.slow, forced);
+      w.doorWorld = live ? doorWorld : undefined; // sans lui, le départ attend le monde et passe par le blanc
+      if (live) v.shutDoor(); // le monde n'est pas encore montré
       const resize = () => {
         const r = canvas.getBoundingClientRect();
         if (r.width && r.height) v.resize(r.width, r.height);
@@ -366,7 +371,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.finish();
       home.dataset.garage = 'ready';
       w.garageGate.open();
-      doorWorld.setVisible(active());
+      doorWorld.setVisible(live && active());
     },
     failed: (e) => {
       // Sans 3D, les objets deviennent une rangée de boutons : rien ne se perd.
@@ -394,7 +399,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.
     if (section.hidden) w.garageGate.open();
     stage.setActive(active());
-    doorWorld.setVisible(active() && home.dataset.garage === 'ready');
+    doorWorld.setVisible(live && active() && home.dataset.garage === 'ready');
   };
   const shownOrHidden = new MutationObserver(sync);
   for (const el of [section, ride]) shownOrHidden.observe(el, { attributes: true, attributeFilter: ['hidden'] });

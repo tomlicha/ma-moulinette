@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DoorWorld } from './door-world';
+import { DoorWorld, liveDoor } from './door-world';
 
 const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -166,4 +166,10 @@ describe('la porte sur le monde', () => {
     t.door.invalidate();
     expect(t.take()).toEqual(['door:closed']);
   });
+});
+
+describe('le monde en direct derrière la porte', () => {
+  it('avec une carte graphique', () => expect(liveDoor(false)).toBe(true));
+  it('pas en rendu logiciel : il bloquerait la page', () => expect(liveDoor(true)).toBe(false));
+  it('sauf pour le scénario qui teste la porte', () => expect(liveDoor(true, true)).toBe(true));
 });

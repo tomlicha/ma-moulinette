@@ -15,6 +15,12 @@ export interface DoorWorldDeps {
   pass(): void;
 }
 
+/**
+ * Le monde se montre-t-il en direct derrière la porte ? Sans carte graphique, non : le composer sous le garage bloque la page
+ * des secondes ; la porte garde son décor peint. `forced` : le scénario de bout en bout qui teste la porte, sur un runner sans GPU.
+ */
+export const liveDoor = (softwareRendering: boolean, forced = false): boolean => !softwareRendering || forced;
+
 type State = 'away' | 'closing' | 'loading' | 'open' | 'failed';
 
 /**

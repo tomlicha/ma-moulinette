@@ -10,6 +10,9 @@ const { openPage, sleep, Steps } = require('../lib.cjs');
 module.exports = async function garage({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
   page.setDefaultTimeout(15_000);
+  // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
+  await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
+  await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
 
