@@ -30,9 +30,9 @@ L'entrée « Nouveautés » est `src/domain/whatsnew/catalog/2026-12-04-nolio.ts
 
 **Retrait d'accès chez Nolio** : leur notification `access.ended` (`POST /api/integrations/nolio/webhook`, signée HMAC-SHA256, refusée au-delà de 5 minutes) efface côté serveur les jetons, les références de sorties et les séances importées du compte, même si le cycliste n'ouvre plus l'application. L'identifiant Nolio (`/api/v2/me/`) est retenu à la connexion (migration `0012`) ; sans lui, la connexion est abandonnée.
 
-## Notifications : à déclarer une fois
+## Notifications : déclarées une fois
 
-Après le déploiement, avec un jeton personnel de l'application (PAT) :
+Faites le 9 décembre 2026 (`NOLIO_WEBHOOK_SECRET` en production). Pour les redéclarer (adresse ou secret à changer), avec un jeton personnel de l'application (PAT, `nolio_sk_…`, pas le secret client), à coller à l'invite :
 
 ```powershell
 $env:NOLIO_PAT = Read-Host 'PAT Nolio'; node tools/nolio/webhook.mjs
@@ -44,7 +44,8 @@ Le script déclare l'adresse pour le seul événement `access.ended` et pose `NO
 
 - Fait : politique de confidentialité (`public/confidentialite.html`, liens dans « Mes données »), effacement au retrait d'accès.
 - Fait : `NOLIO_CLIENT_ID`, `NOLIO_CLIENT_SECRET` et `NOLIO_ENCRYPTION_KEY` en production.
-- Reste : déclarer les notifications, essayer sur un vrai compte.
+- Fait : notifications `access.ended` déclarées.
+- Reste : essayer sur un vrai compte ; vérifier dans les réglages Nolio que l'application est en production (en mode développement, 5 comptes reliés au plus).
 
 ## À vérifier sur un vrai compte
 
