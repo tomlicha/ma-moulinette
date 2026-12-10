@@ -11,7 +11,7 @@ const SERVICES: readonly { cls: string; name: string; color: string }[] = [
   { cls: 'account-menu-garmin', name: 'Garmin Connect', color: '#1A7FC1' },
   { cls: 'account-menu-trainingpeaks', name: 'TrainingPeaks', color: '#0A5DA6' },
   { cls: 'account-menu-final-surge', name: 'Final Surge', color: '#2B8A3E' },
-  { cls: 'account-menu-nolio', name: 'Nolio', color: '#6C4BD8' },
+  { cls: 'account-menu-nolio', name: 'Nolio', color: '#1E64E6' },
 ];
 
 /**

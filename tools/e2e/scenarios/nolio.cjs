@@ -14,11 +14,12 @@ module.exports = async function nolio({ browser, url }) {
 
   const server = { configured: false, connected: false, authorize: false, logins: 0, sendError: undefined, calls: [], sent: [], disconnects: 0 };
   // La fenêtre d'autorisation est une page à part : la route est posée sur le contexte. Elle tient lieu de Nolio et du retour du Worker.
+  // Comme avec le vrai Nolio (Cross-Origin-Opener-Policy), elle n'a plus de lien avec l'application : elle passe par le canal.
   await page.context().route('**/api/integrations/nolio/login', (route) => {
     server.logins++;
     server.connected = server.authorize;
     const message = server.authorize ? 'nolio-connected' : 'nolio-failed';
-    return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>window.opener&&window.opener.postMessage('${message}',location.origin);setTimeout(()=>window.close(),300)</script>` });
+    return route.fulfill({ status: 200, contentType: 'text/html', body: `<!doctype html><script>window.opener=null;const c=new BroadcastChannel('mm-oauth');c.onmessage=(e)=>{if(e.data==='${message}:ack')window.close()};c.postMessage('${message}')</script>` });
   });
   const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
   await page.route('**/api/auth/**', (route) => {

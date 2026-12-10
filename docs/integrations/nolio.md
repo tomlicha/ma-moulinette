@@ -23,6 +23,7 @@ L'entrée « Nouveautés » est `src/domain/whatsnew/catalog/2026-12-04-nolio.ts
 ## Connexion et données
 
 - OAuth 2.0, code d'autorisation avec état et PKCE (S256) ; échange et rafraîchissement sur `POST https://www.nolio.io/api/token/` avec le secret. Jeton d'accès de 24 h, renouvelé avant son expiration ou après un 401.
+- Les pages de Nolio envoient `Cross-Origin-Opener-Policy: same-origin` : la fenêtre d'autorisation perd `window.opener`. Sa page de retour passe alors par le canal `mm-oauth` (`BroadcastChannel`), attend l'accusé de l'application et se ferme.
 - Droits à cocher sur l'application chez Nolio : `planned:read`, `planned:write`, `real:write`. Rien d'autre.
 - Jetons chiffrés AES-GCM avant D1 (`user_nolio`, migration `0011`), jamais renvoyés au navigateur. Les identifiants des sorties déjà déposées sont gardés (`nolio_uploads`) : Nolio n'écarte pas les doublons.
 - **Suppression du compte** Ma Moulinette (« Mes données ») : l'accès est retiré chez Nolio avec les autres services reliés.
