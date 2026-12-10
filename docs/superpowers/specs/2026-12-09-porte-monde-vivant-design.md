@@ -28,7 +28,7 @@ Au repos, la porte montre un décor peint qui n'est pas le monde du parcours aff
 - **Autre parcours** (flèches de l'affiche) : la porte baisse, le monde change, elle se relève.
 - **« Rouler » / « Démarrer la séance »** : porte déjà levée, le personnage sort. Plus de sonde au départ.
 - **Ami rejoint depuis la porte** : il part ailleurs que mon départ, la porte baisse et se relève derrière lui. Seule exception au départ.
-- **Amis en ligne** : à leurs places devant la porte, sur la vraie route (le décor peint seul disparaît).
+- **Amis en ligne** : à leurs places devant la porte, sur la vraie route (le décor peint seul disparaît). Au départ, ils se mettent en route et sortent du cadre par les côtés, avant que le personnage n'arrive à la porte ; « Annuler » les ramène (Tom, 10/12).
 
 ## Choix de Claude
 

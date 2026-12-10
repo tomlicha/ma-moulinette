@@ -17,6 +17,17 @@ export interface OutsideFriend {
 /** Les amis sont tournés de trois quarts vers la porte, en rad. */
 const YAW = -0.45;
 
+/**
+ * Au départ, les amis laissent la place : ils sortent du cadre par les côtés, derrière les montants de la porte, avant que
+ * le personnage n'y arrive. Durée, distance (en s et en m), temps pour pivoter, et leur cadence.
+ */
+const EXIT_S = 1.6;
+const EXIT_M = 4.5;
+const TURN_S = 0.35;
+const EXIT_CADENCE_RPM = 85;
+/** À droite de cette abscisse, un ami part à droite ; sinon à gauche (le personnage sort en x = 1,875). */
+const EXIT_SPLIT_X = 2.2;
+
 /** Ce que le dehors demande à un cycliste (`riders/rider.ts`). */
 export interface OutsideRider {
   group: THREE.Group;
@@ -46,6 +57,9 @@ const ROAD: readonly (readonly [x: number, z: number, width: number])[] = [
   [1.85, -10.8, 0.9],
   [1.6, -12.2, 0.8],
 ];
+
+/** L'abscisse de la place d'un ami. */
+const homeX = (i: number) => (VISITOR_PLACES[i]!.min[0] + VISITOR_PLACES[i]!.max[0]) / 2;
 
 /**
  * La route en un seul maillage indexé : posés les uns sur les autres, la chaussée et ses lignes scintillaient. Chaque
@@ -152,8 +166,8 @@ function haze(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
 
 /**
  * Le dehors, derrière la porte du garage (docs/design/accueil-garage.md) : une route qui part vers le col, des arbres à
- * facettes, des montagnes, et mes amis sur la route avec leur vélo. Rien n'y bouge : un ami qui pédalait sur place
- * rappelait le home trainer, et faisait dessiner le garage en continu.
+ * facettes, des montagnes, et mes amis sur la route avec leur vélo. Rien n'y bouge au repos : un ami qui pédalait
+ * sur place rappelait le home trainer, et faisait dessiner le garage en continu. Au départ, ils laissent la place.
  *
  * Un cycliste par place attend, caché : le créer à l'arrivée d'un ami compilait ses matières sous les yeux du coureur
  * (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`).
@@ -168,6 +182,9 @@ export class GarageOutside {
   private readonly decor = new THREE.Group();
   private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number }[];
   private friends: readonly OutsideFriend[] = [];
+  /** Où en est leur sortie, de 0 (à leur place) à `EXIT_S` (partis). */
+  private exit = 0;
+  private leaving = false;
 
   constructor(private readonly makeRider: (assets: RiderAssets) => OutsideRider = (assets) => new Rider(assets)) {
     this.sky = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: SKY }));
@@ -177,9 +194,9 @@ export class GarageOutside {
     this.lawn.position.set(2, -0.001, -9);
     this.decor.add(this.sky, this.haze, this.lawn, road(), scenery());
     this.group.add(this.decor);
-    this.places = VISITOR_PLACES.map((b) => {
+    this.places = VISITOR_PLACES.map((b, i) => {
       const root = new THREE.Group();
-      root.position.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2);
+      root.position.set(homeX(i), 0, (b.min[2] + b.max[2]) / 2);
       root.rotation.y = YAW;
       this.group.add(root);
       return { root } as GarageOutside['places'][number];
@@ -210,6 +227,37 @@ export class GarageOutside {
     this.sky.material.color.lerpColors(SKY, WARM_WHITE, g);
     this.lawn.material.color.lerpColors(LAWN, WARM_WHITE, g * LAWN_GLOW);
     this.haze.material.opacity = HAZE * (1 - g);
+  }
+
+  /** Avance leur sortie (`leaving`) ou leur retour de `dtS`. */
+  step(leaving: boolean, dtS: number): void {
+    this.leaving = leaving;
+    const target = leaving ? EXIT_S : 0;
+    if (this.exit === target) return;
+    this.exit = leaving ? Math.min(target, this.exit + dtS) : Math.max(target, this.exit - dtS);
+    const k = this.exit / EXIT_S;
+    const speed = (2 * EXIT_M * k) / EXIT_S;
+    this.places.forEach((p, i) => {
+      const home = homeX(i);
+      const side = home > EXIT_SPLIT_X ? 1 : -1;
+      p.root.position.x = home + side * EXIT_M * k * k;
+      // Le nez vers où il roule : au retour, vers sa place.
+      const heading = (leaving ? side : -side) * (Math.PI / 2);
+      p.root.rotation.y = YAW + (heading - YAW) * Math.min(1, this.exit / TURN_S);
+      p.root.visible = k < 1;
+      if (this.exit > 0) p.rider?.animate(dtS, EXIT_CADENCE_RPM, speed, false, 0);
+      else p.rider?.animate(0, 0, 0, false, this.friends[i]?.riding ? 0 : 1);
+    });
+  }
+
+  /** Ils partent ou reviennent. */
+  get moving(): boolean {
+    return this.exit !== (this.leaving ? EXIT_S : 0);
+  }
+
+  /** Ils ne sont plus à leur place : leurs noms ne s'y affichent pas. */
+  get away(): boolean {
+    return this.exit > 0;
   }
 
   /** Qui occupe les places, dans l'ordre : en selle s'il roule, un pied à terre s'il est seulement en ligne. */

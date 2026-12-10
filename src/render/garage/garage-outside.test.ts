@@ -89,3 +89,55 @@ describe('le dehors du garage', () => {
     expect(outside.sky.material.color.getHex()).toBe(day);
   });
 });
+
+describe('les amis au départ : ils laissent la place', () => {
+  /** Joue `seconds` secondes d'images. */
+  const play = (outside: GarageOutside, leaving: boolean, seconds: number) => {
+    for (let k = 0; k < seconds * 60; k++) outside.step(leaving, 1 / 60);
+  };
+  const three = () => {
+    const f = fake();
+    f.outside.setRiders({} as never);
+    f.outside.setFriends([{ slot: 1, riding: true }, { slot: 2, riding: false }, { slot: 3, riding: true }]);
+    const x = () => f.made.map((r) => r.group.parent!.position.x);
+    return { ...f, x, home: x() };
+  };
+
+  it('ils sortent par les côtés en pédalant, sans rester sur le passage', () => {
+    const t = three();
+    play(t.outside, true, 1.2);
+    // Le personnage sort en x = 1,875.
+    expect(t.x().every((v) => Math.abs(v - 1.875) > 0.9)).toBe(true);
+    expect(t.made[1]!.posed[1]).toBeGreaterThan(0);
+    expect(t.made[1]!.posed[4]).toBe(0);
+    expect(t.outside.moving).toBe(true);
+    play(t.outside, true, 1);
+    expect(t.outside.moving).toBe(false);
+    expect(t.made.every((r) => !r.group.parent!.visible)).toBe(true);
+    const [left, middle, right] = t.x();
+    expect(left!).toBeLessThan(t.home[0]! - 3);
+    expect(middle!).toBeLessThan(t.home[1]! - 3);
+    expect(right!).toBeGreaterThan(t.home[2]! + 3);
+    expect(t.outside.away).toBe(true);
+  });
+
+  it('« Annuler » : ils reviennent à leur place, comme avant', () => {
+    const t = three();
+    const yaw = t.made[0]!.group.parent!.rotation.y;
+    play(t.outside, true, 3);
+    play(t.outside, false, 3);
+    expect(t.x()).toEqual(t.home);
+    expect(t.made.every((r) => r.group.parent!.visible)).toBe(true);
+    expect(t.made[0]!.group.parent!.rotation.y).toBe(yaw);
+    expect(t.made[1]!.posed).toEqual([expect.any(Number), 0, 0, false, 1]);
+    expect(t.outside.away).toBe(false);
+    expect(t.outside.moving).toBe(false);
+  });
+
+  it('au repos, rien ne bouge', () => {
+    const t = three();
+    play(t.outside, false, 1);
+    expect(t.x()).toEqual(t.home);
+    expect(t.outside.moving).toBe(false);
+  });
+});

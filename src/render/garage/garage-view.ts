@@ -312,6 +312,7 @@ export class GarageView {
     const glow = this.glowTarget();
     this.glow += Math.sign(glow - this.glow) * Math.min(Math.abs(glow - this.glow), dtS * DOOR_RATE);
     this.outside.setGlow(this.glow);
+    this.outside.step(this.departing, dtS);
     this.showDoor();
     if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
@@ -332,7 +333,7 @@ export class GarageView {
   get settling(): boolean {
     const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
-    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle;
+    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || this.outside.moving;
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */
@@ -351,7 +352,7 @@ export class GarageView {
 
   /** Où sont les places des amis à l'écran. */
   visitorRects(): (ScreenRect | null)[] {
-    return VISITOR_PLACES.map((b) => this.project(b));
+    return VISITOR_PLACES.map((b) => (this.outside.away ? null : this.project(b)));
   }
 
   private project(b: Box): ScreenRect | null {
