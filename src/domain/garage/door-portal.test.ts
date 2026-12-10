@@ -39,6 +39,11 @@ describe('DoorPortal', () => {
     expect(r.ride.rider.speedMs).toBe(2.5);
   });
 
+  it('foot down: the road rider takes the garage rider’s grounding', () => {
+    const r = portal.frame({ ...frame(-6.5), grounded: 0.5 }, camera, 0);
+    expect(r.ride.rider.grounded).toBe(0.5);
+  });
+
   it('camera mapped into the world, field of view kept', () => {
     const r = portal.frame(frame(-2), camera, 0);
     expect(r.ride.camera.position).toEqual(toWorld(placement, camera.position));

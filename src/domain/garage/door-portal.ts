@@ -18,7 +18,7 @@ export interface DepartureFrame {
   /** `near` : tant que la caméra est dans le garage, rien du monde entre elle et la porte (murs, grilles, relief). */
   camera: { position: Vec3; target: Vec3; fovDeg: number; near: number };
   /** Avatar de la route : caché tant que le personnage est dans le garage. */
-  rider: { visible: boolean; position: Vec3; heading: number; cadenceRpm: number; speedMs: number };
+  rider: { visible: boolean; position: Vec3; heading: number; cadenceRpm: number; speedMs: number; grounded: number };
 }
 
 /**
@@ -38,7 +38,7 @@ export class DoorPortal {
     return {
       ride: {
         camera: { position: toWorld(p, camera.position), target: toWorld(p, camera.target), fovDeg: camera.fov, near },
-        rider: { visible: riderOut, position: toWorld(p, { x: f.x, y: 0, z: f.z }), heading: yawToHeading(p, f.yaw), cadenceRpm, speedMs: f.speed },
+        rider: { visible: riderOut, position: toWorld(p, { x: f.x, y: 0, z: f.z }), heading: yawToHeading(p, f.yaw), cadenceRpm, speedMs: f.speed, grounded: f.grounded },
       },
       riderOut,
       cameraOut,

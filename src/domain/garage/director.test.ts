@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { passagePose } from './portal';
-import { GarageDirector, STRADDLE_S, TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
+import { GarageDirector, PLANT_S, STRADDLE_S,TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
 import { DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
@@ -293,6 +293,25 @@ describe('GarageDirector : le départ vers la route', () => {
     expect(frames.some((f) => f.act === 'ride' && f.speed > 0)).toBe(true);
     expect(frames.at(-1)).toMatchObject({ speed: 0, busy: false });
   });
+
+  for (const sport of ['bike', 'run'] as const) {
+    it(`${sport} : il freine et s'arrête pile à la place du passage, puis pose le pied avant gone`, () => {
+      const d = new GarageDirector();
+      d.depart(sport);
+      run(d, 12);
+      d.go();
+      const { frames } = run(d, 8);
+      expect(frames.every((f) => f.z >= passagePose().z - 1e-9)).toBe(true);
+      const stopped = frames.findIndex((f) => f.z === passagePose().z);
+      const goneAt = frames.findIndex((f) => f.events.some((e) => e.kind === 'gone'));
+      expect(frames[stopped]!.speed).toBeLessThanOrEqual(0.3);
+      expect(goneAt - stopped).toBeGreaterThanOrEqual(Math.floor(PLANT_S * 30) - 1);
+      expect(frames[goneAt]!).toMatchObject({ speed: 0, grounded: 1, act: 'ride', chase: 1 });
+      expect(frames[0]!.grounded).toBe(0);
+      d.backHome();
+      expect(d.update(0.1).grounded).toBe(0);
+    });
+  }
 
   it('go avant d’attendre est ignoré', () => {
     const d = new GarageDirector();
