@@ -1,8 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
 import { mergeStatic } from '../core/merge-static';
-import { buildTrainer } from './garage-trainer';
 
 /**
  * Le décor du garage (docs/design/accueil-garage.md), d'après le plan de `domain/garage/layout.ts` : la pièce et ses
@@ -32,13 +31,19 @@ const C = {
   metal: 0x9aa3ae,
   dark: 0x2f3640,
   darker: 0x1e2430,
-  mat: 0x3a4150,
+  mat: 0x9a6a38,
+  shoe: 0xf2a71b,
+  sole: 0xfbfbf7,
   accent: 0xc2410c,
   towel: 0xe8641c,
   bottle: 0x3b82c4,
   pot: 0xb4531f,
   leaf: 0x5e9a48,
 };
+
+/** Pastilles : connecté, à brancher. */
+const ON = 0x2fa36b;
+const OFF = 0x9aa3ae;
 
 /** Parpaings peints : hauteur d'un rang, longueur d'un bloc, épaisseur du joint, en m. */
 const COURSE = 0.25;
@@ -159,31 +164,6 @@ function contactShadows(spots: readonly (readonly [x: number, z: number, w: numb
   parent.add(m);
 }
 
-/** Tirets posés au sol autour de `b` : la place d'un appareil pas encore installé. */
-function ghost(b: Box, parent: THREE.Object3D): THREE.Group {
-  const g = new THREE.Group();
-  const [w, , d] = size(b);
-  const [cx, , cz] = centerOf(b);
-  const m = new THREE.MeshBasicMaterial({ color: 0x8a7a5c, transparent: true, opacity: 0.75 });
-  const dash = 0.12;
-  const gap = 0.08;
-  const dashes: THREE.BufferGeometry[] = [];
-  const edge = (len: number, horizontal: boolean, at: number) => {
-    for (let t = -len / 2 + dash / 2; t < len / 2; t += dash + gap) {
-      const s = new THREE.PlaneGeometry(horizontal ? dash : 0.025, horizontal ? 0.025 : dash).rotateX(-Math.PI / 2);
-      dashes.push(s.translate(horizontal ? cx + t : cx + at, 0.004, horizontal ? cz + at : cz + t));
-    }
-  };
-  edge(w, true, -d / 2);
-  edge(w, true, d / 2);
-  edge(d, false, -w / 2);
-  edge(d, false, w / 2);
-  g.add(new THREE.Mesh(mergeGeometries(dashes)!, m));
-  for (const s of dashes) s.dispose();
-  parent.add(g);
-  return g;
-}
-
 export interface GarageRoom {
   root: THREE.Group;
   /** La verrière, posée sur les trois murs. */
@@ -196,16 +176,13 @@ export interface GarageRoom {
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
-  /** Le home trainer seul (le vélo s'y pose), le tapis, et leurs places vides en tirets. */
-  trainer: THREE.Group;
-  treadmill: THREE.Group;
-  ghostTrainer: THREE.Group;
-  ghostTreadmill: THREE.Group;
+  /** Les pastilles du vélo et des chaussures : vertes, l'appareil est connecté ; grises, à brancher. */
+  setConnected(c: { bike: boolean; shoes: boolean }): void;
   /** Le point rouge sur l'enveloppe : des nouveautés attendent. */
   newsDot: THREE.Mesh;
   /** La porte du garage : 0 fermée, 1 levée. */
   setDoor(open: number): void;
-  /** Où poser le vélo : l'axe arrière du trainer, et le cap du vélo (roue avant vers +x). */
+  /** Où poser le vélo : sous son axe arrière, sur le support (roue avant vers +x). */
   bikeAt: THREE.Vector3;
 }
 
@@ -330,7 +307,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   box(0.01, 0.14, 0.01, C.steel, lampX, H - 0.07, lampZ, root);
 
   // Le banc et sa serviette, devant l'affiche ; la petite plante au pied du tableau.
-  const [bx0, bz0] = [-1.42, -0.25];
+  const [bx0, , bz0] = centerOf(BENCH);
   box(1.2, 0.06, 0.36, C.wood, bx0, 0.46, bz0, root);
   box(1.1, 0.03, 0.3, C.wood, bx0, 0.17, bz0, root);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.06, 0.43, 0.06, C.woodDark, bx0 + sx * 0.52, 0.215, bz0 + sz * 0.13, root);
@@ -397,42 +374,48 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     });
   };
 
-  // Le tapis de sol sous le vélo, le home trainer (le vélo s'y pose : roue arrière sur l'axe du trainer).
+  // Le petit support du vélo, sous l'axe arrière : le vélo y tient debout, roue au sol.
   const K = OBJECTS.bike;
-  const [kw, , kd] = size(K);
+  const [kw] = size(K);
   const [kx, , kz] = centerOf(K);
-  box(kw, 0.012, kd, C.mat, kx, 0.006, kz, root);
-  const trainer = buildTrainer();
   const bikeAt = new THREE.Vector3(K.min[0] + 0.42, 0, kz);
-  trainer.position.copy(bikeAt);
-  root.add(trainer);
-  const ghostTrainer = ghost(K, root);
-
-  // Le tapis de course, dans la longueur ; console côté gauche (on y court vers −x).
-  const T = OBJECTS.treadmill;
-  const [tw, , td] = size(T);
-  const [tx, , tz] = centerOf(T);
-  const treadmill = new THREE.Group();
-  root.add(treadmill);
-  box(tw, 0.12, td, C.dark, tx, 0.08, tz, treadmill);
-  box(tw - 0.1, 0.02, td - 0.16, 0x4e5868, tx, 0.15, tz, treadmill);
+  box(0.24, 0.03, 0.26, C.woodDark, bikeAt.x, 0.015, kz, root);
   for (const s of [-1, 1]) {
-    const post = box(0.05, 1.05, 0.05, 0x3b4452, T.min[0] + 0.12, 0.62, tz + s * (td / 2 - 0.04), treadmill);
-    post.rotation.z = -0.12;
-    box(0.5, 0.035, 0.035, 0x3b4452, T.min[0] + 0.38, 1.0, tz + s * (td / 2 - 0.04), treadmill);
+    box(0.035, 0.27, 0.035, C.wood, bikeAt.x, 0.165, kz + s * 0.075, root);
+    box(0.06, 0.025, 0.04, C.wood, bikeAt.x, 0.31, kz + s * 0.075, root);
   }
-  const consoleBox = box(0.2, 0.06, td - 0.04, C.dark, T.min[0] + 0.16, 1.16, tz, treadmill);
-  consoleBox.rotation.z = 0.5;
-  const lcd = box(0.12, 0.004, td * 0.5, 0x7fc4e8, T.min[0] + 0.17, 1.195, tz, treadmill);
-  lcd.rotation.z = 0.5;
-  lcd.castShadow = false;
-  const ghostTreadmill = ghost(T, root);
+
+  // Les chaussures de course sur leur paillasson : semelle blanche, dessus doré, col sombre.
+  const S0 = OBJECTS.shoes;
+  const [sx0, , sz0] = centerOf(S0);
+  box(0.85, 0.015, 0.42, C.mat, sx0, 0.008, sz0, root);
+  for (const [x, z] of [[-1.45, 0.27], [-1.1, 0.32]] as const) {
+    box(0.31, 0.045, 0.14, C.sole, x, 0.038, z, root);
+    box(0.17, 0.11, 0.125, C.shoe, x - 0.06, 0.115, z, root);
+    box(0.14, 0.065, 0.125, C.shoe, x + 0.075, 0.092, z, root).rotation.z = -0.12;
+    box(0.07, 0.03, 0.115, C.darker, x - 0.105, 0.178, z, root);
+  }
+
+  // Les pastilles : au moyeu arrière côté caméra, et entre les deux chaussures.
+  const dot = (x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: OFF }));
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  const bikeDot = dot(bikeAt.x, 0.345, kz + 0.1);
+  const shoeDot = dot(sx0 - 0.02, 0.13, sz0 + 0.16);
+  const setConnected = (c: { bike: boolean; shoes: boolean }) => {
+    bikeDot.material.color.setHex(c.bike ? ON : OFF);
+    shoeDot.material.color.setHex(c.shoes ? ON : OFF);
+  };
 
   contactShadows(
     [
       [lx + 0.05, lz, 0.9, 1],
       [bx0, bz0, 1.6, 0.7],
       [kx, kz, kw + 0.3, 0.55],
+      [sx0, sz0, 1.1, 0.6],
       [plantX, plantZ, 0.45, 0.4],
       [centerOf(DESK)[0], centerOf(DESK)[2], 1.1, 0.9],
     ],
@@ -440,8 +423,8 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   );
 
   // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
-  for (const part of [...doors, ...slats, treadmill, shell, roof]) mergeStatic(part);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, trainer, treadmill, ghostTrainer, ghostTreadmill, newsDot]);
+  for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, bikeDot, shoeDot, newsDot]);
 
   materials.clear();
 
@@ -453,10 +436,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     revealBoard,
     poster,
     screen,
-    trainer,
-    treadmill,
-    ghostTrainer,
-    ghostTreadmill,
+    setConnected,
     newsDot,
     setDoor,
     bikeAt,

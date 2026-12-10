@@ -8,6 +8,7 @@ import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { renderCourseSparkline } from '../domain/course/network-map';
+import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { DoorPortal } from '../domain/garage/door-portal';
 import { passagePose } from '../domain/garage/portal';
@@ -131,10 +132,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       return;
     }
     door?.close();
-    const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'treadmill' && owned().treadmill);
+    const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'shoes' && owned().treadmill);
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
-    else if (spot === 'bike' || spot === 'treadmill') walkTo('locker');
+    else if (spot === 'bike' || spot === 'shoes') walkTo('locker');
     else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
       case 'locker':
@@ -150,7 +151,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'rider':
         return w.riderProfile.open(); // la pastille, elle, ouvre la progression
       case 'bike':
-      case 'treadmill': {
+      case 'shoes': {
         const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
         if (!installed) return panels.show('locker', opener);
         document.querySelector<HTMLButtonElement>(`#garage-sport [data-sport="${spot === 'bike' ? 'bike' : 'run'}"]`)?.click();
@@ -160,10 +161,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   }
 
   // --- Les appareils : ce qui est installé, le placard, « Ajouter » ---
-  const owned = (): Record<GarageItem, boolean> => {
-    const s = w.devices.states;
-    return Object.fromEntries(ITEMS.map((i) => [i, s[i] === 'connected' || !!w.devices.known(i)])) as Record<GarageItem, boolean>;
-  };
+  /** Le vélo et les chaussures : réellement connectés ; la ceinture et le capteur : connus. */
+  const owned = () => installedItems(w.devices.states, (i) => !!w.devices.known(i));
   const deviceName = (item: GarageItem): string | undefined => {
     const live = item === 'trainer' ? w.trainerCtl.name : item === 'hr' ? w.devices.heartRate?.name : w.devices.runDevice(item)?.name;
     return (w.devices.states[item] === 'connected' ? live : undefined) ?? w.devices.known(item)?.name;
@@ -175,12 +174,15 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.devices.on('changed', renderDevices);
 
-  /** Le sport choisi se lit sur le vélo et le tapis (le tapis touché choisit la course). */
+  /** Le sport choisi, ou ce qu'il faut brancher, se lit sur le vélo et les chaussures. */
   function showSport(): void {
     const run = w.devicesView.sport === 'run';
     const o = owned();
-    spots.setLabel('bike', o.trainer ? (run ? 'Le vélo : rouler à vélo' : 'Le vélo : choisi pour la sortie') : 'Le vélo : à sortir du placard');
-    spots.setLabel('treadmill', o.treadmill ? (run ? 'Le tapis : choisi pour courir' : 'Le tapis : courir') : 'Le tapis : à sortir du placard');
+    for (const [spot, connected] of [['bike', o.trainer], ['shoes', o.treadmill]] as const) {
+      const shown = sportObject(spot, connected, run);
+      spots.setLabel(spot, shown.label, shown.tag);
+      spots.setPinned(spot, shown.pinned);
+    }
   }
 
   /** « Ajouter » : la recherche Bluetooth s'ouvre dans le geste, il va au placard pendant ce temps. */

@@ -6,7 +6,6 @@ import { compileRest } from '../core/precompile';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
-import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
@@ -42,7 +41,7 @@ const DOOR_SWING = 1.85;
 const DOOR_RATE = 1.4;
 
 /**
- * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son trainer, le personnage, et ce
+ * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son support, le personnage, et ce
  * que peignent le tableau, l'affiche et l'écran. Elle ne décide rien : on lui dit ce qui est installé et ce qui est écrit,
  * et elle joue l'image du metteur en scène (`show`). Elle dit où sont ses objets à l'écran (`rects`), pour qu'on y pose
  * des boutons. Elle ne dessine que quand on le lui demande.
@@ -57,13 +56,12 @@ export class GarageView {
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
   private readonly bike: THREE.Object3D;
-  /** Le vélo hors du trainer (poussé, monté), avec sa roue arrière : prêt et caché dès la construction. */
+  /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
   private readonly rideBike: DetachedBike;
   private readonly boards = new Map<string, BoardContent | null>();
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
-  private items: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: false, treadmill: false };
   private doorOpen = false;
   /** Le départ vers la route est en cours : la porte est levée, le dehors surexposé. */
   private departing = false;
@@ -108,7 +106,7 @@ export class GarageView {
     lamp.position.set(-2.08, 2.3, -1.4);
     this.scene.add(lamp);
 
-    // Le vélo, posé sur le trainer : roue arrière ôtée (trainer à entraînement direct), roue avant vers +x.
+    // Le vélo au repos sur son support, entier, roue avant vers +x.
     const material = new RegionMaterial();
     this.bike = bikeModel.clone(true);
     this.bike.traverse((o) => {
@@ -119,13 +117,12 @@ export class GarageView {
     });
     const rear = this.bike.getObjectByName(BIKE_NODE.rearWheel);
     const axle = rear ? rear.position.clone() : new THREE.Vector3(0, 0.34, -0.41);
-    if (rear) rear.visible = false;
-    this.bike.rotation.y = Math.PI / 2;
-    this.bike.position.set(this.room.bikeAt.x - axle.z, TRAINER_AXLE_Y - axle.y, this.room.bikeAt.z);
-    this.room.trainer.add(this.bike);
-    this.bike.position.sub(this.room.trainer.position);
-    // Le même vélo, détaché du trainer, roue arrière comprise : il part de là où était celui du trainer.
+    if (rear) rear.visible = true;
     const onTrainer = { x: this.room.bikeAt.x - axle.z, z: this.room.bikeAt.z, yaw: Math.PI / 2 };
+    this.bike.rotation.y = onTrainer.yaw;
+    this.bike.position.set(onTrainer.x, 0, onTrainer.z);
+    this.scene.add(this.bike);
+    // Le même vélo, en route : il part de là où était celui du support.
     this.rideBike = new DetachedBike(bikeModel, material, onTrainer);
     this.scene.add(this.rideBike.group);
 
@@ -148,7 +145,7 @@ export class GarageView {
     pg.fillStyle = '#fffdf8';
     pg.fillRect(0, 0, this.posterCanvas.width, this.posterCanvas.height);
     drawScreen(this.screenCanvas, 'Connexions', []);
-    this.setItems(this.items);
+    this.setItems({ trainer: false, hr: false, footpod: false, treadmill: false });
   }
 
   private readonly bikeMaterial: RegionMaterial;
@@ -220,13 +217,9 @@ export class GarageView {
     return this.portal === 'off' && this.departing ? 1 : 0;
   }
 
-  /** Ce qui est installé : vélo sur son trainer, tapis, ceinture cardio et capteur sur le personnage. */
+  /** Ce qui est connecté (les pastilles du vélo et des chaussures) et ce que le personnage porte. */
   setItems(items: Record<GarageItem, boolean>): void {
-    this.items = { ...items };
-    this.room.trainer.visible = items.trainer;
-    this.room.ghostTrainer.visible = !items.trainer;
-    this.room.treadmill.visible = items.treadmill;
-    this.room.ghostTreadmill.visible = !items.treadmill;
+    this.room.setConnected({ bike: items.trainer, shoes: items.treadmill });
     this.rider.setWorn({ hr: items.hr, footpod: items.footpod });
   }
 
@@ -298,7 +291,7 @@ export class GarageView {
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
-    // Le vélo : sur le trainer, ou détaché (à la main, monté) ; le trainer reste à sa place, vide.
+    // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
     this.rideBike.show(f.bike, dtS, f.speed, this.rider.crankAngle);
     // La porte se lève à l'ouverture demandée ou au départ ; le dehors s'éblouit avec elle, sans toucher aux amis.
@@ -345,10 +338,6 @@ export class GarageView {
   rects(): Record<GarageTarget, ScreenRect | null> {
     const out = {} as Record<GarageTarget, ScreenRect | null>;
     for (const key of Object.keys(OBJECTS) as GarageObject[]) out[key] = this.project(OBJECTS[key]);
-    // Pas encore installés : seul leur contour au sol se touche (sinon le tapis absent couvrirait le placard).
-    const flat = (b: Box): Box => ({ min: b.min, max: [b.max[0], 0.05, b.max[2]] });
-    if (!this.items.trainer) out.bike = this.project(flat(OBJECTS.bike));
-    if (!this.items.treadmill) out.treadmill = this.project(flat(OBJECTS.treadmill));
     const f = this.lastFrame;
     out.rider = f ? this.project({ min: [f.x - 0.28, 0, f.z - 0.2], max: [f.x + 0.28, 1.85, f.z + 0.2] }) : null;
     return out;

@@ -64,16 +64,20 @@ describe('décor du garage', () => {
     expect(mesh.visible).toBe(false);
   });
 
-  it('laisse mobiles les portes du placard, la porte du garage et les appareils', () => {
+  it('laisse mobiles les portes du placard, la porte du garage', () => {
     const r = room();
     const closed = drawn(r.root);
     r.setDoor(1);
     expect(drawn(r.root)).toBeLessThan(closed); // des lames sont passées derrière le linteau
     r.setDoor(0);
-    r.trainer.visible = false;
-    r.treadmill.visible = false;
-    expect(drawn(r.root)).toBeLessThan(closed);
+    expect(drawn(r.root)).toBe(closed);
     expect(r.lockerDoors[0].children.length).toBeGreaterThan(0);
-    expect(r.treadmill.children.length).toBeGreaterThan(0);
+  });
+
+  it('le vélo et les chaussures sont toujours là : seule la pastille change', () => {
+    const r = room();
+    const before = drawn(r.root);
+    r.setConnected({ bike: true, shoes: true });
+    expect(drawn(r.root)).toBe(before);
   });
 });

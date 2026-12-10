@@ -1,8 +1,8 @@
 'use strict';
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (placard, tableau,
-// affiche, ordinateur, enveloppe, personnage, vélo, tapis), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
+// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
 // défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
-// annulée : il revient les mains vides), le trainer installé qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
+// annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
 // d'un coup : c'est le chemin SANS trajet du départ qui est vérifié ici (monde prêt, blanc, Sortie) ;  la marche elle-même l'est par les tests unitaires et sur l'appareil.
 const { openPage, sleep, Steps } = require('../lib.cjs');
@@ -87,7 +87,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -120,6 +120,15 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-seances-close').click();
   await waitFor(() => globalThis.__moulinetteGarage?.frame?.board?.key === 'sample:sweet-spot' && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
   await steps.mark('séance au tableau', { open: '', board: 'sample:sweet-spot', busy: false });
+  // La barre « Ta sortie », élargie par la séance, ne couvre ni le vélo ni les chaussures.
+  const covered = await page.evaluate(() => {
+    const trip = document.querySelector('.home-trip').getBoundingClientRect();
+    return ['bike', 'shoes'].filter((id) => {
+      const r = document.querySelector(`[data-spot="${id}"]`).getBoundingClientRect();
+      return r.left < trip.right && r.right > trip.left && r.top < trip.bottom && r.bottom > trip.top;
+    });
+  });
+  for (const id of covered) steps.fail(`barre « Ta sortie » sur ${id === 'bike' ? 'le vélo' : 'les chaussures'}`);
 
   // Le placard : quatre appareils, sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
   await tap('locker');
@@ -133,14 +142,14 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => globalThis.__moulinetteGarage?.frame && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
   await steps.mark('recherche annulée', { open: '', busy: false, lockerRows: /hr:(disconnected|error)/ });
 
-  // Le tapis absent mène au placard.
-  await tap('treadmill');
+  // Les chaussures, sans tapis connecté, mènent au placard.
+  await tap('shoes');
   await waitFor(() => document.getElementById('garage-locker').hasAttribute('data-open'));
   await steps.mark('tapis absent : placard', { open: 'garage-locker' });
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // Le trainer simulé (écran Appareils) : le vélo est là, choisi pour la sortie ; « Rouler » s'ouvre.
+  // Le trainer simulé (écran Appareils) : la pastille du vélo s'allume, il est choisi pour la sortie ; « Rouler » s'ouvre.
   await page.evaluate(() => (location.hash = '#appareils'));
   await sleep(300);
   await page.evaluate(() => document.getElementById('connect-sim').click());

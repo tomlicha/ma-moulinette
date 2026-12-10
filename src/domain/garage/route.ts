@@ -1,4 +1,4 @@
-import { DESK, OBJECTS, SPOTS, type Box } from './layout';
+import { BENCH, DESK, OBJECTS, SPOTS, type Box } from './layout';
 
 /** Un point au sol du garage. */
 export interface Point {
@@ -7,7 +7,7 @@ export interface Point {
 }
 
 /** Ce qu'on ne traverse pas en marchant. */
-const OBSTACLES: readonly Box[] = [OBJECTS.bike, DESK];
+const OBSTACLES: readonly Box[] = [OBJECTS.bike, BENCH, DESK];
 /** Le passage derrière le vélo, par où l'on gagne le bureau. */
 const CORNER: Point = { x: 1.9, z: -1.2 };
 /** Pas, en m, auquel un trajet est vérifié. */
