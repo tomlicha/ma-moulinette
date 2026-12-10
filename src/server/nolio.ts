@@ -71,12 +71,32 @@ function validDate(v: unknown): v is string {
 const base64url = (bytes: ArrayBuffer) => toBase64(new Uint8Array(bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const challengeOf = async (verifier: string) => base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
 
-/** Page de retour : prévient la fenêtre qui l'a ouverte et se ferme ; sans elle (connexion dans la même page), revient à l'application. */
+/**
+ * Page de retour : prévient l'application et se ferme. Nolio envoie `Cross-Origin-Opener-Policy: same-origin`, qui coupe
+ * `window.opener` : la page passe alors par le canal `mm-oauth` (ui/account/platform-dialog.ts), qui accuse réception. Sans
+ * accusé, personne n'attend : la connexion s'est faite dans la page de l'application, on y revient.
+ */
+const returnScript = (message: string, connected: boolean) => `
+var message = ${JSON.stringify(message)}, connected = ${connected};
+if (window.opener) {
+  window.opener.postMessage(message, location.origin);
+  if (connected) setTimeout(function () { window.close(); }, 800);
+} else {
+  var heard = false, channel = new BroadcastChannel('mm-oauth');
+  channel.onmessage = function (event) { if (event.data === message + ':ack') heard = true; };
+  channel.postMessage(message);
+  if (connected) setTimeout(function () {
+    if (!heard) return location.replace('/');
+    window.close();
+    setTimeout(function () { document.querySelector('p').textContent = 'Nolio est connecté. Tu peux fermer cette fenêtre.'; }, 300);
+  }, 800);
+}`;
+
 const closePage = (message: string, status: number, connected: boolean) =>
   new Response(
     `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nolio</title><body style="font:16px system-ui;padding:2rem">` +
       `<p>${message}</p><p><a href="/">Revenir à l’application</a></p>` +
-      `<script>window.opener&&window.opener.postMessage(${JSON.stringify(connected ? 'nolio-connected' : 'nolio-failed')},location.origin);${connected ? 'setTimeout(()=>window.opener?window.close():location.replace("/"),800)' : ''}</script>`,
+      `<script>${returnScript(connected ? 'nolio-connected' : 'nolio-failed', connected)}</script>`,
     { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );
 

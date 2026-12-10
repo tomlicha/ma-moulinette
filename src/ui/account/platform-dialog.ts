@@ -90,14 +90,24 @@ export function setupPlatformDialog(spec: PlatformDialogSpec, options: PlatformD
       void refresh().then(() => { if (status.textContent?.startsWith('Termine')) showStatus(''); });
     }, 600);
   }
-  window.addEventListener('message', (event) => {
-    if (event.origin !== window.location.origin) return;
-    if (event.data === `${id}-failed`) showStatus(`La connexion à ${name} n’a pas abouti.`);
-    if (event.data !== `${id}-connected`) return;
+  /** La réponse de la fenêtre d'autorisation, par son lien avec celle-ci ou par le canal `mm-oauth`. */
+  function onAuthorization(data: unknown) {
+    if (data === `${id}-failed`) showStatus(`La connexion à ${name} n’a pas abouti.`);
+    if (data !== `${id}-connected`) return;
     setConnected(true);
     announceConnection(id, true);
     options.log(`${name} : compte connecté`);
     void synchronize().catch((error) => showStatus(error instanceof Error ? error.message : `Synchronisation ${name} impossible.`));
+  }
+  window.addEventListener('message', (event) => {
+    if (event.origin === window.location.origin) onAuthorization(event.data);
+  });
+  // La plateforme peut couper `window.opener` (Nolio le fait) : sa page de retour parle alors sur ce canal et attend l'accusé.
+  const channel = new BroadcastChannel('mm-oauth');
+  channel.addEventListener('message', (event) => {
+    if (event.data !== `${id}-connected` && event.data !== `${id}-failed`) return;
+    channel.postMessage(`${event.data}:ack`);
+    onAuthorization(event.data);
   });
   async function synchronize() {
     showStatus(`Synchronisation des séances ${name}…`);
