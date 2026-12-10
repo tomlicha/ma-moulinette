@@ -155,6 +155,22 @@ export function solvePushPose(fit: BikeFit, side: number, body: Body = DEFAULT_B
 /** Angle du pédalier, quand il enjambe et attend : la pédale droite devant et en haut, prête pour le départ. */
 export const STRADDLE_CRANK = 0.9 + Math.PI;
 
+/** Temps pour poser le pied à terre, ou le relever, sur la route, en s. */
+const GROUND_S = 0.5;
+
+/** La manivelle d'un coureur qui pose le pied (`grounded` de 0 à 1) : vers celle de la pose posée, par le plus court. */
+export function groundedCrank(crank: number, grounded: number): number {
+  const turn = 2 * Math.PI;
+  const way = ((((STRADDLE_CRANK - crank + Math.PI) % turn) + turn) % turn) - Math.PI;
+  return crank + way * grounded;
+}
+
+/** Un pas de `dtS` s du pied qui se pose (`target` 1) ou se relève (0). */
+export function groundedStep(current: number, target: number, dtS: number): number {
+  const step = dtS / GROUND_S;
+  return current + Math.sign(target - current) * Math.min(Math.abs(target - current), step);
+}
+
 /** Pointe du pied gauche au sol, talon levé, en radians (pointe vers le bas). */
 const TIPTOE = 0.5;
 

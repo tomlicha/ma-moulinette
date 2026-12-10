@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
-import { glanceAt, glanceWait, solveCarryPose, solveHelmetPose, solveLeanPose, solvePushPose, solveReachPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveCarryPose, solveHelmetPose, solveLeanPose, solvePushPose, solveReachPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -184,5 +184,19 @@ describe('gestes de vie en attendant', () => {
     expect(waitLifeWake(3.2)).toBe(0);
     expect(waitLifeWake(6)).toBeCloseTo(2.5);
     expect(waitLifeWake(11)).toBeCloseTo(14 - 11 + 3);
+  });
+});
+
+describe('pied à terre sur la route', () => {
+  it('la manivelle rejoint la pose posée par le plus court chemin', () => {
+    expect(groundedCrank(1, 0)).toBe(1);
+    expect(groundedCrank(1, 1)).toBeCloseTo(STRADDLE_CRANK, 9);
+    expect(groundedCrank(STRADDLE_CRANK + 0.4, 0.5)).toBeCloseTo(STRADDLE_CRANK + 0.2, 9);
+  });
+
+  it('il pose et relève le pied en une demi-seconde', () => {
+    expect(groundedStep(0, 1, 0.25)).toBeCloseTo(0.5, 9);
+    expect(groundedStep(0.5, 1, 1)).toBe(1);
+    expect(groundedStep(1, 0, 0.25)).toBeCloseTo(0.5, 9);
   });
 });

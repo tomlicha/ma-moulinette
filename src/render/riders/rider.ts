@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { RegionMaterial, type Kit } from '../core/region-material';
+import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
@@ -21,6 +22,7 @@ export interface PoseTable {
 
 const tables = new WeakMap<RiderAssets, PoseTable>();
 const standingTables = new WeakMap<RiderAssets, PoseTable>();
+const straddleTables = new WeakMap<RiderAssets, PoseTable>();
 
 /** Inclinaison latérale du vélo à chaque coup de pédale en danseuse, en radians. */
 const STAND_LEAN = (4 * Math.PI) / 180;
@@ -94,6 +96,9 @@ export class Rider {
   /** Part de danseuse, 0 assis à 1 debout sur les pédales. */
   private stand = 0;
   private standTable: PoseTable | null = null;
+  /** Part de pied à terre, 0 sur les pédales à 1 posé (au départ du parcours). */
+  private grounded = 0;
+  private straddleTable: PoseTable | null = null;
   private readonly assets: RiderAssets;
   private readonly frontWheel: THREE.Object3D;
   private readonly rearWheel: THREE.Object3D;
@@ -143,9 +148,16 @@ export class Rider {
     this.pose();
   }
 
-  /** Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s. */
-  animate(dtS: number, cadenceRpm: number, speedMs: number, standing = false) {
-    this.crank = (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
+  /** Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s ; `grounded` : pied à terre. */
+  animate(dtS: number, cadenceRpm: number, speedMs: number, standing = false, grounded = 0) {
+    this.grounded = grounded;
+    // Le pied qui se pose arrête le pédalage et amène la manivelle à sa place.
+    this.crank = grounded > 0 ? groundedCrank(this.crank, grounded) : (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
+    if (grounded > 0 && !this.straddleTable) {
+      let t = straddleTables.get(this.assets);
+      if (!t) straddleTables.set(this.assets, (t = poseTable([solveStraddlePose(readBikeFit(this.assets.bike))])));
+      this.straddleTable = t;
+    }
     // Assis, le vélo reste droit. En danseuse, il penche à l'opposé de la jambe qui pousse, au rythme du pédalage.
     const want = standing ? 1 : 0;
     this.stand += Math.sign(want - this.stand) * Math.min(Math.abs(want - this.stand), dtS * STAND_RATE);
@@ -159,6 +171,10 @@ export class Rider {
     this.frontWheel.rotation.x += spin;
     this.rearWheel.rotation.x += spin;
     this.pose();
+  }
+
+  get crankAngle(): number {
+    return this.crank;
   }
 
   /** Angle du pédalier imposé (aperçus, captures). */
@@ -181,6 +197,7 @@ export class Rider {
     const n = this.bones.length;
     const st = this.stand > 0 ? this.standTable : null;
     const w = st ? this.stand : 0;
+    const down = this.grounded > 0 ? this.straddleTable : null;
     for (let i = 0; i < n; i++) {
       this.qa.fromArray(this.table.quats, (k0 * n + i) * 4);
       this.qb.fromArray(this.table.quats, (k1 * n + i) * 4);
@@ -191,6 +208,7 @@ export class Rider {
         this.qc.slerp(this.qb, t);
         this.qa.slerp(this.qc, w);
       }
+      if (down) this.qa.slerp(this.qc.fromArray(down.quats, i * 4), this.grounded);
       this.bones[i]!.quaternion.copy(this.qa);
     }
     const r0 = k0 * 3;
@@ -207,6 +225,12 @@ export class Rider {
       p.x += (sr[r0]! + (sr[r1]! - sr[r0]!) * t - p.x) * w;
       p.y += (sr[r0 + 1]! + (sr[r1 + 1]! - sr[r0 + 1]!) * t - p.y) * w;
       p.z += (sr[r0 + 2]! + (sr[r1 + 2]! - sr[r0 + 2]!) * t - p.z) * w;
+    }
+    if (down) {
+      const g = this.grounded;
+      p.x += (down.roots[0]! - p.x) * g;
+      p.y += (down.roots[1]! - p.y) * g;
+      p.z += (down.roots[2]! - p.z) * g;
     }
   }
 }

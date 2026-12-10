@@ -25,6 +25,7 @@ import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
+import { groundedStep } from './riders/garage-pose';
 
 export type { Quality } from './core/quality';
 
@@ -316,6 +317,15 @@ export class RideView {
     this.state = { ...this.state, distanceM: 0 };
     this.cameraReady = false;
     this.headingReady = false;
+    this.grounded = this.groundTarget;
+  }
+
+  /** Le cycliste attend au départ, pied à terre : la part posée, et celle qu'elle rejoint. */
+  private grounded = 0;
+  private groundTarget = 0;
+
+  setGrounded(on: boolean): void {
+    this.groundTarget = on ? 1 : 0;
   }
 
   /** Le départ du garage dessine la route (`drawDeparture`) ; densité de pixels d'avant, rendue à la fin. */
@@ -356,7 +366,7 @@ export class RideView {
     group.position.set(this.p.x, this.p.y + above, this.p.z);
     group.lookAt(this.p.x + fw.x * 2, this.p.y + above, this.p.z + fw.z * 2);
     if (running) this.runner!.animate(dt, r.cadenceRpm, r.speedMs > 0.3 ? 'run' : 'stand', r.speedMs);
-    else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false);
+    else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
     this.others.place(dt, riders, this.p, lanes.others);
@@ -391,6 +401,7 @@ export class RideView {
     this.state = { ...this.state, distanceM: 0 };
     this.headingReady = true;
     this.cameraReady = true;
+    this.grounded = this.groundTarget;
     this.fov = this.camera.fov;
     this.showFigure();
     if (!was) return;
@@ -644,7 +655,8 @@ export class RideView {
         { gradePct: this.journey.gradeAt(this.dist), cadenceRpm: this.state.cadenceRpm, powerW: this.state.powerW, ftpW: this.state.ftpW },
         dt,
       );
-      this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on);
+      this.grounded = groundedStep(this.grounded, this.groundTarget, dt);
+      this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on, this.grounded);
     }
     this.gates.update(dt, this.dist);
     const others = this.others.place(dt, riders, this.p, lanes.others);
