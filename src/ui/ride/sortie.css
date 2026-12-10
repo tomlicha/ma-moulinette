@@ -39,6 +39,9 @@ html[data-notch='left'] .ride { --edge-r: 12px; }
 /* Après le passage depuis le garage, l'interface de la sortie apparaît ; l'image, elle, était déjà là. */
 [data-view="sortie"].ride-arriving .ride > :not(canvas) { animation: ride-arrive 400ms ease both; }
 @keyframes ride-arrive { from { opacity: 0; } }
+/* Au départ, pied à terre : la phrase au centre, au-dessus du bandeau du bas, sans gêner les touches. */
+.ride-start-prompt { position: absolute; z-index: 3; left: 50%; bottom: calc(26% + env(safe-area-inset-bottom)); translate: -50% 0; margin: 0; padding: 10px 22px; border: 1px solid var(--rg-edge); border-radius: 999px; background: var(--rg-glass-strong); color: var(--rg-fg); box-shadow: var(--rg-shadow); font: 700 18px Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.ride-start-prompt[hidden] { display: none; }
 .ride canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #bcd8f0; }
 
 /* Bouton du menu : même verre que les panneaux du HUD, dans le coin libre en haut à droite. */
