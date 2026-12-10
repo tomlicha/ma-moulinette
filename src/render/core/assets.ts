@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import bikeUrl from '../../assets/bike.glb?url';
 import avatarUrl from '../../assets/avatar.glb?url';
 import runnerUrl from '../../assets/runner.glb?url';
+import shoesUrl from '../../assets/shoes.glb?url';
 import garageUrl from '../../assets/garage.glb?url';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -44,12 +45,12 @@ export function loadRunnerAvatar(): Promise<THREE.Group> {
 
 /**
  * Les modèles du garage de l'accueil qu'il faut avant sa première image : le personnage (`garage.glb`, le cycliste lié
- * debout) et le vélo. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles
+ * debout), le vélo et la paire de chaussures de course. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles
  * de celle-ci.
  */
-export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: THREE.Group }> {
-  const [avatar, bike] = await Promise.all([load(garageUrl), load(bikeUrl)]);
-  return { avatar, bike };
+export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: THREE.Group; shoes: THREE.Group }> {
+  const [avatar, bike, shoes] = await Promise.all([load(garageUrl), load(bikeUrl), load(shoesUrl)]);
+  return { avatar, bike, shoes };
 }
 
 /** Le cycliste des amis, derrière la porte : demandé après la première image, il ne la retarde pas. */

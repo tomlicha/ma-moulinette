@@ -1,10 +1,12 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, avatar, runner, garage).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, avatar, runner, garage, shoes).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
 import { buildBike } from './bike.ts';
+import { GlbWriter } from './gltf.ts';
+import { shoePair } from './running-shoe.ts';
 
 const OUT = new URL('../../src/assets/', import.meta.url);
 await mkdir(OUT, { recursive: true });
@@ -35,4 +37,14 @@ if (wanted('runner')) {
 if (wanted('garage')) {
   const garage = await buildAvatar(path('garage.glb'), { standing: true });
   console.log(`garage.glb  ${kb(garage.bytes)}  ${garage.triangles} triangles, corps ${garage.implicit.dense} → ${garage.implicit.simplified} triangles`);
+}
+
+// La paire de chaussures du paillasson : la chaussure du coureur à pied, posée.
+if (wanted('shoes')) {
+  const pair = shoePair();
+  const w = new GlbWriter();
+  const scene = w.doc.createScene('shoes');
+  scene.addChild(w.doc.createNode('shoes').setMesh(w.mesh('shoes', pair)));
+  const glb = await w.write(path('shoes.glb'));
+  console.log(`shoes.glb   ${kb(glb.byteLength)}  ${pair.triangleCount} triangles`);
 }

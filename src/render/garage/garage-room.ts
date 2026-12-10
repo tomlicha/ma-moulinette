@@ -34,8 +34,6 @@ const C = {
   dark: 0x2f3640,
   darker: 0x1e2430,
   mat: 0x9a6a38,
-  shoe: 0xf2a71b,
-  sole: 0xfbfbf7,
   accent: 0xc2410c,
   towel: 0xe8641c,
   bottle: 0x3b82c4,
@@ -46,6 +44,9 @@ const C = {
   ribbonBlue: 0x2f6fb0,
   leaf: 0x5e9a48,
 };
+
+/** Dessus du paillasson des chaussures, en m. */
+export const MAT_TOP = 0.015;
 
 /** Pastilles : connecté, à brancher. */
 const ON = 0x2fa36b;
@@ -425,18 +426,11 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     box(0.06, 0.025, 0.04, C.wood, bikeAt.x, 0.31, kz + s * 0.075, root);
   }
 
-  // Les chaussures de course sur leur paillasson : semelle blanche, dessus doré, col sombre.
-  const S0 = OBJECTS.shoes;
-  const [sx0, , sz0] = centerOf(S0);
-  box(0.85, 0.015, 0.42, C.mat, sx0, 0.008, sz0, root);
-  for (const [x, z] of [[-1.45, 0.27], [-1.1, 0.32]] as const) {
-    box(0.31, 0.045, 0.14, C.sole, x, 0.038, z, root);
-    box(0.17, 0.11, 0.125, C.shoe, x - 0.06, 0.115, z, root);
-    box(0.14, 0.065, 0.125, C.shoe, x + 0.075, 0.092, z, root).rotation.z = -0.12;
-    box(0.07, 0.03, 0.115, C.darker, x - 0.105, 0.178, z, root);
-  }
+  // Le paillasson des chaussures de course ; la paire est un modèle posé par la vue (`garage-shoes.ts`).
+  const [sx0, , sz0] = centerOf(OBJECTS.shoes);
+  box(0.85, MAT_TOP, 0.42, C.mat, sx0, MAT_TOP / 2, sz0, root);
 
-  // Les pastilles : au moyeu arrière côté caméra, et entre les deux chaussures.
+  // Les pastilles : au moyeu arrière côté caméra, et au bout du paillasson, à côté des chaussures.
   const dot = (x: number, y: number, z: number) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: OFF }));
     m.position.set(x, y, z);
@@ -444,7 +438,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     return m;
   };
   const bikeDot = dot(bikeAt.x, 0.345, kz + 0.1);
-  const shoeDot = dot(sx0 - 0.02, 0.13, sz0 + 0.16);
+  const shoeDot = dot(sx0 - 0.34, 0.045, sz0 + 0.13);
   const setConnected = (c: { bike: boolean; shoes: boolean }) => {
     bikeDot.material.color.setHex(c.bike ? ON : OFF);
     shoeDot.material.color.setHex(c.shoes ? ON : OFF);
