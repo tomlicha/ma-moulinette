@@ -50,7 +50,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['locker', 'board', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['locker', 'board', 'trophies', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
@@ -87,7 +87,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -139,6 +139,17 @@ module.exports = async function garage({ browser, url }) {
     });
   });
   for (const id of covered) steps.fail(`barre « Ta sortie » sur ${id === 'bike' ? 'le vélo' : 'les chaussures'}`);
+
+  // L'étagère : son bouton dit le compte des défis ; la toucher ouvre leur écran, Échap le ferme.
+  await waitFor(() => / défis? sur \d+$/.test(document.querySelector('[data-spot="trophies"]').getAttribute('aria-label')));
+  const shelf = await page.evaluate(() => document.querySelector('[data-spot="trophies"]').getAttribute('aria-label'));
+  if (!/ défis? sur \d+$/.test(shelf)) steps.fail(`étagère : libellé « ${shelf} »`);
+  await tap('trophies');
+  await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
+  await steps.mark('défis ouverts', { dialog: /closet-screen/ });
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await steps.mark('défis fermés', { dialog: '' });
 
   // Le placard : quatre appareils, sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
   await tap('locker');
@@ -277,7 +288,7 @@ module.exports = async function garage({ browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,poster,computer,rider', noScroll: true });
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true });
 
   // « Ancien menu » : la page d'avant le garage, et la scène détruite en entier ; au rechargement, rien du garage n'est demandé.
   const classic = () =>
@@ -338,7 +349,7 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-style-chip').click();
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,trophies,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

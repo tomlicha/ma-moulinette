@@ -22,6 +22,7 @@ interface SpotSpec {
 const SPOTS: Record<GarageSpot, SpotSpec> = {
   locker: { label: 'Le placard : ton matériel', tag: 'Placard', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
+  trophies: { label: 'L’étagère à trophées : tes défis', tag: 'Défis', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },

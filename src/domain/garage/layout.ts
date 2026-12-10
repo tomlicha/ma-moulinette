@@ -18,13 +18,15 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'locker' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext';
+export type GarageObject = 'locker' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'trophies';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // Le placard du matériel, adossé au mur de gauche ; ses portes regardent la pièce (+x).
   locker: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
   // Le tableau blanc, au mur du fond, à gauche de la porte.
   board: { min: [-1.4, 1.045, -2], max: [-0.26, 1.875, -1.96] },
+  // L'étagère à trophées, au-dessus du tableau.
+  trophies: { min: [-1.4, 1.97, -2], max: [-0.26, 2.36, -1.8] },
   // La grande affiche du parcours, au mur du fond à gauche.
   poster: { min: [-2.65, 0.58, -2], max: [-1.51, 2.18, -1.95] },
   // Les flèches ‹ › dessinées sur l'affiche.

@@ -49,6 +49,7 @@ const profile = Array.from({ length: 48 }, (_, k) => Math.max(0, Math.sin(k / 9)
 await view.setPoster({ courseId: params.get('course') ?? 'col', name: params.get('name') ?? 'Col des Érables', stats: '12,4 km · 410 m', profile });
 view.setScreen('Connexions', [{ name: 'Strava', color: '#fc4c02', on: true }, { name: 'intervals.icu', color: '#3b82c4', on: false }]);
 view.setItems({ trainer: true, hr: true, footpod: true, treadmill: true });
+view.setTrophies({ gold: 1, silver: 2, medals: 5, done: 8, total: 22 });
 step('content');
 await view.prepare();
 step('prepare');

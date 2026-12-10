@@ -43,6 +43,16 @@ describe('décor du garage', () => {
     expect(b.max.x).toBeGreaterThanOrEqual(ROOM.halfWidth - 0.1);
   });
 
+  it('les trophées tiennent en un maillage, remplacé et non empilé', () => {
+    const r = room();
+    const empty = drawn(r.root);
+    r.setTrophies({ gold: 1, silver: 2, medals: 5, done: 8, total: 22 });
+    r.setTrophies({ gold: 3, silver: 0, medals: 2, done: 5, total: 22 });
+    expect(drawn(r.root)).toBe(empty + 1);
+    r.setTrophies({ gold: 0, silver: 0, medals: 0, done: 0, total: 22 });
+    expect(drawn(r.root)).toBe(empty);
+  });
+
   it('trace le tableau en le découvrant de gauche à droite, sans le repeindre', () => {
     const r = room();
     const { mesh, texture } = r.board;

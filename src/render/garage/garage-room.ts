@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import type { Shelf } from '../../domain/garage/trophies';
 import { mergeStatic } from '../core/merge-static';
 
 /**
@@ -38,6 +39,10 @@ const C = {
   towel: 0xe8641c,
   bottle: 0x3b82c4,
   pot: 0xb4531f,
+  gold: 0xf2a71b,
+  silver: 0xb9c2cc,
+  bronze: 0xd17a2f,
+  ribbonBlue: 0x2f6fb0,
   leaf: 0x5e9a48,
 };
 
@@ -141,6 +146,39 @@ function buildRoof(): THREE.Group {
   return roof;
 }
 
+/** L'étagère : sa planche, au-dessus du tableau. */
+const SHELF = { x: -0.83, y: 2.12, z: -1.91 } as const;
+
+/** Une coupe posée sur l'étagère en `x`, haute de `h`. */
+function cup(color: number, x: number, h: number, parent: THREE.Object3D): void {
+  const y = SHELF.y + 0.0175;
+  box(0.11, 0.03, 0.08, C.darker, x, y + 0.015, SHELF.z, parent);
+  cylinder(0.014, h * 0.35, color, parent, 6).position.set(x, y + 0.03 + h * 0.175, SHELF.z);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.34, h * 0.14, h * 0.45, 8), mat(color));
+  bowl.position.set(x, y + 0.03 + h * 0.575, SHELF.z);
+  bowl.castShadow = bowl.receiveShadow = true;
+  parent.add(bowl);
+  for (const s of [-1, 1]) box(0.025, h * 0.22, 0.02, color, x + s * h * 0.38, y + 0.03 + h * 0.62, SHELF.z, parent);
+}
+
+/** Les coupes et les médailles de `shelf`, les dorées au milieu d'abord. */
+function trophiesOf(shelf: Shelf): THREE.Group {
+  const g = new THREE.Group();
+  const places = [-0.81, -1.17, -0.46];
+  const cups = [...Array<number>(shelf.gold).fill(C.gold), ...Array<number>(shelf.silver).fill(C.silver)];
+  cups.forEach((color, i) => cup(color, places[i]!, color === C.gold ? 0.2 : 0.16, g));
+  const metals = [C.gold, C.bronze, C.silver, C.bronze, C.gold];
+  for (let i = 0; i < shelf.medals; i++) {
+    const x = -1.23 + i * 0.2;
+    const z = SHELF.z + 0.085;
+    box(0.035, 0.1, 0.008, i % 2 ? C.accent : C.ribbonBlue, x, SHELF.y - 0.065, z, g);
+    const disc = cylinder(0.045, 0.016, metals[i]!, g, 10);
+    disc.rotation.x = Math.PI / 2;
+    disc.position.set(x, SHELF.y - 0.145, z);
+  }
+  return g;
+}
+
 /** Une tache ronde et floue, calculée en mémoire : les ombres de contact, sans canevas ni image. */
 function blurTexture(): THREE.DataTexture {
   const n = 32;
@@ -176,6 +214,8 @@ export interface GarageRoom {
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
+  /** Pose sur l'étagère les coupes et les médailles de `shelf`, à la place des précédentes. */
+  setTrophies(shelf: Shelf): void;
   /** Les pastilles du vélo et des chaussures : vertes, l'appareil est connecté ; grises, à brancher. */
   setConnected(c: { bike: boolean; shoes: boolean }): void;
   /** Le point rouge sur l'enveloppe : des nouveautés attendent. */
@@ -295,6 +335,10 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     box(0.035, ph, 0.05, C.darker, px + s * (pw / 2 + 0.0175), py, ROOM.back + 0.025, root);
   }
 
+  // L'étagère à trophées : une planche d'acier et deux équerres. Les trophées viennent après (`setTrophies`).
+  box(1.14, 0.035, 0.17, C.steel, SHELF.x, SHELF.y, SHELF.z, root);
+  for (const s of [-1, 1]) box(0.03, 0.09, 0.12, C.steel, SHELF.x + s * 0.5, SHELF.y - 0.06, SHELF.z - 0.025, root);
+
   // La lampe suspendue à la verrière, au-dessus de l'affiche (la lumière de la vue la suit).
   const [lampX, lampZ] = [centerOf(P)[0], -1.4];
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 10, 1, true), mat(C.steel));
@@ -409,6 +453,22 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     shoeDot.material.color.setHex(c.shoes ? ON : OFF);
   };
 
+  let trophies: THREE.Group | undefined;
+  const setTrophies = (shelf: Shelf) => {
+    trophies?.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      mesh.geometry?.dispose();
+      (mesh.material as THREE.Material | undefined)?.dispose();
+    });
+    trophies?.removeFromParent();
+    trophies = undefined;
+    if (!shelf.gold && !shelf.silver && !shelf.medals) return;
+    trophies = trophiesOf(shelf);
+    mergeStatic(trophies);
+    materials.clear();
+    root.add(trophies);
+  };
+
   contactShadows(
     [
       [lx + 0.05, lz, 0.9, 1],
@@ -436,6 +496,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     poster,
     screen,
     setConnected,
+    setTrophies,
     newsDot,
     setDoor,
     bikeAt,

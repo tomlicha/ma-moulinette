@@ -11,6 +11,7 @@ import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { DoorPortal } from '../domain/garage/door-portal';
 import { passagePose } from '../domain/garage/portal';
+import { shelfLabel, shelfOf } from '../domain/garage/trophies';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { posterProfile } from '../render/garage/poster-art';
@@ -139,7 +140,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
     else if (spot === 'bike' || spot === 'shoes') walkTo('locker');
-    else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
+    else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'trophies' ? 'board' : spot);
     switch (spot) {
       case 'locker':
         return panels.show('locker', opener);
@@ -151,6 +152,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         return $('home-seance-card').click();
       case 'envelope':
         return newsChip.click();
+      case 'trophies':
+        return w.challenges?.open();
       case 'rider':
         return w.riderProfile.open(); // la pastille, elle, ouvre la progression
       case 'bike':
@@ -233,6 +236,25 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     stage.write(key);
   };
   w.tripChanged = showBoard;
+
+  // --- L'étagère : les défis réussis, lus dans le carnet sans retarder le garage ---
+  const showTrophies = () => {
+    const v = view;
+    if (!v) return;
+    try {
+      const shelf = shelfOf(w.challenges?.states() ?? []);
+      v.setTrophies(shelf);
+      spots.setLabel('trophies', shelfLabel(shelf));
+      stage.redraw();
+    } catch (e) {
+      w.log(`garage : trophées indisponibles (${e instanceof Error ? e.message : String(e)})`);
+    }
+  };
+  const progressed = w.progressChanged;
+  w.progressChanged = () => {
+    progressed();
+    showTrophies();
+  };
 
   // --- L'affiche : le parcours retenu ---
   let course: CourseDef | undefined = WORLDS.course(w.home.selectedCourseId());
@@ -333,6 +355,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('image');
       stage.attach(v);
       await presented(v);
+      showTrophies();
       // La suite se prépare sans retarder le garage ; la porte déjà levée montre alors ses amis.
       void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },

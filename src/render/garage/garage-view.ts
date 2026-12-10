@@ -3,6 +3,7 @@ import type { GarageFrame } from '../../domain/garage/director';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageFriendAvatar } from '../core/assets';
 import { compileRest } from '../core/precompile';
+import type { Shelf } from '../../domain/garage/trophies';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
@@ -221,6 +222,11 @@ export class GarageView {
   setItems(items: Record<GarageItem, boolean>): void {
     this.room.setConnected({ bike: items.trainer, shoes: items.treadmill });
     this.rider.setWorn({ hr: items.hr, footpod: items.footpod });
+  }
+
+  /** Les coupes et les médailles de l'étagère. */
+  setTrophies(shelf: Shelf): void {
+    this.room.setTrophies(shelf);
   }
 
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */
