@@ -77,7 +77,8 @@ export class GarageView {
   private disposed = false;
   private size = { w: 1, h: 1 };
   private readonly v = new THREE.Vector3();
-  private readonly wall = new THREE.Color(0xe6d6bb);
+  /** Le ciel, vu par la verrière et au-delà des murs. */
+  private readonly sky = new THREE.Color(0x8cc8ef);
   private portal: PortalState = 'off';
   /** L'avatar de la route a pris le relais au seuil : le personnage et son vélo ne se dessinent plus ici. */
   private riderHidden = false;
@@ -88,12 +89,12 @@ export class GarageView {
     private readonly avatar: THREE.Group,
     private readonly bikeModel: THREE.Group,
   ) {
-    this.scene.background = this.wall;
+    this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
     this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
     this.scene.add(this.room.root);
 
-    // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus du personnage, un fond doux.
+    // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
     this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a7a5c, 1.5));
     const sun = new THREE.DirectionalLight(0xffe7c4, 2.1);
     sun.position.set(-2.5, 5.5, 5);
@@ -103,8 +104,8 @@ export class GarageView {
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -2, near: 1, far: 15 });
     sun.shadow.bias = -0.0005;
     this.scene.add(sun, sun.target);
-    const lamp = new THREE.PointLight(0xffd59a, 3.2, 4.5, 1.6);
-    lamp.position.set(0.05, 2.2, -0.2);
+    const lamp = new THREE.PointLight(0xffd59a, 2.2, 4.5, 1.6);
+    lamp.position.set(-2.08, 2.3, -1.4);
     this.scene.add(lamp);
 
     // Le vélo, posé sur le trainer : roue arrière ôtée (trainer à entraînement direct), roue avant vers +x.
@@ -187,7 +188,7 @@ export class GarageView {
   setPortal(s: PortalState): void {
     this.portal = s;
     const see = s === 'open';
-    this.scene.background = see ? null : this.wall;
+    this.scene.background = see ? null : this.sky;
     this.renderer.setClearAlpha(see ? 0 : 1);
     const ratio = s === 'off' ? this.baseRatio : 1;
     if (this.renderer.getPixelRatio() !== ratio) {

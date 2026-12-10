@@ -28,20 +28,22 @@ describe('garageCamera', () => {
   });
 });
 
-describe('le tapis de course tient à l’écran', () => {
+describe('chaque objet à toucher tient à l’écran', () => {
   const SCREENS = { desktop: 1280 / 800, mac: 1280 / 800, pixel9: 915 / 412, iphone13: 844 / 390, ipad: 1194 / 834 };
 
-  it.each(Object.entries(SCREENS))('%s : entier, avec une marge, sans toucher le bas de l’écran', (_, aspect) => {
+  it.each(Object.entries(SCREENS))('%s : aucun ne dépasse, ni sur les côtés ni en bas', (_, aspect) => {
     const c = garageCamera(aspect);
     const camera = new THREE.PerspectiveCamera(c.fov, aspect);
     camera.position.set(c.position.x, c.position.y, c.position.z);
     camera.lookAt(c.target.x, c.target.y, c.target.z);
     camera.updateMatrixWorld();
-    for (const corner of cornersOf(OBJECTS.treadmill)) {
-      const p = new THREE.Vector3(...corner).project(camera);
-      expect(Math.abs(p.x)).toBeLessThan(0.94);
-      expect(p.y).toBeGreaterThan(-0.92); // sur téléphone, le sol de devant arrive près du bord : « Rouler » est à sa droite
-    }
+    for (const [name, box] of Object.entries(OBJECTS))
+      for (const corner of cornersOf(box)) {
+        const p = new THREE.Vector3(...corner).project(camera);
+        expect(Math.abs(p.x), name).toBeLessThanOrEqual(1);
+        expect(p.y, name).toBeGreaterThan(-0.92); // sur téléphone, le sol de devant arrive près du bord : « Rouler » est à sa droite
+        expect(p.y, name).toBeLessThan(1);
+      }
   });
 });
 

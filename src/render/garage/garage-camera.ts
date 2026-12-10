@@ -14,7 +14,7 @@ export interface CameraFrame {
 
 /** Demi-largeur et demi-hauteur à voir autour de la cible, en m. */
 export const HALF_WIDTH = 3.15;
-export const HALF_HEIGHT = 1.45;
+export const HALF_HEIGHT = 1.7;
 const FOV = 36;
 const TARGET = { x: 0.15, y: 0.85, z: -0.9 };
 

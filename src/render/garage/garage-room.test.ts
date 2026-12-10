@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { OBJECTS } from '../../domain/garage/layout';
+import { OBJECTS, ROOM } from '../../domain/garage/layout';
 import { buildGarageRoom } from './garage-room';
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
@@ -31,6 +31,16 @@ describe('décor du garage', () => {
     });
     expect(Math.min(...late)).toBeGreaterThan(5);
     expect(late.length).toBeGreaterThan(0);
+  });
+
+  it('la verrière couvre la pièce sans dépasser derrière le mur du fond', () => {
+    const r = room();
+    r.root.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(r.roof);
+    expect(b.min.y).toBeGreaterThanOrEqual(ROOM.height - 0.1);
+    expect(b.min.z).toBeGreaterThanOrEqual(ROOM.back - 0.15);
+    expect(b.min.x).toBeLessThanOrEqual(-ROOM.halfWidth + 0.1);
+    expect(b.max.x).toBeGreaterThanOrEqual(ROOM.halfWidth - 0.1);
   });
 
   it('trace le tableau en le découvrant de gauche à droite, sans le repeindre', () => {
