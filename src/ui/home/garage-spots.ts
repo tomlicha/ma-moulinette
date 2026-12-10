@@ -27,7 +27,7 @@ const SPOTS: Record<GarageSpot, SpotSpec> = {
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
   computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
-  door: { label: 'La porte du garage : voir mes amis', tag: 'Amis', always: true },
+  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis', always: true },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
   shoes: { label: 'Les chaussures de course', tag: 'Course' },
   bike: { label: 'Le vélo', tag: 'Vélo' },

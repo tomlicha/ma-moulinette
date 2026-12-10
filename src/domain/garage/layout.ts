@@ -36,7 +36,7 @@ export const OBJECTS: Record<GarageObject, Box> = {
   computer: { min: [2.17, 0.78, -0.4], max: [2.73, 1.22, -0.2] },
   // L'enveloppe des nouveautés, posée sur le bureau.
   envelope: { min: [2.2, 0.76, -0.1], max: [2.44, 0.8, 0.06] },
-  // La porte du garage, dans le mur du fond à droite : levée, on voit les amis sur leurs home trainers.
+  // La porte du garage, dans le mur du fond à droite : levée sur la route, où sont les amis.
   door: { min: [0.05, 0, -2], max: [2.92, 2.34, -1.96] },
   // Le vélo sur son petit support, de profil devant la porte, roue avant vers la droite.
   bike: { min: [0.23, 0, -1.0], max: [1.88, 1.1, -0.35] },
@@ -82,9 +82,9 @@ export const SPOTS: Record<SpotId, Spot> = {
 
 /** Les places des amis, dehors derrière la porte : leur boîte (pour leur nom à l'écran). */
 export const VISITOR_PLACES: readonly Box[] = [
-  { min: [1.25, 0, -4.2], max: [1.75, 1.65, -3.4] },
-  { min: [2.15, 0, -4.8], max: [2.65, 1.65, -4.0] },
-  { min: [3.0, 0, -4.2], max: [3.5, 1.65, -3.4] },
+  { min: [0.7, 0, -4.9], max: [1.2, 1.65, -4.1] },
+  { min: [1.7, 0, -5.8], max: [2.2, 1.65, -5.0] },
+  { min: [2.55, 0, -4.6], max: [3.05, 1.65, -3.8] },
 ];
 
 /** Ce qu'on range dans le placard et que le personnage installe. */

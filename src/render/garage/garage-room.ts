@@ -202,10 +202,15 @@ function contactShadows(spots: readonly (readonly [x: number, z: number, w: numb
   parent.add(m);
 }
 
+/** Le ciel du garage : le fond de la scène, et le pan qui le remplace porte ouverte sur le monde. */
+export const SKY = 0x8cc8ef;
+
 export interface GarageRoom {
   root: THREE.Group;
   /** La verrière, posée sur les trois murs. */
   roof: THREE.Group;
+  /** Le ciel au-dessus du mur du fond, quand le fond de la scène est transparent (porte ouverte sur le monde). */
+  skyShield: THREE.Mesh;
   /** Portes du placard : pivots à tourner autour de y (0 fermées). */
   lockerDoors: [THREE.Object3D, THREE.Object3D];
   /** Le dessin du tableau, posé sur son fond blanc : on le découvre de gauche à droite (`revealBoard`). */
@@ -218,6 +223,8 @@ export interface GarageRoom {
   setTrophies(shelf: Shelf): void;
   /** Les pastilles du vélo et des chaussures : vertes, l'appareil est connecté ; grises, à brancher. */
   setConnected(c: { bike: boolean; shoes: boolean }): void;
+  /** Le vélo est sur son support, ou parti : sa pastille le suit. */
+  setBikeOnStand(on: boolean): void;
   /** Le point rouge sur l'enveloppe : des nouveautés attendent. */
   newsDot: THREE.Mesh;
   /** La porte du garage : 0 fermée, 1 levée. */
@@ -453,6 +460,16 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     shoeDot.material.color.setHex(c.shoes ? ON : OFF);
   };
 
+  const setBikeOnStand = (on: boolean) => {
+    bikeDot.visible = on;
+  };
+
+  // Fond transparent, la route paraîtrait aussi à travers la verrière : le ciel reste, de la hauteur des murs au zénith.
+  const skyShield = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ color: SKY }));
+  skyShield.position.set(0, H + 6, ROOM.back - 0.02);
+  skyShield.visible = false;
+  root.add(skyShield);
+
   let trophies: THREE.Group | undefined;
   const setTrophies = (shelf: Shelf) => {
     trophies?.traverse((o) => {
@@ -483,19 +500,21 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
 
   // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, bikeDot, shoeDot, newsDot]);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, bikeDot, shoeDot, newsDot, skyShield]);
 
   materials.clear();
 
   return {
     root,
     roof,
+    skyShield,
     lockerDoors: doors as [THREE.Object3D, THREE.Object3D],
     board,
     revealBoard,
     poster,
     screen,
     setConnected,
+    setBikeOnStand,
     setTrophies,
     newsDot,
     setDoor,

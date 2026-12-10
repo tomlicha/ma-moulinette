@@ -5,7 +5,7 @@
  * Mesure le démarrage (création, contenu peint, précompilation, première image, suite préparée) puis, pour chaque geste,
  * le temps processeur de `show`, celui de l'image entière, les appels de dessin, les triangles et les tâches longues.
  *
- * Paramètres d'URL : `webgl` (force WebGL2), `frames` (images par geste, défaut 240), `scene=repos` (sans ouvrir la porte),
+ * Paramètres d'URL : `webgl` (force WebGL2), `frames` (images par geste, défaut 240), `scene=repos` (sans les amis),
  * `course` et `name` (l'affiche).
  */
 import { GarageDirector, type GarageFrame } from '../../src/domain/garage/director';
@@ -115,7 +115,7 @@ const scenes: Record<string, Awaited<ReturnType<typeof measure>>> = {};
 scenes.repos = await measure(() => {});
 scenes.marche = await measure(() => director.visit('locker'));
 scenes.ecriture = await measure(() => director.write('autre'));
-if (params.get('scene') !== 'repos') scenes.porte = await measure(() => view.setDoor(true, [{ slot: 0, riding: true }, { slot: 1, riding: true }, { slot: 2, riding: true }], true));
+if (params.get('scene') !== 'repos') scenes.porte = await measure(() => view.setFriends([{ slot: 0, riding: true }, { slot: 1, riding: false }, { slot: 2, riding: true }]));
 
 const result = { startup, scenes, census };
 (window as unknown as { __bench: unknown }).__bench = {

@@ -200,14 +200,15 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La porte : elle se lève sur les amis (factices en développement), leurs noms tiennent dans l'écran ; Échap la ferme.
+  // La porte, levée : la toucher nomme les amis dehors (factices en développement), leurs noms tiennent dans l'écran ;
+  // un ami qui roule se rejoint ; Échap ferme la liste et rend le focus à la porte.
   await tap('door');
   await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
   await sleep(800);
-  await steps.mark('porte ouverte', (s) => (s.visitors === 'Léa,Marc,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
+  await steps.mark('porte ouverte', (s) => (s.visitors === 'LéaRejoindre,MarcRejoindre,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
   await page.keyboard.press('Escape');
   await sleep(400);
-  await steps.mark('porte fermée', { visitors: '', focus: 'door' });
+  await steps.mark('liste fermée', { visitors: '', focus: 'door' });
 
   // « Annuler » pendant l'attente : tout dans un seul evaluate (le relais ne peut pas partir entre le toucher et l'annulation,
   // même si le trainer simulé pédale en continu). Rien ne part, même 1,5 s après.

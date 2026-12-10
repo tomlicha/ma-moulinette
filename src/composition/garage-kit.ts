@@ -76,7 +76,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     visitors.place(v.visitorRects());
   };
 
-  // --- La porte : levée, les amis dehors sur leurs home trainers ---
+  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre la liste ---
   let doorState: DoorState | undefined;
   const door = w.garageOnline
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
@@ -90,9 +90,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(s);
-    spots.setLabel('door', s.open ? 'La porte du garage : la fermer' : 'La porte du garage : voir mes amis', s.open ? 'Fermer' : 'Amis');
+    spots.setLabel('door', s.open ? 'La porte du garage : fermer la liste' : 'La porte du garage : rouler avec d’autres', 'Amis');
     spots.button('door').setAttribute('aria-expanded', String(s.open));
-    view?.setDoor(s.open, s.shown, !reducedMotion);
+    view?.setFriends(s.shown);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
@@ -345,7 +345,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
-      v.setDoor(!!doorState?.open, doorState?.shown ?? [], false);
+      v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
       if (view !== v) return; // libérée entre-temps
@@ -356,7 +356,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       stage.attach(v);
       await presented(v);
       showTrophies();
-      // La suite se prépare sans retarder le garage ; la porte déjà levée montre alors ses amis.
+      // La suite se prépare sans retarder le garage ; le dehors montre alors les amis.
       void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
     detach: () => {
@@ -386,7 +386,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
+  /** Le garage est affiché : à chaque fois qu'il le redevient, un coup d'œil dehors. */
+  let looking = false;
   const sync = () => {
+    if (active() && !looking) door?.look();
+    looking = active();
     if (!active()) {
       door?.close();
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).

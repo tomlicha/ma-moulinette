@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { centerOf, cornersOf, OBJECTS } from '../../domain/garage/layout';
+import { centerOf, cornersOf, OBJECTS, VISITOR_PLACES } from '../../domain/garage/layout';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
@@ -59,6 +59,29 @@ describe('les flèches de l’affiche', () => {
       return [(p.x * w) / 2, (p.y * h) / 2] as const;
     });
     expect(Math.hypot(a![0] - b![0], a![1] - b![1])).toBeGreaterThanOrEqual(44);
+  });
+});
+
+describe('les amis dehors se voient par la porte', () => {
+  const SCREENS = { desktop: 1280 / 800, mac: 1280 / 800, pixel9: 915 / 412, iphone13: 844 / 390, ipad: 1194 / 834 };
+
+  it.each(Object.entries(SCREENS))('%s : chacun tombe dans l’ouverture', (_, aspect) => {
+    const c = garageCamera(aspect);
+    const camera = new THREE.PerspectiveCamera(c.fov, aspect);
+    camera.position.set(c.position.x, c.position.y, c.position.z);
+    camera.lookAt(c.target.x, c.target.y, c.target.z);
+    camera.updateMatrixWorld();
+    const project = (p: readonly [number, number, number]) => new THREE.Vector3(...p).project(camera);
+    const door = cornersOf(OBJECTS.door).map(project);
+    const x = door.map((p) => p.x);
+    const y = door.map((p) => p.y);
+    for (const place of VISITOR_PLACES) {
+      const p = project(centerOf(place));
+      expect(p.x).toBeGreaterThan(Math.min(...x));
+      expect(p.x).toBeLessThan(Math.max(...x));
+      expect(p.y).toBeGreaterThan(Math.min(...y));
+      expect(p.y).toBeLessThan(Math.max(...y));
+    }
   });
 });
 

@@ -43,6 +43,30 @@ describe('décor du garage', () => {
     expect(b.max.x).toBeGreaterThanOrEqual(ROOM.halfWidth - 0.1);
   });
 
+  it('la pastille du vélo quitte le support avec lui, et revient avec lui', () => {
+    const r = room();
+    const full = drawn(r.root);
+    r.setBikeOnStand(false);
+    expect(drawn(r.root)).toBe(full - 1);
+    r.setBikeOnStand(true);
+    expect(drawn(r.root)).toBe(full);
+  });
+
+  it('porte sur le monde : un pan de ciel au-dessus du mur du fond cache la route à travers la verrière, sans boucher la porte', () => {
+    const r = room();
+    expect(r.skyShield.visible).toBe(false);
+    r.root.updateMatrixWorld(true);
+    const eye = new THREE.Vector3(0, 1.6, 4);
+    const hits = (x: number, y: number) =>
+      new THREE.Raycaster(eye, new THREE.Vector3(x, y, ROOM.back).sub(eye).normalize()).intersectObject(r.skyShield).length;
+    // Au-dessus du mur du fond, jusque loin sur les côtés.
+    for (const x of [-6, 0, 6]) expect(hits(x, ROOM.height + 0.4)).toBeGreaterThan(0);
+    // Par l'ouverture de la porte, rien : c'est là qu'on voit la route.
+    const D = OBJECTS.door;
+    expect(hits((D.min[0] + D.max[0]) / 2, D.max[1] / 2)).toBe(0);
+    expect(hits((D.min[0] + D.max[0]) / 2, D.max[1] - 0.02)).toBe(0);
+  });
+
   it('les trophées tiennent en un maillage, remplacé et non empilé', () => {
     const r = room();
     const empty = drawn(r.root);

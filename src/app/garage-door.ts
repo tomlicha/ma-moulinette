@@ -24,12 +24,12 @@ export interface DoorClock {
   clearTimer(id: unknown): void;
 }
 
-/** Tant que la porte est ouverte, on redemande qui est là. */
+/** Tant que la liste est ouverte, on redemande qui est là. */
 export const DOOR_REFRESH_MS = 5000;
 
 /**
- * La porte du garage (docs/design/accueil-garage.md) : ouverte, elle tient à jour les amis qu'on voit dehors, et un ami
- * touché se rejoint (ou dit pourquoi pas).
+ * La porte du garage (docs/design/accueil-garage.md) : elle publie les amis qu'on voit dehors ; sa liste ouverte, elle
+ * redemande qui est là, et un ami touché se rejoint (ou dit pourquoi pas).
  */
 export class GarageDoor {
   private opened = false;
@@ -41,11 +41,17 @@ export class GarageDoor {
     private readonly clock: DoorClock,
     private readonly show: (state: DoorState) => void,
   ) {
-    online.onChange(() => this.opened && this.publish());
+    online.onChange(() => this.publish());
   }
 
   get open(): boolean {
     return this.opened;
+  }
+
+  /** Un coup d'œil dehors : une seule demande, sans minuterie (les amis visibles dès l'accueil). */
+  look(): void {
+    this.online.refresh();
+    this.publish();
   }
 
   toggle(): void {
