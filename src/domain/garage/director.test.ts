@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { passagePose } from './portal';
 import { GarageDirector, PLANT_S, STRADDLE_S,TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
-import { DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
+import { BENCH, DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
 function run(d: GarageDirector, s: number) {
@@ -141,9 +141,9 @@ describe('GarageDirector', () => {
 
   it('un passage sans rester : il va voir et revient de lui-même', () => {
     const d = new GarageDirector();
-    d.visit('treadmill', false);
+    d.visit('shoes', false);
     const { frames, last } = run(d, 12);
-    expect(frames.some((f) => f.x === SPOTS.treadmill.x && f.z === SPOTS.treadmill.z)).toBe(true);
+    expect(frames.some((f) => f.x === SPOTS.shoes.x && f.z === SPOTS.shoes.z)).toBe(true);
     expect(last).toMatchObject({ atHome: true, busy: false });
   });
 
@@ -167,7 +167,7 @@ describe('GarageDirector', () => {
     expect(last).toMatchObject({ atHome: true, busy: false });
   });
 
-  it('d’un objet à l’autre, il ne traverse jamais le vélo ni le bureau', () => {
+  it('d’un objet à l’autre, il ne traverse jamais le vélo, le banc ni le bureau', () => {
     const ids = Object.keys(SPOTS) as SpotId[];
     for (const from of ids) {
       for (const to of ids) {
@@ -176,7 +176,7 @@ describe('GarageDirector', () => {
         run(d, 20);
         d.visit(to);
         for (const f of run(d, 20).frames) {
-          for (const o of [OBJECTS.bike, DESK]) {
+          for (const o of [OBJECTS.bike, BENCH, DESK]) {
             const inside = f.x > o.min[0] && f.x < o.max[0] && f.z > o.min[2] && f.z < o.max[2];
             expect(inside, `${from} → ${to} en (${f.x.toFixed(2)}, ${f.z.toFixed(2)})`).toBe(false);
           }

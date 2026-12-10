@@ -6,7 +6,7 @@ import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
 import { kitFor } from '../riders/jersey';
 import { Rider } from '../riders/rider';
-import { buildTrainer, TRAINER_AXLE_Y } from './garage-trainer';
+import { tint, veilMaterial } from './garage-veil';
 
 /** Un ami à dessiner dehors. */
 export interface OutsideFriend {
@@ -16,71 +16,170 @@ export interface OutsideFriend {
 
 /** Les amis sont tournés de trois quarts vers la porte, en rad. */
 const YAW = -0.45;
-/** Pédalage de ceux qui roulent : cadence (tr/min) et vitesse des roues (m/s). */
-const CADENCE = 82;
-const SPEED = 7;
 
 /** Ce que le dehors demande à un cycliste (`riders/rider.ts`). */
 export interface OutsideRider {
   group: THREE.Group;
   material: { paint(kit: Kit): void };
-  animate(dtS: number, cadenceRpm: number, speedMs: number): void;
+  animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
 }
 
-const flat = (color: number) => new THREE.MeshBasicMaterial({ color });
-
 /** Le ciel et la pelouse, et le blanc chaud du calque de départ vers lequel la lumière du dehors tend. */
-const SKY = new THREE.Color(0x9fd4f5);
-const LAWN = new THREE.Color(0x8fc76a);
+const SKY = new THREE.Color(0x7fc0ec);
+const LAWN = new THREE.Color(0x86bd58);
 export const WARM_WHITE = new THREE.Color(0xfff6e8);
 /** Part du blanc que prend la pelouse quand le ciel est tout blanc. */
 const LAWN_GLOW = 0.45;
+/** Opacité de la brume claire à l'horizon. */
+const HAZE = 0.7;
+
+/** La route, de la porte vers le col : le milieu de la chaussée, et sa largeur. */
+const ROAD: readonly (readonly [x: number, z: number, width: number])[] = [
+  [1.6, -2, 1.7],
+  [1.25, -3, 1.55],
+  [0.9, -4, 1.45],
+  [0.95, -5, 1.35],
+  [1.45, -6, 1.3],
+  [2.2, -7, 1.2],
+  [2.65, -8.2, 1.1],
+  [2.45, -9.5, 1],
+  [1.85, -10.8, 0.9],
+  [1.6, -12.2, 0.8],
+];
 
 /**
- * Le dehors, derrière la porte du garage (docs/design/accueil-garage.md) : une allée au soleil, des arbres à facettes,
- * et les places de mes amis sur leurs home trainers. Une place sans ami garde son trainer libre.
+ * La route en un seul maillage indexé : posés les uns sur les autres, la chaussée et ses lignes scintillaient. Chaque
+ * tronçon porte ses bandes côte à côte (bord blanc, bitume, axe en pointillés).
+ */
+function road(): THREE.Mesh {
+  const asphalt = new THREE.Color(0x474e60);
+  const paint = new THREE.Color(0xf2efe6);
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const index: number[] = [];
+  const quad = (corners: readonly (readonly [number, number])[], color: THREE.Color) => {
+    const at = positions.length / 3;
+    for (const [x, z] of corners) {
+      positions.push(x, 0.004, z);
+      colors.push(color.r, color.g, color.b);
+    }
+    index.push(at, at + 1, at + 2, at + 2, at + 1, at + 3);
+  };
+  const line = new THREE.CatmullRomCurve3(ROAD.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const steps = 36;
+  const widthAt = (t: number) => {
+    const k = Math.min(ROAD.length - 2, Math.floor(t * (ROAD.length - 1)));
+    const f = t * (ROAD.length - 1) - k;
+    return ROAD[k]![2] + (ROAD[k + 1]![2] - ROAD[k]![2]) * f;
+  };
+  /** Les deux points d'une bande à l'abscisse `t`, aux décalages `a` et `b` (en m) du milieu. */
+  const across = (t: number, a: number, b: number) => {
+    const p = line.getPoint(t);
+    const d = line.getTangent(t);
+    return [a, b].map((o) => [p.x - d.z * o, p.z + d.x * o] as const);
+  };
+  for (let i = 0; i < steps; i++) {
+    const [t0, t1] = [i / steps, (i + 1) / steps];
+    const band = (from: (w: number) => number, to: (w: number) => number, color: THREE.Color) => {
+      const [w0, w1] = [widthAt(t0), widthAt(t1)];
+      quad([...across(t0, from(w0), to(w0)), ...across(t1, from(w1), to(w1))], color);
+    };
+    const middle = i % 2 ? asphalt : paint;
+    band((w) => -w / 2, (w) => -w / 2 + 0.07, paint);
+    band((w) => -w / 2 + 0.07, () => -0.03, asphalt);
+    band(() => -0.03, () => 0.03, middle);
+    band(() => 0.03, (w) => w / 2 - 0.07, asphalt);
+    band((w) => w / 2 - 0.07, (w) => w / 2, paint);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+}
+
+/** Le décor fixe : montagnes enneigées, collines, arbres à facettes, nuages. */
+function scenery(): THREE.Group {
+  const g = new THREE.Group();
+  const materials = new Map<number, THREE.MeshStandardMaterial>();
+  const mat = (color: number) => {
+    let m = materials.get(color);
+    if (!m) materials.set(color, (m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, metalness: 0, flatShading: true })));
+    return m;
+  };
+  const add = (geometry: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geometry, mat(color));
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  // Les montagnes et leur calotte de neige : un petit cône posé sur la pointe, à peine plus large que la pente.
+  for (const [x, z, r, h, turn] of [[4.3, -14, 3.8, 3.4, 0.4], [-0.9, -15, 3, 2.5, 1.1], [8, -14.5, 3.2, 3, 0.2]] as const) {
+    add(new THREE.ConeGeometry(r, h, 6), 0x8ea3ba, x, h / 2, z).rotation.y = turn;
+    add(new THREE.ConeGeometry(r * 0.29, h * 0.28, 6), 0xf4f7fa, x, h * 0.87, z).rotation.y = turn;
+  }
+  for (const [x, z, r, h, color] of [[-0.2, -10.5, 2.4, 1.5, 0x5e9a3c], [5, -10, 2.3, 1.8, 0x6aa843], [2.6, -12.8, 2.2, 1.1, 0x4f8a38], [8, -9, 2.4, 1.6, 0x5e9a3c]] as const) {
+    add(new THREE.ConeGeometry(r, h, 7), color, x, h / 2, z).rotation.y = x;
+  }
+  // Les arbres : un tronc et une boule à facettes.
+  for (const [x, z, r, y, color] of [
+    [3.75, -5.4, 0.72, 1.4, 0x4f8f2e],
+    [3.0, -8.2, 0.4, 0.95, 0xd9481c],
+    [0.15, -4.4, 0.34, 0.9, 0xe8861f],
+    [-0.35, -6.4, 0.55, 1.1, 0x5e9a48],
+    [4.9, -7.4, 0.6, 1.25, 0xe8a81f],
+    [0.55, -8.6, 0.42, 0.9, 0x4f8f2e],
+  ] as const) {
+    add(new THREE.CylinderGeometry(r * 0.12, r * 0.16, y, 6), 0x6b4a2b, x, y / 2, z);
+    add(new THREE.IcosahedronGeometry(r, 0), color, x, y, z).rotation.y = x * 2;
+  }
+  for (const [x, y, z, s] of [[0.4, 3.6, -13.5, 0.55], [1.1, 3.7, -13.5, 0.4], [5.8, 4.4, -13, 0.6], [6.5, 4.3, -13, 0.42], [-2.2, 4.1, -12, 0.5]] as const) {
+    add(new THREE.IcosahedronGeometry(s, 0), 0xffffff, x, y, z).scale.set(1.5, 0.6, 0.6);
+  }
+  mergeStatic(g);
+  return g;
+}
+
+/** La brume claire à l'horizon : un voile blanc, opaque en bas, nul en haut. */
+function haze(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+  const g = new THREE.PlaneGeometry(34, 5);
+  // Les deux sommets du haut s'effacent.
+  tint(g, 0xffffff, (i) => (i < 2 ? 0 : 1));
+  const m = new THREE.Mesh(g, veilMaterial(HAZE));
+  m.position.set(2, 2.5, -15.9);
+  return m;
+}
+
+/**
+ * Le dehors, derrière la porte du garage (docs/design/accueil-garage.md) : une route qui part vers le col, des arbres à
+ * facettes, des montagnes, et mes amis sur la route avec leur vélo. Rien n'y bouge : un ami qui pédalait sur place
+ * rappelait le home trainer, et faisait dessiner le garage en continu.
  *
- * Un cycliste par place attend, caché : le créer à l'ouverture de la porte compilait ses matières sous les yeux du
- * coureur (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`).
+ * Un cycliste par place attend, caché : le créer à l'arrivée d'un ami compilait ses matières sous les yeux du coureur
+ * (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`).
  */
 export class GarageOutside {
   readonly group = new THREE.Group();
   /** Le ciel vu par la porte, et la pelouse : surexposés pendant le départ (`setGlow`). */
   readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly lawn: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number; riding: boolean }[];
+  private readonly haze = haze();
+  private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number }[];
   private friends: readonly OutsideFriend[] = [];
 
   constructor(private readonly makeRider: (assets: RiderAssets) => OutsideRider = (assets) => new Rider(assets)) {
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), new THREE.MeshStandardMaterial({ color: 0xe9d3a6, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(2, -0.001, -4.5);
-    const sky = new THREE.Mesh(new THREE.PlaneGeometry(10, 3), flat(0x9fd4f5));
-    this.sky = sky;
-    sky.position.set(2, 1.5, -6.5);
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(10, 1), flat(0x8fc76a));
-    this.lawn = lawn;
-    lawn.position.set(2, 0.5, -6.45);
-    const trees = new THREE.Group();
-    for (const [x, h, color] of [[0.7, 1.7, 0x5e9a48], [1.9, 1.1, 0xe58a2b], [2.9, 1.5, 0x6aa84f], [4.1, 1.2, 0xd9a72e]] as const) {
-      const tree = new THREE.Mesh(new THREE.ConeGeometry(h * 0.27, h, 5), new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }));
-      tree.position.set(x, h / 2 + 0.15, -5.6);
-      trees.add(tree);
-    }
-    mergeStatic(trees);
-    this.group.add(ground, sky, lawn, trees);
+    this.sky = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: SKY }));
+    this.sky.position.set(2, 6, -16);
+    this.lawn = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: LAWN }));
+    this.lawn.rotation.x = -Math.PI / 2;
+    this.lawn.position.set(2, -0.001, -9);
+    this.group.add(this.sky, this.haze, this.lawn, road(), scenery());
     this.places = VISITOR_PLACES.map((b) => {
       const root = new THREE.Group();
       root.position.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2);
       root.rotation.y = YAW;
-      // Le trainer tourné vers l'avant du vélo (+z), sous l'axe arrière.
-      const trainer = buildTrainer();
-      trainer.rotation.y = -Math.PI / 2;
-      trainer.position.z = -0.405;
-      trainer.traverse((o) => (o.castShadow = false));
-      root.add(trainer);
       this.group.add(root);
-      return { root, riding: false } as GarageOutside['places'][number];
+      return { root } as GarageOutside['places'][number];
     });
     this.group.visible = false;
   }
@@ -89,9 +188,7 @@ export class GarageOutside {
   setRiders(assets: RiderAssets): void {
     for (const p of this.places) {
       const rider = (p.rider = this.makeRider(assets));
-      const rear = rider.group.getObjectByName(BIKE_NODE.rearWheel)!;
-      rear.visible = false;
-      rider.group.position.y = TRAINER_AXLE_Y - rear.position.y;
+      rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
       // Dehors, derrière le mur : leur ombre ne tombe sur rien, la calculer doublait leur prix.
       rider.group.traverse((o) => (o.castShadow = o.receiveShadow = false));
       p.root.add(rider.group);
@@ -104,28 +201,21 @@ export class GarageOutside {
     const g = Math.min(1, Math.max(0, k));
     this.sky.material.color.lerpColors(SKY, WARM_WHITE, g);
     this.lawn.material.color.lerpColors(LAWN, WARM_WHITE, g * LAWN_GLOW);
+    this.haze.material.opacity = HAZE * (1 - g);
   }
 
-  /** Qui occupe les places, dans l'ordre. */
+  /** Qui occupe les places, dans l'ordre : en selle s'il roule, un pied à terre s'il est seulement en ligne. */
   setFriends(friends: readonly OutsideFriend[]): void {
     this.friends = friends;
     this.places.forEach((p, k) => {
       const f = friends[k];
-      p.riding = !!f?.riding;
       if (!p.rider) return;
       p.rider.group.visible = !!f;
-      if (!f || p.slot === f.slot) return;
+      if (!f) return;
+      p.rider.animate(0, 0, 0, false, f.riding ? 0 : 1);
+      if (p.slot === f.slot) return;
       p.slot = f.slot;
       p.rider.material.paint(kitFor(f.slot));
     });
-  }
-
-  /** Quelqu'un pédale : la vue doit continuer de dessiner. */
-  get pedalling(): boolean {
-    return this.group.visible && this.places.some((p) => p.riding && p.rider);
-  }
-
-  animate(dtS: number): void {
-    for (const p of this.places) if (p.riding) p.rider?.animate(dtS, CADENCE, SPEED);
   }
 }

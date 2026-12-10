@@ -3,10 +3,10 @@ import type { GarageFrame } from '../../domain/garage/director';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageFriendAvatar } from '../core/assets';
 import { compileRest } from '../core/precompile';
+import type { Shelf } from '../../domain/garage/trophies';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
-import { TRAINER_AXLE_Y } from './garage-trainer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
@@ -14,9 +14,10 @@ import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
+import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider } from './garage-rider';
-import { buildGarageRoom, type GarageRoom } from './garage-room';
+import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
 
 /** Un rectangle à l'écran, en pixels CSS depuis le coin du canevas. */
@@ -29,20 +30,13 @@ export interface ScreenRect {
 
 export type GarageTarget = GarageObject | 'rider';
 
-/**
- * La porte pendant un départ (docs/superpowers/specs/2026-12-08-porte-sur-le-monde-design.md). `off` : comme avant, dehors
- * générique et éblouissement. `closed` : porte baissée (même levée pour les amis), dehors caché. `open` : la porte se lève
- * sur ce qui est dessous (la route, dans le canevas d'en dessous) : fond et ouverture transparents.
- */
-export type PortalState = 'off' | 'closed' | 'open';
+export type { PortalState } from './garage-doorway';
 
 /** Ouverture des portes du placard, en radians. */
 const DOOR_SWING = 1.85;
-/** Vitesse de la porte du garage, en ouvertures par seconde. */
-const DOOR_RATE = 1.4;
 
 /**
- * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son trainer, le personnage, et ce
+ * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son support, le personnage, et ce
  * que peignent le tableau, l'affiche et l'écran. Elle ne décide rien : on lui dit ce qui est installé et ce qui est écrit,
  * et elle joue l'image du metteur en scène (`show`). Elle dit où sont ses objets à l'écran (`rects`), pour qu'on y pose
  * des boutons. Elle ne dessine que quand on le lui demande.
@@ -52,32 +46,30 @@ export class GarageView {
   private readonly camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
   private readonly boardCanvas = makeCanvas(1024, 640);
   private readonly blankCanvas = makeCanvas(1024, 640);
-  private readonly posterCanvas = makeCanvas(512, 732);
+  private readonly posterCanvas = makeCanvas(700, 980);
   private readonly screenCanvas = makeCanvas(512, 352);
   private readonly room: GarageRoom;
   private readonly rider: GarageRider;
   private readonly bike: THREE.Object3D;
-  /** Le vélo hors du trainer (poussé, monté), avec sa roue arrière : prêt et caché dès la construction. */
+  /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
   private readonly rideBike: DetachedBike;
   private readonly boards = new Map<string, BoardContent | null>();
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
-  private items: Record<GarageItem, boolean> = { trainer: false, hr: false, footpod: false, treadmill: false };
-  private doorOpen = false;
-  /** Le départ vers la route est en cours : la porte est levée, le dehors surexposé. */
+  /** Le départ vers la route est en cours : le dehors surexposé. */
   private departing = false;
   /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
   private glow = 0;
-  /** Les amis pédalent (non : GPU qui peine ou mouvements réduits). */
-  private animated = true;
   private readonly outside: GarageOutside;
-  private doorLift = 0;
+  /** Le rideau de la porte, levé au repos. */
+  private readonly doorway = new Doorway();
   private posterPop = 1;
   private disposed = false;
   private size = { w: 1, h: 1 };
   private readonly v = new THREE.Vector3();
-  private readonly wall = new THREE.Color(0xe6d6bb);
+  /** Le ciel, vu par la verrière et au-delà des murs. */
+  private readonly sky = new THREE.Color(SKY);
   private portal: PortalState = 'off';
   /** L'avatar de la route a pris le relais au seuil : le personnage et son vélo ne se dessinent plus ici. */
   private riderHidden = false;
@@ -88,12 +80,12 @@ export class GarageView {
     private readonly avatar: THREE.Group,
     private readonly bikeModel: THREE.Group,
   ) {
-    this.scene.background = this.wall;
+    this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
     this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
     this.scene.add(this.room.root);
 
-    // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus du personnage, un fond doux.
+    // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
     this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a7a5c, 1.5));
     const sun = new THREE.DirectionalLight(0xffe7c4, 2.1);
     sun.position.set(-2.5, 5.5, 5);
@@ -103,11 +95,11 @@ export class GarageView {
     Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -2, near: 1, far: 15 });
     sun.shadow.bias = -0.0005;
     this.scene.add(sun, sun.target);
-    const lamp = new THREE.PointLight(0xffd59a, 3.2, 4.5, 1.6);
-    lamp.position.set(0.05, 2.2, -0.2);
+    const lamp = new THREE.PointLight(0xffd59a, 2.2, 4.5, 1.6);
+    lamp.position.set(-2.08, 2.3, -1.4);
     this.scene.add(lamp);
 
-    // Le vélo, posé sur le trainer : roue arrière ôtée (trainer à entraînement direct), roue avant vers +x.
+    // Le vélo au repos sur son support, entier, roue avant vers +x.
     const material = new RegionMaterial();
     this.bike = bikeModel.clone(true);
     this.bike.traverse((o) => {
@@ -118,18 +110,19 @@ export class GarageView {
     });
     const rear = this.bike.getObjectByName(BIKE_NODE.rearWheel);
     const axle = rear ? rear.position.clone() : new THREE.Vector3(0, 0.34, -0.41);
-    if (rear) rear.visible = false;
-    this.bike.rotation.y = Math.PI / 2;
-    this.bike.position.set(this.room.bikeAt.x - axle.z, TRAINER_AXLE_Y - axle.y, this.room.bikeAt.z);
-    this.room.trainer.add(this.bike);
-    this.bike.position.sub(this.room.trainer.position);
-    // Le même vélo, détaché du trainer, roue arrière comprise : il part de là où était celui du trainer.
+    if (rear) rear.visible = true;
     const onTrainer = { x: this.room.bikeAt.x - axle.z, z: this.room.bikeAt.z, yaw: Math.PI / 2 };
+    this.bike.rotation.y = onTrainer.yaw;
+    this.bike.position.set(onTrainer.x, 0, onTrainer.z);
+    this.scene.add(this.bike);
+    // Le même vélo, en route : il part de là où était celui du support.
     this.rideBike = new DetachedBike(bikeModel, material, onTrainer);
     this.scene.add(this.rideBike.group);
 
     this.outside = new GarageOutside();
+    this.outside.group.visible = true;
     this.scene.add(this.outside.group);
+    this.room.setDoor(this.doorway.lift);
 
     // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
     const bikeSpot = SPOTS.bike;
@@ -142,12 +135,12 @@ export class GarageView {
     this.bikeMaterial = material;
 
     this.room.revealBoard(0);
-    // L'affiche attend son dessin (images chargées à part) : papier crème en attendant, jamais un carré noir.
+    // L'affiche attend son dessin (la police se charge) : papier crème en attendant, jamais un carré noir.
     const pg = this.posterCanvas.getContext('2d')!;
-    pg.fillStyle = '#fffdf8';
+    pg.fillStyle = '#fff6e2';
     pg.fillRect(0, 0, this.posterCanvas.width, this.posterCanvas.height);
     drawScreen(this.screenCanvas, 'Connexions', []);
-    this.setItems(this.items);
+    this.setItems({ trainer: false, hr: false, footpod: false, treadmill: false });
   }
 
   private readonly bikeMaterial: RegionMaterial;
@@ -176,7 +169,6 @@ export class GarageView {
 
   /** L'appareil peine : définition 1:1 et plus d'ombres portées. */
   economize(): void {
-    this.animated = false;
     this.baseRatio = 1;
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = false;
@@ -186,8 +178,10 @@ export class GarageView {
   /** La porte pendant un départ (`PortalState`). */
   setPortal(s: PortalState): void {
     this.portal = s;
+    this.doorway.setPortal(s);
     const see = s === 'open';
-    this.scene.background = see ? null : this.wall;
+    this.scene.background = see ? null : this.sky;
+    this.room.skyShield.visible = see;
     this.renderer.setClearAlpha(see ? 0 : 1);
     const ratio = s === 'off' ? this.baseRatio : 1;
     if (this.renderer.getPixelRatio() !== ratio) {
@@ -207,26 +201,20 @@ export class GarageView {
     return this.lastCamera;
   }
 
-  /** Où va la porte : levée, ou baissée. */
-  private doorTarget(): number {
-    if (this.portal === 'closed') return 0;
-    if (this.portal === 'open') return 1;
-    return this.doorOpen || this.departing ? 1 : 0;
-  }
-
   /** L'éblouissement du dehors générique, seulement sans porte sur le monde. */
   private glowTarget(): number {
     return this.portal === 'off' && this.departing ? 1 : 0;
   }
 
-  /** Ce qui est installé : vélo sur son trainer, tapis, ceinture cardio et capteur sur le personnage. */
+  /** Ce qui est connecté (les pastilles du vélo et des chaussures) et ce que le personnage porte. */
   setItems(items: Record<GarageItem, boolean>): void {
-    this.items = { ...items };
-    this.room.trainer.visible = items.trainer;
-    this.room.ghostTrainer.visible = !items.trainer;
-    this.room.treadmill.visible = items.treadmill;
-    this.room.ghostTreadmill.visible = !items.treadmill;
+    this.room.setConnected({ bike: items.trainer, shoes: items.treadmill });
     this.rider.setWorn({ hr: items.hr, footpod: items.footpod });
+  }
+
+  /** Les coupes et les médailles de l'étagère. */
+  setTrophies(shelf: Shelf): void {
+    this.room.setTrophies(shelf);
   }
 
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */
@@ -250,11 +238,9 @@ export class GarageView {
     this.room.newsDot.visible = on;
   }
 
-  /** La porte du garage et, dehors, les amis ; `animate` : faux en mouvements réduits. */
-  setDoor(open: boolean, friends: readonly OutsideFriend[], animate: boolean): void {
-    this.doorOpen = open;
-    if (!animate) this.animated = false;
-    if (open) this.outside.setFriends(friends);
+  /** Les amis qu'on voit dehors. */
+  setFriends(friends: readonly OutsideFriend[]): void {
+    this.outside.setFriends(friends);
   }
 
   dress(kit: Kit): void {
@@ -297,20 +283,19 @@ export class GarageView {
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
-    // Le vélo : sur le trainer, ou détaché (à la main, monté) ; le trainer reste à sa place, vide.
+    // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
     this.rideBike.show(f.bike, dtS, f.speed, this.rider.crankAngle);
-    // La porte se lève à l'ouverture demandée ou au départ ; le dehors s'éblouit avec elle, sans toucher aux amis.
+    this.room.setBikeOnStand(this.bike.visible);
+    // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;
-    const lift = this.doorTarget();
-    this.doorLift += Math.sign(lift - this.doorLift) * Math.min(Math.abs(lift - this.doorLift), dtS * DOOR_RATE);
+    this.doorway.step(this.departing, dtS);
     const glow = this.glowTarget();
     this.glow += Math.sign(glow - this.glow) * Math.min(Math.abs(glow - this.glow), dtS * DOOR_RATE);
     this.outside.setGlow(this.glow);
-    this.room.setDoor(this.doorLift);
-    this.outside.group.visible = this.portal === 'off' && this.doorLift > 0;
+    this.room.setDoor(this.doorway.lift);
+    this.outside.group.visible = this.doorway.outside;
     if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
-    if (this.animated) this.outside.animate(dtS);
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
     this.room.poster.mesh.scale.set(k, k, 1);
@@ -327,12 +312,12 @@ export class GarageView {
 
   /** Il reste un mouvement à finir sans que le metteur en scène bouge (fondu d'un geste, porte, affiche). */
   get settling(): boolean {
-    const door = Math.abs(this.doorLift - this.doorTarget()) > 1e-3;
+    const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
     // Porte ouverte sur la route : la route se dessine à chaque image du garage (departure-kit.ts), le monde ne se fige pas.
     // Porte baissée aussi : la sonde mesure les deux scènes ensemble, il faut que le garage dessine.
     if (this.portal !== 'off') return true;
-    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || (this.animated && this.outside.pedalling);
+    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle;
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */
@@ -344,10 +329,6 @@ export class GarageView {
   rects(): Record<GarageTarget, ScreenRect | null> {
     const out = {} as Record<GarageTarget, ScreenRect | null>;
     for (const key of Object.keys(OBJECTS) as GarageObject[]) out[key] = this.project(OBJECTS[key]);
-    // Pas encore installés : seul leur contour au sol se touche (sinon le tapis absent couvrirait le placard).
-    const flat = (b: Box): Box => ({ min: b.min, max: [b.max[0], 0.05, b.max[2]] });
-    if (!this.items.trainer) out.bike = this.project(flat(OBJECTS.bike));
-    if (!this.items.treadmill) out.treadmill = this.project(flat(OBJECTS.treadmill));
     const f = this.lastFrame;
     out.rider = f ? this.project({ min: [f.x - 0.28, 0, f.z - 0.2], max: [f.x + 0.28, 1.85, f.z + 0.2] }) : null;
     return out;

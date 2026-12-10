@@ -92,14 +92,14 @@ const PUSH_TURN_RATE = 8;
 /** Vitesse que la course à pied ne dépasse pas en partant, en m/s. */
 const RUN_OUT_MAX = 3;
 /**
- * Le trajet du vélo poussé, du vélo à la porte : il se tient à sa gauche (le vélo est à sa droite), donc d'abord un pas de
- * côté vers le tapis, puis le fond du garage derrière le trainer, enfin la porte. Le vélo, à `BIKE_SIDE_M`, passe ainsi à
- * l'écart du trainer et du bureau (`routeTo` ne garde que le personnage à l'écart).
+ * Le trajet du vélo poussé, du support à la porte : il se tient à sa gauche (le vélo est à sa droite), donc d'abord un
+ * pas de côté vers le fond, puis le long du montant de la porte, enfin le milieu de l'ouverture. Le vélo, à
+ * `BIKE_SIDE_M`, passe ainsi à l'écart du bureau (`routeTo` ne garde que le personnage à l'écart).
  */
 const PUSH_PATH: readonly Point[] = [
-  { x: -0.38, z: -0.5 },
-  { x: -0.45, z: -0.95 },
-  { x: -0.15, z: -1.45 },
+  { x: -0.2, z: -0.5 },
+  { x: -0.27, z: -0.95 },
+  { x: 0.03, z: -1.45 },
   { x: SPOTS.exit.x, z: SPOTS.exit.z },
 ];
 

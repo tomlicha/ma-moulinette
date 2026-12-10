@@ -38,14 +38,22 @@ describe('GarageDoor', () => {
     expect(s.states.at(-1)!.open).toBe(false);
   });
 
-  it('montre les amis dès que la salle répond ; fermée, elle ne dit rien', () => {
+  it('montre les amis dès que la salle répond ; fermée, elle publie qui est dehors', () => {
     const s = setup();
     s.answer([lea]);
-    expect(s.states).toHaveLength(0);
+    expect(s.states.at(-1)).toMatchObject({ open: false, shown: [lea] });
     s.door.toggle();
     expect(s.states.at(-1)!.shown).toEqual([lea]);
     s.answer([]);
     expect(s.states.at(-1)!.shown).toEqual([]);
+  });
+
+  it('un coup d’œil demande une fois qui est en ligne, sans minuterie', () => {
+    const s = setup();
+    s.door.look();
+    expect(s.asked()).toBe(1);
+    expect(s.waiting()).toBe(false);
+    expect(s.door.open).toBe(false);
   });
 
   it('toucher un ami qui roule le fait rejoindre ; la porte se referme', () => {

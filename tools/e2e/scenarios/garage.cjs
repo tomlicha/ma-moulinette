@@ -1,8 +1,8 @@
 'use strict';
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (placard, tableau,
-// affiche, ordinateur, enveloppe, personnage, vélo, tapis), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
+// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
 // défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
-// annulée : il revient les mains vides), le trainer installé qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
+// annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
 // d'un coup : c'est le chemin SANS trajet du départ qui est vérifié ici (monde prêt, blanc, Sortie) ;  la marche elle-même l'est par les tests unitaires et sur l'appareil.
 const { openPage, sleep, Steps } = require('../lib.cjs');
@@ -50,7 +50,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['locker', 'board', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['locker', 'board', 'trophies', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
@@ -87,7 +87,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -111,6 +111,16 @@ module.exports = async function garage({ browser, url }) {
   await steps.mark('retour au mur', { atHome: true, busy: false });
   await page.locator('.course-thumb').first().evaluate((b) => b.click()); // le parcours d'origine
 
+  // Les flèches de l'affiche changent de parcours sans ouvrir le panneau.
+  const title = () => page.evaluate(() => document.getElementById('home-title').textContent.trim());
+  const before = await title();
+  await tap('posterNext');
+  await sleep(300);
+  await steps.mark('flèche suivante', (s) => (s.open === '' && s.homeTitle !== before ? undefined : `parcours ${s.homeTitle}, panneau « ${s.open} »`));
+  await tap('posterPrev');
+  await sleep(300);
+  await steps.mark('flèche précédente', { open: '', homeTitle: before });
+
   // Le tableau : les séances ; celle qu'on choisit s'écrit au tableau.
   await tap('board');
   await panelSettled('home-seances');
@@ -120,6 +130,26 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-seances-close').click();
   await waitFor(() => globalThis.__moulinetteGarage?.frame?.board?.key === 'sample:sweet-spot' && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
   await steps.mark('séance au tableau', { open: '', board: 'sample:sweet-spot', busy: false });
+  // La barre « Ta sortie », élargie par la séance, ne couvre ni le vélo ni les chaussures.
+  const covered = await page.evaluate(() => {
+    const trip = document.querySelector('.home-trip').getBoundingClientRect();
+    return ['bike', 'shoes'].filter((id) => {
+      const r = document.querySelector(`[data-spot="${id}"]`).getBoundingClientRect();
+      return r.left < trip.right && r.right > trip.left && r.top < trip.bottom && r.bottom > trip.top;
+    });
+  });
+  for (const id of covered) steps.fail(`barre « Ta sortie » sur ${id === 'bike' ? 'le vélo' : 'les chaussures'}`);
+
+  // L'étagère : son bouton dit le compte des défis ; la toucher ouvre leur écran, Échap le ferme.
+  await waitFor(() => / défis? sur \d+$/.test(document.querySelector('[data-spot="trophies"]').getAttribute('aria-label')));
+  const shelf = await page.evaluate(() => document.querySelector('[data-spot="trophies"]').getAttribute('aria-label'));
+  if (!/ défis? sur \d+$/.test(shelf)) steps.fail(`étagère : libellé « ${shelf} »`);
+  await tap('trophies');
+  await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
+  await steps.mark('défis ouverts', { dialog: /closet-screen/ });
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await steps.mark('défis fermés', { dialog: '' });
 
   // Le placard : quatre appareils, sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
   await tap('locker');
@@ -133,14 +163,14 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => globalThis.__moulinetteGarage?.frame && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
   await steps.mark('recherche annulée', { open: '', busy: false, lockerRows: /hr:(disconnected|error)/ });
 
-  // Le tapis absent mène au placard.
-  await tap('treadmill');
+  // Les chaussures, sans tapis connecté, mènent au placard.
+  await tap('shoes');
   await waitFor(() => document.getElementById('garage-locker').hasAttribute('data-open'));
   await steps.mark('tapis absent : placard', { open: 'garage-locker' });
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // Le trainer simulé (écran Appareils) : le vélo est là, choisi pour la sortie ; « Rouler » s'ouvre.
+  // Le trainer simulé (écran Appareils) : la pastille du vélo s'allume, il est choisi pour la sortie ; « Rouler » s'ouvre.
   await page.evaluate(() => (location.hash = '#appareils'));
   await sleep(300);
   await page.evaluate(() => document.getElementById('connect-sim').click());
@@ -170,25 +200,31 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La porte : elle se lève sur les amis (factices en développement), leurs noms tiennent dans l'écran ; Échap la ferme.
+  // La porte, levée : la toucher nomme les amis dehors (factices en développement), leurs noms tiennent dans l'écran ;
+  // un ami qui roule se rejoint ; Échap ferme la liste et rend le focus à la porte.
   await tap('door');
   await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
   await sleep(800);
-  await steps.mark('porte ouverte', (s) => (s.visitors === 'Léa,Marc,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
+  await steps.mark('porte ouverte', (s) => (s.visitors === 'LéaRejoindre,MarcRejoindre,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
   await page.keyboard.press('Escape');
   await sleep(400);
-  await steps.mark('porte fermée', { visitors: '', focus: 'door' });
+  await steps.mark('liste fermée', { visitors: '', focus: 'door' });
 
   // « Annuler » pendant l'attente : tout dans un seul evaluate (le relais ne peut pas partir entre le toucher et l'annulation,
   // même si le trainer simulé pédale en continu). Rien ne part, même 1,5 s après.
   const cancelled = await page.evaluate(async () => {
     const ride = document.getElementById('home-ride');
     ride.click();
+    // Pendant le départ, les flèches de l'affiche ne changent plus de parcours.
+    const title = document.getElementById('home-title').textContent;
+    document.querySelector('[data-spot="posterNext"]').click();
+    const kept = document.getElementById('home-title').textContent === title;
     const during = { departing: ride.hasAttribute('data-departing'), label: document.getElementById('home-ride-departing').textContent.trim(), cancel: !document.getElementById('departure-cancel').hidden };
     document.getElementById('departure-cancel').click();
-    return { during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
+    return { kept, during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
   });
   if (!cancelled.during.departing || !/Départ/.test(cancelled.during.label) || !cancelled.during.cancel) steps.fail(`annuler : barre pendant l'attente ${JSON.stringify(cancelled.during)}`);
+  if (!cancelled.kept) steps.fail('départ : la flèche de l’affiche a changé le parcours');
   const af = cancelled.after;
   if (af.departing || af.disabled || af.labelHidden || af.label !== 'Rouler' || !af.cancelHidden || (af.phase !== null && af.phase !== 'idle')) steps.fail(`annuler : barre non remise à zéro ${JSON.stringify(af)}`);
   await sleep(1500);
@@ -253,7 +289,7 @@ module.exports = async function garage({ browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,poster,computer,rider', noScroll: true });
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true });
 
   // « Ancien menu » : la page d'avant le garage, et la scène détruite en entier ; au rechargement, rien du garage n'est demandé.
   const classic = () =>
@@ -314,7 +350,7 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-style-chip').click();
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,trophies,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

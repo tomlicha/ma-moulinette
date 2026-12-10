@@ -7,15 +7,15 @@ import type { HomeStyle } from '../app/home-style';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
-import { renderCourseSparkline } from '../domain/course/network-map';
+import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { DoorPortal } from '../domain/garage/door-portal';
 import { passagePose } from '../domain/garage/portal';
+import { shelfLabel, shelfOf } from '../domain/garage/trophies';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
+import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
-import { COURSE_SCENE } from '../ui/home/home-course-art';
-import { HOME_SCENES } from '../ui/home/home-scenes';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
@@ -76,7 +76,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     visitors.place(v.visitorRects());
   };
 
-  // --- La porte : levée, les amis dehors sur leurs home trainers ---
+  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre la liste ---
   let doorState: DoorState | undefined;
   const door = w.garageOnline
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
@@ -90,9 +90,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(s);
-    spots.setLabel('door', s.open ? 'La porte du garage : la fermer' : 'La porte du garage : voir mes amis', s.open ? 'Fermer' : 'Amis');
+    spots.setLabel('door', s.open ? 'La porte du garage : fermer la liste' : 'La porte du garage : rouler avec d’autres', 'Amis');
     spots.button('door').setAttribute('aria-expanded', String(s.open));
-    view?.setDoor(s.open, s.shown, !reducedMotion);
+    view?.setFriends(s.shown);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
@@ -124,6 +124,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   }
 
   function pick(spot: GarageSpot): void {
+    // Les flèches de l'affiche changent de parcours sans rien d'autre : ni marche, ni panneau ; pas pendant un départ.
+    if (spot === 'posterPrev' || spot === 'posterNext') {
+      if (w.departure.phase !== 'idle') return;
+      return $(spot === 'posterPrev' ? 'home-course-prev' : 'home-course-next').click();
+    }
     const opener = spots.button(spot);
     if (spot === 'door') {
       door?.toggle();
@@ -131,11 +136,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       return;
     }
     door?.close();
-    const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'treadmill' && owned().treadmill);
+    const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'shoes' && owned().treadmill);
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
-    else if (spot === 'bike' || spot === 'treadmill') walkTo('locker');
-    else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
+    else if (spot === 'bike' || spot === 'shoes') walkTo('locker');
+    else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'trophies' ? 'board' : spot);
     switch (spot) {
       case 'locker':
         return panels.show('locker', opener);
@@ -147,10 +152,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         return $('home-seance-card').click();
       case 'envelope':
         return newsChip.click();
+      case 'trophies':
+        return w.challenges?.open();
       case 'rider':
         return w.riderProfile.open(); // la pastille, elle, ouvre la progression
       case 'bike':
-      case 'treadmill': {
+      case 'shoes': {
         const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
         if (!installed) return panels.show('locker', opener);
         document.querySelector<HTMLButtonElement>(`#garage-sport [data-sport="${spot === 'bike' ? 'bike' : 'run'}"]`)?.click();
@@ -160,10 +167,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   }
 
   // --- Les appareils : ce qui est installé, le placard, « Ajouter » ---
-  const owned = (): Record<GarageItem, boolean> => {
-    const s = w.devices.states;
-    return Object.fromEntries(ITEMS.map((i) => [i, s[i] === 'connected' || !!w.devices.known(i)])) as Record<GarageItem, boolean>;
-  };
+  /** Le vélo et les chaussures : réellement connectés ; la ceinture et le capteur : connus. */
+  const owned = () => installedItems(w.devices.states, (i) => !!w.devices.known(i));
   const deviceName = (item: GarageItem): string | undefined => {
     const live = item === 'trainer' ? w.trainerCtl.name : item === 'hr' ? w.devices.heartRate?.name : w.devices.runDevice(item)?.name;
     return (w.devices.states[item] === 'connected' ? live : undefined) ?? w.devices.known(item)?.name;
@@ -175,12 +180,15 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.devices.on('changed', renderDevices);
 
-  /** Le sport choisi se lit sur le vélo et le tapis (le tapis touché choisit la course). */
+  /** Le sport choisi, ou ce qu'il faut brancher, se lit sur le vélo et les chaussures. */
   function showSport(): void {
     const run = w.devicesView.sport === 'run';
     const o = owned();
-    spots.setLabel('bike', o.trainer ? (run ? 'Le vélo : rouler à vélo' : 'Le vélo : choisi pour la sortie') : 'Le vélo : à sortir du placard');
-    spots.setLabel('treadmill', o.treadmill ? (run ? 'Le tapis : choisi pour courir' : 'Le tapis : courir') : 'Le tapis : à sortir du placard');
+    for (const [spot, connected] of [['bike', o.trainer], ['shoes', o.treadmill]] as const) {
+      const shown = sportObject(spot, connected, run);
+      spots.setLabel(spot, shown.label, shown.tag);
+      spots.setPinned(spot, shown.pinned);
+    }
   }
 
   /** « Ajouter » : la recherche Bluetooth s'ouvre dans le geste, il va au placard pendant ce temps. */
@@ -229,19 +237,36 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.tripChanged = showBoard;
 
+  // --- L'étagère : les défis réussis, lus dans le carnet sans retarder le garage ---
+  const showTrophies = () => {
+    const v = view;
+    if (!v) return;
+    try {
+      const shelf = shelfOf(w.challenges?.states() ?? []);
+      v.setTrophies(shelf);
+      spots.setLabel('trophies', shelfLabel(shelf));
+      stage.redraw();
+    } catch (e) {
+      w.log(`garage : trophées indisponibles (${e instanceof Error ? e.message : String(e)})`);
+    }
+  };
+  const progressed = w.progressChanged;
+  w.progressChanged = () => {
+    progressed();
+    showTrophies();
+  };
+
   // --- L'affiche : le parcours retenu ---
   let course: CourseDef | undefined = WORLDS.course(w.home.selectedCourseId());
   const showPoster = async () => {
     if (!view || !course) return;
-    const scene = HOME_SCENES.find((s) => s.name === COURSE_SCENE[course!.id]) ?? HOME_SCENES[0]!;
-    const world = WORLDS.worldOf(course.id);
     await view.setPoster({
-      kicker: `Parcours · ${course.tagline ?? world.def.tagline ?? world.name}`,
+      courseId: course.id,
       name: course.name,
       stats: courseSummary(WORLDS.courseStats(course)),
-      sceneSvg: scene.svg,
-      sparkSvg: renderCourseSparkline(WORLDS, course.id, 300, 90).svg,
+      profile: posterProfile(WORLDS.worldOf(course.id), course),
     });
+    stage.redraw(); // une flèche de l'affiche ne réveille pas la scène d'elle-même
   };
   w.courseShown = (c) => {
     course = c;
@@ -320,7 +345,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
-      v.setDoor(!!doorState?.open, doorState?.shown ?? [], false);
+      v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
       if (view !== v) return; // libérée entre-temps
@@ -330,7 +355,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('image');
       stage.attach(v);
       await presented(v);
-      // La suite se prépare sans retarder le garage ; la porte déjà levée montre alors ses amis.
+      showTrophies();
+      // La suite se prépare sans retarder le garage ; le dehors montre alors les amis.
       void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
     detach: () => {
@@ -360,7 +386,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
+  /** Le garage est affiché : à chaque fois qu'il le redevient, un coup d'œil dehors. */
+  let looking = false;
   const sync = () => {
+    if (active() && !looking) door?.look();
+    looking = active();
     if (!active()) {
       door?.close();
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).

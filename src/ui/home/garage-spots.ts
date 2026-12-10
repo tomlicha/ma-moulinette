@@ -22,11 +22,14 @@ interface SpotSpec {
 const SPOTS: Record<GarageSpot, SpotSpec> = {
   locker: { label: 'Le placard : ton matériel', tag: 'Placard', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
+  trophies: { label: 'L’étagère à trophées : tes défis', tag: 'Défis', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
+  posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
+  posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
   computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
-  door: { label: 'La porte du garage : voir mes amis', tag: 'Amis', always: true },
+  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis', always: true },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
-  treadmill: { label: 'Le tapis de course', tag: 'Tapis' },
+  shoes: { label: 'Les chaussures de course', tag: 'Course' },
   bike: { label: 'Le vélo', tag: 'Vélo' },
   rider: { label: 'Ma fiche de coureur', tag: 'Toi' },
 };
@@ -89,6 +92,13 @@ export class GarageSpotsView {
       this.placed.set(id, key);
       Object.assign(b.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px` });
     }
+  }
+
+  /** Étiquette montrée en permanence (`on`), ou seulement au survol comme le prévoit l'objet. */
+  setPinned(spot: GarageSpot, on: boolean): void {
+    const b = this.buttons.get(spot)!;
+    if (on || SPOTS[spot].always) b.dataset.tag = 'always';
+    else delete b.dataset.tag;
   }
 
   /** Montre ou cache un objet (la porte, seulement quand on peut rouler avec d'autres). */

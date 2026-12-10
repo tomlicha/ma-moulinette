@@ -5,7 +5,7 @@ import type { Kit } from '../core/region-material';
 import { GarageOutside, WARM_WHITE, type OutsideRider } from './garage-outside';
 
 function fake() {
-  const made: (OutsideRider & { kits: Kit[]; turns: number })[] = [];
+  const made: (OutsideRider & { kits: Kit[]; posed: unknown[] })[] = [];
   const outside = new GarageOutside(() => {
     const group = new THREE.Group();
     const rear = new THREE.Object3D();
@@ -13,7 +13,7 @@ function fake() {
     const body = new THREE.Mesh();
     body.castShadow = body.receiveShadow = true;
     group.add(rear, body);
-    const rider = { group, kits: [] as Kit[], turns: 0, material: { paint: (k: Kit) => rider.kits.push(k) }, animate: () => rider.turns++ };
+    const rider = { group, kits: [] as Kit[], posed: [] as unknown[], material: { paint: (k: Kit) => rider.kits.push(k) }, animate: (...args: unknown[]) => void (rider.posed = args) };
     made.push(rider);
     return rider;
   });
@@ -36,13 +36,24 @@ describe('le dehors du garage', () => {
     const { outside, made } = fake();
     outside.group.visible = true;
     outside.setFriends([{ slot: 1, riding: true }, { slot: 2, riding: false }]);
-    expect(outside.pedalling).toBe(false);
     outside.setRiders({} as never);
     expect(shown(made)).toEqual([true, true, false]);
     expect(made[0]!.kits).toHaveLength(1);
-    expect(outside.pedalling).toBe(true);
-    outside.animate(0.1);
-    expect(made.map((r) => r.turns)).toEqual([1, 0, 0]);
+  });
+
+  it('un ami qui roule est en selle, un ami en ligne a le pied à terre, et aucun ne pédale', () => {
+    const { outside, made } = fake();
+    outside.setRiders({} as never);
+    outside.setFriends([{ slot: 1, riding: true }, { slot: 2, riding: false }]);
+    expect(made[0]!.posed).toEqual([0, 0, 0, false, 0]);
+    expect(made[1]!.posed).toEqual([0, 0, 0, false, 1]);
+  });
+
+  it('les amis ont leur vélo entier, sans home trainer', () => {
+    const { outside, made } = fake();
+    outside.setRiders({} as never);
+    expect(made.every((r) => r.group.getObjectByName(BIKE_NODE.rearWheel)!.visible)).toBe(true);
+    expect(made.every((r) => r.group.position.y === 0)).toBe(true);
   });
 
   it('ne repeint un cycliste que si l’ami de sa place change', () => {

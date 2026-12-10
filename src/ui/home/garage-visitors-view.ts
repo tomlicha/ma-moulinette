@@ -20,8 +20,8 @@ function button(cls: string, text: string, onClick: () => void): HTMLButtonEleme
 }
 
 /**
- * Par-dessus la porte ouverte (docs/design/accueil-garage.md) : un bandeau qui dit qui est là, avec la liste « Rouler avec
- * d'autres » et la fermeture, et le nom de chaque ami au-dessus de lui. Une Vue.
+ * Par-dessus la porte, quand on l'a touchée (docs/design/accueil-garage.md) : un bandeau qui dit qui est là, avec la liste
+ * « Rouler avec d'autres » et la fermeture, et le nom de chaque ami au-dessus de lui. Une Vue.
  */
 export class GarageVisitorsView {
   private readonly bar = document.createElement('div');
@@ -35,7 +35,7 @@ export class GarageVisitorsView {
     this.title.setAttribute('role', 'status');
     this.list = button('garage-door-list', 'Tout le monde', () => actions.list());
     const close = button('garage-door-close', '✕', () => actions.close());
-    close.setAttribute('aria-label', 'Fermer la porte');
+    close.setAttribute('aria-label', 'Fermer');
     this.bar.append(this.title, this.list, close);
     this.names.className = 'garage-visitors';
     host.append(this.names, this.bar);
@@ -53,6 +53,11 @@ export class GarageVisitorsView {
       ...s.shown.map((v) => {
         const b = button('garage-visitor', v.name, () => this.actions.pick(v.slot));
         b.dataset.riding = String(v.riding);
+        if (v.riding) {
+          const join = document.createElement('small');
+          join.textContent = 'Rejoindre';
+          b.append(join);
+        }
         b.setAttribute('aria-label', v.riding ? `${v.name}, en sortie : rejoindre` : `${v.name}, en ligne`);
         b.style.display = 'none';
         return b;

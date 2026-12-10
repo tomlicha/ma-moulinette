@@ -89,6 +89,9 @@ export function createProgressKit(w: Wiring) {
     closet.refresh();
   }
   refresh();
+  // L'étagère du garage : déclarée d'ici, rien de plus au lancement ; le garage déjà là la remplit aussitôt.
+  w.challenges = { states: () => progression().challenges, open: () => closet.show('challenges') };
+  w.progressChanged();
 
   return {
     refresh,

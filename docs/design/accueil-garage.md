@@ -1,6 +1,6 @@
 # Accueil : le garage du coureur
 
-Spécification de l'accueil en garage, proposée le 4 décembre 2026. **Rien n'est codé.** Ce fichier fixe la cible ; il remplacera [accueil-refonte.md](accueil-refonte.md) une fois livré.
+Spécification de l'accueil en garage, proposée le 4 décembre 2026, livrée depuis (#139) puis revue le 9 décembre : porte levée sur la route, verrière, vélo et chaussures prêts à sortir ([spec](../superpowers/specs/2026-12-09-garage-porte-ouverte-design.md)).
 
 - Maquettes (claude.ai, canevas privé) : [Accueil : le garage du coureur](https://claude.ai/artifact/E4hwUpJN1etR2v7iRHQANE). Ordinateur 1280 × 800 et iPhone 844 × 390, interactives : chaque objet s'ouvre, « Ajouter » envoie le personnage au placard. Elles sont dessinées à plat ; l'application sera en 3D.
 
@@ -8,8 +8,8 @@ Spécification de l'accueil en garage, proposée le 4 décembre 2026. **Rien n'e
 
 L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une scène 3D où son personnage attend. Tout ce qu'il règle avant de rouler se voit dans la scène :
 
-- **Le matériel** sort du placard : le home trainer (le vélo monté dessus) et le tapis s'installent dans le garage, la ceinture cardio se met sur le personnage, le capteur de foulée se clipse sur sa chaussure. Un appareil absent est dessiné en pointillés à sa place (« + Home trainer »).
-- **Le parcours** choisi est une **affiche** au mur : son paysage, son nom, ses chiffres et son profil.
+- **Le matériel** se lit sur les objets : le vélo et les chaussures sont toujours là, leur pastille verte dit que le home trainer ou le tapis est connecté (grise : à brancher) ; la ceinture cardio se met sur le personnage, le capteur de foulée se clipse sur sa chaussure.
+- **Le parcours** choisi est une **grande affiche** au mur, façon affiche rétro : son relief en paysage, son nom, ses chiffres, et deux flèches ‹ › pour en changer.
 - **La séance** choisie, le personnage **l'écrit au tableau** : le nom, la durée, puis le profil par zones et la ligne de FTP, tracés au feutre. En sortie libre, le tableau est effacé.
 - **Les connexions** (Strava, intervals.icu, Garmin Connect, TrainingPeaks) sont sur **l'ordinateur** du bureau : une coche s'allume à l'écran pour chaque service relié.
 
@@ -31,23 +31,26 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-04 | **Un bouton revient à l’ancien menu** (« Ancien menu » / « Le garage », en haut de l’accueil). En ancien menu, la scène est détruite en entier et, au lancement suivant, rien du garage n’est téléchargé. Sans rechargement (les capteurs restent connectés) ; choix gardé sur l’appareil, sans suivre le compte. | Demande de Tom : pouvoir revenir en arrière, sans que le garage ralentisse. La lenteur dépend de la machine. |
 | 2026-12-04 | **Toucher un objet y fait marcher le personnage** ; il reste devant tant que le panneau ou la fenêtre est ouvert, puis retourne au mur. | Demande de Tom : le personnage suit ce qu'on touche. |
 | 2026-12-08 | **Du garage à la route** : « Rouler » mène le personnage à la porte et la sortie part à son premier coup de pédale, sous la lumière du dehors, sans écran de chargement. | Voir [la spec](../superpowers/specs/2026-12-08-garage-vers-sortie-design.md). |
+| 2026-12-09 | **Plus de home trainer ni de tapis dans le garage** : porte levée sur la route, verrière, murs en parpaings, grande affiche à flèches, étagère à trophées, vélo sur un petit support et chaussures sur le paillasson. | Maquettes validées par Tom : « on ouvre la porte et on part ». |
 | 2026-12-04 | **Démarche revue**, au garage comme en course : les pieds ne glissent plus (talon, pied à plat, avant-pied), la jambe d’appui est presque tendue en marchant, le bassin et les épaules tournent du bon côté ; il pivote avant de partir, prend son élan, ralentit à l’arrivée et piétine quand il se tourne. | Demande de Tom : déplacement « pas assez naturel ». |
 
 ## Plan du garage
 
-Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en plongée) :
+Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en plongée). Murs en parpaings, plinthe terre cuite, verrière à montants d'acier sur le ciel.
 
 | Objet | Où | Ce qu'il montre | Toucher l'objet |
 |---|---|---|---|
-| **Placard** « Matériel » | à gauche, contre le mur | portes fermées ; ouvert : étagères et cartons | ouvre « Ton matériel » : les quatre appareils, « Ajouter » ou « Installé » |
-| **Tableau blanc** | mur du fond, à gauche | la séance écrite au feutre, ou « Sortie libre » effacé | ouvre « Ta séance » : sortie libre et séances |
-| **Tapis de course** | au premier plan à gauche | s'il est ajouté ; sinon son contour au sol | choisit la course à pied ; absent : ouvre le placard |
-| **Personnage** | adossé au mur du fond, entre le tableau et l'affiche, sous la lampe | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » : FTP, poids, vestiaire |
-| **Affiche** | mur du fond, entre le personnage et la porte | le parcours retenu | ouvre « Ton parcours » ; lien vers la carte du monde |
-| **Vélo sur le home trainer** | au centre droit, sur un tapis de sol | s'il est ajouté ; sinon le tapis de sol seul | choisit le vélo ; absent : ouvre le placard |
-| **Porte du garage** | mur du fond, à droite | levée : mes amis en ligne sur leurs home trainers, trois au plus ; ceux qui roulent pédalent | la lève ou la ferme ; un ami qui roule touché : le rejoindre ; « Tout le monde » : la liste « Rouler avec d’autres » |
-| **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service, cochée s'il est relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
-| **Casque et bidon** | sur le placard | décor (plus tard, la tenue du vestiaire) | — |
+| **Placard** « Matériel » | contre le mur de gauche | casque et bidon dessus ; ouvert : étagères et cartons | ouvre « Ton matériel » : les quatre appareils, « Ajouter » ou « Installé » |
+| **Affiche** | mur du fond, à gauche | le parcours retenu, en grand | ouvre « Ton parcours » ; **‹ ›** passent au parcours précédent ou suivant sans rien ouvrir |
+| **Étagère à trophées** | au-dessus du tableau | coupes dorées (défis légendaires), argentées (rares), médailles (ordinaires) ; trois coupes et cinq médailles au plus | ouvre les défis |
+| **Tableau blanc** | mur du fond, au milieu | la séance écrite au feutre, ou « Sortie libre » | ouvre « Ta séance » |
+| **Banc, chaussures** | au premier plan à gauche | les chaussures de course sur le paillasson ; pastille verte : tapis connecté | choisit la course à pied ; à brancher : ouvre le placard |
+| **Personnage** | adossé au montant de la porte | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » |
+| **Vélo** | devant la porte, sur un petit support | pastille verte : home trainer connecté | choisit le vélo ; à brancher : ouvre le placard |
+| **Porte du garage** | mur du fond, à droite, **levée au repos** | une route de montagne et, dehors sur leur vélo, mes amis en ligne (trois au plus), posés | ouvre la liste : un ami qui roule touché, le rejoindre ; « Tout le monde » : « Rouler avec d'autres » |
+| **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
+
+Au départ, le rideau descend le temps que la route se prépare, puis se relève dessus ([spec](../superpowers/specs/2026-12-08-porte-sur-le-monde-design.md)) ; le vélo quitte son support, « Annuler » l'y repose. Sur téléphone, la barre « Ta sortie » reste à droite et ne couvre ni le vélo ni les chaussures.
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 
@@ -60,9 +63,9 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Déclencheur | Ce qu'il fait | Durée |
 |---|---|---|
 | Rien | adossé au mur, bras et chevilles croisés ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
-| « Ajouter » un appareil | marche jusqu'au placard, ouvre la porte, sort le carton, revient ; l'appareil apparaît à sa place (le trainer sous le vélo, la ceinture sur lui) | ≈ 3 s |
+| « Ajouter » un appareil | marche jusqu'au placard, ouvre la porte, sort le carton, revient ; l'appareil apparaît (pastille verte, ceinture sur lui) | ≈ 3 s |
 | Appareil connecté par ailleurs (reconnexion au lancement, écran du garage) | apparaît directement, sans le trajet | — |
-| Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou tapis installé : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
+| Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou chaussures connectés : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
 | « Rouler » | décroche le vélo, le pousse jusqu'à la porte ; monde prêt, il sort, s'arrête au départ du parcours et pose le pied ; l'écran Sortie attend le premier coup de pédale ([spec](../superpowers/specs/2026-12-09-depart-sur-la-route-design.md)) | ≈ 5 s, puis l'attente |
@@ -73,7 +76,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 
 - **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (bras et chevilles croisés), bras tendus vers le placard, carton porté, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
 - **Chorégraphie** : `domain/garage/director.ts` (file de gestes, positions, durées, interruption), testé seul ; `app/garage-stage.ts` cadence les images et décide de ce qui est installé (un appareil cherché n'apparaît qu'une fois rapporté). La vue 3D (`render/garage/`) ne fait que jouer ce qu'ils disent ; les boutons des objets (`ui/home/garage-spots.ts`) suivent ses rectangles projetés.
-- **Décor** : pièces simples (boîtes, cylindres) à facettes, palette du jeu, éclairage chaud d'une lampe ; vélo `bike.glb` ; trainer et tapis modélisés simplement. Tableau et affiche : textures dessinées dans un canevas (le profil de la séance vient de `digestWorkout`, celui du parcours de `renderCourseSparkline`).
+- **Décor** : pièces simples (boîtes, cylindres) à facettes, palette du jeu, éclairage chaud d'une lampe ; vélo `bike.glb` ; chaussures, support et trophées modélisés simplement. Tableau et affiche : textures dessinées dans un canevas (le profil de la séance vient de `digestWorkout`, celui du parcours de `renderCourseSparkline`).
 - **Poids et lancement** : le moteur 3D n'est **pas** dans le lancement (budget de 165 Kio) : `composition/garage.ts` charge à part `garage-kit.ts` (panneaux, metteur en scène), qui charge à son tour la scène (`garage-view`, avec three.js). Le garage ne rend une image que quand quelque chose bouge : **aucune au repos**, une minuterie le réveille pour le prochain coup d'œil ; rien quand l'accueil est caché.
 - **Ce qui n'est pas dans la première image vient après** (5 décembre 2026) : le modèle des amis et les matières de tout ce qui est caché se préparent en tâche de fond (`GarageView.warm`). La pièce se dessine en une trentaine de maillages (`mergeStatic`) et le tableau se découvre sans être repeint. Mesures : [docs/performance.md](../performance.md).
 - **Le garage d'abord** : au lancement, le portrait du coureur et la vue 3D de la sortie attendent que la première image du garage soit à l'écran (`garageGate`, 15 s au plus ; ouvrir la sortie n'attend pas). Les matières sont compilées d'avance (`compileAsync`), sans quoi la page se fige. Le garage ne charge rien du code du monde (`riders/jersey.ts` à part).
