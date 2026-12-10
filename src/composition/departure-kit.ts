@@ -79,6 +79,8 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
       // La séance lance elle-même la sortie (ou la course) qui la porte, si elle ne tourne pas déjà.
       if (workout && w.workoutSession.workout) return workout();
       if (w.rideSession.active || w.runActive()) return;
+      // Une séance au tableau : « Rouler » la lance. Derrière un ami, on roule avec lui.
+      if (!behind && w.autoStart.startChosen()) return;
       if (behind) w.startRideBehind(behind);
       else w.startRide();
     },
