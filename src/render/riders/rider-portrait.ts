@@ -1,3 +1,4 @@
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Kit } from '../core/region-material';
 
 /**
@@ -15,28 +16,37 @@ const CACHE_NAME = 'ma-moulinette-portrait';
 
 const pending = new Map<string, Promise<string>>();
 
-export function riderPortrait(size = 512, kit?: Kit): Promise<string> {
+/**
+ * Ce qui distingue une image d'une autre : la tenue, et le sport pour le coureur à pied. Vide pour le cycliste sans tenue,
+ * et la tenue seule pour le cycliste : les images déjà gardées servent encore.
+ */
+export function portraitKey(kit: Kit | undefined, sport: WardrobeSport): string {
   const outfit = kit && Object.keys(kit).length ? JSON.stringify(kit) : '';
-  let image = pending.get(outfit);
+  return sport === 'run' ? `run|${outfit}` : outfit;
+}
+
+export function riderPortrait(size = 512, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<string> {
+  const key = portraitKey(kit, sport);
+  let image = pending.get(key);
   if (!image) {
     // En développement, le code de rendu change sans que l'empreinte (calculée au démarrage du serveur) ne suive.
-    const version = import.meta.env.DEV ? undefined : `${__RIDER_PORTRAIT_KEY__}${outfit ? `-${hashOf(outfit)}` : ''}`;
-    image = loadPortrait(size, version, outfit ? kit : undefined).catch((e) => {
-      pending.delete(outfit); // une nouvelle tentative reste possible
+    const version = import.meta.env.DEV ? undefined : `${__RIDER_PORTRAIT_KEY__}${key ? `-${hashOf(key)}` : ''}`;
+    image = loadPortrait(size, version, key && kit && Object.keys(kit).length ? kit : undefined, sport).catch((e) => {
+      pending.delete(key); // une nouvelle tentative reste possible
       throw e;
     });
-    pending.set(outfit, image);
+    pending.set(key, image);
   }
   return image;
 }
 
 /** L'image gardée sous l'empreinte `version`, sinon un nouveau rendu, rangé à sa place. Sans `version`, pas de cache. */
-export async function loadPortrait(size: number, version: string | undefined, kit?: Kit): Promise<string> {
+export async function loadPortrait(size: number, version: string | undefined, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<string> {
   const key = version === undefined ? undefined : portraitRequest(version, size);
   const kept = key && (await readCache(key));
   if (kept) return URL.createObjectURL(kept);
   const { renderRiderPortrait } = await import('./rider-portrait-render');
-  const blob = await renderRiderPortrait(size, kit);
+  const blob = await renderRiderPortrait(size, kit, sport);
   if (key) await writeCache(key, blob);
   return URL.createObjectURL(blob);
 }

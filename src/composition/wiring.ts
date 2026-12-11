@@ -112,7 +112,7 @@ export interface Wiring {
   /** La tenue gardée du coureur (composition/wardrobe.ts). */
   wardrobe: import('../app/wardrobe-keeper').WardrobeKeeper;
   /** Refait le portrait du coureur dans cette tenue (composition/devices.ts). */
-  dressPortrait: (kit?: import('../domain/progress/wardrobe/pieces').Paints) => void;
+  dressPortrait: (kits?: { bike: import('../domain/progress/wardrobe/pieces').Paints; run: import('../domain/progress/wardrobe/pieces').Paints }) => void;
   /** Le carnet a changé : la pastille et l'écran Progression suivent (composition/progress.ts). */
   progressChanged: () => void;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */

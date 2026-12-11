@@ -65,11 +65,15 @@ export function composeDevices(w: Wiring): void {
   setAvatar(portraitFallback);
 
   let portraits = 0;
-  w.dressPortrait = (kit) => {
+  w.dressPortrait = (kits) => {
     const mine = ++portraits;
     void w.garageGate.opened // le garage d'abord
       .then(() => import('../render/riders/rider-portrait'))
-      .then((m) => m.riderPortrait(512, kit))
+      .then((m) => {
+        // Le sport se lit ici, une fois le garage prêt : le portrait montre le cycliste ou le coureur à pied, dans sa tenue.
+        const run = w.devicesView.sport === 'run';
+        return m.riderPortrait(512, run ? kits?.run : kits?.bike, run ? 'run' : 'bike');
+      })
       .then((url) => mine === portraits && setAvatar(url))
       .catch(() => {}); // l'image de repli reste affichée
   };

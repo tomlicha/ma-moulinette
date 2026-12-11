@@ -21,15 +21,19 @@ export function composeWardrobe(w: Wiring): void {
     });
   const dressAll = () => {
     dressRide();
-    void kits().then((k) => w.dressPortrait(k.bike));
+    void kits().then(w.dressPortrait);
   };
   keeper.on('changed', () => {
     dressAll();
     w.progressChanged();
   });
-  /** Le sport du garage a changé : son personnage devient le coureur ou le cycliste. */
-  w.applySportOutfit = () => w.garageSport?.(w.devicesView.sport === 'run' ? 'run' : 'bike');
   const saved = () => w.prefs.getItem(WardrobeKeeper.KEY) !== null;
+  /** Le sport du garage a changé : son personnage et le portrait deviennent ceux du coureur à pied, ou du cycliste. */
+  w.applySportOutfit = () => {
+    w.garageSport?.(w.devicesView.sport === 'run' ? 'run' : 'bike');
+    if (saved()) void kits().then(w.dressPortrait);
+    else w.dressPortrait();
+  };
   // Une vue neuve (premier chargement, autre monde, GPU perdu) est habillée à son arrivée.
   w.rideViews.on('ready', () => saved() && dressRide());
   if (saved()) dressAll();
