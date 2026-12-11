@@ -9,7 +9,9 @@ const { openPage, sleep, Steps } = require('../lib.cjs');
 
 module.exports = async function garage({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
-  page.setDefaultTimeout(15_000);
+  // La porte allumée sans carte graphique (ci-dessous), le monde se dessine au processeur : sur le runner mac, la page reste
+  // parfois plus de 15 s sans répondre, et un clic pourtant parti expirait. Aucun cycliste n'a ce cas (`liveDoor`).
+  page.setDefaultTimeout(60_000);
   // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
   await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
   await page.reload({ waitUntil: 'load' });
