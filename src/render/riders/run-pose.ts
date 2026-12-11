@@ -224,6 +224,12 @@ export const WALK_SHAPE: GaitShape = {
 
 /** Du dessous de la cheville à l'arrière du talon, le long du pied, en m. */
 export const HEEL_BACK = 0.05;
+/** La pointe de la chaussure de course : à cette distance devant la cheville, et remontée de `TOE_SPRING` (la semelle se relève). */
+export const TOE_AHEAD = 0.23;
+export const TOE_SPRING = 0.028;
+/** Le pied roule de l'avant-pied sur la pointe entre ces deux pointes, en radians (la pointe passe sous l'avant-pied vers 16°). */
+const TIP_FROM = 10 * DEG;
+const TIP_FULL = 20 * DEG;
 /** Parts de l'appui : le pied est à plat à partir de `FLAT_FROM`, le talon décolle à partir de `HEEL_OFF`. */
 const FLAT_FROM = 0.16;
 const HEEL_OFF = 0.55;
@@ -256,11 +262,19 @@ function planted(t: number, g: GaitShape, body: Body): Foot {
   const heelDown = g.strike * (1 - smooth(t, 0, FLAT_FROM));
   const heelUp = g.toeOff * smooth(t, HEEL_OFF, 1);
   const pitch = heelUp - heelDown;
-  // Le pied pivote sur ce qui touche le sol : le talon tant que la pointe est levée, l'avant-pied ensuite.
-  const pivot = pitch < 0 ? -HEEL_BACK : body.foot;
+  // Le pied pivote sur ce qui touche le sol : le talon tant que la pointe est levée, puis l'avant-pied ou, quand le pied
+  // bascule, la pointe de la chaussure, qui dépasse l'avant-pied et s'enfoncerait sinon dans la route.
+  const sin = Math.sin(pitch);
+  const cos = Math.cos(pitch);
+  // Du talon à l'avant-pied, puis à la pointe : le pivot glisse de l'un à l'autre (le pied roule) au lieu de sauter.
+  const roll = smooth(pitch, TIP_FROM, TIP_FULL);
+  const pivot =
+    pitch < 0
+      ? { along: -HEEL_BACK, down: body.ankleHeight }
+      : { along: body.foot + (TOE_AHEAD - body.foot) * roll, down: body.ankleHeight - TOE_SPRING * roll };
   return {
-    z: flat + pivot * (1 - Math.cos(pitch)) + body.ankleHeight * Math.sin(pitch),
-    y: pivot * Math.sin(pitch) + body.ankleHeight * Math.cos(pitch),
+    z: flat + pivot.along * (1 - cos) + pivot.down * sin,
+    y: pivot.along * sin + pivot.down * cos,
     pitch,
   };
 }
