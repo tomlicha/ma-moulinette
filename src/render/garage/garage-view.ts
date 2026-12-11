@@ -54,7 +54,7 @@ export class GarageView {
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
   private runnerRider: GarageRider | undefined;
-  private runnerLoading = false;
+  private runnerLoad: Promise<void> | undefined;
   private runnerSource: THREE.Group | undefined;
   private sport: WardrobeSport = 'bike';
   private worn = { hr: false, footpod: false };
@@ -291,13 +291,13 @@ export class GarageView {
 
   /**
    * Le personnage du garage : le cycliste, ou le coureur à pied en mode course (casquette, chaussures de course). Le modèle
-   * du coureur se charge à la première demande ; le cycliste reste montré le temps qu'il arrive.
+   * du coureur se charge à la première demande ; le cycliste reste montré le temps qu'il arrive. Résout quand le personnage
+   * voulu est en place (à redessiner : le garage ne dessine que sur demande).
    */
-  setSport(sport: WardrobeSport): void {
+  setSport(sport: WardrobeSport): Promise<void> {
     this.sport = sport;
-    if (sport === 'run' && !this.runnerRider && !this.runnerLoading) {
-      this.runnerLoading = true;
-      loadGarageRunnerAvatar()
+    if (sport === 'run' && !this.runnerRider && !this.runnerLoad) {
+      this.runnerLoad = loadGarageRunnerAvatar()
         .then((avatar) => {
           if (this.disposed) return disposeTree(avatar);
           this.runnerSource = avatar;
@@ -307,10 +307,13 @@ export class GarageView {
           this.runnerRider = runner;
           this.showFigure();
         })
-        .catch((e: unknown) => console.warn('garage : modèle du coureur indisponible', e))
-        .finally(() => (this.runnerLoading = false));
+        .catch((e: unknown) => {
+          this.runnerLoad = undefined; // la prochaine course réessaie
+          console.warn('garage : modèle du coureur indisponible', e);
+        });
     }
     this.showFigure();
+    return this.runnerLoad ?? Promise.resolve();
   }
 
   /** Celui des deux personnages qu'on voit et qu'on anime. */

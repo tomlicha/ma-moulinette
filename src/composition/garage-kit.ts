@@ -297,7 +297,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.wardrobe.on('changed', dress);
   // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : dressSport).
-  w.garageSport = () => view?.setSport(w.devicesView.sport);
+  w.garageSport = () => void view?.setSport(w.devicesView.sport).then(() => stage.redraw());
 
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {
