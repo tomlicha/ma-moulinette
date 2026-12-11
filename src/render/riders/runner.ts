@@ -15,6 +15,10 @@ const FOREARM_SCALE = 0.9;
 
 const SHOULDERS = ['l', 'r'] as const;
 
+/** La semelle de la chaussure de course est 1,6 cm sous l'endroit où la pose compte le sol (cheville à 7,5 cm) : l'avatar
+ *  est remonté d'autant, sans quoi le pied s'enfonce dans la route. */
+export const SOLE_DROP = 0.016;
+
 /** Poses d'une allure de course, et le déplacement des deux épaules sur le buste à chaque échantillon. */
 type RunTable = PoseTable & { shoulders: Float32Array };
 
@@ -76,6 +80,7 @@ export class Runner {
       // Bras et jambes balancent loin de la pose de liaison : la boîte d'origine ne les contient pas toujours.
       mesh.frustumCulled = false;
     });
+    avatar.position.y = SOLE_DROP;
     this.group.add(avatar);
     this.bones = SKELETON.map((b) => {
       const o = avatar.getObjectByName(b.bone);

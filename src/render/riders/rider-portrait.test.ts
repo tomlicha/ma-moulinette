@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const render = vi.fn(async (size: number) => new Blob([`png ${size}`], { type: 'image/png' }));
+const render = vi.fn(async (size: number, _kit?: unknown, _sport?: string) => new Blob([`png ${size}`], { type: 'image/png' }));
 vi.mock('./rider-portrait-render', () => ({ renderRiderPortrait: render }));
 
-const { loadPortrait } = await import('./rider-portrait');
+const { loadPortrait, portraitKey, riderPortrait } = await import('./rider-portrait');
 
 /** Cache API minimale en mémoire : `open`, `match`, `put`, `keys`, `delete`. */
 function fakeCaches() {
@@ -55,5 +55,27 @@ describe('portrait du coureur gardé dans le navigateur', () => {
     vi.stubGlobal('caches', { open: async () => { throw new Error('stockage refusé'); } });
     expect(await text(await loadPortrait(256, 'v1'))).toBe('png 256');
     expect(render).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('portrait selon le sport', () => {
+  const kit = { jersey: { color: 0x112233 } };
+
+  it('garde la clé d’avant pour le cycliste, pour que les images déjà gardées servent encore', () => {
+    expect(portraitKey(undefined, 'bike')).toBe('');
+    expect(portraitKey({}, 'bike')).toBe('');
+    expect(portraitKey(kit, 'bike')).toBe(JSON.stringify(kit));
+  });
+
+  it('distingue le coureur à pied du cycliste, avec ou sans tenue', () => {
+    expect(portraitKey(undefined, 'run')).not.toBe(portraitKey(undefined, 'bike'));
+    expect(portraitKey(kit, 'run')).not.toBe(portraitKey(kit, 'bike'));
+  });
+
+  it('demande au rendu le sport voulu, et ne mélange pas les deux images', async () => {
+    render.mockClear();
+    await riderPortrait(512, undefined, 'run');
+    await riderPortrait(512, undefined, 'bike');
+    expect(render.mock.calls.map((c) => c[2])).toEqual(['run', 'bike']);
   });
 });

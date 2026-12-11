@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PIECES, SLOTS } from './pieces';
-import { choose, EMPTY_WARDROBE, offerAt, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
+import { PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
+import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
 
 describe('catalogue des pièces', () => {
   it('a des identifiants uniques et des emplacements connus', () => {
@@ -14,7 +14,7 @@ describe('catalogue des pièces', () => {
       const offer = offerAt(w, n);
       expect(offer, `niveau ${n}`).toHaveLength(3);
       expect(offer.every((p) => p.from === (n % 5 === 0 ? 'milestone' : 'level'))).toBe(true);
-      w = choose(w, n, 50, offer[2]!.id);
+      w = choose(w, n, 50, offer[2]!.id, 'bike');
     }
   });
 });
@@ -27,32 +27,32 @@ describe('choisir et porter', () => {
 
   it('porte la pièce prise et repropose les deux autres', () => {
     const first = offerAt(EMPTY_WARDROBE, 2);
-    const w = choose(EMPTY_WARDROBE, 2, 3, first[1]!.id);
+    const w = choose(EMPTY_WARDROBE, 2, 3, first[1]!.id, 'bike');
     expect(w.outfit[first[1]!.slot]).toBe(first[1]!.id);
     expect(offerAt(w, 3).map((p) => p.id)).toEqual(expect.arrayContaining([first[0]!.id, first[2]!.id]));
   });
 
   it('refuse un niveau pas atteint ou déjà choisi, et une pièce non proposée', () => {
     const id = offerAt(EMPTY_WARDROBE, 2)[0]!.id;
-    expect(choose(EMPTY_WARDROBE, 2, 1, id)).toBe(EMPTY_WARDROBE);
-    expect(choose(EMPTY_WARDROBE, 2, 2, 'cadre-or')).toBe(EMPTY_WARDROBE);
-    const w = choose(EMPTY_WARDROBE, 2, 2, id);
-    expect(choose(w, 2, 2, offerAt(w, 2)[0]!.id)).toBe(w);
+    expect(choose(EMPTY_WARDROBE, 2, 1, id, 'bike')).toBe(EMPTY_WARDROBE);
+    expect(choose(EMPTY_WARDROBE, 2, 2, 'cadre-or', 'bike')).toBe(EMPTY_WARDROBE);
+    const w = choose(EMPTY_WARDROBE, 2, 2, id, 'bike');
+    expect(choose(w, 2, 2, offerAt(w, 2)[0]!.id, 'bike')).toBe(w);
   });
 
   it('ne porte que ce qu’on possède, à son emplacement', () => {
-    expect(wear(EMPTY_WARDROBE, [], 'frame', 'cadre-or')).toBe(EMPTY_WARDROBE);
-    expect(wear(EMPTY_WARDROBE, ['cadre-or'], 'helmet', 'cadre-or')).toBe(EMPTY_WARDROBE);
-    const w = wear(EMPTY_WARDROBE, ['cadre-or'], 'frame', 'cadre-or');
+    expect(wear(EMPTY_WARDROBE, [], 'frame', 'cadre-or', 'bike')).toBe(EMPTY_WARDROBE);
+    expect(wear(EMPTY_WARDROBE, ['cadre-or'], 'helmet', 'cadre-or', 'bike')).toBe(EMPTY_WARDROBE);
+    const w = wear(EMPTY_WARDROBE, ['cadre-or'], 'frame', 'cadre-or', 'bike');
     expect(w.outfit.frame).toBe('cadre-or');
-    expect(wear(w, [], 'frame', undefined).outfit.frame).toBeUndefined();
+    expect(wear(w, [], 'frame', undefined, 'bike').outfit.frame).toBeUndefined();
     expect(ownedPieces(w, ['cadre-or']).filter((p) => p.slot === 'frame').map((p) => p.id)).toEqual(['cadre-or']);
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
     expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
-    const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris');
+    const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
     expect(paintsOf(w.outfit).glove?.color).toBe(0xd4d7dc);
   });
@@ -63,5 +63,74 @@ describe('choisir et porter', () => {
     expect(paints.shorts?.color).toBe(0xd9b88a);
     expect(paintsOf({})).toEqual({});
     expect(paintsOf({ frame: 'disparue' })).toEqual({});
+  });
+});
+
+describe('une tenue par sport', () => {
+  it('à pied, six emplacements dans l’ordre du catalogue ; à vélo, tous', () => {
+    expect(slotsOf('run')).toEqual(['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock']);
+    expect(RUN_SLOTS).toEqual(slotsOf('run'));
+    expect(slotsOf('bike')).toEqual(SLOTS);
+  });
+
+  it('un emplacement de vélo seul se porte dans la tenue du vélo, même en course', () => {
+    expect(sportFor('jersey', 'run')).toBe('run');
+    expect(sportFor('frame', 'run')).toBe('bike');
+    expect(sportFor('frame', 'bike')).toBe('bike');
+  });
+
+  it('porte un maillot dans la tenue du sport demandé, sans toucher à l’autre', () => {
+    const run = wear(EMPTY_WARDROBE, ['jersey-corail'], 'jersey', 'jersey-corail', 'run');
+    expect(run.runOutfit?.jersey).toBe('jersey-corail');
+    expect(run.outfit.jersey).toBeUndefined();
+    const bike = wear(EMPTY_WARDROBE, ['jersey-corail'], 'jersey', 'jersey-corail', 'bike');
+    expect(bike.outfit.jersey).toBe('jersey-corail');
+    expect(bike.runOutfit).toBeUndefined();
+  });
+
+  it('porte un cadre gagné en mode course dans la tenue du vélo', () => {
+    const w = wear(EMPTY_WARDROBE, ['cadre-or'], 'frame', 'cadre-or', 'run');
+    expect(w.outfit.frame).toBe('cadre-or');
+    expect(w.runOutfit).toBeUndefined();
+  });
+
+  it('retire un emplacement de la seule tenue du sport', () => {
+    let w = wear(EMPTY_WARDROBE, ['jersey-corail'], 'jersey', 'jersey-corail', 'bike');
+    w = wear(w, ['jersey-corail'], 'jersey', 'jersey-corail', 'run');
+    const cleared = wear(w, ['jersey-corail'], 'jersey', undefined, 'run');
+    expect(cleared.runOutfit?.jersey).toBeUndefined();
+    expect(cleared.outfit.jersey).toBe('jersey-corail');
+  });
+
+  it('une pièce de niveau prise en course habille le coureur ; un cadre, le vélo', () => {
+    const [jersey, , frame] = offerAt(EMPTY_WARDROBE, 2);
+    const a = choose(EMPTY_WARDROBE, 2, 2, jersey!.id, 'run');
+    expect(a.runOutfit?.jersey).toBe(jersey!.id);
+    expect(a.outfit.jersey).toBeUndefined();
+    expect(a.choices[2]).toBe(jersey!.id);
+    const b = choose(EMPTY_WARDROBE, 2, 2, frame!.id, 'run');
+    expect(b.outfit.frame).toBe(frame!.id);
+    expect(b.runOutfit).toBeUndefined();
+  });
+
+  it('lit la tenue d’un sport, vide sans tenue de course gardée', () => {
+    expect(outfitOf({ choices: {}, outfit: { jersey: 'a' } }, 'run')).toEqual({});
+    expect(outfitOf({ choices: {}, outfit: { jersey: 'a' }, runOutfit: { jersey: 'b' } }, 'run')).toEqual({ jersey: 'b' });
+    expect(outfitOf({ choices: {}, outfit: { jersey: 'a' } }, 'bike')).toEqual({ jersey: 'a' });
+  });
+});
+
+describe('les deux tenues peintes', () => {
+  it('peint le cycliste et le coureur chacun avec sa tenue', () => {
+    const w = { choices: {}, outfit: { jersey: 'jersey-corail' }, runOutfit: { jersey: 'jersey-azur', shoe: 'shoe-ocre' } };
+    const { bike, run } = kitsOf(w);
+    expect(bike.jersey?.color).toBe(0xff6b5a);
+    expect(bike.shoe).toBeUndefined();
+    expect(run.jersey?.color).toBe(0x2f9bff);
+    expect(run.shoe?.color).toBe(0xf0a830);
+  });
+
+  it('laisse le coureur à ses couleurs d’origine sans tenue de course', () => {
+    expect(kitsOf({ choices: {}, outfit: { jersey: 'jersey-corail' } }).run).toEqual({});
   });
 });

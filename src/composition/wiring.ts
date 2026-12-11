@@ -112,7 +112,7 @@ export interface Wiring {
   /** La tenue gardée du coureur (composition/wardrobe.ts). */
   wardrobe: import('../app/wardrobe-keeper').WardrobeKeeper;
   /** Refait le portrait du coureur dans cette tenue (composition/devices.ts). */
-  dressPortrait: (kit?: import('../domain/progress/wardrobe/pieces').Paints) => void;
+  dressPortrait: (kits?: { bike: import('../domain/progress/wardrobe/pieces').Paints; run: import('../domain/progress/wardrobe/pieces').Paints }) => void;
   /** Le carnet a changé : la pastille et l'écran Progression suivent (composition/progress.ts). */
   progressChanged: () => void;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
@@ -146,6 +146,10 @@ export interface Wiring {
   runDeviceConnected: () => boolean;
   /** La vue 3D montre le coureur ou le cycliste, selon le sport choisi et la sortie en cours. */
   applyFigure: () => void;
+  /** Le garage montre le cycliste ou le coureur à pied (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
+  garageSport?: () => void;
+  /** Le sport du garage a changé : le personnage du garage (et le portrait) prennent la tenue de ce sport (composition/wardrobe.ts). */
+  dressSport: () => void;
   rideControls: RideControlsView;
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */

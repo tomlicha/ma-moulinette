@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
 import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, originLabel, slotCounts, swatchOf } from './closet-model';
+import { ORIGIN_SWATCH, challengeCard, choicesLabel, originLabel, slotCounts, slotLabel, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -37,8 +37,21 @@ describe('pièces', () => {
   });
 
   it('compte les pièces par emplacement et dit les choix qui attendent', () => {
-    expect(slotCounts([pieceById('jersey-corail')!]).find((s) => s.slot === 'jersey')!.count).toBe(1);
+    expect(slotCounts([pieceById('jersey-corail')!], 'bike').find((s) => s.slot === 'jersey')!.count).toBe(1);
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
+  });
+
+  it('à vélo onze emplacements, à pied six dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(11);
+    expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock']);
+    expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
+  });
+
+  it('appelle « Casquette » le casque de la course à pied, et rien d’autre ne change', () => {
+    expect(slotLabel('helmet', 'run')).toBe('Casquette');
+    expect(slotLabel('helmet', 'bike')).toBe('Casque');
+    expect(slotLabel('jersey', 'run')).toBe('Maillot');
+    expect(slotLabel('shoe', 'run')).toBe('Chaussures');
   });
 
   it('appelle « Mains nues » l’origine des gants, de la couleur de la peau', () => {
