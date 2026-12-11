@@ -111,7 +111,8 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   sock: f(0x5be3c9, 0.7),
   shoe: f(0xf4f4f0, 0.35),
   sole: f(0x15171a, 0.5),
-  glove: f(0x16181d, 0.65),
+  /** Sans gants au vestiaire, on roule mains nues : la zone des gants prend la peau. */
+  glove: f(0xd9a47e, 0.55),
   helmet: f(0xf4f4f0, 0.3),
   helmetAlt: f(0x5be3c9, 0.3),
   liner: f(0x111214, 0.8),

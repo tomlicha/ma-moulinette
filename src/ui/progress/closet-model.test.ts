@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
 import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
-import { challengeCard, choicesLabel, slotCounts, swatchOf } from './closet-model';
+import { DEFAULT_FINISH } from '../../render/core/asset-contract';
+import { ORIGIN_SWATCH, challengeCard, choicesLabel, originLabel, slotCounts, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -38,5 +39,11 @@ describe('pièces', () => {
   it('compte les pièces par emplacement et dit les choix qui attendent', () => {
     expect(slotCounts([pieceById('jersey-corail')!]).find((s) => s.slot === 'jersey')!.count).toBe(1);
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
+  });
+
+  it('appelle « Mains nues » l’origine des gants, de la couleur de la peau', () => {
+    expect(originLabel('glove')).toBe('Mains nues');
+    expect(originLabel('jersey')).toBe('Origine');
+    expect(ORIGIN_SWATCH.glove).toBe(`#${DEFAULT_FINISH.skin.color.toString(16).padStart(6, '0')}`);
   });
 });

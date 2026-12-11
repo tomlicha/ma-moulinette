@@ -38,12 +38,15 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   lens: '#ff8a3c',
   shoe: '#f4f4f0',
   sock: '#5be3c9',
-  glove: '#16181d',
+  glove: '#d9a47e',
   frame: '#5be3c9',
   tape: '#16181d',
   saddle: '#16181d',
   tyre: '#141518',
 };
+
+/** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues. */
+export const originLabel = (slot: Slot): string => (slot === 'glove' ? 'Mains nues' : 'Origine');
 
 export function slotCounts(owned: readonly Piece[]): { slot: Slot; label: string; count: number }[] {
   return SLOTS.map((slot) => ({ slot, label: SLOT_LABEL[slot], count: owned.filter((p) => p.slot === slot).length }));

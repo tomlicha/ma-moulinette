@@ -2,7 +2,7 @@ import './closet.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import type { Level } from '../../domain/progress/level';
 import { pieceById, type Piece, type Slot } from '../../domain/progress/wardrobe/pieces';
-import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, SLOT_LABEL, slotCounts, swatchOf, type ChallengeCard } from './closet-model';
+import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, originLabel, SLOT_LABEL, slotCounts, swatchOf, type ChallengeCard } from './closet-model';
 
 /**
  * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
@@ -132,6 +132,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
           render();
         });
         b.setAttribute('aria-pressed', String(s.slot === slot));
+        b.dataset.slot = s.slot;
         b.append(node('span', '', s.label), node('small', '', String(s.count)));
         return b;
       }),
@@ -152,7 +153,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
         });
         b.setAttribute('aria-pressed', String(worn));
         b.dataset.piece = p?.id ?? 'origine';
-        b.append(dot(p ? swatchOf(p) : ORIGIN_SWATCH[slot]), node('span', '', p?.name ?? 'Origine'));
+        b.append(dot(p ? swatchOf(p) : ORIGIN_SWATCH[slot]), node('span', '', p?.name ?? originLabel(slot)));
         if (worn || p?.from === 'challenge') b.append(node('small', '', worn ? 'Porté' : 'Défi'));
         return b;
       }),
