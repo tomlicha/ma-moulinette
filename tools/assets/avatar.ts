@@ -497,7 +497,9 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
     const ball = vec(pose.joints[`ball_${s}`]);
     // Plus courte et plus basse qu’au paillasson mais plus large, pour que la cheville y entre ; la semelle à la hauteur d'avant : le pied ne s'enfonce ni ne flotte.
     const scale = new Matrix4().makeScale(0.702, 0.702, 0.918);
-    addRunningShoe(b, new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)).setPosition(ball.x, ball.y - 0.016, ball.z - 0.04).multiply(scale), { joints: [bone(`foot_${s}`)], weights: [1] });
+    // Réduite autour de l'avant-pied, la chaussure laissait sortir le talon de 1,5 cm : reculée de 2 cm, elle l'englobe
+    // (le pied du corps s'arrête 5 cm devant la cheville : l'avant de la chaussure est vide, rien n'en sort devant).
+    addRunningShoe(b, new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)).setPosition(ball.x, ball.y - 0.016, ball.z - 0.06).multiply(scale), { joints: [bone(`foot_${s}`)], weights: [1] });
     return;
   }
   const a = BIND_CRANK + (s === 'l' ? 0 : Math.PI);
