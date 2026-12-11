@@ -864,8 +864,13 @@ export async function buildBike(out: string) {
   add(BIKE_NODE.frontWheel, front, FRONT_AXLE);
   add(BIKE_NODE.rearWheel, rear, REAR_AXLE);
   const cs = add(BIKE_NODE.crankset, cranks, BB);
-  add(BIKE_NODE.pedalL, pedal(1), V(PEDAL_X, CRANK, 0), cs);
-  add(BIKE_NODE.pedalR, pedal(-1), V(-PEDAL_X, -CRANK, 0), cs);
+  // Chaque pédale : un pivot vide sur l'axe, la pièce dans un enfant. La compression des sommets déplace et met à l'échelle
+  // le nœud qui porte un maillage ; sur le pivot lui-même, la pédale tournerait autour d'un autre point que son axe.
+  for (const [name, side] of [[BIKE_NODE.pedalL, 1], [BIKE_NODE.pedalR, -1]] as const) {
+    const pivot = doc.createNode(name).setTranslation([side * PEDAL_X, side * CRANK, 0]);
+    cs.addChild(pivot);
+    add(`${name}_body`, pedal(side), V(0, 0, 0), pivot);
+  }
   for (const [name, p] of [[BIKE_NODE.saddle, BIKE_FIT.saddle], [BIKE_NODE.hoodL, BIKE_FIT.hoodL], [BIKE_NODE.hoodR, BIKE_FIT.hoodR]] as const) {
     root.addChild(doc.createNode(name).setTranslation([p.x, p.y, p.z]));
   }

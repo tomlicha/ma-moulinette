@@ -15,6 +15,7 @@ import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
+import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
@@ -466,8 +467,8 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean) {
 
 
 /**
- * Chaussure de vélo : semelle rigide fine, sangle de la couleur du maillot, molette de serrage. À pied, la chaussure de
- * running de `running-shoe.ts`, la même qu'au paillasson du garage.
+ * Chaussure de vélo de `road-shoe.ts`, posée sur la pédale. À pied, la chaussure de running de `running-shoe.ts`, la même
+ * qu'au paillasson du garage.
  */
 function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running = false, flat = false) {
   if (running) {
@@ -482,53 +483,15 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
   const fwd = new Vector3(0, -Math.sin(pitch), Math.cos(pitch));
   const up = new Vector3(0, Math.cos(pitch), Math.sin(pitch));
   const ball = vec(pose.joints[`ball_${s}`]);
-  const S = CHUNK.shoe;
-  const heel = ball.clone().addScaledVector(fwd, -0.19 * S).addScaledVector(up, 0.012 * S);
-  const toe = ball.clone().addScaledVector(fwd, 0.095 * S).addScaledVector(up, 0.012 * S);
-  const path = polyline([heel, toe]);
-  const L = path.length;
-  const top = keys([[0, 0.05], [0.12, 0.072], [0.32, 0.074], [0.55, 0.045], [0.8, 0.03], [1, 0.022]]);
-  const width = keys([[0, 0.03], [0.15, 0.036], [0.6, 0.045], [0.85, 0.04], [1, 0.026]]);
-  const soleLine = -0.55;
-  const solidSole = (th: number) => Math.cos(th) < soleLine;
-  const soleDepth = 0.021;
-  b.sweep({
-    path,
-    ds: 0.014,
-    radial: 20,
-    front: up,
-    mirror,
-    sCuts: [0.4 * L, 0.48 * L],
-    thetaCuts: [Math.acos(soleLine), -Math.acos(soleLine)],
-    section: (ss, th) => {
-      const t = ss / L;
-      const k = roundEnds(ss, 0, L, 0.025 * S, 0.03 * S);
-      const w = width(t) * S;
-      return oval(th, top(t) * S * Math.max(k, 0.25), soleDepth * S * k, w * k * 1.04, w * k, 2.6);
-    },
-    region: (ss, th) => {
-      const t = ss / L;
-      if (solidSole(th)) return REGION.sole;
-      if (t > 0.4 && t < 0.48 && Math.cos(th) > -0.3) return REGION.jersey; // sangle de la couleur du maillot
-      return REGION.shoe;
-    },
-    skin: rigid(bone(`foot_${s}`)),
-    capStart: 'pole',
-    capEnd: 'pole',
-  });
-  // Molette de serrage sur le côté extérieur.
-  const dialC = ball.clone().addScaledVector(fwd, -0.065 * S).addScaledVector(up, 0.06 * S).add(new Vector3(mirror * 0.036 * S, 0, 0));
-  const out = new Vector3(mirror, 0, 0);
-  b.sweep({
-    path: polyline([dialC.clone().addScaledVector(out, -0.004), dialC.clone().addScaledVector(out, 0.008)]),
-    ds: 0.02,
-    radial: 14,
-    front: up,
-    section: (_s, th) => oval(th, 0.013, 0.013, 0.013, 0.013),
-    region: REGION.eyewear,
-    skin: rigid(bone(`foot_${s}`)),
-    capEnd: 'flat',
-  });
+  // Repère de la chaussure : x vers la pointe, y vers le dessus, z = x × y (pas de miroir, il retournerait les faces).
+  const side = fwd.clone().cross(up);
+  // Au pédalier, la cale s'emboîte dans la pédale (dessus à 15 mm de l'axe, l'avant-pied à 30 mm) : la semelle passe 3 mm
+  // au-dessus de la pédale, comme une vraie chaussure engagée ;
+  // debout, elle touche le sol, là où se posait l'ancienne semelle.
+  const lift = flat ? 0 : -0.012;
+  const origin = ball.clone().addScaledVector(fwd, -ROAD_SHOE_BALL_X).addScaledVector(up, lift);
+  const m = new Matrix4().makeBasis(fwd, up, side).setPosition(origin);
+  addRoadShoe(b, m, { joints: [bone(`foot_${s}`)], weights: [1] }, side.x * mirror > 0 ? 1 : -1);
 }
 
 
