@@ -1,4 +1,4 @@
-import { PIECES, pieceById, SLOTS, type Paints, type Piece, type Slot } from './pieces';
+import { PIECES, pieceById, SLOTS, sportFor, type Paints, type Piece, type Slot, type WardrobeSport } from './pieces';
 import type { Wardrobe } from './saved';
 
 export { EMPTY_WARDROBE, type Wardrobe } from './saved';
@@ -26,12 +26,26 @@ export function offerAt(wardrobe: Wardrobe, level: number): Piece[] {
   return PIECES.filter((p) => p.from === from && !taken.has(p.id)).slice(0, OFFERED);
 }
 
-/** Prend une pièce à un niveau et la porte. Sans effet si ce niveau n'attend pas de choix ou ne la propose pas. */
-export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, pieceId: string): Wardrobe {
+/** Ce qu'on porte dans un sport : la tenue du vélo, ou celle de la course (vide tant qu'on n'y a rien mis). */
+export function outfitOf(wardrobe: Wardrobe, sport: WardrobeSport): Wardrobe['outfit'] {
+  return sport === 'run' ? (wardrobe.runOutfit ?? {}) : wardrobe.outfit;
+}
+
+/** Le vestiaire avec la tenue d'un sport remplacée ; `runOutfit` n'existe que lorsqu'il a un contenu. */
+function withOutfit(wardrobe: Wardrobe, sport: WardrobeSport, outfit: Wardrobe['outfit']): Wardrobe {
+  if (sport === 'bike') return { ...wardrobe, outfit };
+  const { runOutfit: _old, ...rest } = wardrobe;
+  return Object.keys(outfit).length ? { ...rest, runOutfit: outfit } : rest;
+}
+
+/** Prend une pièce à un niveau et la porte, dans la tenue du sport (`sportFor`). Sans effet si ce niveau n'attend pas de choix ou ne la propose pas. */
+export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, pieceId: string, sport: WardrobeSport): Wardrobe {
   if (!pendingLevels(wardrobe, currentLevel).includes(level)) return wardrobe;
   const piece = offerAt(wardrobe, level).find((p) => p.id === pieceId);
   if (!piece) return wardrobe;
-  return { choices: { ...wardrobe.choices, [level]: piece.id }, outfit: { ...wardrobe.outfit, [piece.slot]: piece.id } };
+  const where = sportFor(piece.slot, sport);
+  const taken = { ...wardrobe, choices: { ...wardrobe.choices, [level]: piece.id } };
+  return withOutfit(taken, where, { ...outfitOf(wardrobe, where), [piece.slot]: piece.id });
 }
 
 /** Les pièces qu'on possède, dans l'ordre du catalogue : celles données à tous, plus les choisies. `rewards` : celles des défis réussis. */
@@ -40,13 +54,14 @@ export function ownedPieces(wardrobe: Wardrobe, rewards: readonly string[]): Pie
   return PIECES.filter((p) => p.from === 'base' || ids.has(p.id));
 }
 
-/** Porte une pièce qu'on possède, ou revient à l'origine (`undefined`) sur un emplacement. */
-export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot, pieceId: string | undefined): Wardrobe {
-  const outfit = { ...wardrobe.outfit };
+/** Porte une pièce qu'on possède, ou revient à l'origine (`undefined`) sur un emplacement, dans la tenue du sport (`sportFor`). */
+export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot, pieceId: string | undefined, sport: WardrobeSport): Wardrobe {
+  const where = sportFor(slot, sport);
+  const outfit = { ...outfitOf(wardrobe, where) };
   if (pieceId === undefined) delete outfit[slot];
   else if (ownedPieces(wardrobe, rewards).some((p) => p.id === pieceId && p.slot === slot)) outfit[slot] = pieceId;
   else return wardrobe;
-  return { ...wardrobe, outfit };
+  return withOutfit(wardrobe, where, outfit);
 }
 
 /** Les couleurs d'une tenue, zone par zone : un cuissard choisi remplace celui de la « Tenue brique ». */

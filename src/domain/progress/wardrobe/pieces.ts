@@ -8,6 +8,15 @@
 export const SLOTS = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'] as const;
 export type Slot = (typeof SLOTS)[number];
 
+/** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
+export type WardrobeSport = 'bike' | 'run';
+export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock'];
+
+export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'run' ? RUN_SLOTS : SLOTS);
+
+/** Dans la tenue de quel sport se porte une pièce : celle du sport en cours si l'emplacement y existe, sinon celle du vélo. */
+export const sportFor = (slot: Slot, sport: WardrobeSport): WardrobeSport => (slotsOf(sport).includes(slot) ? sport : 'bike');
+
 export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
 
 export interface Paint {

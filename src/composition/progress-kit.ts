@@ -39,11 +39,11 @@ export function createProgressKit(w: Wiring) {
     };
   }
 
-  const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId));
+  const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId, 'bike'));
 
   const closet = setupClosetScreen({
     content: () => closetContent(),
-    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId)),
+    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, 'bike')),
     choose: take,
     async stage(canvas, outfit) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
@@ -51,7 +51,7 @@ export function createProgressKit(w: Wiring) {
       return { paint: (next) => stage.paint(paintsOf(next)), dispose: () => stage.dispose() };
     },
   });
-  const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id)) });
+  const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, 'bike')) });
 
   const watch = new ChallengeWatch();
   const banner = setupChallengeBanner($('hud'));
