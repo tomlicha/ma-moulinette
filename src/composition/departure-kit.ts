@@ -51,8 +51,10 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     white,
     showLine: (line) => {
       bar.show(line);
-      // Il part : l'interface de l'accueil s'efface, seule l'image reste.
-      home?.toggleAttribute('data-leaving', line.kind === 'going');
+      // Il part : l'interface de l'accueil s'efface, seule l'image reste. Une fois l'écran Sortie demandé, elle reste
+      // effacée : le routeur n'a pas encore caché l'accueil, elle reparaîtrait le temps d'une image.
+      if (line.kind === 'going') home?.setAttribute('data-leaving', '');
+      else if (w.router.current() !== 'sortie') home?.removeAttribute('data-leaving');
     },
     showRoad: (through) => {
       const f = friend;
@@ -141,7 +143,10 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   // Écoute posée après celle du routeur, qui vient d'armer le démarrage automatique : pendant l'attente au départ, c'est
   // le relais qui guette le coup de pédale (« Rouler » ne lance pas la séance chargée). Un autre écran : plus d'attente.
   addEventListener('hashchange', () => {
-    if (w.router.current() !== 'sortie') return departure.leftRoad();
+    if (w.router.current() !== 'sortie') {
+      home?.removeAttribute('data-leaving');
+      return departure.leftRoad();
+    }
     if (departure.phase === 'white' || departure.phase === 'road') w.autoStart.disarm();
   });
   // Vue refaite (GPU perdu) pendant l'attente : le coureur y est encore pied à terre.

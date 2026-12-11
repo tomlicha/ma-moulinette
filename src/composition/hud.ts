@@ -21,7 +21,7 @@ export function composeHud(w: Wiring): void {
   w.ridePanel = ridePanel;
 
   // Ce que le HUD et l'encart affichent à chaque instant, et les choix du coureur sur la route (hud-presenter.ts).
-  new HudPresenter({
+  const presenter = new HudPresenter({
     hud,
     ridePanel,
     journey: w.journey,
@@ -37,6 +37,8 @@ export function composeHud(w: Wiring): void {
     runDeviceConnected: () => w.runDeviceConnected(),
     hrZone: (bpm, sport) => w.hrZone?.(bpm, sport),
   });
+
+  w.renderHud = () => presenter.render();
 
   /** Écran de chargement de la sortie (index.html, sortie.css) : visible tant que la vue 3D n'a pas dessiné sa première image. */
   const rideLoading = new RideLoadingView();

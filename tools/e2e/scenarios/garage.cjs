@@ -9,7 +9,9 @@ const { openPage, sleep, Steps } = require('../lib.cjs');
 
 module.exports = async function garage({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
-  page.setDefaultTimeout(15_000);
+  // La porte allumée sans carte graphique (ci-dessous), le monde se dessine au processeur : sur le runner mac, la page reste
+  // parfois plus de 15 s sans répondre, et un clic pourtant parti expirait. Aucun cycliste n'a ce cas (`liveDoor`).
+  page.setDefaultTimeout(60_000);
   // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
   await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
   await page.reload({ waitUntil: 'load' });
@@ -258,6 +260,12 @@ module.exports = async function garage({ browser, url }) {
     const white = document.getElementById('departure-white');
     const seen = (globalThis.__whitePeak = { max: 0 });
     new MutationObserver(() => (seen.max = Math.max(seen.max, Number(white.style.opacity) || 0))).observe(white, { attributes: true, attributeFilter: ['style'] });
+    // L'interface de l'accueil, effacée au départ, ne reparaît jamais avant que l'écran Sortie l'ait remplacée.
+    const home = document.querySelector('.home');
+    globalThis.__homeBack = false;
+    new MutationObserver(() => {
+      if (!home.hasAttribute('data-leaving') && location.hash === '#sortie' && !document.querySelector('[data-view="accueil"]').hidden) globalThis.__homeBack = true;
+    }).observe(home, { attributes: true, attributeFilter: ['data-leaving'] });
   });
   await page.locator('#home-ride').click();
   await waitFor(() => document.getElementById('home-ride').hasAttribute('data-departing'), undefined, 5_000);
@@ -285,6 +293,7 @@ module.exports = async function garage({ browser, url }) {
   if (!sameRect(onRide, under)) steps.fail(`porte : route en sortie ${JSON.stringify(onRide)} ≠ sous l'accueil ${JSON.stringify(under)}`);
   console.log(`  départ par ${end.peak ? 'le blanc' : 'la porte'}`);
   if (!end.line) steps.fail('rouler : la ligne d’attente est restée');
+  if (await page.evaluate(() => globalThis.__homeBack)) steps.fail('rouler : l’interface de l’accueil a reparu avant l’écran Sortie');
   // Le trainer simulé pédale : parti du départ, il ne reste aucune phrase d'attente.
   if (!(await page.evaluate(() => document.getElementById('ride-start-prompt').hidden))) steps.fail('rouler : « Pédale pour partir » est resté');
   // En sortie, la scène du garage sort de la mémoire ; au retour à l'accueil, elle se refait sur un canevas neuf.
