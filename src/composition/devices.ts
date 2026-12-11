@@ -102,6 +102,7 @@ export function composeDevices(w: Wiring): void {
       w.settings.saveSport(sport);
       if (sport === 'run') void w.runSensors();
       w.applyFigure(); // la vue montre le coureur ou le cycliste
+      w.applySportOutfit(); // le garage et le portrait aussi, dans la tenue de ce sport
       w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
   });

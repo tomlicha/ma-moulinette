@@ -53,6 +53,14 @@ export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: T
   return { avatar, bike, shoes };
 }
 
+/**
+ * Le coureur à pied du garage, en mode course : une copie à lui, détruite avec le garage sans toucher à celle de la route
+ * (`loadRunnerAvatar`, gardée).
+ */
+export function loadGarageRunnerAvatar(): Promise<THREE.Group> {
+  return load(runnerUrl);
+}
+
 /** Le cycliste des amis, derrière la porte : demandé après la première image, il ne la retarde pas. */
 export function loadGarageFriendAvatar(): Promise<THREE.Group> {
   return load(avatarUrl);

@@ -27,6 +27,8 @@ export function composeWardrobe(w: Wiring): void {
     dressAll();
     w.progressChanged();
   });
+  /** Le sport du garage a changé : son personnage devient le coureur ou le cycliste. */
+  w.applySportOutfit = () => w.garageSport?.(w.devicesView.sport === 'run' ? 'run' : 'bike');
   const saved = () => w.prefs.getItem(WardrobeKeeper.KEY) !== null;
   // Une vue neuve (premier chargement, autre monde, GPU perdu) est habillée à son arrivée.
   w.rideViews.on('ready', () => saved() && dressRide());

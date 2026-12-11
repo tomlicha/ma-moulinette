@@ -290,9 +290,14 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const dress = () => {
     if (!view || w.prefs.getItem(WardrobeKeeper.KEY) === null) return;
     const v = view;
-    void import('../domain/progress/wardrobe/wardrobe').then((m) => v.dress(m.paintsOf(w.wardrobe.current().outfit)));
+    void import('../domain/progress/wardrobe/wardrobe').then((m) => {
+      const { bike, run } = m.kitsOf(w.wardrobe.current());
+      v.dress(bike, run);
+    });
   };
   w.wardrobe.on('changed', dress);
+  // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : applySportOutfit).
+  w.garageSport = (sport) => view?.setSport(sport);
 
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {
@@ -341,6 +346,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
+      v.setSport(w.devicesView.sport === 'run' ? 'run' : 'bike');
       v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
