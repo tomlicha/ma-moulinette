@@ -42,8 +42,8 @@ course à pied n'est pas habillée ».
   accepte son absence. `mergeWardrobes` : `winner` l'emporte pour chaque tenue, comme aujourd'hui.
 - `RUN_SLOTS = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock']`. `slotsOf(sport)`.
 - `wear(wardrobe, rewards, slot, pieceId, sport)` et `paintsOf(outfit)` : le premier écrit dans la tenue du sport, le second
-  reste pur. `choose` (pièce prise à un niveau) la porte dans la tenue du sport en cours, ou dans les deux quand
-  l'emplacement existe dans les deux.
+  reste pur. `choose` (pièce prise à un niveau) et `wear` portent la pièce dans la tenue du sport en cours si
+  l'emplacement y existe, sinon dans celle du vélo (un cadre gagné en mode course va sur le vélo).
 - `Sport` (`'bike' | 'run'`) existe déjà (`app/settings-store.ts`) ; le domaine reçoit le sien, sans dépendre de `app/`.
 
 **Rendu** (`render/`)
