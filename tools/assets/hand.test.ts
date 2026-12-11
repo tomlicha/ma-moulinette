@@ -72,7 +72,7 @@ describe('main sur la cocotte', async () => {
   });
 
   it('reste légère : moins de 3 200 triangles par main', () => {
-    expect(b.triangleCount).toBeLessThan(3200);
+    expect(b.triangleCount).toBeLessThan(3500);
   });
 });
 
@@ -105,7 +105,7 @@ describe('main au repos (coureur à pied)', async () => {
   });
 
   it('reste légère : moins de 3 200 triangles par main', () => {
-    expect(b.triangleCount).toBeLessThan(3200);
+    expect(b.triangleCount).toBeLessThan(3500);
     expect(b.triangleCount).toBeGreaterThan(1000);
   });
 });

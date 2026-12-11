@@ -15,7 +15,7 @@ import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
-import { addHand, clipForearm, type HandOptions } from './hand.ts';
+import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, type HandOptions } from './hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
@@ -458,10 +458,30 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const dense = polygonize(implicit, min, max, 0.005);
   // Couleurs découpées sur le maillage dense (liserés fins compris), puis simplification à limites figées.
   const split = splitRegions(implicit, dense.positions, dense.indices);
-  const simple = await simplify(split.points, split.indices, 18000, 0.0012);
+  // Au raccord avec la main, l'avant-bras garde ses sommets denses : la main le recouvre à fleur, sans marche.
+  const seamL = atWristSeam(pose, 'l', 1);
+  const seamR = atWristSeam(pose, 'r', -1);
+  const simple = await simplify(split.points, split.indices, 18000, 0.0012, (p) => seamL(p) || seamR(p));
+  // Vers la main, l'avant-bras ne suit que ses propres os et prend l'éclairage du bras entier : il reste à fleur de
+  // la main qui le recouvre, et son bout aminci, caché sous elle, n'assombrit pas les derniers triangles visibles.
+  const ends = [
+    { own: forearmOwnership(pose, 'l', 1), arm: armL, whole: new Body([armL], ([d]) => d!) },
+    { own: forearmOwnership(pose, 'r', -1), arm: armR, whole: new Body([armR], ([d]) => d!) },
+  ];
   const g = new Vector3();
+  const ga = new Vector3();
   b.addMesh(
-    simple.points.map(({ p, r }) => ({ p, n: implicit.gradient(p, g).clone(), region: r, skin: implicit.skin(p, 0.045) })),
+    simple.points.map(({ p, r }) => {
+      let skin = implicit.skin(p, 0.045);
+      const n = implicit.gradient(p, g).clone();
+      for (const e of ends) {
+        const t = e.own(p);
+        if (t <= 0) continue;
+        skin = mixSkins(skin, e.arm.skinAt(p), t);
+        n.lerp(e.whole.gradient(p, ga), t).normalize();
+      }
+      return { p, n, region: r, skin };
+    }),
     simple.indices,
   );
   return { dense: dense.indices.length / 3, simplified: simple.indices.length / 3, neck, implicit };

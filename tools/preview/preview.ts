@@ -54,6 +54,8 @@ const KITS: Kit[] = [
     skin: { color: 0x8d5a3b },
   },
 ];
+// `glove=d4d7dc` : des gants de cette couleur (sans, les mains sont nues, comme au vestiaire par défaut).
+if (params.has('glove')) for (const k of KITS) k.glove = { color: parseInt(params.get('glove')!, 16), roughness: 0.7 };
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const { renderer, backend } = await createRenderer(canvas, params.has('webgl'));

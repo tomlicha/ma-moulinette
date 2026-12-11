@@ -37,7 +37,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** Pas de la grille d'extraction : un doigt fait environ 8 cases de large. */
 const CELL = 0.0025;
-const TRIANGLES = 3000;
+const TRIANGLES = 3300;
 /** Plan de coupe en travers de l'avant-bras, en m devant le poignet (négatif : avant lui) : en deçà, c'est l'avant-bras du corps, au-delà la main. */
 const WRIST_CUT = -0.03;
 /** La main commence 12 mm en deçà de ce plan, cachée dans l'avant-bras : les deux maillages se recouvrent, sans fente où l'on verrait le jour. */
@@ -46,12 +46,16 @@ const HAND_START = WRIST_CUT - 0.012;
 const SINK = 0.003;
 const SINK_FROM = WRIST_CUT - 0.01;
 /**
- * Où le poignet de la main passe par rapport au vrai avant-bras (positif : dedans). Le corps, simplifié en grandes
- * facettes, passe jusqu'à 3 mm sous le vrai avant-bras : la main part 4 mm dedans, cachée, puis en sort franchement
- * (sur 4 mm, la ligne reste nette, comme un pli du poignet) pour passer 1 mm dehors et couvrir le bout du corps ; elle
- * se resserre ensuite sur le poignet.
+ * Où le poignet de la main passe par rapport au vrai avant-bras (positif : dedans). Autour du raccord, le corps
+ * (`atWristSeam`) et le premier centimètre de la main gardent leurs sommets denses, à quelques dixièmes de
+ * millimètre de la vraie surface : la
+ * main part 1,5 mm dedans, cachée, et en sort en douceur pour passer à peine dehors (0,3 mm), ce qui suffit à couvrir
+ * le bout du corps sans y faire de rebord ; elle se resserre ensuite sur le poignet.
  */
-const bury = (u: number) => lerp(0.004, -0.001, smooth(HAND_START, HAND_START + 0.004, u)) + 0.001 * smooth(WRIST_CUT + 0.005, WRIST_CUT + 0.03, u);
+const bury = (u: number) => lerp(0.0015, -0.0003, smooth(HAND_START, HAND_START + 0.008, u)) + 0.001 * smooth(WRIST_CUT + 0.005, WRIST_CUT + 0.03, u);
+/** Zone du raccord, le long de l'avant-bras : là, l'avant-bras du corps n'est pas simplifié. */
+const SEAM_FROM = HAND_START - 0.012;
+const SEAM_TO = HAND_START + 0.014;
 /** Bord du gant sur l'avant-bras, en m avant le poignet (le même que la manchette du bras, `armTube`). */
 const CUFF = -0.018;
 /** Épaisseur du gant : son bord fait un petit rebord sur la peau. */
@@ -96,6 +100,44 @@ export function clipForearm(arm: Shape, pose: Pose, s: 'l' | 'r', mirror: 1 | -1
     regionAt: (pt) => arm.regionAt(pt),
     skinAt: (pt) => arm.skinAt(pt),
   };
+}
+
+/**
+ * Vrai si le point est sur l'avant-bras, à hauteur du raccord avec la main : le corps y garde tous les sommets de son
+ * maillage dense, que la simplification aplatirait de quelques millimètres (de quoi creuser une marche).
+ */
+export function atWristSeam(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): (p: Vector3) => boolean {
+  const { wr, d } = handFrame(pose, s, mirror);
+  return (p) => {
+    const u = (p.x - wr.x) * d.x + (p.y - wr.y) * d.y + (p.z - wr.z) * d.z;
+    return u > SEAM_FROM && u < SEAM_TO && p.distanceToSquared(wr) < 0.08 * 0.08;
+  };
+}
+
+/**
+ * Part des poids propres de l'avant-bras (0 à 1) pour un sommet du corps : 1 sur les derniers centimètres avant la
+ * main. Le corps mêle les poids des formes voisines ; mains le long des cuisses (pose debout), le bout de
+ * l'avant-bras suivrait en partie les jambes au lieu de bouger avec la main qui le recouvre.
+ */
+export function forearmOwnership(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): (p: Vector3) => number {
+  const { wr, d } = handFrame(pose, s, mirror);
+  return (p) => {
+    if (p.distanceToSquared(wr) > 0.1 * 0.1) return 0;
+    const u = (p.x - wr.x) * d.x + (p.y - wr.y) * d.y + (p.z - wr.z) * d.z;
+    return smooth(SEAM_FROM - 0.04, SEAM_FROM, u);
+  };
+}
+
+/** Mélange de deux jeux de poids, `t` pour le second ; quatre os au plus. */
+export function mixSkins(a: Skin, b: Skin, t: number): Skin {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const acc = new Map<number, number>();
+  a.joints.forEach((j, i) => acc.set(j, (acc.get(j) ?? 0) + (1 - t) * a.weights[i]!));
+  b.joints.forEach((j, i) => acc.set(j, (acc.get(j) ?? 0) + t * b.weights[i]!));
+  const top = [...acc.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+  const sum = top.reduce((x, [, w]) => x + w, 0);
+  return { joints: top.map(([j]) => j), weights: top.map(([, w]) => w / sum) };
 }
 
 /** Repère de la paume après le poignet : en avant (F), dos (B), travers vers l'auriculaire (W). */
@@ -545,15 +587,25 @@ export async function addHand(
         indices: dense.indices,
       };
   // Erreur relative à l'étendue de la main (une vingtaine de cm) : 0,6 mm au plus.
-  const simple = await simplify(split.points, split.indices, TRIANGLES, 0.003);
+  // Le premier centimètre de la main, où elle sort de l'avant-bras, garde son maillage dense : simplifié, il s'y froisserait.
+  const simple = await simplify(split.points, split.indices, TRIANGLES, 0.003, (p) => u0(p.x, p.y, p.z) < HAND_START + 0.01);
   const g = new Vector3();
+  const forearm = new Body([arm], ([da]) => da!);
+  const ga = new Vector3();
   b.addMesh(
     simple.points.map(({ p, r }) => {
-      // Du plan de coupe au poignet, la peau passe de l'avant-bras à la main : le poignet se plie sans pli ni fente.
-      const t = clamp01((u0(p.x, p.y, p.z) - HAND_START) / -HAND_START);
+      const u = u0(p.x, p.y, p.z);
+      // Là où elle recouvre l'avant-bras du corps, la main en prend les poids : les deux surfaces bougent ensemble et
+      // restent à fleur quand le poignet se plie. Au-delà, la peau passe en douceur de l'avant-bras à la main.
+      const t = clamp01((u - HAND_START) / -HAND_START);
       const k = t * t * (3 - 2 * t);
-      const vertexSkin: Skin = k >= 1 ? skin : { joints: [bone(`forearm_${s}`), skin.joints[0]!], weights: [1 - k, k] };
-      return { p, n: body.gradient(p, g).clone(), region: r, skin: vertexSkin };
+      const own: Skin = k >= 1 ? skin : { joints: [bone(`forearm_${s}`), skin.joints[0]!], weights: [1 - k, k] };
+      const vertexSkin = mixSkins(arm.skinAt(p), own, smooth(WRIST_CUT, WRIST_CUT + 0.012, u));
+      // Au raccord, l'éclairage de l'avant-bras du corps : la sortie de la main n'y dessine pas d'anneau.
+      const n = body.gradient(p, g).clone();
+      const lit = smooth(HAND_START + 0.006, SEAM_TO, u);
+      if (lit < 1) n.lerp(forearm.gradient(p, ga), 1 - lit).normalize();
+      return { p, n, region: r, skin: vertexSkin };
     }),
     simple.indices,
   );
