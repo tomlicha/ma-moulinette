@@ -77,7 +77,7 @@ export function composeDevices(w: Wiring): void {
   if (!w.prefs.getItem(WardrobeKeeper.KEY)) w.dressPortrait();
 
   /** Les affiches de l'écran Appareils (devices-view.ts) : elles demandent, composition/ relie aux contrôleurs.
-   *  Le trainer simulé : en développement (serveur de Vite, scénarios de bout en bout) et sur le compte du propriétaire. */
+   *  Le trainer simulé : en développement (serveur de Vite, scénarios de bout en bout) et sur les comptes de développement. */
   const devicesView = new DevicesView(statusDisplays, {
     connectTrainer: (useKnown) => void devices.connectTrainer(useKnown ? devices.known('trainer')?.name : undefined),
     connectSimulator: () => void w.trainerCtl.connect(new SimulatedTrainer()),

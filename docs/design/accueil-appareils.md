@@ -39,7 +39,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 | **iPhone · premier lancement** | **iPhone · trainer branché** | **iPhone · appareils connus, éteints** |
 | ![](captures/appareils/iphone13-vide.png) | ![](captures/appareils/iphone13-branche.png) | ![](captures/appareils/iphone13-connus.png) |
 
-(Captures du scénario `devices`, en serveur de dev : en production, le bouton « Trainer simulé » n'apparaît que sur le compte du propriétaire. Dans WebKit de Playwright, sans Bluetooth, les boutons de connexion sont grisés.)
+(Captures du scénario `devices`, en serveur de dev : en production, le bouton « Trainer simulé » n'apparaît que sur les comptes de développement. Dans WebKit de Playwright, sans Bluetooth, les boutons de connexion sont grisés.)
 
 - **Titre** : « Ton garage », ou « Ton garage est vide » (surtitre « Appareils · premier lancement ») tant qu'aucun appareil n'est connu ni branché. Dessous, sur ordinateur et iPad : l'état du Bluetooth, la note de reconnexion du lancement et le lien **« Ton trainer n'apparaît pas ? »**, qui ouvre l'aide (conseils de connexion, pilotage manuel).
 - **Une affiche par appareil** (trainer : Col des Érables ; capteur cardiaque : rive du lac au couchant), et sur le bas une **plaque blanche** : rôle, nom, pastille d'état, consigne, boutons. L'aspect de l'affiche dit l'état ([`garage-model.ts`](../../src/ui/devices/garage-model.ts)) :
@@ -52,7 +52,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 | `empty` | aucun appareil | silhouette en pointillé ; contour orange pour le trainer | « Chercher mon trainer » (orange), « Chercher un capteur » |
 
 - **Consigne** : « Allume-le et pédale quelques tours pour le réveiller » (aucun trainer) ; « … il se reconnecte seul » quand la reconnexion du lancement le guette ; sinon « Allume-le, puis touche « Reconnecter » » ; « Connexion en cours… » ; « La connexion a échoué… ». Le conseil du modèle de trainer (mise à jour du firmware…) s'affiche sous le pilotage, trainer branché.
-- **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne au seul compte du propriétaire (`src/domain/devices/simulator-access.ts`, depuis le 27/11/2026).
+- **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne aux comptes de développement (`dev` dans D1) (`src/domain/devices/simulator-access.ts`, depuis le 27/11/2026).
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis l'accueil (la pastille du coureur, puis « Ma fiche » dans la [progression](progression.md)).
 
@@ -71,11 +71,11 @@ Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **inte
 
 - **Course** : trois affiches, **Tapis de course** (tapis sur sa colline), **Capteur de foulée** (chaussure et capteur sur la piste) et le **capteur cardiaque**, commun aux deux sports. Sur téléphone, trois tiers bord à bord.
 - Mêmes aspects (`live`, `known`, `empty`), mêmes boutons que le trainer : « Chercher mon tapis » (orange, comme le trainer), « Chercher un capteur » (discret : facultatif quand le tapis donne l'allure), « Reconnecter », « Autre… », « Oublier », « Déconnecter ». Branché, des pastilles disent ce que l'appareil sait faire : protocole du tapis (FTMS, WalkingPad, RSC) et inclinaison, puissance du capteur (Stryd).
-- **Tapis simulé** : comme le trainer simulé (développement, compte du propriétaire).
+- **Tapis simulé** : comme le trainer simulé (développement, compte de développement).
 - **Aide** : le lien devient « Ton tapis n'apparaît pas ? » et la fenêtre donne les conseils de la course (applications à fermer, Bluetooth du tapis, capteur endormi, Windows).
 - **Intitulé du cardio** : « Cardio · facultatif » en course (trois affiches), « Cardio » seul sur téléphone, pour tenir sur une ligne.
 - Tapis et capteur connus sont retrouvés au lancement comme le trainer ; sans trainer connu, l'application passe à l'accueil dès qu'un appareil de course est reconnecté.
-- **Proposée à tous depuis le 2 décembre 2026** (première version : course, récapitulatif, export). Le tapis simulé, lui, reste au développement et au compte du propriétaire.
+- **Proposée à tous depuis le 2 décembre 2026** (première version : course, récapitulatif, export). Le tapis simulé, lui, reste au développement et aux comptes de développement.
 - Les pilotes du tapis et du capteur sont **chargés à part** (`src/infra/sensors/run-kit.ts`), dès que le garage montre la course : le lancement du vélo ne les paie pas.
 
 ### Bluetooth indisponible

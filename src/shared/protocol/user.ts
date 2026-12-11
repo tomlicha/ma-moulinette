@@ -4,4 +4,6 @@ export interface User {
   displayName: string;
   /** Faux tant que le coureur n'a pas validé son nom : il n'apparaît pas aux autres avant. */
   nameConfirmed: boolean;
+  /** Compte de développement : garde en ligne les outils d’essai (trainer et tapis simulés). Absent : non. */
+  dev?: boolean;
 }
