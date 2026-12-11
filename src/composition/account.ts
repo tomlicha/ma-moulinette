@@ -315,7 +315,7 @@ export function composeAccount(w: Wiring): void {
   let firstSync: Promise<void> = Promise.resolve();
   session.on('changed', (s) => {
     signedIn = s.kind === 'signed-in';
-    w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user.id : undefined);
+    w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user : undefined);
     w.renderDevices();
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
