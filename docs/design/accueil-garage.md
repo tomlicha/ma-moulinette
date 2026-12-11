@@ -70,6 +70,8 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
 | « Rouler » | décroche le vélo, le pousse jusqu'à la porte ; monde prêt, il sort, s'arrête au départ du parcours et pose le pied ; l'écran Sortie attend le premier coup de pédale ([spec](../superpowers/specs/2026-12-09-depart-sur-la-route-design.md)) | ≈ 5 s, puis l'attente |
 
+**Course à pied.** Le sport choisi dans le garage change aussi le personnage : en course, c'est le coureur à pied (casquette, chaussures de course, `runner.glb`, chargé à la première bascule) dans sa tenue de course ; le cycliste revient avec le vélo. La tenue : [defis.md](defis.md).
+
 **Bluetooth.** Un navigateur n'ouvre sa recherche d'appareils que pendant le geste de l'utilisateur : la fenêtre de recherche s'ouvre **dès le toucher de « Ajouter »**, et le personnage part au placard en même temps. Appareil trouvé : il revient avec. Recherche annulée ou échouée : il referme le placard, revient les mains vides, et le panneau dit pourquoi. Les règles de l'écran du garage ([accueil-appareils.md](accueil-appareils.md)) ne changent pas : il reste l'endroit des réglages fins (protocole, oubli, trainer simulé).
 
 ## Technique

@@ -175,6 +175,8 @@ module.exports = async function progress({ browser, url }) {
         outside: screen?.open ? outside(screen) : '',
         choices: Object.keys(wardrobe.choices).length,
         worn: Object.values(wardrobe.outfit).join(','),
+        runWorn: Object.values(wardrobe.runOutfit ?? {}).join(','),
+        slotTitle: screen?.open ? c('slotTitle').textContent : '',
         discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
         discoveryOutside: found?.open ? outside(found) : '',
       };
@@ -279,6 +281,33 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.closet-screen [data-piece="origine"]');
   await closet.mark('mains nues', { worn: 'jersey-corail' });
   await press('dialog.closet-screen [data-slot="jersey"]');
+
+  // La course à pied : le garage change de sport, le vestiaire montre six emplacements et une tenue à part de celle du vélo.
+  const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
+  const openOutfit = async () => {
+    await press('dialog.progress-screen [data-p="outfit"]');
+    await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+    await sleep(800);
+  };
+  await press('dialog.closet-screen [data-c="back"]');
+  await closet.mark('retour avant la course', { open: false });
+  await pickSport('run');
+  await openOutfit();
+  await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 6, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', outside: '' });
+  await capture('tenue-course');
+  await press('dialog.closet-screen [data-slot="helmet"]');
+  await closet.mark('casquette', { slotTitle: 'Casquette', outside: '' });
+  await press('dialog.closet-screen [data-slot="jersey"]');
+  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await closet.mark('maillot de course porté', { runWorn: 'jersey-corail', worn: 'jersey-corail' });
+  await press('dialog.closet-screen [data-piece="origine"]');
+  await closet.mark('maillot de course retiré, celui du vélo reste', { runWorn: '', worn: 'jersey-corail' });
+  await press('dialog.closet-screen [data-piece="jersey-corail"]');
+  await press('dialog.closet-screen [data-c="back"]');
+  await closet.mark('retour avant le vélo', { open: false });
+  await pickSport('bike');
+  await openOutfit();
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 11, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');
