@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { SKELETON } from './rider-pose';
-import { Runner } from './runner';
+import { Runner, SOLE_DROP } from './runner';
 
 /** Un avatar réduit à ses os, nommés comme ceux de `runner.glb`. */
 function fakeAvatar() {
@@ -26,6 +26,11 @@ describe('coureur 3D', () => {
     slow.animate(0.2, 170, 'run', 2.5);
     fast.animate(0.2, 170, 'run', 5);
     expect(thigh(slow).angleTo(thigh(fast))).toBeGreaterThan(0.05);
+  });
+
+  it('l’avatar est remonté de la hauteur dont la semelle dépasse sous la cheville', () => {
+    const avatar = new Runner(source).group.children[0]!;
+    expect(avatar.position.y).toBe(SOLE_DROP);
   });
 
   it('à l’arrêt, la jambe garde l’allure d’avant pendant le fondu', () => {
