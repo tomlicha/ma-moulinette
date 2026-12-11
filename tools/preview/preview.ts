@@ -20,7 +20,8 @@
  */
 import * as THREE from 'three/webgpu';
 import { ambianceFor, type Mood } from '../../src/render/core/ambiance';
-import { loadRiderAssets } from '../../src/render/core/assets';
+import { loadRiderAssets, loadRunnerAvatar } from '../../src/render/core/assets';
+import { Runner } from '../../src/render/riders/runner';
 import type { Kit } from '../../src/render/core/region-material';
 import { createRenderer } from '../../src/render/core/renderer';
 import { Rider } from '../../src/render/riders/rider';
@@ -314,6 +315,17 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
   camera.fov = 58;
   camera.position.set(0, 2.0, -5.2);
   camera.lookAt(0, 0.95, 7);
+} else if (shot === 'runner') {
+  const runner = new Runner(await loadRunnerAvatar(), KITS[Number(params.get('kit') ?? 1)]);
+  runner.group.rotation.y = (num('yaw', 60) * Math.PI) / 180;
+  scene.add(runner.group);
+  const stride = (dt: number) => runner.animate(dt, num('cadence', 170), params.get('gait') === 'walk' ? 'walk' : 'run', num('speed', 3));
+  stride(num('t', 0)); // `t` : secondes de course avant la capture ; `still=1` fige la foulée (gros plan d'une main)
+  tick = params.has('still') ? undefined : stride;
+  const zoom = num('zoom', 1);
+  camera.fov = 24 / zoom;
+  camera.position.set(0, num('camy', 1.0), 4.2);
+  camera.lookAt(0, num('looky', 0.8), 0);
 } else {
   place(KITS[Number(params.get('kit') ?? 0)] ?? {}, 0, 0, num('yaw', 60));
   const zoom = num('zoom', 1);
@@ -325,7 +337,7 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
 // `focus=<os>` (par exemple `head`) : cadre la caméra sur cet os, à `dist` mètres, vu de face après `yaw`.
 if (params.has('focus')) {
   scene.updateMatrixWorld(true);
-  const bone = riders[0]!.group.getObjectByName(params.get('focus')!);
+  const bone = (riders[0]?.group ?? scene).getObjectByName(params.get('focus')!);
   if (bone) {
     const target = bone.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, num('dy', 0.05), 0));
     camera.fov = 30;
@@ -356,7 +368,7 @@ renderer.setAnimationLoop((now) => {
   const w = world?.stats();
   info.textContent = (info.dataset.budget ? `${info.dataset.budget} · ` : '') + `${backend} · ${renderer.info.render.triangles.toLocaleString('fr-FR')} triangles · ${renderer.info.render.drawCalls} appels de dessin` + (w ? ` · ${w.chunks} morceaux, ${w.decorInstances} arbres et rochers, ${w.coarseNearRoad} grossiers près de la route` : '');
 });
-for (let i = 0; i < num('t', 0) * 20; i++) {
+for (let i = 0; i < (shot === 'runner' ? 0 : num('t', 0) * 20); i++) {
   world?.update(0.05, worldRider);
   tick?.(0.05);
 } // `t` : secondes d'animation du décor avant la capture
