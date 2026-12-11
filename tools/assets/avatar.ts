@@ -16,6 +16,7 @@ import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
 import { addHand, palmSpec, type HandOptions } from './hand.ts';
+import { addRelaxedHand, clipForearm } from './relaxed-hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
@@ -187,7 +188,7 @@ function torsoTube(pose: Pose): TubeSpec {
   };
 }
 
-function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
+function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false): TubeSpec {
   const J = pose.joints;
   const sh = vec(J[`shoulder_${s}`]);
   const el = vec(J[`elbow_${s}`]);
@@ -224,14 +225,14 @@ function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
     front: new Vector3(0, 1, 0), // dessus du bras
     mirror,
     radius: (ss, th) =>
-      (r(ss, th) * lerp(1, CHUNK.arm, smooth(s0 + 0.03, s0 + 0.15, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002) + ridge(ss, cuff + 0.002, 0.0015)) *
+      (r(ss, th) * lerp(1, CHUNK.arm, smooth(s0 + 0.03, s0 + 0.15, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002) + (bare ? 0 : ridge(ss, cuff + 0.002, 0.0015))) *
       buriedEnd(ss, 0, 0.03, 0.35) *
       roundEnds(ss, 0, end, 0, 0.012),
     region: (ss) => {
       if (ss < sleeveEnd - 0.028) return REGION.jersey;
       if (ss < sleeveEnd) return REGION.jerseyAlt;
       if (ss < cuff) return REGION.skin;
-      return REGION.glove;
+      return bare ? REGION.skin : REGION.glove; // le coureur à pied n'a pas de gants : sa peau va jusqu'à la main
     },
     skin,
   };
@@ -410,10 +411,15 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
-  const armL = new Tube(armTube(pose, 'l', 1));
-  const armR = new Tube(armTube(pose, 'r', -1));
-  const palmL = new Tube(palmSpec(pose, 'l', 1, bone, hands));
-  const palmR = new Tube(palmSpec(pose, 'r', -1, bone, hands));
+  const armL = new Tube(armTube(pose, 'l', 1, hands.bare));
+  const armR = new Tube(armTube(pose, 'r', -1, hands.bare));
+  // Le coureur à pied : l'avant-bras s'arrête 3 cm avant le poignet, la main (relaxed-hand.ts) reprend la surface de là.
+  const forearmL: Shape = hands.bare ? clipForearm(armL, pose, 'l', 1) : armL;
+  const forearmR: Shape = hands.bare ? clipForearm(armR, pose, 'r', -1) : armR;
+  // Le coureur à pied n'a pas de paume dans le corps : sa main entière (paume comprise) est une surface plus fine, `addRelaxedHand`.
+  const noPalm: Shape = { sdf: () => 1, regionAt: () => REGION.skin, skinAt: () => ({ joints: [0], weights: [1] }) };
+  const palmL = hands.bare ? noPalm : new Tube(palmSpec(pose, 'l', 1, bone, hands));
+  const palmR = hands.bare ? noPalm : new Tube(palmSpec(pose, 'r', -1, bone, hands));
   // Bas du cou avec le col, coupé juste sous le haut du col ; le reste du cou appartient à la tête.
   const collared = new Tube(neckTube(pose, true));
   const neckBase = vec(pose.joints.neckBase);
@@ -429,7 +435,7 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const trap = trapezius(pose);
   const deltL = deltoid(pose, 'l', 1);
   const deltR = deltoid(pose, 'r', -1);
-  const shapes: Shape[] = [torso, pelvis, legL, legR, armL, armR, neckStub, trap, deltL, deltR, palmL, palmR];
+  const shapes: Shape[] = [torso, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR, palmL, palmR];
   const implicit = new Body(shapes, (d) => {
     const [dT, dP, dLL, dLR, dAL0, dAR0, dN, dTr, dDL, dDR, dPL, dPR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
     // La paume se fond dans l'avant-bras : le poignet passe sans couture.
@@ -478,7 +484,7 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
   if (running) {
     const ball = vec(pose.joints[`ball_${s}`]);
     // Plus courte et plus basse qu’au paillasson mais plus large, pour que la cheville y entre ; la semelle à la hauteur d'avant : le pied ne s'enfonce ni ne flotte.
-    const scale = new Matrix4().makeScale(0.9, 0.9, 1.16);
+    const scale = new Matrix4().makeScale(0.78, 0.78, 1.02);
     addRunningShoe(b, new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)).setPosition(ball.x, ball.y - 0.016, ball.z - 0.04).multiply(scale), { joints: [bone(`foot_${s}`)], weights: [1] });
     return;
   }
@@ -525,7 +531,8 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const implicit = await body(b, pose, !(opts.runner || opts.standing), hands);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
-    addHand(b, pose, s, mirror, bone, hands);
+    if (hands.bare) await addRelaxedHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, true)));
+    else addHand(b, pose, s, mirror, bone, hands);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);

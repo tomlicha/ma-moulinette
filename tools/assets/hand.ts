@@ -44,7 +44,7 @@ export interface HandOptions {
 }
 
 /** Repère de la main : poignet, jointures (relevées sur la cocotte), axe, dos et travers (du pouce vers l'auriculaire). */
-function handFrame(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, onHood: boolean) {
+export function handFrame(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, onHood: boolean) {
   const wr = vec(pose.joints[`wrist_${s}`]);
   const kn = vec(pose.joints[`knuckle_${s}`]).add(new Vector3(0, onHood ? ON_HOOD_LIFT : 0, 0));
   const d = kn.clone().sub(wr).normalize();
@@ -74,8 +74,8 @@ export function palmSpec(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bone: (name: 
     mirror,
     radius: (ss, th) => {
       const t = Math.min(1, Math.max(0, (ss - 0.012) / (L - 0.012)));
-      const w = lerp(0.03, 0.041, Math.min(1, t * 1.3));
-      return ovalRadius(th, lerp(0.019, 0.012, t), lerp(0.018, 0.0145, t), w, w, 2.4) * roundEnds(ss, 0, L, 0, 0.011);
+      const w = opts.bare ? lerp(0.021, 0.041, Math.min(1, t * 1.1)) : lerp(0.03, 0.041, Math.min(1, t * 1.3));
+      return ovalRadius(th, lerp(0.019, 0.012, t), lerp(0.018, 0.0145, t), w, w, opts.bare ? 2.0 : 2.4) * roundEnds(ss, 0, L, 0, 0.011);
     },
     region: () => (opts.bare ? REGION.skin : REGION.glove),
     skin: () => skin,
