@@ -5,6 +5,9 @@ import type { Wiring } from './wiring';
 let frames: Map<number, FrameRequestCallback>;
 let next = 0;
 let now = 0;
+/** La section Sortie sous l'accueil, et ce qui écoute le changement d'écran. */
+let section: { hidden: boolean; classes: Set<string>; classList: { add(c: string): void; remove(c: string): void } };
+let onHash: (() => void)[];
 /** Images d'écran à 60 par seconde pendant `ms`. */
 const run = (ms: number) => {
   for (let t = 0; t < ms; t += 1000 / 60) {
@@ -51,7 +54,7 @@ function setup(over: { slow?: boolean } = {}) {
     frameHooks: new Set(),
     reducedMotion: false,
   });
-  return { door, drawn, ride, view, setCourse };
+  return { door, drawn, ride, view, setCourse, go: w.router.go };
 }
 
 beforeEach(() => {
@@ -60,11 +63,29 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (frames.set(++next, cb), next));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   vi.stubGlobal('performance', { now: () => now });
-  vi.stubGlobal('document', { querySelector: () => ({ hidden: true, classList: { add() {}, remove() {} } }) });
+  const classes = new Set<string>();
+  section = { hidden: true, classes, classList: { add: (c) => void classes.add(c), remove: (c) => void classes.delete(c) } };
+  onHash = [];
+  vi.stubGlobal('document', { querySelector: () => section });
+  vi.stubGlobal('addEventListener', (type: string, cb: () => void) => void (type === 'hashchange' && onHash.push(cb)));
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('la porte branchée sur la route', () => {
+  it('au passage, la route reste à l’écran tant que le routeur n’a pas montré la Sortie', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.door.pass();
+    expect(t.go).toHaveBeenCalledWith('sortie');
+    // `hashchange` n'est pas encore passé : la section est toujours cachée, elle doit rester dessous.
+    expect(section.classes.has('ride-underlay')).toBe(true);
+    section.hidden = false; // le routeur
+    for (const cb of onHash) cb();
+    expect(section.classes.has('ride-underlay')).toBe(false);
+    expect(section.classes.has('ride-arriving')).toBe(true);
+  });
+
   it('ouverte : le départ du parcours choisi, dessiné environ 30 fois par seconde', async () => {
     const t = setup();
     t.door.setVisible(true);

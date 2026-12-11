@@ -93,6 +93,8 @@ export interface Wiring {
   homeWorkouts: HomeWorkoutsView;
   hub: SensorHub;
   hud: RideHud;
+  /** Remplit le HUD sans attendre son prochain rafraîchissement : l'écran Sortie ne s'ouvre pas sur des « – ». */
+  renderHud: () => void;
   journey: Journey;
   library: WorkoutLibrary;
   log: LogFn;

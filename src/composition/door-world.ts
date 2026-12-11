@@ -101,8 +101,10 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     pass: () => {
       stop();
       riderOut = false;
+      // Le routeur ne montre la Sortie qu'à `hashchange`, à la tâche suivante : la route reste dessous jusque-là, sinon une
+      // image sans elle s'affiche. Écoute posée après la sienne (screens.ts).
+      addEventListener('hashchange', () => underlay.clear(), { once: true });
       w.router.go('sortie');
-      underlay.clear();
     },
   });
 
