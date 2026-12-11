@@ -70,6 +70,10 @@ Intel UHD 630, WebGPU, avant → après ([détail et méthode](audit/2026-12-05/
 
 Porte levée sur la route au repos, verrière, étagère : 48 appels de dessin au lieu de 61, 13 à 15 % de triangles en plus, démarrage à chaud égal en WebGPU et à +4 % en WebGL2. Il était à +17 % en WebGL2 : quatre matières transparentes différentes, quatre programmes à préparer ([détail](audit/2026-12-09/perf-garage-porte-ouverte.md)). Les voiles transparents du garage passent désormais tous par `render/garage/garage-veil.ts`.
 
+## Le vélo aux vraies cotes (10 décembre 2026)
+
+Cadre redessiné, 20 et 24 rayons, douze pignons, étriers, gaines et cocottes : le vélo passe de 39 000 à 43 000 triangles (+10 %), le garage de 179 000 à 187 000. Banc du garage (`garage-bench`, 1920 × 960, ordinateur), ancien et nouveau modèle en alternance : 49 appels de dessin et 40 à 42 ms par image au repos dans les deux cas. Pas mesuré en sortie ni sur téléphone, où le cycliste est dessiné trois fois : un test borne le vélo à 43 000 triangles (`tools/assets/bike.test.ts`).
+
 ## Ce qui reste à faire, par gain attendu
 
 1. **Les cartes, une à la fois** : classement et suite dans [docs/audit/2026-12-06/perf-cartes.md](audit/2026-12-06/perf-cartes.md). Alpe d'Huez corrigée (bruits de roche dans un cube précalculé, 3 à 9 ms par image) ; il reste son coût fixe de 17 ms et, ensuite, Montréal.
