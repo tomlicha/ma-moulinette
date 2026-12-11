@@ -1,11 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { loadRiderAssets } from '../core/assets';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
-import { Rider } from './rider';
+import { loadPosedFigure } from './posed-figure';
 
-/** Angle du pédalier : une jambe en haut, l'autre en bas, comme sur le portrait. */
-const CRANK = Math.PI / 2;
 const MAX_PIXEL_RATIO = 2;
 
 export interface RiderStage {
@@ -14,11 +12,11 @@ export interface RiderStage {
 }
 
 /**
- * Le coureur entier sur son vélo, de trois quarts, sur fond transparent : le miroir du vestiaire. Rien ne bouge : une
+ * Le coureur entier sur son vélo (ou le coureur à pied en course), de trois quarts, sur fond transparent : le miroir du vestiaire. Rien ne bouge : une
  * image n'est dessinée que quand la tenue ou la taille changent.
  */
-export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}): Promise<RiderStage> {
-  const [{ renderer }, assets] = await Promise.all([createRenderer(canvas), loadRiderAssets()]);
+export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}, sport: WardrobeSport = 'bike'): Promise<RiderStage> {
+  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit)]);
   renderer.setClearColor(0xffffff, 0);
 
   const scene = new THREE.Scene();
@@ -27,19 +25,12 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {})
   key.position.set(2.4, 2.8, 1.6);
   scene.add(key);
 
-  const rider = dressed(kit);
+  scene.add(rider.group);
+  rider.group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(rider.group);
   const centre = box.getCenter(new THREE.Vector3());
   const radius = box.getSize(new THREE.Vector3()).length() / 2;
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
-
-  function dressed(next: Kit): Rider {
-    const r = new Rider(assets, next);
-    r.setCrank(CRANK);
-    scene.add(r.group);
-    r.group.updateMatrixWorld(true);
-    return r;
-  }
 
   function draw() {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -47,7 +38,7 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {})
     renderer.setPixelRatio(Math.min(MAX_PIXEL_RATIO, devicePixelRatio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // Le vélo est plus long que haut : en largeur comme en hauteur, la sphère qui l'entoure tient dans le cadre.
+    // Le vélo est plus long que haut, le coureur plus haut que large : la sphère qui entoure le personnage tient dans le cadre.
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const distance = (radius * 0.88) / (half * Math.min(1, camera.aspect));
     camera.position.copy(centre).addScaledVector(new THREE.Vector3(1, 0.22, 0.42).normalize(), distance);

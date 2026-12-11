@@ -1,24 +1,22 @@
 import * as THREE from 'three/webgpu';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
-import { loadRiderAssets } from '../core/assets';
-import { Rider } from './rider';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { loadPosedFigure } from './posed-figure';
 import type { Kit } from '../core/region-material';
 
 /** Fond du médaillon (identique à celui de `.rider-avatar` dans home.css), pour qu'on ne voie pas de raccord pendant le chargement. */
 const BACKDROP = 0xe2e4e7;
-/** Angle du pédalier au moment de la prise : une jambe en haut, l'autre en bas, comme sur la vue de sortie. */
-const CRANK = Math.PI / 2;
 
 /**
- * Rend le portrait du coureur d'après les modèles 3D réels (`avatar.glb`, `bike.glb`) avec la même classe `Rider` que la
- * vue de sortie, et le rend en PNG. Coûteux (un moteur de rendu complet, créé puis libéré) : `rider-portrait.ts` ne
+ * Rend le portrait du coureur d'après les modèles 3D réels (`avatar.glb`, `bike.glb`, ou `runner.glb` en course à pied) avec
+ * les mêmes classes `Rider` et `Runner` que la vue de sortie, et le rend en PNG. Coûteux (un moteur de rendu complet, créé puis libéré) : `rider-portrait.ts` ne
  * l'appelle que si le navigateur n'a pas déjà gardé l'image de cette version.
  */
-export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob> {
+export async function renderRiderPortrait(size: number, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const [{ renderer }, assets] = await Promise.all([createRenderer(canvas), loadRiderAssets()]);
+  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit)]);
   const release = releasable(renderer);
   try {
     renderer.setPixelRatio(1);
@@ -31,8 +29,6 @@ export async function renderRiderPortrait(size: number, kit?: Kit): Promise<Blob
     key.position.set(1.6, 2.4, 2.2);
     scene.add(key);
 
-    const rider = new Rider(assets, kit);
-    rider.setCrank(CRANK);
     scene.add(rider.group);
     rider.group.updateMatrixWorld(true);
 

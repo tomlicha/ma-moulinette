@@ -117,3 +117,14 @@ describe('le personnage du garage au départ', () => {
     expect(seat()).toBe(1);
   });
 });
+
+describe('deux personnages dans le garage (cycliste et coureur à pied)', () => {
+  it('ne partagent ni leur matière ni leur groupe : on repeint, on montre ou on cache l’un sans l’autre', () => {
+    const cyclist = rider();
+    const runner = rider();
+    expect(runner.material).not.toBe(cyclist.material);
+    expect(runner.group).not.toBe(cyclist.group);
+    runner.group.visible = false;
+    expect(cyclist.group.visible).toBe(true);
+  });
+});

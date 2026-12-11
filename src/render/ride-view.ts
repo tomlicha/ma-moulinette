@@ -114,6 +114,8 @@ export class RideView {
   private readonly rider: Rider;
   /** Le coureur à pied, construit à la première course (son modèle se charge et ses poses se calculent à ce moment-là). */
   private runner?: Runner;
+  /** La tenue de course, gardée pour le coureur qui n'est pas encore chargé. */
+  private runKit?: Kit;
   private runnerLoading = false;
   private figure: Figure = 'bike';
   private readonly others: OthersLayer;
@@ -433,7 +435,7 @@ export class RideView {
       loadRunnerAvatar()
         .then((avatar) => {
           if (this.disposed) return;
-          this.runner = new Runner(avatar);
+          this.runner = new Runner(avatar, this.runKit);
           this.scene.add(this.runner.group);
           this.showFigure();
         })
@@ -451,9 +453,11 @@ export class RideView {
     this.pacer.invalidate();
   }
 
-  /** La tenue du cycliste, choisie au vestiaire. */
-  dress(kit: Kit) {
-    this.rider.material.paint(kit);
+  /** Les tenues choisies au vestiaire : celle du cycliste, et celle du coureur à pied (tout de suite s'il est là, à son arrivée sinon). */
+  dress(bike: Kit, run: Kit) {
+    this.rider.material.paint(bike);
+    this.runKit = run;
+    this.runner?.material.paint(run);
     this.pacer.invalidate();
   }
 

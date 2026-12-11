@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
-import { loadGarageAssets, loadGarageFriendAvatar } from '../core/assets';
+import { loadGarageAssets, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import { compileRest } from '../core/precompile';
 import type { Shelf } from '../../domain/garage/trophies';
 import type { Kit } from '../core/region-material';
@@ -16,7 +17,7 @@ import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
-import { GarageRider } from './garage-rider';
+import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
@@ -50,7 +51,15 @@ export class GarageView {
   private readonly posterCanvas = makeCanvas(700, 980);
   private readonly screenCanvas = makeCanvas(512, 352);
   private readonly room: GarageRoom;
+  /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
+  private runnerRider: GarageRider | undefined;
+  private runnerLoad: Promise<void> | undefined;
+  private runnerSource: THREE.Group | undefined;
+  private sport: WardrobeSport = 'bike';
+  private worn = { hr: false, footpod: false };
+  private runKit: Kit | undefined;
+  private readonly bikeFit: GarageBike;
   private readonly bike: THREE.Object3D;
   private readonly shoes: GarageShoes;
   /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
@@ -136,7 +145,8 @@ export class GarageView {
     const dz = onTrainer.z - bikeSpot.z;
     const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);
     const left = dx * Math.cos(bikeSpot.yaw) - dz * Math.sin(bikeSpot.yaw);
-    this.rider = new GarageRider(avatar, { fit: readBikeFit(bikeModel), onTrainer: v3(left, 0, ahead) });
+    this.bikeFit = { fit: readBikeFit(bikeModel), onTrainer: v3(left, 0, ahead) };
+    this.rider = new GarageRider(avatar, this.bikeFit);
     this.scene.add(this.rider.group);
     this.bikeMaterial = material;
 
@@ -218,7 +228,7 @@ export class GarageView {
   setRiderHidden(on: boolean): void {
     this.riderHidden = on;
     // Le vélo détaché, lui, reprend sa visibilité à chaque image (`DetachedBike.show`).
-    if (!on) this.rider.group.visible = true;
+    if (!on) this.showFigure();
   }
 
   /** Le cadrage de la dernière image : la route le reprend, ramené dans le monde. */
@@ -234,7 +244,9 @@ export class GarageView {
   /** Ce qui est connecté (les pastilles du vélo et des chaussures) et ce que le personnage porte. */
   setItems(items: Record<GarageItem, boolean>): void {
     this.room.setConnected({ bike: items.trainer, shoes: items.treadmill });
-    this.rider.setWorn({ hr: items.hr, footpod: items.footpod });
+    this.worn = { hr: items.hr, footpod: items.footpod };
+    this.rider.setWorn(this.worn);
+    this.runnerRider?.setWorn(this.worn);
   }
 
   /** Les coupes et les médailles de l'étagère. */
@@ -268,10 +280,51 @@ export class GarageView {
     this.outside.setFriends(friends);
   }
 
-  dress(kit: Kit): void {
-    this.rider.dress(kit);
-    this.bikeMaterial.paint(kit);
-    this.shoes.paint(kit);
+  /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
+  dress(bike: Kit, run: Kit): void {
+    this.rider.dress(bike);
+    this.bikeMaterial.paint(bike);
+    this.runKit = run;
+    this.runnerRider?.dress(run);
+    this.shoes.paint(run);
+  }
+
+  /**
+   * Le personnage du garage : le cycliste, ou le coureur à pied en mode course (casquette, chaussures de course). Le modèle
+   * du coureur se charge à la première demande ; le cycliste reste montré le temps qu'il arrive. Résout quand le personnage
+   * voulu est en place (à redessiner : le garage ne dessine que sur demande).
+   */
+  setSport(sport: WardrobeSport): Promise<void> {
+    this.sport = sport;
+    if (sport === 'run' && !this.runnerRider && !this.runnerLoad) {
+      this.runnerLoad = loadGarageRunnerAvatar()
+        .then((avatar) => {
+          if (this.disposed) return disposeTree(avatar);
+          this.runnerSource = avatar;
+          const runner = new GarageRider(avatar, this.bikeFit, this.runKit);
+          runner.setWorn(this.worn);
+          this.scene.add(runner.group);
+          this.runnerRider = runner;
+          this.showFigure();
+        })
+        .catch((e: unknown) => {
+          this.runnerLoad = undefined; // la prochaine course réessaie
+          console.warn('garage : modèle du coureur indisponible', e);
+        });
+    }
+    this.showFigure();
+    return this.runnerLoad ?? Promise.resolve();
+  }
+
+  /** Celui des deux personnages qu'on voit et qu'on anime. */
+  private get active(): GarageRider {
+    return this.sport === 'run' && this.runnerRider ? this.runnerRider : this.rider;
+  }
+
+  private showFigure(): void {
+    const active = this.active;
+    this.rider.group.visible = active === this.rider;
+    if (this.runnerRider) this.runnerRider.group.visible = active === this.runnerRider;
   }
 
   /** Taille du canevas en pixels CSS. */
@@ -305,13 +358,13 @@ export class GarageView {
   /** Joue l'image `f` du metteur en scène, `dtS` après la précédente, et dessine. */
   show(f: GarageFrame, dtS: number): void {
     this.lastFrame = f;
-    this.rider.animate(dtS, f);
+    this.active.animate(dtS, f);
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
     // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
-    this.rideBike.show(f.bike, dtS, f.speed, this.rider.crankAngle);
+    this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle);
     this.room.setBikeOnStand(this.bike.visible);
     // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;
@@ -322,6 +375,7 @@ export class GarageView {
     this.outside.step(this.departing, dtS);
     this.showDoor();
     if (this.riderHidden) this.rider.group.visible = this.rideBike.group.visible = false;
+    if (this.riderHidden && this.runnerRider) this.runnerRider.group.visible = false;
     this.posterPop = Math.min(1, this.posterPop + dtS * 3);
     const k = 1 - 0.08 * Math.sin(Math.PI * this.posterPop);
     this.room.poster.mesh.scale.set(k, k, 1);
@@ -340,12 +394,12 @@ export class GarageView {
   get settling(): boolean {
     const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
-    return this.rider.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || this.outside.moving;
+    return this.active.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || this.outside.moving;
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */
   get idleWakeMs(): number | undefined {
-    return this.rider.idleWakeMs;
+    return this.active.idleWakeMs;
   }
 
   /** Où sont les objets à l'écran (pixels CSS) ; le personnage d'après sa dernière place. */
@@ -419,6 +473,7 @@ export class GarageView {
     disposeTree(this.bikeModel);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
     disposeTree(this.avatar);
+    if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();
     this.boards.clear();
     for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;

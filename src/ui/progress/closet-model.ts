@@ -1,11 +1,11 @@
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
-import { pieceById, SLOTS, type Paint, type Piece, type Slot } from '../../domain/progress/wardrobe/pieces';
+import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { number } from './progress-text';
 
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
 
-export const SLOT_LABEL: Record<Slot, string> = {
+const SLOT_LABEL: Record<Slot, string> = {
   jersey: 'Maillot',
   shorts: 'Cuissard',
   helmet: 'Casque',
@@ -48,8 +48,12 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
 /** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues. */
 export const originLabel = (slot: Slot): string => (slot === 'glove' ? 'Mains nues' : 'Origine');
 
-export function slotCounts(owned: readonly Piece[]): { slot: Slot; label: string; count: number }[] {
-  return SLOTS.map((slot) => ({ slot, label: SLOT_LABEL[slot], count: owned.filter((p) => p.slot === slot).length }));
+/** Le nom d'un emplacement : le casque est une casquette en course à pied. */
+export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);
+
+/** Les emplacements du sport, avec le nombre de pièces qu'on possède pour chacun. */
+export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slot: Slot; label: string; count: number }[] {
+  return slotsOf(sport).map((slot) => ({ slot, label: slotLabel(slot, sport), count: owned.filter((p) => p.slot === slot).length }));
 }
 
 export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');

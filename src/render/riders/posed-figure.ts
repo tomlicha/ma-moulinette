@@ -1,0 +1,23 @@
+import type * as THREE from 'three/webgpu';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { loadRiderAssets, loadRunnerAvatar } from '../core/assets';
+import type { Kit, RegionMaterial } from '../core/region-material';
+import { Rider } from './rider';
+import { Runner } from './runner';
+
+/** Angle du pédalier : une jambe en haut, l'autre en bas, comme sur la vue de sortie. */
+const CRANK = Math.PI / 2;
+
+/** Ce que le portrait et le miroir du vestiaire dessinent : un personnage immobile, repeignable. */
+export interface PosedFigure {
+  group: THREE.Group;
+  material: RegionMaterial;
+}
+
+/** Le cycliste sur son vélo (pédalier en position de prise), ou le coureur à pied debout, dans la tenue `kit`. */
+export async function loadPosedFigure(sport: WardrobeSport, kit?: Kit): Promise<PosedFigure> {
+  if (sport === 'run') return new Runner(await loadRunnerAvatar(), kit); // debout dès sa construction
+  const rider = new Rider(await loadRiderAssets(), kit);
+  rider.setCrank(CRANK);
+  return rider;
+}
