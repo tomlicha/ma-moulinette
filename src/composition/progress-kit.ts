@@ -5,7 +5,8 @@ import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
-import { choose, offerAt, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
+import type { WardrobeSport } from '../domain/progress/wardrobe/pieces';
+import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
 import { RideLog } from '../infra/storage/ride-log';
 import { setupChallengeBanner } from '../ui/progress/challenge-banner';
@@ -26,6 +27,9 @@ export function createProgressKit(w: Wiring) {
   const rewards = () => rewardsOf(progression().challenges);
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
+  /** Le sport du garage : la tenue qu'on regarde, qu'on change et qu'on prend est celle de ce sport. */
+  const sport = (): WardrobeSport => (w.devicesView.sport === 'run' ? 'run' : 'bike');
+
   function closetContent(p = progression()): ClosetContent {
     const wardrobe = w.wardrobe.current();
     const level = levelAt(p.scored.at(-1)?.total ?? 0);
@@ -33,25 +37,26 @@ export function createProgressKit(w: Wiring) {
     return {
       level,
       owned: ownedPieces(wardrobe, rewardsOf(p.challenges)),
-      outfit: wardrobe.outfit,
+      sport: sport(),
+      outfit: outfitOf(wardrobe, sport()),
       pending: pending.length ? { count: pending.length, level: pending[0]!, offer: offerAt(wardrobe, pending[0]!) } : undefined,
       challenges: p.challenges,
     };
   }
 
-  const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId, 'bike'));
+  const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId, sport()));
 
   const closet = setupClosetScreen({
     content: () => closetContent(),
-    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, 'bike')),
+    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, sport())),
     choose: take,
-    async stage(canvas, outfit) {
+    async stage(canvas, outfit, forSport) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
-      const stage = await createRiderStage(canvas, paintsOf(outfit));
+      const stage = await createRiderStage(canvas, paintsOf(outfit), forSport);
       return { paint: (next) => stage.paint(paintsOf(next)), dispose: () => stage.dispose() };
     },
   });
-  const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, 'bike')) });
+  const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, sport())) });
 
   const watch = new ChallengeWatch();
   const banner = setupChallengeBanner($('hud'));

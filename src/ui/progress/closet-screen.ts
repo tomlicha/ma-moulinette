@@ -1,8 +1,8 @@
 import './closet.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import type { Level } from '../../domain/progress/level';
-import { pieceById, type Piece, type Slot } from '../../domain/progress/wardrobe/pieces';
-import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, originLabel, SLOT_LABEL, slotCounts, swatchOf, type ChallengeCard } from './closet-model';
+import { pieceById, slotsOf, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
 
 /**
  * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
@@ -15,6 +15,9 @@ export type ClosetTab = 'outfit' | 'challenges';
 export interface ClosetContent {
   level: Level;
   owned: Piece[];
+  /** Le sport du garage : la tenue et les emplacements montrés sont les siens. */
+  sport: WardrobeSport;
+  /** Ce qu'on porte pour ce sport. */
   outfit: Record<string, string | undefined>;
   /** Le premier niveau qui attend un choix, ses pièces, et combien de niveaux attendent. */
   pending: { count: number; level: number; offer: Piece[] } | undefined;
@@ -31,7 +34,7 @@ export interface ClosetDeps {
   wear: (slot: Slot, pieceId: string | undefined) => void;
   choose: (level: number, pieceId: string) => void;
   /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
-  stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit']) => Promise<ClosetStage>;
+  stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport) => Promise<ClosetStage>;
 }
 
 // Gabarit statique : les noms et les nombres sont posés ensuite par textContent.
@@ -110,7 +113,8 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const canvas = document.createElement('canvas');
     el('stage').prepend(canvas);
     el('noStage').hidden = true;
-    stage = deps.stage(canvas, deps.content().outfit).catch(() => {
+    const c = deps.content();
+    stage = deps.stage(canvas, c.outfit, c.sport).catch(() => {
       canvas.remove();
       el('noStage').hidden = false;
       return undefined;
@@ -124,8 +128,10 @@ export function setupClosetScreen(deps: ClosetDeps) {
   }
 
   function renderOutfit(c: ClosetContent) {
+    // L'emplacement regardé n'existe pas toujours dans la tenue de ce sport (un cadre en course) : on revient au maillot.
+    if (!slotsOf(c.sport).includes(slot)) slot = 'jersey';
     el('slots').replaceChildren(
-      ...slotCounts(c.owned).map((s) => {
+      ...slotCounts(c.owned, c.sport).map((s) => {
         const b = button('cl-slot', () => {
           slot = s.slot;
           page = 0;
@@ -140,7 +146,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('level').textContent = `Niveau ${c.level.level}`;
     el('choose').hidden = !c.pending;
     el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
-    el('slotTitle').textContent = SLOT_LABEL[slot];
+    el('slotTitle').textContent = slotLabel(slot, c.sport);
     const mine: (Piece | undefined)[] = [undefined, ...c.owned.filter((p) => p.slot === slot)];
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);
@@ -179,7 +185,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
         });
         take.textContent = 'Je la prends';
         take.dataset.piece = p.id;
-        card.append(dot(swatchOf(p)), node('b', '', p.name), node('span', '', SLOT_LABEL[p.slot]), take);
+        card.append(dot(swatchOf(p)), node('b', '', p.name), node('span', '', slotLabel(p.slot, deps.content().sport)), take);
         return card;
       }),
     );
