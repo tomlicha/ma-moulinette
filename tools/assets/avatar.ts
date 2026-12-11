@@ -15,8 +15,7 @@ import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
-import { addHand, palmSpec, type HandOptions } from './hand.ts';
-import { addRelaxedHand, clipForearm } from './relaxed-hand.ts';
+import { addHand, clipForearm, type HandOptions } from './hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
@@ -411,15 +410,11 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
-  const armL = new Tube(armTube(pose, 'l', 1, hands.bare));
-  const armR = new Tube(armTube(pose, 'r', -1, hands.bare));
-  // Le coureur à pied : l'avant-bras s'arrête 3 cm avant le poignet, la main (relaxed-hand.ts) reprend la surface de là.
-  const forearmL: Shape = hands.bare ? clipForearm(armL, pose, 'l', 1) : armL;
-  const forearmR: Shape = hands.bare ? clipForearm(armR, pose, 'r', -1) : armR;
-  // Le coureur à pied n'a pas de paume dans le corps : sa main entière (paume comprise) est une surface plus fine, `addRelaxedHand`.
-  const noPalm: Shape = { sdf: () => 1, regionAt: () => REGION.skin, skinAt: () => ({ joints: [0], weights: [1] }) };
-  const palmL = hands.bare ? noPalm : new Tube(palmSpec(pose, 'l', 1, bone, hands));
-  const palmR = hands.bare ? noPalm : new Tube(palmSpec(pose, 'r', -1, bone, hands));
+  const armL = new Tube(armTube(pose, 'l', 1, !hands.glove));
+  const armR = new Tube(armTube(pose, 'r', -1, !hands.glove));
+  // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.
+  const forearmL = clipForearm(armL, pose, 'l', 1);
+  const forearmR = clipForearm(armR, pose, 'r', -1);
   // Bas du cou avec le col, coupé juste sous le haut du col ; le reste du cou appartient à la tête.
   const collared = new Tube(neckTube(pose, true));
   const neckBase = vec(pose.joints.neckBase);
@@ -435,12 +430,9 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const trap = trapezius(pose);
   const deltL = deltoid(pose, 'l', 1);
   const deltR = deltoid(pose, 'r', -1);
-  const shapes: Shape[] = [torso, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR, palmL, palmR];
+  const shapes: Shape[] = [torso, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
   const implicit = new Body(shapes, (d) => {
-    const [dT, dP, dLL, dLR, dAL0, dAR0, dN, dTr, dDL, dDR, dPL, dPR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
-    // La paume se fond dans l'avant-bras : le poignet passe sans couture.
-    const dAL = smin(dAL0, dPL, 0.016);
-    const dAR = smin(dAR0, dPR, 0.016);
+    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, 0.11);
     trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
@@ -527,12 +519,11 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
-  const hands: HandOptions = { bare: !!opts.runner, onHood: !opts.runner && !opts.standing };
+  const hands: HandOptions = { glove: !opts.runner, grip: opts.runner || opts.standing ? 'relaxed' : 'hood' };
   const implicit = await body(b, pose, !(opts.runner || opts.standing), hands);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
-    if (hands.bare) await addRelaxedHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, true)));
-    else addHand(b, pose, s, mirror, bone, hands);
+    await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove)), hands);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);
