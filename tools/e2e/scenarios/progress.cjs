@@ -166,6 +166,7 @@ module.exports = async function progress({ browser, url }) {
         view: screen?.open ? screen.dataset.view : null,
         slots: c('slots')?.children.length ?? 0,
         pieces: screen?.open ? c('pieces').children.length : 0,
+        origin: screen?.open ? (screen.querySelector('[data-piece="origine"]')?.textContent ?? '') : '',
         toChoose: screen?.open && shown(c('choose')) ? c('choose').textContent : '',
         offers: screen?.open ? [...c('offers').children].filter(shown).length : 0,
         cards: screen?.open ? [...screen.querySelectorAll('.cl-defi')].filter(shown).length : 0,
@@ -268,6 +269,16 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('tenue d’origine', { worn: '' });
   await press('dialog.closet-screen [data-piece="jersey-corail"]');
   await closet.mark('maillot remis', { worn: 'jersey-corail' });
+  // Les gants : mains nues au départ, une paire grise donnée à tous ; revenir à l'origine remet les mains nues.
+  await press('dialog.closet-screen [data-slot="glove"]');
+  await sleep(300);
+  await closet.mark('emplacement des gants', { view: 'outfit', pieces: 2, origin: /Mains nues/, outside: '' });
+  await capture('gants');
+  await press('dialog.closet-screen [data-piece="gants-gris"]');
+  await closet.mark('gants gris portés', { worn: /gants-gris/ });
+  await press('dialog.closet-screen [data-piece="origine"]');
+  await closet.mark('mains nues', { worn: 'jersey-corail' });
+  await press('dialog.closet-screen [data-slot="jersey"]');
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');

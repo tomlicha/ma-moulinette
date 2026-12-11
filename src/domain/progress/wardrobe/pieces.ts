@@ -22,8 +22,8 @@ export interface Piece {
   id: string;
   slot: Slot;
   name: string;
-  /** Au choix à un niveau, au choix à un niveau multiple de cinq, ou donnée par un défi. */
-  from: 'level' | 'milestone' | 'challenge';
+  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, ou donnée à tous dès le départ. */
+  from: 'level' | 'milestone' | 'challenge' | 'base';
   paint: Paints;
 }
 
@@ -68,7 +68,7 @@ const LEVEL: [Slot, Color][] = [
 
 const metal = (color: number): Paint => ({ color, roughness: 0.18, metalness: 0.9 });
 const mat = (color: number): Paint => ({ color, roughness: 0.85, metalness: 0 });
-const special = (from: 'milestone' | 'challenge', id: string, slot: Slot, name: string, paint: Paints): Piece => ({ id, slot, name, from, paint });
+const special = (from: 'milestone' | 'challenge' | 'base', id: string, slot: Slot, name: string, paint: Paints): Piece => ({ id, slot, name, from, paint });
 
 const MILESTONE: Piece[] = [
   special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
@@ -110,6 +110,9 @@ const CHALLENGE: Piece[] = [
   special('challenge', 'casque-noir-or', 'helmet', 'Casque noir et or', { helmet: { color: 0x131418, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
 ];
 
-export const PIECES: readonly Piece[] = [...LEVEL.map(([slot, color]) => piece(slot, color)), ...MILESTONE, ...CHALLENGE];
+/** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
+const BASE: Piece[] = [special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } })];
+
+export const PIECES: readonly Piece[] = [...BASE, ...LEVEL.map(([slot, color]) => piece(slot, color)), ...MILESTONE, ...CHALLENGE];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);

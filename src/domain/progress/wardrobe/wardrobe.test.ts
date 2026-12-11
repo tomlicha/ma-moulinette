@@ -46,7 +46,15 @@ describe('choisir et porter', () => {
     const w = wear(EMPTY_WARDROBE, ['cadre-or'], 'frame', 'cadre-or');
     expect(w.outfit.frame).toBe('cadre-or');
     expect(wear(w, [], 'frame', undefined).outfit.frame).toBeUndefined();
-    expect(ownedPieces(w, ['cadre-or']).map((p) => p.id)).toEqual(['cadre-or']);
+    expect(ownedPieces(w, ['cadre-or']).filter((p) => p.slot === 'frame').map((p) => p.id)).toEqual(['cadre-or']);
+  });
+
+  it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris']);
+    for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
+    const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris');
+    expect(w.outfit.glove).toBe('gants-gris');
+    expect(paintsOf(w.outfit).glove?.color).toBe(0xd4d7dc);
   });
 
   it('peint la tenue, un cuissard passant sur celui d’une tenue complète', () => {

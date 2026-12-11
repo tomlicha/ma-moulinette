@@ -14,7 +14,8 @@ import { BIND_CRANK, DEFAULT_BODY, footPitch, SKELETON, solvePose, solveTorsoAng
 import { bakeAo } from './ao.ts';
 import { BIKE_FIT } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
-import { angleDiff, bumps, buriedEnd, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
+import { angleDiff, bumps, buriedEnd, keys, loop, MeshBuilder, oval, roundEnds, smooth, type Bump, type Skin } from './mesh.ts';
+import { addHand, palmSpec, type HandOptions } from './hand.ts';
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
@@ -42,8 +43,6 @@ function chainSkin(bones: number[], joints: { s: number; w: number }[]): (s: num
     return { joints: [bones[bones.length - 1]!], weights: [1] };
   };
 }
-
-const rigid = (b: number) => () => ({ joints: [b], weights: [1] });
 
 /** Quatre demi-axes (avant, arrière, extérieur, intérieur) le long d'une chaîne. */
 interface Profile {
@@ -200,7 +199,7 @@ function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const s0 = start.distanceTo(sh);
   const se = s0 + DEFAULT_BODY.upperArm;
   const sw = se + DEFAULT_BODY.forearm;
-  const end = sw + 0.02;
+  const end = sw + 0.008; // la main prend le relais juste après le poignet
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + s0, v] as [number, number]));
   const prof: Profile = {
     front: u([[-0.06, 0.042], [0, 0.05], [0.08, 0.048], [0.15, 0.044], [0.27, 0.036], [0.31, 0.037], [0.37, 0.042], [0.5, 0.03], [0.57, 0.026], [0.6, 0.026]]),
@@ -217,10 +216,10 @@ function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   };
   const r = profileRadius(prof);
   const sleeveEnd = s0 + 0.165;
-  const cuff = sw - 0.035;
+  const cuff = sw - 0.018;
   const skin = chainSkin([bone('chest'), bone(`upperarm_${s}`), bone(`forearm_${s}`), bone(`hand_${s}`)], [{ s: s0 + 0.01, w: 0.05 }, { s: se, w: 0.045 }, { s: sw, w: 0.02 }]);
   return {
-    points: [start, sh, el, wr, wr.clone().addScaledVector(faDir, 0.02)],
+    points: [start, sh, el, wr, wr.clone().addScaledVector(faDir, 0.008)],
     blend: 0.035,
     front: new Vector3(0, 1, 0), // dessus du bras
     mirror,
@@ -406,13 +405,15 @@ function trapezius(pose: Pose): Shape {
  * d'un seul volume), plus serrées pour les cuisses et les bras (qui gardent leur forme). Jambes et bras restent dans
  * des branches distinctes, réunies sans fusion.
  */
-async function body(b: MeshBuilder, pose: Pose, seated: boolean) {
+async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions) {
   const torso = new Tube(torsoTube(pose));
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
   const armL = new Tube(armTube(pose, 'l', 1));
   const armR = new Tube(armTube(pose, 'r', -1));
+  const palmL = new Tube(palmSpec(pose, 'l', 1, bone, hands));
+  const palmR = new Tube(palmSpec(pose, 'r', -1, bone, hands));
   // Bas du cou avec le col, coupé juste sous le haut du col ; le reste du cou appartient à la tête.
   const collared = new Tube(neckTube(pose, true));
   const neckBase = vec(pose.joints.neckBase);
@@ -428,9 +429,12 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean) {
   const trap = trapezius(pose);
   const deltL = deltoid(pose, 'l', 1);
   const deltR = deltoid(pose, 'r', -1);
-  const shapes: Shape[] = [torso, pelvis, legL, legR, armL, armR, neckStub, trap, deltL, deltR];
+  const shapes: Shape[] = [torso, pelvis, legL, legR, armL, armR, neckStub, trap, deltL, deltR, palmL, palmR];
   const implicit = new Body(shapes, (d) => {
-    const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
+    const [dT, dP, dLL, dLR, dAL0, dAR0, dN, dTr, dDL, dDR, dPL, dPR] = d as [number, number, number, number, number, number, number, number, number, number, number, number];
+    // La paume se fond dans l'avant-bras : le poignet passe sans couture.
+    const dAL = smin(dAL0, dPL, 0.016);
+    const dAR = smin(dAR0, dPR, 0.016);
     let trunk = smin(dT, dP, 0.11);
     trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
@@ -495,81 +499,6 @@ function shoe(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, running 
 }
 
 
-/**
- * Main posée sur la cocotte : paume gantée, doigts nus enroulés vers l'avant et le bas, pouce à l'intérieur. Le coureur
- * à pied (`bare`) n'a pas de gants.
- */
-function hand(b: MeshBuilder, pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false) {
-  const GLOVE = bare ? REGION.skin : REGION.glove;
-  const wr = vec(pose.joints[`wrist_${s}`]);
-  const kn = vec(pose.joints[`knuckle_${s}`]);
-  const d = kn.clone().sub(wr).normalize();
-  const out = new Vector3(mirror, 0, 0);
-  // Dos de la main : vers le haut et un peu vers l'extérieur.
-  const back = new Vector3(0, 1, 0).addScaledVector(out, 0.35).addScaledVector(d, -new Vector3(0, 1, 0).addScaledVector(out, 0.35).dot(d)).normalize();
-  const skin = rigid(bone(`hand_${s}`));
-  const H = CHUNK.hand;
-  const palmPath = polyline([wr.clone().addScaledVector(d, -0.005), kn.clone().addScaledVector(d, 0.012)]);
-  const PL = palmPath.length;
-  b.sweep({
-    path: palmPath,
-    ds: 0.012,
-    radial: 18,
-    front: back,
-    mirror,
-    section: (ss, th) => {
-      const t = ss / PL;
-      const k = roundEnds(ss, 0, PL, 0, 0.012);
-      return oval(th, 0.013 * H * Math.max(k, 0.5), 0.017 * H * Math.max(k, 0.5), lerp(0.03, 0.043, t) * H * k, lerp(0.028, 0.04, t) * H * k, 3);
-    },
-    region: GLOVE,
-    skin,
-    capEnd: 'pole',
-  });
-  // Doigts : un bloc enroulé, rainuré entre les quatre doigts.
-  const k0 = kn.clone().addScaledVector(d, 0.004);
-  const fingers = curve((t) => {
-    const a = t * Math.PI * 0.62;
-    return k0.clone().addScaledVector(d, Math.sin(a) * 0.034 * H).addScaledVector(back, (Math.cos(a) - 1) * 0.034 * H);
-  }, 16);
-  const FL = fingers.length;
-  b.sweep({
-    path: fingers,
-    ds: 0.009,
-    radial: 22,
-    front: back,
-    mirror,
-    section: (ss, th) => {
-      const k = roundEnds(ss, 0, FL, 0, 0.01);
-      const [a, bb] = oval(th, 0.0105 * H, 0.0105 * H, 0.041 * H, 0.039 * H, 4);
-      let groove = 0;
-      for (const bk of [-0.02 * H, 0, 0.02 * H]) groove += Math.exp(-(((bb - bk) / (0.0035 * H)) ** 2));
-      return [a * (1 - 0.3 * groove) * Math.max(k, 0.4), bb * k];
-    },
-    region: REGION.skin,
-    skin,
-    capEnd: 'pole',
-  });
-  // Pouce, du côté intérieur.
-  const tb = wr.clone().addScaledVector(d, 0.028 * H).addScaledVector(out, -0.03 * H).addScaledVector(back, -0.008 * H);
-  const thumb = polyline([tb, tb.clone().addScaledVector(d, 0.03 * H).addScaledVector(back, -0.008 * H), tb.clone().addScaledVector(d, 0.05 * H).addScaledVector(back, -0.022 * H)], 0.012);
-  b.sweep({
-    path: thumb,
-    ds: 0.007,
-    radial: 14,
-    front: back,
-    section: (ss, th) => {
-      const r = 0.0105 * H * roundEnds(ss, 0, thumb.length, 0.008, 0.009);
-      return oval(th, r, r, r, r);
-    },
-    region: (ss) => (ss < 0.022 * H ? GLOVE : REGION.skin),
-    sCuts: [0.022 * H],
-    skin,
-    capStart: 'pole',
-    capEnd: 'pole',
-  });
-}
-
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 
@@ -592,10 +521,11 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
-  const implicit = await body(b, pose, !(opts.runner || opts.standing));
+  const hands: HandOptions = { bare: !!opts.runner, onHood: !opts.runner && !opts.standing };
+  const implicit = await body(b, pose, !(opts.runner || opts.standing), hands);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
-    hand(b, pose, s, mirror, opts.runner);
+    addHand(b, pose, s, mirror, bone, hands);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);

@@ -34,10 +34,10 @@ export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, 
   return { choices: { ...wardrobe.choices, [level]: piece.id }, outfit: { ...wardrobe.outfit, [piece.slot]: piece.id } };
 }
 
-/** Les pièces qu'on possède, dans l'ordre du catalogue. `rewards` : celles des défis réussis. */
+/** Les pièces qu'on possède, dans l'ordre du catalogue : celles données à tous, plus les choisies. `rewards` : celles des défis réussis. */
 export function ownedPieces(wardrobe: Wardrobe, rewards: readonly string[]): Piece[] {
   const ids = new Set([...Object.values(wardrobe.choices), ...rewards]);
-  return PIECES.filter((p) => ids.has(p.id));
+  return PIECES.filter((p) => p.from === 'base' || ids.has(p.id));
 }
 
 /** Porte une pièce qu'on possède, ou revient à l'origine (`undefined`) sur un emplacement. */
