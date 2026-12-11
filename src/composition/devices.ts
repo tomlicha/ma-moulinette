@@ -71,8 +71,8 @@ export function composeDevices(w: Wiring): void {
       .then(() => import('../render/riders/rider-portrait'))
       .then((m) => {
         // Le sport se lit ici, une fois le garage prêt : le portrait montre le cycliste ou le coureur à pied, dans sa tenue.
-        const run = w.devicesView.sport === 'run';
-        return m.riderPortrait(512, run ? kits?.run : kits?.bike, run ? 'run' : 'bike');
+        const sport = w.devicesView.sport;
+        return m.riderPortrait(512, kits?.[sport], sport);
       })
       .then((url) => mine === portraits && setAvatar(url))
       .catch(() => {}); // l'image de repli reste affichée

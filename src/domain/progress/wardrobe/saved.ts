@@ -19,19 +19,20 @@ const MAX_SLOTS = 32;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 
+/** Une tenue bien formée (emplacement et pièce reconnaissables, pas plus de `MAX_SLOTS`), ou `undefined`. */
+function checkOutfit(raw: unknown): Wardrobe['outfit'] | undefined {
+  const slots = isObject(raw) ? Object.entries(raw) : [];
+  return isObject(raw) && slots.length <= MAX_SLOTS && slots.every(([slot, id]) => isId(slot) && isId(id)) ? { ...raw } as Wardrobe['outfit'] : undefined;
+}
+
 export function checkWardrobe(raw: unknown): Wardrobe | undefined {
-  if (!isObject(raw) || !isObject(raw.choices) || !isObject(raw.outfit)) return undefined;
+  if (!isObject(raw) || !isObject(raw.choices)) return undefined;
   const choices = Object.entries(raw.choices);
-  const outfit = Object.entries(raw.outfit);
-  const run = raw.runOutfit === undefined ? [] : isObject(raw.runOutfit) ? Object.entries(raw.runOutfit) : undefined;
-  if (!run || outfit.length > MAX_SLOTS || run.length > MAX_SLOTS) return undefined;
+  const outfit = checkOutfit(raw.outfit);
+  const runOutfit = raw.runOutfit === undefined ? undefined : checkOutfit(raw.runOutfit);
+  if (!outfit || (raw.runOutfit !== undefined && !runOutfit)) return undefined;
   if (!choices.every(([level, id]) => /^\d{1,3}$/.test(level) && Number(level) <= MAX_LEVEL && isId(id))) return undefined;
-  if (![...outfit, ...run].every(([slot, id]) => isId(slot) && isId(id))) return undefined;
-  return {
-    choices: Object.fromEntries(choices) as Wardrobe['choices'],
-    outfit: Object.fromEntries(outfit) as Wardrobe['outfit'],
-    ...(raw.runOutfit === undefined ? {} : { runOutfit: Object.fromEntries(run) as NonNullable<Wardrobe['runOutfit']> }),
-  };
+  return { choices: Object.fromEntries(choices) as Wardrobe['choices'], outfit, ...(runOutfit && { runOutfit }) };
 }
 
 /**

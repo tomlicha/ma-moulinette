@@ -346,7 +346,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
-      v.setSport(w.devicesView.sport === 'run' ? 'run' : 'bike');
+      v.setSport(w.devicesView.sport);
       v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
