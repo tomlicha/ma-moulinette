@@ -69,11 +69,8 @@ export function composeDevices(w: Wiring): void {
     const mine = ++portraits;
     void w.garageGate.opened // le garage d'abord
       .then(() => import('../render/riders/rider-portrait'))
-      .then((m) => {
-        // Le sport se lit ici, une fois le garage prêt : le portrait montre le cycliste ou le coureur à pied, dans sa tenue.
-        const sport = w.devicesView.sport;
-        return m.riderPortrait(512, kits?.[sport], sport);
-      })
+      // Le sport se lit ici, une fois le garage prêt : le portrait montre le cycliste ou le coureur à pied, dans sa tenue.
+      .then((m) => m.riderPortrait(512, kits, w.devicesView.sport))
       .then((url) => mine === portraits && setAvatar(url))
       .catch(() => {}); // l'image de repli reste affichée
   };
@@ -106,7 +103,7 @@ export function composeDevices(w: Wiring): void {
       w.settings.saveSport(sport);
       if (sport === 'run') void w.runSensors();
       w.applyFigure(); // la vue montre le coureur ou le cycliste
-      w.applySportOutfit(); // le garage et le portrait aussi, dans la tenue de ce sport
+      w.dressSport(); // le garage et le portrait aussi, dans la tenue de ce sport
       w.refreshRideBlock(); // « Rouler » attend le tapis ou le trainer
     },
   });

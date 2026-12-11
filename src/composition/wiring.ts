@@ -147,9 +147,9 @@ export interface Wiring {
   /** La vue 3D montre le coureur ou le cycliste, selon le sport choisi et la sortie en cours. */
   applyFigure: () => void;
   /** Le garage montre le cycliste ou le coureur à pied (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
-  garageSport?: (sport: import('../domain/progress/wardrobe/pieces').WardrobeSport) => void;
+  garageSport?: () => void;
   /** Le sport du garage a changé : le personnage du garage (et le portrait) prennent la tenue de ce sport (composition/wardrobe.ts). */
-  applySportOutfit: () => void;
+  dressSport: () => void;
   rideControls: RideControlsView;
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */

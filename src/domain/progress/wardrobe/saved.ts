@@ -21,18 +21,19 @@ const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 
 /** Une tenue bien formée (emplacement et pièce reconnaissables, pas plus de `MAX_SLOTS`), ou `undefined`. */
 function checkOutfit(raw: unknown): Wardrobe['outfit'] | undefined {
-  const slots = isObject(raw) ? Object.entries(raw) : [];
-  return isObject(raw) && slots.length <= MAX_SLOTS && slots.every(([slot, id]) => isId(slot) && isId(id)) ? { ...raw } as Wardrobe['outfit'] : undefined;
+  if (!isObject(raw)) return undefined;
+  const slots = Object.entries(raw);
+  return slots.length <= MAX_SLOTS && slots.every(([slot, id]) => isId(slot) && isId(id)) ? (raw as Wardrobe['outfit']) : undefined;
 }
 
 export function checkWardrobe(raw: unknown): Wardrobe | undefined {
   if (!isObject(raw) || !isObject(raw.choices)) return undefined;
   const choices = Object.entries(raw.choices);
   const outfit = checkOutfit(raw.outfit);
-  const runOutfit = raw.runOutfit === undefined ? undefined : checkOutfit(raw.runOutfit);
-  if (!outfit || (raw.runOutfit !== undefined && !runOutfit)) return undefined;
+  const runOutfit = checkOutfit(raw.runOutfit ?? {});
+  if (!outfit || !runOutfit) return undefined;
   if (!choices.every(([level, id]) => /^\d{1,3}$/.test(level) && Number(level) <= MAX_LEVEL && isId(id))) return undefined;
-  return { choices: Object.fromEntries(choices) as Wardrobe['choices'], outfit, ...(runOutfit && { runOutfit }) };
+  return { choices: Object.fromEntries(choices) as Wardrobe['choices'], outfit, ...(raw.runOutfit ? { runOutfit } : {}) };
 }
 
 /**
@@ -41,5 +42,5 @@ export function checkWardrobe(raw: unknown): Wardrobe | undefined {
  */
 export function mergeWardrobes(winner: Wardrobe, other: Wardrobe): Wardrobe {
   const runOutfit = winner.runOutfit ?? other.runOutfit;
-  return { choices: { ...other.choices, ...winner.choices }, outfit: { ...winner.outfit }, ...(runOutfit ? { runOutfit: { ...runOutfit } } : {}) };
+  return { choices: { ...other.choices, ...winner.choices }, outfit: { ...winner.outfit }, ...(runOutfit && { runOutfit }) };
 }

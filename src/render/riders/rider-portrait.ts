@@ -25,7 +25,9 @@ export function portraitKey(kit: Kit | undefined, sport: WardrobeSport): string 
   return sport === 'run' ? `run|${outfit}` : outfit;
 }
 
-export function riderPortrait(size = 512, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<string> {
+/** Le portrait du sport, dans la tenue de ce sport parmi `kits`. */
+export function riderPortrait(size = 512, kits?: Partial<Record<WardrobeSport, Kit>>, sport: WardrobeSport = 'bike'): Promise<string> {
+  const kit = kits?.[sport];
   const key = portraitKey(kit, sport);
   let image = pending.get(key);
   if (!image) {

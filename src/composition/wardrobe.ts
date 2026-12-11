@@ -13,27 +13,23 @@ export function composeWardrobe(w: Wiring): void {
   w.wardrobe = keeper;
 
   const kits = () => import('../domain/progress/wardrobe/wardrobe').then((m) => m.kitsOf(keeper.current()));
-  /** Le cycliste et le coureur à pied de la route portent chacun leur tenue, quel que soit le sport du garage. */
-  const dressRide = () =>
+  /** Le cycliste et le coureur à pied de la route portent chacun leur tenue, quel que soit le sport du garage ; le portrait suit le sport. */
+  const dress = () =>
     void kits().then((k) => {
-      w.rideViews.view?.dress(k.bike);
-      w.rideViews.view?.dressRunner(k.run);
+      w.rideViews.view?.dress(k.bike, k.run);
+      w.dressPortrait(k);
     });
-  const dressAll = () => {
-    dressRide();
-    void kits().then(w.dressPortrait);
-  };
   keeper.on('changed', () => {
-    dressAll();
+    dress();
     w.progressChanged();
   });
   const saved = () => w.prefs.getItem(WardrobeKeeper.KEY) !== null;
   /** Le sport du garage a changé : son personnage et le portrait deviennent ceux du coureur à pied, ou du cycliste. */
-  w.applySportOutfit = () => {
-    w.garageSport?.(w.devicesView.sport);
-    void kits().then(w.dressPortrait);
+  w.dressSport = () => {
+    w.garageSport?.();
+    dress();
   };
   // Une vue neuve (premier chargement, autre monde, GPU perdu) est habillée à son arrivée.
-  w.rideViews.on('ready', () => saved() && dressRide());
-  if (saved()) dressAll();
+  w.rideViews.on('ready', () => saved() && dress());
+  if (saved()) dress();
 }

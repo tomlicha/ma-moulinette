@@ -296,8 +296,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     });
   };
   w.wardrobe.on('changed', dress);
-  // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : applySportOutfit).
-  w.garageSport = (sport) => view?.setSport(sport);
+  // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : dressSport).
+  w.garageSport = () => view?.setSport(w.devicesView.sport);
 
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {
@@ -346,7 +346,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
-      v.setSport(w.devicesView.sport);
+      w.garageSport?.();
       v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));

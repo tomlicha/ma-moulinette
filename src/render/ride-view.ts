@@ -453,16 +453,11 @@ export class RideView {
     this.pacer.invalidate();
   }
 
-  /** La tenue du cycliste, choisie au vestiaire. */
-  dress(kit: Kit) {
-    this.rider.material.paint(kit);
-    this.pacer.invalidate();
-  }
-
-  /** La tenue de course du coureur à pied, choisie au vestiaire : tout de suite s'il est là, à son arrivée sinon. */
-  dressRunner(kit: Kit) {
-    this.runKit = kit;
-    this.runner?.material.paint(kit);
+  /** Les tenues choisies au vestiaire : celle du cycliste, et celle du coureur à pied (tout de suite s'il est là, à son arrivée sinon). */
+  dress(bike: Kit, run: Kit) {
+    this.rider.material.paint(bike);
+    this.runKit = run;
+    this.runner?.material.paint(run);
     this.pacer.invalidate();
   }
 
