@@ -12,11 +12,16 @@ export function composeWardrobe(w: Wiring): void {
   w.syncSources.push(keeper);
   w.wardrobe = keeper;
 
-  const paints = () => import('../domain/progress/wardrobe/wardrobe').then((m) => m.paintsOf(keeper.current().outfit));
-  const dressRide = () => void paints().then((kit) => w.rideViews.view?.dress(kit));
+  const kits = () => import('../domain/progress/wardrobe/wardrobe').then((m) => m.kitsOf(keeper.current()));
+  /** Le cycliste et le coureur à pied de la route portent chacun leur tenue, quel que soit le sport du garage. */
+  const dressRide = () =>
+    void kits().then(({ bike, run }) => {
+      w.rideViews.view?.dress(bike);
+      w.rideViews.view?.dressRunner(run);
+    });
   const dressAll = () => {
     dressRide();
-    void paints().then(w.dressPortrait);
+    void kits().then((k) => w.dressPortrait(k.bike));
   };
   keeper.on('changed', () => {
     dressAll();

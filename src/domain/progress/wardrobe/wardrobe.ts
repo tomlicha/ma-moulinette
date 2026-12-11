@@ -74,3 +74,8 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
   }
   return paints;
 }
+
+/** Les couleurs des deux personnages : le cycliste avec la tenue du vélo, le coureur à pied avec celle de la course. */
+export function kitsOf(wardrobe: Wardrobe): { bike: Paints; run: Paints } {
+  return { bike: paintsOf(outfitOf(wardrobe, 'bike')), run: paintsOf(outfitOf(wardrobe, 'run')) };
+}

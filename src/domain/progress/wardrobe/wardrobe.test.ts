@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
-import { choose, EMPTY_WARDROBE, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
+import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
 
 describe('catalogue des pièces', () => {
   it('a des identifiants uniques et des emplacements connus', () => {
@@ -117,5 +117,20 @@ describe('une tenue par sport', () => {
     expect(outfitOf({ choices: {}, outfit: { jersey: 'a' } }, 'run')).toEqual({});
     expect(outfitOf({ choices: {}, outfit: { jersey: 'a' }, runOutfit: { jersey: 'b' } }, 'run')).toEqual({ jersey: 'b' });
     expect(outfitOf({ choices: {}, outfit: { jersey: 'a' } }, 'bike')).toEqual({ jersey: 'a' });
+  });
+});
+
+describe('les deux tenues peintes', () => {
+  it('peint le cycliste et le coureur chacun avec sa tenue', () => {
+    const w = { choices: {}, outfit: { jersey: 'jersey-corail' }, runOutfit: { jersey: 'jersey-azur', shoe: 'shoe-ocre' } };
+    const { bike, run } = kitsOf(w);
+    expect(bike.jersey?.color).toBe(0xff6b5a);
+    expect(bike.shoe).toBeUndefined();
+    expect(run.jersey?.color).toBe(0x2f9bff);
+    expect(run.shoe?.color).toBe(0xf0a830);
+  });
+
+  it('laisse le coureur à ses couleurs d’origine sans tenue de course', () => {
+    expect(kitsOf({ choices: {}, outfit: { jersey: 'jersey-corail' } }).run).toEqual({});
   });
 });
