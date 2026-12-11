@@ -225,8 +225,8 @@ export const WALK_SHAPE: GaitShape = {
 /** Du dessous de la cheville à l'arrière du talon, le long du pied, en m. */
 export const HEEL_BACK = 0.05;
 /** La pointe de la chaussure de course : à cette distance devant la cheville, et remontée de `TOE_SPRING` (la semelle se relève). */
-export const TOE_AHEAD = 0.235;
-export const TOE_SPRING = 0.031;
+export const TOE_AHEAD = 0.23;
+export const TOE_SPRING = 0.028;
 /** Le pied roule de l'avant-pied sur la pointe entre ces deux pointes, en radians (la pointe passe sous l'avant-pied vers 16°). */
 const TIP_FROM = 10 * DEG;
 const TIP_FULL = 20 * DEG;
