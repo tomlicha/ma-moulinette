@@ -476,7 +476,7 @@ export function buildGlasses(b: MeshBuilder, F: Frame, sdf: Sdf, headBone: numbe
       pushOut(sdf, [side * 0.07, 0.014, -0.03], clear),
     ];
     // Entre les points de contrôle, la courbe ne doit pas rentrer dans la tête : les points trop près en sont repoussés.
-    const pts = spline(ctrl, 0.004).map((p, i) => (i > 0 && sdf(...p) < clear ? pushOut(sdf, p, clear) : p));
+    const pts = spline(ctrl, 0.002).map((p, i) => (i > 0 && sdf(...p) < clear ? pushOut(sdf, p, clear) : p));
     earRests.push(W(rest));
     const path = polyline(pts.map(W), 0.004);
     b.sweep({

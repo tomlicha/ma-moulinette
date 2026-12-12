@@ -785,8 +785,10 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const helmetBody = new Body([helmetShape], ([d]) => d!);
   const helmetTris = await extract(helmetBody, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.002, 6000, 0.0012, b, () => headSkin);
 
-  straps(b, F, head, headBone);
-  addGlasses(b, F, headBone);
+  const strapLines = straps(b, F, head, headBone);
+  // Les branches passent sous le bord du casque et par-dessus les sangles.
+  const strapClear = overStraps(strapLines);
+  addGlasses(b, F, headBone, (x, y, z) => Math.min(strapClear(x, y, z), helmet(x, y, z)));
   return { headTris, helmetTris, head };
 }
 
@@ -797,8 +799,10 @@ function onSkin(head: Body, F: Frame, l: V3, off: number): Vector3 {
   return p.addScaledVector(g, off);
 }
 
-function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
+/** Sangles du casque ; renvoie leurs lignes médianes (repère de la tête), que les branches des lunettes enjambent. */
+function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
   const skin = () => ({ joints: [headBone], weights: [1] });
+  const lines: V3[][] = [];
   for (const s of [1, -1]) {
     const junction = onSkin(head, F, [s * 0.064, -0.045, -0.004], 0.0025);
     const branches = [
@@ -819,17 +823,55 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
           }
           pts.push(q);
         }
+      lines.push(pts.map((p) => toLocal(F, p.x, p.y, p.z)));
       b.sweep({
         path: polyline(pts, 0.004),
         ds: 0.006,
         radial: 6,
         front: F.face,
-        section: (_s, th) => oval(th, 0.0014 * K, 0.0014 * K, 0.006 * K, 0.006 * K, 6),
+        // Couchée sur la peau : l'épaisseur suit la normale, la largeur la surface (sans cela, la bande se dressait en lame).
+        frontAt: (_s, p) => head.gradient(p, new Vector3()),
+        section: (_s, th) => oval(th, STRAP_T * K, STRAP_T * K, STRAP_W * K, STRAP_W * K, 6),
         region: REGION.liner,
         skin,
       });
     }
   }
+  return lines;
+}
+
+/** Sangle : demi-épaisseur et demi-largeur (repère de la tête) ; sa ligne médiane est à 2,5–3 mm de la peau. */
+const STRAP_T = 0.0014;
+const STRAP_W = 0.006;
+
+/** Distance d'un point à une ligne brisée. */
+function toPolyline(p: V3, line: V3[]) {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!;
+    const b = line[i]!;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]] as const;
+    const t = clamp((ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1), 0, 1);
+    best = Math.min(best, len3(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t));
+  }
+  return best;
+}
+
+/**
+ * Ce que les branches des lunettes doivent laisser libre quand le casque est porté : la tête, plus les sangles,
+ * vues comme une surépaisseur de la peau le long de leur tracé (3 mm d'écart + 1,4 mm d'épaisseur), qui retombe
+ * en douceur au-delà de leurs bords. Les branches passent par-dessus, comme sur un vrai cycliste.
+ */
+function overStraps(lines: V3[][]) {
+  const lift = 0.003 + STRAP_T + 0.0002;
+  return (x: number, y: number, z: number) => {
+    const d = headSdf(x, y, z);
+    if (d > 0.02) return d;
+    let near = Infinity;
+    for (const line of lines) near = Math.min(near, toPolyline([x, y, z], line));
+    return d - lift * smooth(STRAP_W + 0.004, STRAP_W + 0.001, near);
+  };
 }
 
 
@@ -842,6 +884,7 @@ export const headSdf = (x: number, y: number, z: number) => Math.min(skinSdf(x, 
 /** Les modèles de lunettes fabriqués : tous dans le modèle, la matière n'affiche que celui qu'on porte. */
 export const GLASSES_BUILT: GlassesModel[] = ['shield', 'half', 'round'];
 
-function addGlasses(b: MeshBuilder, F: Frame, headBone: number) {
-  for (const model of GLASSES_BUILT) buildGlasses(b, F, headSdf, headBone, model);
+/** Lunettes : `clear` est ce qu'elles doivent laisser libre (la tête, et les sangles quand le casque est porté). */
+function addGlasses(b: MeshBuilder, F: Frame, headBone: number, clear: (x: number, y: number, z: number) => number = headSdf) {
+  for (const model of GLASSES_BUILT) buildGlasses(b, F, clear, headBone, model);
 }
