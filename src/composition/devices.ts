@@ -97,6 +97,7 @@ export function composeDevices(w: Wiring): void {
         // Les scénarios de bout en bout règlent la vitesse de la bande (développement seulement).
         if (import.meta.env.DEV) (globalThis as { __moulinetteTreadmill?: typeof sim }).__moulinetteTreadmill = sim;
         devices.attachRun('treadmill', sim);
+        kit.attachBelt(sim); // le menu de la sortie en règle la vitesse
       }),
     disconnectRun: (role) => devices.disconnectRun(role),
     sportChanged: (sport) => {
