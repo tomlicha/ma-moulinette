@@ -165,11 +165,11 @@ function parts(outer: 1 | -1): { p: Vector3[]; region: number }[] {
   const tDial = 0.3;
   const thDial = sideTh(0.95, outer);
   const cable = [0, 0.35, 0.7, 1].map((k) => lifted(tDial + (LOOPS[0]! - tDial) * k, sideTh(0.95 + (loopTh - 0.95) * k, outer), 0.0012));
-  solid(new TubeGeometry(new CatmullRomCurve3(cable), 10, 0.0009, 3), REGION.eyewear);
+  solid(new TubeGeometry(new CatmullRomCurve3(cable), 10, 0.0009, 3), REGION.carbon);
 
   // La molette, près du col côté extérieur, perpendiculaire à la tige.
   const dial = new Matrix4().compose(surf(tDial, thDial), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), normalAt(tDial, thDial)), new Vector3(1, 1, 1));
-  solid(new CylinderGeometry(0.0128, 0.0138, 0.0085, 14).translate(0, 0.0042, 0), REGION.eyewear, dial);
+  solid(new CylinderGeometry(0.0128, 0.0138, 0.0085, 14).translate(0, 0.0042, 0), REGION.carbon, dial);
   solid(new CylinderGeometry(0.0055, 0.0055, 0.002, 8).translate(0, 0.0093, 0), REGION.jersey, dial);
   // Sa base, un écusson plat sous la molette.
   solid(new CylinderGeometry(0.017, 0.017, 0.0016, 14).translate(0, 0.0004, 0), REGION.sole, dial);
@@ -192,7 +192,7 @@ function parts(outer: 1 | -1): { p: Vector3[]; region: number }[] {
   // La cale : un triangle arrondi sous l'avant-pied, pointe vers l'avant.
   solid(new CylinderGeometry(0.03, 0.03, CLEAT_DEPTH, 3), REGION.sole, new Matrix4().compose(new Vector3(ROAD_SHOE_BALL_X + 0.006, -CLEAT_DEPTH / 2, 0), new Quaternion(), new Vector3(1.05, 1, 0.85)));
   // Talonnette, à peine en relief sous le talon.
-  solid(new CylinderGeometry(0.014, 0.014, 0.003, 8), REGION.eyewear, new Matrix4().makeTranslation(x(0.07), 0.001, 0));
+  solid(new CylinderGeometry(0.014, 0.014, 0.003, 8), REGION.carbon, new Matrix4().makeTranslation(x(0.07), 0.001, 0));
   return out;
 }
 
