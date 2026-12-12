@@ -33,7 +33,7 @@ describe('cartes des défis', () => {
 
 describe('pièces', () => {
   it('peint une pastille pour chacune', () => {
-    for (const p of PIECES) expect(swatchOf(p), p.id).toMatch(/^(#[0-9a-f]{6}|linear-gradient\()/);
+    for (const p of PIECES) expect(swatchOf(p), p.id).toMatch(/^(#[0-9a-f]{6}|linear-gradient\(|url\("data:image\/svg\+xml,)/);
   });
 
   it('compte les pièces par emplacement et dit les choix qui attendent', () => {
@@ -41,9 +41,9 @@ describe('pièces', () => {
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
   });
 
-  it('à vélo onze emplacements, à pied six dans l’ordre de la tenue de course', () => {
-    expect(slotCounts([], 'bike')).toHaveLength(11);
-    expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock']);
+  it('à vélo douze emplacements, à pied sept dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(12);
+    expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
   });
 
@@ -58,5 +58,18 @@ describe('pièces', () => {
     expect(originLabel('glove')).toBe('Mains nues');
     expect(originLabel('jersey')).toBe('Origine');
     expect(ORIGIN_SWATCH.glove).toBe(`#${DEFAULT_FINISH.skin.color.toString(16).padStart(6, '0')}`);
+  });
+
+  it('appelle « Lunettes » l’emplacement, « Grand écran » son origine', () => {
+    expect(slotLabel('glasses', 'bike')).toBe('Lunettes');
+    expect(slotLabel('glasses', 'run')).toBe('Lunettes');
+    expect(originLabel('glasses')).toBe('Grand écran');
+  });
+
+  it('dessine chaque modèle de lunettes dans sa pastille, l’origine en grand écran', () => {
+    const ids = ['sans-lunettes', 'lunettes-demi-cerclees', 'lunettes-rondes'];
+    const swatches = ids.map((id) => swatchOf(pieceById(id)!));
+    for (const s of [...swatches, ORIGIN_SWATCH.glasses]) expect(s).toMatch(/^url\("data:image\/svg\+xml,/);
+    expect(new Set([...swatches, ORIGIN_SWATCH.glasses]).size).toBe(4);
   });
 });

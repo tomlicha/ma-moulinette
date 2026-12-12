@@ -10,4 +10,11 @@ describe('le dessin d’une pièce', () => {
       expect(pieceArt(piece), slot).not.toContain('undefined');
     }
   });
+
+  it('dessine chaque modèle de lunettes à sa façon', () => {
+    const glasses = PIECES.filter((p) => p.slot === 'glasses');
+    expect(glasses).toHaveLength(3);
+    expect(new Set(glasses.map(pieceArt)).size).toBe(3);
+    for (const p of glasses) expect(pieceArt(p)).not.toContain('undefined');
+  });
 });

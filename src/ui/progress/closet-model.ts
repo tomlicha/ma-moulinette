@@ -1,5 +1,7 @@
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
+import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
+import { glassesArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { number } from './progress-text';
 
@@ -9,6 +11,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   jersey: 'Maillot',
   shorts: 'Cuissard',
   helmet: 'Casque',
+  glasses: 'Lunettes',
   lens: 'Verres',
   shoe: 'Chaussures',
   sock: 'Chaussettes',
@@ -22,8 +25,12 @@ const SLOT_LABEL: Record<Slot, string> = {
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const finish = (p: Paint) => ((p.metalness ?? 0) > 0.5 ? `linear-gradient(135deg, #fff 0%, ${hex(p.color)} 45%, #fff 58%, ${hex(p.color)} 100%)` : hex(p.color));
 
-/** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs. */
+/** La pastille d'une paire de lunettes : le dessin de son modèle sur fond crème. */
+const glassesSwatch = (model: Glasses) => `url("data:image/svg+xml,${encodeURIComponent(glassesArt(model))}") center / 82% no-repeat, #f1e6d2`;
+
+/** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs ; le dessin des lunettes. */
 export function swatchOf(piece: Piece): string {
+  if (piece.shape) return glassesSwatch(piece.shape.glasses);
   const paints = Object.values(piece.paint);
   if (paints.length === 1) return finish(paints[0]!);
   const share = 100 / paints.length;
@@ -35,6 +42,7 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   jersey: '#5be3c9',
   shorts: '#16181d',
   helmet: '#f4f4f0',
+  glasses: glassesSwatch('shield'),
   lens: '#ff8a3c',
   shoe: '#f4f4f0',
   sock: '#5be3c9',
@@ -45,8 +53,8 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   tyre: '#141518',
 };
 
-/** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues. */
-export const originLabel = (slot: Slot): string => (slot === 'glove' ? 'Mains nues' : 'Origine');
+/** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran. */
+export const originLabel = (slot: Slot): string => (slot === 'glove' ? 'Mains nues' : slot === 'glasses' ? GLASSES_NAME.shield : 'Origine');
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);

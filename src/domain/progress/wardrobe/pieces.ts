@@ -4,13 +4,15 @@
  * change jamais : il est gardé avec la tenue.
  */
 
+import type { Glasses } from './glasses';
+
 /** Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). */
-export const SLOTS = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'] as const;
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
 export type WardrobeSport = 'bike' | 'run';
-export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock'];
+export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock'];
 
 export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'run' ? RUN_SLOTS : SLOTS);
 
@@ -25,7 +27,16 @@ export interface Paint {
   metalness?: number;
 }
 
-export type Paints = Partial<Record<PaintZone, Paint>>;
+/** Les couleurs que peint une pièce, zone par zone. */
+export type ZonePaints = Partial<Record<PaintZone, Paint>>;
+
+/** La forme que donne une pièce : un modèle de lunettes. */
+export interface Shape {
+  glasses: Glasses;
+}
+
+/** Ce qu'une tenue donne au personnage : ses couleurs, et le modèle de lunettes porté (absent : le grand écran d'origine). */
+export type Paints = ZonePaints & Partial<Shape>;
 
 export interface Piece {
   id: string;
@@ -33,11 +44,14 @@ export interface Piece {
   name: string;
   /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, ou donnée à tous dès le départ. */
   from: 'level' | 'milestone' | 'challenge' | 'base';
-  paint: Paints;
+  paint: ZonePaints;
+  /** Pour une pièce de forme (lunettes) : ce qu'elle change sur le personnage. */
+  shape?: Shape;
 }
 
-const ZONE: Record<Slot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
-const NAMES: Record<Slot, string> = { jersey: 'Maillot', shorts: 'Cuissard', helmet: 'Casque', lens: 'Verres', shoe: 'Chaussures', sock: 'Chaussettes', glove: 'Gants', frame: 'Cadre', tape: 'Guidoline', saddle: 'Selle', tyre: 'Pneus' };
+/** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
+const ZONE: Record<Slot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
+const NAMES: Record<Slot, string> = { jersey: 'Maillot', shorts: 'Cuissard', helmet: 'Casque', glasses: 'Lunettes', lens: 'Verres', shoe: 'Chaussures', sock: 'Chaussettes', glove: 'Gants', frame: 'Cadre', tape: 'Guidoline', saddle: 'Selle', tyre: 'Pneus' };
 
 /** Noms de couleur tirés d'une chose : ils ne s'accordent pas (« Chaussures crème », « Gants framboise »). */
 const COLORS = {
@@ -77,12 +91,15 @@ const LEVEL: [Slot, Color][] = [
 
 const metal = (color: number): Paint => ({ color, roughness: 0.18, metalness: 0.9 });
 const mat = (color: number): Paint => ({ color, roughness: 0.85, metalness: 0 });
-const special = (from: 'milestone' | 'challenge' | 'base', id: string, slot: Slot, name: string, paint: Paints): Piece => ({ id, slot, name, from, paint });
+const special = (from: Piece['from'], id: string, slot: Slot, name: string, paint: ZonePaints): Piece => ({ id, slot, name, from, paint });
+/** Une paire de lunettes : une forme, sans couleur à elle (le verre est l'emplacement « Verres »). */
+const glasses = (from: Piece['from'], id: string, name: string, model: Glasses): Piece => ({ id, slot: 'glasses', name, from, paint: {}, shape: { glasses: model } });
 
 const MILESTONE: Piece[] = [
   special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
   special('milestone', 'helmet-cuivre', 'helmet', 'Casque cuivre', { helmet: metal(0xe0875a) }),
   special('milestone', 'lens-miroir-bleu', 'lens', 'Verres bleu miroir', { lens: metal(0x4fa8ff) }),
+  glasses('milestone', 'lunettes-rondes', 'Lunettes rondes', 'round'),
   special('milestone', 'shoe-argent', 'shoe', 'Chaussures argent', { shoe: metal(0xd5d9e0) }),
   special('milestone', 'frame-noir-mat', 'frame', 'Cadre noir mat', { frame: mat(0x17181c) }),
   special('milestone', 'jersey-tricolore', 'jersey', 'Maillot trois couleurs', { jersey: { color: 0x2f6bff }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xff4d4d } }),
@@ -120,8 +137,16 @@ const CHALLENGE: Piece[] = [
 ];
 
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
-const BASE: Piece[] = [special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } })];
+const BASE: Piece[] = [
+  special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
+  // Enlever ses lunettes n'est pas une récompense.
+  glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
+];
 
-export const PIECES: readonly Piece[] = [...BASE, ...LEVEL.map(([slot, color]) => piece(slot, color)), ...MILESTONE, ...CHALLENGE];
+/** Les pièces de niveau, dans l'ordre où elles sont proposées : les demi-cerclées viennent après le maillot azur. */
+const LEVEL_PIECES: Piece[] = LEVEL.map(([slot, color]) => piece(slot, color));
+LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', 'Lunettes demi-cerclées', 'half'));
+
+export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);

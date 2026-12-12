@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
+import { pieceById, PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
 import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
 
 describe('catalogue des pièces', () => {
@@ -50,7 +50,7 @@ describe('choisir et porter', () => {
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
-    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris']);
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'sans-lunettes']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
     const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
@@ -67,8 +67,8 @@ describe('choisir et porter', () => {
 });
 
 describe('une tenue par sport', () => {
-  it('à pied, six emplacements dans l’ordre du catalogue ; à vélo, tous', () => {
-    expect(slotsOf('run')).toEqual(['jersey', 'shorts', 'helmet', 'lens', 'shoe', 'sock']);
+  it('à pied, sept emplacements dans l’ordre du catalogue ; à vélo, tous', () => {
+    expect(slotsOf('run')).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(RUN_SLOTS).toEqual(slotsOf('run'));
     expect(slotsOf('bike')).toEqual(SLOTS);
   });
@@ -132,5 +132,38 @@ describe('les deux tenues peintes', () => {
 
   it('laisse le coureur à ses couleurs d’origine sans tenue de course', () => {
     expect(kitsOf({ choices: {}, outfit: { jersey: 'jersey-corail' } }).run).toEqual({});
+  });
+});
+
+describe('lunettes', () => {
+  it('ont leur emplacement juste avant les verres, au vélo et en course', () => {
+    expect(SLOTS.indexOf('glasses')).toBe(SLOTS.indexOf('lens') - 1);
+    expect(slotsOf('run')).toContain('glasses');
+  });
+
+  it('« Sans lunettes » est donnée à tous', () => {
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toContain('sans-lunettes');
+  });
+
+  it('passent leur forme dans les couleurs de la tenue', () => {
+    expect(paintsOf({ glasses: 'sans-lunettes' }).glasses).toBe('none');
+    expect(paintsOf({ glasses: 'lunettes-demi-cerclees' }).glasses).toBe('half');
+    expect(paintsOf({ glasses: 'lunettes-rondes' }).glasses).toBe('round');
+  });
+
+  it('sans choix ou avec un id inconnu, gardent le grand écran d’origine', () => {
+    expect(paintsOf({}).glasses).toBeUndefined();
+    expect(paintsOf({ glasses: 'lunettes-inconnues' }).glasses).toBeUndefined();
+  });
+
+  it('demi-cerclées aux niveaux, rondes aux niveaux multiples de cinq', () => {
+    expect(pieceById('lunettes-demi-cerclees')?.from).toBe('level');
+    expect(pieceById('lunettes-rondes')?.from).toBe('milestone');
+  });
+
+  it('chaque sport porte les siennes', () => {
+    const k = kitsOf({ choices: {}, outfit: {}, runOutfit: { glasses: 'sans-lunettes' } });
+    expect(k.run.glasses).toBe('none');
+    expect(k.bike.glasses).toBeUndefined();
   });
 });

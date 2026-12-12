@@ -64,13 +64,13 @@ export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot,
   return withOutfit(wardrobe, where, outfit);
 }
 
-/** Les couleurs d'une tenue, zone par zone : un cuissard choisi remplace celui de la « Tenue brique ». */
+/** Les couleurs d'une tenue, zone par zone (un cuissard choisi remplace celui de la « Tenue brique »), et ses lunettes. */
 export function paintsOf(outfit: Wardrobe['outfit']): Paints {
   let paints: Paints = {};
   for (const slot of SLOTS) {
     const id = outfit[slot];
     const piece = id === undefined ? undefined : pieceById(id);
-    if (piece?.slot === slot) paints = { ...paints, ...piece.paint };
+    if (piece?.slot === slot) paints = { ...paints, ...piece.paint, ...piece.shape };
   }
   return paints;
 }
