@@ -158,7 +158,7 @@ const TEMPLATE = `
       <span class="rc-status-text"><b data-r="statusTitle"></b><span data-r="statusSub"></span></span>
     </div>
     <button type="button" class="rc-send" data-r="send">
-      ${ICON.upload}<span data-r="sendLabel">Envoyer à Strava</span>
+      ${ICON.upload}<span data-r="sendLabel"></span>
       <span class="rc-count" data-r="count"><span class="rc-count-long" data-r="countLong">envoi seul dans <span data-r="secs"></span> s</span><span class="rc-count-long" data-r="waitLong" hidden>envoi à l’arrêt</span><span class="rc-count-short"><span data-r="secs2"></span> s</span></span>
       <span class="rc-drain" data-r="drain" aria-hidden="true"></span>
     </button>
@@ -166,7 +166,7 @@ const TEMPLATE = `
     <button type="button" class="rc-ghost rc-continue" data-r="continue">${ICON.ride}<span data-r="continueLabel">Continuer à rouler</span></button>
     <div class="rc-bottom">
       <div class="rc-name" data-r="nameRow">
-        <label for="rc-name" data-r="nameLabel">Nom sur Strava</label>
+        <label for="rc-name">Nom</label>
         <input id="rc-name" type="text" maxlength="200" autocomplete="off" spellcheck="false" data-r="name" />
       </div>
       <div class="rc-tools">
@@ -231,19 +231,19 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
 
   /** Où la sortie part, selon ce qui est relié. */
   const destinations = () => {
-    const strava = content ? content.strava !== 'none' : true;
     const logs = (content?.platforms ?? []).map((id) => LOG_PLATFORM_LABEL[id]);
-    return logs.length ? listed(strava ? ['Strava', ...logs] : logs) : 'Strava';
+    return content?.strava === 'none' && logs.length ? logs : ['Strava', ...logs];
   };
 
   function render(s: SendState, info?: { title?: string; sub?: string; url?: string; urlLabel?: string }) {
     actionsEl.dataset.state = s;
     sendBtn.disabled = s === 'sending';
-    set(
-      'sendLabel',
-      s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : content?.followUp ? `Envoyer la suite à ${destinations()}` : `Envoyer à ${destinations()}`,
-    );
-    set('nameLabel', `Nom sur ${destinations()}`);
+    // Plusieurs destinations : leurs noms passent à la ligne sous le verbe, ils ne tiennent pas à la suite dans le bouton.
+    const to = destinations(),
+      several = to.length > 1;
+    const verb = content?.followUp ? 'Envoyer la suite' : 'Envoyer';
+    const label = s === 'sending' ? 'Envoi…' : sender.readiness === 'login' ? 'Connecter Strava et envoyer' : s === 'error' ? 'Réessayer' : several ? verb : `${verb} à ${to[0]}`;
+    set('sendLabel', several ? `${label}\n${to.join(' · ')}` : label);
     // « View on Strava », en anglais et en gras : la formule imposée par les règles de marque de l'API Strava.
     viewLink.querySelector('span')!.textContent = info?.urlLabel ?? 'View on Strava';
     el('count').hidden = s !== 'countdown';

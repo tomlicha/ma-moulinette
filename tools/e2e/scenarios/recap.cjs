@@ -1,7 +1,7 @@
 'use strict';
 // Récapitulatif de fin de sortie et envoi à Strava, par l'aperçu `?recap=…` du serveur de dev (envoi simulé : rien ne part) :
 // compte à rebours, envoi automatique, suspension par un geste (passer, FIT, nom), « Continuer » et Échap qui annulent
-// l'envoi, compte à rebours retenu tant qu'on pédale, suite d'une sortie déjà envoyée, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
+// l'envoi, compte à rebours retenu tant qu'on pédale, plusieurs destinations lisibles dans le bouton, suite d'une sortie déjà envoyée, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const KEYS = ['status', 'send', 'view', 'nameRow', 'skip', 'finish', 'count'];
@@ -36,6 +36,12 @@ module.exports = async function recap({ browser, url }) {
             draining: r('drain')?.classList.contains('run') ?? null,
             badge: r('badge')?.innerHTML.length ?? null,
             secs: r('secs')?.textContent ?? null,
+            // Rien n'est coupé dans le bouton d'envoi : ni son contenu, ni son texte.
+            sendFits: (() => {
+              const b = r('send');
+              const t = r('sendLabel');
+              return !!b && !!t && b.scrollWidth <= b.clientWidth && t.scrollWidth <= t.clientWidth;
+            })(),
             waiting: r('waitLong') ? !r('waitLong').hidden : null,
             // Le lien « Garmin » est affiché, entier dans la fenêtre de l'appareil et sans chevaucher « FIT ».
             garminInView: (() => {
@@ -146,6 +152,16 @@ module.exports = async function recap({ browser, url }) {
   // La suite d'une sortie déjà envoyée : pas d'envoi automatique, le bouton le dit.
   await scene('suite', async ({ s }) => {
     await s.mark('suite : sur un geste seulement', { state: 'manual', sendLabel: 'Envoyer la suite à Strava', hidden_count: true });
+  });
+
+  // Strava, intervals.icu et Nolio reliés : les trois noms sous « Envoyer », entiers, avec le décompte comme à l'arrêt.
+  const three = { sendLabel: 'Envoyer\nStrava · intervals.icu · Nolio', sendFits: true };
+  await scene('carnets', async ({ s }) => {
+    await s.mark('trois destinations, compte à rebours', { state: 'countdown', ...three });
+  });
+  await scene('carnets-pedale', async ({ s, tick }) => {
+    await tick(2000);
+    await s.mark('trois destinations, envoi à l’arrêt', { state: 'countdown', waiting: true, ...three });
   });
 
   // Strava à connecter : pas de compte à rebours, le bouton le dit.

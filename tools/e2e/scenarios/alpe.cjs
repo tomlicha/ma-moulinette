@@ -111,6 +111,15 @@ module.exports = async function alpe({ browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   await sleep(2500);
   await steps.mark('sortie sur l’Alpe', { hud: /Alpe d’Huez/ });
+  // La carte de l'encart trace la route choisie assez loin pour sortir du cadre, même repliée en lacets : on mesure la
+  // longueur du tracé, rapportée à l'échelle de la carte (620 m de haut).
+  const ahead = await page.evaluate(() => {
+    // Le tracé plein de la route devant : large, sans remplissage, et sans l'opacité de la route derrière.
+    const svg = document.querySelector('svg[aria-label^="Carte : ta position"]');
+    const path = [...(svg?.querySelectorAll('path[stroke="#C2410C"], path[stroke="#5BE3C9"]') ?? [])].find((p) => !p.hasAttribute('stroke-opacity'));
+    return path ? Math.round((path.getTotalLength() * 620) / Number(svg.getAttribute('height'))) : 0;
+  });
+  if (ahead < 2500) steps.failures.push(`carte de la sortie : route devant tracée sur ${ahead} m au lieu d’au moins 2 500`);
   // Le carrefour du Village a cinq routes (annoncé aussi depuis le téléphérique) : aucun nom ni résumé coupé, tout dans
   // l'écran. Le panneau est rempli à la main, avec les classes du HUD : rouler jusqu'au Village prendrait des minutes.
   const junction = await page.evaluate(() => {

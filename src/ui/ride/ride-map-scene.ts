@@ -6,9 +6,13 @@ import type { NearbyRiders } from '../../render/riders/others-model';
 import type { Journey, PendingJunction } from '../../domain/sim/journey';
 import { climbText, type Pt, type SelfPose } from './ride-map-model';
 
-/** Route montrée derrière et devant le coureur, en m (plus que le cadre : la carte rogne), et pas d'échantillonnage. */
+/**
+ * Route montrée derrière et devant le coureur, en m (plus que le cadre : la carte rogne), et pas d'échantillonnage.
+ * Devant, il en faut bien plus que le cadre n'en montre en ligne droite (450 m) : dans les lacets de l'Alpe d'Huez, la
+ * route se replie et ne sort de la carte qu'après 2 600 m.
+ */
 export const BEHIND_M = 220;
-export const AHEAD_M = 700;
+export const AHEAD_M = 3000;
 const STEP_M = 20;
 /** Longueur des routes proposées au carrefour, en m. */
 export const BRANCH_M = 300;
