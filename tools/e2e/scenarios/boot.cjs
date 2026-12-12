@@ -57,6 +57,16 @@ module.exports = async function boot({ playwright, browser, url }) {
       await sleep(400);
       await s.mark(`${profile.name} : ${hash}`, { hash });
     }
+    // Le menu de la sortie : ni séance, ni enregistrement, ni moteur de rendu, ni journal (docs/design/sortie.md).
+    const menu = await page.evaluate(() => {
+      const d = document.getElementById('ride-menu');
+      d.showModal();
+      const titles = [...d.querySelectorAll('h3, summary, .rm-nav a')].filter((e) => e.getClientRects().length > 0).map((e) => e.textContent.trim());
+      d.close();
+      return titles;
+    });
+    const unwanted = menu.filter((t) => /^(Séances?|Enregistrement|Moteur de rendu|Journal)$/.test(t));
+    if (unwanted.length || !menu.includes('Accueil')) failures.push(`${profile.name} : menu de la sortie inattendu : ${menu.join(', ')}`);
     steps.push(...s.list);
     failures.push(...s.failures);
     errors.push(...errs);

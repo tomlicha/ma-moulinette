@@ -637,7 +637,7 @@
       </section>
 
       <!-- Écran 3 : la sortie, plein écran (docs/design/sortie.md). Le rendu 3D occupe toute la fenêtre, le HUD est posé dessus ;
-           tout le reste (navigation, sortie, séance, pilotage manuel, enregistrement, rendu, journal) est dans un menu contextuel. -->
+           tout le reste (navigation, sortie, pilotage manuel, affichage) est dans un menu contextuel. -->
       <section data-view="sortie" hidden>
         <h1 class="visually-hidden">Sortie</h1>
         <div class="ride">
@@ -699,6 +699,32 @@
             <input id="wo-ftp" type="number" min="50" max="600" step="5" value="200" />
           </div>
 
+          <!-- Hors du menu : les boutons de la séance (l'encart du HUD et le clavier les relaient), ceux de l'enregistrement
+               (le récapitulatif les propose à l'écran) et le journal des événements. -->
+          <div hidden>
+              <p id="wo-name" class="note">Aucune séance choisie : choisis-en une sur l'accueil.</p>
+              <div class="row">
+                <button id="wo-start" type="button" disabled>Démarrer la séance</button>
+                <button id="wo-pause" type="button" class="secondary" disabled>Pause</button>
+                <button id="wo-skip" type="button" class="secondary" disabled>Passer le bloc</button>
+                <button id="wo-stop" type="button" class="secondary" disabled>Arrêter</button>
+              </div>
+              <div id="wo-intensity-row" class="rm-intensity">
+                <span>Intensité</span>
+                <button id="wo-easier" type="button" class="secondary" disabled aria-label="Intensité moins 1 %">−1 %</button>
+                <output id="wo-intensity" aria-live="polite">100 %</output>
+                <button id="wo-harder" type="button" class="secondary" disabled aria-label="Intensité plus 1 %">+1 %</button>
+              </div>
+              <div class="row">
+                <button id="export-fit" type="button" class="secondary" disabled>Exporter FIT</button>
+                <button id="export-garmin" type="button" class="secondary" disabled title="Télécharge le fichier FIT et ouvre la page d’import de Garmin Connect">Exporter vers Garmin</button>
+                <button id="export-strava" type="button" class="secondary" hidden>Envoyer à Strava</button>
+                <button id="export-intervals" type="button" class="secondary" hidden>Envoyer à intervals.icu</button>
+                <button id="export-nolio" type="button" class="secondary" hidden>Envoyer à Nolio</button>
+              </div>
+            <pre id="log"></pre>
+          </div>
+
           <dialog id="ride-menu" class="ride-menu" aria-labelledby="rm-title">
             <div class="rm-card">
               <header class="rm-head">
@@ -710,7 +736,6 @@
 
               <nav class="rm-nav" aria-label="Écrans">
                 <a href="#accueil"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
-                <a href="#seances"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V13M9 20V6M14 20V10M19 20V4"/></svg><span>Séances</span></a>
                 <a href="#appareils"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><path d="M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12M9 9a4.5 4.5 0 0 0 0 6M15 9a4.5 4.5 0 0 1 0 6"/></svg><span>Appareils</span></a>
               </nav>
 
@@ -737,34 +762,6 @@
                   <select id="joinable-select"><option value="all">Tout le monde</option><option value="friends">Mes amis</option><option value="none">Personne</option></select></label>
               </section>
 
-              <section class="rm-sec" aria-labelledby="rm-wo-t">
-                <h3 id="rm-wo-t">Séance</h3>
-                <p id="wo-name" class="note">Aucune séance choisie : choisis-en une sur l'accueil.</p>
-                <div class="row">
-                  <button id="wo-start" type="button" disabled>Démarrer la séance</button>
-                  <button id="wo-pause" type="button" class="secondary" disabled>Pause</button>
-                  <button id="wo-skip" type="button" class="secondary" disabled>Passer le bloc</button>
-                  <button id="wo-stop" type="button" class="secondary" disabled>Arrêter</button>
-                </div>
-                <div id="wo-intensity-row" class="rm-intensity">
-                  <span>Intensité</span>
-                  <button id="wo-easier" type="button" class="secondary" disabled aria-label="Intensité moins 1 %">−1 %</button>
-                  <output id="wo-intensity" aria-live="polite">100 %</output>
-                  <button id="wo-harder" type="button" class="secondary" disabled aria-label="Intensité plus 1 %">+1 %</button>
-                </div>
-              </section>
-
-              <section class="rm-sec" aria-labelledby="rm-rec-t">
-                <h3 id="rm-rec-t">Enregistrement</h3>
-                <div class="row">
-                  <button id="export-fit" type="button" class="secondary" disabled>Exporter FIT</button>
-                  <button id="export-garmin" type="button" class="secondary" disabled title="Télécharge le fichier FIT et ouvre la page d’import de Garmin Connect">Exporter vers Garmin</button>
-                  <button id="export-strava" type="button" class="secondary" hidden>Envoyer à Strava</button>
-                  <button id="export-intervals" type="button" class="secondary" hidden>Envoyer à intervals.icu</button>
-                  <button id="export-nolio" type="button" class="secondary" hidden>Envoyer à Nolio</button>
-                </div>
-              </section>
-
               <details class="rm-sec rm-fold">
                 <summary>Pilotage manuel</summary>
                 <div class="row">
@@ -785,21 +782,6 @@
                 <h3 id="rm-view-t">Affichage</h3>
                 <label class="rm-switch"><span>Statistiques de rendu <small>images/s, temps d'image, triangles</small></span><input id="view-stats-toggle" type="checkbox" role="switch" /></label>
               </section>
-
-              <details class="rm-sec rm-fold">
-                <summary>Moteur de rendu</summary>
-                <p class="note">
-                  <a href="?renderer=webgl2">Forcer WebGL2</a> · <a href="?">WebGPU si disponible</a> ·
-                  <a href="?quality=low">Qualité réduite</a> · <a href="?quality=high">Qualité complète</a><br />
-                  Par défaut : réduite sur écran tactile, complète sinon. Recharge la page et repasse par les appareils.
-                </p>
-              </details>
-
-              <details class="rm-sec rm-fold">
-                <summary>Journal</summary>
-                <pre id="log"></pre>
-                <button id="copy-log" type="button" class="secondary">Copier le journal</button>
-              </details>
             </div>
           </dialog>
 
