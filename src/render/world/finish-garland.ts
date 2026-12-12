@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { faceDirection, float, instanceIndex, mix, normalView, normalWorld, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
+import { faceDirection, float, mix, normalWorld, uniform, vec3 } from 'three/tsl';
 import { mulberry32 } from '../core/noise';
-import { BULBS } from './christmas';
+import { BULBS, fairyBulbs, fairyMaterials, firRope } from './fairy-lights';
 import { ROAD_HALF } from './world-layout';
 
 /**
@@ -17,10 +17,7 @@ const TUFTS = 900;
 const STRANDS = 4;
 const BULBS_PER_STRAND = 75;
 const TURNS = 9;
-const NEEDLES = [0x14502f, 0x1f6b3f, 0x0f3d24];
 const RED = 0xe0202e;
-/** Pulsation du clignotement : un tiers des ampoules s'allume environ toutes les 0,4 s. */
-const BLINK_RAD_S = 5;
 
 /**
  * Un ruban le long des points : large vu de face (`width(t)`, demi-largeur selon l'avancée `t`), mince et bombé en
@@ -72,64 +69,27 @@ export class FinishGarland {
   constructor() {
     this.group.name = 'arrivee';
     const rand = mulberry32(3112);
-    const dummy = new THREE.Object3D();
-    const color = new THREE.Color();
-
-    const material = (params: THREE.MeshBasicNodeMaterialParameters) => {
-      const m = new THREE.MeshBasicNodeMaterial({ transparent: true, ...params });
-      m.opacityNode = this.fade as unknown as Node<'opacityNode'>;
-      return m;
-    };
-    /** Un point de l'arc d'angle `a` (0 à π), décalé de `r` m autour de sa section, à l'angle `turn`. */
-    const around = (a: number, turn: number, r: number) => {
+    /** Un point autour de l'arc à l'avancée `t` (0 à 1), décalé de `r` m de son axe, à l'angle `turn`. */
+    const around = (t: number, turn: number, r: number) => {
+      const a = t * Math.PI;
       const out = RADIUS + Math.cos(turn) * r;
       return new THREE.Vector3(Math.cos(a) * out, Math.sin(a) * out + 0.05, Math.sin(turn) * r);
     };
-
-    const needles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.3, 0), material({}), TUFTS);
-    for (let i = 0; i < TUFTS; i++) {
-      dummy.position.copy(around(((i + rand()) / TUFTS) * Math.PI, rand() * Math.PI * 2, rand() * ROPE_M));
-      dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-      dummy.scale.setScalar(0.8 + rand() * 0.6);
-      dummy.updateMatrix();
-      needles.setMatrixAt(i, dummy.matrix);
-      needles.setColorAt(i, color.setHex(NEEDLES[i % NEEDLES.length]!));
-    }
-
-    // Clignotement : les ampoules s'allument par tiers, l'un après l'autre, franchement ; au-dessus de 1, la couleur
-    // sature vers le blanc, comme une source. `lit` vaut 0 (éteinte, encore teintée) ou 1.
-    const phase = float(instanceIndex.mod(3)).mul((Math.PI * 2) / 3);
-    const lit = smoothstep(-0.15, 0.15, sin(time.mul(BLINK_RAD_S).sub(phase)));
-    const twinkle = mix(float(0.3), float(1.2), lit);
-    const core = material({ toneMapped: false });
-    core.colorNode = vec3(1, 1, 1).mul(twinkle) as unknown as Node<'colorNode'>;
-    const halo = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
-    // Plus dense au centre qu'au bord : une lueur, pas une bille.
-    halo.opacityNode = normalView.z.abs().pow(4).mul(lit.mul(0.45)).mul(this.fade) as unknown as Node<'opacityNode'>;
-
-    const count = STRANDS * BULBS_PER_STRAND;
-    const bulbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.12, 1), core, count);
-    const halos = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.3, 2), halo, count);
-    for (let s = 0, i = 0; s < STRANDS; s++) {
-      for (let k = 0; k < BULBS_PER_STRAND; k++, i++) {
+    const spots = [];
+    for (let s = 0; s < STRANDS; s++) {
+      for (let k = 0; k < BULBS_PER_STRAND; k++) {
         const t = (k + 0.5) / BULBS_PER_STRAND;
-        const p = around(t * Math.PI, t * TURNS * Math.PI * 2 + (s / STRANDS) * Math.PI * 2, STRAND_M);
-        dummy.matrix.makeTranslation(p.x, p.y, p.z);
-        bulbs.setMatrixAt(i, dummy.matrix);
-        halos.setMatrixAt(i, dummy.matrix);
-        color.setHex(BULBS[(k + s) % BULBS.length]!);
-        bulbs.setColorAt(i, color);
-        halos.setColorAt(i, color);
+        spots.push({ p: around(t, t * TURNS * Math.PI * 2 + (s / STRANDS) * Math.PI * 2, STRAND_M), color: BULBS[(k + s) % BULBS.length]! });
       }
     }
+    const lights = fairyBulbs(spots, 0.12, 0.3);
+    const mats = fairyMaterials(this.fade);
+    const halos = new THREE.Mesh(lights.halo, mats.halo);
     halos.renderOrder = 2;
-
-    for (const mesh of [needles, bulbs, halos]) {
-      mesh.computeBoundingSphere();
-      this.group.add(mesh);
-    }
+    this.group.add(new THREE.Mesh(firRope(around, TUFTS, ROPE_M, 0.3, rand), mats.rope), new THREE.Mesh(lights.core, mats.core), halos);
     // Le nœud n'est pas éclairé par la scène (la porte doit rester franche) : son relief est peint d'après les normales.
-    const red = material({ toneMapped: false, side: THREE.DoubleSide });
+    const red = new THREE.MeshBasicNodeMaterial({ transparent: true, toneMapped: false, side: THREE.DoubleSide });
+    red.opacityNode = this.fade as unknown as Node<'opacityNode'>;
     const n = normalWorld.mul(faceDirection).normalize();
     const lightness = n.dot(vec3(0.35, 0.85, 0.4).normalize()).abs();
     red.colorNode = uniform(new THREE.Color(RED))
