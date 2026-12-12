@@ -49,7 +49,7 @@ Code : [`ride-panel.ts`](../../src/ui/ride/ride-panel.ts) (l'encart, ses onglets
 
 ## Menu contextuel
 
-De haut en bas : navigation (Accueil, Séances, Appareils) ; message « pas de trainer » si besoin ; **Sortie** (démarrer / arrêter) ; **Séance** (nom de la séance choisie ; « Démarrer » avant, pause, palier suivant, arrêter et intensité pendant) ; **Enregistrement** ; **Affichage** (interrupteur des statistiques de rendu) ; puis les rubriques repliées **Pilotage manuel**, **Moteur de rendu** (WebGL2, WebGPU, qualité réduite) et **Journal**.
+De haut en bas : navigation (Accueil, Appareils) ; message « pas de trainer » si besoin ; **Sortie** (démarrer / arrêter) ; **Affichage** (interrupteur des statistiques de rendu) ; puis la rubrique repliée **Pilotage manuel**. **Séance**, **Enregistrement**, **Moteur de rendu**, **Journal** et le lien vers les Séances n'y sont plus (décision du 2026-12-12) : la séance se pilote par l'encart du HUD et le clavier, l'envoi et l'export passent par le récapitulatif, et « Arrêter la sortie » termine aussi la séance.
 
 Les boutons indisponibles gardent leur explication au clic ([`blocked.ts`](../../src/ui/shared/blocked.ts)) ; l'explication est montée dans la boîte ouverte, sans quoi elle passerait derrière.
 
