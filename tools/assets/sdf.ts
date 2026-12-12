@@ -426,11 +426,24 @@ export function polygonize(body: Body, min: Vector3, max: Vector3, h: number): {
  * Simplifie le maillage découpé jusqu'à `targetTriangles`. Les limites de zones sont des bords (sommets
  * dédoublés) : elles restent figées, si bien que les liserés fins gardent leur tracé du maillage dense.
  */
-export async function simplify(points: { p: Vector3; r: number }[], indices: ArrayLike<number>, targetTriangles: number, maxError: number) {
+export async function simplify(
+  points: { p: Vector3; r: number }[],
+  indices: ArrayLike<number>,
+  targetTriangles: number,
+  maxError: number,
+  /**
+   * Normales des sommets et leur poids : la simplification garde alors des triangles fins là où la surface
+   * tourne vite (lèvres, paupières), où la lumière interpolée sur un grand triangle dessinerait des facettes.
+   */
+  normals?: { values: Float32Array; weight: number },
+) {
   await MeshoptSimplifier.ready;
   const positions = new Float32Array(points.length * 3);
   points.forEach(({ p }, i) => positions.set([p.x, p.y, p.z], i * 3));
-  const [out] = MeshoptSimplifier.simplify(Uint32Array.from(indices), positions, 3, targetTriangles * 3, maxError, ['LockBorder']);
+  const idx0 = Uint32Array.from(indices);
+  const [out] = normals
+    ? MeshoptSimplifier.simplifyWithAttributes(idx0, positions, 3, normals.values, 3, [normals.weight, normals.weight, normals.weight], null, targetTriangles * 3, maxError, ['LockBorder'])
+    : MeshoptSimplifier.simplify(idx0, positions, 3, targetTriangles * 3, maxError, ['LockBorder']);
   const remap = new Map<number, number>();
   const kept: { p: Vector3; r: number }[] = [];
   const idx = new Uint32Array(out.length);
