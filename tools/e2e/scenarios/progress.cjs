@@ -138,6 +138,13 @@ module.exports = async function progress({ browser, url }) {
         recapClipped: recap ? clipped([recap.querySelector('.rc-card'), ...(shown(column) ? [column] : [])]).join(' | ') : null,
         recapScroll: recap ? recap.querySelector('.rc-card').scrollHeight > recap.querySelector('.rc-card').clientHeight + 1 : null,
         recapButtons: recap ? [...recap.querySelectorAll('.rc-actions button')].filter(shown).every(inView) : null,
+        // Le titre n'est pas écrasé par les pastilles (plateforme, archive, blocs) : au moins 300 px de large, deux lignes au plus.
+        recapTitleOk: (() => {
+          const h = recap?.querySelector('h2');
+          if (!h || !shown(h)) return null;
+          const box = h.getBoundingClientRect();
+          return box.width >= 300 && box.height <= 2 * parseFloat(getComputedStyle(h).fontSize) * 1.2;
+        })(),
       };
     }, label),
   );
@@ -364,6 +371,7 @@ module.exports = async function progress({ browser, url }) {
     recapClipped: '',
     recapScroll: false,
     recapButtons: true,
+    recapTitleOk: (ok) => ok !== false,
   });
   await capture('recap');
   if (end.wide) {

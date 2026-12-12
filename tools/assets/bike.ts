@@ -34,7 +34,8 @@ const CRANK = 0.1725;
 const PEDAL_X = 0.1;
 const STEM_BASE = HEAD_TOP.clone().addScaledVector(STEER_UP, 0.04);
 const BAR_CENTER = STEM_BASE.clone().add(V(0, -0.01, 0.11));
-const HOOD_X = 0.205;
+/** Écart des cocottes à l'axe du vélo. */
+export const HOOD_X = 0.205;
 
 export const BIKE_FIT: BikeFit = {
   saddle: { x: 0, y: SADDLE_CLAMP.y + 0.035, z: SADDLE_CLAMP.z - 0.07 },
@@ -402,26 +403,63 @@ function bar(b: MeshBuilder) {
  * Cocotte sur le modèle d'une manette de route à freins à disque : un corps profond qui enveloppe le coude du cintre,
  * creusé sous la paume, un nez haut et arrondi devant les doigts, puis une large lame de frein et sa palette de vitesses.
  */
+/** Profil de côté de la cocotte, d'arrière en avant : [z, dessus, dessous, demi-largeur]. */
+const HOOD_PROFILE = [
+  [0.535, 0.866, 0.85, 0.013],
+  [0.552, 0.875, 0.84, 0.018],
+  [0.575, 0.878, 0.826, 0.018],
+  [0.6, 0.874, 0.818, 0.017],
+  [0.625, 0.879, 0.819, 0.0175],
+  [0.645, 0.9, 0.826, 0.02],
+  [0.662, 0.919, 0.834, 0.022],
+  [0.676, 0.914, 0.842, 0.02],
+  [0.689, 0.892, 0.86, 0.011],
+] as const;
+/** Exposant du profil en travers de la cocotte : presque un rectangle aux coins ronds. */
+const HOOD_ROUNDNESS = 2.8;
+/** Points de la lame de frein, du dessous du nez à son bout recourbé. */
+const brakeBlade = (x: number) => [V(x, 0.846, 0.662), V(x, 0.818, 0.671), V(x, 0.784, 0.67), V(x * 1.01, 0.752, 0.664), V(x * 1.025, 0.726, 0.67)];
+const hoodAt = (column: 1 | 2 | 3) => keys(HOOD_PROFILE.map((p) => [p[0], p[column]]));
+
+/**
+ * Distance signée approchée à la cocotte `side` (corps et lame de frein), en m : de quoi y poser une main.
+ * Négative à l'intérieur ; juste à quelques dixièmes de millimètre près de la surface.
+ */
+export function hoodDistance(side: 1 | -1): (p: Vector3) => number {
+  const x = side * HOOD_X;
+  const top = hoodAt(1);
+  const bottom = hoodAt(2);
+  const half = hoodAt(3);
+  const z0 = HOOD_PROFILE[0][0];
+  const z1 = HOOD_PROFILE[HOOD_PROFILE.length - 1]![0];
+  const blade = new CatmullRomCurve3(brakeBlade(x)).getSpacedPoints(12);
+  return (p) => {
+    const z = Math.min(z1, Math.max(z0, p.z));
+    const h = (top(z) - bottom(z)) / 2;
+    const w = half(z);
+    const cy = (top(z) + bottom(z)) / 2;
+    const n = HOOD_ROUNDNESS;
+    const q = ((Math.abs(p.y - cy) / h) ** n + (Math.abs(p.x - x) / w) ** n) ** (1 / n);
+    const across = (q - 1) * Math.min(h, w);
+    const body = Math.hypot(Math.max(across, 0), p.z - z) + Math.min(across, 0);
+    let lever = Infinity;
+    for (let i = 0; i + 1 < blade.length; i++) {
+      const a = blade[i]!;
+      const ab = blade[i + 1]!.clone().sub(a);
+      const t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+      lever = Math.min(lever, p.distanceTo(a.clone().addScaledVector(ab, t)) - lerp(0.0105, 0.008, (i + t) / (blade.length - 1)));
+    }
+    return Math.min(body, lever);
+  };
+}
+
 function hood(b: MeshBuilder, side: 1 | -1) {
   const x = side * HOOD_X;
-  // Profil de côté, d'arrière en avant : [z, dessus, dessous, demi-largeur].
-  const profile = [
-    [0.535, 0.866, 0.85, 0.013],
-    [0.552, 0.875, 0.84, 0.018],
-    [0.575, 0.878, 0.826, 0.018],
-    [0.6, 0.874, 0.818, 0.017],
-    [0.625, 0.879, 0.819, 0.0175],
-    [0.645, 0.9, 0.826, 0.02],
-    [0.662, 0.919, 0.834, 0.022],
-    [0.676, 0.914, 0.842, 0.02],
-    [0.689, 0.892, 0.86, 0.011],
-  ] as const;
-  const at = (column: 1 | 2 | 3) => keys(profile.map((p) => [p[0], p[column]]));
-  const top = at(1);
-  const bottom = at(2);
-  const half = at(3);
-  const z0 = profile[0][0];
-  const z1 = profile[profile.length - 1]![0];
+  const top = hoodAt(1);
+  const bottom = hoodAt(2);
+  const half = hoodAt(3);
+  const z0 = HOOD_PROFILE[0][0];
+  const z1 = HOOD_PROFILE[HOOD_PROFILE.length - 1]![0];
   const y0 = 0.855;
   const face = 0.67; // au-delà, le capot brillant du nez
   b.sweep({
@@ -435,7 +473,7 @@ function hood(b: MeshBuilder, side: 1 | -1) {
       const k = roundEnds(s, 0, z1 - z0, 0.006, 0.008);
       const h = ((top(z) - bottom(z)) / 2) * k;
       const w = half(z) * k;
-      const [a, across] = oval(th, h, h, w, w, 2.8);
+      const [a, across] = oval(th, h, h, w, w, HOOD_ROUNDNESS);
       return [a + (top(z) + bottom(z)) / 2 - y0, across];
     },
     region: (s) => (s > face - z0 ? REGION.carbon : REGION.rubber),
@@ -461,7 +499,7 @@ function hood(b: MeshBuilder, side: 1 | -1) {
     });
   };
   blade(
-    [V(x, 0.846, 0.662), V(x, 0.818, 0.671), V(x, 0.784, 0.67), V(x * 1.01, 0.752, 0.664), V(x * 1.025, 0.726, 0.67)],
+    brakeBlade(x),
     keys([[0, 0.0125], [0.25, 0.013], [0.65, 0.011], [1, 0.0085]]),
     keys([[0, 0.0125], [0.25, 0.0085], [1, 0.0072]]),
     REGION.carbon,

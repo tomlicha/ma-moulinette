@@ -8,6 +8,8 @@ import { TREELINE_HIGH_M } from './vegetation';
 
 /** Demi-largeur de la chaussée, en m. */
 export const ROAD_HALF = 3.5;
+/** La chaussée est posée à cette hauteur au-dessus de la route (`roadY`) : ce que roulent les pneus et foulent les semelles. */
+export const ASPHALT_LIFT_M = 0.04;
 /**
  * Relief exagéré : toute altitude est multipliée par ce facteur à l'image (route, terrain, décor), pas dans la physique.
  * Un 6 % réel se voit comme un 10 %.

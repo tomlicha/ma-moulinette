@@ -13,7 +13,7 @@ import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
-import { DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
+import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
 import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
 import type { IntervalGate } from '../domain/workout/gate';
@@ -360,7 +360,7 @@ export class RideView {
     const dt = Math.min(Math.max(0, dtS), MAX_DT_S);
     const running = this.figure === 'run' && this.runner;
     const group = running ? this.runner!.group : this.rider.group;
-    const above = running ? 0 : 0.04;
+    const above = ASPHALT_LIFT_M;
     const r = f.rider;
     this.p.set(r.position.x, r.position.y, r.position.z);
     this.heading = r.heading;
@@ -553,8 +553,8 @@ export class RideView {
     this.p.set(x, y, z);
     const running = this.figure === 'run' && this.runner;
     const group = running ? this.runner!.group : this.rider.group;
-    // Les pneus du vélo écrasent 4 cm de route ; les semelles du coureur, rien.
-    const above = running ? 0 : 0.04;
+    // La chaussée est posée 4 cm au-dessus de la route (`world.ts`) : les pneus comme les semelles reposent dessus.
+    const above = ASPHALT_LIFT_M;
     group.position.set(this.p.x, this.p.y + above, this.p.z);
     group.lookAt(this.p.x + f.x * 2, this.p.y + above + rise, this.p.z + f.z * 2);
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));

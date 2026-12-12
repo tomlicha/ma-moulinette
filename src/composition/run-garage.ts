@@ -5,6 +5,7 @@ import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
 export * from '../infra/sensors/run-kit';
+export { attachBelt } from '../ui/ride/belt-view';
 
 /**
  * La course à pied du garage, chargée à part avec les pilotes de ses appareils (composition/devices.ts) : le lancement,

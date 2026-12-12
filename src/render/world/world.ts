@@ -33,7 +33,7 @@ import { buildSkyRoad } from './sky-road';
 import { asphaltGrain, cloudShade } from '../core/shade';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
 import { forestCover } from './vegetation';
-import { FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
+import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
 
 /**
  * Portée de la caméra, en m : les montagnes et les nuages du côté opposé du réseau sont à plus de 15 km. La précision
@@ -189,7 +189,7 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
   const cuts = new Map(shaped.flatMap((j) => j.arms.map((a) => [`${a.edge.id}@${j.node.id}`, Math.min(JUNCTION_REACH_M, a.edge.lengthM / 2)] as const)));
   const between = (e: Edge) => ({ from: cuts.get(`${e.id}@${e.from.id}`) ?? 0, to: e.lengthM - (cuts.get(`${e.id}@${e.to.id}`) ?? 0) });
-  const asphalt = new THREE.Mesh(ribbon(layout, -ROAD_HALF, ROAD_HALF, 0.04, 4, undefined, between), asphaltMat);
+  const asphalt = new THREE.Mesh(ribbon(layout, -ROAD_HALF, ROAD_HALF, ASPHALT_LIFT_M, 4, undefined, between), asphaltMat);
   asphalt.receiveShadow = true;
   out.add(asphalt);
   yield;

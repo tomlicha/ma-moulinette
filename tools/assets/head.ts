@@ -703,7 +703,7 @@ async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: 
     split.points.forEach(({ p }, i) => values.set(body.gradient(p, g, normalStep).toArray(), i * 3));
     normals = { values, weight: normalWeight };
   }
-  const simple = await simplify(split.points, split.indices, target, maxError, normals);
+  const simple = await simplify(split.points, split.indices, target, maxError, undefined, normals);
   b.addMesh(
     // Normales prises sur le pas de la grille : un pli plus fin que le maillage ne fait pas de stries.
     simple.points.map(({ p, r }) => ({ p, n: body.gradient(p, g, normalStep).clone(), region: r, skin: skin(p) })),
