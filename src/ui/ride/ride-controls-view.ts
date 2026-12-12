@@ -22,16 +22,7 @@ export interface RideControlsActions {
   toggleErg(targetW: number, gradePct: number): void;
   retargetErg(targetW: number): void;
   sendGrade(gradePct: number): void;
-  /** La vitesse de la bande du tapis simulé, en km/h (développement et comptes de développement). */
-  setBeltSpeed(kmh: number): void;
 }
-
-/** La vitesse de la bande, et l'allure qu'elle fait au kilomètre. */
-export const beltLabel = (kmh: number): string => {
-  if (!(kmh > 0)) return '0 km/h · à l’arrêt';
-  const secPerKm = Math.round(3600 / kmh);
-  return `${kmh.toLocaleString('fr-CA', { maximumFractionDigits: 1 })} km/h · ${Math.floor(secPerKm / 60)}:${String(secPerKm % 60).padStart(2, '0')} /km`;
-};
 
 /**
  * Les commandes de la sortie : démarrer ou arrêter, engager l'ERG (cible en watts), imposer une pente à la main, et la
@@ -44,7 +35,6 @@ export class RideControlsView {
   private readonly simBtn = byId<HTMLButtonElement>('sim-send');
   private readonly ergInput = byId<HTMLInputElement>('erg');
   private readonly gradeInput = byId<HTMLInputElement>('grade');
-  private readonly beltInput = byId<HTMLInputElement>('belt');
 
   constructor(
     actions: RideControlsActions,
@@ -57,21 +47,6 @@ export class RideControlsView {
     this.gradeInput.addEventListener('input', () => {
       byId('grade-out').textContent = `${this.gradeInput.value} %`;
     });
-    this.beltInput.addEventListener('input', () => {
-      byId('belt-out').textContent = beltLabel(Number(this.beltInput.value));
-      actions.setBeltSpeed(Number(this.beltInput.value));
-    });
-  }
-
-  /** Le réglage de la bande n'existe que tant que le tapis simulé est branché ; il repart de la vitesse réglée. */
-  showBelt(visible: boolean): void {
-    byId('belt-row').hidden = !visible;
-    if (visible) byId('belt-out').textContent = beltLabel(Number(this.beltInput.value));
-  }
-
-  /** La vitesse réglée au curseur, pour que le tapis qui se branche la prenne. */
-  get beltKmh(): number {
-    return Number(this.beltInput.value);
   }
 
   /** Pente saisie, pour sortir de l'ERG hors sortie. */

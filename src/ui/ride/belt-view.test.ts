@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beltLabel } from './ride-controls-view';
+import { beltLabel } from './belt-view';
 
 describe('vitesse de la bande du tapis simulé', () => {
   it('dit la vitesse et l’allure qu’elle fait', () => {

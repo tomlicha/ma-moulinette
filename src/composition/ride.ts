@@ -154,7 +154,6 @@ export function composeRide(w: Wiring): void {
       toggleErg: (targetW, gradePct) => void w.manual.toggleErg(targetW, gradePct),
       retargetErg: (targetW) => w.manual.retargetErg(targetW),
       sendGrade: (gradePct) => void w.manual.setGrade(gradePct),
-      setBeltSpeed: (kmh) => w.simulatedBelt?.setSpeed(kmh),
     },
     () => w.router.go('appareils'),
   );
