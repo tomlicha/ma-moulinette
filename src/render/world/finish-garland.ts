@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, instanceIndex, normalView, sin, time, uniform, vec3 } from 'three/tsl';
+import { faceDirection, float, instanceIndex, mix, normalView, normalWorld, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
 import { mulberry32 } from '../core/noise';
 import { BULBS } from './christmas';
 import { ROAD_HALF } from './world-layout';
@@ -19,6 +19,49 @@ const BULBS_PER_STRAND = 75;
 const TURNS = 9;
 const NEEDLES = [0x14502f, 0x1f6b3f, 0x0f3d24];
 const RED = 0xe0202e;
+/** Pulsation du clignotement : un tiers des ampoules s'allume environ toutes les 0,4 s. */
+const BLINK_RAD_S = 5;
+
+/**
+ * Un ruban le long des points : large vu de face (`width(t)`, demi-largeur selon l'avancée `t`), mince et bombé en
+ * profondeur, et vrillé d'un rien pour que la lumière glisse dessus.
+ */
+function ribbon(points: [number, number, number][], closed: boolean, width: (t: number) => number): THREE.BufferGeometry {
+  const ALONG = 64;
+  const AROUND = 14;
+  const THICK_M = 0.09;
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed);
+  const depth = new THREE.Vector3(0, 0, 1);
+  const positions: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= ALONG; i++) {
+    const t = i / ALONG;
+    const at = curve.getPointAt(t);
+    const tangent = curve.getTangentAt(t);
+    const across = new THREE.Vector3().crossVectors(tangent, depth).normalize();
+    const front = new THREE.Vector3().crossVectors(across, tangent).normalize();
+    const twist = 0.5 * Math.sin(t * Math.PI * 2);
+    const u = across.clone().multiplyScalar(Math.cos(twist)).addScaledVector(front, Math.sin(twist));
+    const v = front.clone().multiplyScalar(Math.cos(twist)).addScaledVector(across, -Math.sin(twist));
+    for (let k = 0; k < AROUND; k++) {
+      const a = (k / AROUND) * Math.PI * 2;
+      const p = at.clone().addScaledVector(u, Math.cos(a) * width(t)).addScaledVector(v, Math.sin(a) * THICK_M);
+      positions.push(p.x, p.y, p.z);
+    }
+  }
+  for (let i = 0; i < ALONG; i++) {
+    for (let k = 0; k < AROUND; k++) {
+      const a = i * AROUND + k;
+      const b = i * AROUND + ((k + 1) % AROUND);
+      index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
 
 type Node<K extends 'colorNode' | 'opacityNode'> = NonNullable<THREE.MeshBasicNodeMaterial[K]>;
 
@@ -53,13 +96,16 @@ export class FinishGarland {
       needles.setColorAt(i, color.setHex(NEEDLES[i % NEEDLES.length]!));
     }
 
-    // Chaque ampoule scintille à son rythme ; au-dessus de 1, la couleur sature vers le blanc, comme une source.
-    const twinkle = float(1.05).add(sin(time.mul(3.2).add(float(instanceIndex).mul(2.3))).mul(0.2));
+    // Clignotement : les ampoules s'allument par tiers, l'un après l'autre, franchement ; au-dessus de 1, la couleur
+    // sature vers le blanc, comme une source. `lit` vaut 0 (éteinte, encore teintée) ou 1.
+    const phase = float(instanceIndex.mod(3)).mul((Math.PI * 2) / 3);
+    const lit = smoothstep(-0.15, 0.15, sin(time.mul(BLINK_RAD_S).sub(phase)));
+    const twinkle = mix(float(0.3), float(1.2), lit);
     const core = material({ toneMapped: false });
     core.colorNode = vec3(1, 1, 1).mul(twinkle) as unknown as Node<'colorNode'>;
     const halo = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
     // Plus dense au centre qu'au bord : une lueur, pas une bille.
-    halo.opacityNode = normalView.z.abs().pow(4).mul(twinkle.mul(0.32)).mul(this.fade) as unknown as Node<'opacityNode'>;
+    halo.opacityNode = normalView.z.abs().pow(4).mul(lit.mul(0.45)).mul(this.fade) as unknown as Node<'opacityNode'>;
 
     const count = STRANDS * BULBS_PER_STRAND;
     const bulbs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.12, 1), core, count);
@@ -82,31 +128,36 @@ export class FinishGarland {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
     }
-    this.group.add(this.bow(material({ color: RED, toneMapped: false })));
+    // Le nœud n'est pas éclairé par la scène (la porte doit rester franche) : son relief est peint d'après les normales.
+    const red = material({ toneMapped: false, side: THREE.DoubleSide });
+    const n = normalWorld.mul(faceDirection).normalize();
+    const lightness = n.dot(vec3(0.35, 0.85, 0.4).normalize()).abs();
+    red.colorNode = uniform(new THREE.Color(RED))
+      .mul(mix(float(0.35), float(1.1), lightness))
+      .add(vec3(1, 0.75, 0.7).mul(lightness.pow(12).mul(0.6))) as unknown as Node<'colorNode'>;
+    this.group.add(this.bow(red));
     this.group.visible = false;
   }
 
-  /** Le nœud du sommet : deux boucles, le cœur, deux pans qui tombent. */
+  /** Le nœud du sommet, en ruban de satin : deux boucles bombées, le cœur, deux pans ondulés qui tombent. */
   private bow(red: THREE.Material): THREE.Group {
-    const bow = new THREE.Group();
-    const part = (geo: THREE.BufferGeometry, x: number, y: number, turn: number) => {
-      const m = new THREE.Mesh(geo, red);
-      m.position.set(x, y, 0);
-      m.rotation.z = turn;
-      bow.add(m);
-    };
-    for (const side of [-1, 1]) {
-      part(new THREE.ConeGeometry(0.55, 1.3, 10), side * 0.7, 0, (side * Math.PI) / 2);
-      part(new THREE.BoxGeometry(0.28, 1.3, 0.1), side * 0.35, -0.8, side * 0.35);
-    }
-    part(new THREE.IcosahedronGeometry(0.34, 1), 0, 0, 0);
-    bow.position.set(0, RADIUS + 0.2, 0);
-    // Devant les ampoules, des deux côtés de l'arc.
-    const back = bow.clone();
-    bow.position.z = STRAND_M + 0.15;
-    back.position.z = -STRAND_M - 0.15;
     const both = new THREE.Group();
-    both.add(bow, back);
+    const parts: THREE.BufferGeometry[] = [new THREE.IcosahedronGeometry(0.36, 2).scale(1, 1.1, 1)];
+    for (const k of [-1, 1]) {
+      const loop: [number, number, number][] = [[0, 0.05, 0], [0.55, 0.55, 0.1], [1.25, 0.6, 0.3], [1.5, 0.05, 0.35], [1.15, -0.4, 0.25], [0.5, -0.3, 0.05]];
+      const tail: [number, number, number][] = [[0.1, -0.2, 0.1], [0.45, -0.7, 0.35], [0.4, -1.2, 0.05], [0.8, -1.75, 0.25]];
+      const mirror = (list: [number, number, number][]) => list.map(([x, y, z]): [number, number, number] => [x * k, y, z]);
+      // La boucle se resserre au nœud ; le pan s'élargit en tombant.
+      parts.push(ribbon(mirror(loop), true, (t) => 0.15 + 0.2 * Math.sin(t * Math.PI)), ribbon(mirror(tail), false, (t) => 0.14 + 0.16 * t));
+    }
+    // Devant les ampoules, des deux côtés de l'arc.
+    for (const side of [1, -1]) {
+      const bow = new THREE.Group();
+      for (const geo of parts) bow.add(new THREE.Mesh(geo, red));
+      bow.position.set(0, RADIUS + 0.2, side * (STRAND_M + 0.1));
+      bow.rotation.y = side > 0 ? 0 : Math.PI;
+      both.add(bow);
+    }
     return both;
   }
 

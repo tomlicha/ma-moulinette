@@ -149,6 +149,8 @@ module.exports = async function planreturn({ browser, url }) {
     // Deux repères distincts : la requête partie seule (l'application), puis la pastille à jour (la page).
     if (!(await waitFor(async () => server.uploads.some((u) => u.provider === 'trainingpeaks'), 60_000))) s.fail('TrainingPeaks : rien n’est parti en 60 s');
     await waitFor(async () => (await pillKind()) === 'sent', PILL_MS);
+    // Après une séance menée au bout, le récapitulatif ne s'ouvre qu'au bout de 4 s (passage sous la porte d'arrivée).
+    await waitFor(async () => (await snapshot('bilan')).recapOpen === true, PILL_MS);
     await s.mark('TrainingPeaks : séance menée au bout', {
       recapOpen: true, eyebrow: 'Séance terminée', pillHidden: false, pillKind: 'sent', pillText: 'Réalisée sur TrainingPeaks', pillDisabled: true, pillVisible: true,
     });
