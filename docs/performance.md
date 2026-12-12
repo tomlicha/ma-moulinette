@@ -74,8 +74,19 @@ Porte levée sur la route au repos, verrière, étagère : 48 appels de dessin a
 
 Cadre redessiné, 20 et 24 rayons, douze pignons, étriers, gaines et cocottes : le vélo passe de 39 000 à 43 000 triangles (+10 %), le garage de 179 000 à 187 000. Banc du garage (`garage-bench`, 1920 × 960, ordinateur), ancien et nouveau modèle en alternance : 49 appels de dessin et 40 à 42 ms par image au repos dans les deux cas. Pas mesuré en sortie ni sur téléphone, où le cycliste est dessiné trois fois : un test borne le vélo à 43 000 triangles (`tools/assets/bike.test.ts`).
 
+## Le monde derrière la porte du garage (12 décembre 2026)
+
+Intel UHD 630, 1920 × 960, avant → après ([détail](audit/2026-12-12/perf-garage-monde-porte.md)). Le monde était dessiné en plein écran pour une ouverture d'un sixième, 30 fois par seconde au repos et à chaque image du garage quand il s'animait.
+
+| | Avant | Après |
+|---|---|---|
+| Accueil sans rien toucher | 44 à 53 i/s, puce à 87–97 % | 59 i/s, 26 à 46 % |
+| Le personnage marche | 17 à 23 i/s | **52 à 53 i/s** |
+| Départ (« Rouler » jusqu'à la Sortie) | 19 i/s, pire image 117 ms | 31 i/s, pire image 84 ms (un tour à 183) |
+
 ## Ce qui reste à faire, par gain attendu
 
+0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.
 1. **Les cartes, une à la fois** : classement et suite dans [docs/audit/2026-12-06/perf-cartes.md](audit/2026-12-06/perf-cartes.md). Alpe d'Huez corrigée (bruits de roche dans un cube précalculé, 3 à 9 ms par image) ; il reste son coût fixe de 17 ms et, ensuite, Montréal.
 2. **Les gels qui restent** (Intel, `VSYNC=1`) :
    - au Tremblant, des images de 100 à 500 ms tout au long de la route, très variables d'un passage à l'autre, et à l'Alpe de 100 à 130 ms après la 30e seconde, avec ou sans la correction 3 : **cause inconnue**, sans compilation en cause à l'Alpe ;
@@ -97,6 +108,7 @@ Cadre redessiné, 20 et 24 rayons, douze pignons, étriers, gaines et cocottes :
 - **Les bruits de la roche se lisent dans un cube précalculé** (`cubeNoise`, 64³, 6/12) : la texture de plan (`tiledNoise`) ne varie pas avec la hauteur et rayerait les parois. Hors de toute branche `If` ; un décalage par bruit pour qu'ils restent indépendants. Alpe d'Huez, 5,9 km : 34 → 25 ms ; WebGL2 28 → 40 i/s.
 - **Un matériau coûteux ne sert que là où il se voit, triangle par triangle.** Une branche `If` ne suffit pas : un rendu logiciel exécute les deux côtés, et ce qui est hors de la branche est payé partout. D'où un matériau sans roche hors des vraies montagnes (28/11), puis, le 4/12, partout où elle ne peut pas paraître : le processeur range les triangles de chaque morceau en deux groupes (`groupByRock`), d'après les bornes des bruits du matériau (`rockFreeNy`, `WALL_MARK_MIN`, à côté du matériau dans `render/core/shade.ts`). Image identique ; à Tremblant, 22 triangles sur 47 000 autour du départ pouvaient montrer de la roche. Coût : un appel de dessin de plus par morceau mixte (une cinquantaine au pied des parois de l'Alpe).
 - **Tout nouvel effet qui ne se voit que par endroits** (neige, eau, boue) suit la même règle, et ses bornes se calculent à partir des mêmes constantes que son shader.
+- **Une scène dessinée sous une autre ne calcule que ce qu'on en voit, à sa propre cadence** (porte du garage) : `setScissor` sur l'ouverture (`render/core/canvas-clip.ts`), 10 images par seconde au repos, et un test qui prouve par lancer de rayons que tout le reste est opaque (`render/garage/garage-opening.test.ts`). Accrocher son dessin à chaque image de la scène du dessus doublait le coût (12/12).
 - **Rien ne se redessine hors champ** : l'écran géant du vélodrome, redessiné deux fois par seconde même invisible, figeait une image sur deux sur Intel (28/11).
 
 - **Réunir des maillages leur ôte leur ordre de dessin.** three.js dessine les objets opaques du plus proche au plus lointain ; une fois la pièce du garage fusionnée, sol et murs étaient coloriés avant les meubles puis recoloriés : 31 → 41 ms par image sur Intel alors que les appels de dessin tombaient de 209 à 60. Les grandes surfaces vont dans un groupe à part, dessiné après (`renderOrder`) : 29 ms (5/12).
@@ -148,7 +160,7 @@ Cadre redessiné, 20 et 24 rayons, douze pignons, étriers, gaines et cocottes :
 PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&seconds=10" 1 1920 960
 ```
 
-Le garage a son banc : `PAGE=garage-bench` (démarrage puis repos, marche, écriture au tableau, porte), et son chargement réel se mesure sur le build avec `tools/perf/garage-load.mjs`. La marche à suivre pour toute scène animée est dans le skill `.claude/skills/scenes-animees/`.
+`garage-bench` ne dessine pas le monde derrière la porte : pour l'accueil tel que le coureur le voit, mesurer la vraie page avec `tools/perf/garage-page.cjs` (build de production servi). Le garage a son banc : `PAGE=garage-bench` (démarrage puis repos, marche, écriture au tableau, porte), et son chargement réel se mesure sur le build avec `tools/perf/garage-load.mjs`. La marche à suivre pour toute scène animée est dans le skill `.claude/skills/scenes-animees/`.
 
 | Besoin | Paramètre |
 |---|---|

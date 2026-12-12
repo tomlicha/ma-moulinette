@@ -19,6 +19,7 @@ import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, l
 import { upcomingGates } from '../domain/workout/gate';
 import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
 import type { Surface } from '../domain/course/velodrome-track';
+import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
@@ -349,9 +350,10 @@ export class RideView {
   /**
    * Une image du départ du garage, dessinée tout de suite : le monde s'anime (autres coureurs, décor), mais la caméra et
    * l'avatar sont ceux du garage ramenés dans le monde, et la sortie n'avance pas. La boucle propre de la vue reste
-   * arrêtée (`setActive(false)`) ; les deux scènes en 1:1 (mesure du 8/12, docs/performance.md).
+   * arrêtée (`setActive(false)`) ; les deux scènes en 1:1 (mesure du 8/12, docs/performance.md). `clip` : la seule partie
+   * de la fenêtre que le garage laisse voir ; sans lui, tout se dessine.
    */
-  drawDeparture(f: DepartureFrame, dtS: number): void {
+  drawDeparture(f: DepartureFrame, dtS: number, clip?: ScreenRect): void {
     if (this.lost || this.disposed) return;
     if (!this.departing) {
       this.departing = { ratio: this.renderer.getPixelRatio(), near: this.camera.near };
@@ -391,7 +393,9 @@ export class RideView {
     }
     this.sky.position.copy(this.camera.position);
     this.camera.updateMatrixWorld();
-    if (this.pacer.due(performance.now())) renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+    if (!this.pacer.due(performance.now())) return;
+    clipCanvas(this.renderer, clip);
+    renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
   }
 
   /**
@@ -401,6 +405,7 @@ export class RideView {
   endDeparture(): void {
     const was = this.departing;
     this.departing = undefined;
+    clipCanvas(this.renderer, undefined); // la sortie se dessine en entier
     this.dist = 0;
     this.state = { ...this.state, distanceM: 0 };
     this.headingReady = true;

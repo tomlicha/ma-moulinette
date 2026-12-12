@@ -21,11 +21,16 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
 
+const OPENING = { x: 100, y: 50, w: 300, h: 200 };
+
 function setup(over: { slow?: boolean } = {}) {
   const drawn: number[] = [];
+  const clips: unknown[] = [];
+  const frameHooks = new Set<() => void>();
+  const garageFrame = { x: 1.875, z: 0, yaw: Math.PI, speed: 0, act: 'wait', chase: 0, exitDoor: false };
   const ride = {
     departureAnchor: vi.fn(() => ({ x: 0, y: 0, z: 0, heading: 0 })),
-    drawDeparture: () => drawn.push(now),
+    drawDeparture: (_: unknown, __: number, clip?: unknown) => (drawn.push(now), clips.push(clip)),
     endDeparture: vi.fn(),
     snapCamera: vi.fn(),
     prepared: () => Promise.resolve(),
@@ -35,6 +40,7 @@ function setup(over: { slow?: boolean } = {}) {
     doorDown: true,
     setPortal: vi.fn(),
     setRiderHidden: vi.fn(),
+    doorOpening: () => OPENING,
     cameraFrame: () => ({ fov: 40, position: { x: 1.9, y: 1.6, z: 3 }, target: { x: 1.9, y: 1, z: -2 } }),
   };
   const setCourse = vi.fn();
@@ -49,12 +55,19 @@ function setup(over: { slow?: boolean } = {}) {
     router: { go: vi.fn() },
   } as unknown as Wiring;
   const door = composeDoorWorld(w, {
-    stage: { frame: { x: 1.875, z: 0, yaw: Math.PI, speed: 0, act: 'wait', chase: 0 } as never, redraw: () => {} },
+    stage: { frame: garageFrame as never, redraw: () => {} },
     view: () => view as never,
-    frameHooks: new Set(),
+    frameHooks,
     reducedMotion: false,
   });
-  return { door, drawn, ride, view, setCourse, go: w.router.go };
+  /** Images du garage à 60 par seconde pendant `ms` (il marche, ou sa porte bouge). */
+  const garageRuns = (ms: number) => {
+    for (let t = 0; t < ms; t += 1000 / 60) {
+      run(1000 / 60);
+      for (const hook of frameHooks) hook();
+    }
+  };
+  return { door, drawn, clips, garageFrame, garageRuns, ride, view, setCourse, go: w.router.go };
 }
 
 beforeEach(() => {
@@ -86,15 +99,47 @@ describe('la porte branchée sur la route', () => {
     expect(section.classes.has('ride-arriving')).toBe(true);
   });
 
-  it('ouverte : le départ du parcours choisi, dessiné environ 30 fois par seconde', async () => {
+  it('ouverte : le départ du parcours choisi, dessiné environ 10 fois par seconde', async () => {
     const t = setup();
     t.door.setVisible(true);
     await settle();
     expect(t.setCourse).toHaveBeenCalledWith('boucle');
     expect(t.view.setPortal).toHaveBeenLastCalledWith('open');
     run(1000);
+    expect(t.drawn.length).toBeGreaterThanOrEqual(10);
+    expect(t.drawn.length).toBeLessThanOrEqual(12);
+  });
+
+  it('il marche dans le garage : la route garde sa cadence, et ne se dessine que dans l’ouverture', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.drawn.length = t.clips.length = 0;
+    t.garageRuns(1000);
+    expect(t.drawn.length).toBeGreaterThanOrEqual(9);
+    expect(t.drawn.length).toBeLessThanOrEqual(11);
+    expect(t.clips.every((c) => c === OPENING)).toBe(true);
+  });
+
+  it('pendant un départ, 30 images par seconde tant que la caméra ne bouge pas', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.garageFrame.exitDoor = true;
+    t.drawn.length = 0;
+    t.garageRuns(1000);
     expect(t.drawn.length).toBeGreaterThanOrEqual(29);
-    expect(t.drawn.length).toBeLessThanOrEqual(32);
+    expect(t.drawn.length).toBeLessThanOrEqual(31);
+  });
+
+  it('la caméra avance vers la porte : la route suit le garage image par image', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    Object.assign(t.garageFrame, { exitDoor: true, chase: 0.4 });
+    t.drawn.length = 0;
+    t.garageRuns(1000);
+    expect(t.drawn.length).toBeGreaterThanOrEqual(59);
   });
 
   it('accueil quitté : plus rien ne dessine, la route reprend sa poursuite', async () => {
@@ -115,5 +160,8 @@ describe('la porte branchée sur la route', () => {
     await settle();
     run(500);
     expect(t.drawn.length).toBe(1);
+    // Sans boucle, chaque image du garage (une taille qui change) la redessine.
+    t.garageRuns(100);
+    expect(t.drawn.length).toBeGreaterThan(5);
   });
 });
