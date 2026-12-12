@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { ANNOUNCE_M, Journey } from '../../domain/sim/journey';
+import { frameFor, projector } from './ride-map-model';
 import { AHEAD_M, BEHIND_M, buildScene, junctionScene } from './ride-map-scene';
 
 const MOULIN_M = COL_DES_ERABLES.edges.get('vallee')!.lengthM;
@@ -22,6 +23,21 @@ describe('buildScene', () => {
     expect(s.behind[0]).toEqual({ x: behind.x, z: behind.z });
     expect(s.ahead[s.ahead.length - 1]).toEqual({ x: ahead.x, z: ahead.z });
     expect(s.behind.length).toBeGreaterThan(5);
+  });
+  it('dans les lacets de l’Alpe d’Huez, la route devant va jusqu’au bord de la carte', () => {
+    const j = new Journey(COL_DES_ERABLES, 'alpe-dhuez');
+    // Les deux encarts : ordinateur et téléphone couché.
+    for (const [w, h] of [[175, 190], [158, 214]] as const) {
+      const f = frameFor(w, h);
+      const stops: number[] = [];
+      for (let d = 0; d < 13_500; d += 50) {
+        const scene = buildScene(j, d, undefined);
+        const P = projector(scene.self, f);
+        const leaves = scene.ahead.map(P).some(([x, y]) => x < 0 || x > w || y < 0 || y > h);
+        if (!leaves) stops.push(d);
+      }
+      expect(stops).toEqual([]);
+    }
   });
   it('ne recule pas avant le départ', () => {
     const j = new Journey(COL_DES_ERABLES);
