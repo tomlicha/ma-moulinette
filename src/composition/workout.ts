@@ -12,7 +12,6 @@ import { lazyWorkoutEditor } from '../ui/editor/lazy-editor';
 import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { nolioStatus } from '../infra/net/nolio-status';
-import { nextIntervalGate } from '../domain/workout/gate';
 import { scaleFor } from '../domain/workout/scale';
 import type { Sport } from '../domain/workout/model';
 import type { BlockReason } from '../ui/shared/blocked';
@@ -165,13 +164,10 @@ export function composeWorkout(w: Wiring): void {
     w.log(`séance choisie : ${chosen.name} (${chosen.steps.length} paliers, ${fmtTime(total)})`);
   }
 
-  // L'état de la séance est affiché par le HUD (palier, profil, curseur, message) ; ici, seule la porte 3D du palier suivant.
-  workoutSession.on('state', (s) => {
-    // Porte du palier suivant, dans la scène 3D (docs/design/hud.md) : seulement en séance, sortie en cours.
-    const runner = workoutSession.runner;
-    // La vitesse du moment : celle de la sortie, ou celle du coureur pendant une séance de course.
-    const speedKmh = runner?.workout.sport === 'run' ? w.runLive()?.frame.snapshot.speedKmh : w.rideSession.snapshot?.speedKmh;
-    w.rideViews.view?.setGate(runner && s && speedKmh !== undefined ? nextIntervalGate(s, runner.ftpW, speedKmh, workoutSession.paused) : undefined);
+  // L'état de la séance est affiché par le HUD (palier, profil, curseur, message) ; ici, seules les portes 3D des paliers à venir.
+  workoutSession.on('state', () => {
+    // Portes des paliers à venir, dans la scène 3D (docs/design/hud.md) : seulement en séance, sortie en cours.
+    w.rideViews.view?.setGates(workoutSession, w.rideSession, w.runLive());
   });
 
   workoutSession.on('changed', refreshWorkoutButtons);

@@ -30,7 +30,7 @@ const COLORS = {
   carrot: 0xf0862a,
 };
 /** Les couleurs des ampoules et des boules, à la file. */
-const BULBS = [0xff4f5e, 0xffd23f, 0x45d98a, 0x4fb2ff, 0xfff3c4];
+export const BULBS = [0xff4f5e, 0xffd23f, 0x45d98a, 0x4fb2ff, 0xfff3c4];
 
 /** Hauteur des guirlandes au-dessus de la route, à leurs poteaux et au plus bas, en m. */
 const GARLAND_TOP_M = 5.4;

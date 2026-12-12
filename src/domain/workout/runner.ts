@@ -3,6 +3,7 @@ import { DEFAULT_RUNNER } from '../run/runner-params';
 import { targetWatts, totalDurationS, WorkoutParseError, type Workout, type WorkoutStep } from './model';
 import { parseErgMrc } from './parse-erg';
 import { parseZwo } from './parse-zwo';
+import { zoneOf, type Zone } from './profile';
 import { targetFraction } from './scale';
 
 /** Marge des comparaisons : des pas de 0,1 s additionnés ne tombent pas juste sur la durée du palier. */
@@ -163,6 +164,12 @@ export class WorkoutRunner {
   private speedAt(step: WorkoutStep, t: number): number | undefined {
     const f = targetFraction(step, t);
     return f === undefined ? undefined : f * speedFromPace(this.thresholdPaceSPerKm) * this.intensity;
+  }
+
+  /** Zone d'effort au début du palier `i`, intensité comprise ; `free` sur un palier libre et en course. */
+  zoneAt(i: number): Zone {
+    const w = this.run ? undefined : targetWatts(this.workout.steps[i]!, 0, this.ftpW, this.intensity);
+    return w === undefined || this.ftpW <= 0 ? 'free' : zoneOf(w / this.ftpW);
   }
 
   state(): WorkoutState {

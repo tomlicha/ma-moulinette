@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextIntervalGate, GATE_LEAD_S } from './gate';
+import { upcomingGates } from './gate';
 import type { Workout } from './model';
 import { WorkoutRunner } from './runner';
 
@@ -8,41 +8,62 @@ const workout: Workout = {
   messages: [],
   warnings: [],
   steps: [
-    { kind: 'warmup', durationS: 120, target: { kind: 'ftp', from: 0.5, to: 0.5 } },
-    { kind: 'on', durationS: 60, target: { kind: 'ftp', from: 1.1, to: 1.1 } },
-    { kind: 'free', durationS: 60, target: { kind: 'free' } },
+    { kind: 'warmup', durationS: 600, target: { kind: 'ftp', from: 0.5, to: 0.5 } },
+    { kind: 'on', durationS: 20, target: { kind: 'ftp', from: 1.1, to: 1.1 } },
+    { kind: 'free', durationS: 20, target: { kind: 'free' } },
   ],
 };
 
-describe('porte du palier suivant', () => {
-  it("n'apparaît qu'à l'approche du changement de palier", () => {
+describe('portes de séance à portée de vue', () => {
+  it("n'en montre aucune tant que la première limite est au-delà de la portée", () => {
     const r = new WorkoutRunner(workout, 200);
-    expect(nextIntervalGate(r.advance(120 - GATE_LEAD_S - 1), 200, 36)).toBeUndefined();
-    expect(nextIntervalGate(r.advance(2), 200, 36)).toBeDefined();
+    expect(upcomingGates(r.state(), r, 36)).toEqual([]); // 600 s à 10 m/s
   });
 
-  it('se place à la distance parcourue à la vitesse du moment, et prend la couleur de la zone qui commence', () => {
+  it('montre chaque limite à portée, à sa distance et à la couleur de sa zone, jusqu’à la porte d’arrivée', () => {
     const r = new WorkoutRunner(workout, 200);
-    const g = nextIntervalGate(r.advance(110), 200, 36)!; // 10 s à 10 m/s
-    expect(g).toEqual({ key: 1, zone: 'z5', aheadM: 100 });
+    expect(upcomingGates(r.advance(590), r, 36)).toEqual([
+      { key: 1, zone: 'z5', aheadM: 100 },
+      { key: 2, zone: 'free', aheadM: 300 },
+      { key: 3, zone: 'free', aheadM: 500, finish: true },
+    ]);
   });
 
-  it("garde une avance minimale à l'arrêt et une portée bornée à grande vitesse", () => {
+  it('se fonde sur la distance visible, pas sur un délai', () => {
     const r = new WorkoutRunner(workout, 200);
-    const s = r.advance(100);
-    expect(nextIntervalGate(s, 200, 0)!.aheadM).toBe(40);
-    expect(nextIntervalGate(s, 200, 90)!.aheadM).toBe(400);
+    const s = r.advance(540); // 60 s avant le changement
+    expect(upcomingGates(s, r, 36).map((g) => g.aheadM)).toEqual([600]);
+    expect(upcomingGates(s, r, 72)).toEqual([]); // 1 200 m : hors de vue
+  });
+
+  it("garde une avance minimale à l'arrêt", () => {
+    const r = new WorkoutRunner(workout, 200);
+    expect(upcomingGates(r.advance(590), r, 0)[0]!.aheadM).toBe(20);
   });
 
   it('suit l’intensité réglée en cours de route', () => {
     const r = new WorkoutRunner(workout, 200, 0.8); // 110 % × 0,8 = 88 % : tempo
-    expect(nextIntervalGate(r.advance(110), 200, 36)!.zone).toBe('z3');
+    expect(upcomingGates(r.advance(590), r, 36)[0]!.zone).toBe('z3');
   });
 
-  it('est neutre devant un palier libre, absente sur le dernier palier et en pause', () => {
+  it('ne garde que l’arrivée sur le dernier palier, rien en pause ni une fois la séance finie', () => {
     const r = new WorkoutRunner(workout, 200);
-    expect(nextIntervalGate(r.advance(170), 200, 36)).toMatchObject({ key: 2, zone: 'free' });
-    expect(nextIntervalGate(r.state(), 200, 36, true)).toBeUndefined();
-    expect(nextIntervalGate(r.advance(60), 200, 36)).toBeUndefined();
+    const s = r.advance(630);
+    expect(upcomingGates(s, r, 36)).toEqual([{ key: 3, zone: 'free', aheadM: 100, finish: true }]);
+    expect(upcomingGates(s, r, 36, true)).toEqual([]);
+    expect(upcomingGates(r.advance(60), r, 36)).toEqual([]);
+  });
+
+  it('en course, prend la distance exacte des paliers à la distance', () => {
+    const run: Workout = {
+      ...workout,
+      sport: 'run',
+      steps: [
+        { kind: 'on', durationS: 100, distanceM: 400, target: { kind: 'ftp', from: 1, to: 1 } },
+        { kind: 'off', durationS: 60, distanceM: 200, target: { kind: 'ftp', from: 0.7, to: 0.7 } },
+      ],
+    };
+    const r = new WorkoutRunner(run, 200);
+    expect(upcomingGates(r.advance(10, 100), r, 3).map((g) => g.aheadM)).toEqual([300, 500]);
   });
 });
