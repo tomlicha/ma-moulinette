@@ -151,6 +151,8 @@ export interface Wiring {
   /** Le sport du garage a changé : le personnage du garage (et le portrait) prennent la tenue de ce sport (composition/wardrobe.ts). */
   dressSport: () => void;
   rideControls: RideControlsView;
+  /** La bande du tapis simulé, tant qu'il est branché (composition/devices.ts) : le menu de la sortie en règle la vitesse. */
+  simulatedBelt?: { setSpeed(kmh: number): void };
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */
   runSensors: () => Promise<RunSensors>;

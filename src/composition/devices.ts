@@ -97,6 +97,15 @@ export function composeDevices(w: Wiring): void {
         // Les scénarios de bout en bout règlent la vitesse de la bande (développement seulement).
         if (import.meta.env.DEV) (globalThis as { __moulinetteTreadmill?: typeof sim }).__moulinetteTreadmill = sim;
         devices.attachRun('treadmill', sim);
+        // Le menu de la sortie règle la vitesse de la bande, qui part de celle du curseur.
+        w.simulatedBelt = sim;
+        sim.setSpeed(w.rideControls.beltKmh);
+        w.rideControls.showBelt(true);
+        sim.on('state', (state) => {
+          if (state !== 'disconnected') return;
+          if (w.simulatedBelt === sim) w.simulatedBelt = undefined;
+          w.rideControls.showBelt(false);
+        });
       }),
     disconnectRun: (role) => devices.disconnectRun(role),
     sportChanged: (sport) => {

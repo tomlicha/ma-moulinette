@@ -19,7 +19,14 @@ module.exports = async function run({ browser, url }) {
   const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
   const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
   const pickSport = (sport) => page.evaluate((s) => document.querySelector(`#garage-sport [data-sport="${s}"]`)?.click(), sport);
-  const setBelt = (kmh) => page.evaluate((v) => globalThis.__moulinetteTreadmill?.setSpeed(v), kmh);
+  // La vitesse de la bande se règle au curseur « Tapis simulé » du menu de la sortie, comme le fait l'utilisateur.
+  const setBelt = (kmh) =>
+    page.evaluate((v) => {
+      const belt = document.getElementById('belt');
+      belt.value = String(v);
+      belt.dispatchEvent(new Event('input', { bubbles: true }));
+    }, kmh);
+  const beltRow = () => page.evaluate(() => ({ shown: !document.getElementById('belt-row').hidden, out: document.getElementById('belt-out').textContent }));
   const waitFor = async (fn, ms = 10_000) => {
     const end = Date.now() + ms;
     while (Date.now() < end) {
@@ -120,6 +127,11 @@ module.exports = async function run({ browser, url }) {
   if (!(await waitFor(async () => (await calibrate()) === 'Étalonné × 1,060'))) steps.fail(`coefficient non gardé : ${await calibrate()}`);
   await click('connect-treadmill-sim');
   await waitFor(async () => (await text('state-treadmill')) === 'Connecté');
+  const belt = await beltRow();
+  if (!belt.shown) steps.fail('le réglage de vitesse du tapis simulé n’apparaît pas au menu de la sortie');
+  await setBelt(12.5);
+  const moved = await beltRow();
+  if (moved.out !== '12,5 km/h · 4:48 /km') steps.fail(`curseur de la bande : « ${moved.out} »`);
   await go('#accueil');
   await sleep(500);
   await steps.mark('tapis simulé branché : « Courir » libre', { treadmill: 'Connecté', homeRideBlocked: false, homeRide: 'Courir', homeKicker: 'Ta course' });
@@ -162,6 +174,15 @@ module.exports = async function run({ browser, url }) {
     dot: 'Tapis',
   });
   await shot('course');
+
+  // Le menu de la sortie : le curseur du tapis simulé suit la vitesse réglée et y mène la bande.
+  await click('ride-menu-open');
+  await sleep(400);
+  const beltShown = await beltRow();
+  if (!beltShown.shown) steps.fail('menu de la sortie : pas de réglage de la bande');
+  await shot('menu-tapis');
+  await click('ride-menu-close');
+  await sleep(300);
 
   // La bande accélère : le coureur ouvre sa foulée (à voir sur la capture).
   await setBelt(16);
