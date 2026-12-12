@@ -54,6 +54,11 @@ const KITS: Kit[] = [
     skin: { color: 0x8d5a3b },
   },
 ];
+// `glasses=shield|half|round|none` : le modèle de lunettes ; `lens=4fa8ff` (et `lensmetal=1`) : la couleur du verre.
+for (const kit of KITS) {
+  if (params.has('glasses')) kit.glasses = params.get('glasses') as Kit['glasses'];
+  if (params.has('lens')) kit.lens = { color: parseInt(params.get('lens')!, 16), ...(params.has('lensmetal') ? { roughness: 0.18, metalness: 0.9 } : {}) };
+}
 // `glove=d4d7dc` : des gants de cette couleur (sans, les mains sont nues, comme au vestiaire par défaut).
 if (params.has('glove')) for (const k of KITS) k.glove = { color: parseInt(params.get('glove')!, 16), roughness: 0.7 };
 

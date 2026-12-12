@@ -13,6 +13,11 @@ const points = (b: MeshBuilder) => Array.from({ length: b.positions.length / 3 }
 const ofRegion = (b: MeshBuilder, region: number) => points(b).filter((_, i) => b.regions[i] === region);
 
 describe('chaussure de route', () => {
+  it('n’emprunte aucune zone des lunettes : elle resterait cachée avec une autre paire', () => {
+    const glasses = new Set<number>([REGION.lens, REGION.eyewear, REGION.lensHalf, REGION.eyewearHalf, REGION.lensRound, REGION.eyewearRound]);
+    expect(one().regions.filter((r) => glasses.has(r))).toEqual([]);
+  });
+
   it('a la longueur d’une pointure 43, pointe vers +x', () => {
     const xs = points(one()).map((p) => p.x);
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(ROAD_SHOE_LENGTH, 2);
@@ -35,12 +40,12 @@ describe('chaussure de route', () => {
 
   it("semelle, tige, passants de la couleur du maillot, molette : chaque zone est là", () => {
     const regions = new Set(one().regions);
-    for (const name of ['sole', 'shoe', 'jersey', 'eyewear'] as const) expect(regions).toContain(REGION[name]);
+    for (const name of ['sole', 'shoe', 'jersey', 'carbon'] as const) expect(regions).toContain(REGION[name]);
   });
 
   it('la molette est du côté extérieur demandé', () => {
     for (const outer of [1, -1] as const) {
-      const dial = ofRegion(one(outer), REGION.eyewear);
+      const dial = ofRegion(one(outer), REGION.carbon);
       const z = dial.reduce((s, p) => s + p.z, 0) / dial.length;
       expect(Math.sign(z)).toBe(outer);
     }

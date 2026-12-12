@@ -16,8 +16,9 @@
  * Relief : chaque sommet porte aussi `_AO`, l'occlusion ambiante précalculée, de 0 (creux enfoui) à 1 (dégagé).
  * Un modèle fait à la main doit la fournir (bake d'occlusion par sommet), ou la laisser à 1 partout.
  *
- * Ce fichier n'importe rien : le script de génération (Node) l'importe tel quel.
+ * Ce fichier n'importe qu'un type, effacé à l'exécution : le script de génération (Node) l'importe tel quel.
  */
+import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 
 export const BONE = {
   pelvis: 'pelvis',
@@ -85,10 +86,25 @@ export const REGION = {
   /** Chaussure de running : la tige, et la mousse avec ses lacets. */
   runUpper: 29,
   runFoam: 30,
+  /** Lunettes demi-cerclées et rondes : leurs verres et leurs montures (le grand écran garde `lens` et `eyewear`). */
+  lensHalf: 31,
+  eyewearHalf: 32,
+  lensRound: 33,
+  eyewearRound: 34,
 } as const;
 
 export type RegionName = keyof typeof REGION;
-export const REGION_COUNT = 31;
+export const REGION_COUNT = 35;
+
+/**
+ * Les trois paires de lunettes sont toutes dans le modèle, chacune sur ses deux zones : la matière replie les sommets
+ * des paires qu'on ne porte pas (`shownOf`).
+ */
+export const GLASSES_REGIONS: Record<Exclude<Glasses, 'none'>, { lens: RegionName; frame: RegionName }> = {
+  shield: { lens: 'lens', frame: 'eyewear' },
+  half: { lens: 'lensHalf', frame: 'eyewearHalf' },
+  round: { lens: 'lensRound', frame: 'eyewearRound' },
+};
 
 /** Couleur sRGB et réponse à la lumière d'une zone. */
 export interface Finish {
@@ -133,6 +149,11 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   pupil: f(0x0c0c0d, 0.15),
   runUpper: f(0x5be3c9, 0.62),
   runFoam: f(0xf4f4f0, 0.6),
+  lensHalf: f(0xff8a3c, 0.08, 0.6),
+  eyewearHalf: f(0x111214, 0.3),
+  lensRound: f(0xff8a3c, 0.08, 0.6),
+  /** Monture des rondes : métal doré. */
+  eyewearRound: f(0xd4b26a, 0.25, 0.9),
 };
 
 export const REGION_NAMES = Object.keys(REGION) as RegionName[];

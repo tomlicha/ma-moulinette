@@ -44,6 +44,6 @@ ${limb('M-18 -74 L-1 -49 L5 -28', SKIN, 8.5)}${limb('M-18 -74 L-3 -52', c('short
 ${limb('M10 -94 L21 -82 L30 -72', SKIN, 6)}${limb('M9 -95 L18 -85', c('jersey'), 9)}<circle cx="31" cy="-71" r="4.5" fill="${c('glove')}" stroke="${INK}" stroke-width="1.5"/>
 <path d="M20 -104 Q22 -117 36 -112 Q39 -102 31 -97 Q23 -96 20 -104 Z" fill="${SKIN}" stroke="${INK}" stroke-width="1.5"/>
 <path d="M12 -108 Q18 -130 38 -121 Q45 -117 45 -111 L35 -113 L28 -108 L17 -106 Z" fill="${c('helmet')}" stroke="${INK}" stroke-width="2"/>
-<path d="M28 -108 L39 -109 L37 -104 L30 -104 Z" fill="${c('lens')}" stroke="${INK}" stroke-width="1.5"/>
+${paints.glasses === 'none' ? '' : `<path d="M28 -108 L39 -109 L37 -104 L30 -104 Z" fill="${c('lens')}" stroke="${INK}" stroke-width="1.5"/>`}
 </g>`;
 }

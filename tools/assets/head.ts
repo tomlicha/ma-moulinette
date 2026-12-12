@@ -16,8 +16,9 @@
 import { Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import type { Pose } from '../../src/render/riders/rider-pose.ts';
-import { curve, keys, MeshBuilder, oval, polyline, roundEnds, smooth, type Skin } from './mesh.ts';
+import { keys, MeshBuilder, oval, polyline, smooth, type Skin } from './mesh.ts';
 import { Body, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape } from './sdf.ts';
+import { buildGlasses, type GlassesModel } from './glasses.ts';
 
 const vec = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
 
@@ -27,6 +28,8 @@ const vec = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.
  * passage du repère de la tête au monde applique ce facteur.
  */
 export const HEAD_SCALE = 1.07;
+/** Poids des normales dans la simplification de la tête (voir `extract`). */
+const HEAD_NORMAL_WEIGHT = 0.5;
 const K = HEAD_SCALE;
 
 /** Repère de la tête dans la pose de référence. */
@@ -39,7 +42,7 @@ export function headFrame(pose: Pose) {
   return { origin, axis, face, left, base };
 }
 
-type Frame = ReturnType<typeof headFrame>;
+export type Frame = ReturnType<typeof headFrame>;
 type V3 = [number, number, number];
 
 /* ---------- Primitives de distance (repère local) ---------- */
@@ -157,11 +160,12 @@ const MOUTH_HALF = 0.0245;
 function lips(x: number, y: number, z: number) {
   if (Math.abs(x) > MOUTH_HALF + 0.01 || y > -0.045 || y < -0.09 || z < 0.06) return 1;
   const ax = mid(x);
-  let up = ellipsoid(x, y, z, [0, -0.0612, 0.0918], [0.0095, 0.0055, 0.0055]);
-  up = smin(up, ellipsoid(ax, y, z, [0.0125, -0.0628, 0.0874], [0.0108, 0.0045, 0.0048]), 0.004);
-  let low = ellipsoid(ax, y, z, [0.0065, -0.0698, 0.0888], [0.0105, 0.0058, 0.006]);
-  low = smin(low, ellipsoid(ax, y, z, [0.016, -0.0674, 0.0845], [0.0092, 0.0042, 0.0045]), 0.004);
-  return smin(up, low, 0.0015);
+  // Les lèvres dépassent du museau (≈ 98 mm au milieu) : la supérieure de 3 mm, l'inférieure de 2 mm.
+  let up = ellipsoid(x, y, z, [0, -0.0606, 0.0955], [0.0095, 0.0052, 0.006]);
+  up = smin(up, ellipsoid(ax, y, z, [0.0125, -0.0624, 0.0912], [0.0108, 0.0044, 0.0052]), 0.004);
+  let low = ellipsoid(ax, y, z, [0.0062, -0.0706, 0.0932], [0.0105, 0.0056, 0.0064]);
+  low = smin(low, ellipsoid(ax, y, z, [0.0158, -0.0678, 0.0885], [0.0092, 0.0042, 0.0048]), 0.004);
+  return Math.min(up, low);
 }
 
 /** Ligne de contact des lèvres (milieu du sillon), `u` de 0 (centre) à 1 (coin). */
@@ -206,14 +210,14 @@ function relief(ax: number, y: number, _z: number) {
   if (y < -0.04 && y > -0.095) {
     const inMouth = smooth(1.12, 0.92, u);
     // Sillon entre les lèvres, plus marqué au centre, qui se perd dans les commissures.
-    r += 0.0008 * gauss(y - mouthY(Math.min(u, 1)), 0.0018) * inMouth * (1 - 0.35 * u * u);
+    r += 0.0013 * gauss(y - mouthY(Math.min(u, 1)), 0.0014) * inMouth * (1 - 0.35 * u * u);
     // Commissures : un petit creux au coin, prolongé vers le bas.
     r += 0.0008 * gauss(ax - MOUTH_HALF * 1.02, 0.003) * gauss(y - mouthY(1) + 0.0008, 0.003);
     // Philtrum : gouttière centrale, du nez à la lèvre.
     const ph = smooth(-0.0605, -0.0575, y) * smooth(-0.0425, -0.0465, y);
     r += 0.0004 * gauss(ax, 0.0035) * ph;
-    // Ombre sous la lèvre inférieure.
-    r += 0.0006 * gauss(y + 0.0775, 0.0035) * smooth(0.75, 0.4, u);
+    // Pli sous la lèvre inférieure (sillon mentonnier), entre la lèvre et le coussinet du menton.
+    r += 0.0012 * gauss(y + 0.0802, 0.0032) * smooth(0.95, 0.45, u);
   }
   return r;
 }
@@ -221,7 +225,7 @@ function relief(ax: number, y: number, _z: number) {
 /* ---------- Sourcils ---------- */
 
 /** Distance (dans le plan du front) au sourcil : épais et bas côté nez, arqué aux deux tiers, effilé vers la tempe. */
-function brow(ax: number, y: number) {
+function browLine(ax: number) {
   const t = (ax - 0.0125) / 0.042;
   const tc = clamp(t, 0, 1);
   const yc = 0.0254 + 0.0056 * Math.sin((Math.min(1, tc / 0.68) * Math.PI) / 2) - 0.0048 * smooth(0.68, 1, tc) ** 1.5;
@@ -229,40 +233,179 @@ function brow(ax: number, y: number) {
   const ends = Math.sqrt(clamp(t / 0.08, 0, 1) * clamp((1 - t) / 0.06, 0, 1));
   const half = (0.003 * (1 - tc) + 0.0011 * tc) * ends;
   const beyond = (Math.max(0, -t) + Math.max(0, t - 1)) * 0.042;
+  return { tc, yc, half, ends, beyond };
+}
+
+function brow(ax: number, y: number) {
+  const { yc, half, beyond } = browLine(ax);
   // Hors des extrémités seulement : dedans, `beyond` vaut 0 et ne doit pas masquer la distance négative.
   return beyond > 0 ? Math.max(Math.abs(y - yc) - half, beyond) : Math.abs(y - yc) - half;
+}
+
+/**
+ * Relief du sourcil (hauteur ajoutée à la peau) : les poils font un léger bourrelet sur le tracé de couleur,
+ * 0,8 mm côté nez, moitié moins à la queue, qui se perd 2 mm au-delà du bord du sourcil.
+ */
+export function browRelief(ax: number, y: number) {
+  const { tc, yc, half, ends, beyond } = browLine(ax);
+  if (beyond > 0) return 0;
+  return 0.0008 * (1 - 0.5 * tc) * ends * smooth(half + 0.002, 0, Math.abs(y - yc));
 }
 
 /* ---------- Yeux ---------- */
 
 /** Globe oculaire, au ras du plan de l'arcade et de la pommette (pas plus saillant). */
-const EYE_C: V3 = [0.0315, 0.0112, 0.0845];
+export const EYE_C: V3 = [0.0315, 0.0112, 0.0845];
 const EYE_R = 0.012;
 /** Paupières : une coque à peine plus grande que le globe. */
 const LID_R = 0.0133;
-/** Direction du regard (repère de la tête), fixée selon la pose : vers la route, devant le vélo. */
-let GAZE: V3 = [0, 0, 1];
+/** Rayons angulaires (autour du regard) de la pupille et de l'iris : 4,8 et 11,5 mm de diamètre sur un globe de 24 mm. */
+const PUPIL_A = 0.2;
+const IRIS_A = 0.5;
 
-/** Ouverture des paupières, vue de face : une amande, coin extérieur un peu plus haut (négatif dedans). */
-function eyeAperture(ax: number, y: number) {
+/** Direction du regard (repère de la tête), selon la pose : droit devant, un peu vers le bas (la route à quelques mètres). */
+export function gazeFor(F: Frame): V3 {
+  const look = new Vector3(0, -0.12, 1).normalize();
+  return unit([0, look.dot(F.axis), look.dot(F.face)]);
+}
+
+/**
+ * Globes des yeux, construits à part en vraies sphères : la pupille et l'iris sont des anneaux exacts autour du
+ * regard (sur la surface extraite à 1,5 mm, ils sortaient en polygones et le bord des paupières en dents de scie).
+ * Seule la calotte avant est utile : le reste est caché dans l'orbite.
+ */
+export function buildEyes(b: MeshBuilder, F: Frame, headBone: number, gaze: V3) {
+  const g = new Vector3(...gaze).normalize();
+  const u = new Vector3(1, 0, 0).addScaledVector(g, -g.x).normalize();
+  const v = new Vector3().crossVectors(g, u);
+  // Anneaux : un anneau dédoublé à chaque limite de couleur (même place, deux zones), pour un bord net.
+  const rings: [number, number][] = [
+    [0.1, REGION.pupil],
+    [PUPIL_A, REGION.pupil],
+    [PUPIL_A, REGION.iris],
+    [0.35, REGION.iris],
+    [IRIS_A, REGION.iris],
+    [IRIS_A, REGION.eyeWhite],
+    [0.75, REGION.eyeWhite],
+    [1.0, REGION.eyeWhite],
+    [1.3, REGION.eyeWhite],
+    [1.65, REGION.eyeWhite],
+  ];
+  const SEG = 40;
+  const skin = { joints: [headBone], weights: [1] };
+  const worldDir = (d: Vector3) => F.left.clone().multiplyScalar(d.x).addScaledVector(F.axis, d.y).addScaledVector(F.face, d.z).normalize();
+  for (const s of [1, -1]) {
+    const c = new Vector3(s * EYE_C[0], EYE_C[1], EYE_C[2]);
+    const verts: { p: Vector3; n: Vector3; region: number; skin: typeof skin }[] = [];
+    const at = (a: number, th: number, region: number) => {
+      const d = u.clone().multiplyScalar(Math.sin(a) * Math.cos(th)).addScaledVector(v, Math.sin(a) * Math.sin(th)).addScaledVector(g, Math.cos(a));
+      const l = c.clone().addScaledVector(d, EYE_R);
+      return verts.push({ p: toWorld(F, [l.x, l.y, l.z]), n: worldDir(d), region, skin }) - 1;
+    };
+    const idx: number[] = [];
+    const tri = (a: number, b2: number, c2: number) => {
+      // Sens direct vu de l'extérieur, quel que soit le côté.
+      const [pa, pb, pc] = [verts[a]!.p, verts[b2]!.p, verts[c2]!.p];
+      const n = new Vector3().subVectors(pb, pa).cross(new Vector3().subVectors(pc, pa));
+      if (n.dot(verts[a]!.n) < 0) idx.push(a, c2, b2);
+      else idx.push(a, b2, c2);
+    };
+    const pole = at(0, 0, REGION.pupil);
+    let prev: number[] = [];
+    rings.forEach(([a, region], k) => {
+      const ring = Array.from({ length: SEG }, (_, j) => at(a, (j / SEG) * Math.PI * 2, region));
+      if (k === 0) for (let j = 0; j < SEG; j++) tri(pole, ring[j]!, ring[(j + 1) % SEG]!);
+      // Pas de bande entre deux anneaux confondus : l'anneau dédoublé reprend la suite.
+      else if (a !== rings[k - 1]![0]) for (let j = 0; j < SEG; j++) {
+        const j1 = (j + 1) % SEG;
+        tri(prev[j]!, ring[j]!, ring[j1]!);
+        tri(prev[j]!, ring[j1]!, prev[j1]!);
+      }
+      prev = ring;
+    });
+    b.addMesh(verts, idx);
+  }
+}
+
+/** Bords des paupières à l'abscisse `ax` : `t` de -1 (coin intérieur) à 1 (coin extérieur), bord haut et bord bas. */
+function lidLines(ax: number) {
   const half = 0.0118;
   const t = (ax - EYE_C[0]) / half;
   const tc = clamp(t, -1, 1);
   const tilt = 0.0008 * tc;
   const up = EYE_C[1] + tilt + 0.0052 * Math.pow(1 - tc * tc, 0.75) * (1 - 0.15 * tc);
   const lo = EYE_C[1] + tilt - 0.0033 * Math.pow(1 - tc * tc, 0.9);
+  return { half, t, up, lo };
+}
+
+/** Bord de la paupière supérieure (hauteur) à l'abscisse `ax`. */
+export const upperLid = (ax: number) => lidLines(ax).up;
+
+/**
+ * Ligne des cils, le long du bord de la paupière supérieure : un trait sombre (la couleur des sourcils), plus épais
+ * au milieu et vers le coin extérieur, effilé au coin intérieur. C'est lui qui dessine le regard sur le portrait,
+ * et il borde net la paupière, que la surface extraite à 1,5 mm ne peut pas tracer plus finement.
+ */
+export function buildLashes(b: MeshBuilder, F: Frame, headBone: number) {
+  const skin = () => ({ joints: [headBone], weights: [1] });
+  const N = 24;
+  for (const s of [1, -1]) {
+    const pts: Vector3[] = [];
+    const radii: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = -1 + (2 * i) / N;
+      const half = 0.0118;
+      const { up } = lidLines(EYE_C[0] + t * half);
+      const ax = EYE_C[0] + t * half;
+      // Rayon : 0,2 mm au coin intérieur, 0,6 mm au milieu, 0,45 mm au coin extérieur.
+      const r = t < 0 ? 0.0002 + 0.0004 * Math.sqrt(1 - t * t) : 0.00045 + 0.00015 * (1 - t * t);
+      // Devant du bord de la paupière, juste au-dessus de la ligne.
+      let z = 0.12;
+      while (z > EYE_C[2] && skinSdf(ax, up + 0.0004, z) > 0) z -= 0.00005;
+      const c = new Vector3(ax, up + 0.0001, z - 0.0001);
+      // Hors du globe, avec sa propre épaisseur.
+      const e = new Vector3(...EYE_C);
+      const off = c.clone().sub(e);
+      if (off.length() < EYE_R + r + 0.0001) c.copy(e).addScaledVector(off.normalize(), EYE_R + r + 0.0001);
+      pts.push(toWorld(F, [s * c.x, c.y, c.z]));
+      radii.push(r);
+    }
+    const path = polyline(pts, 0.001);
+    const radiusAt = (ss: number) => {
+      const k = Math.min(N, Math.max(0, (ss / path.length) * N));
+      const i = Math.min(N - 1, Math.floor(k));
+      return radii[i]! + (radii[i + 1]! - radii[i]!) * (k - i);
+    };
+    b.sweep({
+      path,
+      ds: path.length / N,
+      radial: 6,
+      front: F.face,
+      section: (ss, th) => {
+        const r = radiusAt(ss) * K;
+        return oval(th, r * 1.3, r * 1.3, r, r, 2);
+      },
+      region: REGION.hair,
+      skin,
+    });
+  }
+}
+
+/** Ouverture des paupières, vue de face : une amande, coin extérieur un peu plus haut (négatif dedans). */
+function eyeAperture(ax: number, y: number) {
+  const { half, up, lo } = lidLines(ax);
   return Math.max(y - up, lo - y, Math.abs(ax - EYE_C[0]) - half);
 }
 
-/** Zone de l'œil en un point du globe : blanc, iris ou pupille, selon l'écart au regard. */
-function eyeRegion(ax: number, y: number, z: number) {
-  const dx = ax - EYE_C[0];
-  const dy = y - EYE_C[1];
-  const dz = z - EYE_C[2];
-  const c = (dx * GAZE[0] + dy * GAZE[1] + dz * GAZE[2]) / len3(dx, dy, dz);
-  if (c > Math.cos(0.2)) return REGION.pupil;
-  if (c > Math.cos(0.45)) return REGION.iris;
-  return REGION.eyeWhite;
+/**
+ * Pli de la paupière supérieure (positif : creux), 3 mm au-dessus du bord au milieu, qui rejoint les coins.
+ * Un déplacement doux de 0,4 mm, comme les reliefs de la bouche : il se dessine sans arête.
+ */
+function lidCrease(ax: number, y: number, z: number) {
+  const { t, up } = lidLines(ax);
+  if (Math.abs(t) > 1.3) return 0;
+  const creaseY = up + 0.0032 * (1 - 0.35 * t * t);
+  return 0.0004 * gauss(y - creaseY, 0.0011) * smooth(1.3, 0.7, Math.abs(t)) * smooth(EYE_C[2] - 0.006, EYE_C[2], z);
 }
 
 /* ---------- Visage ---------- */
@@ -302,32 +445,36 @@ function faceBase(x: number, y: number, z: number): number {
   // Yeux : les paupières sont une coque autour du globe, fondue dans le visage, ouverte en amande ; le globe
   // affleure dans l'ouverture, juste en retrait du bord des paupières.
   d = smin(d, sphere(ax, y, z, EYE_C, LID_R), 0.008);
-  d = carve(d, Math.max(eyeAperture(ax, y), EYE_C[2] - z), 0.0014);
-  return Math.min(d, sphere(ax, y, z, EYE_C, EYE_R));
+  d = carve(d, Math.max(eyeAperture(ax, y), EYE_C[2] - z), 0.0022); // bord des paupières arrondi : la grille de 1,5 mm le suit sans dents
+  // Fond de l'orbite, 1 mm derrière le globe (construit à part, voir `buildEyes`) : caché derrière lui.
+  return Math.min(d, sphere(ax, y, z, EYE_C, EYE_R - 0.001));
 }
 
 /** Visage complet. */
-function face(x: number, y: number, z: number): number {
+export function face(x: number, y: number, z: number): number {
   const ax = mid(x);
   let d = faceBase(x, y, z);
   d = smin(d, lips(x, y, z), 0.0065);
+  d = smin(d, ellipsoid(x, y, z, [0, -0.0905, 0.0855], [0.014, 0.009, 0.0085]), 0.006); // coussinet du menton, sous le pli
   d = smin(d, nose(x, y, z), 0.012);
   d = smin(d, alae(ax, y, z), 0.0045); // pli de l'aile : la fusion, plus serrée que celle du nez
   d = carve(d, nostrils(ax, y, z), 0.0026); // bord adouci : une ouverture, pas un trou percé
   if (z > 0.07) d += relief(ax, y, z);
+  if (y > 0.008 && y < 0.03) d += lidCrease(Math.abs(x), y, z);
+  if (z > 0.05 && y > 0.012 && y < 0.04) d -= browRelief(Math.abs(x), y) * smooth(0.05, 0.075, z);
   return smin(d, ear(ax, y, z), 0.008);
 }
 
 /* ---------- Oreilles ---------- */
 
-const EAR_C: V3 = [0.071, -0.004, -0.011];
+export const EAR_C: V3 = [0.071, -0.004, -0.011];
 const EAR_FLARE = 0.24; // le bord arrière s'écarte du crâne
 
 /**
  * Oreille : un pavillon mince (repère u vers l'avant, v vers le haut, w vers l'extérieur), bordé de l'hélix,
  * avec l'anthélix à l'intérieur, la conque creusée sur une masse qui la relie au crâne, le tragus devant, et le lobe.
  */
-function ear(ax: number, y: number, z: number) {
+export function ear(ax: number, y: number, z: number) {
   const dx = ax - EAR_C[0];
   const dz = z - EAR_C[2];
   const v = y - EAR_C[1];
@@ -515,7 +662,7 @@ function capRegion(x: number, y: number, z: number) {
 
 /* ---------- Assemblage ---------- */
 
-const toLocal = (F: Frame, px: number, py: number, pz: number): V3 => {
+export const toLocal = (F: Frame, px: number, py: number, pz: number): V3 => {
   const dx = (px - F.origin.x) / K;
   const dy = (py - F.origin.y) / K;
   const dz = (pz - F.origin.z) / K;
@@ -531,7 +678,7 @@ function localShape(F: Frame, sdf: (x: number, y: number, z: number) => number, 
   };
 }
 
-const toWorld = (F: Frame, l: V3) => F.origin.clone().addScaledVector(F.left, K * l[0]).addScaledVector(F.axis, K * l[1]).addScaledVector(F.face, K * l[2]);
+export const toWorld = (F: Frame, l: V3) => F.origin.clone().addScaledVector(F.left, K * l[0]).addScaledVector(F.axis, K * l[1]).addScaledVector(F.face, K * l[2]);
 
 /** Boîte englobante (monde) d'une boîte du repère local. */
 function worldBox(F: Frame, lo: V3, hi: V3) {
@@ -545,15 +692,21 @@ function worldBox(F: Frame, lo: V3, hi: V3) {
   return { min, max };
 }
 
-async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin) {
+async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin, normalWeight = 0, normalStep = h) {
   const { min, max } = worldBox(F, lo, hi);
   const dense = polygonize(body, min, max, h);
   const split = splitRegions(body, dense.positions, dense.indices);
-  const simple = await simplify(split.points, split.indices, target, maxError);
   const g = new Vector3();
+  let normals: { values: Float32Array; weight: number } | undefined;
+  if (normalWeight > 0) {
+    const values = new Float32Array(split.points.length * 3);
+    split.points.forEach(({ p }, i) => values.set(body.gradient(p, g, normalStep).toArray(), i * 3));
+    normals = { values, weight: normalWeight };
+  }
+  const simple = await simplify(split.points, split.indices, target, maxError, undefined, normals);
   b.addMesh(
     // Normales prises sur le pas de la grille : un pli plus fin que le maillage ne fait pas de stries.
-    simple.points.map(({ p, r }) => ({ p, n: body.gradient(p, g, h).clone(), region: r, skin: skin(p) })),
+    simple.points.map(({ p, r }) => ({ p, n: body.gradient(p, g, normalStep).clone(), region: r, skin: skin(p) })),
     simple.indices,
   );
   return simple.indices.length / 3;
@@ -564,7 +717,6 @@ function headRegion(x: number, y: number, z: number) {
   if (y > hairline(x, z) && z < 0.085) return REGION.hair;
   const ax = Math.abs(x);
   if (z > 0.06 && brow(ax, y) < 0) return REGION.hair;
-  if (z > 0.06 && sphere(ax, y, z, EYE_C, EYE_R) < 0.0004 && eyeAperture(ax, y) < 0.0008) return eyeRegion(ax, y, z);
   if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && nostrils(ax, y, z) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
   return REGION.skin;
 }
@@ -582,11 +734,8 @@ export interface HeadOptions {
  */
 export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}) {
   const F = headFrame(pose);
-  // Regard : droit devant, un peu vers le bas (la route à quelques mètres), exprimé dans le repère de la tête.
-  const look = new Vector3(0, -0.12, 1).normalize();
-  GAZE = [0, look.dot(F.axis), look.dot(F.face)];
   const headSkin: Skin = { joints: [headBone], weights: [1] };
-  const headShape = localShape(F, (x, y, z) => smin(face(x, y, z), hair(x, y, z), 0.003), headRegion, headSkin);
+  const headShape = localShape(F, skinSdf, headRegion, headSkin);
 
   // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
   const neckBase = neck.spec.points[1]!;
@@ -610,15 +759,20 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     const dn = neckShape.sdf(p.x, p.y, p.z);
     return dh <= dn ? headSkin : neck.skinAt(p);
   };
-  // Visage extrait à 1,5 mm : il n'est vu de près que sur le portrait (512 px), jamais en course.
-  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.0015, 12000, 0.0004, b, skinOf);
+  // Visage extrait à 1 mm (le bord des paupières, plus fin, sortait en dents de scie à 1,5 mm), normales prises à
+  // 1,5 mm (un pli plus fin ne fait pas de stries), puis ramené à 12 000 triangles.
+  // Les normales guident la simplification : les triangles restent fins sur les lèvres et les paupières, sans
+  // facettes sous la lumière, et grossissent sur le crâne caché par le casque.
+  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015);
+  buildEyes(b, F, headBone, gazeFor(F));
+  buildLashes(b, F, headBone);
 
   if (opts.bare) return { headTris, helmetTris: 0, head };
 
   if (opts.cap) {
     const capBody = new Body([localShape(F, cap, capRegion, headSkin)], ([d]) => d!);
     const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
-    glasses(b, F, face, headBone);
+    addGlasses(b, F, headBone);
     return { headTris, helmetTris: capTris, head };
   }
 
@@ -631,8 +785,10 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const helmetBody = new Body([helmetShape], ([d]) => d!);
   const helmetTris = await extract(helmetBody, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.002, 6000, 0.0012, b, () => headSkin);
 
-  straps(b, F, head, headBone);
-  glasses(b, F, face, headBone);
+  const strapLines = straps(b, F, head, headBone);
+  // Les branches passent sous le bord du casque et par-dessus les sangles.
+  const strapClear = overStraps(strapLines);
+  addGlasses(b, F, headBone, (x, y, z) => Math.min(strapClear(x, y, z), helmet(x, y, z)));
   return { headTris, helmetTris, head };
 }
 
@@ -643,8 +799,10 @@ function onSkin(head: Body, F: Frame, l: V3, off: number): Vector3 {
   return p.addScaledVector(g, off);
 }
 
-function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
+/** Sangles du casque ; renvoie leurs lignes médianes (repère de la tête), que les branches des lunettes enjambent. */
+function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
   const skin = () => ({ joints: [headBone], weights: [1] });
+  const lines: V3[][] = [];
   for (const s of [1, -1]) {
     const junction = onSkin(head, F, [s * 0.064, -0.045, -0.004], 0.0025);
     const branches = [
@@ -665,141 +823,68 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
           }
           pts.push(q);
         }
+      lines.push(pts.map((p) => toLocal(F, p.x, p.y, p.z)));
       b.sweep({
         path: polyline(pts, 0.004),
         ds: 0.006,
         radial: 6,
         front: F.face,
-        section: (_s, th) => oval(th, 0.0014 * K, 0.0014 * K, 0.006 * K, 0.006 * K, 6),
+        // Couchée sur la peau : l'épaisseur suit la normale, la largeur la surface (sans cela, la bande se dressait en lame).
+        frontAt: (_s, p) => head.gradient(p, new Vector3()),
+        section: (_s, th) => oval(th, STRAP_T * K, STRAP_T * K, STRAP_W * K, STRAP_W * K, 6),
         region: REGION.liner,
         skin,
       });
     }
   }
+  return lines;
+}
+
+/** Sangle : demi-épaisseur et demi-largeur (repère de la tête) ; sa ligne médiane est à 2,5–3 mm de la peau. */
+const STRAP_T = 0.0014;
+const STRAP_W = 0.006;
+
+/** Distance d'un point à une ligne brisée. */
+function toPolyline(p: V3, line: V3[]) {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!;
+    const b = line[i]!;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]] as const;
+    const t = clamp((ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1), 0, 1);
+    best = Math.min(best, len3(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t));
+  }
+  return best;
 }
 
 /**
- * Lunettes de sport enveloppantes : un écran mince et régulier (une ellipse autour de la tête, sans suivre les
- * bosses du visage), échancré pour le nez ; une monture le long du bord supérieur et deux branches vers les
- * oreilles.
+ * Ce que les branches des lunettes doivent laisser libre quand le casque est porté : la tête, plus les sangles,
+ * vues comme une surépaisseur de la peau le long de leur tracé (3 mm d'écart + 1,4 mm d'épaisseur), qui retombe
+ * en douceur au-delà de leurs bords. Les branches passent par-dessus, comme sur un vrai cycliste.
  */
-function glasses(b: MeshBuilder, F: Frame, faceSdf: (x: number, y: number, z: number) => number, headBone: number) {
-  const skin = () => ({ joints: [headBone], weights: [1] });
-  const Y = 0.006;
-  const span = 1.22;
-  const Z0 = 0.02;
-  const top = (phi: number) => 0.015 - 0.0035 * smooth(0.85, span, Math.abs(phi));
-  const bottom = (phi: number) => -0.017 + 0.023 * Math.exp(-((phi / 0.15) ** 2)) + 0.009 * smooth(0.8, span, Math.abs(phi));
-  // Profondeur de l'ellipse : la plus petite qui laisse partout un jour avec le visage.
-  let A = 0.09;
-  const at = (B: number, phi: number, v: number): V3 => [A * Math.sin(phi), Y + v, Z0 + B * Math.cos(phi)];
-  const fits = (B: number) => {
-    for (let i = 0; i <= 48; i++) {
-      const phi = -span + (2 * span * i) / 48;
-      for (let k = 0; k <= 8; k++) {
-        const v = bottom(phi) + ((top(phi) - bottom(phi)) * k) / 8;
-        // L'échancrure repose sur le nez ; ailleurs, un jour de 4 mm avec le visage.
-        if (faceSdf(...at(B, phi, v)) < (Math.abs(phi) < 0.3 ? 0.0015 : 0.004)) return false;
-      }
-    }
-    return true;
+function overStraps(lines: V3[][]) {
+  const lift = 0.003 + STRAP_T + 0.0002;
+  return (x: number, y: number, z: number) => {
+    const d = headSdf(x, y, z);
+    if (d > 0.02) return d;
+    let near = Infinity;
+    for (const line of lines) near = Math.min(near, toPolyline([x, y, z], line));
+    return d - lift * smooth(STRAP_W + 0.004, STRAP_W + 0.001, near);
   };
-  // Largeur et profondeur : l'ellipse la moins saillante qui passe partout (les pommettes bornent la largeur).
-  let best = { A, B: Infinity };
-  for (let a = 0.084; a <= 0.1001; a += 0.002) {
-    A = a;
-    let B = 0.07;
-    while (!fits(B) && B < 0.13) B += 0.0005;
-    if (B < best.B) best = { A: a, B };
-  }
-  A = best.A;
-  const B = best.B;
+}
 
-  const arc = (v: (phi: number) => number) =>
-    curve((t) => {
-      const phi = -span + 2 * span * t;
-      return toWorld(F, at(B, phi, v(phi)));
-    }, 120);
-  const radialAt = (phi: number) => toWorld(F, at(B, phi, 0)).sub(toWorld(F, [0, Y, Z0])).normalize();
 
-  // Écran.
-  const mid = arc(() => 0);
-  const L = mid.length;
-  const phiAt = (s: number) => -span + (2 * span * s) / L;
-  b.sweep({
-    path: mid,
-    ds: L / 48,
-    radial: 12,
-    front: radialAt(-span),
-    // Le long d'un arc autour de la tête, le côté de la section (avant × tangente) pointe vers le haut de la tête.
-    section: (s, th) => {
-      const phi = phiAt(s);
-      const k = roundEnds(s, 0, L, 0.008);
-      const t = top(phi);
-      const bo = bottom(phi);
-      const c = (t + bo) / 2;
-      const half = ((t - bo) / 2) * Math.max(k, 0.25);
-      const [a, bb] = oval(th, 0.0009, 0.0009, half, half, 10);
-      return [a, c + bb];
-    },
-    region: REGION.lens,
-    skin,
-    capStart: 'pole',
-    capEnd: 'pole',
-  });
-  // Monture : un jonc le long du bord supérieur.
-  const rim = arc((phi) => top(phi) - 0.0012);
-  b.sweep({
-    path: rim,
-    ds: rim.length / 48,
-    radial: 8,
-    front: radialAt(-span),
-    section: (s, th) => {
-      const k = roundEnds(s, 0, rim.length, 0.004);
-      return oval(th, 0.0028 * K * k, 0.0022 * K * k, 0.0034 * K * k, 0.0028 * K * k, 3);
-    },
-    region: REGION.eyewear,
-    skin,
-    capStart: 'pole',
-    capEnd: 'pole',
-  });
-  // Plaquettes de nez.
-  for (const s of [1, -1]) {
-    const p = toWorld(F, [s * 0.0105, Y - 0.006, 0.0975]);
-    b.sweep({
-      path: polyline([p, p.clone().addScaledVector(F.axis, 0.009).addScaledVector(F.face, 0.004)]),
-      ds: 0.003,
-      radial: 8,
-      front: F.left.clone().multiplyScalar(s),
-      section: (ss, th) => {
-        const k = roundEnds(ss, 0, 0.0098, 0.003);
-        return oval(th, 0.0016 * k, 0.0016 * k, 0.003 * k, 0.003 * k);
-      },
-      region: REGION.eyewear,
-      skin,
-      capStart: 'pole',
-      capEnd: 'pole',
-    });
-  }
-  // Branches : du bout de la monture au-dessus de l'oreille, puis derrière elle.
-  for (const s of [1, -1]) {
-    const phi = s * (span - 0.03);
-    const p0 = at(B, phi, top(phi) - 0.003);
-    // Elles filent sous le bord du casque, devant l'oreille.
-    const pts = [toWorld(F, [p0[0] * 0.995, p0[1], p0[2] - 0.002]), toWorld(F, [s * 0.08, Y + 0.012, 0.012]), toWorld(F, [s * 0.078, Y + 0.014, -0.004])];
-    const path = polyline(pts, 0.012);
-    b.sweep({
-      path,
-      ds: 0.004,
-      radial: 8,
-      front: F.axis,
-      section: (ss, th) => {
-        const k = roundEnds(ss, 0, path.length, 0, 0.004);
-        return oval(th, 0.0044 * K * Math.max(k, 0.4), 0.0044 * K * Math.max(k, 0.4), 0.0018 * K, 0.0018 * K, 4);
-      },
-      region: REGION.eyewear,
-      skin,
-      capEnd: 'pole',
-    });
-  }
+/** Peau et cheveux, sans les globes des yeux (construits à part) : la surface extraite de la tête. */
+export const skinSdf = (x: number, y: number, z: number) => smin(face(x, y, z), hair(x, y, z), 0.003);
+
+/** Tête pleine, globes compris : ce que les lunettes doivent laisser libre. */
+export const headSdf = (x: number, y: number, z: number) => Math.min(skinSdf(x, y, z), sphere(Math.abs(x), y, z, EYE_C, EYE_R));
+
+/** Les modèles de lunettes fabriqués : tous dans le modèle, la matière n'affiche que celui qu'on porte. */
+export const GLASSES_BUILT: GlassesModel[] = ['shield', 'half', 'round'];
+
+/** Lunettes : `clear` est ce qu'elles doivent laisser libre (la tête, et les sangles quand le casque est porté). */
+function addGlasses(b: MeshBuilder, F: Frame, headBone: number, clear: (x: number, y: number, z: number) => number = headSdf) {
+  for (const model of GLASSES_BUILT) buildGlasses(b, F, clear, headBone, model);
 }

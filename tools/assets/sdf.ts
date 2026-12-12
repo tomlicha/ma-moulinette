@@ -433,24 +433,32 @@ export async function simplify(
   maxError: number,
   /** Sommets à garder tels quels (par exemple là où deux maillages se raccordent : ils doivent rester sur la vraie surface). */
   keep?: (p: Vector3) => boolean,
+  /**
+   * Normales des sommets et leur poids : la simplification garde alors des triangles fins là où la surface
+   * tourne vite (lèvres, paupières), où la lumière interpolée sur un grand triangle dessinerait des facettes.
+   */
+  normals?: { values: Float32Array; weight: number },
 ) {
   await MeshoptSimplifier.ready;
   const positions = new Float32Array(points.length * 3);
   points.forEach(({ p }, i) => positions.set([p.x, p.y, p.z], i * 3));
-  const [out] = keep
-    ? MeshoptSimplifier.simplifyWithAttributes(
-        Uint32Array.from(indices),
-        positions,
-        3,
-        new Float32Array(points.length),
-        1,
-        [0],
-        Uint8Array.from(points, ({ p }) => (keep(p) ? 1 : 0)),
-        targetTriangles * 3,
-        maxError,
-        ['LockBorder'],
-      )
-    : MeshoptSimplifier.simplify(Uint32Array.from(indices), positions, 3, targetTriangles * 3, maxError, ['LockBorder']);
+  const idx0 = Uint32Array.from(indices);
+  const lock = keep ? Uint8Array.from(points, ({ p }) => (keep(p) ? 1 : 0)) : null;
+  const [out] =
+    keep || normals
+      ? MeshoptSimplifier.simplifyWithAttributes(
+          idx0,
+          positions,
+          3,
+          normals?.values ?? new Float32Array(points.length),
+          normals ? 3 : 1,
+          normals ? [normals.weight, normals.weight, normals.weight] : [0],
+          lock,
+          targetTriangles * 3,
+          maxError,
+          ['LockBorder'],
+        )
+      : MeshoptSimplifier.simplify(idx0, positions, 3, targetTriangles * 3, maxError, ['LockBorder']);
   const remap = new Map<number, number>();
   const kept: { p: Vector3; r: number }[] = [];
   const idx = new Uint32Array(out.length);

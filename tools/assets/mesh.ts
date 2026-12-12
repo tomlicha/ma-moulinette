@@ -130,6 +130,11 @@ export interface SweepSpec {
   thetaCuts?: number[];
   /** Direction « avant » de la section au départ ; elle suit ensuite le chemin par transport parallèle. */
   front: Vector3;
+  /**
+   * Direction « avant » imposée à chaque section (ramenée perpendiculaire au chemin), à la place du transport
+   * parallèle : une bande qui doit rester couchée sur une surface courbe (la normale de la surface).
+   */
+  frontAt?: (s: number, pos: Vector3) => Vector3;
   /** -1 pour un membre droit : la fonction de section reçoit alors l'angle miroir (π/2 = côté extérieur). */
   mirror?: 1 | -1;
   section: (s: number, theta: number) => SectionPoint;
@@ -222,6 +227,8 @@ export class MeshBuilder {
       q.setFromUnitVectors(prevTan, tan);
       front.applyQuaternion(q).addScaledVector(tan, -front.dot(tan)).normalize();
       prevTan.copy(tan);
+      const imposed = spec.frontAt?.(s, pos);
+      if (imposed) front.copy(imposed).addScaledVector(tan, -imposed.dot(tan)).normalize();
       side.crossVectors(front, tan);
       for (let j = 0; j < cols; j++) {
         const th = ths[j]!;
