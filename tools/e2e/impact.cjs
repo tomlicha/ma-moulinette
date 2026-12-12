@@ -131,6 +131,7 @@ const SCENARIOS = {
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  noel: ['src/render/world/{christmas,christmas-layout,world-layout}.ts'],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts',

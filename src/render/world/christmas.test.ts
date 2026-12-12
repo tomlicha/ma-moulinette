@@ -20,9 +20,15 @@ describe('décor de Noël', () => {
   it('ne pose rien sur une route ni dans l’eau', () => {
     for (const [kind, list] of [['tree', places.trees], ['cane', places.canes], ['snowman', places.snowmen], ['gift', places.gifts]] as const) {
       for (const t of list) {
-        expect(layout.roadDistanceAt(t.x, t.z), kind).toBeGreaterThanOrEqual(ROAD_HALF + FOOTPRINT_M[kind]);
+        expect(layout.nearestRoad(t.x, t.z).dist, kind).toBeGreaterThanOrEqual(ROAD_HALF + FOOTPRINT_M[kind]);
         expect(layout.waterAt(t.x, t.z).sd, kind).toBeGreaterThan(FOOTPRINT_M[kind]);
       }
+    }
+  });
+
+  it('ne plante aucun poteau de guirlande sur une route', () => {
+    for (const { a, b } of places.garlands) {
+      for (const p of [a, b]) expect(layout.nearestRoad(p.x, p.z).dist).toBeGreaterThanOrEqual(ROAD_HALF + 0.5);
     }
   });
 });
