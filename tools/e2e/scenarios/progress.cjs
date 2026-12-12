@@ -255,7 +255,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 11, pieces: 1, toChoose: /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: 1, toChoose: /à choisir/, outside: '' });
   await capture('vestiaire');
   await press('dialog.closet-screen [data-c="choose"]');
   await sleep(300);
@@ -280,9 +280,18 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('gants gris portés', { worn: /gants-gris/ });
   await press('dialog.closet-screen [data-piece="origine"]');
   await closet.mark('mains nues', { worn: 'jersey-corail' });
+  // Les lunettes : le grand écran à l'origine, « Sans lunettes » donné à tous ; revenir à l'origine remet le grand écran.
+  await press('dialog.closet-screen [data-slot="glasses"]');
+  await sleep(300);
+  await closet.mark('emplacement des lunettes', { view: 'outfit', slotTitle: 'Lunettes', pieces: 2, origin: /Grand écran/, outside: '' });
+  await capture('lunettes');
+  await press('dialog.closet-screen [data-piece="sans-lunettes"]');
+  await closet.mark('sans lunettes', { worn: /sans-lunettes/, outside: '' });
+  await press('dialog.closet-screen [data-piece="origine"]');
+  await closet.mark('grand écran remis', { worn: 'jersey-corail', outside: '' });
   await press('dialog.closet-screen [data-slot="jersey"]');
 
-  // La course à pied : le garage change de sport, le vestiaire montre six emplacements et une tenue à part de celle du vélo.
+  // La course à pied : le garage change de sport, le vestiaire montre sept emplacements et une tenue à part de celle du vélo.
   const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
   const openOutfit = async () => {
     await press('dialog.progress-screen [data-p="outfit"]');
@@ -293,7 +302,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant la course', { open: false });
   await pickSport('run');
   await openOutfit();
-  await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 6, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', outside: '' });
+  await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 7, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', outside: '' });
   await capture('tenue-course');
   await press('dialog.closet-screen [data-slot="helmet"]');
   await closet.mark('casquette', { slotTitle: 'Casquette', outside: '' });
@@ -307,7 +316,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant le vélo', { open: false });
   await pickSport('bike');
   await openOutfit();
-  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 11, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 12, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');
