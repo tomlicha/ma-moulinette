@@ -77,16 +77,19 @@ const shield: GlassesSpec = {
   temple: [0.004, 0.002],
 };
 
-/** Demi-cerclées : deux verres de 58 × 40 mm, bord du haut presque droit, pont de 16 mm. */
+/**
+ * Demi-cerclées : deux verres de 58 × 40 mm, pont de 16 mm. Le haut est droit, sous la barre qui court d'une tempe à
+ * l'autre ; le bas a de grands coins arrondis, et remonte en biais côté nez pour lui laisser la place.
+ */
 const HALF_HALF = 0.029;
+const HALF_TOP = 0.029;
 const half: GlassesSpec = {
   lenses: [
     {
       s0: 0.008 + HALF_HALF,
       half: HALF_HALF,
-      top: (u) => 0.029 - 0.002 * u * u - corner(u, HALF_HALF, 0.004),
-      // Côté nez (u < 0), le bas remonte en biais ; côté tempe, il s'arrondit.
-      bottom: (u) => 0.029 - 0.04 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** (u < 0 ? 2.2 : 3.5))) + corner(u, HALF_HALF, 0.004),
+      top: (u) => HALF_TOP - 0.002 * u * u,
+      bottom: (u) => HALF_TOP - 0.04 + corner(u, HALF_HALF, 0.013) + 0.011 * sstep(-0.2, -1, u),
     },
   ],
   shellA: [0.1, 0.13],

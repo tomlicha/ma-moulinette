@@ -684,7 +684,7 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number) {
 export const headSdf = (x: number, y: number, z: number) => smin(face(x, y, z), hair(x, y, z), 0.003);
 
 /** Les modèles de lunettes fabriqués : tous dans le modèle, la matière n'affiche que celui qu'on porte. */
-const GLASSES_BUILT: GlassesModel[] = ['shield'];
+export const GLASSES_BUILT: GlassesModel[] = ['shield', 'half', 'round'];
 
 function addGlasses(b: MeshBuilder, F: Frame, headBone: number) {
   for (const model of GLASSES_BUILT) buildGlasses(b, F, headSdf, headBone, model);

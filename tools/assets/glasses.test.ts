@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { GLASSES_REGIONS, REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { BIKE_FIT } from './bike.ts';
-import { buildGlasses } from './glasses.ts';
-import { EAR_C, HEAD_SCALE, headFrame, headSdf, toLocal } from './head.ts';
+import { buildGlasses, GLASSES_SPECS } from './glasses.ts';
+import { EAR_C, GLASSES_BUILT, HEAD_SCALE, headFrame, headSdf, toLocal } from './head.ts';
 import { MeshBuilder } from './mesh.ts';
 
 const pose = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
@@ -97,5 +97,21 @@ describe('cotes', () => {
   it('les trois paires ensemble : 6 000 triangles au plus', () => {
     const tris = (['shield', 'half', 'round'] as const).map((m) => build(m).res.tris);
     expect(tris.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(6000);
+  });
+});
+
+describe('dans le modèle', () => {
+  it('les trois paires sont fabriquées : la matière n’affiche que celle qu’on porte', () => {
+    expect([...GLASSES_BUILT].sort()).toEqual(['half', 'round', 'shield']);
+  });
+});
+
+describe('contours', () => {
+  it.each(['shield', 'half', 'round'] as const)('%s : le bas du verre ne passe jamais au-dessus du haut', (model) => {
+    for (const l of GLASSES_SPECS[model].lenses)
+      for (let i = 0; i <= 200; i++) {
+        const u = -1 + i / 100;
+        expect(l.top(u) - l.bottom(u), `u = ${u}`).toBeGreaterThanOrEqual(-1e-9);
+      }
   });
 });
