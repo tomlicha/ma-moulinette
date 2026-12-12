@@ -5,7 +5,7 @@ Référence permanente de l'écran **Récapitulatif**, ouvert à la fin d'une s�
 - Code : [`src/ui/recap/recap.ts`](../../src/ui/recap/recap.ts) (affichage, compte à rebours, états de l'envoi), [`src/ui/recap/recap.css`](../../src/ui/recap/recap.css) (style), [`src/ui/recap/recap-model.ts`](../../src/ui/recap/recap-model.ts) (calculs purs, testés), [`src/ui/recap/recap-demo.ts`](../../src/ui/recap/recap-demo.ts) (aperçu sans rouler).
 - Branchement : `offerRecap()` dans [`src/main.ts`](../../src/main.ts) ; envoi et FIT par [`src/app/ride-export.ts`](../../src/app/ride-export.ts).
 - Maquettes (claude.ai) : canevas [Direction graphique](https://claude.ai/artifact/XsuzQxwA5WEKoyn8Jxu4nP), rangées « Récapitulatif de fin de sortie » (propositions R1 à R3) et « Récap retenu » (sombre, clair, envoyée).
-- Aperçu en développement : `?recap` (séance, Strava connecté), `?recap=libre`, `?recap=connexion`, `?recap=echec`, `?recap=aucun`. L'envoi y est simulé.
+- Aperçu en développement : `?recap` (séance, Strava connecté), `?recap=libre`, `?recap=connexion`, `?recap=echec`, `?recap=aucun`, `?recap=carnets`. L'envoi y est simulé.
 
 ## Décisions
 
@@ -16,6 +16,7 @@ Référence permanente de l'écran **Récapitulatif**, ouvert à la fin d'une s�
 | 2026-11-14 | **Envoi automatique** repris de R3 : si Strava est connecté, le bouton orange porte un compte à rebours de 30 s, puis l'envoi part seul. | L'utilisateur voulait automatiser l'export : sans aucun geste, la sortie arrive sur Strava. |
 | 2026-11-24 | Compte à rebours de l'envoi automatique **porté de 8 à 30 s**. | Laisser le temps de renommer l'activité ou de renoncer avant le départ. |
 | 2026-12-02 | **Une sortie, un seul fichier.** « **Continuer** », Échap et la reprise du pédalage **annulent** l'envoi programmé ; le compte à rebours reste à son début **tant qu'on pédale** ; « Terminer » envoie tout de suite ; quitter l'écran envoie, sauf si l'on pédale. Remplace la règle du 14/11 (« Continuer » envoyait tout de suite). « **Ne pas envoyer** » annule ; modifier le nom suspend. | Signalé par un utilisateur : rouler après la séance donnait deux fichiers sur les plateformes (la séance, puis la suite). |
+| 2026-12-12 | **Plusieurs destinations** (Strava, intervals.icu, Nolio) : le bouton dit « Envoyer », leurs noms passent sur une seconde ligne. Une seule : « Envoyer à Strava ». Le champ s'appelle « Nom » dans tous les cas. | Écrits en entier sur le bouton et devant le champ, les trois noms débordaient de la carte. Écartés : bouton sur toute la largeur (carte plus haute), « Envoyer partout » (on ne voit plus où ça part). |
 | 2026-11-14 | **Reprise du pédalage** (arrêt, puis 5 s pédalées) : le récapitulatif s'efface et la sortie figée est libérée. Remplace la règle des 60 s de pédalage après la fin de séance. | 60 s était trop long. L'arrêt préalable évite de fermer l'écran pendant qu'on mouline encore à la fin de la séance. |
 | 2026-11-14 | **Thème clair** « crème chaud » (jetons de [`src/style.css`](../../src/style.css), cartes de l'accueil) par défaut, **sombre** (verre du HUD) si le système le demande. | Mêmes thèmes que le reste de l'application. |
 | 2026-11-14 | **Zones de la séance du HUD** (`--hz1` à `--hz6`), en **blocs pleins**, dans les deux thèmes. | Les teintes de `--z1` à `--z6` (écran Séances) paraissaient fades ; la courbe doit ressembler au profil vu pendant la séance. |
