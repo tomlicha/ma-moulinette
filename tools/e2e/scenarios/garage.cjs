@@ -247,6 +247,22 @@ module.exports = async function garage({ browser, url }) {
   if (seenBehind.view !== 'visible' || seenBehind.hash === '#sortie') steps.fail(`porte : la route sous l'accueil ${JSON.stringify(seenBehind)}`);
   if (seenBehind.garage !== 'ready' && seenBehind.garage !== 'failed') steps.fail(`porte : le garage a été déchargé par la route dessous (${seenBehind.garage})`);
   if (!sameRect(under, garageRect)) steps.fail(`porte : route ${JSON.stringify(under)} ≠ garage ${JSON.stringify(garageRect)}`);
+  // La route ne se calcule que dans l'ouverture de la porte : les murs cachent le reste (docs/performance.md).
+  const opening = await page.evaluate(() => {
+    const view = document.getElementById('view');
+    const at = view.getBoundingClientRect();
+    const d = document.querySelector('[data-spot="door"]').getBoundingClientRect();
+    return { clip: view.dataset.clip?.split(',').map(Number) ?? null, door: [d.left - at.left, d.top - at.top, d.width, d.height], area: at.width * at.height };
+  });
+  if (!opening.clip) steps.fail('porte : la route sous l’accueil se calcule en entier');
+  else {
+    const [x, y, w, h] = opening.clip;
+    const [dx, dy, dw, dh] = opening.door;
+    // Le bouton de la porte est son volume, un peu plus grand à l'écran que le trou du mur.
+    const near = 16;
+    if (x > dx + near || y > dy + near || x + w < dx + dw - near || y + h < dy + dh - near) steps.fail(`porte : la découpe ${opening.clip} ne couvre pas la porte ${opening.door.map(Math.round)}`);
+    if (w * h > opening.area / 2) steps.fail(`porte : la découpe ${opening.clip} prend plus de la moitié de l’écran`);
+  }
   // Un autre parcours : la porte se referme, puis se relève sur lui.
   await tap('posterNext');
   await sleep(1500);
@@ -285,6 +301,7 @@ module.exports = async function garage({ browser, url }) {
     line: document.getElementById('departure-line').hidden,
   }));
   if (end.toggle !== 'Arrêter la sortie') steps.fail(`rouler : bouton ${end.toggle}`);
+  if (await page.evaluate(() => document.getElementById('view').dataset.clip !== undefined)) steps.fail('rouler : l’écran Sortie reste découpé à l’ouverture de la porte');
   if (!end.loadingHidden) steps.fail('rouler : écran de chargement encore visible après le blanc');
   if (end.phase !== 'idle') steps.fail(`rouler : phase ${end.phase}`);
   // Par la porte, pas de blanc du tout ; sans trajet (rendu logiciel), le fondu complet. Rien entre les deux.

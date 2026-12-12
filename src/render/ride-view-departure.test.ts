@@ -10,7 +10,15 @@ function view(everyMs: number) {
   const noop = () => {};
   const v = {
     pacer: new DrawPacer(everyMs),
-    renderer: { getPixelRatio: () => 2, setPixelRatio: noop },
+    renderer: {
+      getPixelRatio: () => 2,
+      setPixelRatio: noop,
+      setScissor: vi.fn(),
+      setScissorTest: vi.fn(),
+      domElement: { dataset: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    },
+    cancelled: 0,
+    showFigure: noop,
     camera: { near: 1, fov: 50, position: { set: noop }, lookAt: noop, updateProjectionMatrix: noop, updateMatrixWorld: noop },
     scene: {},
     sky: { position: { copy: noop } },
@@ -40,6 +48,15 @@ describe('drawDeparture', () => {
     const v = view(0);
     for (let i = 0; i < 3; i++) draw(v);
     expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('ne dessine que l’ouverture demandée, et rend tout le canevas à la fin', () => {
+    const v = view(0);
+    RideView.prototype.drawDeparture.call(v as unknown as RideView, frame, 1 / 60, { x: 4, y: 8, w: 20, h: 30 });
+    expect(v.renderer.setScissor).toHaveBeenLastCalledWith(4, 8, 20, 30);
+    expect(v.renderer.setScissorTest).toHaveBeenLastCalledWith(true);
+    RideView.prototype.endDeparture.call(v as unknown as RideView);
+    expect(v.renderer.setScissorTest).toHaveBeenLastCalledWith(false);
   });
 
   it('respecte la cadence des scénarios de bout en bout (une image sans GPU bloque la page des secondes)', () => {

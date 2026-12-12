@@ -32,7 +32,7 @@ Au repos, la porte montre un décor peint qui n'est pas le monde du parcours aff
 
 ## Choix de Claude
 
-- Au repos, la route est limitée à 30 images/s, et moins si l'appareil peine (jamais figée) ; elle s'arrête quand l'accueil n'est pas visible ou l'onglet est caché.
+- Au repos, la route est limitée à 10 images/s (30 pendant un départ), et moins si l'appareil peine (jamais figée) ; tant que la caméra du garage est immobile, elle ne se calcule que dans l'ouverture de la porte (12/12, docs/performance.md) ; elle s'arrête quand l'accueil n'est pas visible ou l'onglet est caché.
 - Sans carte graphique (rendu logiciel) : pas de monde en direct, le décor peint reste et le départ passe par le blanc ; composer le monde sous le garage bloque la page des secondes (CI du 10/12).
 - Mouvements réduits : le monde est dessiné sans animation et le départ garde son fondu.
 - Monde indisponible (GPU perdu pour de bon) : le décor peint actuel reste, en secours.

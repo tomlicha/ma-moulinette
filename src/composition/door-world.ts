@@ -25,9 +25,10 @@ export interface DoorGarage {
 }
 
 /**
- * Branche la porte du garage sur le monde (app/door-world.ts) : la section Sortie dessous, son canevas seul, dessinée à
- * chaque image du garage et, au repos, à sa propre cadence, avec la caméra du garage ramenée au départ du parcours
- * (`DoorPortal`). Chargé avec le garage, à part du lancement.
+ * Branche la porte du garage sur le monde (app/door-world.ts) : la section Sortie dessous, son canevas seul, avec la
+ * caméra du garage ramenée au départ du parcours (`DoorPortal`). Tant que cette caméra est immobile, la route a sa propre
+ * cadence et ne se dessine que dans l'ouverture de la porte ; dès qu'elle avance (le départ), elle suit le garage image
+ * par image, en entier. Chargé avec le garage, à part du lancement.
  */
 export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
   const underlay = new RideUnderlayView();
@@ -50,13 +51,13 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     const dtS = lastDraw ? (now - lastDraw) / 1000 : 1 / 60;
     lastDraw = now;
     const r = portal.frame(frame, view.cameraFrame(), frame.speed > 0 ? DOOR_CADENCE_RPM : 0);
-    ride.drawDeparture(r.ride, dtS);
+    ride.drawDeparture(r.ride, dtS, view.doorOpening());
     if (r.riderOut !== riderOut) view.setRiderHidden((riderOut = r.riderOut));
   };
 
   const rest = (now: number) => {
     raf = requestAnimationFrame(rest);
-    if (!still() && cadence.due(now)) draw(now);
+    if (!still() && cadence.due(now, g.stage.frame?.exitDoor)) draw(now);
   };
 
   const stop = () => {
@@ -110,6 +111,9 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
 
   g.frameHooks.add(() => {
     door.tick();
+    // Caméra immobile : une marche ou la porte qui bouge ne changent rien à la route, la boucle de repos s'en charge.
+    // Sans cette boucle (rendu logiciel, mouvements réduits), chaque image du garage la redessine.
+    if (!still() && g.stage.frame?.chase === 0) return;
     const now = performance.now();
     cadence.drew(now);
     draw(now);

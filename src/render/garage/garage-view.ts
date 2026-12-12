@@ -3,6 +3,7 @@ import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
+import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
 import type { Shelf } from '../../domain/garage/trophies';
 import type { Kit } from '../core/region-material';
@@ -15,6 +16,7 @@ import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
+import { doorOpening } from './garage-opening';
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
@@ -22,13 +24,7 @@ import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
 
-/** Un rectangle à l'écran, en pixels CSS depuis le coin du canevas. */
-export interface ScreenRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+export type { ScreenRect };
 
 export type GarageTarget = GarageObject | 'rider';
 
@@ -234,6 +230,17 @@ export class GarageView {
   /** Le cadrage de la dernière image : la route le reprend, ramené dans le monde. */
   cameraFrame(): CameraFrame {
     return this.lastCamera;
+  }
+
+  /**
+   * La partie de la fenêtre où la route dessous se voit, tant que la caméra est à sa place (`garage-opening.ts`) ;
+   * `undefined` pendant le départ.
+   */
+  doorOpening(): ScreenRect | undefined {
+    const r = doorOpening(this.lastCamera, this.size.w, this.size.h);
+    if (!r) return undefined;
+    const at = this.renderer.domElement.getBoundingClientRect();
+    return { ...r, x: r.x + at.left, y: r.y + at.top };
   }
 
   /** L'éblouissement du dehors générique, seulement sans porte sur le monde. */
