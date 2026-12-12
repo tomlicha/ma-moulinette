@@ -77,8 +77,9 @@
 .recap :is(button, a, .rc-eyebrow, .rc-badge, .rc-tile-last) svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .recap :focus-visible { outline: 3px solid var(--rc-fg); outline-offset: 2px; }
 
-.rc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-.rc-titles { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 16px; }
+/* Le titre garde au moins 320 px : si les pastilles (plateforme, archive, blocs) ne tiennent pas à côté, elles passent dessous. */
+.rc-titles { display: flex; flex-direction: column; gap: 6px; flex: 1 1 320px; min-width: 0; }
 .rc-eyebrow { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--rc-ok); font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .rc-eyebrow svg { width: 18px; height: 18px; stroke-width: 2.6; }
 .recap h2 { margin: 0; font: 700 52px/1 var(--rc-num); color: var(--rc-fg); overflow-wrap: anywhere; }
@@ -214,7 +215,7 @@
   .recap[open] .rc-card { animation-name: rc-fade; }
   @keyframes rc-fade { from { opacity: 0; } to { opacity: 1; } }
 
-  .rc-head { grid-area: head; align-items: baseline; }
+  .rc-head { grid-area: head; align-items: baseline; flex-wrap: nowrap; }
   .rc-eyebrow, .rc-when, .rc-chip, .rc-big, .rc-more { display: none; }
   .recap h2 { font-size: 28px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rc-kicker { display: inline; margin-right: 10px; font: 700 12px Barlow, system-ui, sans-serif; color: var(--rc-ok); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
