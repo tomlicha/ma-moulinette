@@ -1,33 +1,48 @@
-import { zoneOf, type Zone } from './profile';
-import type { WorkoutState } from './runner';
+import type { Zone } from './profile';
+import type { WorkoutRunner, WorkoutState } from './runner';
 
-/** La porte du prochain palier apparaît sur la route ce nombre de secondes avant son début. */
-export const GATE_LEAD_S = 30;
+/** Portée de vue : une porte apparaît dès que sa distance estimée y entre, en m. */
+export const GATE_VIEW_M = 600;
+/** Une porte déjà visible le reste jusqu'ici : sans cette marge, elle clignoterait quand la vitesse change. */
+export const GATE_KEEP_M = 750;
 /** Vitesse plancher de l'estimation, en m/s : à l'arrêt, la porte reste devant au lieu de coller au cycliste. */
 const MIN_SPEED_MS = 2;
-/** Au-delà, la porte serait perdue dans le paysage. */
-const MAX_AHEAD_M = 400;
 
 export interface IntervalGate {
-  /** Numéro du palier que la porte ouvre : une nouvelle valeur, c'est une nouvelle porte. */
+  /** Numéro du palier que la porte ouvre (le nombre de paliers pour l'arrivée) : une nouvelle valeur, une nouvelle porte. */
   key: number;
   /** Zone d'effort du palier qui commence, qui donne la couleur de la porte. */
   zone: Zone;
   /** Distance restant à parcourir jusqu'à la porte, estimée à la vitesse du moment, en m. */
   aheadM: number;
+  /** Porte d'arrivée : la fin du dernier palier. */
+  finish?: boolean;
 }
 
 /**
- * Porte à poser sur la route devant le début du palier suivant. La séance avance au temps : la porte est placée là où
- * le cycliste sera, à sa vitesse actuelle, quand le palier commencera, et se rapproche à mesure que le temps file.
- * Rien à montrer sur le dernier palier, en pause, ou tant que le changement est à plus de `GATE_LEAD_S`.
+ * Portes à poser sur la route : une à chaque changement de palier à venir assez proche pour être vu, et une d'arrivée à
+ * la fin de la séance. La séance avance au temps : chaque porte est placée là où le cycliste sera, à sa vitesse actuelle,
+ * quand le palier commencera (un palier à la distance donne sa distance exacte). Rien en pause.
  */
-export function nextIntervalGate(s: WorkoutState, ftpW: number, speedKmh: number, paused = false): IntervalGate | undefined {
-  if (paused || s.done || !s.next || s.stepRemainingS > GATE_LEAD_S) return undefined;
+export function upcomingGates(
+  s: WorkoutState,
+  runner: Pick<WorkoutRunner, 'workout' | 'zoneAt'>,
+  speedKmh: number,
+  paused = false,
+): IntervalGate[] {
+  if (paused || s.done) return [];
   const speedMs = Math.max(MIN_SPEED_MS, speedKmh / 3.6);
-  return {
-    key: s.stepIndex + 1,
-    zone: s.nextTargetW === undefined || ftpW <= 0 ? 'free' : zoneOf(s.nextTargetW / ftpW),
-    aheadM: Math.min(MAX_AHEAD_M, Math.max(0, s.stepRemainingS) * speedMs),
-  };
+  const { steps } = runner.workout;
+  const gates: IntervalGate[] = [];
+  let aheadM = s.stepRemainingM ?? Math.max(0, s.stepRemainingS) * speedMs;
+  for (let key = s.stepIndex + 1; key <= steps.length && aheadM <= GATE_KEEP_M; key++) {
+    const step = steps[key];
+    if (!step) {
+      gates.push({ key, zone: 'free', aheadM, finish: true });
+      break;
+    }
+    gates.push({ key, zone: runner.zoneAt(key), aheadM });
+    aheadM += step.distanceM ?? step.durationS * speedMs;
+  }
+  return gates;
 }

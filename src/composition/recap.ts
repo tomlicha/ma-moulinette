@@ -18,6 +18,9 @@ import { byId as $ } from '../ui/shared/dom';
 import type { Workout } from '../domain/workout/model';
 import type { Wiring } from './wiring';
 
+/** Entre la fin de la séance et le récapitulatif : le temps de franchir la porte d'arrivée. */
+const FINISH_CELEBRATION_MS = 4000;
+
 export function composeRecap(w: Wiring): void {
   w.offerRecap = offerRecap;
 
@@ -116,6 +119,12 @@ export function composeRecap(w: Wiring): void {
   function offerRecap(done?: { workout: Workout; ftpW: number }) {
     // Avant tout le reste : une séance planifiée menée au bout repart chez sa plateforme même si le récapitulatif ne s'ouvre pas.
     void planReturn.finish(!!done);
+    // Séance menée au bout : on laisse d'abord passer sous la guirlande d'arrivée.
+    if (done) setTimeout(showRecap, FINISH_CELEBRATION_MS, done);
+    else showRecap();
+  }
+
+  function showRecap(done?: { workout: Workout; ftpW: number }) {
     const rec = exporter.current();
     if (!rec || w.router.current() !== 'sortie') return;
     const ftpW = done?.ftpW ?? w.readFtp();

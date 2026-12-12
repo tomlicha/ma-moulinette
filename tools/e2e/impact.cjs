@@ -72,6 +72,7 @@ const SCENARIOS = {
     'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
     'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
   ],
+  finish: ['src/domain/workout/gate.ts', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
   group: [
     'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
@@ -131,7 +132,7 @@ const SCENARIOS = {
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  noel: ['src/render/world/{christmas,christmas-layout,world-layout}.ts'],
+  noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts',

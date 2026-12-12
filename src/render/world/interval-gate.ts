@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, uniform, uv } from 'three/tsl';
-import type { IntervalGate } from '../../domain/workout/gate';
+import { GATE_VIEW_M, type IntervalGate } from '../../domain/workout/gate';
+import { FinishGarland } from './finish-garland';
 import type { Zone } from '../../domain/workout/profile';
 import type { Journey } from '../../domain/sim/journey';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
@@ -20,8 +21,20 @@ const ZONE_COLOR: Record<Zone, number> = {
 const RADIUS = ROAD_HALF + 1;
 const FADE_IN_S = 0.6;
 const FADE_OUT_S = 0.9;
-/** Raideur du recalage de la porte sur sa position estimée, en 1/s : assez lent pour lisser les à-coups de vitesse. */
+/**
+ * Raideur du recalage d'une porte sur sa position estimée, en 1/s, et sa distance au-delà de laquelle elle mollit : loin,
+ * la moindre variation de vitesse déplace l'estimation de dizaines de mètres, la porte doit glisser sans sauter.
+ */
 const FOLLOW_RATE = 2.5;
+const FOLLOW_NEAR_M = 100;
+const FOLLOW_RATE_MIN = 0.4;
+/** Portes ordinaires à la fois, au plus : sur des intervalles très courts, les plus lointaines attendent leur tour. */
+const MAX_GATES = 6;
+/** La guirlande retirée à moins de cette distance est celle qu'on franchit : elle reste allumée, */
+const CROSSING_M = 10;
+/** jusqu'à ce qu'on l'ait dépassée de tant de mètres, ou tant de secondes à l'arrêt. */
+const LINGER_PAST_M = 40;
+const LINGER_MAX_S = 8;
 
 type OpacityNode = NonNullable<THREE.MeshBasicNodeMaterial['opacityNode']>;
 
@@ -48,7 +61,7 @@ class GateMesh {
     this.veil.opacityNode = mix(float(0.1), float(0.4), r.mul(r)).mul(this.fade) as unknown as OpacityNode;
     this.veil.toneMapped = false;
 
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(RADIUS, 0.08, 8, 72, Math.PI), this.rim);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(RADIUS, 0.14, 8, 72, Math.PI), this.rim);
     const veil = new THREE.Mesh(new THREE.CircleGeometry(RADIUS, 72, 0, Math.PI), this.veil);
     rim.position.y = veil.position.y = 0.04; // au ras de la chaussée
     veil.renderOrder = 1;
@@ -66,69 +79,96 @@ class GateMesh {
     this.fade.value = a;
     this.group.visible = a > 0.001;
   }
+}
 
-  /** Pose la porte en travers de la route à la distance `d` du trajet, face au sens de la marche. */
-  place(journey: Journey, layout: WorldLayout, d: number) {
-    const pt = journey.pointAt(d);
-    const y = layout.roadY(pt.edgeId, pt.y, pt.x, pt.z);
-    this.group.position.set(pt.x, y, pt.z);
-    this.group.lookAt(pt.x + Math.cos(pt.heading), y, pt.z + Math.sin(pt.heading));
-  }
+/** Pose une porte en travers de la route à la distance `d` du trajet, face au sens de la marche. */
+function place(group: THREE.Group, journey: Journey, layout: WorldLayout, d: number) {
+  const pt = journey.pointAt(d);
+  const y = layout.roadY(pt.edgeId, pt.y, pt.x, pt.z);
+  group.position.set(pt.x, y, pt.z);
+  group.lookAt(pt.x + Math.cos(pt.heading), y, pt.z + Math.sin(pt.heading));
 }
 
 interface Slot {
-  mesh: GateMesh;
+  mesh: GateMesh | FinishGarland;
   /** Palier ouvert par la porte, -1 si l'emplacement est libre. */
   key: number;
+  finish: boolean;
   zone?: Zone;
   dist: number;
   alpha: number;
   leaving: boolean;
+  /** Temps passé allumée après le franchissement, pour la guirlande. */
+  lingerS: number;
 }
 
 /**
- * Portes de séance sur la route. La porte du palier suivant avance avec l'estimation de `IntervalGate` ; une fois
- * franchie (ou retirée : pause, palier sauté), elle reste où elle est et s'efface pendant que la suivante apparaît.
+ * Portes de séance sur la route, une par changement de palier à portée de vue (`upcomingGates`). Chacune avance avec son
+ * estimation ; une fois franchie (ou retirée : pause, palier sauté), elle reste où elle est et s'efface. La guirlande
+ * d'arrivée, elle, reste allumée pendant qu'on passe dessous.
  */
 export class IntervalGates {
   readonly group = new THREE.Group();
-  private readonly slots: Slot[];
-  private target?: IntervalGate;
+  private readonly slots: Slot[] = [];
+  private targets: readonly IntervalGate[] = [];
 
-  constructor(private readonly journey: Journey, private readonly layout: WorldLayout) {
-    this.slots = [0, 1].map(() => ({ mesh: new GateMesh(), key: -1, dist: 0, alpha: 0, leaving: false }));
-    for (const s of this.slots) this.group.add(s.mesh.group);
+  constructor(private readonly journey: Journey, private readonly layout: WorldLayout) {}
+
+  set(gates: readonly IntervalGate[]) {
+    this.targets = gates;
   }
 
-  set(gate: IntervalGate | undefined) {
-    this.target = gate;
-  }
-
-  /** Avance les fondus et recale la porte, `riderDist` étant la distance affichée du cycliste. */
+  /** Avance les fondus et recale les portes, `riderDist` étant la distance affichée du cycliste. */
   update(dtS: number, riderDist: number) {
-    const t = this.target;
-    let cur = this.slots.find((s) => s.key >= 0 && !s.leaving);
-    if (cur && cur.key !== t?.key) {
-      cur.leaving = true;
-      cur = undefined;
+    const current = new Map<number, Slot>();
+    for (const s of this.slots) {
+      if (s.key < 0 || s.leaving) continue;
+      const t = this.targets.find((g) => g.key === s.key && !!g.finish === s.finish);
+      if (t) current.set(s.key, s);
+      else s.leaving = true;
     }
-    if (t && !cur) {
-      // Emplacement libre, sinon la porte qui s'efface depuis le plus longtemps.
-      cur = this.slots.find((s) => s.key < 0) ?? this.slots.reduce((a, b) => (a.alpha <= b.alpha ? a : b));
-      Object.assign(cur, { key: t.key, zone: undefined, dist: riderDist + t.aheadM, alpha: 0, leaving: false });
-    }
-    if (t && cur) {
-      if (cur.zone !== t.zone) cur.mesh.setZone((cur.zone = t.zone)); // l'intensité peut changer la zone en route
-      cur.dist += (riderDist + t.aheadM - cur.dist) * Math.min(1, dtS * FOLLOW_RATE);
+    for (const t of this.targets) {
+      let cur = current.get(t.key);
+      if (!cur) {
+        if (t.aheadM > GATE_VIEW_M) continue;
+        cur = this.take(!!t.finish);
+        if (!cur) continue;
+        Object.assign(cur, { key: t.key, zone: undefined, dist: riderDist + t.aheadM, alpha: 0, leaving: false, lingerS: 0 });
+      }
+      if (cur.zone !== t.zone) {
+        cur.zone = t.zone; // l'intensité peut changer la zone en route
+        cur.mesh.setZone(t.zone);
+      }
+      const rate = Math.max(FOLLOW_RATE_MIN, FOLLOW_RATE * Math.min(1, FOLLOW_NEAR_M / Math.max(1, t.aheadM)));
+      cur.dist += (riderDist + t.aheadM - cur.dist) * Math.min(1, dtS * rate);
       cur.alpha = Math.min(1, cur.alpha + dtS / FADE_IN_S);
     }
     for (const s of this.slots) {
-      if (s.leaving) {
-        s.alpha = Math.max(0, s.alpha - dtS / FADE_OUT_S);
-        if (s.alpha === 0) s.key = -1;
-      }
+      if (s.leaving) this.fadeOut(s, dtS, riderDist);
       s.mesh.setFade(s.key < 0 ? 0 : s.alpha);
-      if (s.key >= 0) s.mesh.place(this.journey, this.layout, s.dist);
+      if (s.key >= 0) place(s.mesh.group, this.journey, this.layout, s.dist);
     }
+  }
+
+  private fadeOut(s: Slot, dtS: number, riderDist: number) {
+    const crossed = s.finish && s.dist - riderDist < CROSSING_M;
+    if (crossed && riderDist - s.dist < LINGER_PAST_M && (s.lingerS += dtS) < LINGER_MAX_S) return;
+    s.alpha = Math.max(0, s.alpha - dtS / FADE_OUT_S);
+    if (s.alpha === 0) s.key = -1;
+  }
+
+  /** Un emplacement du bon genre : libre, neuf, ou à défaut celui de la porte la plus effacée. Créés à la demande. */
+  private take(finish: boolean): Slot | undefined {
+    const same = this.slots.filter((s) => s.finish === finish);
+    const free = same.find((s) => s.key < 0);
+    if (free) return free;
+    if (same.length < (finish ? 1 : MAX_GATES)) {
+      const mesh = finish ? new FinishGarland() : new GateMesh();
+      const slot: Slot = { mesh, key: -1, finish, dist: 0, alpha: 0, leaving: false, lingerS: 0 };
+      this.slots.push(slot);
+      this.group.add(mesh.group);
+      return slot;
+    }
+    return same.filter((s) => s.leaving).sort((a, b) => a.alpha - b.alpha)[0];
   }
 }

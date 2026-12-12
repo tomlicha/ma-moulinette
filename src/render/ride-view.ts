@@ -16,7 +16,8 @@ import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
 import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
-import type { IntervalGate } from '../domain/workout/gate';
+import { upcomingGates } from '../domain/workout/gate';
+import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
 import type { Surface } from '../domain/course/velodrome-track';
 import { DrawPacer } from './core/draw-pacer';
 import { pixelRatioFor, type Quality } from './core/quality';
@@ -472,9 +473,15 @@ export class RideView {
     this.othersSource = source;
   }
 
-  /** Porte du prochain palier de séance, ou rien hors séance. */
-  setGate(g: IntervalGate | undefined) {
-    this.gates.set(g);
+  /** Portes des paliers de séance à venir, vide hors séance. */
+  setGates(
+    { state, runner, paused }: { state?: WorkoutState; runner?: WorkoutRunner; paused: boolean },
+    ride: { snapshot?: { speedKmh: number } },
+    run?: { frame: { snapshot: { speedKmh: number } } },
+  ) {
+    // La vitesse du moment : celle de la sortie, ou celle du coureur pendant une séance de course.
+    const speedKmh = runner?.workout.sport === 'run' ? run?.frame.snapshot.speedKmh : ride.snapshot?.speedKmh;
+    this.gates.set(state && runner && speedKmh !== undefined ? upcomingGates(state, runner, speedKmh, paused) : []);
   }
 
   private handleLoss(loss: GpuLoss) {
