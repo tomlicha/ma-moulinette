@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
+import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, reflectVector, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
 import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
@@ -22,7 +22,7 @@ const AO_DIRECT_FLOOR = 0.55;
 /** Force du liseré de contre-jour. */
 const RIM_STRENGTH = 0.55;
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
-const LENS_SHEEN = { face: 0.12, edge: 0.7 };
+const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound']);
 
 /**
@@ -96,7 +96,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
     const glassy = uniformArray(REGION_NAMES.map((n) => (LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const fresnel = float(1).sub(normalView.dot(positionViewDirection).saturate()).pow(2);
-    const sheen = mix(base, this.rimColor, 0.6).mul(fresnel.mul(LENS_SHEEN.edge).add(LENS_SHEEN.face).mul(smoothstep(-0.6, 0.8, normalWorld.y)).mul(glassy));
+    // Le ciel reflété : clair quand le verre renvoie vers le haut, sombre vers le sol ; un dégradé sur toute la largeur.
+    const sky = smoothstep(-0.9, 0.5, reflectVector.y);
+    const sheen = mix(base, this.rimColor, 0.75).mul(fresnel.mul(LENS_SHEEN.edge).add(LENS_SHEEN.face).mul(sky).mul(glassy));
     this.emissiveNode = rim.add(sheen) as unknown as ColorNode;
   }
 }
