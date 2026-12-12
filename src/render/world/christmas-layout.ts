@@ -49,10 +49,12 @@ const JUNCTION_AT_M = [19, 24, 30, 38];
 export function christmasLayout(layout: WorldLayout, clearings: readonly { x: number; z: number; r: number }[] = []): ChristmasLayout {
   const out: ChristmasLayout = { trees: [], canes: [], snowmen: [], gifts: [], garlands: [] };
   const rand = mulberry32(2512);
+  // La vraie distance à l'axe : `roadDistanceAt`, interpolée sur une grille de 48 m, laissait des sapins sur la chaussée.
+  const offAxis = (x: number, z: number) => layout.nearestRoad(x, z).dist;
 
   /** La place en (x, z), si elle est libre : hors des routes, de l'eau et des bâtiments, et au niveau de la chaussée. */
   const free = (x: number, z: number, radius: number, roadY: number, taken: Spot[] = []): Spot | undefined => {
-    if (layout.roadDistanceAt(x, z) < ROAD_HALF + radius + 0.5) return;
+    if (offAxis(x, z) < ROAD_HALF + radius + 0.5) return;
     if (layout.underVelodrome(x, z) || layout.waterAt(x, z).sd < radius + 2) return;
     if (clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + radius) ** 2)) return;
     if (taken.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < (2 * radius) ** 2)) return;
@@ -86,7 +88,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
     const side = sideOf(heading);
     const [a, b] = [-1, 1].map((k) => ({ x: p.x + side.x * k * POLE_LAT_M, y, z: p.z + side.z * k * POLE_LAT_M, yaw: 0, scale: 1 }));
     // Deux routes presque côte à côte : un poteau ne se plante pas sur la chaussée de la voisine.
-    if ([a!, b!].some((e) => layout.roadDistanceAt(e.x, e.z) < ROAD_HALF + 0.5)) return;
+    if ([a!, b!].some((e) => offAxis(e.x, e.z) < ROAD_HALF + 0.5)) return;
     out.garlands.push({ a: a!, b: b!, y });
   }
 
