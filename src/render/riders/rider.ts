@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { RegionMaterial, type Kit } from '../core/region-material';
+import { ChestLogo } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
@@ -140,6 +141,7 @@ export class Rider {
     this.pedalL = find(bike, BIKE_NODE.pedalL);
     this.pedalR = find(bike, BIKE_NODE.pedalR);
     this.bones = SKELETON.map((b) => find(avatar, b.bone));
+    new ChestLogo(find(avatar, 'chest'), this.material, kit);
     this.wheelRadius = this.frontWheel.position.y;
 
     let table = tables.get(assets);

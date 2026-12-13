@@ -2,6 +2,7 @@ import type * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { loadRiderAssets, loadRunnerAvatar } from '../core/assets';
 import type { Kit, RegionMaterial } from '../core/region-material';
+import { preloadLogo } from './chest-logo';
 import { Rider } from './rider';
 import { Runner } from './runner';
 
@@ -16,6 +17,8 @@ export interface PosedFigure {
 
 /** Le cycliste sur son vélo (pédalier en position de prise), ou le coureur à pied debout, dans la tenue `kit`. */
 export async function loadPosedFigure(sport: WardrobeSport, kit?: Kit): Promise<PosedFigure> {
+  // Un dessin unique : l'écusson doit être chargé avant le premier dessin.
+  if (kit?.logo) await preloadLogo(kit.logo);
   if (sport === 'run') return new Runner(await loadRunnerAvatar(), kit); // debout dès sa construction
   const rider = new Rider(await loadRiderAssets(), kit);
   rider.setCrank(CRANK);

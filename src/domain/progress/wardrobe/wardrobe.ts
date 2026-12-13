@@ -70,7 +70,7 @@ export function paintsOf(outfit: Wardrobe['outfit']): Paints {
   for (const slot of SLOTS) {
     const id = outfit[slot];
     const piece = id === undefined ? undefined : pieceById(id);
-    if (piece?.slot === slot) paints = { ...paints, ...piece.paint, ...piece.shape };
+    if (piece?.slot === slot) paints = { ...paints, ...piece.paint, ...piece.shape, ...(piece.logo ? { logo: piece.logo } : {}) };
   }
   return paints;
 }

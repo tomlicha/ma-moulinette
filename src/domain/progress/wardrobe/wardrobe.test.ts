@@ -50,7 +50,7 @@ describe('choisir et porter', () => {
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
-    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'sans-lunettes']);
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'tenue-vert-blanc', 'cuissard-blanc', 'chaussettes-vertes', 'sans-lunettes']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
     const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
@@ -165,5 +165,11 @@ describe('lunettes', () => {
     const k = kitsOf({ choices: {}, outfit: {}, runOutfit: { glasses: 'sans-lunettes' } });
     expect(k.run.glasses).toBe('none');
     expect(k.bike.glasses).toBeUndefined();
+  });
+
+  it('le maillot vert et blanc porte son écusson, et lui seul', () => {
+    expect(paintsOf({ jersey: 'tenue-vert-blanc' }).logo).toBe('crest');
+    expect(paintsOf({ jersey: 'jersey-corail' }).logo).toBeUndefined();
+    expect(paintsOf({}).logo).toBeUndefined();
   });
 });
