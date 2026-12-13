@@ -40,6 +40,8 @@ import {
 export interface HudInput {
   /** Puissance moyenne sur 3 s. */
   powerW?: number;
+  /** Fenêtre de la moyenne de puissance affichée, en s (3 par défaut). */
+  powerWindowS?: number;
   heartRateBpm?: number;
   /** « Z3 » : la zone cardiaque, si le coureur a importé les siennes. */
   heartRateZone?: string;
@@ -352,7 +354,7 @@ export class RideHud {
     const run = i.run;
     const sport = run ? 'run' : 'bike';
     if (this.root.dataset.sport !== sport) this.root.dataset.sport = sport;
-    this.text('powerLab', run ? 'Allure' : 'Puissance 3 s');
+    this.text('powerLab', run ? 'Allure' : `Puissance ${i.powerWindowS ?? 3} s`);
     this.text('powerUnit', run ? '/km' : 'W');
     this.text('cadUnit', run ? 'pas/min' : 'rpm');
     this.text('pctLab', run ? '% du seuil' : '% de la FTP');

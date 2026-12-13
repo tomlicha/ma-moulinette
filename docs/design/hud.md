@@ -117,7 +117,7 @@ Typographie (polices servies par l'application via `@fontsource`, jamais depuis 
 
 | Affiché | Source |
 |---|---|
-| Puissance 3 s | `PowerAverage` sur les mesures du hub |
+| Puissance 3 s (1 s sur un palier de séance ≤ 90 s) | `PowerAverage` sur les mesures du hub |
 | FC, cadence | dernières mesures du hub, muettes après 3 s |
 | Vitesse | vitesse virtuelle pendant la sortie, sinon celle mesurée par le trainer |
 | Temps, distance, pente | `RideSnapshot` de la sortie virtuelle |

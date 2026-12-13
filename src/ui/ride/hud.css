@@ -201,7 +201,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-zbar .segs { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 2px; }
 .hud-zbar .segs span { height: 100%; border-radius: 2px; opacity: var(--hud-zseg); }
 .hud-zbar .band { position: absolute; top: 3px; height: 16px; box-sizing: border-box; border-radius: 4px; border: 2px solid var(--hz4); background: rgba(242, 194, 48, .25); }
-.hud-zbar .mark { position: absolute; top: 0; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--hud-fg); transition: left .4s ease-out; }
+.hud-zbar .mark { position: absolute; top: 0; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--hud-fg); transition: left .15s ease-out; }
 
 .hud-dots { display: flex; gap: 12px; color: var(--hud-muted); white-space: nowrap; }
 .hud-dots b { font-weight: 400; color: var(--hud-off); }

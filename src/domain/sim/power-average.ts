@@ -9,10 +9,12 @@ export class PowerAverage {
     this.trim(at);
   }
 
-  value(now: number): number | undefined {
+  /** `windowMs` : une fenêtre plus courte que celle du constructeur, pour une lecture plus vive (paliers courts). */
+  value(now: number, windowMs = this.windowMs): number | undefined {
     this.trim(now);
-    if (!this.samples.length) return undefined;
-    return Math.round(this.samples.reduce((s, x) => s + x.w, 0) / this.samples.length);
+    const recent = this.samples.filter((x) => now - x.at <= windowMs);
+    if (!recent.length) return undefined;
+    return Math.round(recent.reduce((s, x) => s + x.w, 0) / recent.length);
   }
 
   /** Oublie ce qui précède `at` : au changement de palier, les watts de l'ancien palier ne comptent plus. */
