@@ -78,6 +78,10 @@ module.exports = async function garage({ browser, url }) {
           return !open.includes('garage-locker') || (list.scrollHeight <= list.clientHeight + 1 && rows.every((b) => inScreen(b) && b.getBoundingClientRect().height >= 44));
         })(),
         bikeLabel: spot('bike')?.getAttribute('aria-label') ?? null,
+        homeSport: document.querySelector('#home-sport [aria-pressed="true"]')?.dataset.sport ?? null,
+        rideLabel: document.getElementById('home-ride-label').textContent.trim(),
+        // L'interrupteur Vélo | Course : visible et entier dans l'écran.
+        sportSwitch: vis(document.getElementById('home-sport')) && inScreen(document.getElementById('home-sport')),
         board: stage?.frame?.board?.key ?? null,
         atHome: stage?.frame?.atHome ?? null,
         busy: stage?.frame?.busy ?? null,
@@ -92,7 +96,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher', sportSwitch: true, homeSport: 'bike' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -138,9 +142,10 @@ module.exports = async function garage({ browser, url }) {
   // La barre « Ta sortie », élargie par la séance, ne couvre ni le vélo ni les chaussures.
   const covered = await page.evaluate(() => {
     const trip = document.querySelector('.home-trip').getBoundingClientRect();
+    const sport = document.getElementById('home-sport').getBoundingClientRect();
     return ['bike', 'shoes'].filter((id) => {
       const r = document.querySelector(`[data-spot="${id}"]`).getBoundingClientRect();
-      return r.left < trip.right && r.right > trip.left && r.top < trip.bottom && r.bottom > trip.top;
+      return [trip, sport].some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
     });
   });
   for (const id of covered) steps.fail(`barre « Ta sortie » sur ${id === 'bike' ? 'le vélo' : 'les chaussures'}`);
@@ -175,7 +180,12 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // Le trainer simulé (écran Appareils) : la pastille du vélo s'allume, il est choisi pour la sortie ; « Rouler » s'ouvre.
+  // L'interrupteur passe en course sans rien de branché.
+  await page.locator('#home-sport [data-sport="run"]').click();
+  await sleep(500);
+  await steps.mark('interrupteur : course', { homeSport: 'run', rideLabel: 'Courir' });
+
+  // Le trainer simulé (écran Appareils) : le garage repasse à vélo, la pastille du vélo s'allume, il est choisi pour la sortie ; « Rouler » s'ouvre.
   await page.evaluate(() => (location.hash = '#appareils'));
   await sleep(300);
   await page.evaluate(() => document.getElementById('connect-sim').click());
@@ -183,7 +193,16 @@ module.exports = async function garage({ browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
   await sleep(1500);
-  await steps.mark('trainer installé', { lockerRows: /^trainer:connected/, bikeLabel: 'Le vélo : choisi pour la sortie', rideDisabled: false });
+  await steps.mark('trainer installé', { lockerRows: /^trainer:connected/, bikeLabel: 'Le vélo : choisi pour la sortie', rideDisabled: false, homeSport: 'bike', rideLabel: 'Rouler' });
+
+  // Un tapis qui se connecte met le garage en course ; l'interrupteur ramène au vélo, tapis toujours branché.
+  await page.evaluate(() => document.getElementById('connect-treadmill-sim').click());
+  await waitFor(() => document.querySelector('#home-sport [aria-pressed="true"]')?.dataset.sport === 'run', undefined, 30_000);
+  await steps.mark('tapis connecté : course', { homeSport: 'run', rideLabel: 'Courir', sportSwitch: true });
+  await page.locator('#home-sport [data-sport="bike"]').click();
+  await page.evaluate(() => document.getElementById('disconnect-treadmill').click());
+  await sleep(500);
+  await steps.mark('retour au vélo', { homeSport: 'bike', rideLabel: 'Rouler' });
 
   // L'ordinateur : le compte (visiteur : le bouton Strava).
   await tap('computer');
@@ -319,7 +338,8 @@ module.exports = async function garage({ browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true });
+  // La sortie roule encore : pas d'interrupteur, on ne change pas de sport en route.
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true, sportSwitch: false });
 
   // « Démarrer la séance » prend le même chemin que « Rouler » : on reste au garage le temps du trajet, la séance part sur la route.
   await page.evaluate(() => (location.hash = '#sortie'));

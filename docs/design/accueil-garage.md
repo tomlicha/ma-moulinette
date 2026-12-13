@@ -33,6 +33,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-08 | **Du garage à la route** : « Rouler » mène le personnage à la porte et la sortie part à son premier coup de pédale, sous la lumière du dehors, sans écran de chargement. | Voir [la spec](../superpowers/specs/2026-12-08-garage-vers-sortie-design.md). |
 | 2026-12-09 | **Plus de home trainer ni de tapis dans le garage** : porte levée sur la route, verrière, murs en parpaings, grande affiche à flèches, étagère à trophées, vélo sur un petit support et chaussures sur le paillasson. | Maquettes validées par Tom : « on ouvre la porte et on part ». |
 | 2026-12-04 | **Démarche revue**, au garage comme en course : les pieds ne glissent plus (talon, pied à plat, avant-pied), la jambe d’appui est presque tendue en marchant, le bassin et les épaules tournent du bon côté ; il pivote avant de partir, prend son élan, ralentit à l’arrivée et piétine quand il se tourne. | Demande de Tom : déplacement « pas assez naturel ». |
+| 2026-12-13 | **Interrupteur « Vélo / Course » au-dessus de « Rouler »** (icônes seules et petit sur téléphone), caché au départ et en sortie ; **un appareil qui se connecte choisit son sport** (home trainer : vélo ; tapis ou capteur de foulée : course), sauf en sortie. Le dernier connecté l'emporte ; ensuite le choix du coureur reste. | Toucher le vélo ou les chaussures ne se devinait pas et demandait un appareil branché. |
 
 ## Plan du garage
 

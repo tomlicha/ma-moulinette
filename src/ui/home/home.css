@@ -670,6 +670,31 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 }
 
 /* Le départ vers la route : ligne d'attente, « Annuler » et lumière du dehors. */
+/* --- Vélo ou course à pied : une glissière posée au-dessus de la barre « Ta sortie » (garage seulement) --- */
+.home-sport { display: none; }
+:where(:root:not([data-home=classic])) .home-sport:not([hidden]) { position: absolute; isolation: isolate; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); pointer-events: auto; }
+.home-sport::before { content: ''; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: #14171A; transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
+.home-sport:has([data-sport='run'][aria-pressed='true'])::before { translate: 100% 0; }
+.home-sport button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); font: 700 1.02rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s; }
+.home-sport button[aria-pressed='true'] { color: #fff; }
+.home-sport button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.home-sport svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* En sortie ou en course (la masse est alors verrouillée : RiderInputs.lockMass), on ne change plus de sport. */
+:root:has(#mass:read-only) .home-sport { visibility: hidden; }
+/* Au départ, la ligne d'attente et « Annuler » prennent sa place. */
+.home-trip:has(.home-ride[data-departing], .departure-line:not([hidden])) .home-sport { visibility: hidden; }
+/* Téléphone : les deux icônes seules, à gauche de la barre, pour ne couvrir ni le coureur ni le vélo. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :where(:root:not([data-home=classic])) .home-sport:not([hidden]) { left: 8px; translate: none; bottom: calc(100% + 6px); padding: 3px; }
+  .home-sport::before { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); }
+  /* Petit à l'œil ; la zone de toucher dépasse le dessin (44 px de haut). */
+  .home-sport button { position: relative; width: 42px; min-height: 34px; height: 34px; padding: 0; }
+  .home-sport button::after { content: ''; position: absolute; inset: -5px 0; }
+  .home-sport svg { width: 19px; height: 19px; }
+  .home-sport span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .home-sport::before, .home-sport button { transition: none; } }
+
 .home-trip .departure-line, .home-trip .departure-cancel { position: absolute; left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
 .home-trip .departure-line[hidden], .home-trip .departure-cancel[hidden] { display: none; }
 .home-trip .departure-line { bottom: calc(100% + 66px); margin: 0; text-align: center; font: 600 1.05rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); text-shadow: 0 0 10px #fff6e8, 0 0 3px #fff6e8, 0 1px 2px rgb(255 246 232 / .9); }

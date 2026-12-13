@@ -91,7 +91,8 @@ export class DevicesView {
   private readonly protocol = byId<HTMLSelectElement>('trainer-protocol');
   private readonly help = byId<HTMLDialogElement>('garage-help');
   private readonly garage = document.querySelector<HTMLElement>('.garage')!;
-  private readonly sportSwitch = byId('garage-sport');
+  /** Les interrupteurs Vélo | Course : celui d'ici et celui de l'accueil. */
+  private readonly sportButtons = document.querySelectorAll<HTMLButtonElement>('.sport-pick button');
   private model: DevicesViewModel | undefined;
   private chosenSport: Sport = 'bike';
 
@@ -115,15 +116,7 @@ export class DevicesView {
       byId(`disconnect-${role}`).addEventListener('click', () => actions.disconnectRun(role));
     }
     byId('connect-treadmill-sim').addEventListener('click', () => actions.connectSimulatedTreadmill());
-    this.sportSwitch.querySelectorAll<HTMLButtonElement>('button[data-sport]').forEach((b) =>
-      b.addEventListener('click', () => {
-        const sport = b.dataset.sport as Sport;
-        if (sport === this.chosenSport) return;
-        this.chosenSport = sport;
-        actions.sportChanged(sport);
-        if (this.model) this.render(this.model);
-      }),
-    );
+    this.sportButtons.forEach((b) => b.addEventListener('click', () => this.chooseSport(b.dataset.sport as Sport)));
     for (const role of ['trainer', 'hr', 'treadmill', 'footpod'] as const) {
       byId(`forget-${role}`).addEventListener('click', () => {
         const known = this.model?.[role].known;
@@ -148,9 +141,18 @@ export class DevicesView {
     return this.chosenSport;
   }
 
+  /** Un autre sport : par un interrupteur, un objet du garage, ou un appareil qui se connecte. */
+  chooseSport(sport: Sport): void {
+    if (sport === this.chosenSport) return;
+    this.setSport(sport);
+    this.actions.sportChanged(sport);
+    if (this.model) this.render(this.model);
+  }
+
   /** Le sport retenu (réglage de l'appareil), sans le signaler comme un geste du coureur. */
   setSport(sport: Sport): void {
     this.chosenSport = sport;
+    this.sportButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sport === sport)));
   }
 
   setForcedProtocol(protocol: ControlProtocol | undefined): void {
@@ -162,7 +164,6 @@ export class DevicesView {
     this.model = m;
     const sport = this.sport;
     this.garage.dataset.sport = sport;
-    this.sportSwitch.querySelectorAll<HTMLButtonElement>('button[data-sport]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sport === sport)));
     const t = m.trainer.known;
     const h = m.hr.known;
     const trainer = poster('trainer', m.trainer);

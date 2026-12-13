@@ -138,7 +138,7 @@
             <span id="garage-kicker" class="home-kicker">Appareils</span>
             <h1 id="dev-title" class="garage-title">Ton garage</h1>
             <!-- Vélo ou course à pied : les affiches du sport choisi (le capteur cardiaque sert aux deux). -->
-            <div id="garage-sport" class="garage-sport" role="group" aria-label="Sport">
+            <div id="garage-sport" class="garage-sport sport-pick" role="group" aria-label="Sport">
               <button type="button" data-sport="bike" aria-pressed="true">Vélo</button>
               <button type="button" data-sport="run" aria-pressed="false">Course à pied</button>
             </div>
@@ -522,6 +522,11 @@
             <div id="garage-spots" class="garage-spots" role="group" aria-label="Les objets du garage"></div>
             <div id="garage-visitors" class="garage-visitors-host"></div>
             <div class="home-trip">
+              <!-- Vélo ou course à pied, au-dessus de « Rouler » ; il suit aussi l'appareil qu'on connecte (app/sport-follower.ts). -->
+              <div id="home-sport" class="home-sport sport-pick" role="group" aria-label="Sport">
+                <button type="button" data-sport="bike" aria-pressed="true" aria-label="Vélo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="4"/><circle cx="18.5" cy="16.5" r="4"/><path d="M5.5 16.5L9 9h7l2.5 7.5M9 9l3.5 7.5L16 9M8 6.5h3M16 9l-1-3h2.5"/></svg><span>Vélo</span></button>
+                <button type="button" data-sport="run" aria-pressed="false" aria-label="Course à pied"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M6 11l3.5-3 4 1 2 3.5 3.5 1M12.5 9.5L10 14l4 3v5M10 14l-2 4H4"/></svg><span>Course</span></button>
+              </div>
               <div class="home-course-nav" role="group" aria-label="Parcours">
                 <button id="home-course-prev" type="button" aria-label="Parcours précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
                 <div class="home-course-mid"><span id="home-course-spark" class="spark" aria-hidden="true"></span><span><span id="home-course-rank" class="home-kicker"></span><b id="home-course-summary"></b></span></div>
