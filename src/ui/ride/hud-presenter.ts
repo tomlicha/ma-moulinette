@@ -39,6 +39,9 @@ export interface HudPresenterContext {
  * clavier, sortie de la piste d'un vélodrome), qui passent par le trajet.
  */
 export class HudPresenter {
+  /** Palier de séance affiché au dernier rendu, pour repartir d'une moyenne neuve à chaque changement. */
+  private lastStep?: { runner: unknown; index: number };
+
   constructor(private readonly c: HudPresenterContext) {
     setInterval(() => this.render(), 250);
     // Choix au carrefour : touche du HUD, ou flèches gauche et droite pour glisser la sélection d'une route à l'autre.
@@ -59,6 +62,10 @@ export class HudPresenter {
     const live = rideSession.snapshot; // la sortie en cours ; `undefined` hors sortie
     const runner = workoutSession.runner;
     const woState = workoutSession.state;
+    if (runner && woState && !woState.done) {
+      if (this.lastStep?.runner !== runner || this.lastStep.index !== woState.stepIndex) readings.startNewStep();
+      this.lastStep = { runner, index: woState.stepIndex };
+    } else this.lastStep = undefined;
     hud.update({
       powerW: readings.averagePowerW(),
       ...this.heart('bike'),

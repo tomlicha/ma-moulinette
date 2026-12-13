@@ -15,6 +15,11 @@ export class PowerAverage {
     return Math.round(this.samples.reduce((s, x) => s + x.w, 0) / this.samples.length);
   }
 
+  /** Oublie ce qui précède `at` : au changement de palier, les watts de l'ancien palier ne comptent plus. */
+  dropBefore(at: number) {
+    while (this.samples.length && this.samples[0]!.at <= at) this.samples.shift();
+  }
+
   reset() {
     this.samples = [];
   }

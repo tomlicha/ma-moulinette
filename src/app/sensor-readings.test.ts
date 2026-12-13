@@ -76,4 +76,17 @@ describe('SensorReadings', () => {
     advance(POWER_STALE_MS + 1);
     expect(r.averagePowerW()).toBeUndefined();
   });
+
+  it('repart des mesures du nouveau palier, sans traîner sur l\'ancien', () => {
+    const { r, advance } = readings();
+    r.record({ powerW: 100 });
+    advance(1000);
+    r.record({ powerW: 100 });
+    advance(500);
+    r.startNewStep();
+    expect(r.averagePowerW()).toBe(100); // pas encore de mesure neuve : la dernière valeur brute
+    advance(500);
+    r.record({ powerW: 300 });
+    expect(r.averagePowerW()).toBe(300);
+  });
 });
