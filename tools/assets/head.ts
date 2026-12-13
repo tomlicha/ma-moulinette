@@ -19,6 +19,10 @@ import type { Pose } from '../../src/render/riders/rider-pose.ts';
 import { keys, MeshBuilder, oval, polyline, smooth, type Skin } from './mesh.ts';
 import { Body, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape } from './sdf.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
+import { FIGURE, type FaceShape } from './figure.ts';
+
+/** Le visage d'origine : celui que prennent les fonctions quand on ne leur en donne pas. */
+const M = FIGURE.m.face;
 
 const vec = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
 
@@ -225,19 +229,19 @@ function relief(ax: number, y: number, _z: number) {
 /* ---------- Sourcils ---------- */
 
 /** Distance (dans le plan du front) au sourcil : épais et bas côté nez, arqué aux deux tiers, effilé vers la tempe. */
-function browLine(ax: number) {
+function browLine(ax: number, f: FaceShape = M) {
   const t = (ax - 0.0125) / 0.042;
   const tc = clamp(t, 0, 1);
-  const yc = 0.0254 + 0.0056 * Math.sin((Math.min(1, tc / 0.68) * Math.PI) / 2) - 0.0048 * smooth(0.68, 1, tc) ** 1.5;
+  const yc = 0.0254 + (0.0056 + f.browLift) * Math.sin((Math.min(1, tc / 0.68) * Math.PI) / 2) - 0.0048 * smooth(0.68, 1, tc) ** 1.5;
   // Demi-épaisseur : 3 mm côté nez, 1 mm à la queue ; les deux bouts s'arrondissent au lieu d'être coupés net.
   const ends = Math.sqrt(clamp(t / 0.08, 0, 1) * clamp((1 - t) / 0.06, 0, 1));
-  const half = (0.003 * (1 - tc) + 0.0011 * tc) * ends;
+  const half = (0.003 * (1 - tc) + 0.0011 * tc) * ends * f.browWeight;
   const beyond = (Math.max(0, -t) + Math.max(0, t - 1)) * 0.042;
   return { tc, yc, half, ends, beyond };
 }
 
-function brow(ax: number, y: number) {
-  const { yc, half, beyond } = browLine(ax);
+function brow(ax: number, y: number, f: FaceShape = M) {
+  const { yc, half, beyond } = browLine(ax, f);
   // Hors des extrémités seulement : dedans, `beyond` vaut 0 et ne doit pas masquer la distance négative.
   return beyond > 0 ? Math.max(Math.abs(y - yc) - half, beyond) : Math.abs(y - yc) - half;
 }
@@ -246,8 +250,8 @@ function brow(ax: number, y: number) {
  * Relief du sourcil (hauteur ajoutée à la peau) : les poils font un léger bourrelet sur le tracé de couleur,
  * 0,8 mm côté nez, moitié moins à la queue, qui se perd 2 mm au-delà du bord du sourcil.
  */
-export function browRelief(ax: number, y: number) {
-  const { tc, yc, half, ends, beyond } = browLine(ax);
+export function browRelief(ax: number, y: number, f: FaceShape = M) {
+  const { tc, yc, half, ends, beyond } = browLine(ax, f);
   if (beyond > 0) return 0;
   return 0.0008 * (1 - 0.5 * tc) * ends * smooth(half + 0.002, 0, Math.abs(y - yc));
 }
@@ -346,7 +350,7 @@ export const upperLid = (ax: number) => lidLines(ax).up;
  * au milieu et vers le coin extérieur, effilé au coin intérieur. C'est lui qui dessine le regard sur le portrait,
  * et il borde net la paupière, que la surface extraite à 1,5 mm ne peut pas tracer plus finement.
  */
-export function buildLashes(b: MeshBuilder, F: Frame, headBone: number) {
+export function buildLashes(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape = M) {
   const skin = () => ({ joints: [headBone], weights: [1] });
   const N = 24;
   for (const s of [1, -1]) {
@@ -358,10 +362,10 @@ export function buildLashes(b: MeshBuilder, F: Frame, headBone: number) {
       const { up } = lidLines(EYE_C[0] + t * half);
       const ax = EYE_C[0] + t * half;
       // Rayon : 0,2 mm au coin intérieur, 0,6 mm au milieu, 0,45 mm au coin extérieur.
-      const r = t < 0 ? 0.0002 + 0.0004 * Math.sqrt(1 - t * t) : 0.00045 + 0.00015 * (1 - t * t);
+      const r = (t < 0 ? 0.0002 + 0.0004 * Math.sqrt(1 - t * t) : 0.00045 + 0.00015 * (1 - t * t)) * f.lashWeight;
       // Devant du bord de la paupière, juste au-dessus de la ligne.
       let z = 0.12;
-      while (z > EYE_C[2] && skinSdf(ax, up + 0.0004, z) > 0) z -= 0.00005;
+      while (z > EYE_C[2] && skinSdf(ax, up + 0.0004, z, f) > 0) z -= 0.00005;
       const c = new Vector3(ax, up + 0.0001, z - 0.0001);
       // Hors du globe, avec sa propre épaisseur.
       const e = new Vector3(...EYE_C);
@@ -428,20 +432,20 @@ function cranium(x: number, y: number, z: number) {
 }
 
 /** Crâne et visage, sans lèvres ni nez : peu de volumes, de larges fusions, des plans calmes. */
-function faceBase(x: number, y: number, z: number): number {
+function faceBase(x: number, y: number, z: number, f: FaceShape): number {
   const ax = mid(x, 0.012); // grandes masses : axe arrondi large
   let d = cranium(x, y, z); // crâne
-  d = smin(d, ellipsoid(x, y, z, [0, -0.026, 0.034], [0.051, 0.064, 0.062]), 0.045); // masse du visage
+  d = smin(d, ellipsoid(x, y, z, [0, -0.026, 0.034], f.mass), 0.045); // masse du visage
   // Mâchoire : une masse coupée le long du bord de la mandibule, de l'angle au menton.
-  let jaw = ellipsoid(x, y, z, [0, -0.062, 0.027], [0.052, 0.05, 0.062]);
-  jaw = smin(jaw, ellipsoid(ax, y, z, [0.0505, -0.062, -0.002], [0.0155, 0.024, 0.022]), 0.016); // angles, marqués
+  let jaw = ellipsoid(x, y, z, [0, -0.062, 0.027], f.jaw);
+  jaw = smin(jaw, ellipsoid(ax, y, z, f.jawAngle.c, f.jawAngle.r), 0.016); // angles, marqués
   jaw = smax(jaw, plane(x, y, z, GONION, JAW_PLANE), 0.01);
   d = smin(d, jaw, 0.028);
-  d = smin(d, ellipsoid(x, y, z, [0, -0.0952, 0.0735], [0.023, 0.0135, 0.015]), 0.018); // menton, large
+  d = smin(d, ellipsoid(x, y, z, f.chin.c, f.chin.r), 0.018); // menton
   d = smin(d, ellipsoid(x, y, z, [0, -0.06, 0.052], [0.033, 0.036, 0.0375]), 0.026); // museau (arcade dentaire)
   d = smin(d, ellipsoid(ax, y, z, [0.035, -0.036, 0.042], [0.021, 0.03, 0.034]), 0.03); // joues pleines, sans creux sous la pommette
   d = smin(d, ellipsoid(ax, y, z, [0.043, -0.002, 0.056], [0.017, 0.014, 0.025]), 0.04); // pommettes
-  d = smin(d, capsule(ax, y, z, [0, 0.026, 0.0882], [0.044, 0.024, 0.0755], 0.0065, 0.005), 0.036); // arcades sourcilières, d'un seul tenant
+  d = smin(d, capsule(ax, y, z, f.brow.a, f.brow.b, f.brow.ra, f.brow.rb), 0.036); // arcades sourcilières, d'un seul tenant
   // Yeux : les paupières sont une coque autour du globe, fondue dans le visage, ouverte en amande ; le globe
   // affleure dans l'ouverture, juste en retrait du bord des paupières.
   d = smin(d, sphere(ax, y, z, EYE_C, LID_R), 0.008);
@@ -450,18 +454,45 @@ function faceBase(x: number, y: number, z: number): number {
   return Math.min(d, sphere(ax, y, z, EYE_C, EYE_R - 0.001));
 }
 
+type Sdf = (x: number, y: number, z: number) => number;
+
+/** Une forme agrandie (`s` > 1) ou réduite autour de `c`, sur les axes y et z seulement si `yz`. À l'échelle 1, la forme même. */
+function scaled(fn: Sdf, c: V3, s: number, yz = false): Sdf {
+  if (s === 1) return fn;
+  const sx = yz ? 1 : s;
+  return (x, y, z) => s * fn(c[0] + (x - c[0]) / sx, c[1] + (y - c[1]) / s, c[2] + (z - c[2]) / s);
+}
+
+const noses = new WeakMap<FaceShape, { nose: Sdf; alae: Sdf; nostrils: Sdf }>();
+/** Le nez du visage : dos, pointe, ailes et narines, réduits ensemble autour de la racine. */
+function noseOf(f: FaceShape) {
+  let n = noses.get(f);
+  if (!n) noses.set(f, (n = { nose: scaled(nose, RADIX, f.nose), alae: scaled(alae, RADIX, f.nose), nostrils: scaled(nostrils, RADIX, f.nose) }));
+  return n;
+}
+
+/** Centre de la bouche, autour duquel les lèvres s'épaississent. */
+const MOUTH_C: V3 = [0, -0.0655, 0.094];
+const lipShapes = new WeakMap<FaceShape, Sdf>();
+function lipsOf(f: FaceShape): Sdf {
+  let l = lipShapes.get(f);
+  if (!l) lipShapes.set(f, (l = scaled(lips, MOUTH_C, f.lips, true)));
+  return l;
+}
+
 /** Visage complet. */
-export function face(x: number, y: number, z: number): number {
+export function face(x: number, y: number, z: number, f: FaceShape = M): number {
   const ax = mid(x);
-  let d = faceBase(x, y, z);
-  d = smin(d, lips(x, y, z), 0.0065);
+  const n = noseOf(f);
+  let d = faceBase(x, y, z, f);
+  d = smin(d, lipsOf(f)(x, y, z), 0.0065);
   d = smin(d, ellipsoid(x, y, z, [0, -0.0905, 0.0855], [0.014, 0.009, 0.0085]), 0.006); // coussinet du menton, sous le pli
-  d = smin(d, nose(x, y, z), 0.012);
-  d = smin(d, alae(ax, y, z), 0.0045); // pli de l'aile : la fusion, plus serrée que celle du nez
-  d = carve(d, nostrils(ax, y, z), 0.0026); // bord adouci : une ouverture, pas un trou percé
+  d = smin(d, n.nose(x, y, z), 0.012);
+  d = smin(d, n.alae(ax, y, z), 0.0045); // pli de l'aile : la fusion, plus serrée que celle du nez
+  d = carve(d, n.nostrils(ax, y, z), 0.0026); // bord adouci : une ouverture, pas un trou percé
   if (z > 0.07) d += relief(ax, y, z);
   if (y > 0.008 && y < 0.03) d += lidCrease(Math.abs(x), y, z);
-  if (z > 0.05 && y > 0.012 && y < 0.04) d -= browRelief(Math.abs(x), y) * smooth(0.05, 0.075, z);
+  if (z > 0.05 && y > 0.012 && y < 0.04) d -= browRelief(Math.abs(x), y, f) * smooth(0.05, 0.075, z);
   return smin(d, ear(ax, y, z), 0.008);
 }
 
@@ -506,30 +537,18 @@ export function ear(ax: number, y: number, z: number) {
   return d;
 }
 
-/** Ligne des cheveux : droite sur le front, pattes devant les oreilles, contour au-dessus, nuque derrière. */
-const HAIRLINE = keys([
-  [0, 0.074], // front : une lisière presque droite
-  [0.45, 0.073],
-  [0.72, 0.066], // léger recul aux tempes
-  [0.98, 0.04],
-  [1.16, 0.012],
-  [1.26, 0.006], // pattes, devant les oreilles
-  [1.37, 0.009],
-  [1.5, 0.028], // contour au-dessus de l'oreille
-  [1.9, 0.031],
-  [2.35, -0.018],
-  [2.8, -0.044], // nuque
-  [Math.PI, -0.047],
-]);
-
-function hairline(x: number, z: number) {
-  return HAIRLINE(Math.abs(Math.atan2(x, z))); // 0 devant, π derrière
+/** Ligne des cheveux (figure.ts) : droite sur le front, pattes devant les oreilles, contour au-dessus, nuque derrière. */
+const hairlines = new WeakMap<FaceShape, (a: number) => number>();
+function hairline(x: number, z: number, f: FaceShape = M) {
+  let line = hairlines.get(f);
+  if (!line) hairlines.set(f, (line = keys(f.hairline)));
+  return line(Math.abs(Math.atan2(x, z))); // 0 devant, π derrière
 }
 
-/** Cheveux courts : une coque mince et lisse sur le crâne, qui s'amincit jusqu'à la lisière (tracée en couleur). */
-function hair(x: number, y: number, z: number): number {
-  const above = y - hairline(x, z);
-  const thickness = 0.0035 * smooth(0, 0.045, above);
+/** Cheveux : une coque mince et lisse sur le crâne, qui s'amincit jusqu'à la lisière (tracée en couleur). */
+function hair(x: number, y: number, z: number, f: FaceShape = M): number {
+  const above = y - hairline(x, z, f);
+  const thickness = f.hair * smooth(0, 0.045, above);
   return cranium(x, y, z) - thickness;
 }
 
@@ -603,7 +622,7 @@ function vents(x: number, y: number, z: number) {
   return d;
 }
 
-function helmet(x: number, y: number, z: number): number {
+export function helmet(x: number, y: number, z: number): number {
   let d = shell(x, y, z);
   d = smax(d, tailZ(y) - z, 0.005); // pan arrière
   d = smax(d, rimCut(y, z), 0.006);
@@ -649,7 +668,7 @@ function capBrim(x: number, y: number, z: number) {
 
 const capButton = (x: number, y: number, z: number) => sphere(x, y, z, [0, 0.132, -0.012], 0.0075);
 
-function cap(x: number, y: number, z: number): number {
+export function cap(x: number, y: number, z: number): number {
   return Math.min(smin(capCrown(x, y, z), capBrim(x, y, z), 0.004), capButton(x, y, z));
 }
 
@@ -713,11 +732,11 @@ async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: 
 }
 
 /** Zone de couleur d'un point de la tête. */
-function headRegion(x: number, y: number, z: number) {
-  if (y > hairline(x, z) && z < 0.085) return REGION.hair;
+function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
+  if (y > hairline(x, z, f) && z < 0.085) return REGION.hair;
   const ax = Math.abs(x);
-  if (z > 0.06 && brow(ax, y) < 0) return REGION.hair;
-  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && nostrils(ax, y, z) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
+  if (z > 0.06 && brow(ax, y, f) < 0) return REGION.hair;
+  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && noseOf(f).nostrils(ax, y, z) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
   return REGION.skin;
 }
 
@@ -726,16 +745,104 @@ export interface HeadOptions {
   bare?: boolean;
   /** Coureur à pied : une casquette à la place du casque et de ses sangles ; les lunettes restent. */
   cap?: boolean;
+  /** Le visage et les cheveux (figure.ts) ; par défaut ceux d'origine. */
+  face?: FaceShape;
+}
+
+/* ---------- Queue de cheval ---------- */
+
+/** Nœud de la queue de cheval : sur la nuque, sous l'occiput, sous le bord du casque et de la casquette. */
+const PONYTAIL_TIE: V3 = [0, -0.04, -0.082];
+const PONYTAIL_STEP = 0.0115;
+const PONYTAIL_N = 15;
+
+/** Demi-épaisseur de la queue de cheval, de 0 (le nœud) à 1 (la pointe) : serrée au nœud, gonflée, puis effilée. */
+export const ponytailRadius = (u: number) =>
+  u < 0.06 ? 0.0105 : 0.0105 + 0.0065 * smooth(0.06, 0.3, u) - 0.014 * smooth(0.3, 1, u) ** 1.2;
+
+/**
+ * Ligne médiane de la queue de cheval (repère de la tête) : elle part du nœud vers l'arrière, puis tombe avec la
+ * pesanteur (`down`, la verticale exprimée dans le repère de la tête). `clear` (distance à ce qui doit rester libre :
+ * tête, cou, dos) l'écarte du corps. Vide pour un visage sans queue de cheval.
+ */
+export function ponytailLine(f: FaceShape, down: V3, clear?: (p: V3) => number): V3[] {
+  if (!f.ponytail) return [];
+  const line: V3[] = [PONYTAIL_TIE];
+  let p = PONYTAIL_TIE;
+  for (let i = 1; i <= PONYTAIL_N; i++) {
+    const t = i / PONYTAIL_N;
+    const w = smooth(0, 0.6, t);
+    let dir = unit([down[0] * (0.35 + w), down[1] * (0.35 + w), -0.9 * (1 - w) + down[2] * (0.35 + w)]);
+    const step = (d: V3): V3 => [p[0] + d[0] * PONYTAIL_STEP, p[1] + d[1] * PONYTAIL_STEP, p[2] + d[2] * PONYTAIL_STEP];
+    let q = step(dir);
+    if (clear) {
+      const want = ponytailRadius(t) + 0.002;
+      const normal = (at: V3) => {
+        const d = clear(at);
+        const e = 0.0005;
+        return unit([clear([at[0] + e, at[1], at[2]]) - d, clear([at[0], at[1] + e, at[2]]) - d, clear([at[0], at[1], at[2] + e]) - d]);
+      };
+      // Contre la tête ou le dos, elle glisse sur la surface au lieu de s'y tasser : le pas garde sa longueur.
+      if (clear(q) < want) {
+        const g = normal(q);
+        const into = dir[0] * g[0] + dir[1] * g[1] + dir[2] * g[2];
+        if (into < 0) {
+          dir = unit([dir[0] - g[0] * into, dir[1] - g[1] * into, dir[2] - g[2] * into]);
+          q = step(dir);
+        }
+      }
+      for (let k = 0; k < 8; k++) {
+        const d = clear(q);
+        if (d >= want) break;
+        const g = normal(q);
+        q = [q[0] + g[0] * (want - d), q[1] + g[1] * (want - d), q[2] + g[2] * (want - d)];
+      }
+    }
+    q = [0, q[1], q[2]]; // dans l'axe : le corps est symétrique, le bruit du gradient la ferait zigzaguer
+    line.push(q);
+    p = q;
+  }
+  return line;
+}
+
+function buildPonytail(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape, clear?: (p: Vector3) => number) {
+  const world = new Vector3(0, -1, 0);
+  const down: V3 = [world.dot(F.left), world.dot(F.axis), world.dot(F.face)];
+  const localClear = (l: V3) => {
+    const d = headSdf(l[0], l[1], l[2], f);
+    return clear ? Math.min(d, clear(toWorld(F, l)) / K) : d;
+  };
+  const line = ponytailLine(f, down, localClear);
+  if (!line.length) return;
+  const path = polyline(line.map((l) => toWorld(F, l)), 0.01);
+  b.sweep({
+    path,
+    ds: 0.008,
+    radial: 8,
+    front: F.left,
+    section: (ss, th) => {
+      const r = ponytailRadius(ss / path.length) * K;
+      return oval(th, r * 0.85, r * 0.85, r * 1.1, r * 1.1, 2);
+    },
+    region: REGION.hair,
+    skin: () => ({ joints: [headBone], weights: [1] }),
+    capStart: 'flat',
+    capEnd: 'pole',
+  });
 }
 
 /**
  * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
  * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
  */
-export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}) {
+/**
+ * `bodyClear` : distance (monde) au corps, que la queue de cheval doit laisser libre.
+ */
+export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
   const F = headFrame(pose);
+  const f = opts.face ?? M;
   const headSkin: Skin = { joints: [headBone], weights: [1] };
-  const headShape = localShape(F, skinSdf, headRegion, headSkin);
+  const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f), (x, y, z) => headRegion(x, y, z, f), headSkin);
 
   // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
   const neckBase = neck.spec.points[1]!;
@@ -765,14 +872,15 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // facettes sous la lumière, et grossissent sur le crâne caché par le casque.
   const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015);
   buildEyes(b, F, headBone, gazeFor(F));
-  buildLashes(b, F, headBone);
+  buildLashes(b, F, headBone, f);
+  buildPonytail(b, F, headBone, f, (p) => Math.min(neckShape.sdf(p.x, p.y, p.z), bodyClear ? bodyClear(p) : Infinity));
 
   if (opts.bare) return { headTris, helmetTris: 0, head };
 
   if (opts.cap) {
     const capBody = new Body([localShape(F, cap, capRegion, headSkin)], ([d]) => d!);
     const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
-    addGlasses(b, F, headBone);
+    addGlasses(b, F, headBone, (x, y, z) => headSdf(x, y, z, f));
     return { headTris, helmetTris: capTris, head };
   }
 
@@ -787,7 +895,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
 
   const strapLines = straps(b, F, head, headBone);
   // Les branches passent sous le bord du casque et par-dessus les sangles.
-  const strapClear = overStraps(strapLines);
+  const strapClear = overStraps(strapLines, f);
   addGlasses(b, F, headBone, (x, y, z) => Math.min(strapClear(x, y, z), helmet(x, y, z)));
   return { headTris, helmetTris, head };
 }
@@ -863,10 +971,10 @@ function toPolyline(p: V3, line: V3[]) {
  * vues comme une surépaisseur de la peau le long de leur tracé (3 mm d'écart + 1,4 mm d'épaisseur), qui retombe
  * en douceur au-delà de leurs bords. Les branches passent par-dessus, comme sur un vrai cycliste.
  */
-function overStraps(lines: V3[][]) {
+function overStraps(lines: V3[][], f: FaceShape) {
   const lift = 0.003 + STRAP_T + 0.0002;
   return (x: number, y: number, z: number) => {
-    const d = headSdf(x, y, z);
+    const d = headSdf(x, y, z, f);
     if (d > 0.02) return d;
     let near = Infinity;
     for (const line of lines) near = Math.min(near, toPolyline([x, y, z], line));
@@ -876,15 +984,15 @@ function overStraps(lines: V3[][]) {
 
 
 /** Peau et cheveux, sans les globes des yeux (construits à part) : la surface extraite de la tête. */
-export const skinSdf = (x: number, y: number, z: number) => smin(face(x, y, z), hair(x, y, z), 0.003);
+export const skinSdf = (x: number, y: number, z: number, f: FaceShape = M) => smin(face(x, y, z, f), hair(x, y, z, f), 0.003);
 
 /** Tête pleine, globes compris : ce que les lunettes doivent laisser libre. */
-export const headSdf = (x: number, y: number, z: number) => Math.min(skinSdf(x, y, z), sphere(Math.abs(x), y, z, EYE_C, EYE_R));
+export const headSdf = (x: number, y: number, z: number, f: FaceShape = M) => Math.min(skinSdf(x, y, z, f), sphere(Math.abs(x), y, z, EYE_C, EYE_R));
 
 /** Les modèles de lunettes fabriqués : tous dans le modèle, la matière n'affiche que celui qu'on porte. */
 export const GLASSES_BUILT: GlassesModel[] = ['shield', 'half', 'round'];
 
 /** Lunettes : `clear` est ce qu'elles doivent laisser libre (la tête, et les sangles quand le casque est porté). */
-function addGlasses(b: MeshBuilder, F: Frame, headBone: number, clear: (x: number, y: number, z: number) => number = headSdf) {
+function addGlasses(b: MeshBuilder, F: Frame, headBone: number, clear: (x: number, y: number, z: number) => number) {
   for (const model of GLASSES_BUILT) buildGlasses(b, F, clear, headBone, model);
 }

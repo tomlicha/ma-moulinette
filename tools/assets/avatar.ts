@@ -19,6 +19,8 @@ import { addHand, atWristSeam, clipForearm, forearmOwnership, mixSkins, type Han
 import { addRoadShoe, ROAD_SHOE_BALL_X } from './road-shoe.ts';
 import { addRunningShoe } from './running-shoe.ts';
 import { buildHead, headFrame, type HeadOptions } from './head.ts';
+import { FIGURE, type TorsoShape } from './figure.ts';
+import type { Figure } from '../../src/shared/figure.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape, type TubeSpec } from './sdf.ts';
 
@@ -64,7 +66,7 @@ const ridge = (s: number, at: number, h = 0.0018, w = 0.0035) => h * Math.exp(-(
 /** Plateau surélevé (bande de maintien), aux bords adoucis. */
 const plateau = (s: number, a: number, b: number, h: number) => h * smooth(a - 0.002, a + 0.002, s) * (1 - smooth(b - 0.002, b + 0.002, s));
 
-function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
+export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const J = pose.joints;
   const hip = vec(J[`hip_${s}`]);
   const knee = vec(J[`knee_${s}`]);
@@ -129,7 +131,7 @@ function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
 /** Ourlet du maillot, le long de l'axe du buste (depuis le bas du bassin). */
 const TORSO_HEM = 0.21;
 
-function torsoTube(pose: Pose): TubeSpec {
+export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeSpec {
   const J = pose.joints;
   const root = vec(J.root);
   const lumbar = vec(J.lumbar);
@@ -144,17 +146,14 @@ function torsoTube(pose: Pose): TubeSpec {
   const sT = sL + DEFAULT_BODY.spine;
   const sN = sT + DEFAULT_BODY.chest;
   const end = sN + 0.02;
-  const width = keys([[0, 0.088], [0.05, 0.122], [0.12, 0.134], [0.2, 0.132], [0.28, 0.132], [0.36, 0.141], [0.45, 0.153], [0.53, 0.152], [0.58, 0.133], [0.625, 0.095], [end, 0.055]]);
+  const width = keys([...shape.width, [end, shape.widthEnd]]);
   const prof: Profile = {
-    front: keys([[0, 0.068], [0.06, 0.084], [0.12, 0.092], [0.23, 0.087], [0.32, 0.09], [0.45, 0.102], [0.53, 0.1], [0.6, 0.074], [end, 0.042]]),
-    back: keys([[0, 0.068], [0.06, 0.085], [0.14, 0.088], [0.23, 0.083], [0.32, 0.086], [0.45, 0.097], [0.54, 0.099], [0.62, 0.074], [end, 0.042]]),
+    front: keys([...shape.front, [end, shape.frontEnd]]),
+    back: keys([...shape.back, [end, shape.backEnd]]),
     outer: width,
     inner: width,
     n: 2.5,
-    bumps: [
-      { s: 0.5, theta: 0.5, h: 0.003, ws: 0.06, wt: 0.45 }, // pectoraux
-      { s: 0.5, theta: -0.5, h: 0.003, ws: 0.06, wt: 0.45 },
-    ],
+    bumps: [...shape.chest],
   };
   // Poches dorsales : trois bosses sous l'ourlet du maillot.
   const pocketTop = sR + 0.2;
@@ -187,7 +186,7 @@ function torsoTube(pose: Pose): TubeSpec {
   };
 }
 
-function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false): TubeSpec {
+export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false): TubeSpec {
   const J = pose.joints;
   const sh = vec(J[`shoulder_${s}`]);
   const el = vec(J[`elbow_${s}`]);
@@ -238,8 +237,8 @@ function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false): TubeSp
 }
 
 /** Reliefs du cou, en abscisse depuis la base du cou `sn`. */
-const NECK_RELIEF = (sn: number): Bump[] => {
-  const list: Bump[] = [{ s: sn + 0.045, theta: 0, h: 0.0035, ws: 0.012, wt: 0.16 }]; // pomme d'Adam
+const NECK_RELIEF = (sn: number, adamsApple: boolean): Bump[] => {
+  const list: Bump[] = adamsApple ? [{ s: sn + 0.045, theta: 0, h: 0.0035, ws: 0.012, wt: 0.16 }] : []; // pomme d'Adam
   for (const side of [1, -1])
     for (const [ds, th] of [[0.0, 0.42], [0.025, 0.75], [0.05, 1.1]] as const)
       list.push({ s: sn + ds, theta: side * th, h: 0.0032, ws: 0.022, wt: 0.24 }); // sterno-cléido-mastoïdiens
@@ -250,7 +249,7 @@ const NECK_RELIEF = (sn: number): Bump[] => {
  * Cou. Le corps n'en garde que le bas, sous le col du maillot (`collar`) ; la tête en reprend la totalité, sans
  * col, fondue dans la mâchoire : le seul raccord entre les deux maillages passe à l'intérieur du col.
  */
-function neckTube(pose: Pose, collar: boolean): TubeSpec {
+export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE.m.torso): TubeSpec {
   const F = headFrame(pose);
   const neckBase = vec(pose.joints.neckBase);
   const chestDir = neckBase.clone().sub(vec(pose.joints.thorax)).normalize();
@@ -268,9 +267,9 @@ function neckTube(pose: Pose, collar: boolean): TubeSpec {
       // Cou de sportif sec : 11 cm de large, plus profond vers la nuque ; pomme d'Adam devant, et les deux
       // sterno-cléido-mastoïdiens qui montent en biais du creux du sternum vers l'arrière des oreilles.
       const side = lerp(0.054, 0.05, t);
-      const bare = CHUNK.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side);
+      const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side);
       // Les reliefs de la peau ne vont pas sous le col : ils froisseraient le tissu.
-      if (!collar) return bare + bumps(NECK_RELIEF(sn), s, th);
+      if (!collar) return bare + bumps(NECK_RELIEF(sn, shape.adamsApple), s, th);
       return bare + (s < collarTop ? 0.004 * smooth(collarTop, collarTop - 0.004, s) : 0) + ridge(s, collarTop - 0.002, 0.0015);
     },
     region: (s) => (collar && s < collarTop ? REGION.jersey : REGION.skin),
@@ -365,7 +364,7 @@ function pelvisMass(pose: Pose, seated: boolean): Shape {
 }
 
 /** Deltoïde : enveloppe le haut du bras ; le bras part sous cette masse au lieu de sortir du buste comme un tube. */
-function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): Shape {
+function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): Shape {
   const sh = vec(pose.joints[`shoulder_${s}`]);
   const el = vec(pose.joints[`elbow_${s}`]);
   const ua = el.clone().sub(sh).normalize();
@@ -373,7 +372,7 @@ function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): Shape {
   return new Ellipsoid({
     center: sh.clone().addScaledVector(ua, 0.032),
     axes: [out, ua, out.clone().cross(ua).normalize()],
-    radii: [0.041, 0.076, 0.05],
+    radii: shape.deltoid,
     region: () => REGION.jersey,
     skin: { joints: [bone(`upperarm_${s}`), bone('chest')], weights: [0.65, 0.35] },
   });
@@ -383,7 +382,7 @@ function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): Shape {
  * Trapèze : une seule masse d'une épaule à l'autre, posée sur le haut du buste autour de la base du cou. D'un seul
  * tenant, elle ne creuse pas de gouttière le long de la colonne.
  */
-function trapezius(pose: Pose): Shape {
+function trapezius(pose: Pose, shape: TorsoShape): Shape {
   const C = pose.bases.chest;
   const x = vec(C.x);
   const up = vec(C.y);
@@ -391,7 +390,7 @@ function trapezius(pose: Pose): Shape {
   return new Ellipsoid({
     center: vec(pose.joints.neckBase).addScaledVector(up, -0.05).addScaledVector(front, -0.014),
     axes: [x, up, front],
-    radii: [DEFAULT_BODY.shoulderHalfWidth * 0.82, 0.052, 0.062],
+    radii: [DEFAULT_BODY.shoulderHalfWidth * shape.trapezius[0], shape.trapezius[1], shape.trapezius[2]],
     region: () => REGION.jersey,
     skin: { joints: [bone('chest')], weights: [1] },
   });
@@ -405,8 +404,8 @@ function trapezius(pose: Pose): Shape {
  * d'un seul volume), plus serrées pour les cuisses et les bras (qui gardent leur forme). Jambes et bras restent dans
  * des branches distinctes, réunies sans fusion.
  */
-async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions) {
-  const torso = new Tube(torsoTube(pose));
+async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
+  const torso = new Tube(torsoTube(pose, shape));
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
@@ -416,7 +415,7 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const forearmL = clipForearm(armL, pose, 'l', 1);
   const forearmR = clipForearm(armR, pose, 'r', -1);
   // Bas du cou avec le col, coupé juste sous le haut du col ; le reste du cou appartient à la tête.
-  const collared = new Tube(neckTube(pose, true));
+  const collared = new Tube(neckTube(pose, true, shape));
   const neckBase = vec(pose.joints.neckBase);
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
   const cut = neckBase.clone().addScaledVector(neckDir, 0.028);
@@ -426,10 +425,10 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
     regionAt: () => REGION.jersey,
     skinAt: (p) => collared.skinAt(p),
   };
-  const neck = new Tube(neckTube(pose, false));
-  const trap = trapezius(pose);
-  const deltL = deltoid(pose, 'l', 1);
-  const deltR = deltoid(pose, 'r', -1);
+  const neck = new Tube(neckTube(pose, false, shape));
+  const trap = trapezius(pose, shape);
+  const deltL = deltoid(pose, 'l', 1, shape);
+  const deltR = deltoid(pose, 'r', -1, shape);
   const shapes: Shape[] = [torso, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
   const implicit = new Body(shapes, (d) => {
     const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
@@ -535,6 +534,8 @@ export interface AvatarOptions extends HeadOptions {
    * mais en tenue de vélo : chaussures de vélo posées à plat, gants, sans casquette.
    */
   standing?: boolean;
+  /** Le personnage : `m` d'origine, `f` la cycliste (visage, cheveux et torse, voir figure.ts). */
+  figure?: Figure;
 }
 
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
@@ -542,12 +543,15 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
   const b = new MeshBuilder();
   const hands: HandOptions = { glove: !opts.runner, grip: opts.runner || opts.standing ? 'relaxed' : 'hood' };
-  const implicit = await body(b, pose, !(opts.runner || opts.standing), hands);
+  const shape = FIGURE[opts.figure ?? 'm'];
+  const implicit = await body(b, pose, !(opts.runner || opts.standing), hands, shape.torso);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
     await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove)), hands);
   }
-  const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap });
+  const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap, face: shape.face }, (p) =>
+    implicit.implicit.sdf(p.x, p.y, p.z),
+  );
   collarRim(b, implicit.implicit, headStats.head, implicit.neck);
   // Occlusion ambiante dans la pose de référence, du corps par lui-même. Le vélo n'y entre pas : la selle traverse
   // le cuissard et y laisserait des taches.
