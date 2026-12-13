@@ -307,6 +307,7 @@ describe('RideSession', () => {
       let steps = 0;
       const pacing = {
         rider: { ...DEFAULT_RIDER, massKg: 75 },
+        aheadS: () => 0,
         advance: (ride: { advance: (dt: number, w: number) => unknown }) => {
           steps++;
           ride.advance(0.1, 200);
@@ -328,8 +329,25 @@ describe('RideSession', () => {
       expect(session.draft).toBe(0);
     });
 
+    it('publie la position à l’instant exact du groupe, pas celle du dernier pas joué', () => {
+      let ahead = 0;
+      const pacing = {
+        rider: DEFAULT_RIDER,
+        advance: (ride: { advance: (dt: number, w: number) => unknown }) => void ride.advance(0.1, 200),
+        aheadS: () => ahead,
+      };
+      const { session } = setup();
+      session.start(80, COURSE, undefined, pacing as never);
+      vi.advanceTimersByTime(2000);
+      const { distanceM, speedKmh } = session.snapshot!;
+      ahead = 0.05;
+      vi.advanceTimersByTime(100);
+      const step = session.snapshot!.distanceM - distanceM;
+      expect(step).toBeGreaterThan((speedKmh / 3.6) * 0.14);
+    });
+
     it("rend la sortie à la puissance du coureur, et l'arrêt oublie le rythme", () => {
-      const pacing = { rider: DEFAULT_RIDER, advance: vi.fn() };
+      const pacing = { rider: DEFAULT_RIDER, advance: vi.fn(), aheadS: () => 0 };
       const { session } = setup();
       session.start(80, COURSE, undefined, pacing as never);
       session.releasePacing();
@@ -343,7 +361,7 @@ describe('RideSession', () => {
 
   describe('recalage du rythme de groupe', () => {
     it("repart du début du parcours avec le nouveau rythme, et le rattrape au pas suivant", () => {
-      const first = { rider: DEFAULT_RIDER, advance: (ride: { advance: (dt: number, w: number) => unknown }) => void ride.advance(0.1, 200) };
+      const first = { rider: DEFAULT_RIDER, aheadS: () => 0, advance: (ride: { advance: (dt: number, w: number) => unknown }) => void ride.advance(0.1, 200) };
       const { session, readings, journey } = setup();
       readings.record({ powerW: 0 });
       session.start(80, COURSE, undefined, first as never);
@@ -354,6 +372,7 @@ describe('RideSession', () => {
       let played = false;
       const second = {
         rider: { ...DEFAULT_RIDER, massKg: 70 },
+        aheadS: () => 0,
         advance: (ride: { advance: (dt: number, w: number) => unknown }) => {
           if (played) return;
           played = true;
@@ -374,7 +393,7 @@ describe('RideSession', () => {
       session.start(80, COURSE);
       vi.advanceTimersByTime(1000);
       const d = session.snapshot!.distanceM;
-      session.repace({ rider: DEFAULT_RIDER, advance: vi.fn() } as never);
+      session.repace({ rider: DEFAULT_RIDER, advance: vi.fn(), aheadS: () => 0 } as never);
       expect(session.snapshot!.distanceM).toBe(d);
       expect(session.paced).toBe(false);
     });

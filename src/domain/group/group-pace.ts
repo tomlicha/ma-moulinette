@@ -46,6 +46,8 @@ const MAX_TICKS_PER_CALL = 250_000;
 export interface RidePacing {
   rider: RiderParams;
   advance(ride: Ride): void;
+  /** Temps du groupe écoulé depuis le dernier pas joué par `advance`, en s : la sortie y est prolongée (`Ride.snapshot`). */
+  aheadS(): number;
 }
 
 export class GroupPace implements RidePacing {
@@ -76,6 +78,16 @@ export class GroupPace implements RidePacing {
   /** Le temps de groupe déjà joué, en s. */
   get playedS(): number {
     return (this.ticks * GROUP_TICK_MS) / 1000;
+  }
+
+  /**
+   * Les pas sont de 100 ms (60 cm à 22 km/h) mais on regarde la sortie entre deux : sans ce reste, la position envoyée aux
+   * autres est en retard d'une durée qui change à chaque message, et ils voient le coureur avancer par à-coups.
+   */
+  aheadS(): number {
+    if (this.done) return 0;
+    const ms = this.elapsedMs() - this.ticks * GROUP_TICK_MS;
+    return Math.min(GROUP_TICK_MS, Math.max(0, ms)) / 1000;
   }
 
   /** Avance `ride` jusqu'à l'instant courant du groupe, pas par pas. Avant le départ, ou une fois la séance finie : rien. */

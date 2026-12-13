@@ -201,7 +201,7 @@ export class RideSession extends TypedEmitter<{
       this.draftReduction = 0;
       ride.setDraft(0);
       this.pacing.advance(ride);
-      snapshot = ride.snapshot();
+      snapshot = ride.snapshot(this.pacing.aheadS());
     } else {
       this.updateDraft(ride);
       snapshot = ride.advance((now - this.lastTickMs) / 1000, powerW);

@@ -51,6 +51,20 @@ describe('GroupPace', () => {
     expect(GROUP_TICK_MS).toBe(100);
   });
 
+  it('dit ce qui reste à jouer depuis le dernier pas, pour placer la sortie à l’instant exact', () => {
+    const a = rider();
+    a.at(-5000);
+    expect(a.pace.aheadS()).toBe(0);
+    a.at(10_070);
+    expect(a.pace.aheadS()).toBeCloseTo(0.07, 6);
+    const stopped = a.ride.snapshot();
+    const now = a.ride.snapshot(a.pace.aheadS());
+    expect(now.distanceM - stopped.distanceM).toBeCloseTo((stopped.speedKmh / 3.6) * 0.07, 6);
+    expect(a.ride.snapshot().distanceM).toBe(stopped.distanceM); // la simulation n'a pas bougé
+    a.at(TOTAL_S * 1000 + 70);
+    expect(a.pace.aheadS()).toBe(0); // séance finie : le groupe ne bouge plus
+  });
+
   it("donne exactement le même point quelle que soit la cadence des appels, et pour un coureur arrivé en retard", () => {
     const steady = rider(); // présent depuis le départ : un appel tous les 100 ms
     const jittery = rider(); // des appels irréguliers (onglet endormi puis réveillé)

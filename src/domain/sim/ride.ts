@@ -80,13 +80,18 @@ export class Ride {
     return this.snapshot();
   }
 
-  snapshot(): RideSnapshot {
+  /**
+   * L'état de la sortie. `aheadS` : temps écoulé depuis le dernier pas joué ; la position est prolongée d'autant, à la
+   * vitesse du moment, sans rien changer à la simulation.
+   */
+  snapshot(aheadS = 0): RideSnapshot {
     const lift = this.route.liftAt?.(this.dist);
+    const distanceM = this.dist + (lift ? lift.lengthM / lift.durationS : this.v) * aheadS;
     return {
       speedKmh: this.v * 3.6,
-      distanceM: this.dist,
-      gradePct: lift || this.flat ? 0 : this.route.gradeAt(this.dist),
-      altitudeM: this.route.altitudeAt(this.dist),
+      distanceM,
+      gradePct: lift || this.flat ? 0 : this.route.gradeAt(distanceM),
+      altitudeM: this.route.altitudeAt(distanceM),
       elapsedS: this.steps * STEP_S,
       ...(lift ? { liftProgress: lift.progress } : {}),
     };
