@@ -10,7 +10,7 @@ import type { Kit, RegionMaterial } from '../core/region-material';
  */
 const SPOTS = [
   { x: 0.03, y: 0.085, z: 0.15, width: 0.19, yaw: 0, tilt: -0.45, radius: 0.16 },
-  { x: 0, y: -0.085, z: -0.165, width: 0.27, yaw: Math.PI, tilt: -0.25, radius: 0.19 },
+  { x: 0, y: -0.005, z: -0.15, width: 0.18, yaw: Math.PI, tilt: -0.2, radius: 0.18 },
 ];
 const ASPECT = 525 / 384;
 
