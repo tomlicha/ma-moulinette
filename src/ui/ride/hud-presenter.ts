@@ -11,6 +11,11 @@ import type { Journey } from '../../domain/sim/journey';
 import type { RideHud } from './hud';
 import type { RidePanel } from './ride-panel';
 
+/** Un palier de séance d'au plus cette durée, en s, est « court ». */
+const SHORT_STEP_S = 90;
+/** Fenêtre de la puissance affichée sur un palier court, en ms. */
+const SHORT_WINDOW_MS = 1000;
+
 export interface HudPresenterContext {
   hud: RideHud;
   ridePanel: RidePanel;
@@ -39,8 +44,11 @@ export interface HudPresenterContext {
  * clavier, sortie de la piste d'un vélodrome), qui passent par le trajet.
  */
 export class HudPresenter {
+  /** Palier de séance affiché au dernier rendu, pour repartir d'une moyenne neuve à chaque changement. */
+  private lastStep?: object;
+
   constructor(private readonly c: HudPresenterContext) {
-    setInterval(() => this.render(), 250);
+    setInterval(() => this.render(), 125);
     // Choix au carrefour : touche du HUD, ou flèches gauche et droite pour glisser la sélection d'une route à l'autre.
     c.hud.onChoose = (i) => {
       if (c.journey.choose(i)) this.render();
@@ -59,8 +67,14 @@ export class HudPresenter {
     const live = rideSession.snapshot; // la sortie en cours ; `undefined` hors sortie
     const runner = workoutSession.runner;
     const woState = workoutSession.state;
+    const step = woState && !woState.done ? woState.step : undefined;
+    if (step !== this.lastStep) readings.startNewStep();
+    this.lastStep = step;
+    // Palier court (30/30…) : la moyenne se resserre à 1 s pour que la montée de la puissance se voie tout de suite.
+    const short = !!step && step.durationS <= SHORT_STEP_S;
     hud.update({
-      powerW: readings.averagePowerW(),
+      powerW: readings.averagePowerW(short ? SHORT_WINDOW_MS : undefined),
+      powerWindowS: short ? SHORT_WINDOW_MS / 1000 : 3,
       ...this.heart('bike'),
       cadenceRpm: readings.liveCadenceRpm(),
       // Pendant la sortie, la vitesse virtuelle (celle qui fait avancer la vue) ; sinon celle mesurée par le trainer.

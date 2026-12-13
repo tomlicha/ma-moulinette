@@ -17,4 +17,13 @@ describe('PowerAverage', () => {
     p.push(250, 0);
     expect(p.value(3001)).toBeUndefined();
   });
+
+  it('accepte une fenêtre plus courte à la lecture', () => {
+    const p = new PowerAverage();
+    p.push(100, 0);
+    p.push(100, 1000);
+    p.push(300, 2000);
+    expect(p.value(2000, 1000)).toBe(200);
+    expect(p.value(2000)).toBe(167);
+  });
 });

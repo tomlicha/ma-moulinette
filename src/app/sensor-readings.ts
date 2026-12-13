@@ -62,9 +62,17 @@ export class SensorReadings {
     return this.fresh(this.speed);
   }
 
-  /** Puissance moyenne sur 3 s, `undefined` quand le capteur se tait. */
-  averagePowerW(): number | undefined {
-    return this.average.value(this.clock());
+  /**
+   * Puissance moyenne sur 3 s, `undefined` quand le capteur se tait. Juste après un {@link startNewStep}, tant qu'aucune
+   * mesure du nouveau palier n'est arrivée, c'est la dernière mesure brute : l'affichage ne traîne pas sur l'ancien palier.
+   */
+  averagePowerW(windowMs?: number): number | undefined {
+    return this.average.value(this.clock(), windowMs) ?? this.fresh(this.power);
+  }
+
+  /** Un nouveau palier de séance commence : la moyenne repart des mesures à venir (utile sur des paliers courts, 30/30). */
+  startNewStep(): void {
+    this.average.dropBefore(this.clock());
   }
 
   private fresh(s: Stamped | undefined): number | undefined {
