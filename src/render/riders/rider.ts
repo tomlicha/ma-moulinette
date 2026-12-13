@@ -21,7 +21,8 @@ export interface PoseTable {
   roots: Float32Array;
 }
 
-const tables = new WeakMap<RiderAssets, PoseTable>();
+/** Par vélo : les deux personnages ont le même, leurs poses aussi. */
+const tables = new WeakMap<THREE.Group, PoseTable>();
 const standingTables = new WeakMap<RiderAssets, PoseTable>();
 const straddleTables = new WeakMap<RiderAssets, PoseTable>();
 
@@ -106,7 +107,8 @@ export class Rider {
   private readonly crankset: THREE.Object3D;
   private readonly pedalL: THREE.Object3D;
   private readonly pedalR: THREE.Object3D;
-  private readonly bones: THREE.Object3D[];
+  private bones: THREE.Object3D[] = [];
+  private avatar = new THREE.Group();
   private readonly table: PoseTable;
   private readonly wheelRadius: number;
   private readonly qa = new THREE.Quaternion();
@@ -116,18 +118,9 @@ export class Rider {
   constructor(assets: RiderAssets, kit?: Kit) {
     this.assets = assets;
     const bike = assets.bike.clone(true);
-    const avatar = cloneSkinned(assets.avatar) as THREE.Group;
     this.material = new RegionMaterial(kit);
-    for (const root of [bike, avatar]) {
-      root.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.material = this.material;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-      });
-    }
-    this.rig.add(bike, avatar);
+    this.wear(bike);
+    this.rig.add(bike);
     this.group.add(this.rig);
 
     const find = (root: THREE.Object3D, name: string) => {
@@ -140,14 +133,43 @@ export class Rider {
     this.crankset = find(bike, BIKE_NODE.crankset);
     this.pedalL = find(bike, BIKE_NODE.pedalL);
     this.pedalR = find(bike, BIKE_NODE.pedalR);
-    this.bones = SKELETON.map((b) => find(avatar, b.bone));
-    new ChestLogo(avatar, this.material, kit);
+    this.attach(assets.avatar);
     this.wheelRadius = this.frontWheel.position.y;
 
-    let table = tables.get(assets);
-    if (!table) tables.set(assets, (table = buildTable(readBikeFit(assets.bike), SEATED)));
+    let table = tables.get(assets.bike);
+    if (!table) tables.set(assets.bike, (table = buildTable(readBikeFit(assets.bike), SEATED)));
     this.table = table;
     this.pose();
+  }
+
+  /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
+  setAvatar(source: THREE.Group): void {
+    this.rig.remove(this.avatar);
+    this.attach(source);
+    this.pose();
+  }
+
+  private attach(source: THREE.Group): void {
+    const avatar = cloneSkinned(source) as THREE.Group;
+    this.wear(avatar);
+    this.rig.add(avatar);
+    this.bones = SKELETON.map((b) => {
+      const o = avatar.getObjectByName(b.bone);
+      if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
+      return o;
+    });
+    new ChestLogo(avatar, this.material, this.material.worn);
+    this.avatar = avatar;
+  }
+
+  private wear(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = this.material;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
   }
 
   /** Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s ; `grounded` : pied à terre. */

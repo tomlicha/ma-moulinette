@@ -114,7 +114,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 export class GarageRider {
   readonly group = new THREE.Group();
   readonly material: RegionMaterial;
-  private readonly bones: THREE.Object3D[];
+  private bones: THREE.Object3D[] = [];
+  private avatar = new THREE.Group();
   private walkPhase = 0;
   private trotPhase = 0;
   private writePhase = 0;
@@ -142,8 +143,31 @@ export class GarageRider {
 
   constructor(source: THREE.Group, bike: GarageBike, kit?: Kit) {
     this.t = tables(bike);
-    const avatar = cloneSkinned(source) as THREE.Group;
     this.material = new RegionMaterial(kit);
+    // Capteur de foulée : clipsé sur le côté extérieur de la chaussure droite (os `foot_r`, y vers l'avant du pied, −z vers le haut).
+    this.pod = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: 0.5 }));
+    this.pod.position.set(-0.045, 0.02, -0.05);
+    this.attach(source);
+
+    // Le carton qu'il rapporte du placard, tenu devant lui.
+    this.carton = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: 0xd9b98a, roughness: 0.9, flatShading: true }));
+    this.carton.position.set(0, 1.05, 0.33);
+    this.carton.castShadow = true;
+    this.group.add(this.carton);
+
+    this.setWorn({ footpod: false });
+    this.pose();
+  }
+
+  /** Prend un autre personnage (modèle du même squelette), sur place : même groupe, même tenue, même geste en cours. */
+  setAvatar(source: THREE.Group): void {
+    this.group.remove(this.avatar);
+    this.attach(source);
+    this.pose();
+  }
+
+  private attach(source: THREE.Group): void {
+    const avatar = cloneSkinned(source) as THREE.Group;
     avatar.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -157,22 +181,9 @@ export class GarageRider {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    const bone = (name: string) => this.bones[SKELETON.findIndex((b) => b.bone === name)]!;
-    new ChestLogo(avatar, this.material, kit);
-
-    // Capteur de foulée : clipsé sur le côté extérieur de la chaussure droite (os `foot_r`, y vers l'avant du pied, −z vers le haut).
-    this.pod = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: 0.5 }));
-    this.pod.position.set(-0.045, 0.02, -0.05);
-    bone('foot_r').add(this.pod);
-
-    // Le carton qu'il rapporte du placard, tenu devant lui.
-    this.carton = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.3), new THREE.MeshStandardMaterial({ color: 0xd9b98a, roughness: 0.9, flatShading: true }));
-    this.carton.position.set(0, 1.05, 0.33);
-    this.carton.castShadow = true;
-    this.group.add(this.carton);
-
-    this.setWorn({ footpod: false });
-    this.pose();
+    new ChestLogo(avatar, this.material, this.material.worn);
+    this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
+    this.avatar = avatar;
   }
 
   /** Ce qu'il porte sur lui. */

@@ -51,3 +51,31 @@ describe('cycliste de la route, pied à terre', () => {
     expect(r.crankAngle).not.toBeCloseTo(STRADDLE_CRANK, 3);
   });
 });
+
+/** Nombre d'objets nommés `name` sous `root`. */
+const count = (root: THREE.Object3D, name: string) => {
+  let n = 0;
+  root.traverse((o) => void (o.name === name && n++));
+  return n;
+};
+
+describe('changer de personnage', () => {
+  it('le cycliste prend l’autre modèle sur place : même groupe, même matière, l’ancien retiré, le nouveau animé', () => {
+    const a = assets();
+    const r = new Rider(a);
+    const { group, material } = r;
+    const before = r.group.getObjectByName(SKELETON[0].bone)!;
+    const next = assets().avatar;
+    r.setAvatar(next);
+    expect(r.group).toBe(group);
+    expect(r.material).toBe(material);
+    expect(count(r.group, SKELETON[0].bone)).toBe(1);
+    const root = r.group.getObjectByName(SKELETON[0].bone)!;
+    expect(root).not.toBe(before);
+    expect(root.position.y).toBeGreaterThan(0.5); // posé sur la selle dès le changement
+    const q = r.group.getObjectByName('thigh_l')!.quaternion.clone();
+    r.animate(0.2, 90, 5);
+    expect(r.group.getObjectByName('thigh_l')!.quaternion.equals(q)).toBe(false);
+    expect(next.getObjectByName(SKELETON[0].bone)!.position.y).toBe(0); // le modèle partagé n'est pas touché
+  });
+});

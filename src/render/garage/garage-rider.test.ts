@@ -128,3 +128,18 @@ describe('deux personnages dans le garage (cycliste et coureur à pied)', () => 
     expect(cyclist.group.visible).toBe(true);
   });
 });
+
+describe('changer de personnage dans le garage', () => {
+  it('prend l’autre modèle sur place : même groupe, même matière, un seul squelette, toujours animé', () => {
+    const r = rider();
+    const { group, material } = r;
+    r.setAvatar(avatar());
+    expect(r.group).toBe(group);
+    expect(r.material).toBe(material);
+    let roots = 0;
+    r.group.traverse((o) => void (o.name === SKELETON[0].bone && roots++));
+    expect(roots).toBe(1);
+    play(r, 1, () => ridden({ speed: 6 }));
+    expect(r.group.getObjectByName(SKELETON[0].bone)!.position.y).toBeGreaterThan(0.5);
+  });
+});

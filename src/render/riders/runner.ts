@@ -52,9 +52,10 @@ function buildTables(): Tables {
 export class Runner {
   readonly group = new THREE.Group();
   readonly material: RegionMaterial;
-  private readonly bones: THREE.Object3D[];
+  private bones: THREE.Object3D[] = [];
   /** Les deux bras sur le buste, et leur place dans le modèle : la course les en écarte un peu. */
-  private readonly shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[];
+  private shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[] = [];
+  private avatar = new THREE.Group();
   private readonly tables: Tables;
   private phase = 0;
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
@@ -70,8 +71,23 @@ export class Runner {
   private readonly pb = new THREE.Vector3();
 
   constructor(source: THREE.Group, kit?: Kit) {
-    const avatar = cloneSkinned(source) as THREE.Group;
     this.material = new RegionMaterial(kit);
+    this.attach(source);
+    let t = tables.get(source);
+    if (!t) tables.set(source, (t = buildTables()));
+    this.tables = t;
+    this.pose();
+  }
+
+  /** Prend un autre personnage (modèle du même squelette), sur place : même groupe, même tenue, même foulée. */
+  setAvatar(source: THREE.Group): void {
+    this.group.remove(this.avatar);
+    this.attach(source);
+    this.pose();
+  }
+
+  private attach(source: THREE.Group): void {
+    const avatar = cloneSkinned(source) as THREE.Group;
     avatar.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -88,17 +104,14 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(avatar, this.material, kit);
+    new ChestLogo(avatar, this.material, this.material.worn);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };
     });
-    let t = tables.get(source);
-    if (!t) tables.set(source, (t = buildTables()));
-    this.tables = t;
     // La main se rapproche du coude : la peau de l'avant-bras suit, sur ce coureur seul.
     for (const name of ['hand_l', 'hand_r']) this.bones[SKELETON.findIndex((b) => b.bone === name)]!.position.multiplyScalar(FOREARM_SCALE);
-    this.pose();
+    this.avatar = avatar;
   }
 
   /** Fait avancer la foulée : `cadenceSpm` en pas par minute, `gait` l'allure du moment (arrêt, marche, course),

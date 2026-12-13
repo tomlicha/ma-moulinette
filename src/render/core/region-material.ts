@@ -58,9 +58,16 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionShown: number[];
   /** Prévenu à chaque repeinte : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit) => void;
+  private kit: Kit = {};
+
+  /** La dernière tenue peinte : un personnage qui change de modèle la remet sur le nouveau (écusson compris). */
+  get worn(): Kit {
+    return this.kit;
+  }
 
   /** Repeint les zones en place : une zone absente de la tenue reprend sa finition d'origine ; met les lunettes portées. */
   paint(kit: Kit): void {
+    this.kit = kit;
     finishesOf(kit).forEach((f, i) => {
       this.regionColors[i]!.set(f.color);
       this.regionRoughness[i] = f.roughness;
@@ -72,6 +79,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
 
   constructor(kit: Kit = {}) {
     super();
+    this.kit = kit;
     const finishes = finishesOf(kit);
     this.regionColors = finishes.map((f) => new THREE.Color(f.color));
     this.regionRoughness = finishes.map((f) => f.roughness);
