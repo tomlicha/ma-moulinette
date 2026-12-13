@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHALLENGES, type ChallengeState } from '../../domain/progress/challenges/challenges';
 import { PIECES, pieceById } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH } from '../../render/core/asset-contract';
-import { ORIGIN_SWATCH, challengeCard, choicesLabel, originLabel, slotCounts, slotLabel, swatchOf } from './closet-model';
+import { ORIGIN_SWATCH, challengeCard, choicesLabel, figureChoices, originLabel, slotCounts, slotLabel, swatchOf } from './closet-model';
 
 const state = (id: string, over: Partial<ChallengeState> = {}): ChallengeState => ({ challenge: CHALLENGES.find((c) => c.id === id)!, value: 0, done: false, hinted: false, ...over });
 
@@ -71,5 +71,15 @@ describe('pièces', () => {
     const swatches = ids.map((id) => swatchOf(pieceById(id)!));
     for (const s of [...swatches, ORIGIN_SWATCH.glasses]) expect(s).toMatch(/^url\("data:image\/svg\+xml,/);
     expect(new Set([...swatches, ORIGIN_SWATCH.glasses]).size).toBe(4);
+  });
+});
+
+describe('figureChoices', () => {
+  it('propose Homme et Femme, le personnage porté enfoncé', () => {
+    expect(figureChoices('f')).toEqual([
+      { figure: 'm', label: 'Homme', pressed: false },
+      { figure: 'f', label: 'Femme', pressed: true },
+    ]);
+    expect(figureChoices('m').map((c) => c.pressed)).toEqual([true, false]);
   });
 });

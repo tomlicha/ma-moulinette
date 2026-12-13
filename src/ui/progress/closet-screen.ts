@@ -3,7 +3,8 @@ import type { ChallengeState } from '../../domain/progress/challenges/challenges
 import type { Level } from '../../domain/progress/level';
 import { pieceById, slotsOf, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
-import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
+import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
+import type { Figure } from '../../shared/figure';
 
 /**
  * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
@@ -20,6 +21,8 @@ export interface ClosetContent {
   sport: WardrobeSport;
   /** Ce qu'on porte pour ce sport. */
   outfit: Record<string, string | undefined>;
+  /** Le personnage (homme, femme), commun aux deux sports. */
+  figure: Figure;
   /** Le premier niveau qui attend un choix, ses pièces, et combien de niveaux attendent. */
   pending: { count: number; level: number; offer: Piece[] } | undefined;
   challenges: ChallengeState[];
@@ -28,6 +31,7 @@ export interface ClosetContent {
 export interface ClosetStage {
   paint(outfit: ClosetContent['outfit']): void;
   turn(degrees: number): void;
+  setFigure(figure: Figure): Promise<void>;
   dispose(): void;
 }
 
@@ -35,8 +39,10 @@ export interface ClosetDeps {
   content: () => ClosetContent;
   wear: (slot: Slot, pieceId: string | undefined) => void;
   choose: (level: number, pieceId: string) => void;
+  /** Porter l'autre personnage. */
+  chooseFigure: (figure: Figure) => void;
   /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
-  stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport) => Promise<ClosetStage>;
+  stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport, figure: Figure) => Promise<ClosetStage>;
 }
 
 // Gabarit statique : les noms et les nombres sont posés ensuite par textContent.
@@ -45,6 +51,7 @@ const TEMPLATE = `
   <header class="cl-head">
     <button type="button" class="cl-pill" data-c="back"></button>
     <h2 id="cl-title" data-c="title"></h2>
+    <div class="cl-figure" role="group" aria-label="Personnage" data-c="figure"></div>
     <div class="cl-tabs">
       <button type="button" class="cl-pill" data-c="tabOutfit">Ma tenue</button>
       <button type="button" class="cl-pill" data-c="tabChallenges"></button>
@@ -126,7 +133,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('noStage').hidden = true;
     for (const arrow of arrows) arrow.hidden = false;
     const c = deps.content();
-    stage = deps.stage(canvas, c.outfit, c.sport).catch(() => {
+    stage = deps.stage(canvas, c.outfit, c.sport, c.figure).catch(() => {
       canvas.remove();
       el('noStage').hidden = false;
       for (const arrow of arrows) arrow.hidden = true;
@@ -183,8 +190,25 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('page').textContent = `${page + 1} / ${pages}`;
     el<HTMLButtonElement>('prev').disabled = page === 0;
     el<HTMLButtonElement>('next').disabled = page >= pages - 1;
+    el('figure').dataset.figure = c.figure;
+    el('figure').replaceChildren(
+      ...figureChoices(c.figure).map((f) => {
+        const b = button('', () => {
+          if (f.pressed) return;
+          deps.chooseFigure(f.figure);
+          render();
+        });
+        b.textContent = f.label;
+        b.dataset.figure = f.figure;
+        b.setAttribute('aria-pressed', String(f.pressed));
+        return b;
+      }),
+    );
     openStage();
-    void stage?.then((s) => s?.paint(c.outfit));
+    void stage?.then((s) => {
+      s?.paint(c.outfit);
+      s?.setFigure(c.figure).catch(() => {}); // le personnage d'avant reste montré
+    });
   }
 
   function renderChoice(pending: NonNullable<ClosetContent['pending']>) {

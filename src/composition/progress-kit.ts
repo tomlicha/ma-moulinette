@@ -6,6 +6,7 @@ import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
 import type { WardrobeSport } from '../domain/progress/wardrobe/pieces';
+import { figureOf, withFigure } from '../domain/progress/wardrobe/saved';
 import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
 import { RideLog } from '../infra/storage/ride-log';
@@ -39,6 +40,7 @@ export function createProgressKit(w: Wiring) {
       owned: ownedPieces(wardrobe, rewardsOf(p.challenges)),
       sport: sport(),
       outfit: outfitOf(wardrobe, sport()),
+      figure: figureOf(wardrobe),
       pending: pending.length ? { count: pending.length, level: pending[0]!, offer: offerAt(wardrobe, pending[0]!) } : undefined,
       challenges: p.challenges,
     };
@@ -50,10 +52,11 @@ export function createProgressKit(w: Wiring) {
     content: () => closetContent(),
     wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, sport())),
     choose: take,
-    async stage(canvas, outfit, forSport) {
+    chooseFigure: (figure) => w.wardrobe.save(withFigure(w.wardrobe.current(), figure)),
+    async stage(canvas, outfit, forSport, figure) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
-      const stage = await createRiderStage(canvas, paintsOf(outfit), forSport);
-      return { paint: (next) => stage.paint(paintsOf(next)), turn: (degrees) => stage.turn(degrees), dispose: () => stage.dispose() };
+      const stage = await createRiderStage(canvas, paintsOf(outfit), forSport, figure);
+      return { paint: (next) => stage.paint(paintsOf(next)), turn: (degrees) => stage.turn(degrees), setFigure: (f) => stage.setFigure(f), dispose: () => stage.dispose() };
     },
   });
   const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, sport())) });
