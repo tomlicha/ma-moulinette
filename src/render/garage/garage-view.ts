@@ -53,7 +53,7 @@ export class GarageView {
   private runnerLoad: Promise<void> | undefined;
   private runnerSource: THREE.Group | undefined;
   private sport: WardrobeSport = 'bike';
-  private worn = { hr: false, footpod: false };
+  private worn = { footpod: false };
   private runKit: Kit | undefined;
   private readonly bikeFit: GarageBike;
   private readonly bike: THREE.Object3D;
@@ -251,7 +251,7 @@ export class GarageView {
   /** Ce qui est connecté (les pastilles du vélo et des chaussures) et ce que le personnage porte. */
   setItems(items: Record<GarageItem, boolean>): void {
     this.room.setConnected({ bike: items.trainer, shoes: items.treadmill });
-    this.worn = { hr: items.hr, footpod: items.footpod };
+    this.worn = { footpod: items.footpod };
     this.rider.setWorn(this.worn);
     this.runnerRider?.setWorn(this.worn);
   }
