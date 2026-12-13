@@ -6,6 +6,7 @@ import { kitFor } from './jersey';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
 import type { Surface } from '../../domain/course/velodrome-track';
+import type { Figure } from '../../shared/figure';
 
 export { laneOf } from './others-model';
 
@@ -50,6 +51,7 @@ export interface PlacedRider {
 
 interface Shown {
   rider: Rider;
+  figure: Figure;
   heading: number;
   ready: boolean;
 }
@@ -64,12 +66,31 @@ export class OthersLayer {
   private readonly shown = new Map<number, Shown>();
   private readonly tmp = new THREE.Vector3();
   private readonly surf: Surface = { lift: 0, bank: 0 };
+  /** Les modèles de chaque personnage, une fois chargés ; celui d'origine est donné à la construction. */
+  private readonly models = new Map<Figure, RiderAssets>();
+  private readonly loading = new Set<Figure>();
 
+  /** `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine. */
   constructor(
-    private readonly assets: RiderAssets,
+    assets: RiderAssets,
     private readonly layout: WorldLayout,
     private readonly laneM: number,
-  ) {}
+    private readonly loadAssets?: (figure: Figure) => Promise<RiderAssets>,
+  ) {
+    this.models.set('m', assets);
+  }
+
+  /** Le modèle du personnage `figure` ; `undefined` le temps de le charger (le coureur attend pour paraître). */
+  private modelOf(figure: Figure): RiderAssets | undefined {
+    const model = this.models.get(figure);
+    if (model || this.loading.has(figure)) return model;
+    if (!this.loadAssets) return this.models.get('m');
+    this.loading.add(figure);
+    this.loadAssets(figure)
+      .then((a) => this.models.set(figure, a))
+      .catch(() => this.models.set(figure, this.models.get('m')!)); // plutôt le modèle d'origine qu'un coureur absent
+    return undefined;
+  }
 
   /** Nombre de coureurs actuellement dans la scène. */
   get count(): number {
@@ -98,9 +119,18 @@ export class OthersLayer {
     for (const { r, dist } of near) {
       let s = this.shown.get(r.slot);
       if (!s) {
-        s = { rider: new Rider(this.assets, kitFor(r.slot)), heading: r.point.heading, ready: false };
+        const model = this.modelOf(r.figure);
+        if (!model) continue;
+        s = { rider: new Rider(model, kitFor(r.slot)), figure: r.figure, heading: r.point.heading, ready: false };
         this.shown.set(r.slot, s);
         this.group.add(s.rider.group);
+      } else if (s.figure !== r.figure) {
+        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place, une fois chargé.
+        const model = this.modelOf(r.figure);
+        if (model) {
+          s.rider.setAvatar(model.avatar);
+          s.figure = r.figure;
+        }
       }
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;

@@ -1,6 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { OthersLayer, type PlacedRider } from './others';
+import { BIKE_NODE } from '../core/asset-contract';
+import type { RiderAssets } from '../core/assets';
+import type { RemoteRiderView } from '../../infra/net/world-client';
+import type { Figure } from '../../shared/figure';
+import { SKELETON } from './rider-pose';
 
 // `tags` ne lit ni les modèles ni le relief : des coquilles suffisent.
 const layer = new OthersLayer({} as never, {} as never, -1.6);
@@ -36,5 +41,82 @@ describe('OthersLayer.tags', () => {
 
   it('ne montre pas les coureurs trop lointains', () => {
     expect(layer.tags([at(1, 200, 0, 200)], camera(), 1000, 500)).toEqual([]);
+  });
+});
+
+/** Un vélo et un avatar réduits à leurs nœuds ; `marker` distingue un modèle de l'autre. */
+function riderAssets(marker: string): RiderAssets {
+  const bike = new THREE.Group();
+  const at: Record<keyof typeof BIKE_NODE, [number, number, number]> = {
+    frontWheel: [0, 0.34, 0.6],
+    rearWheel: [0, 0.34, -0.4],
+    crankset: [0, 0.27, 0],
+    pedalL: [0.1, 0.1, 0],
+    pedalR: [-0.1, 0.44, 0],
+    saddle: [0, 0.9666, -0.266],
+    hoodL: [0.205, 0.892, 0.588],
+    hoodR: [-0.205, 0.892, 0.588],
+  };
+  for (const [key, name] of Object.entries(BIKE_NODE)) {
+    const o = new THREE.Object3D();
+    o.name = name;
+    o.position.set(...at[key as keyof typeof BIKE_NODE]);
+    bike.add(o);
+  }
+  const avatar = new THREE.Group();
+  for (const b of SKELETON) avatar.add(Object.assign(new THREE.Object3D(), { name: b.bone }));
+  avatar.add(Object.assign(new THREE.Object3D(), { name: marker }));
+  return { bike, avatar };
+}
+
+const flat = { surfaceAt: (_x: number, _z: number, s: unknown) => s, roadY: (_e: string, y: number) => y } as never;
+const remote = (slot: number, figure: Figure): RemoteRiderView => ({
+  slot, name: `C${slot}`, d: 0, point: { x: 10, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure,
+});
+const has = (root: THREE.Object3D, name: string) => !!root.getObjectByName(name);
+
+describe('OthersLayer : personnage des autres', () => {
+  it('ne dessine une coureuse qu’une fois son modèle chargé, puis avec lui', async () => {
+    let resolve!: (a: RiderAssets) => void;
+    const asked: Figure[] = [];
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, (f) => {
+      asked.push(f);
+      return new Promise((r) => (resolve = r));
+    });
+    const self = new THREE.Vector3(0, 0, 0);
+    expect(layer.place(0.016, [remote(1, 'f'), remote(2, 'm')], self).map((p) => p.slot)).toEqual([2]);
+    layer.place(0.016, [remote(1, 'f'), remote(2, 'm')], self);
+    expect(asked).toEqual(['f']); // demandé une fois
+    resolve(riderAssets('femme'));
+    await Promise.resolve();
+    expect(layer.place(0.016, [remote(1, 'f'), remote(2, 'm')], self).map((p) => p.slot)).toEqual([1, 2]);
+    expect(layer.count).toBe(2);
+    const groups = layer.group.children;
+    expect(groups.filter((g) => has(g, 'femme'))).toHaveLength(1);
+    expect(groups.filter((g) => has(g, 'homme'))).toHaveLength(1);
+  });
+
+  it('un coureur qui change de personnage change de modèle sur place', async () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, () => Promise.resolve(riderAssets('femme')));
+    const self = new THREE.Vector3(0, 0, 0);
+    layer.place(0.016, [remote(1, 'm')], self);
+    const group = layer.group.children[0]!;
+    layer.place(0.016, [remote(1, 'f')], self); // le modèle se charge : il reste comme il était
+    expect(has(group, 'homme')).toBe(true);
+    await Promise.resolve();
+    layer.place(0.016, [remote(1, 'f')], self);
+    expect(layer.group.children[0]).toBe(group);
+    expect(has(group, 'femme')).toBe(true);
+    expect(has(group, 'homme')).toBe(false);
+  });
+
+  it('montre le modèle d’origine si celui de la coureuse ne se charge pas', async () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, () => Promise.reject(new Error('hors ligne')));
+    const self = new THREE.Vector3(0, 0, 0);
+    layer.place(0.016, [remote(1, 'f')], self);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(layer.place(0.016, [remote(1, 'f')], self)).toHaveLength(1);
+    expect(has(layer.group.children[0]!, 'homme')).toBe(true);
   });
 });

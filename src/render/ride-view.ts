@@ -167,7 +167,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
     this.scene.add(this.rider.group, this.others.group, this.gates.group);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);

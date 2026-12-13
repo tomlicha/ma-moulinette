@@ -40,3 +40,15 @@ describe('réponse « who »', () => {
     expect(parseServerMessage({ type: 'who', riders: [r], groups: [], total: 1 })).toBeUndefined();
   });
 });
+
+describe('message « figure »', () => {
+  it('lit le personnage porté', () => {
+    expect(parseClientMessage('{"type":"figure","figure":"f"}')).toEqual({ type: 'figure', figure: 'f' });
+    expect(parseClientMessage('{"type":"figure","figure":"m"}')).toEqual({ type: 'figure', figure: 'm' });
+  });
+
+  it('refuse un personnage inconnu', () => {
+    expect(parseClientMessage('{"type":"figure","figure":"x"}')).toBeUndefined();
+    expect(parseClientMessage('{"type":"figure"}')).toBeUndefined();
+  });
+});

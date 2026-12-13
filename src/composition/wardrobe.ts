@@ -21,14 +21,19 @@ export function composeWardrobe(w: Wiring): void {
       w.rideViews.view?.dress(k.bike, k.run);
       w.dressPortrait(k);
     });
-  /** Le personnage (homme, femme) : la route et le garage changent de modèle ; le portrait suit avec la tenue (`dress`). */
+  /**
+   * Le personnage (homme, femme) : la route et le garage changent de modèle, la salle le dit aux autres ; le portrait suit
+   * avec la tenue (`dress`).
+   */
   const figure = new FigureWatch(
     () => figureOf(keeper.current()),
     (f) => {
       void w.rideViews.view?.setCharacter(f);
       w.garageCharacter?.(f);
+      w.world.setFigure(f);
     },
   );
+  w.world.setFigure(figure.current); // retenu, envoyé à la connexion
   keeper.on('changed', () => {
     figure.check();
     dress();
