@@ -57,6 +57,19 @@ Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenê
 
 **Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
 
+## Cadence régulière (13 décembre 2026)
+
+Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.
+
+Part des images dont l'écart s'éloigne de plus de 5 ms de la médiane (`uneven` du banc), Intel, 1280 × 800 à 150 % (`DPR=1.5`), `VSYNC=1`, `HEADFUL=1`, `dyn=1` :
+
+| | Sans la règle | Avec |
+|---|---|---|
+| Seul | 45 % | 0 % |
+| 16 coureurs (`from=2000`) | 62 % | 4 % |
+
+Reste : avec 16 coureurs, en partant du début du Col, un gel d'environ 0,7 s vers 160 m, **cause inconnue** (processeur libre, le moteur n'y passe que quelques ms ; ni à l'arrêt, ni plus loin, ni avec 3 coureurs). Il existait avant ces changements.
+
 ## Lancement : le garage (4 décembre 2026)
 
 Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sans réseau. Le garage mettait environ 8,5 s à paraître ; après correction, 2,9 à 3,9 s (un passage à 6,3 s sur machine chargée). Trois causes :
