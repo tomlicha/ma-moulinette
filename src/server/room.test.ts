@@ -312,12 +312,27 @@ describe('personnage porté', () => {
     const sb = room.join({ id: 'u2', name: 'Tom' }, b);
     room.receive(sa, JSON.stringify({ type: 'joinable', who: 'friends' }));
     room.receive(sa, JSON.stringify({ type: 'figure', figure: 'f' }));
+    room.tick();
     expect(b.texts().at(-1)).toEqual({ type: 'figure', slot: sa, figure: 'f' });
     expect(a.texts().some((m) => m.type === 'figure')).toBe(false);
     expect(saved.at(-1)).toEqual({ slot: sa, userId: 'u1', name: 'Léa', joinable: 'friends', figure: 'f' });
     const c = new FakeConn();
     room.join({ id: 'u3', name: 'Zoé' }, c);
     expect(c.texts()[0].members).toEqual([{ slot: sa, name: 'Léa', figure: 'f' }, { slot: sb, name: 'Tom' }, expect.objectContaining({ name: 'Zoé' })]);
+  });
+
+  it('des changements en rafale ne partent qu’au prochain instantané, une fois, avec le dernier', () => {
+    const room = new Room(COL_DES_ERABLES);
+    const a = new FakeConn();
+    const b = new FakeConn();
+    const sa = room.join({ id: 'u1', name: 'Léa' }, a);
+    room.join({ id: 'u2', name: 'Tom' }, b);
+    for (let i = 0; i < 50; i++) room.receive(sa, JSON.stringify({ type: 'figure', figure: i % 2 ? 'm' : 'f' }));
+    room.receive(sa, JSON.stringify({ type: 'figure', figure: 'f' }));
+    expect(b.texts().filter((m) => m.type === 'figure')).toEqual([]);
+    room.tick();
+    room.tick();
+    expect(b.texts().filter((m) => m.type === 'figure')).toEqual([{ type: 'figure', slot: sa, figure: 'f' }]);
   });
 
   it("ne répète pas un personnage inchangé, et le reprend au réveil", () => {
@@ -327,6 +342,7 @@ describe('personnage porté', () => {
     const sa = room.join({ id: 'u1', name: 'Léa' }, a);
     room.join({ id: 'u2', name: 'Tom' }, b);
     room.receive(sa, JSON.stringify({ type: 'figure', figure: 'm' }));
+    room.tick();
     expect(b.texts().some((m) => m.type === 'figure')).toBe(false);
     const woken = new Room(COL_DES_ERABLES);
     woken.restore({ slot: 4, userId: 'u1', name: 'Léa', figure: 'f' }, new FakeConn());
@@ -363,6 +379,7 @@ describe('client ↔ salle : personnage', () => {
     expect(figureOf(lea, 'Tom')).toBe('m');
     tom.setFigure('f');
     lea.setFigure('m');
+    room.tick(); // annoncés avec l'instantané suivant
     expect(figureOf(lea, 'Tom')).toBe('f');
     expect(figureOf(tom, 'Léa')).toBe('m');
   });

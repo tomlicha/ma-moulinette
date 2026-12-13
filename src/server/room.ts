@@ -98,6 +98,8 @@ interface Live extends Member {
   conn: Connection;
   /** Qui peut le rejoindre. Par défaut tout le monde, tant que la liste d'amis n'existe pas (docs/design/groupe.md). */
   joinable: JoinableBy;
+  /** Son personnage a changé depuis le dernier instantané : à annoncer au prochain (`tick`), une fois. */
+  figureDirty?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
   /** Les 18 octets d'état du dernier message accepté, prêts à relayer. */
@@ -257,7 +259,8 @@ export class Room {
         if ((m.figure ?? 'm') === msg.figure) return;
         m.figure = msg.figure;
         this.save(m);
-        this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: msg.figure }), m.slot);
+        // Annoncé au prochain instantané : une rafale de changements ne fait partir qu'un message, le dernier.
+        m.figureDirty = true;
         return;
       case 'follow':
         return this.startFollow(m, msg.slot);
@@ -396,6 +399,11 @@ export class Room {
    * les plus proches, lui exclu (voir `INTEREST_K`).
    */
   tick(): void {
+    for (const m of this.members.values()) {
+      if (!m.figureDirty) continue;
+      m.figureDirty = false;
+      this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: m.figure ?? 'm' }), m.slot);
+    }
     this.expireGroups();
     const t = this.now();
     const fresh = [...this.members.values()].filter((m) => m.body && t - m.at < STATE_TTL_MS);
