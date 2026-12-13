@@ -141,7 +141,7 @@ export class Rider {
     this.pedalL = find(bike, BIKE_NODE.pedalL);
     this.pedalR = find(bike, BIKE_NODE.pedalR);
     this.bones = SKELETON.map((b) => find(avatar, b.bone));
-    new ChestLogo(find(avatar, 'chest'), this.material, kit);
+    new ChestLogo(avatar, this.material, kit);
     this.wheelRadius = this.frontWheel.position.y;
 
     let table = tables.get(assets);
