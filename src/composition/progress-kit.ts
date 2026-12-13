@@ -53,7 +53,7 @@ export function createProgressKit(w: Wiring) {
     async stage(canvas, outfit, forSport) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
       const stage = await createRiderStage(canvas, paintsOf(outfit), forSport);
-      return { paint: (next) => stage.paint(paintsOf(next)), dispose: () => stage.dispose() };
+      return { paint: (next) => stage.paint(paintsOf(next)), turn: (degrees) => stage.turn(degrees), dispose: () => stage.dispose() };
     },
   });
   const discovery = setupDiscoveryScreen({ wear: (piece) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), piece.slot, piece.id, sport())) });

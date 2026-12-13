@@ -2,6 +2,7 @@ import './closet.css';
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import type { Level } from '../../domain/progress/level';
 import { pieceById, slotsOf, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { ClosetTurn } from './closet-turn';
 import { challengeCard, choicesLabel, doneCount, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
 
 /**
@@ -26,6 +27,7 @@ export interface ClosetContent {
 
 export interface ClosetStage {
   paint(outfit: ClosetContent['outfit']): void;
+  turn(degrees: number): void;
   dispose(): void;
 }
 
@@ -52,7 +54,11 @@ const TEMPLATE = `
     <nav class="cl-slots" aria-label="Emplacements" data-c="slots"></nav>
     <section class="cl-card cl-mirror" aria-label="Ton coureur">
       <b class="cl-level" data-c="level"></b>
-      <div class="cl-stage" data-c="stage"><p data-c="noStage" hidden>Ton coureur ne peut pas être dessiné sur cet appareil.</p></div>
+      <div class="cl-stage" data-c="stage">
+        <p data-c="noStage" hidden>Ton coureur ne peut pas être dessiné sur cet appareil.</p>
+        <button type="button" class="cl-turn" data-c="turnLeft" aria-label="Tourner le coureur vers la gauche">‹</button>
+        <button type="button" class="cl-turn" data-c="turnRight" aria-label="Tourner le coureur vers la droite">›</button>
+      </div>
       <button type="button" class="cl-shine" data-c="choose"></button>
     </section>
     <section class="cl-card cl-pieces" aria-labelledby="cl-pieces-title">
@@ -106,6 +112,11 @@ export function setupClosetScreen(deps: ClosetDeps) {
   let page = 0;
   let selected: string | undefined;
   let stage: Promise<ClosetStage | undefined> | undefined;
+  const turn = new ClosetTurn((degrees) => {
+    el('stage').dataset.turn = String(degrees);
+    void stage?.then((s) => s?.turn(degrees));
+  });
+  const arrows = [el('turnLeft'), el('turnRight')];
 
   function openStage() {
     if (stage) return;
@@ -113,10 +124,12 @@ export function setupClosetScreen(deps: ClosetDeps) {
     const canvas = document.createElement('canvas');
     el('stage').prepend(canvas);
     el('noStage').hidden = true;
+    for (const arrow of arrows) arrow.hidden = false;
     const c = deps.content();
     stage = deps.stage(canvas, c.outfit, c.sport).catch(() => {
       canvas.remove();
       el('noStage').hidden = false;
+      for (const arrow of arrows) arrow.hidden = true;
       return undefined;
     });
   }
@@ -124,6 +137,8 @@ export function setupClosetScreen(deps: ClosetDeps) {
   function closeStage() {
     void stage?.then((s) => s?.dispose());
     stage = undefined;
+    turn.reset();
+    delete el('stage').dataset.turn;
     el('stage').querySelector('canvas')?.remove();
   }
 
@@ -253,6 +268,22 @@ export function setupClosetScreen(deps: ClosetDeps) {
   el('next').addEventListener('click', () => {
     page++;
     render();
+  });
+  el('turnLeft').addEventListener('click', () => turn.step(-1));
+  el('turnRight').addEventListener('click', () => turn.step(1));
+  const mirror = el('stage');
+  mirror.addEventListener('pointerdown', (e) => {
+    // Une flèche garde son appui : le capturer ici avalerait son clic.
+    if (e.button !== 0 || (e.target as Element).closest('button')) return;
+    mirror.setPointerCapture(e.pointerId);
+    turn.press(e.pointerId, e.clientX);
+  });
+  mirror.addEventListener('pointermove', (e) => turn.move(e.pointerId, e.clientX));
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) mirror.addEventListener(type, (e) => turn.release(e.pointerId));
+  dialog.addEventListener('keydown', (e) => {
+    if (view !== 'outfit' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    turn.step(e.key === 'ArrowLeft' ? -1 : 1);
   });
   dialog.addEventListener('close', closeStage);
   // La sortie peut démarrer d'elle-même (au pédalage) : l'écran ne reste pas par-dessus.
