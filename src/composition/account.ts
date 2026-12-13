@@ -313,7 +313,13 @@ export function composeAccount(w: Wiring): void {
   // La première synchronisation du compte précède l'import Final Surge, afin que les séances déjà synchronisées
   // depuis un autre appareil soient présentes avant la déduplication.
   let firstSync: Promise<void> = Promise.resolve();
+  /** Le personnage proposé d'après Strava, une fois par compte et par ouverture (chargé à part). */
+  let offered: string | undefined;
   session.on('changed', (s) => {
+    if (s.kind === 'signed-in' && offered !== s.user.id) {
+      offered = s.user.id;
+      void import('./figure-offer-kit').then((m) => m.offerFigure(w, s.user)).catch((e: unknown) => w.log(`personnage : proposition impossible (${e instanceof Error ? e.message : e})`));
+    }
     signedIn = s.kind === 'signed-in';
     w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user : undefined);
     if (w.devicesView.simulator) void import('./virtual-riders').then((m) => m.setupVirtualRiders());

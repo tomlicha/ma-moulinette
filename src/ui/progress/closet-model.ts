@@ -4,7 +4,7 @@ import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glass
 import { glassesArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { number } from './progress-text';
-import { FIGURES, type Figure } from '../../shared/figure';
+export { figureChoices } from '../shared/figure-choices';
 
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
 
@@ -64,11 +64,6 @@ export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot ===
 export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slot: Slot; label: string; count: number }[] {
   return slotsOf(sport).map((slot) => ({ slot, label: slotLabel(slot, sport), count: owned.filter((p) => p.slot === slot).length }));
 }
-
-const FIGURE_LABEL: Record<Figure, string> = { m: 'Homme', f: 'Femme' };
-
-/** Les deux personnages du vestiaire, celui qu'on porte enfoncé. */
-export const figureChoices = (current: Figure) => FIGURES.map((figure) => ({ figure, label: FIGURE_LABEL[figure], pressed: figure === current }));
 
 export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');
 
