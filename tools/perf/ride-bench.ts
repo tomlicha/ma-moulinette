@@ -15,6 +15,7 @@ import * as THREE from 'three/webgpu';
 import { Journey } from '../../src/domain/sim/journey';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { RideView, type RenderStats } from '../../src/render/ride-view';
+import { setVirtualRiders } from '../../src/render/riders/group-formation';
 import { RideHud } from '../../src/ui/ride/hud';
 import { measureGpuPasses } from './gpu-passes';
 
@@ -55,6 +56,7 @@ const view = await RideView.create(canvas, journey, {
 });
 const stats: RenderStats[] = [];
 view.onStats = (s) => stats.push(s);
+setVirtualRiders(num('riders', 0)); // `riders=N` : autant de coureurs en peloton avec moi (séance de groupe)
 
 // Temps passé en JS par image : toute la fonction d'image, et dedans la mise à jour du monde (sol, arbres) et le rendu
 // (préparation des appels de dessin ; le GPU travaille ensuite de son côté).

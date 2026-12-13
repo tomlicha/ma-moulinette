@@ -41,6 +41,22 @@ Images de plus de 100 ms sur 60 s de route, `VSYNC=1`, avant → après la prép
 | WebGL2 : Montréal · Tremblant | 7 · 5 → 6 · 2 | non compté |
 | Profil des écrans tactiles, Montréal (sur l'Intel) | 1 → 0 | 8 → 0 |
 
+## Le peloton (13 décembre 2026)
+
+Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenêtre, 1280 × 900, HUD en verre dépoli, 27 km/h.
+
+| Coureurs avec moi | Avant | Après |
+|---|---|---|
+| 0 | 44 images/s | 45 |
+| 3 | 37 | 37 |
+| 16 (le plus que la vue dessine) | **22** (6,6 M de triangles, 565 dessins) | **30** (3,1 M, 357) |
+
+- Un cycliste complet pèse 100 000 triangles, dessinés trois fois (vue et deux ombres), en 7 pièces : au-delà des 3 plus proches, les autres coureurs prennent le modèle allégé de `render/riders/light-assets.ts` (mêmes sommets, 15 % des triangles au plus visé, cadre et roues d'un bloc, ombre du corps seul).
+- Sur la NVIDIA T1000 du même ordinateur, 16 coureurs tiennent 60 images/s sans chute (après). Chrome prend l'Intel par défaut.
+- Avant de chercher plus loin : rouler seul donne déjà une image sur vingt à 50 ms sur l'Intel.
+
+**Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
+
 ## Lancement : le garage (4 décembre 2026)
 
 Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sans réseau. Le garage mettait environ 8,5 s à paraître ; après correction, 2,9 à 3,9 s (un passage à 6,3 s sur machine chargée). Trois causes :
