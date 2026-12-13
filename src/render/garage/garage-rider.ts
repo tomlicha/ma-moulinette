@@ -109,7 +109,7 @@ const UP = new THREE.Vector3(0, 1, 0);
  * Le personnage du garage : le cycliste debout (`garage.glb`), qui marche, tend les bras, porte un carton, écrit au
  * tableau, d'après l'image que rend le metteur en scène (`GarageFrame`). Au départ : il décroche le vélo, le pousse,
  * l'enjambe (assis, pied gauche au sol), attend avec quelques gestes de vie, puis pédale ; en course à pied, il trottine.
- * Il porte ce qui a été installé sur lui : la ceinture cardio et le capteur de foulée.
+ * Il porte le capteur de foulée quand il est installé ; la ceinture cardio, sous le maillot, ne se voit pas.
  */
 export class GarageRider {
   readonly group = new THREE.Group();
@@ -134,7 +134,6 @@ export class GarageRider {
   private leanW = 1;
   private glanceT = 0;
   private glancing = false;
-  private readonly strap: THREE.Object3D;
   private readonly pod: THREE.Object3D;
   private readonly carton: THREE.Mesh;
   private readonly t: Tables;
@@ -161,18 +160,6 @@ export class GarageRider {
     const bone = (name: string) => this.bones[SKELETON.findIndex((b) => b.bone === name)]!;
     new ChestLogo(avatar, this.material, kit);
 
-    // Ceinture cardio : une sangle autour du bas de la poitrine (os `chest`, y le long du buste), son boîtier devant.
-    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 });
-    this.strap = new THREE.Group();
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 6, 28), dark);
-    band.rotation.x = Math.PI / 2;
-    band.scale.set(1.12, 0.82, 1);
-    const sensor = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 0.02), new THREE.MeshStandardMaterial({ color: 0xd1453b, roughness: 0.5 }));
-    sensor.position.set(0, 0, 0.118);
-    this.strap.add(band, sensor);
-    this.strap.position.set(0, 0.03, 0.005);
-    bone('chest').add(this.strap);
-
     // Capteur de foulée : clipsé sur le côté extérieur de la chaussure droite (os `foot_r`, y vers l'avant du pied, −z vers le haut).
     this.pod = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: 0.5 }));
     this.pod.position.set(-0.045, 0.02, -0.05);
@@ -184,13 +171,12 @@ export class GarageRider {
     this.carton.castShadow = true;
     this.group.add(this.carton);
 
-    this.setWorn({ hr: false, footpod: false });
+    this.setWorn({ footpod: false });
     this.pose();
   }
 
   /** Ce qu'il porte sur lui. */
-  setWorn(worn: { hr: boolean; footpod: boolean }): void {
-    this.strap.visible = worn.hr;
+  setWorn(worn: { footpod: boolean }): void {
     this.pod.visible = worn.footpod;
   }
 

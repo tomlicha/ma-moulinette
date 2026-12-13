@@ -69,6 +69,8 @@ module.exports = async function devices({ browser, url }) {
         hrLook: el('card-hr')?.dataset.look ?? null,
         trainerName: t('trainer-known'),
         hrName: t('hr-known'),
+        // Le capteur cardiaque n'est dessiné nulle part : son affiche n'a que le décor.
+        hrDrawings: document.querySelectorAll('#card-hr :is(.poster-dev, .poster-ghost, .poster-halo)').length,
         trainerHint: t('trainer-hint'),
         state: t('state'),
         hrState: t('state-hr'),
@@ -128,6 +130,7 @@ module.exports = async function devices({ browser, url }) {
     hrLook: 'empty',
     trainerName: 'Aucun trainer',
     hrName: 'Aucun capteur',
+    hrDrawings: 0,
     connectBle: 'Chercher mon trainer',
     connectHr: 'Chercher un capteur',
     simShown: true,

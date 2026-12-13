@@ -8,7 +8,7 @@ Spécification de l'accueil en garage, proposée le 4 décembre 2026, livrée de
 
 L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une scène 3D où son personnage attend. Tout ce qu'il règle avant de rouler se voit dans la scène :
 
-- **Le matériel** se lit sur les objets : le vélo et les chaussures sont toujours là, leur pastille verte dit que le home trainer ou le tapis est connecté (grise : à brancher) ; la ceinture cardio se met sur le personnage, le capteur de foulée se clipse sur sa chaussure.
+- **Le matériel** se lit sur les objets : le vélo et les chaussures sont toujours là, leur pastille verte dit que le home trainer ou le tapis est connecté (grise : à brancher) ; la ceinture cardio ne se dessine nulle part, le capteur de foulée se clipse sur sa chaussure.
 - **Le parcours** choisi est une **grande affiche** au mur, façon affiche rétro : son relief en paysage, son nom, ses chiffres, et deux flèches ‹ › pour en changer.
 - **La séance** choisie, le personnage **l'écrit au tableau** : le nom, la durée, puis le profil par zones et la ligne de FTP, tracés au feutre. En sortie libre, le tableau est effacé.
 - **Les connexions** (Strava, intervals.icu, Garmin Connect, TrainingPeaks) sont sur **l'ordinateur** du bureau : une coche s'allume à l'écran pour chaque service relié.
