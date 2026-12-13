@@ -84,7 +84,7 @@ export function askFigure(): { answer: Promise<Figure | undefined>; portrait: Fi
       <p class="note">Proposé d’après ton profil Strava. Tu peux en changer à tout moment au vestiaire.</p>
       <div class="row">
         <button type="submit" class="secondary" value="m">Garder le mien</button>
-        <button type="submit" value="f">Essayer</button>
+        <button type="submit" value="f" autofocus>Essayer</button>
       </div>
     </form>`;
   for (const figure of ['m', 'f'] as const) dialog.querySelector(`[data-c="${figure}"]`)!.prepend(img(figure));

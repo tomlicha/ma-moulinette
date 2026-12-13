@@ -46,8 +46,16 @@ module.exports = async function account({ playwright, browser, url }) {
 
   async function scene(label, contextOptions, run) {
     const { page, errors: errs } = await openPage(browser, { viewport: { width: 1280, height: 800 }, ...contextOptions }, url);
-    // Le serveur de comptes : un petit état, comme le vrai (session, nom).
-    const server = { user: null };
+    // Le serveur de comptes : un petit état, comme le vrai (session, nom, personnage proposé d'après Strava).
+    const server = { user: null, hint: null, dismissed: 0 };
+    await page.route('**/api/strava/figure-hint', async (route) => {
+      if (route.request().method() === 'POST') {
+        server.hint = null;
+        server.dismissed++;
+      }
+      const body = route.request().method() === 'POST' ? { ok: true } : { figure: server.user ? server.hint : null };
+      return route.fulfill({ status: server.user ? 200 : 401, contentType: 'application/json', body: JSON.stringify(server.user ? body : { error: 'not_signed_in' }) });
+    });
     await page.route('**/api/auth/**', async (route) => {
       const req = route.request();
       const name = new URL(req.url()).pathname.split('/').pop();
@@ -96,6 +104,11 @@ module.exports = async function account({ playwright, browser, url }) {
           stravaDialogOpen: document.querySelector('dialog.strava-dialog')?.open ?? false,
           stravaDialogText: (document.querySelector('dialog.strava-dialog')?.textContent ?? '').replace(/\s+/g, ' '),
           nameValue: document.getElementById('name-input')?.value ?? null,
+          figureShown: !(document.getElementById('name-figure')?.hidden ?? true),
+          figurePressed: document.querySelector('#name-figure [aria-pressed="true"]')?.dataset.figure ?? null,
+          figureNote: document.querySelector('#name-figure small')?.textContent ?? null,
+          figureDialogOpen: document.querySelector('dialog.figure-dialog')?.open ?? false,
+          wardrobeFigure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? null,
           nameError: err && !err.hidden ? err.textContent : null,
           appTry: (() => {
             try {
@@ -191,6 +204,56 @@ module.exports = async function account({ playwright, browser, url }) {
     await page.evaluate(() => document.getElementById('strava-logout').click());
     await waitFor(() => document.querySelector('.strava-connect'));
     await s.mark('déconnecté', { stravaHref: '/api/auth/login', nameDialogOpen: false, stravaDialogOpen: false });
+  });
+
+  // Une coureuse : Strava suggère le personnage féminin. Compte neuf : la fenêtre du nom le présélectionne, tient sans
+  // défilement, et « Valider » le porte ; au rechargement, plus rien n'est proposé.
+  await scene('coureuse, compte neuf', {}, async ({ page, s, sleep, waitFor, server }) => {
+    server.hint = 'f';
+    await page.evaluate(() => document.querySelector('.account-dev').click());
+    await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
+    await waitFor(() => !document.getElementById('name-figure').hidden, undefined, 15_000);
+    await s.mark('le personnage féminin est proposé', { nameDialogOpen: true, figureShown: true, figurePressed: 'f', figureNote: /Strava/ });
+    for (const selector of ['#name-figure [data-figure="m"]', '#name-figure [data-figure="f"]', '#name-save']) {
+      const problem = await page.evaluate(VISIBLE, selector);
+      if (problem) s.fail(`« fenêtre du nom » : ${problem}`);
+    }
+    const scroll = await page.evaluate(NO_SCROLL, 'dialog.name-dialog .name-card');
+    if (scroll) s.fail(`« fenêtre du nom » : ${scroll}`);
+    // « Homme », puis « Femme » de nouveau : la bascule suit le toucher.
+    await touch(page.locator('#name-figure [data-figure="m"]'));
+    await s.mark('Homme touché', { figurePressed: 'm' });
+    await touch(page.locator('#name-figure [data-figure="f"]'));
+    await page.evaluate(() => {
+      document.getElementById('name-input').value = 'Léa M.';
+      document.getElementById('name-save').click();
+    });
+    await waitFor(() => !document.querySelector('dialog.name-dialog').open);
+    await sleep(500);
+    await s.mark('nom et personnage gardés', { nameDialogOpen: false, wardrobeFigure: 'f', chipLabel: 'Compte de Léa M.' });
+    if (server.dismissed !== 1) s.fail(`« nom et personnage gardés » : question close ${server.dismissed} fois, attendu 1`);
+    await page.reload();
+    await sleep(2500);
+    await s.mark('au rechargement, plus de proposition', { nameDialogOpen: false, figureDialogOpen: false, wardrobeFigure: 'f' });
+  });
+
+  // Compte déjà ouvert avant la proposition : une petite fenêtre, entière à l'écran ; « Essayer » porte le personnage féminin.
+  await scene('coureuse, compte déjà ouvert', {}, async ({ page, s, sleep, waitFor, server }) => {
+    server.user = { id: 'u2', displayName: 'Léa M.', nameConfirmed: true };
+    server.hint = 'f';
+    await page.reload();
+    await waitFor(() => document.querySelector('dialog.figure-dialog')?.open, undefined, 15_000);
+    await s.mark('« Une cycliste au départ ? »', { figureDialogOpen: true, nameDialogOpen: false, wardrobeFigure: null });
+    for (const selector of ['dialog.figure-dialog h2', 'dialog.figure-dialog .fc-pair', 'dialog.figure-dialog button[value="f"]', 'dialog.figure-dialog button[value="m"]']) {
+      const problem = await page.evaluate(VISIBLE, selector);
+      if (problem) s.fail(`« Une cycliste au départ ? » : ${problem}`);
+    }
+    const scroll = await page.evaluate(NO_SCROLL, 'dialog.figure-dialog .rider-card');
+    if (scroll) s.fail(`« Une cycliste au départ ? » : ${scroll}`);
+    await touch(page.locator('dialog.figure-dialog button[value="f"]'));
+    await sleep(500);
+    await s.mark('« Essayer »', { figureDialogOpen: false, wardrobeFigure: 'f' });
+    if (server.dismissed !== 1) s.fail(`« Essayer » : question close ${server.dismissed} fois, attendu 1`);
   });
 
   // iPhone couché en plein écran (844 × 390, sans bordures) : sur chaque écran qui porte le compte, le bouton Strava et le menu

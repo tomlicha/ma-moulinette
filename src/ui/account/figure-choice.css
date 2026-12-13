@@ -19,4 +19,14 @@
   .fc-pair img { width: 96px; height: 96px; }
   .figure-choice img { width: 44px; height: 44px; }
   .fc-option { min-height: 52px; }
+  /* Fenêtre du nom : le choix passe à droite, le nom et sa note à gauche, les boutons dessous ; rien ne défile. */
+  .rider-dialog:has(#name-figure:not([hidden])) { margin: 0; max-height: 100dvh; }
+  .name-card:has(> #name-figure:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center; column-gap: 28px; row-gap: 8px;
+    width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
+    padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  }
+  .name-card:has(> #name-figure:not([hidden])) > * { grid-column: 1; min-width: 0; }
+  .name-card > #name-figure:not([hidden]) { grid-column: 2; grid-row: 1 / 5; align-self: center; }
+  .name-card:has(> #name-figure:not([hidden])) > .row { grid-column: 1 / -1; }
 }
