@@ -30,13 +30,16 @@ export interface Paint {
 /** Les couleurs que peint une pièce, zone par zone. */
 export type ZonePaints = Partial<Record<PaintZone, Paint>>;
 
+/** Un écusson posé sur la poitrine du maillot (dessin dans `src/assets/logos/`). */
+export type Logo = 'crest';
+
 /** La forme que donne une pièce : un modèle de lunettes. */
 export interface Shape {
   glasses: Glasses;
 }
 
 /** Ce qu'une tenue donne au personnage : ses couleurs, et le modèle de lunettes porté (absent : le grand écran d'origine). */
-export type Paints = ZonePaints & Partial<Shape>;
+export type Paints = ZonePaints & Partial<Shape> & { logo?: Logo };
 
 export interface Piece {
   id: string;
@@ -47,6 +50,8 @@ export interface Piece {
   paint: ZonePaints;
   /** Pour une pièce de forme (lunettes) : ce qu'elle change sur le personnage. */
   shape?: Shape;
+  /** Pour un maillot : l'écusson qu'il porte sur la poitrine. */
+  logo?: Logo;
 }
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
@@ -140,7 +145,7 @@ const CHALLENGE: Piece[] = [
 const BASE: Piece[] = [
   special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
   // Une tenue vert et blanc : maillot, cuissard, chaussettes. Couleurs seulement, ni écusson ni sponsor.
-  special('base', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }),
+  { ...special('base', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
   special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
   special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
   // Enlever ses lunettes n'est pas une récompense.

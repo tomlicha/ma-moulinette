@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, reflectVector, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
 import type { Glasses } from '../../domain/progress/wardrobe/glasses';
+import type { Logo } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /** Les couleurs d'une tenue, zone par zone, et le modèle de lunettes porté (absent : le grand écran). */
-export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses };
+export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses; logo?: Logo };
 
 /** Zones des lunettes qui suivent la couleur choisie pour celles du grand écran. */
 const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };
@@ -55,6 +56,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionRoughness: number[];
   private readonly regionMetalness: number[];
   private readonly regionShown: number[];
+  /** Prévenu à chaque repeinte : l'écusson du maillot suit la tenue (`ChestLogo`). */
+  onPaint?: (kit: Kit) => void;
 
   /** Repeint les zones en place : une zone absente de la tenue reprend sa finition d'origine ; met les lunettes portées. */
   paint(kit: Kit): void {
@@ -64,6 +67,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
       this.regionMetalness[i] = f.metalness;
     });
     shownOf(kit).forEach((s, i) => (this.regionShown[i] = s));
+    this.onPaint?.(kit);
   }
 
   constructor(kit: Kit = {}) {

@@ -262,7 +262,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: 1, toChoose: /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: 2, toChoose: /à choisir/, outside: '' });
   await capture('vestiaire');
   await press('dialog.closet-screen [data-c="choose"]');
   await sleep(300);

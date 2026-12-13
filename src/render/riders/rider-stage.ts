@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
+import { preloadLogo } from './chest-logo';
 import { loadPosedFigure } from './posed-figure';
 
 const MAX_PIXEL_RATIO = 2;
@@ -55,6 +56,8 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
     paint(next) {
       rider.material.paint(next);
       draw();
+      // L'écusson peut arriver après ce dessin : on redessine dès qu'il est chargé.
+      if (next.logo) void preloadLogo(next.logo).then(draw);
     },
     dispose() {
       observer.disconnect();

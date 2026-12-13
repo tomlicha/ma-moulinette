@@ -166,4 +166,10 @@ describe('lunettes', () => {
     expect(k.run.glasses).toBe('none');
     expect(k.bike.glasses).toBeUndefined();
   });
+
+  it('le maillot vert et blanc porte son écusson, et lui seul', () => {
+    expect(paintsOf({ jersey: 'tenue-vert-blanc' }).logo).toBe('crest');
+    expect(paintsOf({ jersey: 'jersey-corail' }).logo).toBeUndefined();
+    expect(paintsOf({}).logo).toBeUndefined();
+  });
 });

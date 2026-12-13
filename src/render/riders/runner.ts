@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Gait } from '../../domain/run/energetics';
+import { ChestLogo } from './chest-logo';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
@@ -87,6 +88,7 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
+    new ChestLogo(this.bones[SKELETON.findIndex((b) => b.bone === 'chest')]!, this.material, kit);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };
