@@ -160,8 +160,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'shoes': {
         const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
         if (!installed) return panels.show('locker', opener);
-        document.querySelector<HTMLButtonElement>(`#garage-sport [data-sport="${spot === 'bike' ? 'bike' : 'run'}"]`)?.click();
-        return showSport();
+        return w.devicesView.chooseSport(spot === 'bike' ? 'bike' : 'run');
       }
     }
   }
@@ -297,7 +296,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.wardrobe.on('changed', dress);
   // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : dressSport).
-  w.garageSport = () => void view?.setSport(w.devicesView.sport).then(() => stage.redraw());
+  w.garageSport = () => {
+    showSport(); // le vélo et les chaussures disent le sport choisi
+    void view?.setSport(w.devicesView.sport).then(() => stage.redraw());
+  };
 
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {

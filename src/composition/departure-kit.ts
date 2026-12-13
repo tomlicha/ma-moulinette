@@ -5,6 +5,7 @@ import type { NetPosition } from '../domain/course/track';
 import { DepartureBarView, DepartureWhiteView } from '../ui/home/departure-view';
 import { followEndText } from '../ui/ride/follow-view';
 import { StartPromptView } from '../ui/ride/start-prompt-view';
+import { followSport } from './sport-follow';
 import type { Wiring } from './wiring';
 
 /**
@@ -151,6 +152,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
   });
   // Vue refaite (GPU perdu) pendant l'attente : le coureur y est encore pied à terre.
   w.rideViews.on('ready', (v) => v.setGrounded(departure.phase === 'road'));
+  followSport(w); // le sport suit l'appareil qu'on connecte
   return departure;
 }
 
