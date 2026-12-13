@@ -72,6 +72,12 @@ describe('portrait selon le sport', () => {
     expect(portraitKey(kit, 'run')).not.toBe(portraitKey(kit, 'bike'));
   });
 
+  it('distingue la cycliste, sans changer les images déjà gardées du cycliste', () => {
+    expect(portraitKey(undefined, 'bike', 'f')).not.toBe(portraitKey(undefined, 'bike'));
+    expect(portraitKey(kit, 'run', 'f')).not.toBe(portraitKey(kit, 'run'));
+    expect(portraitKey(kit, 'bike', 'm')).toBe(JSON.stringify(kit));
+  });
+
   it('demande au rendu le sport voulu, et ne mélange pas les deux images', async () => {
     render.mockClear();
     await riderPortrait(512, undefined, 'run');

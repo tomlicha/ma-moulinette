@@ -630,15 +630,16 @@ function buildSky(tones: Tones): THREE.Mesh {
   return m;
 }
 
-export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets): World {
-  return drain(buildWorldSteps(layout, scene, opts, assets));
+export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): World {
+  return drain(buildWorldSteps(layout, scene, opts, assets, womanAssets));
 }
 
 /**
  * `buildWorld` par étapes, un élément du monde à la fois (et le relief lointain, la route, par morceaux) : à dérouler
  * avec `Background.run` pour ne pas bloquer la page. Rien n'est ajouté à `scene` avant la dernière étape.
  */
-export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets): Steps<World> {
+/** `womanAssets` : le modèle de la cycliste, que porte Marie (à défaut, celui de `assets`). */
+export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): Steps<World> {
   // Le bruit que le sol et la route lisent au pixel (`tiledNoise`).
   yield* bakeNoise();
   const group = new THREE.Group();
@@ -725,7 +726,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   scene.fog = fog;
   const marieSpot = layout.network.landmarks.find((l) => l.kind === 'marie');
   const marie =
-    assets && marieSpot ? buildMarie(layout, assets, layout.network.edges.get(marieSpot.edge)!, marieSpot.s) : undefined;
+    womanAssets && marieSpot ? buildMarie(layout, womanAssets, layout.network.edges.get(marieSpot.edge)!, marieSpot.s) : undefined;
   if (marie) group.add(marie.group);
   const richardSpot = layout.network.landmarks.find((l) => l.kind === 'richard');
   const richard =

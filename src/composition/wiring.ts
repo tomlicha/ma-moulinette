@@ -148,6 +148,8 @@ export interface Wiring {
   applyFigure: () => void;
   /** Le garage montre le cycliste ou le coureur à pied (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
   garageSport?: () => void;
+  /** Le garage prend l'autre personnage (composition/garage-kit.ts) ; absent tant que sa scène n'est pas là. */
+  garageCharacter?: (figure: import('../shared/figure').Figure) => void;
   /** Le sport du garage a changé : le personnage du garage (et le portrait) prennent la tenue de ce sport (composition/wardrobe.ts). */
   dressSport: () => void;
   rideControls: RideControlsView;

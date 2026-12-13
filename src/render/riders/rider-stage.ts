@@ -4,6 +4,7 @@ import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
 import { loadPosedFigure } from './posed-figure';
+import type { Figure } from '../../shared/figure';
 
 const MAX_PIXEL_RATIO = 2;
 
@@ -18,8 +19,8 @@ export interface RiderStage {
  * Le coureur entier sur son vélo (ou le coureur à pied en course), de trois quarts, sur fond transparent : le miroir du vestiaire. Rien ne bouge seul : une
  * image n'est dessinée que quand la tenue, l'angle ou la taille changent.
  */
-export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}, sport: WardrobeSport = 'bike'): Promise<RiderStage> {
-  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit)]);
+export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}, sport: WardrobeSport = 'bike', figure: Figure = 'm'): Promise<RiderStage> {
+  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit, figure)]);
   renderer.setClearColor(0xffffff, 0);
 
   const scene = new THREE.Scene();

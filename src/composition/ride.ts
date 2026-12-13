@@ -14,6 +14,7 @@ import { ClickLostView } from '../ui/ride/click-lost-view';
 import { CogView } from '../ui/devices/cog-view';
 import { recallShifters, ShifterRegistry } from '../infra/sensors/shifter-registry';
 import { byId as $ } from '../ui/shared/dom';
+import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { Wiring } from './wiring';
 
 export function composeRide(w: Wiring): void {
@@ -62,6 +63,7 @@ export function composeRide(w: Wiring): void {
           forceWebGL: forceWebGL || w.params.get('renderer') === 'webgl2',
           quality: w.quality,
           christmas: isChristmasSeason(new Date()),
+          character: figureOf(w.wardrobe.current()),
           dynamicResolution: w.params.get('resolution') !== 'fixed',
           // Posé par les scénarios de bout en bout (tools/e2e/lib.cjs), en développement seulement.
           ...(import.meta.env.DEV ? { drawEveryMs: (globalThis as { __moulinetteDrawEveryMs?: number }).__moulinetteDrawEveryMs ?? 0 } : {}),

@@ -5,6 +5,7 @@ import type { Kit, RegionMaterial } from '../core/region-material';
 import { preloadLogo } from './chest-logo';
 import { Rider } from './rider';
 import { Runner } from './runner';
+import type { Figure } from '../../shared/figure';
 
 /** Angle du pédalier : une jambe en haut, l'autre en bas, comme sur la vue de sortie. */
 const CRANK = Math.PI / 2;
@@ -15,12 +16,12 @@ export interface PosedFigure {
   material: RegionMaterial;
 }
 
-/** Le cycliste sur son vélo (pédalier en position de prise), ou le coureur à pied debout, dans la tenue `kit`. */
-export async function loadPosedFigure(sport: WardrobeSport, kit?: Kit): Promise<PosedFigure> {
+/** Le cycliste sur son vélo (pédalier en position de prise), ou le coureur à pied debout, dans la tenue `kit`, en personnage `figure`. */
+export async function loadPosedFigure(sport: WardrobeSport, kit?: Kit, figure: Figure = 'm'): Promise<PosedFigure> {
   // Un dessin unique : l'écusson doit être chargé avant le premier dessin.
   if (kit?.logo) await preloadLogo(kit.logo);
-  if (sport === 'run') return new Runner(await loadRunnerAvatar(), kit); // debout dès sa construction
-  const rider = new Rider(await loadRiderAssets(), kit);
+  if (sport === 'run') return new Runner(await loadRunnerAvatar(figure), kit); // debout dès sa construction
+  const rider = new Rider(await loadRiderAssets(figure), kit);
   rider.setCrank(CRANK);
   return rider;
 }

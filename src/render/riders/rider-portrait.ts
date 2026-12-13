@@ -1,5 +1,6 @@
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Kit } from '../core/region-material';
+import type { Figure } from '../../shared/figure';
 
 /**
  * Portrait du coureur pour les écrans Appareils et Accueil, rendu d'après les modèles 3D réels : il reflète toujours la
@@ -17,23 +18,24 @@ const CACHE_NAME = 'ma-moulinette-portrait';
 const pending = new Map<string, Promise<string>>();
 
 /**
- * Ce qui distingue une image d'une autre : la tenue, et le sport pour le coureur à pied. Vide pour le cycliste sans tenue,
- * et la tenue seule pour le cycliste : les images déjà gardées servent encore.
+ * Ce qui distingue une image d'une autre : la tenue, le sport pour le coureur à pied, le personnage pour la cycliste. Vide
+ * pour le cycliste sans tenue, et la tenue seule pour le cycliste : les images déjà gardées servent encore.
  */
-export function portraitKey(kit: Kit | undefined, sport: WardrobeSport): string {
+export function portraitKey(kit: Kit | undefined, sport: WardrobeSport, figure: Figure = 'm'): string {
   const outfit = kit && Object.keys(kit).length ? JSON.stringify(kit) : '';
-  return sport === 'run' ? `run|${outfit}` : outfit;
+  const key = sport === 'run' ? `run|${outfit}` : outfit;
+  return figure === 'f' ? `f|${key}` : key;
 }
 
 /** Le portrait du sport, dans la tenue de ce sport parmi `kits`. */
-export function riderPortrait(size = 512, kits?: Partial<Record<WardrobeSport, Kit>>, sport: WardrobeSport = 'bike'): Promise<string> {
+export function riderPortrait(size = 512, kits?: Partial<Record<WardrobeSport, Kit>>, sport: WardrobeSport = 'bike', figure: Figure = 'm'): Promise<string> {
   const kit = kits?.[sport];
-  const key = portraitKey(kit, sport);
+  const key = portraitKey(kit, sport, figure);
   let image = pending.get(key);
   if (!image) {
     // En développement, le code de rendu change sans que l'empreinte (calculée au démarrage du serveur) ne suive.
     const version = import.meta.env.DEV ? undefined : `${__RIDER_PORTRAIT_KEY__}${key ? `-${hashOf(key)}` : ''}`;
-    image = loadPortrait(size, version, key && kit && Object.keys(kit).length ? kit : undefined, sport).catch((e) => {
+    image = loadPortrait(size, version, kit && Object.keys(kit).length ? kit : undefined, sport, figure).catch((e) => {
       pending.delete(key); // une nouvelle tentative reste possible
       throw e;
     });
@@ -43,12 +45,12 @@ export function riderPortrait(size = 512, kits?: Partial<Record<WardrobeSport, K
 }
 
 /** L'image gardée sous l'empreinte `version`, sinon un nouveau rendu, rangé à sa place. Sans `version`, pas de cache. */
-export async function loadPortrait(size: number, version: string | undefined, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<string> {
+export async function loadPortrait(size: number, version: string | undefined, kit?: Kit, sport: WardrobeSport = 'bike', figure: Figure = 'm'): Promise<string> {
   const key = version === undefined ? undefined : portraitRequest(version, size);
   const kept = key && (await readCache(key));
   if (kept) return URL.createObjectURL(kept);
   const { renderRiderPortrait } = await import('./rider-portrait-render');
-  const blob = await renderRiderPortrait(size, kit, sport);
+  const blob = await renderRiderPortrait(size, kit, sport, figure);
   if (key) await writeCache(key, blob);
   return URL.createObjectURL(blob);
 }
