@@ -1,30 +1,90 @@
 import * as THREE from 'three/webgpu';
 import type { Logo } from '../../domain/progress/wardrobe/pieces';
 import crestUrl from '../../assets/logos/crest.png?url';
+import { REGION } from '../core/asset-contract';
 import type { Kit, RegionMaterial } from '../core/region-material';
 
 /**
- * Où se pose l'écusson sur l'os `chest` (y le long du buste, z vers l'avant), en m. Penché sur son vélo, le cycliste
- * montre surtout son dos : un très grand écusson au milieu du dos, que la caméra de la sortie voit, et un moyen sur la
- * poitrine, que le garage et le miroir du vestiaire voient. `tilt` (rad) suit la pente du buste ; `radius` courbe le plan.
+ * Où s'imprime l'écusson, vu dans le repère de l'os `chest` à la pose de liaison (x vers la gauche, y le long du buste), en m.
+ * Penché sur son vélo, le cycliste montre surtout son dos : un très grand écusson au milieu du dos, que la caméra de la
+ * sortie voit, et un moyen sur la poitrine, que le garage et le miroir du vestiaire voient. `facing` : devant (1) ou derrière (-1).
  */
 const SPOTS = [
-  { x: 0.03, y: 0.085, z: 0.15, width: 0.19, yaw: 0, tilt: -0.45, radius: 0.16 },
-  { x: 0, y: -0.005, z: -0.15, width: 0.18, yaw: Math.PI, tilt: -0.2, radius: 0.18 },
+  { facing: 1, x: 0.03, y: 0.085, width: 0.19 },
+  { facing: -1, x: 0, y: -0.005, width: 0.18 },
 ];
-const ASPECT = 525 / 384;
+/** Hauteur sur largeur de `crest.png`, marge transparente comprise. */
+const ASPECT = 533 / 392;
+/** Décollement du maillot (m), pour ne pas scintiller avec lui. */
+const LIFT = 0.0015;
+const TRUNK = new Set(['pelvis', 'spine', 'chest', 'neck']);
+const JERSEY = new Set<number>([REGION.jersey, REGION.jerseyAlt, REGION.jerseyAccent]);
 
-/** Un plan courbé autour de l'axe du buste (rayon `radius`) : l'écusson épouse le dos au lieu de couper dans les omoplates. */
-function curved(width: number, height: number, radius: number): THREE.PlaneGeometry {
-  const g = new THREE.PlaneGeometry(width, height, 24, 1);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = Math.min(Math.abs(pos.getX(i)), radius * 0.95);
-    pos.setZ(i, Math.sqrt(radius * radius - x * x) - radius);
+/**
+ * La peau du maillot sous les écussons : les triangles du buste qu'ils couvrent, avec leurs os et leurs poids, et des
+ * coordonnées de texture projetées de face et de dos. Ils suivent donc le corps dans toutes les poses, sur tous les modèles.
+ */
+function decal(source: THREE.SkinnedMesh): THREE.BufferGeometry {
+  const g = source.geometry;
+  const [position, normal, joints, weights, region] = ['position', 'normal', 'skinIndex', 'skinWeight', '_region'].map((n) => g.getAttribute(n));
+  const { bones, boneInverses } = source.skeleton;
+  const chest = boneInverses[bones.findIndex((b) => b.name === 'chest')]!;
+  const toChest = chest.clone().multiply(source.bindMatrix);
+  const normalToBind = new THREE.Matrix3().getNormalMatrix(source.bindMatrix);
+  const normalToChest = new THREE.Matrix3().getNormalMatrix(toChest);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+
+  /** Sur le maillot et porté par le tronc (les manches et les bras devant la poitrine n'en sont pas). */
+  const usable = (i: number) => {
+    if (!JERSEY.has(Math.round(region!.getX(i)))) return false;
+    let trunk = 0;
+    let total = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = weights!.getComponent(i, k);
+      total += w;
+      if (TRUNK.has(bones[joints!.getComponent(i, k)]!.name)) trunk += w;
+    }
+    return trunk > total / 2;
+  };
+
+  const out = { position: [] as number[], uv: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
+  const index = g.index!;
+  for (const spot of SPOTS) {
+    const height = spot.width * ASPECT;
+    for (let t = 0; t < index.count; t += 3) {
+      const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+      if (!tri.every(usable)) continue;
+      const facing = tri.reduce((s, i) => s + n.fromBufferAttribute(normal as THREE.BufferAttribute, i).applyMatrix3(normalToChest).normalize().z, 0) / 3;
+      if (facing * spot.facing < 0.2) continue;
+      const uv = tri.map((i) => {
+        p.fromBufferAttribute(position as THREE.BufferAttribute, i).applyMatrix4(toChest);
+        return [(spot.facing * (p.x - spot.x)) / spot.width + 0.5, (p.y - spot.y) / height + 0.5] as const;
+      });
+      // Hors du dessin : tout le triangle du même côté d'un de ses bords.
+      if ([0, 1].some((a) => uv.every((c) => c[a]! < 0) || uv.every((c) => c[a]! > 1))) continue;
+      tri.forEach((i, c) => {
+        n.fromBufferAttribute(normal as THREE.BufferAttribute, i).applyMatrix3(normalToBind).normalize();
+        p.fromBufferAttribute(position as THREE.BufferAttribute, i).applyMatrix4(source.bindMatrix).addScaledVector(n, LIFT);
+        out.position.push(p.x, p.y, p.z);
+        out.uv.push(...uv[c]!);
+        for (let k = 0; k < 4; k++) {
+          out.skinIndex.push(joints!.getComponent(i, k));
+          out.skinWeight.push(weights!.getComponent(i, k));
+        }
+      });
+    }
   }
-  g.computeVertexNormals();
-  return g;
+  const made = new THREE.BufferGeometry();
+  made.setAttribute('position', new THREE.Float32BufferAttribute(out.position, 3));
+  made.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
+  made.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.skinIndex, 4));
+  made.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.skinWeight, 4));
+  return made;
 }
+
+/** Une géométrie par modèle, partagée par tous les coureurs qui le portent. */
+const decals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
 const URLS: Record<Logo, string> = { crest: crestUrl };
 const loading = new Map<Logo, Promise<THREE.Texture | undefined>>();
@@ -49,24 +109,31 @@ export function preloadLogo(logo: Logo): Promise<THREE.Texture | undefined> {
 }
 
 /**
- * L'écusson du maillot : un petit plan posé sur la poitrine, porté par l'os `chest`, visible seulement quand la tenue
- * en porte un. Deux plans par personnage, non éclairés (leurs vraies couleurs, de face comme de dos), une seule texture partagée ; la matière à zones, sans coordonnées de texture,
- * ne peut pas le peindre.
+ * L'écusson du maillot, imprimé sur le personnage et porté par son squelette, visible seulement quand la tenue en porte
+ * un. Non éclairé (ses vraies couleurs, de face comme de dos), une seule texture partagée ; la matière à zones, sans
+ * coordonnées de texture, ne peut pas le peindre.
  */
 export class ChestLogo {
-  private readonly meshes: THREE.Mesh[];
+  private readonly meshes: THREE.Mesh[] = [];
   private readonly material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   private wanted?: Logo;
 
-  constructor(chest: THREE.Object3D, material: RegionMaterial, kit?: Kit) {
-    this.meshes = SPOTS.map((spot) => {
-      const mesh = new THREE.Mesh(curved(spot.width, spot.width * ASPECT, spot.radius), this.material);
-      mesh.position.set(spot.x, spot.y, spot.z);
-      mesh.rotation.set(spot.tilt, spot.yaw, 0);
-      mesh.frustumCulled = false;
-      chest.add(mesh);
-      return mesh;
+  /** `figure` : le personnage (son maillage à squelette reçoit l'écusson). */
+  constructor(figure: THREE.Object3D, material: RegionMaterial, kit?: Kit) {
+    const sources: THREE.SkinnedMesh[] = [];
+    figure.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
     });
+    for (const source of sources) {
+      let geometry = decals.get(source.geometry);
+      if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
+      const mesh = new THREE.SkinnedMesh(geometry, this.material);
+      source.parent!.add(mesh);
+      mesh.bind(source.skeleton, new THREE.Matrix4());
+      mesh.frustumCulled = false;
+      this.meshes.push(mesh);
+    }
     this.apply(kit ?? {});
     material.onPaint = (next) => this.apply(next);
   }
