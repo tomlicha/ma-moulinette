@@ -30,7 +30,13 @@
 .cl-mirror { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; }
 .cl-level { text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--lv-label); }
 .cl-stage { position: relative; flex: 1; min-height: 0; align-self: stretch; display: flex; align-items: center; justify-content: center; }
+.cl-stage { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cl-stage:active { cursor: grabbing; }
 .cl-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.closet-screen .cl-turn { position: absolute; bottom: 0; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; font-size: 24px; line-height: 1; cursor: pointer; }
+.closet-screen .cl-turn[hidden] { display: none; }
+.cl-turn[data-c="turnLeft"] { left: 0; }
+.cl-turn[data-c="turnRight"] { right: 0; }
 .cl-stage p { margin: 0; text-align: center; color: var(--muted); }
 .cl-pieces { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .cl-pieces h3 { margin: 0; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--lv-label); }

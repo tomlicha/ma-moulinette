@@ -184,6 +184,7 @@ module.exports = async function progress({ browser, url }) {
         worn: Object.values(wardrobe.outfit).join(','),
         runWorn: Object.values(wardrobe.runOutfit ?? {}).join(','),
         slotTitle: screen?.open ? c('slotTitle').textContent : '',
+        turn: screen?.open ? (c('stage').dataset.turn ?? '0') : '',
         discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
         discoveryOutside: found?.open ? outside(found) : '',
       };
@@ -264,6 +265,22 @@ module.exports = async function progress({ browser, url }) {
   await sleep(1500);
   await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: 2, toChoose: /à choisir/, outside: '' });
   await capture('vestiaire');
+  // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
+  await press('dialog.closet-screen [data-c="turnRight"]');
+  await closet.mark('flèche à droite', { turn: '45', outside: '' });
+  await press('dialog.closet-screen [data-c="turnLeft"]');
+  await page.keyboard.press('ArrowLeft');
+  await closet.mark('flèche à gauche puis clavier', { turn: '315' });
+  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox();
+  const at = { x: mirror.x + mirror.width / 2, y: mirror.y + mirror.height / 3 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 135, at.y, { steps: 9 });
+  await page.mouse.up();
+  await page.mouse.move(at.x, at.y);
+  await sleep(300);
+  await closet.mark('glissé de 135 px, relâché', { turn: '90' });
+  await capture('vestiaire-tourne');
   await press('dialog.closet-screen [data-c="choose"]');
   await sleep(300);
   await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
