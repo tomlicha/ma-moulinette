@@ -2,6 +2,8 @@
  * La forme du vestiaire gardé et échangé avec le compte. Sans le catalogue des pièces, pour que la synchronisation, chargée
  * au lancement, ne le paie pas : une pièce inconnue est gardée telle quelle et simplement pas montrée.
  */
+import { isFigure, type Figure } from '../../../shared/figure';
+
 export interface Wardrobe {
   /** La pièce prise à chaque niveau, par niveau. */
   choices: Record<number, string>;
@@ -9,6 +11,8 @@ export interface Wardrobe {
   outfit: Record<string, string | undefined>;
   /** Ce qu'on porte en course à pied. Absente tant qu'on n'y a rien mis : le coureur garde ses couleurs d'origine. */
   runOutfit?: Record<string, string | undefined>;
+  /** Le personnage choisi. Absent tant qu'on n'a rien choisi : le cycliste d'origine est dessiné. */
+  figure?: Figure;
 }
 
 export const EMPTY_WARDROBE: Wardrobe = { choices: {}, outfit: {} };
@@ -32,15 +36,30 @@ export function checkWardrobe(raw: unknown): Wardrobe | undefined {
   const outfit = checkOutfit(raw.outfit);
   const runOutfit = checkOutfit(raw.runOutfit ?? {});
   if (!outfit || !runOutfit) return undefined;
+  if (raw.figure !== undefined && !isFigure(raw.figure)) return undefined;
   if (!choices.every(([level, id]) => /^\d{1,3}$/.test(level) && Number(level) <= MAX_LEVEL && isId(id))) return undefined;
-  return { choices: Object.fromEntries(choices) as Wardrobe['choices'], outfit, ...(raw.runOutfit ? { runOutfit } : {}) };
+  return {
+    choices: Object.fromEntries(choices) as Wardrobe['choices'],
+    outfit,
+    ...(raw.runOutfit ? { runOutfit } : {}),
+    ...(raw.figure !== undefined ? { figure: raw.figure } : {}),
+  };
 }
 
 /**
  * Deux vestiaires d'un même compte : les choix de niveau s'additionnent (rien ne se perd), `winner` l'emporte pour un niveau
- * choisi des deux côtés et pour chaque tenue ; un gagnant sans tenue de course (appareil d'avant) garde celle de l'autre.
+ * choisi des deux côtés, pour chaque tenue et pour le personnage ; un gagnant sans tenue de course ou sans personnage
+ * (appareil d'avant) garde ceux de l'autre.
  */
 export function mergeWardrobes(winner: Wardrobe, other: Wardrobe): Wardrobe {
   const runOutfit = winner.runOutfit ?? other.runOutfit;
-  return { choices: { ...other.choices, ...winner.choices }, outfit: { ...winner.outfit }, ...(runOutfit && { runOutfit }) };
+  // Un appareil d'avant le personnage ne l'écrit pas : son vestiaire, même plus récent, ne l'efface pas.
+  const figure = winner.figure ?? other.figure;
+  return { choices: { ...other.choices, ...winner.choices }, outfit: { ...winner.outfit }, ...(runOutfit && { runOutfit }), ...(figure && { figure }) };
 }
+
+/** Le personnage dessiné : celui choisi, sinon le cycliste d'origine. */
+export const figureOf = (wardrobe: Wardrobe): Figure => wardrobe.figure ?? 'm';
+
+/** Le vestiaire avec un autre personnage ; tenues et choix de niveau ne changent pas. */
+export const withFigure = (wardrobe: Wardrobe, figure: Figure): Wardrobe => ({ ...wardrobe, figure });
