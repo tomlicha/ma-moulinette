@@ -200,8 +200,7 @@ export class RideSession extends TypedEmitter<{
       // Séance de groupe : tout le groupe est au même endroit au même instant, sans aspiration entre coureurs superposés.
       this.draftReduction = 0;
       ride.setDraft(0);
-      this.pacing.advance(ride);
-      snapshot = ride.snapshot(this.pacing.aheadS());
+      snapshot = ride.snapshot(this.pacing.advance(ride));
     } else {
       this.updateDraft(ride);
       snapshot = ride.advance((now - this.lastTickMs) / 1000, powerW);

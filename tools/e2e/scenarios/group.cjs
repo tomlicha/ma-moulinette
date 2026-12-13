@@ -13,7 +13,7 @@ const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
 
 /** Ce que dit un état envoyé par le client (protocole : un octet de type puis le corps). */
 function sentState(buf) {
-  return { road: `${buf.readUInt16LE(2)}/${buf[1] & 1}`, sM: buf.readUInt32LE(6) / 100, forward: !!(buf[1] & 1), tMs: buf.readUInt32LE(10), speedMs: buf.readUInt16LE(14) / 100 };
+  return { road: `${buf.readUInt16LE(2)}/${buf[1] & 1}`, edgeRank: buf.readUInt16LE(2), sM: buf.readUInt32LE(6) / 100, forward: !!(buf[1] & 1), tMs: buf.readUInt32LE(10), speedMs: buf.readUInt16LE(14) / 100 };
 }
 
 /** Le plus grand écart, en m, entre le chemin annoncé d'un envoi au suivant et celui que donnent vitesse et temps. */
@@ -218,6 +218,12 @@ module.exports = async function group({ playwright, browser, url }) {
       },
     }),
   );
+  // Lucie annonce désormais ma position avec 8 m de retard : la vue la garde à ma hauteur.
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const me = sent.at(-1);
+    if (me) socket.send(snapshot({ slot: 2, edgeRank: me.edgeRank, forward: me.forward, sM: Math.max(0, me.sM + (me.forward ? -8 : 8)), speedMs: me.speedMs, tMs: Date.now() - t0 }));
+  }, 250);
   await sleep(6000); // départ, puis le temps de prendre de la vitesse
   sent.length = 0;
   await sleep(4000);
@@ -227,6 +233,11 @@ module.exports = async function group({ playwright, browser, url }) {
     const worst = worstJumpM(moving);
     if (worst > 0.25) return `la position saute de ${worst.toFixed(2)} m d'un envoi à l'autre`;
   });
+  await page.evaluate(() => document.querySelector('[data-tab="list"]')?.click());
+  await waitFor(() => [...document.querySelectorAll('.rn-row')].some((r) => /Lucie/.test(r.textContent)));
+  const gap = await page.evaluate(() => [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent))?.querySelector('.rn-gap')?.textContent ?? null);
+  await steps.mark('séance de groupe : Lucie à ma hauteur malgré son retard', () => (gap === '0 m' ? undefined : `écart affiché à Lucie : ${JSON.stringify(gap)}`));
+  await shot('5-groupe');
   await click('ride-toggle');
   clearInterval(timer);
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.

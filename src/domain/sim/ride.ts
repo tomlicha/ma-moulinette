@@ -90,8 +90,8 @@ export class Ride {
     return {
       speedKmh: this.v * 3.6,
       distanceM,
-      gradePct: lift || this.flat ? 0 : this.route.gradeAt(distanceM),
-      altitudeM: this.route.altitudeAt(distanceM),
+      gradePct: lift || this.flat ? 0 : this.route.gradeAt(this.dist),
+      altitudeM: this.route.altitudeAt(this.dist),
       elapsedS: this.steps * STEP_S,
       ...(lift ? { liftProgress: lift.progress } : {}),
     };

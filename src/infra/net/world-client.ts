@@ -49,6 +49,10 @@ export interface RemoteRiderView {
   cadenceRpm: number;
   powerW: number;
   riding: boolean;
+  /** Membre de ma séance de groupe : son rang d'arrivée parmi les autres. La vue le place autour de moi. */
+  groupRank?: number;
+  /** Écart en travers depuis ma voie, en m : sa place dans le peloton. */
+  sideM?: number;
 }
 
 interface Remote {

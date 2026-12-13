@@ -1,7 +1,7 @@
 import { FriendsList } from '../app/friends-list';
 import { GroupSession, type GroupLeaveReason } from '../app/group-session';
 import { changeFriend, fetchFriends } from '../infra/net/friends';
-import { GroupDrift } from '../domain/group/drift';
+import type { GroupDrift } from '../domain/group/drift';
 import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { OnlineRider } from '../infra/net/group-protocol';
@@ -141,12 +141,16 @@ export function composeOnline(w: Wiring): void {
     });
   }, 1000);
 
+  // La vue place les membres du groupe autour de moi (render/riders/group-formation.ts).
+  const here = w.ridersHere;
+  w.ridersHere = () => here().map((r) => ({ ...r, groupRank: groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1 }));
+
   /** Se compare aux autres membres du groupe : seul hors du peloton, il se recale (docs/design/groupe.md). */
-  const drift = new GroupDrift();
+  let drift: GroupDrift | undefined; // chargé au premier départ (budget du lancement)
   groups.on('resync', (plan) => {
     w.journey.refreshRouting();
     w.rideSession.repace(new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref));
-    drift.reset();
+    drift?.reset();
     w.log('séance de groupe : recalé sur le groupe');
     w.followNotice('Recalé sur le groupe.');
   });
@@ -176,6 +180,7 @@ export function composeOnline(w: Wiring): void {
     if (w.rideSession.active || w.workoutSession.running) return groups.leave('busy');
     if (!w.trainerCtl.connected) return groups.leave('missed');
     w.autoStart.disarm();
+    void import('../domain/group/drift').then((m) => (drift ??= new m.GroupDrift()));
     before = w.workoutSession.workout;
     w.workoutSession.select(plan.workout);
     // Le même trajet pour tous, donc la même simulation : au carrefour, le choix du créateur du groupe, relayé par la salle.
@@ -226,7 +231,7 @@ export function composeOnline(w: Wiring): void {
   let lastMs = performance.now();
   w.rideSession.on('started', () => {
     lastMs = performance.now();
-    drift.reset();
+    drift?.reset();
   });
   w.rideSession.on('tick', ({ snapshot, powerW }) => {
     const now = performance.now();
@@ -235,10 +240,9 @@ export function composeOnline(w: Wiring): void {
     if (!groups.running) return;
     groups.update(dtS, powerW);
     // Les autres membres qui roulent et que la salle nous montre : on doit être avec eux.
-    const me = w.world.slot;
-    const others = groups.members().filter((m) => m.slot !== me);
-    const seen = w.world.riders().filter((r) => r.riding && others.some((m) => m.slot === r.slot));
+    // Leurs positions reçues, pas leurs places à l'écran : c'est elles qui disent si l'on s'est écarté.
+    const seen = w.ridersHere().filter((r) => r.riding && r.groupRank! >= 0);
     const p = w.journey.pointAt(snapshot.distanceM);
-    if (drift.update(dtS, p, seen.map((r) => r.point), others.length)) groups.resync();
+    if (drift?.update(dtS, p, seen.map((r) => r.point), groups.members().length - 1)) groups.resync();
   });
 }

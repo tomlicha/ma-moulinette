@@ -38,8 +38,7 @@ describe('séance de groupe vue des autres', () => {
         if (now < dev.nextTick) continue;
         dev.nextTick += 100 + Math.round(random() * 8 - 2);
         dev.clock.now = now;
-        dev.pace.advance(dev.ride);
-        const s = dev.ride.snapshot(dev.pace.aheadS());
+        const s = dev.ride.snapshot(dev.pace.advance(dev.ride));
         dev.state = { d: s.distanceM, v: s.speedKmh / 3.6 };
         if (dev === a && now - a.lastSent >= 250) {
           a.lastSent = now;
