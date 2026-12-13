@@ -45,7 +45,8 @@ const MAX_TICKS_PER_CALL = 250_000;
 /** Ce que la sortie demande à qui lui impose son rythme : le cycliste à simuler, et d'avancer la sortie jusqu'à maintenant. */
 export interface RidePacing {
   rider: RiderParams;
-  advance(ride: Ride): void;
+  /** Rend le temps restant depuis le dernier pas joué, en s : la sortie y est prolongée (`Ride.snapshot`). */
+  advance(ride: Ride): number;
 }
 
 export class GroupPace implements RidePacing {
@@ -78,18 +79,22 @@ export class GroupPace implements RidePacing {
     return (this.ticks * GROUP_TICK_MS) / 1000;
   }
 
-  /** Avance `ride` jusqu'à l'instant courant du groupe, pas par pas. Avant le départ, ou une fois la séance finie : rien. */
-  advance(ride: Ride): void {
+  /** Avance `ride` jusqu'à l'instant courant du groupe, pas par pas. Avant le départ, ou une fois la séance finie : rien.
+   * Rend le reste depuis le dernier pas (les pas durent 100 ms, soit 60 cm) : sans lui, la position envoyée aux autres a un
+   * retard qui change à chaque message.
+   */
+  advance(ride: Ride): number {
     const target = Math.floor(this.elapsedMs() / GROUP_TICK_MS);
     const dtS = GROUP_TICK_MS / 1000;
     let n = 0;
     while (this.ticks < target && n < MAX_TICKS_PER_CALL) {
       const s = this.runner.state();
-      if (s.done) return;
+      if (s.done) return 0;
       ride.advance(dtS, s.targetW ?? GROUP_FREE_FRACTION * this.refFtpW);
       this.runner.advance(dtS);
       this.ticks++;
       n++;
     }
+    return (this.elapsedMs() % GROUP_TICK_MS) / 1000;
   }
 }

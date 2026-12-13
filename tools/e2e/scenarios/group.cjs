@@ -2,12 +2,31 @@
 // Rouler avec d'autres (docs/design/groupe.md) : sur iPhone 13 en paysage plein écran, avec un compte connecté et une salle
 // simulée où Lucie roule devant. Le coureur la suit depuis l'encart (« Suivre »), voit l'écart, est suivi à son tour par Marc
 // et le renvoie, arrête, puis apprend que le coureur suivi est parti. Le réglage « me rejoindre » part à la salle.
+// Puis une séance de groupe : ce que l'appareil envoie à la salle (distance, heure, vitesse) doit concorder, sans quoi les
+// autres voient ce coureur avancer par à-coups.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
 
 const METHODS = { strava: true, dev: false };
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
+
+/** Ce que dit un état envoyé par le client (protocole : un octet de type puis le corps). */
+function sentState(buf) {
+  return { road: `${buf.readUInt16LE(2)}/${buf[1] & 1}`, edgeRank: buf.readUInt16LE(2), sM: buf.readUInt32LE(6) / 100, forward: !!(buf[1] & 1), tMs: buf.readUInt32LE(10), speedMs: buf.readUInt16LE(14) / 100 };
+}
+
+/** Le plus grand écart, en m, entre le chemin annoncé d'un envoi au suivant et celui que donnent vitesse et temps. */
+function worstJumpM(states) {
+  let worst = 0;
+  for (let i = 1; i < states.length; i++) {
+    const [a, b] = [states[i - 1], states[i]];
+    if (a.road !== b.road) continue;
+    const gone = (b.sM - a.sM) * (b.forward ? 1 : -1);
+    worst = Math.max(worst, Math.abs(gone - ((a.speedMs + b.speedMs) / 2) * ((b.tMs - a.tMs) / 1000)));
+  }
+  return worst;
+}
 
 /** Un instantané binaire de la salle (protocole : src/infra/net/protocol.ts) avec un seul coureur. */
 function snapshot({ slot, edgeRank, forward, sM, speedMs, tMs }) {
@@ -57,6 +76,7 @@ module.exports = async function group({ playwright, browser, url }) {
 
   // La salle simulée : Lucie (numéro 2) roule à 2 m/s ; elle note ce que le client lui dit.
   const heard = [];
+  const sent = [];
   let t0 = Date.now();
   let socket;
   let timer;
@@ -68,9 +88,10 @@ module.exports = async function group({ playwright, browser, url }) {
       ws.send(snapshot({ slot: 2, edgeRank: start.edgeRank, forward: start.forward, sM: toRoadS(lucieS(elapsed)), speedMs: 2, tMs: elapsed }));
     }, 250);
     ws.onMessage((m) => {
-      if (typeof m !== 'string') return;
+      if (typeof m !== 'string') return void sent.push(sentState(m));
       const msg = JSON.parse(m);
       heard.push(msg);
+      if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));
       if (msg.type === 'follow' && msg.slot === 2) {
         ws.send(JSON.stringify({ type: 'followStart', slot: 2, name: 'Lucie', pos: { edgeId: start.edgeId, forward: start.forward, s: toRoadS(lucieS(Date.now() - t0)) } }));
       }
@@ -176,6 +197,60 @@ module.exports = async function group({ playwright, browser, url }) {
   await sleep(300);
   await steps.mark('réglage : mes amis', (s) => (s.joinable === 'friends' && last('joinable')?.who === 'friends' ? undefined : `joinable = ${s.joinable}, salle = ${JSON.stringify(last('joinable'))}`));
 
+  await click('ride-toggle');
+
+  // Séance de groupe : la salle nous met dans un groupe qui part dans une seconde.
+  await sleep(500);
+  socket.send(
+    JSON.stringify({
+      type: 'groupState',
+      group: {
+        id: 'g1',
+        name: 'Groupe de Lucie',
+        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [] },
+        courseId: 'erables',
+        t0: Date.now() + 1000,
+        members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Tom L.' }],
+        ftpW: 250,
+        massKg: 75,
+        leader: 2,
+        routes: [],
+      },
+    }),
+  );
+  // Lucie annonce désormais ma position avec 8 m de retard : la vue la garde à ma hauteur.
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const me = sent.at(-1);
+    if (me) socket.send(snapshot({ slot: 2, edgeRank: me.edgeRank, forward: me.forward, sM: Math.max(0, me.sM + (me.forward ? -8 : 8)), speedMs: me.speedMs, tMs: Date.now() - t0 }));
+  }, 250);
+  await sleep(6000); // départ, puis le temps de prendre de la vitesse
+  sent.length = 0;
+  await sleep(4000);
+  const moving = sent.filter((s) => s.speedMs > 2);
+  await steps.mark('séance de groupe : position envoyée sans à-coups', () => {
+    if (moving.length < 5) return `${moving.length} état(s) envoyé(s) en roulant : le groupe n'est pas parti`;
+    const worst = worstJumpM(moving);
+    if (worst > 0.25) return `la position saute de ${worst.toFixed(2)} m d'un envoi à l'autre`;
+  });
+  await page.evaluate(() => document.querySelector('[data-tab="list"]')?.click());
+  await waitFor(() => [...document.querySelectorAll('.rn-row')].some((r) => /Lucie/.test(r.textContent)));
+  const gap = await page.evaluate(() => [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent))?.querySelector('.rn-gap')?.textContent ?? null);
+  await steps.mark('séance de groupe : Lucie à ma hauteur malgré son retard', () => (gap === '0 m' ? undefined : `écart affiché à Lucie : ${JSON.stringify(gap)}`));
+  await shot('5-groupe');
+
+  // Compte de développement : trois coureurs virtuels rejoignent le peloton depuis le menu de la sortie.
+  await page.evaluate(() => {
+    const e = document.getElementById('virtual');
+    e.value = '3';
+    e.dispatchEvent(new Event('input'));
+  });
+  const virtuals = () => [...document.querySelectorAll('.rn-row .rn-name')].filter((n) => /Virtuel/.test(n.textContent)).length;
+  await waitFor(() => [...document.querySelectorAll('.rn-row .rn-name')].filter((n) => /Virtuel/.test(n.textContent)).length === 3);
+  const count = await page.evaluate(virtuals);
+  const hidden = await page.evaluate(() => document.getElementById('virtual-row')?.hidden);
+  await steps.mark('trois coureurs virtuels rejoignent la séance', () => (!hidden && count === 3 ? undefined : `${count} virtuel(s) dans l'encart, réglage caché : ${hidden}`));
+  await shot('6-virtuels');
   await click('ride-toggle');
   clearInterval(timer);
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.

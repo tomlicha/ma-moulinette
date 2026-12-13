@@ -8,6 +8,7 @@ import type { Kit } from './core/region-material';
 import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
+import { inFormation } from './riders/group-formation';
 import { Traffic } from './riders/traffic';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
@@ -661,7 +662,7 @@ export class RideView {
     const lift = this.journey.liftAt(this.dist);
     this.dist += (lift ? lift.lengthM / lift.durationS : speedMs) * dt;
     this.dist += (this.state.distanceM - this.dist) * Math.min(1, dt * 3); // recalage doux sur la simulation
-    const riders = this.othersSource();
+    const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
     this.setLane(lanes.self);
     this.place(this.dist, dt);

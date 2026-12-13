@@ -76,6 +76,7 @@ const SCENARIOS = {
   group: [
     'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+    'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
   ],
   online: [
     'src/app/{group-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',

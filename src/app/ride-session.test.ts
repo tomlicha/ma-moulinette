@@ -328,6 +328,25 @@ describe('RideSession', () => {
       expect(session.draft).toBe(0);
     });
 
+    it('publie la position à l’instant exact du groupe, pas celle du dernier pas joué', () => {
+      let ahead = 0;
+      const pacing = {
+        rider: DEFAULT_RIDER,
+        advance: (ride: { advance: (dt: number, w: number) => unknown }) => {
+          ride.advance(0.1, 200);
+          return ahead;
+        },
+      };
+      const { session } = setup();
+      session.start(80, COURSE, undefined, pacing as never);
+      vi.advanceTimersByTime(2000);
+      const { distanceM, speedKmh } = session.snapshot!;
+      ahead = 0.05;
+      vi.advanceTimersByTime(100);
+      const step = session.snapshot!.distanceM - distanceM;
+      expect(step).toBeGreaterThan((speedKmh / 3.6) * 0.14);
+    });
+
     it("rend la sortie à la puissance du coureur, et l'arrêt oublie le rythme", () => {
       const pacing = { rider: DEFAULT_RIDER, advance: vi.fn() };
       const { session } = setup();
