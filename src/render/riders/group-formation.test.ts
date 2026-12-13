@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { RemoteRiderView } from '../../infra/net/world-client';
-import { inFormation } from './group-formation';
+import { inFormation, setVirtualRiders } from './group-formation';
 
 const me = 1000;
 const pointAt = (d: number) => ({ x: d, y: 0, z: 0, heading: 0, edgeId: 'e' });
@@ -32,5 +32,25 @@ describe('inFormation', () => {
   it('laisse où le réseau les montre les autres coureurs, et un membre qui n’est pas avec moi', () => {
     const riders = [rider(2, me - 5), rider(3, me - 60, 0)];
     expect(inFormation(riders, me, 6, pointAt)).toEqual(riders);
+  });
+});
+
+describe('coureurs virtuels (compte de développement)', () => {
+  afterEach(() => setVirtualRiders(0));
+
+  it('rejoignent le peloton après les membres du groupe, à ma vitesse, puis repartent', () => {
+    setVirtualRiders(3);
+    const all = inFormation([rider(2, me, 0)], me, 6, pointAt);
+    expect(all.map((r) => r.name)).toEqual(['n2', 'Virtuel 1', 'Virtuel 2', 'Virtuel 3']);
+    expect(new Set(all.map((r) => `${r.point.x}/${r.sideM}`)).size).toBe(4);
+    expect(new Set(all.map((r) => r.slot)).size).toBe(4);
+    expect(all.slice(1).every((r) => r.speedMs === 6 && r.cadenceRpm > 0 && r.riding)).toBe(true);
+    setVirtualRiders(0);
+    expect(inFormation([], me, 6, pointAt)).toEqual([]);
+  });
+
+  it('s’arrêtent avec moi', () => {
+    setVirtualRiders(1);
+    expect(inFormation([], me, 0, pointAt)[0]).toMatchObject({ speedMs: 0, cadenceRpm: 0, riding: false });
   });
 });

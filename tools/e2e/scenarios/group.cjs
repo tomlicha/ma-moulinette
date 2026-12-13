@@ -238,6 +238,19 @@ module.exports = async function group({ playwright, browser, url }) {
   const gap = await page.evaluate(() => [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent))?.querySelector('.rn-gap')?.textContent ?? null);
   await steps.mark('séance de groupe : Lucie à ma hauteur malgré son retard', () => (gap === '0 m' ? undefined : `écart affiché à Lucie : ${JSON.stringify(gap)}`));
   await shot('5-groupe');
+
+  // Compte de développement : trois coureurs virtuels rejoignent le peloton depuis le menu de la sortie.
+  await page.evaluate(() => {
+    const e = document.getElementById('virtual');
+    e.value = '3';
+    e.dispatchEvent(new Event('input'));
+  });
+  const virtuals = () => [...document.querySelectorAll('.rn-row .rn-name')].filter((n) => /Virtuel/.test(n.textContent)).length;
+  await waitFor(() => [...document.querySelectorAll('.rn-row .rn-name')].filter((n) => /Virtuel/.test(n.textContent)).length === 3);
+  const count = await page.evaluate(virtuals);
+  const hidden = await page.evaluate(() => document.getElementById('virtual-row')?.hidden);
+  await steps.mark('trois coureurs virtuels rejoignent la séance', () => (!hidden && count === 3 ? undefined : `${count} virtuel(s) dans l'encart, réglage caché : ${hidden}`));
+  await shot('6-virtuels');
   await click('ride-toggle');
   clearInterval(timer);
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.

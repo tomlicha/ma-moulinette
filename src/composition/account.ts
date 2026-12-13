@@ -316,6 +316,7 @@ export function composeAccount(w: Wiring): void {
   session.on('changed', (s) => {
     signedIn = s.kind === 'signed-in';
     w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user : undefined);
+    if (w.devicesView.simulator) void import('./virtual-riders').then((m) => m.setupVirtualRiders());
     w.renderDevices();
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();
     else world.disconnect();
