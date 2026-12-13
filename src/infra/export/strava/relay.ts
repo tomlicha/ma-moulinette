@@ -36,6 +36,25 @@ export interface RelayOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/**
+ * Les jetons du coureur, rafraîchis s'ils expirent bientôt (ou toujours, `force`) ; `undefined` sans jetons ni
+ * configuration. Un rafraîchissement refusé efface les jetons : il faut se reconnecter.
+ */
+export async function freshStravaTokens(store: TokenStore, cfg: ClientConfig | undefined, f: Fetch, now: () => number, force = false): Promise<Tokens | undefined> {
+  const t = await store.load();
+  if (!t || !cfg) return undefined;
+  if (!force && t.expiresAt - now() > REFRESH_MARGIN_S) return t;
+  try {
+    const next = await refreshTokens(cfg, t.refreshToken, f);
+    const saved = { ...next, athlete: next.athlete ?? t.athlete };
+    await store.save(saved);
+    return saved;
+  } catch (e) {
+    if (e instanceof StravaError && (e.status === 400 || e.status === 401)) await store.save(undefined);
+    throw e;
+  }
+}
+
 export const PREFIX = '/api/strava/';
 const MAX_FIT_BYTES = 10 * 1024 * 1024;
 const MAX_DESCRIPTION = 500;
@@ -107,21 +126,7 @@ export function createStravaRelay(opts: RelayOptions) {
     return Number(exp) >= now() && safeEqual(sig, await hmac(ownerKey, `state:${exp}`));
   }
 
-  async function freshTokens(force = false): Promise<Tokens | undefined> {
-    const t = await opts.store.load();
-    if (!t || !cfg) return undefined;
-    if (!force && t.expiresAt - now() > REFRESH_MARGIN_S) return t;
-    try {
-      const next = await refreshTokens(cfg, t.refreshToken, f);
-      const saved = { ...next, athlete: next.athlete ?? t.athlete };
-      await opts.store.save(saved);
-      return saved;
-    } catch (e) {
-      // Un jeton de rafraîchissement refusé n'est plus récupérable : il faut se reconnecter.
-      if (e instanceof StravaError && (e.status === 400 || e.status === 401)) await opts.store.save(undefined);
-      throw e;
-    }
-  }
+  const freshTokens = (force = false) => freshStravaTokens(opts.store, cfg, f, now, force);
 
   function sameOrigin(req: Request): boolean {
     const origin = req.headers.get('origin');

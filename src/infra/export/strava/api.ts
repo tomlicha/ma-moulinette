@@ -23,6 +23,8 @@ export interface Tokens {
   athleteId?: string;
   firstname?: string;
   lastname?: string;
+  /** Sexe du profil Strava, donné à l'échange du code : sert seulement à proposer un personnage, jamais gardé. */
+  sex?: 'M' | 'F';
 }
 
 export class StravaError extends Error {
@@ -56,8 +58,10 @@ interface TokenResponse {
   access_token: string;
   refresh_token: string;
   expires_at: number;
-  athlete?: { id?: number; firstname?: string; lastname?: string };
+  athlete?: { id?: number; firstname?: string; lastname?: string; sex?: unknown };
 }
+
+const sexOf = (v: unknown): 'M' | 'F' | undefined => (v === 'M' || v === 'F' ? v : undefined);
 
 async function tokenRequest(cfg: ClientConfig, params: Record<string, string>, f: Fetch): Promise<Tokens> {
   const body = new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, ...params });
@@ -73,7 +77,15 @@ async function tokenRequest(cfg: ClientConfig, params: Record<string, string>, f
     ...(j.athlete?.id !== undefined ? { athleteId: String(j.athlete.id) } : {}),
     ...(j.athlete?.firstname ? { firstname: j.athlete.firstname } : {}),
     ...(j.athlete?.lastname ? { lastname: j.athlete.lastname } : {}),
+    ...(sexOf(j.athlete?.sex) ? { sex: sexOf(j.athlete?.sex) } : {}),
   };
+}
+
+/** Le sexe du profil Strava (`GET /athlete`, résumé lisible avec toute autorisation) ; `undefined` s'il n'est pas dit. */
+export async function fetchAthleteSex(accessToken: string, f: Fetch): Promise<'M' | 'F' | undefined> {
+  const res = await f(`${STRAVA_API}/athlete`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw new StravaError(`Strava n'a pas rendu le profil (HTTP ${res.status})`, res.status);
+  return sexOf(((await res.json()) as { sex?: unknown }).sex);
 }
 
 export const exchangeCode = (cfg: ClientConfig, code: string, f: Fetch) =>

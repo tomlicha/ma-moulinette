@@ -46,7 +46,15 @@ export interface AccountStore {
   deleteUser(userId: string): Promise<void>;
   saveStravaTokens(userId: string, tokens: Tokens | undefined): Promise<void>;
   loadStravaTokens(userId: string): Promise<Tokens | undefined>;
+  /** Personnage à proposer d'après Strava : `f`, `none` (rien à proposer, ou déjà répondu), `null` (jamais demandé). */
+  figureHint(userId: string): Promise<FigureHint | null>;
+  setFigureHint(userId: string, hint: FigureHint): Promise<void>;
 }
+
+export type FigureHint = 'f' | 'none';
+
+/** Ce que le sexe du profil Strava fait proposer. */
+export const hintOf = (sex: Tokens['sex']): FigureHint => (sex === 'F' ? 'f' : 'none');
 
 export interface AccountOptions {
   store: AccountStore;
@@ -225,6 +233,8 @@ export function createAccounts(opts: AccountOptions) {
       (await store.userByIdentity('strava', tokens.athleteId)) ??
       (await store.createUser('strava', tokens.athleteId, suggestedName(tokens), false));
     await store.saveStravaTokens(user.id, keptTokens(tokens));
+    // Le personnage à proposer, une fois par compte (un compte déjà décidé ne change pas) ; le sexe n'est pas gardé.
+    if ((await store.figureHint(user.id)) === null) await store.setFigureHint(user.id, hintOf(tokens.sex));
     if (native) {
       const ticket = randomToken();
       await store.createSession(await sha256Hex(ticket), user.id, now() + TICKET_TTL_S);
@@ -306,10 +316,13 @@ export function createAccounts(opts: AccountOptions) {
     if (route === 'dev-login') {
       if (!opts.devLogin) return json({ error: 'not_found' }, 404);
       if (!mutating(req)) return json({ error: 'forbidden' }, 403);
-      const body = (await req.json().catch(() => ({}))) as { name?: unknown };
+      const body = (await req.json().catch(() => ({}))) as { name?: unknown; sex?: unknown };
       const name = cleanName(body.name);
       if (!name) return json({ error: 'invalid_name', max: NAME_MAX }, 400);
-      const user = await devUser(name);
+      const known = await store.userByIdentity('dev', name);
+      const user = known ?? (await devUser(name));
+      // Les scénarios de bout en bout jouent une coureuse : la proposition comme après une connexion Strava.
+      if (!known && body.sex === 'F') await store.setFigureHint(user.id, 'f');
       return json({ user }, 200, { 'set-cookie': await openSession(user.id) });
     }
 

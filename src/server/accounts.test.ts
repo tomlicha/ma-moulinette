@@ -353,3 +353,106 @@ describe('coquille native : connexion dans une session d’authentification syst
     expect((await accounts.handle(post('/api/auth/redeem', { ticket: 'a'.repeat(64) })))!.status).toBe(400);
   });
 });
+
+describe('personnage proposé d’après Strava', () => {
+  const athlete = (sex?: string) => ({ id: 4242, firstname: 'lea', lastname: 'martin', ...(sex ? { sex } : {}) });
+  const userId = async (accounts: ReturnType<typeof setup>['accounts'], session: string | undefined) =>
+    (await (await accounts.handle(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie: `${SESSION_COOKIE}=${session}` } })))!.json()).user.id as string;
+
+  it('compte neuf : « f » si Strava dit F, « none » sinon ; le sexe n’est pas gardé avec les jetons', async () => {
+    for (const [sex, hint] of [['F', 'f'], ['M', 'none'], [undefined, 'none']] as const) {
+      const { accounts, store } = setup({}, () => stravaTokens(athlete(sex)));
+      const { session } = await signIn(accounts);
+      const id = await userId(accounts, session);
+      expect(await store.figureHint(id)).toBe(hint);
+      expect(await store.loadStravaTokens(id)).not.toHaveProperty('sex');
+    }
+  });
+
+  it('compte existant jamais demandé : pris à la reconnexion ; déjà répondu : inchangé', async () => {
+    let sex = 'M';
+    const { accounts, store } = setup({}, () => stravaTokens(athlete(sex)));
+    const id = await userId(accounts, (await signIn(accounts)).session);
+    expect(await store.figureHint(id)).toBe('none');
+    sex = 'F';
+    await signIn(accounts);
+    expect(await store.figureHint(id)).toBe('none'); // déjà décidé : rien ne change
+    const fresh = setup({}, () => stravaTokens(athlete('F')));
+    const created = await fresh.store.createUser('strava', '4242', 'Léa M.', true); // ouvert avant la proposition
+    expect(await fresh.store.figureHint(created.id)).toBeNull();
+    await signIn(fresh.accounts);
+    expect(await fresh.store.figureHint(created.id)).toBe('f');
+  });
+
+  it('compte de développement : « sex: F » pose la proposition à la création', async () => {
+    const { accounts, store } = setup({ devLogin: true });
+    const res = (await accounts.handle(post('/api/auth/dev-login', { name: 'Léa', sex: 'F' })))!;
+    const { user } = await res.json();
+    expect(await store.figureHint(user.id)).toBe('f');
+    const plain = await (await accounts.handle(post('/api/auth/dev-login', { name: 'Robot' })))!.json();
+    expect(await store.figureHint(plain.user.id)).toBeNull();
+  });
+});
+
+describe('GET / POST /api/strava/figure-hint', () => {
+  async function withStrava(athleteRes: () => Response) {
+    const store = createMemoryAccountStore();
+    const calls: string[] = [];
+    const f = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith('/oauth/token')) return stravaTokens({ id: 4242, firstname: 'lea', lastname: 'martin' });
+      if (url.endsWith('/api/v3/athlete')) return athleteRes();
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+    const accounts = createAccounts({ store, clientId: '123', clientSecret: 'secret', now: () => NOW, fetch: f });
+    const strava = createUserStrava(accounts, { clientId: '123', clientSecret: 'secret', now: () => NOW, fetch: f, sleep: async () => {} });
+    const { session } = await signIn(accounts);
+    const cookie = `${SESSION_COOKIE}=${session}`;
+    const id = (await (await accounts.handle(new Request(`${ORIGIN}/api/auth/me`, { headers: { cookie } })))!.json()).user.id as string;
+    const get = async () => (await strava(new Request(`${ORIGIN}/api/strava/figure-hint`, { headers: { cookie } })))!;
+    return { store, strava, calls, cookie, id, get };
+  }
+  const athleteCalls = (calls: string[]) => calls.filter((c) => c.endsWith('/api/v3/athlete')).length;
+
+  it('rend la proposition gardée sans appeler Strava', async () => {
+    const s = await withStrava(() => new Response('{}', { status: 500 }));
+    await s.store.setFigureHint(s.id, 'f');
+    expect(await (await s.get()).json()).toEqual({ figure: 'f' });
+    await s.store.setFigureHint(s.id, 'none');
+    expect(await (await s.get()).json()).toEqual({ figure: null });
+    expect(athleteCalls(s.calls)).toBe(0);
+  });
+
+  it('jamais demandé : lit le profil Strava une fois et le retient', async () => {
+    const s = await withStrava(() => new Response(JSON.stringify({ id: 4242, sex: 'F' }), { status: 200 }));
+    (s.store as unknown as { hints: Map<string, string> }).hints.delete(s.id);
+    expect(await (await s.get()).json()).toEqual({ figure: 'f' });
+    expect(await (await s.get()).json()).toEqual({ figure: 'f' });
+    expect(athleteCalls(s.calls)).toBe(1);
+    expect(await s.store.figureHint(s.id)).toBe('f');
+  });
+
+  it('Strava en erreur : rien à proposer, et la question reste ouverte', async () => {
+    for (const status of [500, 401]) {
+      const s = await withStrava(() => new Response('{}', { status }));
+      (s.store as unknown as { hints: Map<string, string> }).hints.delete(s.id);
+      const res = await s.get();
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ figure: null });
+      expect(await s.store.figureHint(s.id)).toBeNull();
+      expect(await s.store.loadStravaTokens(s.id)).toBeDefined(); // les jetons restent
+    }
+  });
+
+  it('sans compte : 401 ; « déjà répondu » exige l’en-tête anti-CSRF', async () => {
+    const s = await withStrava(() => new Response('{}', { status: 500 }));
+    expect((await s.strava(new Request(`${ORIGIN}/api/strava/figure-hint`)))!.status).toBe(401);
+    await s.store.setFigureHint(s.id, 'f');
+    expect((await s.strava(post('/api/strava/figure-hint', {}, s.cookie, {})))!.status).toBe(403);
+    expect(await s.store.figureHint(s.id)).toBe('f');
+    const ok = (await s.strava(post('/api/strava/figure-hint', {}, s.cookie)))!;
+    expect(await ok.json()).toEqual({ ok: true });
+    expect(await s.store.figureHint(s.id)).toBe('none');
+  });
+});
