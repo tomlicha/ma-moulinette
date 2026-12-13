@@ -88,7 +88,7 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(this.bones[SKELETON.findIndex((b) => b.bone === 'chest')]!, this.material, kit);
+    new ChestLogo(avatar, this.material, kit);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };

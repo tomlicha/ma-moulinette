@@ -159,7 +159,7 @@ export class GarageRider {
       return o;
     });
     const bone = (name: string) => this.bones[SKELETON.findIndex((b) => b.bone === name)]!;
-    new ChestLogo(bone('chest'), this.material, kit);
+    new ChestLogo(avatar, this.material, kit);
 
     // Ceinture cardio : une sangle autour du bas de la poitrine (os `chest`, y le long du buste), son boîtier devant.
     const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 });
