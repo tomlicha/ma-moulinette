@@ -45,7 +45,7 @@ export interface HudPresenterContext {
  */
 export class HudPresenter {
   /** Palier de séance affiché au dernier rendu, pour repartir d'une moyenne neuve à chaque changement. */
-  private lastStep?: { runner: unknown; index: number };
+  private lastStep?: object;
 
   constructor(private readonly c: HudPresenterContext) {
     setInterval(() => this.render(), 125);
@@ -67,12 +67,11 @@ export class HudPresenter {
     const live = rideSession.snapshot; // la sortie en cours ; `undefined` hors sortie
     const runner = workoutSession.runner;
     const woState = workoutSession.state;
-    if (runner && woState && !woState.done) {
-      if (this.lastStep?.runner !== runner || this.lastStep.index !== woState.stepIndex) readings.startNewStep();
-      this.lastStep = { runner, index: woState.stepIndex };
-    } else this.lastStep = undefined;
+    const step = woState && !woState.done ? woState.step : undefined;
+    if (step !== this.lastStep) readings.startNewStep();
+    this.lastStep = step;
     // Palier court (30/30…) : la moyenne se resserre à 1 s pour que la montée de la puissance se voie tout de suite.
-    const short = !!runner && !!woState && !woState.done && woState.step.durationS <= SHORT_STEP_S;
+    const short = !!step && step.durationS <= SHORT_STEP_S;
     hud.update({
       powerW: readings.averagePowerW(short ? SHORT_WINDOW_MS : undefined),
       powerWindowS: short ? SHORT_WINDOW_MS / 1000 : 3,
