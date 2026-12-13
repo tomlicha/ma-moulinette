@@ -139,6 +139,10 @@ const CHALLENGE: Piece[] = [
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
 const BASE: Piece[] = [
   special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
+  // Une tenue vert et blanc : maillot, cuissard, chaussettes. Couleurs seulement, ni écusson ni sponsor.
+  special('base', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }),
+  special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
+  special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
   // Enlever ses lunettes n'est pas une récompense.
   glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
 ];
