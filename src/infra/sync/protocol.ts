@@ -8,7 +8,7 @@
  * l'apprennent. Spécification : docs/design/compte.md, section « Données synchronisées ».
  */
 import { checkWardrobe } from '../../domain/progress/wardrobe/saved';
-import { FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS } from '../../domain/sim/rider-limits';
+import { FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS, RUN_CALIBRATION_LIMITS } from '../../domain/sim/rider-limits';
 import { WORKOUT_PROVIDERS } from '../../domain/workout/library';
 
 export const SYNC_PATH = '/api/sync';
@@ -16,7 +16,7 @@ export const SYNC_PATH = '/api/sync';
 export const SYNC_KINDS = ['setting', 'workout', 'block'] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
-export const SYNC_SETTINGS = { ftp: FTP_LIMITS, mass: MASS_LIMITS, 'run-pace': THRESHOLD_PACE_LIMITS } as const;
+export const SYNC_SETTINGS = { ftp: FTP_LIMITS, mass: MASS_LIMITS, 'run-pace': THRESHOLD_PACE_LIMITS, 'run-calibration': RUN_CALIBRATION_LIMITS } as const;
 export type SyncSetting = keyof typeof SYNC_SETTINGS;
 
 export const SYNC_TEXT_SETTINGS = ['whatsnew-announced', 'whatsnew-read'] as const;

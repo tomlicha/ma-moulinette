@@ -48,7 +48,14 @@ export class RunSensors extends TypedEmitter<{ reading: [reading: RunReading] }>
   private treadmillSource?: MeasurementSource;
   private calibration = NO_CALIBRATION;
 
-  constructor(private readonly now: () => number = () => performance.now()) {
+  /**
+   * `profileFactor` : le coefficient de correction de la distance du coureur (étalonnage de fin de course, gardé dans
+   * son profil), lu à chaque lecture : il vaut pour le tapis comme pour le capteur de foulée.
+   */
+  constructor(
+    private readonly now: () => number = () => performance.now(),
+    private readonly profileFactor: () => number = () => NO_CALIBRATION,
+  ) {
     super();
   }
 
@@ -107,10 +114,10 @@ export class RunSensors extends TypedEmitter<{ reading: [reading: RunReading] }>
     const power = fresh(this.footpod, 'powerW');
     const r: RunReading = { t, speedMs: 0 };
     if (podSpeed !== undefined) {
-      r.speedMs = calibratedSpeed(podSpeed / 3.6, this.calibration);
+      r.speedMs = calibratedSpeed(calibratedSpeed(podSpeed / 3.6, this.calibration), this.profileFactor());
       r.speedSource = 'footpod';
     } else if (millSpeed !== undefined) {
-      r.speedMs = Math.max(0, millSpeed / 3.6);
+      r.speedMs = calibratedSpeed(millSpeed / 3.6, this.profileFactor());
       r.speedSource = 'treadmill';
     }
     if (cadence !== undefined) r.cadenceSpm = cadence;

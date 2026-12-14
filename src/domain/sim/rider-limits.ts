@@ -7,6 +7,8 @@ export const FTP_LIMITS = { min: 50, max: 600 } as const;
 export const DEFAULT_FTP_W = 200;
 /** Allure au seuil du coureur à pied, en s/km : de 2:30 (élite) à 10:00 (marche rapide). Ici, et non avec la course : le lancement en a besoin. */
 export const THRESHOLD_PACE_LIMITS = { min: 150, max: 600 } as const;
+/** Coefficient de correction de la distance en course, posé par l'étalonnage de fin de course : ±20 %, au-delà la mesure est fausse. Ici : le lancement en a besoin. */
+export const RUN_CALIBRATION_LIMITS = { min: 0.8, max: 1.2 } as const;
 /** Supposée tant que le coureur n'a pas donné la sienne : 5:00 /km. */
 export const DEFAULT_THRESHOLD_PACE_S_PER_KM = 300;
 

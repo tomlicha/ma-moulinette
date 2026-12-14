@@ -1,6 +1,7 @@
 import type { Recording, Sample } from '../../infra/export/recorder';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import { targetWatts, type Workout } from '../../domain/workout/model';
+import { RunCalibrator } from '../../app/run-calibrator';
 import { setupRecap } from './recap';
 import { summarize, summarizeRun } from './recap-model';
 
@@ -19,6 +20,13 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
   const dialog = document.createElement('dialog');
   host.append(dialog);
   const name = `Ma Moulinette - ${free ? place : workout.name}`;
+  let factor = 1;
+  const calibrator = new RunCalibrator({
+    settings: { runCalibration: () => factor, save: (_, v) => void (factor = v ?? 1) },
+    journal: { record: () => {} },
+    recording: { current: () => rec },
+    log: () => {},
+  });
   const recap = setupRecap(dialog, {
     send: (n) =>
       new Promise<StravaOutcome>((resolve) =>
@@ -36,6 +44,11 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     downloadFit: () => {},
     exportGarmin: () => {},
     onContinue: () => {},
+    // Étalonnage simulé : le coefficient reste en mémoire de la page, rien n'est gardé dans le profil.
+    calibrate: async (km) => {
+      const out = calibrator.apply(km);
+      return out.ok ? { ok: true, factor: out.factor, summary: summarizeRun(rec, { thresholdPaceSPerKm: 300 }) } : out;
+    },
     onFinish: () => {},
     sendToPlan: () => {},
     toggleArchive: () => {},

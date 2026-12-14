@@ -39,6 +39,11 @@ export function composeRecap(w: Wiring): void {
         if (!w.runActive() && w.runDeviceConnected()) w.startRide();
       } else if (!w.rideSession.active && w.trainerCtl.connected) w.startRide();
     },
+    calibrate: async (km) => {
+      const out = (await calibrator()).apply(km);
+      // La course existe : l'étalonnage a réussi sur elle.
+      return out.ok ? { ok: true, factor: out.factor, summary: summarizeRun(exporter.current()!, { thresholdPaceSPerKm: w.settings.runPace() }) } : out;
+    },
     onFinish: () => {
       w.stopRide();
       w.stopRun();
@@ -58,6 +63,13 @@ export function composeRecap(w: Wiring): void {
     },
   });
   w.exporter = exporter;
+  /** L'étalonnage de fin de course : la distance réelle corrige la course et pose le coefficient du profil (app/run-calibrator.ts). */
+  // Chargé à la demande : seul le coureur qui étalonne en a besoin, le lancement ne le paie pas.
+  let calibratorLoad: Promise<import('../app/run-calibrator').RunCalibrator> | undefined;
+  const calibrator = () =>
+    (calibratorLoad ??= import('../app/run-calibrator').then(
+      (m) => new m.RunCalibrator({ settings: w.settings, journal: w.syncJournal, recording: exporter, log: w.log }),
+    ));
 
   // Sortie terminée vers Garmin : Garmin n'accepte aucun envoi automatique, on télécharge le FIT et on ouvre sa page d'import.
   const garminExport = new GarminExport({

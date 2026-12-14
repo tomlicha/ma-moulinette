@@ -31,8 +31,15 @@ describe('SettingsStore', () => {
       mass: 'mamoulinette.mass',
       protocol: 'mamoulinette.trainerProtocol',
       'run-pace': 'mamoulinette.runThresholdPace',
+      'run-calibration': 'mamoulinette.runCalibration',
       sport: 'mamoulinette.sport',
     });
+  });
+
+  it('le coefficient d’étalonnage de la course : 1 tant qu’aucun coefficient plausible n’est gardé', () => {
+    expect(new SettingsStore(memory()).runCalibration()).toBe(1);
+    expect(new SettingsStore(memory({ 'mamoulinette.runCalibration': '0.962' })).runCalibration()).toBe(0.962);
+    expect(new SettingsStore(memory({ 'mamoulinette.runCalibration': '1.9' })).runCalibration()).toBe(1);
   });
 
   it('l’allure au seuil : 5:00 /km tant qu’aucune allure plausible n’est gardée', () => {

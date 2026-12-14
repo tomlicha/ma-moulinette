@@ -20,6 +20,23 @@ function setup() {
   return { sensors, mill, pod, at: (t: number) => (now = t) };
 }
 
+describe('RunSensors : coefficient du profil', () => {
+  it('corrige la vitesse du tapis comme celle du capteur de foulée', () => {
+    let now = 0;
+    const sensors = new RunSensors(() => now, () => 0.9);
+    const mill = new FakeSource();
+    const pod = new FakeSource();
+    sensors.attachTreadmill(mill);
+    mill.send({ t: 0, speedKmh: 10 });
+    expect(sensors.reading(0).speedMs).toBeCloseTo((10 / 3.6) * 0.9, 6);
+    sensors.attachFootpod(pod);
+    sensors.setCalibration(1.1);
+    now = 100;
+    pod.send({ t: 100, speedKmh: 10 });
+    expect(sensors.reading(100).speedMs).toBeCloseTo((10 / 3.6) * 1.1 * 0.9, 6);
+  });
+});
+
 describe('RunSensors', () => {
   it('sans mesure, la vitesse est nulle et sans source', () => {
     expect(new RunSensors(() => 0).reading()).toEqual({ t: 0, speedMs: 0 });

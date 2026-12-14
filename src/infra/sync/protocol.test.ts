@@ -44,6 +44,14 @@ describe('provenance des séances Final Surge', () => {
   });
 });
 
+describe('coefficient d’étalonnage de la course synchronisé', () => {
+  it('accepte un coefficient plausible, refuse le reste', () => {
+    const item = (body: unknown) => checkItem({ kind: 'setting', id: 'run-calibration', body, updatedAt: 1 });
+    expect(item(0.962)).toBeDefined();
+    expect(item(1.5)).toBeUndefined();
+  });
+});
+
 describe('allure au seuil synchronisée', () => {
   it('accepte une allure plausible, refuse le reste', () => {
     const item = (body: unknown) => checkItem({ kind: 'setting', id: 'run-pace', body, updatedAt: 1 });
