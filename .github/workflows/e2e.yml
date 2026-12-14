@@ -83,3 +83,19 @@ jobs:
           path: .e2e/
           if-no-files-found: ignore
           include-hidden-files: true # .e2e/ est un dossier caché
+
+  # La vérification exigée pour fusionner dans main (règle « main : tests obligatoires » du dépôt). Les jobs `e2e` changent
+  # d'une pull request à l'autre (seulement les scénarios touchés) : on ne peut pas exiger leurs noms. Ce job, lui, existe
+  # toujours, attend la matrice entière et échoue si un appareil a échoué ou a été annulé ; rien à jouer compte comme réussi.
+  result:
+    name: e2e (résultat)
+    needs: [select, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Tous les appareils ont réussi
+        run: |
+          echo "select : ${{ needs.select.result }}, e2e : ${{ needs.e2e.result }}"
+          [ "${{ needs.select.result }}" = success ] || exit 1
+          case "${{ needs.e2e.result }}" in success|skipped) ;; *) exit 1 ;; esac
