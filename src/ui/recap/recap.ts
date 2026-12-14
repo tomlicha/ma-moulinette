@@ -41,7 +41,12 @@ export interface RecapContent {
   followUp?: boolean;
   /** La sortie roule encore : « Continuer à rouler » ; sinon « Reprendre la sortie ». */
   rideRunning: boolean;
+  /** Course : le coefficient de correction de la distance du profil du coureur (1 : aucune correction). */
+  runCalibration?: number;
 }
+
+/** Ce que rend l'étalonnage de fin de course : la course corrigée et le coefficient retenu, ou ce qui l'empêche. */
+export type RecapCalibration = { ok: true; summary: RunRecapSummary; factor: number } | { ok: false; message: string };
 
 export interface RecapActions {
   send(name: string): Promise<StravaOutcome>;
@@ -52,6 +57,8 @@ export interface RecapActions {
   exportGarmin(): void;
   /** Le récapitulatif est fermé par « Continuer » ou Échap. */
   onContinue(): void;
+  /** Étalonnage de fin de course : la distance réellement courue, en km (docs/design/course-a-pied.md). */
+  calibrate(distanceKm: number): RecapCalibration;
   /** « Terminer » : arrêter la sortie et revenir à l'accueil. */
   onFinish(): void;
   /** Envoyer (ou renvoyer) la sortie à la plateforme de la séance planifiée. */
@@ -152,6 +159,21 @@ const TEMPLATE = `
     <div class="rc-tile rc-tile-last" data-r="lastTile"></div>
   </div>
 
+  <form class="rc-calib" data-r="calib" hidden aria-labelledby="rc-calib-title">
+    <h3 id="rc-calib-title">Étalonner la distance</h3>
+    <p class="rc-calib-help">Tu connais la vraie distance (piste, boucle mesurée, affichage du tapis) ? Saisis-la : cette course est corrigée, et le coefficient est gardé dans ton profil pour tes prochaines courses.</p>
+    <div class="rc-calib-row">
+      <label for="rc-calib-km">Distance réelle</label>
+      <input id="rc-calib-km" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-r="calibKm" />
+      <span class="rc-calib-unit">km</span>
+    </div>
+    <p class="rc-calib-msg" data-r="calibMsg" role="alert"></p>
+    <div class="rc-calib-actions">
+      <button type="submit" class="rc-ghost" data-r="calibApply">Corriger la distance</button>
+      <button type="button" class="rc-link" data-r="calibCancel">Annuler</button>
+    </div>
+  </form>
+
   <footer class="rc-actions" data-r="actions">
     <div class="rc-status" data-r="status" role="status">
       <span class="rc-badge" data-r="badge"></span>
@@ -170,6 +192,7 @@ const TEMPLATE = `
         <input id="rc-name" type="text" maxlength="200" autocomplete="off" spellcheck="false" data-r="name" />
       </div>
       <div class="rc-tools">
+        <button type="button" class="rc-link" data-r="calibOpen" hidden>Étalonner</button>
         <button type="button" class="rc-link" data-r="skip">Ne pas envoyer</button>
         <button type="button" class="rc-link" data-r="finish"><span>Terminer<span class="rc-long">, retour à l’accueil</span></span></button>
         <button type="button" class="rc-link rc-fit" data-r="fit">${ICON.download}<span>FIT</span></button>
@@ -261,13 +284,73 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       view: info?.url ? ['sent'] : [],
       nameRow: ['countdown', 'manual', 'error'],
       skip: ['countdown'],
+      calibOpen: ['countdown', 'manual', 'error', 'none'],
       // Sortie déjà arrêtée : « Terminer » reste proposé partout, sinon fermer obligerait à la relancer.
       finish: content?.rideRunning ? ['sent', 'none'] : ['countdown', 'manual', 'sending', 'sent', 'error', 'none'],
     };
     for (const [k, states] of Object.entries(show)) el(k).hidden = !states.includes(s);
+    // L'étalonnage ne vaut que pour une course arrêtée qui n'est pas encore partie.
+    if (!calibratable()) calibOpen.hidden = true;
+    if (calibOpen.hidden) closeCalibration(true);
     // Échec définitif (Strava a refusé le fichier) : plus d'envoi possible, mais le message reste affiché.
     if (s === 'none' && info?.title) el('status').hidden = false;
   }
+
+  const calibForm = el<HTMLFormElement>('calib');
+  const calibKm = el<HTMLInputElement>('calibKm');
+  const calibOpen = el<HTMLButtonElement>('calibOpen');
+
+  /** Une course arrêtée qui a assez de distance pour être étalonnée. */
+  function calibratable(): boolean {
+    const s = content?.summary;
+    return !!s && isRunSummary(s) && !content?.rideRunning && (s.distanceKm ?? 0) >= 0.2;
+  }
+
+  /** « Étalonner », ou le coefficient déjà retenu. */
+  function showFactor(factor: number | undefined) {
+    const calibrated = factor !== undefined && factor !== 1;
+    calibOpen.textContent = calibrated ? `Étalonné × ${factor.toFixed(3).replace('.', ',')}` : 'Étalonner';
+    calibOpen.title = calibrated ? 'Coefficient de distance de ton profil, repris à la prochaine course. Toucher pour corriger de nouveau.' : 'Corriger la distance de cette course et de tes prochaines';
+  }
+
+  function closeCalibration(quiet = false) {
+    if (calibForm.hidden) return;
+    calibForm.hidden = true;
+    if (!quiet && !calibOpen.hidden) calibOpen.focus();
+  }
+
+  calibOpen.addEventListener('click', () => {
+    const s = content?.summary;
+    if (!s || !isRunSummary(s)) return;
+    // Corriger la distance demande une saisie : l'envoi automatique attend, il partira d'un geste avec la bonne distance.
+    sender.hold();
+    calibKm.value = (s.distanceKm ?? 0).toFixed(2).replace('.', ',');
+    set('calibMsg', '');
+    calibForm.hidden = false;
+    calibKm.focus();
+    calibKm.select();
+  });
+  el('calibCancel').addEventListener('click', () => closeCalibration());
+  calibForm.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeCalibration();
+  });
+  calibKm.addEventListener('input', () => set('calibMsg', ''));
+  calibForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const km = Number(calibKm.value.trim().replace(',', '.'));
+    if (!(km > 0) || !Number.isFinite(km)) return set('calibMsg', 'Saisis une distance en kilomètres, par exemple 5,02.');
+    const res = actions.calibrate(km);
+    if (!res.ok) return set('calibMsg', res.message);
+    if (content) {
+      content = { ...content, summary: res.summary, runCalibration: res.factor };
+      fill(content);
+    }
+    showFactor(res.factor);
+    closeCalibration();
+  });
 
   sender.on('state', (s, out) => render(s, describe(s, out)));
   sender.on('tick', (left, waiting) => {
@@ -585,6 +668,8 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     show(c: RecapContent) {
       content = c;
       fill(c);
+      calibForm.hidden = true;
+      showFactor(c.runCalibration);
       el('progress').hidden = true;
       el('progress').replaceChildren();
       delete dialog.dataset.progress;

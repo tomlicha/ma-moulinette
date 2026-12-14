@@ -3,11 +3,12 @@
  * selon le coureur et sa chaussure. On le corrige par un facteur, mesuré en courant une distance connue (une piste de
  * 400 m, la distance affichée par le tapis).
  */
+import { RUN_CALIBRATION_LIMITS } from '../sim/rider-limits';
 
 /** Facteur sans correction. */
 export const NO_CALIBRATION = 1;
 /** Au-delà de ±20 %, la mesure est fausse (capteur mal fixé, mauvaise distance saisie), pas le capteur. */
-export const CALIBRATION_LIMITS = { min: 0.8, max: 1.2 } as const;
+export const CALIBRATION_LIMITS = RUN_CALIBRATION_LIMITS;
 /** Distance minimale pour étalonner : sur moins, l'erreur de lecture pèse plus que celle du capteur. */
 export const MIN_CALIBRATION_DISTANCE_M = 200;
 

@@ -83,6 +83,15 @@ Un capteur de foulée et un tapis ne disent pas la même allure (Stryd à 5:15�
 
 Sur l'affiche du capteur, « Étalonner » : l'allure affichée ici et celle de la référence au même moment, ou le coefficient (0,800 à 1,200). Il est gardé **sur l'appareil, par nom de capteur** (`app/footpod-calibration.ts`), et ne corrige que la vitesse du capteur.
 
+### L'étalonnage de fin de course
+
+Au récapitulatif d'une course arrêtée (au moins 200 m), « Étalonner » ouvre une feuille : le coureur donne la **distance réellement courue** (piste, boucle mesurée, affichage du tapis), proposée à la distance comptée. Elle suspend l'envoi automatique, comme la saisie du nom.
+
+- **`RunCalibrator`** (`app/run-calibrator.ts`) : rapport réel / compté (`calibrationFactor`, ±20 % au plus) ; l'enregistrement de la course (`RideExport.scaleDistance` → `RideRecorder.scaleDistance`) voit sa distance et sa vitesse corrigées, donc le bilan, le FIT et l'envoi partent justes.
+- **Coefficient du profil** : le nouveau coefficient est `ancien × rapport` (la distance enregistrée portait déjà l'ancien), borné à 0,8–1,2, gardé dans `SettingsStore` (`run-calibration`) et **synchronisé avec le compte** comme la FTP et l'allure au seuil. Étalonner deux fois avec la même distance ne change plus rien.
+- **Réutilisé à la course suivante** : `RunSensors` lit le coefficient à chaque lecture et corrige la vitesse du tapis **comme** celle du capteur de foulée, en plus de l'étalonnage par capteur de la section précédente.
+- Scénario `runcalib` (`tools/e2e/`).
+
 ## Dans le monde virtuel
 
 Quand le garage est en mode course, le monde montre un **coureur à pied** à la place du cycliste, et « Rouler » démarre une **course** :

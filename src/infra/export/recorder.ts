@@ -155,6 +155,17 @@ export class RideRecorder {
   }
 
   /**
+   * Étalonnage de fin de course : la distance et la vitesse déjà enregistrées sont multipliées par `ratio`. Les
+   * échantillons sont partagés avec les instantanés (sortie figée) : tous suivent.
+   */
+  scaleDistance(ratio: number) {
+    for (const s of this.samples) {
+      if (s.distanceM !== undefined) s.distanceM *= ratio;
+      if (s.speedMs !== undefined) s.speedMs *= ratio;
+    }
+  }
+
+  /**
    * Le cycliste est-il reparti après `tMs` ? Il faut un arrêt (une seconde sans puissance ni cadence), puis `seconds`
    * secondes pédalées d'affilée. Le pédalage qui continue sans arrêt après `tMs` (on mouline en fin de séance) ne compte pas.
    */

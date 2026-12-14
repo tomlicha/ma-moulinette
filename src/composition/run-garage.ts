@@ -12,7 +12,7 @@ export { attachBelt } from '../ui/ride/belt-view';
  * celui du vélo, ne la paie pas. La fusion des mesures y reçoit l'étalonnage du capteur de foulée.
  */
 export function createRunSensors(w: Wiring): RunSensors {
-  const sensors = new RunSensors();
+  const sensors = new RunSensors(undefined, () => w.settings.runCalibration());
   calibrate(w, sensors);
   return sensors;
 }

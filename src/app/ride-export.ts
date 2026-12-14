@@ -395,6 +395,12 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.emit('changed');
   }
 
+  /** Étalonnage de fin de course : la distance et la vitesse enregistrées sont corrigées, de quoi partir juste. */
+  scaleDistance(ratio: number): void {
+    this.recorder.scaleDistance(ratio);
+    this.emit('changed');
+  }
+
   /** Nom proposé pour l'activité Strava. */
   defaultName(): string {
     return `Ma Moulinette - ${this.workoutName ?? this.route().name}`;

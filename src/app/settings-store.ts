@@ -1,9 +1,9 @@
-import { DEFAULT_THRESHOLD_PACE_S_PER_KM, FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS } from '../domain/sim/rider-limits';
+import { DEFAULT_THRESHOLD_PACE_S_PER_KM, FTP_LIMITS, THRESHOLD_PACE_LIMITS, MASS_LIMITS, RUN_CALIBRATION_LIMITS } from '../domain/sim/rider-limits';
 import { ALL_PROTOCOLS, type ControlProtocol } from '../infra/sensors/protocols/trainer-profiles';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 
 /** Réglages numériques du coureur, ceux que la synchronisation avec le compte porte aussi. */
-export type RiderSetting = 'ftp' | 'mass' | 'run-pace';
+export type RiderSetting = 'ftp' | 'mass' | 'run-pace' | 'run-calibration';
 
 /** Le sport dont on règle le matériel : vélo (home trainer) ou course à pied (tapis, capteur de foulée). */
 export type Sport = 'bike' | 'run';
@@ -20,6 +20,7 @@ export class SettingsStore {
     ftp: 'mamoulinette.ftp',
     mass: 'mamoulinette.mass',
     'run-pace': 'mamoulinette.runThresholdPace',
+    'run-calibration': 'mamoulinette.runCalibration',
     protocol: 'mamoulinette.trainerProtocol',
     sport: 'mamoulinette.sport',
   };
@@ -42,6 +43,15 @@ export class SettingsStore {
   runPace(): number {
     const v = this.number('run-pace');
     return v !== undefined && v >= THRESHOLD_PACE_LIMITS.min && v <= THRESHOLD_PACE_LIMITS.max ? v : DEFAULT_THRESHOLD_PACE_S_PER_KM;
+  }
+
+  /**
+   * Coefficient de correction de la distance en course, posé par l'étalonnage de fin de course : 1 (aucune correction)
+   * tant qu'aucun coefficient plausible n'est gardé.
+   */
+  runCalibration(): number {
+    const v = this.number('run-calibration');
+    return v !== undefined && v >= RUN_CALIBRATION_LIMITS.min && v <= RUN_CALIBRATION_LIMITS.max ? v : 1;
   }
 
   /** Valeur brute telle que gardée (`null` : jamais réglée), pour la synchronisation. */

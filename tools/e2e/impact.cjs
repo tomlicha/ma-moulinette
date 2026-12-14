@@ -142,6 +142,10 @@ const SCENARIOS = {
     'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
     'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
   ],
+  runcalib: [
+    'src/ui/recap/**', 'src/app/{run-calibrator,settings-store,ride-export}.ts', 'src/domain/run/calibration.ts', 'src/infra/export/recorder.ts',
+    'src/infra/sensors/run-sensors.ts', 'src/composition/{recap,run-garage}.ts',
+  ],
   hrzones: [
     'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/{hr-zones-view.ts,garage.css}',
     'src/infra/net/hr-zones.ts', 'src/infra/export/strava/zones.ts', 'src/infra/integrations/intervals/hr-zones.ts', 'src/ui/ride/{hud,hud-presenter}.ts',

@@ -94,7 +94,7 @@ describe('carte fichiers → scénarios e2e', () => {
   });
 
   it('les réglages du coureur réveillent leurs écrans, pas seulement la fumée', () => {
-    expect(selectScenarios(['src/app/settings-store.ts']).names).toEqual(['boot', 'app', 'account', 'devices', 'runzones']);
+    expect(selectScenarios(['src/app/settings-store.ts']).names).toEqual(['boot', 'app', 'account', 'devices', 'runzones', 'runcalib']);
   });
 
   it('les chemins Windows sont acceptés', () => {
