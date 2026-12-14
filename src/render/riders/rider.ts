@@ -123,7 +123,7 @@ export class Rider {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.material = this.material;
-        mesh.castShadow = true;
+        mesh.castShadow = !mesh.userData.noShadow;
         mesh.receiveShadow = true;
       });
     }

@@ -41,6 +41,35 @@ Images de plus de 100 ms sur 60 s de route, `VSYNC=1`, avant → après la prép
 | WebGL2 : Montréal · Tremblant | 7 · 5 → 6 · 2 | non compté |
 | Profil des écrans tactiles, Montréal (sur l'Intel) | 1 → 0 | 8 → 0 |
 
+## Le peloton (13 décembre 2026)
+
+Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenêtre, 1280 × 900, HUD en verre dépoli, 27 km/h.
+
+| Coureurs avec moi | Avant | Après |
+|---|---|---|
+| 0 | 44 images/s | 45 |
+| 3 | 37 | 37 |
+| 16 (le plus que la vue dessine) | **22** (6,6 M de triangles, 565 dessins) | **30** (3,1 M, 357) |
+
+- Un cycliste complet pèse 100 000 triangles, dessinés trois fois (vue et deux ombres), en 7 pièces : au-delà des 3 plus proches, les autres coureurs prennent le modèle allégé de `render/riders/light-assets.ts` (mêmes sommets, 15 % des triangles au plus visé, cadre et roues d'un bloc, ombre du corps seul).
+- Sur la NVIDIA T1000 du même ordinateur, 16 coureurs tiennent 60 images/s sans chute (après). Chrome prend l'Intel par défaut.
+- Avant de chercher plus loin : rouler seul donne déjà une image sur vingt à 50 ms sur l'Intel.
+
+**Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
+
+## Cadence régulière (13 décembre 2026)
+
+Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.
+
+Part des images dont l'écart s'éloigne de plus de 5 ms de la médiane (`uneven` du banc), Intel, 1280 × 800 à 150 % (`DPR=1.5`), `VSYNC=1`, `HEADFUL=1`, `dyn=1` :
+
+| | Sans la règle | Avec |
+|---|---|---|
+| Seul | 45 % | 0 % |
+| 16 coureurs (`from=2000`) | 62 % | 4 % |
+
+Reste : avec 16 coureurs, en partant du début du Col, un gel d'environ 0,7 s vers 160 m, **cause inconnue** (processeur libre, le moteur n'y passe que quelques ms ; ni à l'arrêt, ni plus loin, ni avec 3 coureurs). Il existait avant ces changements.
+
 ## Lancement : le garage (4 décembre 2026)
 
 Build de production, Chrome sans fenêtre, WebGPU, Intel UHD 630, cache vide, sans réseau. Le garage mettait environ 8,5 s à paraître ; après correction, 2,9 à 3,9 s (un passage à 6,3 s sur machine chargée). Trois causes :

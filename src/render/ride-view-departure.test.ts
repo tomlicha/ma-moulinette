@@ -28,6 +28,7 @@ function view(everyMs: number) {
     othersSource: () => [],
     traffic: { update: () => ({}) },
     others: { place: noop },
+    shownDistance: { reset: noop },
     journey: { pointAt: () => ({}) },
     mood: 'day',
     world: { setRide: noop, update: noop },

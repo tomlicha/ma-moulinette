@@ -28,6 +28,8 @@ import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
+import { FrameCadence } from './core/frame-cadence';
+import { SmoothDistance } from './core/smooth-distance';
 import { groundedStep } from './riders/garage-pose';
 
 export type { Quality } from './core/quality';
@@ -134,8 +136,12 @@ export class RideView {
   private readonly resizeObserver: ResizeObserver;
 
   private state: ViewState = { distanceM: 0, speedKmh: 0, cadenceRpm: 0, powerW: 0, ftpW: 0 };
-  private dist = 0;
+  private readonly shownDistance = new SmoothDistance();
+  private get dist() {
+    return this.shownDistance.distanceM;
+  }
   private lastFrame = 0;
+  private readonly cadence = new FrameCadence();
   private lastStats = 0;
   private raf = 0;
   private active = true;
@@ -318,7 +324,7 @@ export class RideView {
    * glisser depuis la pose d'avant (préchauffage, sortie précédente, autre point de départ).
    */
   snapCamera(): void {
-    this.dist = 0;
+    this.shownDistance.reset();
     this.state = { ...this.state, distanceM: 0 };
     this.cameraReady = false;
     this.headingReady = false;
@@ -407,7 +413,7 @@ export class RideView {
     const was = this.departing;
     this.departing = undefined;
     clipCanvas(this.renderer, undefined); // la sortie se dessine en entier
-    this.dist = 0;
+    this.shownDistance.reset();
     this.state = { ...this.state, distanceM: 0 };
     this.headingReady = true;
     this.cameraReady = true;
@@ -470,8 +476,7 @@ export class RideView {
 
   setState(s: ViewState) {
     this.state = s;
-    // La simulation tourne à 10 Hz : on interpole entre ses mises à jour et on recale si l'écart devient grand.
-    if (Math.abs(s.distanceM - this.dist) > 30) this.dist = s.distanceM;
+    this.shownDistance.sync(s.distanceM, performance.now()); // la simulation tourne à 10 Hz (voir `SmoothDistance`)
   }
 
   /** D'où lire les autres coureurs à dessiner (déjà lissés) : appelée à chaque image. */
@@ -635,6 +640,7 @@ export class RideView {
     this.active = on;
     if (on && !this.raf && !this.lost && !this.disposed) {
       this.lastFrame = 0;
+      this.cadence.reset();
       this.pacer.invalidate();
       this.governor?.reset(); // les durées d'avant la pause ne disent rien d'aujourd'hui
       this.raf = requestAnimationFrame((t) => this.frame(t));
@@ -647,10 +653,12 @@ export class RideView {
       return;
     }
     this.raf = requestAnimationFrame((t) => this.frame(t));
+    if (!this.cadence.due(now)) return; // à 30 images régulières : un rafraîchissement sur deux
     const dtMs = this.lastFrame ? now - this.lastFrame : 16.7;
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, MAX_DT_S);
-    const pixelRatio = this.governor?.frame(dtMs, now);
+    // La résolution ne baisse que si même la cadence régulière ne tient pas : à 60, c'est la cadence qui cède d'abord.
+    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now) : undefined;
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
@@ -660,8 +668,7 @@ export class RideView {
     const speedMs = this.state.speedKmh / 3.6;
     // Dans l'ascenseur, la distance avance au pas de la cabine, pas à la vitesse des jambes (voir `Ride`).
     const lift = this.journey.liftAt(this.dist);
-    this.dist += (lift ? lift.lengthM / lift.durationS : speedMs) * dt;
-    this.dist += (this.state.distanceM - this.dist) * Math.min(1, dt * 3); // recalage doux sur la simulation
+    this.shownDistance.step(now, dt, lift ? lift.lengthM / lift.durationS : speedMs);
     const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
     this.setLane(lanes.self);

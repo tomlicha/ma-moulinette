@@ -4,6 +4,7 @@
  *
  *   node tools/perf/run-bench.mjs [requête] [répétitions] [largeur] [hauteur]
  *
+ * `DPR=1.5` : la densité de pixels d'un écran à 150 % (défaut 1).
  * `PAGE=garage-bench` mesure le garage de l'accueil (`garage-bench.ts`) au lieu de la sortie. `SHOT=fichier.png` enregistre l'image de fin de passage. `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
  * Écrit une ligne JSON par passage, puis la médiane des passages.
  */
@@ -76,7 +77,7 @@ try {
   const { send, errors, close } = await attach(await endpoint);
   await send('Page.enable');
   await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR ?? 1), mobile: false });
   for (let r = 0; r < Number(repeats); r++) {
     await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/${process.env.PAGE ?? 'ride-bench'}.html?${query}` });
     const t0 = Date.now();

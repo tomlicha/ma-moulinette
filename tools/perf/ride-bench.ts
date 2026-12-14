@@ -15,6 +15,7 @@ import * as THREE from 'three/webgpu';
 import { Journey } from '../../src/domain/sim/journey';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { RideView, type RenderStats } from '../../src/render/ride-view';
+import { setVirtualRiders } from '../../src/render/riders/group-formation';
 import { RideHud } from '../../src/ui/ride/hud';
 import { measureGpuPasses } from './gpu-passes';
 
@@ -51,10 +52,11 @@ if (params.has('hud')) {
 const view = await RideView.create(canvas, journey, {
   quality: params.get('quality') === 'low' ? 'low' : 'high',
   forceWebGL: params.has('webgl'),
-  dynamicResolution: false, // on mesure la scène, pas le réglage de la densité de pixels
+  dynamicResolution: params.has('dyn'), // sans `dyn`, on mesure la scène, pas le réglage de la densité de pixels
 });
 const stats: RenderStats[] = [];
 view.onStats = (s) => stats.push(s);
+setVirtualRiders(num('riders', 0)); // `riders=N` : autant de coureurs en peloton avec moi (séance de groupe)
 
 // Temps passé en JS par image : toute la fonction d'image, et dedans la mise à jour du monde (sol, arbres) et le rendu
 // (préparation des appels de dessin ; le GPU travaille ensuite de son côté).
@@ -67,6 +69,19 @@ const timed = <A extends unknown[]>(fn: (...a: A) => void, into: number[]) => (.
   into.push(performance.now() - t);
 };
 spy.frame = timed(spy.frame.bind(view), cpu.frame);
+/** Instants des images vraiment fabriquées (la vue peut n'en faire qu'un rafraîchissement sur deux). */
+const shown: number[] = [];
+const frame = spy.frame;
+const update = spy.world.update.bind(spy.world);
+let frameAt = 0;
+spy.frame = (t: number) => {
+  frameAt = t;
+  frame(t);
+};
+spy.world.update = (...a: unknown[]) => {
+  shown.push(frameAt);
+  update(...a);
+};
 spy.world.update = timed(spy.world.update.bind(spy.world), cpu.world);
 spy.renderer.render = timed(spy.renderer.render.bind(spy.renderer), cpu.render);
 
@@ -308,6 +323,11 @@ t0 = performance.now();
 const frames = await roll(seconds);
 
 const sorted = [...frames].sort((a, b) => a - b);
+// Les écarts entre images fabriquées pendant la mesure (les `frames.length` derniers rafraîchissements) : `uneven`, la
+// part qui s'écarte de plus de 5 ms de l'écart médian, est ce que l'œil lit comme des à-coups.
+const measuredFrom = performance.now() - frames.reduce((a, b) => a + b, 0);
+const gaps = shown.slice(1).map((v, i) => v - shown[i]!).filter((_, i) => shown[i]! >= measuredFrom);
+const median = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)] ?? 0;
 const at = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]!;
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 const pct = (v: number[], p: number) => {
@@ -326,6 +346,10 @@ const pct = (v: number[], p: number) => {
   max: sorted[sorted.length - 1],
   over33: frames.filter((f) => f > 33.4).length,
   over50: frames.filter((f) => f > 50).length,
+  shownFps: Math.round((10_000 * gaps.length) / gaps.reduce((a, b) => a + b, 0)) / 10,
+  shown50: Math.round(median * 10) / 10,
+  shownMax: Math.round(Math.max(0, ...gaps)),
+  uneven: Math.round((1000 * gaps.filter((g) => Math.abs(g - median) > 5).length) / Math.max(1, gaps.length)) / 10,
   longTasks: longTasks.length,
   longTaskMax: Math.max(0, ...longTasks),
   drawCalls: Math.round(mean(stats.map((s) => s.drawCalls))),
