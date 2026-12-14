@@ -7,6 +7,7 @@ import { kitFor } from './jersey';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
 import type { Surface } from '../../domain/course/velodrome-track';
+import type { Figure } from '../../shared/figure';
 
 export { laneOf } from './others-model';
 
@@ -55,6 +56,7 @@ export interface PlacedRider {
 
 interface Shown {
   rider: Rider;
+  figure: Figure;
   heading: number;
   ready: boolean;
   light: boolean;
@@ -72,23 +74,49 @@ export class OthersLayer {
   private readonly shown = new Map<number, Shown>();
   private readonly tmp = new THREE.Vector3();
   private readonly surf: Surface = { lift: 0, bank: 0 };
+  /** Les modèles de chaque personnage, une fois chargés ; celui d'origine est donné à la construction. */
+  private readonly models = new Map<Figure, RiderAssets>();
+  private readonly loading = new Set<Figure>();
+  /** Les modèles allégés de chaque personnage, une fois calculés. */
+  private readonly lightModels = new Map<Figure, RiderAssets>();
+  private readonly lightening = new Set<Figure>();
 
-  private lightAssets?: RiderAssets;
-  private lightening = false;
-
+  /** `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine. */
   constructor(
-    private readonly assets: RiderAssets,
+    assets: RiderAssets,
     private readonly layout: WorldLayout,
     private readonly laneM: number,
+    private readonly loadAssets?: (figure: Figure) => Promise<RiderAssets>,
     private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
-  ) {}
+  ) {
+    this.models.set('m', assets);
+  }
 
-  /** Calculé à la première rencontre (rouler seul ne coûte rien) ; en attendant, ou s'il échoue, tous sont complets. */
-  private prepareLight(): void {
-    if (this.lightening) return;
-    this.lightening = true;
-    void this.lighten(this.assets).then(
-      (light) => (this.lightAssets = light),
+  /** Le modèle du personnage `figure` ; `undefined` le temps de le charger (le coureur attend pour paraître). */
+  private modelOf(figure: Figure): RiderAssets | undefined {
+    const model = this.models.get(figure);
+    if (model || this.loading.has(figure)) return model;
+    if (!this.loadAssets) {
+      const origin = this.models.get('m')!;
+      this.models.set(figure, origin);
+      return origin;
+    }
+    this.loading.add(figure);
+    this.loadAssets(figure)
+      .then((a) => this.models.set(figure, a))
+      .catch(() => this.models.set(figure, this.models.get('m')!)); // plutôt le modèle d'origine qu'un coureur absent
+    return undefined;
+  }
+
+  /**
+   * Le modèle allégé de `figure`, calculé à sa première rencontre (rouler seul ne coûte rien) ; en attendant, ou s'il
+   * échoue, ses coureurs sont complets.
+   */
+  private prepareLight(figure: Figure, full: RiderAssets): void {
+    if (this.lightening.has(figure)) return;
+    this.lightening.add(figure);
+    void this.lighten(full).then(
+      (light) => this.lightModels.set(figure, light),
       () => {},
     );
   }
@@ -107,7 +135,6 @@ export class OthersLayer {
     }
     near.sort((a, b) => a.dist - b.dist);
     near.length = Math.min(near.length, MAX_SHOWN);
-    if (near.length) this.prepareLight();
 
     const keep = new Set(near.map((n) => n.r.slot));
     for (const [slot, s] of this.shown) {
@@ -118,19 +145,29 @@ export class OthersLayer {
     const placed: PlacedRider[] = [];
     for (const [rank, { r, dist }] of near.entries()) {
       let s = this.shown.get(r.slot);
+      const full = this.modelOf(r.figure);
+      if (full) this.prepareLight(r.figure, full);
+      // Un nouveau personnage ne paraît qu'une fois son modèle chargé ; d'ici là, le coureur garde l'ancien, ou attend.
+      const figure = full ? r.figure : s?.figure;
+      if (!figure) continue;
       const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
-      const light = !!this.lightAssets && !close;
+      const light = !close && this.lightModels.has(figure);
+      const model = (light ? this.lightModels.get(figure) : this.models.get(figure))!;
       const previous = s && s.light !== light ? s : undefined;
       if (previous) {
         this.remove(r.slot, previous);
         s = undefined;
       }
       if (!s) {
-        const rider = new Rider(light ? this.lightAssets! : this.assets, kitFor(r.slot));
-        s = { rider, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
+        const rider = new Rider(model, kitFor(r.slot));
+        s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
         if (previous) rider.setCrank(previous.rider.crankAngle); // le pédalage continue
         this.shown.set(r.slot, s);
         this.group.add(s.rider.group);
+      } else if (s.figure !== figure) {
+        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
+        s.rider.setAvatar(model.avatar);
+        s.figure = figure;
       }
       s.close = close;
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;

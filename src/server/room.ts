@@ -5,8 +5,10 @@
  * que brancher les WebSocket dessus.
  *
  * Messages texte (JSON), serveur → client :
- *   { type: 'welcome', slot, members: [{ slot, name }] }   à la connexion ; `slot` est le numéro du nouveau venu
+ *   { type: 'welcome', slot, members: [{ slot, name, figure? }] }   à la connexion ; `slot` est le numéro du nouveau venu ;
+ *                                                           `figure: 'f'` pour un personnage féminin, absent sinon
  *   { type: 'join', slot, name }                            un coureur arrive
+ *   { type: 'figure', slot, figure }                        un coureur a changé de personnage
  *   { type: 'leave', slot }                                  un coureur part
  */
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../shared/protocol/close-codes';
@@ -16,6 +18,7 @@ import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type
 import { FollowBook } from './follow-book';
 import { MAX_FRIENDS } from '../shared/protocol/friends';
 import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './groups';
+import type { Figure } from '../shared/figure';
 
 /** Cadence des instantanés, en ms. */
 export const TICK_MS = 250;
@@ -87,12 +90,16 @@ export interface Member {
   name: string;
   /** Qui peut le rejoindre ; absent : tout le monde. */
   joinable?: JoinableBy;
+  /** Son personnage ; absent : celui d'origine (`m`). */
+  figure?: Figure;
 }
 
 interface Live extends Member {
   conn: Connection;
   /** Qui peut le rejoindre. Par défaut tout le monde, tant que la liste d'amis n'existe pas (docs/design/groupe.md). */
   joinable: JoinableBy;
+  /** Son personnage a changé depuis le dernier instantané : à annoncer au prochain (`tick`), une fois. */
+  figureDirty?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
   /** Les 18 octets d'état du dernier message accepté, prêts à relayer. */
@@ -167,7 +174,7 @@ export class Room {
     }
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
-    const members = [...this.members.values()].map(({ slot, name }) => ({ slot, name }));
+    const members = [...this.members.values()].map(({ slot, name, figure }) => ({ slot, name, ...(figure === 'f' && { figure }) }));
     deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
@@ -247,7 +254,13 @@ export class Room {
     switch (msg.type) {
       case 'joinable':
         m.joinable = msg.who;
-        m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable });
+        return this.save(m);
+      case 'figure':
+        if ((m.figure ?? 'm') === msg.figure) return;
+        m.figure = msg.figure;
+        this.save(m);
+        // Annoncé au prochain instantané : une rafale de changements ne fait partir qu'un message, le dernier.
+        m.figureDirty = true;
         return;
       case 'follow':
         return this.startFollow(m, msg.slot);
@@ -293,6 +306,11 @@ export class Room {
         this.tell(m.slot, { type: 'unfollowedBy', slot: msg.slot });
         return;
     }
+  }
+
+  /** Garde ce que le coureur a réglé avec sa connexion, pour le retrouver au réveil de la salle. */
+  private save(m: Live): void {
+    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }) });
   }
 
   /** Le coureur `f` veut rejoindre et suivre `targetSlot` : accepté s'il roule et si son réglage le permet. */
@@ -381,6 +399,11 @@ export class Room {
    * les plus proches, lui exclu (voir `INTEREST_K`).
    */
   tick(): void {
+    for (const m of this.members.values()) {
+      if (!m.figureDirty) continue;
+      m.figureDirty = false;
+      this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: m.figure ?? 'm' }), m.slot);
+    }
     this.expireGroups();
     const t = this.now();
     const fresh = [...this.members.values()].filter((m) => m.body && t - m.at < STATE_TTL_MS);

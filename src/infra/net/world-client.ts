@@ -9,6 +9,7 @@ import { Interpolator } from './interpolation';
 import type { Workout } from '../../domain/workout/model';
 import { parseServerMessage, type ClientGroupMessage, type JoinableBy, type ServerGroupMessage } from './group-protocol';
 import { networkSignature, PROTOCOL_VERSION, StateCodec } from './protocol';
+import { isFigure, type Figure } from '../../shared/figure';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../../shared/protocol/close-codes';
 
 export const WORLD_PATH = '/api/world/ws';
@@ -53,6 +54,8 @@ export interface RemoteRiderView {
   groupRank?: number;
   /** Écart en travers depuis ma voie, en m : sa place dans le peloton. */
   sideM?: number;
+  /** Son personnage (homme, femme). */
+  figure: Figure;
 }
 
 interface Remote {
@@ -108,6 +111,9 @@ export class WorldClient {
   private readonly codec: StateCodec;
   private readonly remotes = new Map<number, Remote>();
   private readonly names = new Map<number, string>();
+  /** Les coureurs au personnage féminin ; les autres ont celui d'origine. */
+  private readonly women = new Set<number>();
+  private figure: Figure = 'm';
   private socket: SocketLike | undefined;
   private selfSlot: number | undefined;
   private status_: WorldStatus = 'offline';
@@ -143,6 +149,13 @@ export class WorldClient {
   setJoinable(who: JoinableBy): void {
     this.joinable = who;
     this.sendGroup({ type: 'joinable', who });
+  }
+
+  /** Mon personnage : retenu, renvoyé à chaque connexion s'il n'est pas celui d'origine. */
+  setFigure(figure: Figure): void {
+    if (figure === this.figure) return;
+    this.figure = figure;
+    this.sendGroup({ type: 'figure', figure });
   }
 
   /** Mes amis (identifiants de compte) : la salle les montre en tête et laisse entrer ceux de « mes amis ». Retenus, renvoyés à chaque connexion. */
@@ -276,6 +289,7 @@ export class WorldClient {
         cadenceRpm: s.stale ? 0 : s.cadenceRpm,
         powerW: r.powerW,
         riding: r.riding && !s.stale,
+        figure: this.women.has(r.slot) ? 'f' : 'm',
       });
     }
     return out;
@@ -329,7 +343,7 @@ export class WorldClient {
   }
 
   private onText(text: string) {
-    let msg: { type?: string; slot?: number; name?: string; members?: { slot: number; name: string }[] };
+    let msg: { type?: string; slot?: number; name?: string; figure?: unknown; members?: { slot: number; name: string; figure?: unknown }[] };
     try {
       msg = JSON.parse(text);
     } catch {
@@ -339,13 +353,20 @@ export class WorldClient {
     if (msg.type === 'welcome' && typeof msg.slot === 'number') {
       this.reset();
       this.selfSlot = msg.slot;
-      for (const m of msg.members ?? []) this.names.set(m.slot, m.name);
+      for (const m of msg.members ?? []) {
+        this.names.set(m.slot, m.name);
+        if (m.figure === 'f') this.women.add(m.slot);
+      }
       this.attempt = 0;
       this.lastSent = -Infinity;
       this.onlineAt = this.now();
       this.setStatus('online');
       if (this.joinable !== 'all') this.sendGroup({ type: 'joinable', who: this.joinable });
       if (this.friends.length) this.sendGroup({ type: 'friends', ids: [...this.friends] });
+      if (this.figure !== 'm') this.sendGroup({ type: 'figure', figure: this.figure });
+    } else if (msg.type === 'figure' && typeof msg.slot === 'number' && isFigure(msg.figure)) {
+      if (msg.figure === 'f') this.women.add(msg.slot);
+      else this.women.delete(msg.slot);
     } else if (msg.type === 'join' && typeof msg.slot === 'number' && typeof msg.name === 'string') {
       this.names.set(msg.slot, msg.name);
       const r = this.remotes.get(msg.slot);
@@ -354,6 +375,7 @@ export class WorldClient {
     } else if (msg.type === 'leave' && typeof msg.slot === 'number') {
       const name = this.names.get(msg.slot);
       this.names.delete(msg.slot);
+      this.women.delete(msg.slot);
       this.remotes.delete(msg.slot);
       if (name) this.onRoster?.('leave', name);
     } else {
@@ -384,6 +406,7 @@ export class WorldClient {
   private reset() {
     this.remotes.clear();
     this.names.clear();
+    this.women.clear();
     this.selfSlot = undefined;
   }
 

@@ -3,6 +3,7 @@ import type { Journey } from '../domain/sim/journey';
 import { createRenderer, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
 import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
+import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
 import type { Kit } from './core/region-material';
 import { Runner } from './riders/runner';
@@ -123,6 +124,8 @@ export class RideView {
   private runKit?: Kit;
   private runnerLoading = false;
   private figure: Figure = 'bike';
+  /** Le personnage du joueur (src/shared/figure.ts), cycliste et coureur à pied. */
+  private character: Character;
   private readonly others: OthersLayer;
   private readonly traffic = new Traffic(LANE_M);
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
@@ -162,13 +165,15 @@ export class RideView {
     private readonly scene: THREE.Scene,
     layout: WorldLayout,
     world: World,
+    mine: { character: Character; assets: RiderAssets } = { character: 'm', assets },
   ) {
-    this.rider = new Rider(assets);
+    this.character = mine.character;
+    this.rider = new Rider(mine.assets);
     this.layout = layout;
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
     this.scene.add(this.rider.group, this.others.group, this.gates.group);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -201,6 +206,8 @@ export class RideView {
       christmas?: boolean;
       /** Avancement de la préparation (0 à 1) et l'étape en cours, pour l'écran de chargement. */
       onProgress?: (done: number, step: string) => void;
+      /** Le personnage du joueur (défaut : le cycliste d'origine). */
+      character?: Character;
     } = {},
     background = new Background(),
   ): Promise<RideView> {
@@ -211,13 +218,15 @@ export class RideView {
     // Le moteur et les modèles arrivent pendant que le monde se construit.
     const ready = Promise.all([
       createRenderer(canvas, opts.forceWebGL).then((r) => (performance.mark('ride:gpu'), r)),
-      loadRiderAssets().then((a) => (performance.mark('ride:assets'), a)),
+      // Les deux personnages : le cycliste d'origine (les autres coureurs, Richard), la cycliste (Marie), et l'un d'eux est le joueur.
+      Promise.all([loadRiderAssets('m'), loadRiderAssets('f')]).then((a) => (performance.mark('ride:assets'), a)),
     ]);
     ready.catch(() => {}); // une erreur est relevée plus bas ; pas de rejet orphelin si la construction échoue d'abord
     const layout = await background.run(WorldLayout.build(journey.world, opts.relief ?? DEFAULT_RELIEF));
     performance.mark('ride:layout');
     progress(0.29, 'Coureur et moteur 3D');
-    const [{ renderer, backend }, assets] = await ready;
+    const [{ renderer, backend }, [assets, womanAssets]] = await ready;
+    const character = opts.character ?? 'm';
     performance.mark('ride:renderer');
     // Perte du GPU pendant la construction : on finit quand même (les appels sur un moteur perdu ne font rien), puis on
     // échoue, pour que l'appelant reprenne sur un canevas neuf. Après, c'est la vue qui prévient (`onLost`).
@@ -233,10 +242,13 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false }, assets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false }, assets, womanAssets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
-    view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world);
+    view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {
+      character,
+      assets: character === 'f' ? womanAssets : assets,
+    });
     view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
@@ -445,17 +457,48 @@ export class RideView {
     this.figure = figure;
     if (figure === 'run' && !this.runner && !this.runnerLoading) {
       this.runnerLoading = true;
-      loadRunnerAvatar()
+      const character = this.character;
+      loadRunnerAvatar(character)
         .then((avatar) => {
           if (this.disposed) return;
           this.runner = new Runner(avatar, this.runKit);
           this.scene.add(this.runner.group);
           this.showFigure();
+          // Le personnage a changé pendant le chargement : le coureur prend le bon.
+          if (this.character !== character) void this.wearCharacter(this.character);
         })
         .catch((e: unknown) => console.warn('rendu 3D : modèle du coureur indisponible', e))
         .finally(() => (this.runnerLoading = false));
     }
     this.showFigure();
+  }
+
+  /**
+   * Change le personnage du joueur (vestiaire) : le cycliste et le coureur à pied prennent l'autre modèle sur place, sans
+   * refaire la vue. Le modèle se charge s'il manque ; le précédent reste montré d'ici là.
+   */
+  setCharacter(character: Character): Promise<void> {
+    if (character === this.character) return Promise.resolve();
+    const previous = this.character;
+    this.character = character;
+    return this.wearCharacter(character).catch(() => {
+      if (this.character === character) this.character = previous; // le prochain choix réessaie
+    });
+  }
+
+  private async wearCharacter(character: Character): Promise<void> {
+    let assets: RiderAssets;
+    let runner: THREE.Group | undefined;
+    try {
+      [assets, runner] = await Promise.all([loadRiderAssets(character), this.runner ? loadRunnerAvatar(character) : undefined]);
+    } catch (e) {
+      console.warn('rendu 3D : personnage indisponible', e);
+      throw e;
+    }
+    if (this.disposed || this.character !== character) return;
+    this.rider.setAvatar(assets.avatar);
+    if (runner) this.runner?.setAvatar(runner);
+    this.pacer.invalidate();
   }
 
   private showFigure() {

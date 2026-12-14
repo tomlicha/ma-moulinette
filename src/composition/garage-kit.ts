@@ -24,6 +24,7 @@ import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
 import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
+import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
@@ -300,6 +301,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     showSport(); // le vélo et les chaussures disent le sport choisi
     void view?.setSport(w.devicesView.sport).then(() => stage.redraw());
   };
+  w.garageCharacter = (figure) => void view?.setCharacter(figure).then(() => stage.redraw());
 
   // --- « Rouler » : il décroche son vélo et sort par la porte (composition/departure.ts) ---
   w.departureStage = {
@@ -329,7 +331,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('kit');
       const m = await import('../render/garage/garage-view');
       loading.reach('models');
-      return m.GarageView.create(canvas);
+      return m.GarageView.create(canvas, figureOf(w.wardrobe.current()));
     },
     attach: async (v) => {
       view = v;

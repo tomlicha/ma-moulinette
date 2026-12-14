@@ -8,6 +8,19 @@ import avatarUrl from '../../assets/avatar.glb?url';
 import runnerUrl from '../../assets/runner.glb?url';
 import shoesUrl from '../../assets/shoes.glb?url';
 import garageUrl from '../../assets/garage.glb?url';
+import avatarFUrl from '../../assets/avatar-f.glb?url';
+import runnerFUrl from '../../assets/runner-f.glb?url';
+import garageFUrl from '../../assets/garage-f.glb?url';
+import type { Figure } from '../../shared/figure';
+
+/** Les trois modèles de chaque personnage : à vélo, en course, debout au garage. */
+const URLS: Record<Figure, { avatar: string; runner: string; garage: string }> = {
+  m: { avatar: avatarUrl, runner: runnerUrl, garage: garageUrl },
+  f: { avatar: avatarFUrl, runner: runnerFUrl, garage: garageFUrl },
+};
+
+/** L'adresse du personnage du garage, pour le précharger avant three.js (garage-preload.ts). */
+export const garageModelUrl = (figure: Figure) => URLS[figure].garage;
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -22,25 +35,41 @@ async function load(url: string): Promise<THREE.Group> {
   return gltf.scene as unknown as THREE.Group;
 }
 
-let cache: Promise<RiderAssets> | undefined;
+let bikeCache: Promise<THREE.Group> | undefined;
+const riderCache = new Map<Figure, Promise<RiderAssets>>();
 
-export function loadRiderAssets(): Promise<RiderAssets> {
-  cache ??= Promise.all([load(bikeUrl), load(avatarUrl)]).then(([bike, avatar]) => ({ bike, avatar }));
-  return cache;
+/**
+ * Le vélo et le cycliste du personnage `figure`. Les deux personnages partagent le même vélo (même objet) : les tables
+ * de pose, indexées par lui, servent aux deux. Un échec n'est pas gardé : l'appel suivant réessaie.
+ */
+export function loadRiderAssets(figure: Figure = 'm'): Promise<RiderAssets> {
+  let p = riderCache.get(figure);
+  if (!p) {
+    bikeCache ??= load(bikeUrl).catch((e: unknown) => {
+      bikeCache = undefined;
+      throw e;
+    });
+    p = Promise.all([bikeCache, load(URLS[figure].avatar)]).then(([bike, avatar]) => ({ bike, avatar }));
+    riderCache.set(figure, p);
+    p.catch(() => riderCache.delete(figure));
+  }
+  return p;
 }
 
-let runnerCache: Promise<THREE.Group> | undefined;
+const runnerCache = new Map<Figure, Promise<THREE.Group>>();
 
 /**
  * L'avatar du coureur à pied (`runner.glb` : lié debout, casquette, chaussures de course), chargé à la première course.
  * Un échec n'est pas gardé : la course suivante réessaie.
  */
-export function loadRunnerAvatar(): Promise<THREE.Group> {
-  runnerCache ??= load(runnerUrl).catch((e: unknown) => {
-    runnerCache = undefined;
-    throw e;
-  });
-  return runnerCache;
+export function loadRunnerAvatar(figure: Figure = 'm'): Promise<THREE.Group> {
+  let p = runnerCache.get(figure);
+  if (!p) {
+    p = load(URLS[figure].runner);
+    runnerCache.set(figure, p);
+    p.catch(() => runnerCache.delete(figure));
+  }
+  return p;
 }
 
 /**
@@ -48,8 +77,8 @@ export function loadRunnerAvatar(): Promise<THREE.Group> {
  * debout), le vélo et la paire de chaussures de course. Rien n'est gardé ici : le garage les détruit en entier pendant la sortie, sans toucher aux modèles
  * de celle-ci.
  */
-export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: THREE.Group; shoes: THREE.Group }> {
-  const [avatar, bike, shoes] = await Promise.all([load(garageUrl), load(bikeUrl), load(shoesUrl)]);
+export async function loadGarageAssets(figure: Figure = 'm'): Promise<{ avatar: THREE.Group; bike: THREE.Group; shoes: THREE.Group }> {
+  const [avatar, bike, shoes] = await Promise.all([load(URLS[figure].garage), load(bikeUrl), load(shoesUrl)]);
   return { avatar, bike, shoes };
 }
 
@@ -57,8 +86,13 @@ export async function loadGarageAssets(): Promise<{ avatar: THREE.Group; bike: T
  * Le coureur à pied du garage, en mode course : une copie à lui, détruite avec le garage sans toucher à celle de la route
  * (`loadRunnerAvatar`, gardée).
  */
-export function loadGarageRunnerAvatar(): Promise<THREE.Group> {
-  return load(runnerUrl);
+export function loadGarageRunnerAvatar(figure: Figure = 'm'): Promise<THREE.Group> {
+  return load(URLS[figure].runner);
+}
+
+/** Le personnage debout du garage, seul : pour changer de personnage dans un garage déjà construit. */
+export function loadGarageAvatar(figure: Figure): Promise<THREE.Group> {
+  return load(URLS[figure].garage);
 }
 
 /** Le cycliste des amis, derrière la porte : demandé après la première image, il ne la retarde pas. */

@@ -4,6 +4,7 @@ import { createRenderer } from '../core/renderer';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { loadPosedFigure } from './posed-figure';
 import type { Kit } from '../core/region-material';
+import type { Figure } from '../../shared/figure';
 
 /** Fond du médaillon (identique à celui de `.rider-avatar` dans home.css), pour qu'on ne voie pas de raccord pendant le chargement. */
 const BACKDROP = 0xe2e4e7;
@@ -13,10 +14,10 @@ const BACKDROP = 0xe2e4e7;
  * les mêmes classes `Rider` et `Runner` que la vue de sortie, et le rend en PNG. Coûteux (un moteur de rendu complet, créé puis libéré) : `rider-portrait.ts` ne
  * l'appelle que si le navigateur n'a pas déjà gardé l'image de cette version.
  */
-export async function renderRiderPortrait(size: number, kit?: Kit, sport: WardrobeSport = 'bike'): Promise<Blob> {
+export async function renderRiderPortrait(size: number, kit?: Kit, sport: WardrobeSport = 'bike', figure: Figure = 'm'): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit)]);
+  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit, figure)]);
   const release = releasable(renderer);
   try {
     renderer.setPixelRatio(1);

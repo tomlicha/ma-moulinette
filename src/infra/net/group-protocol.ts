@@ -8,6 +8,7 @@
  *   { type: 'unfollow' }            arrêter de suivre
  *   { type: 'refuse', slot }        le coureur suivi ne veut plus de ce suiveur
  *   { type: 'who', q? }             qui est en ligne (filtré par nom) et quels groupes existent
+ *   { type: 'figure', figure }    le personnage porté, 'm' ou 'f' (envoyé à la connexion s'il est 'f', et à chaque changement)
  *   { type: 'friends', ids }        mes amis (identifiants de compte) : la salle s'en sert pour les montrer en tête et pour « mes amis peuvent me rejoindre »
  *   { type: 'time', c }             heure du client, pour régler l'horloge commune
  *   { type: 'groupCreate', workout, courseId, startInS, ftpW, massKg }   crée une séance de groupe qui démarre dans `startInS`
@@ -33,6 +34,7 @@ import type { NetPosition } from '../../domain/course/track';
 import type { Workout } from '../../domain/workout/model';
 import { isAccountId, MAX_FRIENDS } from '../../shared/protocol/friends';
 import { readWireWorkout } from '../../domain/workout/wire';
+import { isFigure, type Figure } from '../../shared/figure';
 
 export type JoinableBy = 'none' | 'friends' | 'all';
 export const JOINABLE_VALUES: readonly JoinableBy[] = ['none', 'friends', 'all'];
@@ -100,6 +102,7 @@ export type ClientGroupMessage =
   | { type: 'refuse'; slot: number }
   | { type: 'who'; q: string }
   | { type: 'friends'; ids: string[] }
+  | { type: 'figure'; figure: Figure }
   | { type: 'time'; c: number }
   | { type: 'groupCreate'; workout: Workout; courseId: string; startInS: number; ftpW: number; massKg: number }
   | { type: 'groupJoin'; id: string }
@@ -166,6 +169,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
     }
     case 'time':
       return isFiniteNumber(m.c) ? { type: 'time', c: m.c } : undefined;
+    case 'figure':
+      return isFigure(m.figure) ? { type: 'figure', figure: m.figure } : undefined;
     case 'friends': {
       if (!Array.isArray(m.ids) || m.ids.length > MAX_FRIENDS || !m.ids.every(isAccountId)) return undefined;
       return { type: 'friends', ids: [...new Set(m.ids as string[])] };

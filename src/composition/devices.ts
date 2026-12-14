@@ -12,6 +12,7 @@ import { isNativeShell } from '../infra/native/shell';
 import portraitFallback from '../assets/rider-portrait.jpg';
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
 import { byId as $ } from '../ui/shared/dom';
+import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { Wiring } from './wiring';
 
 export function composeDevices(w: Wiring): void {
@@ -70,7 +71,7 @@ export function composeDevices(w: Wiring): void {
     void w.garageGate.opened // le garage d'abord
       .then(() => import('../render/riders/rider-portrait'))
       // Le sport se lit ici, une fois le garage prêt : le portrait montre le cycliste ou le coureur à pied, dans sa tenue.
-      .then((m) => m.riderPortrait(512, kits, w.devicesView.sport))
+      .then((m) => m.riderPortrait(512, kits, w.devicesView.sport, w.wardrobe ? figureOf(w.wardrobe.current()) : 'm'))
       .then((url) => mine === portraits && setAvatar(url))
       .catch(() => {}); // l'image de repli reste affichée
   };

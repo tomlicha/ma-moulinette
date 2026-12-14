@@ -143,3 +143,18 @@ for (const [name, make] of [
     });
   });
 }
+
+describe('proposition de personnage dans D1', () => {
+  it('jamais demandée à l’ouverture, puis gardée avec le compte, et effacée avec lui', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1);
+    const user = await store.createUser('strava', '7', 'Léa M.', false);
+    expect(await store.figureHint(user.id)).toBeNull();
+    await store.setFigureHint(user.id, 'f');
+    expect(await store.figureHint(user.id)).toBe('f');
+    await store.setFigureHint(user.id, 'none');
+    expect(await store.figureHint(user.id)).toBe('none');
+    await store.deleteUser(user.id);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 0 });
+  });
+});

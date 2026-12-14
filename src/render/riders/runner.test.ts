@@ -71,3 +71,21 @@ describe('coureur 3D', () => {
     for (const q of bones(r)) expect(q.toArray().every(Number.isFinite)).toBe(true);
   });
 });
+
+describe('changer de personnage', () => {
+  it('le coureur prend l’autre modèle sur place, sans toucher au modèle partagé', () => {
+    const r = new Runner(fakeAvatar());
+    const { group, material } = r;
+    const next = fakeAvatar();
+    r.setAvatar(next);
+    expect(r.group).toBe(group);
+    expect(r.material).toBe(material);
+    let roots = 0;
+    r.group.traverse((o) => void (o.name === SKELETON[0].bone && roots++));
+    expect(roots).toBe(1);
+    const thighQ = r.group.getObjectByName('thigh_l')!.quaternion.clone();
+    r.animate(0.2, 170, 'run', 3);
+    expect(r.group.getObjectByName('thigh_l')!.quaternion.equals(thighQ)).toBe(false);
+    expect(next.getObjectByName('hand_l')!.position.length()).toBe(0);
+  });
+});

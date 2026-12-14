@@ -3,7 +3,8 @@ import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
-import { loadPosedFigure } from './posed-figure';
+import { loadPosedFigure, type PosedFigure } from './posed-figure';
+import type { Figure } from '../../shared/figure';
 
 const MAX_PIXEL_RATIO = 2;
 
@@ -11,6 +12,8 @@ export interface RiderStage {
   paint(kit: Kit): void;
   /** Tourne le coureur sur place ; 0 : de trois quarts. */
   turn(degrees: number): void;
+  /** Prend l'autre personnage, dans la même tenue et au même angle ; le précédent reste montré le temps du chargement. */
+  setFigure(figure: Figure): Promise<void>;
   dispose(): void;
 }
 
@@ -18,8 +21,11 @@ export interface RiderStage {
  * Le coureur entier sur son vélo (ou le coureur à pied en course), de trois quarts, sur fond transparent : le miroir du vestiaire. Rien ne bouge seul : une
  * image n'est dessinée que quand la tenue, l'angle ou la taille changent.
  */
-export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}, sport: WardrobeSport = 'bike'): Promise<RiderStage> {
-  const [{ renderer }, rider] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit)]);
+export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {}, sport: WardrobeSport = 'bike', figure: Figure = 'm'): Promise<RiderStage> {
+  const [{ renderer }, first] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit, figure)]);
+  let rider = first;
+  let shown = figure;
+  let disposed = false;
   renderer.setClearColor(0xffffff, 0);
 
   const scene = new THREE.Scene();
@@ -38,8 +44,9 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
   const radius = box.getSize(new THREE.Vector3()).length() / 2;
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
   pivot.position.set(centre.x, 0, centre.z);
-  rider.group.position.x -= centre.x;
-  rider.group.position.z -= centre.z;
+  const offset = { x: -centre.x, z: -centre.z };
+  rider.group.position.x += offset.x;
+  rider.group.position.z += offset.z;
   let pending = 0;
 
   function draw() {
@@ -76,7 +83,29 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
         draw();
       });
     },
+    async setFigure(next) {
+      if (next === shown) return;
+      const previous = shown;
+      shown = next;
+      let swap: PosedFigure;
+      try {
+        swap = await loadPosedFigure(sport, rider.material.worn, next);
+      } catch (e) {
+        if (shown === next) shown = previous; // le prochain choix réessaie
+        throw e;
+      }
+      if (disposed || shown !== next) return swap.material.dispose();
+      // Même squelette, même taille : le cadrage reste celui du premier personnage.
+      swap.group.position.x += offset.x;
+      swap.group.position.z += offset.z;
+      pivot.remove(rider.group);
+      rider.material.dispose();
+      rider = swap;
+      pivot.add(rider.group);
+      draw();
+    },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(pending);
       observer.disconnect();
       rider.material.dispose();

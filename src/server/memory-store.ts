@@ -1,20 +1,28 @@
 import type { Tokens } from '../infra/export/strava/api';
-import type { AccountStore, Provider, User } from './accounts';
+import type { AccountStore, FigureHint, Provider, User } from './accounts';
 import type { FriendStore } from './friends';
 import type { RevocationStore } from './strava-revocation';
 import type { RideRow, RideStore } from './rides';
 import type { SyncRow, SyncStore } from './sync';
 
 /** Comptes en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. `now` : millisecondes epoch. */
-export function createMemoryAccountStore(now: () => number = () => Date.now()): AccountStore & { users: Map<string, User> } {
+export function createMemoryAccountStore(now: () => number = () => Date.now()): AccountStore & { users: Map<string, User>; hints: Map<string, FigureHint> } {
   const users = new Map<string, User>();
   const created = new Map<string, number>();
   const identities = new Map<string, string>();
   const sessions = new Map<string, { userId: string; expiresAt: number }>();
   const tokens = new Map<string, Tokens>();
+  const hints = new Map<string, FigureHint>();
   let next = 1;
   return {
     users,
+    hints,
+    async figureHint(userId) {
+      return hints.get(userId) ?? null;
+    },
+    async setFigureHint(userId, hint) {
+      hints.set(userId, hint);
+    },
     async userByIdentity(provider: Provider, subject: string) {
       const id = identities.get(`${provider}:${subject}`);
       return id ? { ...users.get(id)! } : undefined;
@@ -51,6 +59,7 @@ export function createMemoryAccountStore(now: () => number = () => Date.now()): 
     async deleteUser(userId) {
       users.delete(userId);
       tokens.delete(userId);
+      hints.delete(userId);
       for (const [key, id] of identities) if (id === userId) identities.delete(key);
       for (const [hash, s] of sessions) if (s.userId === userId) sessions.delete(hash);
     },

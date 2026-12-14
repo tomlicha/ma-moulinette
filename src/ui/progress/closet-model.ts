@@ -4,6 +4,7 @@ import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glass
 import { glassesArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { number } from './progress-text';
+export { figureChoices } from '../shared/figure-choices';
 
 /** Ce que le vestiaire et le mur des défis écrivent et peignent (docs/design/defis.md). */
 

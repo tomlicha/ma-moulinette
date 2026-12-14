@@ -1,5 +1,5 @@
 import type { Tokens } from '../src/infra/export/strava/api.ts';
-import type { AccountStore, Provider, User } from '../src/server/accounts.ts';
+import type { AccountStore, FigureHint, Provider, User } from '../src/server/accounts.ts';
 import type { D1Database } from './d1-store.ts';
 
 interface UserRow {
@@ -71,6 +71,12 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
     async loadStravaTokens(userId) {
       const r = await first<{ body: string }>('SELECT body FROM user_strava_tokens WHERE user_id = ?', userId);
       return r ? (JSON.parse(r.body) as Tokens) : undefined;
+    },
+    async figureHint(userId) {
+      return (await first<{ figure_hint: FigureHint | null }>('SELECT figure_hint FROM users WHERE id = ?', userId))?.figure_hint ?? null;
+    },
+    async setFigureHint(userId, hint) {
+      await db.prepare('UPDATE users SET figure_hint = ? WHERE id = ?').bind(hint, userId).run();
     },
     async purgeSessions(now) {
       await db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now).run();

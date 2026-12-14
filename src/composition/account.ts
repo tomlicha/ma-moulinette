@@ -6,11 +6,7 @@ import { blockSource, workoutSource } from '../infra/sync/sources';
 import { createSyncClient } from '../infra/sync/client';
 import { AccountSession } from '../app/account-session';
 import { keepsSimulator } from '../domain/devices/simulator-access';
-import { importFinalSurgeWorkouts as mapAndSaveFinalSurgeWorkouts } from '../app/final-surge-import';
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
-import { importTrainingPeaksWorkouts as mapAndSaveTrainingPeaksWorkouts } from '../app/trainingpeaks-import';
-import { importIntervalsWorkouts as mapAndSaveIntervalsWorkouts } from '../app/intervals-import';
-import { importNolioWorkouts as mapAndSaveNolioWorkouts } from '../app/nolio-import';
 import { purgeProviderWorkouts } from '../app/provider-purge';
 import { synchronizeProvider } from '../app/provider-sync';
 import { ProviderAutoSync } from '../app/provider-auto-sync';
@@ -22,6 +18,11 @@ import { nolioStatus } from '../infra/net/nolio-status';
 // Le reste du client intervals.icu n'est chargé qu'à la première synchronisation : il ne pèse pas sur le lancement.
 const fetchIntervalsWorkouts = (startDate: string, endDate: string) => import('../infra/net/intervals').then((m) => m.importIntervalsWorkouts(startDate, endDate));
 const fetchNolioWorkouts = (startDate: string, endDate: string) => import('../infra/net/nolio').then((m) => m.importNolioWorkouts(startDate, endDate));
+// La mise en bibliothèque des séances reçues, chargée à leur arrivée (budget du lancement).
+const mapAndSaveFinalSurgeWorkouts = (options: Parameters<typeof import('../app/final-surge-import').importFinalSurgeWorkouts>[0]) => import('../app/final-surge-import').then((x) => x.importFinalSurgeWorkouts(options));
+const mapAndSaveTrainingPeaksWorkouts = (options: Parameters<typeof import('../app/trainingpeaks-import').importTrainingPeaksWorkouts>[0]) => import('../app/trainingpeaks-import').then((x) => x.importTrainingPeaksWorkouts(options));
+const mapAndSaveIntervalsWorkouts = (options: Parameters<typeof import('../app/intervals-import').importIntervalsWorkouts>[0]) => import('../app/intervals-import').then((x) => x.importIntervalsWorkouts(options));
+const mapAndSaveNolioWorkouts = (options: Parameters<typeof import('../app/nolio-import').importNolioWorkouts>[0]) => import('../app/nolio-import').then((x) => x.importNolioWorkouts(options));
 import { devLogin, fetchAccount, logout, nativeStravaLogin, saveDisplayName } from '../infra/net/account';
 import { Moulinette, isNativeShell } from '../infra/native/shell';
 import { setupAccount } from '../ui/account/account-chip';
@@ -313,7 +314,13 @@ export function composeAccount(w: Wiring): void {
   // La première synchronisation du compte précède l'import Final Surge, afin que les séances déjà synchronisées
   // depuis un autre appareil soient présentes avant la déduplication.
   let firstSync: Promise<void> = Promise.resolve();
+  /** Le personnage proposé d'après Strava, une fois par compte et par ouverture (chargé à part). */
+  let offered: string | undefined;
   session.on('changed', (s) => {
+    if (s.kind === 'signed-in' && offered !== s.user.id) {
+      offered = s.user.id;
+      void import('./figure-offer-kit').then((m) => m.offerFigure(w, s.user)).catch((e: unknown) => w.log(`personnage : proposition impossible (${e instanceof Error ? e.message : e})`));
+    }
     signedIn = s.kind === 'signed-in';
     w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user : undefined);
     if (w.devicesView.simulator) void import('./virtual-riders').then((m) => m.setupVirtualRiders());

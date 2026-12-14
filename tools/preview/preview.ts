@@ -17,11 +17,16 @@
  * - `shot=velodrome` : le vélodrome de Roubaix seul ; `view=aerial|porte|tribune|piste|virage|entree|facade|podium|parking`,
  *   `anim=0` fige les coureurs (le décor s'anime toujours, `t` en avance l'horloge), `budget` affiche les triangles par partie.
  * - `pale` : cuissard gris clair sur le premier coureur, pour juger le modelé du bassin, invisible en noir.
+ * - `fig=mf` : le personnage de chaque coureur, dans l'ordre (`m` d'origine, `f` la cycliste ; le dernier vaut pour les suivants) ;
+ *   aussi pour `shot=runner`. `avatar=<nom>` remplace le modèle du premier coureur par `tools/preview/essais/<nom>.glb` (un modèle d'essai, tête nue par exemple).
  */
 import * as THREE from 'three/webgpu';
 import { ambianceFor, type Mood } from '../../src/render/core/ambiance';
 import { loadRiderAssets, loadRunnerAvatar } from '../../src/render/core/assets';
 import { Runner } from '../../src/render/riders/runner';
+import type { Figure } from '../../src/shared/figure';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Kit } from '../../src/render/core/region-material';
 import { createRenderer } from '../../src/render/core/renderer';
 import { Rider } from '../../src/render/riders/rider';
@@ -87,12 +92,21 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
 if (!inWorld) scene.add(sun);
 
+const figs = params.get('fig') ?? 'm';
+const figureOf = (i: number): Figure => (figs[Math.min(i, figs.length - 1)] === 'f' ? 'f' : 'm');
 const assets = await loadRiderAssets();
+const assetsF = await loadRiderAssets('f');
+/** Modèles d'essai posés dans tools/preview/essais/ (non suivis par git) : `avatar=<nom sans .glb>`. */
+const ESSAIS = import.meta.glob<string>('./essais/*.glb', { query: '?url', import: 'default', eager: true });
+const customUrl = params.has('avatar') ? ESSAIS[`./essais/${params.get('avatar')}.glb`] : undefined;
+const custom = customUrl ? ((await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(customUrl)).scene as unknown as THREE.Group) : undefined;
 const crank = params.has('crank') ? (num('crank', 0) * Math.PI) / 180 : undefined;
 const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 100);
 const riders: Rider[] = [];
 const place = (kit: Kit, x: number, z: number, yawDeg: number, y = 0) => {
-  const r = new Rider(assets, kit);
+  const i = riders.length;
+  const base = figureOf(i) === 'f' ? assetsF : assets;
+  const r = new Rider(i === 0 && custom ? { bike: base.bike, avatar: custom } : base, kit);
   r.group.position.set(x, y, z);
   r.group.rotation.y = (yawDeg * Math.PI) / 180;
   if (crank !== undefined) r.setCrank(crank);
@@ -323,7 +337,7 @@ if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot ===
   camera.position.set(0, 2.0, -5.2);
   camera.lookAt(0, 0.95, 7);
 } else if (shot === 'runner') {
-  const runner = new Runner(await loadRunnerAvatar(), KITS[Number(params.get('kit') ?? 1)]);
+  const runner = new Runner(custom ?? (await loadRunnerAvatar(figureOf(0))), KITS[Number(params.get('kit') ?? 1)]);
   runner.group.rotation.y = (num('yaw', 60) * Math.PI) / 180;
   scene.add(runner.group);
   const stride = (dt: number) => runner.animate(dt, num('cadence', 170), params.get('gait') === 'walk' ? 'walk' : 'run', num('speed', 3));

@@ -39,6 +39,13 @@ if (wanted('garage')) {
   console.log(`garage.glb  ${kb(garage.bytes)}  ${garage.triangles} triangles, corps ${garage.implicit.dense} → ${garage.implicit.simplified} triangles`);
 }
 
+// La cycliste (tools/assets/figure.ts) : mêmes trois modèles, seuls le visage, les cheveux et le torse changent.
+for (const [name, opts] of [['avatar-f', {}], ['runner-f', { runner: true }], ['garage-f', { standing: true }]] as const) {
+  if (!wanted(name)) continue;
+  const built = await buildAvatar(path(`${name}.glb`), { ...opts, figure: 'f' });
+  console.log(`${name}.glb  ${kb(built.bytes)}  ${built.triangles} triangles, corps ${built.implicit.dense} → ${built.implicit.simplified} triangles`);
+}
+
 // La paire de chaussures du paillasson : la chaussure du coureur à pied, posée.
 if (wanted('shoes')) {
   const pair = shoePair();

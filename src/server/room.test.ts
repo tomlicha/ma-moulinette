@@ -128,16 +128,20 @@ class LoopSocket {
   onmessage: ((ev: MessageEvent) => unknown) | null = null;
   onerror: ((ev: Event) => unknown) | null = null;
   slot = 0;
+  /** Ce que le client envoie en réponse au `welcome`, avant que `join` ait rendu son numéro. */
+  private early: (string | ArrayBuffer)[] = [];
   constructor(private readonly room: Room, user: { id: string; name: string }) {
     queueMicrotask(() => {
       this.slot = room.join(user, {
         send: (data) => this.onmessage?.({ data } as MessageEvent),
         close: (code) => this.onclose?.({ code } as CloseEvent),
       });
+      for (const data of this.early.splice(0)) room.receive(this.slot, data);
     });
   }
-  send(data: ArrayBuffer) {
-    this.room.receive(this.slot, data);
+  send(data: string | ArrayBuffer) {
+    if (this.slot) this.room.receive(this.slot, data);
+    else this.early.push(data);
   }
   close() {
     this.room.leave(this.slot);
@@ -295,5 +299,88 @@ describe('gestion d’intérêt', () => {
     room.tick();
     expect(late.snapshots()).toHaveLength(0);
     expect(lastSlots(riders[0]!.conn).size).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('personnage porté', () => {
+  it('annonce le personnage aux autres, le garde, et le donne aux nouveaux venus', () => {
+    const room = new Room(COL_DES_ERABLES);
+    const saved: unknown[] = [];
+    const a = Object.assign(new FakeConn(), { save: (m: unknown) => saved.push(m) });
+    const b = new FakeConn();
+    const sa = room.join({ id: 'u1', name: 'Léa' }, a);
+    const sb = room.join({ id: 'u2', name: 'Tom' }, b);
+    room.receive(sa, JSON.stringify({ type: 'joinable', who: 'friends' }));
+    room.receive(sa, JSON.stringify({ type: 'figure', figure: 'f' }));
+    room.tick();
+    expect(b.texts().at(-1)).toEqual({ type: 'figure', slot: sa, figure: 'f' });
+    expect(a.texts().some((m) => m.type === 'figure')).toBe(false);
+    expect(saved.at(-1)).toEqual({ slot: sa, userId: 'u1', name: 'Léa', joinable: 'friends', figure: 'f' });
+    const c = new FakeConn();
+    room.join({ id: 'u3', name: 'Zoé' }, c);
+    expect(c.texts()[0].members).toEqual([{ slot: sa, name: 'Léa', figure: 'f' }, { slot: sb, name: 'Tom' }, expect.objectContaining({ name: 'Zoé' })]);
+  });
+
+  it('des changements en rafale ne partent qu’au prochain instantané, une fois, avec le dernier', () => {
+    const room = new Room(COL_DES_ERABLES);
+    const a = new FakeConn();
+    const b = new FakeConn();
+    const sa = room.join({ id: 'u1', name: 'Léa' }, a);
+    room.join({ id: 'u2', name: 'Tom' }, b);
+    for (let i = 0; i < 50; i++) room.receive(sa, JSON.stringify({ type: 'figure', figure: i % 2 ? 'm' : 'f' }));
+    room.receive(sa, JSON.stringify({ type: 'figure', figure: 'f' }));
+    expect(b.texts().filter((m) => m.type === 'figure')).toEqual([]);
+    room.tick();
+    room.tick();
+    expect(b.texts().filter((m) => m.type === 'figure')).toEqual([{ type: 'figure', slot: sa, figure: 'f' }]);
+  });
+
+  it("ne répète pas un personnage inchangé, et le reprend au réveil", () => {
+    const room = new Room(COL_DES_ERABLES);
+    const a = new FakeConn();
+    const b = new FakeConn();
+    const sa = room.join({ id: 'u1', name: 'Léa' }, a);
+    room.join({ id: 'u2', name: 'Tom' }, b);
+    room.receive(sa, JSON.stringify({ type: 'figure', figure: 'm' }));
+    room.tick();
+    expect(b.texts().some((m) => m.type === 'figure')).toBe(false);
+    const woken = new Room(COL_DES_ERABLES);
+    woken.restore({ slot: 4, userId: 'u1', name: 'Léa', figure: 'f' }, new FakeConn());
+    const c = new FakeConn();
+    woken.join({ id: 'u3', name: 'Zoé' }, c);
+    expect(c.texts()[0].members[0]).toEqual({ slot: 4, name: 'Léa', figure: 'f' });
+  });
+});
+
+describe('client ↔ salle : personnage', () => {
+  it('chacun voit le personnage des autres, choisi avant ou après la connexion', async () => {
+    let now = 0;
+    const room = new Room(COL_DES_ERABLES, () => now);
+    const client = (id: string, name: string) =>
+      new WorldClient(COL_DES_ERABLES, { url: 'ws://test', now: () => now, createSocket: () => new LoopSocket(room, { id, name }) });
+    const lea = client('u1', 'Léa');
+    const tom = client('u2', 'Tom');
+    lea.setFigure('f'); // avant la connexion : part au `welcome`
+    lea.connect();
+    await Promise.resolve();
+    tom.connect();
+    await Promise.resolve();
+    const journey = new Journey(COL_DES_ERABLES);
+    journey.update(50);
+    const ride = (c: WorldClient) => c.update({ pos: journey.locate(50), speedMs: 0, powerW: 0, cadenceRpm: 0, riding: false }, true);
+    const figureOf = (c: WorldClient, name: string) => c.riders(now).find((r) => r.name === name)?.figure;
+    for (let step = 1; step <= 6; step++) {
+      now = step * 250;
+      ride(lea);
+      ride(tom);
+      room.tick();
+    }
+    expect(figureOf(tom, 'Léa')).toBe('f'); // reçu dans le `welcome` de Tom
+    expect(figureOf(lea, 'Tom')).toBe('m');
+    tom.setFigure('f');
+    lea.setFigure('m');
+    room.tick(); // annoncés avec l'instantané suivant
+    expect(figureOf(lea, 'Tom')).toBe('f');
+    expect(figureOf(tom, 'Léa')).toBe('m');
   });
 });

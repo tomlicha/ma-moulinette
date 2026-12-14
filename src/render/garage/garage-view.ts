@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
-import { loadGarageAssets, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
+import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
+import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
 import type { Shelf } from '../../domain/garage/trophies';
@@ -52,6 +53,9 @@ export class GarageView {
   private runnerRider: GarageRider | undefined;
   private runnerLoad: Promise<void> | undefined;
   private runnerSource: THREE.Group | undefined;
+  /** Le personnage (homme, femme) des deux modèles ; celui dont le coureur a été chargé, pour le refaire s'il a changé. */
+  private character: Character = 'm';
+  private runnerCharacter: Character = 'm';
   private sport: WardrobeSport = 'bike';
   private worn = { footpod: false };
   private runKit: Kit | undefined;
@@ -84,7 +88,7 @@ export class GarageView {
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
-    private readonly avatar: THREE.Group,
+    private avatar: THREE.Group,
     private readonly bikeModel: THREE.Group,
     shoesModel: THREE.Group,
   ) {
@@ -157,13 +161,14 @@ export class GarageView {
 
   private readonly bikeMaterial: RegionMaterial;
 
-  /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage, vélo). */
-  static async create(canvas: HTMLCanvasElement): Promise<GarageView> {
-    const [{ renderer }, { avatar, bike, shoes }] = await Promise.all([createRenderer(canvas, false, { alpha: true }), loadGarageAssets()]);
+  /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage `character`, vélo). */
+  static async create(canvas: HTMLCanvasElement, character: Character = 'm'): Promise<GarageView> {
+    const [{ renderer }, { avatar, bike, shoes }] = await Promise.all([createRenderer(canvas, false, { alpha: true }), loadGarageAssets(character)]);
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2));
     const release = releasable(renderer);
     const view = new GarageView(renderer, avatar, bike, shoes);
+    view.character = view.runnerCharacter = character;
     view.baseRatio = renderer.getPixelRatio();
     view.release = release;
     view.slow = softwareRendering(renderer);
@@ -304,15 +309,19 @@ export class GarageView {
   setSport(sport: WardrobeSport): Promise<void> {
     this.sport = sport;
     if (sport === 'run' && !this.runnerRider && !this.runnerLoad) {
-      this.runnerLoad = loadGarageRunnerAvatar()
-        .then((avatar) => {
+      const character = this.character;
+      this.runnerLoad = loadGarageRunnerAvatar(character)
+        .then(async (avatar) => {
           if (this.disposed) return disposeTree(avatar);
           this.runnerSource = avatar;
+          this.runnerCharacter = character;
           const runner = new GarageRider(avatar, this.bikeFit, this.runKit);
           runner.setWorn(this.worn);
           this.scene.add(runner.group);
           this.runnerRider = runner;
           this.showFigure();
+          // Le personnage a changé pendant le chargement : le coureur suit.
+          if (this.character !== character) await this.wearRunner(this.character);
         })
         .catch((e: unknown) => {
           this.runnerLoad = undefined; // la prochaine course réessaie
@@ -321,6 +330,42 @@ export class GarageView {
     }
     this.showFigure();
     return this.runnerLoad ?? Promise.resolve();
+  }
+
+  /**
+   * Change le personnage (vestiaire) : le cycliste debout et, s'il est là, le coureur à pied prennent l'autre modèle sur
+   * place. Le précédent reste montré le temps du chargement. Résout quand c'est fait (à redessiner).
+   */
+  async setCharacter(character: Character): Promise<void> {
+    if (character === this.character) return;
+    const previous = this.character;
+    this.character = character;
+    try {
+      const avatar = await loadGarageAvatar(character);
+      if (this.disposed || this.character !== character) return disposeTree(avatar);
+      this.rider.setAvatar(avatar);
+      disposeTree(this.avatar);
+      this.avatar = avatar;
+    } catch (e) {
+      console.warn('garage : personnage indisponible', e);
+      if (this.character === character) this.character = previous; // le prochain choix réessaie
+      return;
+    }
+    if (this.runnerRider) await this.wearRunner(character);
+  }
+
+  private async wearRunner(character: Character): Promise<void> {
+    if (!this.runnerRider || this.runnerCharacter === character) return;
+    try {
+      const avatar = await loadGarageRunnerAvatar(character);
+      if (this.disposed || this.character !== character || !this.runnerRider) return disposeTree(avatar);
+      this.runnerRider.setAvatar(avatar);
+      if (this.runnerSource) disposeTree(this.runnerSource);
+      this.runnerSource = avatar;
+      this.runnerCharacter = character;
+    } catch (e) {
+      console.warn('garage : coureur indisponible', e);
+    }
   }
 
   /** Celui des deux personnages qu'on voit et qu'on anime. */

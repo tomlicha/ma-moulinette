@@ -67,6 +67,7 @@ export function setupAccount(o: {
 
   const dialog = document.createElement('dialog');
   dialog.className = 'rider-dialog name-dialog';
+  dialog.id = 'name-dialog';
   dialog.setAttribute('aria-labelledby', 'name-title');
   dialog.innerHTML = `
     <form method="dialog" class="rider-card name-card">
@@ -78,6 +79,7 @@ export function setupAccount(o: {
         <span>Nom affiché</span>
         <input id="name-input" name="name" type="text" maxlength="${NAME_MAX}" autocomplete="nickname" required />
       </label>
+      <div id="name-figure" hidden></div>
       <p class="note">Il s’affiche au-dessus de ton vélo et dans la liste des coureurs. Proposé d’après Strava : prénom et initiale. Rien d’autre de ton compte Strava n’est montré.</p>
       <p id="name-error" class="name-error" role="alert" hidden></p>
       <div class="row">
@@ -98,7 +100,7 @@ export function setupAccount(o: {
     save.disabled = true;
     try {
       await session.saveName(input.value);
-      dialog.close();
+      dialog.close('saved'); // le choix du personnage (composition/figure-offer-kit.ts) s'enregistre avec le nom
     } catch (err) {
       error.textContent =
         err instanceof Error && err.message === 'invalid_name'
@@ -113,6 +115,7 @@ export function setupAccount(o: {
   function openNameDialog(user: User) {
     input.value = user.displayName;
     error.hidden = true;
+    dialog.returnValue = '';
     if (!dialog.open) dialog.showModal();
     input.select();
   }

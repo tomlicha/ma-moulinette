@@ -183,6 +183,9 @@ module.exports = async function progress({ browser, url }) {
         choices: Object.keys(wardrobe.choices).length,
         worn: Object.values(wardrobe.outfit).join(','),
         runWorn: Object.values(wardrobe.runOutfit ?? {}).join(','),
+        figure: wardrobe.figure ?? 'm',
+        figurePressed: screen?.open ? (screen.querySelector('.cl-figure [aria-pressed="true"]')?.dataset.figure ?? '') : '',
+        figureShown: screen?.open ? shown(c('figure')) : false,
         slotTitle: screen?.open ? c('slotTitle').textContent : '',
         turn: screen?.open ? (c('stage').dataset.turn ?? '0') : '',
         discovery: found?.open ? found.querySelector('[data-d="title"]').textContent : '',
@@ -315,6 +318,17 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('grand écran remis', { worn: 'jersey-corail', outside: '' });
   await press('dialog.closet-screen [data-slot="jersey"]');
 
+  // Le personnage : Homme par défaut ; « Femme » le change, gardé dans le vestiaire, même tenue ; l'écran tient toujours.
+  await closet.mark('personnage d’origine', { figure: 'm', figurePressed: 'm', figureShown: true, outside: '' });
+  await press('dialog.closet-screen .cl-figure [data-figure="f"]');
+  await sleep(1500); // le modèle féminin se charge
+  await closet.mark('personnage féminin', { figure: 'f', figurePressed: 'f', worn: 'jersey-corail', outside: '' });
+  await capture('vestiaire-femme');
+  await press('dialog.closet-screen [data-c="tabChallenges"]');
+  await closet.mark('pas de choix du personnage sur les défis', { view: 'challenges', figureShown: false });
+  await press('dialog.closet-screen [data-c="tabOutfit"]');
+  await closet.mark('toujours féminin au retour', { view: 'outfit', figure: 'f', figurePressed: 'f' });
+
   // La course à pied : le garage change de sport, le vestiaire montre sept emplacements et une tenue à part de celle du vélo.
   const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
   const openOutfit = async () => {
@@ -326,7 +340,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant la course', { open: false });
   await pickSport('run');
   await openOutfit();
-  await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 7, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', outside: '' });
+  await closet.mark('tenue de course', { open: true, view: 'outfit', slots: 7, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: '', figurePressed: 'f', outside: '' });
   await capture('tenue-course');
   await press('dialog.closet-screen [data-slot="helmet"]');
   await closet.mark('casquette', { slotTitle: 'Casquette', outside: '' });

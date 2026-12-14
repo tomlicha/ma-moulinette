@@ -36,6 +36,7 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
     cadenceRpm: speedMs > 0.3 ? 76 + ((i * 7) % 18) : 0, // les jambes ne tournent pas à l'unisson
     powerW: 0,
     riding: speedMs > 0.3,
+    figure: i % 3 === 1 ? 'f' : 'm', // un tiers de femmes : le peloton les montre aussi
   }));
 }
 
