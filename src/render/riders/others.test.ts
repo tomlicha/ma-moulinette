@@ -120,3 +120,48 @@ describe('OthersLayer : personnage des autres', () => {
     expect(has(layer.group.children[0]!, 'homme')).toBe(true);
   });
 });
+
+const rider = (slot: number, x: number, figure: Figure = 'm'): RemoteRiderView => ({ ...remote(slot, figure), point: { x, y: 0, z: 0, heading: 0, edgeId: 'e' } });
+
+describe('OthersLayer : le détail selon la distance', () => {
+  const layout = { surfaceAt: () => ({ lift: 0, bank: 0 }), roadY: () => 0 } as never;
+  /** Le détail de chaque coureur dessiné, du plus proche au plus loin. */
+  const details = (l: OthersLayer) =>
+    l.group.children
+      .map((g) => ({ x: g.position.x, detail: g.getObjectByName('complet') ? 'complet' : 'léger' }))
+      .sort((a, b) => a.x - b.x)
+      .map((r) => r.detail);
+
+  it('garde complets les trois plus proches, allège les autres, et suit les changements de place', async () => {
+    const light = riderAssets('léger');
+    const l = new OthersLayer(riderAssets('complet'), layout, -1.6, undefined, () => Promise.resolve(light));
+    const self = new THREE.Vector3();
+    const riders = [1, 2, 3, 4, 5, 6].map((i) => rider(i, i * 3));
+    l.place(0.016, riders, self); // la première rencontre lance le calcul du modèle allégé
+    await Promise.resolve();
+    l.place(0.016, riders, self);
+    expect(details(l)).toEqual(['complet', 'complet', 'complet', 'léger', 'léger', 'léger']);
+    // Le dernier passe devant tout le monde : il devient complet, et celui qu'il repousse au 4e rang le reste.
+    l.place(0.016, [...riders.slice(0, 5), rider(6, 1)], self);
+    expect(details(l)).toEqual(['complet', 'complet', 'complet', 'complet', 'léger', 'léger']);
+    expect(l.count).toBe(6);
+  });
+
+  it('allège chaque personnage avec son propre modèle', async () => {
+    const lighter = (full: RiderAssets) => {
+      const kind = full.avatar.getObjectByName('femme') ? 'femme' : 'homme';
+      return Promise.resolve(riderAssets(`${kind} léger`));
+    };
+    const l = new OthersLayer(riderAssets('homme'), layout, -1.6, () => Promise.resolve(riderAssets('femme')), lighter);
+    const self = new THREE.Vector3();
+    const riders = [rider(1, 3), rider(2, 6), rider(3, 9), rider(4, 20, 'f'), rider(5, 25)];
+    l.place(0.016, riders, self); // la coureuse attend son modèle
+    await Promise.resolve();
+    l.place(0.016, riders, self); // elle paraît, complète : son modèle allégé se calcule
+    await Promise.resolve();
+    l.place(0.016, riders, self);
+    const far = l.group.children.filter((g) => g.position.x > 15);
+    expect(far.filter((g) => has(g, 'femme léger'))).toHaveLength(1);
+    expect(far.filter((g) => has(g, 'homme léger'))).toHaveLength(1);
+  });
+});

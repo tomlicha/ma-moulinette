@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
+import { lightRiderAssets } from './light-assets';
 import { kitFor } from './jersey';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
@@ -14,6 +15,10 @@ export { laneOf } from './others-model';
 export const SHOW_WITHIN_M = 220;
 /** Coureurs dessinés au plus : les plus proches. Chacun est un squelette animé et une ombre. */
 export const MAX_SHOWN = 16;
+/** Les plus proches gardent le modèle complet ; au-delà, le modèle allégé (`light-assets`). */
+const FULL_DETAIL = 3;
+/** Un coureur complet le reste jusqu'à ce rang : deux voisins à la même distance n'échangent pas leur modèle sans cesse. */
+const KEEP_DETAIL = FULL_DETAIL + 1;
 /** Les noms disparaissent au-delà de cette distance, en m : plus loin, ils s'empilent sans rien dire. */
 export const TAG_WITHIN_M = 140;
 /** Raideur du suivi du cap, en 1/s (comme le joueur local). */
@@ -54,6 +59,9 @@ interface Shown {
   figure: Figure;
   heading: number;
   ready: boolean;
+  light: boolean;
+  /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
+  close: boolean;
 }
 
 /**
@@ -69,6 +77,9 @@ export class OthersLayer {
   /** Les modèles de chaque personnage, une fois chargés ; celui d'origine est donné à la construction. */
   private readonly models = new Map<Figure, RiderAssets>();
   private readonly loading = new Set<Figure>();
+  /** Les modèles allégés de chaque personnage, une fois calculés. */
+  private readonly lightModels = new Map<Figure, RiderAssets>();
+  private readonly lightening = new Set<Figure>();
 
   /** `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine. */
   constructor(
@@ -76,6 +87,7 @@ export class OthersLayer {
     private readonly layout: WorldLayout,
     private readonly laneM: number,
     private readonly loadAssets?: (figure: Figure) => Promise<RiderAssets>,
+    private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
   ) {
     this.models.set('m', assets);
   }
@@ -84,12 +96,29 @@ export class OthersLayer {
   private modelOf(figure: Figure): RiderAssets | undefined {
     const model = this.models.get(figure);
     if (model || this.loading.has(figure)) return model;
-    if (!this.loadAssets) return this.models.get('m');
+    if (!this.loadAssets) {
+      const origin = this.models.get('m')!;
+      this.models.set(figure, origin);
+      return origin;
+    }
     this.loading.add(figure);
     this.loadAssets(figure)
       .then((a) => this.models.set(figure, a))
       .catch(() => this.models.set(figure, this.models.get('m')!)); // plutôt le modèle d'origine qu'un coureur absent
     return undefined;
+  }
+
+  /**
+   * Le modèle allégé de `figure`, calculé à sa première rencontre (rouler seul ne coûte rien) ; en attendant, ou s'il
+   * échoue, ses coureurs sont complets.
+   */
+  private prepareLight(figure: Figure, full: RiderAssets): void {
+    if (this.lightening.has(figure)) return;
+    this.lightening.add(figure);
+    void this.lighten(full).then(
+      (light) => this.lightModels.set(figure, light),
+      () => {},
+    );
   }
 
   /** Nombre de coureurs actuellement dans la scène. */
@@ -110,28 +139,37 @@ export class OthersLayer {
     const keep = new Set(near.map((n) => n.r.slot));
     for (const [slot, s] of this.shown) {
       if (keep.has(slot)) continue;
-      this.group.remove(s.rider.group);
-      s.rider.material.dispose();
-      this.shown.delete(slot);
+      this.remove(slot, s);
     }
 
     const placed: PlacedRider[] = [];
-    for (const { r, dist } of near) {
+    for (const [rank, { r, dist }] of near.entries()) {
       let s = this.shown.get(r.slot);
+      const full = this.modelOf(r.figure);
+      if (full) this.prepareLight(r.figure, full);
+      // Un nouveau personnage ne paraît qu'une fois son modèle chargé ; d'ici là, le coureur garde l'ancien, ou attend.
+      const figure = full ? r.figure : s?.figure;
+      if (!figure) continue;
+      const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
+      const light = !close && this.lightModels.has(figure);
+      const model = (light ? this.lightModels.get(figure) : this.models.get(figure))!;
+      const previous = s && s.light !== light ? s : undefined;
+      if (previous) {
+        this.remove(r.slot, previous);
+        s = undefined;
+      }
       if (!s) {
-        const model = this.modelOf(r.figure);
-        if (!model) continue;
-        s = { rider: new Rider(model, kitFor(r.slot)), figure: r.figure, heading: r.point.heading, ready: false };
+        const rider = new Rider(model, kitFor(r.slot));
+        s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
+        if (previous) rider.setCrank(previous.rider.crankAngle); // le pédalage continue
         this.shown.set(r.slot, s);
         this.group.add(s.rider.group);
-      } else if (s.figure !== r.figure) {
-        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place, une fois chargé.
-        const model = this.modelOf(r.figure);
-        if (model) {
-          s.rider.setAvatar(model.avatar);
-          s.figure = r.figure;
-        }
+      } else if (s.figure !== figure) {
+        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
+        s.rider.setAvatar(model.avatar);
+        s.figure = figure;
       }
+      s.close = close;
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;
 
@@ -152,6 +190,12 @@ export class OthersLayer {
       placed.push({ slot: r.slot, name: r.name, x, y, z, distanceM: dist });
     }
     return placed;
+  }
+
+  private remove(slot: number, s: Shown): void {
+    this.group.remove(s.rider.group);
+    s.rider.material.dispose();
+    this.shown.delete(slot);
   }
 
   /** Noms à afficher : les coureurs proches et visibles, avec leur place à l'écran (`width` × `height`, pixels CSS du canevas). */
