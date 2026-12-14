@@ -1,0 +1,48 @@
+# Ménage des aperçus Cloudflare : à la fusion d'une pull request, l'aperçu de sa branche (Workers Builds,
+# `npx wrangler preview`) est supprimé.
+# Pourquoi : chaque aperçu garde son propre espace Durable Object (la salle `WorldRoom`) et le plan gratuit de Cloudflare
+# en permet 100 par compte. Une fois la limite atteinte, plus aucun aperçu ne se crée (code 10067, constaté le
+# 14 décembre 2026 sur la PR #191).
+# Nom de l'aperçu : la branche en minuscules, chaque caractère hors [a-z0-9-] remplacé par « - » (fix/x → fix-x).
+# Une branche sans aperçu (« Preview not found », code 10025) n'est pas une erreur.
+# Secrets : les mêmes que deploy-production.yml (CLOUDFLARE_API_TOKEN avec « Workers Scripts : modifier », CLOUDFLARE_ACCOUNT_ID).
+name: Ménage des aperçus
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  delete-preview:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: wrangler.app.toml
+          sparse-checkout-cone-mode: false
+      - name: Supprimer l'aperçu de la branche
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Secrets Cloudflare absents : aperçu non supprimé."
+            exit 0
+          fi
+          name=$(printf '%s' "$BRANCH" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g')
+          echo "Aperçu : $name"
+          if out=$(npx --yes wrangler@4 preview delete --name "$name" --worker-name ma-moulinette-ride -c wrangler.app.toml -y 2>&1); then
+            echo "$out"
+          elif printf '%s' "$out" | grep -q 'Preview not found'; then
+            echo "Pas d'aperçu pour cette branche."
+          else
+            echo "$out"
+            exit 1
+          fi
