@@ -3,11 +3,12 @@ import type { Recording } from '../infra/export/recorder';
 import type { SyncJournal } from '../infra/sync/journal';
 import type { SettingsStore } from './settings-store';
 
-/** La course que l'étalonnage corrige : celle que l'export prendrait maintenant. */
+/**
+ * La course que l'étalonnage corrige : celle que l'export prendrait maintenant. Ses échantillons sont ceux de
+ * l'enregistrement (la sortie figée les partage) : les corriger corrige aussi ce qui sera exporté.
+ */
 export interface CalibratedRecording {
   current(): Recording | undefined;
-  /** Multiplie la distance et la vitesse déjà enregistrées par `ratio`. */
-  scaleDistance(ratio: number): void;
 }
 
 export type CalibrationOutcome =
@@ -38,7 +39,7 @@ export class RunCalibrator {
   apply(actualKm: number): CalibrationOutcome {
     const rec = this.d.recording.current();
     const measuredM = rec ? recordedDistanceM(rec) : 0;
-    if (!(measuredM >= MIN_CALIBRATION_DISTANCE_M)) return { ok: false, message: `Il faut au moins ${MIN_CALIBRATION_DISTANCE_M} m courus pour étalonner.` };
+    if (!rec || !(measuredM >= MIN_CALIBRATION_DISTANCE_M)) return { ok: false, message: `Il faut au moins ${MIN_CALIBRATION_DISTANCE_M} m courus pour étalonner.` };
     const ratio = calibrationFactor(actualKm * 1000, measuredM);
     if (ratio === undefined) {
       return { ok: false, message: actualKm * 1000 < MIN_CALIBRATION_DISTANCE_M ? `La distance réelle doit faire au moins ${MIN_CALIBRATION_DISTANCE_M} m.` : 'L’écart dépasse 20 % : vérifie la distance saisie.' };
@@ -46,7 +47,10 @@ export class RunCalibrator {
     // La distance enregistrée porte déjà le coefficient du profil : le nouveau est le produit des deux.
     const factor = boundedFactor(this.d.settings.runCalibration() * ratio);
     if (factor === undefined) return { ok: false, message: 'Le coefficient cumulé dépasse 20 % : vérifie la distance saisie.' };
-    this.d.recording.scaleDistance(ratio);
+    for (const s of rec.samples) {
+      if (s.distanceM !== undefined) s.distanceM *= ratio;
+      if (s.speedMs !== undefined) s.speedMs *= ratio;
+    }
     this.d.settings.save('run-calibration', factor);
     this.d.journal.record('setting', 'run-calibration', factor);
     this.d.log(`étalonnage de la course : ${(measuredM / 1000).toFixed(3)} km comptés, ${actualKm} km réels, coefficient ${factor}`);

@@ -24,13 +24,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
   const calibrator = new RunCalibrator({
     settings: { runCalibration: () => factor, save: (_, v) => void (factor = v ?? 1) },
     journal: { record: () => {} },
-    recording: {
-      current: () => rec,
-      scaleDistance: (ratio) => rec.samples.forEach((s) => {
-        if (s.distanceM !== undefined) s.distanceM *= ratio;
-        if (s.speedMs !== undefined) s.speedMs *= ratio;
-      }),
-    },
+    recording: { current: () => rec },
     log: () => {},
   });
   const recap = setupRecap(dialog, {
@@ -51,7 +45,7 @@ export function showRecapDemo(host: HTMLElement, mode: string, workout: Workout,
     exportGarmin: () => {},
     onContinue: () => {},
     // Étalonnage simulé : le coefficient reste en mémoire de la page, rien n'est gardé dans le profil.
-    calibrate: (km) => {
+    calibrate: async (km) => {
       const out = calibrator.apply(km);
       return out.ok ? { ok: true, factor: out.factor, summary: summarizeRun(rec, { thresholdPaceSPerKm: 300 }) } : out;
     },

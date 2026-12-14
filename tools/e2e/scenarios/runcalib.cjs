@@ -21,7 +21,8 @@ module.exports = async function runcalib({ browser, url }) {
         state: r('actions')?.dataset.state ?? null,
         link: r('calibOpen')?.textContent ?? null,
         linkHidden: r('calibOpen')?.hidden ?? null,
-        sheetHidden: form?.hidden ?? null,
+        // Absente tant que « Étalonner » n'a pas été touché : son code se charge au premier toucher.
+        sheetHidden: !form || form.hidden,
         km: input?.value ?? null,
         msg: r('calibMsg')?.textContent ?? null,
         distance: r('distance')?.textContent ?? null,
@@ -41,6 +42,7 @@ module.exports = async function runcalib({ browser, url }) {
   await sleep(1500);
   await steps.mark('course arrêtée : compte à rebours, lien proposé', { open: true, state: 'countdown', link: 'Étalonner', linkHidden: false, sheetHidden: true });
   await click('calibOpen');
+  await page.waitForFunction(() => [...document.querySelectorAll('dialog.recap')].at(-1)?.querySelector('[data-r="calib"]:not([hidden])'), null, { timeout: 20_000 });
   await steps.mark('feuille ouverte : envoi suspendu, distance proposée', { sheetHidden: false, state: 'manual', km: /^\d+,\d\d$/, fits: true, target: true });
   await screenshot(page, path.join(ROOT, '.e2e', `runcalib-${profile}.png`));
   const shown = await page.evaluate(() => Number([...document.querySelectorAll('dialog.recap')].at(-1).querySelector('[data-r="calibKm"]').value.replace(',', '.')));

@@ -50,7 +50,7 @@ export class RiderInputs implements RiderInputsPort {
   }
 
   setValue(id: SyncSetting, value: number | undefined): void {
-    if (id === 'run-pace' || id === 'run-calibration') return; // sans champ permanent : zones de course, étalonnage de fin de course
+    if (id.startsWith('run-')) return; // sans champ permanent : zones de course, étalonnage de fin de course
     const input = id === 'ftp' ? this.ftpInput : this.massInput;
     input.value = String(value ?? input.defaultValue);
   }

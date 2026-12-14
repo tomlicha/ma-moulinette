@@ -18,10 +18,7 @@ function setup(km: number, profile = 1) {
   const calibrator = new RunCalibrator({
     settings: { runCalibration: () => profileFactor, save: (_, v) => void ((profileFactor = v ?? 1), (saved.value = v)) },
     journal: { record: (...a) => void journal.push(a) },
-    recording: {
-      current: () => rec,
-      scaleDistance: (r) => rec.samples.forEach((s) => ((s.distanceM! *= r), (s.speedMs! *= r))),
-    },
+    recording: { current: () => rec },
     log: (l) => logs.push(l),
   });
   const distanceM = () => Math.max(...rec.samples.map((s) => s.distanceM!));
