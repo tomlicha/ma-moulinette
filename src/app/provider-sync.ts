@@ -24,11 +24,11 @@ export function providerSyncWindow(now = new Date()): { startDate: string; endDa
 /** Synchronisation idempotente des séances planifiées des 14 prochains jours, quel que soit le fournisseur. */
 export async function synchronizeProvider<T>(options: {
   fetchWorkouts: (startDate: string, endDate: string) => Promise<{ workouts: T[]; errors: string[] }>;
-  importWorkouts: (workouts: T[]) => ProviderImportSummary;
+  importWorkouts: (workouts: T[]) => ProviderImportSummary | Promise<ProviderImportSummary>;
   now?: Date;
 }): Promise<ProviderSyncResult> {
   const { startDate, endDate } = providerSyncWindow(options.now);
   const fetched = await options.fetchWorkouts(startDate, endDate);
-  const imported = options.importWorkouts(fetched.workouts);
+  const imported = await options.importWorkouts(fetched.workouts);
   return { ...imported, errors: fetched.errors, startDate, endDate };
 }

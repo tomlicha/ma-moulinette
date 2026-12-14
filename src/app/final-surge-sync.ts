@@ -10,6 +10,6 @@ export const finalSurgeSyncWindow = providerSyncWindow;
 /** Synchronisation idempotente des séances planifiées des 14 prochains jours. */
 export const synchronizeFinalSurge = (options: {
   fetchWorkouts: (startDate: string, endDate: string) => Promise<{ workouts: MappedFinalSurgeWorkout[]; errors: string[] }>;
-  importWorkouts: (workouts: MappedFinalSurgeWorkout[]) => FinalSurgeImportSummary;
+  importWorkouts: (workouts: MappedFinalSurgeWorkout[]) => FinalSurgeImportSummary | Promise<FinalSurgeImportSummary>;
   now?: Date;
 }): Promise<FinalSurgeSyncResult> => synchronizeProvider(options);

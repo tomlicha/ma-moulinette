@@ -214,16 +214,16 @@ module.exports = async function account({ playwright, browser, url }) {
     await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
     await waitFor(() => !document.getElementById('name-figure').hidden, undefined, 15_000);
     await s.mark('le personnage féminin est proposé', { nameDialogOpen: true, figureShown: true, figurePressed: 'f', figureNote: /Strava/ });
-    for (const selector of ['#name-figure [data-figure="m"]', '#name-figure [data-figure="f"]', '#name-save']) {
+    for (const selector of ['#name-figure button[data-figure="m"]', '#name-figure button[data-figure="f"]', '#name-save']) {
       const problem = await page.evaluate(VISIBLE, selector);
       if (problem) s.fail(`« fenêtre du nom » : ${problem}`);
     }
     const scroll = await page.evaluate(NO_SCROLL, 'dialog.name-dialog .name-card');
     if (scroll) s.fail(`« fenêtre du nom » : ${scroll}`);
     // « Homme », puis « Femme » de nouveau : la bascule suit le toucher.
-    await touch(page.locator('#name-figure [data-figure="m"]'));
+    await touch(page.locator('#name-figure button[data-figure="m"]'));
     await s.mark('Homme touché', { figurePressed: 'm' });
-    await touch(page.locator('#name-figure [data-figure="f"]'));
+    await touch(page.locator('#name-figure button[data-figure="f"]'));
     await page.evaluate(() => {
       document.getElementById('name-input').value = 'Léa M.';
       document.getElementById('name-save').click();

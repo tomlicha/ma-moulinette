@@ -100,7 +100,8 @@ module.exports = async function garage({ browser, url }) {
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
-    const names = performance.getEntriesByType('resource').map((e) => /\/(garage|bike)[^/]*\.glb$/.exec(e.name.split('?')[0])?.[1]).filter(Boolean);
+    // Le fichier exact : ni l'autre personnage (`garage-f.glb`), ni l'import du serveur de dev (`garage.glb?import&url`).
+    const names = performance.getEntriesByType('resource').map((e) => /\/(garage|bike)(?:-[\w-]{8})?\.glb$/.exec(e.name)?.[1]).filter(Boolean);
     return ['garage', 'bike'].filter((n) => names.filter((x) => x === n).length > 1);
   });
   if (twice.length) steps.fail(`modèle téléchargé deux fois : ${twice.join(', ')}`);
