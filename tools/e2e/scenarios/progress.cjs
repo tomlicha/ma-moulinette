@@ -293,8 +293,13 @@ module.exports = async function progress({ browser, url }) {
       });
   if (inGarage) {
     await press('dialog.progress-screen [data-p="outfit"]');
-    await until(() => page.evaluate(() => document.getElementById('garage-wardrobe').hasAttribute('data-open')), 20_000);
-    await sleep(800);
+    // Le panneau a fini de glisser (une machine lente, occupée aux photos des pièces, l'allonge).
+    await until(() => page.evaluate(() => {
+      const p = document.getElementById('garage-wardrobe');
+      const r = p.getBoundingClientRect();
+      return p.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && p.getAnimations().length === 0;
+    }), 20_000);
+    await sleep(300);
     await dressing('vestiaire au garage', { open: true, progress: false, mode: 'outfit', fits: true, choices: 0 });
     await capture('garage-vestiaire');
     await press('#garage-wardrobe [data-c="choose"]');

@@ -414,10 +414,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const near = doorsOpened && Math.hypot(f.x - SPOTS.dressing.x, f.z - SPOTS.dressing.z) < 1;
     if (near || f.act === 'model' || f.act === 'fit') dressing.arrived();
   });
-  // Glisser sur la scène le tourne ; un toucher bref hors de lui ferme.
+  // Glisser sur la scène le tourne ; un toucher bref hors de ce qu'on regarde ferme.
   const gesture = new DressGesture();
-  const onRider = (x: number, y: number) => {
-    const r = view?.rects().rider;
+  // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.
+  const onSubject = (x: number, y: number) => {
+    const r = view?.rects()[dressing.subject];
     const c = canvas.getBoundingClientRect();
     return !!r && x >= c.left + r.x && x <= c.left + r.x + r.w && y >= c.top + r.y && y <= c.top + r.y + r.h;
   };
@@ -430,7 +431,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (deg) dressing.spin(deg);
   });
   catcher.addEventListener('pointerup', (e) => {
-    if (gesture.release(e.pointerId, e.clientX, e.clientY, onRider(e.clientX, e.clientY)) === 'close') dressing.close();
+    if (gesture.release(e.pointerId, e.clientX, e.clientY, onSubject(e.clientX, e.clientY)) === 'close') dressing.close();
   });
   catcher.addEventListener('pointercancel', () => gesture.cancel());
   // Les flèches le tournent aussi, au clavier.

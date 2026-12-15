@@ -114,6 +114,16 @@ describe('GarageDressing', () => {
     expect(r.calls).toEqual(['focus rider', 'turn camera']);
   });
 
+  it('ce que la caméra cadre (ce qu’un toucher bref ne doit pas fermer) : lui, puis le vélo, puis lui', () => {
+    const r = rig();
+    r.openThere();
+    expect(r.d.subject).toBe('rider');
+    r.d.slot('saddle');
+    expect(r.d.subject).toBe('bike');
+    r.d.slot('helmet');
+    expect(r.d.subject).toBe('rider');
+  });
+
   it('porter une pièce : enregistrée, avec son geste', () => {
     const r = rig();
     r.openThere();

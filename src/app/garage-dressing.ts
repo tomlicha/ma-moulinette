@@ -47,6 +47,11 @@ export class GarageDressing implements WardrobeSignals {
     return this.open_;
   }
 
+  /** Ce que la caméra cadre : un toucher bref dessus ne ferme pas le vestiaire. */
+  get subject(): 'rider' | 'bike' {
+    return this.focus;
+  }
+
   open(): void {
     if (this.open_) return this.show();
     this.open_ = true;
