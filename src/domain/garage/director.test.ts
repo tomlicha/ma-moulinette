@@ -22,7 +22,7 @@ describe('GarageDirector', () => {
     d.fetch('trainer');
     const { frames, last } = run(d, 6);
     expect(frames.some((f) => f.speed > 0)).toBe(true);
-    expect(last).toMatchObject({ x: SPOTS.locker.x, z: SPOTS.locker.z, yaw: SPOTS.locker.yaw, doorOpen: 1, carrying: null, busy: true });
+    expect(last).toMatchObject({ x: SPOTS.wardrobe.x, z: SPOTS.wardrobe.z, yaw: SPOTS.wardrobe.yaw, doorOpen: 1, carrying: null, busy: true });
   });
 
   it('appareil trouvé : il le prend, referme, revient et l’installe', () => {
@@ -131,11 +131,11 @@ describe('GarageDirector', () => {
 
   it('un autre objet touché en route : il change de cap sans finir le premier trajet', () => {
     const d = new GarageDirector();
-    d.visit('locker');
+    d.visit('wardrobe');
     run(d, 0.5);
     d.visit('computer');
     const { frames, last } = run(d, 8);
-    expect(frames.some((f) => f.x === SPOTS.locker.x)).toBe(false);
+    expect(frames.some((f) => f.x === SPOTS.wardrobe.x)).toBe(false);
     expect(last).toMatchObject({ x: SPOTS.computer.x, z: SPOTS.computer.z });
   });
 
@@ -157,7 +157,7 @@ describe('GarageDirector', () => {
 
   it('aller chercher un appareil en quittant le placard : il fait le trajet puis revient s’adosser', () => {
     const d = new GarageDirector();
-    d.visit('locker');
+    d.visit('wardrobe');
     run(d, 1);
     d.fetch('hr');
     d.leave();
@@ -213,7 +213,7 @@ describe('GarageDirector', () => {
   it('il dit à quelle vitesse il tourne', () => {
     const d = new GarageDirector();
     expect(d.update(1 / 30).turn).toBe(0);
-    d.visit('locker');
+    d.visit('wardrobe');
     const first = d.update(1 / 30);
     expect(Math.abs(first.turn)).toBeGreaterThan(1);
     expect(first.speed).toBeLessThan(0.15);

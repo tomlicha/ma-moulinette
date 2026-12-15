@@ -276,7 +276,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   root.add(sunPatch);
 
   // Le placard du matériel, adossé au mur de gauche : construit de face, puis tourné vers la pièce.
-  const L = OBJECTS.locker;
+  const L = OBJECTS.wardrobe;
   const [ld, lh, lw] = size(L);
   const [lx, , lz] = centerOf(L);
   const locker = new THREE.Group();

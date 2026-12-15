@@ -179,7 +179,7 @@ export class GarageDirector {
   fetch(item: GarageItem): void {
     if (this.current?.item === item || this.queue.some((t) => t.item === item)) return;
     this.results.delete(item);
-    this.queue.push({ kind: 'fetch', item, steps: [...goTo('locker'), { k: 'door', open: true, t: 0 }, { k: 'await', item }] });
+    this.queue.push({ kind: 'fetch', item, steps: [...goTo('wardrobe'), { k: 'door', open: true, t: 0 }, { k: 'await', item }] });
   }
 
   /** L'appareil a été trouvé (`ok`) ou la recherche a échoué : il revient avec, ou les mains vides. */

@@ -140,10 +140,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'shoes' && owned().treadmill);
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
-    else if (spot === 'bike' || spot === 'shoes') walkTo('locker');
+    else if (spot === 'bike' || spot === 'shoes') walkTo('wardrobe');
     else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'trophies' ? 'board' : spot);
     switch (spot) {
-      case 'locker':
+      case 'wardrobe':
         return panels.show('locker', opener);
       case 'poster':
         return panels.show('courses', opener);
@@ -180,12 +180,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.devices.on('changed', renderDevices);
 
-  /** Le sport choisi, ou ce qu'il faut brancher, se lit sur le vélo et les chaussures. */
+  /** Ce qu'il faut brancher se lit sur le vélo et les chaussures. */
   function showSport(): void {
-    const run = w.devicesView.sport === 'run';
     const o = owned();
     for (const [spot, connected] of [['bike', o.trainer], ['shoes', o.treadmill]] as const) {
-      const shown = sportObject(spot, connected, run);
+      const shown = sportObject(spot, connected);
       spots.setLabel(spot, shown.label, shown.tag);
       spots.setPinned(spot, shown.pinned);
     }
