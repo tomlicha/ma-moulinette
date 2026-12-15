@@ -1,0 +1,80 @@
+import type { Slot, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { BIKE_NODE, BONE, type RegionName } from '../core/asset-contract';
+import { FOLLOWS, type Kit } from '../core/region-material';
+
+/**
+ * La photo d'une pièce du vestiaire, seule (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : les zones du
+ * vrai modèle qu'elle habille (tout le reste est masqué), sur quel personnage (debout pour les vêtements, le cycliste pour
+ * son casque et ses chaussures, le vélo pour ses pièces), vue de quelle direction (l'avant du personnage est vers +Z, sa
+ * droite vers -X) ; la caméra se cadre ensuite sur les sommets mêmes de la pièce.
+ */
+export interface Framing {
+  regions: readonly RegionName[];
+  figure: WardrobeSport;
+  /** D'où on la regarde, depuis son centre. */
+  view: readonly [number, number, number];
+  /** L'écusson du maillot fait partie de la photo. */
+  logo: boolean;
+  /**
+   * Seuls les sommets portés surtout par ces os : une chaussure, pas la paire ; le maillot sans les chaussures et
+   * chaussettes du modèle qui reprennent ses couleurs.
+   */
+  bones?: readonly string[];
+  /** Seuls les maillages sous ce nœud du vélo (la roue avant). */
+  under?: string;
+}
+
+const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
+
+const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
+
+type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under'> & { figure: WardrobeSport | 'sport' };
+
+const OWN: Record<Slot, Own> = {
+  jersey: { regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', view: [0.35, 0.12, 1], bones: UPPER },
+  shorts: { regions: ['shorts', 'shortsBand'], figure: 'run', view: [0.3, 0.1, 1] },
+  helmet: { regions: ['helmet', 'helmetAlt', 'liner'], figure: 'sport', view: [0.7, 0.35, 1] },
+  glasses: { regions: GLASSES, figure: 'sport', view: [0.45, 0.1, 1] },
+  lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
+  shoe: { regions: ['shoe', 'sole', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.35, 0.25], bones: [BONE.footR] },
+  // Le modèle n'a pas de chaussette sous la chaussure : on la montre chaussée, sinon le pied manque.
+  sock: { regions: ['sock', 'shoe', 'sole', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.25, 0.6], bones: [BONE.shinR, BONE.footR] },
+  glove: { regions: ['glove'], figure: 'bike', view: [-0.6, 0.5, 1], bones: [BONE.handR] },
+  frame: { regions: ['frame', 'frameAlt', 'decal'], figure: 'bike', view: [-1, 0.12, 0.05] },
+  tape: { regions: ['tape'], figure: 'bike', view: [-0.5, 0.45, 1] },
+  saddle: { regions: ['saddle'], figure: 'bike', view: [-1, 0.5, 0.35] },
+  tyre: { regions: ['rubber'], figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+};
+
+export function framingOf(slot: Slot, sport: WardrobeSport): Framing {
+  const { figure, ...own } = OWN[slot];
+  return { ...own, figure: figure === 'sport' ? sport : figure, logo: slot === 'jersey' };
+}
+
+/**
+ * La part de la tenue `kit` qui change la photo de la pièce : les couleurs de ses zones (et de celles qu'elles suivent),
+ * le modèle de lunettes porté, l'écusson du maillot. Le reste n'y paraît pas : la photo d'une pièce ne se refait pas
+ * quand une autre change.
+ */
+export function pieceKit(kit: Kit, f: Framing): Kit {
+  const keys = new Set<string>();
+  for (const r of f.regions) {
+    keys.add(r);
+    const followed = FOLLOWS[r];
+    if (followed) keys.add(followed);
+    if (r === 'runUpper') keys.add('shoe').add('jersey');
+    if (GLASSES.includes(r)) keys.add('glasses');
+  }
+  if (f.logo) keys.add('logo');
+  return Object.fromEntries(Object.entries(kit).filter(([k]) => keys.has(k))) as Kit;
+}
+
+/**
+ * Où mettre la caméra (champ vertical `fovDeg`) pour voir, depuis la direction `view`, une pièce de centre `center` qui
+ * tient dans une sphère de rayon `radius` : assez loin pour que la sphère entière tienne dans l'image, sans plus.
+ */
+export function shotPose(center: readonly [number, number, number], radius: number, view: readonly [number, number, number], fovDeg: number): [number, number, number] {
+  const length = Math.hypot(...view) || 1;
+  const distance = (radius / Math.sin((fovDeg * Math.PI) / 360)) * 1.04;
+  return [0, 1, 2].map((i) => center[i]! + (view[i]! / length) * distance) as [number, number, number];
+}

@@ -70,9 +70,17 @@ export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot,
  */
 export function tryOn(wardrobe: Wardrobe, pieceId: string, sport: WardrobeSport): Wardrobe {
   const piece = pieceById(pieceId);
-  if (!piece) return wardrobe;
-  const where = sportFor(piece.slot, sport);
-  return withOutfit(wardrobe, where, { ...outfitOf(wardrobe, where), [piece.slot]: piece.id });
+  return piece ? trySlot(wardrobe, piece.slot, piece.id, sport) : wardrobe;
+}
+
+/** La tenue avec, à l'emplacement `slot`, la pièce `pieceId` ou l'origine (`undefined`) : pour la montrer (une case du vestiaire), jamais l'enregistrer. */
+export function trySlot(wardrobe: Wardrobe, slot: Slot, pieceId: string | undefined, sport: WardrobeSport): Wardrobe {
+  if (pieceId !== undefined && pieceById(pieceId)?.slot !== slot) return wardrobe;
+  const where = sportFor(slot, sport);
+  const outfit = { ...outfitOf(wardrobe, where) };
+  if (pieceId === undefined) delete outfit[slot];
+  else outfit[slot] = pieceId;
+  return withOutfit(wardrobe, where, outfit);
 }
 
 /** Les couleurs d'une tenue, zone par zone (un cuissard choisi remplace celui de la « Tenue brique »), et ses lunettes. */

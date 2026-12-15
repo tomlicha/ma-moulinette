@@ -315,25 +315,38 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-dress-catcher { position: fixed; z-index: 52; inset: 0; touch-action: none; cursor: grab; }
 :where(:root:not([data-home=classic])) .garage-dress-catcher[hidden] { display: none; }
 :where(:root:not([data-home=classic])) .garage-spots[inert] { opacity: 0; } /* au vestiaire, les étiquettes des objets s'effacent */
-:where(:root:not([data-home=classic])) .gw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
-:where(:root:not([data-home=classic])) .gw-body[data-mode='choice'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
-:where(:root:not([data-home=classic])) .gw-toggles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+:where(:root:not([data-home=classic])) .gw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 10px; }
+:where(:root:not([data-home=classic])) .gw-body[data-mode='choice'] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+:where(:root:not([data-home=classic])) .gw-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 :where(:root:not([data-home=classic])) .gw-switch { --inset: 3px; position: relative; isolation: isolate; display: inline-grid; grid-template-columns: 1fr 1fr; padding: var(--inset); border-radius: 999px; background: #E6DACA; box-shadow: inset 0 1px 4px rgb(80 50 20 / .22); }
 :where(:root:not([data-home=classic])) .gw-switch::before { content: ''; position: absolute; z-index: -1; top: var(--inset); bottom: var(--inset); left: var(--inset); width: calc(50% - var(--inset)); border-radius: 999px; background: #14171A; transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
 :where(:root:not([data-home=classic])) .gw-switch[data-on='1']::before { translate: 100% 0; }
 :where(:root:not([data-home=classic])) .gw-switch button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); font: 600 .95rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s; }
 :where(:root:not([data-home=classic])) .gw-switch button[aria-pressed='true'] { color: #fff; }
-:where(:root:not([data-home=classic])) .gw-slots { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; }
-:where(:root:not([data-home=classic])) button.gw-slot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
-:where(:root:not([data-home=classic])) button.gw-slot small { color: var(--muted); font-weight: 600; }
-:where(:root:not([data-home=classic])) button.gw-slot[aria-pressed='true'] { background: #F8F3EB; box-shadow: inset 3px 0 0 var(--accent); }
-:where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 72px)); align-content: start; gap: 6px; min-height: 0; }
-:where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 0; padding: 4px 8px; border: 2px solid transparent; border-radius: 12px; background: #F8F3EB; box-shadow: none; color: var(--fg); font: 600 .9rem/1.15 Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
-:where(:root:not([data-home=classic])) button.gw-piece span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-:where(:root:not([data-home=classic])) button.gw-piece small { position: absolute; top: 2px; right: 6px; color: var(--accent); font-size: .7rem; font-weight: 700; }
-:where(:root:not([data-home=classic])) button.gw-piece[aria-pressed='true'], :where(:root:not([data-home=classic])) button.gw-offer[aria-pressed='true'] { border-color: var(--accent); background: #fff; }
-:where(:root:not([data-home=classic])) .gw-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
-:where(:root:not([data-home=classic])) .gw-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+/* Les emplacements : six icônes par ligne, dessinées à la couleur de ce qu'on porte. */
+:where(:root:not([data-home=classic])) .gw-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+:where(:root:not([data-home=classic])) button.gw-slot { display: block; overflow: hidden; aspect-ratio: 1; min-height: 0; padding: 4px; border: 2px solid transparent; border-radius: 12px; background: #F8F3EB; box-shadow: none; cursor: pointer; transition: border-color .15s, background .15s; }
+:where(:root:not([data-home=classic])) button.gw-slot[aria-pressed='true'] { border-color: var(--accent); background: #fff; }
+:where(:root:not([data-home=classic])) .gw-slot .gw-art { width: 100%; height: 100%; }
+:where(:root:not([data-home=classic])) .gw-slot-head { display: flex; align-items: baseline; gap: 8px; }
+:where(:root:not([data-home=classic])) .gw-slot-head b { font: 700 1.25rem 'Barlow Condensed', system-ui, sans-serif; }
+:where(:root:not([data-home=classic])) .gw-slot-head span { color: var(--muted); font-size: .9rem; }
+/* Les pièces : de grandes cases, la pièce dessinée en couleurs, son nom dessous. */
+:where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 150px)); align-content: start; gap: 8px; min-height: 0; }
+:where(:root:not([data-home=classic])) button.gw-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 0; padding: 8px 6px 6px; border: 2px solid transparent; border-radius: 16px; background: radial-gradient(circle at 50% 38%, #fff 0, #F8F3EB 70%); box-shadow: 0 1px 3px rgb(80 50 20 / .12); color: var(--fg); cursor: pointer; transition: border-color .15s, transform .15s; }
+:where(:root:not([data-home=classic])) button.gw-tile:hover { transform: translateY(-1px); }
+:where(:root:not([data-home=classic])) button.gw-tile[aria-pressed='true'] { border-color: var(--accent); background: radial-gradient(circle at 50% 38%, #fff 0, #FFF4E6 75%); }
+:where(:root:not([data-home=classic])) .gw-tile .gw-art { flex: 1; min-height: 0; width: 100%; }
+:where(:root:not([data-home=classic])) .gw-art { display: block; }
+:where(:root:not([data-home=classic])) .gw-art :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+:where(:root:not([data-home=classic])) .gw-wait { border-radius: 10px; background: linear-gradient(100deg, #0000 30%, #fff9 50%, #0000 70%) 0 / 250% 100%; animation: gw-wait 1.2s linear infinite; }
+@keyframes gw-wait { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .gw-wait { animation: none; } }
+:where(:root:not([data-home=classic])) .gw-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .85rem/1.2 Barlow, system-ui, sans-serif; }
+:where(:root:not([data-home=classic])) .gw-sub { color: var(--muted); font-size: .8rem; }
+:where(:root:not([data-home=classic])) .gw-check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
+:where(:root:not([data-home=classic])) .gw-defi { position: absolute; top: 6px; left: 6px; padding: 1px 6px; border-radius: 999px; background: #14171A; color: #F2C14E; font-size: .7rem; font-weight: 700; }
+:where(:root:not([data-home=classic])) .gw-foot { display: flex; align-items: center; gap: 8px; }
 :where(:root:not([data-home=classic])) button.gw-round { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 700 1.3rem Barlow, system-ui, sans-serif; cursor: pointer; }
 :where(:root:not([data-home=classic])) button.gw-round:disabled { opacity: .35; cursor: default; }
 :where(:root:not([data-home=classic])) .gw-page { color: var(--muted); font-size: .9rem; }
@@ -341,10 +354,9 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) button.gw-shine:disabled { background: #E6DACA; box-shadow: none; color: var(--muted); cursor: default; }
 :where(:root:not([data-home=classic])) button.gw-pill { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 600 1rem Barlow, system-ui, sans-serif; cursor: pointer; }
 :where(:root:not([data-home=classic])) .gw-note { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.3; }
-:where(:root:not([data-home=classic])) .gw-offers { display: grid; grid-template-rows: repeat(3, minmax(0, 76px)); align-content: start; gap: 6px; min-height: 0; }
-:where(:root:not([data-home=classic])) button.gw-offer { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-content: center; }
-:where(:root:not([data-home=classic])) button.gw-offer .gw-dot { grid-row: span 2; }
-:where(:root:not([data-home=classic])) button.gw-offer span { color: var(--muted); font-size: .8rem; }
+/* Les offres d'un niveau : trois grandes cases, celle qu'il essaie entourée. */
+:where(:root:not([data-home=classic])) .gw-offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 220px); align-content: start; gap: 8px; min-height: 0; }
+:where(:root:not([data-home=classic])) .gw-offer .gw-name { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .gw-switch::before { transition: none; } }
 
 /* L'ordinateur : le compte ; son menu se déplie sur place, sous la pastille. */
@@ -437,17 +449,20 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
   /* Le vestiaire : la moitié gauche reste au personnage. */
   :where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: 50vw; }
-  /* Une colonne : les emplacements sur trois colonnes, puis les pièces en 3 × 2. */
-  :where(:root:not([data-home=classic])) .gw-body { gap: 6px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  :where(:root:not([data-home=classic])) .gw-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 4px; }
-  :where(:root:not([data-home=classic])) .gw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 52px)); }
-  :where(:root:not([data-home=classic])) .gw-offers { grid-template-rows: repeat(3, minmax(0, 1fr)); }
-  :where(:root:not([data-home=classic])) .gw-switch button { min-height: 32px; padding: 0 10px; font-size: .85rem; }
-  :where(:root:not([data-home=classic])) button.gw-slot { min-height: 26px; padding: 0 6px; font-size: .8rem; border-radius: 8px; }
-  :where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { font-size: .8rem; padding: 2px 6px; }
-  :where(:root:not([data-home=classic])) .gw-dot { width: 20px; height: 20px; }
-  :where(:root:not([data-home=classic])) button.gw-round { width: 36px; height: 36px; }
-  :where(:root:not([data-home=classic])) button.gw-shine, :where(:root:not([data-home=classic])) button.gw-pill { min-height: 38px; font-size: .9rem; padding: 0 12px; }
+  /* Tout tient sur 390 px : icônes d'emplacement plus basses, cases qui se partagent la hauteur restante. */
+  :where(:root:not([data-home=classic])) .gw-body { gap: 5px; }
+  :where(:root:not([data-home=classic])) .gw-switch button { min-height: 30px; padding: 0 10px; font-size: .85rem; }
+  :where(:root:not([data-home=classic])) .gw-slots { gap: 4px; }
+  :where(:root:not([data-home=classic])) button.gw-slot { aspect-ratio: auto; height: 36px; padding: 3px; border-radius: 9px; }
+  :where(:root:not([data-home=classic])) .gw-slot-head b { font-size: 1.05rem; }
+  :where(:root:not([data-home=classic])) .gw-slot-head span { font-size: .8rem; }
+  :where(:root:not([data-home=classic])) .gw-grid { grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  :where(:root:not([data-home=classic])) button.gw-tile { padding: 4px 4px 3px; border-radius: 12px; }
+  :where(:root:not([data-home=classic])) .gw-name { font-size: .75rem; }
+  :where(:root:not([data-home=classic])) .gw-check { width: 16px; height: 16px; top: 4px; right: 4px; }
+  :where(:root:not([data-home=classic])) .gw-offers { grid-template-rows: minmax(0, 1fr); }
+  :where(:root:not([data-home=classic])) button.gw-round { width: 34px; height: 34px; }
+  :where(:root:not([data-home=classic])) button.gw-shine, :where(:root:not([data-home=classic])) button.gw-pill { min-height: 36px; font-size: .9rem; padding: 0 12px; }
   :where(:root:not([data-home=classic])) .gw-note { font-size: .8rem; }
   :where(:root:not([data-home=classic])) .garage-panel-more { min-height: 40px; }
   :where(:root:not([data-home=classic])) .home-courses { --panel-w: 640px; }

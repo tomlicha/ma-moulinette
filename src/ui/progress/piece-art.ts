@@ -6,7 +6,7 @@ import { shoeShape } from './piece-art-shoe';
 /** Le dessin d'une pièce du vestiaire, à sa couleur. Dessin issu de nos seules données. */
 
 /** Les lunettes, dessinées selon leur modèle ; « Sans lunettes » montre un écran barré. */
-const GLASSES_ART: Record<Glasses, string> = {
+export const GLASSES_ART: Record<Glasses, string> = {
   shield: '<path d="M4 16 L44 16 L43 27 Q37 34 28 28 L24 24 L20 28 Q11 34 5 27 Z"/>',
   half: '<path d="M5 18 L21 18 Q21 31 13 31 Q5 31 5 18 Z M27 18 L43 18 Q43 31 35 31 Q27 31 27 18 Z"/><path d="M3 17 L45 17" fill="none" stroke-width="3"/>',
   round: '<circle cx="14" cy="25" r="8"/><circle cx="34" cy="25" r="8"/><path d="M22 24 Q24 20 26 24 M6 23 L2 21 M42 23 L46 21" fill="none"/>',

@@ -1,4 +1,6 @@
 import type { DressState, WardrobeSignals } from '../../app/dressing-state';
+import type { Paints, Slot, WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import type { Figure } from '../../shared/figure';
 import { wardrobePanel } from './garage-wardrobe-model';
 
 /**
@@ -11,11 +13,16 @@ export class GarageWardrobeView {
     private readonly host: HTMLElement,
     private readonly heading: { kicker: HTMLElement; title: HTMLElement },
     private readonly signals: WardrobeSignals,
+    /**
+     * La photo d'une pièce seule (render/riders/piece-shots.ts) : son adresse si elle est prête, sinon une promesse. Sans
+     * photo (pas de moteur de rendu, ou un échec), la case garde le dessin de la pièce.
+     */
+    private readonly photo?: (slot: Slot, paints: Paints, sport: WardrobeSport, figure: Figure) => string | Promise<string>,
   ) {}
 
   render(s: DressState): void {
     const p = wardrobePanel(s);
-    this.heading.kicker.textContent = p.level;
+    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? 'Ma tenue' : p.level;
     this.heading.title.textContent = p.title;
     const toggles = el('div', 'gw-toggles');
     toggles.append(
@@ -25,10 +32,10 @@ export class GarageWardrobeView {
     if (s.mode === 'choice' && p.offers) {
       const offers = el('div', 'gw-offers');
       for (const o of p.offers) {
-        const card = button(`gw-offer${o.trying ? ' gw-trying' : ''}`, () => this.signals.tryOn(o.id));
+        const card = button(`gw-tile gw-offer${o.trying ? ' gw-trying' : ''}`, () => this.signals.tryOn(o.id));
         card.dataset.piece = o.id;
         card.setAttribute('aria-pressed', String(o.trying));
-        card.append(dot(o.swatch), el('b', '', o.name), el('span', '', o.slotLabel));
+        card.append(this.art(o.art, o.slot, o.paints, s), el('b', 'gw-name', o.name), el('span', 'gw-sub', o.slotLabel));
         offers.append(card);
       }
       const tried = p.offers.find((o) => o.trying);
@@ -41,7 +48,7 @@ export class GarageWardrobeView {
       later.dataset.c = 'later';
       const foot = el('div', 'gw-foot');
       foot.append(later, take);
-      this.host.replaceChildren(toggles, el('p', 'gw-note', 'Une pièce au choix. Les deux autres reviendront.'), offers, foot, el('p', 'gw-note', p.after ?? ''));
+      this.host.replaceChildren(toggles, el('p', 'gw-note', `Une pièce au choix. Les autres reviendront.${p.after ? ` ${p.after}` : ''}`), offers, foot);
       this.host.dataset.mode = 'choice';
       return;
     }
@@ -50,19 +57,24 @@ export class GarageWardrobeView {
     for (const x of p.slots) {
       const b = button('gw-slot', () => this.signals.slot(x.slot));
       b.dataset.slot = x.slot;
+      b.title = x.label;
+      b.setAttribute('aria-label', `${x.label}, ${x.count} ${x.count > 1 ? 'pièces' : 'pièce'}`);
       b.setAttribute('aria-pressed', String(x.pressed));
-      b.append(el('span', '', x.label), el('small', '', String(x.count)));
+      b.append(this.art(x.art, x.slot, x.paints, s));
       slots.append(b);
     }
+    const current = p.slots.find((x) => x.pressed)!;
+    const head = el('div', 'gw-slot-head');
+    head.append(el('b', '', p.slotTitle), el('span', '', `${current.count + 1} ${current.count ? 'modèles' : 'modèle'}`));
     const grid = el('div', 'gw-grid');
     grid.setAttribute('aria-label', p.slotTitle);
-    const slot = p.slots.find((x) => x.pressed)!.slot;
     for (const piece of p.pieces) {
-      const b = button('gw-piece', () => this.signals.wear(slot, piece.id));
+      const b = button('gw-tile gw-piece', () => this.signals.wear(current.slot, piece.id));
       b.dataset.piece = piece.id ?? 'origine';
       b.setAttribute('aria-pressed', String(piece.worn));
-      b.append(dot(piece.swatch), el('span', '', piece.name));
-      if (piece.badge) b.append(el('small', '', piece.badge));
+      b.append(this.art(piece.art, current.slot, piece.paints, s), el('span', 'gw-name', piece.name));
+      if (piece.badge === 'Défi') b.append(el('small', 'gw-defi', 'Défi'));
+      if (piece.worn) b.append(el('i', 'gw-check'));
       grid.append(b);
     }
     const foot = el('div', 'gw-foot');
@@ -83,7 +95,7 @@ export class GarageWardrobeView {
       choose.dataset.c = 'choose';
       foot.append(choose);
     }
-    this.host.replaceChildren(toggles, slots, grid, foot);
+    this.host.replaceChildren(toggles, slots, head, grid, foot);
     this.host.dataset.mode = 'outfit';
   }
 
@@ -101,6 +113,39 @@ export class GarageWardrobeView {
     }
     return g;
   }
+
+  /**
+   * La case d'une pièce : sa photo, d'après le vrai modèle ; en attendant, une case vide qui luit ; le dessin `svg` si la
+   * photo ne vient pas.
+   */
+  private art(svg: string, slot: Slot, paints: Paints, s: DressState): HTMLElement {
+    const box = el('span', 'gw-art');
+    const drawing = () => {
+      box.classList.remove('gw-wait');
+      box.innerHTML = svg;
+    };
+    const shown = (url: string) => {
+      box.classList.remove('gw-wait');
+      const img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.src = url;
+      box.replaceChildren(img);
+    };
+    let shot: string | Promise<string> | undefined;
+    try {
+      shot = this.photo?.(slot, paints, s.content.sport, s.content.figure);
+    } catch {
+      shot = undefined;
+    }
+    if (typeof shot === 'string') shown(shot);
+    else if (!shot) drawing();
+    else {
+      box.classList.add('gw-wait');
+      shot.then(shown, drawing);
+    }
+    return box;
+  }
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -117,8 +162,3 @@ function button(cls: string, act: () => void): HTMLButtonElement {
   return b;
 }
 
-function dot(swatch: string): HTMLElement {
-  const d = el('i', 'gw-dot');
-  d.style.background = swatch;
-  return d;
-}

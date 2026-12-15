@@ -85,6 +85,9 @@ module.exports = async function garage({ browser, url }) {
           const body = document.getElementById('garage-wardrobe-body');
           return !open.includes('garage-wardrobe') || body.scrollHeight <= body.clientHeight + 1;
         })(),
+        // Les cases du vestiaire : chacune finit avec la photo de sa pièce (ou son dessin si la photo échoue), aucune n'attend encore.
+        tilesDone: [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait') && !!a.querySelector('img, svg')),
+        photos: document.querySelectorAll('#garage-wardrobe .gw-art img').length,
         scrim: document.getElementById('garage-scrim').hasAttribute('data-open'),
         dressed: (() => {
           const f = stage?.frame;
@@ -210,6 +213,9 @@ module.exports = async function garage({ browser, url }) {
     await panelSettled('garage-wardrobe');
     await waitFor(() => { const f = globalThis.__moulinetteGarage?.frame; return f?.act === 'model'; }, undefined, 30_000);
     await steps.mark('vestiaire ouvert', { open: 'garage-wardrobe', panelFits: true, wardrobeFits: true, scrim: false, dressed: true, slotOn: 'jersey' });
+    // Les cases montrent les vraies pièces, photographiées seules d'après les modèles.
+    await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')), undefined, 60_000);
+    await steps.mark('vestiaire : photos des pièces', { tilesDone: true, photos: (n) => n >= 12 });
     // Une pièce portée est gardée (vérifiée encore après le rechargement de la fin).
     await page.locator('#garage-wardrobe .gw-slot[data-slot="glove"]').click();
     await page.locator('#garage-wardrobe .gw-piece[data-piece="gants-gris"]').click();

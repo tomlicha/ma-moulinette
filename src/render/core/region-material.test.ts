@@ -36,3 +36,15 @@ describe('lunettes', () => {
     expect(GLASSES_REGIONS.round).toEqual({ lens: 'lensRound', frame: 'eyewearRound' });
   });
 });
+
+describe('shownOf avec une pièce seule', () => {
+  it('seules les zones demandées se dessinent, et une paire de lunettes non portée reste cachée', () => {
+    const shown = shownOf({}, ['jersey', 'jerseyAlt', 'lensRound']);
+    expect(shown[REGION.jersey]).toBe(1);
+    expect(shown[REGION.jerseyAlt]).toBe(1);
+    expect(shown[REGION.skin]).toBe(0);
+    expect(shown[REGION.frame]).toBe(0);
+    expect(shown[REGION.lensRound]).toBe(0); // le grand écran est porté
+  });
+});
+

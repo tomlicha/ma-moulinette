@@ -1,0 +1,186 @@
+import * as THREE from 'three/webgpu';
+import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import type { Figure } from '../../shared/figure';
+import { shownOf, type Kit } from '../core/region-material';
+import { releasable } from '../core/release';
+import { createRenderer } from '../core/renderer';
+import { preloadLogo } from './chest-logo';
+import { shotPose, type Framing } from './piece-framing';
+import { loadPosedFigure, type PosedFigure } from './posed-figure';
+
+const FOV = 28;
+
+/**
+ * Le studio des photos du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : le vrai modèle du
+ * personnage `figure` (debout, ou sur son vélo), dont on ne dessine que les zones d'une pièce, photographiée seule et
+ * cadrée sur ses propres sommets. Un moteur de rendu à part, sur fond transparent, gardé le temps du vestiaire.
+ */
+export class PieceStudio {
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 20);
+  private readonly copy = document.createElement('canvas');
+  private readonly posed = new Map<WardrobeSport, Promise<PosedFigure>>();
+  private queue: Promise<unknown> = Promise.resolve();
+
+  private constructor(
+    private readonly renderer: THREE.WebGPURenderer,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly figure: Figure,
+    private readonly release: () => void,
+  ) {
+    this.copy.width = this.copy.height = canvas.width;
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.8));
+    // Les lumières suivent la caméra : chaque pièce est éclairée de trois quarts face, avec un liseré derrière.
+    const key = new THREE.DirectionalLight(0xfff1dc, 2.2);
+    key.position.set(-1.4, 2.6, 2.4);
+    const rim = new THREE.DirectionalLight(0xdfe8ff, 1.2);
+    rim.position.set(1.6, 1.2, -2);
+    this.camera.add(key, rim);
+    this.scene.add(this.camera);
+  }
+
+  static async create(figure: Figure, size: number): Promise<PieceStudio> {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const { renderer } = await createRenderer(canvas, false, { alpha: true });
+    const release = releasable(renderer);
+    renderer.setPixelRatio(1);
+    renderer.setSize(size, size, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = false;
+    return new PieceStudio(renderer, canvas, figure, release);
+  }
+
+  /** La photo de la pièce cadrée par `framing`, peinte de `kit` ; une à la fois, dans l'ordre demandé. */
+  shoot(framing: Framing, kit: Kit): Promise<Blob> {
+    const shot = this.queue.then(() => this.take(framing, kit));
+    this.queue = shot.catch(() => undefined);
+    return shot;
+  }
+
+  private figureFor(sport: WardrobeSport): Promise<PosedFigure> {
+    let posed = this.posed.get(sport);
+    if (!posed) {
+      posed = loadPosedFigure(sport, undefined, this.figure).then(async (p) => {
+        // Vue de près et seule, une pièce montre son envers (l'intérieur du maillot par l'encolure).
+        p.material.side = THREE.DoubleSide;
+        this.scene.add(p.group);
+        p.group.updateMatrixWorld(true);
+        // Matières compilées d'avance : sinon la première copie attend le GPU.
+        await this.renderer.compileAsync(this.scene, this.camera);
+        return p;
+      });
+      posed.catch(() => this.posed.delete(sport));
+      this.posed.set(sport, posed);
+    }
+    return posed;
+  }
+
+  private async take(framing: Framing, kit: Kit): Promise<Blob> {
+    const posed = await this.figureFor(framing.figure);
+    if (kit.logo) await preloadLogo(kit.logo);
+    posed.material.paint(kit, framing.regions);
+    for (const child of this.scene.children) if (child !== this.camera && !(child as THREE.Light).isLight) child.visible = child === posed.group;
+    const sphere = isolate(posed, shownOf(kit, framing.regions), framing);
+    const c = sphere.center;
+    this.camera.position.fromArray(shotPose([c.x, c.y, c.z], sphere.radius, framing.view, FOV));
+    this.camera.near = Math.max(0.005, sphere.radius * 0.2);
+    this.camera.far = sphere.radius * 20 + 1;
+    this.camera.lookAt(c);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(true);
+    this.renderer.render(this.scene, this.camera);
+    // Copie immédiate : le contenu d'un canevas WebGPU n'est garanti qu'avant la fin de la tâche en cours.
+    const g = this.copy.getContext('2d')!;
+    g.clearRect(0, 0, this.copy.width, this.copy.height);
+    g.drawImage(this.canvas, 0, 0);
+    const blob = await new Promise<Blob | null>((ok) => this.copy.toBlob(ok, 'image/png'));
+    if (!blob) throw new Error('vestiaire : photo impossible');
+    return blob;
+  }
+
+  dispose(): void {
+    this.queue = Promise.resolve();
+    this.release();
+  }
+}
+
+/** Les géométries d'origine des maillages du studio : chaque photo en tire une qui ne garde que les faces de la pièce. */
+const whole = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
+
+/**
+ * Ne garde, dans les maillages du personnage, que les faces de la pièce : zones dessinées (`shown`), os et nœud du
+ * cadrage ; renvoie la sphère qui les contient, à leur place sur le squelette. Les sommets restent ceux du modèle (même
+ * mémoire) : seul l'index change.
+ */
+function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
+  const points: number[] = [];
+  const v = new THREE.Vector3();
+  const under = framing.under ? posed.group.getObjectByName(framing.under) : undefined;
+  posed.group.updateMatrixWorld(true);
+  posed.group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || mesh.material !== posed.material) return;
+    let source = whole.get(mesh);
+    if (!source) whole.set(mesh, (source = mesh.geometry));
+    const region = source.getAttribute('_region');
+    const position = source.getAttribute('position');
+    if (!region || !position) return;
+    const inside = !under || isUnder(mesh, under);
+    const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh ? (mesh as THREE.SkinnedMesh) : undefined;
+    const bones = framing.bones && skinned ? new Set(framing.bones) : undefined;
+    const skinIndex = source.getAttribute('skinIndex');
+    const skinWeight = source.getAttribute('skinWeight');
+    const kept = new Uint8Array(position.count);
+    if (inside)
+      for (let i = 0; i < position.count; i++) {
+        if (!shown[Math.round(region.getX(i))]) continue;
+        if (bones && !bones.has(skinned!.skeleton.bones[strongest(skinIndex, skinWeight, i)]?.name ?? '')) continue;
+        kept[i] = 1;
+        v.fromBufferAttribute(position, i);
+        if (skinned) skinned.applyBoneTransform(i, v);
+        v.applyMatrix4(mesh.matrixWorld);
+        points.push(v.x, v.y, v.z);
+      }
+    const index = source.getIndex();
+    const faces: number[] = [];
+    const count = index ? index.count : position.count;
+    for (let t = 0; t + 2 < count; t += 3) {
+      const a = index ? index.getX(t) : t;
+      const b = index ? index.getX(t + 1) : t + 1;
+      const c = index ? index.getX(t + 2) : t + 2;
+      if (kept[a] && kept[b] && kept[c]) faces.push(a, b, c);
+    }
+    const piece = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(source.attributes)) piece.setAttribute(name, attribute);
+    piece.setIndex(faces);
+    mesh.geometry = piece;
+    mesh.frustumCulled = false;
+  });
+  const box = new THREE.Box3();
+  for (let i = 0; i < points.length; i += 3) box.expandByPoint(v.set(points[i]!, points[i + 1]!, points[i + 2]!));
+  if (box.isEmpty()) return new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1);
+  const center = box.getCenter(new THREE.Vector3());
+  let r2 = 0;
+  for (let i = 0; i < points.length; i += 3) r2 = Math.max(r2, center.distanceToSquared(v.set(points[i]!, points[i + 1]!, points[i + 2]!)));
+  return new THREE.Sphere(center, Math.sqrt(r2) || 0.1);
+}
+
+function isUnder(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === ancestor) return true;
+  return false;
+}
+
+/** L'os qui porte le plus le sommet `i`. */
+function strongest(index: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, weight: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number): number {
+  let best = 0;
+  let bone = index.getX(i);
+  for (let k = 0; k < 4; k++) {
+    const w = weight.getComponent(i, k);
+    if (w > best) {
+      best = w;
+      bone = index.getComponent(i, k);
+    }
+  }
+  return bone;
+}

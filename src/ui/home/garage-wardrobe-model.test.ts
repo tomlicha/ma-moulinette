@@ -30,7 +30,7 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
   it('les emplacements du sport, celui qu’on regarde enfoncé, avec le nombre de pièces', () => {
     const p = wardrobePanel(state());
     expect(p.slots).toHaveLength(12);
-    expect(p.slots[0]).toEqual({ slot: 'jersey', label: 'Maillot', count: 7, pressed: true });
+    expect(p.slots[0]).toMatchObject({ slot: 'jersey', label: 'Maillot', count: 7, pressed: true });
     expect(wardrobePanel(state({ content: content({ sport: 'run' }) })).slots.map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
   });
 
@@ -55,5 +55,30 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(p.title).toBe('Niveau 3');
     expect(p.offers!.map((o) => o.trying)).toEqual([false, true, false]);
     expect(p.after).toBe('Encore 1 pièce à choisir après celle-ci.');
+  });
+
+  it('chaque case porte son dessin : la pièce en couleurs, l’emplacement à la couleur de ce qu’on porte', () => {
+    const p = wardrobePanel(state());
+    expect(p.pieces[1]!.art).toMatch(/^<svg /);
+    // L'icône du maillot montre celui qu'on porte, pas l'origine.
+    const worn = wardrobePanel(state()).pieces.find((x) => x.worn)!;
+    expect(p.slots[0]!.art.replace(/pt\d+/g, '')).toBe(worn.art.replace(/pt\d+/g, ''));
+    expect(p.slots[2]!.art).toMatch(/^<svg /);
+  });
+
+  it('les offres d’un niveau ont leur dessin', () => {
+    const p = wardrobePanel(state({ mode: 'choice', content: content({ pending: { count: 1, level: 2, offer: jerseys.slice(1, 4) } }) }));
+    expect(p.offers!.every((o) => o.art.startsWith('<svg '))).toBe(true);
+  });
+
+  it('chaque case dit la tenue à photographier : ce qu’on porte, avec à sa place la pièce de la case (ou l’origine)', () => {
+    const p = wardrobePanel(state());
+    const piece = jerseys[3]!;
+    expect(p.pieces[4]!.paints.jersey).toEqual(piece.paint.jersey);
+    expect(p.pieces[0]!.paints.jersey).toBeUndefined();
+    expect(p.slots[0]!.paints.jersey).toEqual(jerseys[1]!.paint.jersey);
+    const offer = PIECES.slice(20, 23);
+    const choice = wardrobePanel(state({ mode: 'choice', trying: undefined, content: content({ pending: { count: 1, level: 3, offer } }) }));
+    expect(choice.offers![0]!.paints).toMatchObject(offer[0]!.paint);
   });
 });

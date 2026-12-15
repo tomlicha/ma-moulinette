@@ -328,7 +328,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       sport: (s) => dressing.sport(s),
       close: () => dressing.close(),
     },
+    (slot, paints, sport, figure) => (shots ? shots.pieceShot(slot, paints, sport, figure) : loadShots().then((m) => m.pieceShot(slot, paints, sport, figure))),
   );
+  // Les photos des cases : le studio ne se charge qu'à la première demande (vestiaire ouvert).
+  let shots: typeof import('../render/riders/piece-shots') | undefined;
+  const loadShots = () => import('../render/riders/piece-shots').then((m) => (shots = m));
   let dressOpener: HTMLElement | null = null;
   /** La part gauche de la scène que le panneau laisse libre. */
   const freeShare = () => {
@@ -375,6 +379,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         spotsHost.inert = false;
         catcher.hidden = true;
         if (panels.open === 'wardrobe') panels.close();
+        shots?.releaseShots(); // les photos faites restent ; le moteur du studio est rendu
       },
     },
   });
