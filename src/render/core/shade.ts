@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, cameraViewMatrix, color, dot, Fn, If, length, positionView, float, floor, fract, fwidth, hash, mix, mx_noise_float, mx_noise_vec3, normalFlat, normalize, normalViewGeometry, positionWorld, smoothstep, time, vec2, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import { cubeNoise, tiledNoise } from './noise-texture';
 import { perlin, perlinVec3 } from './perlin';
@@ -79,6 +79,23 @@ export function meadowRelief(strength: Node<'float'>, base: Node<'vec4'>) {
   const shade = float(1).add(swell.mul(0.16).mul(strength));
   const dry = smoothstep(0.05, 0.45, swell).mul(0.45).mul(strength);
   return { normal, shade, dry };
+}
+
+/** Le relief passe du lisse aux facettes entre ces deux distances à la caméra, en m. */
+export const FACET_FADE_M = { from: 250, to: 700 } as const;
+/**
+ * Accentuation des facettes : l'écart de chaque face à la normale lisse est multiplié d'autant. Sur des pentes douces,
+ * des faces voisines sont presque parallèles et prendraient le même ton ; ainsi elles se détachent comme celles des arbres.
+ */
+export const FACET_ACCENT = 3;
+
+/**
+ * Normale du relief vue de loin : lisse près du cycliste (le bas-côté ne grésille pas), à facettes au-delà, comme la
+ * chaîne de l'horizon et les arbres. Le fondu évite un saut de style à une distance donnée.
+ */
+export function distantFacets(near: Node<'vec3'>) {
+  const facet = normalize(normalFlat.add(normalFlat.sub(normalViewGeometry).mul(FACET_ACCENT - 1)));
+  return normalize(mix(near, facet, smoothstep(FACET_FADE_M.from, FACET_FADE_M.to, length(positionView))));
 }
 
 /** Hauteur d'un banc de roche dans une paroi, en m. */

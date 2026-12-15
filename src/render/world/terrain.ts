@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, color, float, mix, normalFlat, normalize, step, vec3 } from 'three/tsl';
+import { attribute, color, float, mix, normalFlat, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
-import { cliffGround, cloudShade, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
+import { cliffGround, cloudShade, distantFacets, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
 import { PALETTE } from '../core/palette';
 import { groupByRock, wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
@@ -264,10 +264,10 @@ export class Terrain {
       scree: PALETTE.scree,
     });
     this.rockMaterial.colorNode = vec3(ground.xyz.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-    this.rockMaterial.normalNode = normalize(mix(relief.normal, normalFlat, step(0.5, ground.w))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    this.rockMaterial.normalNode = distantFacets(mix(relief.normal, normalFlat, step(0.5, ground.w))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
     // Le même pré sans la roche : exactement ce que rend le matériau à roche là où elle est nulle.
     this.meadowMaterial.colorNode = vec3(meadow.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
-    this.meadowMaterial.normalNode = relief.normal as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    this.meadowMaterial.normalNode = distantFacets(relief.normal) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
   }
 
   /** Relief lointain grossier sous tout le réseau. */
