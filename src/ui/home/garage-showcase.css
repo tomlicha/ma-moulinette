@@ -1,0 +1,28 @@
+/* La vitrine des défis (ui/home/garage-showcase-view.ts) : chargée avec sa Vue, pas au lancement. */
+.garage-places { position: absolute; inset: 0; z-index: 53; pointer-events: none; }
+.garage-places[hidden] { display: none; }
+button.gs-place { position: absolute; left: 0; top: 0; min-height: 0; padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; box-shadow: none; pointer-events: auto; cursor: pointer; }
+button.gs-place:hover { border-color: rgb(255 255 255 / .6); }
+button.gs-place[aria-pressed='true'] { border-color: var(--accent); }
+button.gs-place:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.gs-card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; background: #F8F3EB; }
+.gs-name { font: 700 1.9rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.gs-hidden .gs-name, .gs-hinted .gs-name { color: var(--muted); }
+.gs-line { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.gs-done .gs-line { color: var(--muted); font-size: .95rem; }
+.gs-bar { display: block; height: 8px; border-radius: 4px; background: #E6DACA; overflow: hidden; }
+.gs-bar i { display: block; height: 100%; background: var(--accent); }
+.gs-count { font-size: .95rem; }
+.gs-detail { color: var(--muted); font-size: .95rem; }
+.gs-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+button.gs-step { width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 700 1.5rem Barlow, system-ui, sans-serif; cursor: pointer; }
+button.gs-step:disabled { opacity: .35; cursor: default; }
+.gs-at { color: var(--muted); font-size: .95rem; }
+.gs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+@media (max-height: 500px) {
+  .gs-card { gap: 4px; padding: 10px 12px; }
+  .gs-name { font-size: 1.4rem; }
+  .gs-line { font-size: .9rem; }
+  .gs-detail, .gs-count, .gs-at { font-size: .8rem; }
+  button.gs-step { width: 40px; height: 40px; }
+}
