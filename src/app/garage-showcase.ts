@@ -11,14 +11,14 @@ export type PlaceKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
 
 export interface ShowcaseDeps {
   states(): readonly ChallengeState[];
-  stage: { visit(spot: 'board'): void; leave(): void };
+  stage: { visit(spot: 'showcase'): void; leave(): void };
   view: { setFocus(f: 'room' | 'showcase'): void; highlight(index: number | undefined): void };
   panel: { show(s: ShowcaseState): void; hide(): void };
 }
 
 /**
- * La vitrine des défis du garage (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : il s'approche du
- * tableau pour la regarder, la caméra monte vers elle ; la place choisie s'éclaire et le panneau la raconte. Au départ,
+ * La vitrine des défis du garage (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : il s'en approche et
+ * la regarde, la caméra monte vers elle ; la place choisie s'éclaire et le panneau la raconte. Au départ,
  * le premier défi à mi-chemin, sinon le premier ; le carnet qui change garde le même défi choisi.
  */
 export class GarageShowcase {
@@ -44,7 +44,7 @@ export class GarageShowcase {
     this.open_ = true;
     this.states = states;
     this.selected = at >= 0 ? at : Math.max(0, states.findIndex((s) => s.hinted));
-    this.deps.stage.visit('board');
+    this.deps.stage.visit('showcase');
     this.deps.view.setFocus('showcase');
     this.show();
   }

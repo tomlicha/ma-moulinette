@@ -1,5 +1,6 @@
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
+import { GarageShowcase, type ShowcaseState } from '../app/garage-showcase';
 import { GarageDoor, type DoorState } from '../app/garage-door';
 import { GarageLoading } from '../app/garage-loading';
 import { GarageScene } from '../app/garage-scene';
@@ -13,6 +14,7 @@ import { SPOTS, type GarageItem, type SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
+import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
@@ -76,7 +78,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       if (panel === 'gear') void w.runSensors();
     },
     document,
-    (panel) => panel === 'wardrobe' && dressing.close(), // la croix, Échap
+    (panel) => (panel === 'wardrobe' ? dressing.close() : panel === 'showcase' && showcase.close()), // la croix, Échap
   );
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
@@ -144,6 +146,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       if (!openDressing(opener)) w.closet?.openScreen('outfit'); // sans la scène : l'ancien écran
       return;
     }
+    if (spot === 'showcase') {
+      door?.close();
+      if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
+      return;
+    }
     if (spot === 'door') {
       door?.toggle();
       if (door?.open) stage.visit('door');
@@ -151,7 +158,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     }
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
-    if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'showcase' ? 'board' : spot);
+    if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
       case 'poster':
         return panels.show('courses', opener);
@@ -161,8 +168,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         return $('home-seance-card').click();
       case 'envelope':
         return newsChip.click();
-      case 'showcase':
-        return w.challenges?.open();
       case 'rider':
         return w.riderProfile.open(); // la pastille, elle, ouvre la progression
       case 'bike':
@@ -264,6 +269,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   w.progressChanged = () => {
     progressed();
     showShowcase();
+    showcase.refresh();
     rack();
     dressing.refresh();
   };
@@ -348,10 +354,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const loadShots = () => (shotsLoading ??= import('../render/riders/piece-shots').then((m) => (shots = m)));
   let dressOpener: HTMLElement | null = null;
   /** La part gauche de la scène que le panneau laisse libre. */
-  const freeShare = () => {
+  const freeShareBeside = (panel: HTMLElement) => {
     const scene = canvas.getBoundingClientRect().width;
-    return scene ? Math.max(0.3, 1 - wardrobePanel.getBoundingClientRect().width / scene) : 1;
+    return scene ? Math.max(0.3, 1 - panel.getBoundingClientRect().width / scene) : 1;
   };
+  const freeShare = () => freeShareBeside(wardrobePanel);
   const dressing = new GarageDressing({
     closet: {
       content: () => w.closet!.content(),
@@ -400,6 +407,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   /** Ouvre le vestiaire si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */
   function openDressing(opener: HTMLElement | null): boolean {
     if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle' || !w.closet) return false;
+    showcase.close(); // un seul à la fois : il quitte la vitrine pour la penderie
     dressOpener = opener;
     dressing.open();
     return true;
@@ -418,7 +426,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const gesture = new DressGesture();
   // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.
   const onSubject = (x: number, y: number) => {
-    const r = view?.rects()[dressing.subject];
+    const r = view?.rects()[showcase.isOpen ? 'showcase' : dressing.subject];
     const c = canvas.getBoundingClientRect();
     return !!r && x >= c.left + r.x && x <= c.left + r.x + r.w && y >= c.top + r.y && y <= c.top + r.y + r.h;
   };
@@ -431,7 +439,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (deg) dressing.spin(deg);
   });
   catcher.addEventListener('pointerup', (e) => {
-    if (gesture.release(e.pointerId, e.clientX, e.clientY, onSubject(e.clientX, e.clientY)) === 'close') dressing.close();
+    if (gesture.release(e.pointerId, e.clientX, e.clientY, onSubject(e.clientX, e.clientY)) !== 'close') return;
+    if (showcase.isOpen) showcase.close();
+    else dressing.close();
   });
   catcher.addEventListener('pointercancel', () => gesture.cancel());
   // Les flèches le tournent aussi, au clavier.
@@ -440,7 +450,83 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if ((e.target as Element | null)?.closest?.('input, select, textarea, dialog')) return;
     dressing.spin(e.key === 'ArrowLeft' ? -20 : 20);
   });
-  addEventListener('hashchange', () => dressing.close());
+  addEventListener('hashchange', () => {
+    dressing.close();
+    showcase.close();
+  });
+
+  // --- La vitrine des défis : il s'approche du tableau, la caméra monte vers elle ; le panneau à droite, sans voile ---
+  const showcasePanel = $('garage-showcase');
+  const placesHost = $('garage-places');
+  let showcaseOpener: HTMLElement | null = null;
+  let showcaseView: GarageShowcaseView | undefined;
+  let showcaseViewLoading: Promise<GarageShowcaseView> | undefined;
+  /** La Vue du panneau et ses styles ne se chargent qu'à la première ouverture. */
+  const loadShowcaseView = () =>
+    (showcaseViewLoading ??= import('../ui/home/garage-showcase-view').then(
+      (m) =>
+        (showcaseView = new m.GarageShowcaseView($('garage-showcase-body'), { kicker: $('garage-showcase-kicker'), title: $('garage-showcase-title') }, placesHost, {
+          select: (i) => showcase.select(i),
+          step: (k) => showcase.step(k),
+        })),
+    ));
+  let shownState: ShowcaseState | undefined;
+  const placePlaces = () => {
+    if (showcase.isOpen && showcaseView && view) showcaseView.place(view.placeRects());
+  };
+  const showcase = new GarageShowcase({
+    states: () => w.challenges?.states() ?? [],
+    stage: { visit: (spot) => stage.visit(spot), leave: () => stage.leave() },
+    view: {
+      setFocus: (f) => {
+        view?.setFocus(f, f === 'room' ? 1 : freeShareBeside(showcasePanel), reducedMotion || !!view?.slow);
+        stage.redraw();
+      },
+      highlight: (i) => {
+        view?.highlight(i);
+        stage.redraw();
+      },
+    },
+    panel: {
+      show: (st) => {
+        shownState = st;
+        if (panels.open !== 'showcase') panels.show('showcase', showcaseOpener);
+        spotsHost.inert = true;
+        catcher.hidden = false;
+        void loadShowcaseView().then((v) => {
+          if (!showcase.isOpen || !shownState) return;
+          v.render(shownState);
+          placePlaces();
+        });
+      },
+      hide: () => {
+        shownState = undefined;
+        spotsHost.inert = false;
+        catcher.hidden = true;
+        showcaseView?.hide();
+        if (panels.open === 'showcase') panels.close();
+      },
+    },
+  });
+  /** Ouvre la vitrine si le garage est là, sur le défi `id` s'il est donné ; faux sinon. */
+  function openShowcase(opener: HTMLElement | null, id?: string): boolean {
+    if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle' || !w.challenges) return false;
+    dressing.close(); // un seul à la fois
+    showcaseOpener = opener;
+    showcase.open(id);
+    return true;
+  }
+  w.openGarageShowcase = (id) => openShowcase(spots.button('showcase'), id);
+  // Les boutons des places suivent la caméra qui monte vers la vitrine.
+  frameHooks.add(placePlaces);
+  // Les flèches passent d'une place à l'autre, d'où que vienne le clavier (les boutons des places s'en chargent eux-mêmes).
+  document.addEventListener('keydown', (e) => {
+    if (!showcase.isOpen || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    const t = e.target as Element | null;
+    if (t?.closest?.('input, select, textarea, dialog, #garage-places')) return;
+    e.preventDefault();
+    showcase.step(e.key as 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown');
+  });
   // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : dressSport).
   w.garageSport = () => {
     showSport(); // le vélo et les chaussures disent le sport choisi
@@ -455,6 +541,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     },
     depart: (sport) => {
       dressing.close(); // il quitte le vestiaire pour partir
+      showcase.close();
       return stage.depart(sport);
     },
     go: () => stage.go(),
@@ -516,6 +603,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     },
     detach: () => {
       dressing.close();
+      showcase.close();
       doorWorld.setVisible(false);
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
@@ -552,6 +640,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (!active()) {
       door?.close();
       dressing.close();
+      showcase.close();
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).
       w.departure.cancel?.();
     }

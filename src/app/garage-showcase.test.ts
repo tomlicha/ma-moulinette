@@ -24,11 +24,11 @@ function rig(initial: ChallengeState[] = [st('a', { done: true }), st('b', { hin
 }
 
 describe('GarageShowcase', () => {
-  it('ouvrir : il va au tableau, la caméra monte à la vitrine, la place choisie s’éclaire, le panneau s’ouvre', () => {
+  it('ouvrir : il va à côté de la vitrine (hors du cadre), la caméra monte à la vitrine, la place choisie s’éclaire, le panneau s’ouvre', () => {
     const r = rig();
     r.s.open();
     expect(r.s.isOpen).toBe(true);
-    expect(r.calls).toEqual(['visit board', 'focus showcase', 'highlight 1', 'show 1']);
+    expect(r.calls).toEqual(['visit showcase', 'focus showcase', 'highlight 1', 'show 1']);
     expect(r.shown().states.map((x) => x.challenge.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 
