@@ -17,13 +17,16 @@ export interface PerfSample {
   pixelRatio: number;
   /** Où en est le cycliste sur le parcours (m). */
   distanceM: number;
-}
-
-/** Ce qui ne change pas d'un échantillon à l'autre. */
-export interface PerfContext {
   course: string;
   quality: 'high' | 'low';
   /** Décor de Noël actif : il ajoute des objets à dessiner. */
+  christmas: boolean;
+}
+
+/** Ce qui ne change pas d'une fenêtre à l'autre : un changement ferme la fenêtre. */
+export interface PerfContext {
+  course: string;
+  quality: 'high' | 'low';
   christmas: boolean;
 }
 
@@ -98,7 +101,8 @@ export class PerfCollector {
   private startedAt = 0;
   private lastAt = 0;
 
-  add(sample: PerfSample, ctx: PerfContext, nowMs: number): PerfSummary | undefined {
+  add(sample: PerfSample, nowMs: number): PerfSummary | undefined {
+    const ctx: PerfContext = { course: sample.course, quality: sample.quality, christmas: sample.christmas };
     let closed: PerfSummary | undefined;
     const changed = this.ctx && (this.ctx.course !== ctx.course || this.ctx.quality !== ctx.quality || this.ctx.christmas !== ctx.christmas);
     const gap = this.samples.length > 0 && nowMs - this.lastAt > GAP_MS;

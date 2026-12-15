@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { parsePerfReport, PerfCollector, PERF_WINDOW_MS, type PerfContext, type PerfSample } from './perf';
+import { parsePerfReport, PerfCollector, PERF_WINDOW_MS, type PerfSample } from './perf';
 
-const ctx: PerfContext = { course: 'col', quality: 'low', christmas: true };
 const sample = (o: Partial<PerfSample> = {}): PerfSample => ({
-  backend: 'webgl2', fps: 30, frameP50Ms: 33, frameP95Ms: 36, frameMaxMs: 50, triangles: 1_234_567, drawCalls: 180, pixelRatio: 1.5, distanceM: 1000, ...o,
+  backend: 'webgl2', fps: 30, frameP50Ms: 33, frameP95Ms: 36, frameMaxMs: 50, triangles: 1_234_567, drawCalls: 180, pixelRatio: 1.5, distanceM: 1000, course: 'col', quality: 'low', christmas: true, ...o,
 });
 
 /** Alimente le collecteur toutes les 500 ms ; renvoie ce qu'il a clos en route. */
-function feed(c: PerfCollector, t: { now: number }, n: number, mk: (i: number) => PerfSample = () => sample(), cx = ctx) {
+function feed(c: PerfCollector, t: { now: number }, n: number, mk: (i: number) => PerfSample = () => sample()) {
   const closed = [];
   for (let i = 0; i < n; i++) {
     t.now += 500;
-    const r = c.add(mk(i), cx, t.now);
+    const r = c.add(mk(i), t.now);
     if (r) closed.push(r);
   }
   return closed;
@@ -51,10 +50,10 @@ describe('PerfCollector', () => {
     const c = new PerfCollector();
     const t = { now: 0 };
     feed(c, t, 20 + 40);
-    const closed = feed(c, t, 1, () => sample(), { ...ctx, course: 'rive' });
+    const closed = feed(c, t, 1, () => sample({ course: 'rive' }));
     expect(closed).toHaveLength(1);
     expect(closed[0]!.course).toBe('col');
-    expect(feed(c, t, 10, () => sample(), { ...ctx, course: 'rive' })).toEqual([]);
+    expect(feed(c, t, 10, () => sample({ course: 'rive' }))).toEqual([]);
     expect(c.flush()).toBeUndefined(); // 10 échantillons de rive, dont l'échauffement : trop court
   });
 

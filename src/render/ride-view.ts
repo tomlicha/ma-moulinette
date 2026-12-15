@@ -70,6 +70,10 @@ export interface RenderStats {
   pixelRatio: number;
   /** Position du cycliste sur le parcours (m). */
   distanceM: number;
+  /** Ce que cette vue dessine : parcours, qualité, décor de Noël (ils changent les coûts, donc les mesures). */
+  course: string;
+  quality: Quality;
+  christmas: boolean;
 }
 
 /** Calcul des coureurs proches, en ms. */
@@ -159,6 +163,8 @@ export class RideView {
   private headingReady = false;
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
+  /** Ce qui a servi à construire le monde, repris dans les mesures (`RenderStats`). */
+  private drawn_ = { quality: 'high' as Quality, christmas: false };
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -255,6 +261,7 @@ export class RideView {
       character,
       assets: character === 'f' ? womanAssets : assets,
     });
+    view.drawn_ = { quality, christmas: opts.christmas ?? false };
     view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
@@ -777,6 +784,9 @@ export class RideView {
         drawCalls: info.drawCalls,
         pixelRatio: this.renderer.getPixelRatio(),
         distanceM: this.dist,
+        course: this.journey.course?.id ?? 'inconnu',
+        quality: this.drawn_.quality,
+        christmas: this.drawn_.christmas,
       });
     }
   }
