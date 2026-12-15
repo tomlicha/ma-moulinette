@@ -10,7 +10,8 @@ import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { installedItems, sportObject } from '../domain/garage/devices';
 import { SPOTS, type GarageItem, type SpotId } from '../domain/garage/layout';
-import { shelfLabel, shelfOf } from '../domain/garage/trophies';
+import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
+import { shelfOf } from '../domain/garage/trophies';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { posterProfile } from '../render/garage/poster-art';
@@ -151,7 +152,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     }
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
-    if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'trophies' ? 'board' : spot);
+    if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'showcase' ? 'board' : spot);
     switch (spot) {
       case 'poster':
         return panels.show('courses', opener);
@@ -161,7 +162,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         return $('home-seance-card').click();
       case 'envelope':
         return newsChip.click();
-      case 'trophies':
+      case 'showcase':
         return w.challenges?.open();
       case 'rider':
         return w.riderProfile.open(); // la pastille, elle, ouvre la progression
@@ -252,9 +253,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const v = view;
     if (!v) return;
     try {
-      const shelf = shelfOf(w.challenges?.states() ?? []);
-      v.setTrophies(shelf);
-      spots.setLabel('trophies', shelfLabel(shelf));
+      const states = w.challenges?.states() ?? [];
+      v.setTrophies(shelfOf(states));
+      spots.setLabel('showcase', showcaseLabel(showcaseOf(states)));
       stage.redraw();
     } catch (e) {
       w.log(`garage : trophées indisponibles (${e instanceof Error ? e.message : String(e)})`);
