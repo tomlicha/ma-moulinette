@@ -1,4 +1,5 @@
 import { DEVICE_LIMITS, parseDeviceReport, type DeviceReport, type StoredDevice } from './device.ts';
+import { PERF_LIMITS, parsePerfReport, type PerfReport, type StoredPerf } from './perf.ts';
 import { LIMITS, parseReport, type StoredReport } from './report.ts';
 
 export const PREFIX = '/api/logs/';
@@ -16,8 +17,17 @@ export interface DeviceStore {
   list(opts: { limit: number }): Promise<StoredDevice[]>;
 }
 
+/** Mesures de fluidité : un résumé par fenêtre de sortie, purgées au bout de 90 jours. */
+export interface PerfStore {
+  append(report: PerfReport, now: number): Promise<void>;
+  /** Les `limit` plus récentes, la plus récente d'abord. */
+  list(opts: { limit: number }): Promise<StoredPerf[]>;
+}
+
 export interface ReceiverOptions {
   store: LogStore;
+  /** Absent : la route `perf` répond « non configuré ». */
+  perf?: PerfStore;
   /** Absent : la route `device` répond « non configuré » et les rapports de journal fonctionnent comme avant. */
   devices?: DeviceStore;
   /** Jeton exigé pour déposer un rapport. Absent : dépôt ouvert (développement local). */
@@ -97,6 +107,31 @@ export function createLogReceiver(opts: ReceiverOptions) {
       if (!parsed) return json({ error: 'invalid_device' }, 400, cors);
       const { created, changed } = await opts.devices.upsert(parsed, now());
       return json({ ok: true, created, changed }, 200, cors);
+    }
+
+    if (route === 'perf') {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+      if (opts.ingestToken && !sameToken(bearer(req), opts.ingestToken)) return json({ error: 'forbidden' }, 403, cors);
+      if (!opts.perf) return json({ error: 'not_configured' }, 503, cors);
+      const body = await req.text();
+      if (body.length > PERF_LIMITS.bodyBytes) return json({ error: 'too_large' }, 413, cors);
+      let parsed;
+      try {
+        parsed = parsePerfReport(JSON.parse(body));
+      } catch {
+        parsed = undefined;
+      }
+      if (!parsed) return json({ error: 'invalid_perf' }, 400, cors);
+      await opts.perf.append(parsed, now());
+      return json({ ok: true }, 200, cors);
+    }
+
+    if (route === 'perfs' && req.method === 'GET') {
+      if (!opts.readToken || !opts.perf) return json({ error: 'not_configured' }, 503);
+      if (!sameToken(bearer(req), opts.readToken)) return json({ error: 'forbidden' }, 403);
+      const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 100, 1), 1000);
+      return json({ perfs: await opts.perf.list({ limit }) });
     }
 
     if (route === 'devices' && req.method === 'GET') {

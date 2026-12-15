@@ -233,6 +233,15 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 - **Un même code donne parfois deux régimes** : 60 s en roulant sur le Col, 39 ou 46 images par seconde ; à l'arrêt à 3 km, de 39 à 47 (appels de dessin différents à la dernière image). Au moins trois tours alternés avant de conclure à un écart de quelques images.
 - Sur Pixel 9 : `navigator.gpu` existe mais `requestAdapter()` rend `null` (WebGL2) ; environ 40 images par seconde à froid, 28 après quelques minutes (chauffe).
 
+## Décor de Noël et régulateur de résolution (15/12/2026)
+
+Enquête sur des lenteurs signalées sur le Col des Érables. Banc `tools/perf` sur `origin/main`, Intel UHD 630, Chrome sans fenêtre, **avec le nouveau paramètre `christmas=1`** : le banc ne l'activait pas, alors que l'application le fait du 25 novembre au 6 janvier.
+
+- Le Col coûte comme les autres parcours (183 appels de dessin et 13,7 ms de CPU au 95e centile à 915 × 412 en WebGL2, contre 140 / 14,7 ms pour la Rive et 144 / 12,9 ms pour Montréal). Les gels isolés de 140 à 940 ms tombent à des endroits différents d'un passage à l'autre, sur tous les parcours.
+- **Noël** ajoute environ 44 appels de dessin et 235 000 triangles (1920 × 960, WebGL2, qualité haute, Col) : CPU 11,6 → 15,7 ms, 71 → 64 images par seconde ; chargement +1,7 s. À surveiller sur téléphone, non mesuré.
+- **Le régulateur de résolution oscillait** (relevé dans les journaux d'un Android : 1,25 → 1 → 1,25… toutes les 5 minutes). Cause : une densité jugée trop lourde n'était interdite que 5 minutes, puis retentée, à chaque fois avec une réallocation des tampons et trois secondes d'images lentes. Désormais l'interdiction double à chaque échec sur la même densité (5, 10, 20, 40 minutes au plus). Test de simulation dans `resolution-governor.test.ts` : 12 retours par heure avant, au plus 8 après.
+- Pas vérifié : si une partie des lenteurs vient d'un processeur saturé (la résolution n'y change rien), le régulateur baisse sans résultat. La collecte de fluidité (README, « Fluidité de la vue 3D ») dira sur quels appareils.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.

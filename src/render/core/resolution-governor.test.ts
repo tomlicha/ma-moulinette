@@ -152,3 +152,35 @@ describe('ResolutionGovernor.startAt', () => {
     expect(g.ratio).toBe(1);
   });
 });
+
+describe('ResolutionGovernor : un appareil qui ne tient pas une densité', () => {
+  /** Un appareil où toute densité au-dessus de `limit` donne des images de 50 ms, et 15 ms en dessous. */
+  function simulate(g: ResolutionGovernor, minutes: number, limit: number): Array<[number, number]> {
+    const changes: Array<[number, number]> = [];
+    let now = 0;
+    while (now < minutes * 60_000) {
+      const ms = g.ratio > limit ? 50 : 15;
+      now += ms;
+      const r = g.frame(ms, now);
+      if (r !== undefined) changes.push([now, r]);
+    }
+    return changes;
+  }
+
+  it('ne retente pas toutes les 5 minutes une densité qu’il a déjà dû abandonner : l’interdiction s’allonge à chaque échec', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    const changes = simulate(g, 60, 1);
+    // Chaque retour à une densité trop lourde coûte des images lentes et une réallocation des tampons.
+    const lowerings = changes.filter(([, r], i) => i > 0 && r < changes[i - 1]![1]).length;
+    expect(lowerings).toBeLessThanOrEqual(8);
+  });
+
+  it('retente tout de même, plus tard : la machine peut avoir refroidi', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    const changes = simulate(g, 60, 1);
+    const raises = changes.filter(([, r], i) => i > 0 && r > changes[i - 1]![1]);
+    expect(raises.length).toBeGreaterThan(0);
+    const gaps = raises.slice(1).map(([t], i) => t - raises[i]![0]);
+    expect(Math.max(...gaps)).toBeGreaterThan(10 * 60_000);
+  });
+});

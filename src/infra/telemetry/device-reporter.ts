@@ -1,5 +1,5 @@
 import { fingerprint, type TrainerRecord } from './device';
-import { newId } from '../../shared/util/uuid';
+import { installId } from './install-id';
 
 export interface DeviceReporterOptions {
   /** Adresse de la route `device` du récepteur. */
@@ -12,7 +12,6 @@ export interface DeviceReporterOptions {
   userAgent?: string;
 }
 
-const ID_KEY = 'mm.install';
 const SENT_KEY = 'mm.trainerSent';
 
 /**
@@ -48,11 +47,7 @@ export function createDeviceReporter(opts: DeviceReporterOptions) {
     async report(trainer: TrainerRecord): Promise<boolean> {
       const print = fingerprint(trainer);
       if (inFlight || read(SENT_KEY) === print) return false;
-      let install = read(ID_KEY);
-      if (!install) {
-        install = (opts.newId ?? newId)();
-        write(ID_KEY, install);
-      }
+      const install = installId(store(), opts.newId);
       inFlight = true;
       try {
         const res = await f(opts.endpoint, {

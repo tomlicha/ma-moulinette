@@ -3,7 +3,8 @@
  * image. Piloté par `run-bench.mjs` (voir README) ; le résultat est posé dans `window.__bench`.
  *
  * Paramètres d'URL : `course` (parcours, défaut celui de l'application), `speed` (km/h, défaut 45), `seconds` (durée
- * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `hud=blur|flat` (le HUD de la
+ * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `christmas` (décor de Noël, actif dans
+ * l'application du 25 novembre au 6 janvier : sans lui, le banc ne mesure pas ce que voient les utilisateurs), `hud=blur|flat` (le HUD de la
  * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `pret` (ne rouler
  * qu'une fois tous les programmes graphiques préparés), `gpu` (à l'arrêt en `from`, temps de chaque passe et des plus
  * gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
@@ -52,6 +53,7 @@ if (params.has('hud')) {
 const view = await RideView.create(canvas, journey, {
   quality: params.get('quality') === 'low' ? 'low' : 'high',
   forceWebGL: params.has('webgl'),
+  christmas: params.has('christmas'),
   dynamicResolution: params.has('dyn'), // sans `dyn`, on mesure la scène, pas le réglage de la densité de pixels
 });
 const stats: RenderStats[] = [];
