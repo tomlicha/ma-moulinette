@@ -96,15 +96,15 @@ export class GarageStage implements DepartureStage {
     this.wake();
   }
 
-  /** « Ajouter » : il va au placard ; `result` (la recherche Bluetooth) dit s'il revient avec. */
-  fetch(item: GarageItem, result: Promise<boolean>): void {
+  /** « Ajouter » : il va au vélo ou aux chaussures (`at`) ; `result` (la recherche Bluetooth) dit s'il l'installe. */
+  fetch(item: GarageItem, at: 'bike' | 'shoes', result: Promise<boolean>): void {
     if (this.still) {
       void result.then(() => this.wake());
       return;
     }
     this.fetching.add(item);
     this.screen?.setItems(this.visible());
-    this.director.fetch(item);
+    this.director.fetch(item, at);
     void result
       .catch(() => false)
       .then((ok) => {

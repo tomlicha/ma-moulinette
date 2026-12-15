@@ -17,34 +17,35 @@ describe('GarageDirector', () => {
     expect(f).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, speed: 0, act: 'idle', doorOpen: 0, busy: false });
   });
 
-  it('va au placard, l’ouvre et attend le résultat de la recherche, porte ouverte', () => {
+  it('va au vélo et s’y penche pendant la recherche, sans toucher à la penderie', () => {
     const d = new GarageDirector();
-    d.fetch('trainer');
+    d.fetch('trainer', 'bike');
     const { frames, last } = run(d, 6);
     expect(frames.some((f) => f.speed > 0)).toBe(true);
-    expect(last).toMatchObject({ x: SPOTS.wardrobe.x, z: SPOTS.wardrobe.z, yaw: SPOTS.wardrobe.yaw, doorOpen: 1, carrying: null, busy: true });
+    expect(last).toMatchObject({ x: SPOTS.bike.x, z: SPOTS.bike.z, yaw: SPOTS.bike.yaw, act: 'tend', doorOpen: 0, busy: true });
   });
 
-  it('appareil trouvé : il le prend, referme, revient et l’installe', () => {
+  it('appareil trouvé : il l’installe sur place, puis revient', () => {
     const d = new GarageDirector();
-    d.fetch('hr');
+    d.fetch('footpod', 'shoes');
     run(d, 5);
-    d.fetchResult('hr', true);
+    d.fetchResult('footpod', true);
     const { frames, last, events } = run(d, 8);
-    expect(frames.some((f) => f.carrying === 'hr' && f.act === 'carry' && f.speed > 0)).toBe(true);
-    expect(events).toEqual([{ kind: 'installed', item: 'hr' }]);
-    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, doorOpen: 0, carrying: null, busy: false });
+    expect(events).toEqual([{ kind: 'installed', item: 'footpod' }]);
+    const installedAt = frames.findIndex((f) => f.events.length > 0);
+    expect(frames[installedAt]).toMatchObject({ x: SPOTS.shoes.x, z: SPOTS.shoes.z });
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, act: 'idle', doorOpen: 0, busy: false });
   });
 
-  it('recherche annulée : il referme le placard et revient les mains vides', () => {
+  it('recherche annulée : il se relève et revient, rien d’installé', () => {
     const d = new GarageDirector();
-    d.fetch('treadmill');
+    d.fetch('treadmill', 'shoes');
     d.fetchResult('treadmill', false); // le résultat peut arriver avant lui
     const { frames, last, events } = run(d, 12);
-    expect(Math.max(...frames.map((f) => f.doorOpen))).toBeGreaterThan(0.9);
-    expect(frames.some((f) => f.carrying)).toBe(false);
+    expect(frames.some((f) => f.x === SPOTS.shoes.x && f.z === SPOTS.shoes.z)).toBe(true);
+    expect(frames.every((f) => f.doorOpen === 0)).toBe(true);
     expect(events).toEqual([]);
-    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, doorOpen: 0, busy: false });
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, busy: false });
   });
 
   it('écrit la séance au tableau : le tracé avance pendant l’écriture, puis il revient', () => {
@@ -63,7 +64,7 @@ describe('GarageDirector', () => {
   it('avant d’écrire, le tableau garde l’ancienne séance ; deux choix rapides n’en écrivent que le dernier en attente', () => {
     const d = new GarageDirector();
     d.setBoard('a');
-    d.fetch('trainer');
+    d.fetch('trainer', 'bike');
     d.write('b');
     d.write('c');
     const first = run(d, 2).last;
@@ -83,8 +84,8 @@ describe('GarageDirector', () => {
 
   it('une même demande d’appareil n’est pas faite deux fois', () => {
     const d = new GarageDirector();
-    d.fetch('hr');
-    d.fetch('hr');
+    d.fetch('hr', 'bike');
+    d.fetch('hr', 'bike');
     d.fetchResult('hr', true);
     expect(run(d, 15).events).toEqual([{ kind: 'installed', item: 'hr' }]);
   });
@@ -159,7 +160,7 @@ describe('GarageDirector', () => {
     const d = new GarageDirector();
     d.visit('wardrobe');
     run(d, 1);
-    d.fetch('hr');
+    d.fetch('hr', 'bike');
     d.leave();
     d.fetchResult('hr', true);
     const { last, events } = run(d, 20);
@@ -386,7 +387,7 @@ describe('GarageDirector : le départ vers la route', () => {
 
   it('un appareil promis arrive quand même ; les visites tombent', () => {
     const d = new GarageDirector();
-    d.fetch('hr');
+    d.fetch('hr', 'bike');
     d.visit('poster');
     d.depart('run');
     d.fetchResult('hr', true);

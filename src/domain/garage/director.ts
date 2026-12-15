@@ -5,12 +5,12 @@ import { routeTo, type Point } from './route';
 
 /**
  * Le metteur en scène du garage de l'accueil (docs/design/accueil-garage.md, « Les gestes du personnage ») : il reçoit des
- * demandes (aller voir un objet, aller chercher un appareil au placard, écrire une séance au tableau, monter sur le vélo), les enchaîne une à
- * une et dit, à chaque pas de temps, où est le personnage, ce qu'il fait, si la porte du placard est ouverte et ce qui
+ * demandes (aller voir un objet, installer un appareil au vélo ou aux chaussures, écrire une séance au tableau, monter sur le vélo), les enchaîne une à
+ * une et dit, à chaque pas de temps, où est le personnage, ce qu'il fait, si la penderie est ouverte et ce qui
  * est écrit au tableau. La vue 3D ne fait que jouer ce qu'il rend ; rien ici ne dépend de l'horloge ni de l'écran.
  */
 
-export type GarageAct = 'idle' | 'reach' | 'carry' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
+export type GarageAct = 'idle' | 'tend' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
 /** `ready` : il attend à la porte, pied à terre ; `gone` : arrêté à la place du passage, le pied posé, la caméra passe la porte (portal.ts). */
 export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'ready' } | { kind: 'gone' };
@@ -28,10 +28,8 @@ export interface GarageFrame {
   /** Vitesse à laquelle il tourne, en rad/s : tourné sur place, il piétine. */
   turn: number;
   act: GarageAct;
-  /** Ouverture des portes du placard, de 0 à 1. */
+  /** Ouverture des portes de la penderie, de 0 à 1. */
   doorOpen: number;
-  /** Le carton dans les bras, s'il en porte un. */
-  carrying: GarageItem | null;
   /** Ce qui est écrit au tableau (`key` choisie par l'appelant) et la part déjà tracée, de 0 à 1. */
   board: { key: string; reveal: number };
   /** Ce qui vient d'arriver pendant ce pas de temps. */
@@ -64,9 +62,8 @@ const ARRIVE_SPEED = 0.25;
 const PIVOT_COS = 0.4;
 /** Pas de calcul de la marche, en s. */
 const WALK_DT = 1 / 60;
-/** Durées, en s : ouvrir ou fermer le placard, saisir le carton, poser l'appareil, écrire la séance. */
+/** Durées, en s : ouvrir ou fermer la penderie, poser l'appareil, écrire la séance. */
 export const DOOR_S = 0.5;
-export const TAKE_S = 0.45;
 export const INSTALL_S = 0.35;
 export const WRITE_S = 2.4;
 /** Départ vers la route : décrocher le vélo, l'enjamber (s) ; accélération en partant (m/s²) ; trot jusqu'à la porte en course à pied (m/s). */
@@ -114,7 +111,6 @@ type Step =
   | { k: 'face'; to: Target; pushing?: boolean }
   | { k: 'door'; open: boolean; t: number }
   | { k: 'await'; item: GarageItem }
-  | { k: 'take'; item: GarageItem; t: number }
   | { k: 'install'; item: GarageItem; t: number }
   | { k: 'write'; key: string; t: number }
   | { k: 'unhook'; t: number }
@@ -151,7 +147,6 @@ export class GarageDirector {
   /** L'élan de la marche en cours, en m/s : gardé quand il change de cap sans s'arrêter. */
   private pace = 0;
   private door = 0;
-  private carrying: GarageItem | null = null;
   private board = { key: '', reveal: 1 };
   private queue: Task[] = [];
   private current: Task | undefined;
@@ -175,14 +170,14 @@ export class GarageDirector {
     this.board = { key, reveal: 1 };
   }
 
-  /** Aller chercher un appareil au placard ; il l'attend porte ouverte jusqu'à `fetchResult`. */
-  fetch(item: GarageItem): void {
+  /** Installer un appareil au vélo ou aux chaussures (`at`) : il y va et s'y penche jusqu'à `fetchResult`. */
+  fetch(item: GarageItem, at: 'bike' | 'shoes'): void {
     if (this.current?.item === item || this.queue.some((t) => t.item === item)) return;
     this.results.delete(item);
-    this.queue.push({ kind: 'fetch', item, steps: [...goTo('wardrobe'), { k: 'door', open: true, t: 0 }, { k: 'await', item }] });
+    this.queue.push({ kind: 'fetch', item, steps: [...goTo(at), { k: 'await', item }] });
   }
 
-  /** L'appareil a été trouvé (`ok`) ou la recherche a échoué : il revient avec, ou les mains vides. */
+  /** L'appareil a été trouvé (`ok`) ou la recherche a échoué : il l'installe sur place, ou se relève ; puis il revient. */
   fetchResult(item: GarageItem, ok: boolean): void {
     this.results.set(item, ok);
   }
@@ -324,7 +319,6 @@ export class GarageDirector {
       turn: dtS > 0 ? angleTo(yawBefore, this.yaw) / dtS : 0,
       act: this.act(),
       doorOpen: this.door,
-      carrying: this.carrying,
       board: { ...this.board },
       events: this.events,
       busy: this.busy,
@@ -374,8 +368,7 @@ export class GarageDirector {
     if ((s?.k === 'walk' || s?.k === 'face') && s.pushing) return 'push';
     if (s?.k === 'unhook' || s?.k === 'straddle' || s?.k === 'wait' || s?.k === 'ride') return s.k;
     if (s?.k === 'write') return 'write';
-    if (s?.k === 'take') return 'reach';
-    if (this.carrying) return 'carry';
+    if (s?.k === 'await' || s?.k === 'install') return 'tend';
     return 'idle';
   }
 
@@ -439,22 +432,14 @@ export class GarageDirector {
         if (ok === undefined) return null;
         this.results.delete(step.item);
         // La suite dépend du résultat ; l'étape d'attente reste en tête, la boucle l'enlève.
-        this.current!.steps = ok
-          ? [step, { k: 'take', item: step.item, t: 0 }, { k: 'door', open: false, t: 0 }, ...goTo('back'), { k: 'install', item: step.item, t: 0 }]
-          : [step, { k: 'door', open: false, t: 0 }, ...goTo('back')];
+        this.current!.steps = ok ? [step, { k: 'install', item: step.item, t: 0 }, ...goTo('back')] : [step, ...goTo('back')];
         return { used: 0, finished: true };
       }
-      case 'take':
       case 'install': {
-        const total = step.k === 'take' ? TAKE_S : INSTALL_S;
-        const used = Math.min(dt, total - step.t);
+        const used = Math.min(dt, INSTALL_S - step.t);
         step.t += used;
-        const finished = step.t >= total;
-        if (finished && step.k === 'take') this.carrying = step.item;
-        if (finished && step.k === 'install') {
-          this.carrying = null;
-          this.events.push({ kind: 'installed', item: step.item });
-        }
+        const finished = step.t >= INSTALL_S;
+        if (finished) this.events.push({ kind: 'installed', item: step.item });
         return { used, finished };
       }
       case 'write': {

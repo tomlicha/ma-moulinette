@@ -89,7 +89,7 @@ describe('GarageStage', () => {
     stage.attach(screen);
     stage.setActive(true);
     let found!: (ok: boolean) => void;
-    stage.fetch('trainer', new Promise((ok) => (found = ok)));
+    stage.fetch('trainer', 'bike', new Promise((ok) => (found = ok)));
     await play(3);
     stage.setOwned(owned({ trainer: true })); // la connexion aboutit pendant qu'il est au placard
     expect(shown.items.at(-1)!.trainer).toBe(false);
@@ -103,7 +103,7 @@ describe('GarageStage', () => {
     const { stage, screen, shown, play } = setup();
     stage.attach(screen);
     stage.setActive(true);
-    stage.fetch('hr', Promise.resolve(false));
+    stage.fetch('hr', 'bike', Promise.resolve(false));
     await play(12);
     expect(shown.items.at(-1)!.hr).toBe(false);
     expect(shown.frames.at(-1)!.busy).toBe(false);
@@ -130,7 +130,7 @@ describe('GarageStage', () => {
     stage.setActive(true);
     stage.write('a');
     stage.write('b');
-    stage.fetch('treadmill', Promise.resolve(true));
+    stage.fetch('treadmill', 'shoes', Promise.resolve(true));
     await play(0.5);
     expect(shown.frames.every((f) => f.speed === 0)).toBe(true);
     expect(shown.frames.at(-1)!.board).toEqual({ key: 'b', reveal: 1 });

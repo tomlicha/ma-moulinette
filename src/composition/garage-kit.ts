@@ -190,7 +190,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     }
   }
 
-  /** « Ajouter » : la recherche Bluetooth s'ouvre dans le geste, il va au placard pendant ce temps. */
+  /** « Ajouter » : la recherche Bluetooth s'ouvre dans le geste, il va au vélo ou aux chaussures pendant ce temps. */
   function add(item: GarageItem): void {
     const hint = w.devices.known(item)?.name;
     let attempt: Promise<unknown>;
@@ -198,7 +198,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     else if (item === 'hr') attempt = w.devices.connectHeartRate(hint);
     else attempt = w.devices.connectRun(item, hint);
     panels.close();
-    stage.fetch(item, outcome(item, attempt));
+    stage.fetch(item, item === 'trainer' || item === 'hr' ? 'bike' : 'shoes', outcome(item, attempt));
   }
 
   /** La recherche aboutit-elle ? Une connexion encore en cours se laisse finir. */

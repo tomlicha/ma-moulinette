@@ -26,7 +26,6 @@ const frame = (over: Partial<GarageFrame> = {}): GarageFrame => ({
   turn: 0,
   act: 'idle',
   doorOpen: 0,
-  carrying: null,
   board: { key: '', reveal: 1 },
   events: [],
   busy: false,
