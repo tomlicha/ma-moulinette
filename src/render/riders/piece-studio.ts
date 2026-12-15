@@ -24,6 +24,8 @@ export class PieceStudio {
   private readonly posed = new Map<WardrobeSport, Promise<PosedFigure>>();
   private queue: Promise<unknown> = Promise.resolve();
   private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** Libéré : les photos encore en file échouent au lieu de rendre sur un moteur détruit. */
+  private disposed = false;
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -80,7 +82,9 @@ export class PieceStudio {
   }
 
   private async take(framing: Framing, kit: Kit): Promise<Blob> {
+    this.alive();
     const sphere = framing.stand ? this.standIn(framing, kit) : await this.onFigure(framing, kit);
+    this.alive();
     const c = sphere.center;
     this.camera.position.fromArray(shotPose([c.x, c.y, c.z], sphere.radius, framing.view, FOV));
     this.camera.near = Math.max(0.005, sphere.radius * 0.2);
@@ -128,7 +132,12 @@ export class PieceStudio {
     return this.sock.geometry.boundingSphere!.clone();
   }
 
+  private alive(): void {
+    if (this.disposed) throw new Error('vestiaire : studio libéré');
+  }
+
   dispose(): void {
+    this.disposed = true;
     this.queue = Promise.resolve();
     this.release();
   }

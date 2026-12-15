@@ -8,7 +8,7 @@ import { GarageDressing, type DressingDeps } from './garage-dressing';
 const OFFER = offerAt(EMPTY_WARDROBE, 2);
 const HELMET = PIECES.find((p) => p.slot === 'helmet' && p.from === 'base') ?? PIECES.find((p) => p.slot === 'helmet')!;
 
-function rig(opts: { pending?: boolean } = {}) {
+function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boolean } = {}) {
   const calls: string[] = [];
   let pending = opts.pending ?? true;
   let sport: 'bike' | 'run' = 'bike';
@@ -20,7 +20,7 @@ function rig(opts: { pending?: boolean } = {}) {
     sport,
     outfit: {},
     figure: 'm',
-    pending: pending ? { count: 1, level: 2, offer: OFFER } : undefined,
+    pending: pending ? { count: 1, level: 2, offer: opts.offer ?? OFFER } : undefined,
     challenges: [],
   });
   const deps: DressingDeps = {
@@ -28,7 +28,10 @@ function rig(opts: { pending?: boolean } = {}) {
       content,
       current: (): Wardrobe => EMPTY_WARDROBE,
       wear: (slot, id) => calls.push(`wear ${slot} ${id}`),
-      choose: (level, id) => calls.push(`choose ${level} ${id}`),
+      choose: (level, id) => {
+        calls.push(`choose ${level} ${id}`);
+        if (opts.chooseClears) pending = false;
+      },
       chooseFigure: (f) => calls.push(`figure ${f}`),
     },
     chooseSport: (s) => {
@@ -184,6 +187,32 @@ describe('GarageDressing', () => {
     expect(r.calls).toContain('sport run');
     expect(r.calls).toContain('focus rider');
     expect(r.shown()).toMatchObject({ slot: 'jersey', page: 0 });
+  });
+
+  it('je la prends, la dernière : la caméra revient sur l’emplacement montré (le maillot), pas sur le cadre essayé', () => {
+    const frame = PIECES.find((p) => p.slot === 'frame')!;
+    const jersey = PIECES.find((p) => p.slot === 'jersey')!;
+    const r = rig({ offer: [jersey, frame], chooseClears: true });
+    r.openThere();
+    r.d.choice();
+    r.d.tryOn(frame.id);
+    expect(r.calls).toContain('focus bike');
+    r.clear();
+    r.d.take(frame.id);
+    expect(r.calls).toContain('focus rider');
+    expect(r.shown()).toMatchObject({ mode: 'outfit', slot: 'jersey' });
+  });
+
+  it('le choix disparu ailleurs : la caméra revient sur l’emplacement montré', () => {
+    const frame = PIECES.find((p) => p.slot === 'frame')!;
+    const r = rig({ offer: [frame] });
+    r.openThere();
+    r.d.choice();
+    r.d.tryOn(frame.id);
+    r.setPending(false);
+    r.clear();
+    r.d.refresh();
+    expect(r.calls).toContain('focus rider');
   });
 
   it('refresh retire un essai devenu impossible', () => {

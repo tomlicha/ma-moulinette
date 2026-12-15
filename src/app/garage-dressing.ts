@@ -93,6 +93,7 @@ export class GarageDressing implements WardrobeSignals {
     if (this.mode === 'choice' && !c.pending) this.mode = 'outfit';
     if (this.trying && (this.mode !== 'choice' || !c.pending?.offer.some((p) => p.id === this.trying))) this.dropTrial();
     if (!slotsOf(c.sport).includes(this.slot_)) this.slot_ = 'jersey';
+    if (this.mode === 'outfit') this.look(onBike(this.slot_) ? 'bike' : 'rider'); // la caméra suit l'emplacement montré
     this.show();
   }
 
@@ -137,7 +138,10 @@ export class GarageDressing implements WardrobeSignals {
     if (!pending) return;
     this.deps.closet.choose(pending.level, pieceId);
     this.dropTrial();
-    if (!this.deps.closet.content().pending) this.mode = 'outfit';
+    if (!this.deps.closet.content().pending) {
+      this.mode = 'outfit';
+      this.look(onBike(this.slot_) ? 'bike' : 'rider'); // la caméra quitte la pièce essayée pour l'emplacement montré
+    }
     this.show();
   }
 
