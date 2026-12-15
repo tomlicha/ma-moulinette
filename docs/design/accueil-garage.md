@@ -33,6 +33,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-08 | **Du garage à la route** : « Rouler » mène le personnage à la porte et la sortie part à son premier coup de pédale, sous la lumière du dehors, sans écran de chargement. | Voir [la spec](../superpowers/specs/2026-12-08-garage-vers-sortie-design.md). |
 | 2026-12-09 | **Plus de home trainer ni de tapis dans le garage** : porte levée sur la route, verrière, murs en parpaings, grande affiche à flèches, étagère à trophées, vélo sur un petit support et chaussures sur le paillasson. | Maquettes validées par Tom : « on ouvre la porte et on part ». |
 | 2026-12-04 | **Démarche revue**, au garage comme en course : les pieds ne glissent plus (talon, pied à plat, avant-pied), la jambe d’appui est presque tendue en marchant, le bassin et les épaules tournent du bon côté ; il pivote avant de partir, prend son élan, ralentit à l’arrivée et piétine quand il se tourne. | Demande de Tom : déplacement « pas assez naturel ». |
+| 2026-12-15 | **Le vestiaire se fait dans le garage** : la **penderie** remplace le placard ; la toucher fait avancer le personnage au milieu du garage, face à la caméra qui vient à lui, et ouvre le panneau « Ma tenue » à droite, **sans voile** (on regarde le personnage). Une pièce portée se voit aussitôt, avec un petit geste ; une pièce offerte s'**essaie** avant d'être prise ; Vélo / Course dans le panneau. **Le matériel** s'ouvre en touchant le vélo (trainer, ceinture) ou les chaussures (tapis, capteur de foulée, ceinture) : le personnage l'installe sur place. | Demande de Tom : le vestiaire était trop statique, hors du « monde » du garage. [Spec](../superpowers/specs/2026-12-15-vestiaire-garage-design.md) ; la vitrine des défis suit (PR 2). |
 | 2026-12-13 | **Interrupteur « Vélo / Course » au-dessus de « Rouler »** (icônes seules et petit sur téléphone), caché au départ et en sortie ; **un appareil qui se connecte choisit son sport** (home trainer : vélo ; tapis ou capteur de foulée : course), sauf en sortie. Le dernier connecté l'emporte ; ensuite le choix du coureur reste. | Toucher le vélo ou les chaussures ne se devinait pas et demandait un appareil branché. |
 
 ## Plan du garage
@@ -41,13 +42,13 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 
 | Objet | Où | Ce qu'il montre | Toucher l'objet |
 |---|---|---|---|
-| **Placard** « Matériel » | contre le mur de gauche | casque et bidon dessus ; ouvert : étagères et cartons | ouvre « Ton matériel » : les quatre appareils, « Ajouter » ou « Installé » |
+| **Penderie** « Tenue » | contre le mur de gauche | casque et bidon dessus | ouvre le **vestiaire** : il s'avance au milieu du garage, la caméra vient à lui, panneau « Ma tenue » à droite (voir plus bas) |
 | **Affiche** | mur du fond, à gauche | le parcours retenu, en grand | ouvre « Ton parcours » ; **‹ ›** passent au parcours précédent ou suivant sans rien ouvrir |
 | **Étagère à trophées** | au-dessus du tableau | coupes dorées (défis légendaires), argentées (rares), médailles (ordinaires) ; trois coupes et cinq médailles au plus | ouvre les défis |
 | **Tableau blanc** | mur du fond, au milieu | la séance écrite au feutre, ou « Sortie libre » | ouvre « Ta séance » |
-| **Banc, chaussures** | au premier plan à gauche | les chaussures de course sur le paillasson (le modèle du coureur à pied, `shoes.glb`, aux couleurs de la tenue) ; pastille verte : tapis connecté | choisit la course à pied ; à brancher : ouvre le placard |
+| **Banc, chaussures** | au premier plan à gauche | les chaussures de course sur le paillasson (le modèle du coureur à pied, `shoes.glb`, aux couleurs de la tenue) ; pastille verte : tapis connecté | ouvre « Matériel course » : tapis, capteur de foulée, ceinture ; « Ajouter » ou « Installé » |
 | **Personnage** | adossé au montant de la porte | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » |
-| **Vélo** | devant la porte, sur un petit support | pastille verte : home trainer connecté | choisit le vélo ; à brancher : ouvre le placard |
+| **Vélo** | devant la porte, sur un petit support | pastille verte : home trainer connecté | ouvre « Matériel vélo » : home trainer, ceinture ; « Ajouter » ou « Installé » |
 | **Porte du garage** | mur du fond, à droite, **levée au repos** | le départ du parcours choisi et, devant sur leur vélo, mes amis en ligne (trois au plus), posés | ouvre la liste : un ami qui roule touché, le rejoindre ; « Tout le monde » : « Rouler avec d'autres » |
 | **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
 
@@ -55,7 +56,7 @@ Derrière la porte, le départ du parcours choisi, en direct : le rideau reste b
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 
-Les panneaux s'ouvrent **du côté opposé à l'objet** (placard et tableau : à droite ; affiche et ordinateur : à gauche), pour qu'on voie l'objet changer pendant qu'on choisit. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
+Les panneaux s'ouvrent **du côté opposé à l'objet** (penderie, vélo, chaussures et tableau : à droite ; affiche et ordinateur : à gauche), pour qu'on voie l'objet changer pendant qu'on choisit. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
 
 ## Les gestes du personnage
 
@@ -64,20 +65,23 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 | Déclencheur | Ce qu'il fait | Durée |
 |---|---|---|
 | Rien | adossé au mur, bras et chevilles croisés ; toutes les 10 s environ, regarde à gauche, puis à droite | — |
-| « Ajouter » un appareil | marche jusqu'au placard, ouvre la porte, sort le carton, revient ; l'appareil apparaît (pastille verte, ceinture sur lui) | ≈ 3 s |
+| « Ajouter » un appareil | marche jusqu'au vélo ou aux chaussures et s'y penche le temps de la recherche ; trouvé, l'appareil apparaît (pastille verte, ceinture sur lui) ; sinon il revient | le temps de la recherche |
 | Appareil connecté par ailleurs (reconnexion au lancement, écran du garage) | apparaît directement, sans le trajet | — |
-| Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou chaussures connectés : il va voir et revient. Absent : il va au placard. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
+| Toucher un objet | marche jusqu'à lui (le panneau s'ouvre sans l'attendre) et reste debout devant ; revient au mur à la fermeture. Vélo ou chaussures : il va devant et le matériel s'ouvre. Le toucher lui-même (sa fiche) ne le déplace pas | selon la distance |
 | Choisir une séance | se tourne vers le tableau, efface, écrit ; le profil se trace de gauche à droite | ≈ 3 s |
 | Choisir un parcours | l'affiche est remplacée (décollée, la nouvelle posée) | ≈ 1 s |
+| Penderie (vestiaire) | va à la penderie, l'ouvre, s'avance au milieu du garage face à la caméra, la referme ; y **pose** (respire, change d'appui, coups d'œil) tant que le panneau est ouvert ; une pièce portée : un petit geste (maillot tiré, main au casque, lunettes ajustées, regard aux pieds, mains frottées) ; glisser sur lui le tourne ; retour au mur à la fermeture | ≈ 6 s pour venir |
 | « Rouler » | décroche le vélo, le pousse jusqu'à la porte ; monde prêt, il sort, s'arrête au départ du parcours et pose le pied ; l'écran Sortie attend le premier coup de pédale ([spec](../superpowers/specs/2026-12-09-depart-sur-la-route-design.md)) | ≈ 5 s, puis l'attente |
+
+**Le vestiaire** ([spec](../superpowers/specs/2026-12-15-vestiaire-garage-design.md)). Panneau à droite, environ un tiers de l'écran (la moitié sur téléphone, bord à bord sur iPhone), sans voile ni défilement : en tête « Ma tenue », le niveau, Homme / Femme et Vélo / Course ; puis les emplacements avec leur nombre de pièces, les pièces par six (l'origine d'abord) et, quand un niveau attend, « n pièces à choisir ». Un emplacement du vélo (cadre, guidoline, selle, pneus) amène la caméra sur le vélo et il se tourne vers lui. Au choix d'un niveau, **toucher une offre l'essaie** sur lui sans rien enregistrer ; « Je la prends » la garde, « Plus tard » ou la fermeture remet la tenue d'avant. Un toucher bref sur la scène hors de lui, la croix ou Échap ferment ; le départ, l'accueil caché ou un autre écran aussi. Les flèches du clavier le tournent. Sans la scène (ancien menu, scène indisponible), l'ancien écran du vestiaire s'ouvre à la place ; « Vestiaire » de la Progression et « Ma tenue » des Défis mènent au garage quand il est là.
 
 **Course à pied.** Le sport choisi dans le garage change aussi le personnage : en course, c'est le coureur à pied (casquette, chaussures de course, `runner.glb`, chargé à la première bascule) dans sa tenue de course ; le cycliste revient avec le vélo. La tenue : [defis.md](defis.md).
 
-**Bluetooth.** Un navigateur n'ouvre sa recherche d'appareils que pendant le geste de l'utilisateur : la fenêtre de recherche s'ouvre **dès le toucher de « Ajouter »**, et le personnage part au placard en même temps. Appareil trouvé : il revient avec. Recherche annulée ou échouée : il referme le placard, revient les mains vides, et le panneau dit pourquoi. Les règles de l'écran du garage ([accueil-appareils.md](accueil-appareils.md)) ne changent pas : il reste l'endroit des réglages fins (protocole, oubli, trainer simulé).
+**Bluetooth.** Un navigateur n'ouvre sa recherche d'appareils que pendant le geste de l'utilisateur : la fenêtre de recherche s'ouvre **dès le toucher de « Ajouter »**, et le personnage va au vélo ou aux chaussures en même temps. Appareil trouvé : il apparaît. Recherche annulée ou échouée : il revient au mur, et le panneau dit pourquoi. Les règles de l'écran du garage ([accueil-appareils.md](accueil-appareils.md)) ne changent pas : il reste l'endroit des réglages fins (protocole, oubli, trainer simulé).
 
 ## Technique
 
-- **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (bras et chevilles croisés), bras tendus vers le placard, carton porté, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
+- **Personnage** : `garage.glb`, le cycliste (`tools/assets/avatar.ts`, option `standing`) lié debout, avec la tenue du vestiaire. Poses calculées (`render/riders/garage-pose.ts`) : adossé (bras et chevilles croisés), penché sur le vélo ou les chaussures (installer un appareil), pose du vestiaire et gestes d'essai, écriture au tableau (cinématique inverse du bras vers la pointe du feutre) ; la marche vient de `run-pose.ts`. Le corps s'incline vers le mur autour des pieds ; les coups d'œil tournent le cou et la tête (`glanceAt`).
 - **Chorégraphie** : `domain/garage/director.ts` (file de gestes, positions, durées, interruption), testé seul ; `app/garage-stage.ts` cadence les images et décide de ce qui est installé (un appareil cherché n'apparaît qu'une fois rapporté). La vue 3D (`render/garage/`) ne fait que jouer ce qu'ils disent ; les boutons des objets (`ui/home/garage-spots.ts`) suivent ses rectangles projetés.
 - **Décor** : pièces simples (boîtes, cylindres) à facettes, palette du jeu, éclairage chaud d'une lampe ; vélo `bike.glb` ; support et trophées modélisés simplement, chaussures `shoes.glb`. Tableau et affiche : textures dessinées dans un canevas (le profil de la séance vient de `digestWorkout`, celui du parcours de `renderCourseSparkline`).
 - **Poids et lancement** : le moteur 3D n'est **pas** dans le lancement (budget de 165 Kio) : `composition/garage.ts` charge à part `garage-kit.ts` (panneaux, metteur en scène), qui charge à son tour la scène (`garage-view`, avec three.js). Le garage ne rend une image que quand quelque chose bouge : **aucune au repos**, une minuterie le réveille pour le prochain coup d'œil ; rien quand l'accueil est caché.
@@ -105,4 +109,5 @@ Chaque lot : scénario de bout en bout sur desktop, mac, pixel9, iphone13, ipad 
 ## À vérifier sur l'appareil
 
 - La marche, l'écriture au tableau, les coups d'œil : WebKit et Chromium de Playwright rendent sans vrai GPU, le garage y est immobile.
-- La recherche Bluetooth qui s'ouvre pendant que le personnage part au placard (Chrome Android, Bluefy).
+- La recherche Bluetooth qui s'ouvre pendant que le personnage va au vélo ou aux chaussures (Chrome Android, Bluefy).
+- Le vestiaire : glisser du doigt pour tourner le personnage, la respiration et les gestes d'essai, le panneau sur iPhone (moitié droite, encoche).

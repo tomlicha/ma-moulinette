@@ -58,7 +58,12 @@ export function createProgressKit(w: Wiring) {
   };
   const closet = setupClosetScreen({
     ...access,
-    openOutfit: () => !!w.openGarageWardrobe?.(),
+    // « Ma tenue » des défis : au garage, la Progression ouverte dessous se ferme aussi.
+    openOutfit: () => {
+      if (!w.openGarageWardrobe?.()) return false;
+      screen.hide();
+      return true;
+    },
     async stage(canvas, outfit, forSport, figure) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
       const stage = await createRiderStage(canvas, paintsOf(outfit), forSport, figure);

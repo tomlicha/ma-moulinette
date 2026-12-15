@@ -1,5 +1,5 @@
 'use strict';
-// Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (placard, tableau,
+// Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (penderie, tableau,
 // affiche, ordinateur, enveloppe, personnage, vélo, chaussures), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
 // défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
 // annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
@@ -55,7 +55,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['locker', 'board', 'trophies', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['wardrobe', 'board', 'trophies', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
@@ -63,7 +63,7 @@ module.exports = async function garage({ browser, url }) {
         }).join(','),
         ride: vis(document.getElementById('home-ride')) && inScreen(document.getElementById('home-ride')),
         rideDisabled: document.getElementById('home-ride').disabled,
-        // L'accueil porte ces pastilles dans la scène (enveloppe, porte, placard).
+        // L'accueil porte ces pastilles dans la scène (enveloppe, porte, vélo).
         headerChips: ['home-news-chip', 'home-online-chip', 'home-devices-chip'].filter((id) => vis(document.getElementById(id))).join(','),
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         open: open.join(','),
@@ -71,12 +71,28 @@ module.exports = async function garage({ browser, url }) {
         panelFits: !panel || (inScreen(panel) && [...panel.querySelectorAll('.garage-panel-close, .home-seances-close')].every((b) => !vis(b) || (inScreen(b) && b.getBoundingClientRect().height >= 44))),
         focus: document.activeElement?.dataset?.spot ?? document.activeElement?.id ?? document.activeElement?.className ?? null,
         homeTitle: document.getElementById('home-title')?.textContent?.trim() ?? null,
-        lockerRows: [...document.querySelectorAll('#garage-locker .locker-row')].map((r) => `${r.dataset.item}:${r.dataset.state}`).join(','),
+        // Le matériel du sport touché (vélo, chaussures) : ses lignes montrées, dans l'ordre ; et l'état de tous les appareils.
+        lockerRows: [...document.querySelectorAll('#garage-gear .locker-row')].filter((r) => !r.hidden).sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((r) => `${r.dataset.item}:${r.dataset.state}`).join(','),
+        gearStates: [...document.querySelectorAll('#garage-gear .locker-row')].map((r) => `${r.dataset.item}:${r.dataset.state}`).join(','),
+        gearTitle: document.getElementById('garage-gear-title').textContent,
         lockerFits: (() => {
-          const list = document.getElementById('garage-locker-list');
-          const rows = [...list.querySelectorAll('.locker-row button')];
-          return !open.includes('garage-locker') || (list.scrollHeight <= list.clientHeight + 1 && rows.every((b) => inScreen(b) && b.getBoundingClientRect().height >= 44));
+          const list = document.getElementById('garage-gear-list');
+          const rows = [...list.querySelectorAll('.locker-row:not([hidden]) button')];
+          return !open.includes('garage-gear') || (list.scrollHeight <= list.clientHeight + 1 && rows.every((b) => inScreen(b) && b.getBoundingClientRect().height >= 44));
         })(),
+        // Le vestiaire : le panneau sans défilement, sans voile ; où est le personnage ; la tenue gardée.
+        wardrobeFits: (() => {
+          const body = document.getElementById('garage-wardrobe-body');
+          return !open.includes('garage-wardrobe') || body.scrollHeight <= body.clientHeight + 1;
+        })(),
+        scrim: document.getElementById('garage-scrim').hasAttribute('data-open'),
+        dressed: (() => {
+          const f = stage?.frame;
+          return !!f && f.act === 'model' && Math.abs(f.x + 0.3) < 0.05 && Math.abs(f.z + 0.35) < 0.05;
+        })(),
+        worn: Object.values(JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit).join(','),
+        figure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? 'm',
+        slotOn: document.querySelector('#garage-wardrobe .gw-slot[aria-pressed="true"]')?.dataset.slot ?? '',
         bikeLabel: spot('bike')?.getAttribute('aria-label') ?? null,
         homeSport: document.querySelector('#home-sport [aria-pressed="true"]')?.dataset.sport ?? null,
         rideLabel: document.getElementById('home-ride-label').textContent.trim(),
@@ -96,7 +112,7 @@ module.exports = async function garage({ browser, url }) {
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'locker,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher', sportSwitch: true, homeSport: 'bike' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'wardrobe,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher', sportSwitch: true, homeSport: 'bike' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -162,24 +178,63 @@ module.exports = async function garage({ browser, url }) {
   await sleep(400);
   await steps.mark('défis fermés', { dialog: '' });
 
-  // Le placard : quatre appareils, sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
-  await tap('locker');
-  await panelSettled('garage-locker');
-  await steps.mark('placard ouvert', { open: 'garage-locker', panelFits: true, lockerFits: true, lockerRows: 'trainer:disconnected,hr:disconnected,treadmill:disconnected,footpod:disconnected' });
+  // Le vélo : son matériel (trainer, ceinture), sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
+  await tap('bike');
+  await panelSettled('garage-gear');
+  await steps.mark('matériel du vélo', { open: 'garage-gear', gearTitle: 'Matériel vélo', panelFits: true, lockerFits: true, scrim: true, lockerRows: 'trainer:disconnected,hr:disconnected' });
   await page.evaluate(() => {
     if (navigator.bluetooth) navigator.bluetooth.requestDevice = () => Promise.reject(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'));
   });
-  await page.locator('#garage-locker .locker-row[data-item="hr"] button').click();
+  await page.locator('#garage-gear .locker-row[data-item="hr"] button').click();
   await sleep(300);
   await waitFor(() => globalThis.__moulinetteGarage?.frame && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
   await steps.mark('recherche annulée', { open: '', busy: false, lockerRows: /hr:(disconnected|error)/ });
 
-  // Les chaussures, sans tapis connecté, mènent au placard.
+  // Les chaussures : le matériel de la course.
   await tap('shoes');
-  await waitFor(() => document.getElementById('garage-locker').hasAttribute('data-open'));
-  await steps.mark('tapis absent : placard', { open: 'garage-locker' });
+  await panelSettled('garage-gear');
+  await steps.mark('matériel de la course', { open: 'garage-gear', gearTitle: 'Matériel course', panelFits: true, lockerFits: true, lockerRows: /^treadmill:disconnected,footpod:disconnected,hr:(disconnected|error)$/ });
   await page.keyboard.press('Escape');
   await sleep(300);
+
+  // La penderie : le vestiaire dans le garage. Il s'avance au milieu, face à la caméra ; le panneau, sans voile ni défilement.
+  // Sans la scène (garage « failed »), l'ancien écran du vestiaire s'ouvre à la place.
+  const ready = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  await tap('wardrobe');
+  if (!ready) {
+    await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
+    await steps.mark('penderie sans scène : ancien écran', { dialog: /closet-screen/ });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+  } else {
+    await panelSettled('garage-wardrobe');
+    await waitFor(() => { const f = globalThis.__moulinetteGarage?.frame; return f?.act === 'model'; }, undefined, 30_000);
+    await steps.mark('vestiaire ouvert', { open: 'garage-wardrobe', panelFits: true, wardrobeFits: true, scrim: false, dressed: true, slotOn: 'jersey' });
+    // Une pièce portée est gardée (vérifiée encore après le rechargement de la fin).
+    await page.locator('#garage-wardrobe .gw-slot[data-slot="glove"]').click();
+    await page.locator('#garage-wardrobe .gw-piece[data-piece="gants-gris"]').click();
+    await sleep(300);
+    await steps.mark('gants portés', { worn: /gants-gris/, wardrobeFits: true });
+    // Homme / Femme, puis Vélo / Course : l'interrupteur de l'accueil suit.
+    await page.locator('#garage-wardrobe .gw-switch[aria-label="Personnage"] button[data-key="f"]').click();
+    await sleep(300);
+    await steps.mark('vestiaire : femme', { figure: 'f', open: 'garage-wardrobe' });
+    await page.locator('#garage-wardrobe .gw-switch[aria-label="Personnage"] button[data-key="m"]').click();
+    await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="run"]').click();
+    await sleep(300);
+    await steps.mark('vestiaire : course', { homeSport: 'run', slotOn: 'jersey', wardrobeFits: true });
+    await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
+    await sleep(300);
+    await page.locator('#garage-wardrobe .gw-slot[data-slot="frame"]').click();
+    await sleep(300);
+    await steps.mark('vestiaire : le cadre', { homeSport: 'bike', slotOn: 'frame', wardrobeFits: true });
+    // Un toucher bref sur la scène, loin du personnage, ferme : il retourne au mur.
+    await page.mouse.click(8, Math.round((await page.evaluate(() => innerHeight)) / 2));
+    await sleep(400);
+    await steps.mark('vestiaire fermé', { open: '', figure: 'm' });
+    await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
+    await steps.mark('retour au mur après le vestiaire', { atHome: true, busy: false });
+  }
 
   // L'interrupteur passe en course sans rien de branché.
   await page.locator('#home-sport [data-sport="run"]').click();
@@ -194,7 +249,7 @@ module.exports = async function garage({ browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden);
   await sleep(1500);
-  await steps.mark('trainer installé', { lockerRows: /^trainer:connected/, bikeLabel: 'Le vélo : choisi pour la sortie', rideDisabled: false, homeSport: 'bike', rideLabel: 'Rouler' });
+  await steps.mark('trainer installé', { gearStates: /^trainer:connected/, bikeLabel: 'Le vélo : ton matériel', rideDisabled: false, homeSport: 'bike', rideLabel: 'Rouler' });
 
   // Un tapis qui se connecte met le garage en course ; l'interrupteur ramène au vélo, tapis toujours branché.
   await page.evaluate(() => document.getElementById('connect-treadmill-sim').click());
@@ -340,7 +395,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   // La sortie roule encore : pas d'interrupteur, on ne change pas de sport en route.
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'locker,board,trophies,poster,computer,rider', noScroll: true, sportSwitch: false });
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'wardrobe,board,trophies,poster,computer,rider', noScroll: true, sportSwitch: false });
 
   // « Démarrer la séance » prend le même chemin que « Rouler » : on reste au garage le temps du trajet, la séance part sur la route.
   await page.evaluate(() => (location.hash = '#sortie'));
@@ -427,7 +482,8 @@ module.exports = async function garage({ browser, url }) {
   await page.locator('#home-style-chip').click();
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
-  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'locker,board,trophies,poster,computer,rider', headerChips: '', noScroll: true, open: '' });
+  // La pièce portée au vestiaire est toujours là après le rechargement.
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'wardrobe,board,trophies,poster,computer,rider', headerChips: '', noScroll: true, open: '', ...(ready ? { worn: /gants-gris/ } : {}) });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

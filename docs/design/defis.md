@@ -23,6 +23,7 @@ Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points 
 ## Écrans
 
 - **Progression** : « Vestiaire » (avec le nombre de pièces à choisir) et « Défis » en tête d'écran.
+- **Le vestiaire se fait au garage** depuis le 15 décembre 2026 ([accueil-garage.md](accueil-garage.md), [spec](../superpowers/specs/2026-12-15-vestiaire-garage-design.md)) : la penderie, « Vestiaire » de la Progression et « Ma tenue » des Défis y mènent quand le garage est là ; on y **essaie** une pièce offerte avant de la prendre. L'écran « Ma tenue » ci-dessous reste le secours (ancien menu, scène indisponible).
 - **Ma tenue** (A) : les emplacements à gauche, le coureur en 3D au centre, les pièces de l'emplacement à droite (six par page). Le bouton sous le coureur ouvre le choix du plus ancien niveau en attente : trois cartes, « Plus tard » pour revenir.
 - **Défis** (C) : les 22 cases sur un écran. Une case cachée montre « ? » et son énigme, la barre d'un cumul à partir de la mi-chemin ; une case réussie son nom, sa date et sa pièce. Sur une fenêtre basse (téléphone couché), les cases ne gardent que « ? » et la touchée se lit à droite.
 - **Découverte** : par-dessus le récapitulatif, un défi après l'autre ; « Le porter » ou « Voir ma sortie ». La maquette montrait le coureur : une grande pastille le remplace, pour ne pas monter un second moteur 3D au moment du récapitulatif.

@@ -113,7 +113,7 @@ seen.room.root.traverseVisible((o) => o.isMesh && (census.maillagesPiece = (cens
 document.title = 'rolling';
 const scenes: Record<string, Awaited<ReturnType<typeof measure>>> = {};
 scenes.repos = await measure(() => {});
-scenes.marche = await measure(() => director.visit('locker'));
+scenes.marche = await measure(() => director.visit('wardrobe'));
 scenes.ecriture = await measure(() => director.write('autre'));
 if (params.get('scene') !== 'repos') scenes.porte = await measure(() => view.setFriends([{ slot: 0, riding: true }, { slot: 1, riding: false }, { slot: 2, riding: true }]));
 
