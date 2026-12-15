@@ -22,13 +22,20 @@ export interface Framing {
   bones?: readonly string[];
   /** Seuls les maillages sous ce nœud du vélo (la roue avant). */
   under?: string;
+  /** Seuls les sommets dans cette boîte, en mètres autour du personnage (le poste de pilotage du vélo). */
+  within?: { min: readonly [number, number, number]; max: readonly [number, number, number] };
+  /**
+   * Une forme générique à la place du personnage, peinte de la couleur de `regions[0]` : la chaussette, que le modèle
+   * n'a pas sous la chaussure.
+   */
+  stand?: 'sock';
 }
 
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
 
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 
-type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under'> & { figure: WardrobeSport | 'sport' };
+type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under' | 'within' | 'stand'> & { figure: WardrobeSport | 'sport' };
 
 const OWN: Record<Slot, Own> = {
   jersey: { regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', view: [0.35, 0.12, 1], bones: UPPER },
@@ -37,13 +44,14 @@ const OWN: Record<Slot, Own> = {
   glasses: { regions: GLASSES, figure: 'sport', view: [0.45, 0.1, 1] },
   lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
   shoe: { regions: ['shoe', 'sole', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.35, 0.25], bones: [BONE.footR] },
-  // Le modèle n'a pas de chaussette sous la chaussure : on la montre chaussée, sinon le pied manque.
-  sock: { regions: ['sock', 'shoe', 'sole', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.25, 0.6], bones: [BONE.shinR, BONE.footR] },
+  sock: { regions: ['sock'], figure: 'run', view: [-1, 0.3, 0.55], stand: 'sock' },
   glove: { regions: ['glove'], figure: 'bike', view: [-0.6, 0.5, 1], bones: [BONE.handR] },
   frame: { regions: ['frame', 'frameAlt', 'decal'], figure: 'bike', view: [-1, 0.12, 0.05] },
-  tape: { regions: ['tape'], figure: 'bike', view: [-0.5, 0.45, 1] },
+  // La guidoline sur tout le guidon : cintre, potence et cocottes, au-dessus de la roue et devant le tube de direction.
+  tape: { regions: ['tape', 'carbon', 'rubber'], figure: 'bike', view: [-0.5, 0.55, 1], within: { min: [-0.4, 0.7, 0.42], max: [0.4, 1.1, 0.9] } },
   saddle: { regions: ['saddle'], figure: 'bike', view: [-1, 0.5, 0.35] },
-  tyre: { regions: ['rubber'], figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+  // Le pneu sur sa roue : la roue avant entière.
+  tyre: { regions: ['rubber', 'carbon', 'alloy', 'steel', 'decal', 'frame', 'frameAlt'], figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
 };
 
 export function framingOf(slot: Slot, sport: WardrobeSport): Framing {

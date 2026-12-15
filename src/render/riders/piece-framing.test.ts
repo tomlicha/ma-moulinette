@@ -21,10 +21,6 @@ describe('framingOf : la photo d’une pièce seule', () => {
   it('une pièce seule, pas la paire : une chaussure, un gant, une chaussette, la roue avant', () => {
     expect(framingOf('shoe', 'bike').bones).toEqual(['foot_r']);
     expect(framingOf('glove', 'run')).toMatchObject({ figure: 'bike', bones: ['hand_r'] });
-    expect(framingOf('sock', 'run').bones).toEqual(['shin_r', 'foot_r']);
-    // Le modèle n'a pas de chaussette sous la chaussure : on la montre chaussée, sinon le pied manque.
-    expect(framingOf('sock', 'bike').figure).toBe('bike'); // avec la chaussure de vélo qu'il porte
-    expect(framingOf('sock', 'run').regions).toEqual(expect.arrayContaining(['sock', 'runUpper', 'shoe']));
     expect(framingOf('tyre', 'bike').under).toBe('wheel_front');
   });
 
@@ -56,6 +52,31 @@ describe('pieceKit : ce qui change la photo d’une pièce', () => {
 
   it('la tige de la chaussure de running prend le maillot quand aucune chaussure n’est choisie', () => {
     expect(pieceKit({ jersey: { color: 7 } }, framingOf('shoe', 'run'))).toEqual({ jersey: { color: 7 } });
+  });
+});
+
+describe('la chaussette : une forme générique, sans chaussure', () => {
+  it('le modèle n’a pas de chaussette sous la chaussure : la photo est celle d’une chaussette générique, à sa couleur', () => {
+    const f = framingOf('sock', 'bike');
+    expect(f.stand).toBe('sock');
+    expect(pieceKit({ sock: { color: 9 }, shoe: { color: 3 }, jersey: { color: 7 } }, f)).toEqual({ sock: { color: 9 } });
+  });
+});
+
+describe('la guidoline : sur tout le guidon', () => {
+  it('la guidoline, le cintre, la potence et les cocottes, gardés dans la boîte du poste de pilotage', () => {
+    const f = framingOf('tape', 'bike');
+    expect([...f.regions].sort()).toEqual(['carbon', 'rubber', 'tape']);
+    expect(f.within!.min[1]).toBeGreaterThan(0.68); // au-dessus de la roue avant
+    expect(f.within!.min[2]).toBeGreaterThan(0.38); // devant le tube de direction
+  });
+});
+
+describe('le pneu : avec sa roue', () => {
+  it('la roue avant entière : pneu, jante, rayons, moyeu', () => {
+    const f = framingOf('tyre', 'bike');
+    expect(f.under).toBe('wheel_front');
+    expect(f.regions).toEqual(expect.arrayContaining(['rubber', 'carbon', 'alloy', 'steel', 'decal']));
   });
 });
 

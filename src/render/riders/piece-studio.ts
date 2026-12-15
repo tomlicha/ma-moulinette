@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
-import { shownOf, type Kit } from '../core/region-material';
+import { REGION } from '../core/asset-contract';
+import { finishesOf, shownOf, type Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
+import { sockGeometry } from './generic-sock';
 import { shotPose, type Framing } from './piece-framing';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
 
@@ -21,6 +23,7 @@ export class PieceStudio {
   private readonly copy = document.createElement('canvas');
   private readonly posed = new Map<WardrobeSport, Promise<PosedFigure>>();
   private queue: Promise<unknown> = Promise.resolve();
+  private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -77,11 +80,7 @@ export class PieceStudio {
   }
 
   private async take(framing: Framing, kit: Kit): Promise<Blob> {
-    const posed = await this.figureFor(framing.figure);
-    if (kit.logo) await preloadLogo(kit.logo);
-    posed.material.paint(kit, framing.regions);
-    for (const child of this.scene.children) if (child !== this.camera && !(child as THREE.Light).isLight) child.visible = child === posed.group;
-    const sphere = isolate(posed, shownOf(kit, framing.regions), framing);
+    const sphere = framing.stand ? this.standIn(framing, kit) : await this.onFigure(framing, kit);
     const c = sphere.center;
     this.camera.position.fromArray(shotPose([c.x, c.y, c.z], sphere.radius, framing.view, FOV));
     this.camera.near = Math.max(0.005, sphere.radius * 0.2);
@@ -99,6 +98,36 @@ export class PieceStudio {
     return blob;
   }
 
+  /** Seul en scène : ce qui est montré ; le reste caché. */
+  private solo(shown: THREE.Object3D): void {
+    for (const child of this.scene.children) if (child !== this.camera && !(child as THREE.Light).isLight) child.visible = child === shown;
+  }
+
+  /** La pièce sur le vrai personnage, seules ses faces gardées. */
+  private async onFigure(framing: Framing, kit: Kit): Promise<THREE.Sphere> {
+    const posed = await this.figureFor(framing.figure);
+    if (kit.logo) await preloadLogo(kit.logo);
+    posed.material.paint(kit, framing.regions);
+    this.solo(posed.group);
+    return isolate(posed, shownOf(kit, framing.regions), framing);
+  }
+
+  /** La forme générique (la chaussette), à la finition de sa zone dans la tenue. */
+  private standIn(framing: Framing, kit: Kit): THREE.Sphere {
+    if (!this.sock) {
+      const geometry = sockGeometry();
+      geometry.computeBoundingSphere();
+      this.sock = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }));
+      this.scene.add(this.sock);
+    }
+    const finish = finishesOf(kit)[REGION[framing.regions[0]!]]!;
+    this.sock.material.color.set(finish.color);
+    this.sock.material.roughness = finish.roughness;
+    this.sock.material.metalness = finish.metalness;
+    this.solo(this.sock);
+    return this.sock.geometry.boundingSphere!.clone();
+  }
+
   dispose(): void {
     this.queue = Promise.resolve();
     this.release();
@@ -109,14 +138,15 @@ export class PieceStudio {
 const whole = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
 
 /**
- * Ne garde, dans les maillages du personnage, que les faces de la pièce : zones dessinées (`shown`), os et nœud du
- * cadrage ; renvoie la sphère qui les contient, à leur place sur le squelette. Les sommets restent ceux du modèle (même
+ * Ne garde, dans les maillages du personnage, que les faces de la pièce : zones dessinées (`shown`), os, nœud et boîte
+ * du cadrage ; renvoie la sphère qui les contient, à leur place sur le squelette. Les sommets restent ceux du modèle (même
  * mémoire) : seul l'index change.
  */
 function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
   const points: number[] = [];
   const v = new THREE.Vector3();
   const under = framing.under ? posed.group.getObjectByName(framing.under) : undefined;
+  const within = framing.within && new THREE.Box3(new THREE.Vector3(...framing.within.min), new THREE.Vector3(...framing.within.max));
   posed.group.updateMatrixWorld(true);
   posed.group.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -136,10 +166,11 @@ function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing)
       for (let i = 0; i < position.count; i++) {
         if (!shown[Math.round(region.getX(i))]) continue;
         if (bones && !bones.has(skinned!.skeleton.bones[strongest(skinIndex, skinWeight, i)]?.name ?? '')) continue;
-        kept[i] = 1;
         v.fromBufferAttribute(position, i);
         if (skinned) skinned.applyBoneTransform(i, v);
         v.applyMatrix4(mesh.matrixWorld);
+        if (within && !within.containsPoint(v)) continue;
+        kept[i] = 1;
         points.push(v.x, v.y, v.z);
       }
     const index = source.getIndex();
