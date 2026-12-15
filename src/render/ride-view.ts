@@ -27,6 +27,7 @@ import { pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
+import { loadResolutionMemory, saveResolutionMemory } from './core/resolution-memory';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
 import { FrameCadence } from './core/frame-cadence';
@@ -62,8 +63,18 @@ export interface RenderStats {
   fps: number;
   frameP50Ms: number;
   frameP95Ms: number;
+  /** La plus longue image de la fenêtre (ms) : un gel. */
+  frameMaxMs: number;
   triangles: number;
   drawCalls: number;
+  /** Densité de pixels de l'image (la résolution dynamique la fait varier). */
+  pixelRatio: number;
+  /** Position du cycliste sur le parcours (m). */
+  distanceM: number;
+  /** Ce que cette vue dessine : parcours, qualité, décor de Noël (ils changent les coûts, donc les mesures). */
+  course: string;
+  quality: Quality;
+  christmas: boolean;
 }
 
 /** Calcul des coureurs proches, en ms. */
@@ -153,6 +164,8 @@ export class RideView {
   private headingReady = false;
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
+  /** Ce qui a servi à construire le monde, repris dans les mesures (`RenderStats`). */
+  private drawn_ = { quality: 'high' as Quality, christmas: false };
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -177,7 +190,15 @@ export class RideView {
     this.scene.add(this.rider.group, this.others.group, this.gates.group);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
-    if (dynamicResolution) this.governor = new ResolutionGovernor({ max: pixelRatio });
+    if (dynamicResolution) {
+      this.governor = new ResolutionGovernor({
+        max: pixelRatio,
+        memory: loadResolutionMemory(pixelRatio),
+        remember: saveResolutionMemory,
+        epochOffsetMs: Date.now() - performance.now(),
+      });
+      renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     addEventListener('resize', this.onWindowResize); // écran masqué : le canevas ne change pas, la fenêtre si (rotation)
@@ -249,6 +270,7 @@ export class RideView {
       character,
       assets: character === 'f' ? womanAssets : assets,
     });
+    view.drawn_ = { quality, christmas: opts.christmas ?? false };
     view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
@@ -701,7 +723,7 @@ export class RideView {
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, MAX_DT_S);
     // La résolution ne baisse que si même la cadence régulière ne tient pas : à 60, c'est la cadence qui cède d'abord.
-    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now) : undefined;
+    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now, this.state.speedKmh < 1) : undefined;
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
@@ -766,8 +788,14 @@ export class RideView {
         fps: 1000 / mean,
         frameP50Ms: percentile(sorted, 0.5),
         frameP95Ms: percentile(sorted, 0.95),
+        frameMaxMs: sorted[sorted.length - 1] ?? 0,
         triangles: info.triangles,
         drawCalls: info.drawCalls,
+        pixelRatio: this.renderer.getPixelRatio(),
+        distanceM: this.dist,
+        course: this.journey.course?.id ?? 'inconnu',
+        quality: this.drawn_.quality,
+        christmas: this.drawn_.christmas,
       });
     }
   }

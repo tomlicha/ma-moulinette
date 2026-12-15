@@ -209,6 +209,9 @@ module.exports = async function app({ browser, url }) {
     .filter(Boolean)
     .map((l) => l.replace(/^\d\d:\d\d:\d\d\s+/, ''));
   for (const re of [
+    // La vue 3D s'est construite, shaders du relief compris (normales lisses près, facettes au loin) : un shader qui ne
+    // compile pas sur un moteur laisserait « rendu 3D indisponible » ou une erreur de la page.
+    /^rendu 3D : (WebGPU|WebGL2) · qualité /,
     /^trainer : connected/,
     /^sortie virtuelle démarrée \(\d+ kg\)/,
     /^séance démarrée : /,
@@ -221,7 +224,7 @@ module.exports = async function app({ browser, url }) {
   ]) {
     if (!log.some((l) => re.test(l))) steps.fail(`journal : aucune ligne ne correspond à ${re}`);
   }
-  const bad = log.filter((l) => /échec|impossible|non envoyée|illisible|refusé/i.test(l) && !/^écran allumé/.test(l));
+  const bad = log.filter((l) => /échec|impossible|non envoyée|illisible|refusé|rendu 3D indisponible/i.test(l) && !/^écran allumé/.test(l));
   if (bad.length) steps.fail(`journal : lignes d'échec : ${bad.join(' | ')}`);
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
 

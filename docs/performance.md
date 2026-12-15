@@ -233,6 +233,23 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 - **Un même code donne parfois deux régimes** : 60 s en roulant sur le Col, 39 ou 46 images par seconde ; à l'arrêt à 3 km, de 39 à 47 (appels de dessin différents à la dernière image). Au moins trois tours alternés avant de conclure à un écart de quelques images.
 - Sur Pixel 9 : `navigator.gpu` existe mais `requestAdapter()` rend `null` (WebGL2) ; environ 40 images par seconde à froid, 28 après quelques minutes (chauffe).
 
+## Décor de Noël et régulateur de résolution (15/12/2026)
+
+Enquête sur des lenteurs signalées sur le Col des Érables. Banc `tools/perf` sur `origin/main`, Intel UHD 630, Chrome sans fenêtre, **avec le nouveau paramètre `christmas=1`** : le banc ne l'activait pas, alors que l'application le fait du 25 novembre au 6 janvier.
+
+- Le Col coûte comme les autres parcours (183 appels de dessin et 13,7 ms de CPU au 95e centile à 915 × 412 en WebGL2, contre 140 / 14,7 ms pour la Rive et 144 / 12,9 ms pour Montréal). Les gels isolés de 140 à 940 ms tombent à des endroits différents d'un passage à l'autre, sur tous les parcours.
+- **Noël** ajoute environ 44 appels de dessin et 235 000 triangles (1920 × 960, WebGL2, qualité haute, Col) : CPU 11,6 → 15,7 ms, 71 → 64 images par seconde ; chargement +1,7 s. À surveiller sur téléphone, non mesuré.
+- **Le régulateur de résolution oscillait** (relevé dans les journaux d'un Android : 1,25 → 1 → 1,25… toutes les 5 minutes). Cause : une densité jugée trop lourde n'était interdite que 5 minutes, puis retentée, à chaque fois avec une réallocation des tampons et trois secondes d'images lentes. Désormais l'interdiction double à chaque échec sur la même densité (5 minutes, puis 10, 20… jusqu'à 2 heures). Test de simulation dans `resolution-governor.test.ts` : 12 retours par heure avant, au plus 8 après.
+- Pas vérifié : si une partie des lenteurs vient d'un processeur saturé (la résolution n'y change rien), le régulateur baisse sans résultat. La collecte de fluidité (README, « Fluidité de la vue 3D ») dira sur quels appareils.
+
+## Le régulateur retient ce que l'appareil a appris (15/12/2026)
+
+Cas d'une Surface de 2020 : écran à haute densité (200 %), donc la densité de pixels maximale est de 2 en qualité haute. Banc sur l'Intel UHD 630, Col, décor de Noël, 1368 × 912, densité d'écran 2 (`DPR=2`) : à densité fixe, 73 i/s à 1, 58 à 1,5, **28 à 2** (58 images de plus de 50 ms, un gel de 1 s en WebGPU ; 47 i/s et un gel de 1,9 s en WebGL2). La densité est le levier ; le régulateur la trouve, mais à chaque sortie il repartait du maximum et redescendait par quatre paliers (2 → 1,75 → 1,5 → 1,25 → 1), chacun une réallocation des tampons.
+
+- **La mémoire** (`GovernorMemory`, rangée dans `localStorage` sous `mm.resolution` par `resolution-memory.ts`) garde la densité qui a tenu 20 s à l'aise et les densités en échec avec leur interdiction en heure murale. Une sortie **part de la densité qui a tenu**, dans les interdictions en cours ; une mémoire d'un autre écran (densité maximale différente) est ignorée. Aucun plafond n'est posé d'office : la qualité de départ reste la densité de l'écran, et les densités interdites sont retentées quand leur interdiction expire.
+- **Remontée en un saut** vers la densité qui a déjà tenu (une réallocation au lieu de quatre), et **à l'arrêt du cycliste** (vitesse < 1 km/h) : elle attend un arrêt au plus 30 s après le calme.
+- Mesure (banc, `dyn=1 DPR=2`, trois sorties de 120 s de suite dans le même navigateur) : la première apprend (4 changements, 133 images de plus de 50 ms, gel de 457 ms) ; les deuxième et troisième n'ont aucun changement, 12 et 16 images de plus de 50 ms. Non mesuré : sur Surface réelle, et le retour vers le haut après expiration d'une interdiction.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.

@@ -11,8 +11,28 @@
  * - on regarde le 95e centile des durées sur une fenêtre, pas la moyenne : un téléphone qui saccade par à-coups est lent ;
  * - un délai minimal entre deux changements ;
  * - on ne remonte qu'après une longue période calme ;
- * - une densité qui vient d'être trop lourde est interdite un moment (sinon on y retournerait toutes les 25 s).
+ * - une densité qui vient d'être trop lourde est interdite un moment (sinon on y retournerait toutes les 25 s) ; et
+ *   l'interdiction double à chaque échec sur la même densité : un appareil qui ne la tient pas ne la retente pas toutes
+ *   les 5 minutes (relevé sur un Android : 1,25 → 1 → 1,25 → 1…, une réallocation des tampons et trois secondes
+ *   d'images lentes à chaque tour) ;
+ * - ce que l'appareil a appris se garde d'une sortie à l'autre (`GovernorMemory`) : la densité qui a tenu, et les densités
+ *   en échec avec leur interdiction (en heure murale). Une sortie ne recommence pas par retenter ce qui a déjà échoué ;
+ * - une remontée est un seul saut vers la densité qui a déjà tenu (une réallocation des tampons, pas quatre), et elle
+ *   attend un arrêt du cycliste, où personne ne voit le saccade, au plus `patienceMs`.
+ *
+ * Aucun plafond n'est posé d'office : la qualité de départ est la densité de l'écran, c'est l'appareil qui dit jusqu'où.
  */
+
+/** Ce que le régulateur retient d'une sortie à l'autre. */
+export interface GovernorMemory {
+  /** Densité maximale de l'écran quand la mémoire a été faite : un autre écran (ou une autre qualité) l'oublie. */
+  max: number;
+  /** La plus haute densité qui a tenu un long moment à l'aise (0 : aucune encore prouvée). */
+  held: number;
+  /** Densités qu'il a fallu quitter, combien de fois, et jusqu'à quand elles sont interdites (ms, heure murale). */
+  fails: Array<{ level: number; count: number; until: number }>;
+}
+
 export interface GovernorOptions {
   /** Densité de repos, en pixels par pixel CSS : le plafond. */
   max: number;
@@ -33,8 +53,18 @@ export interface GovernorOptions {
   cooldownMs?: number;
   /** Durée à l'aise avant de remonter d'un cran (ms). Défaut 20 000. */
   calmMs?: number;
-  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 300 000. */
+  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 300 000, doublée à chaque nouvel échec. */
   banMs?: number;
+  /** Plafond de l'interdiction après doublements (ms). Défaut 2 heures : de quoi laisser refroidir un appareil. */
+  maxBanMs?: number;
+  /** Une remontée prête attend un arrêt du cycliste, au plus ce temps (ms). Défaut 30 000. */
+  patienceMs?: number;
+  /** Ce que l'appareil a appris lors des sorties précédentes ; ignoré s'il vient d'un autre écran. */
+  memory?: GovernorMemory;
+  /** Appelé quand la mémoire change (densité qui tient, échec) : à ranger où l'on veut, sans en dépendre ici. */
+  remember?: (memory: GovernorMemory) => void;
+  /** Heure murale (ms) quand l'horloge des images vaut 0 : `Date.now() - performance.now()`. Défaut 0 (les tests). */
+  epochOffsetMs?: number;
   /** Images ignorées au départ et à chaque reprise : compilation des shaders, caches froids. Défaut 60. */
   warmupFrames?: number;
 }
@@ -54,19 +84,21 @@ export class ResolutionGovernor {
   private readonly cooldownMs: number;
   private readonly calmMs: number;
   private readonly banMs: number;
+  private readonly maxBanMs: number;
+  private readonly patienceMs: number;
   private readonly warmupFrames: number;
   private times: number[] = [];
   private warmup: number;
   private lastEval = -Infinity;
   private lastChange = -Infinity;
   private calmSince: number | undefined;
-  /** Densité maximale permise tant que `capUntil` n'est pas passé : celle d'après une baisse. */
-  private cap: number;
-  private capUntil = -Infinity;
+  /** La plus haute densité qui a tenu un long moment à l'aise (0 : aucune connue). */
+  private held = 0;
+  /** Les densités qu'il a fallu quitter : combien de fois, et jusqu'à quand elles sont interdites (heure murale). */
+  private readonly failures = new Map<number, { count: number; until: number }>();
 
   constructor(private readonly o: GovernorOptions) {
     this.current = o.max;
-    this.cap = o.max;
     this.min = Math.min(o.max, o.min ?? 1);
     this.step = o.step ?? 0.25;
     this.slowMs = o.slowMs ?? 40;
@@ -75,8 +107,18 @@ export class ResolutionGovernor {
     this.cooldownMs = o.cooldownMs ?? 5000;
     this.calmMs = o.calmMs ?? 20_000;
     this.banMs = o.banMs ?? 300_000;
+    this.maxBanMs = o.maxBanMs ?? 24 * this.banMs;
+    this.patienceMs = o.patienceMs ?? 30_000;
     this.warmupFrames = o.warmupFrames ?? 60;
     this.warmup = this.warmupFrames;
+    // La mémoire d'un autre écran n'est pas la nôtre.
+    if (o.memory && o.memory.max === o.max) {
+      this.held = Math.min(o.max, o.memory.held);
+      for (const f of o.memory.fails) this.failures.set(f.level, { count: f.count, until: f.until });
+      // On part de ce qui a tenu, sans redescendre palier par palier depuis le maximum : chaque palier est une
+      // réallocation des tampons et des images lentes. Les remontées retentent le reste, au rythme des interdictions.
+      this.current = Math.max(this.min, Math.min(o.max, this.held || o.max, this.ceiling(Date.now() - (o.epochOffsetMs ?? 0))));
+    }
   }
 
   /** Densité de pixels actuelle. */
@@ -98,10 +140,10 @@ export class ResolutionGovernor {
   }
 
   /**
-   * Une image de plus : `dtMs` depuis la précédente, `nowMs` l'horloge. Renvoie la nouvelle densité si elle change,
-   * sinon `undefined`.
+   * Une image de plus : `dtMs` depuis la précédente, `nowMs` l'horloge, `paused` si le cycliste est à l'arrêt (une
+   * remontée s'y fait sans que personne le voie). Renvoie la nouvelle densité si elle change, sinon `undefined`.
    */
-  frame(dtMs: number, nowMs: number): number | undefined {
+  frame(dtMs: number, nowMs: number, paused = false): number | undefined {
     if (!(dtMs > 0)) return undefined;
     if (dtMs > GAP_MS) {
       this.reset();
@@ -127,21 +169,54 @@ export class ResolutionGovernor {
     }
     if (p95 < this.fastMs) {
       this.calmSince ??= nowMs;
-      if (nowMs >= this.capUntil) this.cap = this.o.max;
-      if (settled && nowMs - this.calmSince >= this.calmMs && this.current < Math.min(this.o.max, this.cap)) {
-        return this.change(Math.min(this.o.max, this.cap, this.current + this.step), nowMs, false);
-      }
-      return undefined;
+      const calmFor = nowMs - this.calmSince;
+      if (calmFor < this.calmMs) return undefined;
+      this.remember(this.current); // tenue à l'aise assez longtemps : l'appareil sait qu'elle passe
+      const ceiling = this.ceiling(nowMs);
+      if (!settled || this.current >= ceiling) return undefined;
+      if (!paused && calmFor < this.calmMs + this.patienceMs) return undefined; // on attend un arrêt, un moment
+      // Un seul saut vers ce qui a déjà tenu ; sinon un cran.
+      const target = this.held > this.current + this.step ? Math.min(this.held, ceiling) : Math.min(ceiling, this.current + this.step);
+      return this.change(target, nowMs, false);
     }
     this.calmSince = undefined; // entre les deux : on ne bouge pas
     return undefined;
   }
 
+  /** Heure murale de l'instant `nowMs` de l'horloge des images. */
+  private wall(nowMs: number): number {
+    return nowMs + (this.o.epochOffsetMs ?? 0);
+  }
+
+  /** La plus haute densité permise maintenant : sous la plus basse des densités encore interdites. */
+  private ceiling(nowMs: number): number {
+    let top = this.o.max;
+    for (const [level, f] of this.failures) if (f.until > this.wall(nowMs)) top = Math.min(top, level - this.step);
+    return Math.max(this.min, top);
+  }
+
+  /** Retient `level` comme la plus haute densité qui tient, et le dit si c'est nouveau. */
+  private remember(level: number): void {
+    if (level <= this.held) return;
+    this.held = level;
+    this.save();
+  }
+
+  private save(): void {
+    this.o.remember?.({
+      max: this.o.max,
+      held: this.held,
+      fails: [...this.failures].map(([level, f]) => ({ level, count: f.count, until: f.until })),
+    });
+  }
+
   private change(next: number, nowMs: number, lowered: boolean): number {
     if (lowered) {
-      // La densité d'où l'on part était trop lourde : on ne la reprend pas de sitôt.
-      this.cap = next;
-      this.capUntil = nowMs + this.banMs;
+      // La densité d'où l'on part était trop lourde : on ne la reprend pas de sitôt, et de moins en moins tôt.
+      const count = (this.failures.get(this.current)?.count ?? 0) + 1;
+      this.failures.set(this.current, { count, until: this.wall(nowMs) + Math.min(this.maxBanMs, this.banMs * 2 ** (count - 1)) });
+      this.held = Math.min(this.held, next);
+      this.save();
     }
     this.current = next;
     this.lastChange = nowMs;

@@ -1,6 +1,8 @@
-import { createDeviceReporter } from './device-reporter';
+import type { createDeviceReporter } from './device-reporter';
 import type { TrainerRecord } from './device';
 import { LogBuffer } from './log-buffer';
+import type { PerfSample } from './perf';
+import type { PerfPipeline } from './perf-pipeline';
 import { createReporter } from './reporter';
 import type { LogLevel } from '../../shared/util/log';
 import { newId } from '../../shared/util/uuid';
@@ -24,9 +26,17 @@ function endpoint(): string | undefined {
 
 const reason = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
 
-export function setupTelemetry(opts: TelemetryOptions): { record(msg: string, level?: LogLevel): void; trainer(t: TrainerRecord): void; flush(reason: string): void } {
+export interface Telemetry {
+  record(msg: string, level?: LogLevel): void;
+  trainer(t: TrainerRecord): void;
+  flush(reason: string): void;
+  /** Un échantillon de fluidité de la vue 3D (toutes les 500 ms) : agrégé, envoyé par fenêtres de cinq minutes. */
+  perf(sample: PerfSample): void;
+}
+
+export function setupTelemetry(opts: TelemetryOptions): Telemetry {
   const url = endpoint();
-  if (!url) return { record() {}, trainer() {}, flush() {} };
+  if (!url) return { record() {}, trainer() {}, flush() {}, perf() {} };
 
   const buffer = new LogBuffer();
   const reporter = createReporter(buffer, {
@@ -52,15 +62,27 @@ export function setupTelemetry(opts: TelemetryOptions): { record(msg: string, le
   addEventListener('unhandledrejection', (e) => opts.log(`erreur non gérée (promesse) : ${reason(e.reason)}`));
 
   // La fiche du trainer part même sans erreur, une fois, puis quand elle change (src/infra/telemetry/device-reporter.ts).
+  // Chargée à la première connexion d'un trainer, hors du paquet de lancement.
   const token = (import.meta.env.VITE_LOG_TOKEN as string | undefined) || undefined;
-  const devices = createDeviceReporter({ endpoint: url.replace(/ingest$/, 'device'), token, userAgent: navigator.userAgent });
+  let devices: Promise<ReturnType<typeof createDeviceReporter>> | undefined;
+  const deviceEndpoint = url.replace(/ingest$/, 'device');
+
+  // La fluidité de la vue 3D part sans erreur (src/infra/telemetry/perf-pipeline.ts). Chargée au premier échantillon : le
+  // budget du paquet de lancement est saturé, et la sortie 3D n'arrive de toute façon qu'après lui.
+  let perf: Promise<PerfPipeline> | undefined;
+  const perfEndpoint = url.replace(/ingest$/, 'perf');
 
   return {
+    perf(sample) {
+      perf ??= import('./perf-pipeline').then((m) => m.createPerfPipeline({ endpoint: perfEndpoint, token }));
+      void perf.then((p) => p.add(sample)).catch(() => undefined);
+    },
     record(msg, level) {
       reporter.notify(buffer.add(msg, level));
     },
     trainer(t) {
-      void devices.report(t);
+      devices ??= import('./device-reporter').then((m) => m.createDeviceReporter({ endpoint: deviceEndpoint, token, userAgent: navigator.userAgent }));
+      void devices.then((d) => d.report(t)).catch(() => undefined);
     },
     /** Envoie le journal tel quel, sans attendre une erreur (ex. issue de la reconnexion au lancement). */
     flush(reason) {

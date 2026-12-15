@@ -69,7 +69,7 @@ module.exports = async function devices({ browser, url }) {
         hrLook: el('card-hr')?.dataset.look ?? null,
         trainerName: t('trainer-known'),
         hrName: t('hr-known'),
-        // Le capteur cardiaque n'est dessiné nulle part : son affiche n'a que le décor.
+        // L'affiche du capteur cardiaque garde sa ceinture (halo, fantôme, appareil) ; seul le personnage ne la porte pas.
         hrDrawings: document.querySelectorAll('#card-hr :is(.poster-dev, .poster-ghost, .poster-halo)').length,
         trainerHint: t('trainer-hint'),
         state: t('state'),
@@ -130,7 +130,7 @@ module.exports = async function devices({ browser, url }) {
     hrLook: 'empty',
     trainerName: 'Aucun trainer',
     hrName: 'Aucun capteur',
-    hrDrawings: 0,
+    hrDrawings: 3,
     connectBle: 'Chercher mon trainer',
     connectHr: 'Chercher un capteur',
     simShown: true,

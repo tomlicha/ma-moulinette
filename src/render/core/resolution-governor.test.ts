@@ -152,3 +152,139 @@ describe('ResolutionGovernor.startAt', () => {
     expect(g.ratio).toBe(1);
   });
 });
+
+describe('ResolutionGovernor : un appareil qui ne tient pas une densité', () => {
+  /** Un appareil où toute densité au-dessus de `limit` donne des images de 50 ms, et 15 ms en dessous. */
+  function simulate(g: ResolutionGovernor, minutes: number, limit: number): Array<[number, number]> {
+    const changes: Array<[number, number]> = [];
+    let now = 0;
+    while (now < minutes * 60_000) {
+      const ms = g.ratio > limit ? 50 : 15;
+      now += ms;
+      const r = g.frame(ms, now);
+      if (r !== undefined) changes.push([now, r]);
+    }
+    return changes;
+  }
+
+  it('ne retente pas toutes les 5 minutes une densité qu’il a déjà dû abandonner : l’interdiction s’allonge à chaque échec', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    const changes = simulate(g, 60, 1);
+    // Chaque retour à une densité trop lourde coûte des images lentes et une réallocation des tampons.
+    const lowerings = changes.filter(([, r], i) => i > 0 && r < changes[i - 1]![1]).length;
+    expect(lowerings).toBeLessThanOrEqual(8);
+  });
+
+  it('retente tout de même, plus tard : la machine peut avoir refroidi', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    const changes = simulate(g, 60, 1);
+    const raises = changes.filter(([, r], i) => i > 0 && r > changes[i - 1]![1]);
+    expect(raises.length).toBeGreaterThan(0);
+    const gaps = raises.slice(1).map(([t], i) => t - raises[i]![0]);
+    expect(Math.max(...gaps)).toBeGreaterThan(10 * 60_000);
+  });
+});
+
+describe('ResolutionGovernor : la mémoire d’une sortie à l’autre', () => {
+  const sim = (g: ResolutionGovernor, t: { now: number }, ms: number, seconds: number, paused = false) => {
+    const changes: Array<[number, number]> = [];
+    const end = t.now + seconds * 1000;
+    while (t.now < end) {
+      t.now += ms;
+      const r = g.frame(ms, t.now, paused);
+      if (r !== undefined) changes.push([t.now, r]);
+    }
+    return changes;
+  };
+  const opts = { max: 2, warmupFrames: 0, calmMs: 10_000, cooldownMs: 2000, patienceMs: 0 };
+
+  it('remonte d’un seul saut vers la densité qui a déjà tenu, pas par quatre paliers', () => {
+    const g = new ResolutionGovernor({ ...opts, memory: { max: 2, held: 2, fails: [] } });
+    g.startAt(1);
+    const changes = sim(g, { now: 0 }, 12, 40);
+    expect(changes.map(([, r]) => r)).toEqual([2]);
+  });
+
+  it('sans mémoire, remonte par paliers comme avant', () => {
+    const g = new ResolutionGovernor({ ...opts });
+    g.startAt(1);
+    expect(sim(g, { now: 0 }, 12, 60).map(([, r]) => r)).toEqual([1.25, 1.5, 1.75, 2]);
+  });
+
+  it('retient la densité qui a tenu, et l’oublie quand elle échoue', () => {
+    const saved: Array<{ held: number }> = [];
+    const g = new ResolutionGovernor({ ...opts, remember: (m) => saved.push(m) });
+    const t = { now: 0 };
+    sim(g, t, 12, 15); // à 2, calme depuis plus de 10 s
+    expect(saved.at(-1)!.held).toBe(2);
+    sim(g, t, 50, 5); // trop lourd : baisse à 1,75
+    expect(saved.at(-1)!.held).toBe(1.75);
+  });
+
+  it('n’attend pas un arrêt du cycliste plus de la patience donnée, mais le saisit quand il vient', () => {
+    const waits = (paused: boolean) => {
+      const g = new ResolutionGovernor({ ...opts, patienceMs: 30_000 });
+      g.startAt(1);
+      return sim(g, { now: 0 }, 12, 25, paused)[0]?.[0];
+    };
+    expect(waits(false)).toBeUndefined(); // 25 s de route : calme depuis 10 s, mais pas d'arrêt et la patience court encore
+    expect(waits(true)).toBeLessThan(15_000); // à l'arrêt : tout de suite après le calme
+    const g = new ResolutionGovernor({ ...opts, patienceMs: 30_000 });
+    g.startAt(1);
+    const first = sim(g, { now: 0 }, 12, 60)[0]!;
+    expect(first[0]).toBeGreaterThanOrEqual(40_000); // calme 10 s + patience 30 s
+  });
+
+  it('garde une interdiction d’une sortie à l’autre : un nouvel appareil ne retente pas tout de suite la densité trop lourde', () => {
+    let memory: Parameters<NonNullable<ConstructorParameters<typeof ResolutionGovernor>[0]['remember']>>[0] | undefined;
+    const first = new ResolutionGovernor({ ...opts, banMs: 300_000, remember: (m) => (memory = m) });
+    const t = { now: 0 };
+    sim(first, t, 50, 5); // 2 → 1,75 : 2 est interdit 5 minutes
+    expect(memory!.fails[0]).toMatchObject({ level: 2, count: 1 });
+
+    // Une minute plus tard, nouvelle sortie : même appareil, même mémoire (horloge murale = horloge de la simulation + 60 s).
+    const second = new ResolutionGovernor({ ...opts, banMs: 300_000, memory, epochOffsetMs: 60_000 - t.now });
+    second.startAt(1);
+    const u = { now: 0 };
+    expect(sim(second, u, 12, 200).map(([, r]) => r).every((r) => r < 2)).toBe(true);
+    expect(second.ratio).toBe(1.75);
+  });
+
+  it('ignore une mémoire faite pour un autre écran (densité maximale différente)', () => {
+    const g = new ResolutionGovernor({ ...opts, memory: { max: 1.5, held: 1.5, fails: [{ level: 2, count: 3, until: 9e15 }] } });
+    g.startAt(1);
+    expect(sim(g, { now: 0 }, 12, 60).map(([, r]) => r)).toEqual([1.25, 1.5, 1.75, 2]);
+  });
+
+  it('une densité en échec reste interdite de plus en plus longtemps, même d’une sortie à l’autre', () => {
+    let memory: Parameters<NonNullable<ConstructorParameters<typeof ResolutionGovernor>[0]['remember']>>[0] | undefined;
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0, remember: (m) => (memory = m) });
+    const t = { now: 0 };
+    for (let i = 0; i < 3; i++) {
+      sim(g, t, 50, 6);
+      g.startAt(1.5); // la même densité échoue de nouveau
+    }
+    expect(memory!.fails.find((f) => f.level === 1.5)!.count).toBe(3);
+  });
+});
+
+describe('ResolutionGovernor : le départ', () => {
+  it('part de la densité qui a tenu, pas du maximum', () => {
+    expect(new ResolutionGovernor({ max: 2, memory: { max: 2, held: 1.25, fails: [] } }).ratio).toBe(1.25);
+  });
+
+  it('part du maximum sans mémoire, ou avec la mémoire d’un autre écran', () => {
+    expect(new ResolutionGovernor({ max: 2 }).ratio).toBe(2);
+    expect(new ResolutionGovernor({ max: 2, memory: { max: 1.5, held: 1, fails: [] } }).ratio).toBe(2);
+  });
+
+  it('sans densité prouvée, part du maximum permis par les interdictions en cours', () => {
+    const until = Date.now() + 60_000;
+    expect(new ResolutionGovernor({ max: 2, memory: { max: 2, held: 0, fails: [{ level: 1.5, count: 1, until }] } }).ratio).toBe(1.25);
+  });
+
+  it('ne part pas d’une densité encore interdite', () => {
+    const until = Date.now() + 60_000;
+    expect(new ResolutionGovernor({ max: 2, memory: { max: 2, held: 2, fails: [{ level: 1.75, count: 1, until }] } }).ratio).toBe(1.5);
+  });
+});

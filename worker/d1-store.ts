@@ -1,5 +1,6 @@
 import { fingerprint, type StoredDevice } from '../src/infra/telemetry/device.ts';
-import type { DeviceStore, LogStore } from '../src/infra/telemetry/receiver.ts';
+import type { StoredPerf } from '../src/infra/telemetry/perf.ts';
+import type { DeviceStore, LogStore, PerfStore } from '../src/infra/telemetry/receiver.ts';
 import type { StoredReport } from '../src/infra/telemetry/report.ts';
 
 /** Ce que ce module utilise de D1 : de quoi le simuler dans les tests sans dépendre des types de Cloudflare. */
@@ -74,6 +75,33 @@ export function createD1DeviceStore(db: D1Database): DeviceStore {
       return results.map(
         (r): StoredDevice => ({ ...JSON.parse(r.body), firstSeen: r.first_seen, updatedAt: r.updated_at, changes: r.changes }),
       );
+    },
+  };
+}
+
+export const PERF_RETENTION_MS = 90 * 24 * 3600 * 1000;
+
+/** Mesures de fluidité en D1 (migration 0018). */
+export function createD1PerfStore(db: D1Database): PerfStore & { purge(olderThan: number): Promise<void> } {
+  return {
+    async append(report, now) {
+      const p = report.perf;
+      await db
+        .prepare(
+          'INSERT INTO ride_perf (received_at, install, course, backend, quality, christmas, seconds, frame_p50, frame_p95, frame_max, slow_share, draw_calls, res_min, res_changes, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(now, report.install, p.course, p.backend, p.quality, p.christmas ? 1 : 0, p.seconds, p.frameP50Ms, p.frameP95Ms, p.frameMaxMs, p.slowShare, p.drawCalls, p.resolution.min, p.resolution.changes, JSON.stringify(report))
+        .run();
+    },
+    async list({ limit }) {
+      const { results } = await db
+        .prepare('SELECT body, received_at FROM ride_perf ORDER BY received_at DESC, id DESC LIMIT ?')
+        .bind(limit)
+        .all<{ body: string; received_at: number }>();
+      return results.map((r): StoredPerf => ({ ...JSON.parse(r.body), receivedAt: r.received_at }));
+    },
+    async purge(olderThan) {
+      await db.prepare('DELETE FROM ride_perf WHERE received_at < ?').bind(olderThan).run();
     },
   };
 }
