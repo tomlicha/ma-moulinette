@@ -1,6 +1,6 @@
 import type { DressState } from '../../app/dressing-state';
 import { CLOSET_PER_PAGE, pageCount, slotPieces } from '../../domain/progress/wardrobe/closet-content';
-import { pieceById, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { BIKE_PARTS, pieceById, slotsOf, type Paints, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
 import { choicesLabel, originLabel, slotCounts, slotLabel } from '../progress/closet-model';
@@ -12,6 +12,8 @@ export interface WardrobePanel {
   level: string;
   figures: { figure: Figure; label: string; pressed: boolean }[];
   sports: { sport: WardrobeSport; label: string; pressed: boolean }[];
+  /** À vélo, deux sous-menus : la tenue et le vélo ; `first`, l'emplacement que montre chacun en s'ouvrant. */
+  groups?: { group: 'outfit' | 'bike'; label: 'Tenue' | 'Vélo'; pressed: boolean; first: Slot }[];
   /**
    * `paints` : la tenue à photographier pour la case (ce qu'on porte, la pièce de la case à sa place) ; `art` : son dessin,
    * montré si la photo ne peut pas se faire.
@@ -44,6 +46,10 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   const worn = c.outfit[slot] && pieceById(c.outfit[slot])?.slot === slot ? c.outfit[slot] : undefined;
   const choosing = s.mode === 'choice' && c.pending;
   const around = paintsOf(c.outfit);
+  const part = (x: Slot) => BIKE_PARTS.includes(x);
+  const all = slotCounts(c.owned, c.sport);
+  const grouped = all.some((x) => part(x.slot)) && all.some((x) => !part(x.slot));
+  const onBike = part(slot);
   const wornIn = (x: Slot) => {
     const p = c.outfit[x] === undefined ? undefined : pieceById(c.outfit[x]);
     return p?.slot === x ? p : undefined;
@@ -59,7 +65,15 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     level: `Niveau ${c.level.level}`,
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),
-    slots: slotCounts(c.owned, c.sport).map((x) => ({ ...x, pressed: x.slot === slot, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
+    ...(grouped
+      ? {
+          groups: [
+            { group: 'outfit' as const, label: 'Tenue' as const, pressed: !onBike, first: all.find((x) => !part(x.slot))!.slot },
+            { group: 'bike' as const, label: 'Vélo' as const, pressed: onBike, first: all.find((x) => part(x.slot))!.slot },
+          ],
+        }
+      : {}),
+    slots: all.filter((x) => !grouped || part(x.slot) === onBike).map((x) => ({ ...x, pressed: x.slot === slot, art: tileArt(x.slot, wornIn(x.slot), around), paints: around })),
     slotTitle: slotLabel(slot, c.sport),
     pieces: slotPieces(c.owned, slot)
       .slice(page * CLOSET_PER_PAGE, (page + 1) * CLOSET_PER_PAGE)

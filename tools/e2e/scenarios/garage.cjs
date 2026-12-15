@@ -215,7 +215,7 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('vestiaire ouvert', { open: 'garage-wardrobe', panelFits: true, wardrobeFits: true, scrim: false, dressed: true, slotOn: 'jersey' });
     // Les cases montrent les vraies pièces, photographiées seules d'après les modèles.
     await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')), undefined, 60_000);
-    await steps.mark('vestiaire : photos des pièces', { tilesDone: true, photos: (n) => n >= 12 });
+    await steps.mark('vestiaire : photos des pièces', { tilesDone: true, photos: (n) => n >= 8 });
     // Une pièce portée est gardée (vérifiée encore après le rechargement de la fin).
     await page.locator('#garage-wardrobe .gw-slot[data-slot="glove"]').click();
     await page.locator('#garage-wardrobe .gw-piece[data-piece="gants-gris"]').click();
@@ -231,9 +231,13 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('vestiaire : course', { homeSport: 'run', slotOn: 'jersey', wardrobeFits: true });
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
     await sleep(300);
-    await page.locator('#garage-wardrobe .gw-slot[data-slot="frame"]').click();
+    // Deux sous-menus à vélo : Tenue et Vélo ; le second s'ouvre sur le cadre.
+    await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
     await sleep(300);
     await steps.mark('vestiaire : le cadre', { homeSport: 'bike', slotOn: 'frame', wardrobeFits: true });
+    await page.locator('#garage-wardrobe .gw-slot[data-slot="saddle"]').click();
+    await sleep(300);
+    await steps.mark('vestiaire : la selle', { slotOn: 'saddle', wardrobeFits: true });
     // Un toucher bref sur la scène, loin du personnage, ferme : il retourne au mur.
     await page.mouse.click(8, Math.round((await page.evaluate(() => innerHeight)) / 2));
     await sleep(400);

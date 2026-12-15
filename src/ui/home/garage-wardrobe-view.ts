@@ -52,6 +52,9 @@ export class GarageWardrobeView {
       this.host.dataset.mode = 'choice';
       return;
     }
+    const groups = p.groups
+      ? this.switch('Partie', p.groups.map((g) => ({ label: g.label, pressed: g.pressed, key: g.group, act: () => this.signals.slot(g.first) })))
+      : undefined;
     const slots = el('nav', 'gw-slots');
     slots.setAttribute('aria-label', 'Emplacements');
     for (const x of p.slots) {
@@ -95,7 +98,10 @@ export class GarageWardrobeView {
       choose.dataset.c = 'choose';
       foot.append(choose);
     }
-    this.host.replaceChildren(toggles, slots, head, grid, foot);
+    // Le sous-menu et ses emplacements : un seul bloc, les lignes du panneau ne changent pas.
+    const part = el('div', 'gw-part');
+    part.append(...(groups ? [groups, slots] : [slots]));
+    this.host.replaceChildren(toggles, part, head, grid, foot);
     this.host.dataset.mode = 'outfit';
   }
 
