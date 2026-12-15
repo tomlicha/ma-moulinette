@@ -61,7 +61,7 @@ const MARGIN = 0.06;
 /** Plongée de la caméra du vestiaire, comme celle du garage. */
 const PLUNGE = 0.13;
 
-export type GarageFocus = 'room' | 'rider' | 'bike';
+export type GarageFocus = 'room' | 'rider' | 'bike' | 'showcase';
 
 /** Où tombe le point `p` sur l'écran de la caméra `c`, de 0 à 1 (x vers la droite, y vers le bas). */
 function screenOf(c: CameraFrame, aspect: number, p: Vec3): { x: number; y: number } {
@@ -83,18 +83,21 @@ const norm = (a: V): V => {
 
 /**
  * La caméra du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : le personnage en pied à la place
- * `at`, ou le vélo sur son support, dans la part gauche `freeShare` de l'écran que le panneau laisse libre. De face, un peu
+ * `at`, le vélo sur son support, ou la vitrine des défis, dans la part gauche `freeShare` de l'écran que le panneau laisse libre. De face, un peu
  * en plongée comme le garage : on recule jusqu'à ce que tout tienne avec sa marge, le centre de ce qu'on cadre au milieu
  * de la part libre.
  */
-export function focusFrame(aspect: number, focus: 'rider' | 'bike', at: { x: number; z: number }, freeShare: number): CameraFrame {
+export function focusFrame(aspect: number, focus: 'rider' | 'bike' | 'showcase', at: { x: number; z: number }, freeShare: number): CameraFrame {
   const box: Box =
     focus === 'bike'
       ? OBJECTS.bike
+      : focus === 'showcase'
+        ? OBJECTS.showcase
       : { min: [at.x - RIDER_BOX.halfWidth, 0, at.z - RIDER_BOX.halfDepth], max: [at.x + RIDER_BOX.halfWidth, RIDER_BOX.height, at.z + RIDER_BOX.halfDepth] };
   const corners = cornersOf(box);
   const centre = { x: (box.min[0] + box.max[0]) / 2, y: (box.min[1] + box.max[1]) / 2, z: (box.min[2] + box.max[2]) / 2 };
-  const back = norm({ x: 0, y: PLUNGE, z: 1 });
+  // La vitrine, haut au mur : regardée de face, sans plongée (la caméra resterait sous la verrière).
+  const back = norm({ x: 0, y: focus === 'showcase' ? 0 : PLUNGE, z: 1 });
   const t = Math.tan((FOV * Math.PI) / 360);
   const x0 = freeShare - 1; // le milieu de la part libre, en coordonnées d'écran de −1 à 1
   const frameAt = (d: number): CameraFrame => {
@@ -112,7 +115,7 @@ export function focusFrame(aspect: number, focus: 'rider' | 'bike', at: { x: num
   return frameAt(d);
 }
 
-/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, ou le vélo. */
+/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, le vélo, ou la vitrine. */
 export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number): CameraFrame {
   return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus, at, freeShare);
 }

@@ -177,6 +177,20 @@ describe('focusFrame : la caméra du vestiaire', () => {
     expect(pts.every((p) => p.y >= 0.03 && p.y <= 0.97)).toBe(true);
   });
 
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['pixel9', 915 / 412, 0.5],
+    ['desktop', 1280 / 800, 0.62],
+    ['ipad', 1194 / 834, 0.62],
+  ])('%s : la vitrine tient dans la part libre, assez grande pour lire ses places', (_, aspect, free) => {
+    const pts = onScreen(focusFrame(aspect, 'showcase', SPOTS.dressing, free), aspect, OBJECTS.showcase);
+    const xs = pts.map((p) => p.x);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(free - 0.03);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.6 * free);
+    expect(pts.every((p) => p.y >= 0.03 && p.y <= 0.97)).toBe(true);
+  });
+
   it('le cadrage du garage reste celui de garageCamera', () => {
     expect(frameFor('room', 1.6, SPOTS.dressing, 0.66)).toEqual(garageCamera(1.6));
     expect(frameFor('rider', 1.6, SPOTS.dressing, 0.66)).toEqual(focusFrame(1.6, 'rider', SPOTS.dressing, 0.66));

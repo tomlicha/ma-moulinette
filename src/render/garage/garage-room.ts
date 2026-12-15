@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
-import type { Shelf } from '../../domain/garage/trophies';
+import { placeBoxes, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
 import { mergeStatic } from '../core/merge-static';
 import { tint, veilMaterial } from './garage-veil';
 
@@ -142,38 +142,102 @@ function buildRoof(): THREE.Group {
   return roof;
 }
 
-/** L'étagère : sa planche, au-dessus du tableau. */
-const SHELF = { x: -0.83, y: 2.12, z: -1.91 } as const;
-
-/** Une coupe posée sur l'étagère en `x`, haute de `h`. */
-function cup(color: number, x: number, h: number, parent: THREE.Object3D): void {
-  const y = SHELF.y + 0.0175;
-  box(0.11, 0.03, 0.08, C.darker, x, y + 0.015, SHELF.z, parent);
-  cylinder(0.014, h * 0.35, color, parent, 6).position.set(x, y + 0.03 + h * 0.175, SHELF.z);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.34, h * 0.14, h * 0.45, 8), mat(color));
-  bowl.position.set(x, y + 0.03 + h * 0.575, SHELF.z);
-  bowl.castShadow = bowl.receiveShadow = true;
-  parent.add(bowl);
-  for (const s of [-1, 1]) box(0.025, h * 0.22, 0.02, color, x + s * h * 0.38, y + 0.03 + h * 0.62, SHELF.z, parent);
-}
-
-/** Les coupes et les médailles de `shelf`, les dorées au milieu d'abord. */
-function trophiesOf(shelf: Shelf): THREE.Group {
+/** La caisse de la vitrine des défis (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md), au mur au-dessus du
+ * tableau : bois et fond bleu de la penderie. Fusionnée avec la pièce ; le verre, la lumière et les places viennent à part. */
+export function showcaseCase(): THREE.Group {
   const g = new THREE.Group();
-  const places = [-0.81, -1.17, -0.46];
-  const cups = [...Array<number>(shelf.gold).fill(C.gold), ...Array<number>(shelf.silver).fill(C.silver)];
-  cups.forEach((color, i) => cup(color, places[i]!, color === C.gold ? 0.2 : 0.16, g));
-  const metals = [C.gold, C.bronze, C.silver, C.bronze, C.gold];
-  for (let i = 0; i < shelf.medals; i++) {
-    const x = -1.23 + i * 0.2;
-    const z = SHELF.z + 0.085;
-    box(0.035, 0.1, 0.008, i % 2 ? C.accent : C.ribbonBlue, x, SHELF.y - 0.065, z, g);
-    const disc = cylinder(0.045, 0.016, metals[i]!, g, 10);
-    disc.rotation.x = Math.PI / 2;
-    disc.position.set(x, SHELF.y - 0.145, z);
-  }
+  const { min, max } = OBJECTS.showcase;
+  const [cx, cy, cz] = centerOf(OBJECTS.showcase);
+  const [w, h, d] = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
+  const t = SHOWCASE_FRAME;
+  box(w, t, d, C.wood, cx, min[1] + t / 2, cz, g);
+  box(w, t, d, C.wood, cx, max[1] - t / 2, cz, g);
+  for (const sx of [-1, 1]) box(t, h - 2 * t, d, C.wood, cx + sx * (w / 2 - t / 2), cy, cz, g);
+  box(w - 2 * t, h - 2 * t, 0.012, C.lockerDoor, cx, cy, min[2] + 0.006, g);
   return g;
 }
+
+const SHOWCASE_DIM = new THREE.Color(0x6b5a3a);
+const SHOWCASE_LIT = new THREE.Color(0xffe2a0);
+
+/** Un « ? » en volume, haut de `s` : un arc, sa tige et son point. */
+function questionMark(s: number, m: THREE.Material, parent: THREE.Object3D): void {
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(s * 0.22, s * 0.07, 3, 8, Math.PI * 1.4), m);
+  arc.rotation.z = -Math.PI * 0.2;
+  arc.position.y = s * 0.68;
+  parent.add(arc);
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(s * 0.13, s * 0.22, s * 0.1), m);
+  stem.position.y = s * 0.36;
+  parent.add(stem);
+  const dot = new THREE.Mesh(new THREE.BoxGeometry(s * 0.14, s * 0.14, s * 0.1), m);
+  dot.position.y = s * 0.12;
+  parent.add(dot);
+}
+
+/** Les objets des places de `s`, chacun debout au fond de sa place ; et les tablettes de verre entre les rangées. */
+function placesOf(s: Showcase): { places: THREE.Group; shelves: THREE.Mesh | undefined } {
+  // Une lueur chaude commune : réunis en un maillage, l'or, l'argent et le bronze gardent une seule émission.
+  const shiny = (color: number) => new THREE.MeshStandardMaterial({ color, emissive: 0x2a1c08, roughness: 0.35, metalness: 0.25, flatShading: true });
+  const M = {
+    gold: shiny(0xf2b21b),
+    silver: shiny(0xdfe6ee),
+    bronze: shiny(0xe08a3a),
+    base: mat(C.darker),
+    ribbon: mat(C.ribbonBlue),
+    veil: mat(0x9aa1ad),
+    mark: new THREE.MeshStandardMaterial({ color: 0xf2c14e, emissive: 0x5a4210, roughness: 0.6, flatShading: true }),
+  };
+  const places = new THREE.Group();
+  const boxes = placeBoxes(s.total);
+  s.places.forEach((p, i) => {
+    const b = boxes[i]!;
+    const [x, , z] = centerOf(b);
+    // Plus hautes que larges (une coupe, une médaille au ruban) : elles remplissent leur place sans toucher la tablette du dessus.
+    const size = Math.min((b.max[0] - b.min[0]) * 0.9, ((b.max[1] - b.min[1]) * 0.85) / 1.5);
+    const item = new THREE.Group();
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz = 0) => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(px, py, pz);
+      item.add(mesh);
+      return mesh;
+    };
+    if (p.kind === 'gold' || p.kind === 'silver') {
+      const m = p.kind === 'gold' ? M.gold : M.silver;
+      const h = p.kind === 'gold' ? size * 1.5 : size * 1.3;
+      add(new THREE.BoxGeometry(size * 0.45, h * 0.1, size * 0.3), M.base, 0, h * 0.05);
+      add(new THREE.CylinderGeometry(size * 0.05, size * 0.08, h * 0.3, 6), m, 0, h * 0.25);
+      add(new THREE.CylinderGeometry(size * 0.26, size * 0.1, h * 0.42, 8), m, 0, h * 0.61);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(size * 0.05, h * 0.22, size * 0.04), m, sx * size * 0.29, h * 0.62);
+    } else if (p.kind === 'medal') {
+      add(new THREE.BoxGeometry(size * 0.4, size * 0.06, size * 0.25), M.base, 0, size * 0.03);
+      add(new THREE.BoxGeometry(size * 0.18, size * 0.7, size * 0.02), M.ribbon, 0, size * 0.9, -size * 0.05);
+      add(new THREE.CylinderGeometry(size * 0.26, size * 0.26, size * 0.06, 10), M.bronze, 0, size * 0.4).rotation.x = Math.PI / 2;
+    } else {
+      add(new THREE.IcosahedronGeometry(size * 0.36, 0), M.veil, 0, size * 0.6).scale.set(1, 1.5, 0.8);
+      const mark = new THREE.Group();
+      questionMark(size * 0.5, M.mark, mark);
+      mark.position.set(0, size * 0.32, size * 0.32);
+      item.add(mark);
+    }
+    item.position.set(x, b.min[1], z);
+    places.add(item);
+  });
+  mergeStatic(places);
+  // Les tablettes de verre, sous chaque rangée sauf la plus basse.
+  const { min, max } = OBJECTS.showcase;
+  const rows = Math.ceil(s.total / SHOWCASE_COLS);
+  const t = SHOWCASE_FRAME;
+  const parts = Array.from({ length: Math.max(0, rows - 1) }, (_, r) => {
+    const y = boxes[(r + 1) * SHOWCASE_COLS]!.max[1] + 0.006;
+    return new THREE.BoxGeometry(max[0] - min[0] - 2 * t, 0.008, max[2] - min[2] - 0.03).translate((min[0] + max[0]) / 2, y, (min[2] + max[2]) / 2 + 0.005);
+  });
+  const shelves = parts.length ? new THREE.Mesh(mergeGeometries(parts)!, glassMaterial()) : undefined;
+  for (const g of parts) g.dispose();
+  return { places, shelves };
+}
+
+/** Le verre de la vitrine : à peine teinté, sans masquer ce qui est derrière. */
+const glassMaterial = () => new THREE.MeshStandardMaterial({ color: 0xd8eef7, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false });
 
 /** Les ombres douces sous les objets posés au sol, d'un seul maillage : noires au centre, effacées au bord. */
 function contactShadows(spots: readonly (readonly [x: number, z: number, w: number, d: number])[], parent: THREE.Object3D): THREE.Mesh {
@@ -218,8 +282,12 @@ export interface GarageRoom {
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
-  /** Pose sur l'étagère les coupes et les médailles de `shelf`, à la place des précédentes. */
-  setTrophies(shelf: Shelf): void;
+  /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
+  setShowcase(s: Showcase): void;
+  /** Éclaire la place `index` (une seule) ; aucune sans index. */
+  highlight(index: number | undefined): void;
+  /** Ce qui change dans la vitrine : ses objets, sa lumière, la lueur derrière la place choisie. */
+  showcase: { places: THREE.Group; strip: THREE.Mesh; highlight: THREE.Mesh };
   /** Les pastilles du vélo et des chaussures : vertes, l'appareil est connecté ; grises, à brancher. */
   setConnected(c: { bike: boolean; shoes: boolean }): void;
   /** Le vélo est sur son support, ou parti : sa pastille le suit. */
@@ -385,9 +453,19 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     box(0.035, ph, 0.05, C.darker, px + s * (pw / 2 + 0.0175), py, ROOM.back + 0.025, root);
   }
 
-  // L'étagère à trophées : une planche d'acier et deux équerres. Les trophées viennent après (`setTrophies`).
-  box(1.14, 0.035, 0.17, C.steel, SHELF.x, SHELF.y, SHELF.z, root);
-  for (const s of [-1, 1]) box(0.03, 0.09, 0.12, C.steel, SHELF.x + s * 0.5, SHELF.y - 0.06, SHELF.z - 0.025, root);
+  // La vitrine des défis : la caisse rejoint la pièce ; le verre, la lumière et les places restent à part (`setShowcase`).
+  root.add(showcaseCase());
+  const SC = OBJECTS.showcase;
+  const [scx, scy] = centerOf(SC);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(SC.max[0] - SC.min[0], SC.max[1] - SC.min[1], 0.008), glassMaterial());
+  front.position.set(scx, scy, SC.max[2] - 0.004);
+  root.add(front);
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(SC.max[0] - SC.min[0] - 2 * SHOWCASE_FRAME, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: SHOWCASE_DIM }));
+  strip.position.set(scx, SC.max[1] - SHOWCASE_FRAME - 0.01, SC.max[2] - 0.04);
+  root.add(strip);
+  const glowPlate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffe2a0 }));
+  glowPlate.visible = false;
+  root.add(glowPlate);
 
   // La lampe suspendue à la verrière, au-dessus de l'affiche (la lumière de la vue la suit).
   const [lampX, lampZ] = [centerOf(P)[0], -1.4];
@@ -506,21 +584,36 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   skyShield.visible = false;
   root.add(skyShield);
 
-  let trophies: THREE.Group | undefined;
-  const setTrophies = (shelf: Shelf) => {
-    trophies?.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      mesh.geometry?.dispose();
-      (mesh.material as THREE.Material | undefined)?.dispose();
-    });
-    trophies?.removeFromParent();
-    trophies = undefined;
-    if (!shelf.gold && !shelf.silver && !shelf.medals) return;
-    trophies = trophiesOf(shelf);
-    mergeStatic(trophies);
+  let shown: { places: THREE.Group; shelves: THREE.Mesh | undefined; total: number } | undefined;
+  const showcaseHost = new THREE.Group();
+  root.add(showcaseHost);
+  const setShowcase = (sc: Showcase) => {
+    if (shown) {
+      for (const o of [shown.places, shown.shelves]) {
+        o?.traverse((x) => {
+          const mesh = x as THREE.Mesh;
+          mesh.geometry?.dispose();
+          (mesh.material as THREE.Material | undefined)?.dispose();
+        });
+        o?.removeFromParent();
+      }
+    }
+    const { places, shelves } = placesOf(sc);
     materials.clear();
-    root.add(trophies);
+    showcaseHost.add(places);
+    if (shelves) showcaseHost.add(shelves);
+    shown = { places, shelves, total: sc.total };
+    (strip.material as THREE.MeshBasicMaterial).color.lerpColors(SHOWCASE_DIM, SHOWCASE_LIT, 0.25 + 0.75 * sc.glow);
+    glowPlate.visible = false;
   };
+  const highlight = (index: number | undefined) => {
+    const b = shown && index !== undefined && index >= 0 && index < shown.total ? placeBoxes(shown.total)[index] : undefined;
+    glowPlate.visible = !!b;
+    if (!b) return;
+    glowPlate.scale.set(b.max[0] - b.min[0], b.max[1] - b.min[1], 1);
+    glowPlate.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, OBJECTS.showcase.min[2] + 0.014);
+  };
+  const showcaseParts = { get places() { return shown?.places ?? showcaseHost; }, strip, highlight: glowPlate };
 
   const shadows = contactShadows(
     [
@@ -536,7 +629,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
 
   // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, newsDot, skyShield]);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, newsDot, skyShield, front, strip, glowPlate, showcaseHost]);
 
   materials.clear();
 
@@ -553,7 +646,9 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     screen,
     setConnected,
     setBikeOnStand,
-    setTrophies,
+    setShowcase,
+    highlight,
+    showcase: showcaseParts,
     newsDot,
     setDoor,
     bikeAt,

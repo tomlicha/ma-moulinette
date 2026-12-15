@@ -11,7 +11,6 @@ import type { CourseDef } from '../domain/course/network';
 import { installedItems, sportObject } from '../domain/garage/devices';
 import { SPOTS, type GarageItem, type SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
-import { shelfOf } from '../domain/garage/trophies';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
 import { posterProfile } from '../render/garage/poster-art';
@@ -248,23 +247,23 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.tripChanged = showBoard;
 
-  // --- L'étagère : les défis réussis, lus dans le carnet sans retarder le garage ---
-  const showTrophies = () => {
+  // --- La vitrine : les défis, lus dans le carnet sans retarder le garage ---
+  const showShowcase = () => {
     const v = view;
     if (!v) return;
     try {
-      const states = w.challenges?.states() ?? [];
-      v.setTrophies(shelfOf(states));
-      spots.setLabel('showcase', showcaseLabel(showcaseOf(states)));
+      const showcase = showcaseOf(w.challenges?.states() ?? []);
+      v.setShowcase(showcase);
+      spots.setLabel('showcase', showcaseLabel(showcase));
       stage.redraw();
     } catch (e) {
-      w.log(`garage : trophées indisponibles (${e instanceof Error ? e.message : String(e)})`);
+      w.log(`garage : vitrine indisponible (${e instanceof Error ? e.message : String(e)})`);
     }
   };
   const progressed = w.progressChanged;
   w.progressChanged = () => {
     progressed();
-    showTrophies();
+    showShowcase();
     rack();
     dressing.refresh();
   };
@@ -511,7 +510,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('image');
       stage.attach(v);
       await presented(v);
-      showTrophies();
+      showShowcase();
       // La suite se prépare sans retarder le garage ; le dehors montre alors les amis.
       void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
