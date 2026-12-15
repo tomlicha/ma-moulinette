@@ -62,8 +62,14 @@ export interface RenderStats {
   fps: number;
   frameP50Ms: number;
   frameP95Ms: number;
+  /** La plus longue image de la fenêtre (ms) : un gel. */
+  frameMaxMs: number;
   triangles: number;
   drawCalls: number;
+  /** Densité de pixels de l'image (la résolution dynamique la fait varier). */
+  pixelRatio: number;
+  /** Position du cycliste sur le parcours (m). */
+  distanceM: number;
 }
 
 /** Calcul des coureurs proches, en ms. */
@@ -766,8 +772,11 @@ export class RideView {
         fps: 1000 / mean,
         frameP50Ms: percentile(sorted, 0.5),
         frameP95Ms: percentile(sorted, 0.95),
+        frameMaxMs: sorted[sorted.length - 1] ?? 0,
         triangles: info.triangles,
         drawCalls: info.drawCalls,
+        pixelRatio: this.renderer.getPixelRatio(),
+        distanceM: this.dist,
       });
     }
   }

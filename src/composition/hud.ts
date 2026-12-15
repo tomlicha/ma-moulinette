@@ -4,6 +4,7 @@ import { RideLoadingView } from '../ui/ride/ride-loading-view';
 import { RidePanel } from '../ui/ride/ride-panel';
 import { RiderTags } from '../ui/ride/rider-tags';
 import { byId as $ } from '../ui/shared/dom';
+import { isChristmasSeason } from '../domain/season/christmas';
 import type { Wiring } from './wiring';
 
 /** Un garage qui n'arrive pas ne retient pas la sortie plus longtemps. */
@@ -52,7 +53,10 @@ export function composeHud(w: Wiring): void {
     v.setOthers(() => w.ridersHere());
     v.onTags = (tags) => riderTags.set(tags);
     v.onNearby = (n) => ridePanel.setNearby(n, w.rideSession.active ? w.rideSession.draft : 0);
-    v.onStats = (s) => rideLoading.showStats(s);
+    v.onStats = (s) => {
+      rideLoading.showStats(s);
+      w.telemetry.perf(s, { course: w.journey.course?.id ?? 'inconnu', quality: w.quality, christmas: isChristmasSeason(new Date()) });
+    };
     v.onResolution = (r) => w.log(`rendu 3D : résolution ${r} (selon le temps des images ; ?resolution=fixed pour la figer)`);
     w.log(`rendu 3D : ${v.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · qualité ${w.quality}${w.rideViews.losses ? ` · reprise n° ${w.rideViews.losses}` : ''}`);
   });

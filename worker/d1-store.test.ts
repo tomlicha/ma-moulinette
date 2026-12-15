@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { StoredReport } from '../src/infra/telemetry/report.ts';
-import { createD1DeviceStore, createD1Store, type D1Database } from './d1-store.ts';
+import { createD1DeviceStore, createD1PerfStore, createD1Store, type D1Database } from './d1-store.ts';
 
 /** D1 simulé avec le SQLite intégré à Node : exécute la vraie migration et le vrai SQL du magasin. */
 function fakeD1(): D1Database {
   const db = new DatabaseSync(':memory:');
-  for (const m of ['0001_init', '0005_trainers']) db.exec(readFileSync(new URL(`./migrations/${m}.sql`, import.meta.url), 'utf8'));
+  for (const m of ['0001_init', '0005_trainers', '0018_ride_perf']) db.exec(readFileSync(new URL(`./migrations/${m}.sql`, import.meta.url), 'utf8'));
   return {
     prepare: (sql) => ({
       bind: (...values) => ({
@@ -70,5 +70,26 @@ describe('fiches trainer D1', () => {
     await createD1DeviceStore(db).upsert({ install: 'i', trainer: kickr }, 1);
     await createD1Store(db).purge(1e12);
     expect(await createD1DeviceStore(db).list({ limit: 10 })).toHaveLength(1);
+  });
+});
+
+describe('magasin D1 des mesures de fluidité', () => {
+  const report = (course: string) => ({
+    install: 'i',
+    device: { dpr: 2, width: 915, height: 412 },
+    perf: {
+      course, quality: 'low' as const, christmas: true, backend: 'webgl2' as const, seconds: 300, samples: 600, frameP50Ms: 33, frameP95Ms: 36, frameP95WorstMs: 80, frameMaxMs: 400,
+      slowShare: 0.1, drawCalls: 180, triangles: 1_235_000, resolution: { start: 1.5, min: 1, max: 1.5, end: 1.25, changes: 3 }, slowSpots: [],
+    },
+  });
+
+  it('garde le rapport entier, le rend du plus récent au plus ancien, et purge les vieux', async () => {
+    const store = createD1PerfStore(fakeD1());
+    await store.append(report('col'), 10);
+    await store.append(report('rive'), 20);
+    expect((await store.list({ limit: 10 })).map((r) => [r.perf.course, r.receivedAt])).toEqual([['rive', 20], ['col', 10]]);
+    expect(await store.list({ limit: 1 })).toHaveLength(1);
+    await store.purge(15);
+    expect((await store.list({ limit: 10 })).map((r) => r.perf.course)).toEqual(['rive']);
   });
 });

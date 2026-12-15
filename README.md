@@ -145,6 +145,15 @@ Les rapports ci-dessus ne partent qu'en cas d'erreur : un essai réussi ne laiss
 - `VITE_LOG_ENDPOINT` doit finir par `/ingest` : l'adresse de la fiche en est déduite.
 - En production, `.github/workflows/deploy-production.yml` donne l'adresse au build et lit le jeton dans le secret GitHub `VITE_LOG_TOKEN` (`gh secret set VITE_LOG_TOKEN`) ; sans lui, le déploiement s'arrête.
 
+#### Fluidité de la vue 3D (hors erreur)
+
+Une lenteur ne lève aucune erreur : la page envoie donc aussi, **sans erreur**, un résumé de fluidité à `…/api/logs/perf` (même adresse que `ingest`, même jeton d'envoi, même identifiant d'installation `mm.install` que la fiche du trainer). `src/infra/telemetry/perf.ts` agrège les mesures de la vue (toutes les 500 ms) en **une fenêtre de cinq minutes au plus, un seul parcours** ; la fenêtre se clôt aussi quand le parcours, la qualité ou le décor de Noël change, quand l'écran est masqué (trou de plus de 5 s) ou à la fermeture de la page. Les 10 premières secondes (compilation des shaders) et les fenêtres de moins de 15 s ne sont pas comptées.
+
+- **Contenu** : appareil (navigateur, cœurs, mémoire arrondie, taille et densité d'écran), parcours, qualité, moteur (WebGPU ou WebGL2), durée, médiane des images et du 95e centile (et le pire), plus longue image, part du temps sous 25 images par seconde, appels de dessin, triangles, résolution dynamique (début, min, max, fin, nombre de changements), et les trois pires endroits à 100 m près. Jamais d'image par image, jamais de nom ni de compte.
+- **Stockage** : table D1 `ride_perf` (migration `0018`), purgée au bout de 90 jours par le cron de nuit ; en dev et avec `logs:serve`, `.logs/perf.jsonl`.
+- **Relire** : `curl -H "Authorization: Bearer $LOG_READ_TOKEN" "https://hôte/api/logs/perfs?limit=100"`. Ou, en D1 : `SELECT datetime(received_at/1000,'unixepoch') t, course, backend, quality, christmas, frame_p95, frame_max, slow_share, res_min, res_changes, substr(json_extract(body,'$.userAgent'),14,50) ua FROM ride_perf ORDER BY id DESC LIMIT 50`.
+- Dit dans la page de confidentialité (`public/confidentialite.html`) : à garder à jour si le contenu change.
+
 #### Récepteur gratuit sur Cloudflare (Workers + D1)
 
 `worker/` rejoue le même récepteur (`src/infra/telemetry/receiver.ts`) dans un Worker, avec D1 pour stockage : pas de serveur à maintenir, HTTPS inclus, offre gratuite largement suffisante pour quelques rapports par session. D1 plutôt que KV : KV ne liste pas du plus récent au plus ancien, et un Worker gratuit ne fait qu'environ 50 appels par requête, ce qui limiterait la relecture. Les rapports de plus de 30 jours sont purgés chaque nuit.

@@ -1,6 +1,8 @@
 import { createDeviceReporter } from './device-reporter';
 import type { TrainerRecord } from './device';
 import { LogBuffer } from './log-buffer';
+import { PerfCollector, type PerfContext, type PerfSample } from './perf';
+import { createPerfReporter } from './perf-reporter';
 import { createReporter } from './reporter';
 import type { LogLevel } from '../../shared/util/log';
 import { newId } from '../../shared/util/uuid';
@@ -24,9 +26,17 @@ function endpoint(): string | undefined {
 
 const reason = (e: unknown) => (e instanceof Error ? `${e.name} : ${e.message}` : String(e));
 
-export function setupTelemetry(opts: TelemetryOptions): { record(msg: string, level?: LogLevel): void; trainer(t: TrainerRecord): void; flush(reason: string): void } {
+export interface Telemetry {
+  record(msg: string, level?: LogLevel): void;
+  trainer(t: TrainerRecord): void;
+  flush(reason: string): void;
+  /** Un échantillon de fluidité de la vue 3D (toutes les 500 ms) : agrégé, envoyé par fenêtres de cinq minutes. */
+  perf(sample: PerfSample, ctx: PerfContext): void;
+}
+
+export function setupTelemetry(opts: TelemetryOptions): Telemetry {
   const url = endpoint();
-  if (!url) return { record() {}, trainer() {}, flush() {} };
+  if (!url) return { record() {}, trainer() {}, flush() {}, perf() {} };
 
   const buffer = new LogBuffer();
   const reporter = createReporter(buffer, {
@@ -55,7 +65,33 @@ export function setupTelemetry(opts: TelemetryOptions): { record(msg: string, le
   const token = (import.meta.env.VITE_LOG_TOKEN as string | undefined) || undefined;
   const devices = createDeviceReporter({ endpoint: url.replace(/ingest$/, 'device'), token, userAgent: navigator.userAgent });
 
+  // La fluidité de la vue 3D part sans erreur, résumée par fenêtres (src/infra/telemetry/perf.ts), avec le même identifiant.
+  const perfReporter = createPerfReporter({
+    endpoint: url.replace(/ingest$/, 'perf'),
+    token,
+    userAgent: navigator.userAgent,
+    device: () => ({
+      dpr: window.devicePixelRatio,
+      width: window.innerWidth,
+      height: window.innerHeight,
+      ...(navigator.hardwareConcurrency ? { cores: navigator.hardwareConcurrency } : {}),
+      ...((navigator as { deviceMemory?: number }).deviceMemory ? { memoryGb: (navigator as { deviceMemory?: number }).deviceMemory } : {}),
+    }),
+  });
+  const perf = new PerfCollector();
+  const sendPerf = (summary: ReturnType<PerfCollector['flush']>) => {
+    if (summary) void perfReporter.send(summary);
+  };
+  // Écran masqué ou page fermée : la fenêtre en cours part telle quelle (keepalive).
+  addEventListener('pagehide', () => sendPerf(perf.flush()));
+  addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendPerf(perf.flush());
+  });
+
   return {
+    perf(sample, ctx) {
+      sendPerf(perf.add(sample, ctx, performance.now()));
+    },
     record(msg, level) {
       reporter.notify(buffer.add(msg, level));
     },

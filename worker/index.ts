@@ -3,7 +3,7 @@
  * Secrets à créer avec `npx wrangler secret put INGEST_TOKEN` et `READ_TOKEN` ; jamais dans wrangler.toml.
  */
 import { createLogReceiver } from '../src/infra/telemetry/receiver.ts';
-import { createD1DeviceStore, createD1Store, RETENTION_MS, type D1Database } from './d1-store.ts';
+import { createD1DeviceStore, createD1PerfStore, createD1Store, PERF_RETENTION_MS, RETENTION_MS, type D1Database } from './d1-store.ts';
 
 interface Env {
   DB: D1Database;
@@ -17,6 +17,7 @@ export default {
     const receiver = createLogReceiver({
       store: createD1Store(env.DB),
       devices: createD1DeviceStore(env.DB),
+      perf: createD1PerfStore(env.DB),
       ingestToken: env.INGEST_TOKEN,
       readToken: env.READ_TOKEN,
       allowedOrigin: env.ALLOWED_ORIGIN,
@@ -27,5 +28,6 @@ export default {
   /** Déclenché chaque nuit par `[triggers] crons` : garde 30 jours de rapports. */
   async scheduled(_event: unknown, env: Env): Promise<void> {
     await createD1Store(env.DB).purge(Date.now() - RETENTION_MS);
+    await createD1PerfStore(env.DB).purge(Date.now() - PERF_RETENTION_MS);
   },
 };

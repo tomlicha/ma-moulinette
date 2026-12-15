@@ -11,7 +11,10 @@
  * - on regarde le 95e centile des durées sur une fenêtre, pas la moyenne : un téléphone qui saccade par à-coups est lent ;
  * - un délai minimal entre deux changements ;
  * - on ne remonte qu'après une longue période calme ;
- * - une densité qui vient d'être trop lourde est interdite un moment (sinon on y retournerait toutes les 25 s).
+ * - une densité qui vient d'être trop lourde est interdite un moment (sinon on y retournerait toutes les 25 s) ; et
+ *   l'interdiction double à chaque échec sur la même densité : un appareil qui ne la tient pas ne la retente pas toutes
+ *   les 5 minutes (relevé sur un Android : 1,25 → 1 → 1,25 → 1…, une réallocation des tampons et trois secondes
+ *   d'images lentes à chaque tour).
  */
 export interface GovernorOptions {
   /** Densité de repos, en pixels par pixel CSS : le plafond. */
@@ -33,8 +36,10 @@ export interface GovernorOptions {
   cooldownMs?: number;
   /** Durée à l'aise avant de remonter d'un cran (ms). Défaut 20 000. */
   calmMs?: number;
-  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 300 000. */
+  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 300 000, doublée à chaque nouvel échec. */
   banMs?: number;
+  /** Plafond de l'interdiction après doublements (ms). Défaut 40 minutes. */
+  maxBanMs?: number;
   /** Images ignorées au départ et à chaque reprise : compilation des shaders, caches froids. Défaut 60. */
   warmupFrames?: number;
 }
@@ -54,6 +59,7 @@ export class ResolutionGovernor {
   private readonly cooldownMs: number;
   private readonly calmMs: number;
   private readonly banMs: number;
+  private readonly maxBanMs: number;
   private readonly warmupFrames: number;
   private times: number[] = [];
   private warmup: number;
@@ -63,6 +69,8 @@ export class ResolutionGovernor {
   /** Densité maximale permise tant que `capUntil` n'est pas passé : celle d'après une baisse. */
   private cap: number;
   private capUntil = -Infinity;
+  /** Combien de fois chaque densité a dû être quittée parce qu'elle était trop lourde. */
+  private readonly failures = new Map<number, number>();
 
   constructor(private readonly o: GovernorOptions) {
     this.current = o.max;
@@ -75,6 +83,7 @@ export class ResolutionGovernor {
     this.cooldownMs = o.cooldownMs ?? 5000;
     this.calmMs = o.calmMs ?? 20_000;
     this.banMs = o.banMs ?? 300_000;
+    this.maxBanMs = o.maxBanMs ?? 8 * this.banMs;
     this.warmupFrames = o.warmupFrames ?? 60;
     this.warmup = this.warmupFrames;
   }
@@ -140,8 +149,10 @@ export class ResolutionGovernor {
   private change(next: number, nowMs: number, lowered: boolean): number {
     if (lowered) {
       // La densité d'où l'on part était trop lourde : on ne la reprend pas de sitôt.
+      const failed = (this.failures.get(this.current) ?? 0) + 1;
+      this.failures.set(this.current, failed);
       this.cap = next;
-      this.capUntil = nowMs + this.banMs;
+      this.capUntil = nowMs + Math.min(this.maxBanMs, this.banMs * 2 ** (failed - 1));
     }
     this.current = next;
     this.lastChange = nowMs;

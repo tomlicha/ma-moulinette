@@ -12,6 +12,7 @@ import { createServer } from 'node:http';
 import { dirname } from 'node:path';
 import { createFileDeviceStore } from './logs/device-store.ts';
 import { createFileStore } from './logs/file-store.ts';
+import { createFilePerfStore } from './logs/perf-store.ts';
 import { serveWith } from './logs/node-http.ts';
 import { createLogReceiver } from '../src/infra/telemetry/receiver.ts';
 import { LIMITS } from '../src/infra/telemetry/report.ts';
@@ -29,6 +30,7 @@ await mkdir(dirname(file), { recursive: true });
 const receiver = createLogReceiver({
   store: createFileStore(file),
   devices: createFileDeviceStore(env.LOG_DEVICES_FILE ?? '.logs/trainers.json'),
+  perf: createFilePerfStore(env.LOG_PERF_FILE ?? '.logs/perf.jsonl'),
   ingestToken: env.LOG_INGEST_TOKEN,
   readToken: env.LOG_READ_TOKEN,
   allowedOrigin: env.LOG_ALLOWED_ORIGIN,
