@@ -23,7 +23,7 @@ describe('voiles transparents du garage', () => {
         shapes.add(JSON.stringify([m.type, m.vertexColors, !!m.map, m.side, m.depthWrite, !!mesh.geometry.index, attributes]));
       });
     }
-    expect(veils).toBe(4);
+    expect(veils).toBe(5); // dont la façade de la vitrine
     expect([...shapes]).toHaveLength(1);
   });
 

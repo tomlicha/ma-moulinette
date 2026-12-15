@@ -229,15 +229,16 @@ function placesOf(s: Showcase): { places: THREE.Group; shelves: THREE.Mesh | und
   const t = SHOWCASE_FRAME;
   const parts = Array.from({ length: Math.max(0, rows - 1) }, (_, r) => {
     const y = boxes[(r + 1) * SHOWCASE_COLS]!.max[1] + 0.006;
-    return new THREE.BoxGeometry(max[0] - min[0] - 2 * t, 0.008, max[2] - min[2] - 0.03).translate((min[0] + max[0]) / 2, y, (min[2] + max[2]) / 2 + 0.005);
+    return glass(new THREE.PlaneGeometry(max[0] - min[0] - 2 * t, max[2] - min[2] - 0.03).rotateX(-Math.PI / 2).translate((min[0] + max[0]) / 2, y, (min[2] + max[2]) / 2 + 0.005));
   });
-  const shelves = parts.length ? new THREE.Mesh(mergeGeometries(parts)!, glassMaterial()) : undefined;
+  const shelves = parts.length ? new THREE.Mesh(mergeGeometries(parts)!, veilMaterial()) : undefined;
   for (const g of parts) g.dispose();
   return { places, shelves };
 }
 
-/** Le verre de la vitrine : à peine teinté, sans masquer ce qui est derrière. */
-const glassMaterial = () => new THREE.MeshStandardMaterial({ color: 0xd8eef7, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false });
+/** Le verre de la vitrine : à peine teinté. Un voile comme les autres du garage, pour partager leur programme. */
+const GLASS = 0xd8eef7;
+const glass = <G extends THREE.BufferGeometry>(g: G) => tint(g, GLASS, 0.12);
 
 /** Les ombres douces sous les objets posés au sol, d'un seul maillage : noires au centre, effacées au bord. */
 function contactShadows(spots: readonly (readonly [x: number, z: number, w: number, d: number])[], parent: THREE.Object3D): THREE.Mesh {
@@ -457,7 +458,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   root.add(showcaseCase());
   const SC = OBJECTS.showcase;
   const [scx, scy] = centerOf(SC);
-  const front = new THREE.Mesh(new THREE.BoxGeometry(SC.max[0] - SC.min[0], SC.max[1] - SC.min[1], 0.008), glassMaterial());
+  const front = new THREE.Mesh(glass(new THREE.PlaneGeometry(SC.max[0] - SC.min[0], SC.max[1] - SC.min[1])), veilMaterial());
   front.position.set(scx, scy, SC.max[2] - 0.004);
   root.add(front);
   const strip = new THREE.Mesh(new THREE.BoxGeometry(SC.max[0] - SC.min[0] - 2 * SHOWCASE_FRAME, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: SHOWCASE_DIM }));
