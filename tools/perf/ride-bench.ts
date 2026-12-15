@@ -58,6 +58,9 @@ const view = await RideView.create(canvas, journey, {
 });
 const stats: RenderStats[] = [];
 view.onStats = (s) => stats.push(s);
+// `dyn` : les changements de densité du régulateur (secondes depuis l'ouverture de la page, densité).
+const resolutionChanges: Array<[number, number]> = [];
+view.onResolution = (r) => resolutionChanges.push([Math.round(performance.now() / 100) / 10, r]);
 setVirtualRiders(num('riders', 0)); // `riders=N` : autant de coureurs en peloton avec moi (séance de groupe)
 
 // Temps passé en JS par image : toute la fonction d'image, et dedans la mise à jour du monde (sol, arbres) et le rendu
@@ -365,6 +368,7 @@ const pct = (v: number[], p: number) => {
   render50: pct(cpu.render, 0.5),
   render95: pct(cpu.render, 0.95),
   slowFrames: slow,
+  resolutionChanges,
   blockingPipelines: blocking,
   /** Fin de la préparation des programmes restants, après l'ouverture de la page ; -1 : pas finie. */
   restMs: Math.round(mark('ride:rest') || -1),
