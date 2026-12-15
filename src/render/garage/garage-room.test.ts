@@ -105,7 +105,34 @@ describe('décor du garage', () => {
     expect(drawn(r.root)).toBeLessThan(closed); // des lames sont passées derrière le linteau
     r.setDoor(0);
     expect(drawn(r.root)).toBe(closed);
-    expect(r.lockerDoors[0].children.length).toBeGreaterThan(0);
+    expect(r.wardrobeDoors[0].children.length).toBeGreaterThan(0);
+  });
+
+  it('la penderie (sans ses portes, qui s’ouvrent dans la pièce) tient à sa place', () => {
+    const r = room();
+    r.root.updateMatrixWorld(true);
+    const b = new THREE.Box3();
+    for (const part of r.wardrobeDoors[0].parent!.children) if (!r.wardrobeDoors.includes(part)) b.expandByObject(part);
+    const W = OBJECTS.wardrobe;
+    for (let i = 0; i < 3; i++) {
+      expect(b.min.getComponent(i)).toBeGreaterThanOrEqual(W.min[i]! - 0.03);
+      expect(b.max.getComponent(i)).toBeLessThanOrEqual(W.max[i]! + 0.03);
+    }
+  });
+
+  it('la penderie pend autant de maillots que de couleurs, à ces couleurs', () => {
+    const r = room();
+    r.setRack([0x112233, 0x445566, 0x778899, 0xaabbcc]);
+    const four = drawn(r.root);
+    r.setRack([0xff0000, 0x00ff00]);
+    expect(drawn(r.root)).toBe(four - 4); // deux cintres cachés : le maillot et son cintre
+    const colors = new Set<number>();
+    r.root.traverseVisible((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if ((o as THREE.Mesh).isMesh && m?.color) colors.add(m.color.getHex());
+    });
+    expect(colors.has(0xff0000)).toBe(true);
+    expect(colors.has(0x00ff00)).toBe(true);
   });
 
   it('le vélo et les chaussures sont toujours là : seule la pastille change', () => {

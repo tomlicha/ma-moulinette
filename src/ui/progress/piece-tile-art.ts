@@ -1,0 +1,150 @@
+import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
+import { hex, shade } from './climb-color';
+import { GLASSES_ART } from './piece-art';
+import { shoeShape } from './piece-art-shoe';
+
+/**
+ * Le dessin d'une case du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : la pièce avec toutes
+ * ses couleurs, zone par zone (le maillot, ses manches et sa bande ; le casque et son liseré ; le vélo entier pour un
+ * cadre), un reflet pour un métal. Sans pièce : l'origine, aux couleurs par défaut des modèles. Dessin issu de nos seules
+ * données.
+ */
+
+/** Les couleurs par défaut des modèles (render/core/asset-contract.ts : DEFAULT_FINISH), zone par zone. */
+const ORIGIN: Record<PaintZone, Paint> = {
+  jersey: { color: 0x5be3c9 },
+  jerseyAlt: { color: 0x14202e },
+  jerseyAccent: { color: 0xf4f4f0 },
+  shorts: { color: 0x16181d },
+  sock: { color: 0x5be3c9 },
+  shoe: { color: 0xf4f4f0 },
+  glove: { color: 0xd9a47e },
+  helmet: { color: 0xf4f4f0 },
+  helmetAlt: { color: 0x5be3c9 },
+  lens: { color: 0xff8a3c, metalness: 0.6 },
+  frame: { color: 0x5be3c9 },
+  frameAlt: { color: 0x14202e },
+  tape: { color: 0x16181d },
+  saddle: { color: 0x16181d },
+  rubber: { color: 0x141518 },
+};
+
+/** Les zones qu'une pièce de l'emplacement peut peindre : les autres restent à l'origine dans sa case. */
+const ZONES: Record<Slot, readonly PaintZone[]> = {
+  jersey: ['jersey', 'jerseyAlt', 'jerseyAccent'],
+  shorts: ['shorts'],
+  helmet: ['helmet', 'helmetAlt'],
+  glasses: [],
+  lens: ['lens'],
+  shoe: ['shoe'],
+  sock: ['sock'],
+  glove: ['glove'],
+  frame: ['frame', 'frameAlt'],
+  tape: ['tape'],
+  saddle: ['saddle'],
+  tyre: ['rubber'],
+};
+
+const DARK = '#14171a';
+const GREY = '#8b9099';
+/** Les reflets d'une page entière partagent un espace de noms : chaque dessin a les siens. */
+let seq = 0;
+
+/**
+ * La case d'un emplacement : la pièce `piece` (ou l'origine), et autour d'elle ce qui est porté (`around` : la couleur des
+ * verres pour une paire de lunettes).
+ */
+export function tileArt(slot: Slot, piece: Piece | undefined, around: Paints = {}): string {
+  const defs: string[] = [];
+  const zone = (z: PaintZone): string => {
+    const own = ZONES[slot].includes(z);
+    const p = (own ? piece?.paint[z] : around[z]) ?? ORIGIN[z];
+    const c = hex(p.color);
+    if ((p.metalness ?? 0) < 0.5) return c;
+    const id = `pt${++seq}`;
+    defs.push(
+      `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="6" y1="6" x2="42" y2="42"><stop offset="0" stop-color="${shade(c, 0.6)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.4)}"/></linearGradient>`,
+    );
+    return `url(#${id})`;
+  };
+  const body = draw(slot, zone, piece);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" stroke="${DARK}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${body}</svg>`;
+}
+
+const JERSEY = 'M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z';
+const SHORTS = 'M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z';
+const HELMET = 'M5 31 Q6 11 27 11 Q43 13 44 28 L37 28 L34 34 L28 29 L10 34 Z';
+
+function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefined): string {
+  switch (slot) {
+    case 'jersey':
+      return [
+        `<path d="${JERSEY}" fill="${zone('jersey')}"/>`,
+        `<path d="M40.5 14.5 L43 17 L37 24 L34.5 21.5 Z M7.5 14.5 L5 17 L11 24 L13.5 21.5 Z" fill="${zone('jerseyAlt')}"/>`,
+        `<path d="M22 5 Q24 10 26 5" fill="none" stroke="${zone('jerseyAlt')}" stroke-width="2.4"/>`,
+        `<rect x="15" y="25" width="18" height="4.5" fill="${zone('jerseyAccent')}" stroke="none"/>`,
+        piece?.logo ? `<path data-logo d="M27.5 12 h4 v3.2 q0 2.4 -2 3.3 q-2 -0.9 -2 -3.3 Z" fill="#f2c14e" stroke-width=".8"/>` : '',
+        `<path d="${JERSEY}" fill="none"/>`,
+      ].join('');
+    case 'shorts': {
+      const s = zone('shorts');
+      return [
+        `<path d="${SHORTS}" fill="${s}"/>`,
+        `<path d="M13 8 L35 8 L35.5 11.5 L12.5 11.5 Z" fill="${DARK}" fill-opacity=".35" stroke="none"/>`,
+        `<path d="M8.4 37 L19.6 38 L20 41 L8 40 Z M28.4 38 L39.6 37 L40 40 L28 41 Z" fill="#f4f4f0"/>`,
+      ].join('');
+    }
+    case 'helmet':
+      return [
+        `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
+        `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
+        `<path d="M18 20 L22.5 17.5 M26 17.5 L31 18 M34 19.5 L37 22.5" stroke="${DARK}" stroke-width="2.2"/>`,
+        `<path d="M10 34 L28 29 L34 34" fill="none" stroke="#111214" stroke-width="2"/>`,
+      ].join('');
+    case 'glasses': {
+      const model = piece?.shape?.glasses ?? 'shield';
+      const lens = model === 'none' ? 'none' : zone('lens');
+      return `<g fill="${lens}" stroke="#111214" stroke-width="2.2">${GLASSES_ART[model]}</g>`;
+    }
+    case 'lens':
+      return `<path d="M4 18 L44 18 L42 29 Q35 36 27 28 L24 24 L21 28 Q13 36 6 29 Z" fill="${zone('lens')}" stroke="#111214" stroke-width="1.6"/>`;
+    case 'shoe':
+      return `<g stroke-width=".8">${shoeShape(zone('shoe'))}</g>`;
+    case 'sock': {
+      const s = zone('sock');
+      return [
+        `<path d="M18 5 L32 5 L31 27 L19 40 Q10 45 7 38 Q6 33 12 30 L19 24 Z" fill="${s}"/>`,
+        `<path d="M18.1 5 L31.9 5 L31.7 10 L18.3 10 Z" fill="${DARK}" fill-opacity=".3" stroke="none"/>`,
+      ].join('');
+    }
+    case 'glove':
+      return `<path d="M14 44 L14 28 L7 21 Q8 16 13 18 L17 22 L17 8 Q20 4 23 8 L23 19 L24 6 Q27 3 30 6 L30 19 L31 9 Q34 6 37 9 L36 30 L33 44 Z" fill="${zone('glove')}"/>`;
+    case 'frame': {
+      const main = zone('frame');
+      const alt = zone('frameAlt');
+      return [
+        `<g fill="none" stroke="${hex(ORIGIN.rubber.color)}" stroke-width="2.2"><circle cx="11" cy="33" r="8.5"/><circle cx="37" cy="33" r="8.5"/></g>`,
+        `<path d="M11 33 L21 33 M11 33 L18.5 17 M34 20 L37 33" fill="none" stroke="${alt}" stroke-width="2.6"/>`,
+        `<path d="M18 15 L33 15 L34 20 L21 33 L18 15" fill="none" stroke="${main}" stroke-width="3.4"/>`,
+        `<path d="M15.5 12.5 L21.5 12.5 M33 15 L32 11 L36 10" fill="none" stroke="${DARK}" stroke-width="2"/>`,
+      ].join('');
+    }
+    case 'tape':
+      return [
+        `<path d="M24 26 L24 40" stroke="${GREY}" stroke-width="3"/>`,
+        `<path d="M8 14 L28 14 Q42 16 40 28 Q38 40 24 38" fill="none" stroke="${zone('tape')}" stroke-width="7"/>`,
+      ].join('');
+    case 'saddle':
+      return [
+        `<path d="M20 29 L23 40 M30 27.5 L26 40" stroke="${GREY}" stroke-width="2"/>`,
+        `<path d="M4 20 Q14 15 24 19 L45 22 Q44 27 32 27 L22 30 Q8 32 4 20 Z" fill="${zone('saddle')}"/>`,
+      ].join('');
+    case 'tyre':
+      return [
+        `<g stroke="${GREY}" stroke-width=".9"><path d="M24 11 L24 37 M11 24 L37 24 M14.8 14.8 L33.2 33.2 M33.2 14.8 L14.8 33.2"/></g>`,
+        `<circle cx="24" cy="24" r="13" fill="none" stroke="#b9bec6" stroke-width="2"/>`,
+        `<circle cx="24" cy="24" r="17" fill="none" stroke="${zone('rubber')}" stroke-width="6"/>`,
+        `<circle cx="24" cy="24" r="2.5" fill="${GREY}"/>`,
+      ].join('');
+  }
+}

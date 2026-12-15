@@ -18,11 +18,11 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'locker' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'trophies';
+export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'trophies';
 
 export const OBJECTS: Record<GarageObject, Box> = {
-  // Le placard du matériel, adossé au mur de gauche ; ses portes regardent la pièce (+x).
-  locker: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
+  // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
+  wardrobe: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
   // Le tableau blanc, au mur du fond, à gauche de la porte.
   board: { min: [-1.4, 1.045, -2], max: [-0.26, 1.875, -1.96] },
   // L'étagère à trophées, au-dessus du tableau.
@@ -57,13 +57,15 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'locker' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
+export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au montant gauche de la porte, face à la caméra.
   home: { x: 0, z: -1.74, yaw: 0 },
-  // Devant le placard ouvert, tourné vers lui.
-  locker: { x: -2.05, z: -1.4, yaw: -Math.PI / 2 },
+  // Devant la penderie ouverte, tournée vers elle.
+  wardrobe: { x: -2.05, z: -1.4, yaw: -Math.PI / 2 },
+  // Au milieu du garage, face à la caméra, entre le banc et le vélo : là où il s'habille (vestiaire).
+  dressing: { x: -0.3, z: -0.35, yaw: 0 },
   // Devant le tableau, la main droite sur sa moitié droite.
   board: { x: -0.8, z: -1.48, yaw: Math.PI },
   // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
@@ -88,7 +90,7 @@ export const VISITOR_PLACES: readonly Box[] = [
   { min: [2.55, 0, -4.6], max: [3.05, 1.65, -3.8] },
 ];
 
-/** Ce qu'on range dans le placard et que le personnage installe. */
+/** Les appareils que le personnage installe, au vélo ou aux chaussures. */
 export type GarageItem = 'trainer' | 'hr' | 'footpod' | 'treadmill';
 
 /** Centre d'une boîte. */

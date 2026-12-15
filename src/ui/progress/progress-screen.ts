@@ -386,5 +386,7 @@ export function setupProgressScreen(deps: ProgressScreenDeps) {
     setRiderBrief(brief: string) {
       el('brief').textContent = brief;
     },
+    /** Se ferme : le garage ouvre son vestiaire à la place. */
+    hide: () => dialog.close(),
   };
 }

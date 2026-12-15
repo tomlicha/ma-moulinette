@@ -115,6 +115,10 @@ export interface Wiring {
   dressPortrait: (kits?: { bike: import('../domain/progress/wardrobe/pieces').Paints; run: import('../domain/progress/wardrobe/pieces').Paints }) => void;
   /** Le carnet a changé : la pastille et l'écran Progression suivent (composition/progress.ts). */
   progressChanged: () => void;
+  /** Le vestiaire et son ancien écran (composition/progress-kit.ts) ; absent tant que la progression n'est pas chargée. */
+  closet?: import('../app/garage-dressing').ClosetAccess & { openScreen(tab: 'outfit' | 'challenges'): void };
+  /** Ouvre le vestiaire du garage ; faux si le garage n'est pas là (scène pas prête, accueil caché, départ). */
+  openGarageWardrobe?: () => boolean;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */

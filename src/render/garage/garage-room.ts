@@ -28,7 +28,8 @@ const C = {
   curtainRib: 0xc2410c,
   locker: 0x2f7396,
   lockerDoor: 0x3a82a6,
-  lockerIn: 0x2f3a4a,
+  lockerIn: 0x24506a,
+  lockerTrim: 0x245a76,
   carton: 0xd9b98a,
   metal: 0x9aa3ae,
   dark: 0x2f3640,
@@ -194,6 +195,11 @@ function contactShadows(spots: readonly (readonly [x: number, z: number, w: numb
 /** Le ciel du garage : le fond de la scène, et le pan qui le remplace porte ouverte sur le monde. */
 export const SKY = 0x8cc8ef;
 
+/** Cintres de la penderie. */
+export const RACK_SIZE = 4;
+/** Ouverture des portes de la penderie au repos (radians) : la gauche grande ouverte sur son miroir, la droite entrouverte. */
+export const WARDROBE_REST = [2.75, 0.3] as const;
+
 export interface GarageRoom {
   root: THREE.Group;
   /** La verrière, posée sur les trois murs. */
@@ -202,8 +208,10 @@ export interface GarageRoom {
   skyShield: THREE.Mesh;
   /** Les ombres douces au pied des objets. */
   shadows: THREE.Mesh;
-  /** Portes du placard : pivots à tourner autour de y (0 fermées). */
-  lockerDoors: [THREE.Object3D, THREE.Object3D];
+  /** Portes de la penderie : pivots à tourner autour de y (0 fermées ; au repos, `WARDROBE_REST`). */
+  wardrobeDoors: [THREE.Object3D, THREE.Object3D];
+  /** Pend un maillot par couleur (`RACK_SIZE` au plus) ; cache les cintres en trop. */
+  setRack(colors: readonly number[]): void;
   /** Le dessin du tableau, posé sur son fond blanc : on le découvre de gauche à droite (`revealBoard`). */
   board: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   /** Découvre le dessin du tableau : 0 rien, 1 tout. Sans repeindre : renvoyer la texture au GPU coûtait 20 ms par image. */
@@ -275,32 +283,76 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   sunPatch.position.y = 0.002;
   root.add(sunPatch);
 
-  // Le placard du matériel, adossé au mur de gauche : construit de face, puis tourné vers la pièce.
-  const L = OBJECTS.locker;
+  // La penderie, adossée au mur de gauche : construite de face, puis tournée vers la pièce. Porte gauche grande ouverte
+  // (son miroir regarde la pièce), porte droite entrouverte : on voit les maillots pendus.
+  const L = OBJECTS.wardrobe;
   const [ld, lh, lw] = size(L);
   const [lx, , lz] = centerOf(L);
   const locker = new THREE.Group();
   locker.position.set(lx, 0, lz);
   locker.rotation.y = Math.PI / 2;
   root.add(locker);
-  box(lw, lh, ld, C.locker, 0, lh / 2, 0, locker);
-  box(lw - 0.06, lh - 0.12, 0.02, C.lockerIn, 0, lh / 2, ld / 2 + 0.002, locker);
-  for (const [y, w] of [[0.55, 0.5], [1.05, 0.62], [1.5, 0.4]] as const) {
-    box(lw - 0.08, 0.025, ld - 0.1, C.wood, 0, y, 0.02, locker);
-    box(w * 0.5, 0.22, 0.3, C.carton, -0.12, y + 0.125, 0, locker);
-    box(w * 0.4, 0.16, 0.28, y > 1 ? C.accent : C.carton, 0.16, y + 0.095, 0, locker);
+  const t = 0.03;
+  box(lw, lh - 0.08, t, C.lockerIn, 0, lh / 2 + 0.04, -ld / 2 + t / 2, locker); // fond
+  for (const s of [-1, 1]) box(t, lh - 0.08, ld, C.locker, (s * (lw - t)) / 2, lh / 2 + 0.04, 0, locker); // côtés
+  box(lw + 0.04, 0.05, ld + 0.04, C.lockerTrim, 0, lh - 0.025, 0.005, locker); // corniche
+  box(lw, 0.08, ld, C.lockerTrim, 0, 0.04, 0, locker); // socle
+  box(lw - 2 * t, 0.02, ld - t, C.locker, 0, lh - 0.36, 0.01, locker); // étagère haute
+  box(lw - 2 * t, 0.02, ld - t, C.locker, 0, 0.36, 0.01, locker); // étagère basse
+  // Des maillots pliés en bas.
+  [0xff8a3c, 0x16181d, 0x5be3c9, 0xf4f4f0].forEach((c, i) => box(0.26, 0.05, 0.26, c, -0.15 + (i % 2) * 0.3, 0.4 + Math.floor(i / 2) * 0.055, 0.02, locker));
+  // La tringle et ses cintres : un maillot par cintre, de la couleur d'un maillot qu'on possède (`setRack`).
+  const railY = lh - 0.46;
+  const rail = cylinder(0.011, lw - 2 * t, C.metal, locker, 8);
+  rail.rotation.z = Math.PI / 2;
+  rail.position.set(0, railY, 0);
+  const hangers: { group: THREE.Group; cloth: THREE.MeshStandardMaterial }[] = [];
+  for (let i = 0; i < RACK_SIZE; i++) {
+    const group = new THREE.Group();
+    group.position.set(-0.24 + i * 0.16, railY, 0.02);
+    group.scale.setScalar(0.8); // en travers, un maillot tient dans la profondeur de la penderie
+    group.rotation.y = Math.PI / 2 + (i - 1.5) * 0.08; // la face vers la pièce, en éventail
+    locker.add(group);
+    const cloth = new THREE.Group();
+    const trim = new THREE.Group();
+    group.add(cloth, trim);
+    box(0.012, 0.06, 0.012, C.metal, 0, -0.02, 0, trim); // crochet
+    box(0.3, 0.012, 0.012, C.darker, 0, -0.06, 0, trim); // cintre
+    box(0.1, 0.025, 0.035, 0x16181d, 0, -0.085, 0, trim); // col
+    box(0.32, 0.05, 0.032, i % 2 ? 0xf4f4f0 : 0x16181d, 0, -0.46, 0, trim); // bande du bas
+    box(0.32, 0.5, 0.03, 0xffffff, 0, -0.33, 0, cloth); // corps
+    for (const s of [-1, 1]) box(0.12, 0.16, 0.03, 0xffffff, s * 0.2, -0.14, 0, cloth).rotation.z = s * -0.55; // manches
+    // Les cintres ne projettent pas d'ombre : ils sont dans l'ombre de la penderie.
+    group.traverse((o) => (o.castShadow = false));
+    mergeStatic(trim);
+    mergeStatic(cloth);
+    const mesh = cloth.children[0] as THREE.Mesh;
+    hangers.push({ group, cloth: mesh.material as THREE.MeshStandardMaterial });
   }
+  const setRack = (colors: readonly number[]) =>
+    hangers.forEach((h, i) => {
+      h.group.visible = i < colors.length;
+      if (i < colors.length) h.cloth.color.set(colors[i]!);
+    });
+  setRack([0x5be3c9]);
   const doors: THREE.Object3D[] = [];
-  for (const side of [-1, 1]) {
+  [-1, 1].forEach((side) => {
     const pivot = new THREE.Group();
     pivot.position.set((side * lw) / 2, 0, ld / 2 + 0.012);
     locker.add(pivot);
     const dw = lw / 2 - 0.01;
-    box(dw, lh - 0.16, 0.022, C.lockerDoor, (-side * dw) / 2, lh / 2 - 0.04, 0, pivot);
-    for (let k = 0; k < 3; k++) box(dw * 0.6, 0.012, 0.01, C.locker, (-side * dw) / 2, lh - 0.32 - k * 0.04, 0.014, pivot);
-    box(0.02, 0.12, 0.02, C.metal, -side * (dw - 0.05), lh / 2, 0.02, pivot);
+    box(dw, lh - 0.14, 0.024, C.lockerDoor, (-side * dw) / 2, lh / 2 - 0.02, 0, pivot);
+    box(dw - 0.1, lh - 0.5, 0.012, C.locker, (-side * dw) / 2, lh / 2 - 0.02, 0.016, pivot); // panneau
+    box(0.02, 0.14, 0.025, C.metal, -side * (dw - 0.05), lh / 2, 0.025, pivot); // poignée
+    if (side < 0) {
+      // Le miroir, à l'intérieur de la porte grande ouverte : il regarde la pièce.
+      box(dw - 0.08, lh - 0.6, 0.008, 0xd7e8ee, (-side * dw) / 2, lh / 2 + 0.05, -0.017, pivot).castShadow = false;
+      const glint = box(0.05, lh - 0.9, 0.004, 0xffffff, (-side * dw) / 2 - 0.05, lh / 2 + 0.15, -0.022, pivot);
+      glint.rotation.z = 0.25;
+      glint.castShadow = false;
+    }
     doors.push(pivot);
-  }
+  });
 
   // Le tableau blanc et son auget.
   const B = OBJECTS.board;
@@ -484,7 +536,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
 
   // Ce qui ne bouge pas seul se dessine d'un bloc ; ce qui bouge ou se cache, d'un bloc par pièce mobile.
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
-  mergeStatic(root, [shell, roof, ...doors, ...slats, bikeDot, shoeDot, newsDot, skyShield]);
+  mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, newsDot, skyShield]);
 
   materials.clear();
 
@@ -493,7 +545,8 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     roof,
     skyShield,
     shadows,
-    lockerDoors: doors as [THREE.Object3D, THREE.Object3D],
+    wardrobeDoors: doors as [THREE.Object3D, THREE.Object3D],
+    setRack,
     board,
     revealBoard,
     poster,

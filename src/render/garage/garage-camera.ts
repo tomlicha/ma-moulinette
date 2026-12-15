@@ -4,6 +4,7 @@
  * bouton « Rouler » et le haut de l'affiche sous la marque. Sans three.js : se teste seul.
  */
 
+import { cornersOf, OBJECTS, type Box, type Vec3 } from '../../domain/garage/layout';
 import { LOOK_AHEAD_M, type ChaseStart } from '../core/ride-feel';
 
 export interface CameraFrame {
@@ -51,4 +52,67 @@ export function blendFrames(a: CameraFrame, b: CameraFrame, k: number): CameraFr
   const mix = (u: number, v: number) => u + (v - u) * t;
   const vec = (u: CameraFrame['position'], v: CameraFrame['position']) => ({ x: mix(u.x, v.x), y: mix(u.y, v.y), z: mix(u.z, v.z) });
   return { fov: mix(a.fov, b.fov), position: vec(a.position, b.position), target: vec(a.target, b.target) };
+}
+
+/** Le personnage debout, pour le cadrer : demi-largeur, hauteur et demi-profondeur, en m. */
+export const RIDER_BOX = { halfWidth: 0.3, height: 1.9, halfDepth: 0.2 } as const;
+/** Marge autour de ce qu'on cadre, en part de l'écran. */
+const MARGIN = 0.06;
+/** Plongée de la caméra du vestiaire, comme celle du garage. */
+const PLUNGE = 0.13;
+
+export type GarageFocus = 'room' | 'rider' | 'bike';
+
+/** Où tombe le point `p` sur l'écran de la caméra `c`, de 0 à 1 (x vers la droite, y vers le bas). */
+function screenOf(c: CameraFrame, aspect: number, p: Vec3): { x: number; y: number } {
+  const f = norm(sub(c.target, c.position));
+  const r = norm({ x: -f.z, y: 0, z: f.x }); // f × haut
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+  const v = sub({ x: p[0], y: p[1], z: p[2] }, c.position);
+  const depth = dot(v, f);
+  const t = Math.tan((c.fov * Math.PI) / 360);
+  return { x: (dot(v, r) / (depth * t * aspect) + 1) / 2, y: (1 - dot(v, u) / (depth * t)) / 2 };
+}
+type V = { x: number; y: number; z: number };
+const sub = (a: V, b: V): V => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot = (a: V, b: V) => a.x * b.x + a.y * b.y + a.z * b.z;
+const norm = (a: V): V => {
+  const l = Math.hypot(a.x, a.y, a.z);
+  return { x: a.x / l, y: a.y / l, z: a.z / l };
+};
+
+/**
+ * La caméra du vestiaire (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : le personnage en pied à la place
+ * `at`, ou le vélo sur son support, dans la part gauche `freeShare` de l'écran que le panneau laisse libre. De face, un peu
+ * en plongée comme le garage : on recule jusqu'à ce que tout tienne avec sa marge, le centre de ce qu'on cadre au milieu
+ * de la part libre.
+ */
+export function focusFrame(aspect: number, focus: 'rider' | 'bike', at: { x: number; z: number }, freeShare: number): CameraFrame {
+  const box: Box =
+    focus === 'bike'
+      ? OBJECTS.bike
+      : { min: [at.x - RIDER_BOX.halfWidth, 0, at.z - RIDER_BOX.halfDepth], max: [at.x + RIDER_BOX.halfWidth, RIDER_BOX.height, at.z + RIDER_BOX.halfDepth] };
+  const corners = cornersOf(box);
+  const centre = { x: (box.min[0] + box.max[0]) / 2, y: (box.min[1] + box.max[1]) / 2, z: (box.min[2] + box.max[2]) / 2 };
+  const back = norm({ x: 0, y: PLUNGE, z: 1 });
+  const t = Math.tan((FOV * Math.PI) / 360);
+  const x0 = freeShare - 1; // le milieu de la part libre, en coordonnées d'écran de −1 à 1
+  const frameAt = (d: number): CameraFrame => {
+    const shift = -x0 * d * t * aspect;
+    const aim = { x: centre.x + shift, y: centre.y, z: centre.z };
+    return { fov: FOV, position: { x: aim.x + back.x * d, y: aim.y + back.y * d, z: aim.z + back.z * d }, target: aim };
+  };
+  const fits = (c: CameraFrame) =>
+    corners.every((p) => {
+      const s = screenOf(c, aspect, p);
+      return s.x >= MARGIN && s.x <= freeShare - MARGIN && s.y >= MARGIN && s.y <= 1 - MARGIN;
+    });
+  let d = 0.5;
+  while (d < 30 && !fits(frameAt(d))) d *= 1.01;
+  return frameAt(d);
+}
+
+/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, ou le vélo. */
+export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number): CameraFrame {
+  return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus, at, freeShare);
 }

@@ -1,4 +1,5 @@
 import { GarageDirector, type GarageFrame } from '../domain/garage/director';
+import type { FitGesture } from '../domain/garage/fit';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import type { DepartureStage } from './garage-departure';
 
@@ -96,15 +97,15 @@ export class GarageStage implements DepartureStage {
     this.wake();
   }
 
-  /** « Ajouter » : il va au placard ; `result` (la recherche Bluetooth) dit s'il revient avec. */
-  fetch(item: GarageItem, result: Promise<boolean>): void {
+  /** « Ajouter » : il va au vélo ou aux chaussures (`at`) ; `result` (la recherche Bluetooth) dit s'il l'installe. */
+  fetch(item: GarageItem, at: 'bike' | 'shoes', result: Promise<boolean>): void {
     if (this.still) {
       void result.then(() => this.wake());
       return;
     }
     this.fetching.add(item);
     this.screen?.setItems(this.visible());
-    this.director.fetch(item);
+    this.director.fetch(item, at);
     void result
       .catch(() => false)
       .then((ok) => {
@@ -133,6 +134,25 @@ export class GarageStage implements DepartureStage {
   /** On a fini avec l'objet : il retourne s'adosser. */
   leave(): void {
     this.director.leave();
+    this.wake();
+  }
+
+  /** Le vestiaire : il s'avance au milieu du garage (d'un coup sans animation) et y pose jusqu'à `leave`. */
+  dress(): void {
+    this.director.dress(this.still);
+    this.wake();
+  }
+
+  /** Au vestiaire, le geste d'une pièce essayée ; aucun sans animation. */
+  fit(gesture: FitGesture): void {
+    if (this.still) return;
+    this.director.fit(gesture);
+    this.wake();
+  }
+
+  /** Au vestiaire, se tourner vers la caméra ou le vélo. */
+  turnTo(toward: 'camera' | 'bike'): void {
+    this.director.turnTo(toward, this.still);
     this.wake();
   }
 
@@ -263,7 +283,9 @@ export class GarageStage implements DepartureStage {
     this.lastFrame = f;
     this.screen.show(f, dtS);
     this.deps.afterFrame?.();
-    if (this.director.busy || this.screen.settling) {
+    // Au vestiaire, il respire et bouge sans cesse : une image par rafraîchissement, et seulement là.
+    const posing = !this.still && (f.act === 'model' || f.act === 'fit');
+    if (this.director.busy || this.screen.settling || posing) {
       this.frameId = this.deps.requestFrame((t) => this.tick(t));
       return;
     }

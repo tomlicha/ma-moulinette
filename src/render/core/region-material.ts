@@ -8,14 +8,18 @@ import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type Region
 export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses; logo?: Logo };
 
 /** Zones des lunettes qui suivent la couleur choisie pour celles du grand écran. */
-const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };
+export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };
 
-/** Pour chaque zone, 1 si elle se dessine, 0 si elle appartient à une paire de lunettes qu'on ne porte pas. */
-export function shownOf(kit: Kit): number[] {
+/**
+ * Pour chaque zone, 1 si elle se dessine, 0 si elle appartient à une paire de lunettes qu'on ne porte pas, ou si
+ * `only` est donné et ne la nomme pas (une pièce seule, pour sa vignette).
+ */
+export function shownOf(kit: Kit, only?: readonly RegionName[]): number[] {
   const worn = kit.glasses ?? 'shield';
   const hidden = new Set<RegionName>();
   for (const [model, { lens, frame }] of Object.entries(GLASSES_REGIONS)) if (model !== worn) hidden.add(lens).add(frame);
-  return REGION_NAMES.map((name) => (hidden.has(name) ? 0 : 1));
+  const kept = only && new Set(only);
+  return REGION_NAMES.map((name) => (hidden.has(name) || (kept && !kept.has(name)) ? 0 : 1));
 }
 
 /** Part de la lumière directe que garde un creux entièrement occulté : le relief se lit même en plein soleil. */
@@ -65,15 +69,18 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     return this.kit;
   }
 
-  /** Repeint les zones en place : une zone absente de la tenue reprend sa finition d'origine ; met les lunettes portées. */
-  paint(kit: Kit): void {
+  /**
+   * Repeint les zones en place : une zone absente de la tenue reprend sa finition d'origine ; met les lunettes portées.
+   * `only` : seules ces zones se dessinent (la photo d'une pièce seule).
+   */
+  paint(kit: Kit, only?: readonly RegionName[]): void {
     this.kit = kit;
     finishesOf(kit).forEach((f, i) => {
       this.regionColors[i]!.set(f.color);
       this.regionRoughness[i] = f.roughness;
       this.regionMetalness[i] = f.metalness;
     });
-    shownOf(kit).forEach((s, i) => (this.regionShown[i] = s));
+    shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
     this.onPaint?.(kit);
   }
 

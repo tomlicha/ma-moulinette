@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
-import { glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveCarryPose, solveHelmetPose, solveLeanPose, solvePushPose, solveReachPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { fitTargets, modelLifeAt, solveFitPose, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, solvePushPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -10,7 +10,7 @@ const arm = (p: Pose, s: 'l' | 'r') => ({
 });
 
 describe('poses du garage', () => {
-  const poses = { reach: solveReachPose(), carry: solveCarryPose(), write: solveWritePose(0.3) };
+  const poses = { tend: solveTendPose(), write: solveWritePose(0.3) };
 
   it('les bras gardent leur longueur', () => {
     for (const p of Object.values(poses)) {
@@ -27,17 +27,6 @@ describe('poses du garage', () => {
     const stand = solveStandPose();
     for (const p of Object.values(poses)) {
       for (const j of ['root', 'thorax', 'knee_l', 'ankle_r', 'shoulder_l'] as const) expect(p.joints[j]).toEqual(stand.joints[j]);
-    }
-  });
-
-  it('pour saisir le carton, les mains vont devant lui', () => {
-    for (const s of ['l', 'r'] as const) expect(poses.reach.joints[`wrist_${s}`].z).toBeGreaterThan(0.3);
-  });
-
-  it('en portant, les mains sont devant le ventre, plus bas qu’en tendant les bras', () => {
-    for (const s of ['l', 'r'] as const) {
-      expect(poses.carry.joints[`wrist_${s}`].z).toBeGreaterThan(0.1);
-      expect(poses.carry.joints[`wrist_${s}`].y).toBeLessThan(poses.reach.joints[`wrist_${s}`].y);
     }
   });
 
@@ -198,5 +187,38 @@ describe('pied à terre sur la route', () => {
     expect(groundedStep(0, 1, 0.25)).toBeCloseTo(0.5, 9);
     expect(groundedStep(0.5, 1, 1)).toBe(1);
     expect(groundedStep(1, 0, 0.25)).toBeCloseTo(0.5, 9);
+  });
+});
+
+describe('au vestiaire', () => {
+  it('modelLifeAt reste dans ses bornes, respire, et change de jambe d’appui', () => {
+    const s = Array.from({ length: 1200 }, (_, i) => modelLifeAt(i / 40));
+    expect(Math.min(...s.map((x) => x.breath))).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...s.map((x) => x.breath))).toBeLessThanOrEqual(1);
+    expect(Math.max(...s.map((x) => x.breath))).toBeGreaterThan(0.95);
+    expect(Math.max(...s.map((x) => Math.abs(x.look)))).toBeLessThanOrEqual(0.5);
+    expect(Math.max(...s.map((x) => Math.abs(x.look)))).toBeGreaterThan(0.1);
+    expect(new Set(s.map((x) => Math.sign(Math.round(x.shift * 10)))).size).toBe(3);
+  });
+
+  it('la respiration revient toutes les 4 s environ', () => {
+    expect(modelLifeAt(0).breath).toBeCloseTo(modelLifeAt(4).breath, 5);
+  });
+
+  it.each(['torso', 'head', 'eyes', 'feet', 'hands'] as const)('%s : les mains vont à la pièce, les bras gardent leur longueur', (g) => {
+    const p = solveFitPose(g);
+    for (const [side, target] of fitTargets(g)) expect(dist(p.joints[`wrist_${side}`], target)).toBeLessThan(0.08);
+    for (const s of ['l', 'r'] as const) {
+      expect(arm(p, s).upper).toBeCloseTo(DEFAULT_BODY.upperArm, 5);
+      expect(arm(p, s).fore).toBeCloseTo(DEFAULT_BODY.forearm, 5);
+    }
+  });
+
+  it('penché sur le vélo ou les chaussures : les mains devant lui, plus bas que la poitrine', () => {
+    const p = solveTendPose();
+    for (const s of ['l', 'r'] as const) {
+      expect(p.joints[`wrist_${s}`].z).toBeGreaterThan(0.25);
+      expect(p.joints[`wrist_${s}`].y).toBeLessThan(1.05);
+    }
   });
 });

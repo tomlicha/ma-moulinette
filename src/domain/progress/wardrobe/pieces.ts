@@ -14,6 +14,9 @@ export type Slot = (typeof SLOTS)[number];
 export type WardrobeSport = 'bike' | 'run';
 export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock'];
 
+/** Les pièces du vélo (les autres emplacements habillent le personnage). */
+export const BIKE_PARTS: readonly Slot[] = ['frame', 'tape', 'saddle', 'tyre'];
+
 export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'run' ? RUN_SLOTS : SLOTS);
 
 /** Dans la tenue de quel sport se porte une pièce : celle du sport en cours si l'emplacement y existe, sinon celle du vélo. */

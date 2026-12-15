@@ -233,6 +233,15 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 - **Un même code donne parfois deux régimes** : 60 s en roulant sur le Col, 39 ou 46 images par seconde ; à l'arrêt à 3 km, de 39 à 47 (appels de dessin différents à la dernière image). Au moins trois tours alternés avant de conclure à un écart de quelques images.
 - Sur Pixel 9 : `navigator.gpu` existe mais `requestAdapter()` rend `null` (WebGL2) ; environ 40 images par seconde à froid, 28 après quelques minutes (chauffe).
 
+## Penderie du garage et photos du vestiaire (15/12/2026)
+
+La penderie bleue (portes ouvertes, miroir, jusqu'à quatre maillots pendus aux couleurs de ceux qu'on possède) remplace le placard. Mesuré sur l'Intel UHD 630, Chrome sans fenêtre.
+
+- **Garage au repos** (`PAGE=garage-bench`, 1280 × 800, sans synchronisation verticale, deux tours alternés avant / après) : 47 → 50 appels de dessin avec un maillot pendu (+76 triangles) ; image au 50e centile 24,6 → 24,9 ms, au 95e 26,3–26,6 → 26,6–26,7 ms ; processeur inchangé (1,1–1,2 ms). Chaque maillot de plus ajoute deux appels (le maillot, son cintre) : 56 avec quatre. Les cintres ne projettent pas d'ombre.
+- **Vestiaire ouvert, photos des cases** (vraie page, serveur de dev, 1280 × 800 et 844 × 390) : le studio (un second moteur de rendu, chargé à l'ouverture, rendu à la fermeture) photographie toutes les cases en 3,5 à 5 s ; images cadencées comme à l'écran, les plus longs écarts entre deux images sont de 270 à 470 ms, autant qu'au repos (210 à 270 ms).
+- **Piège de mesure** : sans synchronisation verticale (`--disable-gpu-vsync`), le garage occupe la puce graphique sans relâche et la copie de chaque photo (`drawImage` d'un canevas WebGPU, qui attend la puce) gèle la page 2,5 à 5 s. Avec la synchronisation, rien de tel. Ni `createImageBitmap` ni le repli WebGL2 du studio n'y changeaient rien. Si des gels apparaissent sur un appareil lent, la piste est une lecture asynchrone (`readRenderTargetPixelsAsync`).
+- Non mesuré : téléphones réels, et le chargement du garage (la penderie ne charge rien de plus).
+
 ## Décor de Noël et régulateur de résolution (15/12/2026)
 
 Enquête sur des lenteurs signalées sur le Col des Érables. Banc `tools/perf` sur `origin/main`, Intel UHD 630, Chrome sans fenêtre, **avec le nouveau paramètre `christmas=1`** : le banc ne l'activait pas, alors que l'application le fait du 25 novembre au 6 janvier.

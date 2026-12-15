@@ -1,6 +1,7 @@
+import { gearOf } from '../../domain/garage/devices';
 import type { GarageItem } from '../../domain/garage/layout';
 
-/** Une ligne du placard : un appareil, son état, celui qu'on connaît déjà. */
+/** Une ligne du matériel : un appareil, son état, celui qu'on connaît déjà. */
 export interface LockerRow {
   item: GarageItem;
   state: 'disconnected' | 'connecting' | 'connected' | 'error';
@@ -17,14 +18,26 @@ const LABEL: Record<GarageItem, { name: string; what: string }> = {
 
 const ORDER: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 
+/** Le panneau du matériel ouvert depuis le vélo ou les chaussures : son surtitre, son titre, ses appareils. */
+export function gearPanel(sport: 'bike' | 'run'): { kicker: string; title: string; items: GarageItem[] } {
+  return sport === 'bike' ? { kicker: 'Le vélo', title: 'Matériel vélo', items: gearOf('bike') } : { kicker: 'Les chaussures', title: 'Matériel course', items: gearOf('run') };
+}
+
 /**
- * Le placard du garage (docs/design/accueil-garage.md) : une ligne par appareil, « Ajouter » ou « Installé ». Une Vue :
- * le geste « Ajouter » est signalé tout de suite (la recherche Bluetooth doit s'ouvrir dans le geste).
+ * Le matériel du garage (docs/design/accueil-garage.md), ouvert en touchant le vélo ou les chaussures : une ligne par
+ * appareil du sport, « Ajouter » ou « Installé ». Une Vue : le geste « Ajouter » est signalé tout de suite (la recherche
+ * Bluetooth doit s'ouvrir dans le geste).
  */
-export class GarageLockerView {
+export class GarageGearView {
+  private sport: 'bike' | 'run' = 'bike';
+
   private readonly rows = new Map<GarageItem, { row: HTMLElement; sub: HTMLElement; button: HTMLButtonElement }>();
 
-  constructor(host: HTMLElement, onAdd: (item: GarageItem) => void) {
+  constructor(
+    host: HTMLElement,
+    private readonly heading: { kicker: HTMLElement; title: HTMLElement },
+    onAdd: (item: GarageItem) => void,
+  ) {
     for (const item of ORDER) {
       const row = document.createElement('div');
       row.className = 'locker-row';
@@ -48,7 +61,16 @@ export class GarageLockerView {
     this.render(ORDER.map((item) => ({ item, state: 'disconnected' })));
   }
 
-  render(rows: readonly LockerRow[]): void {
+  /** Les appareils du sport `sport` (celui de l'objet touché ; sans lui, le dernier montré). */
+  render(rows: readonly LockerRow[], sport: 'bike' | 'run' = this.sport): void {
+    this.sport = sport;
+    const panel = gearPanel(sport);
+    this.heading.kicker.textContent = panel.kicker;
+    this.heading.title.textContent = panel.title;
+    for (const [item, el] of this.rows) {
+      el.row.hidden = !panel.items.includes(item);
+      el.row.style.order = String(panel.items.indexOf(item));
+    }
     for (const r of rows) {
       const el = this.rows.get(r.item)!;
       el.row.dataset.state = r.state;

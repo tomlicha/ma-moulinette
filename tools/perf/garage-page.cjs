@@ -139,10 +139,10 @@ const gpuBusy = (pid) =>
   console.log(JSON.stringify({ ...info, gpuPid }));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await measure('repos');
-  // Il marche : placard ouvert puis refermé (Échap), en boucle.
+  // Il marche : penderie (vestiaire) ouverte puis refermée (Échap), en boucle ; il y pose entre les deux.
   await measure('marche', async (done) => {
     while (!done()) {
-      await page.locator('[data-spot="locker"]').click({ timeout: 10_000, force: true }).catch(() => {});
+      await page.locator('[data-spot="wardrobe"]').click({ timeout: 10_000, force: true }).catch(() => {});
       await sleep(1800);
       await page.keyboard.press('Escape');
       await sleep(1800);

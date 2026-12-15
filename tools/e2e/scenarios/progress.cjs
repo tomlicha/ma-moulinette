@@ -262,11 +262,85 @@ module.exports = async function progress({ browser, url }) {
   await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
   await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
   await page.evaluate(() => document.getElementById('rider-dialog')?.close());
-  // Le vestiaire : un choix attend, la pièce prise est portée et gardée.
+  // Le vestiaire au garage (garage prêt) : « Vestiaire » ferme la Progression et ouvre le panneau du garage ; un niveau
+  // attend : une offre s'essaie sans rien enregistrer, « Plus tard » la retire, « Je la prends » la garde ; « Ma tenue » de
+  // l'écran des défis y mène aussi. L'ancien écran se teste ensuite en ancien menu : il reste le secours.
+  await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
+  const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  const dressing = (label, want) =>
+    page
+      .evaluate(() => {
+        const p = document.getElementById('garage-wardrobe');
+        const b = document.getElementById('garage-wardrobe-body');
+        const r = p.getBoundingClientRect();
+        const w = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"choices":{},"outfit":{}}');
+        return {
+          open: p.hasAttribute('data-open'),
+          mode: b.dataset.mode ?? '',
+          offers: b.querySelectorAll('.gw-offer').length,
+          trying: b.querySelector('.gw-offer[aria-pressed="true"]')?.dataset.piece ?? '',
+          fits: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && b.scrollHeight <= b.clientHeight + 1,
+          progress: !!document.querySelector('dialog.progress-screen[open]'),
+          closetOpen: !!document.querySelector('dialog.closet-screen[open]'),
+          choices: Object.keys(w.choices).length,
+          worn: Object.values(w.outfit).join(','),
+        };
+      })
+      .then((s) => {
+        const wrong = Object.entries(want).filter(([k, v]) => s[k] !== v);
+        if (wrong.length) steps.fail(`${label} : ${wrong.map(([k]) => `${k} = ${s[k]}`).join(', ')}`);
+        return s;
+      });
+  if (inGarage) {
+    await press('dialog.progress-screen [data-p="outfit"]');
+    // Le panneau a fini de glisser (une machine lente, occupée aux photos des pièces, l'allonge).
+    await until(() => page.evaluate(() => {
+      const p = document.getElementById('garage-wardrobe');
+      const r = p.getBoundingClientRect();
+      return p.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && p.getAnimations().length === 0;
+    }), 20_000);
+    await sleep(300);
+    await dressing('vestiaire au garage', { open: true, progress: false, mode: 'outfit', fits: true, choices: 0 });
+    await capture('garage-vestiaire');
+    await press('#garage-wardrobe [data-c="choose"]');
+    await sleep(300);
+    await dressing('choix au garage', { mode: 'choice', offers: 3, fits: true });
+    await press('#garage-wardrobe .gw-offer');
+    await sleep(300);
+    await dressing('offre essayée, rien d’enregistré', { trying: 'jersey-corail', choices: 0, worn: '' });
+    await capture('garage-essai');
+    await press('#garage-wardrobe [data-c="later"]');
+    await sleep(300);
+    await dressing('plus tard : rien d’enregistré', { mode: 'outfit', trying: '', choices: 0, worn: '' });
+    await press('#garage-wardrobe [data-c="choose"]');
+    await press('#garage-wardrobe .gw-offer');
+    await press('#garage-wardrobe [data-c="take"]');
+    await sleep(500);
+    await dressing('je la prends : gardée', { choices: 1, worn: 'jersey-corail', trying: '' });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    await dressing('Échap ferme le vestiaire', { open: false });
+    await click('home-rider-open');
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+    await press('dialog.progress-screen [data-p="challenges"]');
+    await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+    await press('dialog.closet-screen [data-c="tabOutfit"]');
+    await sleep(600);
+    await dressing('défis, « Ma tenue » : au garage', { open: true, closetOpen: false, progress: false });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    // L'ancien écran, en ancien menu.
+    await click('home-style-chip');
+    await until(() => page.evaluate(() => document.documentElement.dataset.home === 'classic'), 20_000);
+    await click('home-rider-open');
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+    await sleep(300);
+  }
+  // L'ancien écran du vestiaire : un choix attend (s'il n'a pas été pris au garage), la pièce prise est portée et gardée.
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: 2, toChoose: /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
   await press('dialog.closet-screen [data-c="turnRight"]');
@@ -284,13 +358,15 @@ module.exports = async function progress({ browser, url }) {
   await sleep(300);
   await closet.mark('glissé de 135 px, relâché', { turn: '90' });
   await capture('vestiaire-tourne');
-  await press('dialog.closet-screen [data-c="choose"]');
-  await sleep(300);
-  await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
-  await capture('choix');
-  await press('dialog.closet-screen .cl-offer button');
-  await sleep(500);
-  await closet.mark('pièce prise', { choices: 1, worn: 'jersey-corail' });
+  if (!inGarage) {
+    await press('dialog.closet-screen [data-c="choose"]');
+    await sleep(300);
+    await closet.mark('choisir sa pièce', { view: 'choice', offers: 3, outside: '' });
+    await capture('choix');
+    await press('dialog.closet-screen .cl-offer button');
+    await sleep(500);
+    await closet.mark('pièce prise', { choices: 1, worn: 'jersey-corail' });
+  }
   await press('dialog.closet-screen [data-c="tabOutfit"]');
   await sleep(300);
   await closet.mark('de retour à la tenue', { view: 'outfit', pieces: (n) => n >= 2, outside: '' });
@@ -368,6 +444,10 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour à la progression', { open: false });
   await press('dialog.progress-screen [data-p="back"]');
   await steps.mark('retour à l’accueil', { screen: false, riderOpen: false });
+  if (inGarage) {
+    await click('home-style-chip'); // le garage revient
+    await until(() => page.evaluate(() => document.documentElement.dataset.home !== 'classic' && !!document.querySelector('.home').dataset.garage), 60_000);
+  }
 
   // Une sortie : écrite au carnet au bout de 30 s comptées, ses points au récapitulatif.
   await click('connect-sim');

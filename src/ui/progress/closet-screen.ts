@@ -1,10 +1,9 @@
 import './closet.css';
-import type { ChallengeState } from '../../domain/progress/challenges/challenges';
-import type { Level } from '../../domain/progress/level';
-import { pieceById, slotsOf, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { pieceById, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
 import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
+import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
 /**
  * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
@@ -14,19 +13,7 @@ import type { Figure } from '../../shared/figure';
 
 export type ClosetTab = 'outfit' | 'challenges';
 
-export interface ClosetContent {
-  level: Level;
-  owned: Piece[];
-  /** Le sport du garage : la tenue et les emplacements montrés sont les siens. */
-  sport: WardrobeSport;
-  /** Ce qu'on porte pour ce sport. */
-  outfit: Record<string, string | undefined>;
-  /** Le personnage (homme, femme), commun aux deux sports. */
-  figure: Figure;
-  /** Le premier niveau qui attend un choix, ses pièces, et combien de niveaux attendent. */
-  pending: { count: number; level: number; offer: Piece[] } | undefined;
-  challenges: ChallengeState[];
-}
+export type { ClosetContent };
 
 export interface ClosetStage {
   paint(outfit: ClosetContent['outfit']): void;
@@ -41,6 +28,8 @@ export interface ClosetDeps {
   choose: (level: number, pieceId: string) => void;
   /** Porter l'autre personnage. */
   chooseFigure: (figure: Figure) => void;
+  /** « Ma tenue » au garage : vrai si le garage a ouvert son vestiaire (l'écran se ferme alors). */
+  openOutfit?: () => boolean;
   /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
   stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport, figure: Figure) => Promise<ClosetStage>;
 }
@@ -86,8 +75,7 @@ const TEMPLATE = `
   </div>
 </div>`;
 
-/** Pièces montrées à la fois dans la grille d'un emplacement : au-delà, des pages. */
-const PER_PAGE = 6;
+const PER_PAGE = CLOSET_PER_PAGE;
 
 export function setupClosetScreen(deps: ClosetDeps) {
   const dialog = document.createElement('dialog');
@@ -169,7 +157,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('choose').hidden = !c.pending;
     el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
     el('slotTitle').textContent = slotLabel(slot, c.sport);
-    const mine: (Piece | undefined)[] = [undefined, ...c.owned.filter((p) => p.slot === slot)];
+    const mine = slotPieces(c.owned, slot);
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);
     el('pieces').replaceChildren(
@@ -282,7 +270,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     render();
   };
   el('back').addEventListener('click', () => (view === 'choice' ? show('outfit') : dialog.close()));
-  el('tabOutfit').addEventListener('click', () => show('outfit'));
+  el('tabOutfit').addEventListener('click', () => (deps.openOutfit?.() ? dialog.close() : show('outfit')));
   el('tabChallenges').addEventListener('click', () => show('challenges'));
   el('choose').addEventListener('click', () => show('choice'));
   el('prev').addEventListener('click', () => {
