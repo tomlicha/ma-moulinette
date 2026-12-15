@@ -5,10 +5,11 @@ import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
-import type { WardrobeSport } from '../domain/progress/wardrobe/pieces';
+import type { Slot, WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { figureOf, withFigure } from '../domain/progress/wardrobe/saved';
 import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
 import { localDay } from '../domain/workout/plan-return';
+import type { Figure } from '../shared/figure';
 import { RideLog } from '../infra/storage/ride-log';
 import { setupChallengeBanner } from '../ui/progress/challenge-banner';
 import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
@@ -48,11 +49,16 @@ export function createProgressKit(w: Wiring) {
 
   const take = (level: number, pieceId: string) => w.wardrobe.save(choose(w.wardrobe.current(), level, closetContent().level.level, pieceId, sport()));
 
-  const closet = setupClosetScreen({
+  const access = {
     content: () => closetContent(),
-    wear: (slot, pieceId) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, sport())),
+    current: () => w.wardrobe.current(),
+    wear: (slot: Slot, pieceId: string | undefined) => w.wardrobe.save(wear(w.wardrobe.current(), rewards(), slot, pieceId, sport())),
     choose: take,
-    chooseFigure: (figure) => w.wardrobe.save(withFigure(w.wardrobe.current(), figure)),
+    chooseFigure: (figure: Figure) => w.wardrobe.save(withFigure(w.wardrobe.current(), figure)),
+  };
+  const closet = setupClosetScreen({
+    ...access,
+    openOutfit: () => !!w.openGarageWardrobe?.(),
     async stage(canvas, outfit, forSport, figure) {
       const { createRiderStage } = await import('../render/riders/rider-stage');
       const stage = await createRiderStage(canvas, paintsOf(outfit), forSport, figure);
@@ -68,7 +74,8 @@ export function createProgressKit(w: Wiring) {
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({
     openRider: () => w.riderProfile.open(),
-    openCloset: (tab) => closet.show(tab),
+    // « Vestiaire » : au garage s'il est là, la Progression se ferme ; sinon l'ancien écran.
+    openCloset: (tab) => (tab === 'outfit' && w.openGarageWardrobe?.() ? screen.hide() : closet.show(tab)),
     choose(level, pieceId) {
       take(level, pieceId);
       refresh();
@@ -99,6 +106,7 @@ export function createProgressKit(w: Wiring) {
   refresh();
   // L'étagère du garage : déclarée d'ici, rien de plus au lancement ; le garage déjà là la remplit aussitôt.
   w.challenges = { states: () => progression().challenges, open: () => closet.show('challenges') };
+  w.closet = { ...access, openScreen: closet.show };
   w.progressChanged();
 
   return {

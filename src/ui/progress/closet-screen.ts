@@ -28,6 +28,8 @@ export interface ClosetDeps {
   choose: (level: number, pieceId: string) => void;
   /** Porter l'autre personnage. */
   chooseFigure: (figure: Figure) => void;
+  /** « Ma tenue » au garage : vrai si le garage a ouvert son vestiaire (l'écran se ferme alors). */
+  openOutfit?: () => boolean;
   /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
   stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport, figure: Figure) => Promise<ClosetStage>;
 }
@@ -268,7 +270,7 @@ export function setupClosetScreen(deps: ClosetDeps) {
     render();
   };
   el('back').addEventListener('click', () => (view === 'choice' ? show('outfit') : dialog.close()));
-  el('tabOutfit').addEventListener('click', () => show('outfit'));
+  el('tabOutfit').addEventListener('click', () => (deps.openOutfit?.() ? dialog.close() : show('outfit')));
   el('tabChallenges').addEventListener('click', () => show('challenges'));
   el('choose').addEventListener('click', () => show('choice'));
   el('prev').addEventListener('click', () => {

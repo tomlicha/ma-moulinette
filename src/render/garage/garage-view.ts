@@ -296,6 +296,23 @@ export class GarageView {
 
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
   dress(bike: Kit, run: Kit): void {
+    this.kits = { bike, run };
+    if (this.trial) return; // l'essai reste montré ; la tenue revient à sa fin
+    this.paintKits(bike, run);
+  }
+
+  /** La tenue gardée, que l'essai recouvre. */
+  private kits: { bike: Kit; run: Kit } | undefined;
+  private trial: { bike: Kit; run: Kit } | undefined;
+
+  /** Au vestiaire, une pièce essayée : peinte par-dessus la tenue ; `undefined` remet la tenue gardée. */
+  dressTrial(kits: { bike: Kit; run: Kit } | undefined): void {
+    this.trial = kits;
+    const k = kits ?? this.kits;
+    if (k) this.paintKits(k.bike, k.run);
+  }
+
+  private paintKits(bike: Kit, run: Kit): void {
     this.rider.dress(bike);
     this.bikeMaterial.paint(bike);
     this.runKit = run;

@@ -314,6 +314,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: clamp(380px, 34vw, 480px); }
 :where(:root:not([data-home=classic])) .garage-dress-catcher { position: fixed; z-index: 52; inset: 0; touch-action: none; cursor: grab; }
 :where(:root:not([data-home=classic])) .garage-dress-catcher[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .garage-spots[inert] { opacity: 0; } /* au vestiaire, les étiquettes des objets s'effacent */
 :where(:root:not([data-home=classic])) .gw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 :where(:root:not([data-home=classic])) .gw-body[data-mode='choice'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 :where(:root:not([data-home=classic])) .gw-toggles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -326,7 +327,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) button.gw-slot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
 :where(:root:not([data-home=classic])) button.gw-slot small { color: var(--muted); font-weight: 600; }
 :where(:root:not([data-home=classic])) button.gw-slot[aria-pressed='true'] { background: #F8F3EB; box-shadow: inset 3px 0 0 var(--accent); }
-:where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+:where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 72px)); align-content: start; gap: 6px; min-height: 0; }
 :where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 0; padding: 4px 8px; border: 2px solid transparent; border-radius: 12px; background: #F8F3EB; box-shadow: none; color: var(--fg); font: 600 .9rem/1.15 Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
 :where(:root:not([data-home=classic])) button.gw-piece span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 :where(:root:not([data-home=classic])) button.gw-piece small { position: absolute; top: 2px; right: 6px; color: var(--accent); font-size: .7rem; font-weight: 700; }
@@ -340,7 +341,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) button.gw-shine:disabled { background: #E6DACA; box-shadow: none; color: var(--muted); cursor: default; }
 :where(:root:not([data-home=classic])) button.gw-pill { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 600 1rem Barlow, system-ui, sans-serif; cursor: pointer; }
 :where(:root:not([data-home=classic])) .gw-note { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.3; }
-:where(:root:not([data-home=classic])) .gw-offers { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+:where(:root:not([data-home=classic])) .gw-offers { display: grid; grid-template-rows: repeat(3, minmax(0, 76px)); align-content: start; gap: 6px; min-height: 0; }
 :where(:root:not([data-home=classic])) button.gw-offer { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-content: center; }
 :where(:root:not([data-home=classic])) button.gw-offer .gw-dot { grid-row: span 2; }
 :where(:root:not([data-home=classic])) button.gw-offer span { color: var(--muted); font-size: .8rem; }
@@ -436,9 +437,13 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
   /* Le vestiaire : la moitié gauche reste au personnage. */
   :where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: 50vw; }
-  :where(:root:not([data-home=classic])) .gw-body { gap: 6px; }
+  /* Une colonne : les emplacements sur trois colonnes, puis les pièces en 3 × 2. */
+  :where(:root:not([data-home=classic])) .gw-body { gap: 6px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  :where(:root:not([data-home=classic])) .gw-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 4px; }
+  :where(:root:not([data-home=classic])) .gw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 52px)); }
+  :where(:root:not([data-home=classic])) .gw-offers { grid-template-rows: repeat(3, minmax(0, 1fr)); }
   :where(:root:not([data-home=classic])) .gw-switch button { min-height: 32px; padding: 0 10px; font-size: .85rem; }
-  :where(:root:not([data-home=classic])) button.gw-slot { min-height: 28px; padding: 0 8px; font-size: .85rem; }
+  :where(:root:not([data-home=classic])) button.gw-slot { min-height: 26px; padding: 0 6px; font-size: .8rem; border-radius: 8px; }
   :where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { font-size: .8rem; padding: 2px 6px; }
   :where(:root:not([data-home=classic])) .gw-dot { width: 20px; height: 20px; }
   :where(:root:not([data-home=classic])) button.gw-round { width: 36px; height: 36px; }

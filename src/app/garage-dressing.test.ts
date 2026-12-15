@@ -57,8 +57,13 @@ function rig(opts: { pending?: boolean } = {}) {
     },
   };
   const d = new GarageDressing(deps);
+  const openThere = () => {
+    d.open();
+    d.arrived();
+  };
   return {
     d,
+    openThere,
     calls,
     shown: () => shown!,
     trial: () => trial,
@@ -74,13 +79,25 @@ describe('GarageDressing', () => {
     const r = rig();
     r.d.open();
     expect(r.d.isOpen).toBe(true);
-    expect(r.calls).toEqual(['dress', 'focus rider']);
+    expect(r.calls).toEqual(['dress']); // la caméra attend qu'il soit là
     expect(r.shown()).toMatchObject({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined });
+    r.d.arrived();
+    expect(r.calls).toEqual(['dress', 'focus rider']);
+    r.d.arrived(); // une seule fois
+    expect(r.calls).toEqual(['dress', 'focus rider']);
+  });
+
+  it('un emplacement du vélo touché avant qu’il arrive : la caméra va au vélo et y reste', () => {
+    const r = rig();
+    r.d.open();
+    r.d.slot('frame');
+    r.d.arrived();
+    expect(r.calls.filter((c) => c.startsWith('focus'))).toEqual(['focus bike']);
   });
 
   it('un emplacement du vélo : caméra sur le vélo, il se tourne vers lui ; un vêtement : retour', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.clear();
     r.d.slot('frame');
     expect(r.calls).toEqual(['focus bike', 'turn bike']);
@@ -92,7 +109,7 @@ describe('GarageDressing', () => {
 
   it('porter une pièce : enregistrée, avec son geste', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.clear();
     r.d.wear('helmet', HELMET.id);
     expect(r.calls).toEqual([`wear helmet ${HELMET.id}`, 'fit head']);
@@ -103,7 +120,7 @@ describe('GarageDressing', () => {
 
   it('essayer une offre : portée sans être enregistrée, avec son geste', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.choice();
     r.clear();
     const piece = OFFER[0]!;
@@ -115,7 +132,7 @@ describe('GarageDressing', () => {
 
   it('je la prends : choisie, l’essai retiré', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.choice();
     r.d.tryOn(OFFER[1]!.id);
     r.clear();
@@ -126,7 +143,7 @@ describe('GarageDressing', () => {
 
   it('plus tard ou fermer : la tenue d’avant revient', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.choice();
     r.d.tryOn(OFFER[0]!.id);
     r.clear();
@@ -142,7 +159,7 @@ describe('GarageDressing', () => {
 
   it('fermer : il retourne au mur, la caméra recule, plus de rotation', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.spin(30);
     r.d.spin(15);
     expect(r.calls).toContain('spin 45');
@@ -160,7 +177,7 @@ describe('GarageDressing', () => {
 
   it('passer en course ramène au maillot', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.slot('frame');
     r.clear();
     r.d.sport('run');
@@ -171,7 +188,7 @@ describe('GarageDressing', () => {
 
   it('refresh retire un essai devenu impossible', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.choice();
     r.d.tryOn(OFFER[0]!.id);
     r.setPending(false);
@@ -183,7 +200,7 @@ describe('GarageDressing', () => {
 
   it('ferme tout quand le départ commence', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.choice();
     r.d.tryOn(OFFER[0]!.id);
     r.clear();
@@ -193,7 +210,7 @@ describe('GarageDressing', () => {
 
   it('ferme tout quand l’accueil se cache', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.slot('frame');
     r.clear();
     r.d.close(); // ce que fait le kit quand l'accueil se cache
@@ -203,14 +220,14 @@ describe('GarageDressing', () => {
 
   it('les pages avancent et reculent sans sortir des bornes', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.page(-1);
     expect(r.shown().page).toBe(0);
   });
 
   it('le personnage change sans fermer', () => {
     const r = rig();
-    r.d.open();
+    r.openThere();
     r.d.figure('f');
     expect(r.calls).toContain('figure f');
     expect(r.d.isOpen).toBe(true);
