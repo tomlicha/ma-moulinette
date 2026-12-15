@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { centerOf, cornersOf, OBJECTS, VISITOR_PLACES } from '../../domain/garage/layout';
+import { centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
-import { blendFrames, chaseFrame, garageCamera, HALF_HEIGHT, HALF_WIDTH } from './garage-camera';
+import { blendFrames, chaseFrame, focusFrame, frameFor, garageCamera, HALF_HEIGHT, HALF_WIDTH, RIDER_BOX, type CameraFrame } from './garage-camera';
 
 /** Demi-largeur et demi-hauteur vues à la distance de la cible. */
 function seen(aspect: number) {
@@ -128,5 +128,57 @@ describe('porte sur le monde', () => {
       const c = garageCamera(aspect);
       expect(toWorld(p, c.position).y).toBeGreaterThanOrEqual(world.y + 1);
     }
+  });
+});
+
+/** Où tombent les coins d'une boîte sur l'écran, de 0 à 1 (x vers la droite, y vers le bas). */
+function onScreen(c: CameraFrame, aspect: number, box: Box) {
+  const camera = new THREE.PerspectiveCamera(c.fov, aspect, 0.05, 60);
+  camera.position.set(c.position.x, c.position.y, c.position.z);
+  camera.lookAt(c.target.x, c.target.y, c.target.z);
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  return cornersOf(box).map(([x, y, z]) => {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  });
+}
+const riderAt = (at: { x: number; z: number }): Box => ({
+  min: [at.x - RIDER_BOX.halfWidth, 0, at.z - RIDER_BOX.halfDepth],
+  max: [at.x + RIDER_BOX.halfWidth, RIDER_BOX.height, at.z + RIDER_BOX.halfDepth],
+});
+
+describe('focusFrame : la caméra du vestiaire', () => {
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['pixel9', 915 / 412, 0.5],
+    ['desktop', 1280 / 800, 0.66],
+    ['ipad', 1194 / 834, 0.66],
+  ])('%s : le personnage tient en pied dans la part libre, à gauche du panneau', (_, aspect, free) => {
+    const pts = onScreen(focusFrame(aspect, 'rider', SPOTS.dressing, free), aspect, riderAt(SPOTS.dressing));
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(free - 0.03);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0.03);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(0.97);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.6);
+  });
+
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['desktop', 1280 / 800, 0.66],
+  ])('%s : le vélo tient dans la part libre, et en grand', (_, aspect, free) => {
+    const pts = onScreen(focusFrame(aspect, 'bike', SPOTS.dressing, free), aspect, OBJECTS.bike);
+    const xs = pts.map((p) => p.x);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(free - 0.03);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.45 * free);
+    expect(pts.every((p) => p.y >= 0.03 && p.y <= 0.97)).toBe(true);
+  });
+
+  it('le cadrage du garage reste celui de garageCamera', () => {
+    expect(frameFor('room', 1.6, SPOTS.dressing, 0.66)).toEqual(garageCamera(1.6));
+    expect(frameFor('rider', 1.6, SPOTS.dressing, 0.66)).toEqual(focusFrame(1.6, 'rider', SPOTS.dressing, 0.66));
   });
 });

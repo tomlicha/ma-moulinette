@@ -16,7 +16,7 @@ import type { ChaseStart } from '../core/ride-feel';
 import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
-import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
+import { blendFrames, chaseFrame, frameFor, garageCamera, type CameraFrame, type GarageFocus } from './garage-camera';
 import { doorOpening } from './garage-opening';
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
@@ -31,8 +31,10 @@ export type GarageTarget = GarageObject | 'rider';
 
 export type { PortalState } from './garage-doorway';
 
-/** Ouverture des portes du placard, en radians. */
+/** Ouverture des portes de la penderie, en radians. */
 const DOOR_SWING = 1.85;
+/** Le glissement de la caméra vers le vestiaire ou le vélo, et retour, en s. */
+const FOCUS_S = 1;
 
 /**
  * Le garage de l'accueil en 3D (docs/design/accueil-garage.md) : la pièce, le vélo sur son support, le personnage, et ce
@@ -393,10 +395,34 @@ export class GarageView {
 
   private chase: ChaseStart | undefined;
 
+  /** Où regarde la caméra (le garage, le personnage au vestiaire, le vélo) et le glissement en cours vers ce cadrage. */
+  private focus: { to: GarageFocus; freeShare: number; from: CameraFrame | undefined; t: number } = { to: 'room', freeShare: 1, from: undefined, t: 1 };
+  /** Le personnage tourné à la main au vestiaire, en radians. */
+  private spin = 0;
+
+  /**
+   * Le cadrage : tout le garage, ou au vestiaire le personnage (`rider`) ou le vélo, dans la part gauche `freeShare` de
+   * l'écran laissée libre par le panneau. La caméra y glisse en `FOCUS_S`, ou y coupe (`instant`).
+   */
+  setFocus(focus: GarageFocus, freeShare: number, instant: boolean): void {
+    if (focus === this.focus.to && freeShare === this.focus.freeShare) return;
+    this.focus = { to: focus, freeShare, from: instant ? undefined : this.lastCamera, t: instant ? 1 : 0 };
+    this.placeCamera(this.lastFrame);
+  }
+
+  /** Au vestiaire, le personnage tourné sur lui-même de `degrees` (0 : face à la caméra). */
+  setSpin(degrees: number): void {
+    this.spin = (degrees * Math.PI) / 180;
+  }
+
   /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
   private placeCamera(f: GarageFrame | undefined): void {
     const aspect = this.size.w / this.size.h;
-    let c: CameraFrame = garageCamera(aspect);
+    let c: CameraFrame = frameFor(this.focus.to, aspect, SPOTS.dressing, this.focus.freeShare);
+    if (this.focus.from && this.focus.t < 1) {
+      const k = this.focus.t * this.focus.t * (3 - 2 * this.focus.t);
+      c = blendFrames(this.focus.from, c, k);
+    }
     if (f && f.chase > 0 && this.chase) c = blendFrames(c, chaseFrame(f, this.chase), f.chase);
     this.camera.fov = c.fov;
     this.camera.aspect = aspect;
@@ -411,6 +437,9 @@ export class GarageView {
   show(f: GarageFrame, dtS: number): void {
     this.lastFrame = f;
     this.active.animate(dtS, f);
+    if (f.act === 'model' || f.act === 'fit') this.active.group.rotation.y += this.spin;
+    const gliding = this.focus.t < 1;
+    if (gliding) this.focus.t = Math.min(1, this.focus.t + dtS / FOCUS_S);
     const [left, right] = this.room.lockerDoors;
     left.rotation.y = -f.doorOpen * DOOR_SWING;
     right.rotation.y = f.doorOpen * DOOR_SWING;
@@ -438,7 +467,7 @@ export class GarageView {
       this.drawn = f.board.key;
     }
     this.room.revealBoard(f.board.reveal);
-    if (f.chase > 0) this.placeCamera(f);
+    if (f.chase > 0 || gliding) this.placeCamera(f);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -446,7 +475,7 @@ export class GarageView {
   get settling(): boolean {
     const door = this.doorway.moving;
     const dazzle = Math.abs(this.glow - this.glowTarget()) > 1e-3;
-    return this.active.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || this.outside.moving;
+    return this.focus.t < 1 || this.active.settling || this.rideBike.easing || this.posterPop < 1 || door || dazzle || this.outside.moving;
   }
 
   /** Au repos, dans combien de ms quelque chose bougera de soi-même (un coup d'œil du personnage). */
