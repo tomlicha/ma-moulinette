@@ -22,7 +22,7 @@ import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
-import { buildGarageRoom, SKY, type GarageRoom } from './garage-room';
+import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
 import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
 
 export type { ScreenRect };
@@ -295,6 +295,11 @@ export class GarageView {
   }
 
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
+  /** Les maillots pendus dans la penderie : une couleur par cintre. */
+  setRack(colors: readonly number[]): void {
+    this.room.setRack(colors);
+  }
+
   dress(bike: Kit, run: Kit): void {
     this.kits = { bike, run };
     if (this.trial) return; // l'essai reste montré ; la tenue revient à sa fin
@@ -457,9 +462,10 @@ export class GarageView {
     if (f.act === 'model' || f.act === 'fit') this.active.group.rotation.y += this.spin;
     const gliding = this.focus.t < 1;
     if (gliding) this.focus.t = Math.min(1, this.focus.t + dtS / FOCUS_S);
-    const [left, right] = this.room.lockerDoors;
-    left.rotation.y = -f.doorOpen * DOOR_SWING;
-    right.rotation.y = f.doorOpen * DOOR_SWING;
+    // Les portes de la penderie : au repos ouvertes sur les maillots ; il les ouvre en grand en y allant.
+    const [left, right] = this.room.wardrobeDoors;
+    left.rotation.y = -Math.max(WARDROBE_REST[0], f.doorOpen * DOOR_SWING);
+    right.rotation.y = Math.max(WARDROBE_REST[1], f.doorOpen * DOOR_SWING);
     // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
     this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle);

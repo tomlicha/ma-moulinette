@@ -264,6 +264,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   w.progressChanged = () => {
     progressed();
     showTrophies();
+    rack();
     dressing.refresh();
   };
 
@@ -307,6 +308,17 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     });
   };
   w.wardrobe.on('changed', dress);
+  // La penderie : les maillots qu'on possède, pendus.
+  const rack = () => {
+    const owned = w.closet?.content().owned;
+    if (!view || !owned) return;
+    const v = view;
+    void import('../domain/garage/rack').then((m) => {
+      v.setRack(m.rackColors(owned));
+      stage.redraw();
+    });
+  };
+  w.wardrobe.on('changed', rack);
   w.wardrobe.on('changed', () => dressing.refresh());
 
   // --- Le vestiaire : il s'avance face à la caméra, qui vient à lui ; le panneau à droite, sans voile ---
@@ -483,6 +495,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       dress();
+      rack();
       w.garageSport?.();
       v.setFriends(doorState?.shown ?? []);
       loading.reach('paint');
