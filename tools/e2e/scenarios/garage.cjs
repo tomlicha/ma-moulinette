@@ -130,6 +130,10 @@ module.exports = async function garage({ browser, url }) {
         places: [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => vis(b) && inScreen(b)).length,
         placeOn: document.querySelector('#garage-places .gs-place[aria-pressed="true"]')?.dataset.defi ?? '',
         placesShown: !document.getElementById('garage-places').hidden,
+        // ‹ › du panneau : la voie du doigt sur téléphone, où les places sont petites ; entières, assez grandes, dans l'écran.
+        stepsFit: [...document.querySelectorAll('#garage-showcase .gs-step')].map((b) => vis(b) && inScreen(b) && b.getBoundingClientRect().height >= 40).join(','),
+        placeAt: document.querySelector('#garage-showcase .gs-at')?.textContent ?? '',
+        focused: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.id ?? '',
       };
     }, label),
   );
@@ -207,7 +211,17 @@ module.exports = async function garage({ browser, url }) {
     await panelSettled('garage-showcase');
     await waitFor(() => [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => !b.hidden).length === 22, undefined, 30_000);
     await sleep(800);
-    await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseTitle: '1 sur 22', places: 22, placesShown: true });
+    await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseTitle: '1 sur 22', places: 22, placesShown: true, stepsFit: 'true,true' });
+    // « Défi suivant » : la place d'à côté, le compteur suit, le focus reste sur la flèche (on enchaîne sans le chercher).
+    const at = await page.evaluate(() => document.querySelector('#garage-showcase .gs-at').textContent);
+    const n = Number(at.split('/')[0]);
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await sleep(300);
+    await steps.mark('vitrine : défi suivant', { placeAt: `${n + 1} / 22`, focused: 'Défi suivant', stepsFit: 'true,true' });
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
+    await sleep(300);
+    await steps.mark('vitrine : défi précédent', { placeAt: `${n + 1} / 22`, focused: 'Défi précédent' });
     await page.locator('#garage-places .gs-place[data-defi="aube"]').click();
     await sleep(300);
     await steps.mark('vitrine : L’aube', { placeOn: 'aube', showcaseCard: 'L’aube', open: 'garage-showcase' });

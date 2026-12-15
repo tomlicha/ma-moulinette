@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChallengeState } from '../progress/challenges/challenges';
 import { OBJECTS, type Box } from './layout';
-import { placeBoxes, showcaseLabel, showcaseOf, stepPlace, type Showcase } from './showcase';
+import { placeBoxes, placeFaces, showcaseLabel, showcaseOf, stepPlace, type Showcase } from './showcase';
 
 let n = 0;
 const state = (rarity: 'common' | 'rare' | 'legendary', done = true) => ({ challenge: { id: `d${n++}`, rarity }, done }) as ChallengeState;
@@ -56,5 +56,17 @@ describe('la vitrine des défis', () => {
     expect(stepPlace(14, 'ArrowUp', 22)).toBe(3);
     expect(stepPlace(21, 'ArrowRight', 22)).toBe(21);
     expect(stepPlace(15, 'ArrowDown', 23)).toBe(15); // la rangée du dessous n'a qu'une place
+  });
+});
+
+describe('placeFaces', () => {
+  it('chaque place devient une face plate à la profondeur de son objet, de la même largeur', () => {
+    const boxes = placeBoxes(22);
+    placeFaces(22).forEach((f, i) => {
+      const b = boxes[i]!;
+      expect(f.min[2]).toBeCloseTo((b.min[2] + b.max[2]) / 2, 9);
+      expect(f.max[2]).toBe(f.min[2]);
+      expect([f.min[0], f.min[1], f.max[0], f.max[1]]).toEqual([b.min[0], b.min[1], b.max[0], b.max[1]]);
+    });
   });
 });

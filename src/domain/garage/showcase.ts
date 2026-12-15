@@ -66,3 +66,14 @@ export function stepPlace(index: number, key: 'ArrowLeft' | 'ArrowRight' | 'Arro
   const to = { ArrowLeft: index - 1, ArrowRight: index + 1, ArrowUp: index - SHOWCASE_COLS, ArrowDown: index + SHOWCASE_COLS }[key];
   return to >= 0 && to < total ? to : index;
 }
+
+/**
+ * Les places vues de face, pour leurs boutons à l'écran : chaque place aplatie à la profondeur de son objet. Sa boîte
+ * entière, projetée de biais (la caméra est à droite de la vitrine), s'élargirait sur la place voisine.
+ */
+export function placeFaces(total: number): Box[] {
+  return placeBoxes(total).map(({ min, max }) => {
+    const z = (min[2] + max[2]) / 2;
+    return { min: [min[0], min[1], z], max: [max[0], max[1], z] };
+  });
+}

@@ -6,7 +6,7 @@ import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageR
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
-import { placeBoxes, type Showcase } from '../../domain/garage/showcase';
+import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
@@ -265,7 +265,6 @@ export class GarageView {
     this.runnerRider?.setWorn(this.worn);
   }
 
-  /** Les places de la vitrine des défis : coupes, médailles et énigmes. */
   /** La vitrine des défis : une place par défi ; sa lumière suit ce qu'elle contient. */
   setShowcase(s: Showcase): void {
     this.room.setShowcase(s);
@@ -279,7 +278,7 @@ export class GarageView {
 
   /** Où sont les places de la vitrine à l'écran (pour leurs boutons). */
   placeRects(): (ScreenRect | null)[] {
-    return placeBoxes(this.places).map((b) => this.project(b));
+    return placeFaces(this.places).map((b) => this.project(b));
   }
 
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */

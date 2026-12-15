@@ -326,8 +326,10 @@ module.exports = async function progress({ browser, url }) {
     await until(() => page.evaluate(() => {
       const p = document.getElementById('garage-showcase');
       const r = p.getBoundingClientRect();
-      return p.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && p.getAnimations().length === 0;
-    }), 20_000);
+      // La Vue de la vitrine se charge à la première ouverture : attendre ses places, pas seulement le panneau.
+      const placed = document.querySelectorAll('#garage-places .gs-place:not([hidden])').length === 22;
+      return placed && p.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && p.getAnimations().length === 0;
+    }), 30_000);
     const showcase = await page.evaluate(() => ({
       progress: !!document.querySelector('dialog.progress-screen[open]'),
       closetOpen: !!document.querySelector('dialog.closet-screen[open]'),

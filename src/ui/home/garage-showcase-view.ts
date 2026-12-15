@@ -31,9 +31,15 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?:
  */
 export class GarageShowcaseView {
   private readonly buttons: HTMLButtonElement[] = [];
+  /** Le défi choisi, lu à voix haute quand il change. */
+  private readonly cardHost = node('div', 'gs-card-host');
+  /** ‹ › et « 3 / 22 » : faits une fois, pour que le focus reste sur la flèche qu'on vient de toucher. */
+  private readonly prev: HTMLButtonElement;
+  private readonly next: HTMLButtonElement;
+  private readonly at = node('span', 'gs-at');
 
   constructor(
-    private readonly body: HTMLElement,
+    body: HTMLElement,
     private readonly heading: { kicker: HTMLElement; title: HTMLElement },
     private readonly placesHost: HTMLElement,
     private readonly signals: ShowcaseSignals,
@@ -43,6 +49,19 @@ export class GarageShowcaseView {
       e.preventDefault();
       signals.step(e.key as PlaceKey);
     });
+    const arrow = (key: PlaceKey, label: string, text: string) => {
+      const b = node('button', 'gs-step', text);
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.addEventListener('click', () => this.signals.step(key));
+      return b;
+    };
+    this.prev = arrow('ArrowLeft', 'Défi précédent', '‹');
+    this.next = arrow('ArrowRight', 'Défi suivant', '›');
+    this.cardHost.setAttribute('aria-live', 'polite');
+    const nav = node('div', 'gs-nav');
+    nav.append(this.prev, this.at, this.next);
+    body.replaceChildren(this.cardHost, nav);
   }
 
   render(s: ShowcaseState): void {
@@ -59,21 +78,14 @@ export class GarageShowcaseView {
       card.append(bar, node('strong', 'gs-count', p.card.progress.label));
     }
     for (const t of p.card.detail) card.append(node('span', 'gs-detail', t));
-    const nav = node('div', 'gs-nav');
-    const arrow = (key: PlaceKey, label: string, text: string, off: boolean) => {
-      const b = node('button', 'gs-step', text);
-      b.type = 'button';
-      b.setAttribute('aria-label', label);
-      b.disabled = off;
-      b.addEventListener('click', () => this.signals.step(key));
-      return b;
-    };
-    nav.append(
-      arrow('ArrowLeft', 'Défi précédent', '‹', s.selected === 0),
-      node('span', 'gs-at', `${s.selected + 1} / ${s.states.length}`),
-      arrow('ArrowRight', 'Défi suivant', '›', s.selected === s.states.length - 1),
-    );
-    this.body.replaceChildren(card, nav);
+    this.cardHost.replaceChildren(card);
+    // Une flèche au bout de la vitrine s'éteint ; si elle avait le focus, il passe à l'autre plutôt qu'à la page.
+    const off = { prev: s.selected === 0, next: s.selected === s.states.length - 1 };
+    const lost = (off.prev && document.activeElement === this.prev) || (off.next && document.activeElement === this.next);
+    this.prev.disabled = off.prev;
+    this.next.disabled = off.next;
+    if (lost) (off.prev ? this.next : this.prev).focus({ preventScroll: true });
+    this.at.textContent = `${s.selected + 1} / ${s.states.length}`;
 
     // Les places : un bouton chacune, refait seulement si le nombre change.
     const hadFocus = this.buttons.includes(document.activeElement as HTMLButtonElement);
