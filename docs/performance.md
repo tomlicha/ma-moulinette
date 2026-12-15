@@ -242,6 +242,14 @@ La penderie bleue (portes ouvertes, miroir, jusqu'à quatre maillots pendus aux 
 - **Piège de mesure** : sans synchronisation verticale (`--disable-gpu-vsync`), le garage occupe la puce graphique sans relâche et la copie de chaque photo (`drawImage` d'un canevas WebGPU, qui attend la puce) gèle la page 2,5 à 5 s. Avec la synchronisation, rien de tel. Ni `createImageBitmap` ni le repli WebGL2 du studio n'y changeaient rien. Si des gels apparaissent sur un appareil lent, la piste est une lecture asynchrone (`readRenderTargetPixelsAsync`).
 - Non mesuré : téléphones réels, et le chargement du garage (la penderie ne charge rien de plus).
 
+## Vitrine des défis (15/12/2026)
+
+La vitrine murale au-dessus du tableau (22 places : coupes, médailles et énigmes sous verre) remplace l'étagère à trophées. Mesuré sur l'Intel UHD 630, Chrome sans fenêtre.
+
+- **Garage au repos** (`PAGE=garage-bench`, `scene=repos`, 1280 × 800, sans synchronisation verticale comme la penderie, deux tours alternés avant / après, huit défis réussis des deux côtés) : 50 → 54 appels de dessin (+876 triangles) ; image au 50e centile 24,8 → 24,9–25,0 ms, au 95e 26,0–26,3 → 26,0–26,4 ms ; processeur inchangé (1,2–1,4 ms au 50e centile). La façade de verre partage le programme des voiles (aucun programme de plus) ; les places se fusionnent en un seul maillage par matière.
+- **Contenu** : poser la vitrine prend 8,5 à 10,7 ms une fois (2,8 à 4 ms pour l'étagère), au chargement et à chaque défi réussi ; aucune tâche longue.
+- Non mesuré : vitrine ouverte (caméra devant elle, 22 boutons replacés à chaque image), et les téléphones réels.
+
 ## Décor de Noël et régulateur de résolution (15/12/2026)
 
 Enquête sur des lenteurs signalées sur le Col des Érables. Banc `tools/perf` sur `origin/main`, Intel UHD 630, Chrome sans fenêtre, **avec le nouveau paramètre `christmas=1`** : le banc ne l'activait pas, alors que l'application le fait du 25 novembre au 6 janvier.

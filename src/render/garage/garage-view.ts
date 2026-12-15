@@ -265,7 +265,7 @@ export class GarageView {
     this.runnerRider?.setWorn(this.worn);
   }
 
-  /** Les coupes et les médailles de l'étagère. */
+  /** Les places de la vitrine des défis : coupes, médailles et énigmes. */
   /** La vitrine des défis : une place par défi ; sa lumière suit ce qu'elle contient. */
   setShowcase(s: Showcase): void {
     this.room.setShowcase(s);

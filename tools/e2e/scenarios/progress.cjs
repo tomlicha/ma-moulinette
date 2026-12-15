@@ -263,8 +263,8 @@ module.exports = async function progress({ browser, url }) {
   await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
   await page.evaluate(() => document.getElementById('rider-dialog')?.close());
   // Le vestiaire au garage (garage prêt) : « Vestiaire » ferme la Progression et ouvre le panneau du garage ; un niveau
-  // attend : une offre s'essaie sans rien enregistrer, « Plus tard » la retire, « Je la prends » la garde ; « Ma tenue » de
-  // l'écran des défis y mène aussi. L'ancien écran se teste ensuite en ancien menu : il reste le secours.
+  // attend : une offre s'essaie sans rien enregistrer, « Plus tard » la retire, « Je la prends » la garde. « Défis » ouvre
+  // de même la vitrine du garage. L'ancien écran se teste ensuite en ancien menu : il reste le secours.
   await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
   const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   const dressing = (label, want) =>
@@ -323,12 +323,22 @@ module.exports = async function progress({ browser, url }) {
     await click('home-rider-open');
     await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
     await press('dialog.progress-screen [data-p="challenges"]');
-    await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
-    await press('dialog.closet-screen [data-c="tabOutfit"]');
-    await sleep(600);
-    await dressing('défis, « Ma tenue » : au garage', { open: true, closetOpen: false, progress: false });
+    await until(() => page.evaluate(() => {
+      const p = document.getElementById('garage-showcase');
+      const r = p.getBoundingClientRect();
+      return p.hasAttribute('data-open') && r.left >= -1 && r.right <= innerWidth + 1 && p.getAnimations().length === 0;
+    }), 20_000);
+    const showcase = await page.evaluate(() => ({
+      progress: !!document.querySelector('dialog.progress-screen[open]'),
+      closetOpen: !!document.querySelector('dialog.closet-screen[open]'),
+      title: document.getElementById('garage-showcase-title').textContent,
+      places: document.querySelectorAll('#garage-places .gs-place').length,
+    }));
+    if (showcase.progress || showcase.closetOpen || showcase.title !== '0 sur 22' || showcase.places !== 22) steps.fail(`« Défis » : vitrine du garage ${JSON.stringify(showcase)}`);
+    await capture('garage-vitrine');
     await page.keyboard.press('Escape');
     await sleep(400);
+    if (await page.evaluate(() => document.getElementById('garage-showcase').hasAttribute('data-open'))) steps.fail('Échap ne ferme pas la vitrine');
     // L'ancien écran, en ancien menu.
     await click('home-style-chip');
     await until(() => page.evaluate(() => document.documentElement.dataset.home === 'classic'), 20_000);
