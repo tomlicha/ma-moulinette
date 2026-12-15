@@ -79,8 +79,8 @@ export function createProgressKit(w: Wiring) {
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({
     openRider: () => w.riderProfile.open(),
-    // « Vestiaire » : au garage s'il est là, la Progression se ferme ; sinon l'ancien écran.
-    openCloset: (tab) => (tab === 'outfit' && w.openGarageWardrobe?.() ? screen.hide() : closet.show(tab)),
+    // « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
+    openCloset: (tab) => ((tab === 'outfit' ? w.openGarageWardrobe?.() : w.openGarageShowcase?.()) ? screen.hide() : closet.show(tab)),
     choose(level, pieceId) {
       take(level, pieceId);
       refresh();
@@ -109,7 +109,7 @@ export function createProgressKit(w: Wiring) {
     closet.refresh();
   }
   refresh();
-  // L'étagère du garage : déclarée d'ici, rien de plus au lancement ; le garage déjà là la remplit aussitôt.
+  // La vitrine du garage : déclarée d'ici, rien de plus au lancement ; le garage déjà là la remplit aussitôt. Sans garage, l'écran des défis.
   w.challenges = { states: () => progression().challenges, open: () => closet.show('challenges') };
   w.closet = { ...access, openScreen: closet.show };
   w.progressChanged();

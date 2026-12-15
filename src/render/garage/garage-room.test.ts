@@ -1,7 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { OBJECTS, ROOM } from '../../domain/garage/layout';
-import { buildGarageRoom } from './garage-room';
+import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { placeBoxes, type Showcase } from '../../domain/garage/showcase';
+import { buildGarageRoom, showcaseCase } from './garage-room';
+
+const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
+const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
 const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
@@ -67,14 +71,71 @@ describe('décor du garage', () => {
     expect(hits((D.min[0] + D.max[0]) / 2, D.max[1] - 0.02)).toBe(0);
   });
 
-  it('les trophées tiennent en un maillage, remplacé et non empilé', () => {
+  it('la vitrine tient à sa place, au-dessus du tableau', () => {
+    const c = showcaseCase();
+    c.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(c);
+    const S = OBJECTS.showcase;
+    for (let i = 0; i < 3; i++) {
+      expect(b.min.getComponent(i)).toBeGreaterThanOrEqual(S.min[i]! - 0.01);
+      expect(b.max.getComponent(i)).toBeLessThanOrEqual(S.max[i]! + 0.01);
+    }
+  });
+
+  it('pose un objet par place, en peu de maillages, remplacés et non empilés', () => {
     const r = room();
     const empty = drawn(r.root);
-    r.setTrophies({ gold: 1, silver: 2, medals: 5, done: 8, total: 22 });
-    r.setTrophies({ gold: 3, silver: 0, medals: 2, done: 5, total: 22 });
-    expect(drawn(r.root)).toBe(empty + 1);
-    r.setTrophies({ gold: 0, silver: 0, medals: 0, done: 0, total: 22 });
-    expect(drawn(r.root)).toBe(empty);
+    r.setShowcase(case22);
+    const once = drawn(r.root);
+    expect(once - empty).toBeLessThanOrEqual(8);
+    r.setShowcase(case22);
+    expect(drawn(r.root)).toBe(once);
+    const inBox = (p: THREE.Vector3, b: Box) => p.x >= b.min[0] - 1e-6 && p.x <= b.max[0] + 1e-6 && p.y >= b.min[1] - 1e-6 && p.y <= b.max[1] + 1e-6;
+    const placed = (total: number) => {
+      r.root.updateMatrixWorld(true);
+      const pts: THREE.Vector3[] = [];
+      r.showcase.places.traverse((o) => {
+        const g = (o as THREE.Mesh).geometry;
+        if (!g) return;
+        const at = g.getAttribute('position');
+        for (let i = 0; i < at.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+      });
+      const boxes = placeBoxes(total);
+      expect(boxes.every((b) => pts.some((p) => inBox(p, b)))).toBe(true);
+      expect(pts.every((p) => boxes.some((b) => inBox(p, b)))).toBe(true);
+    };
+    placed(22);
+    r.setShowcase({ ...case22, places: [...case22.places, { id: 'x', kind: 'hidden' }], total: 23 });
+    placed(23);
+  });
+
+  it('plus elle est remplie, plus sa lumière brille', () => {
+    const r = room();
+    const light = () => {
+      const c = (r.showcase.strip.material as THREE.MeshBasicMaterial).color;
+      return c.r + c.g + c.b;
+    };
+    r.setShowcase({ ...case22, glow: 0 });
+    const dim = light();
+    r.setShowcase({ ...case22, glow: 1 });
+    expect(light()).toBeGreaterThan(dim + 0.3);
+  });
+
+  it('une place mise en avant s’éclaire, une seule ; aucune sans choix', () => {
+    const r = room();
+    r.setShowcase(case22);
+    r.highlight(3);
+    r.root.updateMatrixWorld(true);
+    const h = r.showcase.highlight;
+    expect(h.visible).toBe(true);
+    const c = new THREE.Box3().setFromObject(h).getCenter(new THREE.Vector3());
+    const b = placeBoxes(22)[3]!;
+    expect(c.x).toBeGreaterThan(b.min[0]);
+    expect(c.x).toBeLessThan(b.max[0]);
+    expect(c.y).toBeGreaterThan(b.min[1]);
+    expect(c.y).toBeLessThan(b.max[1]);
+    r.highlight(undefined);
+    expect(h.visible).toBe(false);
   });
 
   it('trace le tableau en le découvrant de gauche à droite, sans le repeindre', () => {

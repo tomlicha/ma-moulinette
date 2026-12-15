@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
+import { placeFaces } from '../../domain/garage/showcase';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
@@ -175,6 +176,37 @@ describe('focusFrame : la caméra du vestiaire', () => {
     expect(Math.max(...xs)).toBeLessThanOrEqual(free - 0.03);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.45 * free);
     expect(pts.every((p) => p.y >= 0.03 && p.y <= 0.97)).toBe(true);
+  });
+
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['pixel9', 915 / 412, 0.5],
+    ['desktop', 1280 / 800, 0.62],
+    ['ipad', 1194 / 834, 0.62],
+  ])('%s : la vitrine tient dans la part libre, assez grande pour lire ses places', (_, aspect, free) => {
+    const pts = onScreen(focusFrame(aspect, 'showcase', SPOTS.dressing, free), aspect, OBJECTS.showcase);
+    const xs = pts.map((p) => p.x);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(free - 0.03);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.6 * free);
+    expect(pts.every((p) => p.y >= 0.03 && p.y <= 0.97)).toBe(true);
+  });
+
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['pixel9', 915 / 412, 0.5],
+    ['desktop', 1280 / 800, 0.62],
+    ['ipad', 1194 / 834, 0.62],
+  ])('%s : à l’écran, deux places voisines de la vitrine ne se chevauchent pas', (_, aspect, free) => {
+    const frame = focusFrame(aspect, 'showcase', SPOTS.showcase, free);
+    const rects = placeFaces(22).map((b) => {
+      const xs = onScreen(frame, aspect, b).map((p) => p.x);
+      return { x0: Math.min(...xs), x1: Math.max(...xs) };
+    });
+    for (let i = 0; i < rects.length; i++) {
+      if (i % 11 === 10) continue; // fin de rangée
+      expect(rects[i]!.x1).toBeLessThanOrEqual(rects[i + 1]!.x0 + 1e-6);
+    }
   });
 
   it('le cadrage du garage reste celui de garageCamera', () => {

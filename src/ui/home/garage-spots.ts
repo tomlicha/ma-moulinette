@@ -22,7 +22,7 @@ interface SpotSpec {
 export const SPOTS: Record<GarageSpot, SpotSpec> = {
   wardrobe: { label: 'La penderie : ta tenue', tag: 'Penderie', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
-  trophies: { label: 'L’étagère à trophées : tes défis', tag: 'Défis', always: true },
+  showcase: { label: 'La vitrine : tes défis', tag: 'Vitrine', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },

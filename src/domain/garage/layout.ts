@@ -18,15 +18,15 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'trophies';
+export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
   wardrobe: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
   // Le tableau blanc, au mur du fond, à gauche de la porte.
   board: { min: [-1.4, 1.045, -2], max: [-0.26, 1.875, -1.96] },
-  // L'étagère à trophées, au-dessus du tableau.
-  trophies: { min: [-1.4, 1.97, -2], max: [-0.26, 2.36, -1.8] },
+  // La vitrine des défis, au mur au-dessus du tableau, de sa largeur (choix de Tom, 15/12/2026).
+  showcase: { min: [-1.43, 1.93, -2], max: [-0.23, 2.41, -1.8] },
   // La grande affiche du parcours, au mur du fond à gauche.
   poster: { min: [-2.65, 0.58, -2], max: [-1.51, 2.18, -1.95] },
   // Les flèches ‹ › dessinées sur l'affiche.
@@ -57,7 +57,7 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'bike' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
+export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'showcase' | 'bike' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au montant gauche de la porte, face à la caméra.
@@ -71,6 +71,8 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
   // arrière, et part droit vers la porte. Du mur, il y va sans le traverser.
   bike: { x: 1.06, z: -1, yaw: Math.PI / 2 },
+  // À droite de la vitrine, entre le tableau et la porte, tourné vers elle : il la regarde sans passer devant la caméra.
+  showcase: { x: 0.15, z: -1.3, yaw: -2.1 },
   // À droite de l'affiche, tourné vers elle.
   poster: { x: -1.4, z: -1.5, yaw: -2.2 },
   // Devant le bureau, à gauche de l'écran.

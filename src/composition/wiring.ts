@@ -119,6 +119,8 @@ export interface Wiring {
   closet?: import('../app/garage-dressing').ClosetAccess & { openScreen(tab: 'outfit' | 'challenges'): void };
   /** Ouvre le vestiaire du garage ; faux si le garage n'est pas là (scène pas prête, accueil caché, départ). */
   openGarageWardrobe?: () => boolean;
+  /** La vitrine des défis du garage, sur le défi `id` s'il est donné ; faux sans garage (l'écran des défis prend le relais). */
+  openGarageShowcase?: (id?: string) => boolean;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */

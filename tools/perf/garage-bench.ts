@@ -9,6 +9,8 @@
  * `course` et `name` (l'affiche).
  */
 import { GarageDirector, type GarageFrame } from '../../src/domain/garage/director';
+import { showcaseOf } from '../../src/domain/garage/showcase';
+import { CHALLENGES } from '../../src/domain/progress/challenges/challenges';
 import { GarageView } from '../../src/render/garage/garage-view';
 
 const params = new URLSearchParams(location.search);
@@ -49,7 +51,11 @@ const profile = Array.from({ length: 48 }, (_, k) => Math.max(0, Math.sin(k / 9)
 await view.setPoster({ courseId: params.get('course') ?? 'col', name: params.get('name') ?? 'Col des Érables', stats: '12,4 km · 410 m', profile });
 view.setScreen('Connexions', [{ name: 'Strava', color: '#fc4c02', on: true }, { name: 'intervals.icu', color: '#3b82c4', on: false }]);
 view.setItems({ trainer: true, hr: true, footpod: true, treadmill: true });
-view.setTrophies({ gold: 1, silver: 2, medals: 5, done: 8, total: 22 });
+// La vitrine : huit défis réussis (un légendaire, deux rares, cinq ordinaires), comme l'étagère d'avant.
+const quota = { legendary: 1, rare: 2, common: 5 };
+view.setShowcase(
+  showcaseOf(CHALLENGES.map((challenge) => ({ challenge, value: 0, hinted: false, done: quota[challenge.rarity]-- > 0 }))),
+);
 step('content');
 await view.prepare();
 step('prepare');

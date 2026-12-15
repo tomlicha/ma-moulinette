@@ -6,7 +6,7 @@ import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageR
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
-import type { Shelf } from '../../domain/garage/trophies';
+import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
@@ -70,6 +70,8 @@ export class GarageView {
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
+  /** Le nombre de places de la vitrine. */
+  private places = 0;
   /** Le départ vers la route est en cours : le dehors surexposé. */
   private departing = false;
   /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
@@ -263,9 +265,20 @@ export class GarageView {
     this.runnerRider?.setWorn(this.worn);
   }
 
-  /** Les coupes et les médailles de l'étagère. */
-  setTrophies(shelf: Shelf): void {
-    this.room.setTrophies(shelf);
+  /** La vitrine des défis : une place par défi ; sa lumière suit ce qu'elle contient. */
+  setShowcase(s: Showcase): void {
+    this.room.setShowcase(s);
+    this.places = s.total;
+  }
+
+  /** Éclaire une place de la vitrine (aucune sans index). */
+  highlight(index: number | undefined): void {
+    this.room.highlight(index);
+  }
+
+  /** Où sont les places de la vitrine à l'écran (pour leurs boutons). */
+  placeRects(): (ScreenRect | null)[] {
+    return placeFaces(this.places).map((b) => this.project(b));
   }
 
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */

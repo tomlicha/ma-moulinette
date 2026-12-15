@@ -1,6 +1,6 @@
 'use strict';
 // Le garage de l'accueil (docs/design/accueil-garage.md) : la scène 3D et ses objets touchables (penderie, tableau,
-// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
+// affiche, ordinateur, enveloppe, personnage, vélo, chaussures), la vitrine des défis (ses places, les flèches), les panneaux qu'ils ouvrent (bord à bord sur téléphone, sans
 // défiler), Échap et le focus rendu à l'objet, l'ancien menu (scène détruite, rien du garage au rechargement) et le retour, la séance écrite au tableau, l'appareil cherché au placard (recherche
 // annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
@@ -14,6 +14,17 @@ module.exports = async function garage({ browser, url }) {
   page.setDefaultTimeout(60_000);
   // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
   await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
+  // Une sortie au carnet, partie à 5 h : le défi « L’aube » est réussi, la vitrine en montre un sur 22.
+  await page.evaluate(() => {
+    const startMs = Date.now() - 2 * 86_400_000;
+    const ride = {
+      v: 1, id: 'aube1', startMs, endMs: startMs + 3_600_000, updatedAt: startMs, day: new Date(startMs).toISOString().slice(0, 10), startMinute: 300,
+      movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 60, workKj: 540, load: 60, ftpW: 200, massKg: 75, best: { s5: 20, s60: 15, s300: 10, s1200: 5 },
+      maxSpeedKmh: 52, spinS: 0, togetherS: 0, courseId: 'col', roads: [], workouts: [], simulated: false,
+    };
+    localStorage.setItem(`mamoulinette.ride.${ride.id}`, JSON.stringify(ride));
+    localStorage.setItem('mamoulinette.rides', JSON.stringify({ owner: null, rev: 0, ids: [ride.id], dirty: [] }));
+  });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
@@ -55,7 +66,7 @@ module.exports = async function garage({ browser, url }) {
         label,
         garage: document.querySelector('.home').dataset.garage,
         // Les objets qui ouvrent un panneau : visibles, assez grands pour un doigt, dans l'écran.
-        spots: ['wardrobe', 'board', 'trophies', 'poster', 'computer', 'rider'].filter((id) => {
+        spots: ['wardrobe', 'board', 'showcase', 'poster', 'computer', 'rider'].filter((id) => {
           const el = spot(id);
           if (!vis(el) || !inScreen(el)) return false;
           const r = el.getBoundingClientRect();
@@ -113,11 +124,21 @@ module.exports = async function garage({ browser, url }) {
         hash: location.hash,
         visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
         visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-door-bar')].filter(vis).every((b) => inScreen(b)),
+        // La vitrine des défis : le compte au titre, la place choisie, et ses places posées dans l'écran.
+        showcaseTitle: document.getElementById('garage-showcase-title').textContent,
+        showcaseCard: document.querySelector('#garage-showcase-body .gs-name')?.textContent ?? '',
+        places: [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => vis(b) && inScreen(b)).length,
+        placeOn: document.querySelector('#garage-places .gs-place[aria-pressed="true"]')?.dataset.defi ?? '',
+        placesShown: !document.getElementById('garage-places').hidden,
+        // ‹ › du panneau : la voie du doigt sur téléphone, où les places sont petites ; entières, assez grandes, dans l'écran.
+        stepsFit: [...document.querySelectorAll('#garage-showcase .gs-step')].map((b) => vis(b) && inScreen(b) && b.getBoundingClientRect().height >= 40).join(','),
+        placeAt: document.querySelector('#garage-showcase .gs-at')?.textContent ?? '',
+        focused: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.id ?? '',
       };
     }, label),
   );
 
-  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'wardrobe,board,trophies,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher', sportSwitch: true, homeSport: 'bike' });
+  await steps.mark('accueil', { garage: /^(ready|failed)$/, loading: false, tripCut: false, spots: 'wardrobe,board,showcase,poster,computer,rider', ride: true, headerChips: '', noScroll: true, open: '', bikeLabel: 'Le vélo : à brancher', sportSwitch: true, homeSport: 'bike' });
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
   const twice = await page.evaluate(() => {
@@ -172,16 +193,62 @@ module.exports = async function garage({ browser, url }) {
   });
   for (const id of covered) steps.fail(`barre « Ta sortie » sur ${id === 'bike' ? 'le vélo' : 'les chaussures'}`);
 
-  // L'étagère : son bouton dit le compte des défis ; la toucher ouvre leur écran, Échap le ferme.
-  await waitFor(() => / défis? sur \d+$/.test(document.querySelector('[data-spot="trophies"]').getAttribute('aria-label')));
-  const shelf = await page.evaluate(() => document.querySelector('[data-spot="trophies"]').getAttribute('aria-label'));
-  if (!/ défis? sur \d+$/.test(shelf)) steps.fail(`étagère : libellé « ${shelf} »`);
-  await tap('trophies');
-  await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
-  await steps.mark('défis ouverts', { dialog: /closet-screen/ });
-  await page.keyboard.press('Escape');
-  await sleep(400);
-  await steps.mark('défis fermés', { dialog: '' });
+  // La vitrine des défis : son repère dit le compte. La toucher l'ouvre dans le garage, la caméra monte vers elle ; ses
+  // places sont de vrais boutons, les flèches passent de l'une à l'autre, un toucher à côté la ferme. Sans la scène
+  // (garage « failed »), l'ancien écran des défis s'ouvre à la place.
+  const ready = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  await waitFor(() => document.querySelector('[data-spot="showcase"]').getAttribute('aria-label') === 'La vitrine : 1 défi sur 22');
+  const showcaseLabel = await page.evaluate(() => document.querySelector('[data-spot="showcase"]').getAttribute('aria-label'));
+  if (showcaseLabel !== 'La vitrine : 1 défi sur 22') steps.fail(`vitrine : libellé « ${showcaseLabel} »`);
+  await tap('showcase');
+  if (!ready) {
+    await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
+    await steps.mark('vitrine sans scène : ancien écran', { dialog: /closet-screen/ });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    await steps.mark('défis fermés', { dialog: '' });
+  } else {
+    await panelSettled('garage-showcase');
+    await waitFor(() => [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => !b.hidden).length === 22, undefined, 30_000);
+    await sleep(800);
+    await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseTitle: '1 sur 22', places: 22, placesShown: true, stepsFit: 'true,true' });
+    // « Défi suivant » : la place d'à côté, le compteur suit, le focus reste sur la flèche (on enchaîne sans le chercher).
+    const at = await page.evaluate(() => document.querySelector('#garage-showcase .gs-at').textContent);
+    const n = Number(at.split('/')[0]);
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await sleep(300);
+    await steps.mark('vitrine : défi suivant', { placeAt: `${n + 1} / 22`, focused: 'Défi suivant', stepsFit: 'true,true' });
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
+    await sleep(300);
+    await steps.mark('vitrine : défi précédent', { placeAt: `${n + 1} / 22`, focused: 'Défi précédent' });
+    await page.locator('#garage-places .gs-place[data-defi="aube"]').click();
+    await sleep(300);
+    await steps.mark('vitrine : L’aube', { placeOn: 'aube', showcaseCard: 'L’aube', open: 'garage-showcase' });
+    await page.keyboard.press('ArrowRight');
+    await sleep(300);
+    const next = await page.evaluate(() => {
+      const all = [...document.querySelectorAll('#garage-places .gs-place')];
+      return all[all.findIndex((b) => b.dataset.defi === 'aube') + 1]?.dataset.defi ?? '';
+    });
+    await steps.mark('vitrine : place suivante', { placeOn: next, showcaseCard: (c) => !!c && c !== 'L’aube' });
+    await page.mouse.click(8, Math.round((await page.evaluate(() => innerHeight)) * 0.75));
+    await sleep(400);
+    await steps.mark('vitrine fermée', { open: '', placesShown: false, catcher: false });
+    await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
+    await steps.mark('retour au mur après la vitrine', { atHome: true, busy: false });
+    // L'écran Sortie pendant que la vitrine est ouverte : au retour, elle est fermée et plus rien ne capte les touchers.
+    await tap('showcase');
+    await panelSettled('garage-showcase');
+    await steps.mark('vitrine rouverte', { open: 'garage-showcase', placesShown: true });
+    await page.evaluate(() => (location.hash = '#sortie'));
+    await waitFor(() => document.querySelector('[data-view="accueil"]').hidden);
+    await sleep(500);
+    await page.evaluate(() => (location.hash = '#accueil'));
+    await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden && !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+    await waitFor(() => { const f = globalThis.__moulinetteGarage?.frame; return !!f?.atHome && !f.busy && f.doorOpen === 0; }, undefined, 30_000);
+    await steps.mark('vitrine quittée par la sortie', { open: '', placesShown: false, catcher: false, atHome: true, busy: false, doorShut: true });
+  }
 
   // Le vélo : son matériel (trainer, ceinture), sans défiler. « Ajouter » ouvre la recherche Bluetooth (ici annulée) : il revient bredouille.
   await tap('bike');
@@ -204,7 +271,6 @@ module.exports = async function garage({ browser, url }) {
 
   // La penderie : le vestiaire dans le garage. Il s'avance au milieu, face à la caméra ; le panneau, sans voile ni défilement.
   // Sans la scène (garage « failed »), l'ancien écran du vestiaire s'ouvre à la place.
-  const ready = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   await tap('wardrobe');
   if (!ready) {
     await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
@@ -419,7 +485,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   // La sortie roule encore : pas d'interrupteur, on ne change pas de sport en route.
-  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'wardrobe,board,trophies,poster,computer,rider', noScroll: true, sportSwitch: false });
+  await steps.mark('retour au garage', { garage: /^(ready|failed)$/, spots: 'wardrobe,board,showcase,poster,computer,rider', noScroll: true, sportSwitch: false });
 
   // « Démarrer la séance » prend le même chemin que « Rouler » : on reste au garage le temps du trajet, la séance part sur la route.
   await page.evaluate(() => (location.hash = '#sortie'));
@@ -459,7 +525,7 @@ module.exports = async function garage({ browser, url }) {
       const kit = performance.getEntriesByType('resource').filter((e) => /garage-(kit|view)/.test(e.name)).length;
       return {
         missing: need.filter((sel) => !seen(sel)).join(','),
-        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading', '#garage-gear', '#garage-wardrobe', '#garage-computer'].filter((sel) => seen(sel)).join(','),
+        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading', '#garage-gear', '#garage-wardrobe', '#garage-showcase', '.garage-places', '#garage-computer'].filter((sel) => seen(sel)).join(','),
         scene: !!document.querySelector('.home').dataset.garage || !!globalThis.__moulinetteGarage?.attached,
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         kit,
@@ -507,7 +573,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => !!document.querySelector('.home').dataset.garage, undefined, 60_000);
   await sleep(800);
   // La pièce portée au vestiaire est toujours là après le rechargement.
-  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'wardrobe,board,trophies,poster,computer,rider', headerChips: '', noScroll: true, open: '', ...(ready ? { worn: /gants-gris/ } : {}) });
+  await steps.mark('retour au garage depuis l’ancien menu', { garage: /^(ready|failed)$/, loading: false, spots: 'wardrobe,board,showcase,poster,computer,rider', headerChips: '', noScroll: true, open: '', ...(ready ? { worn: /gants-gris/ } : {}) });
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

@@ -1,7 +1,7 @@
-/** Les panneaux que les objets du garage ouvrent : l'affiche, le matériel (vélo, chaussures), l'ordinateur, la penderie. */
-export type GaragePanel = 'courses' | 'gear' | 'computer' | 'wardrobe';
+/** Les panneaux que les objets du garage ouvrent : l'affiche, le matériel (vélo, chaussures), l'ordinateur, la penderie, la vitrine. */
+export type GaragePanel = 'courses' | 'gear' | 'computer' | 'wardrobe' | 'showcase';
 
-const IDS: Record<GaragePanel, string> = { courses: 'home-courses', gear: 'garage-gear', computer: 'garage-computer', wardrobe: 'garage-wardrobe' };
+const IDS: Record<GaragePanel, string> = { courses: 'home-courses', gear: 'garage-gear', computer: 'garage-computer', wardrobe: 'garage-wardrobe', showcase: 'garage-showcase' };
 
 /**
  * Ouvre et ferme les panneaux du garage (docs/design/accueil-garage.md) : un seul à la fois, glissé depuis un bord, la
