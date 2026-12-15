@@ -35,6 +35,7 @@ const frame = (over: Partial<GarageFrame> = {}): GarageFrame => ({
   chase: 0,
   waitS: 0,
   grounded: 0,
+  fit: null,
   ...over,
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GarageFrame } from '../domain/garage/director';
-import type { GarageItem } from '../domain/garage/layout';
+import { SPOTS, type GarageItem } from '../domain/garage/layout';
 import { GarageStage, type GarageScreen } from './garage-stage';
 
 /** Une scène factice qui retient ce qu'on lui montre, et une horloge d'images pilotée à la main. */
@@ -296,5 +296,43 @@ describe('GarageStage', () => {
     await play(1);
     expect(shown.frames.length).toBeGreaterThan(frames);
     expect(shown.items.at(-1)).toEqual(owned({ trainer: true }));
+  });
+});
+
+describe('GarageStage : le vestiaire', () => {
+  it('dessine en continu tant qu’il pose au vestiaire', async () => {
+    const { stage, screen, shown, play, idle } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.dress();
+    await play(10);
+    const before = shown.frames.length;
+    expect(shown.frames.at(-1)?.act).toBe('model');
+    await play(1);
+    expect(shown.frames.length - before).toBeGreaterThanOrEqual(59);
+    expect(idle()).toBe(false);
+  });
+
+  it('cesse de dessiner après leave, une fois revenu au mur', async () => {
+    const { stage, screen, shown, play, idle } = setup();
+    stage.attach(screen);
+    stage.setActive(true);
+    stage.dress();
+    await play(10);
+    stage.leave();
+    await play(10);
+    expect(shown.frames.at(-1)?.atHome).toBe(true);
+    expect(idle()).toBe(true);
+  });
+
+  it('mouvements réduits : posé au milieu d’un coup, sans images en continu', async () => {
+    const { stage, screen, shown, play, idle } = setup(true);
+    stage.attach(screen);
+    stage.setActive(true);
+    await play(0.1);
+    stage.dress();
+    await play(1);
+    expect(shown.frames.at(-1)).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, act: 'model' });
+    expect(idle()).toBe(true);
   });
 });

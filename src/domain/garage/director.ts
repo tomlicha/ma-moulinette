@@ -1,4 +1,5 @@
-import { SPOTS, type GarageItem, type SpotId } from './layout';
+import { FIT_S, type FitGesture } from './fit';
+import { OBJECTS, SPOTS, type GarageItem, type SpotId } from './layout';
 import { passagePose } from './portal';
 
 import { routeTo, type Point } from './route';
@@ -10,7 +11,7 @@ import { routeTo, type Point } from './route';
  * est écrit au tableau. La vue 3D ne fait que jouer ce qu'il rend ; rien ici ne dépend de l'horloge ni de l'écran.
  */
 
-export type GarageAct = 'idle' | 'tend' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
+export type GarageAct = 'idle' | 'tend' | 'model' | 'fit' | 'write' | 'unhook' | 'push' | 'straddle' | 'wait' | 'ride';
 
 /** `ready` : il attend à la porte, pied à terre ; `gone` : arrêté à la place du passage, le pied posé, la caméra passe la porte (portal.ts). */
 export type GarageEvent = { kind: 'installed'; item: GarageItem } | { kind: 'ready' } | { kind: 'gone' };
@@ -48,6 +49,8 @@ export interface GarageFrame {
   waitS: number;
   /** Arrivé au départ, il pose le pied à terre : de 0 (sur les pédales) à 1. */
   grounded: number;
+  /** Au vestiaire, le geste d'essai en cours et son avancement, de 0 à 1. */
+  fit: { gesture: FitGesture; phase: number } | null;
 }
 
 /** Vitesse de marche, en m/s ; vitesse à laquelle il se tourne, en rad/s. */
@@ -117,10 +120,11 @@ type Step =
   | { k: 'straddle'; t: number }
   | { k: 'wait'; t: number; announced: boolean }
   | { k: 'ride'; t: number; v: number }
-  | { k: 'plant'; t: number };
+  | { k: 'plant'; t: number }
+  | { k: 'fit'; gesture: FitGesture; t: number };
 
 interface Task {
-  kind: 'fetch' | 'write' | 'visit' | 'depart';
+  kind: 'fetch' | 'write' | 'visit' | 'depart' | 'fit' | 'turn';
   steps: Step[];
   item?: GarageItem;
 }
@@ -164,6 +168,8 @@ export class GarageDirector {
   private rideS = 0;
   private gone = false;
   private grounded = 0;
+  /** Au vestiaire, son cap : face à la caméra (0), ou tourné vers le vélo. */
+  private dressYaw = SPOTS.dressing.yaw;
 
   /** Ce qui est au tableau au départ, déjà écrit (pas de geste). */
   setBoard(key: string): void {
@@ -203,12 +209,53 @@ export class GarageDirector {
     this.queue.push({ kind: 'visit', steps: stay ? goTo(to) : [...goTo(to), ...goTo('back')] });
   }
 
-  /** On a fini avec l'objet : il retourne s'adosser au mur. */
+  /** On a fini avec l'objet : il retourne s'adosser au mur (en refermant la penderie s'il l'avait laissée ouverte). */
   leave(): void {
     if (this.staying === undefined) return;
     this.staying = undefined;
     this.dropVisits();
-    this.queue.push({ kind: 'visit', steps: goTo('back') });
+    this.dropKinds('fit', 'turn');
+    this.dressYaw = SPOTS.dressing.yaw;
+    const close: Step[] = this.door > 0 ? [{ k: 'door', open: false, t: (1 - this.door) * DOOR_S }] : [];
+    this.queue.push({ kind: 'visit', steps: [...close, ...goTo('back')] });
+  }
+
+  /**
+   * Le vestiaire : il va à la penderie, l'ouvre, s'avance au milieu du garage face à la caméra et la referme ; il y reste
+   * jusqu'à `leave`. `instant` (mouvements réduits) : il y est aussitôt, penderie fermée.
+   */
+  dress(instant = false): void {
+    this.dropVisits();
+    this.dropKinds('fit', 'turn');
+    this.staying = 'dressing';
+    this.dressYaw = SPOTS.dressing.yaw;
+    if (instant) {
+      this.x = SPOTS.dressing.x;
+      this.z = SPOTS.dressing.z;
+      this.yaw = this.dressYaw;
+      this.door = 0;
+      return;
+    }
+    this.queue.push({
+      kind: 'visit',
+      steps: [...goTo('wardrobe'), { k: 'door', open: true, t: 0 }, ...goTo('dressing'), { k: 'door', open: false, t: 0 }],
+    });
+  }
+
+  /** Au vestiaire, un geste d'essai ; il remplace celui en cours ou en attente. */
+  fit(gesture: FitGesture): void {
+    if (this.staying !== 'dressing') return;
+    this.dropKinds('fit');
+    this.queue.push({ kind: 'fit', steps: [{ k: 'fit', gesture, t: 0 }] });
+  }
+
+  /** Au vestiaire, se tourner vers la caméra ou vers le vélo ; `instant` : sans pivoter (mouvements réduits). */
+  turnTo(toward: 'camera' | 'bike', instant = false): void {
+    if (this.staying !== 'dressing') return;
+    this.dressYaw = toward === 'camera' ? SPOTS.dressing.yaw : bikeYaw();
+    this.dropKinds('turn');
+    if (instant && this.x === SPOTS.dressing.x && this.z === SPOTS.dressing.z) this.yaw = this.dressYaw;
+    else this.queue.push({ kind: 'turn', steps: [{ k: 'face', to: 'dressing' }] });
   }
 
 
@@ -328,6 +375,7 @@ export class GarageDirector {
       chase: this.gone || this.rideS > 0 ? smoothstep(0, CHASE_S, this.rideS) : 0,
       waitS: this.waitS,
       grounded: this.grounded,
+      fit: this.fitNow(),
     };
   }
 
@@ -354,12 +402,27 @@ export class GarageDirector {
   }
 
   private dropVisits(): void {
-    this.queue = this.queue.filter((t) => t.kind !== 'visit');
-    if (this.current?.kind === 'visit') this.current = undefined;
+    this.dropKinds('visit');
+  }
+
+  private dropKinds(...kinds: Task['kind'][]): void {
+    this.queue = this.queue.filter((t) => !kinds.includes(t.kind));
+    if (this.current && kinds.includes(this.current.kind)) this.current = undefined;
   }
 
   private spot(to: Target) {
-    return SPOTS[to === 'back' ? (this.staying ?? 'home') : to];
+    const id = to === 'back' ? (this.staying ?? 'home') : to;
+    return id === 'dressing' ? { ...SPOTS.dressing, yaw: this.dressYaw } : SPOTS[id];
+  }
+
+  private fitNow(): GarageFrame['fit'] {
+    const s = this.current?.steps[0];
+    return s?.k === 'fit' ? { gesture: s.gesture, phase: Math.min(1, s.t / FIT_S) } : null;
+  }
+
+  /** Au vestiaire, sans rien d'autre à faire : il pose. */
+  private get modelling(): boolean {
+    return this.staying === 'dressing' && !this.current && this.queue.length === 0 && this.x === SPOTS.dressing.x && this.z === SPOTS.dressing.z;
   }
 
   private act(): GarageAct {
@@ -369,6 +432,8 @@ export class GarageDirector {
     if (s?.k === 'unhook' || s?.k === 'straddle' || s?.k === 'wait' || s?.k === 'ride') return s.k;
     if (s?.k === 'write') return 'write';
     if (s?.k === 'await' || s?.k === 'install') return 'tend';
+    if (s?.k === 'fit') return 'fit';
+    if (this.modelling) return 'model';
     return 'idle';
   }
 
@@ -493,6 +558,11 @@ export class GarageDirector {
         this.speed = arrived ? 0 : v1;
         return { used: dt, finished: arrived };
       }
+      case 'fit': {
+        const used = Math.min(dt, FIT_S - step.t);
+        step.t += used;
+        return { used, finished: step.t >= FIT_S };
+      }
       case 'plant': {
         const used = Math.min(dt, PLANT_S - step.t);
         step.t += used;
@@ -514,4 +584,10 @@ export class GarageDirector {
     this.yaw = this.yaw + step;
     if (Math.abs(angleTo(this.yaw, target)) < 1e-3) this.yaw = target;
   }
+}
+
+/** Le cap qui regarde le vélo depuis la place du vestiaire. */
+function bikeYaw(): number {
+  const b = OBJECTS.bike;
+  return Math.atan2((b.min[0] + b.max[0]) / 2 - SPOTS.dressing.x, (b.min[2] + b.max[2]) / 2 - SPOTS.dressing.z);
 }

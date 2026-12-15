@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { passagePose } from './portal';
+import { FIT_S } from './fit';
 import { GarageDirector, PLANT_S, STRADDLE_S,TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
 import { BENCH, DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
@@ -393,5 +394,65 @@ describe('GarageDirector : le départ vers la route', () => {
     d.fetchResult('hr', true);
     const { events } = run(d, 20);
     expect(events).toContainEqual({ kind: 'installed', item: 'hr' });
+  });
+});
+
+describe('GarageDirector : le vestiaire', () => {
+  it('va à la penderie, l’ouvre, s’avance au milieu et la referme', () => {
+    const d = new GarageDirector();
+    d.dress();
+    const { frames, last } = run(d, 10);
+    expect(Math.max(...frames.map((f) => f.doorOpen))).toBe(1);
+    expect(frames.some((f) => f.x === SPOTS.wardrobe.x && f.z === SPOTS.wardrobe.z)).toBe(true);
+    expect(last).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, yaw: 0, doorOpen: 0, act: 'model', busy: false, fit: null });
+  });
+
+  it('un geste d’essai remplace le précédent et dure FIT_S', () => {
+    const d = new GarageDirector();
+    d.dress();
+    run(d, 10);
+    d.fit('torso');
+    expect(run(d, 0.3).last.fit?.gesture).toBe('torso');
+    d.fit('head');
+    const f = d.update(1 / 60);
+    expect(f.act).toBe('fit');
+    expect(f.fit?.gesture).toBe('head');
+    expect(f.fit!.phase).toBeLessThan(0.1);
+    const { last } = run(d, FIT_S + 0.1);
+    expect(last).toMatchObject({ act: 'model', fit: null, x: SPOTS.dressing.x, z: SPOTS.dressing.z });
+  });
+
+  it('fit sans être au vestiaire ne fait rien', () => {
+    const d = new GarageDirector();
+    d.fit('head');
+    expect(run(d, 1).frames.every((f) => f.fit === null && f.act === 'idle')).toBe(true);
+  });
+
+  it('se tourne vers le vélo, puis revient face à la caméra', () => {
+    const d = new GarageDirector();
+    d.dress();
+    run(d, 10);
+    d.turnTo('bike');
+    const bx = (OBJECTS.bike.min[0] + OBJECTS.bike.max[0]) / 2;
+    const bz = (OBJECTS.bike.min[2] + OBJECTS.bike.max[2]) / 2;
+    expect(run(d, 2).last.yaw).toBeCloseTo(Math.atan2(bx - SPOTS.dressing.x, bz - SPOTS.dressing.z), 5);
+    d.turnTo('camera');
+    expect(run(d, 2).last).toMatchObject({ yaw: 0, act: 'model', x: SPOTS.dressing.x });
+  });
+
+  it('leave le ramène au mur, et il ne pose plus', () => {
+    const d = new GarageDirector();
+    d.dress();
+    run(d, 10);
+    d.leave();
+    const { last } = run(d, 10);
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, act: 'idle', atHome: true, busy: false });
+  });
+
+  it('dress(true) le pose au milieu sans trajet ni penderie', () => {
+    const d = new GarageDirector();
+    d.dress(true);
+    const f = d.update(0);
+    expect(f).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, yaw: 0, doorOpen: 0, act: 'model', busy: false });
   });
 });
