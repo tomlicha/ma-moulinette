@@ -86,3 +86,22 @@ export function shotPose(center: readonly [number, number, number], radius: numb
   const distance = (radius / Math.sin((fovDeg * Math.PI) / 360)) * 1.04;
   return [0, 1, 2].map((i) => center[i]! + (view[i]! / length) * distance) as [number, number, number];
 }
+
+/**
+ * La sphère qui contient les points `points` (x, y, z à la suite) : centrée sur leur boîte. Sans point (aucune face de la
+ * pièce gardée), une erreur : la case garde alors le dessin plutôt qu'une photo vide.
+ */
+export function sphereOf(points: readonly number[]): { center: [number, number, number]; radius: number } {
+  if (points.length < 3) throw new Error('vestiaire : pièce sans face à photographier');
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < points.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k]!, points[i + k]!);
+      max[k] = Math.max(max[k]!, points[i + k]!);
+    }
+  const center = [0, 1, 2].map((k) => (min[k]! + max[k]!) / 2) as [number, number, number];
+  let r2 = 0;
+  for (let i = 0; i < points.length; i += 3) r2 = Math.max(r2, (points[i]! - center[0]) ** 2 + (points[i + 1]! - center[1]) ** 2 + (points[i + 2]! - center[2]) ** 2);
+  return { center, radius: Math.sqrt(r2) || 0.1 };
+}

@@ -13,6 +13,7 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
   let pending = opts.pending ?? true;
   let sport: 'bike' | 'run' = 'bike';
   let shown: DressState | undefined;
+  let current: Wardrobe = EMPTY_WARDROBE;
   let trial: { bike: unknown; run: unknown } | undefined | 'none' = 'none';
   const content = (): ClosetContent => ({
     level: { level: 2, total: 0, into: 0, span: 1 } as unknown as ClosetContent['level'],
@@ -26,7 +27,7 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
   const deps: DressingDeps = {
     closet: {
       content,
-      current: (): Wardrobe => EMPTY_WARDROBE,
+      current: (): Wardrobe => current,
       wear: (slot, id) => calls.push(`wear ${slot} ${id}`),
       choose: (level, id) => {
         calls.push(`choose ${level} ${id}`);
@@ -70,6 +71,9 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
     calls,
     shown: () => shown!,
     trial: () => trial,
+    setCurrent: (w: Wardrobe) => {
+      current = w;
+    },
     setPending: (v: boolean) => {
       pending = v;
     },
@@ -213,6 +217,19 @@ describe('GarageDressing', () => {
     r.clear();
     r.d.refresh();
     expect(r.calls).toContain('focus rider');
+  });
+
+  it('la tenue change ailleurs pendant un essai encore possible : l’essai se repeint sur la tenue enregistrée', () => {
+    const r = rig();
+    r.openThere();
+    r.d.choice();
+    const piece = OFFER[0]!;
+    r.d.tryOn(piece.id);
+    const other = { ...EMPTY_WARDROBE, outfit: { ...EMPTY_WARDROBE.outfit, helmet: HELMET.id } } as Wardrobe;
+    r.setCurrent(other);
+    r.d.refresh();
+    expect(r.trial()).toEqual(kitsOf(tryOn(other, piece.id, 'bike')));
+    expect(r.shown()).toMatchObject({ mode: 'choice', trying: piece.id });
   });
 
   it('refresh retire un essai devenu impossible', () => {

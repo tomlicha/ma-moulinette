@@ -272,17 +272,21 @@ export class GarageDirector {
     this.departing = true;
     this.sport = sport;
     this.waitS = 0;
-    const steps: Step[] =
-      sport === 'bike'
-        ? [
+    // La penderie ouverte (parti du vestiaire en chemin) se referme d'abord.
+    const close: Step[] = this.door > 0 ? [{ k: 'door', open: false, t: (1 - this.door) * DOOR_S }] : [];
+    const steps: Step[] = [
+      ...close,
+      ...(sport === 'bike'
+        ? ([
             ...goTo('bike'),
             { k: 'unhook', t: 0 },
             { k: 'walk', to: 'exit', path: PUSH_PATH.map((p) => ({ ...p })), cruise: PUSH_SPEED, pushing: true },
             { k: 'face', to: 'exit', pushing: true },
             { k: 'straddle', t: 0 },
             { k: 'wait', t: 0, announced: false },
-          ]
-        : [{ k: 'walk', to: 'exit', cruise: TROT_SPEED }, { k: 'face', to: 'exit' }, { k: 'wait', t: 0, announced: false }];
+          ] as Step[])
+        : ([{ k: 'walk', to: 'exit', cruise: TROT_SPEED }, { k: 'face', to: 'exit' }, { k: 'wait', t: 0, announced: false }] as Step[])),
+    ];
     this.queue.push({ kind: 'depart', steps });
   }
 
@@ -315,6 +319,15 @@ export class GarageDirector {
    * il est de nouveau au mur, le vélo sur son trainer, la porte baissée, pour le prochain retour à l'accueil.
    */
   backHome(): void {
+    // Ce qui restait d'une visite (le retour au mur, la penderie à refermer) ne se joue pas au retour : c'est fait.
+    const visiting = this.current?.kind === 'visit' || this.queue.some((t) => t.kind === 'visit');
+    if (this.staying === undefined && visiting && !this.departing && !this.gone) {
+      this.dropKinds('visit', 'fit', 'turn');
+      this.x = SPOTS.home.x;
+      this.z = SPOTS.home.z;
+      this.yaw = SPOTS.home.yaw;
+    }
+    this.door = 0;
     if (!this.departing && !this.gone) return;
     this.departing = false;
     this.resetOutside();

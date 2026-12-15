@@ -92,6 +92,8 @@ export class GarageDressing implements WardrobeSignals {
     const c = this.deps.closet.content();
     if (this.mode === 'choice' && !c.pending) this.mode = 'outfit';
     if (this.trying && (this.mode !== 'choice' || !c.pending?.offer.some((p) => p.id === this.trying))) this.dropTrial();
+    // Un essai encore possible se repeint sur la tenue enregistrée, qui a pu changer ailleurs.
+    else if (this.trying) this.deps.view.dressTrial(kitsOf(tryOn(this.deps.closet.current(), this.trying, c.sport)));
     if (!slotsOf(c.sport).includes(this.slot_)) this.slot_ = 'jersey';
     if (this.mode === 'outfit') this.look(onBike(this.slot_) ? 'bike' : 'rider'); // la caméra suit l'emplacement montré
     this.show();

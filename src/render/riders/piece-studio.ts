@@ -7,7 +7,7 @@ import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
 import { sockGeometry } from './generic-sock';
-import { shotPose, type Framing } from './piece-framing';
+import { shotPose, sphereOf, type Framing } from './piece-framing';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
 
 const FOV = 28;
@@ -143,16 +143,40 @@ export class PieceStudio {
   }
 }
 
-/** Les géométries d'origine des maillages du studio : chaque photo en tire une qui ne garde que les faces de la pièce. */
+/** Les géométries d'origine des maillages du studio : chaque découpe en tire une qui ne garde que les faces de la pièce. */
 const whole = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
+
+interface Cut {
+  parts: [THREE.Mesh, THREE.BufferGeometry][];
+  sphere: THREE.Sphere;
+}
+/**
+ * Les découpes déjà faites, par personnage et par cadrage : une par emplacement (et modèle de lunettes), réutilisée
+ * pour chaque couleur ; la mémoire reste bornée, et la photo suivante du même emplacement ne refiltre rien.
+ */
+const cuts = new WeakMap<PosedFigure, Map<string, Cut>>();
 
 /**
  * Ne garde, dans les maillages du personnage, que les faces de la pièce : zones dessinées (`shown`), os, nœud et boîte
  * du cadrage ; renvoie la sphère qui les contient, à leur place sur le squelette. Les sommets restent ceux du modèle (même
- * mémoire) : seul l'index change.
+ * mémoire) : seul l'index change. Aucune face gardée : une erreur (la case garde son dessin).
  */
 function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
+  let byKey = cuts.get(posed);
+  if (!byKey) cuts.set(posed, (byKey = new Map()));
+  const key = JSON.stringify([framing.regions, framing.bones ?? null, framing.under ?? null, framing.within ?? null, shown]);
+  let cut = byKey.get(key);
+  if (!cut) byKey.set(key, (cut = cutOut(posed, shown, framing)));
+  for (const [mesh, geometry] of cut.parts) {
+    mesh.geometry = geometry;
+    mesh.frustumCulled = false;
+  }
+  return cut.sphere.clone();
+}
+
+function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing): Cut {
   const points: number[] = [];
+  const parts: Cut['parts'] = [];
   const v = new THREE.Vector3();
   const under = framing.under ? posed.group.getObjectByName(framing.under) : undefined;
   const within = framing.within && new THREE.Box3(new THREE.Vector3(...framing.within.min), new THREE.Vector3(...framing.within.max));
@@ -194,16 +218,10 @@ function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing)
     const piece = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(source.attributes)) piece.setAttribute(name, attribute);
     piece.setIndex(faces);
-    mesh.geometry = piece;
-    mesh.frustumCulled = false;
+    parts.push([mesh, piece]);
   });
-  const box = new THREE.Box3();
-  for (let i = 0; i < points.length; i += 3) box.expandByPoint(v.set(points[i]!, points[i + 1]!, points[i + 2]!));
-  if (box.isEmpty()) return new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1);
-  const center = box.getCenter(new THREE.Vector3());
-  let r2 = 0;
-  for (let i = 0; i < points.length; i += 3) r2 = Math.max(r2, center.distanceToSquared(v.set(points[i]!, points[i + 1]!, points[i + 2]!)));
-  return new THREE.Sphere(center, Math.sqrt(r2) || 0.1);
+  const { center, radius } = sphereOf(points);
+  return { parts, sphere: new THREE.Sphere(new THREE.Vector3(...center), radius) };
 }
 
 function isUnder(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {

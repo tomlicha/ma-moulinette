@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SLOTS } from '../../domain/progress/wardrobe/pieces';
 import { REGION } from '../core/asset-contract';
-import { framingOf, pieceKit, shotPose } from './piece-framing';
+import { framingOf, pieceKit, shotPose, sphereOf } from './piece-framing';
 
 describe('framingOf : la photo d’une pièce seule', () => {
   it('chaque emplacement montre des zones du modèle qui existent, vues d’une direction', () => {
@@ -88,5 +88,17 @@ describe('shotPose : la caméra qui cadre une pièce', () => {
     const d = p[2] - 3;
     expect(0.5 / d).toBeLessThanOrEqual(Math.sin((15 * Math.PI) / 180));
     expect(d).toBeLessThan(2.5);
+  });
+});
+
+describe('sphereOf : la sphère des sommets gardés', () => {
+  it('centrée sur la boîte des points, assez grande pour tous', () => {
+    const s = sphereOf([0, 0, 0, 2, 0, 0, 1, 1, 0]);
+    expect(s.center).toEqual([1, 0.5, 0]);
+    expect(s.radius).toBeCloseTo(Math.hypot(1, 0.5));
+  });
+
+  it('aucun sommet gardé : une erreur, pour que la case garde le dessin au lieu d’une photo vide', () => {
+    expect(() => sphereOf([])).toThrow();
   });
 });

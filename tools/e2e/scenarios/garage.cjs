@@ -103,6 +103,8 @@ module.exports = async function garage({ browser, url }) {
         sportSwitch: vis(document.getElementById('home-sport')) && inScreen(document.getElementById('home-sport')),
         board: stage?.frame?.board?.key ?? null,
         atHome: stage?.frame?.atHome ?? null,
+        doorShut: stage?.frame ? stage.frame.doorOpen === 0 : null,
+        catcher: vis(document.getElementById('garage-dress-catcher')),
         busy: stage?.frame?.busy ?? null,
         loading: !document.getElementById('garage-loading').hidden,
         tripCut: (() => { const e = document.getElementById('home-trip-course'); return e.scrollWidth > e.clientWidth + 1; })(),
@@ -244,6 +246,18 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('vestiaire fermé', { open: '', figure: 'm' });
     await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
     await steps.mark('retour au mur après le vestiaire', { atHome: true, busy: false });
+    // L'écran Sortie pendant que le vestiaire est ouvert (ici par l'adresse) : au retour, le panneau est fermé, plus rien ne capte les touchers, il est au mur, la penderie fermée.
+    await tap('wardrobe');
+    await panelSettled('garage-wardrobe');
+    await waitFor(() => globalThis.__moulinetteGarage?.frame?.act === 'model', undefined, 30_000);
+    await steps.mark('vestiaire rouvert', { open: 'garage-wardrobe', catcher: true });
+    await page.evaluate(() => (location.hash = '#sortie'));
+    await waitFor(() => document.querySelector('[data-view="accueil"]').hidden);
+    await sleep(500);
+    await page.evaluate(() => (location.hash = '#accueil'));
+    await waitFor(() => !document.querySelector('[data-view="accueil"]').hidden && !!document.querySelector('.home').dataset.garage, undefined, 60_000);
+    await waitFor(() => { const f = globalThis.__moulinetteGarage?.frame; return !!f?.atHome && !f.busy && f.doorOpen === 0; }, undefined, 30_000);
+    await steps.mark('vestiaire quitté par la sortie', { open: '', catcher: false, atHome: true, busy: false, doorShut: true });
   }
 
   // L'interrupteur passe en course sans rien de branché.

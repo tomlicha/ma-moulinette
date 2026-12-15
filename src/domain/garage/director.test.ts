@@ -398,6 +398,27 @@ describe('GarageDirector : le départ vers la route', () => {
 });
 
 describe('GarageDirector : le vestiaire', () => {
+  it('un départ pendant qu’il marche, penderie ouverte : il la referme', () => {
+    const d = new GarageDirector();
+    d.dress();
+    let f = d.update(1 / 30);
+    for (let i = 0; i < 600 && f.doorOpen < 1; i++) f = d.update(1 / 30);
+    expect(f.doorOpen).toBe(1);
+    d.depart('bike');
+    expect(run(d, 10).last.doorOpen).toBe(0);
+  });
+
+  it('la scène cachée vestiaire ouvert (sortie lancée au pédalage) : au retour, il est déjà au mur, penderie fermée', () => {
+    const d = new GarageDirector();
+    d.dress();
+    run(d, 10);
+    d.leave();
+    d.backHome();
+    const f = d.update(1 / 30);
+    expect(f).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, doorOpen: 0, act: 'idle' });
+    expect(d.busy).toBe(false);
+  });
+
   it('va à la penderie, l’ouvre, s’avance au milieu et la referme', () => {
     const d = new GarageDirector();
     d.dress();
