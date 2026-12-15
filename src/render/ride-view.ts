@@ -27,6 +27,7 @@ import { pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
+import { loadResolutionMemory, saveResolutionMemory } from './core/resolution-memory';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
 import { FrameCadence } from './core/frame-cadence';
@@ -189,7 +190,15 @@ export class RideView {
     this.scene.add(this.rider.group, this.others.group, this.gates.group);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
-    if (dynamicResolution) this.governor = new ResolutionGovernor({ max: pixelRatio });
+    if (dynamicResolution) {
+      this.governor = new ResolutionGovernor({
+        max: pixelRatio,
+        memory: loadResolutionMemory(pixelRatio),
+        remember: saveResolutionMemory,
+        epochOffsetMs: Date.now() - performance.now(),
+      });
+      renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     addEventListener('resize', this.onWindowResize); // écran masqué : le canevas ne change pas, la fenêtre si (rotation)
@@ -714,7 +723,7 @@ export class RideView {
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, MAX_DT_S);
     // La résolution ne baisse que si même la cadence régulière ne tient pas : à 60, c'est la cadence qui cède d'abord.
-    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now) : undefined;
+    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now, this.state.speedKmh < 1) : undefined;
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
