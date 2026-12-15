@@ -17,7 +17,7 @@ import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
 import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
-import { GarageLockerView } from '../ui/home/garage-locker-view';
+import { GarageGearView } from '../ui/home/garage-gear-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
 import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
@@ -67,10 +67,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // Les scénarios de bout en bout lisent où en est le personnage (développement seulement).
   if (import.meta.env.DEV) (globalThis as { __moulinetteGarage?: GarageStage }).__moulinetteGarage = stage;
   const panels = new GaragePanelsView($('garage-scrim'), (panel) => {
-    // Le placard montre aussi la course : ses pilotes se chargent, « Ajouter » les trouvera prêts (geste Bluetooth).
-    if (panel === 'locker') void w.runSensors();
+    // Le matériel de la course : ses pilotes se chargent, « Ajouter » les trouvera prêts (geste Bluetooth).
+    if (panel === 'gear') void w.runSensors();
   });
-  const locker = new GarageLockerView($('garage-locker-list'), (item) => add(item));
+  const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
   const placeAll = (v: GarageView) => {
     spots.place(v.rects());
@@ -140,11 +140,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const sportChoice = (spot === 'bike' && owned().trainer) || (spot === 'shoes' && owned().treadmill);
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (sportChoice) stage.visit(spot, false);
-    else if (spot === 'bike' || spot === 'shoes') walkTo('wardrobe');
+    else if (spot === 'bike' || spot === 'shoes') walkTo(spot);
     else if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot === 'trophies' ? 'board' : spot);
     switch (spot) {
       case 'wardrobe':
-        return panels.show('locker', opener);
+        return; // le vestiaire s'y ouvre (GarageDressing, branché ensuite)
       case 'poster':
         return panels.show('courses', opener);
       case 'computer':
@@ -160,22 +160,26 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'bike':
       case 'shoes': {
         const installed = spot === 'bike' ? owned().trainer : owned().treadmill;
-        if (!installed) return panels.show('locker', opener);
+        if (!installed) {
+          gear.render(gearRows(), spot === 'bike' ? 'bike' : 'run');
+          return panels.show('gear', opener);
+        }
         return w.devicesView.chooseSport(spot === 'bike' ? 'bike' : 'run');
       }
     }
   }
 
-  // --- Les appareils : ce qui est installé, le placard, « Ajouter » ---
+  // --- Les appareils : ce qui est installé, le matériel du vélo et des chaussures, « Ajouter » ---
   /** Le vélo et les chaussures : réellement connectés ; la ceinture et le capteur : connus. */
   const owned = () => installedItems(w.devices.states, (i) => !!w.devices.known(i));
   const deviceName = (item: GarageItem): string | undefined => {
     const live = item === 'trainer' ? w.trainerCtl.name : item === 'hr' ? w.devices.heartRate?.name : w.devices.runDevice(item)?.name;
     return (w.devices.states[item] === 'connected' ? live : undefined) ?? w.devices.known(item)?.name;
   };
+  const gearRows = () => ITEMS.map((item) => ({ item, state: w.devices.states[item], name: deviceName(item) }));
   const renderDevices = () => {
     stage.setOwned(owned());
-    locker.render(ITEMS.map((item) => ({ item, state: w.devices.states[item], name: deviceName(item) })));
+    gear.render(gearRows());
     showSport();
   };
   w.devices.on('changed', renderDevices);

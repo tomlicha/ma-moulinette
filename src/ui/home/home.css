@@ -310,6 +310,42 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .locker-row[data-state='connected'] button { background: none; color: #2B8A3E; cursor: default; }
 :where(:root:not([data-home=classic])) .locker-row[data-state='connecting'] button { background: #8B8478; }
 
+/* Le vestiaire : la caméra est sur le personnage, le panneau prend un tiers ; rien ne défile. */
+:where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: clamp(380px, 34vw, 480px); }
+:where(:root:not([data-home=classic])) .garage-dress-catcher { position: fixed; z-index: 52; inset: 0; touch-action: none; cursor: grab; }
+:where(:root:not([data-home=classic])) .garage-dress-catcher[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .gw-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
+:where(:root:not([data-home=classic])) .gw-body[data-mode='choice'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+:where(:root:not([data-home=classic])) .gw-toggles { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+:where(:root:not([data-home=classic])) .gw-switch { --inset: 3px; position: relative; isolation: isolate; display: inline-grid; grid-template-columns: 1fr 1fr; padding: var(--inset); border-radius: 999px; background: #E6DACA; box-shadow: inset 0 1px 4px rgb(80 50 20 / .22); }
+:where(:root:not([data-home=classic])) .gw-switch::before { content: ''; position: absolute; z-index: -1; top: var(--inset); bottom: var(--inset); left: var(--inset); width: calc(50% - var(--inset)); border-radius: 999px; background: #14171A; transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
+:where(:root:not([data-home=classic])) .gw-switch[data-on='1']::before { translate: 100% 0; }
+:where(:root:not([data-home=classic])) .gw-switch button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); font: 600 .95rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s; }
+:where(:root:not([data-home=classic])) .gw-switch button[aria-pressed='true'] { color: #fff; }
+:where(:root:not([data-home=classic])) .gw-slots { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; }
+:where(:root:not([data-home=classic])) button.gw-slot { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--fg); font: 600 .95rem Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
+:where(:root:not([data-home=classic])) button.gw-slot small { color: var(--muted); font-weight: 600; }
+:where(:root:not([data-home=classic])) button.gw-slot[aria-pressed='true'] { background: #F8F3EB; box-shadow: inset 3px 0 0 var(--accent); }
+:where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+:where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 0; padding: 4px 8px; border: 2px solid transparent; border-radius: 12px; background: #F8F3EB; box-shadow: none; color: var(--fg); font: 600 .9rem/1.15 Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
+:where(:root:not([data-home=classic])) button.gw-piece span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+:where(:root:not([data-home=classic])) button.gw-piece small { position: absolute; top: 2px; right: 6px; color: var(--accent); font-size: .7rem; font-weight: 700; }
+:where(:root:not([data-home=classic])) button.gw-piece[aria-pressed='true'], :where(:root:not([data-home=classic])) button.gw-offer[aria-pressed='true'] { border-color: var(--accent); background: #fff; }
+:where(:root:not([data-home=classic])) .gw-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+:where(:root:not([data-home=classic])) .gw-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+:where(:root:not([data-home=classic])) button.gw-round { flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 700 1.3rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root:not([data-home=classic])) button.gw-round:disabled { opacity: .35; cursor: default; }
+:where(:root:not([data-home=classic])) .gw-page { color: var(--muted); font-size: .9rem; }
+:where(:root:not([data-home=classic])) button.gw-shine { margin-left: auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #F2C14E, #D99A1E); box-shadow: 0 4px 14px rgb(217 154 30 / .45); color: #14171A; font: 700 1rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+:where(:root:not([data-home=classic])) button.gw-shine:disabled { background: #E6DACA; box-shadow: none; color: var(--muted); cursor: default; }
+:where(:root:not([data-home=classic])) button.gw-pill { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(90 60 30 / .08); box-shadow: none; color: var(--fg); font: 600 1rem Barlow, system-ui, sans-serif; cursor: pointer; }
+:where(:root:not([data-home=classic])) .gw-note { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.3; }
+:where(:root:not([data-home=classic])) .gw-offers { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+:where(:root:not([data-home=classic])) button.gw-offer { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-content: center; }
+:where(:root:not([data-home=classic])) button.gw-offer .gw-dot { grid-row: span 2; }
+:where(:root:not([data-home=classic])) button.gw-offer span { color: var(--muted); font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .gw-switch::before { transition: none; } }
+
 /* L'ordinateur : le compte ; son menu se déplie sur place, sous la pastille. */
 :where(:root:not([data-home=classic])) .garage-computer-account { min-height: 0; overflow-y: auto; }
 :where(:root:not([data-home=classic])) .garage-computer-account .account { margin: 0; flex-direction: column; align-items: stretch; }
@@ -391,13 +427,23 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .home-kicker { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }
   /* Le placard tient sans défiler : l'explication cède sa place aux quatre appareils. */
-  :where(:root:not([data-home=classic])) #garage-locker .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
+  :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
   /* L'ordinateur : le menu du compte sur deux colonnes, pour qu'il tienne sans défiler. */
   :where(:root:not([data-home=classic])) #garage-computer { --panel-w: 640px; }
   :where(:root:not([data-home=classic])) .garage-computer-account .account-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
   :where(:root:not([data-home=classic])) .garage-computer-account .account-note { grid-column: 1 / -1; }
   :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
+  /* Le vestiaire : la moitié gauche reste au personnage. */
+  :where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: 50vw; }
+  :where(:root:not([data-home=classic])) .gw-body { gap: 6px; }
+  :where(:root:not([data-home=classic])) .gw-switch button { min-height: 32px; padding: 0 10px; font-size: .85rem; }
+  :where(:root:not([data-home=classic])) button.gw-slot { min-height: 28px; padding: 0 8px; font-size: .85rem; }
+  :where(:root:not([data-home=classic])) button.gw-piece, :where(:root:not([data-home=classic])) button.gw-offer { font-size: .8rem; padding: 2px 6px; }
+  :where(:root:not([data-home=classic])) .gw-dot { width: 20px; height: 20px; }
+  :where(:root:not([data-home=classic])) button.gw-round { width: 36px; height: 36px; }
+  :where(:root:not([data-home=classic])) button.gw-shine, :where(:root:not([data-home=classic])) button.gw-pill { min-height: 38px; font-size: .9rem; padding: 0 12px; }
+  :where(:root:not([data-home=classic])) .gw-note { font-size: .8rem; }
   :where(:root:not([data-home=classic])) .garage-panel-more { min-height: 40px; }
   :where(:root:not([data-home=classic])) .home-courses { --panel-w: 640px; }
   :where(:root:not([data-home=classic])) .home-courses .home-desc { font-size: .9rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

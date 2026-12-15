@@ -1,11 +1,12 @@
-/** Les panneaux que les objets du garage ouvrent : l'affiche, le placard, l'ordinateur. */
-export type GaragePanel = 'courses' | 'locker' | 'computer';
+/** Les panneaux que les objets du garage ouvrent : l'affiche, le matériel (vélo, chaussures), l'ordinateur, la penderie. */
+export type GaragePanel = 'courses' | 'gear' | 'computer' | 'wardrobe';
 
-const IDS: Record<GaragePanel, string> = { courses: 'home-courses', locker: 'garage-locker', computer: 'garage-computer' };
+const IDS: Record<GaragePanel, string> = { courses: 'home-courses', gear: 'garage-gear', computer: 'garage-computer', wardrobe: 'garage-wardrobe' };
 
 /**
  * Ouvre et ferme les panneaux du garage (docs/design/accueil-garage.md) : un seul à la fois, glissé depuis un bord, la
- * scène assombrie derrière ; le voile, la croix et Échap le ferment, et le focus revient à l'objet qui l'a ouvert.
+ * scène assombrie derrière ; le voile, la croix et Échap le ferment, et le focus revient à l'objet qui l'a ouvert. Un
+ * panneau `data-scrimless` (le vestiaire) laisse la scène claire : on y regarde le personnage.
  */
 export class GaragePanelsView {
   private readonly panels = new Map<GaragePanel, HTMLElement>();
@@ -16,6 +17,7 @@ export class GaragePanelsView {
     private readonly scrim: HTMLElement,
     private readonly onOpen: (panel: GaragePanel) => void = () => {},
     root: Document = document,
+    private readonly onClose: (panel: GaragePanel) => void = () => {},
   ) {
     for (const [panel, id] of Object.entries(IDS) as [GaragePanel, string][]) {
       const el = root.getElementById(id)!;
@@ -34,12 +36,16 @@ export class GaragePanelsView {
   }
 
   show(panel: GaragePanel, opener?: HTMLElement | null): void {
-    if (this.current && this.current !== panel) this.panels.get(this.current)!.removeAttribute('data-open');
+    if (this.current && this.current !== panel) {
+      this.panels.get(this.current)!.removeAttribute('data-open');
+      this.onClose(this.current);
+    }
     this.current = panel;
     this.opener = opener ?? null;
     const el = this.panels.get(panel)!;
     el.setAttribute('data-open', '');
-    this.scrim.setAttribute('data-open', '');
+    if (el.hasAttribute('data-scrimless')) this.scrim.removeAttribute('data-open');
+    else this.scrim.setAttribute('data-open', '');
     this.onOpen(panel);
     // Le focus entre dans le panneau (sa croix), pour le clavier et les lecteurs d'écran.
     el.querySelector<HTMLElement>('.garage-panel-close')?.focus({ preventScroll: true });
@@ -47,9 +53,11 @@ export class GaragePanelsView {
 
   close(): void {
     if (!this.current) return;
-    this.panels.get(this.current)!.removeAttribute('data-open');
+    const closed = this.current;
+    this.panels.get(closed)!.removeAttribute('data-open');
     this.scrim.removeAttribute('data-open');
     this.current = undefined;
+    this.onClose(closed);
     this.opener?.focus({ preventScroll: true });
     this.opener = null;
   }

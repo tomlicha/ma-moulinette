@@ -19,7 +19,7 @@ interface SpotSpec {
 }
 
 /** Du fond vers l'avant : un objet posé devant un autre (l'enveloppe sur le bureau, le personnage) passe dessus. */
-const SPOTS: Record<GarageSpot, SpotSpec> = {
+export const SPOTS: Record<GarageSpot, SpotSpec> = {
   wardrobe: { label: 'La penderie : ta tenue', tag: 'Penderie', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
   trophies: { label: 'L’étagère à trophées : tes défis', tag: 'Défis', always: true },
