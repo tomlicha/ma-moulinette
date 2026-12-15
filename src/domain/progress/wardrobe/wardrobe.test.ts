@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pieceById, PIECES, RUN_SLOTS, SLOTS, slotsOf, sportFor } from './pieces';
-import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from './wardrobe';
+import { choose, EMPTY_WARDROBE, kitsOf, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, tryOn, wear } from './wardrobe';
 
 describe('catalogue des pièces', () => {
   it('a des identifiants uniques et des emplacements connus', () => {
@@ -171,5 +171,21 @@ describe('lunettes', () => {
     expect(paintsOf({ jersey: 'tenue-vert-blanc' }).logo).toBe('crest');
     expect(paintsOf({ jersey: 'jersey-corail' }).logo).toBeUndefined();
     expect(paintsOf({}).logo).toBeUndefined();
+  });
+});
+
+describe('essayer', () => {
+  it('tryOn porte une pièce qu’on n’a pas encore, dans la tenue du bon sport', () => {
+    const frame = PIECES.find((p) => p.slot === 'frame' && p.from !== 'base')!;
+    const jersey = PIECES.find((p) => p.slot === 'jersey' && p.from !== 'base')!;
+    expect(ownedPieces(EMPTY_WARDROBE, []).some((p) => p.id === frame.id)).toBe(false);
+    const tried = tryOn(EMPTY_WARDROBE, frame.id, 'run');
+    expect(outfitOf(tried, 'bike').frame).toBe(frame.id); // le cadre ne va qu'au vélo
+    expect(tried.choices).toEqual(EMPTY_WARDROBE.choices); // rien de choisi
+    expect(outfitOf(tryOn(EMPTY_WARDROBE, jersey.id, 'run'), 'run').jersey).toBe(jersey.id);
+  });
+
+  it('une pièce inconnue ne change rien', () => {
+    expect(tryOn(EMPTY_WARDROBE, 'nulle-part', 'bike')).toBe(EMPTY_WARDROBE);
   });
 });

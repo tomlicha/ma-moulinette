@@ -64,6 +64,17 @@ export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot,
   return withOutfit(wardrobe, where, outfit);
 }
 
+/**
+ * Essaie une pièce (docs/superpowers/specs/2026-12-15-vestiaire-garage-design.md) : la tenue du sport (`sportFor`) la
+ * porte, sans qu'on la possède ni qu'elle soit choisie. Pour la montrer, jamais pour l'enregistrer.
+ */
+export function tryOn(wardrobe: Wardrobe, pieceId: string, sport: WardrobeSport): Wardrobe {
+  const piece = pieceById(pieceId);
+  if (!piece) return wardrobe;
+  const where = sportFor(piece.slot, sport);
+  return withOutfit(wardrobe, where, { ...outfitOf(wardrobe, where), [piece.slot]: piece.id });
+}
+
 /** Les couleurs d'une tenue, zone par zone (un cuissard choisi remplace celui de la « Tenue brique »), et ses lunettes. */
 export function paintsOf(outfit: Wardrobe['outfit']): Paints {
   let paints: Paints = {};
