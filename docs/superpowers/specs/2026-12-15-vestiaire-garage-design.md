@@ -116,7 +116,7 @@ La caméra recule au plan du garage, le personnage retourne s'adosser au mur. La
 - **La toucher** : le personnage s'en approche et la regarde ; la caméra **monte vers elle** jusqu'à rendre les places lisibles ; le panneau s'ouvre avec « Défis », « 6 sur 22 », et la place choisie : énigme et barre d'avancement (défi caché), ou nom, date, pièce gagnée et points (défi réussi).
 - **Toucher une place** (vrais boutons posés sur la vitrine, comme les objets du garage) la met en avant (elle s'éclaire) et l'affiche dans le panneau. Clavier : flèches entre les places.
 - Entrées : la vitrine ; « Défis » de la Progression quand le garage est là.
-- **Emplacement et taille** : au-dessus du tableau, l'étagère n'a que 1,14 × 0,4 m. La vitrine peut s'élargir au-dessus du tableau et de l'affiche, ou se poser ailleurs. **À trancher sur rendus montrés à Tom avant le code.**
+- **Emplacement et taille** : au-dessus du tableau, l'étagère n'a que 1,14 × 0,4 m. **Tranché par Tom le 15/12/2026 sur rendus** (murale au-dessus du tableau, meuble sur pied devant l'affiche, armoire contre le mur de droite) : **murale au-dessus du tableau, compacte** — de la largeur du tableau, deux rangées de 11 ; la caméra monte vers elle pour rendre les places lisibles.
 
 ### Sans garage
 
