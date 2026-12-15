@@ -459,7 +459,7 @@ module.exports = async function garage({ browser, url }) {
       const kit = performance.getEntriesByType('resource').filter((e) => /garage-(kit|view)/.test(e.name)).length;
       return {
         missing: need.filter((sel) => !seen(sel)).join(','),
-        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading'].filter((sel) => seen(sel)).join(','),
+        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading', '#garage-gear', '#garage-wardrobe', '#garage-computer'].filter((sel) => seen(sel)).join(','),
         scene: !!document.querySelector('.home').dataset.garage || !!globalThis.__moulinetteGarage?.attached,
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         kit,
