@@ -180,3 +180,15 @@ describe('pièces réservées à un compte (users.pieces)', () => {
     expect(got.filter((r) => r.pieces).map((r) => r.id).sort()).toEqual(ids.slice(0, 2).sort());
   });
 });
+
+describe('pièces offertes à qui roule avec un compte (users.meet_pieces)', () => {
+  it('chaque utilisateur reçoit la liste des comptes qui en offrent', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1);
+    const marie = await store.createUser('strava', 'm', 'Marie', true);
+    await store.createUser('strava', 'b', 'Bob', true);
+    expect((await store.userByIdentity('strava', 'b'))?.meetGifts).toBeUndefined();
+    db.prepare("UPDATE users SET meet_pieces = 'tenue-vert-blanc' WHERE id = ?").run(marie.id);
+    expect((await store.userByIdentity('strava', 'b'))?.meetGifts).toEqual({ [marie.id]: ['tenue-vert-blanc'] });
+  });
+});
