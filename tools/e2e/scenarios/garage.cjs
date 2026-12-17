@@ -119,7 +119,7 @@ module.exports = async function garage({ browser, url }) {
         scrim: document.getElementById('garage-scrim').hasAttribute('data-open'),
         dressed: (() => {
           const f = stage?.frame;
-          return !!f && f.act === 'model' && Math.abs(f.x + 0.3) < 0.05 && Math.abs(f.z + 0.35) < 0.05;
+          return !!f && f.act === 'model' && Math.abs(f.x + 2.05) < 0.05 && Math.abs(f.z + 1.4) < 0.05;
         })(),
         worn: Object.values(JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit).join(','),
         figure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? 'm',

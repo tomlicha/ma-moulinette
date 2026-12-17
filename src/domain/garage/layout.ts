@@ -41,7 +41,7 @@ export const OBJECTS: Record<GarageObject, Box> = {
   // Le vélo sur son petit support, de profil devant la porte, roue avant vers la droite.
   bike: { min: [0.23, 0, -1.0], max: [1.88, 1.1, -0.35] },
   // Les chaussures de course sur leur paillasson, devant le banc.
-  shoes: { min: [-1.03, 0, 0.07], max: [-0.17, 0.25, 0.49] },
+  shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
 };
 
 /** Le bureau sous l'ordinateur (décor). */
@@ -83,7 +83,7 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Devant la porte, sur le côté pour voir dehors.
   door: { x: 0.5, z: -1.4, yaw: 2.25 },
   // À côté du paillasson, tourné vers les chaussures.
-  shoes: { x: 0.05, z: 0.15, yaw: -1.35 },
+  shoes: { x: -0.65, z: 0.15, yaw: -1.35 },
   // Au milieu de la porte du garage, tourné vers dehors : là où il attend pour partir (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md).
   exit: { x: 1.875, z: -1.5, yaw: Math.PI },
 };
