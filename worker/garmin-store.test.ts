@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { sqliteD1 } from './fake-d1.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1GarminStore } from './garmin-store.ts';
 
@@ -10,14 +11,7 @@ function fakeD1() {
   db.exec('PRAGMA foreign_keys = ON');
   for (const m of ['0003_accounts.sql', '0009_garmin.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
   db.exec("INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES ('u1', 'Tom', 1, 0), ('u2', 'Léa', 1, 0)");
-  const d1: D1Database = {
-    prepare: (sql) => ({
-      bind: (...values) => ({
-        run: async () => db.prepare(sql).run(...(values as never[])),
-        all: async <T>() => ({ results: db.prepare(sql).all(...(values as never[])) as T[] }),
-      }),
-    }),
-  };
+  const d1: D1Database = sqliteD1(db);
   return { d1, db };
 }
 

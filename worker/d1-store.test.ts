@@ -3,19 +3,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { StoredReport } from '../src/infra/telemetry/report.ts';
 import { createD1DeviceStore, createD1PerfStore, createD1Store, type D1Database } from './d1-store.ts';
+import { sqliteD1 } from './fake-d1.ts';
 
 /** D1 simulé avec le SQLite intégré à Node : exécute la vraie migration et le vrai SQL du magasin. */
 function fakeD1(): D1Database {
   const db = new DatabaseSync(':memory:');
   for (const m of ['0001_init', '0005_trainers', '0018_ride_perf']) db.exec(readFileSync(new URL(`./migrations/${m}.sql`, import.meta.url), 'utf8'));
-  return {
-    prepare: (sql) => ({
-      bind: (...values) => ({
-        run: async () => db.prepare(sql).run(...(values as never[])),
-        all: async <T>() => ({ results: db.prepare(sql).all(...(values as never[])) as T[] }),
-      }),
-    }),
-  };
+  return sqliteD1(db);
 }
 
 const row = (receivedAt: number, session = 's'): StoredReport => ({

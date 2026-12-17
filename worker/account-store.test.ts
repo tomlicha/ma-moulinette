@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryAccountStore, createMemoryRevocationStore } from '../src/server/memory-store.ts';
 import type { RevocationStore } from '../src/server/strava-revocation.ts';
 import { createD1AccountStore } from './account-store.ts';
+import { sqliteD1 } from './fake-d1.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1RevocationStore } from './revocation-store.ts';
 
@@ -15,14 +16,7 @@ function open(names = all()): { db: DatabaseSync; d1: D1Database } {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON'); // comme D1
   for (const n of names) db.exec(migration(n));
-  const d1: D1Database = {
-    prepare: (sql) => ({
-      bind: (...values) => ({
-        run: async () => db.prepare(sql).run(...(values as never[])),
-        all: async <T>() => ({ results: db.prepare(sql).all(...(values as never[])) as T[] }),
-      }),
-    }),
-  };
+  const d1: D1Database = sqliteD1(db);
   return { db, d1 };
 }
 
@@ -71,6 +65,14 @@ describe('effacement d’un compte dans D1', () => {
     }
     expect(await store.userByIdentity('strava', '1')).toBeUndefined();
     expect(await store.userByIdentity('strava', '2')).toEqual(kept);
+  });
+
+  it('ne laisse pas de compte sans moyen de connexion si la création échoue', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1);
+    await store.createUser('strava', '1', 'Tom L.', true);
+    await expect(store.createUser('strava', '1', 'Doublon', true)).rejects.toThrow(); // même identité : le second compte est annulé
+    expect(db.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 1 });
   });
 
   it('dit de quand date un compte, et rien d’un compte effacé', async () => {

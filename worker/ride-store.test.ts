@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RideTally } from '../src/domain/progress/ride-tally.ts';
 import { createMemoryRideStore } from '../src/server/memory-store.ts';
 import type { RideStore } from '../src/server/rides.ts';
+import { sqliteD1 } from './fake-d1.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1RideStore } from './ride-store.ts';
 
@@ -13,14 +14,7 @@ function fakeD1(): D1Database {
   db.exec('PRAGMA foreign_keys = ON');
   for (const m of ['0003_accounts.sql', '0014_user_rides.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
   db.exec("INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES ('u1', 'Tom', 1, 0), ('u2', 'Léa', 1, 0)");
-  return {
-    prepare: (sql) => ({
-      bind: (...values) => ({
-        run: async () => db.prepare(sql).run(...(values as never[])),
-        all: async <T>() => ({ results: db.prepare(sql).all(...(values as never[])) as T[] }),
-      }),
-    }),
-  };
+  return sqliteD1(db);
 }
 
 const START = Date.UTC(2026, 11, 4, 12);

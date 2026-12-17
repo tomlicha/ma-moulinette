@@ -16,9 +16,13 @@ export interface SyncRow extends SyncItem {
 export interface SyncStore {
   /** Écrit l'élément s'il est nouveau ou plus récent (`updatedAt`) que celui du serveur, avec la révision suivante. */
   put(userId: string, item: SyncItem): Promise<void>;
+  /** `put` de chaque élément dans l'ordre, en un seul aller-retour. */
+  putMany(userId: string, items: SyncItem[]): Promise<void>;
   /** Éléments de révision supérieure à `since`, par révision croissante, `limit` au plus. */
   changes(userId: string, since: number, limit: number): Promise<SyncRow[]>;
   get(userId: string, kind: string, id: string): Promise<SyncRow | undefined>;
+  /** Les éléments qui existent parmi `keys`, en un seul aller-retour. */
+  getMany(userId: string, keys: { kind: string; id: string }[]): Promise<SyncRow[]>;
   /** Dernière révision du compte (0 s'il n'a rien). */
   maxRev(userId: string): Promise<number>;
   /** Éléments non supprimés du compte. */
@@ -79,9 +83,9 @@ export function createSync(accounts: Accounts, store: SyncStore, now: () => numb
           }
         }
       }
-      await store.put(user.id, item);
       sent.push(item);
     }
+    await store.putMany(user.id, sent);
 
     const page = await store.changes(user.id, since, SYNC_LIMITS.itemsPerPage + 1);
     const more = page.length > SYNC_LIMITS.itemsPerPage;
@@ -89,11 +93,8 @@ export function createSync(accounts: Accounts, store: SyncStore, now: () => numb
     const items = page.map(strip);
     // L'état final de chaque élément envoyé, même hors de cette page : la page sait ainsi si sa version a gagné.
     const inPage = new Set(items.map(keyOf));
-    for (const s of sent) {
-      if (inPage.has(keyOf(s))) continue;
-      const row = await store.get(user.id, s.kind, s.id);
-      if (row) items.push(strip(row));
-    }
+    const outside = new Map(sent.filter((s) => !inPage.has(keyOf(s))).map((s) => [keyOf(s), s]));
+    for (const row of await store.getMany(user.id, [...outside.values()])) items.push(strip(row));
     const res: SyncResponse = { rev: page.at(-1)?.rev ?? since, more, items, rejected, at: now() };
     return json(res);
   };
