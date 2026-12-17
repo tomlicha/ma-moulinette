@@ -331,6 +331,10 @@ function buildMatrix(steps) {
       include.push({ ...p, part, scenarios: names.join(' '), workers: WORKERS[part], out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
     }
   }
+  // BANC D'ESSAI (temporaire, à retirer) : les jobs rapides avec d'autres nombres de workers.
+  for (const p of CI_PROFILES.filter((q) => ['desktop', 'mac', 'iphone13'].includes(q.profile))) {
+    for (const w of [2, 5]) include.push({ ...p, part: `rapides-w${w}`, scenarios: steps.fast.join(' '), workers: w, out: '.e2e/last' });
+  }
   return { include };
 }
 
