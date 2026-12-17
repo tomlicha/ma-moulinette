@@ -21,6 +21,8 @@ export interface PerfSample {
   quality: 'high' | 'low';
   /** Décor de Noël actif : il ajoute des objets à dessiner. */
   christmas: boolean;
+  /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne). */
+  gpu?: string;
 }
 
 /** Ce qui ne change pas d'une fenêtre à l'autre : un changement ferme la fenêtre. */
@@ -42,6 +44,8 @@ export interface PerfDevice {
 
 export interface PerfSummary extends PerfContext {
   backend: 'webgpu' | 'webgl2';
+  /** Le GPU de la vue : dit si un portable à deux GPU dessine sur l'intégré, ce que ni la fluidité ni le navigateur ne montrent. */
+  gpu?: string;
   /** Durée couverte par les échantillons (s). */
   seconds: number;
   samples: number;
@@ -72,7 +76,7 @@ export interface StoredPerf extends PerfReport {
   receivedAt: number;
 }
 
-export const PERF_LIMITS = { bodyBytes: 8 * 1024, string: 40, userAgent: 400, spots: 3 };
+export const PERF_LIMITS = { bodyBytes: 8 * 1024, string: 40, userAgent: 400, spots: 3, gpu: 120 };
 
 /** Une fenêtre se clôt au bout de ce temps, ou quand le parcours change. */
 export const PERF_WINDOW_MS = 5 * 60_000;
@@ -142,6 +146,7 @@ export class PerfCollector {
     return {
       ...ctx,
       backend: s[0]!.backend,
+      ...(s[0]!.gpu ? { gpu: s[0]!.gpu } : {}),
       seconds: Math.round((this.lastAt - this.startedAt) / 1000),
       samples: s.length,
       frameP50Ms: r1(median(s.map((x) => x.frameP50Ms))),
@@ -185,6 +190,7 @@ export function parsePerfReport(raw: unknown): PerfReport | undefined {
   if (memoryGb !== undefined) device.memoryGb = memoryGb;
 
   const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= PERF_LIMITS.string ? v : undefined);
+  const gpu = typeof p.gpu === 'string' && p.gpu.length > 0 ? p.gpu.slice(0, PERF_LIMITS.gpu) : undefined;
   const course = str(p.course);
   if (!course) return undefined;
   if (p.backend !== 'webgpu' && p.backend !== 'webgl2') return undefined;
@@ -215,6 +221,6 @@ export function parsePerfReport(raw: unknown): PerfReport | undefined {
     install: r.install,
     ...(ua ? { userAgent: ua } : {}),
     device,
-    perf: { course, backend: p.backend, quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
+    perf: { course, backend: p.backend, ...(gpu ? { gpu } : {}), quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
   };
 }
