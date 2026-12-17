@@ -11,7 +11,7 @@ import { WardrobePreload } from '../app/wardrobe-preload';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { installedItems, sportObject } from '../domain/garage/devices';
-import { SPOTS, type GarageItem, type SpotId } from '../domain/garage/layout';
+import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
@@ -435,15 +435,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     return true;
   }
   w.openGarageWardrobe = () => openDressing(spots.button('wardrobe'));
-  // La caméra va à lui quand il revient de la penderie, à un mètre de sa place (ou dès qu'il y pose).
-  let doorsOpened = false;
-  frameHooks.add(() => {
-    const f = stage.frame;
-    if (!dressing.isOpen || !f) return void (doorsOpened = false);
-    doorsOpened ||= f.doorOpen >= 1;
-    const near = doorsOpened && Math.hypot(f.x - SPOTS.dressing.x, f.z - SPOTS.dressing.z) < 1;
-    if (near || f.act === 'model' || f.act === 'fit') dressing.arrived();
-  });
   // Glisser sur la scène le tourne ; un toucher bref hors de ce qu'on regarde ferme.
   const gesture = new DressGesture();
   // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.

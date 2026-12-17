@@ -61,10 +61,7 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
     },
   };
   const d = new GarageDressing(deps);
-  const openThere = () => {
-    d.open();
-    d.arrived();
-  };
+  const openThere = () => d.open();
   return {
     d,
     openThere,
@@ -82,24 +79,19 @@ function rig(opts: { pending?: boolean; offer?: typeof OFFER; chooseClears?: boo
 }
 
 describe('GarageDressing', () => {
-  it('ouvre : il s’avance, la caméra vient à lui, le panneau montre le maillot', () => {
+  it('ouvre : il s’avance, la caméra part tout de suite vers sa place, le panneau montre le maillot', () => {
     const r = rig();
     r.d.open();
     expect(r.d.isOpen).toBe(true);
-    expect(r.calls).toEqual(['dress']); // la caméra attend qu'il soit là
+    expect(r.calls).toEqual(['dress', 'focus rider']); // sans attendre qu'il soit là
     expect(r.shown()).toMatchObject({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined });
-    r.d.arrived();
-    expect(r.calls).toEqual(['dress', 'focus rider']);
-    r.d.arrived(); // une seule fois
-    expect(r.calls).toEqual(['dress', 'focus rider']);
   });
 
-  it('un emplacement du vélo touché avant qu’il arrive : la caméra va au vélo et y reste', () => {
+  it('un emplacement du vélo touché pendant qu’il marche : la caméra va au vélo et y reste', () => {
     const r = rig();
     r.d.open();
     r.d.slot('frame');
-    r.d.arrived();
-    expect(r.calls.filter((c) => c.startsWith('focus'))).toEqual(['focus bike']);
+    expect(r.calls.filter((c) => c.startsWith('focus'))).toEqual(['focus rider', 'focus bike']);
   });
 
   it('un emplacement du vélo : caméra sur le vélo, il se tourne vers lui ; un vêtement : retour', () => {

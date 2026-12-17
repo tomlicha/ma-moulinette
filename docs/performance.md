@@ -256,7 +256,7 @@ Le zoom vers le vestiaire, le vélo ou la vitrine saccadait : le monde derrière
 
 Processeur ralenti ×4 (appareil lent simulé, indicatif) : vitrine 1,3 → 23 i/s, vestiaire 1,4 → 45 i/s à l'ouverture.
 
-- **Pas corrigé** : la caméra du vestiaire ne part que quand le personnage est revenu de la penderie, environ 4,7 s après le toucher (la vitrine : 0,35 s), puis glisse 1 s. C'est la mise en scène, pas la puce. Au repos, la route derrière la porte reste dessinée 10 fois par seconde (coûteux sur un appareil lent).
+- **Caméra du vestiaire** : elle partait quand le personnage était revenu de la penderie, environ 4,7 s après le toucher (la vitrine : 0,35 s). Elle part maintenant tout de suite (`GarageDressing.open`) : le personnage entre dans le cadre en marchant. Au repos, la route derrière la porte reste dessinée 10 fois par seconde (coûteux sur un appareil lent).
 - **Écarté** : le calcul du cadrage à chaque image (`focusFrame`) coûte 0,03 à 0,05 ms.
 - Non mesuré : Pixel 9, iPhone et iPad réels, Safari.
 
