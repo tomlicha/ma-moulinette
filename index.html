@@ -16,6 +16,28 @@
     <meta name="author" content="Ma Moulinette" />
     <meta name="application-name" content="Ma Moulinette" />
     <link rel="canonical" href="%SITE_URL%/" />
+    <script>
+      // Reprise : si le fichier de démarrage manque (page d'une version périmée gardée par le navigateur ou le service
+      // worker), on oublie service worker et caches puis on recharge, une seule fois par minute.
+      (function () {
+        function recover() {
+          try {
+            var last = +sessionStorage.getItem('mm-recover') || 0;
+            if (Date.now() - last < 60000) return;
+            sessionStorage.setItem('mm-recover', String(Date.now()));
+          } catch (e) {}
+          var jobs = [];
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('ma-moulinette-app-') === 0; }).map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        }
+        addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) recover();
+        }, true);
+        addEventListener('vite:preloadError', recover);
+      })();
+    </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
