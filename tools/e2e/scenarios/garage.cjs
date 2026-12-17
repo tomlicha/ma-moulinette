@@ -289,14 +289,12 @@ module.exports = async function garage({ browser, url }) {
     await page.locator('#garage-wardrobe .gw-piece[data-piece="gants-gris"]').click();
     await sleep(300);
     await steps.mark('gants portés', { worn: /gants-gris/, wardrobeFits: true });
-    // Les combinaisons de triathlon, données à tous : portées elles sont gardées, et se dessinent sur le personnage
+    // La combinaison de triathlon, donnée à tous : portée elle est gardée, et se dessine sur le personnage
     // (hexagones, manches, logo, nom dans le dos) à vélo, en femme et à pied sans erreur de la page.
     await page.locator('#garage-wardrobe .gw-slot[data-slot="jersey"]').click();
-    for (const suit of ['combinaison-france', 'combinaison-canada']) {
-      await page.locator(`#garage-wardrobe .gw-piece[data-piece="${suit}"]`).click();
-      await sleep(500);
-      await steps.mark(`${suit} portée`, { worn: new RegExp(suit), wardrobeFits: true, slotOn: 'jersey' });
-    }
+    await page.locator('#garage-wardrobe .gw-piece[data-piece="combinaison-france"]').click();
+    await sleep(500);
+    await steps.mark('combinaison France portée', { worn: /combinaison-france/, wardrobeFits: true, slotOn: 'jersey' });
     // Homme / Femme, puis Vélo / Course : l'interrupteur de l'accueil suit.
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Personnage"] button[data-key="f"]').click();
     await sleep(300);

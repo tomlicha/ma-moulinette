@@ -35,9 +35,9 @@ export type ZonePaints = Partial<Record<PaintZone, Paint>>;
 
 /**
  * Un dessin imprimé sur le maillot : l'écusson posé sur la poitrine (`src/assets/logos/`), ou une combinaison de
- * triathlon aux couleurs d'un pays (hexagones, manches au pinceau, logo, nom du cycliste dans le dos).
+ * triathlon aux couleurs de la France (hexagones, manches au pinceau, logo, nom du cycliste dans le dos).
  */
-export type Logo = 'crest' | 'tri-france' | 'tri-canada';
+export type Logo = 'crest' | 'tri-france';
 
 /** La forme que donne une pièce : un modèle de lunettes. */
 export interface Shape {
@@ -158,9 +158,8 @@ const BASE: Piece[] = [
   special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
   special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
   // Enlever ses lunettes n'est pas une récompense.
-  // Les combinaisons de triathlon dessinées par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
+  // La combinaison de triathlon dessinée par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
   { ...special('base', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },
-  { ...special('base', 'combinaison-canada', 'jersey', 'Combinaison Canada', TRI_PAINT), logo: 'tri-canada' },
   glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
 ];
 

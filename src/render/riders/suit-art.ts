@@ -1,7 +1,7 @@
 import type { Logo } from '../../domain/progress/wardrobe/pieces';
 
 /**
- * Les dessins de la combinaison de triathlon (France, Canada), tracés sur des canevas : le pourtour d'hexagones qui
+ * Les dessins de la combinaison de triathlon (France), tracés sur des canevas : le pourtour d'hexagones qui
  * se défont de la ceinture vers la poitrine, le devant, le dos avec le nom du cycliste, les manches aux coups de
  * pinceau. Des fonctions pures sur un contexte 2D, sans dépendre de three ; `suit-print.ts` les pose sur le personnage.
  * Dans chaque canevas, le haut est le col (ou l'épaule), et les zones laissées transparentes montrent le maillot blanc.
@@ -10,13 +10,10 @@ import type { Logo } from '../../domain/progress/wardrobe/pieces';
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export type SuitLogo = Extract<Logo, `tri-${string}`>;
-export const isSuit = (logo: Logo | undefined): logo is SuitLogo => logo === 'tri-france' || logo === 'tri-canada';
+export const isSuit = (logo: Logo | undefined): logo is SuitLogo => logo === 'tri-france';
 
 export const NAVY = '#15245c';
-const STYLES = {
-  'tri-france': { top: '#1c3f9a', end: '#d3222e', leaf: false },
-  'tri-canada': { top: '#d62128', end: '#d62128', leaf: true },
-} as const;
+const STYLE = { top: '#1c3f9a', end: '#d3222e' } as const;
 
 export const SIZES = {
   around: { width: 1024, height: 640 },
@@ -111,21 +108,15 @@ export function drawBack(ctx: Ctx, logo: (CanvasImageSource & { width: number; h
   ctx.fillText(text, W / 2, H * 0.4);
 }
 
-/** Une feuille d'érable, contenue dans le carré [-1, 1] (le haut à y = -1). */
-const LEAF: readonly (readonly [number, number])[] = [
-  [0, -1], [0.17, -0.62], [0.34, -0.7], [0.29, -0.3], [0.6, -0.42], [0.54, -0.14], [0.97, -0.1], [0.72, 0.16], [0.8, 0.3], [0.2, 0.34], [0.06, 0.4], [0.06, 0.98],
-];
-
 /** Une manche : de l'épaule (en haut) à la manche (en bas), la couleur du pays se défait en coups de pinceau qui laissent voir le blanc. */
-export function drawSleeve(ctx: Ctx, suit: SuitLogo): void {
+export function drawSleeve(ctx: Ctx): void {
   const { width: W, height: H } = SIZES.sleeve;
-  const style = STYLES[suit];
-  const rnd = seeded(suit === 'tri-france' ? 11 : 23);
+  const style = STYLE;
+  const rnd = seeded(11);
   ctx.clearRect(0, 0, W, H);
-  const canada = style.leaf;
   // Où la couleur d'en haut s'arrête, et où celle d'en bas reprend (en part de la hauteur).
-  const solidTop = canada ? 0.58 : 0.3;
-  const solidEnd = canada ? 2 : 0.74;
+  const solidTop = 0.3;
+  const solidEnd = 0.74;
   for (let x = 0; x < W; ) {
     const stripe = 5 + rnd() * 16;
     const topEnd = solidTop + rnd() * 0.3;
@@ -140,37 +131,15 @@ export function drawSleeve(ctx: Ctx, suit: SuitLogo): void {
     ctx.lineTo(x, topEnd * H);
     ctx.closePath();
     ctx.fill();
-    if (endStart < 1) {
-      ctx.fillStyle = style.end;
-      ctx.beginPath();
-      ctx.moveTo(x, H);
-      ctx.lineTo(x + stripe, H);
-      ctx.lineTo(x + stripe, endStart * H);
-      ctx.lineTo(x + stripe / 2, endStart * H - tip);
-      ctx.lineTo(x, endStart * H);
-      ctx.closePath();
-      ctx.fill();
-    }
-    x += stripe + (rnd() < 0.3 ? 2 + rnd() * 6 : 0);
-  }
-  if (canada) {
-    // Quelques coups de pinceau rouges qui s'égarent dans le blanc du bas de la manche.
-    for (let i = 0; i < 26; i++) {
-      const x = rnd() * W;
-      const y = H * (0.7 + rnd() * 0.3);
-      ctx.fillStyle = style.top;
-      ctx.fillRect(x, y, 1 + rnd() * 3, H * (0.04 + rnd() * 0.1));
-    }
-    // La feuille, sur le dessus du bras (à mi-tour de la couture sous le bras).
-    const cx = W * 0.5;
-    const cy = H * 0.34;
-    const rx = W * 0.1;
-    const ry = H * 0.25;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = style.end;
     ctx.beginPath();
-    LEAF.forEach(([x, y], k) => (k ? ctx.lineTo(cx + x * rx, cy + y * ry) : ctx.moveTo(cx + x * rx, cy + y * ry)));
-    [...LEAF].reverse().forEach(([x, y]) => ctx.lineTo(cx - x * rx, cy + y * ry));
+    ctx.moveTo(x, H);
+    ctx.lineTo(x + stripe, H);
+    ctx.lineTo(x + stripe, endStart * H);
+    ctx.lineTo(x + stripe / 2, endStart * H - tip);
+    ctx.lineTo(x, endStart * H);
     ctx.closePath();
     ctx.fill();
+    x += stripe + (rnd() < 0.3 ? 2 + rnd() * 6 : 0);
   }
 }

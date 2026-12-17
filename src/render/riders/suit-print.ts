@@ -101,7 +101,7 @@ export class SuitPrint {
       this.unsubscribe = undefined;
       this.dispose();
       if (suit && typeof document !== 'undefined') {
-        this.build(suit);
+        this.build();
         this.unsubscribe = wearerName.subscribe(() => this.drawBack());
       }
     }
@@ -115,14 +115,14 @@ export class SuitPrint {
     this.backTexture.needsUpdate = true;
   }
 
-  private build(suit: SuitLogo): void {
+  private build(): void {
     const around = canvasOf(SIZES.around);
     drawHexBand(around.getContext('2d')!);
     const front = canvasOf(SIZES.front);
     drawFront(front.getContext('2d')!, logoImage);
     this.back = canvasOf(SIZES.back);
     const sleeve = canvasOf(SIZES.sleeve);
-    drawSleeve(sleeve.getContext('2d')!, suit);
+    drawSleeve(sleeve.getContext('2d')!);
     const sleeveTexture = textureOf(sleeve, true);
     this.backTexture = textureOf(this.back, false);
     this.drawBack();

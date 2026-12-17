@@ -31,7 +31,6 @@ function fakeContext(width: number, height: number, measure = (text: string, siz
 describe('dessins de la combinaison', () => {
   it('ne reconnaît que les combinaisons', () => {
     expect(isSuit('tri-france')).toBe(true);
-    expect(isSuit('tri-canada')).toBe(true);
     expect(isSuit('crest')).toBe(false);
     expect(isSuit(undefined)).toBe(false);
   });
@@ -72,14 +71,12 @@ describe('dessins de la combinaison', () => {
     expect(none.calls.drawImage).toBe(0);
   });
 
-  it('trace les hexagones et les manches des deux pays', () => {
+  it('trace les hexagones et les manches', () => {
     const hex = fakeContext(SIZES.around.width, SIZES.around.height);
     drawHexBand(hex.ctx);
     expect(hex.calls.fill).toBeGreaterThan(100);
-    for (const suit of ['tri-france', 'tri-canada'] as const) {
-      const sleeve = fakeContext(SIZES.sleeve.width, SIZES.sleeve.height);
-      drawSleeve(sleeve.ctx, suit);
-      expect(sleeve.calls.fill).toBeGreaterThan(20);
-    }
+    const sleeve = fakeContext(SIZES.sleeve.width, SIZES.sleeve.height);
+    drawSleeve(sleeve.ctx);
+    expect(sleeve.calls.fill).toBeGreaterThan(20);
   });
 });
