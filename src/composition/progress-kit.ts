@@ -27,8 +27,8 @@ export function createProgressKit(w: Wiring) {
   const loops = courseLoops(network);
   const courseName = (id: string) => network.courses.find((c) => c.id === id)?.name;
   const progression = () => progressionOf(rides.list(), loops);
-  /** Les pièces gagnées : par les défis réussis, et celles qu'une sortie de groupe ouvre à ce compte (`invitedPieces`). */
-  const earned = (p = progression()) => [...rewardsOf(p.challenges), ...invitedPieces(rides.list(), w.accountUserId)];
+  /** Les pièces gagnées : par les défis réussis, et celles réservées à ce compte (`invitedPieces`). */
+  const earned = (p = progression()) => [...rewardsOf(p.challenges), ...invitedPieces(w.accountUserId)];
   const rewards = () => earned();
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
