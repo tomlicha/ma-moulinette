@@ -17,10 +17,12 @@
     <meta name="application-name" content="Ma Moulinette" />
     <link rel="canonical" href="%SITE_URL%/" />
     <script>
-      // Reprise : si le fichier de démarrage manque (page d'une version périmée gardée par le navigateur ou le service
-      // worker), on oublie service worker et caches puis on recharge, une seule fois par minute.
+      // Reprise : si un fichier de l'application manque ou n'est pas un script (page d'une version périmée gardée par le
+      // navigateur ou le service worker ; ou page index.html reçue à la place du fichier, le temps d'un déploiement), on
+      // oublie service worker et caches, on refait télécharger le fichier fautif (la copie du navigateur est « immutable »
+      // pour un an : un simple rechargement la garderait), puis on recharge, une seule fois par minute.
       (function () {
-        function recover() {
+        function recover(url) {
           try {
             var last = +sessionStorage.getItem('mm-recover') || 0;
             if (Date.now() - last < 60000) return;
@@ -29,13 +31,25 @@
           var jobs = [];
           if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
           if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('ma-moulinette-app-') === 0; }).map(function (k) { return caches.delete(k); })); }));
-          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+          if (url) jobs.push(fetch(url, { cache: 'reload' }));
+          Promise.all(jobs.map(function (j) { return j.catch(function () {}); })).then(function () { location.reload(); });
+        }
+        function assetIn(text) {
+          var m = /\/assets\/[^\s"')]+/.exec(String(text));
+          return m ? m[0] : '';
         }
         addEventListener('error', function (e) {
           var t = e.target;
-          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) recover();
+          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) recover(t.src);
         }, true);
-        addEventListener('vite:preloadError', recover);
+        addEventListener('vite:preloadError', function (e) {
+          recover(assetIn(e && e.payload && e.payload.message));
+        });
+        // import() sans dépendances à précharger : aucun élément <script>, aucun vite:preloadError, seulement ce rejet.
+        addEventListener('unhandledrejection', function (e) {
+          var message = String((e.reason && e.reason.message) || e.reason || '');
+          if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) recover(assetIn(message));
+        });
       })();
     </script>
     <script type="application/ld+json">
