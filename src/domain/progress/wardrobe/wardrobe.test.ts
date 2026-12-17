@@ -50,7 +50,7 @@ describe('choisir et porter', () => {
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
-    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'tenue-vert-blanc', 'cuissard-blanc', 'chaussettes-vertes', 'sans-lunettes']);
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'tenue-vert-blanc', 'cuissard-blanc', 'chaussettes-vertes', 'combinaison-france', 'combinaison-canada', 'sans-lunettes']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
     const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
@@ -197,5 +197,15 @@ describe('la tenue d’une case', () => {
     expect(outfitOf(trySlot(worn, 'jersey', 'jersey-corail', 'bike'), 'bike').jersey).toBe('jersey-corail');
     expect(outfitOf(trySlot(worn, 'frame', 'frame-chrome', 'run'), 'bike').frame).toBe('frame-chrome');
     expect(trySlot(worn, 'jersey', 'cadre-mars', 'bike')).toBe(worn); // pas la pièce de cet emplacement
+  });
+
+  it('les combinaisons de triathlon sont données à tous, habillent haut et cuissard, et portent leur impression', () => {
+    for (const [id, logo] of [['combinaison-france', 'tri-france'], ['combinaison-canada', 'tri-canada']] as const) {
+      expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toContain(id);
+      const paints = paintsOf({ jersey: id });
+      expect(paints.logo).toBe(logo);
+      expect(paints.jersey).toBeDefined();
+      expect(paints.shorts).toBeDefined();
+    }
   });
 });

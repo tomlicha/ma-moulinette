@@ -317,6 +317,9 @@ export function composeAccount(w: Wiring): void {
   /** Le personnage proposé d'après Strava, une fois par compte et par ouverture (chargé à part). */
   let offered: string | undefined;
   session.on('changed', (s) => {
+    // Le nom du compte s'imprime dans le dos de la combinaison de triathlon (chargé à la demande : le lancement reste léger).
+    const name = s.kind === 'signed-in' ? s.user.displayName : '';
+    void import('../render/riders/wearer-name').then((m) => m.wearerName.set(name));
     if (s.kind === 'signed-in' && offered !== s.user.id) {
       offered = s.user.id;
       void import('./figure-offer-kit').then((m) => m.offerFigure(w, s.user)).catch((e: unknown) => w.log(`personnage : proposition impossible (${e instanceof Error ? e.message : e})`));

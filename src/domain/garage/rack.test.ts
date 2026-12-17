@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PIECES } from '../progress/wardrobe/pieces';
 import { rackColors } from './rack';
 
-const jerseys = PIECES.filter((p) => p.slot === 'jersey');
+/** Une pièce par couleur de maillot : les deux combinaisons de triathlon ont le même blanc et ne pendent qu'une fois. */
+const jerseys = PIECES.filter((p) => p.slot === 'jersey').filter((p, i, all) => all.findIndex((q) => q.paint.jersey?.color === p.paint.jersey?.color) === i);
 
 describe('rackColors : les maillots pendus dans la penderie', () => {
   it('sans maillot à soi, celui d’origine', () => {
