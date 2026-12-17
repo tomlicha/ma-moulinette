@@ -94,7 +94,8 @@ const DONE = '@@echecs=';
 function playInChild({ name, profile, url, out, browser }) {
   return new Promise((resolve) => {
     const argv = [__filename, name, '--solo', '--url', url, '--out', out, ...(profile ? ['--profile', profile] : ['--browser', browser])];
-    const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    // Les gestes sont plus lents quand les scénarios se partagent le processeur : leurs délais par défaut doublent (lib.cjs).
+    const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, E2E_TIMEOUT_FACTOR: '2' } });
     let output = '';
     child.stdout.on('data', (c) => (output += c));
     child.stderr.on('data', (c) => (output += c));
@@ -109,10 +110,24 @@ function playInChild({ name, profile, url, out, browser }) {
   });
 }
 
-/** Charge du processeur de la machine entière (navigateurs compris), chaque seconde : de quoi choisir le nombre de workers. */
-function watchCpu() {
+/** Temps de processeur d'un processus, en secondes (Linux : /proc ; ailleurs, rien). */
+function cpuSeconds(pid) {
+  try {
+    const fields = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /, '').split(' ');
+    return (Number(fields[11]) + Number(fields[12])) / 100; // utime + stime, en 1/100 s
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Charge du processeur de la machine entière (navigateurs compris), chaque seconde : de quoi choisir le nombre de workers ;
+ * et ce que le serveur de dev en a pris, pour savoir s'il pèse.
+ */
+function watchCpu(serverPid) {
   const read = () => os.cpus().reduce((a, c) => ({ idle: a.idle + c.times.idle, total: a.total + Object.values(c.times).reduce((s, v) => s + v, 0) }), { idle: 0, total: 0 });
   let prev = read();
+  const first = read();
   const samples = [];
   const timer = setInterval(() => {
     const cur = read();
@@ -126,7 +141,11 @@ function watchCpu() {
     if (!samples.length) return '';
     const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
     const hot = samples.filter((s) => s >= 0.9).length / samples.length;
-    return `processeur : ${os.cpus().length} cœurs, charge moyenne ${Math.round(mean * 100)} %, au-dessus de 90 % pendant ${Math.round(hot * 100)} % du temps`;
+    const last = read();
+    const busy = ((last.total - last.idle) - (first.total - first.idle)) / 1000; // os.cpus() : millisecondes
+    const vite = serverPid ? cpuSeconds(serverPid) : undefined;
+    const share = vite !== undefined && busy > 0 ? `, dont le serveur Vite ${Math.round(vite)} s (${Math.round((vite / busy) * 100)} %)` : '';
+    return `processeur : ${os.cpus().length} cœurs, charge moyenne ${Math.round(mean * 100)} %, au-dessus de 90 % pendant ${Math.round(hot * 100)} % du temps, ${Math.round(busy)} s de calcul au total${share}`;
   };
 }
 
@@ -156,7 +175,7 @@ function watchCpu() {
   const playwright = loadPlaywright();
   fs.mkdirSync(args.out, { recursive: true });
   const server = args.url ? { url: args.url, stop() {} } : await startServer(args.port);
-  const stopCpu = watchCpu();
+  const stopCpu = watchCpu(server.pid);
   const matrix = [];
   try {
     for (const profile of profiles) {
