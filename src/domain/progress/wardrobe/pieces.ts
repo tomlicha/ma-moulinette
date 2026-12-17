@@ -51,7 +51,7 @@ export interface Piece {
   id: string;
   slot: Slot;
   name: string;
-  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, donnée à tous dès le départ, ou ouverte à certains comptes (`invitations.ts`). */
+  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, donnée à tous dès le départ, ou réservée à certains comptes (colonne `users.pieces`, en base). */
   from: 'level' | 'milestone' | 'challenge' | 'base' | 'invitation';
   paint: ZonePaints;
   /** Pour une pièce de forme (lunettes) : ce qu'elle change sur le personnage. */
@@ -165,7 +165,7 @@ const BASE: Piece[] = [
 const LEVEL_PIECES: Piece[] = LEVEL.map(([slot, color]) => piece(slot, color));
 LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', 'Lunettes demi-cerclées', 'half'));
 
-/** Ouvertes à certains comptes par une sortie de groupe (`wardrobe/invitations.ts`), jamais proposées ni offertes à un niveau. */
+/** Réservées à certains comptes par la base (`users.pieces`), jamais proposées ni offertes à un niveau. */
 const INVITED: Piece[] = [
   // La combinaison de triathlon dessinée par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
   { ...special('invitation', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },

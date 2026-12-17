@@ -158,3 +158,25 @@ describe('proposition de personnage dans D1', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM users').get()).toEqual({ n: 0 });
   });
 });
+
+describe('pièces réservées à un compte (users.pieces)', () => {
+  it('le compte les reçoit avec son utilisateur, les autres non', async () => {
+    const { db, d1 } = open();
+    const store = createD1AccountStore(d1);
+    const a = await store.createUser('strava', 'a', 'Ana', true);
+    const b = await store.createUser('strava', 'b', 'Bob', true);
+    db.prepare("UPDATE users SET pieces = 'combinaison-france,autre' WHERE id = ?").run(a.id);
+    expect((await store.userByIdentity('strava', 'a'))?.pieces).toEqual(['combinaison-france', 'autre']);
+    expect((await store.userByIdentity('strava', 'b'))?.pieces).toBeUndefined();
+    expect(b.id).not.toBe(a.id);
+  });
+
+  it('la migration ouvre la combinaison aux deux comptes réservés', () => {
+    const { db } = open(all().filter((n) => n < '0019'));
+    const ids = ['d09b3a41-f775-4530-94be-19fada514ac9', 'f5cec761-1492-4aed-bddd-43b381edc15d', 'un-autre'];
+    for (const id of ids) db.prepare("INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES (?, 'X', 1, 0)").run(id);
+    db.exec(migration('0019_user_pieces.sql'));
+    const got = db.prepare('SELECT id, pieces FROM users ORDER BY id').all() as { id: string; pieces: string }[];
+    expect(got.filter((r) => r.pieces).map((r) => r.id).sort()).toEqual(ids.slice(0, 2).sort());
+  });
+});

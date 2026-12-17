@@ -6,4 +6,6 @@ export interface User {
   nameConfirmed: boolean;
   /** Compte de développement : garde en ligne les outils d’essai (trainer et tapis simulés). Absent : non. */
   dev?: boolean;
+  /** Pièces du vestiaire réservées à ce compte (réglées en base, colonne `users.pieces`). Absent : aucune. */
+  pieces?: string[];
 }

@@ -5,7 +5,6 @@ import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
-import { invitedPieces } from '../domain/progress/wardrobe/invitations';
 import type { Slot, WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { figureOf, withFigure } from '../domain/progress/wardrobe/saved';
 import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
@@ -27,8 +26,8 @@ export function createProgressKit(w: Wiring) {
   const loops = courseLoops(network);
   const courseName = (id: string) => network.courses.find((c) => c.id === id)?.name;
   const progression = () => progressionOf(rides.list(), loops);
-  /** Les pièces gagnées : par les défis réussis, et celles réservées à ce compte (`invitedPieces`). */
-  const earned = (p = progression()) => [...rewardsOf(p.challenges), ...invitedPieces(w.accountUserId)];
+  /** Les pièces gagnées : par les défis réussis, et celles réservées à ce compte (`User.pieces`, en base). */
+  const earned = (p = progression()) => [...rewardsOf(p.challenges), ...(w.accountPieces ?? [])];
   const rewards = () => earned();
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
