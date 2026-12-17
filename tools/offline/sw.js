@@ -4,15 +4,16 @@
  *   VERSION   empreinte de la version (noms des fichiers, contenu de index.html et des fichiers de public/)
  *   PRECACHE  adresses de tous les fichiers de la version : page, JS, CSS, polices, modèles 3D, icônes
  *
- * - Installation : tout est téléchargé d'un coup dans un cache propre à la version. Un seul échec et l'installation
- *   échoue : l'ancienne version reste en place, entière.
+ * - Installation : tout est téléchargé d'un coup dans un cache propre à la version. Un seul échec (réponse en erreur, ou
+ *   page index.html reçue à la place d'un script : voir sound()) et l'installation échoue : l'ancienne version reste
+ *   en place, entière.
  * - Activation : seulement quand plus aucun onglet n'utilise l'ancienne version (pas de skipWaiting). Une page
  *   ouverte garde donc tous ses fichiers, même ceux qu'elle charge plus tard (vue 3D, export). Les caches des
  *   versions précédentes sont alors supprimés ; le portrait du coureur (autre cache) n'est pas touché.
  * - Requêtes : la page vient du cache (index.html de la version), les fichiers aussi ; /api/* (comptes, Strava, salle
  *   temps réel, journaux), les pages légales, les autres sites et tout ce qui n'est pas GET passent directement au réseau.
- * - Réparation : si la page d'une version déjà installée référence des fichiers absents de son cache, la nouvelle
- *   version prend le relais tout de suite (skipWaiting) et recharge les onglets ouverts.
+ * - Réparation : si la page d'une version déjà installée référence des fichiers absents de son cache (ou rangés sous le
+ *   nom d'un script alors que c'est du HTML), la nouvelle version prend le relais tout de suite (skipWaiting) et recharge les onglets ouverts.
  * - Mise à jour : le navigateur revérifie sw.js à chaque lancement (servi sans cache) ; une nouvelle version
  *   s'installe en arrière-plan. Elle prend le relais quand le dernier onglet se ferme, ou tout de suite quand la page le
  *   demande (message 'skip-waiting', bouton « Mettre à jour » de l'accueil : src/app/app-updater.ts). Un simple F5 n'y
@@ -25,13 +26,24 @@ const SHELL = '/';
 /** Pages à part, hors de l'application (public/) : elles viennent du réseau, jamais remplacées par index.html. */
 const OWN_PAGES = /^\/(confidentialite|conditions)(\.html)?\/?$/;
 
-/** La page d'un cache ne référence que des fichiers de ce même cache (sinon elle ne démarrerait jamais). */
+/**
+ * Une réponse est bonne si elle est en 200 et si c'est bien le fichier demandé. Le serveur répond index.html en 200 à
+ * toute adresse inconnue (page unique) : un script ou une feuille de style absents du serveur, le temps qu'un déploiement
+ * se propage, reviendraient donc en « text/html ». Seules la page « / » et les pages .html de public/ sont du HTML.
+ */
+function sound(url, response) {
+  if (!response || !response.ok) return false;
+  const html = (response.headers.get('content-type') || '').includes('text/html');
+  return !html || url === SHELL || url.endsWith('.html');
+}
+
+/** La page d'un cache ne référence que des fichiers de ce même cache, et ce sont de vrais fichiers (sinon elle ne démarrerait jamais). */
 async function shellIntact(cache) {
   const shell = await cache.match(SHELL);
   if (!shell) return false;
   const refs = (await shell.text()).match(/\/assets\/[^"'()\s<>]+/g) || [];
   const hits = await Promise.all(refs.map((ref) => cache.match(ref)));
-  return hits.every(Boolean);
+  return hits.every((hit, i) => sound(refs[i], hit));
 }
 
 // Une version installée au moment d'un déploiement peut avoir reçu une ancienne page du cache HTTP ou du bord de
@@ -42,8 +54,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      // « reload » : jamais la copie du cache HTTP, toujours le serveur.
-      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })));
+      // « reload » : jamais la copie du cache HTTP, toujours le serveur. Comme addAll : un seul échec, et rien n'est installé.
+      try {
+        await Promise.all(
+          PRECACHE.map(async (url) => {
+            const response = await fetch(new Request(url, { cache: 'reload' }));
+            if (!sound(url, response)) throw new Error('fichier absent ou invalide : ' + url);
+            await cache.put(url, response);
+          }),
+        );
+      } catch (error) {
+        await caches.delete(CACHE);
+        throw error;
+      }
       if (!(await shellIntact(cache))) {
         await caches.delete(CACHE);
         throw new Error('page et fichiers de versions différentes');
