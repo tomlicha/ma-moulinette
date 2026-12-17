@@ -221,8 +221,8 @@ export class GarageDirector {
   }
 
   /**
-   * Le vestiaire : il va à la penderie, l'ouvre, s'avance au milieu du garage face à la caméra et la referme ; il y reste
-   * jusqu'à `leave`. `instant` (mouvements réduits) : il y est aussitôt, penderie fermée.
+   * Le vestiaire : il va à la penderie et se retourne face à la caméra, qui vient l'y cadrer ; il y reste jusqu'à `leave`.
+   * `instant` (mouvements réduits) : il y est aussitôt.
    */
   dress(instant = false): void {
     this.dropVisits();
@@ -238,7 +238,7 @@ export class GarageDirector {
     }
     this.queue.push({
       kind: 'visit',
-      steps: [...goTo('wardrobe'), { k: 'door', open: true, t: 0 }, ...goTo('dressing'), { k: 'door', open: false, t: 0 }],
+      steps: [...goTo('wardrobe'), { k: 'face', to: 'dressing' }], // il reste devant la penderie, qu'il laisse comme elle est
     });
   }
 

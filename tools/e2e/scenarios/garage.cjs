@@ -306,7 +306,7 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La penderie : le vestiaire dans le garage. Il s'avance au milieu, face à la caméra ; le panneau, sans voile ni défilement.
+  // La penderie : le vestiaire dans le garage. Il reste devant elle, face à la caméra ; le panneau, sans voile ni défilement.
   // Sans la scène (garage « failed »), l'ancien écran du vestiaire s'ouvre à la place.
   await tap('wardrobe');
   if (!ready) {

@@ -41,14 +41,17 @@ export const OBJECTS: Record<GarageObject, Box> = {
   // Le vélo sur son petit support, de profil devant la porte, roue avant vers la droite.
   bike: { min: [0.23, 0, -1.0], max: [1.88, 1.1, -0.35] },
   // Les chaussures de course sur leur paillasson, devant le banc.
-  shoes: { min: [-1.73, 0, 0.07], max: [-0.87, 0.25, 0.49] },
+  shoes: { min: [-1.03, 0, 0.07], max: [-0.17, 0.25, 0.49] },
 };
 
 /** Le bureau sous l'ordinateur (décor). */
 export const DESK: Box = { min: [2.1, 0, -0.5], max: [2.82, 0.76, 0.1] };
 
-/** Le banc devant l'affiche (décor), qu'on contourne. */
-export const BENCH: Box = { min: [-2.02, 0, -0.45], max: [-0.82, 0.49, -0.05] };
+/**
+ * Le banc devant l'affiche (décor), qu'on contourne. Décalé vers le centre pour dégager la penderie : le personnage s'y
+ * habille face à la caméra, et un banc plus à gauche lui cacherait les jambes.
+ */
+export const BENCH: Box = { min: [-1.32, 0, -0.45], max: [-0.12, 0.49, -0.05] };
 
 /** Où se tient le personnage, et vers où il regarde. */
 export interface Spot {
@@ -64,8 +67,8 @@ export const SPOTS: Record<SpotId, Spot> = {
   home: { x: 0, z: -1.74, yaw: 0 },
   // Devant la penderie ouverte, tournée vers elle.
   wardrobe: { x: -2.05, z: -1.4, yaw: -Math.PI / 2 },
-  // Au milieu du garage, face à la caméra, entre le banc et le vélo : là où il s'habille (vestiaire).
-  dressing: { x: -0.3, z: -0.35, yaw: 0 },
+  // Devant la penderie, face à la caméra : là où il s'habille (vestiaire). Même place que `wardrobe`, retourné vers la pièce.
+  dressing: { x: -2.05, z: -1.4, yaw: 0 },
   // Devant le tableau, la main droite sur sa moitié droite.
   board: { x: -0.8, z: -1.48, yaw: Math.PI },
   // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
@@ -80,7 +83,7 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Devant la porte, sur le côté pour voir dehors.
   door: { x: 0.5, z: -1.4, yaw: 2.25 },
   // À côté du paillasson, tourné vers les chaussures.
-  shoes: { x: -0.65, z: 0.15, yaw: -1.35 },
+  shoes: { x: 0.05, z: 0.15, yaw: -1.35 },
   // Au milieu de la porte du garage, tourné vers dehors : là où il attend pour partir (docs/superpowers/specs/2026-12-08-garage-vers-sortie-design.md).
   exit: { x: 1.875, z: -1.5, yaw: Math.PI },
 };

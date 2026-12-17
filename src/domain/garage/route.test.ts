@@ -32,7 +32,7 @@ describe('les trajets du vestiaire', () => {
     }
   });
 
-  it('la place du vestiaire est libre à 0,3 m autour, face à la caméra', () => {
+  it('la place du vestiaire (devant la penderie) est libre à 0,3 m autour, face à la caméra', () => {
     expect(OBSTACLES.some((o) => inside(SPOTS.dressing, o, 0.3))).toBe(false);
     expect(SPOTS.dressing.yaw).toBe(0);
   });

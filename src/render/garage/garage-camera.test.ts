@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
 import { placeFaces } from '../../domain/garage/showcase';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
@@ -164,6 +164,24 @@ describe('focusFrame : la caméra du vestiaire', () => {
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0.03);
     expect(Math.max(...ys)).toBeLessThanOrEqual(0.97);
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.6);
+  });
+
+  it.each([
+    ['iphone13', 844 / 390, 0.5],
+    ['pixel9', 915 / 412, 0.5],
+    ['desktop', 1280 / 800, 0.66],
+    ['ipad', 1194 / 834, 0.66],
+  ])('%s : rien, pas même le banc, ne cache le personnage à la caméra du vestiaire', (_, aspect, free) => {
+    const c = focusFrame(aspect, 'rider', SPOTS.dressing, free);
+    const hidden = (to: readonly [number, number, number], box: Box) => {
+      for (let k = 0; k <= 400; k++) {
+        const t = k / 400;
+        const p = [c.position.x + (to[0] - c.position.x) * t, c.position.y + (to[1] - c.position.y) * t, c.position.z + (to[2] - c.position.z) * t];
+        if (p[0]! > box.min[0] && p[0]! < box.max[0] && p[1]! > box.min[1] && p[1]! < box.max[1] && p[2]! > box.min[2] && p[2]! < box.max[2]) return true;
+      }
+      return false;
+    };
+    for (const p of cornersOf(riderAt(SPOTS.dressing))) expect(hidden(p, BENCH)).toBe(false);
   });
 
   it.each([
