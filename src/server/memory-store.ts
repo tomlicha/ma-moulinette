@@ -109,6 +109,15 @@ export function createMemorySyncStore(): SyncStore {
       if (old && old.updatedAt >= item.updatedAt) return;
       rows.set(key, { ...structuredClone(item), userId, rev: maxRev(userId) + 1 });
     },
+    async putMany(userId, items) {
+      for (const item of items) await this.put(userId, item);
+    },
+    async getMany(userId, keys) {
+      return keys.flatMap((k) => {
+        const r = rows.get(`${userId}\n${k.kind}/${k.id}`);
+        return r ? [copy(r)] : [];
+      });
+    },
     async changes(userId, since, limit) {
       return of(userId)
         .filter((r) => r.rev > since)

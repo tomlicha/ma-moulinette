@@ -1,3 +1,4 @@
+import type { SyncItem } from '../src/infra/sync/protocol.ts';
 import type { SyncRow, SyncStore } from '../src/server/sync.ts';
 import type { SyncKind } from '../src/infra/sync/protocol.ts';
 import type { D1Database } from './d1-store.ts';
@@ -24,17 +25,24 @@ const toRow = (r: Row): SyncRow => ({
  */
 export function createD1SyncStore(db: D1Database): SyncStore {
   const all = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
-  return {
-    async put(userId, item) {
-      await db
-        .prepare(
-          `INSERT INTO user_items (user_id, kind, id, body, updated_at, rev)
+  const upsert = (userId: string, item: SyncItem) =>
+    db
+      .prepare(
+        `INSERT INTO user_items (user_id, kind, id, body, updated_at, rev)
            SELECT ?1, ?2, ?3, ?4, ?5, COALESCE(MAX(rev), 0) + 1 FROM user_items WHERE user_id = ?1
            ON CONFLICT (user_id, kind, id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, rev = excluded.rev
            WHERE excluded.updated_at > user_items.updated_at`,
-        )
-        .bind(userId, item.kind, item.id, item.body === null ? null : JSON.stringify(item.body), item.updatedAt)
-        .run();
+      )
+      .bind(userId, item.kind, item.id, item.body === null ? null : JSON.stringify(item.body), item.updatedAt);
+  const select = (userId: string, kind: string, id: string) =>
+    db.prepare('SELECT kind, id, body, updated_at, rev FROM user_items WHERE user_id = ? AND kind = ? AND id = ?').bind(userId, kind, id);
+  return {
+    async put(userId, item) {
+      await upsert(userId, item).run();
+    },
+    /** Une transaction, un aller-retour : les révisions se suivent dans l'ordre des éléments. */
+    async putMany(userId, items) {
+      if (items.length) await db.batch(items.map((item) => upsert(userId, item)));
     },
     async changes(userId, since, limit) {
       const rows = await all<Row>(
@@ -46,8 +54,13 @@ export function createD1SyncStore(db: D1Database): SyncStore {
       return rows.map(toRow);
     },
     async get(userId, kind, id) {
-      const [r] = await all<Row>('SELECT kind, id, body, updated_at, rev FROM user_items WHERE user_id = ? AND kind = ? AND id = ?', userId, kind, id);
+      const [r] = (await select(userId, kind, id).all<Row>()).results;
       return r && toRow(r);
+    },
+    async getMany(userId, keys) {
+      if (!keys.length) return [];
+      const out = await db.batch(keys.map((k) => select(userId, k.kind, k.id)));
+      return out.flatMap((o) => (o.results as Row[]).map(toRow));
     },
     async maxRev(userId) {
       const [r] = await all<{ rev: number | null }>('SELECT MAX(rev) AS rev FROM user_items WHERE user_id = ?', userId);

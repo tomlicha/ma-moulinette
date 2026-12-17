@@ -20,28 +20,29 @@ const toUser = (r: UserRow): User => ({ id: r.id, displayName: r.display_name, n
 /** Comptes dans D1 (migration 0003). */
 export function createD1AccountStore(db: D1Database): AccountStore & { purgeSessions(now: number): Promise<void> } {
   const first = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results[0];
-  /** L'utilisateur, avec les comptes qui offrent une pièce à qui roule avec eux (`users.meet_pieces`). */
-  const withGifts = async (r: UserRow | undefined): Promise<User | undefined> => {
-    if (!r) return undefined;
-    const gifts = (await db.prepare("SELECT id, meet_pieces FROM users WHERE meet_pieces != ''").bind().all<GiftRow>()).results;
-    return { ...toUser(r), ...(gifts.length ? { meetGifts: Object.fromEntries(gifts.map((g) => [g.id, g.meet_pieces.split(',')])) } : {}) };
+  const GIFTS_SQL = "SELECT id, meet_pieces FROM users WHERE meet_pieces != ''";
+  const toUserWithGifts = (r: UserRow | undefined, gifts: GiftRow[]): User | undefined =>
+    r && { ...toUser(r), ...(gifts.length ? { meetGifts: Object.fromEntries(gifts.map((g) => [g.id, g.meet_pieces.split(',')])) } : {}) };
+  /** L'utilisateur, avec les comptes qui offrent une pièce à qui roule avec eux (`users.meet_pieces`) : un seul aller-retour. */
+  const userWithGifts = async (sql: string, ...values: unknown[]): Promise<User | undefined> => {
+    const [user, gifts] = await db.batch([db.prepare(sql).bind(...values), db.prepare(GIFTS_SQL).bind()]);
+    return toUserWithGifts((user!.results as UserRow[])[0], gifts!.results as GiftRow[]);
   };
   return {
     async userByIdentity(provider: Provider, subject: string) {
-      const r = await first<UserRow>(
+      return userWithGifts(
         'SELECT u.id, u.display_name, u.name_confirmed, u.dev, u.pieces FROM identities i JOIN users u ON u.id = i.user_id WHERE i.provider = ? AND i.subject = ?',
         provider,
         subject,
       );
-      return withGifts(r);
     },
     async createUser(provider, subject, displayName, nameConfirmed) {
       const id = crypto.randomUUID();
-      await db
-        .prepare('INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES (?, ?, ?, ?)')
-        .bind(id, displayName, nameConfirmed ? 1 : 0, Date.now())
-        .run();
-      await db.prepare('INSERT INTO identities (provider, subject, user_id) VALUES (?, ?, ?)').bind(provider, subject, id).run();
+      // Le compte et son moyen de connexion en une transaction : jamais l'un sans l'autre.
+      await db.batch([
+        db.prepare('INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES (?, ?, ?, ?)').bind(id, displayName, nameConfirmed ? 1 : 0, Date.now()),
+        db.prepare('INSERT INTO identities (provider, subject, user_id) VALUES (?, ?, ?)').bind(provider, subject, id),
+      ]);
       return { id, displayName, nameConfirmed };
     },
     async setDisplayName(userId, displayName) {
@@ -51,12 +52,11 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
       await db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(tokenHash, userId, expiresAt).run();
     },
     async userBySession(tokenHash, now) {
-      const r = await first<UserRow>(
+      return userWithGifts(
         'SELECT u.id, u.display_name, u.name_confirmed, u.dev, u.pieces FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?',
         tokenHash,
         now,
       );
-      return withGifts(r);
     },
     async deleteSession(tokenHash) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();

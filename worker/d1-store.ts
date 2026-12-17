@@ -3,14 +3,17 @@ import type { StoredPerf } from '../src/infra/telemetry/perf.ts';
 import type { DeviceStore, LogStore, PerfStore } from '../src/infra/telemetry/receiver.ts';
 import type { StoredReport } from '../src/infra/telemetry/report.ts';
 
+/** Une instruction prête à s'exécuter (`prepare(sql).bind(...)`). */
+export interface D1Statement {
+  run(): Promise<unknown>;
+  all<T>(): Promise<{ results: T[] }>;
+}
+
 /** Ce que ce module utilise de D1 : de quoi le simuler dans les tests sans dépendre des types de Cloudflare. */
 export interface D1Database {
-  prepare(sql: string): {
-    bind(...values: unknown[]): {
-      run(): Promise<unknown>;
-      all<T>(): Promise<{ results: T[] }>;
-    };
-  };
+  prepare(sql: string): { bind(...values: unknown[]): D1Statement };
+  /** Plusieurs instructions en un seul aller-retour, dans l'ordre et en une transaction : tout passe ou rien. */
+  batch(statements: D1Statement[]): Promise<{ results: unknown[] }[]>;
 }
 
 export const RETENTION_MS = 30 * 24 * 3600 * 1000;
@@ -43,29 +46,24 @@ export function createD1DeviceStore(db: D1Database): DeviceStore {
     async upsert(report, now) {
       const print = fingerprint(report.trainer);
       const t = report.trainer;
-      const { results } = await db
-        .prepare('SELECT fingerprint FROM trainers WHERE install = ?')
-        .bind(report.install)
-        .all<{ fingerprint: string }>();
-      const known = results[0];
-      if (known?.fingerprint === print) return { created: false, changed: false };
       const body = JSON.stringify({ install: report.install, trainer: t, userAgent: report.userAgent });
-      if (!known) {
-        await db
-          .prepare(
-            'INSERT INTO trainers (install, first_seen, updated_at, changes, fingerprint, profile, brand, manufacturer, model, firmware, protocol, body) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)',
-          )
-          .bind(report.install, now, now, print, t.profile, t.brand ?? null, t.manufacturer ?? null, t.model ?? null, t.firmware ?? null, t.protocol ?? null, body)
-          .run();
-        return { created: true, changed: false };
-      }
-      await db
+      // Un seul aller-retour : insère, ou remplace si l'empreinte a changé. Aucune ligne rendue = trainer inchangé ;
+      // `changes` à 0 = fiche créée à l'instant.
+      const { results } = await db
         .prepare(
-          'UPDATE trainers SET updated_at = ?, changes = changes + 1, fingerprint = ?, profile = ?, brand = ?, manufacturer = ?, model = ?, firmware = ?, protocol = ?, body = ? WHERE install = ?',
+          `INSERT INTO trainers (install, first_seen, updated_at, changes, fingerprint, profile, brand, manufacturer, model, firmware, protocol, body)
+           VALUES (?1, ?2, ?2, 0, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+           ON CONFLICT (install) DO UPDATE SET updated_at = excluded.updated_at, changes = trainers.changes + 1, fingerprint = excluded.fingerprint,
+             profile = excluded.profile, brand = excluded.brand, manufacturer = excluded.manufacturer, model = excluded.model,
+             firmware = excluded.firmware, protocol = excluded.protocol, body = excluded.body
+           WHERE trainers.fingerprint != excluded.fingerprint
+           RETURNING changes`,
         )
-        .bind(now, print, t.profile, t.brand ?? null, t.manufacturer ?? null, t.model ?? null, t.firmware ?? null, t.protocol ?? null, body, report.install)
-        .run();
-      return { created: false, changed: true };
+        .bind(report.install, now, print, t.profile, t.brand ?? null, t.manufacturer ?? null, t.model ?? null, t.firmware ?? null, t.protocol ?? null, body)
+        .all<{ changes: number }>();
+      const row = results[0];
+      if (!row) return { created: false, changed: false };
+      return row.changes === 0 ? { created: true, changed: false } : { created: false, changed: true };
     },
     async list({ limit }) {
       const { results } = await db

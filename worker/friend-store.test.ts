@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { FriendStore } from '../src/server/friends.ts';
 import { createMemoryFriendStore } from '../src/server/memory-store.ts';
+import { sqliteD1 } from './fake-d1.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1FriendStore } from './friend-store.ts';
 
@@ -14,14 +15,7 @@ function fakeD1() {
   db.exec(
     "INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES ('u1', 'Tom', 1, 0), ('u2', 'Léa', 1, 0), ('u3', 'Zoé', 1, 0), ('u4', 'Nouveau', 0, 0)",
   );
-  const d1: D1Database = {
-    prepare: (sql) => ({
-      bind: (...values) => ({
-        run: async () => db.prepare(sql).run(...(values as never[])),
-        all: async <T>() => ({ results: db.prepare(sql).all(...(values as never[])) as T[] }),
-      }),
-    }),
-  };
+  const d1: D1Database = sqliteD1(db);
   return { d1, db };
 }
 
