@@ -14,6 +14,23 @@ module.exports = async function garage({ browser, url }) {
   page.setDefaultTimeout(60_000);
   // La porte sur le monde est éteinte sans carte graphique (`liveDoor`) : ce scénario la teste, il l'allume.
   await page.addInitScript(() => void (window.__moulinetteDoorOnSoftware = true));
+  // Les dessins de la route derrière la porte (le canevas #view de la Sortie) : appels de dessin WebGL2 ou images WebGPU.
+  await page.addInitScript(() => {
+    window.__worldDraws = 0;
+    for (const fn of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) {
+      const orig = WebGL2RenderingContext.prototype[fn];
+      WebGL2RenderingContext.prototype[fn] = function (...a) {
+        if (this.canvas?.id === 'view') window.__worldDraws++;
+        return orig.apply(this, a);
+      };
+    }
+    const tex = window.GPUCanvasContext?.prototype.getCurrentTexture;
+    if (tex)
+      window.GPUCanvasContext.prototype.getCurrentTexture = function () {
+        if (this.canvas?.id === 'view') window.__worldDraws++;
+        return tex.call(this);
+      };
+  });
   // Une sortie au carnet, partie à 5 h : le défi « L’aube » est réussi, la vitrine en montre un sur 22.
   await page.evaluate(() => {
     const startMs = Date.now() - 2 * 86_400_000;
@@ -212,6 +229,18 @@ module.exports = async function garage({ browser, url }) {
     await waitFor(() => [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => !b.hidden).length === 22, undefined, 30_000);
     await sleep(800);
     await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseTitle: '1 sur 22', places: 22, placesShown: true, stepsFit: 'true,true' });
+    // Caméra de près : rien n'est redessiné derrière la porte, même quand le garage bouge (la place change, la vitrine s'éclaire).
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await sleep(200);
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
+    await sleep(1500);
+    await page.evaluate(() => (window.__worldDraws = 0));
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
+    await sleep(1500);
+    const drawnZoomed = await page.evaluate(() => window.__worldDraws);
+    if (drawnZoomed !== 0) steps.fail(`vitrine ouverte : la route a été redessinée ${drawnZoomed} fois derrière la porte (aucune attendue)`);
+    await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
+    await sleep(300);
     // « Défi suivant » : la place d'à côté, le compteur suit, le focus reste sur la flèche (on enchaîne sans le chercher).
     const at = await page.evaluate(() => document.querySelector('#garage-showcase .gs-at').textContent);
     const n = Number(at.split('/')[0]);
@@ -232,9 +261,12 @@ module.exports = async function garage({ browser, url }) {
       return all[all.findIndex((b) => b.dataset.defi === 'aube') + 1]?.dataset.defi ?? '';
     });
     await steps.mark('vitrine : place suivante', { placeOn: next, showcaseCard: (c) => !!c && c !== 'L’aube' });
+    await page.evaluate(() => (window.__worldDraws = 0));
     await page.mouse.click(8, Math.round((await page.evaluate(() => innerHeight)) * 0.75));
     await sleep(400);
     await steps.mark('vitrine fermée', { open: '', placesShown: false, catcher: false });
+    // La caméra revenue au garage entier, la route derrière la porte se redessine.
+    if (!(await waitFor(() => window.__worldDraws > 0, undefined, 15_000))) steps.fail('vitrine fermée : la route derrière la porte ne se redessine pas');
     await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
     await steps.mark('retour au mur après la vitrine', { atHome: true, busy: false });
     // L'écran Sortie pendant que la vitrine est ouverte : au retour, elle est fermée et plus rien ne capte les touchers.

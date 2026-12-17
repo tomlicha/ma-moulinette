@@ -42,6 +42,11 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
   const riding = () => w.rideSession.active || w.runActive();
   const distanceM = () => (riding() ? (w.runLive()?.frame.snapshot.distanceM ?? w.rideSession.snapshot?.distanceM ?? 0) : 0);
   const still = () => g.reducedMotion || !!g.view()?.slow;
+  /**
+   * La caméra est de près ou glisse vers un cadrage (vestiaire, vitrine, retour) : la porte n'est pas à l'écran, et le
+   * zoom a besoin de toute la puce. La route ne se dessine pas, et reprend au retour. Jamais pendant un départ.
+   */
+  const zoomed = () => !!g.view()?.zoomed && !g.stage.frame?.exitDoor;
 
   const draw = (now = performance.now()) => {
     const view = g.view();
@@ -57,7 +62,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
 
   const rest = (now: number) => {
     raf = requestAnimationFrame(rest);
-    if (!still() && cadence.due(now, g.stage.frame?.exitDoor)) draw(now);
+    if (!still() && !zoomed() && cadence.due(now, g.stage.frame?.exitDoor)) draw(now);
   };
 
   const stop = () => {
@@ -111,6 +116,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
 
   g.frameHooks.add(() => {
     door.tick();
+    if (zoomed()) return;
     // Caméra immobile : une marche ou la porte qui bouge ne changent rien à la route, la boucle de repos s'en charge.
     // Sans cette boucle (rendu logiciel, mouvements réduits), chaque image du garage la redessine.
     if (!still() && g.stage.frame?.chase === 0) return;

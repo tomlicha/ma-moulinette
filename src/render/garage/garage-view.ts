@@ -445,6 +445,14 @@ export class GarageView {
     this.placeCamera(this.lastFrame);
   }
 
+  /**
+   * La caméra est cadrée de près (le vestiaire, le vélo, la vitrine) ou en chemin d'un cadrage à l'autre : la porte n'est
+   * pas à l'écran, ou le mouvement a besoin de toute la puce. Ce qui se dessine derrière elle peut attendre.
+   */
+  get zoomed(): boolean {
+    return this.focus.to !== 'room' || this.focus.t < 1;
+  }
+
   /** Au vestiaire, le personnage tourné sur lui-même de `degrees` (0 : face à la caméra). */
   setSpin(degrees: number): void {
     this.spin = (degrees * Math.PI) / 180;

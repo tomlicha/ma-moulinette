@@ -242,6 +242,24 @@ La penderie bleue (portes ouvertes, miroir, jusqu'à quatre maillots pendus aux 
 - **Piège de mesure** : sans synchronisation verticale (`--disable-gpu-vsync`), le garage occupe la puce graphique sans relâche et la copie de chaque photo (`drawImage` d'un canevas WebGPU, qui attend la puce) gèle la page 2,5 à 5 s. Avec la synchronisation, rien de tel. Ni `createImageBitmap` ni le repli WebGL2 du studio n'y changeaient rien. Si des gels apparaissent sur un appareil lent, la piste est une lecture asynchrone (`readRenderTargetPixelsAsync`).
 - Non mesuré : téléphones réels, et le chargement du garage (la penderie ne charge rien de plus).
 
+## Zoom du garage : rien derrière la porte, le vestiaire préparé d'avance (17/12/2026)
+
+Le zoom vers le vestiaire, le vélo ou la vitrine saccadait : le monde derrière la porte se redessinait 10 fois par seconde (16 à 23 ms par dessin, contre 3 à 7 ms pour l'image du garage), et le vestiaire fabriquait ses photos pendant le glissement. Mesuré sur l'Intel UHD 630, Chrome sans fenêtre, 1280 × 800, vraie page (script de mesure : images d'écran, tâches longues, boucles `requestAnimationFrame` par origine).
+
+- **Caméra de près ou en chemin** (`GarageView.zoomed`) : ni la boucle de repos de la porte, ni les images du garage (rendu logiciel) ne redessinent la route (`composition/door-world.ts`). Jamais pendant un départ. Elle reprend à la fin du retour au garage entier.
+- **Vestiaire préparé** (`app/wardrobe-preload.ts`) : une fois le garage affiché et préparé, au calme (`requestIdleCallback`), les photos des cases de l'ouverture se font ou se lisent du cache, puis le studio est rendu. Une fois par chargement de la page, jamais si le vestiaire s'ouvre entre-temps, jamais en rendu logiciel.
+
+| Processeur ×1 | Avant | Après |
+|---|---|---|
+| Vitrine, ouverture | 57 i/s, un gel de 150 ms | 59 i/s, un gel de 83 ms |
+| Vestiaire, ouverture | 43–46 i/s, p95 33 ms, gel de 350 à 617 ms, tâches longues de 85 à 239 ms | 58 i/s, p95 17 ms, gel de 134 ms, une tâche longue de 54 ms |
+
+Processeur ralenti ×4 (appareil lent simulé, indicatif) : vitrine 1,3 → 23 i/s, vestiaire 1,4 → 45 i/s à l'ouverture.
+
+- **Pas corrigé** : la caméra du vestiaire ne part que quand le personnage est revenu de la penderie, environ 4,7 s après le toucher (la vitrine : 0,35 s), puis glisse 1 s. C'est la mise en scène, pas la puce. Au repos, la route derrière la porte reste dessinée 10 fois par seconde (coûteux sur un appareil lent).
+- **Écarté** : le calcul du cadrage à chaque image (`focusFrame`) coûte 0,03 à 0,05 ms.
+- Non mesuré : Pixel 9, iPhone et iPad réels, Safari.
+
 ## Vitrine des défis (15/12/2026)
 
 La vitrine murale au-dessus du tableau (22 places : coupes, médailles et énigmes sous verre) remplace l'étagère à trophées. Mesuré sur l'Intel UHD 630, Chrome sans fenêtre.

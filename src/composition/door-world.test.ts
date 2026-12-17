@@ -37,6 +37,7 @@ function setup(over: { slow?: boolean } = {}) {
   };
   const view = {
     slow: over.slow ?? false,
+    zoomed: false,
     doorDown: true,
     setPortal: vi.fn(),
     setRiderHidden: vi.fn(),
@@ -136,6 +137,43 @@ describe('la porte branchée sur la route', () => {
     const t = setup();
     t.door.setVisible(true);
     await settle();
+    Object.assign(t.garageFrame, { exitDoor: true, chase: 0.4 });
+    t.drawn.length = 0;
+    t.garageRuns(1000);
+    expect(t.drawn.length).toBeGreaterThanOrEqual(59);
+  });
+
+  it('caméra de près ou en chemin (vestiaire, vitrine) : rien n’est redessiné derrière la porte, et la route reprend au retour', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.view.zoomed = true;
+    t.drawn.length = 0;
+    t.garageRuns(1500); // il marche, la caméra glisse, les boutons bougent : aucune image de la route
+    expect(t.drawn.length).toBe(0);
+    t.view.zoomed = false;
+    t.garageRuns(1000);
+    expect(t.drawn.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('rendu logiciel, caméra de près : les images du garage ne redessinent pas la route non plus', async () => {
+    const t = setup({ slow: true });
+    t.door.setVisible(true);
+    await settle();
+    t.view.zoomed = true;
+    t.drawn.length = 0;
+    t.garageRuns(500);
+    expect(t.drawn.length).toBe(0);
+    t.view.zoomed = false;
+    t.garageRuns(100);
+    expect(t.drawn.length).toBeGreaterThan(0);
+  });
+
+  it('un départ ne s’arrête jamais pour un zoom qui finit : la route suit', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.view.zoomed = true;
     Object.assign(t.garageFrame, { exitDoor: true, chase: 0.4 });
     t.drawn.length = 0;
     t.garageRuns(1000);
