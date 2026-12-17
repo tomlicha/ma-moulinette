@@ -6,7 +6,7 @@
 // L'écran est rétabli pour ces essais (`mamoulinette.dev.gate`) : les navigateurs pilotés passent outre sinon.
 // Captures dans `.e2e/gate-*.png` ; iPhone en plein écran 844 × 390 (CLAUDE.md).
 const path = require('node:path');
-const { ROOT, sleep, Steps } = require('../lib.cjs');
+const { ROOT, sleep, Steps, screenshot } = require('../lib.cjs');
 
 const API = { status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) };
 
@@ -82,7 +82,7 @@ module.exports = async function gate({ playwright, browser, url }) {
     } else {
       await steps.mark(`${c.name} : application, sans guide d'installation`, { open: false, home: true, installShown: false });
     }
-    await page.screenshot({ path: path.join(ROOT, '.e2e', `gate-${c.name}.png`) });
+    await screenshot(page, path.join(ROOT, '.e2e', `gate-${c.name}.png`)); // jamais une raison d'échec : un runner chargé la rend lente
     if (c.want === 'bluefy') {
       // L'extension arrive après le chargement, sous son propre nom : l'écran se retire, l'application démarre.
       await page.evaluate(() => {

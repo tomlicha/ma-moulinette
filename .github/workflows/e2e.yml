@@ -1,5 +1,5 @@
 # Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans un vrai navigateur contre le serveur de dev, trainer simulé.
-# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil et par étape (rapides, vue 3D, perte GPU, récapitulatif), tous en parallèle.
+# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil et par étape (rapides, seuls = vue 3D et horloge réelle, perte GPU, récapitulatif), tous en parallèle.
 #   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
 # - À chaque pull request : SEULEMENT les scénarios que les fichiers changés touchent (tools/e2e/impact.cjs : carte
 #   fichier → scénarios, choisie par le job `select`). Un changement de cœur (composition, outillage e2e, ce workflow,
@@ -7,6 +7,7 @@
 #   Un fichier de src/ que la carte ne désigne pas joue la fumée (boot, autostart).
 # - Sur main, chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
 #   encore été mesuré sur les quatre autres profils). C'est le filet de ce que la carte aurait laissé passer.
+# Les scénarios de l'horloge réelle (route, group, passing, finish : impact.cjs ALONE) se jouent SEULS, avec la vue 3D (job « seuls »).
 # Dans un job « rapides », 3 scénarios tournent à la fois (`--workers`, impact.cjs RAPIDES_WORKERS) contre le même serveur de dev : le runner
 #   a 4 cœurs et la 3D se dessine par le processeur ; à 3 il est occupé à plus de 90 %, à 5 les gestes dépassent leurs délais.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.

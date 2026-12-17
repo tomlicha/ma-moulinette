@@ -163,6 +163,12 @@ for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scena
 /** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
 const THREE_D = ['app', 'gpu'];
 const LONG = ['recap'];
+/**
+ * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements
+ * qui durent quelques secondes, la fin d'une séance) : joués SEULS, un à la fois, dans le job de la vue 3D. Mesure du 17 décembre
+ * 2026 : sur un processeur partagé à 3 scénarios ils échouaient deux fois de suite (sur mac surtout, densité 2).
+ */
+const ALONE = ['route', 'group', 'passing', 'finish'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -285,11 +291,12 @@ function selectScenarios(changedFiles, { read, scenarios = SCENARIOS, core = COR
   return { all, names, reason };
 }
 
-/** Découpe en trois étapes de e2e.yml : rapides, vue 3D, longs. */
+/** Découpe en étapes de e2e.yml : rapides (en parallèle), vue 3D, joués seuls, longs. */
 function splitSteps(names) {
   return {
-    fast: names.filter((n) => !THREE_D.includes(n) && !LONG.includes(n)),
+    fast: names.filter((n) => !THREE_D.includes(n) && !LONG.includes(n) && !ALONE.includes(n)),
     threeD: names.filter((n) => THREE_D.includes(n)),
+    alone: names.filter((n) => ALONE.includes(n)),
     long: names.filter((n) => LONG.includes(n)),
   };
 }
@@ -321,7 +328,8 @@ function buildMatrix(steps) {
   const parts = [
     { part: 'rapides', names: steps.fast, only: null },
     // `gpu` (4 reconstructions de la vue, ~500 s sous WebKit sans GPU) a son job : il ne retarde pas `app`.
-    { part: '3D', names: steps.threeD.filter((n) => n !== 'gpu'), only: null },
+    // La vue 3D en rendu continu et les scénarios de l'horloge réelle : un seul à la fois, la machine pour eux.
+    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? [])], only: null },
     { part: 'perte GPU', names: steps.threeD.filter((n) => n === 'gpu'), only: null },
     { part: 'récapitulatif', names: steps.long, only: 'desktop' },
   ];
@@ -330,10 +338,10 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
     }
   }
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -101,10 +101,11 @@ describe('carte fichiers → scénarios e2e', () => {
     expect(selectScenarios(['src\\ui\\account\\garmin-dialog.ts']).names).toEqual(['account', 'garmin']);
   });
 
-  it('découpe en rapides, vue 3D et longs', () => {
-    expect(splitSteps(['boot', 'app', 'gpu', 'recap', 'editor'])).toEqual({
+  it('découpe en rapides, vue 3D, scénarios joués seuls et longs', () => {
+    expect(splitSteps(['boot', 'app', 'gpu', 'recap', 'editor', 'route', 'passing'])).toEqual({
       fast: ['boot', 'editor'],
       threeD: ['app', 'gpu'],
+      alone: ['route', 'passing'],
       long: ['recap'],
     });
   });
@@ -113,11 +114,19 @@ describe('carte fichiers → scénarios e2e', () => {
     const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
     expect(include).toHaveLength(5 + 5 + 5 + 1);
     expect(include.filter((j) => j.part === 'récapitulatif').map((j) => j.profile)).toEqual(['desktop']);
-    expect(include.filter((j) => j.part === '3D').map((j) => `${j.profile}:${j.engine}`)).toEqual([
+    expect(include.filter((j) => j.part === 'seuls').map((j) => `${j.profile}:${j.engine}`)).toEqual([
       'desktop:chromium', 'mac:chromium', 'pixel9:chromium', 'iphone13:webkit', 'ipad:webkit',
     ]);
-    expect(include.find((j) => j.part === '3D').scenarios).toBe('app');
+    expect(include.find((j) => j.part === 'seuls').scenarios).toBe('app');
     expect(include.find((j) => j.part === 'perte GPU').scenarios).toBe('gpu');
+  });
+
+  it('matrice de CI : les scénarios de l’horloge réelle rejoignent la vue 3D, hors du pool des rapides', () => {
+    const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], alone: ['route', 'group'], long: [] });
+    expect(include.find((j) => j.part === 'seuls').scenarios).toBe('app route group');
+    expect(include.find((j) => j.part === 'rapides').scenarios).toBe('boot');
+    expect(include.find((j) => j.part === 'seuls').workers).toBe(1);
+    for (const n of ALONE) expect(SCENARIOS).toHaveProperty(n);
   });
 
   it('matrice de CI : les scénarios rapides se jouent à plusieurs, les autres étapes un seul à la fois', () => {
