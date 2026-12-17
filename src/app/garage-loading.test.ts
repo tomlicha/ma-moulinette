@@ -11,8 +11,8 @@ describe('GarageLoading', () => {
   it('avance d’étape en étape, chacune avec son geste d’atelier', () => {
     const { loading, shown } = setup();
     loading.start();
-    for (const stage of ['kit', 'models', 'room', 'paint', 'image'] as const) loading.reach(stage);
-    expect(shown.map(([, step]) => step)).toEqual(['On ouvre le garage', 'Changement de pneu', 'Graissage de la chaîne', 'Réglage du dérailleur', 'Serrage des freins', 'On gonfle les pneus']);
+    for (const stage of ['kit', 'models', 'room', 'paint', 'image', 'wardrobe'] as const) loading.reach(stage);
+    expect(shown.map(([, step]) => step)).toEqual(['On ouvre le garage', 'Changement de pneu', 'Graissage de la chaîne', 'Réglage du dérailleur', 'Serrage des freins', 'On gonfle les pneus', 'On range la penderie']);
     const done = shown.map(([d]) => d);
     expect(done).toEqual([...done].sort((a, b) => a - b));
     expect(done.at(-1)).toBeLessThan(1);

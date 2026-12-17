@@ -27,6 +27,16 @@ describe('le vestiaire préparé d’avance', () => {
     expect(t.deps.release).toHaveBeenCalledTimes(1);
   });
 
+  it('au chargement du garage (now), il n’attend pas le calme, et la suite au calme ne refait rien', async () => {
+    const t = setup();
+    await t.preload.now();
+    expect(t.deps.shoot).toHaveBeenCalledTimes(1);
+    expect(t.deps.release).toHaveBeenCalledTimes(1);
+    t.preload.start();
+    await t.flush();
+    expect(t.deps.shoot).toHaveBeenCalledTimes(1);
+  });
+
   it('une seule fois par chargement de la page', async () => {
     const t = setup();
     t.preload.start();

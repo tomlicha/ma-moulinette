@@ -36,6 +36,8 @@ import type { Wiring } from './wiring';
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 /** La première image n'est jamais attendue plus longtemps. */
 const PRESENT_MAX_MS = 8000;
+/** Plafond de l'attente des photos du vestiaire au chargement : passé ce délai, le garage se montre et elles finissent derrière. */
+const WARDROBE_MAX_MS = 4000;
 
 /**
  * Le garage de l'accueil (docs/design/accueil-garage.md), chargé à part par `garage.ts` (budget du lancement) : ses
@@ -610,6 +612,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       loading.reach('image');
       stage.attach(v);
       await presented(v);
+      // Le vestiaire est prêt avant que le garage se découvre : ses photos se font ici, pas au calme après (plafonné).
+      loading.reach('wardrobe');
+      await Promise.race([preload.now(), new Promise<void>((ok) => setTimeout(ok, WARDROBE_MAX_MS))]);
+      if (view !== v) return; // libérée entre-temps
       showShowcase();
       // La suite se prépare sans retarder le garage ; le dehors montre alors les amis.
       void v.warm().then(() => view === v && (stage.redraw(), preload.start())).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
