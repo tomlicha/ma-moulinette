@@ -39,19 +39,35 @@ describe('precacheManifest', () => {
 });
 
 /** Exécute sw.js dans un faux contexte de service worker : caches en mémoire, réseau simulé. */
-function runWorker(precache: string[], version = 'v2', shellHtml?: string) {
-  const stores = new Map<string, Map<string, string>>();
+/** Entrée de cache : le texte seul (script, ou page pour « / »), ou le texte avec son Content-Type. */
+type Stored = string | { body: string; type: string };
+/** `net` : réponses du réseau qui diffèrent du cas normal (un script qui répond, la page pour « / »). */
+type NetworkAnswer = { body: string; type: string; ok?: boolean };
+
+function runWorker(precache: string[], version = 'v2', shellHtml?: string, net: Record<string, NetworkAnswer> = {}) {
+  const stores = new Map<string, Map<string, Stored>>();
   const network: string[] = [];
   const skipped: boolean[] = [];
   const keyOf = (r: string | { url: string }) => new URL(typeof r === 'string' ? r : r.url, 'https://app.test').pathname;
+  const typeOf = (path: string) => (path === '/' || path.endsWith('.html') ? 'text/html' : 'text/javascript');
+  const reply = (path: string, stored: Stored, ok = true) => {
+    const { body, type } = typeof stored === 'string' ? { body: stored, type: typeOf(path) } : stored;
+    return { ok, text: async () => body, headers: { get: (name: string) => (name.toLowerCase() === 'content-type' ? type : null) } };
+  };
+  const answer = (path: string) => {
+    const n = net[path];
+    if (n) return reply(path, n, n.ok ?? true);
+    return reply(path, path === '/' && shellHtml !== undefined ? shellHtml : `réseau ${path}`);
+  };
   const open = async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
     const store = stores.get(name)!;
     return {
-      addAll: async (urls: { url: string }[]) => urls.forEach((u) => store.set(keyOf(u), keyOf(u) === '/' && shellHtml !== undefined ? shellHtml : `réseau ${keyOf(u)}`)),
+      put: async (r: string | { url: string }, response: ReturnType<typeof reply>) =>
+        void store.set(keyOf(r), { body: await response.text(), type: response.headers.get('content-type') ?? '' }),
       match: async (r: string | { url: string }) => {
-        const body = store.get(keyOf(r));
-        return body === undefined ? undefined : { text: async () => body };
+        const stored = store.get(keyOf(r));
+        return stored === undefined ? undefined : reply(keyOf(r), stored);
       },
     };
   };
@@ -67,7 +83,7 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string) {
     skipWaiting: () => void skipped.push(true),
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
   };
-  const fetch = async (r: { url: string }) => (network.push(keyOf(r)), `réseau ${keyOf(r)}`);
+  const fetch = async (r: { url: string }) => (network.push(keyOf(r)), answer(keyOf(r)));
   new Function('self', 'caches', 'fetch', 'Request', serviceWorkerSource(version, precache))(self, caches, fetch, class { constructor(public url: string) {} });
 
   async function lifecycle(type: 'install' | 'activate') {
@@ -79,8 +95,8 @@ function runWorker(precache: string[], version = 'v2', shellHtml?: string) {
   async function request(url: string, init: { method?: string; mode?: string } = {}) {
     let answer: Promise<unknown> | undefined;
     listeners.fetch!({ request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'cors' }, respondWith: (p: Promise<unknown>) => (answer = p) });
-    const reply = (await answer) as { text?: () => Promise<string> } | undefined;
-    return reply && typeof reply.text === 'function' ? reply.text() : reply;
+    const response = (await answer) as { text?: () => Promise<string> } | undefined;
+    return response && typeof response.text === 'function' ? response.text() : response;
   }
   function message(data: unknown) {
     listeners.message!({ data });
@@ -93,6 +109,7 @@ describe('sw.js', () => {
     const w = runWorker(['/', '/assets/index-abc.js']);
     await w.lifecycle('install');
     expect([...w.stores.get('ma-moulinette-app-v2')!.keys()]).toEqual(['/', '/assets/index-abc.js']);
+    w.network.length = 0; // l'installation a utilisé le réseau ; ensuite, plus rien
     expect(await w.request('https://app.test/?renderer=webgl2#sortie', { mode: 'navigate' })).toBe('réseau /');
     expect(await w.request('https://app.test/seances', { mode: 'navigate' })).toBe('réseau /');
     expect(await w.request('https://app.test/assets/index-abc.js')).toBe('réseau /assets/index-abc.js');
@@ -110,6 +127,7 @@ describe('sw.js', () => {
   it('va au réseau pour un fichier hors précache', async () => {
     const w = runWorker(['/']);
     await w.lifecycle('install');
+    w.network.length = 0;
     expect(await w.request('https://app.test/assets/autre.js')).toBe('réseau /assets/autre.js');
     expect(w.network).toEqual(['/assets/autre.js']);
   });
@@ -155,6 +173,41 @@ describe('sw.js : page cassée par un déploiement', () => {
     w.stores.set('ma-moulinette-app-v1', new Map([['/', '<script src="/assets/a.js"></script>'], ['/assets/a.js', 'x']]));
     await w.lifecycle('install');
     expect(w.skipped).toEqual([]);
+  });
+
+  // Le serveur renvoie index.html en 200 pour tout fichier absent (page unique) : cache.addAll l'aurait rangée sous le
+  // nom du script, et l'application ne démarrait plus (« Expected a JavaScript-or-Wasm module script… text/html »).
+  it('refuse d’installer quand un fichier absent du serveur reçoit la page à la place', async () => {
+    const page = '<script src="/assets/index-new.js"></script>';
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', page, { '/assets/index-new.js': { body: page, type: 'text/html; charset=utf-8' } });
+    await expect(w.lifecycle('install')).rejects.toThrow(/index-new\.js/);
+    expect(w.stores.has('ma-moulinette-app-v2')).toBe(false);
+  });
+
+  it('refuse d’installer sur une réponse en erreur', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>', {
+      '/assets/index-new.js': { body: 'x', type: 'text/javascript', ok: false },
+    });
+    await expect(w.lifecycle('install')).rejects.toThrow();
+  });
+
+  it('accepte les pages .html de public/ (conditions, hors ligne) comme du HTML légitime', async () => {
+    const w = runWorker(['/', '/offline.html', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>');
+    await w.lifecycle('install');
+    expect([...w.stores.get('ma-moulinette-app-v2')!.keys()]).toContain('/offline.html');
+  });
+
+  it('prend le relais tout de suite quand une version installée a rangé la page sous le nom d’un script', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>');
+    w.stores.set(
+      'ma-moulinette-app-v1',
+      new Map<string, Stored>([
+        ['/', '<script src="/assets/index-old.js"></script>'],
+        ['/assets/index-old.js', { body: '<!doctype html>', type: 'text/html' }],
+      ]),
+    );
+    await w.lifecycle('install');
+    expect(w.skipped).toEqual([true]);
   });
 
   it('prend le relais tout de suite quand la version installée a une page cassée', async () => {

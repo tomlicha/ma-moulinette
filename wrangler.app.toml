@@ -8,9 +8,11 @@ preview_urls = true
 
 [assets]
 directory = "./dist"
-# Seules les adresses /api/* passent par worker/app.ts (comptes, synchronisation, salle temps réel, passerelle Strava) ; le reste est servi directement.
-run_worker_first = ["/api/*"]
-# Une seule page : toute adresse inconnue renvoie index.html.
+binding = "ASSETS"
+# Passent par worker/app.ts : /api/* (comptes, synchronisation, salle temps réel, passerelle Strava) et /assets/* (un fichier
+# absent y reçoit un vrai 404 : voir worker/assets-guard.ts) ; le reste est servi directement.
+run_worker_first = ["/api/*", "/assets/*"]
+# Une seule page : toute adresse inconnue renvoie index.html (hors /assets/, que le Worker protège).
 not_found_handling = "single-page-application"
 
 # Identifiants publics des applications OAuth intervals.icu et Nolio ; leurs secrets, eux, sont des secrets du Worker

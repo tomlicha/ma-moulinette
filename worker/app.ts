@@ -2,7 +2,8 @@
  * Worker de l'application (Cloudflare) : sert le site statique et, devant lui, les adresses /api/* :
  * comptes (connexion Strava), données du coureur synchronisées entre ses appareils, salle temps réel (Durable Object)
  * et envoi des sorties sur le compte Strava de chacun.
- * Seules les adresses /api/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par les ressources.
+ * Seules les adresses /api/* et /assets/* passent par ce code (`run_worker_first` de wrangler.app.toml) ; le reste est servi par
+ * les ressources. /assets/* : voir worker/assets-guard.ts (un fichier absent reçoit un 404, pas la page d'accueil).
  * Secrets à créer avec `npx wrangler secret put -c wrangler.app.toml` : STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET,
  * GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET, GARMIN_ENCRYPTION_KEY (docs/integrations/garmin.md), INTERVALS_CLIENT_SECRET,
  * INTERVALS_ENCRYPTION_KEY (docs/integrations/intervals.md), STRAVA_WEBHOOK_SECRET (docs/integrations.md, « Retrait de l'accès »),
@@ -33,6 +34,7 @@ import { createD1NolioStore } from './nolio-store.ts';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_SIGNED_OUT } from '../src/server/room.ts';
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { WORLD_PATH } from '../src/infra/net/world-client.ts';
+import { ASSETS_PREFIX, serveAsset, type AssetFetcher } from './assets-guard.ts';
 import { createD1AccountStore } from './account-store.ts';
 import { createD1FriendStore } from './friend-store.ts';
 import { createD1SyncStore } from './sync-store.ts';
@@ -49,6 +51,8 @@ interface DurableObjectNamespaceLike {
 interface Env {
   DB: D1Database;
   WORLD: DurableObjectNamespaceLike;
+  /** Le site statique (dist/), servi par Cloudflare ; liaison `binding` du bloc [assets] de wrangler.app.toml. */
+  ASSETS: AssetFetcher;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
   /** Secret de l'adresse du webhook Strava (16 caractères au moins) ; absent, elle reste fermée. */
@@ -116,6 +120,8 @@ function accountServices(env: Env, devLogin: boolean) {
 export default {
   async fetch(req: Request, env: Env, ctx: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
+    // Avant de construire les services de comptes : un fichier du site n'en a pas besoin.
+    if (url.pathname.startsWith(ASSETS_PREFIX)) return serveAsset(env.ASSETS, req);
     const { accounts, strava, intervals, nolio, garmin, erase, revocations } = accountServices(
       env,
       env.DEV_LOGIN === '1' || url.hostname === FINAL_SURGE_PREVIEW_HOST,
