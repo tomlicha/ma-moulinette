@@ -7,10 +7,11 @@ import { GarageScene } from '../app/garage-scene';
 import { GarageStage } from '../app/garage-stage';
 import type { HomeStyle } from '../app/home-style';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
+import { WardrobePreload } from '../app/wardrobe-preload';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { CourseDef } from '../domain/course/network';
 import { installedItems, sportObject } from '../domain/garage/devices';
-import { SPOTS, type GarageItem, type SpotId } from '../domain/garage/layout';
+import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
 import type { GarageView } from '../render/garage/garage-view';
@@ -404,6 +405,27 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       },
     },
   });
+  // Le vestiaire prêt d'avance : au calme, les photos des cases de son ouverture, pour que rien ne se prépare quand la caméra glisse.
+  const noop = () => {};
+  const preload = new WardrobePreload({
+    whenIdle: (run) => (typeof requestIdleCallback === 'function' ? void requestIdleCallback(run, { timeout: 8000 }) : void setTimeout(run, 3000)),
+    canRun: () => !!view && !view.slow && !!w.closet && active() && w.departure.phase === 'idle' && !dressing.isOpen && !showcase.isOpen,
+    shoot: async () => {
+      const m = await loadShots();
+      const pending: Promise<unknown>[] = [];
+      const host = document.createElement('div'); // hors page : la Vue ne sert qu'à demander les photos de ses cases
+      const signals = { slot: noop, wear: noop, page: noop, choice: noop, tryOn: noop, take: noop, later: noop, figure: noop, sport: noop, close: noop };
+      const offscreen = new GarageWardrobeView(host, { kicker: document.createElement('div'), title: document.createElement('div') }, signals, (slot, paints, sport, figure) => {
+        const shot = m.pieceShot(slot, paints, sport, figure);
+        if (typeof shot !== 'string') pending.push(shot);
+        return shot;
+      });
+      offscreen.render({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: w.closet!.content() });
+      await Promise.allSettled(pending);
+    },
+    isOpen: () => dressing.isOpen,
+    release: () => void shotsLoading?.then((m) => m.releaseShots()),
+  });
   /** Ouvre le vestiaire si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */
   function openDressing(opener: HTMLElement | null): boolean {
     if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle' || !w.closet) return false;
@@ -413,15 +435,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     return true;
   }
   w.openGarageWardrobe = () => openDressing(spots.button('wardrobe'));
-  // La caméra va à lui quand il revient de la penderie, à un mètre de sa place (ou dès qu'il y pose).
-  let doorsOpened = false;
-  frameHooks.add(() => {
-    const f = stage.frame;
-    if (!dressing.isOpen || !f) return void (doorsOpened = false);
-    doorsOpened ||= f.doorOpen >= 1;
-    const near = doorsOpened && Math.hypot(f.x - SPOTS.dressing.x, f.z - SPOTS.dressing.z) < 1;
-    if (near || f.act === 'model' || f.act === 'fit') dressing.arrived();
-  });
   // Glisser sur la scène le tourne ; un toucher bref hors de ce qu'on regarde ferme.
   const gesture = new DressGesture();
   // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.
@@ -599,7 +612,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       await presented(v);
       showShowcase();
       // La suite se prépare sans retarder le garage ; le dehors montre alors les amis.
-      void v.warm().then(() => view === v && stage.redraw()).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
+      void v.warm().then(() => view === v && (stage.redraw(), preload.start())).catch((e: unknown) => w.log(`garage : préparation différée impossible (${e instanceof Error ? e.message : String(e)})`));
     },
     detach: () => {
       dressing.close();

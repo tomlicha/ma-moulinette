@@ -38,8 +38,6 @@ export class GarageDressing implements WardrobeSignals {
   private trying: string | undefined;
   private focus: 'rider' | 'bike' = 'rider';
   private spun = 0;
-  /** Il marche encore vers sa place : la caméra l'y attend (`arrived`). */
-  private waiting = false;
 
   constructor(private readonly deps: DressingDeps) {}
 
@@ -60,22 +58,15 @@ export class GarageDressing implements WardrobeSignals {
     this.page_ = 0;
     this.trying = undefined;
     this.focus = 'rider';
-    this.waiting = true;
     this.deps.stage.dress();
     this.show();
-  }
-
-  /** Il est à sa place, face à la caméra : elle glisse vers lui (si rien d'autre ne l'a appelée entre-temps). */
-  arrived(): void {
-    if (!this.open_ || !this.waiting) return;
-    this.waiting = false;
+    // La caméra part tout de suite vers sa place, il y arrive en marchant (panneau posé d'abord : la caméra cadre la part libre).
     this.deps.view.setFocus(this.focus);
   }
 
   close(): void {
     if (!this.open_) return;
     this.open_ = false; // d'abord : le panneau qui se cache peut rappeler close()
-    this.waiting = false;
     this.dropTrial();
     this.mode = 'outfit';
     this.deps.stage.leave();
@@ -177,7 +168,6 @@ export class GarageDressing implements WardrobeSignals {
   private look(at: 'rider' | 'bike'): void {
     if (at === this.focus) return;
     this.focus = at;
-    this.waiting = false;
     this.deps.view.setFocus(at);
     this.deps.stage.turnTo(at === 'bike' ? 'bike' : 'camera');
   }

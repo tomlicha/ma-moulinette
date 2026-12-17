@@ -42,6 +42,10 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
   const riding = () => w.rideSession.active || w.runActive();
   const distanceM = () => (riding() ? (w.runLive()?.frame.snapshot.distanceM ?? w.rideSession.snapshot?.distanceM ?? 0) : 0);
   const still = () => g.reducedMotion || !!g.view()?.slow;
+  /** Le départ se joue (« Rouler » touché) : la route s'anime, sinon elle reste l'image fixe qu'on voit par la porte. */
+  const departing = () => !!g.stage.frame?.exitDoor;
+  /** Le cadrage de la route la dernière fois qu'elle a été dessinée : s'il change, la porte ne montre plus la bonne partie. */
+  let drawnWith: ReturnType<GarageView['cameraFrame']> | undefined;
 
   const draw = (now = performance.now()) => {
     const view = g.view();
@@ -50,18 +54,29 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     if (!portal || !view || !frame || !ride) return;
     const dtS = lastDraw ? (now - lastDraw) / 1000 : 1 / 60;
     lastDraw = now;
-    const r = portal.frame(frame, view.cameraFrame(), frame.speed > 0 ? DOOR_CADENCE_RPM : 0);
+    drawnWith = view.cameraFrame();
+    const r = portal.frame(frame, drawnWith, frame.speed > 0 ? DOOR_CADENCE_RPM : 0);
     ride.drawDeparture(r.ride, dtS, view.doorOpening());
     if (r.riderOut !== riderOut) view.setRiderHidden((riderOut = r.riderOut));
   };
 
+  /** Tant que l'utilisateur ne commence pas sa sortie, rien ne se redessine derrière la porte ; le départ, lui, la dessine à 30 par seconde. */
   const rest = (now: number) => {
     raf = requestAnimationFrame(rest);
-    if (!still() && cadence.due(now, g.stage.frame?.exitDoor)) draw(now);
+    if (!still() && departing() && cadence.due(now, true)) draw(now);
+  };
+
+  /** La fenêtre change de taille : le canevas de la route est effacé, la porte s'ouvre ailleurs ; une image, une fois tout replacé. */
+  let resizing = 0;
+  const onResize = () => {
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => (resizing = requestAnimationFrame(() => portal && draw())));
   };
 
   const stop = () => {
     cancelAnimationFrame(raf);
+    cancelAnimationFrame(resizing);
+    removeEventListener('resize', onResize);
     raf = 0;
     portal = undefined;
   };
@@ -86,6 +101,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
       cadence = new RestCadence();
       lastDraw = 0;
       underlay.show();
+      addEventListener('resize', onResize);
       draw();
       raf = requestAnimationFrame(rest);
     },
@@ -111,12 +127,17 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
 
   g.frameHooks.add(() => {
     door.tick();
-    // Caméra immobile : une marche ou la porte qui bouge ne changent rien à la route, la boucle de repos s'en charge.
-    // Sans cette boucle (rendu logiciel, mouvements réduits), chaque image du garage la redessine.
-    if (!still() && g.stage.frame?.chase === 0) return;
-    const now = performance.now();
-    cadence.drew(now);
-    draw(now);
+    const f = g.stage.frame;
+    const view = g.view();
+    // La caméra avance vers la porte : la route suit le garage, image par image. Sans boucle de repos (rendu logiciel,
+    // mouvements réduits), chaque image d'un départ la redessine aussi.
+    if (f?.chase || (still() && f?.exitDoor)) {
+      const now = performance.now();
+      cadence.drew(now);
+      return draw(now);
+    }
+    // Le cadrage du garage a changé (taille de la fenêtre) : une image. Pas pendant un zoom : la porte n'est pas à l'écran.
+    if (portal && view && !view.zoomed && view.cameraFrame() !== drawnWith) draw();
   });
 
   let course: string = w.home.selectedCourseId();
