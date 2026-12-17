@@ -34,7 +34,9 @@ describe('GarageDirector', () => {
     const { frames, last, events } = run(d, 8);
     expect(events).toEqual([{ kind: 'installed', item: 'footpod' }]);
     const installedAt = frames.findIndex((f) => f.events.length > 0);
-    expect(frames[installedAt]).toMatchObject({ x: SPOTS.shoes.x, z: SPOTS.shoes.z });
+    // Il repart dans la même image (par la gauche du banc, déjà dans son cap) : quelques millimètres d'écart.
+    expect(frames[installedAt]!.x).toBeCloseTo(SPOTS.shoes.x, 1);
+    expect(frames[installedAt]!.z).toBeCloseTo(SPOTS.shoes.z, 1);
     expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, act: 'idle', doorOpen: 0, busy: false });
   });
 
@@ -398,16 +400,6 @@ describe('GarageDirector : le départ vers la route', () => {
 });
 
 describe('GarageDirector : le vestiaire', () => {
-  it('un départ pendant qu’il marche, penderie ouverte : il la referme', () => {
-    const d = new GarageDirector();
-    d.dress();
-    let f = d.update(1 / 30);
-    for (let i = 0; i < 600 && f.doorOpen < 1; i++) f = d.update(1 / 30);
-    expect(f.doorOpen).toBe(1);
-    d.depart('bike');
-    expect(run(d, 10).last.doorOpen).toBe(0);
-  });
-
   it('la scène cachée vestiaire ouvert (sortie lancée au pédalage) : au retour, il est déjà au mur, penderie fermée', () => {
     const d = new GarageDirector();
     d.dress();
@@ -419,12 +411,13 @@ describe('GarageDirector : le vestiaire', () => {
     expect(d.busy).toBe(false);
   });
 
-  it('va à la penderie, l’ouvre, s’avance au milieu et la referme', () => {
+  it('va devant la penderie, s’y retourne face à la caméra et n’en bouge pas', () => {
     const d = new GarageDirector();
     d.dress();
     const { frames, last } = run(d, 10);
-    expect(Math.max(...frames.map((f) => f.doorOpen))).toBe(1);
+    expect(frames.every((f) => f.doorOpen === 0)).toBe(true);
     expect(frames.some((f) => f.x === SPOTS.wardrobe.x && f.z === SPOTS.wardrobe.z)).toBe(true);
+    expect(SPOTS.dressing).toMatchObject({ x: SPOTS.wardrobe.x, z: SPOTS.wardrobe.z });
     expect(last).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, yaw: 0, doorOpen: 0, act: 'model', busy: false, fit: null });
   });
 
@@ -470,7 +463,7 @@ describe('GarageDirector : le vestiaire', () => {
     expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, act: 'idle', atHome: true, busy: false });
   });
 
-  it('dress(true) le pose au milieu sans trajet ni penderie', () => {
+  it('dress(true) le pose devant la penderie sans trajet', () => {
     const d = new GarageDirector();
     d.dress(true);
     const f = d.update(0);
