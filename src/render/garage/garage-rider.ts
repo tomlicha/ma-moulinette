@@ -13,7 +13,6 @@ import {
   solveLeanPose,
   solvePushPose,
   modelLifeAt,
-  solveFitPose,
   solveTendPose,
   solveStraddlePose,
   solveUnhookPose,
@@ -48,7 +47,6 @@ const BREATH_RAD = 0.035;
 const SWAY_RAD = 0.022;
 /** Il regarde ses pieds : la tête penchée, en rad. */
 const LOOK_DOWN = 0.5;
-const FIT_GESTURES: readonly FitGesture[] = ['torso', 'head', 'eyes', 'feet', 'hands'];
 /** Il trottine (course à pied) dès cette vitesse, en m/s ; en deçà, il marche. */
 const TROT_FROM = 1.4;
 /** Échantillons d'une foulée de course et d'un tour de pédale. */
@@ -72,7 +70,6 @@ interface Tables {
   trot: PoseTable;
   stand: PoseTable;
   tend: PoseTable;
-  fit: Record<FitGesture, PoseTable>;
   write: PoseTable;
   lean: PoseTable;
   unhook: PoseTable;
@@ -95,7 +92,6 @@ const tables = (bike: GarageBike): Tables => {
     trot: poseTable(Array.from({ length: TROT_SAMPLES }, (_, k) => solveStridePose(k / TROT_SAMPLES, TROT_SHAPE))),
     stand: poseTable([solveStandPose()]),
     tend: poseTable([solveTendPose()]),
-    fit: Object.fromEntries(FIT_GESTURES.map((g) => [g, poseTable([solveFitPose(g)])])) as Record<FitGesture, PoseTable>,
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
     lean: poseTable([solveLeanPose()]),
     unhook: poseTable([solveUnhookPose(bike.fit, bike.onTrainer)]),
@@ -228,7 +224,7 @@ export class GarageRider {
     this.walkW = toward(this.walkW, stride);
     this.trotW = toward(this.trotW, trotting ? 1 : 0);
     this.w.tend = toward(this.w.tend, f.act === 'tend' ? 1 : 0);
-    // Au vestiaire : il pose et respire ; un essai lève les mains vers la pièce, puis les repose.
+    // Au vestiaire : il pose et respire ; un essai ne bouge que la tête (il regarde ses pieds pour des chaussures), jamais les bras.
     const posing = f.act === 'model' || f.act === 'fit';
     this.modelW = toward(this.modelW, posing ? 1 : 0);
     this.modelT = this.modelW > 0 ? this.modelT + dtS : 0;
@@ -286,7 +282,7 @@ export class GarageRider {
   }
 
   private pose() {
-    const { walk, trot, stand, tend, fit, write, lean, unhook, push, straddle, pedal, helmetStand, helmetSeat } = this.t;
+    const { walk, trot, stand, tend, write, lean, unhook, push, straddle, pedal, helmetStand, helmetSeat } = this.t;
     const n = this.bones.length;
     const at = (table: PoseTable, k: number, i: number, out: THREE.Quaternion) => out.fromArray(table.quats, (k * n + i) * 4);
     const fw = this.walkPhase * WALK_SAMPLES;
@@ -313,7 +309,6 @@ export class GarageRider {
       if (this.trotW > 0) qa!.slerp(at(trot, t0, i, qb!).slerp(at(trot, t1, i, qc!), tt), this.trotW);
       if (ARM_INDEX.has(i)) {
         if (this.w.tend > 0) qa!.slerp(at(tend, 0, i, qb!), this.w.tend);
-        if (this.w.fit > 0) qa!.slerp(at(fit[this.gesture], 0, i, qb!), this.w.fit);
         if (this.w.write > 0) qa!.slerp(at(write, r0, i, qb!).slerp(at(write, r1, i, qc!), rt), this.w.write);
         if (this.w.unhook > 0) qa!.slerp(at(unhook, 0, i, qb!), this.w.unhook);
         if (this.w.push > 0 && LEFT_ARM_INDEX.has(i)) qa!.slerp(at(push, 0, i, qb!), this.w.push);

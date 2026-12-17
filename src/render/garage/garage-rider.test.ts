@@ -158,13 +158,11 @@ describe('le personnage au vestiaire', () => {
     expect(r.idleWakeMs).toBeUndefined();
   });
 
-  it('un geste d’essai lève le bras, puis il le repose', () => {
+  it('un geste d’essai ne bouge pas les bras', () => {
     const r = rider();
     play(r, 1, () => frame({ act: 'model', atHome: false, exitDoor: false }));
     const rest = hand(r);
     play(r, 0.45, (t) => frame({ act: 'fit', atHome: false, exitDoor: false, fit: { gesture: 'head', phase: t / 0.9 } }));
-    expect(hand(r).angleTo(rest)).toBeGreaterThan(0.3);
-    play(r, 1.5, () => frame({ act: 'model', atHome: false, exitDoor: false }));
-    expect(hand(r).angleTo(rest)).toBeLessThan(0.1);
+    expect(hand(r).angleTo(rest)).toBeLessThan(0.02);
   });
 });

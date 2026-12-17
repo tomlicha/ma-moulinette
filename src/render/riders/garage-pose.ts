@@ -8,7 +8,6 @@
  */
 import { add, aimBasis, DEFAULT_BODY, normalize, offset, solvePose, solveTorsoAngle, sub, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
-import type { FitGesture } from '../../domain/garage/fit';
 
 export type Side = 'l' | 'r';
 
@@ -42,37 +41,6 @@ const sgn = (s: Side) => (s === 'l' ? 1 : -1);
 export function solveTendPose(body: Body = DEFAULT_BODY): Pose {
   let p = solveStandPose(body);
   for (const s of ['l', 'r'] as const) p = withArm(p, s, v3(sgn(s) * 0.13, 0.92, 0.42), v3(sgn(s) * 0.6, 0, -0.6), v3(0, -0.7, 0.7), body);
-  return p;
-}
-
-/**
- * Où vont les poignets pour un geste d'essai au vestiaire, d'après la pose debout : le bas du maillot (deux mains), le
- * côté du casque, la tempe (lunettes), les hanches (il regarde ses pieds), les mains jointes devant la poitrine.
- */
-export function fitTargets(g: FitGesture, body: Body = DEFAULT_BODY): [Side, V3][] {
-  const j = solveStandPose(body).joints;
-  const hip = j.root.y;
-  switch (g) {
-    case 'torso':
-      return [['l', v3(0.12, hip + 0.08, 0.17)], ['r', v3(-0.12, hip + 0.08, 0.17)]];
-    case 'head':
-      return [['r', add(j.headTop, v3(-0.11, -0.07, 0.02))]];
-    case 'eyes':
-      return [['r', add(j.headBase, v3(-0.07, 0.1, 0.12))]];
-    case 'feet':
-      return [['l', v3(0.17, hip + 0.03, 0.02)], ['r', v3(-0.17, hip + 0.03, 0.02)]];
-    case 'hands':
-      return [['l', v3(0.03, j.thorax.y - 0.12, 0.3)], ['r', v3(-0.03, j.thorax.y - 0.12, 0.3)]];
-  }
-}
-
-/** Le geste d'essai à son plus fort ; la vue le mêle à la pose du moment selon son avancement. */
-export function solveFitPose(g: FitGesture, body: Body = DEFAULT_BODY): Pose {
-  let p = solveStandPose(body);
-  for (const [s, target] of fitTargets(g, body)) {
-    const pole = v3(sgn(s) * 0.8, -0.6, -0.3);
-    p = withArm(p, s, target, pole, g === 'feet' ? v3(sgn(s) * 0.2, -1, -0.3) : g === 'torso' ? v3(0, -1, 0.1) : undefined, body);
-  }
   return p;
 }
 
