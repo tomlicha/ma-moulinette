@@ -1,4 +1,4 @@
-/** Au repos, la route derrière la porte : 10 images par seconde, assez pour qu'elle vive (docs/performance.md). */
+/** Ancienne cadence de repos de la route derrière la porte : elle n'est plus dessinée au repos, seulement pendant un départ (composition/door-world.ts). */
 export const REST_INTERVAL_MS = 1000 / 10;
 /** Pendant un départ, on la regarde : 30 images par seconde. */
 export const DEPART_INTERVAL_MS = 1000 / 30;

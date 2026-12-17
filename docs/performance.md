@@ -246,7 +246,7 @@ La penderie bleue (portes ouvertes, miroir, jusqu'à quatre maillots pendus aux 
 
 Le zoom vers le vestiaire, le vélo ou la vitrine saccadait : le monde derrière la porte se redessinait 10 fois par seconde (16 à 23 ms par dessin, contre 3 à 7 ms pour l'image du garage), et le vestiaire fabriquait ses photos pendant le glissement. Mesuré sur l'Intel UHD 630, Chrome sans fenêtre, 1280 × 800, vraie page (script de mesure : images d'écran, tâches longues, boucles `requestAnimationFrame` par origine).
 
-- **Caméra de près ou en chemin** (`GarageView.zoomed`) : ni la boucle de repos de la porte, ni les images du garage (rendu logiciel) ne redessinent la route (`composition/door-world.ts`). Jamais pendant un départ. Elle reprend à la fin du retour au garage entier.
+- **La route derrière la porte est une image fixe tant que la sortie ne commence pas** (`composition/door-world.ts`) : dessinée une fois à l'ouverture de la porte (ou au changement de parcours), puis plus rien au repos, en marche, en zoom (`GarageView.zoomed`) ou en rendu logiciel. Elle n'est redessinée que si la fenêtre change de taille (canevas effacé, porte ailleurs) ou si le cadrage du garage change hors zoom, et pendant le départ (« Rouler ») : 30 par seconde, puis image par image quand la caméra avance. Le monde n'y est plus animé au repos (c'était la décision du 10/12 : « vivant »).
 - **Vestiaire préparé** (`app/wardrobe-preload.ts`) : une fois le garage affiché et préparé, au calme (`requestIdleCallback`), les photos des cases de l'ouverture se font ou se lisent du cache, puis le studio est rendu. Une fois par chargement de la page, jamais si le vestiaire s'ouvre entre-temps, jamais en rendu logiciel.
 
 | Processeur ×1 | Avant | Après |
@@ -256,7 +256,8 @@ Le zoom vers le vestiaire, le vélo ou la vitrine saccadait : le monde derrière
 
 Processeur ralenti ×4 (appareil lent simulé, indicatif) : vitrine 1,3 → 23 i/s, vestiaire 1,4 → 45 i/s à l'ouverture.
 
-- **Caméra du vestiaire** : elle partait quand le personnage était revenu de la penderie, environ 4,7 s après le toucher (la vitrine : 0,35 s). Elle part maintenant tout de suite (`GarageDressing.open`) : le personnage entre dans le cadre en marchant. Au repos, la route derrière la porte reste dessinée 10 fois par seconde (coûteux sur un appareil lent).
+- **Mesuré après coup** (vraie page, 1280 × 800) : 0 dessin de la route en 5 s au repos (216 pendant un départ de 8,4 s, soit environ 26 par seconde) ; 2 dessins après un changement de taille de fenêtre ; la route reste visible par la porte après coup.
+- **Caméra du vestiaire** : elle partait quand le personnage était revenu de la penderie, environ 4,7 s après le toucher (la vitrine : 0,35 s). Elle part maintenant tout de suite (`GarageDressing.open`) : le personnage entre dans le cadre en marchant. 
 - **Écarté** : le calcul du cadrage à chaque image (`focusFrame`) coûte 0,03 à 0,05 ms.
 - Non mesuré : Pixel 9, iPhone et iPad réels, Safari.
 

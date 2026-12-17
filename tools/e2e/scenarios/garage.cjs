@@ -217,6 +217,14 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => document.querySelector('[data-spot="showcase"]').getAttribute('aria-label') === 'La vitrine : 1 défi sur 22');
   const showcaseLabel = await page.evaluate(() => document.querySelector('[data-spot="showcase"]').getAttribute('aria-label'));
   if (showcaseLabel !== 'La vitrine : 1 défi sur 22') steps.fail(`vitrine : libellé « ${showcaseLabel} »`);
+  // Tant que la sortie ne commence pas, rien n'est redessiné derrière la porte : la route est une image fixe (une fois posée).
+  if (ready && (await waitFor(() => !!document.querySelector('.ride-underlay'), undefined, 60_000))) {
+    await sleep(2000);
+    await page.evaluate(() => (window.__worldDraws = 0));
+    await sleep(2500);
+    const idle = await page.evaluate(() => window.__worldDraws);
+    if (idle !== 0) steps.fail(`accueil au repos : la route a été redessinée ${idle} fois derrière la porte (aucune attendue)`);
+  }
   await tap('showcase');
   if (!ready) {
     await waitFor(() => !!document.querySelector('dialog.closet-screen[open]'));
@@ -261,12 +269,9 @@ module.exports = async function garage({ browser, url }) {
       return all[all.findIndex((b) => b.dataset.defi === 'aube') + 1]?.dataset.defi ?? '';
     });
     await steps.mark('vitrine : place suivante', { placeOn: next, showcaseCard: (c) => !!c && c !== 'L’aube' });
-    await page.evaluate(() => (window.__worldDraws = 0));
     await page.mouse.click(8, Math.round((await page.evaluate(() => innerHeight)) * 0.75));
     await sleep(400);
     await steps.mark('vitrine fermée', { open: '', placesShown: false, catcher: false });
-    // La caméra revenue au garage entier, la route derrière la porte se redessine.
-    if (!(await waitFor(() => window.__worldDraws > 0, undefined, 15_000))) steps.fail('vitrine fermée : la route derrière la porte ne se redessine pas');
     await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
     await steps.mark('retour au mur après la vitrine', { atHome: true, busy: false });
     // L'écran Sortie pendant que la vitrine est ouverte : au retour, elle est fermée et plus rien ne capte les touchers.
