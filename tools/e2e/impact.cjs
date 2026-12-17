@@ -304,14 +304,13 @@ const CI_PROFILES = [
 ];
 
 /**
- * Scénarios joués à la fois dans un job (`run.cjs --workers`). Les scénarios rapides passent leur temps à charger l'accueil,
- * dont la 3D est dessinée par le processeur (pas de GPU sur un runner) : le travail suit le nombre de pixels de l'appareil.
- * Mesure du 17 décembre 2026 sur les runners de 4 cœurs : 3 workers sur un téléphone (0,35 Mpx) vont presque trois fois plus
- * vite (durées individuelles inchangées) ; sur desktop, mac (densité 2) et iPad (1 à 4 Mpx) ils saturent le processeur et
- * chaque scénario s'étire de ×2 : 2 suffisent. La vue 3D en rendu continu, la perte GPU et le récapitulatif : un seul à la
- * fois, leurs délais sont ceux du cycliste.
+ * Scénarios « rapides » joués à la fois dans un job (`run.cjs --workers`). Ils passent leur temps à charger l'accueil, dont la
+ * 3D est dessinée par le processeur (pas de GPU sur un runner). Mesures du 17 décembre 2026, runners de 4 cœurs : à 3 le
+ * processeur est occupé à plus de 90 % (téléphones : durées individuelles inchangées, 3 fois plus vite ; desktop, mac, iPad :
+ * chaque scénario s'étire de ×1,5 à ×2, le job gagne 30 à 40 %) ; à 5 il est saturé et les gestes dépassent leurs délais.
+ * La vue 3D en rendu continu, la perte GPU et le récapitulatif : un seul à la fois, leurs délais sont ceux du cycliste.
  */
-const RAPIDES_WORKERS = { desktop: 2, mac: 2, pixel9: 3, iphone13: 3, ipad: 2 };
+const RAPIDES_WORKERS = 3;
 
 /**
  * Matrice de jobs de e2e.yml : un job par (profil, étape) qui a des scénarios à jouer. Les étapes d'un même appareil
@@ -331,13 +330,8 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS[p.profile] : 1, out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
     }
-  }
-  // BANC D'ESSAI (temporaire, à retirer) : d'autres nombres de workers, pour départager les mesures.
-  for (const [profile, w] of [['desktop', 3], ['mac', 3], ['ipad', 3], ['pixel9', 4], ['iphone13', 4]]) {
-    const p = CI_PROFILES.find((q) => q.profile === profile);
-    include.push({ ...p, part: `rapides-w${w}`, scenarios: steps.fast.join(' '), workers: w, out: '.e2e/last' });
   }
   return { include };
 }

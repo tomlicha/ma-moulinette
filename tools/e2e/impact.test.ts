@@ -122,8 +122,8 @@ describe('carte fichiers → scénarios e2e', () => {
 
   it('matrice de CI : les scénarios rapides se jouent à plusieurs, les autres étapes un seul à la fois', () => {
     const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
-    for (const j of include) expect(j.workers).toBe(j.part === 'rapides' ? RAPIDES_WORKERS[j.profile] : 1);
-    for (const w of Object.values(RAPIDES_WORKERS)) expect(w).toBeGreaterThan(1);
+    for (const j of include) expect(j.workers).toBe(j.part === 'rapides' ? RAPIDES_WORKERS : 1);
+    expect(RAPIDES_WORKERS).toBeGreaterThan(1);
   });
 
   it('durations.json : ne nomme que des scénarios qui existent (un scénario sans durée part avec 60 s)', () => {

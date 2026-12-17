@@ -300,7 +300,8 @@ module.exports = async function run({ browser, url }) {
   await go('#appareils');
   await sleep(300);
   await pickSport('bike');
-  await sleep(500);
+  // La pastille glisse : on la mesure une fois revenue, pas après un délai fixe (un runner chargé la laisse en route).
+  await waitFor(async () => /^(none|0px|0%)/.test(await page.evaluate(() => getComputedStyle(document.getElementById('garage-sport'), '::before').translate)), 20_000);
   await steps.mark('interrupteur revenu sur « Vélo »', { thumb: /^(none|0px|0%)/ });
   await go('#sortie');
   await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);

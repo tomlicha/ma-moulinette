@@ -133,6 +133,8 @@ module.exports = async function gears({ browser, url }) {
   const window_ = { dialogOpen: true, dialogFits: true, dialogFull: (v) => v === null || v === true, small: '' };
 
   await go('#appareils');
+  // Le lien du Cog apparaît avec l'écran Appareils (affiches en place) : sur un runner chargé, 400 ms ne suffisent pas.
+  await page.waitForFunction(() => { const d = document.getElementById('cog-declare'); return !!d && d.checkVisibility() && d.getAnimations({ subtree: true }).length === 0; }, null, { timeout: 20_000 }).catch(() => {});
   await steps.mark('au départ : sans Cog', { ...garage, declareShown: true, declareClear: true, posterHasDeclare: false, rowShown: false, shifterHidden: true, menuHasCog: false });
 
   // Course à pied : le Cog ne concerne que le vélo, son lien disparaît ; il revient avec le vélo.
