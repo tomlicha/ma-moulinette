@@ -39,7 +39,7 @@ describe('precacheManifest', () => {
 });
 
 /** Exécute sw.js dans un faux contexte de service worker : caches en mémoire, réseau simulé. */
-function runWorker(precache: string[], version = 'v2') {
+function runWorker(precache: string[], version = 'v2', shellHtml?: string) {
   const stores = new Map<string, Map<string, string>>();
   const network: string[] = [];
   const skipped: boolean[] = [];
@@ -48,8 +48,11 @@ function runWorker(precache: string[], version = 'v2') {
     if (!stores.has(name)) stores.set(name, new Map());
     const store = stores.get(name)!;
     return {
-      addAll: async (urls: string[]) => urls.forEach((u) => store.set(keyOf(u), `réseau ${keyOf(u)}`)),
-      match: async (r: string | { url: string }) => store.get(keyOf(r)),
+      addAll: async (urls: { url: string }[]) => urls.forEach((u) => store.set(keyOf(u), keyOf(u) === '/' && shellHtml !== undefined ? shellHtml : `réseau ${keyOf(u)}`)),
+      match: async (r: string | { url: string }) => {
+        const body = store.get(keyOf(r));
+        return body === undefined ? undefined : { text: async () => body };
+      },
     };
   };
   const caches = {
@@ -60,12 +63,12 @@ function runWorker(precache: string[], version = 'v2') {
   const listeners: Record<string, (e: unknown) => void> = {};
   const self = {
     location: { origin: 'https://app.test' },
-    clients: { claim: async () => {} },
+    clients: { claim: async () => {}, matchAll: async () => [] },
     skipWaiting: () => void skipped.push(true),
     addEventListener: (type: string, fn: (e: unknown) => void) => (listeners[type] = fn),
   };
   const fetch = async (r: { url: string }) => (network.push(keyOf(r)), `réseau ${keyOf(r)}`);
-  new Function('self', 'caches', 'fetch', serviceWorkerSource(version, precache))(self, caches, fetch);
+  new Function('self', 'caches', 'fetch', 'Request', serviceWorkerSource(version, precache))(self, caches, fetch, class { constructor(public url: string) {} });
 
   async function lifecycle(type: 'install' | 'activate') {
     let done: Promise<unknown> = Promise.resolve();
@@ -76,7 +79,8 @@ function runWorker(precache: string[], version = 'v2') {
   async function request(url: string, init: { method?: string; mode?: string } = {}) {
     let answer: Promise<unknown> | undefined;
     listeners.fetch!({ request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'cors' }, respondWith: (p: Promise<unknown>) => (answer = p) });
-    return answer && (await answer);
+    const reply = (await answer) as { text?: () => Promise<string> } | undefined;
+    return reply && typeof reply.text === 'function' ? reply.text() : reply;
   }
   function message(data: unknown) {
     listeners.message!({ data });
@@ -135,6 +139,28 @@ describe('sw.js', () => {
     w.message('autre chose');
     expect(w.skipped).toEqual([]);
     w.message('skip-waiting');
+    expect(w.skipped).toEqual([true]);
+  });
+});
+
+describe('sw.js : page cassée par un déploiement', () => {
+  it('refuse d’installer une version dont la page demande un fichier hors de sa liste', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-old.js"></script>');
+    await expect(w.lifecycle('install')).rejects.toThrow();
+    expect(w.stores.has('ma-moulinette-app-v2')).toBe(false);
+  });
+
+  it('installe une version cohérente sans forcer le relais', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>');
+    w.stores.set('ma-moulinette-app-v1', new Map([['/', '<script src="/assets/a.js"></script>'], ['/assets/a.js', 'x']]));
+    await w.lifecycle('install');
+    expect(w.skipped).toEqual([]);
+  });
+
+  it('prend le relais tout de suite quand la version installée a une page cassée', async () => {
+    const w = runWorker(['/', '/assets/index-new.js'], 'v2', '<script src="/assets/index-new.js"></script>');
+    w.stores.set('ma-moulinette-app-v1', new Map([['/', '<script src="/assets/index-gone.js"></script>']]));
+    await w.lifecycle('install');
     expect(w.skipped).toEqual([true]);
   });
 });

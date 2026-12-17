@@ -11,6 +11,8 @@
  *   versions précédentes sont alors supprimés ; le portrait du coureur (autre cache) n'est pas touché.
  * - Requêtes : la page vient du cache (index.html de la version), les fichiers aussi ; /api/* (comptes, Strava, salle
  *   temps réel, journaux), les pages légales, les autres sites et tout ce qui n'est pas GET passent directement au réseau.
+ * - Réparation : si la page d'une version déjà installée référence des fichiers absents de son cache, la nouvelle
+ *   version prend le relais tout de suite (skipWaiting) et recharge les onglets ouverts.
  * - Mise à jour : le navigateur revérifie sw.js à chaque lancement (servi sans cache) ; une nouvelle version
  *   s'installe en arrière-plan. Elle prend le relais quand le dernier onglet se ferme, ou tout de suite quand la page le
  *   demande (message 'skip-waiting', bouton « Mettre à jour » de l'accueil : src/app/app-updater.ts). Un simple F5 n'y
@@ -23,8 +25,36 @@ const SHELL = '/';
 /** Pages à part, hors de l'application (public/) : elles viennent du réseau, jamais remplacées par index.html. */
 const OWN_PAGES = /^\/(confidentialite|conditions)(\.html)?\/?$/;
 
+/** La page d'un cache ne référence que des fichiers de ce même cache (sinon elle ne démarrerait jamais). */
+async function shellIntact(cache) {
+  const shell = await cache.match(SHELL);
+  if (!shell) return false;
+  const refs = (await shell.text()).match(/\/assets\/[^"'()\s<>]+/g) || [];
+  const hits = await Promise.all(refs.map((ref) => cache.match(ref)));
+  return hits.every(Boolean);
+}
+
+// Une version installée au moment d'un déploiement peut avoir reçu une ancienne page du cache HTTP ou du bord de
+// Cloudflare : sa page demande alors des fichiers qui n'existent plus, et l'application ne démarre à aucun rechargement.
+let repairing = false;
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      // « reload » : jamais la copie du cache HTTP, toujours le serveur.
+      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })));
+      if (!(await shellIntact(cache))) {
+        await caches.delete(CACHE);
+        throw new Error('page et fichiers de versions différentes');
+      }
+      // Une version déjà installée dont la page est cassée ne doit pas attendre qu'on ferme tous les onglets.
+      for (const key of await caches.keys()) {
+        if (key.startsWith(PREFIX) && key !== CACHE && !(await shellIntact(await caches.open(key)))) repairing = true;
+      }
+      if (repairing) self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener('message', (event) => {
@@ -36,7 +66,9 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      // Réparation : les pages ouvertes sont cassées, on les recharge sur la bonne version.
+      .then(() => (repairing ? self.clients.matchAll({ type: 'window' }).then((all) => all.forEach((c) => c.navigate(c.url).catch(() => {}))) : undefined)),
   );
 });
 
