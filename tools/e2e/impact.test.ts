@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, WORKERS, globToRegExp, THREE_D, LONG, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -118,6 +118,19 @@ describe('carte fichiers → scénarios e2e', () => {
     ]);
     expect(include.find((j) => j.part === '3D').scenarios).toBe('app');
     expect(include.find((j) => j.part === 'perte GPU').scenarios).toBe('gpu');
+  });
+
+  it('matrice de CI : les scénarios rapides se jouent à plusieurs, la vue 3D un seul à la fois', () => {
+    const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
+    for (const j of include) expect(j.workers).toBe(WORKERS[j.part]);
+    expect(WORKERS.rapides).toBeGreaterThan(1);
+    expect(WORKERS['3D']).toBe(1);
+    expect(WORKERS['perte GPU']).toBe(1);
+  });
+
+  it('durations.json : ne nomme que des scénarios qui existent (un scénario sans durée part avec 60 s)', () => {
+    const durations = JSON.parse(readFileSync(new URL('./durations.json', import.meta.url), 'utf8'));
+    for (const name of Object.keys(durations)) expect(files).toContain(name);
   });
 
   it('matrice de CI : une étape sans scénario n’a pas de job', () => {

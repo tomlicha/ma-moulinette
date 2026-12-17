@@ -304,6 +304,13 @@ const CI_PROFILES = [
 ];
 
 /**
+ * Scénarios joués à la fois dans un job (`run.cjs --workers`), par étape. Les scénarios rapides sont surtout de l'attente
+ * (réseau simulé, animations) : ils se partagent la machine. La vue 3D en rendu continu et la perte GPU occupent le processeur
+ * (rendu logiciel) : un seul à la fois, sinon leurs délais ne sont plus ceux du cycliste.
+ */
+const WORKERS = { rapides: 3, '3D': 1, 'perte GPU': 1, 'récapitulatif': 1 };
+
+/**
  * Matrice de jobs de e2e.yml : un job par (profil, étape) qui a des scénarios à jouer. Les étapes d'un même appareil
  * tournent en parallèle, pas l'une après l'autre : le job le plus long ne dure que la plus longue des étapes.
  * Le récapitulatif ne se joue que sur desktop (pas encore mesuré sur les quatre autres profils).
@@ -321,10 +328,10 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      include.push({ ...p, part, scenarios: names.join(' '), workers: WORKERS[part], out: `.e2e/${{ rapides: 'last', '3D': '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
     }
   }
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, WORKERS };
