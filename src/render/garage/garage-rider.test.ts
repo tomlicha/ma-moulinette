@@ -148,23 +148,21 @@ describe('le personnage au vestiaire', () => {
   const chest = (r: GarageRider) => r.group.getObjectByName('chest')!.quaternion.clone();
   const hand = (r: GarageRider) => r.group.getObjectByName('upperarm_r')!.quaternion.clone();
 
-  it('il respire en posant : le buste bouge d’une image à l’autre', () => {
+  it('il ne respire pas en posant : le buste reste immobile', () => {
     const r = rider();
     let t = 0;
     play(r, 1, (dt) => frame({ act: 'model', atHome: false, exitDoor: false, waitS: (t = dt) }));
     const a = chest(r);
     play(r, 1, () => frame({ act: 'model', atHome: false, exitDoor: false }), t);
-    expect(chest(r).angleTo(a)).toBeGreaterThan(0.002);
+    expect(chest(r).angleTo(a)).toBeLessThan(0.002);
     expect(r.idleWakeMs).toBeUndefined();
   });
 
-  it('un geste d’essai lève le bras, puis il le repose', () => {
+  it('un geste d’essai ne bouge pas les bras', () => {
     const r = rider();
     play(r, 1, () => frame({ act: 'model', atHome: false, exitDoor: false }));
     const rest = hand(r);
     play(r, 0.45, (t) => frame({ act: 'fit', atHome: false, exitDoor: false, fit: { gesture: 'head', phase: t / 0.9 } }));
-    expect(hand(r).angleTo(rest)).toBeGreaterThan(0.3);
-    play(r, 1.5, () => frame({ act: 'model', atHome: false, exitDoor: false }));
-    expect(hand(r).angleTo(rest)).toBeLessThan(0.1);
+    expect(hand(r).angleTo(rest)).toBeLessThan(0.02);
   });
 });

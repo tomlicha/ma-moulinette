@@ -8,7 +8,6 @@
  */
 import { add, aimBasis, DEFAULT_BODY, normalize, offset, solvePose, solveTorsoAngle, sub, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
-import type { FitGesture } from '../../domain/garage/fit';
 
 export type Side = 'l' | 'r';
 
@@ -45,40 +44,9 @@ export function solveTendPose(body: Body = DEFAULT_BODY): Pose {
   return p;
 }
 
-/**
- * Où vont les poignets pour un geste d'essai au vestiaire, d'après la pose debout : le bas du maillot (deux mains), le
- * côté du casque, la tempe (lunettes), les hanches (il regarde ses pieds), les mains jointes devant la poitrine.
- */
-export function fitTargets(g: FitGesture, body: Body = DEFAULT_BODY): [Side, V3][] {
-  const j = solveStandPose(body).joints;
-  const hip = j.root.y;
-  switch (g) {
-    case 'torso':
-      return [['l', v3(0.12, hip + 0.08, 0.17)], ['r', v3(-0.12, hip + 0.08, 0.17)]];
-    case 'head':
-      return [['r', add(j.headTop, v3(-0.11, -0.07, 0.02))]];
-    case 'eyes':
-      return [['r', add(j.headBase, v3(-0.07, 0.1, 0.12))]];
-    case 'feet':
-      return [['l', v3(0.17, hip + 0.03, 0.02)], ['r', v3(-0.17, hip + 0.03, 0.02)]];
-    case 'hands':
-      return [['l', v3(0.03, j.thorax.y - 0.12, 0.3)], ['r', v3(-0.03, j.thorax.y - 0.12, 0.3)]];
-  }
-}
-
-/** Le geste d'essai à son plus fort ; la vue le mêle à la pose du moment selon son avancement. */
-export function solveFitPose(g: FitGesture, body: Body = DEFAULT_BODY): Pose {
-  let p = solveStandPose(body);
-  for (const [s, target] of fitTargets(g, body)) {
-    const pole = v3(sgn(s) * 0.8, -0.6, -0.3);
-    p = withArm(p, s, target, pole, g === 'feet' ? v3(sgn(s) * 0.2, -1, -0.3) : g === 'torso' ? v3(0, -1, 0.1) : undefined, body);
-  }
-  return p;
-}
-
 /** Respiration (période 4 s), appui d'une jambe sur l'autre (7 s) et coups d'œil, au vestiaire, à l'instant `t` (s). */
 const MODEL_LOOKS: readonly (readonly [number, number])[] = [[0, 0], [2.2, 0], [2.8, 0.3], [4.6, 0.3], [5.3, -0.22], [7, -0.22], [7.6, 0], [11, 0]];
-export function modelLifeAt(t: number): { breath: number; shift: number; look: number } {
+export function modelLifeAt(t: number): { shift: number; look: number } {
   const loop = MODEL_LOOKS[MODEL_LOOKS.length - 1]![0];
   const u = ((t % loop) + loop) % loop;
   let look = 0;
@@ -90,7 +58,7 @@ export function modelLifeAt(t: number): { breath: number; shift: number; look: n
     look = y0 + (y1 - y0) * a * a * (3 - 2 * a);
     break;
   }
-  return { breath: 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 4), shift: Math.sin((2 * Math.PI * t) / 7), look };
+  return { shift: Math.sin((2 * Math.PI * t) / 7), look };
 }
 
 /** Point du tableau où la main droite écrit, devant lui, à `phase` (0 à 1) d'un aller-retour du feutre. */
