@@ -8,4 +8,6 @@ export interface User {
   dev?: boolean;
   /** Pièces du vestiaire réservées à ce compte (réglées en base, colonne `users.pieces`). Absent : aucune. */
   pieces?: string[];
+  /** Les comptes qui offrent une pièce à qui roule avec eux en groupe : compte → pièces (`users.meet_pieces`). Absent : aucun. */
+  meetGifts?: Record<string, string[]>;
 }
