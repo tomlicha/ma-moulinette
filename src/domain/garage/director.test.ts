@@ -34,7 +34,9 @@ describe('GarageDirector', () => {
     const { frames, last, events } = run(d, 8);
     expect(events).toEqual([{ kind: 'installed', item: 'footpod' }]);
     const installedAt = frames.findIndex((f) => f.events.length > 0);
-    expect(frames[installedAt]).toMatchObject({ x: SPOTS.shoes.x, z: SPOTS.shoes.z });
+    // Il repart dans la même image (par la gauche du banc, déjà dans son cap) : quelques millimètres d'écart.
+    expect(frames[installedAt]!.x).toBeCloseTo(SPOTS.shoes.x, 1);
+    expect(frames[installedAt]!.z).toBeCloseTo(SPOTS.shoes.z, 1);
     expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, act: 'idle', doorOpen: 0, busy: false });
   });
 

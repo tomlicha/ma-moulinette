@@ -37,3 +37,13 @@ describe('les trajets du vestiaire', () => {
     expect(SPOTS.dressing.yaw).toBe(0);
   });
 });
+
+describe('les trajets vers les chaussures', () => {
+  it('contournent le banc, de l’arrière, du vestiaire et du bureau', () => {
+    for (const from of [SPOTS.home, SPOTS.dressing, SPOTS.computer, SPOTS.board]) {
+      const path = [from, ...routeTo(from, SPOTS.shoes)];
+      expect(path.at(-1)).toMatchObject({ x: SPOTS.shoes.x, z: SPOTS.shoes.z });
+      expect(crosses(path)).toBe(false);
+    }
+  });
+});
