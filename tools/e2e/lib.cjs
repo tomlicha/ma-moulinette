@@ -57,6 +57,13 @@ async function newContext(browser, { fullRender = false, ...options } = {}) {
   context.newPage = async (...args) => {
     const page = await newPage(...args);
     page.setDefaultNavigationTimeout(60_000);
+    // Plusieurs scénarios à la fois se partagent les processeurs du runner (`run.cjs --workers`) : un geste y prend plus de temps.
+    // Les délais par défaut que les scénarios règlent (5 s) sont élargis d'autant ; ceux qu'ils passent à un appel restent les leurs.
+    const factor = Number(process.env.E2E_TIMEOUT_FACTOR) || 1;
+    if (factor !== 1) {
+      const setDefaultTimeout = page.setDefaultTimeout.bind(page);
+      page.setDefaultTimeout = (ms) => setDefaultTimeout(ms * factor);
+    }
     return page;
   };
   // Un runner de CI n'a pas de radio : sans cela, le panneau « Bluetooth indisponible » couvrirait l'écran Appareils dans tous
@@ -155,7 +162,7 @@ async function startServer(port) {
   while (Date.now() - t0 < 30_000) {
     if (child.exitCode !== null) throw new Error(`Vite s'est arrêté (code ${child.exitCode}) : port ${port} déjà pris ?${report(last)}`);
     last = await ping(url);
-    if (last.ok) return { url, stop: () => child.kill() };
+    if (last.ok) return { url, pid: child.pid, stop: () => child.kill() };
     await sleep(250);
   }
   child.kill();

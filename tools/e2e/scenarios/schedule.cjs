@@ -25,9 +25,11 @@ module.exports = async function schedule({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
   await page.evaluate((library) => localStorage.setItem('mamoulinette.workouts', JSON.stringify(library)), LIBRARY);
   await page.reload();
-  await sleep(1200);
+  await page.waitForSelector('[data-wo^="lib:"]', { state: 'attached', timeout: 30_000 }); // la bibliothèque est lue : l'accueil la liste
   await page.evaluate(() => (location.hash = '#seances'));
-  await sleep(800);
+  // L'écran Séances range les séances en groupes : sur un runner chargé, un délai fixe mesurait des groupes encore vides.
+  await page.waitForSelector('#lib-agenda [data-key^="lib:"]', { state: 'attached', timeout: 30_000 });
+  await sleep(300);
 
   const click = async (sel) => {
     const loc = page.locator(sel).first();
