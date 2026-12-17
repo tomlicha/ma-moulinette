@@ -10,11 +10,22 @@ interface UserRow {
   pieces: string;
 }
 
+interface GiftRow {
+  id: string;
+  meet_pieces: string;
+}
+
 const toUser = (r: UserRow): User => ({ id: r.id, displayName: r.display_name, nameConfirmed: !!r.name_confirmed, ...(r.dev ? { dev: true } : {}), ...(r.pieces ? { pieces: r.pieces.split(',') } : {}) });
 
 /** Comptes dans D1 (migration 0003). */
 export function createD1AccountStore(db: D1Database): AccountStore & { purgeSessions(now: number): Promise<void> } {
   const first = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results[0];
+  /** L'utilisateur, avec les comptes qui offrent une pièce à qui roule avec eux (`users.meet_pieces`). */
+  const withGifts = async (r: UserRow | undefined): Promise<User | undefined> => {
+    if (!r) return undefined;
+    const gifts = (await db.prepare("SELECT id, meet_pieces FROM users WHERE meet_pieces != ''").bind().all<GiftRow>()).results;
+    return { ...toUser(r), ...(gifts.length ? { meetGifts: Object.fromEntries(gifts.map((g) => [g.id, g.meet_pieces.split(',')])) } : {}) };
+  };
   return {
     async userByIdentity(provider: Provider, subject: string) {
       const r = await first<UserRow>(
@@ -22,7 +33,7 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
         provider,
         subject,
       );
-      return r && toUser(r);
+      return withGifts(r);
     },
     async createUser(provider, subject, displayName, nameConfirmed) {
       const id = crypto.randomUUID();
@@ -45,7 +56,7 @@ export function createD1AccountStore(db: D1Database): AccountStore & { purgeSess
         tokenHash,
         now,
       );
-      return r && toUser(r);
+      return withGifts(r);
     },
     async deleteSession(tokenHash) {
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();

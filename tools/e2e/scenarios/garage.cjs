@@ -119,7 +119,7 @@ module.exports = async function garage({ browser, url }) {
         scrim: document.getElementById('garage-scrim').hasAttribute('data-open'),
         dressed: (() => {
           const f = stage?.frame;
-          return !!f && f.act === 'model' && Math.abs(f.x + 0.3) < 0.05 && Math.abs(f.z + 0.35) < 0.05;
+          return !!f && f.act === 'model' && Math.abs(f.x + 2.05) < 0.05 && Math.abs(f.z + 1.4) < 0.05;
         })(),
         worn: Object.values(JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit).join(','),
         figure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? 'm',
@@ -306,7 +306,7 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La penderie : le vestiaire dans le garage. Il s'avance au milieu, face à la caméra ; le panneau, sans voile ni défilement.
+  // La penderie : le vestiaire dans le garage. Il reste devant elle, face à la caméra ; le panneau, sans voile ni défilement.
   // Sans la scène (garage « failed »), l'ancien écran du vestiaire s'ouvre à la place.
   await tap('wardrobe');
   if (!ready) {

@@ -168,6 +168,8 @@ export interface Wiring {
   accountUserId?: string;
   /** Les pièces du vestiaire que le serveur réserve à ce compte (`User.pieces`). */
   accountPieces?: readonly string[];
+  /** Les comptes qui offrent une pièce à qui roule avec eux (`User.meetGifts`). */
+  accountMeetGifts?: Readonly<Record<string, readonly string[]>>;
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;

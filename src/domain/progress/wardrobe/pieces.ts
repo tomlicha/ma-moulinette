@@ -153,8 +153,7 @@ const TRI_PAINT: ZonePaints = { jersey: { color: 0xf3f5f9 }, jerseyAlt: { color:
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
 const BASE: Piece[] = [
   special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
-  // Une tenue vert et blanc : maillot, cuissard, chaussettes. Couleurs seulement, ni écusson ni sponsor.
-  { ...special('base', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
+  // Le cuissard et les chaussettes de la tenue vert et blanc ; son maillot se gagne en croisant Marie (`INVITED`).
   special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
   special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
   // Enlever ses lunettes n'est pas une récompense.
@@ -168,6 +167,8 @@ LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', 'Lunettes d
 /** Réservées à certains comptes par la base (`users.pieces`), jamais proposées ni offertes à un niveau. */
 const INVITED: Piece[] = [
   // La combinaison de triathlon dessinée par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
+  // Le maillot vert et blanc à l'écusson : on le gagne en croisant Marie (`encounters.ts`).
+  { ...special('invitation', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
   { ...special('invitation', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },
 ];
 

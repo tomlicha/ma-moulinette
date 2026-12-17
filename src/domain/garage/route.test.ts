@@ -32,8 +32,18 @@ describe('les trajets du vestiaire', () => {
     }
   });
 
-  it('la place du vestiaire est libre à 0,3 m autour, face à la caméra', () => {
+  it('la place du vestiaire (devant la penderie) est libre à 0,3 m autour, face à la caméra', () => {
     expect(OBSTACLES.some((o) => inside(SPOTS.dressing, o, 0.3))).toBe(false);
     expect(SPOTS.dressing.yaw).toBe(0);
+  });
+});
+
+describe('les trajets vers les chaussures', () => {
+  it('contournent le banc, de l’arrière, du vestiaire et du bureau', () => {
+    for (const from of [SPOTS.home, SPOTS.dressing, SPOTS.computer, SPOTS.board]) {
+      const path = [from, ...routeTo(from, SPOTS.shoes)];
+      expect(path.at(-1)).toMatchObject({ x: SPOTS.shoes.x, z: SPOTS.shoes.z });
+      expect(crosses(path)).toBe(false);
+    }
   });
 });
