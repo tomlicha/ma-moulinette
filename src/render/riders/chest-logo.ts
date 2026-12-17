@@ -3,6 +3,8 @@ import type { Logo } from '../../domain/progress/wardrobe/pieces';
 import crestUrl from '../../assets/logos/crest.png?url';
 import { REGION } from '../core/asset-contract';
 import type { Kit, RegionMaterial } from '../core/region-material';
+import type { RegionName } from '../core/asset-contract';
+import { isSuit, preloadSuit, SuitPrint, suitReady } from './suit-print';
 
 /**
  * Où s'imprime l'écusson, vu dans le repère de l'os `chest` à la pose de liaison (x vers la gauche, y le long du buste), en m.
@@ -86,23 +88,27 @@ function decal(source: THREE.SkinnedMesh): THREE.BufferGeometry {
 /** Une géométrie par modèle, partagée par tous les coureurs qui le portent. */
 const decals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
-const URLS: Record<Logo, string> = { crest: crestUrl };
+const URLS: Partial<Record<Logo, string>> = { crest: crestUrl };
 const loading = new Map<Logo, Promise<THREE.Texture | undefined>>();
 const ready = new Map<Logo, THREE.Texture>();
 
-/** Charge le dessin de l'écusson : à attendre avant un dessin unique (miroir du vestiaire, portrait), qui ne se redessine pas tout seul. */
+/** Charge le dessin de l'écusson ou de la combinaison : à attendre avant un dessin unique (miroir du vestiaire, portrait), qui ne se redessine pas tout seul. */
 export function preloadLogo(logo: Logo): Promise<THREE.Texture | undefined> {
   let p = loading.get(logo);
   if (!p) {
-    p = new THREE.TextureLoader().loadAsync(URLS[logo]).then(
-      (t) => {
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.anisotropy = 4;
-        ready.set(logo, t);
-        return t;
-      },
-      () => undefined,
-    );
+    const url = URLS[logo];
+    p =
+      isSuit(logo) || !url
+        ? preloadSuit().then(() => undefined)
+        : new THREE.TextureLoader().loadAsync(url).then(
+            (t) => {
+              t.colorSpace = THREE.SRGBColorSpace;
+              t.anisotropy = 4;
+              ready.set(logo, t);
+              return t;
+            },
+            () => undefined,
+          );
     loading.set(logo, p);
   }
   return p;
@@ -111,11 +117,12 @@ export function preloadLogo(logo: Logo): Promise<THREE.Texture | undefined> {
 /**
  * L'écusson du maillot, imprimé sur le personnage et porté par son squelette, visible seulement quand la tenue en porte
  * un. Non éclairé (ses vraies couleurs, de face comme de dos), une seule texture partagée ; la matière à zones, sans
- * coordonnées de texture, ne peut pas le peindre.
+ * coordonnées de texture, ne peut pas le peindre. Une combinaison de triathlon (`SuitPrint`) prend sa place quand la tenue en porte une.
  */
 export class ChestLogo {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
+  private readonly suit: SuitPrint;
   private wanted?: Logo;
 
   /** `figure` : le personnage (son maillage à squelette reçoit l'écusson). */
@@ -125,6 +132,7 @@ export class ChestLogo {
       const mesh = o as THREE.SkinnedMesh;
       if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
     });
+    this.suit = new SuitPrint(sources);
     for (const source of sources) {
       let geometry = decals.get(source.geometry);
       if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
@@ -135,13 +143,25 @@ export class ChestLogo {
       this.meshes.push(mesh);
     }
     this.apply(kit ?? {});
-    material.onPaint = (next) => this.apply(next);
+    material.onPaint = (next, only) => this.apply(next, only);
   }
 
-  /** Montre l'écusson de la tenue, dès que son dessin est chargé ; caché sans écusson ou en attendant. */
-  private apply(kit: Kit): void {
+  /** Montre l'écusson ou la combinaison de la tenue, dès que leurs dessins sont chargés ; cachés sans logo ou en attendant. */
+  private apply(kit: Kit, only?: readonly RegionName[]): void {
     const logo = kit.logo;
     this.wanted = logo;
+    if (isSuit(logo)) {
+      for (const m of this.meshes) m.visible = false;
+      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'));
+      else {
+        this.suit.apply(undefined);
+        void preloadLogo(logo).then(() => {
+          if (this.wanted === logo) this.apply({ logo }, only);
+        });
+      }
+      return;
+    }
+    this.suit.apply(undefined);
     const texture = logo ? ready.get(logo) : undefined;
     for (const m of this.meshes) m.visible = !!texture;
     if (!logo || texture) {

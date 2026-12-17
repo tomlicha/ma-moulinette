@@ -105,4 +105,20 @@ describe('compte d’une sortie', () => {
     ride(t, 60, 10);
     expect(t.entry(START).workouts).toEqual([{ name: workout.name, plannedDay: '2026-12-04', completed: true, efforts: { held: 1, total: 1 } }]);
   });
+
+  it('garde, sans doublon et triés, les comptes des coureurs du groupe pendant qu’on roule avec eux', () => {
+    const t = tally();
+    ride(t, 0, 5, { together: true, companions: ['u-b', 'u-a'] });
+    ride(t, 5, 5, { together: true, companions: ['u-a'] });
+    ride(t, 10, 5, { together: false, companions: ['u-seul'] });
+    const e = t.entry(START + 15_000);
+    expect(e.companions).toEqual(['u-a', 'u-b']);
+    expect(checkRideEntry(e)).toEqual(e);
+  });
+
+  it('sans groupe, l’entrée n’a pas de champ des compagnons', () => {
+    const t = tally();
+    ride(t, 0, 5);
+    expect(t.entry(START + 5000)).not.toHaveProperty('companions');
+  });
 });

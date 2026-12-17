@@ -47,6 +47,8 @@ export interface RideEntry {
   spinS: number;
   /** Secondes roulées en séance de groupe ou en suivant un coureur. */
   togetherS: number;
+  /** Les comptes des coureurs avec qui on a roulé en groupe (absent : personne de connu). */
+  companions?: string[];
   courseId: string;
   /** Routes parcourues de bout en bout, dans l'ordre : « > » dans leur sens de définition, « < » à contresens, puis leur id. */
   roads: string[];
@@ -57,6 +59,7 @@ export interface RideEntry {
 
 export const RIDE_LIMITS = {
   roads: 1500,
+  companions: 64,
   workouts: 8,
   /** Taille d'une entrée écrite en JSON, au plus. */
   entryChars: 120_000,
@@ -110,6 +113,8 @@ export function checkRideEntry(raw: unknown): RideEntry | undefined {
   }
   if (!Array.isArray(roads) || roads.length > RIDE_LIMITS.roads || !roads.every((r) => typeof r === 'string' && ROAD.test(r))) return undefined;
   if (!Array.isArray(workouts) || workouts.length > RIDE_LIMITS.workouts) return undefined;
+  const companions = raw.companions;
+  if (companions !== undefined && (!Array.isArray(companions) || companions.length > RIDE_LIMITS.companions || !companions.every((c) => typeof c === 'string' && ID.test(c)))) return undefined;
   const checked = workouts.map(checkWorkout);
   if (checked.includes(undefined)) return undefined;
   const num = (k: string) => raw[k] as number;
@@ -135,6 +140,7 @@ export function checkRideEntry(raw: unknown): RideEntry | undefined {
     maxSpeedKmh: num('maxSpeedKmh'),
     spinS: num('spinS'),
     togetherS: num('togetherS'),
+    ...(companions?.length ? { companions: [...(companions as string[])] } : {}),
     courseId,
     roads: roads as string[],
     workouts: checked as RideWorkout[],

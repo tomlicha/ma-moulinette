@@ -22,7 +22,7 @@ export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'ru
 /** Dans la tenue de quel sport se porte une pièce : celle du sport en cours si l'emplacement y existe, sinon celle du vélo. */
 export const sportFor = (slot: Slot, sport: WardrobeSport): WardrobeSport => (slotsOf(sport).includes(slot) ? sport : 'bike');
 
-export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
+export type PaintZone = 'jersey' | 'jerseyAlt' | 'jerseyAccent' | 'shorts' | 'shortsBand' | 'sock' | 'shoe' | 'glove' | 'helmet' | 'helmetAlt' | 'lens' | 'frame' | 'frameAlt' | 'tape' | 'saddle' | 'rubber';
 
 export interface Paint {
   color: number;
@@ -33,8 +33,11 @@ export interface Paint {
 /** Les couleurs que peint une pièce, zone par zone. */
 export type ZonePaints = Partial<Record<PaintZone, Paint>>;
 
-/** Un écusson posé sur la poitrine du maillot (dessin dans `src/assets/logos/`). */
-export type Logo = 'crest';
+/**
+ * Un dessin imprimé sur le maillot : l'écusson posé sur la poitrine (`src/assets/logos/`), ou une combinaison de
+ * triathlon aux couleurs de la France (hexagones, manches au pinceau, logo, nom du cycliste dans le dos).
+ */
+export type Logo = 'crest' | 'tri-france';
 
 /** La forme que donne une pièce : un modèle de lunettes. */
 export interface Shape {
@@ -48,8 +51,8 @@ export interface Piece {
   id: string;
   slot: Slot;
   name: string;
-  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, ou donnée à tous dès le départ. */
-  from: 'level' | 'milestone' | 'challenge' | 'base';
+  /** Au choix à un niveau, au choix à un niveau multiple de cinq, donnée par un défi, donnée à tous dès le départ, ou ouverte à certains comptes (`invitations.ts`). */
+  from: 'level' | 'milestone' | 'challenge' | 'base' | 'invitation';
   paint: ZonePaints;
   /** Pour une pièce de forme (lunettes) : ce qu'elle change sur le personnage. */
   shape?: Shape;
@@ -144,6 +147,9 @@ const CHALLENGE: Piece[] = [
   special('challenge', 'casque-noir-or', 'helmet', 'Casque noir et or', { helmet: { color: 0x131418, roughness: 0.2 }, helmetAlt: metal(0xf2c14e) }),
 ];
 
+/** Le blanc du haut et le marine du cuissard de la combinaison de triathlon ; les manches et les hexagones sont imprimés par-dessus. */
+const TRI_PAINT: ZonePaints = { jersey: { color: 0xf3f5f9 }, jerseyAlt: { color: 0xf3f5f9 }, jerseyAccent: { color: 0xf3f5f9 }, shorts: { color: 0x15245c }, shortsBand: { color: 0x15245c } };
+
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
 const BASE: Piece[] = [
   special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
@@ -159,6 +165,12 @@ const BASE: Piece[] = [
 const LEVEL_PIECES: Piece[] = LEVEL.map(([slot, color]) => piece(slot, color));
 LEVEL_PIECES.splice(9, 0, glasses('level', 'lunettes-demi-cerclees', 'Lunettes demi-cerclées', 'half'));
 
-export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE];
+/** Ouvertes à certains comptes par une sortie de groupe (`wardrobe/invitations.ts`), jamais proposées ni offertes à un niveau. */
+const INVITED: Piece[] = [
+  // La combinaison de triathlon dessinée par un ami : un haut blanc et un cuissard marine, le reste est imprimé (render/riders/suit-art.ts).
+  { ...special('invitation', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },
+];
+
+export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
 
 export const pieceById = (id: string): Piece | undefined => PIECES.find((p) => p.id === id);

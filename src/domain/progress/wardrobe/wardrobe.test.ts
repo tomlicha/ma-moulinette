@@ -198,4 +198,13 @@ describe('la tenue d’une case', () => {
     expect(outfitOf(trySlot(worn, 'frame', 'frame-chrome', 'run'), 'bike').frame).toBe('frame-chrome');
     expect(trySlot(worn, 'jersey', 'cadre-mars', 'bike')).toBe(worn); // pas la pièce de cet emplacement
   });
+
+  it('la combinaison de triathlon habille haut et cuissard et porte son impression ; elle n’est à personne par défaut', () => {
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).not.toContain('combinaison-france');
+    expect(ownedPieces(EMPTY_WARDROBE, ['combinaison-france']).map((p) => p.id)).toContain('combinaison-france');
+    const paints = paintsOf({ jersey: 'combinaison-france' });
+    expect(paints.logo).toBe('tri-france');
+    expect(paints.jersey).toBeDefined();
+    expect(paints.shorts).toBeDefined();
+  });
 });

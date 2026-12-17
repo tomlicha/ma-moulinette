@@ -127,7 +127,7 @@ describe('Room : séances de groupe', () => {
     send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
     send(1, { type: 'groupJoin', id: 'g1' });
     expect(conns[1]!.last('groupState')!.group.members.map((m: { name: string }) => m.name)).toEqual(['Tom', 'Léa']);
-    expect(conns[0]!.last('groupMembers')).toEqual({ type: 'groupMembers', id: 'g1', leader: slots[0], members: [{ slot: slots[0], name: 'Tom' }, { slot: slots[1], name: 'Léa' }] });
+    expect(conns[0]!.last('groupMembers')).toEqual({ type: 'groupMembers', id: 'g1', leader: slots[0], members: [{ slot: slots[0], name: 'Tom', uid: 'u0' }, { slot: slots[1], name: 'Léa', uid: 'u1' }] });
     expect(conns[1]!.last('groupMembers')).toBeUndefined(); // il n'est pas prévenu de sa propre arrivée
   });
 
@@ -153,7 +153,7 @@ describe('Room : séances de groupe', () => {
     send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
     send(1, { type: 'groupJoin', id: 'g1' });
     send(1, { type: 'groupLeave' });
-    expect(conns[0]!.last('groupMembers')!.members).toEqual([{ slot: slots[0], name: 'Tom' }]);
+    expect(conns[0]!.last('groupMembers')!.members).toEqual([{ slot: slots[0], name: 'Tom', uid: 'u0' }]);
     send(1, { type: 'who' });
     expect(conns[1]!.last('who')!.groups).toHaveLength(1);
     room.leave(slots[0]!); // le dernier part : le groupe se ferme
@@ -168,7 +168,7 @@ describe('Room : séances de groupe', () => {
     send(2, { type: 'groupCreate', workout: { ...workout, name: 'Rampe' }, courseId: 'col', startInS: 600, ftpW: 250, massKg: 75 });
     send(1, { type: 'groupJoin', id: 'g1' });
     send(1, { type: 'groupJoin', id: 'g2' });
-    expect(conns[0]!.last('groupMembers')!.members).toEqual([{ slot: slots[0], name: 'Tom' }]);
+    expect(conns[0]!.last('groupMembers')!.members).toEqual([{ slot: slots[0], name: 'Tom', uid: 'u0' }]);
     expect(conns[2]!.last('groupMembers')!.members.map((m: { name: string }) => m.name)).toEqual(['Émile', 'Léa']);
   });
 
@@ -378,7 +378,7 @@ describe('Room : une connexion tombée garde sa place dans le groupe', () => {
     const other = dropped();
     const tom = back(other);
     tom.say({ type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
-    expect(other.conns[1]!.last('groupMembers')!.members).toEqual([{ slot: other.slots[1], name: 'Léa' }]);
+    expect(other.conns[1]!.last('groupMembers')!.members).toEqual([{ slot: other.slots[1], name: 'Léa', uid: 'u1' }]);
   });
 
   it('la même personne qui se reconnecte avant que la salle ait vu l’ancienne coupure reprend aussi sa place', () => {

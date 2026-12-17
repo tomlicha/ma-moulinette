@@ -5,6 +5,7 @@ import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
+import { invitedPieces } from '../domain/progress/wardrobe/invitations';
 import type { Slot, WardrobeSport } from '../domain/progress/wardrobe/pieces';
 import { figureOf, withFigure } from '../domain/progress/wardrobe/saved';
 import { choose, offerAt, outfitOf, ownedPieces, paintsOf, pendingLevels, wear } from '../domain/progress/wardrobe/wardrobe';
@@ -26,7 +27,9 @@ export function createProgressKit(w: Wiring) {
   const loops = courseLoops(network);
   const courseName = (id: string) => network.courses.find((c) => c.id === id)?.name;
   const progression = () => progressionOf(rides.list(), loops);
-  const rewards = () => rewardsOf(progression().challenges);
+  /** Les pièces gagnées : par les défis réussis, et celles qu'une sortie de groupe ouvre à ce compte (`invitedPieces`). */
+  const earned = (p = progression()) => [...rewardsOf(p.challenges), ...invitedPieces(rides.list(), w.accountUserId)];
+  const rewards = () => earned();
   const riderBrief = () => `${w.readFtp()} W · ${w.riderInputs.massKg} kg`;
 
   /** Le sport du garage : la tenue qu'on regarde, qu'on change et qu'on prend est celle de ce sport. */
@@ -38,7 +41,7 @@ export function createProgressKit(w: Wiring) {
     const pending = pendingLevels(wardrobe, level.level);
     return {
       level,
-      owned: ownedPieces(wardrobe, rewardsOf(p.challenges)),
+      owned: ownedPieces(wardrobe, earned(p)),
       sport: sport(),
       outfit: outfitOf(wardrobe, sport()),
       figure: figureOf(wardrobe),

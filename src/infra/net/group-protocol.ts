@@ -62,6 +62,8 @@ export interface OnlineRider {
 export interface GroupMember {
   slot: number;
   name: string;
+  /** L'identifiant de son compte (absent s'il a quitté la salle) : de quoi savoir avec qui on a roulé. */
+  uid?: string;
 }
 
 /** Ce qu'on sait d'un groupe sans le rejoindre. */
@@ -212,7 +214,7 @@ const readMembers = (v: unknown): GroupMember[] | undefined => {
   const out: GroupMember[] = [];
   for (const x of v as Record<string, unknown>[]) {
     if (!x || !isSlot(x.slot) || typeof x.name !== 'string') return undefined;
-    out.push({ slot: x.slot, name: x.name });
+    out.push({ slot: x.slot, name: x.name, ...(isId(x.uid, 64) ? { uid: x.uid } : {}) });
   }
   return out;
 };

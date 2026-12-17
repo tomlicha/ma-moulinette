@@ -16,6 +16,7 @@ const ORIGIN: Record<PaintZone, Paint> = {
   jerseyAlt: { color: 0x14202e },
   jerseyAccent: { color: 0xf4f4f0 },
   shorts: { color: 0x16181d },
+  shortsBand: { color: 0xf4f4f0 },
   sock: { color: 0x5be3c9 },
   shoe: { color: 0xf4f4f0 },
   glove: { color: 0xd9a47e },
