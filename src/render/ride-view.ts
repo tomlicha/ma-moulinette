@@ -23,7 +23,7 @@ import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
 import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
-import { pixelRatioFor, type Quality } from './core/quality';
+import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
@@ -193,6 +193,7 @@ export class RideView {
     if (dynamicResolution) {
       this.governor = new ResolutionGovernor({
         max: pixelRatio,
+        min: minPixelRatioFor(quality),
         memory: loadResolutionMemory(pixelRatio),
         remember: saveResolutionMemory,
         epochOffsetMs: Date.now() - performance.now(),

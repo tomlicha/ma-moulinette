@@ -37,7 +37,7 @@ export interface GovernorOptions {
   /** Densité de repos, en pixels par pixel CSS : le plafond. */
   max: number;
   /**
-   * Plancher (défaut : 1, ou `max` s'il est plus bas). Sous un pixel par point, l'image d'un téléphone devient floue
+   * Plancher (défaut : 1, ou `max` s'il est plus bas ; la vue donne 0,5 sur ordinateur, voir `minPixelRatioFor`). Sous un pixel par point, l'image d'un téléphone devient floue
    * (0,75 sur un Pixel 9 : moins d'un tiers de sa définition en largeur), pour un gain que l'on voit moins que le flou.
    */
   min?: number;

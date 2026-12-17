@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chooseQuality, pixelRatioFor } from './quality';
+import { chooseQuality, minPixelRatioFor, pixelRatioFor } from './quality';
 
 describe('chooseQuality', () => {
   it('suit le paramètre ?quality quand il est valide', () => {
@@ -20,5 +20,12 @@ describe('pixelRatioFor', () => {
     expect(pixelRatioFor('low', 3)).toBe(1.5);
     expect(pixelRatioFor('low', 1)).toBe(1);
     expect(pixelRatioFor('high', 1.25)).toBe(1.25);
+  });
+});
+
+describe('minPixelRatioFor', () => {
+  it('une demi-densité sur ordinateur, un pixel par point sur téléphone', () => {
+    expect(minPixelRatioFor('high')).toBe(0.5);
+    expect(minPixelRatioFor('low')).toBe(1);
   });
 });
