@@ -319,6 +319,7 @@ export function composeAccount(w: Wiring): void {
   session.on('changed', (s) => {
     // Le nom du compte s'imprime dans le dos de la combinaison de triathlon (chargé à la demande : le lancement reste léger).
     w.accountUserId = s.kind === 'signed-in' ? s.user.id : undefined;
+    w.accountPieces = s.kind === 'signed-in' ? s.user.pieces : undefined;
     const name = s.kind === 'signed-in' ? s.user.displayName : '';
     void import('../render/riders/wearer-name').then((m) => m.wearerName.set(name));
     if (s.kind === 'signed-in' && offered !== s.user.id) {

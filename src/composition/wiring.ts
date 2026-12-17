@@ -166,6 +166,8 @@ export interface Wiring {
   rideLogAccount: (user: { id: string } | undefined, adoptDevice: boolean) => void;
   /** L'identifiant du compte connecté (`undefined` : visiteur), rangé par `account`. */
   accountUserId?: string;
+  /** Les pièces du vestiaire que le serveur réserve à ce compte (`User.pieces`). */
+  accountPieces?: readonly string[];
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;
