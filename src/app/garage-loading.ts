@@ -5,7 +5,8 @@ const STAGES = [
   { stage: 'models', at: 0.3, label: 'Graissage de la chaîne' }, // les modèles : vélo, personnage
   { stage: 'room', at: 0.55, label: 'Réglage du dérailleur' }, // la pièce, le tableau, l'affiche
   { stage: 'paint', at: 0.65, label: 'Serrage des freins' }, // les matières se compilent
-  { stage: 'image', at: 0.94, label: 'On gonfle les pneus' }, // la première image
+  { stage: 'image', at: 0.88, label: 'On gonfle les pneus' }, // la première image
+  { stage: 'wardrobe', at: 0.94, label: 'On range la penderie' }, // les photos des pièces du vestiaire
 ] as const;
 
 export type GarageStageName = (typeof STAGES)[number]['stage'];

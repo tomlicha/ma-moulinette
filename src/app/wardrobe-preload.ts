@@ -28,6 +28,13 @@ export class WardrobePreload {
     this.deps.whenIdle(() => void this.run());
   }
 
+  /** Tout de suite, au chargement du garage : se tient quand les photos sont faites (ou impossibles). Le calme n'est plus attendu. */
+  now(): Promise<void> {
+    if (this.started) return Promise.resolve();
+    this.started = true;
+    return this.run();
+  }
+
   private async run(): Promise<void> {
     if (!this.deps.canRun()) return void (this.started = false); // pas maintenant : au prochain garage prêt
     await this.deps.shoot().catch(() => {});
