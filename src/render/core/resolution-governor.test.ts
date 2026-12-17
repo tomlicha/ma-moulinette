@@ -43,6 +43,23 @@ describe('ResolutionGovernor', () => {
     expect(g.ratio).toBe(1);
   });
 
+  it('écran de densité 1 avec un plancher à 0,5 : un PC trop lent descend à 0,75 puis 0,5, et s\'y tient', () => {
+    const { g, t } = make({ max: 1, min: 0.5 });
+    const changes = run(g, t, 90, 40);
+    expect(changes.map(([, r]) => r)).toEqual([0.75, 0.5]);
+    expect(g.ratio).toBe(0.5);
+  });
+
+  it('remonte quand le même PC redevient à l\'aise, mais pas avant la fin de l\'interdiction (5 minutes)', () => {
+    const { g, t } = make({ max: 1, min: 0.5 });
+    run(g, t, 90, 40);
+    expect(g.ratio).toBe(0.5);
+    run(g, t, 12, 200);
+    expect(g.ratio).toBe(0.5); // 1 et 0,75 viennent d'échouer : interdits
+    run(g, t, 12, 400);
+    expect(g.ratio).toBe(1);
+  });
+
   it('le plancher est borné par le plafond : une densité de repos de 0,5 reste à 0,5', () => {
     const { g, t } = make({ max: 0.5 });
     expect(run(g, t, 80, 30)).toEqual([]);
