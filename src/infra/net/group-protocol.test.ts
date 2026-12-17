@@ -51,4 +51,9 @@ describe('message « figure »', () => {
     expect(parseClientMessage('{"type":"figure","figure":"x"}')).toBeUndefined();
     expect(parseClientMessage('{"type":"figure"}')).toBeUndefined();
   });
+
+  it('les membres d’un groupe portent l’identifiant de leur compte quand il est valable, sans lui sinon', () => {
+    const m = parseServerMessage({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom', uid: 'd09b3a41-f775' }, { slot: 2, name: 'Léa' }, { slot: 3, name: 'X', uid: 'pas valable' }] });
+    expect(m).toEqual({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom', uid: 'd09b3a41-f775' }, { slot: 2, name: 'Léa' }, { slot: 3, name: 'X' }] });
+  });
 });

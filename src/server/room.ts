@@ -14,7 +14,7 @@
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../shared/protocol/close-codes';
 import type { RoadNetwork } from '../domain/course/network';
 import { INTEREST_K, INTEREST_RANGE_M, MSG_SNAPSHOT, SNAPSHOT_MAX, StateCodec, STATE_BYTES } from '../infra/net/protocol';
-import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type JoinableBy, type OnlineRider, type ServerGroupMessage } from '../infra/net/group-protocol';
+import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type GroupMember, type JoinableBy, type OnlineRider, type ServerGroupMessage } from '../infra/net/group-protocol';
 import { FollowBook } from './follow-book';
 import { MAX_FRIENDS } from '../shared/protocol/friends';
 import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './groups';
@@ -356,15 +356,23 @@ export class Room {
     }
     const { group, left } = joined;
     if (left !== undefined) this.announceMembers(left);
-    this.tell(m.slot, { type: 'groupState', group });
+    this.tell(m.slot, { type: 'groupState', group: { ...group, members: this.withUids(group.members) } });
     this.announceMembers(group.id, m.slot);
   }
 
   private announceMembers(id: string, except?: number): void {
-    const members = this.groups.members(id);
+    const members = this.withUids(this.groups.members(id));
     const leader = this.groups.leader(id);
     if (leader === undefined) return;
     for (const g of members) if (g.slot !== except) this.tell(g.slot, { type: 'groupMembers', id, leader, members });
+  }
+
+  /** Les membres d'un groupe avec l'identifiant de leur compte, ceux qui sont encore dans la salle. */
+  private withUids(members: GroupMember[]): GroupMember[] {
+    return members.map((g) => {
+      const uid = this.members.get(g.slot)?.userId;
+      return uid ? { ...g, uid } : g;
+    });
   }
 
   /** Ce compte prend un autre groupe : la place qu'il gardait dans l'ancien est rendue tout de suite. */

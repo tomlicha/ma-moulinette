@@ -164,6 +164,8 @@ export interface Wiring {
   runSensors: () => Promise<RunSensors>;
   /** Le compte connecté (ou non), pour le carnet des sorties. Rangé par `ride-log`. */
   rideLogAccount: (user: { id: string } | undefined, adoptDevice: boolean) => void;
+  /** L'identifiant du compte connecté (`undefined` : visiteur), rangé par `account`. */
+  accountUserId?: string;
   ridePanel: RidePanel;
   rideSession: RideSession;
   rideViews: RideViewLoader;

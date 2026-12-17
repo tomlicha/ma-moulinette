@@ -15,6 +15,8 @@ export interface TallySecond {
   altitudeM: number;
   /** En séance de groupe ou en suivi. */
   together: boolean;
+  /** Les comptes des autres membres du groupe à cette seconde (ceux qu'on connaît). */
+  companions?: readonly string[];
   simulated: boolean;
   /** Routes parcourues de bout en bout depuis le départ, dans l'ordre. */
   roads: () => string[];
@@ -62,6 +64,7 @@ export class RideTally {
   private spin = 0;
   private spinS = 0;
   private togetherS = 0;
+  private readonly companions = new Set<string>();
   private endMs: number;
   private simulated = false;
   private last: { t: number; distanceM: number; altitudeM: number } | undefined;
@@ -111,7 +114,10 @@ export class RideTally {
     }
     this.joules += powerW;
     this.power.push({ t: s.t, w: powerW });
-    if (s.together) this.togetherS++;
+    if (s.together) {
+      this.togetherS++;
+      for (const uid of s.companions ?? []) if (this.companions.size < RIDE_LIMITS.companions) this.companions.add(uid);
+    }
     this.simulated ||= s.simulated;
     if (this.current && this.target) this.current.samples.push({ powerW, ...this.target });
   }
@@ -155,6 +161,7 @@ export class RideTally {
       maxSpeedKmh: round(this.maxSpeedKmh, 1),
       spinS: this.spinS,
       togetherS: this.togetherS,
+      ...(this.companions.size ? { companions: [...this.companions].sort() } : {}),
       roads: [...this.roads],
       workouts: this.tracks.map((t) => this.summarize(t)),
       simulated: this.simulated,

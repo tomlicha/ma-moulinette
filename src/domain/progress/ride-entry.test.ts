@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WORLDS } from '../course/courses/worlds';
 import { FTP_LIMITS, MASS_LIMITS } from '../sim/rider-limits';
 import { checkRideEntry, RIDE_LIMITS } from './ride-entry';
+import { rideFixture } from './ride-fixture';
 import { RideTally } from './ride-tally';
 
 const START = Date.UTC(2026, 11, 4, 12);
@@ -32,5 +33,14 @@ describe('contrôle d’une entrée du carnet', () => {
       expect(checkRideEntry({ ...base(), ...broken })).toBeUndefined();
     }
     expect(checkRideEntry(null)).toBeUndefined();
+  });
+
+  it('les comptes des compagnons : gardés, ou refusés s’ils sont trop nombreux ou mal formés', () => {
+    const ok = rideFixture(1, { companions: ['d09b3a41-f775-4530-94be-19fada514ac9'] });
+    expect(checkRideEntry(ok)?.companions).toEqual(['d09b3a41-f775-4530-94be-19fada514ac9']);
+    expect(checkRideEntry(rideFixture(1, { companions: [] }))).not.toHaveProperty('companions');
+    expect(checkRideEntry(rideFixture(1, { companions: Array.from({ length: 65 }, (_, i) => `u${i}`) }))).toBeUndefined();
+    expect(checkRideEntry(rideFixture(1, { companions: ['pas valable !'] }))).toBeUndefined();
+    expect(checkRideEntry({ ...rideFixture(1), companions: 'u1' })).toBeUndefined();
   });
 });

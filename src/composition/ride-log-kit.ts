@@ -29,6 +29,8 @@ export function createRideLogKit(w: Wiring) {
       distanceM: s.distanceM,
       altitudeM: s.altitudeM,
       together: w.rideSession.paced || w.follow.state !== undefined,
+      // Les comptes des autres membres du groupe : de quoi dire, après coup, avec qui on a roulé.
+      companions: w.rideSession.paced ? w.group.members().flatMap((m) => (m.uid && m.uid !== w.accountUserId ? [m.uid] : [])) : [],
       simulated: w.trainerCtl.device instanceof SimulatedTrainer,
       roads: () => w.journey.riddenRoads(s.distanceM),
     };
