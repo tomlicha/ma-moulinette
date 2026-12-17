@@ -148,13 +148,13 @@ describe('le personnage au vestiaire', () => {
   const chest = (r: GarageRider) => r.group.getObjectByName('chest')!.quaternion.clone();
   const hand = (r: GarageRider) => r.group.getObjectByName('upperarm_r')!.quaternion.clone();
 
-  it('il respire en posant : le buste bouge d’une image à l’autre', () => {
+  it('il ne respire pas en posant : le buste reste immobile', () => {
     const r = rider();
     let t = 0;
     play(r, 1, (dt) => frame({ act: 'model', atHome: false, exitDoor: false, waitS: (t = dt) }));
     const a = chest(r);
     play(r, 1, () => frame({ act: 'model', atHome: false, exitDoor: false }), t);
-    expect(chest(r).angleTo(a)).toBeGreaterThan(0.002);
+    expect(chest(r).angleTo(a)).toBeLessThan(0.002);
     expect(r.idleWakeMs).toBeUndefined();
   });
 

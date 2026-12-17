@@ -46,7 +46,7 @@ export function solveTendPose(body: Body = DEFAULT_BODY): Pose {
 
 /** Respiration (période 4 s), appui d'une jambe sur l'autre (7 s) et coups d'œil, au vestiaire, à l'instant `t` (s). */
 const MODEL_LOOKS: readonly (readonly [number, number])[] = [[0, 0], [2.2, 0], [2.8, 0.3], [4.6, 0.3], [5.3, -0.22], [7, -0.22], [7.6, 0], [11, 0]];
-export function modelLifeAt(t: number): { breath: number; shift: number; look: number } {
+export function modelLifeAt(t: number): { shift: number; look: number } {
   const loop = MODEL_LOOKS[MODEL_LOOKS.length - 1]![0];
   const u = ((t % loop) + loop) % loop;
   let look = 0;
@@ -58,7 +58,7 @@ export function modelLifeAt(t: number): { breath: number; shift: number; look: n
     look = y0 + (y1 - y0) * a * a * (3 - 2 * a);
     break;
   }
-  return { breath: 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / 4), shift: Math.sin((2 * Math.PI * t) / 7), look };
+  return { shift: Math.sin((2 * Math.PI * t) / 7), look };
 }
 
 /** Point du tableau où la main droite écrit, devant lui, à `phase` (0 à 1) d'un aller-retour du feutre. */

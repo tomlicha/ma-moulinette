@@ -43,7 +43,6 @@ const LEAN_TILT = 0.1;
 /** Penché sur le vélo ou les chaussures : le corps incliné vers l'avant autour des pieds, en rad. */
 const TEND_TILT = 0.32;
 /** Au vestiaire : amplitude de la respiration (rad, au buste) et du balancement d'une jambe sur l'autre (rad, autour des pieds). */
-const BREATH_RAD = 0.035;
 const SWAY_RAD = 0.022;
 /** Il regarde ses pieds : la tête penchée, en rad. */
 const LOOK_DOWN = 0.5;
@@ -108,7 +107,6 @@ const ARM_INDEX = indexOf(ARM_BONES);
 const LEFT_ARM_INDEX = indexOf(LEFT_ARM_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
-const CHEST = SKELETON.findIndex((s) => s.bone === 'chest');
 const LEFT = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -333,8 +331,7 @@ export class GarageRider {
     const pose = modelLifeAt(this.modelT);
     const turn = g.yaw * this.leanW + this.look + pose.look * this.modelW * (1 - this.w.fit);
     if (this.modelW > 0) {
-      // Il respire : le buste se soulève un peu ; il regarde ses pieds quand il essaie des chaussures.
-      this.bones[CHEST]!.quaternion.multiply(qc!.setFromAxisAngle(LEFT, -BREATH_RAD * pose.breath * this.modelW));
+      // Il regarde ses pieds quand il essaie des chaussures.
       if (this.gesture === 'feet' && this.w.fit > 0) this.bones[HEAD]!.quaternion.multiply(qc!.setFromAxisAngle(LEFT, LOOK_DOWN * this.w.fit));
     }
     if (turn) {
