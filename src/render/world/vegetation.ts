@@ -48,3 +48,19 @@ export function firShare(x: number, z: number, altitude: number): number {
 export function treelineFactor(altitude: number): number {
   return 1 - smoothstep(TREELINE_LOW_M, TREELINE_HIGH_M, altitude);
 }
+
+/** En ville, les arbres de rue bordent la chaussée entre ces deux distances à l'axe (7 et 14 m du bord de la chaussée), en m. */
+export const STREET_TREES_FROM_M = 10.5;
+export const STREET_TREES_TO_M = 17.5;
+/** Chance d'un arbre de rue à chaque essai du décor, en pleine ville : quelques-uns, en alignement le long du trottoir. */
+export const STREET_TREE_CHANCE = 0.05;
+
+/**
+ * Chance d'un arbre en (x, z) une fois la ville prise en compte (`urban` : part de ville, 0 à 1, voir
+ * `WorldLayout.urbanAt` ; `roadDist` : distance à l'axe de la route). La campagne se raréfie avec la ville ; à la place,
+ * seuls quelques arbres de rue, entre `STREET_TREES_FROM_M` et `STREET_TREES_TO_M` de l'axe. Sans ville : `chance`.
+ */
+export function urbanTreeChance(chance: number, urban: number, roadDist: number): number {
+  const street = roadDist >= STREET_TREES_FROM_M && roadDist <= STREET_TREES_TO_M ? STREET_TREE_CHANCE : 0;
+  return chance * (1 - urban) + urban * street;
+}

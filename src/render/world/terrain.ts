@@ -6,7 +6,7 @@ import { cliffGround, cloudShade, distantFacets, meadowBase, meadowRelief, rockF
 import { PALETTE } from '../core/palette';
 import { groupByRock, wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
-import { FAR_MARGIN_M, ROAD_INFLUENCE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
+import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Côté d'un morceau de terrain, en m. */
 export const CHUNK_M = 128;
@@ -54,6 +54,11 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
     if (autumn > 0) tint.lerp(PALETTE.leafLitter, 0.55 * autumn * Math.exp(-litter.dist / 28));
+  }
+  // En ville, le sol est un trottoir, pas un pré (`WorldLayout.urbanAt`).
+  if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {
+    const urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
+    if (urban > 0) tint.lerp(PALETTE.pavement, 0.8 * urban);
   }
   // Autour d'un lac : une grève de sable, puis le fond sous la surface.
   const sd = layout.waterAt(x, z, water).sd;
