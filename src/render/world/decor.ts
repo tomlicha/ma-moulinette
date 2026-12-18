@@ -175,6 +175,10 @@ interface ChunkDecor {
   /** Centre du morceau, pour le trier par distance au cycliste. */
   cx: number;
   cz: number;
+  i: number;
+  j: number;
+  /** Les abords (`verges.ts`) sont-ils semés ? Une route passe près du morceau et ils restent à faire sinon. */
+  verged: boolean;
   fir: Batch;
   leaf: Batch;
   rock: Batch;
@@ -287,7 +291,7 @@ export class Decor {
     const rand = mulberry32(Math.imul(i + 7919, 73856093) ^ Math.imul(j + 104729, 19349663));
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
-    const out: ChunkDecor = { cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [] };
+    const out: ChunkDecor = { i, j, verged: true, cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [] };
     const near = layout.nearestRoad(out.cx, out.cz, scratch).dist < 160;
 
     for (let t = opts.treeAttempts; t > 0; t--) {
@@ -407,14 +411,21 @@ export class Decor {
         }
       }
     }
-    if (near) {
-      const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
-      const verges = strewVerges(layout, this.spans, i, j, { density: opts.vergeDensity, blocked });
-      out.pebble = verges.pebble;
-      out.tuft.matrices.push(...verges.tuft.matrices);
-      out.tuft.colors.push(...verges.tuft.colors);
-    }
+    out.verged = !near;
     return out;
+  }
+
+  /**
+   * Sème les abords d'un morceau, à une autre image que ses arbres : les deux d'un coup figeaient l'image d'un
+   * téléphone (au pire 32 ms au lieu de 6).
+   */
+  private verge(chunk: ChunkDecor) {
+    const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
+    const verges = strewVerges(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked });
+    chunk.pebble = verges.pebble;
+    for (const value of verges.tuft.matrices) chunk.tuft.matrices.push(value);
+    for (const value of verges.tuft.colors) chunk.tuft.colors.push(value);
+    chunk.verged = true;
   }
 
   /**
@@ -525,6 +536,18 @@ export class Decor {
         continue;
       }
       this.chunks.set(key, this.generate(c.i, c.j));
+      budget--;
+      changed = true;
+    }
+    // Les abords ensuite, quand cette image n'a semé aucun morceau : du plus proche au plus lointain.
+    for (const c of want) {
+      const chunk = this.chunks.get(chunkKey(c.i, c.j));
+      if (!chunk || chunk.verged) continue;
+      if (budget <= 0 || changed) {
+        this.pending = true;
+        break;
+      }
+      this.verge(chunk);
       budget--;
       changed = true;
     }
