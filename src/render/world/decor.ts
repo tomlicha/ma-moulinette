@@ -206,6 +206,17 @@ interface Lot {
 }
 
 /**
+ * Ne renvoie à la carte graphique que les `n` premières instances du tableau, les seules dessinées : un lot entier à
+ * chaque recopie figeait l’image au départ. Un lot vide ne se renvoie pas.
+ */
+function send(attribute: THREE.InstancedBufferAttribute, n: number) {
+  attribute.clearUpdateRanges();
+  if (!n) return;
+  attribute.addUpdateRange(0, n * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
+/**
  * Arbres et rochers semés par morceau de 128 m (générateur propre à chaque morceau : le même monde à chaque chargement),
  * en forêts et en prés d'après `vegetation.ts`, rejetés sur la chaussée et sur les pentes raides, plus rares avec
  * l'altitude.
@@ -473,12 +484,12 @@ export class Decor {
       }
       for (const lot of lots) {
         lot.shape.count = lot.n;
-        lot.shape.instanceMatrix.needsUpdate = true;
-        lot.shape.instanceColor!.needsUpdate = true;
+        send(lot.shape.instanceMatrix, lot.n);
+        send(lot.shape.instanceColor!, lot.n);
         if (lot.trunk) {
           (lot.trunk.instanceMatrix.array as Float32Array).set((lot.shape.instanceMatrix.array as Float32Array).subarray(0, lot.n * 16));
           lot.trunk.count = lot.n;
-          lot.trunk.instanceMatrix.needsUpdate = true;
+          send(lot.trunk.instanceMatrix, lot.n);
         }
       }
     };
@@ -499,7 +510,7 @@ export class Decor {
       n += k;
     }
     this.contacts.count = n;
-    this.contacts.instanceMatrix.needsUpdate = true;
+    send(this.contacts.instanceMatrix, n);
   }
 
   /**

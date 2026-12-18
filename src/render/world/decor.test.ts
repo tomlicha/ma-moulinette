@@ -1,3 +1,4 @@
+import type * as THREE from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Decor, DECOR_LOW } from './decor';
@@ -42,6 +43,22 @@ describe('les abords dans le décor', () => {
     const first = strew.mock.invocationCallOrder[0]!;
     expect(strew.mock.invocationCallOrder[1]!).toBeGreaterThan(first);
     expect(images).toBeGreaterThan(2);
+  });
+
+  it('ne renvoient à la carte graphique que les places occupées, pas toute la capacité des lots', () => {
+    const decor = new Decor(layout, DECOR_LOW, 200);
+    const p = layout.network.edges.get('vallee')!.pointAt(600);
+    decor.prime(p.x, p.z);
+    const q = layout.network.edges.get('vallee')!.pointAt(640);
+    for (let i = 0; i < 200; i++) decor.update(q.x, q.z); // recopie les lots une seconde fois
+    const meshes = decor.group.children as THREE.InstancedMesh[];
+    expect(meshes.some((m) => m.count > 0 && m.count < m.instanceMatrix.count)).toBe(true);
+    for (const m of meshes) {
+      // Un lot vide ne se renvoie pas : sans plage, three.js enverrait tout le tableau.
+      expect(m.instanceMatrix.updateRanges).toEqual(m.count ? [{ start: 0, count: m.count * 16 }] : []);
+      if (m.instanceColor) expect(m.instanceColor.updateRanges).toEqual(m.count ? [{ start: 0, count: m.count * 3 }] : []);
+      if (!m.count) expect(m.instanceMatrix.version).toBe(0);
+    }
   });
 
   it('sont tous là après la préparation de la vue', () => {
