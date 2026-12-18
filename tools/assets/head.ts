@@ -17,9 +17,12 @@ import { Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import type { Pose } from '../../src/render/riders/rider-pose.ts';
 import { keys, MeshBuilder, oval, polyline, smooth, type Skin } from './mesh.ts';
-import { Body, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape } from './sdf.ts';
+import { Body, largestPiece, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape } from './sdf.ts';
 import { buildGlasses, type GlassesModel } from './glasses.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
+import { cranium } from './skull.ts';
+import { fitCage, gridCage, subdivide, triangles } from './cage.ts';
+import { meshSdf } from './mesh-sdf.ts';
 
 /** Le visage d'origine : celui que prennent les fonctions quand on ne leur en donne pas. */
 const M = FIGURE.m.face;
@@ -333,12 +336,13 @@ export function buildEyes(b: MeshBuilder, F: Frame, headBone: number, gaze: V3) 
 
 /** Bords des paupières à l'abscisse `ax` : `t` de -1 (coin intérieur) à 1 (coin extérieur), bord haut et bord bas. */
 function lidLines(ax: number) {
-  const half = 0.0118;
+  const half = 0.0123;
   const t = (ax - EYE_C[0]) / half;
   const tc = clamp(t, -1, 1);
   const tilt = 0.0008 * tc;
-  const up = EYE_C[1] + tilt + 0.0052 * Math.pow(1 - tc * tc, 0.75) * (1 - 0.15 * tc);
-  const lo = EYE_C[1] + tilt - 0.0033 * Math.pow(1 - tc * tc, 0.9);
+  // Ouverture de 10 mm au milieu : un regard franc, pas mi-clos.
+  const up = EYE_C[1] + tilt + 0.006 * Math.pow(1 - tc * tc, 0.75) * (1 - 0.15 * tc);
+  const lo = EYE_C[1] + tilt - 0.004 * Math.pow(1 - tc * tc, 0.9);
   return { half, t, up, lo };
 }
 
@@ -358,7 +362,7 @@ export function buildLashes(b: MeshBuilder, F: Frame, headBone: number, f: FaceS
     const radii: number[] = [];
     for (let i = 0; i <= N; i++) {
       const t = -1 + (2 * i) / N;
-      const half = 0.0118;
+      const half = lidLines(EYE_C[0]).half;
       const { up } = lidLines(EYE_C[0] + t * half);
       const ax = EYE_C[0] + t * half;
       // Rayon : 0,2 mm au coin intérieur, 0,6 mm au milieu, 0,45 mm au coin extérieur.
@@ -414,23 +418,6 @@ function lidCrease(ax: number, y: number, z: number) {
 
 /* ---------- Visage ---------- */
 
-/**
- * Crâne : 14,8 cm de large aux oreilles. Vu de dessus, l'avant est plus carré qu'une ellipse (front large, tempes
- * droites) ; il ne se resserre (jusqu'à 13,8 cm) qu'au niveau des yeux, pas sur le front. Vu de face, le sommet est
- * large et plat plutôt qu'en œuf.
- */
-function cranium(x: number, y: number, z: number) {
-  const sx = 1 + 0.072 * smooth(0, 0.05, z) * (1 - smooth(0.018, 0.045, y));
-  const ly = (y - 0.032) / 0.094;
-  // Vu de face, le haut du crâne reste large au lieu de monter en dôme : la largeur seule est gonflée vers le
-  // sommet (jusqu'à 18 %), le profil (en x = 0) ne change pas.
-  const lx = (Math.abs(x * sx) / 0.074) * (1 - 0.18 * smooth(0.25, 0.85, ly));
-  const lz = (z + 0.008) / 0.101;
-  const n = 2 + 0.7 * smooth(0, 0.5, lz); // super-ellipse vers l'avant ; ellipse aux oreilles et derrière
-  const h = Math.pow(Math.pow(lx, n) + Math.pow(Math.abs(lz), n), 1 / n);
-  return (Math.hypot(h, ly) - 1) * 0.074;
-}
-
 /** Crâne et visage, sans lèvres ni nez : peu de volumes, de larges fusions, des plans calmes. */
 function faceBase(x: number, y: number, z: number, f: FaceShape): number {
   const ax = mid(x, 0.012); // grandes masses : axe arrondi large
@@ -480,8 +467,114 @@ function lipsOf(f: FaceShape): Sdf {
   return l;
 }
 
+/* ---------- Visage modelé sur sa cage ---------- */
+
+/** Boîte et pas de la distance à la cage : la tête et son cou, au pas de 1,5 mm (la surface lissée y est presque plane). */
+const CAGE_BOX: [V3, V3] = [[-0.11, -0.19, -0.15], [0.11, 0.15, 0.15]];
+const cageSdfs = new WeakMap<FaceShape, Sdf>();
+/**
+ * Passes d'ajustement de la cage du visage : peu, pour que la surface lisse ses points au lieu de passer par chacun.
+ * Ajustée jusqu'au bout (40 passes), elle copiait aussi leurs petits écarts, amplifiés en plis.
+ */
+const CAGE_FIT = 2;
+
+/** Distance à la surface lissée de la cage du visage (mise en cache par visage). */
+export function headCageSdf(f: FaceShape): Sdf {
+  let s = cageSdfs.get(f);
+  if (!s) {
+    const smooth = subdivide(fitCage(gridCage(f.cage!), 3, CAGE_FIT), 4);
+    cageSdfs.set(f, (s = meshSdf(triangles(smooth), CAGE_BOX[0], CAGE_BOX[1], 0.0015, { band: 0.0045 })));
+  }
+  return s;
+}
+
+/** Petites cages fondues sur le visage : le nez et les lèvres, chacune sur sa boîte, au pas de 0,75 mm. */
+/**
+ * `hull` : enveloppe (centre, demi-axes) hors de laquelle la petite cage ne compte pas. Loin de sa surface, le signe de
+ * la distance lue sur la grille peut se tromper près des coins serrés de la cage : sans elle, des îlots de peau
+ * apparaissent sur la joue ou sous la lèvre.
+ */
+const PARTS = {
+  nose: { box: [[-0.035, -0.06, 0.07], [0.035, 0.035, 0.14]] as [V3, V3], k: 0.0065, hull: { c: [0, -0.008, 0.106] as V3, r: [0.024, 0.036, 0.024] as V3 } },
+  lips: { box: [[-0.04, -0.08, 0.07], [0.04, -0.04, 0.115]] as [V3, V3], k: 0.0035, hull: { c: [0, -0.0598, 0.094] as V3, r: [0.031, 0.0125, 0.014] as V3 } },
+};
+const partSdfs = { nose: new WeakMap<FaceShape, Sdf>(), lips: new WeakMap<FaceShape, Sdf>() };
+
+function partSdf(f: FaceShape, part: keyof typeof PARTS): Sdf {
+  let s = partSdfs[part].get(f);
+  if (!s) {
+    const half = part === 'nose' ? f.noseCage! : f.lipsCage!;
+    const [lo, hi] = PARTS[part].box;
+    // Bande exacte de 6 mm : la fusion (3 à 4 mm) ne lit jamais la grille grossière, dont les erreurs dentellent le pli.
+    partSdfs[part].set(f, (s = meshSdf(triangles(subdivide(fitCage(gridCage(half), 3), 4)), lo, hi, 0.00075, { band: 0.006 })));
+  }
+  return s;
+}
+
+/** Fond une petite cage dans `d`, seulement dans sa boîte (au-delà, elle est trop loin pour changer la fusion). */
+function withPart(d: number, f: FaceShape, part: keyof typeof PARTS, x: number, y: number, z: number) {
+  const [lo, hi] = PARTS[part].box;
+  if (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2]) return d;
+  const { c, r } = PARTS[part].hull;
+  return smin(d, Math.max(partSdf(f, part)(x, y, z), ellipsoid(x, y, z, c, r)), PARTS[part].k);
+}
+
+/** Demi-largeur de la bouche, d'une commissure à l'autre. */
+const CAGE_MOUTH_HALF = 0.027;
+
+/**
+ * Sillon de l'aile du nez (visage en cage) : les ailes font partie de la cage du nez, d'un seul tenant avec la pointe ;
+ * seul un sillon peu profond les dessine, du dessus de la pointe jusqu'à la joue (Tom : « les narines et la partie
+ * principale sont trop dissociées »).
+ */
+const ALAR_GROOVE: V3[] = [[0.0085, -0.0215, 0.111], [0.0128, -0.0242, 0.1055], [0.0158, -0.0282, 0.1005], [0.0166, -0.0335, 0.0965]];
+/** Distance (m) de `p` à la ligne brisée `pts`. */
+function polyDist(x: number, y: number, z: number, pts: V3[]) {
+  let best = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i]!, b = pts[i + 1]!;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const t = clamp(((x - a[0]) * ab[0]! + (y - a[1]) * ab[1]! + (z - a[2]) * ab[2]!) / (ab[0]! ** 2 + ab[1]! ** 2 + ab[2]! ** 2), 0, 1);
+    best = Math.min(best, len3(x - a[0] - t * ab[0]!, y - a[1] - t * ab[1]!, z - a[2] - t * ab[2]!));
+  }
+  return best;
+}
+/** Narines (visage en cage) : sous le nez, de la columelle vers l'aile, en biais vers l'arrière et l'extérieur. */
+const cageNostrils = (ax: number, y: number, z: number) => capsule(ax, y, z, [0.0037, -0.0352, 0.1085], [0.0088, -0.0349, 0.1018], 0.0017, 0.0022);
+
+/**
+ * Fente des lèvres : une lame mince le long de la ligne de contact, droite, qui suit l'arcade (le devant des lèvres
+ * recule vers les coins) et reste ouverte jusqu'aux commissures (négatif dedans).
+ */
+function mouthSlit(ax: number, y: number, z: number) {
+  const u = Math.min(1.2, ax / CAGE_MOUTH_HALF);
+  const line = -0.0581;
+  const front = 0.1 - 0.013 * u * u;
+  const half = 0.0006 * (1 - 0.1 * Math.min(1, u * u));
+  return Math.max(Math.abs(y - line) - half, ax - CAGE_MOUTH_HALF, front - 0.006 - z);
+}
+
+/** Visage modelé : la surface de la cage, les paupières et la fente des lèvres creusées dedans, l'oreille fondue. */
+function cageFace(x: number, y: number, z: number, f: FaceShape): number {
+  const ax = mid(x);
+  let d = headCageSdf(f)(x, y, z);
+  if (f.noseCage) d = withPart(d, f, 'nose', x, y, z);
+  if (f.lipsCage) d = withPart(d, f, 'lips', x, y, z);
+  // Paupières : la même coque autour du globe que sur le visage d'origine, ouverte en amande.
+  d = smin(d, sphere(ax, y, z, EYE_C, LID_R), 0.008);
+  d = carve(d, Math.max(eyeAperture(ax, y), EYE_C[2] - z), 0.0022);
+  d = Math.min(d, sphere(ax, y, z, EYE_C, EYE_R - 0.001));
+  d = carve(d, mouthSlit(ax, y, z), 0.0012);
+  if (ax < 0.022 && y > -0.04 && y < -0.016 && z > 0.09) d += 0.0007 * Math.exp(-((polyDist(ax, y, z, ALAR_GROOVE) / 0.0022) ** 2));
+  d = carve(d, cageNostrils(ax, y, z), 0.0012);
+  if (y > 0.008 && y < 0.03) d += lidCrease(Math.abs(x), y, z);
+  if (z > 0.05 && y > 0.012 && y < 0.04) d -= browRelief(Math.abs(x), y, f) * smooth(0.05, 0.075, z);
+  return smin(d, ear(ax, y, z), 0.008);
+}
+
 /** Visage complet. */
 export function face(x: number, y: number, z: number, f: FaceShape = M): number {
+  if (f.cage) return cageFace(x, y, z, f);
   const ax = mid(x);
   const n = noseOf(f);
   let d = faceBase(x, y, z, f);
@@ -547,9 +640,40 @@ function hairline(x: number, z: number, f: FaceShape = M) {
 
 /** Cheveux : une coque mince et lisse sur le crâne, qui s'amincit jusqu'à la lisière (tracée en couleur). */
 function hair(x: number, y: number, z: number, f: FaceShape = M): number {
-  const above = y - hairline(x, z, f);
-  const thickness = f.hair * smooth(0, 0.045, above);
-  return cranium(x, y, z) - thickness;
+  return cranium(x, y, z) - hairThickness(x, y, z, f);
+}
+
+/** Épaisseur de la coque mince : nulle à la lisière, pleine 45 mm au-dessus. */
+function hairThickness(x: number, y: number, z: number, f: FaceShape) {
+  return f.hair * smooth(0, 0.045, y - hairline(x, z, f));
+}
+
+const hairAround = new WeakMap<FaceShape, (a: number) => number>();
+/**
+ * Épaisseur de la coupe en volume (`hairVolume`) : celle du tour du crâne, qui monte vers celle du dessus au-delà de
+ * 90 mm au-dessus des oreilles ; elle naît en 25 mm depuis la lisière, sans marche (plus vite, la distance sautait à la nuque).
+ */
+function hairVolumeThickness(x: number, y: number, z: number, f: FaceShape) {
+  const v = f.hairVolume!;
+  let around = hairAround.get(f);
+  if (!around) hairAround.set(f, (around = keys(v.around)));
+  const base = around(Math.abs(Math.atan2(x, z)));
+  return smooth(0, 0.025, y - hairline(x, z, f)) * (base + (v.top - base) * smooth(0.085, 0.12, y));
+}
+
+/** Marge des cheveux sous la coiffure : ils s'écrasent pour rester au moins à cette distance sous sa surface. */
+const UNDER_GEAR = 0.0032;
+
+/**
+ * Peau d'un visage en cage, avec ses cheveux : la coque mince, ou la coupe en volume. Sous `gear` (casque ou
+ * casquette, repère de la tête), la coupe s'écrase contre la coiffure, sans descendre sous la coque mince.
+ */
+function cageSkin(d: number, x: number, y: number, z: number, f: FaceShape, gear?: Sdf) {
+  const thin = d - hairThickness(x, y, z, f);
+  if (!f.hairVolume) return thin;
+  let full = d - hairVolumeThickness(x, y, z, f);
+  if (gear) full = smax(full, gear(x, y, z) + UNDER_GEAR, 0.002);
+  return Math.min(full, thin);
 }
 
 /* ---------- Casque ---------- */
@@ -711,10 +835,11 @@ function worldBox(F: Frame, lo: V3, hi: V3) {
   return { min, max };
 }
 
-async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin, normalWeight = 0, normalStep = h) {
+async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin, normalWeight = 0, normalStep = h, onePiece = false) {
   const { min, max } = worldBox(F, lo, hi);
   const dense = polygonize(body, min, max, h);
-  const split = splitRegions(body, dense.positions, dense.indices);
+  // Une seule pièce attendue (la tête) : les îlots détachés, où le signe de la distance se trompe, sont écartés.
+  const split = splitRegions(body, dense.positions, onePiece ? largestPiece(dense.indices) : dense.indices);
   const g = new Vector3();
   let normals: { values: Float32Array; weight: number } | undefined;
   if (normalWeight > 0) {
@@ -736,7 +861,7 @@ function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
   if (y > hairline(x, z, f) && z < 0.085) return REGION.hair;
   const ax = Math.abs(x);
   if (z > 0.06 && brow(ax, y, f) < 0) return REGION.hair;
-  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && noseOf(f).nostrils(ax, y, z) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
+  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && (f.cage ? cageNostrils(ax, y, z) : noseOf(f).nostrils(ax, y, z)) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
   return REGION.skin;
 }
 
@@ -832,6 +957,12 @@ function buildPonytail(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape,
 }
 
 /**
+ * Creux du cou sous l'angle et derrière la branche de la mâchoire (repère de la tête, côté gauche ; le droit en miroir) :
+ * le cou y passe sous la tête au lieu de la croiser en pli. Centre, demi-étendues de la cloche, et profondeur (mètres).
+ */
+const JAW_ANGLE = { x: 0.052, y: -0.068, z: -0.024, rx: 0.016, ry: 0.026, rz: 0.028, recess: 0.0065 };
+
+/**
  * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
  * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
  */
@@ -842,7 +973,9 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   const F = headFrame(pose);
   const f = opts.face ?? M;
   const headSkin: Skin = { joints: [headBone], weights: [1] };
-  const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f), (x, y, z) => headRegion(x, y, z, f), headSkin);
+  // Sous le casque ou la casquette, les cheveux s'écrasent contre la coiffure au lieu de la traverser.
+  const gear = opts.bare ? undefined : opts.cap ? cap : helmet;
+  const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f, gear), (x, y, z) => headRegion(x, y, z, f), headSkin);
 
   // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
   const neckBase = neck.spec.points[1]!;
@@ -857,9 +990,19 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     skinAt: (p) => neck.skinAt(p),
   };
   // Fusion tête-cou : large à la nuque, serrée sous le menton pour garder l'angle entre la gorge et la mâchoire.
+  // Sous l'angle de la mâchoire (visage en cage), le cou se creuse et la fusion se resserre : l'angle déborde du cou
+  // au lieu de s'y fondre, comme sur une vraie tête (Tom : « tu l'as blendé avec le cou, ça ne doit pas être le cas »).
   const head = new Body([headShape, neckShape], ([dh, dn], x, y, z) => {
-    const lz = ((x - F.origin.x) * F.face.x + (y - F.origin.y) * F.face.y + (z - F.origin.z) * F.face.z) / K;
-    return smin(dh!, dn!, 0.03 - 0.021 * smooth(-0.025, 0.035, lz));
+    const dx = x - F.origin.x;
+    const dy = y - F.origin.y;
+    const dz = z - F.origin.z;
+    const lz = (dx * F.face.x + dy * F.face.y + dz * F.face.z) / K;
+    const k = 0.03 - 0.021 * smooth(-0.05, 0.015, lz);
+    if (!f.cage) return smin(dh!, dn!, k);
+    const lx = Math.abs(dx * F.left.x + dy * F.left.y + dz * F.left.z) / K;
+    const ly = (dx * F.axis.x + dy * F.axis.y + dz * F.axis.z) / K;
+    const w = Math.exp(-(((lx - JAW_ANGLE.x) / JAW_ANGLE.rx) ** 2 + ((ly - JAW_ANGLE.y) / JAW_ANGLE.ry) ** 2 + ((lz - JAW_ANGLE.z) / JAW_ANGLE.rz) ** 2));
+    return smin(dh!, dn! + JAW_ANGLE.recess * K * w, k * (1 - 0.1 * w));
   });
   const skinOf = (p: Vector3): Skin => {
     const dh = headShape.sdf(p.x, p.y, p.z);
@@ -870,7 +1013,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // 1,5 mm (un pli plus fin ne fait pas de stries), puis ramené à 12 000 triangles.
   // Les normales guident la simplification : les triangles restent fins sur les lèvres et les paupières, sans
   // facettes sous la lumière, et grossissent sur le crâne caché par le casque.
-  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015);
+  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015, true);
   buildEyes(b, F, headBone, gazeFor(F));
   buildLashes(b, F, headBone, f);
   buildPonytail(b, F, headBone, f, (p) => Math.min(neckShape.sdf(p.x, p.y, p.z), bodyClear ? bodyClear(p) : Infinity));
@@ -880,7 +1023,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   if (opts.cap) {
     const capBody = new Body([localShape(F, cap, capRegion, headSkin)], ([d]) => d!);
     const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
-    addGlasses(b, F, headBone, (x, y, z) => headSdf(x, y, z, f));
+    addGlasses(b, F, headBone, (x, y, z) => headSdf(x, y, z, f, cap));
     return { headTris, helmetTris: capTris, head };
   }
 
@@ -984,10 +1127,16 @@ function overStraps(lines: V3[][], f: FaceShape) {
 
 
 /** Peau et cheveux, sans les globes des yeux (construits à part) : la surface extraite de la tête. */
-export const skinSdf = (x: number, y: number, z: number, f: FaceShape = M) => smin(face(x, y, z, f), hair(x, y, z, f), 0.003);
+export const skinSdf = (x: number, y: number, z: number, f: FaceShape = M, gear?: Sdf) => {
+  const d = face(x, y, z, f);
+  // Sur la cage, le crâne est la peau même : les cheveux la décalent vers l'extérieur de leur épaisseur, nulle à la
+  // lisière. Pas de fusion : sur la peau même, elle gonflerait tout (k/4 = 0,75 mm) et boucherait la fente des lèvres.
+  if (f.cage) return cageSkin(d, x, y, z, f, gear);
+  return smin(d, hair(x, y, z, f), 0.003);
+};
 
 /** Tête pleine, globes compris : ce que les lunettes doivent laisser libre. */
-export const headSdf = (x: number, y: number, z: number, f: FaceShape = M) => Math.min(skinSdf(x, y, z, f), sphere(Math.abs(x), y, z, EYE_C, EYE_R));
+export const headSdf = (x: number, y: number, z: number, f: FaceShape = M, gear?: Sdf) => Math.min(skinSdf(x, y, z, f, gear), sphere(Math.abs(x), y, z, EYE_C, EYE_R));
 
 /** Les modèles de lunettes fabriqués : tous dans le modèle, la matière n'affiche que celui qu'on porte. */
 export const GLASSES_BUILT: GlassesModel[] = ['shield', 'half', 'round'];

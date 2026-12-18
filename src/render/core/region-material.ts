@@ -33,6 +33,8 @@ const RIM_STRENGTH = 0.55;
 export const FLUSH: readonly [number, number, number] = [1.0, 0.8, 0.78];
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
+/** Part du liseré gardée sur la peau. */
+const SKIN_RIM = 0.3;
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound']);
 
 /**
@@ -122,7 +124,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const grazing = float(1).sub(normalView.dot(positionViewDirection).saturate()).pow(3);
     const skyward = smoothstep(-0.35, 0.55, normalWorld.y);
     const tint = mix(base, this.rimColor, 0.55);
-    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH));
+    // Sur la peau, un liseré plus discret : fort, il traçait des traits clairs sur les arêtes vives du visage (flancs
+    // du nez, angle de la mâchoire).
+    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)));
     // Verres : un reflet de Fresnel, plus fort vers les bords et sur les faces tournées vers le ciel, teinté du verre et
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
     const glassy = uniformArray(REGION_NAMES.map((n) => (LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;

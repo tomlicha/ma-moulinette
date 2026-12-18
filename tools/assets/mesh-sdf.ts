@@ -4,8 +4,10 @@
  *
  * Elle est calculée une fois sur une grille, puis lue par interpolation trilinéaire : exacte sur une grille grossière
  * (4 pas) partout, et sur la grille fine dans une bande autour de la surface ; ailleurs, la grille fine reprend la
- * grossière, assez juste pour les fusions larges. Le signe vient de la normale lissée au point le plus proche : la
- * surface d'une cage subdivisée n'a pas d'arête vive, cette normale ne se trompe pas.
+ * grossière, assez juste pour les fusions larges. Le signe vient de la pseudo-normale au point le plus proche
+ * (Bærentzen et Aanæs) : normale de la face, somme des deux faces d'une arête, ou normale d'un sommet pondérée par
+ * l'angle. Elle ne se trompe pas même sur un pli serré de cage, où la normale lissée (pondérée par l'aire) penchait vers
+ * la plus grande face et retournait le signe d'un point de grille : une tache sur la peau, d'un seul côté du nez.
  */
 import type { V3 } from './cage.ts';
 
@@ -23,8 +25,12 @@ class Bvh {
   private readonly count: Int32Array;
   readonly order: Uint32Array;
   private nodes = 0;
+  private readonly p: Float32Array;
+  private readonly idx: Uint32Array;
 
-  constructor(private readonly p: Float32Array, private readonly idx: Uint32Array) {
+  constructor(p: Float32Array, idx: Uint32Array) {
+    this.p = p;
+    this.idx = idx;
     const n = idx.length / 3;
     this.order = Uint32Array.from({ length: n }, (_, i) => i);
     const cap = 2 * n + 1;
@@ -165,24 +171,38 @@ function closest(p: Float32Array, idx: Uint32Array, t: number, x: number, y: num
   return (x - qx) ** 2 + (y - qy) ** 2 + (z - qz) ** 2;
 }
 
-/** Normales lissées par sommet (somme des normales des faces, pondérées par leur aire). */
-function vertexNormals(m: Mesh): Float64Array {
-  const n = new Float64Array(m.positions.length);
+/** Pseudo-normales : par face (unitaire), par sommet (pondérée par l'angle) et par arête (somme de ses deux faces). */
+function pseudoNormals(m: Mesh) {
   const p = m.positions;
-  for (let i = 0; i < m.indices.length; i += 3) {
-    const a = m.indices[i]! * 3;
-    const b = m.indices[i + 1]! * 3;
-    const c = m.indices[i + 2]! * 3;
-    const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!;
-    const vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const v of [a, b, c]) {
-      n[v] += nx;
-      n[v + 1] += ny;
-      n[v + 2] += nz;
+  const I = m.indices;
+  const nv = p.length / 3;
+  const face = new Float64Array(I.length);
+  const vertex = new Float64Array(p.length);
+  const edge = new Map<number, [number, number, number]>();
+  for (let t = 0; t < I.length; t += 3) {
+    const ids = [I[t]!, I[t + 1]!, I[t + 2]!];
+    const q = ids.map((i) => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!]);
+    const u = [0, 1, 2].map((a) => q[1]![a]! - q[0]![a]!);
+    const v = [0, 1, 2].map((a) => q[2]![a]! - q[0]![a]!);
+    let n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const l = Math.hypot(...n);
+    if (l === 0) continue;
+    n = n.map((c) => c / l);
+    face.set(n, t);
+    for (let k = 0; k < 3; k++) {
+      const o = q[k]!, a = q[(k + 1) % 3]!, b = q[(k + 2) % 3]!;
+      const ea = [0, 1, 2].map((c) => a[c]! - o[c]!), eb = [0, 1, 2].map((c) => b[c]! - o[c]!);
+      const cos = (ea[0]! * eb[0]! + ea[1]! * eb[1]! + ea[2]! * eb[2]!) / (Math.hypot(...ea) * Math.hypot(...eb) || 1);
+      const angle = Math.acos(Math.min(1, Math.max(-1, cos)));
+      for (let c = 0; c < 3; c++) vertex[ids[k]! * 3 + c] += angle * n[c]!;
+      const i0 = ids[k]!, i1 = ids[(k + 1) % 3]!;
+      const key = Math.min(i0, i1) * nv + Math.max(i0, i1);
+      const e = edge.get(key);
+      if (e) for (let c = 0; c < 3; c++) e[c] += n[c]!;
+      else edge.set(key, [n[0]!, n[1]!, n[2]!]);
     }
   }
-  return n;
+  return { face, vertex, edge, nv };
 }
 
 export interface MeshSdfOptions {
@@ -197,19 +217,22 @@ export interface MeshSdfOptions {
 export function meshSdf(mesh: Mesh, lo: V3, hi: V3, h: number, opts: MeshSdfOptions = {}): (x: number, y: number, z: number) => number {
   const band = opts.band ?? 0.006;
   const bvh = new Bvh(mesh.positions, mesh.indices);
-  const vn = vertexNormals(mesh);
+  const pn = pseudoNormals(mesh);
   const hit = new Float64Array(6);
   const exact = (x: number, y: number, z: number, maxD2 = Infinity): number => {
     const t = bvh.nearest(x, y, z, maxD2, hit);
     if (t < 0) return NaN;
-    let nx = 0, ny = 0, nz = 0;
-    for (let k = 0; k < 3; k++) {
-      const v = mesh.indices[t * 3 + k]! * 3;
-      const wgt = hit[3 + k]!;
-      nx += vn[v]! * wgt;
-      ny += vn[v + 1]! * wgt;
-      nz += vn[v + 2]! * wgt;
+    // Région du point le plus proche, d'après ses poids : dans la face, sur une arête (un poids nul) ou un sommet.
+    const on = [0, 1, 2].filter((k) => hit[3 + k]! > 0);
+    let n: ArrayLike<number> = pn.face.subarray(t * 3, t * 3 + 3);
+    if (on.length === 1) {
+      const v = mesh.indices[t * 3 + on[0]!]! * 3;
+      n = pn.vertex.subarray(v, v + 3);
+    } else if (on.length === 2) {
+      const a = mesh.indices[t * 3 + on[0]!]!, b = mesh.indices[t * 3 + on[1]!]!;
+      n = pn.edge.get(Math.min(a, b) * pn.nv + Math.max(a, b)) ?? n;
     }
+    const nx = n[0]!, ny = n[1]!, nz = n[2]!;
     const dx = x - hit[0]!, dy = y - hit[1]!, dz = z - hit[2]!;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     return dx * nx + dy * ny + dz * nz >= 0 ? d : -d;

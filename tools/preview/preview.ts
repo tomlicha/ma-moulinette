@@ -150,7 +150,7 @@ function driveTo(journey: Journey, d: number, picks: string[]) {
 
 if (shot === 'head') {
   // `shot=head&head=<nom>` : une tête d'essai seule (tools/assets/essai.ts <nom> m head), vue à `yaw` degrés autour
-  // d'elle (0 de face, 90 du côté gauche), à `dist` m, visée `dy` m au-dessus de son origine, caméra `up` m plus haut.
+  // d'elle (0 de face, 90 du côté gauche), à `dist` m, visée `dy` m au-dessus de son origine et `dz` m devant, caméra `up` m plus haut.
   const g = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ESSAIS[`./essais/${params.get('head')}.glb`]!)).scene;
   const material = new RegionMaterial(KITS[Number(params.get('kit') ?? 0)] ?? {});
   g.traverse((o) => {
@@ -167,7 +167,7 @@ if (shot === 'head') {
   const up = pos('up').sub(origin).normalize();
   const left = up.clone().cross(face).normalize();
   const yaw = (num('yaw', 0) * Math.PI) / 180;
-  const target = origin.clone().addScaledVector(up, num('dy', -0.02));
+  const target = origin.clone().addScaledVector(up, num('dy', -0.02)).addScaledVector(face, num('dz', 0));
   camera.fov = 30;
   camera.up.copy(up);
   camera.position.copy(target).addScaledVector(face, Math.cos(yaw) * num('dist', 0.6)).addScaledVector(left, Math.sin(yaw) * num('dist', 0.6)).addScaledVector(up, num('up', 0.02));

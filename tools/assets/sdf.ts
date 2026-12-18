@@ -478,6 +478,44 @@ export async function simplify(
  * Découpe nette des zones de couleur : un triangle à cheval sur deux zones est coupé le long de la limite, trouvée
  * par dichotomie sur ses arêtes puis ramenée sur la surface. Les sommets de la limite sont dédoublés, un par zone.
  */
+/**
+ * Les triangles du plus grand morceau d'un maillage (morceaux reliés par leurs sommets). Une distance dont le signe se
+ * trompe par endroits laisse des îlots de peau détachés autour de la forme : on ne garde que la forme elle-même.
+ */
+export function largestPiece(indices: Uint32Array): Uint32Array {
+  const parent = new Map<number, number>();
+  const find = (a: number): number => {
+    let r = a;
+    while (parent.get(r) !== undefined && parent.get(r) !== r) r = parent.get(r)!;
+    let c = a;
+    while (c !== r) {
+      const n = parent.get(c)!;
+      parent.set(c, r);
+      c = n;
+    }
+    return r;
+  };
+  for (const i of indices) if (!parent.has(i)) parent.set(i, i);
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = find(indices[t]!);
+    for (const v of [indices[t + 1]!, indices[t + 2]!]) {
+      const b = find(v);
+      if (b !== a) parent.set(b, a);
+    }
+  }
+  const size = new Map<number, number>();
+  for (let t = 0; t < indices.length; t += 3) {
+    const r = find(indices[t]!);
+    size.set(r, (size.get(r) ?? 0) + 1);
+  }
+  let best = -1;
+  let most = 0;
+  for (const [r, n] of size) if (n > most) [best, most] = [r, n];
+  const out: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) if (find(indices[t]!) === best) out.push(indices[t]!, indices[t + 1]!, indices[t + 2]!);
+  return new Uint32Array(out);
+}
+
 export function splitRegions(body: Body, positions: Float32Array, indices: Uint32Array) {
   const P = (i: number) => new Vector3(positions[i * 3]!, positions[i * 3 + 1]!, positions[i * 3 + 2]!);
   const verts: Vector3[] = [];

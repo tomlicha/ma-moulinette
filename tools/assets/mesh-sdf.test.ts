@@ -62,3 +62,29 @@ describe('meshSdf', () => {
     expect(performance.now() - t0).toBeLessThan(30_000);
   }, 60_000);
 });
+
+/**
+ * Coin effilé : un prisme dont l'arête d'apex (le long de z, en x = y = 0) ouvre 13,5° entre une grande face (dessous)
+ * et une petite (dessus). La normale de sommet, moyenne pondérée par l'aire, penche vers la grande face.
+ */
+function wedge() {
+  const c: Cage = {
+    points: [
+      [0, 0, -0.02], [0.03, 0, -0.02], [0.005, 0.0012, -0.02],
+      [0, 0, 0.02], [0.03, 0, 0.02], [0.005, 0.0012, 0.02],
+    ],
+    faces: [[0, 1, 4, 3], [0, 3, 5, 2], [1, 2, 5, 4], [0, 2, 1], [3, 4, 5]],
+  };
+  return triangles(c);
+}
+
+describe('meshSdf près d\'une arête vive', () => {
+  // Cas réel : le pli sous l'aile de la cage du nez, où un point de grille mal signé dessinait une tache sur la peau.
+  it('positive tout autour de l\'arête, du côté extérieur', () => {
+    const sdf = meshSdf(wedge(), [-0.01, -0.01, -0.03], [0.04, 0.01, 0.03], 0.0005);
+    for (let a = 110; a <= 260; a += 10) {
+      const t = (a * Math.PI) / 180;
+      expect(sdf(0.003 * Math.cos(t), 0.003 * Math.sin(t), 0), `angle ${a}°`).toBeGreaterThan(0.002);
+    }
+  });
+});
