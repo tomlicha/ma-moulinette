@@ -301,6 +301,13 @@ Cas d'une Surface de 2020 : écran à haute densité (200 %), donc la densité d
 - **Remontée en un saut** vers la densité qui a déjà tenu (une réallocation au lieu de quatre), et **à l'arrêt du cycliste** (vitesse < 1 km/h) : elle attend un arrêt au plus 30 s après le calme.
 - Mesure (banc, `dyn=1 DPR=2`, trois sorties de 120 s de suite dans le même navigateur) : la première apprend (4 changements, 133 images de plus de 50 ms, gel de 457 ms) ; les deuxième et troisième n'ont aucun changement, 12 et 16 images de plus de 50 ms. Non mesuré : sur Surface réelle, et le retour vers le haut après expiration d'une interdiction.
 
+## Les objets cachés ne coûtent plus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, 4 cœurs, Intel gen-9, 1920 × 1024 : 50 ms par image à densité 0,5 comme à 1 : le processeur limite. Reproduit avec `CPU=3 VSYNC=1` et `libre=1` sur le banc. La scène compte 7 400 à 7 500 objets dont 6 800 cachés (4 600 pour le seul décor de Noël), tous recalculés à chaque image. La passe de position (`single-matrix-pass.ts`) ne descend plus dans ce qui est caché : 1,9 → 0,14 ms sur i7-9750H, sans changement à l'image.
+
+- **Tout décor hors de portée se masque par `visible = false`** (de préférence sur un groupe) : il ne coûte alors ni dessin ni position. Qui lit la position d'un objet caché la calcule lui-même (`updateWorldMatrix`).
+- Les passages complets du banc variaient de 9 à 35 i/s d'un tour à l'autre ce jour-là : pour un gain de quelques ms, chronométrer la partie seule.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.
