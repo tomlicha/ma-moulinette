@@ -18,7 +18,7 @@ Le circuit du GP de Montréal est urbain, mais il se dessine aujourd'hui dans le
 
 Le raccord entre ville et forêt se fait en fondu le long de la route, pas en coupure nette.
 
-*Précision à la mise en œuvre* : ville et parc suivent les tronçons `'town'`/`'park'` déjà relevés dans OpenStreetMap, pas les identifiants de route. Les 474 derniers mètres de Camillien-Houde, classés « ville », sont donc urbains.
+*Précision à la mise en œuvre* : ville et parc suivent les tronçons `'town'`/`'park'` déjà relevés dans OpenStreetMap, pas les identifiants de route. Les 474 derniers mètres de Camillien-Houde ressortaient « ville » (trottoir noté dans OpenStreetMap) ; le 18/12, Tom a demandé la forêt jusqu'en haut : toute la côte est désormais en `'park'`.
 
 ## Objectifs
 

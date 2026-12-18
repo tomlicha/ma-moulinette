@@ -110,7 +110,7 @@ Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `gra
 
 Conception : [2026-12-17-montreal-ville-design.md](../superpowers/specs/2026-12-17-montreal-ville-design.md) (lot 1 sur trois).
 
-- **Où** : les tronçons `'town'` des routes de `RealRegion.city` (tout le circuit et la liaison) ; la forêt reste sur le tronçon `'park'` de la côte Camillien-Houde (0 à 2 980 m), où la ville se fond sur 200 m. `WorldLayout.urbanAt` donne la part de ville, pleine jusqu'à 90 m de la route, nulle à 160 m.
+- **Où** : les tronçons `'town'` des routes de `RealRegion.city` (tout le circuit et la liaison) ; la forêt reste sur la côte Camillien-Houde, en tronçon `'park'` du pied au sommet (même là où OpenStreetMap note un trottoir), et la ville se fond sur 200 m à ses deux bouts. `WorldLayout.urbanAt` donne la part de ville, pleine jusqu'à 90 m de la route, nulle à 160 m.
 - **Décor** : plus de bosquets, de rochers ni d'herbes hautes ; quelques arbres de rue entre 10,5 et 17,5 m de l'axe (`urbanTreeChance`) ; le sol prend une teinte de trottoir.
 - **Immeubles** : `tools/routes/montreal-buildings.mjs` → `montreal-buildings-data.ts` (chargé avec la vue 3D), à moins de 80 m d'une route, hors de la forêt ; `montreal-city.ts` les pose et fabrique les rangées de la liaison inventée ; `city-buildings.ts` les dessine (murs, une bande de fenêtres par étage, corniche ou toit à deux pans, quatre maillages instanciés). Aucun immeuble à moins de 6,5 m de la route **du réseau** : le tracé lissé s'écarte du vrai de 10 à 20 m dans les lacets de la Polytechnique.
 - **À savoir** : l'avenue du Parc a peu d'immeubles (une vingtaine) parce que ses abords sont réellement des parcs.

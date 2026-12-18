@@ -34,7 +34,7 @@ describe('repères des vraies routes', () => {
     // Le belvédère au sommet de la côte : après le premier kilomètre.
     expect(site('Belvédère Camillien-Houde')!.s).toBeGreaterThan(1000);
     // La côte dans le parc, sous les arbres ; les rues de l'université et d'Outremont en ville.
-    expect(covered('montreal-camillien', 'park')).toBeGreaterThan(2000);
+    expect(covered('montreal-camillien', 'park')).toBeGreaterThan(3400);
     expect(covered('montreal-pagnuelo', 'town')).toBeGreaterThan(3000);
   });
 

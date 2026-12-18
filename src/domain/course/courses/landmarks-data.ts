@@ -81,8 +81,7 @@ export const REAL_LANDMARKS: Record<'alpe' | 'montreal' | 'tremblant', MeasuredL
     entries: [],
     stretches: [
       { road: 'parc', from: 0, to: 612, character: 'town' },
-      { road: 'camillien', from: 0, to: 2980, character: 'park' },
-      { road: 'camillien', from: 2980, to: 3454, character: 'town' },
+      { road: 'camillien', from: 0, to: 3454, character: 'park' },
       { road: 'polytechnique', from: 0, to: 3337, character: 'town' },
       { road: 'pagnuelo', from: 0, to: 3551, character: 'town' },
       { road: 'parcBas', from: 0, to: 477, character: 'town' },

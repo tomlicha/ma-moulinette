@@ -20,7 +20,6 @@ describe('la part de ville de Montréal', () => {
     expect(urbanOn('montreal-parc', 300)).toBe(1);
     expect(urbanOn('montreal-pagnuelo', 1500)).toBe(1);
     expect(urbanOn('montreal-polytechnique', 1500)).toBe(1);
-    expect(urbanOn('montreal-camillien', 3200)).toBe(1);
     expect(urbanOn('montreal-liaison', 500)).toBe(1);
   });
 
@@ -30,8 +29,9 @@ describe('la part de ville de Montréal', () => {
     expect(urbanOn('montreal-liaison', e.lengthM - 10)).toBe(1);
   });
 
-  it('est nulle dans la forêt de la côte Camillien-Houde', () => {
-    expect(urbanOn('montreal-camillien', 1500)).toBe(0);
+  it('est nulle dans la forêt de la côte Camillien-Houde, jusqu’en haut', () => {
+    for (const s of [1500, 2980, 3200]) expect(urbanOn('montreal-camillien', s), `s = ${s}`).toBe(0);
+    for (const s of [1500, 3200]) expect(layout.network.characterAt('montreal-camillien', s)).toBe('park');
   });
 
   it('est nulle ailleurs : tronçons « town » de l’Alpe et de Mont-Tremblant, routes des Érables', () => {
@@ -47,11 +47,11 @@ describe('la part de ville de Montréal', () => {
     const fadeM = layout.regions.find((r) => r.def.id === 'montreal')!.def.city!.fadeM;
     const steps = [0, 50, 100, 150, 200, 250];
     const foot = steps.map((d) => urbanOn('montreal-camillien', d));
-    const top = steps.map((d) => urbanOn('montreal-camillien', 2980 - d));
+    const top = steps.map((d) => urbanOn('montreal-camillien', 3454 - d));
     for (const list of [foot, top]) {
       expect(list[0]).toBe(1);
       for (let i = 1; i < list.length; i++) expect(list[i]!).toBeLessThanOrEqual(list[i - 1]!);
-      expect(list[steps.indexOf(fadeM)]!).toBe(0);
+      expect(list[steps.indexOf(fadeM)]!).toBeCloseTo(0, 2);
       expect(list[2]!).toBeGreaterThan(0);
       expect(list[2]!).toBeLessThan(1);
     }

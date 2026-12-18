@@ -6,7 +6,7 @@
 //
 // Écrit src/domain/course/courses/montreal-buildings-data.ts (chargé avec la vue 3D seulement). © les contributeurs
 // d'OpenStreetMap (ODbL). Même chaîne que tremblant-buildings.mjs ; la côte Camillien-Houde, dans le parc du mont Royal,
-// n'est balayée qu'au-delà de son tronçon boisé (`PARK_END_M`) : la forêt reste sans immeubles.
+// n'est pas balayée : la forêt, du pied au sommet, reste sans immeubles.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { minRect } from './buildings-lib.mjs';
@@ -24,8 +24,6 @@ const MAX_AREA_M2 = 20_000;
 /** Hauteur d'un étage, et nombre d'étages d'un bâtiment sans hauteur connue (Montréal : des plex de trois étages). */
 const LEVEL_M = 3.2;
 const DEFAULT_LEVELS = 3;
-/** Fin du tronçon boisé de la côte Camillien-Houde (`landmarks-data.ts`), en m : au-delà, la ville. */
-const PARK_END_M = 2980;
 /** Aire au-delà de laquelle un bâtiment est un grand corps à toit plat, en m². */
 const BIG_M2 = 400;
 
@@ -47,21 +45,11 @@ function wallCode(tags) {
   return -1;
 }
 
-/** Les points de la route à relever : pour Camillien-Houde, ceux d'après la forêt. */
-function sweep(name, line) {
-  const pts = resample(line, 80);
-  if (name !== 'camillien') return pts;
-  let s = 0;
-  return pts.filter((p, i) => {
-    if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-    return s >= PARK_END_M - NEAR_M;
-  });
-}
-
 const out = [];
 const seen = new Set();
 for (const [name, line] of Object.entries(region.roads)) {
-  const pts = sweep(name, line);
+  if (name === 'camillien') continue;
+  const pts = resample(line, 80);
   for (let i = 0; i < pts.length; i += 40) {
     const chunk = pts.slice(i, i + 41);
     if (chunk.length < 2) continue;
@@ -81,7 +69,7 @@ for (const [name, line] of Object.entries(region.roads)) {
       if (near < CLEAR_M) continue;
       // Aucun immeuble dans la forêt de la côte Camillien-Houde, même s'il touche la zone d'une autre route.
       const camillien = project(region.roads.camillien, [r.x, r.z]);
-      if (camillien.s < PARK_END_M && camillien.dist < 60 && Math.min(...Object.entries(region.roads).filter(([n]) => n !== 'camillien').map(([, l]) => project(l, [r.x, r.z]).dist)) >= 60) continue;
+      if (camillien.dist < 60 && Math.min(...Object.entries(region.roads).filter(([n]) => n !== 'camillien').map(([, l]) => project(l, [r.x, r.z]).dist)) >= 60) continue;
       const t = el.tags;
       const levels = Number.parseFloat(t['building:levels']) || 0;
       const height = Math.min(80, Math.max(3, Number.parseFloat(t.height) || (levels ? levels * LEVEL_M + 1 : DEFAULT_LEVELS * LEVEL_M + (r.area > BIG_M2 ? 3 : 0))));

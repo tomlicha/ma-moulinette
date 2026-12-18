@@ -57,11 +57,19 @@ describe('immeubles relevés à Montréal', () => {
     for (const [x, z] of list) for (const [id, line] of Object.entries(roads)) expect(onLine(line, [x!, z!]).dist, `${id} ${x}, ${z}`).toBeGreaterThan(7);
   });
 
-  it('laissent la forêt de la côte Camillien-Houde sans immeubles (de 0 à 2 980 m, sauf contre une autre route)', () => {
+  it('n’en gardent aucun que seule la côte Camillien-Houde borde : elle n’est pas balayée', () => {
+    const others = Object.entries(roads).filter(([id]) => id !== 'camillien');
+    for (const [x, z] of list) {
+      const other = Math.min(...others.map(([, line]) => onLine(line, [x!, z!]).dist));
+      if (onLine(roads.camillien!, [x!, z!]).dist < other) expect(other, `${x}, ${z}`).toBeLessThan(150);
+    }
+  });
+
+  it('laissent la forêt de la côte Camillien-Houde sans immeubles (du pied au sommet, sauf contre une autre route)', () => {
     const others = Object.entries(roads).filter(([id]) => id !== 'camillien');
     for (const [x, z] of list) {
       const c = onLine(roads.camillien!, [x!, z!]);
-      if (c.s > 2980 || c.dist >= 60) continue;
+      if (c.dist >= 60) continue;
       expect(Math.min(...others.map(([, line]) => onLine(line, [x!, z!]).dist)), `${x}, ${z}`).toBeLessThan(60);
     }
   });
