@@ -52,7 +52,7 @@ Montréal (au sud) et Mont-Tremblant (à l'est) ne sont pas des mondes à part :
 - **Les pistes du mont Tremblant** (`ski-area.ts`, aujourd'hui couloirs d'herbe pâle) deviennent des couloirs de neige damée, un peu plus blancs et lisses que la forêt enneigée autour.
 
 ### Arbres et végétation (façon 1)
-- Les sapins, les feuillus à facettes et les érables reçoivent une **calotte de neige** sur le dessus de leurs étages, construite une fois par modèle, en variante d'hiver posée là où `k` le demande. Les feuillus et les érables y perdent leurs feuilles colorées ou passent à un ton terne (au choix du constructeur, sur captures). Les feuilles mortes au sol disparaissent.
+- Les sapins, les feuillus à facettes et les érables reçoivent une **calotte de neige** sur le dessus de leurs étages, construite une fois par modèle, en variante d'hiver posée là où `k` le demande. **Les érables gardent leurs feuilles et leurs couleurs** (décision de Tom), avec de la neige posée dessus. Les autres feuillus les gardent aussi (mon choix, par cohérence). Les feuilles mortes au sol disparaissent sous la neige.
 - Les arbres restent à facettes (préférence de Tom).
 
 ### Bâtiments et rochers (façon 2, partielle)
