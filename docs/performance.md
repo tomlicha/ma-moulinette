@@ -319,6 +319,26 @@ Cas d'une Surface de 2020 : écran à haute densité (200 %), donc la densité d
 - **Remontée en un saut** vers la densité qui a déjà tenu (une réallocation au lieu de quatre), et **à l'arrêt du cycliste** (vitesse < 1 km/h) : elle attend un arrêt au plus 30 s après le calme.
 - Mesure (banc, `dyn=1 DPR=2`, trois sorties de 120 s de suite dans le même navigateur) : la première apprend (4 changements, 133 images de plus de 50 ms, gel de 457 ms) ; les deuxième et troisième n'ont aucun changement, 12 et 16 images de plus de 50 ms. Non mesuré : sur Surface réelle, et le retour vers le haut après expiration d'une interdiction.
 
+## Les objets cachés ne coûtent plus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, 4 cœurs, Intel gen-9, 1920 × 1024 : 50 ms par image à densité 0,5 comme à 1 : le processeur limite. Reproduit avec `CPU=3 VSYNC=1` et `libre=1` sur le banc. La scène compte 7 400 à 7 500 objets dont 6 800 cachés (4 600 pour le seul décor de Noël), tous recalculés à chaque image. La passe de position (`single-matrix-pass.ts`) ne descend plus dans ce qui est caché : 1,9 → 0,14 ms sur i7-9750H, sans changement à l'image.
+
+- **Tout décor hors de portée se masque par `visible = false`** (de préférence sur un groupe) : il ne coûte alors ni dessin ni position. Qui lit la position d'un objet caché la calcule lui-même (`updateWorldMatrix`).
+- Les passages complets du banc variaient de 9 à 35 i/s d'un tour à l'autre ce jour-là : pour un gain de quelques ms, chronométrer la partie seule.
+
+## Décor enregistré en paquets de commandes : écarté (18 décembre 2026)
+
+`BundleGroup` de three.js r186, prototype sur la branche locale `proto-decor-enregistre` (`tools/perf/bundle-zones.ts`), Montréal avec Noël, `CPU=3`, avec et sans alternés dans la même page.
+
+- **Aucun gain.** Zones de 250 m (1 454, ~4 maillages) : 33 → 36 ms de processeur en roulant, 19 → 31 à l'arrêt. Zones de 2 km : 22 → 25 ms (28 → 31 sans Noël). Sur le PC sans ralentissement : 8,3 → 8,2 ms en roulant.
+- **Les ombres deviennent fausses** si les passes d'ombre sont enregistrées : la carte garde la lumière du moment de l'enregistrement.
+- Un premier essai à l'arrêt donnait 5,1 → 1,3 ms : il enregistrait aussi le relief, la végétation et les ombres (fausses). Ne pas s'y fier.
+- Le hors champ n'est trié qu'à l'enregistrement, et tout changement de visibilité oblige à réenregistrer.
+
+## Sans ombres sur un appareil à la peine (18 décembre 2026)
+
+La résolution ne soulage que la puce ; un processeur à la peine reste lent au plancher. `render/core/shadow-relief.ts` retire alors les ombres : au plancher de résolution, plus d'un quart des images d'une minute entière au-delà de 40 ms. Retenu 7 jours (`mm.shadows`), puis réessayé ; jamais remises pendant une sortie. Coupées par `sun.shadow.autoUpdate = false` et `intensity = 0`, sans recompiler (`shadowMap.enabled` ou `castShadow` referaient tous les matériaux). Mesuré (`CPU=3`, Montréal) : 8 à 16 ms de processeur en moins sur 54 à 65. La collecte le dit (`noShadows`).
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.
@@ -340,3 +360,22 @@ Mesure jetable `?mesure-porte` (plan `docs/superpowers/plans/2026-12-08-porte-su
 | D deux scènes, tout 1:1 | 34,9 ms (29 i/s) | 49,8 ms | 0 / 429 |
 
 Le garage ne coûte qu'environ 2 ms ; c'est la route qui fixe la cadence du téléphone. Retenu : pendant un départ, les deux scènes en 1:1 ; la sonde compare la part d'images > 50 ms, pas une moyenne absolue. iPhone 13, iPad : non mesurés, la sonde en direct décide.
+
+## La résolution qui ne remontait plus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, Intel UHD 630, 1868 × 922 : densité 1 → 0,5 dans les 200 premiers mètres (95e centile à 66,7 ms), puis 33,3 ms au 50e comme au 95e centile, **toujours à 0,5**. Le régulateur n'est interrogé qu'à 30 images par seconde (cadence régulière) et ne remontait que sous 22 ms : impossible. Le seuil « à l'aise » est passé à 35 ms (chaque image à l'heure). La pleine densité revient après l'interdiction de 5 minutes ; à 30 réguliers rien ne mesure la marge restante, une remontée de trop coûte quelques secondes lentes et double l'interdiction.
+
+Les 30 images par seconde duraient alors jusqu'au rechargement de la page (voir plus bas : ce n'est plus le cas). Restent à regarder : les images lentes des 200 premiers mètres de Montréal ; un appareil de 4 cœurs qui reste à 20 i/s à densité 0,5 sur tout le circuit (même relevé).
+
+## La netteté revient dès que 30 sont tenus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correction ci-dessus : 67 ms au 95e centile sur les 200 premiers mètres, netteté 1 → 0,5, puis 33 ms tout du long, sans remontée dans les 5 minutes. La demande : la qualité commence à revenir dès que les 30 images par seconde sont tenues. Les 30 réguliers, eux, restent.
+
+- **Attentes courtes** : 5 s à l'aise (au lieu de 20), sans attendre un arrêt ; densité abandonnée interdite 30 s, puis 1, 2, 4, 8, 16 min (au lieu de 5 min à 2 h).
+- **Lancement** (30 s, au départ et après le départ du garage) : la densité baisse toujours, mais sans interdiction, et revient d'un saut.
+- **La netteté remonte aussi à 60** (elle n'y était jamais consultée : après le départ du garage, un écran dense restait à 1:1).
+- Une densité tenue 2 minutes efface ses échecs. La mémoire d'avant est oubliée (`mm.resolution2`).
+- Le relevé dit la part du temps à 30 (`halvedShare`), le journal le passage (`cadence 3D : …`).
+
+Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
+

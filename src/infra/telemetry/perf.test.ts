@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePerfReport, PerfCollector, PERF_WINDOW_MS, type PerfSample } from './perf';
 
 const sample = (o: Partial<PerfSample> = {}): PerfSample => ({
-  backend: 'webgl2', fps: 30, frameP50Ms: 33, frameP95Ms: 36, frameMaxMs: 50, triangles: 1_234_567, drawCalls: 180, pixelRatio: 1.5, distanceM: 1000, course: 'col', quality: 'low', christmas: true, ...o,
+  backend: 'webgl2', fps: 30, frameP50Ms: 33, frameP95Ms: 36, frameMaxMs: 50, triangles: 1_234_567, drawCalls: 180, pixelRatio: 1.5, distanceM: 1000, course: 'col', quality: 'low', christmas: true, shadows: true, ...o,
 });
 
 /** Alimente le collecteur toutes les 500 ms ; renvoie ce qu'il a clos en route. */
@@ -27,6 +27,19 @@ describe('PerfCollector', () => {
     expect(s.frameP95WorstMs).toBe(36);
     expect(s.frameMaxMs).toBe(50);
     expect(s).toMatchObject({ course: 'col', quality: 'low', christmas: true, backend: 'webgl2', drawCalls: 180, triangles: 1_235_000 });
+  });
+
+  it('dit quand les ombres ont été retirées, jusqu’au récepteur', () => {
+    const c = new PerfCollector();
+    const t = { now: 0 };
+    feed(c, t, 60);
+    expect(c.flush()!.noShadows).toBeUndefined();
+    feed(c, t, 60, (i) => sample({ shadows: i < 40 }));
+    const perf = c.flush()!;
+    expect(perf.noShadows).toBe(true);
+    const report = { install: 'a', device: { dpr: 1, width: 1920, height: 1080 }, perf };
+    expect(parsePerfReport(report)!.perf.noShadows).toBe(true);
+    expect(parsePerfReport({ ...report, perf: { ...perf, noShadows: 'oui' } })!.perf.noShadows).toBeUndefined();
   });
 
   it('ne dit rien d’une fenêtre trop courte', () => {
@@ -114,5 +127,20 @@ describe('parsePerfReport', () => {
       { ...good, perf: { ...perf, resolution: { start: 1 } } }, { ...good, device: { ...good.device, dpr: 'x' } },
     ];
     for (const b of bad) expect(parsePerfReport(b)).toBeUndefined();
+  });
+});
+
+describe('la part du temps à 30 images par seconde', () => {
+  it('est dite dans le résumé et relue par le serveur, absente si la vue est restée à 60', () => {
+    const c = new PerfCollector();
+    let now = 0;
+    for (let i = 0; i < 100; i++) c.add(sample({ halved: false }), (now += 500));
+    expect(c.flush()!.halvedShare).toBeUndefined();
+    for (let i = 0; i < 100; i++) c.add(sample({ halved: i >= 60 }), (now += 500));
+    const perf = c.flush()!;
+    expect(perf.halvedShare).toBe(0.5); // 80 échantillons après l'échauffement, 40 à 30
+    const report = { install: 'i', device: { dpr: 1, width: 100, height: 100 }, perf };
+    expect(parsePerfReport(report)!.perf.halvedShare).toBe(0.5);
+    expect(parsePerfReport({ ...report, perf: { ...perf, halvedShare: 'oui' } })!.perf.halvedShare).toBeUndefined();
   });
 });

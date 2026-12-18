@@ -77,6 +77,8 @@ try {
   const { send, errors, close } = await attach(await endpoint);
   await send('Page.enable');
   await send('Runtime.enable');
+  // `CPU=3` : processeur de la page ralenti 3 fois, pour imiter une machine plus faible.
+  if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
   await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR ?? 1), mobile: false });
   for (let r = 0; r < Number(repeats); r++) {
     await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/${process.env.PAGE ?? 'ride-bench'}.html?${query}` });
