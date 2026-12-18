@@ -4,6 +4,7 @@
  * `decor.ts` les dessine dans ses lots. Le même semis à chaque chargement.
  */
 import * as THREE from 'three/webgpu';
+import { drain, type Steps } from '../../shared/util/background';
 import { mulberry32 } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { JUNCTION_REACH_M } from './junction-shape';
@@ -150,13 +151,29 @@ export interface VergeOptions {
   blocked: (x: number, z: number) => boolean;
 }
 
-/** Sème les abords des routes du morceau (i, j), de côté `chunkM` = celui de `spans`. */
-export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: number, j: number, { density, blocked }: VergeOptions, chunkM = CHUNK_M): { pebble: Batch; tuft: Batch } {
+/** Les abords semés d'un morceau. */
+export interface Verges {
+  pebble: Batch;
+  tuft: Batch;
+}
+
+/** Points de route semés par étape : une étape reste sous la milliseconde sur un ordinateur. */
+const POINTS_PER_STEP = 6;
+
+/** Sème d'un coup les abords des routes du morceau (i, j) (tests). */
+export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: number, j: number, options: VergeOptions): Verges {
+  return drain(strewVergesSteps(layout, spans, i, j, options));
+}
+
+/** Le même semis par petites étapes : d'un bloc, un morceau traversé de routes tenait l'image 30 ms sur un ordinateur. */
+export function* strewVergesSteps(layout: WorldLayout, spans: Map<number, Span[]>, i: number, j: number, { density, blocked }: VergeOptions, chunkM = CHUNK_M): Steps<Verges> {
   const pebble: Batch = { matrices: [], colors: [] };
   const tuft: Batch = { matrices: [], colors: [] };
   const list = spans.get(chunkKey(i, j));
   if (!list) return { pebble, tuft };
   const roadWithin = roadsAround(spans, i, j);
+  yield;
+  let points = 0;
 
   const rand = mulberry32(Math.imul(i + 5413, 40503) ^ Math.imul(j + 9973, 62089));
   const x0 = i * chunkM;
@@ -176,6 +193,7 @@ export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: 
     for (let s = Math.max(from, open[0]); s < Math.min(to, open[1]); s += STEP_M / density) {
       const c = edge.pointAt(s);
       if (c.x < x0 || c.x >= x0 + chunkM || c.z < z0 || c.z >= z0 + chunkM) continue;
+      if (++points % POINTS_PER_STEP === 0) yield;
       if (layout.network.characterAt(edge.id, s) !== undefined || layout.underVelodrome(c.x, c.z)) continue;
       const near: RoadHit = { dist: 0, alt: 0, edge: index, s };
       if (layout.hasCity && layout.urbanAt(near) > 0) continue;

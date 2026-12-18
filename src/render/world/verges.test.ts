@@ -4,7 +4,7 @@ import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Journey } from '../../domain/sim/journey';
 import { drain } from '../../shared/util/background';
 import { CHUNK_M, chunkKey, Terrain } from './terrain';
-import { roadSpans, strewVerges, type Batch } from './verges';
+import { roadSpans, strewVerges, strewVergesSteps, type Batch } from './verges';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -92,7 +92,8 @@ describe('abords semés le long des routes', () => {
     let checked = 0;
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
-        for (const tuft of items(around(p.x + i * CHUNK_M, p.z + j * CHUNK_M).tuft)) {
+        // Une touffe sur quatre : le lancer de rayons est lent.
+        for (const tuft of items(around(p.x + i * CHUNK_M, p.z + j * CHUNK_M).tuft).filter((_, k) => k % 4 === 0)) {
           ray.set(new THREE.Vector3(tuft.x, 5000, tuft.z), down);
           // La surface la plus haute, jupes des morceaux comprises.
           const ground = ray.intersectObjects(chunks, false)[0];
@@ -102,7 +103,15 @@ describe('abords semés le long des routes', () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(200);
+    expect(checked).toBeGreaterThan(50);
+  }, 90_000); // le relief de tout le réseau se construit d'abord
+
+  it('se sème par petites étapes, pour ne jamais tenir l’image', () => {
+    const p = onEdge('vallee', 600);
+    const steps = strewVergesSteps(layout, spans, Math.floor(p.x / CHUNK_M), Math.floor(p.z / CHUNK_M), { density: 1, blocked: free });
+    let count = 0;
+    while (!steps.next().done) count++;
+    expect(count).toBeGreaterThan(20);
   });
 
   it('respecte les emprises réservées', () => {

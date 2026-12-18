@@ -7,7 +7,7 @@ import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
 import { CoarseGround } from './coarse-ground';
 import { firShare, forestCover, treeMinNormalY, treelineFactor, urbanTreeChance } from './vegetation';
-import { roadSpans, strewVerges, type Batch } from './verges';
+import { roadSpans, strewVergesSteps, type Batch, type Verges } from './verges';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Rayon de décor gardé autour du cycliste, en m. */
@@ -57,6 +57,8 @@ function sway(mesh: THREE.InstancedMesh) {
 const TUFT_RANGE_M = 90;
 /** Un caillou de quelques centimètres ne se voit plus au-delà, en m. */
 const PEBBLE_RANGE_M = 70;
+/** Temps donné au semis des abords par image, en ms. */
+const VERGE_SLICE_MS = 3;
 const TUFT_BAND_M = 40;
 const FLOWERS = [0xffffff, 0xf7d84a, 0xf29ac0, 0xb18cf0, 0xf2643c];
 
@@ -415,17 +417,32 @@ export class Decor {
     return out;
   }
 
+  /** Semis d'abords en cours, étalé sur plusieurs images. */
+  private verging?: { chunk: ChunkDecor; steps: Steps<Verges> };
+
   /**
-   * Sème les abords d'un morceau, à une autre image que ses arbres : les deux d'un coup figeaient l'image d'un
-   * téléphone (au pire 32 ms au lieu de 6).
+   * Avance le semis des abords d'un morceau d'au plus `VERGE_SLICE_MS`, à une autre image que ses arbres : d'un bloc, il
+   * figeait l'image d'un téléphone. Vrai quand le morceau est fini.
    */
-  private verge(chunk: ChunkDecor) {
-    const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
-    const verges = strewVerges(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked });
-    chunk.pebble = verges.pebble;
-    for (const value of verges.tuft.matrices) chunk.tuft.matrices.push(value);
-    for (const value of verges.tuft.colors) chunk.tuft.colors.push(value);
-    chunk.verged = true;
+  private verge(chunk: ChunkDecor): boolean {
+    if (this.verging?.chunk !== chunk) {
+      const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
+      this.verging = { chunk, steps: strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked }) };
+    }
+    const stop = performance.now() + VERGE_SLICE_MS;
+    do {
+      const step = this.verging.steps.next();
+      if (step.done) {
+        const { pebble, tuft } = step.value;
+        chunk.pebble = pebble;
+        for (const value of tuft.matrices) chunk.tuft.matrices.push(value);
+        for (const value of tuft.colors) chunk.tuft.colors.push(value);
+        chunk.verged = true;
+        this.verging = undefined;
+        return true;
+      }
+    } while (performance.now() < stop);
+    return false;
   }
 
   /**
@@ -543,13 +560,11 @@ export class Decor {
     for (const c of want) {
       const chunk = this.chunks.get(chunkKey(c.i, c.j));
       if (!chunk || chunk.verged) continue;
-      if (budget <= 0 || changed) {
-        this.pending = true;
-        break;
-      }
-      this.verge(chunk);
-      budget--;
-      changed = true;
+      const done = budget > 0 && !changed && this.verge(chunk);
+      if (done) changed = true;
+      // Le reste (la fin de ce morceau, ou les suivants) pour les prochaines images.
+      this.pending = true;
+      break;
     }
     const keep = this.radiusM + 2 * CHUNK_M;
     for (const [key, chunk] of this.chunks) {
