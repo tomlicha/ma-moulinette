@@ -17,6 +17,11 @@ export const ASPHALT_LIFT_M = 0.04;
 export const DEFAULT_RELIEF = 1.6;
 /** Au-delà de cette distance à la route, elle n'influence plus le sol, en m. */
 export const ROAD_INFLUENCE_M = 160;
+/** La ville est pleine jusqu'à cet écart à la route, puis tombe à 0 à la portée de la route (`ROAD_INFLUENCE_M`), en m. */
+export const URBAN_FULL_M = 90;
+export const URBAN_GONE_M = ROAD_INFLUENCE_M;
+/** Écart toléré au-delà d'un tronçon de ville ou de parc : le bout de la route le dépasse de quelques mètres, en m. */
+const URBAN_SLACK_M = 10;
 /** Creux du sol sous la chaussée et ses abords, en m (à l'image) : la route reste au-dessus du maillage, sans scintillement. */
 export const ROAD_TRENCH_M = 0.25;
 /** Marge du relief lointain autour du réseau, en m. */
@@ -312,6 +317,10 @@ export class WorldLayout {
   private readonly sOf: number[] = [];
   /** Bosquets des données : rang de la route, début et fin, en m. */
   private readonly groves: { edge: number; from: number; to: number }[] = [];
+  /** La ville, par rang de route (`undefined` hors de la ville) : son fondu et ses tronçons (début, fin en m, ville ou parc). */
+  private readonly city: ({ fadeM: number; stretches: { from: number; to: number; town: boolean }[] } | undefined)[] = [];
+  /** Une région a-t-elle une ville (`RealRegion.city`) ? */
+  readonly hasCity: boolean;
   private readonly cells = new Map<number, number[]>();
   /** Segments de route en tableaux typés (voir `segmentData`). */
   private seg!: { x0s: Float64Array; z0s: Float64Array; sxs: Float64Array; szs: Float64Array; len2s: Float64Array; a0s: Float64Array; das: Float64Array };
@@ -356,6 +365,17 @@ export class WorldLayout {
     for (const l of network.landmarks) {
       if (l.kind === 'grove') this.groves.push({ edge: this.edges.findIndex((e) => e.id === l.edge), from: l.from, to: l.to });
     }
+    for (const r of this.regions) {
+      for (const id of r.def.city?.edges ?? []) {
+        const rank = this.edges.findIndex((e) => e.id === id);
+        if (rank < 0) continue;
+        const stretches = network.landmarks.flatMap((l) =>
+          l.kind === 'stretch' && l.edge === id && (l.character === 'town' || l.character === 'park') ? [{ from: l.from, to: l.to, town: l.character === 'town' }] : [],
+        );
+        this.city[rank] = { fadeM: r.def.city!.fadeM, stretches };
+      }
+    }
+    this.hasCity = this.city.some(Boolean);
     this.waters = network.water.map((def) => ({
       def,
       minX: Math.min(...def.shore.map((p) => p[0])) - WATER_REACH_M,
@@ -552,6 +572,26 @@ export class WorldLayout {
     let k = 0;
     for (const r of this.regions) if (r.def.fall) k = Math.max(k, r.def.fall * WorldLayout.regionWeight(r.def, x, z));
     return k;
+  }
+
+  /**
+   * Part de ville là où tombe `hit` (rendu par `nearestRoad`), de 0 (campagne ou parc) à 1 (rue, immeubles) : entière
+   * sur un tronçon `'town'` d'une route de `RealRegion.city`, fondue côté parc le long de la route (`fadeM`), puis
+   * qui tombe avec l'écart à la route, de `URBAN_FULL_M` à `URBAN_GONE_M`.
+   */
+  urbanAt(hit: RoadHit): number {
+    const c = this.city[hit.edge];
+    if (!c || hit.dist === Infinity) return 0;
+    // Le tronçon qui contient `s`, sinon le plus proche à moins de `URBAN_SLACK_M` : les tronçons mesurés s'arrêtent un
+    // mètre avant le bout de la route, que le réseau rallonge de quelques mètres (le carrefour n'est pas un trou).
+    let at = c.stretches.find((t) => hit.s >= t.from && hit.s <= t.to);
+    if (!at) {
+      const gap = (t: { from: number; to: number }) => Math.max(t.from - hit.s, hit.s - t.to);
+      at = c.stretches.filter((t) => gap(t) <= URBAN_SLACK_M).sort((a, b) => gap(a) - gap(b))[0];
+    }
+    if (!at) return 0;
+    const along = at.town ? 1 : 1 - smoothstep(0, c.fadeM, Math.max(0, Math.min(hit.s - at.from, at.to - hit.s)));
+    return along * (1 - smoothstep(URBAN_FULL_M, URBAN_GONE_M, hit.dist));
   }
 
   /** Exagération du relief à l'image en (x, z) : celle du pays inventé, 1 dans une région réelle. */
