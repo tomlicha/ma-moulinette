@@ -308,6 +308,15 @@ Relevé `ride_perf`, GP de Montréal, 4 cœurs, Intel gen-9, 1920 × 1024 : 50 m
 - **Tout décor hors de portée se masque par `visible = false`** (de préférence sur un groupe) : il ne coûte alors ni dessin ni position. Qui lit la position d'un objet caché la calcule lui-même (`updateWorldMatrix`).
 - Les passages complets du banc variaient de 9 à 35 i/s d'un tour à l'autre ce jour-là : pour un gain de quelques ms, chronométrer la partie seule.
 
+## Décor enregistré en paquets de commandes : écarté (18 décembre 2026)
+
+`BundleGroup` de three.js r186, prototype sur la branche locale `proto-decor-enregistre` (`tools/perf/bundle-zones.ts`), Montréal avec Noël, `CPU=3`, avec et sans alternés dans la même page.
+
+- **Aucun gain.** Zones de 250 m (1 454, ~4 maillages) : 33 → 36 ms de processeur en roulant, 19 → 31 à l'arrêt. Zones de 2 km : 22 → 25 ms (28 → 31 sans Noël). Sur le PC sans ralentissement : 8,3 → 8,2 ms en roulant.
+- **Les ombres deviennent fausses** si les passes d'ombre sont enregistrées : la carte garde la lumière du moment de l'enregistrement.
+- Un premier essai à l'arrêt donnait 5,1 → 1,3 ms : il enregistrait aussi le relief, la végétation et les ombres (fausses). Ne pas s'y fier.
+- Le hors champ n'est trié qu'à l'enregistrement, et tout changement de visibilité oblige à réenregistrer.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.
