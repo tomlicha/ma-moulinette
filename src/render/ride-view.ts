@@ -78,6 +78,8 @@ export interface RenderStats {
   christmas: boolean;
   /** Les ombres sont dessinées (faux sur un appareil à la peine). */
   shadows: boolean;
+  /** La vue est à la cadence régulière de 30 images par seconde. */
+  halved: boolean;
   /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne) ; absent s'il ne dit rien. */
   gpu?: string;
 }
@@ -86,6 +88,8 @@ export interface RenderStats {
 const NEARBY_EVERY_MS = 250;
 const FRAME_WINDOW = 240;
 const STATS_EVERY_MS = 500;
+/** Lancement de la sortie : le décor se prépare encore, une baisse de netteté n'est pas retenue (voir `graceMs`). */
+const LAUNCH_GRACE_MS = 30_000;
 /** Plafond du pas de temps d'animation : un onglet qui reprend ne doit pas téléporter le cycliste. */
 const MAX_DT_S = 0.1;
 /** Position latérale du coureur quand il ne double personne : voie de droite (le côté négatif de l'axe latéral), à côté de la ligne centrale. */
@@ -120,6 +124,9 @@ export class RideView {
   private readonly relief?: ShadowRelief;
   /** Les ombres viennent d'être retirées. */
   onShadowsOff?: () => void;
+  /** La cadence a changé : 30 images par seconde régulières, ou de nouveau 60 (un essai). */
+  onCadence?: (halved: boolean) => void;
+  private halved = false;
   private pacer = new DrawPacer();
   /**
    * Appelée une fois si le GPU est perdu : la vue ne dessine plus et ne peut pas reprendre (three.js ne recrée pas ses
@@ -209,6 +216,7 @@ export class RideView {
         memory: loadResolutionMemory(pixelRatio),
         remember: saveResolutionMemory,
         epochOffsetMs: Date.now() - performance.now(),
+        graceMs: LAUNCH_GRACE_MS,
       });
       renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
       this.relief = new ShadowRelief();
@@ -738,12 +746,18 @@ export class RideView {
       return;
     }
     this.raf = requestAnimationFrame((t) => this.frame(t));
-    if (!this.cadence.due(now)) return; // à 30 images régulières : un rafraîchissement sur deux
+    const paused = this.state.speedKmh < 1;
+    if (!this.cadence.due(now, paused)) return; // à 30 images régulières : un rafraîchissement sur deux
+    if (this.cadence.halved !== this.halved) {
+      this.halved = this.cadence.halved;
+      this.onCadence?.(this.halved);
+    }
     const dtMs = this.lastFrame ? now - this.lastFrame : 16.7;
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, MAX_DT_S);
     // La résolution ne baisse que si même la cadence régulière ne tient pas : à 60, c'est la cadence qui cède d'abord.
-    const pixelRatio = this.cadence.halved ? this.governor?.frame(dtMs, now, this.state.speedKmh < 1) : undefined;
+    // Elle remonte aux deux cadences.
+    const pixelRatio = this.governor?.frame(dtMs, now, paused, this.cadence.halved);
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
@@ -823,6 +837,7 @@ export class RideView {
         quality: this.drawn_.quality,
         christmas: this.drawn_.christmas,
         shadows: !this.shadowsOff,
+        halved: this.cadence.halved,
         ...(this.gpu ? { gpu: this.gpu } : {}),
       });
     }

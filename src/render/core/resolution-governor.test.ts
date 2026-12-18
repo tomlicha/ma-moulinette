@@ -316,3 +316,62 @@ describe('ResolutionGovernor : le départ', () => {
     expect(new ResolutionGovernor({ max: 2, memory: { max: 2, held: 2, fails: [{ level: 1.75, count: 1, until }] } }).ratio).toBe(1.5);
   });
 });
+
+describe('ResolutionGovernor à 60 images par seconde (la netteté remonte aussi)', () => {
+  it('remonte à la pleine netteté après le départ du garage', () => {
+    const g = new ResolutionGovernor({ max: 2 });
+    g.startAt(1);
+    const t = { now: 0 };
+    for (let i = 0; i < 60 * 300; i++) g.frame(16.7, (t.now += 16.7), false, false);
+    expect(g.ratio).toBe(2);
+  });
+
+  it('ne baisse pas : à 60, c’est la cadence qui cède d’abord', () => {
+    const { g, t } = make();
+    for (let i = 0; i < 400; i++) expect(g.frame(50, (t.now += 50), false, false)).toBeUndefined();
+    expect(g.ratio).toBe(1.5);
+  });
+});
+
+describe('ResolutionGovernor : le lancement de la sortie', () => {
+  const launch = { max: 1, min: 0.5, graceMs: 30_000 };
+
+  it('une baisse pendant le lancement n’est pas un échec : la pleine netteté revient sans attendre', () => {
+    let memory: unknown;
+    const { g, t } = make({ ...launch, remember: (m) => (memory = m) });
+    run(g, t, 66.7, 15);
+    expect(g.ratio).toBe(0.5);
+    run(g, t, 33.4, 90);
+    expect(g.ratio).toBe(1);
+    expect(memory).toMatchObject({ fails: [] });
+  });
+
+  it('après le lancement, une baisse reste retenue', () => {
+    const { g, t } = make(launch);
+    run(g, t, 33.4, 40);
+    run(g, t, 66.7, 15);
+    run(g, t, 33.4, 200);
+    expect(g.ratio).toBe(0.5);
+  });
+
+  it('un nouveau départ (startAt) ouvre un nouveau lancement', () => {
+    const { g, t } = make(launch);
+    run(g, t, 33.4, 40);
+    g.startAt(1);
+    run(g, t, 66.7, 15);
+    run(g, t, 33.4, 90);
+    expect(g.ratio).toBe(1);
+  });
+});
+
+describe('ResolutionGovernor : une netteté qui a bien tenu', () => {
+  it('efface ses échecs : la fois suivante, l’interdiction repart de 5 minutes', () => {
+    let memory: Parameters<NonNullable<GovernorOptions['remember']>>[0] | undefined;
+    const { g, t } = make({ max: 1.5, remember: (m) => (memory = m) });
+    run(g, t, 50, 5); // 1,5 échoue une fois
+    expect(memory!.fails).toHaveLength(1);
+    run(g, t, 16.7, 600); // l'interdiction expire, 1,5 revient et tient plus de deux minutes
+    expect(g.ratio).toBe(1.5);
+    expect(memory!.fails).toEqual([]);
+  });
+});

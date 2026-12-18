@@ -44,14 +44,6 @@ describe('FrameCadence', () => {
     expect(c.halved).toBe(false);
   });
 
-  it('une fois à la cadence régulière, n’en sort plus : retenter 60 en route ramènerait les à-coups', () => {
-    const c = new FrameCadence();
-    shown(c, 20, uneven);
-    const later = shown(c, 120, () => 10, 1000 / 60, 0, 20_000);
-    expect(c.halved).toBe(true);
-    expect(Math.max(...later) - Math.min(...later)).toBeLessThan(1);
-  });
-
   it('décide en quelques secondes', () => {
     const c = new FrameCadence();
     shown(c, 5, uneven);
@@ -65,5 +57,76 @@ describe('FrameCadence', () => {
     shown(c, 15, uneven, 1000 / 60, 0, 900_000);
     c.reset();
     expect(c.halved).toBe(true);
+  });
+});
+
+/** Joue des rafraîchissements de 16,7 ms et rend les passages à 60 : leur instant et leur durée, en secondes. */
+function retries(c: FrameCadence, clock: { now: number }, seconds: number, costMs: (i: number) => number, paused = false) {
+  const tries: Array<{ at: number; lasted: number }> = [];
+  const vsync = 1000 / 60;
+  const start = clock.now;
+  let from: number | undefined;
+  for (let i = 0; clock.now < start + seconds * 1000; i++) {
+    const halved = c.halved;
+    const drew = c.due(clock.now, paused);
+    if (halved && !c.halved) from = clock.now;
+    if (!halved && c.halved && from !== undefined) {
+      tries.push({ at: (from - start) / 1000, lasted: (clock.now - from) / 1000 });
+      from = undefined;
+    }
+    clock.now += drew ? Math.max(1, Math.ceil(costMs(i) / vsync - 1e-6)) * vsync : vsync;
+  }
+  if (from !== undefined) tries.push({ at: (from - start) / 1000, lasted: (clock.now - from) / 1000 });
+  return tries;
+}
+
+const heavy = (i: number) => uneven(0, i);
+const light = () => 10;
+
+describe('FrameCadence : le retour à 60', () => {
+  it('après un lancement lent, revient à 60 dès que la machine a de la marge', () => {
+    const c = new FrameCadence();
+    const clock = { now: 0 };
+    retries(c, clock, 8, heavy);
+    expect(c.halved).toBe(true);
+    retries(c, clock, 70, light);
+    expect(c.halved).toBe(false);
+  });
+
+  it('à l’arrêt du cycliste, réessaie sans attendre', () => {
+    const c = new FrameCadence();
+    const clock = { now: 0 };
+    retries(c, clock, 8, heavy);
+    retries(c, clock, 30, light, true);
+    expect(c.halved).toBe(false);
+  });
+
+  it('une machine qui ne tient que 30 : essais très courts, de plus en plus espacés', () => {
+    const c = new FrameCadence();
+    const tries = retries(c, { now: 0 }, 900, heavy).slice(1);
+    expect(c.halved).toBe(true);
+    expect(tries.length).toBeGreaterThan(0);
+    expect(tries.length).toBeLessThanOrEqual(5);
+    expect(Math.max(...tries.map((t) => t.lasted))).toBeLessThan(1.5);
+    const gaps = tries.slice(1).map((t, i) => t.at - tries[i]!.at);
+    expect(gaps.at(-1)!).toBeGreaterThan(gaps[0]! * 1.5);
+  });
+
+  it('ne réessaie pas tant que même 30 images par seconde ne sont pas tenues', () => {
+    const c = new FrameCadence();
+    expect(retries(c, { now: 0 }, 300, () => 60)).toEqual([]);
+    expect(c.halved).toBe(true);
+  });
+
+  it('un long moment tenu à 60 efface les essais ratés', () => {
+    const c = new FrameCadence();
+    const clock = { now: 0 };
+    retries(c, clock, 40, light);
+    retries(c, clock, 8, heavy); // après le lancement : un échec, qui compte
+    retries(c, clock, 200, light); // retour à 60, puis tenu plus de deux minutes
+    expect(c.halved).toBe(false);
+    retries(c, clock, 8, heavy);
+    retries(c, clock, 80, light);
+    expect(c.halved).toBe(false);
   });
 });

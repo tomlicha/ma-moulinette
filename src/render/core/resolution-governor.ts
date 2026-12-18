@@ -20,6 +20,10 @@
  * - une remontée est un seul saut vers la densité qui a déjà tenu (une réallocation des tampons, pas quatre), et elle
  *   attend un arrêt du cycliste, où personne ne voit le saccade, au plus `patienceMs`.
  *
+ * - le lancement (`graceMs`) ne compte pas : le décor se prépare encore, les images tardent sur n'importe quelle machine.
+ *   La densité baisse tout de même, mais sans interdiction, et revient d'un saut ;
+ * - une densité qui a tenu longtemps à l'aise efface ses échecs passés.
+ *
  * Aucun plafond n'est posé d'office : la qualité de départ est la densité de l'écran, c'est l'appareil qui dit jusqu'où.
  */
 
@@ -71,6 +75,10 @@ export interface GovernorOptions {
   epochOffsetMs?: number;
   /** Images ignorées au départ et à chaque reprise : compilation des shaders, caches froids. Défaut 60. */
   warmupFrames?: number;
+  /** Durée du lancement (au départ et à chaque `startAt`) pendant laquelle une baisse n'est pas retenue (ms). Défaut 0. */
+  graceMs?: number;
+  /** Durée à l'aise après laquelle les échecs d'une densité s'oublient (ms). Défaut 120 000. */
+  provenMs?: number;
 }
 
 /** Une pause plus longue que ceci (onglet masqué, page figée) n'est pas une image lente : la fenêtre repart. */
@@ -96,6 +104,12 @@ export class ResolutionGovernor {
   private lastEval = -Infinity;
   private lastChange = -Infinity;
   private calmSince: number | undefined;
+  private readonly graceMs: number;
+  private readonly provenMs: number;
+  /** Reste du lancement, en temps d'images (ms). */
+  private graceLeft: number;
+  /** La densité d'avant les baisses du lancement : on y revient d'un saut. */
+  private beforeLaunch = 0;
   /** La plus haute densité qui a tenu un long moment à l'aise (0 : aucune connue). */
   private held = 0;
   /** Les densités qu'il a fallu quitter : combien de fois, et jusqu'à quand elles sont interdites (heure murale). */
@@ -115,6 +129,9 @@ export class ResolutionGovernor {
     this.patienceMs = o.patienceMs ?? 30_000;
     this.warmupFrames = o.warmupFrames ?? 60;
     this.warmup = this.warmupFrames;
+    this.graceMs = o.graceMs ?? 0;
+    this.provenMs = o.provenMs ?? 120_000;
+    this.graceLeft = this.graceMs;
     // La mémoire d'un autre écran n'est pas la nôtre.
     if (o.memory && o.memory.max === o.max) {
       this.held = Math.min(o.max, o.memory.held);
@@ -138,6 +155,8 @@ export class ResolutionGovernor {
   /** Repart de la densité `ratio` (bornée), comme une vue qui reprend : après le départ du garage, dessiné en 1:1. */
   startAt(ratio: number): void {
     this.current = Math.min(this.o.max, Math.max(this.min, ratio));
+    this.graceLeft = this.graceMs;
+    this.beforeLaunch = 0;
     this.reset();
   }
 
@@ -150,14 +169,16 @@ export class ResolutionGovernor {
 
   /**
    * Une image de plus : `dtMs` depuis la précédente, `nowMs` l'horloge, `paused` si le cycliste est à l'arrêt (une
-   * remontée s'y fait sans que personne le voie). Renvoie la nouvelle densité si elle change, sinon `undefined`.
+   * remontée s'y fait sans que personne le voie). `canLower` faux à 60 images par seconde : la cadence y cède d'abord,
+   * seule la netteté remonte. Renvoie la nouvelle densité si elle change, sinon `undefined`.
    */
-  frame(dtMs: number, nowMs: number, paused = false): number | undefined {
+  frame(dtMs: number, nowMs: number, paused = false, canLower = true): number | undefined {
     if (!(dtMs > 0)) return undefined;
     if (dtMs > GAP_MS) {
       this.reset();
       return undefined;
     }
+    this.graceLeft -= dtMs;
     if (this.warmup > 0) {
       this.warmup--;
       return undefined;
@@ -173,7 +194,7 @@ export class ResolutionGovernor {
 
     if (p95 > this.slowMs) {
       this.calmSince = undefined;
-      if (settled && this.current > this.min) return this.change(Math.max(this.min, this.current - this.step), nowMs, true);
+      if (canLower && settled && this.current > this.min) return this.change(Math.max(this.min, this.current - this.step), nowMs, true);
       return undefined;
     }
     if (p95 < this.fastMs) {
@@ -181,11 +202,13 @@ export class ResolutionGovernor {
       const calmFor = nowMs - this.calmSince;
       if (calmFor < this.calmMs) return undefined;
       this.remember(this.current); // tenue à l'aise assez longtemps : l'appareil sait qu'elle passe
+      if (calmFor >= this.provenMs && this.failures.delete(this.current)) this.save();
       const ceiling = this.ceiling(nowMs);
       if (!settled || this.current >= ceiling) return undefined;
       if (!paused && calmFor < this.calmMs + this.patienceMs) return undefined; // on attend un arrêt, un moment
       // Un seul saut vers ce qui a déjà tenu ; sinon un cran.
-      const target = this.held > this.current + this.step ? Math.min(this.held, ceiling) : Math.min(ceiling, this.current + this.step);
+      const known = Math.max(this.held, this.beforeLaunch);
+      const target = known > this.current + this.step ? Math.min(known, ceiling) : Math.min(ceiling, this.current + this.step);
       return this.change(target, nowMs, false);
     }
     this.calmSince = undefined; // entre les deux : on ne bouge pas
@@ -220,11 +243,14 @@ export class ResolutionGovernor {
   }
 
   private change(next: number, nowMs: number, lowered: boolean): number {
-    if (lowered) {
+    if (lowered && this.graceLeft > 0) {
+      this.beforeLaunch = Math.max(this.beforeLaunch, this.current);
+    } else if (lowered) {
       // La densité d'où l'on part était trop lourde : on ne la reprend pas de sitôt, et de moins en moins tôt.
       const count = (this.failures.get(this.current)?.count ?? 0) + 1;
       this.failures.set(this.current, { count, until: this.wall(nowMs) + Math.min(this.maxBanMs, this.banMs * 2 ** (count - 1)) });
       this.held = Math.min(this.held, next);
+      this.beforeLaunch = 0;
       this.save();
     }
     this.current = next;

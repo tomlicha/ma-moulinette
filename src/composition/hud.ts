@@ -57,6 +57,7 @@ export function composeHud(w: Wiring): void {
       rideLoading.showStats(s);
     };
     v.onResolution = (r) => w.log(`rendu 3D : résolution ${r} (selon le temps des images ; ?resolution=fixed pour la figer)`);
+    v.onCadence = (halved) => w.log(`cadence 3D : ${halved ? '30' : '60'} images par seconde`);
     v.onShadowsOff = () => w.log('ombres : retirées, appareil à la peine');
     if (v.shadowsOff) v.onShadowsOff();
     w.log(`rendu 3D : ${v.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · qualité ${w.quality}${v.gpu ? ` · GPU ${v.gpu}` : ''}${w.rideViews.losses ? ` · reprise n° ${w.rideViews.losses}` : ''}`);
