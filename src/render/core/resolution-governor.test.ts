@@ -50,13 +50,13 @@ describe('ResolutionGovernor', () => {
     expect(g.ratio).toBe(0.5);
   });
 
-  it('remonte quand le même PC redevient à l\'aise, mais pas avant la fin de l\'interdiction (5 minutes)', () => {
+  it('remonte quand le même PC redevient à l\'aise, mais pas avant la fin de l\'interdiction (30 secondes)', () => {
     const { g, t } = make({ max: 1, min: 0.5 });
     run(g, t, 90, 40);
     expect(g.ratio).toBe(0.5);
-    run(g, t, 12, 200);
-    expect(g.ratio).toBe(0.5); // 1 et 0,75 viennent d'échouer : interdits
-    run(g, t, 12, 400);
+    run(g, t, 12, 4);
+    expect(g.ratio).toBe(0.5); // 0,75 vient d'échouer : interdit
+    run(g, t, 12, 60);
     expect(g.ratio).toBe(1);
   });
 
@@ -88,7 +88,7 @@ describe('ResolutionGovernor', () => {
   });
 
   it('remonte après une longue période à l’aise', () => {
-    const { g, t } = make({ calmMs: 20_000, cooldownMs: 5000 });
+    const { g, t } = make({ calmMs: 20_000, banMs: 300_000, cooldownMs: 5000 });
     run(g, t, 50, 5); // baisse à 1,25
     expect(g.ratio).toBe(1.25);
     expect(run(g, t, 12, 15)).toEqual([]); // pas encore 20 s à l'aise
@@ -164,7 +164,7 @@ describe('ResolutionGovernor à la cadence régulière (30 images par seconde)',
     const { g, t } = make({ max: 1, min: 0.5 });
     run(g, t, 66.7, 15); // départ du GP de Montréal, relevé du 18 décembre 2026 : deux crans perdus
     expect(g.ratio).toBe(0.5);
-    run(g, t, 33.4, 420); // le reste de la sortie : 33,3 ms au 50e comme au 95e centile
+    run(g, t, 33.4, 90); // le reste de la sortie : 33,3 ms au 50e comme au 95e centile
     expect(g.ratio).toBe(1);
   });
 });
@@ -200,7 +200,7 @@ describe('ResolutionGovernor : un appareil qui ne tient pas une densité', () =>
     const changes = simulate(g, 60, 1);
     // Chaque retour à une densité trop lourde coûte des images lentes et une réallocation des tampons.
     const lowerings = changes.filter(([, r], i) => i > 0 && r < changes[i - 1]![1]).length;
-    expect(lowerings).toBeLessThanOrEqual(8);
+    expect(lowerings).toBeLessThanOrEqual(9);
   });
 
   it('retente tout de même, plus tard : la machine peut avoir refroidi', () => {
@@ -214,17 +214,17 @@ describe('ResolutionGovernor : un appareil qui ne tient pas une densité', () =>
 });
 
 describe('ResolutionGovernor : la mémoire d’une sortie à l’autre', () => {
-  const sim = (g: ResolutionGovernor, t: { now: number }, ms: number, seconds: number, paused = false) => {
+  const sim = (g: ResolutionGovernor, t: { now: number }, ms: number, seconds: number) => {
     const changes: Array<[number, number]> = [];
     const end = t.now + seconds * 1000;
     while (t.now < end) {
       t.now += ms;
-      const r = g.frame(ms, t.now, paused);
+      const r = g.frame(ms, t.now);
       if (r !== undefined) changes.push([t.now, r]);
     }
     return changes;
   };
-  const opts = { max: 2, warmupFrames: 0, calmMs: 10_000, cooldownMs: 2000, patienceMs: 0 };
+  const opts = { max: 2, warmupFrames: 0, calmMs: 10_000, cooldownMs: 2000 };
 
   it('remonte d’un seul saut vers la densité qui a déjà tenu, pas par quatre paliers', () => {
     const g = new ResolutionGovernor({ ...opts, memory: { max: 2, held: 2, fails: [] } });
@@ -247,20 +247,6 @@ describe('ResolutionGovernor : la mémoire d’une sortie à l’autre', () => {
     expect(saved.at(-1)!.held).toBe(2);
     sim(g, t, 50, 5); // trop lourd : baisse à 1,75
     expect(saved.at(-1)!.held).toBe(1.75);
-  });
-
-  it('n’attend pas un arrêt du cycliste plus de la patience donnée, mais le saisit quand il vient', () => {
-    const waits = (paused: boolean) => {
-      const g = new ResolutionGovernor({ ...opts, patienceMs: 30_000 });
-      g.startAt(1);
-      return sim(g, { now: 0 }, 12, 25, paused)[0]?.[0];
-    };
-    expect(waits(false)).toBeUndefined(); // 25 s de route : calme depuis 10 s, mais pas d'arrêt et la patience court encore
-    expect(waits(true)).toBeLessThan(15_000); // à l'arrêt : tout de suite après le calme
-    const g = new ResolutionGovernor({ ...opts, patienceMs: 30_000 });
-    g.startAt(1);
-    const first = sim(g, { now: 0 }, 12, 60)[0]!;
-    expect(first[0]).toBeGreaterThanOrEqual(40_000); // calme 10 s + patience 30 s
   });
 
   it('garde une interdiction d’une sortie à l’autre : un nouvel appareil ne retente pas tout de suite la densité trop lourde', () => {
@@ -314,5 +300,90 @@ describe('ResolutionGovernor : le départ', () => {
   it('ne part pas d’une densité encore interdite', () => {
     const until = Date.now() + 60_000;
     expect(new ResolutionGovernor({ max: 2, memory: { max: 2, held: 2, fails: [{ level: 1.75, count: 1, until }] } }).ratio).toBe(1.5);
+  });
+});
+
+describe('ResolutionGovernor à 60 images par seconde (la netteté remonte aussi)', () => {
+  it('remonte à la pleine netteté après le départ du garage', () => {
+    const g = new ResolutionGovernor({ max: 2 });
+    g.startAt(1);
+    const t = { now: 0 };
+    for (let i = 0; i < 60 * 300; i++) g.frame(16.7, (t.now += 16.7), false);
+    expect(g.ratio).toBe(2);
+  });
+
+  it('ne baisse pas : à 60, c’est la cadence qui cède d’abord', () => {
+    const { g, t } = make();
+    for (let i = 0; i < 400; i++) expect(g.frame(50, (t.now += 50), false)).toBeUndefined();
+    expect(g.ratio).toBe(1.5);
+  });
+});
+
+describe('ResolutionGovernor : le lancement de la sortie', () => {
+  const launch = { max: 1, min: 0.5, graceMs: 30_000 };
+
+  it('une baisse pendant le lancement n’est pas un échec : la pleine netteté revient sans attendre', () => {
+    let memory: unknown;
+    const { g, t } = make({ ...launch, remember: (m) => (memory = m) });
+    run(g, t, 66.7, 15);
+    expect(g.ratio).toBe(0.5);
+    run(g, t, 33.4, 90);
+    expect(g.ratio).toBe(1);
+    expect(memory).toMatchObject({ fails: [] });
+  });
+
+  it('après le lancement, une baisse reste retenue un moment', () => {
+    const { g, t } = make(launch);
+    run(g, t, 33.4, 40);
+    run(g, t, 66.7, 15);
+    run(g, t, 33.4, 15);
+    expect(g.ratio).toBe(0.5);
+  });
+
+  it('un nouveau départ (startAt) ouvre un nouveau lancement', () => {
+    const { g, t } = make(launch);
+    run(g, t, 33.4, 40);
+    g.startAt(1);
+    run(g, t, 66.7, 15);
+    run(g, t, 33.4, 90);
+    expect(g.ratio).toBe(1);
+  });
+});
+
+describe('ResolutionGovernor : une netteté qui a bien tenu', () => {
+  it('efface ses échecs : la fois suivante, l’interdiction repart de 30 secondes', () => {
+    let memory: Parameters<NonNullable<GovernorOptions['remember']>>[0] | undefined;
+    const { g, t } = make({ max: 1.5, remember: (m) => (memory = m) });
+    run(g, t, 50, 5); // 1,5 échoue une fois
+    expect(memory!.fails).toHaveLength(1);
+    run(g, t, 16.7, 600); // l'interdiction expire, 1,5 revient et tient plus de deux minutes
+    expect(g.ratio).toBe(1.5);
+    expect(memory!.fails).toEqual([]);
+  });
+});
+
+describe('ResolutionGovernor : la netteté revient dès que 30 images par seconde sont tenues', () => {
+  const ride = { max: 1, min: 0.5, graceMs: 30_000 };
+  /** Instants des remontées, en secondes après le retour à 30 images par seconde. */
+  const raises = (g: ResolutionGovernor, t: { now: number }) => {
+    const from = t.now;
+    return run(g, t, 33.4, 90).map(([at, r]) => [(at - from) / 1000, r]);
+  };
+
+  it('après un lancement saccadé, commence à revenir en moins de 10 secondes, sans attendre un arrêt', () => {
+    const { g, t } = make(ride);
+    run(g, t, 66.7, 15);
+    const [first] = raises(g, t);
+    expect(first![0]).toBeLessThan(10);
+    expect(first![1]).toBe(1);
+  });
+
+  it('après une baisse en pleine route, commence à revenir au bout de 30 secondes environ', () => {
+    const { g, t } = make(ride);
+    run(g, t, 33.4, 40);
+    run(g, t, 66.7, 15);
+    const [first] = raises(g, t);
+    expect(first![0]).toBeGreaterThan(15);
+    expect(first![0]).toBeLessThan(40);
   });
 });

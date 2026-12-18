@@ -129,3 +129,18 @@ describe('parsePerfReport', () => {
     for (const b of bad) expect(parsePerfReport(b)).toBeUndefined();
   });
 });
+
+describe('la part du temps à 30 images par seconde', () => {
+  it('est dite dans le résumé et relue par le serveur, absente si la vue est restée à 60', () => {
+    const c = new PerfCollector();
+    let now = 0;
+    for (let i = 0; i < 100; i++) c.add(sample({ halved: false }), (now += 500));
+    expect(c.flush()!.halvedShare).toBeUndefined();
+    for (let i = 0; i < 100; i++) c.add(sample({ halved: i >= 60 }), (now += 500));
+    const perf = c.flush()!;
+    expect(perf.halvedShare).toBe(0.5); // 80 échantillons après l'échauffement, 40 à 30
+    const report = { install: 'i', device: { dpr: 1, width: 100, height: 100 }, perf };
+    expect(parsePerfReport(report)!.perf.halvedShare).toBe(0.5);
+    expect(parsePerfReport({ ...report, perf: { ...perf, halvedShare: 'oui' } })!.perf.halvedShare).toBeUndefined();
+  });
+});

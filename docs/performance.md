@@ -347,5 +347,17 @@ Le garage ne coûte qu'environ 2 ms ; c'est la route qui fixe la cadence du tél
 
 Relevé `ride_perf`, GP de Montréal, Intel UHD 630, 1868 × 922 : densité 1 → 0,5 dans les 200 premiers mètres (95e centile à 66,7 ms), puis 33,3 ms au 50e comme au 95e centile, **toujours à 0,5**. Le régulateur n'est interrogé qu'à 30 images par seconde (cadence régulière) et ne remontait que sous 22 ms : impossible. Le seuil « à l'aise » est passé à 35 ms (chaque image à l'heure). La pleine densité revient après l'interdiction de 5 minutes ; à 30 réguliers rien ne mesure la marge restante, une remontée de trop coûte quelques secondes lentes et double l'interdiction.
 
-Les 30 images par seconde, elles, sont voulues (« Cadence régulière ») et durent jusqu'au rechargement de la page. Restent à regarder : les images lentes des 200 premiers mètres de Montréal ; un appareil de 4 cœurs qui reste à 20 i/s à densité 0,5 sur tout le circuit (même relevé).
+Les 30 images par seconde duraient alors jusqu'au rechargement de la page (voir plus bas : ce n'est plus le cas). Restent à regarder : les images lentes des 200 premiers mètres de Montréal ; un appareil de 4 cœurs qui reste à 20 i/s à densité 0,5 sur tout le circuit (même relevé).
+
+## La netteté revient dès que 30 sont tenus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correction ci-dessus : 67 ms au 95e centile sur les 200 premiers mètres, netteté 1 → 0,5, puis 33 ms tout du long, sans remontée dans les 5 minutes. La demande : la qualité commence à revenir dès que les 30 images par seconde sont tenues. Les 30 réguliers, eux, restent.
+
+- **Attentes courtes** : 5 s à l'aise (au lieu de 20), sans attendre un arrêt ; densité abandonnée interdite 30 s, puis 1, 2, 4, 8, 16 min (au lieu de 5 min à 2 h).
+- **Lancement** (30 s, au départ et après le départ du garage) : la densité baisse toujours, mais sans interdiction, et revient d'un saut.
+- **La netteté remonte aussi à 60** (elle n'y était jamais consultée : après le départ du garage, un écran dense restait à 1:1).
+- Une densité tenue 2 minutes efface ses échecs. La mémoire d'avant est oubliée (`mm.resolution2`).
+- Le relevé dit la part du temps à 30 (`halvedShare`), le journal le passage (`cadence 3D : …`).
+
+Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
 

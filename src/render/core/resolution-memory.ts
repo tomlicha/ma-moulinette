@@ -1,6 +1,7 @@
 import type { GovernorMemory } from './resolution-governor';
 
-export const RESOLUTION_MEMORY_KEY = 'mm.resolution';
+/** Le 2 : la mémoire d'avant comptait les à-coups du lancement comme des échecs ; elle est oubliée. */
+export const RESOLUTION_MEMORY_KEY = 'mm.resolution2';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

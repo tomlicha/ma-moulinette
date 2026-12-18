@@ -22,6 +22,8 @@ export interface PerfSample {
   /** Décor de Noël actif : il ajoute des objets à dessiner. */
   christmas: boolean;
   shadows: boolean;
+  /** La vue est à la cadence régulière de 30 images par seconde. */
+  halved?: boolean;
   /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne). */
   gpu?: string;
 }
@@ -49,6 +51,8 @@ export interface PerfSummary extends PerfContext {
   gpu?: string;
   /** Les ombres ont été retirées pendant la fenêtre (appareil à la peine). */
   noShadows?: true;
+  /** Part des échantillons à la cadence régulière de 30 (0 à 1) ; absente si la vue est restée à 60. */
+  halvedShare?: number;
   /** Durée couverte par les échantillons (s). */
   seconds: number;
   samples: number;
@@ -151,6 +155,7 @@ export class PerfCollector {
       backend: s[0]!.backend,
       ...(s[0]!.gpu ? { gpu: s[0]!.gpu } : {}),
       ...(s.some((x) => !x.shadows) ? { noShadows: true as const } : {}),
+      ...(s.some((x) => x.halved) ? { halvedShare: Math.round((s.filter((x) => x.halved).length / s.length) * 100) / 100 } : {}),
       seconds: Math.round((this.lastAt - this.startedAt) / 1000),
       samples: s.length,
       frameP50Ms: r1(median(s.map((x) => x.frameP50Ms))),
@@ -195,6 +200,7 @@ export function parsePerfReport(raw: unknown): PerfReport | undefined {
 
   const str = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= PERF_LIMITS.string ? v : undefined);
   const gpu = typeof p.gpu === 'string' && p.gpu.length > 0 ? p.gpu.slice(0, PERF_LIMITS.gpu) : undefined;
+  const halvedShare = num(p.halvedShare, 1);
   const course = str(p.course);
   if (!course) return undefined;
   if (p.backend !== 'webgpu' && p.backend !== 'webgl2') return undefined;
@@ -225,6 +231,6 @@ export function parsePerfReport(raw: unknown): PerfReport | undefined {
     install: r.install,
     ...(ua ? { userAgent: ua } : {}),
     device,
-    perf: { course, backend: p.backend, ...(gpu ? { gpu } : {}), ...(p.noShadows === true ? { noShadows: true as const } : {}), quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
+    perf: { course, backend: p.backend, ...(gpu ? { gpu } : {}), ...(p.noShadows === true ? { noShadows: true as const } : {}), ...(halvedShare !== undefined ? { halvedShare } : {}), quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
   };
 }
