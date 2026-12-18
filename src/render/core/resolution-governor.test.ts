@@ -118,7 +118,7 @@ describe('ResolutionGovernor', () => {
     while (g.frame(50, (t.now += 50)) === undefined); // jusqu'à la première baisse
     const lowered = g.ratio;
     expect(lowered).toBe(1.25);
-    expect(run(g, t, 30, 40)).toEqual([]); // 33 images/s : ni lent ni à l'aise
+    expect(run(g, t, 37, 40)).toEqual([]); // 27 images/s : ni lent ni à l'aise
     expect(g.ratio).toBe(lowered);
   });
 
@@ -155,6 +155,17 @@ describe('ResolutionGovernor', () => {
     expect(g.frame(0, 1)).toBeUndefined();
     expect(g.frame(-5, 2)).toBeUndefined();
     expect(g.frame(Number.NaN, 3)).toBeUndefined();
+  });
+});
+
+describe('ResolutionGovernor à la cadence régulière (30 images par seconde)', () => {
+  // La vue n'interroge le régulateur qu'à 30 images par seconde (`FrameCadence`) : aucune image n'y dure moins de 33 ms.
+  it('remonte à la pleine résolution quand chaque image arrive à l’heure, après un départ difficile', () => {
+    const { g, t } = make({ max: 1, min: 0.5 });
+    run(g, t, 66.7, 15); // départ du GP de Montréal, relevé du 18 décembre 2026 : deux crans perdus
+    expect(g.ratio).toBe(0.5);
+    run(g, t, 33.4, 420); // le reste de la sortie : 33,3 ms au 50e comme au 95e centile
+    expect(g.ratio).toBe(1);
   });
 });
 

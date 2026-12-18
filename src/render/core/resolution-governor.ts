@@ -45,7 +45,11 @@ export interface GovernorOptions {
   step?: number;
   /** Au-dessus de cette durée au 95e centile (ms), on baisse. Défaut 40 : sous 25 images par seconde. */
   slowMs?: number;
-  /** Sous cette durée au 95e centile (ms), l'image est « à l'aise ». Défaut 22 : plus de 45 images par seconde. */
+  /**
+   * Sous cette durée au 95e centile (ms), l'image est « à l'aise ». Défaut 35 : chaque image est à l'heure à 30 par seconde.
+   * La vue n'interroge le régulateur qu'à cette cadence (`FrameCadence`), où aucune image ne dure moins de 33 ms : avec
+   * l'ancien seuil de 22 ms, la résolution baissait sans jamais remonter (relevé du 18 décembre 2026, GP de Montréal).
+   */
   fastMs?: number;
   /** Nombre d'images de la fenêtre. Défaut 90 (3 s à 30 images par seconde). */
   windowFrames?: number;
@@ -102,7 +106,7 @@ export class ResolutionGovernor {
     this.min = Math.min(o.max, o.min ?? 1);
     this.step = o.step ?? 0.25;
     this.slowMs = o.slowMs ?? 40;
-    this.fastMs = o.fastMs ?? 22;
+    this.fastMs = o.fastMs ?? 35;
     this.windowFrames = o.windowFrames ?? 90;
     this.cooldownMs = o.cooldownMs ?? 5000;
     this.calmMs = o.calmMs ?? 20_000;
