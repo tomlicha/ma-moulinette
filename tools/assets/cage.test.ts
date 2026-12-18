@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gridCage, subdivide, triangles, type Cage, type V3 } from './cage.ts';
+import { fitCage, gridCage, subdivide, triangles, type Cage, type V3 } from './cage.ts';
 
 /** Chaque arête (non orientée) et le nombre de faces qui la portent. */
 function edgeUse(c: Cage) {
@@ -109,5 +109,20 @@ describe('triangles', () => {
     expect(m.indices.length % 3).toBe(0);
     expect(volume(m)).toBeGreaterThan(0.3);
     expect(volume(m)).toBeLessThan(1);
+  });
+});
+
+describe('fitCage', () => {
+  it('fait passer la surface lissée par les points voulus (à 0,1 mm près)', () => {
+    // Points voulus : les sommets du cube posés sur une sphère de 5 cm ; la surface lissée de la cage brute passe
+    // nettement en dedans.
+    const targets = CUBE.points.map((p): V3 => {
+      const l = Math.hypot(...p);
+      return [(p[0] / l) * 0.05, (p[1] / l) * 0.05, (p[2] / l) * 0.05];
+    });
+    const raw = subdivide({ ...CUBE, points: targets }, 4).points.slice(0, 8);
+    expect(Math.hypot(...raw[0]!)).toBeLessThan(0.045);
+    const fitted = subdivide(fitCage({ ...CUBE, points: targets }, 4), 4).points.slice(0, 8);
+    fitted.forEach((p, i) => expect(Math.hypot(p[0] - targets[i]![0], p[1] - targets[i]![1], p[2] - targets[i]![2])).toBeLessThan(0.0001));
   });
 });

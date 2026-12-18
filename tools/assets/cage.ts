@@ -147,3 +147,25 @@ export function signedVolume(m: { positions: Float32Array; indices: Uint32Array 
   }
   return v / 6;
 }
+
+/**
+ * Cage dont la surface lissée passe par ses propres points : on les donne **sur** la forme voulue (cotes mesurables),
+ * et la cage est poussée vers l'extérieur jusqu'à ce que la surface subdivisée les atteigne. Après `levels` niveaux,
+ * les premiers sommets du maillage sont ceux de la cage, à leur place sur la surface.
+ */
+export function fitCage(targets: Cage, levels = 3, iterations = 40): Cage {
+  const n = targets.points.length;
+  const cage: Cage = { points: targets.points.map((p): V3 => [...p]), faces: targets.faces };
+  for (let it = 0; it < iterations; it++) {
+    const s = subdivide(cage, levels).points;
+    let worst = 0;
+    for (let i = 0; i < n; i++)
+      for (let a = 0; a < 3; a++) {
+        const e = targets.points[i]![a]! - s[i]![a]!;
+        cage.points[i]![a] += e;
+        worst = Math.max(worst, Math.abs(e));
+      }
+    if (worst < 1e-6) break;
+  }
+  return cage;
+}
