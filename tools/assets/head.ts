@@ -492,13 +492,13 @@ export function headCageSdf(f: FaceShape): Sdf {
 
 /** Petites cages fondues sur le visage : le nez et les lèvres, chacune sur sa boîte, au pas de 0,75 mm. */
 /**
- * `hull` : enveloppe (centre, demi-axes) hors de laquelle la petite cage ne compte pas. Loin de sa surface, le signe de
- * la distance lue sur la grille peut se tromper près des coins serrés de la cage : sans elle, des îlots de peau
+ * Chacune ne compte que dans son enveloppe (`features.hull`, propre au visage) : loin de sa surface, le signe de la
+ * distance lue sur la grille peut se tromper près des coins serrés de la cage ; sans elle, des îlots de peau
  * apparaissent sur la joue ou sous la lèvre.
  */
 const PARTS = {
-  nose: { box: [[-0.035, -0.06, 0.07], [0.035, 0.035, 0.14]] as [V3, V3], k: 0.0065, hull: { c: [0, -0.008, 0.106] as V3, r: [0.024, 0.036, 0.024] as V3 } },
-  lips: { box: [[-0.04, -0.08, 0.07], [0.04, -0.04, 0.115]] as [V3, V3], k: 0.0035, hull: { c: [0, -0.0598, 0.094] as V3, r: [0.031, 0.0125, 0.014] as V3 } },
+  nose: { box: [[-0.035, -0.06, 0.07], [0.035, 0.035, 0.14]] as [V3, V3], k: 0.0065 },
+  lips: { box: [[-0.04, -0.08, 0.07], [0.04, -0.04, 0.115]] as [V3, V3], k: 0.0035 },
 };
 const partSdfs = { nose: new WeakMap<FaceShape, Sdf>(), lips: new WeakMap<FaceShape, Sdf>() };
 
@@ -517,19 +517,15 @@ function partSdf(f: FaceShape, part: keyof typeof PARTS): Sdf {
 function withPart(d: number, f: FaceShape, part: keyof typeof PARTS, x: number, y: number, z: number) {
   const [lo, hi] = PARTS[part].box;
   if (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2]) return d;
-  const { c, r } = PARTS[part].hull;
+  const { c, r } = f.features!.hull[part];
   return smin(d, Math.max(partSdf(f, part)(x, y, z), ellipsoid(x, y, z, c, r)), PARTS[part].k);
 }
-
-/** Demi-largeur de la bouche, d'une commissure à l'autre. */
-const CAGE_MOUTH_HALF = 0.027;
 
 /**
  * Sillon de l'aile du nez (visage en cage) : les ailes font partie de la cage du nez, d'un seul tenant avec la pointe ;
  * seul un sillon peu profond les dessine, du dessus de la pointe jusqu'à la joue (Tom : « les narines et la partie
- * principale sont trop dissociées »).
+ * principale sont trop dissociées »). Son tracé est propre au visage (`features.groove`).
  */
-const ALAR_GROOVE: V3[] = [[0.0085, -0.0215, 0.111], [0.0128, -0.0242, 0.1055], [0.0158, -0.0282, 0.1005], [0.0166, -0.0335, 0.0965]];
 /** Distance (m) de `p` à la ligne brisée `pts`. */
 function polyDist(x: number, y: number, z: number, pts: V3[]) {
   let best = Infinity;
@@ -542,18 +538,21 @@ function polyDist(x: number, y: number, z: number, pts: V3[]) {
   return best;
 }
 /** Narines (visage en cage) : sous le nez, de la columelle vers l'aile, en biais vers l'arrière et l'extérieur. */
-const cageNostrils = (ax: number, y: number, z: number) => capsule(ax, y, z, [0.0037, -0.0352, 0.1085], [0.0088, -0.0349, 0.1018], 0.0017, 0.0022);
+function cageNostrils(ax: number, y: number, z: number, f: FaceShape) {
+  const n = f.features!.nostril;
+  return capsule(ax, y, z, n.a, n.b, n.ra, n.rb);
+}
 
 /**
  * Fente des lèvres : une lame mince le long de la ligne de contact, droite, qui suit l'arcade (le devant des lèvres
  * recule vers les coins) et reste ouverte jusqu'aux commissures (négatif dedans).
  */
-function mouthSlit(ax: number, y: number, z: number) {
-  const u = Math.min(1.2, ax / CAGE_MOUTH_HALF);
-  const line = -0.0581;
-  const front = 0.1 - 0.013 * u * u;
+function mouthSlit(ax: number, y: number, z: number, f: FaceShape) {
+  const m = f.features!.mouth;
+  const u = Math.min(1.2, ax / m.half);
+  const front = m.front - 0.013 * u * u;
   const half = 0.0006 * (1 - 0.1 * Math.min(1, u * u));
-  return Math.max(Math.abs(y - line) - half, ax - CAGE_MOUTH_HALF, front - 0.006 - z);
+  return Math.max(Math.abs(y - m.line) - half, ax - m.half, front - 0.006 - z);
 }
 
 /** Visage modelé : la surface de la cage, les paupières et la fente des lèvres creusées dedans, l'oreille fondue. */
@@ -566,9 +565,9 @@ function cageFace(x: number, y: number, z: number, f: FaceShape): number {
   d = smin(d, sphere(ax, y, z, EYE_C, LID_R), 0.008);
   d = carve(d, Math.max(eyeAperture(ax, y), EYE_C[2] - z), 0.0022);
   d = Math.min(d, sphere(ax, y, z, EYE_C, EYE_R - 0.001));
-  d = carve(d, mouthSlit(ax, y, z), 0.0012);
-  if (ax < 0.022 && y > -0.04 && y < -0.016 && z > 0.09) d += 0.0007 * Math.exp(-((polyDist(ax, y, z, ALAR_GROOVE) / 0.0022) ** 2));
-  d = carve(d, cageNostrils(ax, y, z), 0.0012);
+  d = carve(d, mouthSlit(ax, y, z, f), 0.0012);
+  if (ax < 0.022 && y > -0.04 && y < -0.016 && z > 0.09) d += 0.0007 * Math.exp(-((polyDist(ax, y, z, f.features!.groove) / 0.0022) ** 2));
+  d = carve(d, cageNostrils(ax, y, z, f), 0.0012);
   if (y > 0.008 && y < 0.03) d += lidCrease(Math.abs(x), y, z);
   if (z > 0.05 && y > 0.012 && y < 0.04) d -= browRelief(Math.abs(x), y, f) * smooth(0.05, 0.075, z);
   return smin(d, ear(ax, y, z), 0.008);
@@ -870,12 +869,9 @@ export function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
   const ax = Math.abs(x);
   // Visage en cage : les sourcils sont une teinte de la peau, au bord adouci (`skinTint`), plus une zone.
   if (!f.cage && z > 0.06 && brow(ax, y, f) < 0) return REGION.hair;
-  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && (f.cage ? cageNostrils(ax, y, z) : noseOf(f).nostrils(ax, y, z)) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
+  if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && (f.cage ? cageNostrils(ax, y, z, f) : noseOf(f).nostrils(ax, y, z)) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
   return REGION.skin;
 }
-
-/** Ligne de la bouche fermée (fente des lèvres) et demi-hauteurs du rouge des lèvres, au milieu (vu sur la cage). */
-const LIP_RED = { line: -0.0581, up: 0.0066, down: 0.0076 };
 
 /**
  * Teinte de la peau d'un visage en cage (repère de la tête) : [rougeur, part de la couleur des cheveux].
@@ -886,10 +882,12 @@ export function skinTint(x: number, y: number, z: number, f: FaceShape = M): [nu
   if (!f.cage || z < 0.04) return [0, 0];
   const ax = Math.abs(x);
   // Lèvres : hauteur du rouge qui se resserre jusqu'aux commissures.
-  const u = Math.min(1, ax / CAGE_MOUTH_HALF);
+  // Rouge des lèvres autour de la fente (`features.lipRed`), d'une hauteur qui se resserre jusqu'aux commissures.
+  const { mouth, lipRed } = f.features!;
+  const u = Math.min(1, ax / mouth.half);
   const taper = (1 - u * u) ** 0.6;
-  const inLip = Math.min(LIP_RED.line + LIP_RED.up * taper - y, y - (LIP_RED.line - LIP_RED.down * taper));
-  const lips = 0.9 * smooth(-0.0007, 0.0007, inLip) * smooth(CAGE_MOUTH_HALF + 0.001, CAGE_MOUTH_HALF - 0.002, ax);
+  const inLip = Math.min(mouth.line + lipRed.up * taper - y, y - (mouth.line - lipRed.down * taper));
+  const lips = 0.9 * smooth(-0.0007, 0.0007, inLip) * smooth(mouth.half + 0.001, mouth.half - 0.002, ax);
   const cheeks = 0.26 * Math.exp(-(((ax - 0.042) / 0.016) ** 2 + ((y + 0.018) / 0.014) ** 2));
   const tip = 0.14 * Math.exp(-((ax / 0.009) ** 2 + ((y + 0.025) / 0.009) ** 2)) * smooth(0.105, 0.115, z);
   const flush = Math.min(1, Math.max(lips, cheeks + tip));
@@ -992,11 +990,6 @@ function buildPonytail(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape,
   });
 }
 
-/**
- * Creux du cou sous l'angle et derrière la branche de la mâchoire (repère de la tête, côté gauche ; le droit en miroir) :
- * le cou y passe sous la tête au lieu de la croiser en pli. Centre, demi-étendues de la cloche, et profondeur (mètres).
- */
-const JAW_ANGLE = { x: 0.052, y: -0.068, z: -0.024, rx: 0.016, ry: 0.026, rz: 0.028, recess: 0.0065 };
 
 /**
  * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
@@ -1037,8 +1030,11 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     if (!f.cage) return smin(dh!, dn!, k);
     const lx = Math.abs(dx * F.left.x + dy * F.left.y + dz * F.left.z) / K;
     const ly = (dx * F.axis.x + dy * F.axis.y + dz * F.axis.z) / K;
-    const w = Math.exp(-(((lx - JAW_ANGLE.x) / JAW_ANGLE.rx) ** 2 + ((ly - JAW_ANGLE.y) / JAW_ANGLE.ry) ** 2 + ((lz - JAW_ANGLE.z) / JAW_ANGLE.rz) ** 2));
-    return smin(dh!, dn! + JAW_ANGLE.recess * K * w, k * (1 - 0.1 * w));
+    // Creux du cou sous l'angle et derrière la branche de la mâchoire (`features.jawAngle`, côté gauche ; le droit en
+    // miroir) : le cou y passe sous la tête au lieu de la croiser en pli.
+    const J = f.features!.jawAngle;
+    const w = Math.exp(-(((lx - J.x) / J.rx) ** 2 + ((ly - J.y) / J.ry) ** 2 + ((lz - J.z) / J.rz) ** 2));
+    return smin(dh!, dn! + J.recess * K * w, k * (1 - 0.1 * w));
   });
   const skinOf = (p: Vector3): Skin => {
     const dh = headShape.sdf(p.x, p.y, p.z);

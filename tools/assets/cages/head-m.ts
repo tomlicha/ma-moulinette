@@ -4,18 +4,14 @@
  * (`fitCage` en tire la cage) : ce sont des cotes de visage, lisibles et mesurables.
  *
  * Colonnes 0 à 7 posées à la main, de l'axe du visage au devant de l'oreille : axe, aile du nez, coin intérieur de
- * l'œil, milieu de l'œil, coin extérieur et pommette, rebord de l'orbite, tempe, devant de l'oreille ; colonne 8 juste derrière la branche de la mâchoire (`behindRamus`). Colonnes 9 à 13
- * (de derrière l'oreille à la nuque) et rangées du haut du crâne : reprises du crâne d'origine (`skull.ts`), sur
- * lequel casque, casquette et cheveux sont ajustés ; sous l'occiput, le cou.
+ * l'œil, milieu de l'œil, coin extérieur et pommette, rebord de l'orbite, tempe, devant de l'oreille. Le reste de la
+ * cage (derrière la mâchoire, arrière du crâne, cou) est construit par `head-cage.ts`.
  *
  * Caractère visé (spec, § Caractère) : cycliste d'une trentaine d'années, visage sec ; pommettes marquées, joue un
  * peu creusée dessous, mâchoire nette et carrée, menton franc, nez droit, arcades présentes, racine du nez creusée.
  */
 import type { V3 } from '../cage.ts';
-import { cranium } from '../skull.ts';
-
-/** Points posés à la main, en millimètres : [x, y, z]. */
-type Mm = [number, number, number];
+import { buildHeadCage, type CageFeatures, type HeadDesign, type Mm } from './head-cage.ts';
 
 /**
  * Colonnes 0 à 7 de chaque rangée du visage, du bas (sous le menton) vers le haut (front). Le nez n'y est pas : il a
@@ -90,153 +86,37 @@ const LIPS: Mm[][] = [
 ];
 
 /**
- * Bas du visage raccourci : sous la base du nez, les hauteurs posées plus haut sont resserrées vers elle (Tom : le
- * visage était trop allongé). Les points restent écrits à leurs cotes d'origine, lisibles ; la fente des lèvres
- * (head.ts, `mouthSlit`) est à la hauteur resserrée.
- */
-const NOSE_BASE = -38.5;
-const LOWER_FACE = 0.9;
-const shorten = (p: Mm): Mm => (p[1] < NOSE_BASE ? [p[0], NOSE_BASE + (p[1] - NOSE_BASE) * LOWER_FACE, p[2]] : p);
-
-export const LIPS_M: V3[][] = LIPS.map((row) => row.map((q): V3 => {
-  const p = shorten(q);
-  return [p[0] / 1000, p[1] / 1000, p[2] / 1000];
-}));
-
-export const NOSE_M: V3[][] = NOSE.map((row) => row.map((p): V3 => [p[0] / 1000, p[1] / 1000, p[2] / 1000]));
-
-/** Hauteurs des rangées du crâne, au-dessus du front : reprises du crâne d'origine. */
-const SKULL_ROWS = [0.075, 0.1, 0.118, 0.124];
-/** Rangées qui ferment la cage sous la mâchoire. */
-const NECK_ROWS = [-0.125, -0.112];
-
-/**
- * Fermeture de la cage sous la mâchoire : une petite ellipse, rentrée dans le cou du corps quelle que soit la pose.
- * Le cou du corps (avatar.ts, `neckTube`) fait seul la jonction : dans le repère de la tête, il descend vers
- * l'arrière à 36° chez le cycliste (avant à 6 mm sous la mâchoire), droit et bien en avant debout (avant à 56 mm).
- * Un cou de cage qui dépasse du premier fait une bosse sous le menton (Tom : « la jonction cou-menton n'est pas
- * bonne »).
- */
-const NECK = { z: -0.035, rx: 0.045, rz: 0.02 };
-const neckAt = (y: number, az: number): V3 => [NECK.rx * Math.sin(az), y, NECK.z + NECK.rz * Math.cos(az)];
-
-/** Surface du crâne d'origine à la hauteur `y`, dans la direction `az` (0 devant, π derrière) ; `undefined` au-dessus. */
-function skullAt(y: number, az: number): V3 | undefined {
-  const c: V3 = [0, y, -0.008];
-  const at = (r: number): V3 => [c[0] + r * Math.sin(az), y, c[2] + r * Math.cos(az)];
-  if (cranium(...at(0)) > 0) return undefined;
-  let lo = 0;
-  let hi = 0.15;
-  for (let i = 0; i < 40; i++) {
-    const m = (lo + hi) / 2;
-    if (cranium(...at(m)) < 0) lo = m;
-    else hi = m;
-  }
-  return at(lo);
-}
-
-/** Derrière l'oreille : le plus extérieur du crâne et du cou. */
-function backAt(y: number, az: number): V3 {
-  const n = neckAt(y, az);
-  const s = skullAt(y, az);
-  if (!s) return n;
-  const r = (p: V3) => Math.hypot(p[0], p[2] + 0.012);
-  return r(s) > r(n) ? s : n;
-}
-
-const azimuth = (p: V3) => Math.atan2(p[0], p[2] + 0.008);
-const toM = (p: Mm): V3 => [p[0] / 1000, p[1] / 1000, p[2] / 1000];
-
-/**
- * Visage un peu élargi (Tom : « élargis légèrement la face ») : joues, pommettes et mâchoire de 4 %, rien devant
- * l'oreille ; l'axe, le nez et la bouche (colonnes 0 à 2) ne bougent pas, ni le front sous le casque (au-dessus des
- * arcades, l'élargissement s'efface).
- */
-const WIDEN = [1, 1, 1, 1.02, 1.04, 1.04, 1.04, 1];
-function widen(p: Mm, c: number): Mm {
-  const t = Math.min(1, Math.max(0, (40 - p[1]) / 20));
-  return [p[0] * (1 + (WIDEN[c]! - 1) * t), p[1], p[2]];
-}
-
-/** Colonnes 9 à 13 : de l'azimut du devant de l'oreille jusqu'à la nuque, à la hauteur de la colonne 7. */
-function backColumns(c7: V3): V3[] {
-  const a0 = azimuth(c7);
-  return [1, 2, 3, 4, 5].map((k) => backAt(c7[1], a0 + ((Math.PI - a0) * k) / 5));
-}
-
-/**
- * Lisse les colonnes de côté (5 à 13) le long de la tête : les points posés à la main y ondulent un peu d'une rangée
- * à l'autre, et la cage ajustée amplifierait ces écarts en vagues sur la joue. Le milieu du visage n'est pas touché.
- */
-function relax(rows: V3[][], from: number, passes: number, firstRow: number, lastRow = rows.length - 2) {
-  for (let p = 0; p < passes; p++) {
-    const prev = rows.map((r) => r.map((q): V3 => [...q]));
-    for (let i = Math.max(1, firstRow); i <= Math.min(lastRow, rows.length - 2); i++)
-      for (let c = from; c < rows[i]!.length; c++)
-        for (let a = 0; a < 3; a++) rows[i]![c]![a] = 0.5 * prev[i]![c]![a]! + 0.25 * (prev[i - 1]![c]![a]! + prev[i + 1]![c]![a]!);
-  }
-}
-
-const lerpMm = (a: Mm, b: Mm, t: number): Mm => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-/**
- * Rangées du visage, avec deux rangées serrées de part et d'autre du bord de la mâchoire, sur les segments qui y
- * mènent (à 45 % du bord) : le lissage garde alors une arête nette du menton à l'angle, au lieu d'un bord roulé.
- */
-function faceRows(): Mm[][] {
-  const [under, border, chin, ...rest] = FACE;
-  // À l'angle (colonnes 6 et 7), les rangées s'écartent : l'angle s'arrondit au lieu de faire une arête.
-  const near = (other: Mm[]) => border!.map((p, c) => lerpMm(p, other[c]!, c >= 6 ? 0.75 : 0.45));
-  return [THROAT, under!, near(under!), border!, near(chin!), chin!, ...rest];
-}
-
-/**
  * Gorge : à la hauteur du dessous du menton, plus en arrière, pour que ce dessous reste presque à plat ; derrière
  * elle, la cage plonge dans le cou du corps, qui sort sous la mâchoire en creux.
  */
 const THROAT: Mm[] = [[0, -106, 18], [10, -105.5, 18], [19, -104.5, 17], [28, -102, 14], [39, -98, 10], [43, -95, 12], [42, -90, 0], [42, -85, -18]];
 
-/**
- * Derrière la branche montante de la mâchoire : sous le lobe de l'oreille, un point juste derrière la colonne 7 et
- * rentré vers le cou, pour que le bord arrière de la mâchoire se lise de l'angle jusqu'au lobe, comme sur un vrai
- * visage (Tom : « il manque la fin de la mâchoire sous l'oreille »). Au-dessus du lobe, le point se fond entre la
- * colonne 7 et le crâne, sans rien marquer.
- */
-const RAMUS = { top: -0.042, full: -0.058, inset: 0.003, back: 0.014, floor: 0.04, corner: -0.074 };
-function behindRamus(c7: V3, next: V3): V3 {
-  const t = Math.min(1, Math.max(0, (RAMUS.top - c7[1]) / (RAMUS.top - RAMUS.full)));
-  // Sous l'angle (rangées du dessous de la mâchoire), plus de marche : elle y creusait un sillon entre la mâchoire et
-  // le cou, un pli pincé au coin (Tom : « le coin de la jaw line n'est pas bon »).
-  const below = Math.min(1, Math.max(0, (c7[1] - RAMUS.corner) / 0.006));
-  const u = t * t * (3 - 2 * t) * below;
-  // Au-dessus : sous le lobe et jusqu'aux yeux, la joue reste pleine jusqu'à l'oreille (comme la tête d'origine), au
-  // lieu de suivre la corde vers le cou ; plus haut, la corde vers le crâne.
-  const chord: V3 = [c7[0] + (next[0] - c7[0]) * 0.35, c7[1], c7[2] + (next[2] - c7[2]) * 0.35];
-  const full: V3 = [c7[0] + 0.0015, c7[1], c7[2] - 0.012];
-  const f = Math.min(1, Math.max(0, (0.005 - c7[1]) / 0.015));
-  const plain: V3 = [Math.max(chord[0], chord[0] + (full[0] - chord[0]) * f), c7[1], chord[2] + (full[2] - chord[2]) * f];
-  const step: V3 = [c7[0] - RAMUS.inset, c7[1], c7[2] - RAMUS.back];
-  return [Math.max(RAMUS.floor, plain[0] + (step[0] - plain[0]) * u), c7[1], plain[2] + (step[2] - plain[2]) * u];
-}
+export const MALE_DESIGN: HeadDesign = {
+  face: FACE,
+  throat: THROAT,
+  nose: NOSE,
+  lips: LIPS,
+  // Bas du visage raccourci : sous la base du nez, les hauteurs posées plus haut sont resserrées vers elle (Tom : le
+  // visage était trop allongé). Les points restent écrits à leurs cotes d'origine, lisibles ; la fente des lèvres
+  // (`FEATURES_M`) est à la hauteur resserrée.
+  noseBase: -38.5,
+  lowerFace: 0.9,
+  // Visage un peu élargi (Tom : « élargis légèrement la face ») : joues, pommettes et mâchoire de 4 %, rien devant
+  // l'oreille ; l'axe, le nez et la bouche (colonnes 0 à 2) ne bougent pas, ni le front sous le casque.
+  widen: [1, 1, 1, 1.02, 1.04, 1.04, 1.04, 1],
+};
 
-function build(): V3[][] {
-  const rows: V3[][] = [];
-  const evenly = Array.from({ length: 14 }, (_, k) => (Math.PI * k) / 13);
-  for (const y of NECK_ROWS) rows.push(evenly.map((az) => neckAt(y, az)));
-  for (const face of faceRows()) {
-    const front = face.map((p, c) => toM(shorten(widen(p, c))));
-    const back = backColumns(front[7]!);
-    rows.push([...front, behindRamus(front[7]!, back[0]!), ...back]);
-  }
-  // Haut du crâne : mêmes azimuts que le front, pour que les colonnes ne se tordent pas.
-  const top = rows[rows.length - 1]!.map(azimuth);
-  for (const y of SKULL_ROWS) rows.push(top.map((az) => skullAt(y, az)!));
-  // Côté du visage, du pli du menton à la pommette (la rangée du menton reste fixe, et l'arête de la mâchoire sous
-  // elle ; le crâne, où s'ajustent casque et casquette, aussi) : quatre passes, assez pour effacer les ondulations
-  // des points posés à la main, qui faisaient des plis horizontaux de la bouche à l'oreille.
-  const fold = NECK_ROWS.length + 6; // gorge, dessous, bord de la mâchoire (et ses deux rangées serrées), menton
-  relax(rows, 5, 4, fold, fold + 6); // jusqu'à la pommette
-  return rows;
-}
+const built = buildHeadCage(MALE_DESIGN);
+export const HEAD_M: V3[][] = built.head;
+export const NOSE_M: V3[][] = built.nose;
+export const LIPS_M: V3[][] = built.lips;
 
-export const HEAD_M: V3[][] = build();
+/** Détails creusés et peints sur le visage de l'homme (relevés sur sa cage). */
+export const FEATURES_M: CageFeatures = {
+  mouth: { line: -0.0581, half: 0.027, front: 0.1 },
+  lipRed: { up: 0.0066, down: 0.0076 },
+  groove: [[0.0085, -0.0215, 0.111], [0.0128, -0.0242, 0.1055], [0.0158, -0.0282, 0.1005], [0.0166, -0.0335, 0.0965]],
+  nostril: { a: [0.0037, -0.0352, 0.1085], b: [0.0088, -0.0349, 0.1018], ra: 0.0017, rb: 0.0022 },
+  hull: { nose: { c: [0, -0.008, 0.106], r: [0.024, 0.036, 0.024] }, lips: { c: [0, -0.0598, 0.094], r: [0.031, 0.0125, 0.014] } },
+  jawAngle: { x: 0.052, y: -0.068, z: -0.024, rx: 0.016, ry: 0.026, rz: 0.028, recess: 0.0065 },
+};

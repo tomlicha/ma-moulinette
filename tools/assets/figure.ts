@@ -6,7 +6,8 @@
  */
 import type { Figure } from '../../src/shared/figure.ts';
 import type { V3 as CageV3 } from './cage.ts';
-import { HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
+import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
+import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
 
 type V3 = [number, number, number];
@@ -70,6 +71,8 @@ export interface FaceShape {
   noseCage?: CageV3[][];
   /** Demi-cage des lèvres, fondue sur le visage de la cage. */
   lipsCage?: CageV3[][];
+  /** Détails creusés et peints sur le visage en cage (fente des lèvres, narines, sillon des ailes…). */
+  features?: CageFeatures;
 }
 
 export interface FigureShape {
@@ -136,6 +139,7 @@ const MALE: FigureShape = {
     cage: HEAD_M,
     noseCage: NOSE_M,
     lipsCage: LIPS_M,
+    features: FEATURES_M,
   },
 };
 
