@@ -4,21 +4,20 @@
  *
  * Le coût d'une image suit surtout le nombre de pixels (anticrénelage, ombres, brume, ciel calculés par pixel). Quand
  * les images tardent, baisser la densité d'un cran allège le travail du GPU dans la même proportion, pour une image un
- * peu plus douce ; quand elles vont bien depuis longtemps, on remonte. Objectif du projet : 30 images par seconde
+ * peu plus douce ; dès que les 30 images par seconde sont de nouveau tenues, on remonte. Objectif du projet : 30 images par seconde
  * stables (ENF-01).
  *
  * Règles pour ne pas osciller (chaque changement réalloue les tampons de l'image) :
  * - on regarde le 95e centile des durées sur une fenêtre, pas la moyenne : un téléphone qui saccade par à-coups est lent ;
  * - un délai minimal entre deux changements ;
- * - on ne remonte qu'après une longue période calme ;
+ * - on remonte après quelques secondes à l'aise, sans attendre : la netteté revient dès que les 30 sont tenus ;
  * - une densité qui vient d'être trop lourde est interdite un moment (sinon on y retournerait toutes les 25 s) ; et
- *   l'interdiction double à chaque échec sur la même densité : un appareil qui ne la tient pas ne la retente pas toutes
- *   les 5 minutes (relevé sur un Android : 1,25 → 1 → 1,25 → 1…, une réallocation des tampons et trois secondes
- *   d'images lentes à chaque tour) ;
+ *   l'interdiction double à chaque échec sur la même densité (30 s, 1 min, 2… jusqu'à 16 min) : un appareil qui ne la
+ *   tient pas la retente de moins en moins souvent (relevé sur un Android : 1,25 → 1 → 1,25 → 1…, une réallocation des
+ *   tampons et trois secondes d'images lentes à chaque tour) ;
  * - ce que l'appareil a appris se garde d'une sortie à l'autre (`GovernorMemory`) : la densité qui a tenu, et les densités
  *   en échec avec leur interdiction (en heure murale). Une sortie ne recommence pas par retenter ce qui a déjà échoué ;
- * - une remontée est un seul saut vers la densité qui a déjà tenu (une réallocation des tampons, pas quatre), et elle
- *   attend un arrêt du cycliste, où personne ne voit le saccade, au plus `patienceMs`.
+ * - une remontée est un seul saut vers la densité qui a déjà tenu (une réallocation des tampons, pas quatre).
  *
  * - le lancement (`graceMs`) ne compte pas : le décor se prépare encore, les images tardent sur n'importe quelle machine.
  *   La densité baisse tout de même, mais sans interdiction, et revient d'un saut ;
@@ -59,14 +58,12 @@ export interface GovernorOptions {
   windowFrames?: number;
   /** Délai minimal entre deux changements (ms). Défaut 5 000. */
   cooldownMs?: number;
-  /** Durée à l'aise avant de remonter d'un cran (ms). Défaut 20 000. */
+  /** Durée à l'aise avant de remonter d'un cran (ms). Défaut 5 000. */
   calmMs?: number;
-  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 300 000, doublée à chaque nouvel échec. */
+  /** Durée pendant laquelle une densité jugée trop lourde reste interdite (ms). Défaut 30 000, doublée à chaque nouvel échec. */
   banMs?: number;
-  /** Plafond de l'interdiction après doublements (ms). Défaut 2 heures : de quoi laisser refroidir un appareil. */
+  /** Plafond de l'interdiction après doublements (ms). Défaut 16 minutes. */
   maxBanMs?: number;
-  /** Une remontée prête attend un arrêt du cycliste, au plus ce temps (ms). Défaut 30 000. */
-  patienceMs?: number;
   /** Ce que l'appareil a appris lors des sorties précédentes ; ignoré s'il vient d'un autre écran. */
   memory?: GovernorMemory;
   /** Appelé quand la mémoire change (densité qui tient, échec) : à ranger où l'on veut, sans en dépendre ici. */
@@ -97,7 +94,6 @@ export class ResolutionGovernor {
   private readonly calmMs: number;
   private readonly banMs: number;
   private readonly maxBanMs: number;
-  private readonly patienceMs: number;
   private readonly warmupFrames: number;
   private times: number[] = [];
   private warmup: number;
@@ -123,10 +119,9 @@ export class ResolutionGovernor {
     this.fastMs = o.fastMs ?? 35;
     this.windowFrames = o.windowFrames ?? 90;
     this.cooldownMs = o.cooldownMs ?? 5000;
-    this.calmMs = o.calmMs ?? 20_000;
-    this.banMs = o.banMs ?? 300_000;
-    this.maxBanMs = o.maxBanMs ?? 24 * this.banMs;
-    this.patienceMs = o.patienceMs ?? 30_000;
+    this.calmMs = o.calmMs ?? 5000;
+    this.banMs = o.banMs ?? 30_000;
+    this.maxBanMs = o.maxBanMs ?? 32 * this.banMs;
     this.warmupFrames = o.warmupFrames ?? 60;
     this.warmup = this.warmupFrames;
     this.graceMs = o.graceMs ?? 0;
@@ -168,11 +163,10 @@ export class ResolutionGovernor {
   }
 
   /**
-   * Une image de plus : `dtMs` depuis la précédente, `nowMs` l'horloge, `paused` si le cycliste est à l'arrêt (une
-   * remontée s'y fait sans que personne le voie). `canLower` faux à 60 images par seconde : la cadence y cède d'abord,
-   * seule la netteté remonte. Renvoie la nouvelle densité si elle change, sinon `undefined`.
+   * Une image de plus : `dtMs` depuis la précédente, `nowMs` l'horloge. `canLower` faux à 60 images par seconde : la
+   * cadence y cède d'abord, seule la netteté remonte. Renvoie la nouvelle densité si elle change, sinon `undefined`.
    */
-  frame(dtMs: number, nowMs: number, paused = false, canLower = true): number | undefined {
+  frame(dtMs: number, nowMs: number, canLower = true): number | undefined {
     if (!(dtMs > 0)) return undefined;
     if (dtMs > GAP_MS) {
       this.reset();
@@ -205,7 +199,6 @@ export class ResolutionGovernor {
       if (calmFor >= this.provenMs && this.failures.delete(this.current)) this.save();
       const ceiling = this.ceiling(nowMs);
       if (!settled || this.current >= ceiling) return undefined;
-      if (!paused && calmFor < this.calmMs + this.patienceMs) return undefined; // on attend un arrêt, un moment
       // Un seul saut vers ce qui a déjà tenu ; sinon un cran.
       const known = Math.max(this.held, this.beforeLaunch);
       const target = known > this.current + this.step ? Math.min(known, ceiling) : Math.min(ceiling, this.current + this.step);

@@ -349,21 +349,15 @@ Relevé `ride_perf`, GP de Montréal, Intel UHD 630, 1868 × 922 : densité 1 �
 
 Les 30 images par seconde duraient alors jusqu'au rechargement de la page (voir plus bas : ce n'est plus le cas). Restent à regarder : les images lentes des 200 premiers mètres de Montréal ; un appareil de 4 cœurs qui reste à 20 i/s à densité 0,5 sur tout le circuit (même relevé).
 
-## Le retour à 60 (18 décembre 2026)
+## La netteté revient dès que 30 sont tenus (18 décembre 2026)
 
-Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correction ci-dessus : 67 ms au 95e centile sur les 200 premiers mètres, netteté 1 → 0,5, puis 33 ms tout du long, sans remontée. Trois causes :
+Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correction ci-dessus : 67 ms au 95e centile sur les 200 premiers mètres, netteté 1 → 0,5, puis 33 ms tout du long, sans remontée dans les 5 minutes. La demande : la qualité commence à revenir dès que les 30 images par seconde sont tenues. Les 30 réguliers, eux, restent.
 
-- `FrameCadence` passait à 30 **jusqu'au rechargement** : un lancement saccadé suffisait.
-- La vue n'interrogeait le régulateur qu'à 30 : à 60, la netteté ne remontait jamais (après le départ du garage, elle restait à 1:1 sur un écran dense).
-- Chaque lancement comptait comme un échec de la densité quittée : interdiction doublée d'une sortie à l'autre.
-
-Désormais :
-
-- **Retour à 60** : après 20 s de 30 bien tenus (à l'arrêt du cycliste, sinon 30 s de plus), un essai à 60, coupé dès les premières images en retard (moins d'une seconde d'à-coups). Après un essai raté, on attend 1 min, puis 2, 4, 8, 16 ; 2 minutes tenues à 60 effacent les échecs. Essai réel et pas chronométrage : Safari ne donne pas le temps de la puce graphique, et une puce au repos ralentit, ce qui fausse la mesure.
-- **La netteté remonte aux deux cadences** ; elle ne baisse qu'à 30.
-- **Lancement** (30 s, au départ et à chaque reprise) : la densité baisse toujours, sans interdiction, et revient d'un saut ; un passage à 30 n'y compte pas comme un essai raté.
+- **Attentes courtes** : 5 s à l'aise (au lieu de 20), sans attendre un arrêt ; densité abandonnée interdite 30 s, puis 1, 2, 4, 8, 16 min (au lieu de 5 min à 2 h).
+- **Lancement** (30 s, au départ et après le départ du garage) : la densité baisse toujours, mais sans interdiction, et revient d'un saut.
+- **La netteté remonte aussi à 60** (elle n'y était jamais consultée : après le départ du garage, un écran dense restait à 1:1).
 - Une densité tenue 2 minutes efface ses échecs. La mémoire d'avant est oubliée (`mm.resolution2`).
-- Le relevé dit la part du temps à 30 (`halvedShare`), le journal chaque bascule (`cadence 3D : …`).
+- Le relevé dit la part du temps à 30 (`halvedShare`), le journal le passage (`cadence 3D : …`).
 
-Non mesuré : si l'UHD 630 tient réellement 60 à Montréal. Le relevé suivant le dira.
+Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
 

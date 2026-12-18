@@ -124,8 +124,8 @@ export class RideView {
   private readonly relief?: ShadowRelief;
   /** Les ombres viennent d'être retirées. */
   onShadowsOff?: () => void;
-  /** La cadence a changé : 30 images par seconde régulières, ou de nouveau 60 (un essai). */
-  onCadence?: (halved: boolean) => void;
+  /** La vue vient de passer à 30 images par seconde régulières. */
+  onHalved?: () => void;
   private halved = false;
   private pacer = new DrawPacer();
   /**
@@ -746,18 +746,17 @@ export class RideView {
       return;
     }
     this.raf = requestAnimationFrame((t) => this.frame(t));
-    const paused = this.state.speedKmh < 1;
-    if (!this.cadence.due(now, paused)) return; // à 30 images régulières : un rafraîchissement sur deux
+    if (!this.cadence.due(now)) return; // à 30 images régulières : un rafraîchissement sur deux
     if (this.cadence.halved !== this.halved) {
       this.halved = this.cadence.halved;
-      this.onCadence?.(this.halved);
+      this.onHalved?.();
     }
     const dtMs = this.lastFrame ? now - this.lastFrame : 16.7;
     this.lastFrame = now;
     const dt = Math.min(dtMs / 1000, MAX_DT_S);
     // La résolution ne baisse que si même la cadence régulière ne tient pas : à 60, c'est la cadence qui cède d'abord.
     // Elle remonte aux deux cadences.
-    const pixelRatio = this.governor?.frame(dtMs, now, paused, this.cadence.halved);
+    const pixelRatio = this.governor?.frame(dtMs, now, this.cadence.halved);
     if (pixelRatio !== undefined) {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
