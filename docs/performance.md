@@ -322,3 +322,10 @@ Mesure jetable `?mesure-porte` (plan `docs/superpowers/plans/2026-12-08-porte-su
 | D deux scènes, tout 1:1 | 34,9 ms (29 i/s) | 49,8 ms | 0 / 429 |
 
 Le garage ne coûte qu'environ 2 ms ; c'est la route qui fixe la cadence du téléphone. Retenu : pendant un départ, les deux scènes en 1:1 ; la sonde compare la part d'images > 50 ms, pas une moyenne absolue. iPhone 13, iPad : non mesurés, la sonde en direct décide.
+
+## La résolution qui ne remontait plus (18 décembre 2026)
+
+Relevé `ride_perf`, GP de Montréal, Intel UHD 630, 1868 × 922 : densité 1 → 0,5 dans les 200 premiers mètres (95e centile à 66,7 ms), puis 33,3 ms au 50e comme au 95e centile, **toujours à 0,5**. Le régulateur n'est interrogé qu'à 30 images par seconde (cadence régulière) et ne remontait que sous 22 ms : impossible. Le seuil « à l'aise » est passé à 35 ms (chaque image à l'heure). La pleine densité revient après l'interdiction de 5 minutes ; à 30 réguliers rien ne mesure la marge restante, une remontée de trop coûte quelques secondes lentes et double l'interdiction.
+
+Les 30 images par seconde, elles, sont voulues (« Cadence régulière ») et durent jusqu'au rechargement de la page. Restent à regarder : les images lentes des 200 premiers mètres de Montréal ; un appareil de 4 cœurs qui reste à 20 i/s à densité 0,5 sur tout le circuit (même relevé).
+
