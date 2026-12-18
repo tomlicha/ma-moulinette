@@ -6,7 +6,7 @@ import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
 import { CoarseGround } from './coarse-ground';
-import { firShare, forestCover, treeMinNormalY, treelineFactor } from './vegetation';
+import { firShare, forestCover, treeMinNormalY, treelineFactor, urbanTreeChance } from './vegetation';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Rayon de décor gardé autour du cycliste, en m. */
@@ -299,7 +299,10 @@ export class Decor {
       const roadside = dist === Infinity ? 0 : Math.exp(-dist / 45);
       // Les érables bordent leur route de près : on roule dessous.
       const autumn = layout.autumnAt(scratch);
-      if (luck > (0.04 + 0.86 * cover + (0.3 + 0.6 * autumn) * open * roadside) * treelineFactor(alt)) continue;
+      // En ville : plus de bosquets ni de prés, seulement quelques arbres de rue (`urbanTreeChance`).
+      const urban = layout.hasCity ? layout.urbanAt(scratch) : 0;
+      const chance = (0.04 + 0.86 * cover + (0.3 + 0.6 * autumn) * open * roadside) * treelineFactor(alt);
+      if (luck > (urban > 0 ? urbanTreeChance(chance, urban, dist) : chance)) continue;
       // Pente du sol : elle couche l'ombre de contact, et un versant trop raide reste nu.
       normal.set(y - layout.groundY(x + 1, z), 1, y - layout.groundY(x, z + 1)).normalize();
       if (normal.y < treeMinNormalY(wild)) continue;
@@ -347,6 +350,8 @@ export class Decor {
       const alt = layout.ecoAlt(layout.altitudeOf(y, x, z), x, z); // étage de végétation
       if (dist < ROAD_HALF + 4) continue;
       if (layout.waterAt(x, z, this.water).sd < -3) continue; // des rochers sur la grève, pas au large
+      const urbanRock = layout.hasCity ? layout.urbanAt(scratch) : 0;
+      if (urbanRock > 0 && rand() < urbanRock) continue; // pas de rochers en ville (un tirage de plus seulement là)
       if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
       const density = (dist === Infinity ? 0.25 : 0.3 + 0.7 * Math.exp(-dist / 60)) * (1 + 1.5 * smoothstep(200, 320, alt));
       if (rand() > Math.min(1, density)) continue;
@@ -375,6 +380,8 @@ export class Decor {
         const y = layout.groundY(x, z, scratch);
         if (scratch.dist < ROAD_HALF + 1.6 || scratch.dist > TUFT_BAND_M) continue;
         if (layout.waterAt(x, z, this.water).sd < 2) continue;
+        const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
+        if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
         if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
         const autumn = layout.autumnAt(scratch);
         const size = 0.4 + rand() * 0.45;

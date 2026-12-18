@@ -113,6 +113,21 @@ Intel UHD 630, 1920 × 960, avant → après ([détail](audit/2026-12-12/perf-ga
 | Le personnage marche | 17 à 23 i/s | **52 à 53 i/s** |
 | Départ (« Rouler » jusqu'à la Sortie) | 19 i/s, pire image 117 ms | 31 i/s, pire image 84 ms (un tour à 183) |
 
+## Montréal en ville (18 décembre 2026)
+
+Lot 1 (immeubles, sol de trottoir, bosquets retirés). Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `course=montreal&from=300`, médiane de 3 passages de 8 s, `origin/main` → avec la ville.
+
+| Mesure | Avant → après |
+|---|---|
+| Première image | 5,8 → 4,9 s |
+| Images par seconde | 67 → 72 |
+| Image au 99ᵉ centile | 35 → 19 ms |
+| Images de plus de 33 ms | 8 → 1 |
+| Triangles | 1,94 → 1,68 million |
+
+- La ville coûte **5 appels de dessin** (2 en vue, 3 en ombres), quatre maillages instanciés (murs, fenêtres, dalles, pignons). Moins d'arbres : elle allège la scène.
+- **Ne pas la confier à `NearField`** : découpée par cases de 250 m, ses 4 lots devenaient une quinzaine d'appels de plus, pour peu de triangles. Au loin, `GroundedInstances` retire déjà ce qui n'a pas de sol dessiné.
+
 ## Ce qui reste à faire, par gain attendu
 
 0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.

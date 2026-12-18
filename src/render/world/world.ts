@@ -24,6 +24,7 @@ import { buildCableCar, type CabinPose } from './cable-car';
 import { buildRealMountains, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
+import { buildCityBuildings } from './city-buildings';
 import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
@@ -652,7 +653,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const realSites = yield* buildRealSites(layout, places.clearings);
   // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
   const realBuildings = yield* buildRealBuildings(layout, places.clearings);
-  const houses = new GroundedInstances(realBuildings.children as THREE.InstancedMesh[]);
+  // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
+  const cityBuildings = yield* buildCityBuildings(layout, places.clearings);
+  const houses = new GroundedInstances([...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[]);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
@@ -703,8 +706,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const near = new NearField();
   for (const g of [fence, roadside, tremblantRoadside]) near.adopt(g, opts.decorRadiusM);
   for (const g of [arches, realSites, realBuildings, bridges, skiArea]) near.adopt(g, opts.terrainRadiusM);
+  // La ville reste en quatre lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
+  // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;
-  group.add(plane, water, places.group, realSites, realBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
 

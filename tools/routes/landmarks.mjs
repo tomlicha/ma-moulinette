@@ -82,7 +82,8 @@ const CHARACTER = {
   },
   montreal: {
     parc: () => 'town',
-    camillien: (t) => (/^(Voie Camillien-Houde|Chemin Remembrance)$/.test(t.name ?? '') && t.sidewalk !== 'right' ? 'park' : 'town'),
+    // Le parc du mont Royal du pied au sommet : la forêt monte jusqu'en haut, même là où OSM note un trottoir.
+    camillien: () => 'park',
     polytechnique: () => 'town',
     pagnuelo: () => 'town',
     parcBas: () => 'town',
