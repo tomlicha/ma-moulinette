@@ -1,0 +1,146 @@
+/**
+ * Les abords au ras des routes : quelques cailloux clairs sur le sable, une lisière d'herbe qui le borde, des feuilles
+ * mortes sous les érables. Semés le long des tronçons (et non au hasard du morceau, qui raterait cette bande étroite) ;
+ * `decor.ts` les dessine dans ses lots. Le même semis à chaque chargement.
+ */
+import * as THREE from 'three/webgpu';
+import { mulberry32 } from '../core/noise';
+import { PALETTE } from '../core/palette';
+import { JUNCTION_REACH_M } from './junction-shape';
+import { CHUNK_M, chunkKey } from './terrain';
+import { ROAD_HALF, sideOf, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
+
+/** Instances d'un morceau : matrices (16 flottants) et couleurs (3) à la suite. */
+export interface Batch {
+  matrices: number[];
+  colors: number[];
+}
+
+type Edge = WorldLayout['edges'][number];
+
+/** Un bout de route, de `from` à `to` mètres. */
+export interface Span {
+  edge: Edge;
+  from: number;
+  to: number;
+}
+
+/** Longueur d'un tronçon rangé par morceau, en m. */
+const SPAN_M = 32;
+/** Pas du semis le long de la route à la densité 1, en m. */
+const STEP_M = 0.55;
+/** Teintes des cailloux : claires, celles du sable et du calcaire. */
+const STONES = [0xc4c3bd, 0xd2cab4, 0xbfb49a];
+
+/**
+ * Les tronçons des routes au sol, rangés par morceau de côté `chunkM`. Les abords d'un vrai carrefour et d'un demi-tour
+ * en sont écartés : leur revêtement est plus large que la route.
+ */
+export function roadSpans(layout: WorldLayout, chunkM: number): Map<number, Span[]> {
+  const ground = new Set(layout.edges);
+  const crossing = (node: Edge['from']) => node.turnaround || layout.network.incident(node.id).filter((e) => ground.has(e as Edge)).length > 2;
+  const spans = new Map<number, Span[]>();
+  for (const edge of layout.edges) {
+    if (edge.def.surface === 'track') continue;
+    const start = crossing(edge.from) ? Math.min(JUNCTION_REACH_M, edge.lengthM / 2) : 0;
+    const end = edge.lengthM - (crossing(edge.to) ? Math.min(JUNCTION_REACH_M, edge.lengthM / 2) : 0);
+    for (let from = start; from < end; from += SPAN_M) {
+      const span: Span = { edge, from, to: Math.min(end, from + SPAN_M) };
+      const keys = new Set<number>();
+      for (const s of [span.from, (span.from + span.to) / 2, span.to]) {
+        const p = edge.pointAt(s);
+        keys.add(chunkKey(Math.floor(p.x / chunkM), Math.floor(p.z / chunkM)));
+      }
+      for (const key of keys) {
+        const list = spans.get(key);
+        if (list) list.push(span);
+        else spans.set(key, [span]);
+      }
+    }
+  }
+  return spans;
+}
+
+export interface VergeOptions {
+  /** 1 sur ordinateur ; 0,5 : un pas deux fois plus long. */
+  density: number;
+  /** Vrai là où rien ne se pose (bâtiments, places, virages numérotés). */
+  blocked: (x: number, z: number) => boolean;
+}
+
+/** Sème les abords des routes du morceau (i, j), de côté `chunkM` = celui de `spans`. */
+export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: number, j: number, { density, blocked }: VergeOptions, chunkM = CHUNK_M): { pebble: Batch; tuft: Batch } {
+  const pebble: Batch = { matrices: [], colors: [] };
+  const tuft: Batch = { matrices: [], colors: [] };
+  const list = spans.get(chunkKey(i, j));
+  if (!list) return { pebble, tuft };
+
+  const rand = mulberry32(Math.imul(i + 5413, 40503) ^ Math.imul(j + 9973, 62089));
+  const x0 = i * chunkM;
+  const z0 = j * chunkM;
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const hit: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
+  const water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
+  const add = (batch: Batch) => {
+    dummy.updateMatrix();
+    batch.matrices.push(...dummy.matrix.elements);
+    batch.colors.push(color.r, color.g, color.b);
+  };
+
+  for (const { edge, from, to } of list) {
+    for (let s = from; s < to; s += STEP_M / density) {
+      const c = edge.pointAt(s);
+      if (c.x < x0 || c.x >= x0 + chunkM || c.z < z0 || c.z >= z0 + chunkM) continue;
+      if (layout.network.characterAt(edge.id, s) !== undefined || layout.underVelodrome(c.x, c.z)) continue;
+      const near = layout.nearestRoad(c.x, c.z, hit);
+      if (layout.hasCity && layout.urbanAt(near) > 0) continue;
+      const fall = layout.autumnAt(near);
+      const side = sideOf(edge.headingAt(s));
+      /** Un point à `lat` m de l'axe, à peine dispersé. */
+      const beside = (lat: number, spread: number) => ({ x: c.x + side.x * lat + (rand() - 0.5) * spread, z: c.z + side.z * lat + (rand() - 0.5) * spread });
+      const onRoad = () => layout.y(edge.altitudeAt(s), c.x, c.z);
+
+      // Feuilles mortes, sur le sable et au bord de la chaussée.
+      for (let k = Math.floor(fall * 3.5 * rand()); k > 0; k--) {
+        const lat = (rand() < 0.5 ? -1 : 1) * (4.9 - rand() * rand() * 1.6);
+        const p = beside(lat, 0.7);
+        dummy.position.set(p.x, onRoad() + 0.052, p.z);
+        dummy.rotation.set((rand() - 0.5) * 0.3, rand() * 6.3, (rand() - 0.5) * 0.3);
+        dummy.scale.set(0.07 + rand() * 0.05, 0.008, 0.045 + rand() * 0.03);
+        color.copy(PALETTE.maple[Math.floor(rand() * PALETTE.maple.length)]!).offsetHSL(0, -0.05, (rand() - 0.6) * 0.15);
+        add(pebble);
+      }
+
+      for (const way of [-1, 1]) {
+        if (rand() < 0.16) {
+          const p = beside(way * (ROAD_HALF + 0.35 + rand() * 0.7), 0.3);
+          const r = 0.025 + rand() * rand() * 0.045;
+          // Près d'une autre route (carrefour, lacet), ce bas-côté est sa chaussée.
+          if (layout.nearestRoad(p.x, p.z, hit).dist >= ROAD_HALF + 0.3 && !blocked(p.x, p.z)) {
+            dummy.position.set(p.x, onRoad() + 0.03, p.z);
+            dummy.rotation.set(rand() * 3, rand() * 6.3, rand() * 3);
+            dummy.scale.set(r * (1 + rand() * 0.5), Math.max(0.012, r * 0.6), r);
+            color.set(STONES[Math.floor(rand() * STONES.length)]!);
+            add(pebble);
+          }
+        }
+        // La lisière : deux touffes au ras du sable, et parfois une plus loin dans le pré.
+        for (let k = 0; k < 3; k++) {
+          const lat = way * (k < 2 ? 4.35 + rand() * 0.9 : 5.4 + rand() * rand() * 6);
+          if (k === 2 && rand() < 0.45) continue;
+          const p = beside(lat, 0.6);
+          const size = 0.12 + rand() * rand() * (k < 2 ? 0.3 : 0.45);
+          const y = layout.groundY(p.x, p.z, hit);
+          if (hit.dist < ROAD_HALF + 0.6 || blocked(p.x, p.z) || layout.waterAt(p.x, p.z, water).sd < 2) continue;
+          dummy.position.set(p.x, y - 0.02, p.z);
+          dummy.rotation.set(0, rand() * 6.3, 0);
+          dummy.scale.set(size * 1.9, size, size * 1.9);
+          color.copy(PALETTE.grassDark).lerp(PALETTE.grassDry, rand() * rand()).offsetHSL(0, 0, (rand() - 0.5) * 0.1);
+          add(tuft);
+        }
+      }
+    }
+  }
+  return { pebble, tuft };
+}
