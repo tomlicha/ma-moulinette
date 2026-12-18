@@ -69,6 +69,8 @@ module.exports = async function resolution({ browser, url }) {
 
   const end = await ratio();
   await page.reload();
+  // Un rechargement revient à l’accueil : sans rouvrir la sortie, l’écran de chargement ne s’efface jamais.
+  await page.evaluate(() => (location.hash = '#sortie'));
   if (!(await waitFor(ready, 300_000))) failures.push('après rechargement : la vue 3D ne s’est pas construite');
   else if (!(await waitFor(dropped, 10_000))) failures.push('après rechargement : les ombres ne sont pas restées retirées');
 
