@@ -31,6 +31,11 @@ const RIM_STRENGTH = 0.55;
  * vaut 1. `_tint.y` mène la peau vers la couleur des cheveux (sourcils, au bord adouci).
  */
 export const FLUSH: readonly [number, number, number] = [1.0, 0.8, 0.78];
+/**
+ * Couleur des sourcils, relative à celle des cheveux : plus sombre, comme des poils clairsemés sur leur ombre. Peints
+ * sur la peau, à la couleur des cheveux, ils se lisaient comme une ombre portée et non comme des sourcils.
+ */
+export const BROW_SHADE = 0.4;
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 /** Part du liseré gardée sur la peau. */
@@ -114,7 +119,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const onSkin = uniformArray(REGION_NAMES.map((n) => (n === 'skin' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const hair = colors.element(int(REGION.hair)) as unknown as ReturnType<typeof vec3>;
     const flushed = base.mul(mix(vec3(1, 1, 1), vec3(...FLUSH), skinTint.x));
-    const toned = mix(base, mix(flushed, hair, skinTint.y), onSkin);
+    const toned = mix(base, mix(flushed, hair.mul(BROW_SHADE), skinTint.y), onSkin);
     this.colorNode = toned.mul(mix(float(AO_DIRECT_FLOOR), float(1), ao)) as unknown as ColorNode;
     this.aoNode = ao as unknown as FloatNode;
     this.roughnessNode = uniformArray(this.regionRoughness, 'float').element(region) as unknown as FloatNode;

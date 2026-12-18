@@ -37,6 +37,8 @@ const vec = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.
 export const HEAD_SCALE = 1.07;
 /** Poids des normales dans la simplification de la tête (voir `extract`). */
 const HEAD_NORMAL_WEIGHT = 0.5;
+/** Poids de la teinte de la peau dans la simplification : assez pour garder le bord des sourcils et des lèvres. */
+const TINT_WEIGHT = 4;
 const K = HEAD_SCALE;
 
 /** Repère de la tête dans la pose de référence. */
@@ -835,7 +837,7 @@ function worldBox(F: Frame, lo: V3, hi: V3) {
   return { min, max };
 }
 
-async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin, normalWeight = 0, normalStep = h, onePiece = false) {
+async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: number, maxError: number, b: MeshBuilder, skin: (p: Vector3) => Skin, normalWeight = 0, normalStep = h, onePiece = false, tint?: (p: Vector3) => [number, number]) {
   const { min, max } = worldBox(F, lo, hi);
   const dense = polygonize(body, min, max, h);
   // Une seule pièce attendue (la tête) : les îlots détachés, où le signe de la distance se trompe, sont écartés.
@@ -843,26 +845,60 @@ async function extract(body: Body, F: Frame, lo: V3, hi: V3, h: number, target: 
   const g = new Vector3();
   let normals: { values: Float32Array; weight: number } | undefined;
   if (normalWeight > 0) {
-    const values = new Float32Array(split.points.length * 3);
-    split.points.forEach(({ p }, i) => values.set(body.gradient(p, g, normalStep).toArray(), i * 3));
-    normals = { values, weight: normalWeight };
+    // Avec une teinte, elle suit les normales : la simplification garde des triangles fins là où elle change.
+    const stride = tint ? 5 : 3;
+    const values = new Float32Array(split.points.length * stride);
+    split.points.forEach(({ p }, i) => {
+      values.set(body.gradient(p, g, normalStep).toArray(), i * stride);
+      if (tint) values.set(tint(p), i * stride + 3);
+    });
+    const w = normalWeight;
+    normals = { values, weight: w, weights: tint ? [w, w, w, TINT_WEIGHT, TINT_WEIGHT] : undefined };
   }
   const simple = await simplify(split.points, split.indices, target, maxError, undefined, normals);
   b.addMesh(
     // Normales prises sur le pas de la grille : un pli plus fin que le maillage ne fait pas de stries.
-    simple.points.map(({ p, r }) => ({ p, n: body.gradient(p, g, normalStep).clone(), region: r, skin: skin(p) })),
+    simple.points.map(({ p, r }) => ({ p, n: body.gradient(p, g, normalStep).clone(), region: r, skin: skin(p), tint: tint?.(p) })),
     simple.indices,
   );
   return simple.indices.length / 3;
 }
 
 /** Zone de couleur d'un point de la tête. */
-function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
+export function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
   if (y > hairline(x, z, f) && z < 0.085) return REGION.hair;
   const ax = Math.abs(x);
-  if (z > 0.06 && brow(ax, y, f) < 0) return REGION.hair;
+  // Visage en cage : les sourcils sont une teinte de la peau, au bord adouci (`skinTint`), plus une zone.
+  if (!f.cage && z > 0.06 && brow(ax, y, f) < 0) return REGION.hair;
   if (z > 0.095 && y < -0.03 && y > -0.046 && ax < 0.012 && (f.cage ? cageNostrils(ax, y, z) : noseOf(f).nostrils(ax, y, z)) < 0.0002) return REGION.hair; // fond des narines, dans l'ombre
   return REGION.skin;
+}
+
+/** Ligne de la bouche fermée (fente des lèvres) et demi-hauteurs du rouge des lèvres, au milieu (vu sur la cage). */
+const LIP_RED = { line: -0.0581, up: 0.0066, down: 0.0076 };
+
+/**
+ * Teinte de la peau d'un visage en cage (repère de la tête) : [rougeur, part de la couleur des cheveux].
+ * Rougeur : 0,9 sur le rouge des lèvres, au bord net mais pas coupé (0,7 mm) ; un peu sur les pommettes et le bout du
+ * nez. Sourcils : sombres à la tête, plus clairs vers la queue, au bord fondu sur 1,5 mm de chaque côté.
+ */
+export function skinTint(x: number, y: number, z: number, f: FaceShape = M): [number, number] {
+  if (!f.cage || z < 0.04) return [0, 0];
+  const ax = Math.abs(x);
+  // Lèvres : hauteur du rouge qui se resserre jusqu'aux commissures.
+  const u = Math.min(1, ax / CAGE_MOUTH_HALF);
+  const taper = (1 - u * u) ** 0.6;
+  const inLip = Math.min(LIP_RED.line + LIP_RED.up * taper - y, y - (LIP_RED.line - LIP_RED.down * taper));
+  const lips = 0.9 * smooth(-0.0007, 0.0007, inLip) * smooth(CAGE_MOUTH_HALF + 0.001, CAGE_MOUTH_HALF - 0.002, ax);
+  const cheeks = 0.26 * Math.exp(-(((ax - 0.042) / 0.016) ** 2 + ((y + 0.018) / 0.014) ** 2));
+  const tip = 0.14 * Math.exp(-((ax / 0.009) ** 2 + ((y + 0.025) / 0.009) ** 2)) * smooth(0.105, 0.115, z);
+  const flush = Math.min(1, Math.max(lips, cheeks + tip));
+  let hair = 0;
+  if (z > 0.06 && y > 0.012 && y < 0.04) {
+    const { tc } = browLine(ax, f);
+    hair = (1 - 0.7 * smooth(0.3, 0.9, tc)) * smooth(0.0015, -0.0015, brow(ax, y, f));
+  }
+  return [flush, hair];
 }
 
 export interface HeadOptions {
@@ -1013,7 +1049,8 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // 1,5 mm (un pli plus fin ne fait pas de stries), puis ramené à 12 000 triangles.
   // Les normales guident la simplification : les triangles restent fins sur les lèvres et les paupières, sans
   // facettes sous la lumière, et grossissent sur le crâne caché par le casque.
-  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015, true);
+  const tintOf = f.cage ? (p: Vector3) => skinTint(...toLocal(F, p.x, p.y, p.z), f) : undefined;
+  const headTris = await extract(head, F, [-0.11, -0.19, -0.15], [0.11, 0.15, 0.15], 0.001, 12000, 0.002, b, skinOf, HEAD_NORMAL_WEIGHT, 0.0015, true, tintOf);
   buildEyes(b, F, headBone, gazeFor(F));
   buildLashes(b, F, headBone, f);
   buildPonytail(b, F, headBone, f, (p) => Math.min(neckShape.sdf(p.x, p.y, p.z), bodyClear ? bodyClear(p) : Infinity));

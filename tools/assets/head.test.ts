@@ -6,7 +6,7 @@ import { BIND_CRANK, SKELETON, solvePose, solveTorsoAngle } from '../../src/rend
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
 import { createIO } from './gltf.ts';
-import { browRelief, buildEyes, buildLashes, ear, EAR_C, EYE_C, gazeFor, upperLid, headFrame, headSdf, HEAD_SCALE, skinSdf, toLocal } from './head.ts';
+import { browRelief, buildEyes, buildLashes, ear, EAR_C, EYE_C, gazeFor, upperLid, headFrame, headRegion, headSdf, HEAD_SCALE, skinSdf, skinTint, toLocal } from './head.ts';
 import { MeshBuilder } from './mesh.ts';
 
 /** Surface de la tête vue de face : profondeur z du premier point de peau sur la droite (x, y). */
@@ -126,6 +126,58 @@ describe('sourcils', () => {
     const z0 = surfaceZ(x, yc);
     expect(headSdf(x, yc, z0 - 0.0001)).toBeLessThan(0);
     expect(headSdf(x, yc, z0 + h * 0.5)).toBeGreaterThan(-1e-4);
+  });
+});
+
+describe('peau nuancée (visage en cage)', () => {
+  const fm = FIGURE.m.face;
+  /** Point de la surface de face en (x, y), où lire la teinte. */
+  const at = (x: number, y: number): [number, number, number] => {
+    for (let z = 0.13; z > 0.04; z -= 0.0001) if (skinSdf(x, y, z, fm) < 0) return [x, y, z];
+    throw new Error('pas de peau');
+  };
+  const flush = (x: number, y: number) => skinTint(...at(x, y), fm)[0];
+  const brow = (x: number, y: number) => skinTint(...at(x, y), fm)[1];
+  /** Hauteur du milieu du sourcil sur la verticale x : là où il est le plus sombre. */
+  const browY = (x: number) => {
+    let best = { y: 0, t: -1 };
+    for (let y = 0.015; y < 0.04; y += 0.0002) if (brow(x, y) > best.t) best = { y, t: brow(x, y) };
+    return best;
+  };
+
+  it('lèvres rouges (≥ 0,8 au milieu de chacune), joues rosées (0,15 à 0,35 sur la pommette), front clair (≤ 0,05)', () => {
+    expect(flush(0, -0.054)).toBeGreaterThanOrEqual(0.8);
+    expect(flush(0.008, -0.062)).toBeGreaterThanOrEqual(0.8);
+    const cheek = flush(0.042, -0.018);
+    expect(cheek).toBeGreaterThanOrEqual(0.15);
+    expect(cheek).toBeLessThanOrEqual(0.35);
+    expect(flush(0, 0.06)).toBeLessThanOrEqual(0.05);
+    expect(flush(0.02, 0.05)).toBeLessThanOrEqual(0.05);
+  });
+
+  it('sourcils : sombres à la tête (≥ 0,85), plus clairs vers la queue (≤ 0,5 au dernier quart)', () => {
+    expect(browY(0.017).t).toBeGreaterThanOrEqual(0.85);
+    expect(browY(0.0125 + 0.042 * 0.8).t).toBeLessThanOrEqual(0.5);
+    expect(browY(0.035).t).toBeLessThan(browY(0.02).t);
+  });
+
+  it('bord des sourcils adouci : de 0,8 à 0,1 en 1,5 à 3 mm', () => {
+    const x = 0.02;
+    const { y } = browY(x);
+    let y8 = NaN, y1 = NaN;
+    for (let v = y; v < y + 0.01; v += 0.0001) {
+      const t = brow(x, v);
+      if (Number.isNaN(y8) && t < 0.8) y8 = v;
+      if (Number.isNaN(y1) && t < 0.1) y1 = v;
+    }
+    expect(mm(y1 - y8)).toBeGreaterThanOrEqual(1.5);
+    expect(mm(y1 - y8)).toBeLessThanOrEqual(3);
+  });
+
+  it('les sourcils ne sont plus une zone de cheveux : seuls les cheveux et le fond des narines le restent', () => {
+    const { y } = browY(0.02);
+    expect(headRegion(...at(0.02, y), fm)).toBe(REGION.skin);
+    expect(headRegion(0, 0.12, 0, fm)).toBe(REGION.hair);
   });
 });
 

@@ -436,8 +436,10 @@ export async function simplify(
   /**
    * Normales des sommets et leur poids : la simplification garde alors des triangles fins là où la surface
    * tourne vite (lèvres, paupières), où la lumière interpolée sur un grand triangle dessinerait des facettes.
+   * `weights` (un par valeur, par sommet) : d'autres attributs suivent les normales, par exemple la teinte de la peau,
+   * pour garder des triangles fins là où elle change (bord des sourcils et des lèvres).
    */
-  normals?: { values: Float32Array; weight: number },
+  normals?: { values: Float32Array; weight: number; weights?: number[] },
 ) {
   await MeshoptSimplifier.ready;
   const positions = new Float32Array(points.length * 3);
@@ -451,8 +453,8 @@ export async function simplify(
           positions,
           3,
           normals?.values ?? new Float32Array(points.length),
-          normals ? 3 : 1,
-          normals ? [normals.weight, normals.weight, normals.weight] : [0],
+          normals ? (normals.weights?.length ?? 3) : 1,
+          normals ? (normals.weights ?? [normals.weight, normals.weight, normals.weight]) : [0],
           lock,
           targetTriangles * 3,
           maxError,
