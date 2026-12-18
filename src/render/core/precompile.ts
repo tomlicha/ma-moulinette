@@ -54,6 +54,7 @@ function distanceTo(o: Drawable, from: THREE.Vector3): number {
  */
 export function programSamples(root: THREE.Object3D, from: THREE.Vector3): THREE.Object3D[] {
   const samples = new Map<string, { object: THREE.Object3D; distance: number }>();
+  root.updateMatrixWorld(); // la vue ne tient pas à jour ce qui est caché, et les distances se lisent là
   root.traverse((o) => {
     const d = o as Drawable;
     if (!(d.isMesh || d.isLine || d.isPoints) || !d.geometry || !d.material) return;
