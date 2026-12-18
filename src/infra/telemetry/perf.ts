@@ -21,6 +21,7 @@ export interface PerfSample {
   quality: 'high' | 'low';
   /** Décor de Noël actif : il ajoute des objets à dessiner. */
   christmas: boolean;
+  shadows: boolean;
   /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne). */
   gpu?: string;
 }
@@ -46,6 +47,8 @@ export interface PerfSummary extends PerfContext {
   backend: 'webgpu' | 'webgl2';
   /** Le GPU de la vue : dit si un portable à deux GPU dessine sur l'intégré, ce que ni la fluidité ni le navigateur ne montrent. */
   gpu?: string;
+  /** Les ombres ont été retirées pendant la fenêtre (appareil à la peine). */
+  noShadows?: true;
   /** Durée couverte par les échantillons (s). */
   seconds: number;
   samples: number;
@@ -147,6 +150,7 @@ export class PerfCollector {
       ...ctx,
       backend: s[0]!.backend,
       ...(s[0]!.gpu ? { gpu: s[0]!.gpu } : {}),
+      ...(s.some((x) => !x.shadows) ? { noShadows: true as const } : {}),
       seconds: Math.round((this.lastAt - this.startedAt) / 1000),
       samples: s.length,
       frameP50Ms: r1(median(s.map((x) => x.frameP50Ms))),
@@ -221,6 +225,6 @@ export function parsePerfReport(raw: unknown): PerfReport | undefined {
     install: r.install,
     ...(ua ? { userAgent: ua } : {}),
     device,
-    perf: { course, backend: p.backend, ...(gpu ? { gpu } : {}), quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
+    perf: { course, backend: p.backend, ...(gpu ? { gpu } : {}), ...(p.noShadows === true ? { noShadows: true as const } : {}), quality: p.quality, christmas: p.christmas, ...(nums as Record<(typeof fields)[number], number>), resolution: resolution as PerfSummary['resolution'], slowSpots },
   };
 }
