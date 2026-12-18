@@ -27,6 +27,7 @@ import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
+import { ShadowRelief } from './core/shadow-relief';
 import { loadResolutionMemory, saveResolutionMemory } from './core/resolution-memory';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
@@ -75,6 +76,8 @@ export interface RenderStats {
   course: string;
   quality: Quality;
   christmas: boolean;
+  /** Les ombres sont dessinées (faux sur un appareil à la peine). */
+  shadows: boolean;
   /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne) ; absent s'il ne dit rien. */
   gpu?: string;
 }
@@ -113,6 +116,10 @@ export class RideView {
   onResolution?: (pixelRatio: number) => void;
   /** Choisit la densité de pixels d'après le temps des images ; absent si la résolution est fixée (`?resolution=fixed`). */
   private readonly governor?: ResolutionGovernor;
+  /** Retire les ombres quand la machine reste lente au plancher de résolution ; absent avec la résolution fixée. */
+  private readonly relief?: ShadowRelief;
+  /** Les ombres viennent d'être retirées. */
+  onShadowsOff?: () => void;
   private pacer = new DrawPacer();
   /**
    * Appelée une fois si le GPU est perdu : la vue ne dessine plus et ne peut pas reprendre (three.js ne recrée pas ses
@@ -204,6 +211,8 @@ export class RideView {
         epochOffsetMs: Date.now() - performance.now(),
       });
       renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
+      this.relief = new ShadowRelief();
+      if (this.relief.off) world.setShadows(false); // appris lors d'une sortie précédente : avant toute préparation
     }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -718,6 +727,11 @@ export class RideView {
     }
   }
 
+  /** Les ombres sont retirées (appareil à la peine). */
+  get shadowsOff(): boolean {
+    return this.relief?.off ?? false;
+  }
+
   private frame(now: number) {
     if (!this.active || this.lost || this.disposed) {
       this.raf = 0;
@@ -734,6 +748,12 @@ export class RideView {
       this.renderer.setPixelRatio(pixelRatio);
       this.pacer.invalidate();
       this.onResolution?.(pixelRatio);
+    }
+    if (this.cadence.halved && this.governor && this.relief?.frame(dtMs, this.governor.atFloor)) {
+      this.world.setShadows(false);
+      this.governor.reset(); // les durées d'avec les ombres ne disent plus rien
+      this.pacer.invalidate();
+      this.onShadowsOff?.();
     }
 
     const speedMs = this.state.speedKmh / 3.6;
@@ -802,6 +822,7 @@ export class RideView {
         course: this.journey.course?.id ?? 'inconnu',
         quality: this.drawn_.quality,
         christmas: this.drawn_.christmas,
+        shadows: !this.shadowsOff,
         ...(this.gpu ? { gpu: this.gpu } : {}),
       });
     }

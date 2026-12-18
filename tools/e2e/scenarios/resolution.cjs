@@ -1,6 +1,6 @@
 'use strict';
 // Résolution dynamique : après un passage lent, la vue de la route retrouve sa netteté quand les images arrivent de nouveau
-// à l'heure, à 30 par seconde. L'horloge des images est truquée (`requestAnimationFrame` avance d'un pas choisi) : un
+// à l'heure, à 30 par seconde. Un appareil qui reste lent au plancher perd les ombres, et s'en souvient au rechargement. L'horloge des images est truquée (`requestAnimationFrame` avance d'un pas choisi) : un
 // runner sans GPU n'a aucune cadence stable, et l'interdiction de 5 minutes se passe d'un saut.
 const { openPage, sleep } = require('../lib.cjs');
 
@@ -56,6 +56,10 @@ module.exports = async function resolution({ browser, url }) {
   if (!(await waitFor(async () => (await ratio()) < start, 120_000))) failures.push(`images lentes : la densité est restée à ${await ratio()}`);
   const low = await ratio();
 
+  // Toujours lente : la résolution finit au plancher, puis au bout d'une minute d'images les ombres sont retirées.
+  const dropped = () => page.evaluate(() => (document.getElementById('log')?.textContent ?? '').includes('ombres : retirées'));
+  if (!(await waitFor(dropped, 300_000))) failures.push('images lentes au plancher : les ombres sont restées');
+
   // Chaque image à l'heure à 30 par seconde ; dix minutes passent, l'interdiction de la pleine densité est levée.
   await page.evaluate(() => {
     window.__frameStep = 33.4;
@@ -63,6 +67,11 @@ module.exports = async function resolution({ browser, url }) {
   });
   if (!(await waitFor(async () => (await ratio()) >= start, 240_000))) failures.push(`images à l’heure : la densité est restée à ${await ratio()}, ${start} attendue`);
 
+  const end = await ratio();
+  await page.reload();
+  if (!(await waitFor(ready, 300_000))) failures.push('après rechargement : la vue 3D ne s’est pas construite');
+  else if (!(await waitFor(dropped, 10_000))) failures.push('après rechargement : les ombres ne sont pas restées retirées');
+
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
-  return { trace: { errors, start, low, end: await ratio() }, failures };
+  return { trace: { errors, start, low, end }, failures };
 };

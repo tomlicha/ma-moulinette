@@ -308,6 +308,10 @@ Relevé `ride_perf`, GP de Montréal, 4 cœurs, Intel gen-9, 1920 × 1024 : 50 m
 - **Tout décor hors de portée se masque par `visible = false`** (de préférence sur un groupe) : il ne coûte alors ni dessin ni position. Qui lit la position d'un objet caché la calcule lui-même (`updateWorldMatrix`).
 - Les passages complets du banc variaient de 9 à 35 i/s d'un tour à l'autre ce jour-là : pour un gain de quelques ms, chronométrer la partie seule.
 
+## Sans ombres sur un appareil à la peine (18 décembre 2026)
+
+La résolution ne soulage que la puce ; un processeur à la peine reste lent au plancher. `render/core/shadow-relief.ts` retire alors les ombres : au plancher de résolution, plus d'un quart des images d'une minute entière au-delà de 40 ms. Retenu 7 jours (`mm.shadows`), puis réessayé ; jamais remises pendant une sortie. Coupées par `sun.shadow.autoUpdate = false` et `intensity = 0`, sans recompiler (`shadowMap.enabled` ou `castShadow` referaient tous les matériaux). Mesuré (`CPU=3`, Montréal) : 8 à 16 ms de processeur en moins sur 54 à 65. La collecte le dit (`noShadows`).
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.

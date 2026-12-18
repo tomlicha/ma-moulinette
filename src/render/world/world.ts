@@ -71,6 +71,11 @@ export interface World {
   /** Tours de piste bouclés par le joueur : le vélodrome les affiche (tableau, écran géant) et sonne la cloche. */
   setVelodromeLaps(n: number): void;
   /**
+   * Retire les ombres du soleil (appareil à la peine, `ShadowRelief`) : plus de passe d'ombre, et leur intensité à zéro,
+   * sans recompiler aucun matériau (`shadowMap.enabled` ou `castShadow` les referaient tous, une image figée).
+   */
+  setShadows(on: boolean): void;
+  /**
    * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabinY` (hauteur à l'image) monte la
    * plateforme de l'ascenseur pendant qu'il y est.
    */
@@ -799,6 +804,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       if (rider) christmas?.update(rider.x, rider.z);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
+    setShadows(on) {
+      sun.shadow.autoUpdate = on;
+      sun.shadow.intensity = on ? 1 : 0;
+    },
     setRide(speedMs, cabin) {
       rideSpeed = speedMs;
       // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.

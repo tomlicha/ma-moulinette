@@ -47,7 +47,7 @@ const SCENARIOS = {
     'src/infra/sensors/**', 'src/infra/export/**', 'src/render/**', 'src/ui/ride/**', 'src/ui/recap/**',
     'src/composition/{ride,trainer,hud,workout,recap,rider}.ts',
   ],
-  resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,quality}.ts', 'src/render/ride-view.ts'],
+  resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,shadow-relief,quality}.ts', 'src/render/ride-view.ts'],
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
