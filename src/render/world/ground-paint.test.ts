@@ -3,6 +3,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { GROUND_SIZE, halve, paintGround, paintRoad, ROAD_SIZE } from './ground-paint';
 
 const WIDTH_M = 7;
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 const road = drain(paintRoad(WIDTH_M));
 const ground = drain(paintGround());
 
@@ -39,8 +40,8 @@ function timed(steps: Steps<unknown>) {
 
 describe('peinture du sol', () => {
   it('rend les mêmes octets à chaque chargement', () => {
-    expect(Buffer.from(drain(paintRoad(WIDTH_M))).equals(Buffer.from(road))).toBe(true);
-    expect(Buffer.from(drain(paintGround())).equals(Buffer.from(ground))).toBe(true);
+    expect(same(drain(paintRoad(WIDTH_M)), road)).toBe(true);
+    expect(same(drain(paintGround()), ground)).toBe(true);
   });
 
   it('raccorde la bande de route bout à bout', () => {
