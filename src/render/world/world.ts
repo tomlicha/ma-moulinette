@@ -8,6 +8,7 @@ import { createTones, DAY, type Ambiance, type Tones } from '../core/ambiance';
 import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
+import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCoords, type WearScale } from './ground-wear';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
 import { buildChristmas } from './christmas';
@@ -31,7 +32,6 @@ import { buildSkiArea } from './ski-area';
 import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoad } from './sky-road';
-import { asphaltGrain, cloudShade } from '../core/shade';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
 import { forestCover } from './vegetation';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
@@ -98,6 +98,8 @@ export interface WorldOptions {
   mountainSegments: number;
   /** Définition de chaque cascade d'ombre. */
   shadowMapSize: number;
+  /** Taille des textures du sol : 1, ou 0,5 sur un écran tactile. */
+  wearScale: WearScale;
   /** Décorer les carrefours pour Noël. */
   christmas?: boolean;
 }
@@ -109,6 +111,7 @@ export const WORLD_HIGH: WorldOptions = {
   clouds: 60,
   mountainSegments: 256,
   shadowMapSize: 2048,
+  wearScale: 1,
 };
 export const WORLD_LOW: WorldOptions = {
   decor: DECOR_LOW,
@@ -117,6 +120,7 @@ export const WORLD_LOW: WorldOptions = {
   clouds: 30,
   mountainSegments: 192,
   shadowMapSize: 1024,
+  wearScale: 0.5,
 };
 
 /* ---------- Routes ---------- */
@@ -153,6 +157,7 @@ function ribbon(
     const n = Math.max(1, Math.round((to - from) / stepM));
     const pos: number[] = [];
     const idx: number[] = [];
+    const road: number[] = [];
     const drawn = e.def.surface !== 'track';
     for (let i = 0; i < n; i++) {
       const s0 = from + (i * (to - from)) / n;
@@ -168,11 +173,13 @@ function ribbon(
         const y = layout.y(e.altitudeAt(s), p.x, p.z) + lift;
         pos.push(p.x + side.x * latA, y, p.z + side.z * latA, p.x + side.x * latB, y, p.z + side.z * latB);
       }
+      road.push(...roadCoords(latA, latB, s0, s1, layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined));
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('roadUv', new THREE.Float32BufferAttribute(road, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
     parts.push(g);
@@ -184,7 +191,11 @@ function ribbon(
 function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   const out = new THREE.Group();
   const asphaltMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
-  asphaltMat.colorNode = color(PALETTE.road).mul(asphaltGrain()).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  type Paint = NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  asphaltMat.colorNode = asphaltWear() as unknown as Paint;
+  // Les carrefours et les placettes n'ont pas de coordonnées de route : le seul grain.
+  const padMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
+  padMat.colorNode = asphaltPatch() as unknown as Paint;
   // Chaussée et bas-côtés s'arrêtent au raccord des carrefours, qui ont leur propre forme.
   const junctionList = groundJunctions(layout);
   const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
@@ -199,10 +210,10 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   // ordinaire ; là où la vraie route change d'allure (`RoadCharacter`), un accotement asphalté (voie rapide, bretelle),
   // un trottoir (rue de ville), du gravier (route de campagne), de la terre (route de parc).
   const sandMat = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
-  sandMat.colorNode = color(PALETTE.sand).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  sandMat.colorNode = grained(PALETTE.sand) as unknown as Paint;
   const plainMat = (hex: number) => {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
-    m.colorNode = color(hex).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    m.colorNode = grained(new THREE.Color(hex)) as unknown as Paint;
     return m;
   };
   const character = (e: Edge, s0: number, s1: number) => layout.network.characterAt(e.id, (s0 + s1) / 2);
@@ -238,15 +249,17 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
     verges.push(junctionPad(layout, n, arms, SHOULDER_OUT_M, 0.02));
     cornerLines.push(...junctionLines(layout, n, arms, 0.06));
   }
-  const junctions = new THREE.Mesh(merge(pads), asphaltMat);
+  const junctions = new THREE.Mesh(merge(pads), padMat);
   const junctionVerges = new THREE.Mesh(merge(verges), sandMat);
   junctions.receiveShadow = true;
   junctionVerges.receiveShadow = true;
   out.add(junctions, junctionVerges);
 
   // Ligne centrale jaune en tirets (3 m peints, 6 m de vide), bords blancs continus, hors de la zone des carrefours.
-  const yellow = new THREE.MeshStandardNodeMaterial({ color: PALETTE.centerLine, roughness: 0.7 });
-  const white = new THREE.MeshStandardNodeMaterial({ color: PALETTE.edgeLine, roughness: 0.75 });
+  const yellow = new THREE.MeshStandardNodeMaterial({ roughness: 0.7 });
+  yellow.colorNode = paintedLine(PALETTE.centerLine) as unknown as Paint;
+  const white = new THREE.MeshStandardNodeMaterial({ roughness: 0.75 });
+  white.colorNode = paintedLine(PALETTE.edgeLine) as unknown as Paint;
   const inside: Keep = (e, _i, s0, s1) => s0 > JUNCTION_CLEAR_M && s1 < e.lengthM - JUNCTION_CLEAR_M;
   // Ni ligne de rive en ville (le trottoir borde la chaussée) ni à la campagne.
   const edged: Keep = (e, i, s0, s1) => inside(e, i, s0, s1) && !['town', 'country'].includes(character(e, s0, s1) ?? '');
@@ -643,6 +656,7 @@ export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldO
 export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): Steps<World> {
   // Le bruit que le sol et la route lisent au pixel (`tiledNoise`).
   yield* bakeNoise();
+  yield* bakeGroundWear(opts.wearScale);
   const group = new THREE.Group();
   const tones = createTones(DAY);
   const clouds = buildClouds(layout, opts.clouds, tones);

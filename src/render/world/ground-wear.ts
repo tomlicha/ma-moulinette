@@ -82,6 +82,17 @@ export function turfShare({ rock, scree, urban, shore }: { rock: number; scree: 
   return (1 - rock) * (1 - scree) * (1 - urban) * (1 - shore);
 }
 
+/**
+ * L'attribut `roadUv` des quatre sommets d'un tronçon de bande, de `s0` à `s1` le long de la route : écart à l'axe,
+ * distance ramenée dans une période de la bande (sur 90 km, la distance entière ferait trembler la texture), et 1 là où
+ * le bas-côté est de sable.
+ */
+export function roadCoords(latA: number, latB: number, s0: number, s1: number, sandy: boolean): number[] {
+  const base = Math.floor(s0 / ROAD_TILE_M) * ROAD_TILE_M;
+  const k = sandy ? 1 : 0;
+  return [latA, s0 - base, k, latB, s0 - base, k, latA, s1 - base, k, latB, s1 - base, k];
+}
+
 /** Grain des gravillons lu à plat sur le monde, centré sur 0, à l'échelle `periodM` en travers. */
 const gravel = (periodM: THREE.Vector2) => texture(roadWearMap(), positionWorld.xz.div(vec2(periodM.x, periodM.y))).r.sub(0.502);
 

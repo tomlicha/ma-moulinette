@@ -14,6 +14,7 @@ import { Traffic } from './riders/traffic';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
+import { releaseGroundWear } from './world/ground-wear';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
@@ -581,6 +582,7 @@ export class RideView {
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
     this.others.dispose();
+    releaseGroundWear();
     removeEventListener('resize', this.onWindowResize);
     void this.renderer.dispose();
   }

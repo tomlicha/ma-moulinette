@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drain } from '../../shared/util/background';
-import { bakeGroundWear, groundWearMap, releaseGroundWear, roadWearMap, turfShare } from './ground-wear';
+import { bakeGroundWear, groundWearMap, releaseGroundWear, roadCoords, roadWearMap, turfShare } from './ground-wear';
 
 const bare = { rock: 0, scree: 0, urban: 0, shore: 0 };
 const bytes = () => roadWearMap().image.data as Uint8Array;
@@ -31,8 +31,8 @@ describe('textures du sol', () => {
     releaseGroundWear();
     expect(disposed).toBe(1);
     drain(bakeGroundWear(1));
-    expect(roadWearMap()).not.toBe(first);
-    expect(bytes()).not.toBe(painted);
+    expect(roadWearMap() === first).toBe(false); // `not.toBe` comparerait 4 Mo en profondeur
+    expect(bytes() === painted).toBe(false);
     expect(bytes().every((v, i) => v === painted[i])).toBe(true);
     releaseGroundWear();
   });
@@ -43,5 +43,21 @@ describe('textures du sol', () => {
     drain(bakeGroundWear(1));
     expect(roadWearMap()).toBe(first);
     releaseGroundWear();
+  });
+});
+
+describe('roadCoords', () => {
+  it('ramène la distance dans une période, sans changer la longueur du tronçon', () => {
+    const [latA, a, , latB, b] = roadCoords(-3.5, 3.5, 90_002, 90_006, true);
+    expect([latA, latB]).toEqual([-3.5, 3.5]);
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(a).toBeLessThan(28);
+    expect(b).toBe(a);
+    expect(roadCoords(-3.5, 3.5, 90_002, 90_006, true)[7]! - a!).toBeCloseTo(4);
+  });
+
+  it('dit si le bas-côté est de sable', () => {
+    expect(roadCoords(-1, 1, 0, 4, true)[2]).toBe(1);
+    expect(roadCoords(-1, 1, 0, 4, false)[2]).toBe(0);
   });
 });

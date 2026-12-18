@@ -84,3 +84,26 @@ describe('ordre de dessin du sol', () => {
     expect(GROUND_PLANE_RENDER_ORDER).toBeGreaterThan(BACKDROP_RENDER_ORDER);
   });
 });
+
+describe('part de pré du sol', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  /** La part de pré des sommets des morceaux posés autour du point à `s` mètres de la route `edge`. */
+  const turfAround = (edge: string, s: number) => {
+    const terrain = drain(Terrain.build(layout, 150));
+    const backdrop = [...terrain.group.children];
+    const p = layout.network.edges.get(edge)!.pointAt(s);
+    terrain.prime(p.x, p.z);
+    const chunks = (terrain.group.children as THREE.Mesh[]).filter((m) => !backdrop.includes(m));
+    return chunks.flatMap((m) => Array.from(m.geometry.getAttribute('turf').array as Float32Array));
+  };
+
+  it('est entière dans les prés', () => {
+    const turf = turfAround('vallee', 600);
+    expect(Math.max(...turf.slice(0, 5000))).toBe(1);
+    expect(turf.every((t) => t >= 0 && t <= 1)).toBe(true);
+  });
+
+  it('est nulle sur les trottoirs de Montréal', () => {
+    expect(turfAround('montreal-parc', 300).some((t) => t < 0.1)).toBe(true);
+  });
+});
