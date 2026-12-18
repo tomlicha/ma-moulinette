@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Journey } from '../../domain/sim/journey';
-import { CHUNK_M, chunkKey } from './terrain';
+import { drain } from '../../shared/util/background';
+import { CHUNK_M, chunkKey, Terrain } from './terrain';
 import { roadSpans, strewVerges, type Batch } from './verges';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -13,12 +14,12 @@ const free = () => false;
 /** Chaque objet d'un lot : sa place et son épaisseur. */
 function items(batch: Batch) {
   const m = new THREE.Matrix4();
-  const out: { x: number; z: number; thick: number }[] = [];
+  const out: { x: number; y: number; z: number; thick: number }[] = [];
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();
   for (let i = 0; i < batch.matrices.length; i += 16) {
     m.fromArray(batch.matrices, i).decompose(position, new THREE.Quaternion(), scale);
-    out.push({ x: position.x, z: position.z, thick: scale.y });
+    out.push({ x: position.x, y: position.y, z: position.z, thick: scale.y });
   }
   return out;
 }
@@ -75,6 +76,33 @@ describe('abords semés le long des routes', () => {
         expect(layout.network.characterAt(id, hit.s)).toBeUndefined();
       }
     }
+  });
+
+  it('pose la lisière sur le relief dessiné, sans rien en l’air au-dessus des parois', () => {
+    const journey = new Journey(layout.network, 'alpe-dhuez');
+    for (let x = 0; x <= 6000; x += 10) journey.update(x);
+    const p = journey.pointAt(6000);
+    const terrain = drain(Terrain.build(layout, 300));
+    const backdrop = [...terrain.group.children];
+    terrain.prime(p.x, p.z);
+    const chunks = (terrain.group.children as THREE.Mesh[]).filter((m) => !backdrop.includes(m));
+    for (const c of chunks) c.updateMatrixWorld();
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    let checked = 0;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const tuft of items(around(p.x + i * CHUNK_M, p.z + j * CHUNK_M).tuft)) {
+          ray.set(new THREE.Vector3(tuft.x, 5000, tuft.z), down);
+          // La surface la plus haute, jupes des morceaux comprises.
+          const ground = ray.intersectObjects(chunks, false)[0];
+          if (!ground) continue;
+          expect(Math.abs(tuft.y - ground.point.y)).toBeLessThan(0.3);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(200);
   });
 
   it('respecte les emprises réservées', () => {

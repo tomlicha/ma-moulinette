@@ -29,6 +29,40 @@ export interface Span {
 const SPAN_M = 32;
 /** Pas du semis le long de la route à la densité 1, en m. */
 const STEP_M = 0.55;
+/** Écart de hauteur à la route au-delà duquel on ne plante plus de touffe, en m. */
+const MAX_RISE_M = 1.2;
+/** Dénivelé d'une maille au-delà duquel elle est une paroi : rien n'y pousse, en m. */
+const WALL_RISE_M = 2.5;
+/** Maille du relief dessiné près des routes (`NEAR_CELL_M` de `terrain.ts`), en m. */
+const CELL_M = 4;
+
+/**
+ * La hauteur du relief tel qu'il est dessiné près des routes : le sol calculé aux sommets d'une maille de 4 m, et à plat
+ * entre eux (mêmes triangles que `terrain.ts`). Au pied d'une paroi, il s'écarte du sol calculé de plusieurs mètres. Les
+ * sommets déjà calculés sont gardés. `undefined` : maille en paroi.
+ */
+function drawnGround(layout: WorldLayout) {
+  const heights = new Map<string, number>();
+  const hit: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
+  const corner = (a: number, b: number) => {
+    const key = `${a},${b}`;
+    let y = heights.get(key);
+    if (y === undefined) heights.set(key, (y = layout.groundY(a * CELL_M, b * CELL_M, hit)));
+    return y;
+  };
+  return (x: number, z: number): number | undefined => {
+    const a = Math.floor(x / CELL_M);
+    const b = Math.floor(z / CELL_M);
+    const u = x / CELL_M - a;
+    const v = z / CELL_M - b;
+    const h00 = corner(a, b);
+    const h10 = corner(a + 1, b);
+    const h01 = corner(a, b + 1);
+    const h11 = corner(a + 1, b + 1);
+    if (Math.max(h00, h10, h01, h11) - Math.min(h00, h10, h01, h11) > WALL_RISE_M) return undefined;
+    return u + v <= 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+  };
+}
 /** Teintes des cailloux : claires, celles du sable et du calcaire. */
 const STONES = [0xc4c3bd, 0xd2cab4, 0xbfb49a];
 
@@ -82,6 +116,7 @@ export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: 
   const color = new THREE.Color();
   const hit: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
   const water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
+  const heightAt = drawnGround(layout);
   const add = (batch: Batch) => {
     dummy.updateMatrix();
     batch.matrices.push(...dummy.matrix.elements);
@@ -131,8 +166,9 @@ export function strewVerges(layout: WorldLayout, spans: Map<number, Span[]>, i: 
           if (k === 2 && rand() < 0.45) continue;
           const p = beside(lat, 0.6);
           const size = 0.12 + rand() * rand() * (k < 2 ? 0.3 : 0.45);
-          const y = layout.groundY(p.x, p.z, hit);
-          if (hit.dist < ROAD_HALF + 0.6 || blocked(p.x, p.z) || layout.waterAt(p.x, p.z, water).sd < 2) continue;
+          const y = heightAt(p.x, p.z);
+          if (y === undefined || Math.abs(y - onRoad()) > MAX_RISE_M) continue;
+          if (layout.nearestRoad(p.x, p.z, hit).dist < ROAD_HALF + 0.6 || blocked(p.x, p.z) || layout.waterAt(p.x, p.z, water).sd < 2) continue;
           dummy.position.set(p.x, y - 0.02, p.z);
           dummy.rotation.set(0, rand() * 6.3, 0);
           dummy.scale.set(size * 1.9, size, size * 1.9);
