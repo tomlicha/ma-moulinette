@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
-import { buildCityBuildings } from './city-buildings';
+import { buildCityBuildings, windowRowGeometry, WINDOWS_PER_FACE } from './city-buildings';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -53,5 +53,33 @@ describe('les immeubles de Montréal', () => {
   it('ne bâtit rien sans le circuit de Montréal', () => {
     const none = drain(buildCityBuildings({ network: { edges: new Map() } } as unknown as WorldLayout, []));
     expect(none.children).toHaveLength(0);
+  });
+});
+
+describe('la rangée de fenêtres d’un étage', () => {
+  const g = windowRowGeometry();
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+
+  it('a des fenêtres séparées sur les quatre faces : deux triangles par fenêtre', () => {
+    expect(p.count).toBe(4 * WINDOWS_PER_FACE * 6);
+  });
+
+  it('les pose sur les faces du cube unité, tournées vers l’extérieur', () => {
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      expect(Math.max(Math.abs(x), Math.abs(z))).toBeCloseTo(0.5);
+      expect(y === 0 || y === 1).toBe(true);
+      expect(n.getX(i) * x + n.getZ(i) * z).toBeGreaterThan(0.4);
+    }
+  });
+
+  it('laisse du mur entre deux fenêtres voisines', () => {
+    // Sur la face avant (z = 0,5), les bords des fenêtres ne se touchent jamais.
+    const xs: number[] = [];
+    for (let i = 0; i < p.count; i += 1) if (n.getZ(i) > 0.9) xs.push(Math.round(p.getX(i) * 1000) / 1000);
+    const edges = [...new Set(xs)].sort((a, b) => a - b);
+    expect(edges).toHaveLength(2 * WINDOWS_PER_FACE);
+    for (let k = 1; k + 1 < edges.length; k += 2) expect(edges[k + 1]! - edges[k]!).toBeGreaterThan(0.02);
   });
 });

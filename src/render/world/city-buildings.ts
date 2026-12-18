@@ -39,8 +39,39 @@ const OVERLAP = 0.6;
 const WALLS = [0xb8664d, 0xb9b6ae, 0xc8c8c4, 0xd9b873];
 /** Toits à deux pans : ardoise, tôle brune, tôle grise. */
 const ROOFS = [0x4d5560, 0x7a4a3a, 0x8b9096];
-const GLASS = 0x35506a;
+const GLASS = 0x5d7f9c;
 const SLAB = 0x6d7177;
+
+/** Fenêtres par face et par étage, et la part de chaque travée qu'une fenêtre occupe. */
+export const WINDOWS_PER_FACE = 6;
+const WINDOW_SHARE = 0.55;
+
+/**
+ * Une rangée de fenêtres unité : `WINDOWS_PER_FACE` rectangles sur chacune des quatre faces du cube de côté 1 (pied en
+ * y = 0), tournés vers l'extérieur. Mise à l'échelle d'un immeuble, elle s'étire avec sa façade ; un seul maillage pour
+ * tous les étages de la ville.
+ */
+export function windowRowGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const half = WINDOW_SHARE / WINDOWS_PER_FACE / 2;
+  // Chaque face : un point du milieu (`cx`, `cz`), sa normale et la direction le long de la façade.
+  for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
+    const [ax, az] = [nz, -nx];
+    for (let k = 0; k < WINDOWS_PER_FACE; k++) {
+      const u = (k + 0.5) / WINDOWS_PER_FACE - 0.5;
+      const at = (du: number, y: number) => [nx * 0.5 + ax * (u + du), y, nz * 0.5 + az * (u + du)];
+      for (const p of [at(-half, 0), at(half, 0), at(half, 1), at(-half, 0), at(half, 1), at(-half, 1)]) {
+        positions.push(...p);
+        normals.push(nx, 0, nz);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  return g;
+}
 
 /** Nombre de bandes de fenêtres d'un immeuble : une par étage, une au moins. */
 export function bandsOf(wallM: number): number {
@@ -73,7 +104,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
   const bandCount = list.reduce((n, b) => n + bandsOf(b.wallM), 0);
   const unit = () => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const walls = lot(unit(), list.length, undefined, true);
-  const bands = lot(unit(), bandCount, GLASS, false);
+  const bands = lot(windowRowGeometry(), bandCount, GLASS, false);
   const slabs = lot(new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), list.length, undefined, true);
   const gables = lot(gableGeometry(), list.length, undefined, true);
   const dummy = new THREE.Object3D();
@@ -100,7 +131,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     walls.setMatrixAt(walls.count, dummy.matrix);
     const code = b.wall >= 0 ? b.wall : Math.floor(r * WALLS.length);
     walls.setColorAt(walls.count++, color.setHex(WALLS[code]!).offsetHSL(0, 0, (hash(b.z, b.x) - 0.5) * 0.08));
-    // Une bande sombre à chaque étage, un peu en saillie pour qu'elle se voie sur les quatre faces.
+    // Une rangée de fenêtres à chaque étage, un peu en saillie des quatre faces.
     for (let f = 0; f < bandsOf(b.wallM); f++) {
       dummy.position.set(b.x, ground + BAND_FROM_M + f * FLOOR_M, b.z);
       dummy.scale.set(b.w + 0.12, BAND_M, b.d + 0.12);

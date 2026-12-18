@@ -58,7 +58,7 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   // En ville, le sol est un trottoir, pas un pré (`WorldLayout.urbanAt`).
   if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {
     const urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
-    if (urban > 0) tint.lerp(PALETTE.pavement, 0.8 * urban);
+    if (urban > 0) tint.lerp(PALETTE.pavement, 0.95 * urban);
   }
   // Autour d'un lac : une grève de sable, puis le fond sous la surface.
   const sd = layout.waterAt(x, z, water).sd;

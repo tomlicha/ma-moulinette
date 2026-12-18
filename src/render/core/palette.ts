@@ -32,7 +32,7 @@ export const PALETTE = {
   /** Érables d'automne : roux, orangé, doré. */
   maple: [new THREE.Color(0xd8502a), new THREE.Color(0xe9872c), new THREE.Color(0xf2b93b)],
   /** Sol de ville : trottoirs et bords de rue, gris chaud. */
-  pavement: new THREE.Color(0x8d8a84),
+  pavement: new THREE.Color(0xa7a49d),
   /** Feuilles tombées au pied des érables. */
   leafLitter: new THREE.Color(0xc98f45),
   trunk: new THREE.Color(0x8a5c36),

@@ -52,8 +52,8 @@ export function treelineFactor(altitude: number): number {
 /** En ville, les arbres de rue bordent la chaussée entre ces deux distances à l'axe (7 et 14 m du bord de la chaussée), en m. */
 export const STREET_TREES_FROM_M = 10.5;
 export const STREET_TREES_TO_M = 17.5;
-/** Chance d'un arbre de rue à chaque essai du décor, en pleine ville : quelques-uns, en alignement le long du trottoir. */
-export const STREET_TREE_CHANCE = 0.05;
+/** Chance d'un arbre de rue à chaque essai du décor tombé dans la bande du trottoir, en pleine ville. */
+export const STREET_TREE_CHANCE = 0.3;
 
 /**
  * Chance d'un arbre en (x, z) une fois la ville prise en compte (`urban` : part de ville, 0 à 1, voir
