@@ -4,6 +4,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
 import { cliffGround, cloudShade, distantFacets, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
 import { PALETTE } from '../core/palette';
+import { meadowWear, turfShare } from './ground-wear';
 import { groupByRock, wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
@@ -39,7 +40,7 @@ const FOREST_TINT = 0.6;
  * Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale).
  * Dans une vraie montagne, la roche n'est pas peinte ici mais par le matériau, pixel par pixel (`cliffRock`).
  */
-function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number) {
+function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number): number {
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
@@ -48,8 +49,11 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   const trees = forestCover(x, z, wild) * treelineFactor(alt);
   // Dans une vraie montagne, la forêt tient les versants raides : son sol y est plus sombre, sans herbe sèche.
   tint.lerp(PALETTE.forestFloor, (FOREST_TINT + 0.12 * wild) * trees);
-  tint.lerp(PALETTE.scree, 0.85 * smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01)));
-  tint.lerp(PALETTE.cliff, rockiness(ny) * (1 - wild));
+  const scree = smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01));
+  tint.lerp(PALETTE.scree, 0.85 * scree);
+  const rock = rockiness(ny) * (1 - wild);
+  tint.lerp(PALETTE.cliff, rock);
+  let urban = 0;
   // Feuilles tombées au pied des érables, le long de la route.
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
@@ -57,16 +61,18 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   }
   // En ville, le sol est un trottoir, pas un pré (`WorldLayout.urbanAt`).
   if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {
-    const urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
+    urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
     if (urban > 0) tint.lerp(PALETTE.pavement, 0.95 * urban);
   }
   // Autour d'un lac : une grève de sable, puis le fond sous la surface.
   const sd = layout.waterAt(x, z, water).sd;
-  if (sd < 16) tint.lerp(PALETTE.sand, 0.8 * (1 - smoothstep(0.3 * water.beach, 1.15 * water.beach, sd))).lerp(PALETTE.lakeBed, 1 - smoothstep(-6, 2, sd));
+  const shore = sd < 16 ? 1 - smoothstep(0.3 * water.beach, 1.15 * water.beach, sd) : 0;
+  if (sd < 16) tint.lerp(PALETTE.sand, 0.8 * shore).lerp(PALETTE.lakeBed, 1 - smoothstep(-6, 2, sd));
   // Le sable du bas-côté est une bande posée sur la route (`world.ts`) : un bord net, qu'une maille de 4 m ne donnerait pas.
   out[k] = tint.r;
   out[k + 1] = tint.g;
   out[k + 2] = tint.b;
+  return turfShare({ rock, scree, urban, shore });
 }
 
 /**
@@ -112,6 +118,7 @@ function* gridMeshSteps(
   const col = new Float32Array(total * 3);
   const wild = new Float32Array(total);
   const cut = new Float32Array(total);
+  const turf = new Float32Array(total); // part de pré (`turfShare`)
   // Grand modelé des prés, par sommet (`meadowBase`) ; trop lent pour qu'on voie l'interpolation, sauf entre les
   // mailles de 96 m du relief lointain : laissé à 0, le matériau le calcule alors au pixel.
   const meadow = new Float32Array(total * 4);
@@ -134,7 +141,7 @@ function* gridMeshSteps(
       nor[v * 3] = nxv;
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
-      groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
+      turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
       wild[v] = layout.realWeight(x, z);
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
       if (bakeMeadow) meadowBase(x, y, z, meadow, v * 4);
@@ -171,6 +178,7 @@ function* gridMeshSteps(
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
+      turf[s] = turf[v]!;
       wall[s] = wall[v]!;
       meadow.copyWithin(s * 4, v * 4, v * 4 + 4);
     });
@@ -191,6 +199,7 @@ function* gridMeshSteps(
   g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
   g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
   g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
+  g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -261,7 +270,9 @@ export class Terrain {
     // ombres de nuages qui glissent sur le sol.
     const wild = attribute('wild', 'float');
     const relief = meadowRelief(mix(float(MEADOW_RELIEF_HOME), float(1), wild), attribute('meadow', 'vec4'));
-    const meadow = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
+    const tone = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
+    // La matière du pré (brins, terre, trèfle, fleurs), lue dans sa tuile peinte.
+    const meadow = meadowWear(tone, attribute('turf', 'float'));
     const ground = cliffGround(meadow, wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, {
       dark: PALETTE.cliffDark,
       mid: PALETTE.cliff,

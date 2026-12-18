@@ -128,6 +128,24 @@ Lot 1 (immeubles, sol de trottoir, bosquets retirés). Banc de la sortie, Intel 
 - La ville coûte **5 appels de dessin** (2 en vue, 3 en ombres), quatre maillages instanciés (murs, fenêtres, dalles, pignons). Moins d'arbres : elle allège la scène.
 - **Ne pas la confier à `NearField`** : découpée par cases de 250 m, ses 4 lots devenaient une quinzaine d'appels de plus, pour peu de triangles. Au loin, `GroundedInstances` retire déjà ce qui n'a pas de sol dessiné.
 
+## Sol moins uni (18 décembre 2026)
+
+Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.
+
+| Qualité haute, images non plafonnées | Avant → après |
+|---|---|
+| Images par seconde | 72 → 70 |
+| Images de plus de 33 ms | 2 → 5 |
+| Pire blocage après la première image | 210 → 290 ms |
+| Temps bloqué dans les 30 s qui suivent | 0,7 → 0,9 s |
+| Première image | 12,1 → 13,7 s |
+
+En qualité basse, aucun écart mesurable. En qualité haute cadencée à l’écran : 60 images par seconde des deux côtés.
+
+- **Ce qui reste à la charge du sol** : un blocage d’environ 0,3 s, une seconde après la fin du décor lointain (cause inconnue : l’attente est hors du code de l’application), et une première image plus tardive d’environ 1,5 s (peinture des tuiles et programmes plus longs à compiler ; en serveur de dev, à revérifier sur la version construite).
+- **Ne renvoyer à la carte graphique que les instances dessinées** (`updateRanges`) : sans cela, chaque recopie des lots renvoyait toute leur capacité (150 à 240 ms d’envois sur 8 s de route au lieu de 20), et les blocages montaient à 600 ms.
+- **Comparer depuis l’ouverture de la page**, pas sur la seule fenêtre mesurée : les deux versions bloquent à la fin du décor lointain ; qu’elle tombe avant ou après la 5e seconde faisait croire à un gel nouveau.
+
 ## Ce qui reste à faire, par gain attendu
 
 0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.

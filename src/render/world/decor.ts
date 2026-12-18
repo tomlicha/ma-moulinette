@@ -7,6 +7,7 @@ import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
 import { CoarseGround } from './coarse-ground';
 import { firShare, forestCover, treeMinNormalY, treelineFactor, urbanTreeChance } from './vegetation';
+import { roadSpans, strewVergesSteps, type Batch, type Verges } from './verges';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Rayon de décor gardé autour du cycliste, en m. */
@@ -22,10 +23,13 @@ export interface DecorOptions {
   /** Touffes d'herbe et fleurs au bord des routes : places, et tentatives par morceau traversé par une route. */
   tuftCapacity: number;
   tuftAttempts: number;
+  /** Cailloux et feuilles mortes des abords (`verges.ts`) : places, et densité du semis (1 : ordinateur). */
+  pebbleCapacity: number;
+  vergeDensity: number;
 }
 
-export const DECOR_HIGH: DecorOptions = { treeCapacity: 4500, rockCapacity: 1200, treeAttempts: 130, rockAttempts: 14, tuftCapacity: 3200, tuftAttempts: 900 };
-export const DECOR_LOW: DecorOptions = { treeCapacity: 1800, rockCapacity: 500, treeAttempts: 60, rockAttempts: 6, tuftCapacity: 1100, tuftAttempts: 320 };
+export const DECOR_HIGH: DecorOptions = { treeCapacity: 4500, rockCapacity: 1200, treeAttempts: 130, rockAttempts: 14, tuftCapacity: 4500, tuftAttempts: 900, pebbleCapacity: 5000, vergeDensity: 1 };
+export const DECOR_LOW: DecorOptions = { treeCapacity: 1800, rockCapacity: 500, treeAttempts: 60, rockAttempts: 6, tuftCapacity: 1800, tuftAttempts: 320, pebbleCapacity: 1800, vergeDensity: 0.5 };
 
 /** En deçà de cette distance au cycliste, un arbre a sa forme complète ; au-delà, une silhouette de quelques triangles. */
 const FULL_RANGE_M = 260;
@@ -51,6 +55,10 @@ function sway(mesh: THREE.InstancedMesh) {
 
 /** Les herbes et les fleurs ne se dessinent qu'à cette distance du cycliste, et ne poussent qu'à cette distance de la route, en m. */
 const TUFT_RANGE_M = 90;
+/** Un caillou de quelques centimètres ne se voit plus au-delà, en m. */
+const PEBBLE_RANGE_M = 70;
+/** Temps donné au semis des abords par image, en ms. */
+const VERGE_SLICE_MS = 3;
 const TUFT_BAND_M = 40;
 const FLOWERS = [0xffffff, 0xf7d84a, 0xf29ac0, 0xb18cf0, 0xf2643c];
 
@@ -165,20 +173,20 @@ const SHORE_CHECK_M = 40;
 /** Hauteur au-dessus de la surface d'un lac sous laquelle on ne plante pas d'arbre, en m (à l'image). */
 const DRY_M = 0.1;
 
-/** Instances d'un morceau : matrices (16 flottants) et couleurs (3) à la suite. */
-interface Batch {
-  matrices: number[];
-  colors: number[];
-}
 interface ChunkDecor {
   /** Centre du morceau, pour le trier par distance au cycliste. */
   cx: number;
   cz: number;
+  i: number;
+  j: number;
+  /** Les abords (`verges.ts`) sont-ils semés ? Une route passe près du morceau et ils restent à faire sinon. */
+  verged: boolean;
   fir: Batch;
   leaf: Batch;
   rock: Batch;
   tuft: Batch;
   flower: Batch;
+  pebble: Batch;
   /** Ombres de contact des arbres : matrices seulement. */
   contact: number[];
 }
@@ -198,6 +206,17 @@ interface Lot {
 }
 
 /**
+ * Ne renvoie à la carte graphique que les `n` premières instances du tableau, les seules dessinées : un lot entier à
+ * chaque recopie figeait l’image au départ. Un lot vide ne se renvoie pas.
+ */
+function send(attribute: THREE.InstancedBufferAttribute, n: number) {
+  attribute.clearUpdateRanges();
+  if (!n) return;
+  attribute.addUpdateRange(0, n * attribute.itemSize);
+  attribute.needsUpdate = true;
+}
+
+/**
  * Arbres et rochers semés par morceau de 128 m (générateur propre à chaque morceau : le même monde à chaque chargement),
  * en forêts et en prés d'après `vegetation.ts`, rejetés sur la chaussée et sur les pentes raides, plus rares avec
  * l'altitude.
@@ -214,6 +233,9 @@ export class Decor {
   private readonly rocks: Lot[];
   private readonly tufts: Lot[];
   private readonly flowers: Lot[];
+  private readonly pebbles: Lot[];
+  /** Les tronçons de route par morceau, pour semer leurs abords. */
+  private readonly spans: ReturnType<typeof roadSpans>;
   private readonly contacts: THREE.InstancedMesh;
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly normal = new THREE.Vector3();
@@ -239,6 +261,7 @@ export class Decor {
     private readonly clearings: { x: number; z: number; r: number }[] = [],
   ) {
     this.coarse = new CoarseGround(layout);
+    this.spans = roadSpans(layout, CHUNK_M);
     const fir = firGeometry();
     const leafy = leafyGeometry();
     const rock = lumpy(new THREE.IcosahedronGeometry(1, 1), 0.16, 5);
@@ -261,9 +284,10 @@ export class Decor {
     this.flowers = [{ shape: instanced(flowerGeometry(), Math.round(opts.tuftCapacity / 4), { roughness: 0.9, shadows: false }), reachM: TUFT_RANGE_M, n: 0 }];
     (this.tufts[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
     (this.flowers[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
+    this.pebbles = [{ shape: instanced(lumpy(new THREE.IcosahedronGeometry(1, 0), 0.3, 9), opts.pebbleCapacity, { roughness: 1, shadows: false }), reachM: PEBBLE_RANGE_M, n: 0 }];
     this.contacts = contactMesh(2 * opts.treeCapacity);
     this.contacts.count = 0;
-    for (const lot of [...this.firs, ...this.leaves, ...this.rocks, ...this.tufts, ...this.flowers]) {
+    for (const lot of [...this.firs, ...this.leaves, ...this.rocks, ...this.tufts, ...this.flowers, ...this.pebbles]) {
       lot.shape.setColorAt(0, this.color.set(0xffffff)); // crée l'attribut de couleur
       lot.shape.count = 0;
       if (lot.trunk) {
@@ -280,7 +304,7 @@ export class Decor {
     const rand = mulberry32(Math.imul(i + 7919, 73856093) ^ Math.imul(j + 104729, 19349663));
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
-    const out: ChunkDecor = { cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), contact: [] };
+    const out: ChunkDecor = { i, j, verged: true, cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [] };
     const near = layout.nearestRoad(out.cx, out.cz, scratch).dist < 160;
 
     for (let t = opts.treeAttempts; t > 0; t--) {
@@ -400,7 +424,36 @@ export class Decor {
         }
       }
     }
+    out.verged = !near;
     return out;
+  }
+
+  /** Semis d'abords en cours, étalé sur plusieurs images. */
+  private verging?: { chunk: ChunkDecor; steps: Steps<Verges> };
+
+  /**
+   * Avance le semis des abords d'un morceau d'au plus `VERGE_SLICE_MS`, à une autre image que ses arbres : d'un bloc, il
+   * figeait l'image d'un téléphone. Vrai quand le morceau est fini.
+   */
+  private verge(chunk: ChunkDecor): boolean {
+    if (this.verging?.chunk !== chunk) {
+      const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
+      this.verging = { chunk, steps: strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked }) };
+    }
+    const stop = performance.now() + VERGE_SLICE_MS;
+    do {
+      const step = this.verging.steps.next();
+      if (step.done) {
+        const { pebble, tuft } = step.value;
+        chunk.pebble = pebble;
+        for (const value of tuft.matrices) chunk.tuft.matrices.push(value);
+        for (const value of tuft.colors) chunk.tuft.colors.push(value);
+        chunk.verged = true;
+        this.verging = undefined;
+        return true;
+      }
+    } while (performance.now() < stop);
+    return false;
   }
 
   /**
@@ -431,12 +484,12 @@ export class Decor {
       }
       for (const lot of lots) {
         lot.shape.count = lot.n;
-        lot.shape.instanceMatrix.needsUpdate = true;
-        lot.shape.instanceColor!.needsUpdate = true;
+        send(lot.shape.instanceMatrix, lot.n);
+        send(lot.shape.instanceColor!, lot.n);
         if (lot.trunk) {
           (lot.trunk.instanceMatrix.array as Float32Array).set((lot.shape.instanceMatrix.array as Float32Array).subarray(0, lot.n * 16));
           lot.trunk.count = lot.n;
-          lot.trunk.instanceMatrix.needsUpdate = true;
+          send(lot.trunk.instanceMatrix, lot.n);
         }
       }
     };
@@ -445,6 +498,7 @@ export class Decor {
     fill(this.rocks, (c) => c.rock);
     fill(this.tufts, (c) => c.tuft);
     fill(this.flowers, (c) => c.flower);
+    fill(this.pebbles, (c) => c.pebble);
 
     const mats = this.contacts.instanceMatrix.array as Float32Array;
     const cap = this.contacts.instanceMatrix.count;
@@ -456,7 +510,7 @@ export class Decor {
       n += k;
     }
     this.contacts.count = n;
-    this.contacts.instanceMatrix.needsUpdate = true;
+    send(this.contacts.instanceMatrix, n);
   }
 
   /**
@@ -512,6 +566,16 @@ export class Decor {
       this.chunks.set(key, this.generate(c.i, c.j));
       budget--;
       changed = true;
+    }
+    // Les abords ensuite, quand cette image n'a semé aucun morceau : du plus proche au plus lointain.
+    for (const c of want) {
+      const chunk = this.chunks.get(chunkKey(c.i, c.j));
+      if (!chunk || chunk.verged) continue;
+      const done = budget > 0 && !changed && this.verge(chunk);
+      if (done) changed = true;
+      // Le reste (la fin de ce morceau, ou les suivants) pour les prochaines images.
+      this.pending = true;
+      break;
     }
     const keep = this.radiusM + 2 * CHUNK_M;
     for (const [key, chunk] of this.chunks) {
