@@ -72,14 +72,15 @@ module.exports = async function gpu({ browser, url }) {
   steps.stats = await page.evaluate(() => document.getElementById('view-stats')?.textContent);
 
   const log = await renderLines();
+  // Le GPU (` · GPU nom`) s'ajoute à la ligne quand le navigateur le dit : SwiftShader sur un runner, rien ailleurs.
   const expected = [
-    /^rendu 3D : WebGL2 · qualité \w+$/,
+    /^rendu 3D : WebGL2 · qualité \w+(?: · GPU [^·]+?)?$/,
     /^rendu 3D : GPU perdu \(.+\), reprise 1\/3$/,
-    /^rendu 3D : WebGL2 · qualité \w+ · reprise n° 1$/,
+    /^rendu 3D : WebGL2 · qualité \w+(?: · GPU [^·]+?)? · reprise n° 1$/,
     /^rendu 3D : GPU perdu \(.+\), reprise 2\/3$/,
-    /^rendu 3D : WebGL2 · qualité \w+ · reprise n° 2$/,
+    /^rendu 3D : WebGL2 · qualité \w+(?: · GPU [^·]+?)? · reprise n° 2$/,
     /^rendu 3D : GPU perdu \(.+\), reprise 3\/3$/,
-    /^rendu 3D : WebGL2 · qualité \w+ · reprise n° 3$/,
+    /^rendu 3D : WebGL2 · qualité \w+(?: · GPU [^·]+?)? · reprise n° 3$/,
     /^rendu 3D : GPU perdu \(.+\), reprise 4\/3$/,
     /^rendu 3D indisponible : GPU perdu trop souvent$/,
   ];

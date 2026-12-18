@@ -88,6 +88,18 @@ describe('parsePerfReport', () => {
     expect(parsePerfReport(JSON.parse(JSON.stringify(good)))).toEqual(good);
   });
 
+  it('garde le GPU de la vue, coupé s\'il est trop long, et l\'accepte absent', () => {
+    const c2 = new PerfCollector();
+    const t2 = { now: 0 };
+    feed(c2, t2, 70, () => sample({ gpu: 'intel gen-12lp' }));
+    const withGpu = c2.flush()!;
+    expect(withGpu.gpu).toBe('intel gen-12lp');
+    expect(parsePerfReport({ ...good, perf: withGpu })!.perf.gpu).toBe('intel gen-12lp');
+    expect(parsePerfReport({ ...good, perf: { ...withGpu, gpu: 'x'.repeat(500) } })!.perf.gpu).toHaveLength(120);
+    expect(parsePerfReport({ ...good, perf: { ...withGpu, gpu: 42 } })!.perf).not.toHaveProperty('gpu');
+    expect(perf).not.toHaveProperty('gpu');
+  });
+
   it('retire les champs inconnus et coupe un userAgent trop long', () => {
     const r = parsePerfReport({ ...good, userAgent: 'x'.repeat(1000), mail: 'a@b.c' })!;
     expect(r.userAgent).toHaveLength(400);

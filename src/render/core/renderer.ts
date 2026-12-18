@@ -38,6 +38,33 @@ export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = fal
   return { renderer, backend };
 }
 
+/**
+ * Le GPU que le navigateur a donné à la vue, en une ligne courte (« intel gen-12lp UHD Graphics », « ANGLE (NVIDIA…) »).
+ * Sert aux rapports de fluidité : sur un portable à deux GPU, c'est ce qui dit si la vue tourne sur le dédié ou sur l'intégré.
+ * Chromium masque parfois le modèle (WebGPU) ; ce qui reste (fabricant, architecture) suffit à distinguer intégré et dédié.
+ */
+export function gpuLabel(renderer: THREE.WebGPURenderer): string | undefined {
+  const backend = renderer.backend as unknown as {
+    gl?: WebGL2RenderingContext;
+    device?: { adapterInfo?: { isFallbackAdapter?: boolean; vendor?: string; architecture?: string; device?: string; description?: string } };
+  };
+  const info = backend.device?.adapterInfo;
+  let label: string;
+  if (info) {
+    label = [info.vendor, info.architecture, info.device, info.description, info.isFallbackAdapter ? 'logiciel' : ''].filter(Boolean).join(' ');
+  } else if (backend.gl) {
+    const ext = backend.gl.getExtension('WEBGL_debug_renderer_info');
+    label = String(backend.gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : backend.gl.RENDERER) ?? '');
+  } else {
+    return undefined;
+  }
+  label = label.replace(/\s+/g, ' ').trim();
+  return label ? label.slice(0, GPU_LABEL_MAX) : undefined;
+}
+
+/** Longueur maximale de `gpuLabel` : le récepteur refuse davantage (`PERF_LIMITS.gpu`). */
+export const GPU_LABEL_MAX = 120;
+
 interface NodeBuilderLike {
   getUniformBufferLimit(): number;
 }

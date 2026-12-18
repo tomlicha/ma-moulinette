@@ -57,7 +57,7 @@ export function composeHud(w: Wiring): void {
       rideLoading.showStats(s);
     };
     v.onResolution = (r) => w.log(`rendu 3D : résolution ${r} (selon le temps des images ; ?resolution=fixed pour la figer)`);
-    w.log(`rendu 3D : ${v.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · qualité ${w.quality}${w.rideViews.losses ? ` · reprise n° ${w.rideViews.losses}` : ''}`);
+    w.log(`rendu 3D : ${v.backend === 'webgpu' ? 'WebGPU' : 'WebGL2'} · qualité ${w.quality}${v.gpu ? ` · GPU ${v.gpu}` : ''}${w.rideViews.losses ? ` · reprise n° ${w.rideViews.losses}` : ''}`);
   });
 
   w.rideViews.on('lost', (loss, attempt, max) => w.log(`rendu 3D : GPU perdu (${loss.api} : ${loss.message}), reprise ${attempt}/${max}`));

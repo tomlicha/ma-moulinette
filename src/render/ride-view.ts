@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
-import { createRenderer, type Backend } from './core/renderer';
+import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
 import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import type { Figure as Character } from '../shared/figure';
@@ -75,6 +75,8 @@ export interface RenderStats {
   course: string;
   quality: Quality;
   christmas: boolean;
+  /** Le GPU de la vue (fabricant, architecture, modèle quand le navigateur le donne) ; absent s'il ne dit rien. */
+  gpu?: string;
 }
 
 /** Calcul des coureurs proches, en ms. */
@@ -157,6 +159,8 @@ export class RideView {
   private lastFrame = 0;
   private readonly cadence = new FrameCadence();
   private lastStats = 0;
+  /** Le GPU que le navigateur a donné à cette vue, relevé une fois (voir `gpuLabel`). */
+  readonly gpu: string | undefined;
   private raf = 0;
   private active = true;
   private cameraReady = false;
@@ -180,6 +184,7 @@ export class RideView {
     world: World,
     mine: { character: Character; assets: RiderAssets } = { character: 'm', assets },
   ) {
+    this.gpu = gpuLabel(renderer);
     this.character = mine.character;
     this.rider = new Rider(mine.assets);
     this.layout = layout;
@@ -797,6 +802,7 @@ export class RideView {
         course: this.journey.course?.id ?? 'inconnu',
         quality: this.drawn_.quality,
         christmas: this.drawn_.christmas,
+        ...(this.gpu ? { gpu: this.gpu } : {}),
       });
     }
   }
