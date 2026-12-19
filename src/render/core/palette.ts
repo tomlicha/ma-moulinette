@@ -51,4 +51,9 @@ export const PALETTE = {
   cloudTop: new THREE.Color(0xffffff),
   cloudUnder: new THREE.Color(0xb7c9e2),
   snow: new THREE.Color(0xf3f6f9),
+  /** L'hiver de Montréal et de Mont-Tremblant : neige au soleil, neige à l'ombre des creux (bleutée), neige tassée du bas-côté, glace des lacs. */
+  snowLit: new THREE.Color(0xf4f8fc),
+  snowShade: new THREE.Color(0xd6e2ef),
+  snowPacked: new THREE.Color(0xc9ced6),
+  ice: new THREE.Color(0xcfe3ec),
 };
