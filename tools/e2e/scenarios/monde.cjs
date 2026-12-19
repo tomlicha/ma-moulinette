@@ -22,9 +22,10 @@ module.exports = async function monde({ browser, url }) {
 
   await click('ride-toggle');
   await page.evaluate(() => (location.hash = '#sortie'));
-  // La vue 3D se construit, puis le décor se sème autour du cycliste : au plus 300 s (WebKit est lent à la première vue).
+  // La vue 3D se construit, puis le décor se sème autour du cycliste : au plus 480 s (WebKit est lent à la première vue :
+  // sur iPad, à 3 scénarios par processeur, elle n'était pas prête au bout de 300 s ; le scénario est joué avec la vue 3D).
   const t = Date.now();
-  while (Date.now() - t < 300_000) {
+  while (Date.now() - t < 480_000) {
     const d = await decor();
     if (d && d.tufts > 0 && d.bushes > 0) break;
     await sleep(500);

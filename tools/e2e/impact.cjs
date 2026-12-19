@@ -167,7 +167,7 @@ const SCENARIOS = {
 for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scenarios/${name}.cjs`);
 
 /** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
-const THREE_D = ['app', 'gpu'];
+const THREE_D = ['app', 'gpu', 'monde'];
 const LONG = ['recap'];
 /**
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements
