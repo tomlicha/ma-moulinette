@@ -88,7 +88,7 @@ Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `gra
 **Écarts assumés** :
 
 - **Une chaussée par route** : au pied de la côte, la voie Camillien-Houde (vers le haut) et le boulevard du Mont-Royal (au retour) sont deux chaussées côte à côte sur 50 m ; le carrefour du réseau est là où elles se séparent (le script le trouve : le dernier point de la côte à moins de 12 m du retour). Le retour vers la ligne refait l'aller à l'envers (à 16 m au plus de la vraie chaussée).
-- **La ville n'est pas dessinée** : le relief est celui du sol nu (LiDAR), sans immeubles ; le décor est celui du reste du monde (prés et bois).
+- **La ville, en partie** : le relief est celui du sol nu (LiDAR) ; les immeubles et le sol de ville sont posés par-dessus (voir « La ville » ci-dessous). Pas encore de carrefours, de voitures ni de mobilier.
 
 ### Placement
 
@@ -105,6 +105,15 @@ Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `gra
 - `montreal-terrain.mjs` → `montreal-terrain.ts` : relief **MRDEM** tous les 50 m sur la boîte des routes élargie de 1,5 km (le mont Royal est petit et raide), et tous les 250 m sur 30 km de côté (l'île, plate, sous l'altitude 0 du monde).
 
 **Crédits** : « Tracé © les contributeurs d'OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada) ».
+
+### La ville
+
+Conception : [2026-12-17-montreal-ville-design.md](../superpowers/specs/2026-12-17-montreal-ville-design.md) (lot 1 sur trois).
+
+- **Où** : les tronçons `'town'` des routes de `RealRegion.city` (tout le circuit et la liaison) ; la forêt reste sur la côte Camillien-Houde, en tronçon `'park'` du pied au sommet (même là où OpenStreetMap note un trottoir), et la ville se fond sur 200 m à ses deux bouts. `WorldLayout.urbanAt` donne la part de ville, pleine jusqu'à 90 m de la route, nulle à 160 m.
+- **Décor** : plus de bosquets, de rochers ni d'herbes hautes ; quelques arbres de rue entre 10,5 et 17,5 m de l'axe (`urbanTreeChance`) ; le sol prend une teinte de trottoir.
+- **Immeubles** : `tools/routes/montreal-buildings.mjs` → `montreal-buildings-data.ts` (chargé avec la vue 3D), à moins de 80 m d'une route, hors de la forêt ; `montreal-city.ts` les pose et fabrique les rangées de la liaison inventée ; `city-buildings.ts` les dessine (murs, une bande de fenêtres par étage, corniche ou toit à deux pans, quatre maillages instanciés). Aucun immeuble à moins de 6,5 m de la route **du réseau** : le tracé lissé s'écarte du vrai de 10 à 20 m dans les lacets de la Polytechnique.
+- **À savoir** : l'avenue du Parc a peu d'immeubles (une vingtaine) parce que ses abords sont réellement des parcs.
 
 ## Comment c'est construit
 
@@ -236,5 +245,5 @@ Coût : la montée Ryan, déjà la plus chargée (874 appels de dessin, mesurés
 - **À vérifier sur l'appareil** (vu seulement sur des captures sous Chrome, poste de développement) : l'image sur les cinq profils, la durée de construction de la vue (tout le monde, Alpe comprise, se construit désormais d'un coup), la fluidité, et la descente en téléphérique en mouvement (la cabine y dépasse 100 m/s).
 - Noms des vainqueurs sur les panneaux (avec une source vérifiée), bâtiments du Bourg et de la station.
 - **Mont-Tremblant**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image, la construction de la vue (le monde fait désormais 28 km d'est en ouest) et la fluidité sur les cinq profils. Puis : le village piéton de la station, les deux chaussées de la 117, le vrai retour de Saint-Jovite par la rue Demontigny.
-- **Montréal**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image et la fluidité sur les cinq profils. Puis : la croix et le belvédère du mont Royal, les immeubles et le stade de l'université, le fleuve, une chaussée par sens au pied de la côte, la foule et les barrières de l'arrivée.
+- **Montréal**, à vérifier sur l'appareil (vu seulement sur des captures sous Chrome, poste de développement) : l'image et la fluidité sur les cinq profils. Puis : les carrefours, les voitures et le mobilier de la ville (lots 2 et 3), la croix et le belvédère du mont Royal, le stade de l'université, le fleuve, une chaussée par sens au pied de la côte, la foule et les barrières de l'arrivée.
 - Route des Crêtes, puis Red Rock Canyon (données déjà prêtes dans le brouillon, hors dépôt) : même chaîne d'outils.

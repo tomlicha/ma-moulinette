@@ -3,7 +3,10 @@ import { BUILDING_FIELDS, TREMBLANT_BUILDINGS } from '../../domain/course/course
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
+import { gableGeometry, hash } from './building-parts';
 import { CoarseGround } from './coarse-ground';
+import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { WinterMask } from './winter';
 import type { WorldLayout } from './world-layout';
 
 /**
@@ -27,30 +30,6 @@ const WALLS = [0xf1efe8, 0xe9dfc8, 0xd9dcdc, 0xe8d9a8, 0xc9d6df, 0xb08a62];
 const ROOFS = [0xa8382b, 0x3f7a4c, 0x59606a, 0x3d5f86, 0xa4aab0, 0x6e4b33];
 /** Toit non relevé : tiré au hasard du lieu, plus souvent gris ou rouge. */
 const ROOF_DRAW = [0, 0, 1, 2, 2, 2, 3, 4];
-
-/** Hasard reproductible tiré de la position. */
-function hash(x: number, z: number): number {
-  const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-/** Toit à deux pans unité : faîte le long de x, de -0,5 à 0,5 ; pignons en x = ±0,5 ; hauteur 1. */
-function gableGeometry(): THREE.BufferGeometry {
-  const p = [
-    // pans
-    -0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 1, 0, -0.5, 0, -0.5, 0.5, 1, 0, -0.5, 1, 0,
-    -0.5, 0, 0.5, -0.5, 1, 0, 0.5, 1, 0, -0.5, 0, 0.5, 0.5, 1, 0, 0.5, 0, 0.5,
-    // pignons
-    -0.5, 0, -0.5, -0.5, 1, 0, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 1, 0,
-  ];
-  // Chaque triangle repris à rebours : faces tournées vers l'extérieur.
-  const out: number[] = [];
-  for (let t = 0; t < p.length; t += 9) out.push(...p.slice(t, t + 3), ...p.slice(t + 6, t + 9), ...p.slice(t + 3, t + 6));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  g.computeVertexNormals();
-  return g;
-}
 
 export interface PlacedBuilding {
   x: number;
@@ -79,7 +58,7 @@ export function placedBuildings(): PlacedBuilding[] {
 }
 
 /** Les bâtiments, par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque bâtiment. */
-export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[]): Steps<THREE.Group> {
+export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
   if (!layout.network.edges.has('tremblant-station')) return group;
   const taken = [...clearings];
@@ -87,7 +66,11 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
     const r = Math.hypot(b.w, b.d) / 2;
     return !taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * 0.6);
   });
-  const mat = () => new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+  const mat = () => {
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+    if (winter) coverWithSnow(m, winter, ROOF_SNOW); // les toits et les pans des chalets sous la neige, en hiver
+    return m;
+  };
   const lot = (geo: THREE.BufferGeometry, count: number) => {
     const m = new THREE.InstancedMesh(geo, mat(), Math.max(1, count));
     m.castShadow = true;

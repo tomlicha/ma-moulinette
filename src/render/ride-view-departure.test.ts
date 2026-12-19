@@ -31,7 +31,7 @@ function view(everyMs: number) {
     shownDistance: { reset: noop },
     journey: { pointAt: () => ({}) },
     mood: 'day',
-    world: { setRide: noop, update: noop },
+    world: { setRide: noop, update: noop, weather: noop },
   };
   return v;
 }

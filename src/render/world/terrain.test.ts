@@ -4,6 +4,7 @@ import { drain } from '../../shared/util/background';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Journey } from '../../domain/sim/journey';
 import { BACKDROP_RENDER_ORDER, GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
+import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
 
 describe('Terrain.advance', () => {
@@ -82,5 +83,43 @@ describe('ordre de dessin du sol', () => {
     // Le rang passe avant la distance dans le tri de three.js : il vaut donc quel que soit le sens où l'on regarde.
     for (const far of backdrop) for (const near of chunks) expect(far.renderOrder).toBeGreaterThan(near.renderOrder);
     expect(GROUND_PLANE_RENDER_ORDER).toBeGreaterThan(BACKDROP_RENDER_ORDER);
+  });
+});
+
+describe('part de pré du sol', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  /** La part de pré des sommets des morceaux posés autour du point à `s` mètres de la route `edge`. */
+  const turfAround = (edge: string, s: number) => {
+    const terrain = drain(Terrain.build(layout, 150));
+    const backdrop = [...terrain.group.children];
+    const p = layout.network.edges.get(edge)!.pointAt(s);
+    terrain.prime(p.x, p.z);
+    const chunks = (terrain.group.children as THREE.Mesh[]).filter((m) => !backdrop.includes(m));
+    return chunks.flatMap((m) => Array.from(m.geometry.getAttribute('turf').array as Float32Array));
+  };
+
+  it('est entière dans les prés', () => {
+    const turf = turfAround('vallee', 600);
+    expect(Math.max(...turf.slice(0, 5000))).toBe(1);
+    expect(turf.every((t) => t >= 0 && t <= 1)).toBe(true);
+  });
+
+  it('est nulle sur les trottoirs de Montréal', () => {
+    expect(turfAround('montreal-parc', 300).some((t) => t < 0.1)).toBe(true);
+  });
+});
+
+describe('hiver', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  const materials = (t: Terrain) => (t.group.children[0] as THREE.Mesh).material as THREE.Material[];
+
+  it('couvre le pré et la roche de neige quand l’hiver est là', () => {
+    const terrain = drain(Terrain.build(layout, 200, WinterMask.of(layout, true)));
+    for (const m of materials(terrain)) expect(m.userData.snow).toBe(true);
+  });
+
+  it('ne touche à rien hors de la saison', () => {
+    const terrain = drain(Terrain.build(layout, 200, WinterMask.of(layout, false)));
+    for (const m of materials(terrain)) expect(m.userData.snow).toBeUndefined();
   });
 });

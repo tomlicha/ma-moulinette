@@ -63,6 +63,7 @@ export function composeRide(w: Wiring): void {
           forceWebGL: forceWebGL || w.params.get('renderer') === 'webgl2',
           quality: w.quality,
           christmas: isChristmasSeason(new Date()),
+          winter: w.winter,
           character: figureOf(w.wardrobe.current()),
           dynamicResolution: w.params.get('resolution') !== 'fixed',
           // Posé par les scénarios de bout en bout (tools/e2e/lib.cjs), en développement seulement.
@@ -74,6 +75,8 @@ export function composeRide(w: Wiring): void {
     },
   });
   w.rideViews = rideViews;
+  // Scénarios de bout en bout (tools/e2e/scenarios/hiver.cjs) : l'hiver de la vue 3D, en développement seulement.
+  if (import.meta.env.DEV) (globalThis as { __moulinetteWinter?: () => unknown }).__moulinetteWinter = () => rideViews.view?.winterState();
 
   w.syncViewWorld = () => rideViews.follow();
   rideViews.on('rebuilding', () => w.log(`rendu 3D : changement de monde (${journey.world.name})`));

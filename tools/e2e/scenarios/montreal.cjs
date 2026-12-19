@@ -2,14 +2,17 @@
 // Le circuit du Grand Prix Cycliste de Montréal, le vrai, dans le monde des Érables (docs/design/vraies-routes.md) :
 // on le choisit parmi les parcours de l'accueil (sa vignette, ou le sélecteur ‹ › qui la remplace sur téléphone couché),
 // son titre, ses crédits, son profil et sa carte (cadrée sur les Érables et Montréal) ; une sortie depuis la ligne
-// d'arrivée avec le trainer simulé ; le choix gardé au rechargement ; le retour aux Érables. L'appareil est
+// d'arrivée avec le trainer simulé, la ville construite avec la vue 3D (capture `.e2e/montreal-<profil>-ville.png`) ; le choix gardé au rechargement ; le retour aux Érables. L'appareil est
 // celui du profil demandé (lib.cjs).
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const path = require('node:path');
+const { ROOT, openPage, sleep, Steps, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
 
 const MONTREAL = 'montreal';
 
 module.exports = async function montreal({ browser, url }) {
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  // Les vérifications d'été (« Fin d'été », « Automne ») valent toute l'année : l'hiver se teste dans hiver.cjs.
+  const summer = `${url}${url.includes('?') ? '&' : '?'}hiver=0`;
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer);
   await sleep(1500);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
@@ -113,6 +116,10 @@ module.exports = async function montreal({ browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   await sleep(2500);
   await steps.mark('sortie à Montréal', { hud: /GP de Montréal|Avenue du Parc/ });
+  // La ville se construit avec la vue 3D (immeubles, sol de trottoir) : elle doit aboutir, sans erreur de la page.
+  if (!(await waitForRender(page))) steps.failures.push('la vue 3D de Montréal ne s’est pas construite');
+  await sleep(1500);
+  await screenshot(page, path.join(ROOT, '.e2e', `montreal-${activeProfile()?.name ?? 'defaut'}-ville.png`));
   await click('ride-toggle'); // arrêt : le récapitulatif s'ouvre
   await sleep(500);
   await page.evaluate(() => document.querySelector('#recap')?.close?.());

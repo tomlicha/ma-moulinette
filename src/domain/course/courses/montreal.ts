@@ -170,18 +170,23 @@ export const MONTREAL_COURSE: CourseDef = {
   description:
     'Le circuit du Grand Prix Cycliste de Montréal autour du mont Royal : la côte Camillien-Houde, la Polytechnique, l’avenue Pagnuelo et l’arrivée en montée sur l’avenue du Parc. 12,6 km par tour.',
   tagline: 'Mont Royal · Fin d’été',
+  winterTagline: 'Mont Royal · Hiver',
   credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
   guide: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, `-${ID.parc}`, ID.parcBas, `-${ID.parcBas}`],
 };
 
 /** Sites (le belvédère, la croix, l'oratoire, l'université) et allure des rues, relevés dans OpenStreetMap. */
-export const MONTREAL_LANDMARKS: Landmark[] = placeLandmarks(REAL_LANDMARKS.montreal, PLACE, {
-  parc: { edge: ID.parc, ...R.parc },
-  camillien: { edge: ID.camillien, ...R.camillien },
-  polytechnique: { edge: ID.polytechnique, ...R.polytechnique },
-  pagnuelo: { edge: ID.pagnuelo, ...R.pagnuelo },
-  parcBas: { edge: ID.parcBas, ...R.parcBas },
-});
+export const MONTREAL_LANDMARKS: Landmark[] = [
+  ...placeLandmarks(REAL_LANDMARKS.montreal, PLACE, {
+    parc: { edge: ID.parc, ...R.parc },
+    camillien: { edge: ID.camillien, ...R.camillien },
+    polytechnique: { edge: ID.polytechnique, ...R.polytechnique },
+    pagnuelo: { edge: ID.pagnuelo, ...R.pagnuelo },
+    parcBas: { edge: ID.parcBas, ...R.parcBas },
+  }),
+  // La liaison, inventée, prolonge l'avenue du Parc : elle est en ville elle aussi, sur toute sa longueur (1 739 m ; le réseau refuse un `to` plus grand, le test de la ville vérifie que son bout est couvert).
+  { kind: 'stretch', edge: ID.liaison, from: 0, to: 1730, character: 'town' },
+];
 
 export const MONTREAL_REGION: RealRegion = {
   id: 'montreal',
@@ -198,4 +203,11 @@ export const MONTREAL_REGION: RealRegion = {
   // L'île de Montréal vers 20 m ; le mont Royal (233 m) est boisé jusqu'au sommet.
   floorM: 20,
   treeLineM: 1400,
+  // Tout le circuit est en ville, sauf le parc du mont Royal (le tronçon `'park'` de la côte Camillien-Houde) ; la liaison
+  // inventée n'a pas de relief mesuré mais elle est en ville.
+  city: { edges: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, ID.parcBas, ID.liaison], fadeM: 200 },
+  // De décembre à février, Montréal est sous la neige.
+  winter: true,
+  // Vers l'ouest, la neige déborde du relief mesuré : les collines vues de l'avenue du Parc sont blanches aussi.
+  winterFadeX: [-1500, -800, 3100, 3600],
 };

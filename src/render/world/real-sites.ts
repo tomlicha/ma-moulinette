@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { SiteModel } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
 import { church, Kit, sign } from './places';
+import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { WinterMask } from './winter';
 import { ROAD_HALF, sideOf, type RoadHit, type WorldLayout } from './world-layout';
 
 /**
@@ -130,7 +132,7 @@ function entryPanel(name: string, model: SiteModel): THREE.Mesh {
 }
 
 /** Les sites réels, par étapes : un à la fois. `clearings` reçoit l'emprise de chacun. */
-export function* buildRealSites(layout: WorldLayout, clearings: { x: number; z: number; r: number }[]): Steps<THREE.Group> {
+export function* buildRealSites(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
   const k = new Kit();
   const hit: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
@@ -184,6 +186,10 @@ export function* buildRealSites(layout: WorldLayout, clearings: { x: number; z: 
     k.place(model(), x, layout.groundY(x, z), z, yaw);
     clearings.push({ x, z, r });
   }
-  if (!k.isEmpty) group.add(k.mesh());
+  if (!k.isEmpty) {
+    const mesh = k.mesh();
+    if (winter) coverWithSnow(mesh.material as THREE.MeshStandardNodeMaterial, winter, ROOF_SNOW); // toits et corniches, en hiver
+    group.add(mesh);
+  }
   return group;
 }

@@ -11,7 +11,7 @@ import { setBlocked, type BlockReason } from '../shared/blocked';
 import { byId } from '../shared/dom';
 import { setupCourseMap } from './course-map';
 import { setupCoursePicker, type CoursePicker } from './course-picker';
-import { courseSummary } from './course-selection';
+import { courseKicker, courseSummary } from './course-selection';
 import { COURSE_SCENE } from './home-course-art';
 import { HOME_SCENES } from './home-scenes';
 import { setupHomeBackground } from './home-background';
@@ -43,6 +43,8 @@ export class HomeView {
     prefs: Pick<Storage, 'getItem' | 'setItem'>,
     rideActive: () => boolean,
     actions: HomeViewActions,
+    /** Saison d'hiver : Montréal et Mont-Tremblant s'annoncent sous la neige. */
+    winter = false,
   ) {
     const scenes = network.courses.map((c) => HOME_SCENES.find((s) => s.name === COURSE_SCENE[c.id]) ?? HOME_SCENES[0]!);
     const background = setupHomeBackground(byId('home-scenes'), undefined, undefined, scenes, Infinity);
@@ -64,7 +66,7 @@ export class HomeView {
       storeKey: 'mamoulinette.course',
       onSelect: (course) => {
         const world = network.worldOf(course.id);
-        byId('home-world-kicker').textContent = `Monde · ${course.tagline ?? world.def.tagline ?? world.name}`;
+        byId('home-world-kicker').textContent = courseKicker(course, world.def, winter);
         byId('home-title').textContent = course.name;
         byId('home-desc').textContent = course.description;
         const credit = byId('home-credit');

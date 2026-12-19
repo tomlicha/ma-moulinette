@@ -2,12 +2,14 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type Node from 'three/src/nodes/core/Node.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
 import type { Edge } from '../../domain/course/network';
-import { createTones, DAY, type Ambiance, type Tones } from '../core/ambiance';
+import { createTones, DAY, type Ambiance, type Mood, type Tones } from '../core/ambiance';
 import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
+import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCoords, type WearScale } from './ground-wear';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
 import { buildChristmas } from './christmas';
@@ -24,13 +26,16 @@ import { buildCableCar, type CabinPose } from './cable-car';
 import { buildRealMountains, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
+import { buildCityBuildings } from './city-buildings';
 import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
+import { coverWithSnow } from './snow-cover';
+import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
+import { WinterMask } from './winter';
 import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoad } from './sky-road';
-import { asphaltGrain, cloudShade } from '../core/shade';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
 import { forestCover } from './vegetation';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
@@ -70,10 +75,22 @@ export interface World {
   /** Tours de piste bouclés par le joueur : le vélodrome les affiche (tableau, écran géant) et sonne la cloche. */
   setVelodromeLaps(n: number): void;
   /**
+   * Retire les ombres du soleil (appareil à la peine, `ShadowRelief`) : plus de passe d'ombre, et leur intensité à zéro,
+   * sans recompiler aucun matériau (`shadowMap.enabled` ou `castShadow` les referaient tous, une image figée).
+   */
+  setShadows(on: boolean): void;
+  /**
    * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabinY` (hauteur à l'image) monte la
    * plateforme de l'ascenseur pendant qu'il y est.
    */
   setRide(speedMs: number, cabin?: CabinPose): void;
+  /**
+   * Après la pose de la caméra, à chaque image : en hiver, les flocons autour d'elle et une brume plus blanche, selon la
+   * part d'hiver à sa place (`WinterMask`). Sans effet hors de la saison.
+   */
+  weather(camera: THREE.Vector3, mood: Mood): void;
+  /** Il neige à l'image (pour les scénarios de bout en bout). */
+  readonly snowing: boolean;
   /** Ce qui est construit en ce moment, pour les mesures. */
   stats(): { chunks: number; decorInstances: number; coarseNearRoad: number };
 }
@@ -97,8 +114,14 @@ export interface WorldOptions {
   mountainSegments: number;
   /** Définition de chaque cascade d'ombre. */
   shadowMapSize: number;
+  /** Taille des textures du sol : 1, ou 0,5 sur un écran tactile. */
+  wearScale: WearScale;
   /** Décorer les carrefours pour Noël. */
   christmas?: boolean;
+  /** Saison d'hiver (`isWinterSeason`) : Montréal et Mont-Tremblant sous la neige. */
+  winter?: boolean;
+  /** Flocons qui tombent autour de la caméra, en hiver (`SNOWFLAKES`). */
+  snowflakes: number;
 }
 
 export const WORLD_HIGH: WorldOptions = {
@@ -108,6 +131,8 @@ export const WORLD_HIGH: WorldOptions = {
   clouds: 60,
   mountainSegments: 256,
   shadowMapSize: 2048,
+  wearScale: 1,
+  snowflakes: SNOWFLAKES.high,
 };
 export const WORLD_LOW: WorldOptions = {
   decor: DECOR_LOW,
@@ -116,6 +141,8 @@ export const WORLD_LOW: WorldOptions = {
   clouds: 30,
   mountainSegments: 192,
   shadowMapSize: 1024,
+  wearScale: 0.5,
+  snowflakes: SNOWFLAKES.low,
 };
 
 /* ---------- Routes ---------- */
@@ -152,6 +179,7 @@ function ribbon(
     const n = Math.max(1, Math.round((to - from) / stepM));
     const pos: number[] = [];
     const idx: number[] = [];
+    const road: number[] = [];
     const drawn = e.def.surface !== 'track';
     for (let i = 0; i < n; i++) {
       const s0 = from + (i * (to - from)) / n;
@@ -167,11 +195,13 @@ function ribbon(
         const y = layout.y(e.altitudeAt(s), p.x, p.z) + lift;
         pos.push(p.x + side.x * latA, y, p.z + side.z * latA, p.x + side.x * latB, y, p.z + side.z * latB);
       }
+      road.push(...roadCoords(latA, latB, s0, s1, layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined));
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('roadUv', new THREE.Float32BufferAttribute(road, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
     parts.push(g);
@@ -180,10 +210,14 @@ function ribbon(
 }
 
 /** La route par étapes : une bande (chaussée, bas-côté, ligne) à la fois. */
-function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
+function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group> {
   const out = new THREE.Group();
   const asphaltMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
-  asphaltMat.colorNode = color(PALETTE.road).mul(asphaltGrain()).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  type Paint = NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  asphaltMat.colorNode = asphaltWear() as unknown as Paint;
+  // Les carrefours et les placettes n'ont pas de coordonnées de route : le seul grain.
+  const padMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
+  padMat.colorNode = asphaltPatch() as unknown as Paint;
   // Chaussée et bas-côtés s'arrêtent au raccord des carrefours, qui ont leur propre forme.
   const junctionList = groundJunctions(layout);
   const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
@@ -198,19 +232,23 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
   // ordinaire ; là où la vraie route change d'allure (`RoadCharacter`), un accotement asphalté (voie rapide, bretelle),
   // un trottoir (rue de ville), du gravier (route de campagne), de la terre (route de parc).
   const sandMat = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
-  sandMat.colorNode = color(PALETTE.sand).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+  sandMat.colorNode = grained(PALETTE.sand) as unknown as Paint;
   const plainMat = (hex: number) => {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
-    m.colorNode = color(hex).mul(cloudShade()) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    m.colorNode = grained(new THREE.Color(hex)) as unknown as Paint;
     return m;
   };
+  // En hiver, le sable, le gravier et la terre du bas-côté se couvrent de neige tassée ; l'accotement asphalté et le trottoir restent déneigés.
+  const gravelMat = plainMat(GRAVEL);
+  const earthMat = plainMat(EARTH);
+  for (const m of [sandMat, gravelMat, earthMat]) coverWithSnow(m, winter, { flat: [0, 0.3], tone: PALETTE.snowPacked, shade: PALETTE.snowPacked });
   const character = (e: Edge, s0: number, s1: number) => layout.network.characterAt(e.id, (s0 + s1) / 2);
   const shoulders: { mat: THREE.Material; lift: number; out: number; keep: Keep }[] = [
     { mat: sandMat, lift: 0.025, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === undefined },
     { mat: asphaltMat, lift: 0.03, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => ['highway', 'ramp'].includes(character(e, s0, s1) ?? '') },
     { mat: plainMat(SIDEWALK), lift: 0.16, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'town' },
-    { mat: plainMat(GRAVEL), lift: 0.025, out: SHOULDER_OUT_M - 0.8, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'country' },
-    { mat: plainMat(EARTH), lift: 0.025, out: SHOULDER_OUT_M - 1.2, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'park' },
+    { mat: gravelMat, lift: 0.025, out: SHOULDER_OUT_M - 0.8, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'country' },
+    { mat: earthMat, lift: 0.025, out: SHOULDER_OUT_M - 1.2, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'park' },
   ];
   for (const sh of shoulders) {
     for (const [a, b] of [[-sh.out, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, sh.out]] as const) {
@@ -237,15 +275,17 @@ function* buildRoad(layout: WorldLayout): Steps<THREE.Group> {
     verges.push(junctionPad(layout, n, arms, SHOULDER_OUT_M, 0.02));
     cornerLines.push(...junctionLines(layout, n, arms, 0.06));
   }
-  const junctions = new THREE.Mesh(merge(pads), asphaltMat);
+  const junctions = new THREE.Mesh(merge(pads), padMat);
   const junctionVerges = new THREE.Mesh(merge(verges), sandMat);
   junctions.receiveShadow = true;
   junctionVerges.receiveShadow = true;
   out.add(junctions, junctionVerges);
 
   // Ligne centrale jaune en tirets (3 m peints, 6 m de vide), bords blancs continus, hors de la zone des carrefours.
-  const yellow = new THREE.MeshStandardNodeMaterial({ color: PALETTE.centerLine, roughness: 0.7 });
-  const white = new THREE.MeshStandardNodeMaterial({ color: PALETTE.edgeLine, roughness: 0.75 });
+  const yellow = new THREE.MeshStandardNodeMaterial({ roughness: 0.7 });
+  yellow.colorNode = paintedLine(PALETTE.centerLine) as unknown as Paint;
+  const white = new THREE.MeshStandardNodeMaterial({ roughness: 0.75 });
+  white.colorNode = paintedLine(PALETTE.edgeLine) as unknown as Paint;
   const inside: Keep = (e, _i, s0, s1) => s0 > JUNCTION_CLEAR_M && s1 < e.lengthM - JUNCTION_CLEAR_M;
   // Ni ligne de rive en ville (le trottoir borde la chaussée) ni à la campagne.
   const edged: Keep = (e, i, s0, s1) => inside(e, i, s0, s1) && !['town', 'country'].includes(character(e, s0, s1) ?? '');
@@ -392,7 +432,7 @@ const WATER_DEEP_M = 45;
  * Eau d'un lac : claire près de la rive, sombre au large, teintée par le ciel aux angles rasants, avec deux trains de
  * vaguelettes qui se croisent pour accrocher le soleil.
  */
-function waterMaterial(tones: Tones): THREE.MeshStandardNodeMaterial {
+function waterMaterial(tones: Tones, winter: WinterMask): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.2, metalness: 0 });
   const base = mix(color(PALETTE.waterShallow), color(PALETTE.waterDeep), attribute('depth', 'float'));
   // La surface est horizontale : l'angle du regard se lit sur sa seule composante verticale.
@@ -402,6 +442,13 @@ function waterMaterial(tones: Tones): THREE.MeshStandardNodeMaterial {
   const dx = sin(p.x.mul(0.31).add(p.z.mul(0.17)).add(time.mul(1.1))).mul(0.045).add(sin(p.x.mul(-0.83).add(p.z.mul(0.49)).add(time.mul(1.7))).mul(0.03));
   const dz = sin(p.z.mul(0.27).sub(p.x.mul(0.21)).add(time.mul(0.9))).mul(0.045).add(sin(p.z.mul(0.91).add(p.x.mul(0.37)).add(time.mul(1.5))).mul(0.03));
   mat.normalNode = transformNormalToView(normalize(vec3(dx, 1, dz))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+  // En hiver, les lacs de Mont-Tremblant gèlent : une glace bleu pâle, mate, sans vaguelettes.
+  if (winter.active) {
+    const frozen = winter.node();
+    mat.colorNode = mix(mat.colorNode as unknown as Node<'vec3'>, color(PALETTE.ice), frozen) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    mat.roughnessNode = mix(float(0.2), float(0.9), frozen) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['roughnessNode']>;
+    mat.normalNode = transformNormalToView(normalize(mix(vec3(dx, 1, dz), vec3(0, 1, 0), frozen))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+  }
   return mat;
 }
 
@@ -409,10 +456,10 @@ function waterMaterial(tones: Tones): THREE.MeshStandardNodeMaterial {
  * Surface des lacs : une grille plane au niveau de chaque lac, réduite aux mailles qui touchent l'eau. Elle suit la
  * même rive que le terrain (`WorldLayout.waterAt`) et la déborde un peu, pour que son bord soit pris dans la berge.
  */
-function buildWater(layout: WorldLayout, tones: Tones): THREE.Group {
+function buildWater(layout: WorldLayout, tones: Tones, winter: WinterMask): THREE.Group {
   const out = new THREE.Group();
   const hit: WaterHit = { sd: Infinity, level: 0, beach: 0 };
-  const mat = waterMaterial(tones);
+  const mat = waterMaterial(tones, winter);
   for (const lake of layout.lakes) {
     const minX = Math.min(...lake.shore.map((q) => q[0]));
     const minZ = Math.min(...lake.shore.map((q) => q[1]));
@@ -494,6 +541,9 @@ function horizonRadius(layout: WorldLayout, a: number): number {
 const CLOUD_DRIFT_RAD_S = 0.0027;
 /** Profondeur de la chaîne, du pied aux derniers sommets, en m. */
 const MOUNTAIN_DEPTH_M = 3200;
+/** Part de blanc dans la brume au cœur de l'hiver (Montréal, Mont-Tremblant). */
+const WINTER_HAZE = 0.3;
+
 /** Altitude de la limite des neiges sur la chaîne, en m. */
 const SNOW_LINE_M = 880;
 
@@ -502,7 +552,7 @@ const SNOW_LINE_M = 880;
  * découpés et enneigés. Elle ferme l'horizon que le relief proche (qui retombe à plat à `FAR_MARGIN_M` des routes)
  * laisserait plat.
  */
-function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
+function buildMountains(layout: WorldLayout, segments: number, winter: WinterMask): THREE.Mesh {
   const { x: cx, z: cz } = layout.center;
   const rings = 26;
   const pos = new Float32Array(segments * (rings + 1) * 3);
@@ -553,7 +603,10 @@ function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx);
-  const m = new THREE.Mesh(faceted(g), new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  // Vue de Montréal ou de Mont-Tremblant en hiver, la chaîne est blanche elle aussi, jusqu'en bas.
+  coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
+  const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;
   return m;
@@ -642,17 +695,21 @@ export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldO
 export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): Steps<World> {
   // Le bruit que le sol et la route lisent au pixel (`tiledNoise`).
   yield* bakeNoise();
+  yield* bakeGroundWear(opts.wearScale);
+  const winter = WinterMask.of(layout, opts.winter ?? false);
   const group = new THREE.Group();
   const tones = createTones(DAY);
   const clouds = buildClouds(layout, opts.clouds, tones);
   yield;
-  const terrain = yield* Terrain.build(layout, opts.terrainRadiusM);
+  const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter);
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
-  const realSites = yield* buildRealSites(layout, places.clearings);
+  const realSites = yield* buildRealSites(layout, places.clearings, winter);
   // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
-  const realBuildings = yield* buildRealBuildings(layout, places.clearings);
-  const houses = new GroundedInstances(realBuildings.children as THREE.InstancedMesh[]);
+  const realBuildings = yield* buildRealBuildings(layout, places.clearings, winter);
+  // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
+  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter);
+  const houses = new GroundedInstances([...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[]);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
   yield;
@@ -663,9 +720,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? christmasLayout(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots]);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
   yield;
-  const road = yield* buildRoad(layout);
+  const road = yield* buildRoad(layout, winter);
   yield;
   const fence = buildFence(layout);
   yield;
@@ -674,8 +731,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
-  mountains.add(buildMountains(layout, opts.mountainSegments));
-  for (const region of layout.regions) if (region.terrain.length) mountains.add(buildRealMountains(layout, region));
+  mountains.add(buildMountains(layout, opts.mountainSegments, winter));
+  for (const region of layout.regions) if (region.terrain.length) mountains.add(buildRealMountains(layout, region, winter));
   yield;
   const cableCar = buildCableCar(layout);
   yield;
@@ -691,11 +748,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   plane.position.set(layout.center.x, -3, layout.center.z);
   plane.receiveShadow = true;
   plane.renderOrder = GROUND_PLANE_RENDER_ORDER;
-  const water = buildWater(layout, tones);
+  const water = buildWater(layout, tones, winter);
   yield;
   const roadside = yield* buildRoadside(layout);
   const bridges = yield* buildBridges(layout);
-  const skiArea = yield* buildSkiArea(layout);
+  const skiArea = yield* buildSkiArea(layout, winter);
   const tremblantRoadside = yield* buildTremblantRoadside(layout);
   yield;
   // Le mobilier fixe ne se dessine qu'autour du cycliste : le petit jusqu'à la lisière du décor, les maisons, pylônes,
@@ -703,10 +760,15 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const near = new NearField();
   for (const g of [fence, roadside, tremblantRoadside]) near.adopt(g, opts.decorRadiusM);
   for (const g of [arches, realSites, realBuildings, bridges, skiArea]) near.adopt(g, opts.terrainRadiusM);
+  // La ville reste en quatre lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
+  // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;
-  group.add(plane, water, places.group, realSites, realBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
+  // Les flocons, seulement s'il y a de l'hiver dans ce monde.
+  const snowfall = winter.active ? new Snowfall(opts.snowflakes) : undefined;
+  if (snowfall) group.add(snowfall.mesh);
 
   // Soleil et ciel à parts presque égales : les faces à l'ombre restent colorées, comme sur les maquettes.
   const sun = new SunLight(DAY.sunColor, DAY.sunIntensity);
@@ -723,6 +785,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   scene.background = backdrop;
   // Brume de la couleur de l'horizon : elle bleuit les plans lointains, qui se fondent dans le bas du ciel.
   const fog = new THREE.FogExp2(DAY.horizon.getHex(), DAY.fogDensity);
+  const horizon = DAY.horizon.clone(); // l'horizon de l'ambiance, avant la brume d'hiver
   scene.fog = fog;
   const marieSpot = layout.network.landmarks.find((l) => l.kind === 'marie');
   const marie =
@@ -753,6 +816,18 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       fog.color.copy(a.horizon);
       fog.density = a.fogDensity;
       backdrop.copy(a.horizon);
+      horizon.copy(a.horizon);
+    },
+    weather(camera, mood) {
+      if (!snowfall) return;
+      const k = snowIntensity(winter.at(camera.x, camera.z), mood);
+      snowfall.update(camera, k);
+      // Une brume d'hiver, plus blanche, mais lumineuse : le ciel reste bleu au-dessus.
+      fog.color.copy(horizon).lerp(PALETTE.snowLit, WINTER_HAZE * k);
+      backdrop.copy(fog.color);
+    },
+    get snowing() {
+      return snowfall?.mesh.visible ?? false;
     },
     prime(x, z) {
       near.update(x, z);
@@ -794,6 +869,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       if (rider) christmas?.update(rider.x, rider.z);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
+    setShadows(on) {
+      sun.shadow.autoUpdate = on;
+      sun.shadow.intensity = on ? 1 : 0;
+    },
     setRide(speedMs, cabin) {
       rideSpeed = speedMs;
       // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.

@@ -4,8 +4,9 @@
  *
  * Paramètres d'URL : `course` (parcours, défaut celui de l'application), `speed` (km/h, défaut 45), `seconds` (durée
  * mesurée, défaut 60), `from` (m, départ), `quality=high|low`, `webgl` (force WebGL2), `christmas` (décor de Noël, actif dans
- * l'application du 25 novembre au 6 janvier : sans lui, le banc ne mesure pas ce que voient les utilisateurs), `hud=blur|flat` (le HUD de la
- * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `pret` (ne rouler
+ * l'application du 25 novembre au 6 janvier : sans lui, le banc ne mesure pas ce que voient les utilisateurs), `hiver` (la neige de Montréal et de Mont-Tremblant), `hud=blur|flat` (le HUD de la
+ * sortie par-dessus, en verre dépoli ou en aplat : le flou se recalcule à chaque image de la vue), `libre` (sans le
+ * bridage à 30 images par seconde), `pret` (ne rouler
  * qu'une fois tous les programmes graphiques préparés), `gpu` (à l'arrêt en `from`, temps de chaque passe et des plus
  * gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
  * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
@@ -54,9 +55,12 @@ const view = await RideView.create(canvas, journey, {
   quality: params.get('quality') === 'low' ? 'low' : 'high',
   forceWebGL: params.has('webgl'),
   christmas: params.has('christmas'),
+  winter: params.has('hiver'), // Montréal et Mont-Tremblant sous la neige (du 1er décembre au 1er mars dans l'application)
   dynamicResolution: params.has('dyn'), // sans `dyn`, on mesure la scène, pas le réglage de la densité de pixels
 });
 const stats: RenderStats[] = [];
+// `libre` : sans la cadence régulière de 30 images par seconde, pour mesurer ce que la machine peut tenir.
+if (params.has('libre')) (view as unknown as { cadence: { due: () => boolean } }).cadence.due = () => true;
 view.onStats = (s) => stats.push(s);
 // `dyn` : les changements de densité du régulateur (secondes depuis l'ouverture de la page, densité).
 const resolutionChanges: Array<[number, number]> = [];

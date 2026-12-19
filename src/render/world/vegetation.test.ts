@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CLIFF_NORMAL_Y, forestCover, rockiness, treeMinNormalY } from './vegetation';
+import { CLIFF_NORMAL_Y, forestCover, rockiness, STREET_TREE_CHANCE, STREET_TREES_FROM_M, STREET_TREES_TO_M, treeMinNormalY, urbanTreeChance } from './vegetation';
+import { ROAD_HALF } from './world-layout';
 
 /** Composante verticale de la normale d'une pente de `deg` degrés. */
 const ny = (deg: number) => Math.cos((deg * Math.PI) / 180);
@@ -40,5 +41,39 @@ describe('vegetation', () => {
     expect(home / n).toBeLessThan(0.45);
     expect(wild / n).toBeGreaterThan(0.5);
     expect(wild - home).toBeGreaterThan(0.15 * n);
+  });
+});
+
+describe('arbres de rue', () => {
+  it('bordent la chaussée à la distance où le décor commence à planter (7 m du bord) et à 14 m du bord au plus', () => {
+    expect(STREET_TREES_FROM_M).toBe(ROAD_HALF + 7);
+    expect(STREET_TREES_TO_M).toBe(ROAD_HALF + 14);
+  });
+
+  it('ne changent rien hors de la ville', () => {
+    expect(urbanTreeChance(0.8, 0, 20)).toBe(0.8);
+    expect(urbanTreeChance(0.3, 0, ROAD_HALF + 10)).toBe(0.3);
+  });
+
+  it('en pleine ville : aucun arbre loin de la rue, quelques-uns le long du trottoir, aucun contre la chaussée', () => {
+    expect(urbanTreeChance(0.8, 1, 40)).toBe(0);
+    expect(urbanTreeChance(0.8, 1, ROAD_HALF + 10)).toBe(STREET_TREE_CHANCE);
+    expect(urbanTreeChance(0.8, 1, ROAD_HALF + 5)).toBe(0);
+    expect(urbanTreeChance(0.8, 1, Infinity)).toBe(0);
+  });
+
+  it('au fondu, les arbres du décor se raréfient en proportion', () => {
+    expect(urbanTreeChance(0.8, 0.5, 100)).toBeCloseTo(0.4);
+    expect(urbanTreeChance(0.8, 0.25, 100)).toBeCloseTo(0.6);
+  });
+
+  it('restent une chance valable (de 0 à 1) à toute distance et à toute part de ville', () => {
+    for (const urban of [0, 0.2, 0.5, 1]) {
+      for (const d of [8, 11, 15, 30, 100]) {
+        const c = urbanTreeChance(0.9, urban, d);
+        expect(c).toBeGreaterThanOrEqual(0);
+        expect(c).toBeLessThanOrEqual(1);
+      }
+    }
   });
 });

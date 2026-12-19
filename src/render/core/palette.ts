@@ -31,6 +31,8 @@ export const PALETTE = {
   leaf: new THREE.Color(0x78c452),
   /** Érables d'automne : roux, orangé, doré. */
   maple: [new THREE.Color(0xd8502a), new THREE.Color(0xe9872c), new THREE.Color(0xf2b93b)],
+  /** Sol de ville : trottoirs et bords de rue, gris chaud. */
+  pavement: new THREE.Color(0xa7a49d),
   /** Feuilles tombées au pied des érables. */
   leafLitter: new THREE.Color(0xc98f45),
   trunk: new THREE.Color(0x8a5c36),
@@ -49,4 +51,9 @@ export const PALETTE = {
   cloudTop: new THREE.Color(0xffffff),
   cloudUnder: new THREE.Color(0xb7c9e2),
   snow: new THREE.Color(0xf3f6f9),
+  /** L'hiver de Montréal et de Mont-Tremblant : neige au soleil, neige à l'ombre des creux (bleutée), neige tassée du bas-côté, glace des lacs. */
+  snowLit: new THREE.Color(0xf4f8fc),
+  snowShade: new THREE.Color(0xd6e2ef),
+  snowPacked: new THREE.Color(0xc9ced6),
+  ice: new THREE.Color(0xcfe3ec),
 };

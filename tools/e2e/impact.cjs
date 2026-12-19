@@ -47,6 +47,7 @@ const SCENARIOS = {
     'src/infra/sensors/**', 'src/infra/export/**', 'src/render/**', 'src/ui/ride/**', 'src/ui/recap/**',
     'src/composition/{ride,trainer,hud,workout,recap,rider}.ts',
   ],
+  resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,shadow-relief,quality}.ts', 'src/render/ride-view.ts'],
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
@@ -134,6 +135,10 @@ const SCENARIOS = {
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
+  hiver: [
+    'src/domain/season/winter.ts', 'src/render/world/{winter,snow-cover,snowfall,terrain,decor,world,ground-wear,city-buildings,real-buildings,real-sites,real-mountains,ski-area}.ts',
+    'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
+  ],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts',
@@ -165,10 +170,10 @@ const THREE_D = ['app', 'gpu'];
 const LONG = ['recap'];
 /**
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements
- * qui durent quelques secondes, la fin d'une séance) : joués SEULS, un à la fois, dans le job de la vue 3D. Mesure du 17 décembre
+ * qui durent quelques secondes, la fin d'une séance, la cadence des images de la vue) : joués SEULS, un à la fois, dans le job de la vue 3D. Mesure du 17 décembre
  * 2026 : sur un processeur partagé à 3 scénarios ils échouaient deux fois de suite (sur mac surtout, densité 2).
  */
-const ALONE = ['route', 'group', 'passing', 'finish'];
+const ALONE = ['route', 'group', 'passing', 'finish', 'resolution'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

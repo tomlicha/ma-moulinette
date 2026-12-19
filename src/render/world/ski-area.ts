@@ -3,6 +3,9 @@ import { TREMBLANT_LIFTS, TREMBLANT_PISTES } from '../../domain/course/courses/t
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
+import { PALETTE } from '../core/palette';
+import { coverWithSnow } from './snow-cover';
+import type { WinterMask } from './winter';
 import type { WorldLayout } from './world-layout';
 
 /**
@@ -59,7 +62,7 @@ function solid(hex: number): THREE.MeshStandardNodeMaterial {
   return new THREE.MeshStandardNodeMaterial({ color: hex, roughness: 0.85 });
 }
 
-export function* buildSkiArea(layout: WorldLayout): Steps<THREE.Group> {
+export function* buildSkiArea(layout: WorldLayout, winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
   if (!layout.network.edges.has('tremblant-station')) return group;
 
@@ -96,6 +99,8 @@ export function* buildSkiArea(layout: WorldLayout): Steps<THREE.Group> {
   pisteMat.polygonOffset = true;
   pisteMat.polygonOffsetFactor = -2;
   pisteMat.polygonOffsetUnits = -2;
+  // En hiver, des couloirs de neige damée, plus blancs et plus lisses que la forêt enneigée autour.
+  if (winter) coverWithSnow(pisteMat, winter, { flat: [0, 0.4], tone: PALETTE.snowLit, shade: PALETTE.snowLit });
   const pistes = new THREE.Mesh(pisteGeo, pisteMat);
   pistes.receiveShadow = true;
   group.add(pistes);
