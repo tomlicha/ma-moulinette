@@ -3,6 +3,8 @@ import { montrealBuildings, type CityBuilding } from '../../domain/course/course
 import type { Steps } from '../../shared/util/background';
 import { gableGeometry, hash } from './building-parts';
 import { CoarseGround } from './coarse-ground';
+import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { WinterMask } from './winter';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
 
 /**
@@ -79,7 +81,7 @@ export function bandsOf(wallM: number): number {
 }
 
 /** Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble. */
-export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[]): Steps<THREE.Group> {
+export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
   if (!layout.network.edges.has('montreal-parc')) return group;
   const liaison = layout.network.edges.get('montreal-liaison')?.sample(10) ?? [];
@@ -94,7 +96,9 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     return !taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * OVERLAP) && offRoad(b);
   });
   const lot = (geo: THREE.BufferGeometry, count: number, color: number | undefined, shadows: boolean) => {
-    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardNodeMaterial({ roughness: 0.85, ...(color === undefined ? {} : { color }) }), Math.max(1, count));
+    const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, ...(color === undefined ? {} : { color }) });
+    if (winter) coverWithSnow(mat, winter, ROOF_SNOW); // les toits plats sous la neige, en hiver
+    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
     m.castShadow = shadows;
     m.receiveShadow = true;
     m.frustumCulled = false;

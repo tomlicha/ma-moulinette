@@ -16,6 +16,9 @@ export interface SnowCover {
   grain?: Node<'float'>;
 }
 
+/** Les toits : la neige ne tient que sur les faces presque à plat, pas sur les murs. */
+export const ROOF_SNOW: SnowCover = { flat: [0.7, 0.92] };
+
 /**
  * La neige sur ce qui regarde le ciel : dessus des arbres, des rochers, des toits, prés à plat. Elle se pose **après**
  * la couleur propre de chaque instance et des sommets (à la fin de `setupDiffuseColor`, qui les multiplie) : sur un

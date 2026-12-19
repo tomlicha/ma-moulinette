@@ -689,11 +689,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter);
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
-  const realSites = yield* buildRealSites(layout, places.clearings);
+  const realSites = yield* buildRealSites(layout, places.clearings, winter);
   // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
-  const realBuildings = yield* buildRealBuildings(layout, places.clearings);
+  const realBuildings = yield* buildRealBuildings(layout, places.clearings, winter);
   // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
-  const cityBuildings = yield* buildCityBuildings(layout, places.clearings);
+  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter);
   const houses = new GroundedInstances([...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[]);
   yield;
   const skyRoad = buildSkyRoad(layout, tones);
@@ -705,7 +705,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? christmasLayout(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots]);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;
