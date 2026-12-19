@@ -205,4 +205,6 @@ export const MONTREAL_REGION: RealRegion = {
   // Tout le circuit est en ville, sauf le parc du mont Royal (le tronçon `'park'` de la côte Camillien-Houde) ; la liaison
   // inventée n'a pas de relief mesuré mais elle est en ville.
   city: { edges: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, ID.parcBas, ID.liaison], fadeM: 200 },
+  // De décembre à février, Montréal est sous la neige.
+  winter: true,
 };

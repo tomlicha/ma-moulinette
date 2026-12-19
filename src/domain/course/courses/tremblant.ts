@@ -196,4 +196,6 @@ export const TREMBLANT_REGION: RealRegion = {
   treeLineM: 1400,
   // Les Laurentides en automne (« Laurentides · Automne ») : érables rouges et orangés, bouleaux jaunes, entre les sapins.
   fall: 0.8,
+  // De décembre à février, les Laurentides sont sous la neige.
+  winter: true,
 };

@@ -243,6 +243,8 @@ export interface RealRegion {
    * restent verts. Sans elle, la région a ses feuillages d'été.
    */
   fall?: number;
+  /** La région se couvre de neige pendant la saison d'hiver (`isWinterSeason`), fondue à sa lisière comme son relief. */
+  winter?: boolean;
   /**
    * La ville : les routes (mesurées ou inventées) où l'allure `'town'` veut dire immeubles et trottoirs, sans prés ni
    * bosquets, et la longueur sur laquelle la ville se fond dans le parc voisin (`'park'`), côté forêt, en m. Sans elle,
