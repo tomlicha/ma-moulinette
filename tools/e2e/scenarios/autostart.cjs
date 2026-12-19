@@ -1,7 +1,8 @@
 'use strict';
 // Démarrage au premier coup de pédale : sur l'écran Sortie, tant que rien n'a été lancé à la main, la première puissance
 // démarre la séance choisie (et la sortie qui la porte), ou la sortie libre ; un arrêt volontaire n'est pas défait par
-// le pédalage qui continue (le trainer simulé pédale en continu).
+// le pédalage qui continue (le trainer simulé pédale en continu). Une séance choisie pendant une sortie libre part au
+// retour sur l'écran Sortie.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
@@ -68,6 +69,24 @@ module.exports = async function autostart({ browser, url }) {
   await sleep(1500);
   await steps.mark('séance arrêtée, pas relancée', { woStartHidden: false });
 
+  // 5. La sortie roule encore, sans séance : l'aller-retour par l'accueil ne relance pas celle qu'on a arrêtée.
+  await go('#accueil');
+  await sleep(300);
+  await go('#sortie');
+  await sleep(1500);
+  await steps.mark('retour sur la sortie libre, séance toujours arrêtée', { ride: RIDE_STOP, woStartHidden: false });
+
+  // 6. Choisie à nouveau sur l'accueil pendant cette sortie libre : elle part au coup de pédale suivant sur la route.
+  await go('#accueil');
+  await sleep(300);
+  await page.evaluate(() => {
+    document.querySelector('[data-wo="sample:sweet-spot"]').click();
+  });
+  await sleep(300);
+  await go('#sortie');
+  await sleep(1500);
+  await steps.mark('séance choisie en sortie libre puis démarrée', { ride: RIDE_STOP, woStartHidden: true });
+
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw
     .split('\n')
@@ -75,8 +94,8 @@ module.exports = async function autostart({ browser, url }) {
     .map((l) => l.replace(/^\d\d:\d\d:\d\d\s+/, ''));
   const count = (re) => log.filter((l) => re.test(l)).length;
   if (count(/^premier coup de pédale : démarrage de la sortie$/) !== 1) steps.fail(`journal : « démarrage de la sortie » ${count(/^premier coup de pédale : démarrage de la sortie$/)} fois, attendu 1`);
-  if (count(/^premier coup de pédale : démarrage de la séance$/) !== 1) steps.fail(`journal : « démarrage de la séance » ${count(/^premier coup de pédale : démarrage de la séance$/)} fois, attendu 1`);
-  if (count(/^séance démarrée : /) !== 1) steps.fail(`journal : « séance démarrée » ${count(/^séance démarrée : /)} fois, attendu 1`);
+  if (count(/^premier coup de pédale : démarrage de la séance$/) !== 2) steps.fail(`journal : « démarrage de la séance » ${count(/^premier coup de pédale : démarrage de la séance$/)} fois, attendu 2`);
+  if (count(/^séance démarrée : /) !== 2) steps.fail(`journal : « séance démarrée » ${count(/^séance démarrée : /)} fois, attendu 2`);
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
 
   return { trace: { errors, steps: steps.list, log }, failures: steps.failures };
