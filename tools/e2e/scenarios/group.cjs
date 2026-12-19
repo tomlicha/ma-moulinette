@@ -228,8 +228,10 @@ module.exports = async function group({ playwright, browser, url }) {
   sent.length = 0;
   await sleep(4000);
   const moving = sent.filter((s) => s.speedMs > 2);
+  // Le journal de la page dit pourquoi le groupe n'est pas parti (« sortie (busy) », « sortie (manual) »…).
+  const journal = await page.evaluate(() => (document.getElementById('log')?.textContent ?? '').split('\n').filter((l) => /groupe|sortie|récap/i.test(l)).slice(-12).join(' | '));
   await steps.mark('séance de groupe : position envoyée sans à-coups', () => {
-    if (moving.length < 5) return `${moving.length} état(s) envoyé(s) en roulant : le groupe n'est pas parti`;
+    if (moving.length < 5) return `${moving.length} état(s) envoyé(s) en roulant : le groupe n'est pas parti ; journal : ${journal}`;
     const worst = worstJumpM(moving);
     if (worst > 0.25) return `la position saute de ${worst.toFixed(2)} m d'un envoi à l'autre`;
   });
