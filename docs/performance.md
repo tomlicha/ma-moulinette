@@ -146,6 +146,21 @@ En qualité basse, aucun écart mesurable. En qualité haute cadencée à l’é
 - **Ne renvoyer à la carte graphique que les instances dessinées** (`updateRanges`) : sans cela, chaque recopie des lots renvoyait toute leur capacité (150 à 240 ms d’envois sur 8 s de route au lieu de 20), et les blocages montaient à 600 ms.
 - **Comparer depuis l’ouverture de la page**, pas sur la seule fenêtre mesurée : les deux versions bloquent à la fin du décor lointain ; qu’elle tombe avant ou après la 5e seconde faisait croire à un gel nouveau.
 
+## Lumière, facettes et pré plus dense (19 décembre 2026)
+
+Soleil plus fort, une nuance par facette, et un pré plus fourni (herbes basses, buissons, arbres et rochers isolés). Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800 à 150 % (`DPR=1.5`), `VSYNC=1`, `dyn=1`, `christmas`, `pret`, 60 s, sans fenêtre (en vraie fenêtre, Chrome cessait de dessiner une fenêtre recouverte : passages coupés au bout de 400 s), avant et après **en alternance**, sans autre mesure sur la machine.
+
+| Images de plus de 33 ms, deux paires | Avant | Après |
+|---|---|---|
+| Alpe d'Huez (3 km) | 79 · 85 | 122 · 104 |
+| Col des Érables (1,5 km) | 81 · 101 | 59 · 75 |
+
+Images par seconde 55 à 57 des deux côtés, irrégularité (`uneven`) 4 à 8 % des deux côtés. Triangles + 9 % (2,39 → 2,61 M).
+
+- **Ce qui coûte, ce sont les herbes, pas les buissons** (mesures isolées sur l'Alpe, même série) : buissons seuls 14 images de plus de 33 ms, densité d'avant 7 et 15, herbes de l'essai seules (2 000 essais par morceau, portée 120 m) 50, et le temps du monde au 95e centile 17 → 22 ms : toutes les 16 m, le décor recopie ses lots, et trois fois plus d'herbes, c'est trois fois plus à recopier. Dosage retenu : 1 500 essais par morceau (900 avant, 3 200 dans l'essai), portée 100 m, bande 60 m.
+- **Semer les herbes par tranches** (`tuftSteps`, 200 essais par tranche, à la suite des abords) : gardé, il ne change rien au rendu, mais ne retire pas le surcoût, qui vient de la recopie des lots et du dessin.
+- **Les mesures d'une série à l'autre ne se comparent pas** : le même avant est passé de 40 à 56 images par seconde entre deux séries de l'après-midi (état de la machine, alimentation probablement). Seules les paires alternées comptent.
+
 ## Ce qui reste à faire, par gain attendu
 
 0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.

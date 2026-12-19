@@ -43,18 +43,18 @@ export interface DecorOptions {
 export const DECOR_HIGH: DecorOptions = {
   treeCapacity: 6500,
   rockCapacity: 2400,
-  treeAttempts: 170,
-  rockAttempts: 30,
-  tuftCapacity: 16000,
-  tuftAttempts: 3200,
+  treeAttempts: 150,
+  rockAttempts: 22,
+  tuftCapacity: 7500,
+  tuftAttempts: 1500,
   pebbleCapacity: 5000,
   vergeDensity: 1,
-  tuftRangeM: 150,
-  tuftBandM: 80,
+  tuftRangeM: 100,
+  tuftBandM: 60,
   tuftHeight: 0.55,
   bushShare: 0.4,
-  meadowTreeChance: 0.09,
-  roadsideTreeChance: 0.55,
+  meadowTreeChance: 0.065,
+  roadsideTreeChance: 0.45,
 };
 /** Écrans tactiles : la moitié de la densité gagnée par l'ordinateur (herbes doublées, buissons), arbres et rochers d'avant. */
 export const DECOR_LOW: DecorOptions = {
@@ -104,6 +104,8 @@ function sway(mesh: THREE.InstancedMesh) {
 const PEBBLE_RANGE_M = 70;
 /** Temps donné au semis des abords par image, en ms. */
 const VERGE_SLICE_MS = 3;
+/** Essais d'herbes hautes par tranche (`tuftSteps`). */
+const TUFTS_PER_STEP = 200;
 const FLOWERS = [0xffffff, 0xf7d84a, 0xf29ac0, 0xb18cf0, 0xf2643c];
 
 /** Touffe d'herbe : trois brins en éventail, éclairés comme le sol (normales vers le haut). */
@@ -461,37 +463,48 @@ export class Decor {
         out.rock.colors.push(color.r, color.g, color.b);
       }
     }
-    // Herbes hautes et fleurs le long de la route : ce qui défile au plus près du cycliste.
-    if (near) {
-      for (let t = opts.tuftAttempts; t > 0; t--) {
-        const x = x0 + rand() * CHUNK_M;
-        const z = z0 + rand() * CHUNK_M;
-        const y = layout.groundY(x, z, scratch);
-        if (scratch.dist < ROAD_HALF + 1.6 || scratch.dist > opts.tuftBandM) continue;
-        if (layout.waterAt(x, z, this.water).sd < 2) continue;
-        const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
-        if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
-        if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
-        if (this.winter && rand() < this.winter.at(x, z)) continue; // sous la neige
-        const autumn = layout.autumnAt(scratch);
-        const size = 0.4 + rand() * 0.45;
-        dummy.position.set(x, y - 0.03, z);
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-        dummy.scale.set(size * 1.4, size * opts.tuftHeight, size * 1.4);
-        dummy.updateMatrix();
-        if (rand() < 0.24 * (1 - autumn)) {
-          out.flower.matrices.push(...dummy.matrix.elements);
-          color.set(FLOWERS[Math.floor(rand() * FLOWERS.length)]!);
-          out.flower.colors.push(color.r, color.g, color.b);
-        } else {
-          out.tuft.matrices.push(...dummy.matrix.elements);
-          color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.25).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
-          out.tuft.colors.push(color.r, color.g, color.b);
-        }
-      }
-    }
+    // Les herbes hautes et les fleurs se sèment plus tard, par tranches, avec les abords (`tuftSteps`, `verge`).
     out.verged = !near;
     return out;
+  }
+
+  /**
+   * Herbes hautes et fleurs le long de la route, ce qui défile au plus près du cycliste : semées par tranches de
+   * `TUFTS_PER_STEP` essais, à la suite des abords (`verge`). Semées d'un bloc avec les arbres, les 3 200 essais d'un
+   * morceau faisaient des images de plus de 50 ms sur l'Intel UHD 630 (mesure du 19 décembre 2026).
+   */
+  private *tuftSteps(chunk: ChunkDecor): Generator<void, void, void> {
+    const { layout, opts, dummy, color, scratch } = this;
+    const rand = mulberry32(Math.imul(chunk.i + 4241, 83492791) ^ Math.imul(chunk.j + 7853, 2654435761));
+    const x0 = chunk.i * CHUNK_M;
+    const z0 = chunk.j * CHUNK_M;
+    for (let t = opts.tuftAttempts; t > 0; t--) {
+      if (t % TUFTS_PER_STEP === 0) yield;
+      const x = x0 + rand() * CHUNK_M;
+      const z = z0 + rand() * CHUNK_M;
+      const y = layout.groundY(x, z, scratch);
+      if (scratch.dist < ROAD_HALF + 1.6 || scratch.dist > opts.tuftBandM) continue;
+      if (layout.waterAt(x, z, this.water).sd < 2) continue;
+      const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
+      if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
+      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+      if (this.winter && rand() < this.winter.at(x, z)) continue; // sous la neige
+      const autumn = layout.autumnAt(scratch);
+      const size = 0.4 + rand() * 0.45;
+      dummy.position.set(x, y - 0.03, z);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.set(size * 1.4, size * opts.tuftHeight, size * 1.4);
+      dummy.updateMatrix();
+      if (rand() < 0.24 * (1 - autumn)) {
+        chunk.flower.matrices.push(...dummy.matrix.elements);
+        color.set(FLOWERS[Math.floor(rand() * FLOWERS.length)]!);
+        chunk.flower.colors.push(color.r, color.g, color.b);
+      } else {
+        chunk.tuft.matrices.push(...dummy.matrix.elements);
+        color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.25).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
+        chunk.tuft.colors.push(color.r, color.g, color.b);
+      }
+    }
   }
 
   /** Semis d'abords en cours, étalé sur plusieurs images. */
@@ -504,7 +517,12 @@ export class Decor {
   private verge(chunk: ChunkDecor): boolean {
     if (this.verging?.chunk !== chunk) {
       const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
-      this.verging = { chunk, steps: strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked }) };
+      const tufts = this.tuftSteps(chunk);
+      const verges = () => strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked });
+      this.verging = { chunk, steps: (function* () {
+        yield* tufts;
+        return yield* verges();
+      })() };
     }
     const stop = performance.now() + VERGE_SLICE_MS;
     do {
