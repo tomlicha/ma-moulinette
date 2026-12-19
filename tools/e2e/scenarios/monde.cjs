@@ -1,0 +1,40 @@
+'use strict';
+// Le monde se peuple (docs/superpowers/specs/2026-12-19-etape-graphique-design.md) : une sortie au Col des Érables avec le
+// trainer simulé, puis, une fois la vue 3D construite, des arbres, des buissons, des herbes et des rochers semés autour du
+// cycliste (lus par `__moulinetteDecor`, en développement seulement), sans erreur de la page. Capture `.e2e/monde-<profil>.png`.
+// L'appareil est celui du profil demandé (lib.cjs).
+const path = require('node:path');
+const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
+
+module.exports = async function monde({ browser, url }) {
+  const { page, errors } = await openPage(browser, {}, url);
+  await sleep(1500);
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const decor = () => page.evaluate(() => globalThis.__moulinetteDecor?.() ?? null);
+  const steps = new Steps(async (label) => {
+    const d = await decor();
+    return { label, trees: (d?.trees ?? 0) > 0, bushes: (d?.bushes ?? 0) > 0, tufts: (d?.tufts ?? 0) > 0, rocks: (d?.rocks ?? 0) > 0 };
+  });
+
+  await click('connect-sim');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000 && (await page.evaluate(() => document.getElementById('state')?.textContent?.trim())) !== 'Connecté') await sleep(100);
+
+  await click('ride-toggle');
+  await page.evaluate(() => (location.hash = '#sortie'));
+  // La vue 3D se construit, puis le décor se sème autour du cycliste : au plus 300 s (WebKit est lent à la première vue).
+  const t = Date.now();
+  while (Date.now() - t < 300_000) {
+    const d = await decor();
+    if (d && d.tufts > 0 && d.bushes > 0) break;
+    await sleep(500);
+  }
+  await sleep(1500);
+  await steps.mark('le Col des Érables se peuple', { trees: true, bushes: true, tufts: true, rocks: true });
+  await screenshot(page, path.join(ROOT, '.e2e', `monde-${activeProfile()?.name ?? 'defaut'}.png`));
+  await click('ride-toggle');
+
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, steps: steps.list }, failures };
+};

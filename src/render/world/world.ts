@@ -93,6 +93,8 @@ export interface World {
   readonly snowing: boolean;
   /** Ce qui est construit en ce moment, pour les mesures. */
   stats(): { chunks: number; decorInstances: number; coarseNearRoad: number };
+  /** Ce que le décor a semé autour du cycliste (pour les scénarios de bout en bout). */
+  decorCounts(): { trees: number; bushes: number; tufts: number; rocks: number };
 }
 
 /**
@@ -879,6 +881,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       cabinY = cabin && !cabin.cable ? cabin.y : undefined;
       cableCar.update(cabin?.cable ? cabin : undefined);
     },
+    decorCounts: () => decor.counts(),
     stats: () => ({ chunks: terrain.chunkCount, decorInstances: decor.instanceCount, coarseNearRoad: lastRider ? terrain.coarseNear(lastRider.x, lastRider.z, 300) : 0 }),
   };
 }
