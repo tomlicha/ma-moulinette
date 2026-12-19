@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, reflectVector, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
 import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 import type { Logo } from '../../domain/progress/wardrobe/pieces';
-import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
+import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /** Les couleurs d'une tenue, zone par zone, et le modèle de lunettes porté (absent : le grand écran). */
 export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses; logo?: Logo };
@@ -26,8 +26,20 @@ export function shownOf(kit: Kit, only?: readonly RegionName[]): number[] {
 const AO_DIRECT_FLOOR = 0.55;
 /** Force du liseré de contre-jour. */
 const RIM_STRENGTH = 0.55;
+/**
+ * Rougeur de la peau (lèvres, joues, bout du nez) : facteur appliqué à la couleur de peau là où la teinte `_tint.x`
+ * vaut 1. `_tint.y` mène la peau vers la couleur des cheveux (sourcils, au bord adouci).
+ */
+export const FLUSH: readonly [number, number, number] = [1.0, 0.8, 0.78];
+/**
+ * Couleur des sourcils, relative à celle des cheveux : plus sombre, comme des poils clairsemés sur leur ombre. Peints
+ * sur la peau, à la couleur des cheveux, ils se lisaient comme une ombre portée et non comme des sourcils.
+ */
+export const BROW_SHADE = 0.4;
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
+/** Part du liseré gardée sur la peau. */
+const SKIN_RIM = 0.3;
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound']);
 
 /**
@@ -99,9 +111,16 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     type ColorNode = NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     type FloatNode = NonNullable<THREE.MeshStandardNodeMaterial['roughnessNode']>;
     // L'élément d'un tableau d'uniformes n'a pas de type de nœud précis : on le déclare comme un vecteur de couleur.
-    const base = uniformArray(this.regionColors, 'color').element(region) as unknown as ReturnType<typeof vec3>;
+    const colors = uniformArray(this.regionColors, 'color');
+    const base = colors.element(region) as unknown as ReturnType<typeof vec3>;
     const ao = attribute('_ao', 'float');
-    this.colorNode = base.mul(mix(float(AO_DIRECT_FLOOR), float(1), ao)) as unknown as ColorNode;
+    // Peau nuancée (tools/assets/mesh.ts, `tint`) : sur la seule zone de peau.
+    const skinTint = attribute('_tint', 'vec2');
+    const onSkin = uniformArray(REGION_NAMES.map((n) => (n === 'skin' ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    const hair = colors.element(int(REGION.hair)) as unknown as ReturnType<typeof vec3>;
+    const flushed = base.mul(mix(vec3(1, 1, 1), vec3(...FLUSH), skinTint.x));
+    const toned = mix(base, mix(flushed, hair.mul(BROW_SHADE), skinTint.y), onSkin);
+    this.colorNode = toned.mul(mix(float(AO_DIRECT_FLOOR), float(1), ao)) as unknown as ColorNode;
     this.aoNode = ao as unknown as FloatNode;
     this.roughnessNode = uniformArray(this.regionRoughness, 'float').element(region) as unknown as FloatNode;
     this.metalnessNode = uniformArray(this.regionMetalness, 'float').element(region) as unknown as FloatNode;
@@ -110,7 +129,9 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const grazing = float(1).sub(normalView.dot(positionViewDirection).saturate()).pow(3);
     const skyward = smoothstep(-0.35, 0.55, normalWorld.y);
     const tint = mix(base, this.rimColor, 0.55);
-    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH));
+    // Sur la peau, un liseré plus discret : fort, il traçait des traits clairs sur les arêtes vives du visage (flancs
+    // du nez, angle de la mâchoire).
+    const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)));
     // Verres : un reflet de Fresnel, plus fort vers les bords et sur les faces tournées vers le ciel, teinté du verre et
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
     const glassy = uniformArray(REGION_NAMES.map((n) => (LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;

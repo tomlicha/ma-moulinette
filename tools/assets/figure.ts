@@ -5,6 +5,10 @@
  * poitrine, mâchoire et menton plus étroits, arcades effacées, nez plus fin, lèvres plus pleines, queue de cheval.
  */
 import type { Figure } from '../../src/shared/figure.ts';
+import type { V3 as CageV3 } from './cage.ts';
+import { FEATURES_F, HEAD_F, LIPS_F, NOSE_F } from './cages/head-f.ts';
+import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
+import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
 
 type V3 = [number, number, number];
@@ -28,6 +32,8 @@ export interface TorsoShape {
   /** Échelle du cou, et sa pomme d'Adam. */
   neck: number;
   adamsApple: boolean;
+  /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
+  neckRelief?: number;
 }
 
 export interface FaceShape {
@@ -52,7 +58,24 @@ export interface FaceShape {
   hairline: Keys;
   /** Épaisseur de la coque des cheveux. */
   hair: number;
+  /**
+   * Coupe en volume (sinon, la coque mince `hair`) : épaisseur autour du crâne en fonction de l'angle (0 devant, π
+   * derrière), et sur le dessus. Sous le casque ou la casquette, la coupe s'écrase jusqu'à la coque mince.
+   */
+  hairVolume?: { around: Keys; top: number };
   ponytail: boolean;
+  /**
+   * Demi-cage du visage et du crâne (cages/), points sur la surface voulue : présente, elle remplace les volumes
+   * ci-dessus (masse, mâchoire, menton, arcades, nez, lèvres) ; les paupières, la fente des lèvres et les narines
+   * restent des découpes (head.ts).
+   */
+  cage?: CageV3[][];
+  /** Demi-cage du nez, fondue sur le visage de la cage. */
+  noseCage?: CageV3[][];
+  /** Demi-cage des lèvres, fondue sur le visage de la cage. */
+  lipsCage?: CageV3[][];
+  /** Détails creusés et peints sur le visage en cage (fente des lèvres, narines, sillon des ailes…). */
+  features?: CageFeatures;
 }
 
 export interface FigureShape {
@@ -103,7 +126,23 @@ const MALE: FigureShape = {
       [Math.PI, -0.047],
     ],
     hair: 0.0035,
+    // Cheveux courts d'homme : du volume dessus, un peu de hauteur devant, les côtés et la nuque courts.
+    hairVolume: {
+      around: [
+        [0, 0.012],
+        [0.6, 0.011],
+        [0.95, 0.004], // tempes et côtés courts : les branches des lunettes y passent
+        [1.95, 0.004],
+        [2.5, 0.0065],
+        [Math.PI, 0.007], // arrière du crâne
+      ],
+      top: 0.017,
+    },
     ponytail: false,
+    cage: HEAD_M,
+    noseCage: NOSE_M,
+    lipsCage: LIPS_M,
+    features: FEATURES_M,
   },
 };
 
@@ -122,7 +161,8 @@ const FEMALE: FigureShape = {
     ],
     deltoid: [0.036, 0.07, 0.045],
     trapezius: [0.76, 0.043, 0.055],
-    neck: 0.88,
+    neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
+    neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
     adamsApple: false,
   },
   face: {
@@ -152,6 +192,10 @@ const FEMALE: FigureShape = {
     ],
     hair: 0.005,
     ponytail: true,
+    cage: HEAD_F,
+    noseCage: NOSE_F,
+    lipsCage: LIPS_F,
+    features: FEATURES_F,
   },
 };
 

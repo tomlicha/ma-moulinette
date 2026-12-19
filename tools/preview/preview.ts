@@ -28,7 +28,7 @@ import { Runner } from '../../src/render/riders/runner';
 import type { Figure } from '../../src/shared/figure';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { Kit } from '../../src/render/core/region-material';
+import { RegionMaterial, type Kit } from '../../src/render/core/region-material';
 import { createRenderer } from '../../src/render/core/renderer';
 import { Rider } from '../../src/render/riders/rider';
 import { buildWorld, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW } from '../../src/render/world/world';
@@ -148,7 +148,31 @@ function driveTo(journey: Journey, d: number, picks: string[]) {
   journey.update(d);
 }
 
-if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot === 'ride' || shot === 'map') {
+if (shot === 'head') {
+  // `shot=head&head=<nom>` : une tête d'essai seule (tools/assets/essai.ts <nom> m head), vue à `yaw` degrés autour
+  // d'elle (0 de face, 90 du côté gauche), à `dist` m, visée `dy` m au-dessus de son origine et `dz` m devant, caméra `up` m plus haut.
+  const g = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(ESSAIS[`./essais/${params.get('head')}.glb`]!)).scene;
+  const material = new RegionMaterial(KITS[Number(params.get('kit') ?? 0)] ?? {});
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.material = material;
+    m.castShadow = m.receiveShadow = true;
+  });
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  const pos = (n: string) => g.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+  const origin = pos('focus');
+  const face = pos('face').sub(origin).normalize();
+  const up = pos('up').sub(origin).normalize();
+  const left = up.clone().cross(face).normalize();
+  const yaw = (num('yaw', 0) * Math.PI) / 180;
+  const target = origin.clone().addScaledVector(up, num('dy', -0.02)).addScaledVector(face, num('dz', 0));
+  camera.fov = 30;
+  camera.up.copy(up);
+  camera.position.copy(target).addScaledVector(face, Math.cos(yaw) * num('dist', 0.6)).addScaledVector(left, Math.sin(yaw) * num('dist', 0.6)).addScaledVector(up, num('up', 0.02));
+  camera.lookAt(target);
+} else if (shot === 'marie' || shot === 'richard' || shot === 'marie-chase' || shot === 'ride' || shot === 'map') {
   // Le monde du parcours `course` (les Érables par défaut) : la vue n'en dessine qu'un, comme l'application.
   const net = WORLDS.worldOf(params.get('course') ?? undefined);
   const layout = new WorldLayout(net, num('relief', DEFAULT_RELIEF));

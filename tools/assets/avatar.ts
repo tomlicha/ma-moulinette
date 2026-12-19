@@ -269,7 +269,7 @@ export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE
       const side = lerp(0.054, 0.05, t);
       const bare = CHUNK.neck * shape.neck * ovalRadius(th, lerp(0.05, 0.045, t), lerp(0.062, 0.055, t), side, side);
       // Les reliefs de la peau ne vont pas sous le col : ils froisseraient le tissu.
-      if (!collar) return bare + bumps(NECK_RELIEF(sn, shape.adamsApple), s, th);
+      if (!collar) return bare + (shape.neckRelief ?? 1) * bumps(NECK_RELIEF(sn, shape.adamsApple), s, th);
       return bare + (s < collarTop ? 0.004 * smooth(collarTop, collarTop - 0.004, s) : 0) + ridge(s, collarTop - 0.002, 0.0015);
     },
     region: (s) => (collar && s < collarTop ? REGION.jersey : REGION.skin),

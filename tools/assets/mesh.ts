@@ -172,14 +172,23 @@ export class MeshBuilder {
   readonly indices: number[] = [];
   /** Occlusion ambiante par sommet (voir `ao.ts`) ; vide tant qu'elle n'est pas calculée : la pièce est alors dégagée. */
   ao: number[] = [];
+  /**
+   * Teinte de la peau par sommet, deux valeurs : rougeur (lèvres, joues) et part de la couleur des cheveux (sourcils),
+   * de 0 à 1. Plus court que les sommets : le reste est sans teinte.
+   */
+  readonly tint: number[] = [];
 
   get triangleCount() {
     return this.indices.length / 3;
   }
 
   /** Ajoute un maillage déjà construit (surface implicite extraite, par exemple). */
-  addMesh(vertices: { p: Vector3; n: Vector3; region: number; skin: Skin }[], indices: ArrayLike<number>): this {
+  addMesh(vertices: { p: Vector3; n: Vector3; region: number; skin: Skin; tint?: [number, number] }[], indices: ArrayLike<number>): this {
     const base = this.positions.length / 3;
+    if (vertices.some((v) => v.tint)) {
+      while (this.tint.length < base * 2) this.tint.push(0);
+      for (const v of vertices) this.tint.push(v.tint?.[0] ?? 0, v.tint?.[1] ?? 0);
+    }
     for (const v of vertices) {
       this.positions.push(v.p.x, v.p.y, v.p.z);
       this.normals.push(v.n.x, v.n.y, v.n.z);

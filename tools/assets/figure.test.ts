@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { neckTube, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
@@ -54,6 +54,12 @@ function depth(x: number, y: number, face = M.face) {
 }
 
 describe('visage de la cycliste', () => {
+  // Les deux visages en cage, leur nez et leurs lèvres se construisent à la première lecture (une minute environ) :
+  // avant les mesures.
+  beforeAll(() => {
+    for (const face of [F.face, M.face]) for (const p of [[0, 0, 0], [0, -0.027, 0.11], [0, -0.06, 0.09]] as const) skinSdf(...p, face);
+  }, 600_000);
+
   it('a la mâchoire plus étroite', () => {
     expect(halfWidth(-0.07, 0.0, F.face)).toBeLessThan(halfWidth(-0.07, 0.0) - 0.003);
   });

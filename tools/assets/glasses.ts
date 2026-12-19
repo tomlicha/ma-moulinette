@@ -81,7 +81,7 @@ const shield: GlassesSpec = {
  * Demi-cerclées : deux verres de 58 × 40 mm, pont de 16 mm. Le haut est droit, sous la barre qui court d'une tempe à
  * l'autre ; le bas a de grands coins arrondis, et remonte en biais côté nez pour lui laisser la place.
  */
-const HALF_HALF = 0.029;
+const HALF_HALF = 0.0293; // 58,6 mm le long de la coque : 5,5 cm de large au moins sur le visage élargi, plus courbé
 const HALF_TOP = 0.029;
 const half: GlassesSpec = {
   lenses: [
