@@ -63,10 +63,12 @@ export const DAY: Ambiance = {
 export const SUNSET: Ambiance = {
   sunDirection: new THREE.Vector3(-0.8, 0.27, 0.42).normalize(),
   sunColor: 0xffc08a,
-  sunIntensity: (3.1 * 4.0) / 2.7, // le soleil renforcé comme celui du jour
+  // La moitié du renforcement du jour : le soleil bas étire les ombres sur presque toute la route, qui viraient au
+  // bleu-noir avec l'écart entier (captures du 19 décembre 2026).
+  sunIntensity: 3.85,
   hemiSky: 0xe6d2dc,
   hemiGround: 0xa89472,
-  hemiIntensity: 1.3,
+  hemiIntensity: 1.65,
   zenith: new THREE.Color(0x9f93d6),
   horizon: new THREE.Color(0xf5d9c2),
   glow: new THREE.Color(0xfff0c4),

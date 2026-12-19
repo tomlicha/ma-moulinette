@@ -90,6 +90,18 @@ describe('le décor en hiver', () => {
     for (const lot of d.firs) expect(lot.shape.geometry.getAttribute('tierTop')).toBeDefined();
   });
 
+  it('ne laisse ni herbes ni fleurs dépasser de la neige', () => {
+    const p = layout.network.edges.get('tremblant-station')!.pointAt(100);
+    const winter = WinterMask.of(layout, true);
+    expect(winter.at(p.x, p.z)).toBe(1);
+    const snowy = new Decor(layout, DECOR_HIGH, 300, 80, [], winter);
+    snowy.prime(p.x, p.z);
+    const green = new Decor(layout, DECOR_HIGH, 300, 80, [], WinterMask.of(layout, false));
+    green.prime(p.x, p.z);
+    expect(green.counts().tufts).toBeGreaterThan(0);
+    expect(snowy.counts().tufts).toBe(0);
+  });
+
   it('ne touche à rien hors de la saison', () => {
     const d = lots(new Decor(layout, DECOR_LOW, 200, 80, [], WinterMask.of(layout, false)));
     for (const lot of [...d.firs, ...d.leaves, ...d.rocks]) expect(snowy(lot.shape)).toBe(false);

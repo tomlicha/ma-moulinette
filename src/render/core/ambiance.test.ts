@@ -10,9 +10,9 @@ describe('les ambiances', () => {
     expect(DAY.fogDensity).toBe(0.00009);
   });
 
-  it('le couchant suit le jour en proportion', () => {
-    expect(SUNSET.sunIntensity).toBeCloseTo((3.1 * 4.0) / 2.7, 2);
-    expect(SUNSET.hemiIntensity).toBe(1.3);
+  it('le couchant prend la moitié du renforcement du jour : ses longues ombres restent colorées', () => {
+    expect(SUNSET.sunIntensity).toBe(3.85);
+    expect(SUNSET.hemiIntensity).toBe(1.65);
     expect(SUNSET.fogDensity).toBeCloseTo((0.00016 * 0.00009) / 0.00013, 6);
   });
 

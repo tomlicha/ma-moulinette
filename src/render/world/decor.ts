@@ -310,8 +310,8 @@ export class Decor {
     private readonly radiusM = DECOR_RADIUS_M,
     shadowRangeM = 80,
     private readonly clearings: { x: number; z: number; r: number }[] = [],
-    /** En hiver : la neige sur les couronnes et les rochers (Montréal, Mont-Tremblant). */
-    winter?: WinterMask,
+    /** En hiver : la neige sur les couronnes et les rochers (Montréal, Mont-Tremblant) ; ni herbes ni fleurs dessus. */
+    private readonly winter?: WinterMask,
   ) {
     this.coarse = new CoarseGround(layout);
     this.spans = roadSpans(layout, CHUNK_M);
@@ -472,6 +472,7 @@ export class Decor {
         const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
         if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
         if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+        if (this.winter && rand() < this.winter.at(x, z)) continue; // sous la neige
         const autumn = layout.autumnAt(scratch);
         const size = 0.4 + rand() * 0.45;
         dummy.position.set(x, y - 0.03, z);
@@ -511,8 +512,12 @@ export class Decor {
       if (step.done) {
         const { pebble, tuft } = step.value;
         chunk.pebble = pebble;
-        for (const value of tuft.matrices) chunk.tuft.matrices.push(value);
-        for (const value of tuft.colors) chunk.tuft.colors.push(value);
+        // La lisière des abords : pas sous la neige (position de chaque touffe : éléments 12 et 14 de sa matrice).
+        for (let k = 0, c = 0; k < tuft.matrices.length; k += 16, c += 3) {
+          if (this.winter && this.winter.at(tuft.matrices[k + 12]!, tuft.matrices[k + 14]!) > 0.5) continue;
+          for (let v = 0; v < 16; v++) chunk.tuft.matrices.push(tuft.matrices[k + v]!);
+          chunk.tuft.colors.push(tuft.colors[c]!, tuft.colors[c + 1]!, tuft.colors[c + 2]!);
+        }
         chunk.verged = true;
         this.verging = undefined;
         return true;
