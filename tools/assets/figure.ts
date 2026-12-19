@@ -8,6 +8,8 @@ import type { Figure } from '../../src/shared/figure.ts';
 import type { V3 as CageV3 } from './cage.ts';
 import { FEATURES_F, HEAD_F, LIPS_F, NOSE_F } from './cages/head-f.ts';
 import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
+import { TORSO_M } from './cages/torso-m.ts';
+import { TORSO_F } from './cages/torso-f.ts';
 import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
 
@@ -34,6 +36,13 @@ export interface TorsoShape {
   adamsApple: boolean;
   /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
   neckRelief?: number;
+  /**
+   * Demi-cage du buste (cages/torso.ts) dans le repère du tronc, `[côté, s, avant]` : présente, elle remplace le tube
+   * et le trapèze (les profils ci-dessus ne servent plus qu'aux zones du maillot et au repli).
+   */
+  cage?: CageV3[][];
+  /** Épaisseur des bras (facteur sur leur profil) ; par défaut celle de l'homme (`CHUNK.arm`, avatar.ts). */
+  arm?: number;
 }
 
 export interface FaceShape {
@@ -99,6 +108,7 @@ const MALE: FigureShape = {
     trapezius: [0.82, 0.052, 0.062],
     neck: 1,
     adamsApple: true,
+    cage: TORSO_M,
   },
   face: {
     mass: [0.051, 0.064, 0.062],
@@ -164,6 +174,10 @@ const FEMALE: FigureShape = {
     neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
     neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
     adamsApple: false,
+    // La cage porte la forme visible ; les profils et les bosses de poitrine ci-dessus restent la référence du tube
+    // (zones du maillot, repli sans cage).
+    cage: TORSO_F,
+    arm: 1.09, // bras plus fins que ceux de l'homme (Tom : à 1,2, trop costauds pour une femme)
   },
   face: {
     mass: [0.0465, 0.061, 0.062],
