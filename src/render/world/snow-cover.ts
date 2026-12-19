@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { color, diffuseColor, float, mix, normalWorld, smoothstep } from 'three/tsl';
+import { color, diffuseColor, float, mix, normalWorld, smoothstep, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import { PALETTE } from '../core/palette';
 import type { WinterMask } from './winter';
@@ -18,8 +18,12 @@ export interface SnowCover {
 
 /**
  * La neige sur ce qui regarde le ciel : dessus des arbres, des rochers, des toits, prés à plat. Elle se pose **après**
- * la couleur propre de chaque instance et des sommets (`setupVariants` passe après `setupDiffuseColor`) : sur un érable
- * roux, elle reste blanche. Hors saison (`mask.active` faux), le matériau n'est pas touché.
+ * la couleur propre de chaque instance et des sommets (à la fin de `setupDiffuseColor`, qui les multiplie) : sur un
+ * érable roux, elle reste blanche. Hors saison (`mask.active` faux), le matériau n'est pas touché.
+ *
+ * Deux pièges de three.js : une couleur posée dans `setupVariants` est perdue ; et la clé du cache des programmes ne voit
+ * pas les nœuds tenus par une fonction. `snowKey`, propriété propre du matériau, entre dans cette clé : deux neiges
+ * différentes n'ont jamais le même programme.
  */
 export function coverWithSnow(material: THREE.MeshStandardNodeMaterial, mask: WinterMask, o: SnowCover = {}): void {
   if (!mask.active || material.userData.snow === true) return;
@@ -28,10 +32,12 @@ export function coverWithSnow(material: THREE.MeshStandardNodeMaterial, mask: Wi
   const part = mask.node().mul(smoothstep(from, to, up)).mul(o.amount ?? float(1));
   let snow = mix(color(o.shade ?? PALETTE.snowShade), color(o.tone ?? PALETTE.snowLit), smoothstep(0.6, 1, up));
   if (o.grain) snow = snow.mul(float(1).add(o.grain));
-  const variants = material.setupVariants.bind(material);
-  material.setupVariants = (builder: unknown) => {
-    (variants as (b: unknown) => void)(builder);
-    diffuseColor.rgb.assign(mix(diffuseColor.rgb, snow, part));
-  };
+  const diffuse = material.setupDiffuseColor.bind(material) as (builder: unknown) => void;
+  material.setupDiffuseColor = ((builder: unknown) => {
+    diffuse(builder);
+    diffuseColor.assign(vec4(mix(diffuseColor.rgb, snow, part), diffuseColor.a));
+  }) as typeof material.setupDiffuseColor;
+  const id = (n?: Node<'float'>) => (n ? `#${n.id}` : '-');
+  (material as unknown as { snowKey: string }).snowKey = `neige ${from} ${to} ${(o.tone ?? PALETTE.snowLit).getHex()} ${(o.shade ?? PALETTE.snowShade).getHex()} ${id(o.amount)} ${id(o.grain)}`;
   material.userData.snow = true;
 }
