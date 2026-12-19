@@ -4,7 +4,9 @@ import { regionToWorld } from '../../domain/course/network';
 import { faceted } from '../core/geometry-utils';
 import { fbm, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
+import { coverWithSnow } from './snow-cover';
 import { forestCover } from './vegetation';
+import type { WinterMask } from './winter';
 import { FAR_MARGIN_M, WorldLayout } from './world-layout';
 
 /** Posées sous le relief proche, qui les recouvre là où les deux se chevauchent, en m (à l'image). */
@@ -19,7 +21,7 @@ const ROCK_LINE_M = 2450;
  * elles prennent la place de la chaîne inventée (`buildMountains`). À facettes nettes, comme le reste du décor lointain.
  * Sous le relief proche (la boîte du réseau élargie de `FAR_MARGIN_M`), on ne garde qu'un rebord, caché sous lui.
  */
-export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regions'][number]): THREE.Mesh {
+export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regions'][number], winter?: WinterMask): THREE.Mesh {
   const region = real.def;
   const h: Heightmap = real.terrain[real.terrain.length - 1]!;
   const weight = (x: number, z: number) => WorldLayout.regionWeight(region, x, z);
@@ -73,7 +75,10 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx);
-  const m = new THREE.Mesh(faceted(g), new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  // Au loin, la neige tient sur les versants ; seules les parois les plus raides restent sombres.
+  if (winter) coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
+  const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;
   return m;

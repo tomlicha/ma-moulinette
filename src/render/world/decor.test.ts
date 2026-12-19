@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Decor, DECOR_LOW } from './decor';
 import * as verges from './verges';
+import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
 
 vi.mock('./verges', async (original) => {
@@ -70,5 +71,26 @@ describe('les abords dans le décor', () => {
     decor.update(p.x, p.z);
     expect(primed).toBeGreaterThan(3);
     expect(strew.mock.calls.length).toBe(primed);
+  });
+});
+
+describe('le décor en hiver', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  type Lots = Record<'firs' | 'leaves' | 'rocks' | 'tufts', { shape: THREE.InstancedMesh; trunk?: THREE.InstancedMesh }[]>;
+  const lots = (d: Decor) => d as unknown as Lots;
+  const snowy = (m: THREE.InstancedMesh) => (m.material as THREE.Material).userData.snow === true;
+
+  it('pose la neige sur les couronnes et les rochers, pas sur les troncs ni les herbes', () => {
+    const d = lots(new Decor(layout, DECOR_LOW, 200, 80, [], WinterMask.of(layout, true)));
+    for (const lot of [...d.firs, ...d.leaves, ...d.rocks]) expect(snowy(lot.shape)).toBe(true);
+    for (const lot of [...d.firs, ...d.leaves]) if (lot.trunk) expect(snowy(lot.trunk)).toBe(false);
+    for (const lot of d.tufts) expect(snowy(lot.shape)).toBe(false);
+    // La neige des sapins suit la hauteur dans chaque étage : l'attribut doit survivre à la fusion des cônes.
+    for (const lot of d.firs) expect(lot.shape.geometry.getAttribute('tierTop')).toBeDefined();
+  });
+
+  it('ne touche à rien hors de la saison', () => {
+    const d = lots(new Decor(layout, DECOR_LOW, 200, 80, [], WinterMask.of(layout, false)));
+    for (const lot of [...d.firs, ...d.leaves, ...d.rocks]) expect(snowy(lot.shape)).toBe(false);
   });
 });

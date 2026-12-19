@@ -179,6 +179,8 @@ export interface CourseDef {
   back?: boolean;
   /** Ce que l'accueil dit sous « Monde · » pour ce parcours ; par défaut celui du monde. */
   tagline?: string;
+  /** Le même, pendant la saison d'hiver, pour un parcours que la neige couvre (`RealRegion.winter`). */
+  winterTagline?: string;
   /** Sources à créditer (tracé OpenStreetMap, relief IGN), affichées avec le parcours. */
   credit?: string;
 }
@@ -243,6 +245,10 @@ export interface RealRegion {
    * restent verts. Sans elle, la région a ses feuillages d'été.
    */
   fall?: number;
+  /** La région se couvre de neige pendant la saison d'hiver (`isWinterSeason`), fondue à sa lisière comme son relief. */
+  winter?: boolean;
+  /** Le fondu de la neige en x, s'il diffère de celui du relief (`terrainFadeX`) : une neige qui déborde un peu de la région. */
+  winterFadeX?: Fade;
   /**
    * La ville : les routes (mesurées ou inventées) où l'allure `'town'` veut dire immeubles et trottoirs, sans prés ni
    * bosquets, et la longueur sur laquelle la ville se fond dans le parc voisin (`'park'`), côté forêt, en m. Sans elle,

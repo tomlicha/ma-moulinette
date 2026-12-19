@@ -26,7 +26,7 @@ export function composeScreens(w: Wiring): void {
     // Du garage à la route (composition/departure.ts) ; un second toucher pendant le départ ne relance rien.
     startRide: () => w.departure.start(),
     resumeRide: () => router.go('sortie'),
-  });
+  }, w.winter);
   w.home = home;
   home.setSport(w.devicesView.sport); // le garage a pu être laissé en course : « Courir » dès le lancement
   w.refreshWorkoutChoices(); // la ligne « Ta sortie » attendait l'accueil

@@ -51,10 +51,11 @@ export function faceted(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function merge(parts: THREE.BufferGeometry[], keep: readonly string[] = []): THREE.BufferGeometry {
+  const kept = new Set(['position', 'normal', 'color', ...keep]);
   const clean = parts.map((p) => {
     const g = p.index ? p.toNonIndexed() : p;
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (!kept.has(name)) g.deleteAttribute(name);
     return g;
   });
   return mergeGeometries(clean)!;

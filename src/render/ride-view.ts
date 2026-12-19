@@ -184,7 +184,7 @@ export class RideView {
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
   /** Ce qui a servi à construire le monde, repris dans les mesures (`RenderStats`). */
-  private drawn_ = { quality: 'high' as Quality, christmas: false };
+  private drawn_ = { quality: 'high' as Quality, christmas: false, winter: false };
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -249,6 +249,8 @@ export class RideView {
       drawEveryMs?: number;
       /** Décorer le monde pour Noël (`isChristmasSeason`). */
       christmas?: boolean;
+      /** Montréal et Mont-Tremblant sous la neige (`isWinterSeason`). */
+      winter?: boolean;
       /** Avancement de la préparation (0 à 1) et l'étape en cours, pour l'écran de chargement. */
       onProgress?: (done: number, step: string) => void;
       /** Le personnage du joueur (défaut : le cycliste d'origine). */
@@ -287,14 +289,14 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false }, assets, womanAssets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false }, assets, womanAssets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {
       character,
       assets: character === 'f' ? womanAssets : assets,
     });
-    view.drawn_ = { quality, christmas: opts.christmas ?? false };
+    view.drawn_ = { quality, christmas: opts.christmas ?? false, winter: opts.winter ?? false };
     view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
@@ -457,6 +459,7 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
+    this.world.weather(this.camera.position, this.mood);
     this.camera.updateMatrixWorld();
     if (!this.pacer.due(performance.now())) return;
     clipCanvas(this.renderer, clip);
@@ -723,6 +726,12 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
+    this.world.weather(this.camera.position, this.mood);
+  }
+
+  /** L'hiver à l'image : la saison est-elle là, et neige-t-il autour de la caméra (scénarios de bout en bout) ? */
+  winterState(): { active: boolean; snowing: boolean } {
+    return { active: this.drawn_.winter, snowing: this.world.snowing };
   }
 
   /** Hors de l'écran de sortie, la vue ne dessine plus : inutile de faire chauffer le GPU pour un canevas caché. */

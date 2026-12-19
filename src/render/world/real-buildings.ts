@@ -5,6 +5,8 @@ import { regionToWorld } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
 import { gableGeometry, hash } from './building-parts';
 import { CoarseGround } from './coarse-ground';
+import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { WinterMask } from './winter';
 import type { WorldLayout } from './world-layout';
 
 /**
@@ -56,7 +58,7 @@ export function placedBuildings(): PlacedBuilding[] {
 }
 
 /** Les bâtiments, par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque bâtiment. */
-export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[]): Steps<THREE.Group> {
+export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
   if (!layout.network.edges.has('tremblant-station')) return group;
   const taken = [...clearings];
@@ -64,7 +66,11 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
     const r = Math.hypot(b.w, b.d) / 2;
     return !taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * 0.6);
   });
-  const mat = () => new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+  const mat = () => {
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+    if (winter) coverWithSnow(m, winter, ROOF_SNOW); // les toits et les pans des chalets sous la neige, en hiver
+    return m;
+  };
   const lot = (geo: THREE.BufferGeometry, count: number) => {
     const m = new THREE.InstancedMesh(geo, mat(), Math.max(1, count));
     m.castShadow = true;

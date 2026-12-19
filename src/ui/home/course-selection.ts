@@ -1,5 +1,10 @@
-import type { CourseDef, RoadNetwork } from '../../domain/course/network';
+import type { CourseDef, NetworkDef, RoadNetwork } from '../../domain/course/network';
 import { fmt1 } from '../ride/hud-model';
+
+/** « Monde · Mont Royal · Hiver » : la ligne au-dessus du nom du parcours, sa saison (celle de l'hiver pendant la saison, s'il en a une). */
+export function courseKicker(course: CourseDef, world: Pick<NetworkDef, 'tagline' | 'name'>, winter: boolean): string {
+  return `Monde · ${(winter ? course.winterTagline : undefined) ?? course.tagline ?? world.tagline ?? world.name}`;
+}
 
 /** « 16,0 km · +370 m » : la longueur de la boucle et ce qu'elle monte. Un parcours plat n'affiche pas de montée. */
 export function courseSummary(stats: { lengthM: number; climbM: number }): string {

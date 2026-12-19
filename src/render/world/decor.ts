@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { drain, type Steps } from '../../shared/util/background';
-import { float, length, positionGeometry, positionLocal, sin, smoothstep as tslSmoothstep, time, uv, vec3 } from 'three/tsl';
+import { attribute, float, length, positionGeometry, positionLocal, sin, smoothstep as tslSmoothstep, time, uv, vec3 } from 'three/tsl';
+import type Node from 'three/src/nodes/core/Node.js';
 import { faceted, instanced, lumpy, merge, painted } from '../core/geometry-utils';
 import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
@@ -8,6 +9,8 @@ import { CHUNK_M, chunkKey } from './terrain';
 import { CoarseGround } from './coarse-ground';
 import { firShare, forestCover, treeMinNormalY, treelineFactor, urbanTreeChance } from './vegetation';
 import { roadSpans, strewVergesSteps, type Batch, type Verges } from './verges';
+import { coverWithSnow } from './snow-cover';
+import type { WinterMask } from './winter';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
 /** Rayon de décor gardé autour du cycliste, en m. */
@@ -108,10 +111,14 @@ function firCrown(segments: number, openEnded: boolean): THREE.BufferGeometry {
     merge(
       FIR_TIERS.map(([r, h, y], i) => {
         const cone = new THREE.ConeGeometry(r, h, segments, 1, openEnded).translate(0, y + h / 2, 0);
+        // Hauteur dans l'étage, de 0 au bord à 1 à la pointe : en hiver, la neige couvre le haut de chaque étage (`tierTop`).
+        const p = cone.getAttribute('position');
+        cone.setAttribute('tierTop', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, v) => (p.getY(v) - y) / h), 1));
         const last = i === FIR_TIERS.length - 1;
         // Le dernier étage n'est couvert par rien : il reste clair jusqu'à la pointe.
         return painted(cone, (_x, py, _z, ny) => (ny < -0.5 ? 0.6 : (0.92 + 0.05 * i) * (last ? 1 : 1 - 0.26 * smoothstep(y + 0.35 * h, y + 0.8 * h, py))));
       }),
+      ['tierTop'],
     ),
   );
 }
@@ -259,6 +266,8 @@ export class Decor {
     private readonly radiusM = DECOR_RADIUS_M,
     shadowRangeM = 80,
     private readonly clearings: { x: number; z: number; r: number }[] = [],
+    /** En hiver : la neige sur les couronnes et les rochers (Montréal, Mont-Tremblant). */
+    winter?: WinterMask,
   ) {
     this.coarse = new CoarseGround(layout);
     this.spans = roadSpans(layout, CHUNK_M);
@@ -285,6 +294,14 @@ export class Decor {
     (this.tufts[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
     (this.flowers[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
     this.pebbles = [{ shape: instanced(lumpy(new THREE.IcosahedronGeometry(1, 0), 0.3, 9), opts.pebbleCapacity, { roughness: 1, shadows: false }), reachM: PEBBLE_RANGE_M, n: 0 }];
+    if (winter) {
+      // Une calotte sur le dessus des étages et des couronnes, les couleurs d'origine dessous (les érables restent roux).
+      // Les étages se chevauchent : on n'en voit que le bas. La neige le couvre, une frange verte reste au bord.
+      const tierTop = tslSmoothstep(0.06, 0.32, attribute('tierTop', 'float')).mul(0.92) as unknown as Node<'float'>;
+      for (const lot of this.firs) coverWithSnow(lot.shape.material as THREE.MeshStandardNodeMaterial, winter, { flat: [0.3, 0.5], amount: tierTop });
+      for (const lot of this.leaves) coverWithSnow(lot.shape.material as THREE.MeshStandardNodeMaterial, winter, { flat: [0.35, 0.75] });
+      for (const lot of this.rocks) coverWithSnow(lot.shape.material as THREE.MeshStandardNodeMaterial, winter, { flat: [0.5, 0.85] });
+    }
     this.contacts = contactMesh(2 * opts.treeCapacity);
     this.contacts.count = 0;
     for (const lot of [...this.firs, ...this.leaves, ...this.rocks, ...this.tufts, ...this.flowers, ...this.pebbles]) {
