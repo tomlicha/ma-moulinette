@@ -17,7 +17,7 @@
  * - `shot=velodrome` : le vélodrome de Roubaix seul ; `view=aerial|porte|tribune|piste|virage|entree|facade|podium|parking`,
  *   `anim=0` fige les coureurs (le décor s'anime toujours, `t` en avance l'horloge), `budget` affiche les triangles par partie.
  * - `suit=france` : la combinaison de triathlon (`name=` : le nom dans le dos) ; essayer `shot=close&yaw=0|180|90`, `shot=runner`.
- * - `pale` : cuissard gris clair sur le premier coureur, pour juger le modelé du bassin, invisible en noir.
+ * - `pale` : cuissard et maillot gris clair sur le premier coureur, pour juger le modelé du bassin et du buste, invisible en couleur sombre.
  * - `fig=mf` : le personnage de chaque coureur, dans l'ordre (`m` d'origine, `f` la cycliste ; le dernier vaut pour les suivants) ;
  *   aussi pour `shot=runner`. `avatar=<nom>` remplace le modèle du premier coureur par `tools/preview/essais/<nom>.glb` (un modèle d'essai, tête nue par exemple).
  */
@@ -48,7 +48,7 @@ const num = (k: string, d: number) => (params.has(k) ? Number(params.get(k)) : d
 const shot = params.get('shot') ?? 'lineup';
 
 const KITS: Kit[] = [
-  params.has('pale') ? { shorts: { color: 0xc9ccd2 } } : {},
+  params.has('pale') ? { shorts: { color: 0xc9ccd2 }, jersey: { color: 0xd8dade }, jerseyAlt: { color: 0xc9ccd2 }, jerseyAccent: { color: 0xb8bcc4 } } : {},
   {
     jersey: { color: 0xf2c230 }, jerseyAlt: { color: 0x15171c }, jerseyAccent: { color: 0xf2c230 }, sock: { color: 0xf2c230 },
     frame: { color: 0xf08a3c }, frameAlt: { color: 0x15171c }, helmet: { color: 0x15171c }, helmetAlt: { color: 0xf2c230 },

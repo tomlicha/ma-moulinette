@@ -89,14 +89,17 @@ describe.each([
   it('angles de la mâchoire (demi-largeur)', () => within(mm(widestOf(-0.075, -0.03, 0.05)), R.jaw));
 
   it('bouche (demi-largeur)', () => {
-    // La fente des lèvres (le point le plus creux entre elles, sur l'axe) : la peau y recule d'au moins 0,8 mm par
-    // rapport à 4 mm au-dessus et au-dessous.
+    // La ligne entre les lèvres (le point le plus creux entre elles, suivi vers les coins : elle n'est pas droite) :
+    // la peau y recule d'au moins 0,8 mm par rapport à 4 mm au-dessus et au-dessous.
     let slit = -0.06;
     for (let y = -0.066; y < -0.052; y += 0.0002) if (at(0, y) < at(0, slit)) slit = y;
     let edge = 0;
     for (let x = 0; x < 0.04; x += 0.0005) {
-      const drop = Math.min(at(x, slit + 0.004), at(x, slit - 0.004)) - at(x, slit);
+      let line = slit;
+      for (let y = slit - 0.002; y <= slit + 0.002; y += 0.0002) if (at(x, y) < at(x, line)) line = y;
+      const drop = Math.min(at(x, line + 0.004), at(x, line - 0.004)) - at(x, line);
       if (drop > 0.0008) edge = x;
+      slit = line;
     }
     within(mm(edge), R.mouth);
   });

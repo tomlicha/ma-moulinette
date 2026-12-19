@@ -563,15 +563,26 @@ function cageNostrils(ax: number, y: number, z: number, f: FaceShape) {
 }
 
 /**
- * Fente des lèvres : une lame mince le long de la ligne de contact, droite, qui suit l'arcade (le devant des lèvres
- * recule vers les coins) et reste ouverte jusqu'aux commissures (négatif dedans).
+ * Hauteur de la ligne de contact des lèvres, de `u` = 0 (milieu) à 1 (commissure) : un léger creux sous le tubercule
+ * de la lèvre supérieure, la ligne qui remonte un peu puis redescend vers les coins (Tom : une fente droite ne faisait
+ * pas naturel).
  */
-function mouthSlit(ax: number, y: number, z: number, f: FaceShape) {
+export function slitLine(m: { line: number }, u: number): number {
+  return m.line - 0.0005 * Math.exp(-((u / 0.22) ** 2)) + 0.0006 * u * u - 0.0008 * u ** 6;
+}
+
+/**
+ * Sillon entre les lèvres, ajouté à la distance (positif : creux) : un creux doux le long de la ligne de contact
+ * (`slitLine`), plus marqué au milieu, jusque dans les commissures. Une fente découpée, plus fine que la grille
+ * d'extraction, y laissait des bords dentelés et, de profil, une encoche ouverte.
+ */
+function mouthGroove(ax: number, y: number, z: number, f: FaceShape) {
   const m = f.features!.mouth;
-  const u = Math.min(1.2, ax / m.half);
+  const u = ax / m.half;
+  if (u > 1.25) return 0;
   const front = m.front - 0.013 * u * u;
-  const half = 0.0006 * (1 - 0.1 * Math.min(1, u * u));
-  return Math.max(Math.abs(y - m.line) - half, ax - m.half, front - 0.006 - z);
+  const depth = 0.0013 * (1 - 0.3 * Math.min(1, u * u)) * smooth(1.15, 1, u) * smooth(front - 0.009, front - 0.005, z);
+  return depth * Math.exp(-(((y - slitLine(m, Math.min(1, u))) / 0.0011) ** 2));
 }
 
 /** Visage modelé : la surface de la cage, les paupières et la fente des lèvres creusées dedans, l'oreille fondue. */
@@ -584,7 +595,7 @@ function cageFace(x: number, y: number, z: number, f: FaceShape): number {
   d = smin(d, sphere(ax, y, z, EYE_C, LID_R), 0.008);
   d = carve(d, Math.max(eyeAperture(ax, y), EYE_C[2] - z), 0.0022);
   d = Math.min(d, sphere(ax, y, z, EYE_C, EYE_R - 0.001));
-  d = carve(d, mouthSlit(ax, y, z, f), 0.0012);
+  d += mouthGroove(ax, y, z, f);
   if (ax < 0.022 && y > -0.04 && y < -0.016 && z > 0.09) d += 0.0007 * Math.exp(-((polyDist(ax, y, z, f.features!.groove) / 0.0022) ** 2));
   d = carve(d, cageNostrils(ax, y, z, f), 0.0012);
   if (y > 0.008 && y < 0.03) d += lidCrease(Math.abs(x), y, z);
@@ -900,13 +911,14 @@ export function headRegion(x: number, y: number, z: number, f: FaceShape = M) {
 export function skinTint(x: number, y: number, z: number, f: FaceShape = M): [number, number] {
   if (!f.cage || z < 0.04) return [0, 0];
   const ax = Math.abs(x);
-  // Lèvres : hauteur du rouge qui se resserre jusqu'aux commissures.
-  // Rouge des lèvres autour de la fente (`features.lipRed`), d'une hauteur qui se resserre jusqu'aux commissures.
+  // Rouge des lèvres autour de la fente (`features.lipRed`, le long de `slitLine`), d'une hauteur qui se resserre
+  // jusqu'aux commissures ; son bord est fondu sur 2 mm.
   const { mouth, lipRed } = f.features!;
   const u = Math.min(1, ax / mouth.half);
   const taper = (1 - u * u) ** 0.6;
-  const inLip = Math.min(mouth.line + lipRed.up * taper - y, y - (mouth.line - lipRed.down * taper));
-  const lips = 0.9 * smooth(-0.0007, 0.0007, inLip) * smooth(mouth.half + 0.001, mouth.half - 0.002, ax);
+  const line = slitLine(mouth, u);
+  const inLip = Math.min(line + lipRed.up * taper - y, y - (line - lipRed.down * taper));
+  const lips = 0.9 * smooth(-0.001, 0.001, inLip) * smooth(mouth.half + 0.001, mouth.half - 0.002, ax);
   const cheeks = 0.26 * Math.exp(-(((ax - 0.042) / 0.016) ** 2 + ((y + 0.018) / 0.014) ** 2));
   const tip = 0.14 * Math.exp(-((ax / 0.009) ** 2 + ((y + 0.025) / 0.009) ** 2)) * smooth(0.105, 0.115, z);
   const flush = Math.min(1, Math.max(lips, cheeks + tip));
