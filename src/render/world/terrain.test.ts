@@ -4,6 +4,7 @@ import { drain } from '../../shared/util/background';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Journey } from '../../domain/sim/journey';
 import { BACKDROP_RENDER_ORDER, GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
+import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
 
 describe('Terrain.advance', () => {
@@ -105,5 +106,20 @@ describe('part de pré du sol', () => {
 
   it('est nulle sur les trottoirs de Montréal', () => {
     expect(turfAround('montreal-parc', 300).some((t) => t < 0.1)).toBe(true);
+  });
+});
+
+describe('hiver', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  const materials = (t: Terrain) => (t.group.children[0] as THREE.Mesh).material as THREE.Material[];
+
+  it('couvre le pré et la roche de neige quand l’hiver est là', () => {
+    const terrain = drain(Terrain.build(layout, 200, WinterMask.of(layout, true)));
+    for (const m of materials(terrain)) expect(m.userData.snow).toBe(true);
+  });
+
+  it('ne touche à rien hors de la saison', () => {
+    const terrain = drain(Terrain.build(layout, 200, WinterMask.of(layout, false)));
+    for (const m of materials(terrain)) expect(m.userData.snow).toBeUndefined();
   });
 });

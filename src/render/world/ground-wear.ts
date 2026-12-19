@@ -132,6 +132,18 @@ export function paintedLine(paint: THREE.Color) {
 }
 
 /**
+ * La neige tassée du pré en hiver, lue dans la même tuile : un grain léger (`grain`, relatif), et la part de neige que
+ * le sol garde (`cover`) : de rares touffes d'herbe sèche la percent.
+ */
+export function snowTexture(): { grain: Node<'float'>; cover: Node<'float'> } {
+  const g = texture(groundWearMap(), positionWorld.xz.div(GROUND_TILE_M));
+  return {
+    grain: g.r.sub(0.502).mul(0.12) as unknown as Node<'float'>,
+    cover: float(1).sub(smoothstep(0.82, 0.95, g.b).mul(0.75)) as unknown as Node<'float'>,
+  };
+}
+
+/**
  * La matière du pré sur sa couleur `meadow` : brins, herbe jaunie, terre nue, trèfle et petites fleurs. `turf` : la part
  * de pré du sommet (`turfShare`) ; ailleurs ne reste qu'un léger grain.
  */

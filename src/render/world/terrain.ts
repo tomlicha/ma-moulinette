@@ -4,7 +4,10 @@ import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
 import { cliffGround, cloudShade, distantFacets, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
 import { PALETTE } from '../core/palette';
-import { meadowWear, turfShare } from './ground-wear';
+import type Node from 'three/src/nodes/core/Node.js';
+import { meadowWear, snowTexture, turfShare } from './ground-wear';
+import { coverWithSnow } from './snow-cover';
+import type { WinterMask } from './winter';
 import { groupByRock, wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
@@ -258,13 +261,13 @@ export class Terrain {
   }
 
   /** Le relief, construit par étapes (le relief lointain, une rangée à la fois) : à dérouler avec `Background.run`. */
-  static *build(layout: WorldLayout, radiusM = TERRAIN_RADIUS_M): Steps<Terrain> {
-    const terrain = new Terrain(layout, radiusM);
+  static *build(layout: WorldLayout, radiusM = TERRAIN_RADIUS_M, winter?: WinterMask): Steps<Terrain> {
+    const terrain = new Terrain(layout, radiusM, winter);
     yield* terrain.backdropSteps();
     return terrain;
   }
 
-  private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M) {
+  private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M, winter?: WinterMask) {
     // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches ; le grand modelé vient des sommets,
     // `meadow`), et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les
     // ombres de nuages qui glissent sur le sol.
@@ -284,6 +287,14 @@ export class Terrain {
     // Le même pré sans la roche : exactement ce que rend le matériau à roche là où elle est nulle.
     this.meadowMaterial.colorNode = vec3(meadow.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.meadowMaterial.normalNode = distantFacets(relief.normal) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
+    // En hiver (Montréal, Mont-Tremblant) : de la neige tassée sur le pré à plat ; ni sur le trottoir, ni sur la grève,
+    // ni sur la roche des parois (`turf` nul).
+    if (winter?.active) {
+      const snow = snowTexture();
+      for (const m of [this.meadowMaterial, this.rockMaterial]) {
+        coverWithSnow(m, winter, { flat: [CLIFF_NORMAL_Y, 0.8], amount: attribute('turf', 'float').mul(snow.cover) as unknown as Node<'float'>, grain: snow.grain });
+      }
+    }
   }
 
   /** Relief lointain grossier sous tout le réseau. */
