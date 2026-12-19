@@ -44,7 +44,7 @@ L'essai est sur la branche locale `essai-etape-graphique` (commit `9af346c`, wor
 
 ## Écarts à la construction (mesures et captures)
 
-- **Densité modérée sur ordinateur** : mesurée sur l'Intel UHD 630, la densité de l'essai faisait trois fois plus d'images de plus de 33 ms sur l'Alpe. Les herbes en étaient la cause (`docs/performance.md`). Retenu : herbes 1 500 essais par morceau, 7 500 places, portée 100 m, bande 60 m ; arbres 150 essais, chance au pré 0,065, au bord de la route 0,45 ; rochers 22 essais. Buissons, hauteur des herbes, lumière et facettes inchangés.
+- **Densité modérée sur ordinateur** : mesurée sur l'Intel UHD 630, la densité de l'essai faisait trois fois plus d'images de plus de 33 ms sur l'Alpe. Les herbes en étaient la cause (`docs/performance.md`). Retenu : herbes 1 500 essais par morceau, 7 500 places, portée 100 m, bande 60 m ; arbres 150 essais, chance au pré 0,065, au bord de la route 0,45 ; rochers 22 essais. Buissons, hauteur des herbes, lumière et facettes inchangés. Profil `low` dans la même proportion : 530 essais, 3 000 places, portée 90 m, bande 50 m.
 - **Couchant** : la moitié du renforcement du jour (soleil 3,85, ciel 1,65), et non la proportion entière : ses longues ombres viraient au bleu-noir sur toute la route.
 - **Hiver** : il y avait déjà des herbes et des fleurs sur la neige ; trois fois plus nombreuses, elles se voyaient. Elles ne poussent plus sous la neige (décor et lisière des abords).
 

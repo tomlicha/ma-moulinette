@@ -56,18 +56,18 @@ export const DECOR_HIGH: DecorOptions = {
   meadowTreeChance: 0.065,
   roadsideTreeChance: 0.45,
 };
-/** Écrans tactiles : la moitié de la densité gagnée par l'ordinateur (herbes doublées, buissons), arbres et rochers d'avant. */
+/** Écrans tactiles : herbes plus nombreuses dans la même proportion que l'ordinateur, buissons ; arbres et rochers d'avant. */
 export const DECOR_LOW: DecorOptions = {
   treeCapacity: 1800,
   rockCapacity: 500,
   treeAttempts: 60,
   rockAttempts: 6,
-  tuftCapacity: 3600,
-  tuftAttempts: 640,
+  tuftCapacity: 3000,
+  tuftAttempts: 530,
   pebbleCapacity: 1800,
   vergeDensity: 0.5,
-  tuftRangeM: 110,
-  tuftBandM: 60,
+  tuftRangeM: 90,
+  tuftBandM: 50,
   tuftHeight: 0.55,
   bushShare: 0.4,
   meadowTreeChance: 0.04,
@@ -470,8 +470,9 @@ export class Decor {
 
   /**
    * Herbes hautes et fleurs le long de la route, ce qui défile au plus près du cycliste : semées par tranches de
-   * `TUFTS_PER_STEP` essais, à la suite des abords (`verge`). Semées d'un bloc avec les arbres, les 3 200 essais d'un
-   * morceau faisaient des images de plus de 50 ms sur l'Intel UHD 630 (mesure du 19 décembre 2026).
+   * `TUFTS_PER_STEP` essais, à la suite des abords (`verge`) : rien de plus à l'image qui sème les arbres du morceau.
+   * Leur coût sur l'Intel UHD 630 vient surtout de leur nombre (recopie des lots, dessin), d'où la densité modérée
+   * (`docs/performance.md`, 19 décembre 2026).
    */
   private *tuftSteps(chunk: ChunkDecor): Generator<void, void, void> {
     const { layout, opts, dummy, color, scratch } = this;
