@@ -135,6 +135,10 @@ const SCENARIOS = {
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
+  hiver: [
+    'src/domain/season/winter.ts', 'src/render/world/{winter,snow-cover,snowfall,terrain,decor,world,ground-wear,city-buildings,real-buildings,real-sites,real-mountains,ski-area}.ts',
+    'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
+  ],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts',

@@ -184,7 +184,7 @@ export class RideView {
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
   /** Ce qui a servi à construire le monde, repris dans les mesures (`RenderStats`). */
-  private drawn_ = { quality: 'high' as Quality, christmas: false };
+  private drawn_ = { quality: 'high' as Quality, christmas: false, winter: false };
 
   private constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -296,7 +296,7 @@ export class RideView {
       character,
       assets: character === 'f' ? womanAssets : assets,
     });
-    view.drawn_ = { quality, christmas: opts.christmas ?? false };
+    view.drawn_ = { quality, christmas: opts.christmas ?? false, winter: opts.winter ?? false };
     view.pacer = new DrawPacer(opts.drawEveryMs);
     // Avant la première image, seulement les abords du départ ; le reste du relief et du décor (jusqu'à 1,2 km) suit en
     // tâche de fond, sans presser, même si l'écran de sortie est ouvert : il ne doit pas voler d'images.
@@ -727,6 +727,11 @@ export class RideView {
     }
     this.sky.position.copy(this.camera.position);
     this.world.weather(this.camera.position);
+  }
+
+  /** L'hiver à l'image : la saison est-elle là, et neige-t-il autour de la caméra (scénarios de bout en bout) ? */
+  winterState(): { active: boolean; snowing: boolean } {
+    return { active: this.drawn_.winter, snowing: this.world.snowing };
   }
 
   /** Hors de l'écran de sortie, la vue ne dessine plus : inutile de faire chauffer le GPU pour un canevas caché. */

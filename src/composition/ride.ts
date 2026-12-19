@@ -75,6 +75,8 @@ export function composeRide(w: Wiring): void {
     },
   });
   w.rideViews = rideViews;
+  // Scénarios de bout en bout (tools/e2e/scenarios/hiver.cjs) : l'hiver de la vue 3D, en développement seulement.
+  if (import.meta.env.DEV) (globalThis as { __moulinetteWinter?: () => unknown }).__moulinetteWinter = () => rideViews.view?.winterState();
 
   w.syncViewWorld = () => rideViews.follow();
   rideViews.on('rebuilding', () => w.log(`rendu 3D : changement de monde (${journey.world.name})`));
