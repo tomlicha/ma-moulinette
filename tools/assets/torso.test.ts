@@ -1,13 +1,14 @@
-import { Vector3 } from 'three';
+import { readFile } from 'node:fs/promises';
+import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BIND_CRANK, DEFAULT_BODY, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
+import { BIND_CRANK, DEFAULT_BODY, SKELETON, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { bodyImplicit, cageTorso, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
+import { createIO } from './gltf.ts';
 import { Tube, type Shape } from './sdf.ts';
 
-const M = FIGURE.m.torso;
 const seated = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
 const standing = solveBindPose();
 
@@ -23,16 +24,23 @@ function volume(shape: Shape, tube: Tube): number {
   return n * 1e-6;
 }
 
-describe('buste de l’homme en cage', () => {
+// Demi-largeur attendue à l'acromion : celle du squelette chez l'homme ; la femme a les épaules plus étroites sur le
+// même squelette (le deltoïde et le bras couvrent la différence).
+// La pente se mesure depuis le bord du cou : celui de la femme (0,82 de celui de l'homme) est 1 cm plus près de l'axe.
+describe.each([
+  ['l’homme', FIGURE.m.torso, DEFAULT_BODY.shoulderHalfWidth, 0.07],
+  ['la femme', FIGURE.f.torso, DEFAULT_BODY.shoulderHalfWidth - 0.01, 0.06],
+] as const)('buste de %s en cage', (_, M, shoulder, neckEdge) => {
   let trunkSeated: Shape, trunkStanding: Shape, tubeSeated: Tube, tubeStanding: Tube;
   let body: ReturnType<typeof bodyImplicit>;
   beforeAll(() => {
     tubeSeated = new Tube(torsoTube(seated, M));
     tubeStanding = new Tube(torsoTube(standing, M));
     trunkSeated = cageTorso(tubeSeated, M.cage!);
-    trunkStanding = cageTorso(tubeStanding, M.cage!);
     body = bodyImplicit(standing, false, { glove: false, grip: 'relaxed' }, M);
-  }, 240_000);
+    // Le buste debout est la première forme du corps : déjà calculé.
+    trunkStanding = body.implicit.shapes[0]!;
+  }, 600_000);
 
   it('garde son volume assis comme debout', () => {
     const a = volume(trunkSeated, tubeSeated);
@@ -48,7 +56,7 @@ describe('buste de l’homme en cage', () => {
     for (let y = sh.y - 0.01; y <= sh.y + 0.03; y += 0.002)
       for (let z = nb.z - 0.14; z < nb.z + 0.14; z += 0.002)
         for (let x = 0.3; x > half; x -= 0.0005) if (trunkStanding.sdf(nb.x + dir * x, y, z) < 0) { half = x; break; }
-    expect(Math.abs(half - DEFAULT_BODY.shoulderHalfWidth)).toBeLessThan(0.008);
+    expect(Math.abs(half - shoulder)).toBeLessThan(0.008);
   }, 120_000);
 
   it('descend en pente du cou à l’épaule, sans plateau', () => {
@@ -60,7 +68,7 @@ describe('buste de l’homme en cage', () => {
         for (let z = nb.z - 0.14; z < nb.z + 0.14; z += 0.004) if (body.implicit.sdf(nb.x + dir * dx, y, z) < 0) return y;
       return NaN;
     };
-    const t = [0.07, 0.1, 0.13, 0.16, 0.19].map(top);
+    const t = [0, 0.03, 0.06, 0.09, 0.12].map((d) => top(neckEdge + d));
     const slope = (Math.atan2(t[0]! - t[3]!, 0.09) * 180) / Math.PI;
     expect(slope).toBeGreaterThan(20);
     expect(slope).toBeLessThan(30);
@@ -107,5 +115,65 @@ describe('buste de l’homme en cage', () => {
       if (trunkStanding.regionAt(a) === tubeStanding.regionAt(b)) same++;
     }
     expect(same / N).toBeGreaterThanOrEqual(0.98);
+  }, 120_000);
+});
+
+describe('poitrine de la femme', () => {
+  const F = FIGURE.f.torso;
+  const tube = new Tube(torsoTube(standing, F));
+  let trunk: Shape;
+  beforeAll(() => {
+    trunk = cageTorso(tube, F.cage!);
+  }, 600_000);
+
+  it('rejoint la cage thoracique sans arête (profil au milieu, courbure ≤ 1/8 mm⁻¹)', () => {
+    // Rayon de la surface droit devant, le long du buste, de sous la poitrine à son sommet, au pas de 1 mm.
+    const out = new Vector3();
+    const r: number[] = [];
+    for (let s = 0.33; s <= 0.49; s += 0.001) {
+      let k = 0.01;
+      while (k < 0.3) {
+        tube.at(s, 0, k, out);
+        if (trunk.sdf(out.x, out.y, out.z) > 0) break;
+        k += 0.0002;
+      }
+      r.push(k);
+    }
+    for (let i = 2; i < r.length - 2; i++) {
+      const d1 = (r[i + 2]! - r[i - 2]!) / 0.004;
+      const d2 = (r[i + 2]! - 2 * r[i]! + r[i - 2]!) / 0.002 ** 2 / 4;
+      expect(Math.abs(d2) / (1 + d1 * d1) ** 1.5).toBeLessThan(125);
+    }
+  }, 120_000);
+
+  it('sans pli sous la poitrine dans le modèle exporté (normales voisines à moins de 25°)', async () => {
+    const io = await createIO();
+    const doc = await io.readBinary(new Uint8Array(await readFile(new URL('../../src/assets/runner-f.glb', import.meta.url))));
+    const prim = doc.getRoot().listMeshes().find((m) => m.getName() === 'body')!.listPrimitives()[0]!;
+    const [P, N, I] = [prim.getAttribute('POSITION')!, prim.getAttribute('NORMAL')!, prim.getIndices()!];
+    // Positions quantifiées : l'os du buste, posé, fois sa matrice inverse de liaison, les remet dans la pose debout.
+    const skin = doc.getRoot().listSkins()[0]!;
+    const ci = skin.listJoints().findIndex((j) => j.getName() === 'chest');
+    const def = SKELETON.find((d) => d.bone === 'chest')!;
+    const B = standing.bases[def.bone];
+    const J = standing.joints[def.from];
+    const bone = new Matrix4().makeBasis(new Vector3(B.x.x, B.x.y, B.x.z), new Vector3(B.y.x, B.y.y, B.y.z), new Vector3(B.z.x, B.z.y, B.z.z)).setPosition(J.x, J.y, J.z);
+    const toPose = bone.multiply(new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(ci, []) as number[]));
+    const v = (i: number) => new Vector3().fromArray(P.getElement(i, []) as number[]).applyMatrix4(toPose);
+    // Normales des sommets (celles de l'éclairage) le long de chaque arête des triangles sous la poitrine, devant.
+    // Les normales des faces ne disent rien ici : la découpe des couleurs du maillot laisse des triangles fins.
+    const nrm = (i: number) => new Vector3().fromArray(N.getElement(i, []) as number[]).transformDirection(toPose);
+    let count = 0;
+    let worst = 0;
+    for (let t = 0; t < I.getCount(); t += 3) {
+      const [a, b, c] = [I.getScalar(t), I.getScalar(t + 1), I.getScalar(t + 2)];
+      const m = v(a).add(v(b)).add(v(c)).divideScalar(3);
+      const loc = tube.locate(m.x, m.y, m.z);
+      if (loc.s < 0.36 || loc.s > 0.45 || Math.abs(loc.theta) > 0.9) continue;
+      count++;
+      for (const [x, y] of [[a, b], [b, c], [c, a]] as const) worst = Math.max(worst, (nrm(x).angleTo(nrm(y)) * 180) / Math.PI);
+    }
+    expect(count).toBeGreaterThan(100);
+    expect(worst).toBeLessThan(25);
   }, 120_000);
 });

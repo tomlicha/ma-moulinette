@@ -190,7 +190,8 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
   };
 }
 
-export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false): TubeSpec {
+/** Bras, de l'intérieur du buste au poignet ; `chunk` l'épaissit (par personnage, `TorsoShape.arm`). */
+export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false, chunk = CHUNK.arm): TubeSpec {
   const J = pose.joints;
   const sh = vec(J[`shoulder_${s}`]);
   const el = vec(J[`elbow_${s}`]);
@@ -205,7 +206,7 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false):
   const end = sw + 0.008; // la main prend le relais juste après le poignet
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + s0, v] as [number, number]));
   const prof: Profile = {
-    front: u([[-0.06, 0.022], [0, 0.026], [0.05, 0.04], [0.08, 0.048], [0.15, 0.044], [0.27, 0.036], [0.31, 0.037], [0.37, 0.042], [0.5, 0.03], [0.57, 0.026], [0.6, 0.026]]),
+    front: u([[-0.06, 0.02], [0, 0.023], [0.06, 0.04], [0.08, 0.048], [0.15, 0.044], [0.27, 0.036], [0.31, 0.037], [0.37, 0.042], [0.5, 0.03], [0.57, 0.026], [0.6, 0.026]]),
     back: u([[-0.06, 0.042], [0, 0.05], [0.1, 0.047], [0.2, 0.044], [0.29, 0.039], [0.32, 0.04], [0.38, 0.038], [0.5, 0.026], [0.57, 0.024], [0.6, 0.024]]),
     outer: u([[-0.06, 0.036], [0.02, 0.044], [0.1, 0.046], [0.2, 0.04], [0.3, 0.038], [0.38, 0.037], [0.5, 0.024], [0.57, 0.018], [0.6, 0.018]]),
     inner: u([[-0.06, 0.04], [0.02, 0.044], [0.1, 0.041], [0.2, 0.037], [0.3, 0.037], [0.38, 0.035], [0.5, 0.022], [0.57, 0.017], [0.6, 0.017]]),
@@ -227,7 +228,7 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false):
     front: new Vector3(0, 1, 0), // dessus du bras
     mirror,
     radius: (ss, th) =>
-      (r(ss, th) * lerp(1, CHUNK.arm, smooth(s0 + 0.03, s0 + 0.15, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002) + (bare ? 0 : ridge(ss, cuff + 0.002, 0.0015))) *
+      (r(ss, th) * lerp(1, chunk, smooth(s0 + 0.03, s0 + 0.15, ss)) + plateau(ss, sleeveEnd - 0.028, sleeveEnd, 0.001) + ridge(ss, sleeveEnd - 0.002) + (bare ? 0 : ridge(ss, cuff + 0.002, 0.0015))) *
       buriedEnd(ss, 0, 0.03, 0.35) *
       roundEnds(ss, 0, end, 0, 0.012),
     region: (ss) => {
@@ -439,8 +440,8 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
-  const armL = new Tube(armTube(pose, 'l', 1, !hands.glove));
-  const armR = new Tube(armTube(pose, 'r', -1, !hands.glove));
+  const armL = new Tube(armTube(pose, 'l', 1, !hands.glove, shape.arm));
+  const armR = new Tube(armTube(pose, 'r', -1, !hands.glove, shape.arm));
   // L'avant-bras s'arrête 3 cm avant le poignet : la main (hand.ts), une surface plus fine, reprend de là.
   const forearmL = clipForearm(armL, pose, 'l', 1);
   const forearmR = clipForearm(armR, pose, 'r', -1);
@@ -469,7 +470,7 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
     trunk = smin(trunk, dDL, 0.025);
     trunk = smin(trunk, dDR, 0.025);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
-    return Math.min(lower, smin(trunk, dAL, 0.05), smin(trunk, dAR, 0.05));
+    return Math.min(lower, smin(trunk, dAL, 0.04), smin(trunk, dAR, 0.04));
   });
   const min = new Vector3(Infinity, Infinity, Infinity);
   const max = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -589,7 +590,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const implicit = await body(b, pose, !(opts.runner || opts.standing), hands, shape.torso);
   for (const [s, mirror] of [['l', 1], ['r', -1]] as const) {
     shoe(b, pose, s, mirror, opts.runner, opts.standing);
-    await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove)), hands);
+    await addHand(b, pose, s, mirror, bone, new Tube(armTube(pose, s, mirror, !hands.glove, shape.torso.arm)), hands);
   }
   const headStats = await buildHead(b, pose, implicit.neck, bone('head'), { ...opts, cap: opts.runner || opts.cap, face: shape.face }, (p) =>
     implicit.implicit.sdf(p.x, p.y, p.z),
