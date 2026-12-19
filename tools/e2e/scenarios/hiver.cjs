@@ -4,7 +4,7 @@
 // vue 3D construite et la neige qui tombe autour de la caméra (capture `.e2e/hiver-<profil>-montreal.png`) ; puis une
 // sortie au Col des Érables, du même monde, où il ne neige pas. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
-const { ROOT, openPage, sleep, Steps, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
+const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
 
 module.exports = async function hiver({ browser, url }) {
   const winter = `${url}${url.includes('?') ? '&' : '?'}hiver=1`;
@@ -36,11 +36,11 @@ module.exports = async function hiver({ browser, url }) {
     await click('ride-toggle');
     await page.evaluate(() => (location.hash = '#sortie'));
     await sleep(2500);
-    if (!(await waitForRender(page))) steps.failures.push(`${label} : la vue 3D ne s’est pas construite`);
-    // « rendu 3D » est déjà dans le journal depuis la sortie précédente : sous WebKit, plus lent, la vue du parcours choisi
-    // arrive bien après. On attend qu'elle dise ce qu'on attend (au plus 150 s), puis on relève l'état tel qu'il est.
+    // On n'attend pas la ligne « rendu 3D » du journal : elle y est déjà depuis la sortie précédente, et sous WebKit la
+    // première vue de Montréal met plus de 150 s à l'écrire. L'état de l'hiver, lu sur la vue du parcours choisi, prouve
+    // qu'elle est construite : on attend qu'il dise ce qu'on attend (au plus 300 s), puis on le relève tel qu'il est.
     const t = Date.now();
-    while (Date.now() - t < 150_000) {
+    while (Date.now() - t < 300_000) {
       const s = await page.evaluate(() => globalThis.__moulinetteWinter?.() ?? null);
       if (s && s.active === expect.active && s.snowing === expect.snowing) break;
       await sleep(500);
