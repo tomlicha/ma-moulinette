@@ -17,7 +17,7 @@ import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, frameFor, garageCamera, type CameraFrame, type GarageFocus } from './garage-camera';
-import { doorOpening } from './garage-opening';
+import { doorOpening, doorWarp } from './garage-opening';
 import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
@@ -250,6 +250,11 @@ export class GarageView {
     if (!r) return undefined;
     const at = this.renderer.domElement.getBoundingClientRect();
     return { ...r, x: r.x + at.left, y: r.y + at.top };
+  }
+
+  /** La déformation qui garde sur la porte une route dessinée pour le cadrage `from` (`garage-opening.ts`). */
+  doorWarp(from: CameraFrame): string | undefined {
+    return doorWarp(from, this.lastCamera, this.size.w, this.size.h);
   }
 
   /** L'éblouissement du dehors générique, seulement sans porte sur le monde. */

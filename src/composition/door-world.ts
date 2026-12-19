@@ -55,6 +55,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     const dtS = lastDraw ? (now - lastDraw) / 1000 : 1 / 60;
     lastDraw = now;
     drawnWith = view.cameraFrame();
+    underlay.warp(undefined);
     const r = portal.frame(frame, drawnWith, frame.speed > 0 ? DOOR_CADENCE_RPM : 0);
     ride.drawDeparture(r.ride, dtS, view.doorOpening());
     if (r.riderOut !== riderOut) view.setRiderHidden((riderOut = r.riderOut));
@@ -136,8 +137,11 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
       cadence.drew(now);
       return draw(now);
     }
-    // Le cadrage du garage a changé (taille de la fenêtre) : une image. Pas pendant un zoom : la porte n'est pas à l'écran.
-    if (portal && view && !view.zoomed && view.cameraFrame() !== drawnWith) draw();
+    if (!portal || !view || !drawnWith || view.cameraFrame() === drawnWith) return;
+    // Zoom (vestiaire, vélo, vitrine) : la porte bouge à l'écran, l'image la suit sans être redessinée.
+    if (view.zoomed) underlay.warp(view.doorWarp(drawnWith));
+    // Le cadrage du garage a changé hors zoom (retour d'un zoom, taille de l'écran) : une image.
+    else draw();
   });
 
   let course: string = w.home.selectedCourseId();

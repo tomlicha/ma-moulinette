@@ -6,7 +6,8 @@ let frames: Map<number, FrameRequestCallback>;
 let next = 0;
 let now = 0;
 /** La section Sortie sous l'accueil, et ce qui écoute le changement d'écran. */
-let section: { hidden: boolean; classes: Set<string>; classList: { add(c: string): void; remove(c: string): void } };
+let section: { hidden: boolean; classes: Set<string>; classList: { add(c: string): void; remove(c: string): void }; querySelector: () => typeof canvas };
+let canvas: { style: { transform: string; transformOrigin: string } };
 let onHash: (() => void)[];
 let onResize: (() => void)[];
 /** Images d'écran à 60 par seconde pendant `ms`. */
@@ -43,6 +44,7 @@ function setup(over: { slow?: boolean } = {}) {
     setPortal: vi.fn(),
     setRiderHidden: vi.fn(),
     doorOpening: () => OPENING,
+    doorWarp: () => 'matrix3d(zoom)',
     // Le même objet tant que la caméra du garage ne bouge pas (`GarageView.cameraFrame`).
     camera: { fov: 40, position: { x: 1.9, y: 1.6, z: 3 }, target: { x: 1.9, y: 1, z: -2 } },
     cameraFrame: () => view.camera,
@@ -81,7 +83,8 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   vi.stubGlobal('performance', { now: () => now });
   const classes = new Set<string>();
-  section = { hidden: true, classes, classList: { add: (c) => void classes.add(c), remove: (c) => void classes.delete(c) } };
+  canvas = { style: { transform: '', transformOrigin: '' } };
+  section = { hidden: true, classes, classList: { add: (c) => void classes.add(c), remove: (c) => void classes.delete(c) }, querySelector: () => canvas };
   onHash = [];
   onResize = [];
   vi.stubGlobal('document', { querySelector: () => section });
@@ -178,9 +181,12 @@ describe('la porte branchée sur la route', () => {
       t.garageRuns(1000 / 60);
     }
     expect(t.drawn.length).toBe(0);
+    // Sans redessin, l'image est déformée pour rester dans la porte.
+    expect(canvas.style.transform).toBe('matrix3d(zoom)');
     t.view.zoomed = false;
     t.garageRuns(500);
     expect(t.drawn.length).toBe(1);
+    expect(canvas.style.transform).toBe('');
   });
 
   it('rendu logiciel : le monde est dessiné une fois, sans boucle ; un départ redessine à chaque image du garage', async () => {
