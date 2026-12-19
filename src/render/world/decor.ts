@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { drain, type Steps } from '../../shared/util/background';
 import { attribute, float, length, positionGeometry, positionLocal, sin, smoothstep as tslSmoothstep, time, uv, vec3 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
-import { faceted, instanced, lumpy, merge, painted } from '../core/geometry-utils';
+import { faceted, instanced, lumpy, merge, painted, speckled } from '../core/geometry-utils';
 import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
@@ -129,11 +129,12 @@ function firCrown(segments: number, openEnded: boolean): THREE.BufferGeometry {
  */
 function firGeometry() {
   const trunk = new THREE.CylinderGeometry(0.15, 0.2, 1.0, 7).translate(0, 0.45, 0);
-  return { crown: firCrown(10, false), trunk: faceted(trunk), far: firCrown(6, true).translate(0, -0.55, 0) };
+  // Une nuance par facette, un peu moins marquée de loin (le grain y scintillerait).
+  return { crown: speckled(firCrown(10, false), 0.16, 7), trunk: faceted(trunk), far: speckled(firCrown(6, true).translate(0, -0.55, 0), 0.14, 9) };
 }
 
 /** Ombrage peint d'une couronne de feuillu : bas et dessous plus sombres, sommet un peu plus clair. */
-const leafShade = (_x: number, y: number, _z: number, ny: number) => (0.74 + 0.3 * smoothstep(2.2, 5.6, y)) * (0.88 + 0.12 * smoothstep(-0.7, 0.5, ny));
+const leafShade = (_x: number, y: number, _z: number, ny: number) => (0.76 + 0.4 * smoothstep(2.2, 5.6, y)) * (0.86 + 0.18 * smoothstep(-0.7, 0.5, ny));
 
 /**
  * Feuillu en bulles : une grosse boule et trois plus petites, bosselées, à facettes nettes, sur un tronc fin (environ 6 m).
@@ -149,10 +150,10 @@ function leafyGeometry() {
     [0.2, 4.95, -0.5, 1.15],
   ];
   const crown = merge(blobs.map(([x, y, z, r], i) => lumpy(new THREE.IcosahedronGeometry(r, 1), 0.08, 11 + i).translate(x, y, z)));
-  painted(crown, leafShade);
+  speckled(painted(crown, leafShade), 0.2, 3);
   const trunk = new THREE.CylinderGeometry(0.16, 0.24, 2.6, 7).translate(0, 1.3, 0);
 
-  const farCrown = painted(lumpy(new THREE.IcosahedronGeometry(2.25, 0), 0.1, 17).scale(1.08, 0.95, 1.08).translate(0.1, 4.0, -0.1), leafShade);
+  const farCrown = speckled(painted(lumpy(new THREE.IcosahedronGeometry(2.25, 0), 0.1, 17).scale(1.08, 0.95, 1.08).translate(0.1, 4.0, -0.1), leafShade), 0.18, 5);
   const farTrunk = faceted(new THREE.CylinderGeometry(0.2, 0.28, 2.6, 4, 1, true).translate(0, 1.3, 0));
   const wood = [PALETTE.trunk.r / PALETTE.leaf.r, PALETTE.trunk.g / PALETTE.leaf.g, PALETTE.trunk.b / PALETTE.leaf.b];
   const tint = new Float32Array(farTrunk.getAttribute('position').count * 3);
