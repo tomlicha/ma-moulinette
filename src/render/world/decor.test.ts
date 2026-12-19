@@ -1,7 +1,8 @@
 import type * as THREE from 'three/webgpu';
+import { Matrix4, Vector3 } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { Decor, DECOR_LOW } from './decor';
+import { Decor, DECOR_HIGH, DECOR_LOW } from './decor';
 import * as verges from './verges';
 import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
@@ -92,5 +93,60 @@ describe('le décor en hiver', () => {
   it('ne touche à rien hors de la saison', () => {
     const d = lots(new Decor(layout, DECOR_LOW, 200, 80, [], WinterMask.of(layout, false)));
     for (const lot of [...d.firs, ...d.leaves, ...d.rocks]) expect(snowy(lot.shape)).toBe(false);
+  });
+});
+
+describe('la densité du décor', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  const at = (id: string, s: number) => layout.network.edges.get(id)!.pointAt(s);
+  const sown = (opts: typeof DECOR_HIGH, id: string, s: number) => {
+    const d = new Decor(layout, opts, 300);
+    const p = at(id, s);
+    d.prime(p.x, p.z);
+    return d;
+  };
+
+  it('l’ordinateur sème plus d’herbes et d’arbres que les écrans tactiles, et des buissons', () => {
+    const high = sown(DECOR_HIGH, 'vallee', 600).counts();
+    const low = sown(DECOR_LOW, 'vallee', 600).counts();
+    expect(high.tufts).toBeGreaterThan(low.tufts);
+    expect(high.trees).toBeGreaterThan(low.trees);
+    expect(high.bushes).toBeGreaterThan(0);
+    expect(low.bushes).toBeGreaterThan(0);
+  });
+
+  it('pose les buissons bas, la couronne au sol', () => {
+    const spots = sown(DECOR_HIGH, 'vallee', 600).bushSpots();
+    expect(spots.length).toBeGreaterThan(0);
+    for (const b of spots) {
+      expect(b.scale).toBeGreaterThanOrEqual(0.28);
+      expect(b.scale).toBeLessThanOrEqual(0.46);
+      expect(b.y).toBeLessThanOrEqual(b.ground - 0.1); // enfoncé : le bas de la couronne touche le sol
+    }
+  });
+
+  it('garde les herbes basses', () => {
+    const d = sown(DECOR_HIGH, 'vallee', 600) as unknown as { tufts: { shape: THREE.InstancedMesh; n: number }[] };
+    const m = new Matrix4();
+    const s = new Vector3();
+    let highest = 0;
+    for (const lot of d.tufts)
+      for (let i = 0; i < lot.n; i++) {
+        lot.shape.getMatrixAt(i, m);
+        s.setFromMatrixScale(m);
+        highest = Math.max(highest, s.y);
+      }
+    expect(highest).toBeGreaterThan(0);
+    expect(highest).toBeLessThanOrEqual(0.6);
+  });
+
+  it('ne met pas de buisson en ville', () => {
+    for (const b of sown(DECOR_HIGH, 'montreal-parc', 300).bushSpots()) expect(layout.urbanAt(layout.nearestRoad(b.x, b.z))).toBe(0);
+  });
+
+  it('ne met pas de buisson dans l’eau ni sur la grève', () => {
+    const water = { sd: Infinity, level: 0, beach: 0 };
+    for (const [id, s] of [['vallee', 600], ['vallee', 2500]] as const)
+      for (const b of sown(DECOR_HIGH, id, s).bushSpots()) expect(layout.waterAt(b.x, b.z, water).sd).toBeGreaterThanOrEqual(7);
   });
 });
