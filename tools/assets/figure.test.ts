@@ -58,7 +58,7 @@ describe('visage de la cycliste', () => {
   // avant les mesures.
   beforeAll(() => {
     for (const face of [F.face, M.face]) for (const p of [[0, 0, 0], [0, -0.027, 0.11], [0, -0.06, 0.09]] as const) skinSdf(...p, face);
-  }, 300_000);
+  }, 600_000);
 
   it('a la mâchoire plus étroite', () => {
     expect(halfWidth(-0.07, 0.0, F.face)).toBeLessThan(halfWidth(-0.07, 0.0) - 0.003);

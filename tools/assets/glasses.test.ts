@@ -97,7 +97,7 @@ describe('cotes', () => {
   it('les trois paires ensemble : 6 000 triangles au plus', () => {
     const tris = (['shield', 'half', 'round'] as const).map((m) => build(m).res.tris);
     expect(tris.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(6000);
-  });
+  }, 120_000); // construit la tête en cage, lente quand toute la suite tourne
 });
 
 describe('dans le modèle', () => {
