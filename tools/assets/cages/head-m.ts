@@ -104,6 +104,9 @@ export const MALE_DESIGN: HeadDesign = {
   // Visage un peu élargi (Tom : « élargis légèrement la face ») : joues, pommettes et mâchoire de 4 %, rien devant
   // l'oreille ; l'axe, le nez et la bouche (colonnes 0 à 2) ne bougent pas, ni le front sous le casque.
   widen: [1, 1, 1, 1.02, 1.04, 1.04, 1.04, 1],
+  // Fermeture et nuque dans le cou, dans les deux poses : devant à −10 mm (cou du cycliste à −1,5), derrière à −48 mm
+  // (cou debout à −56).
+  closure: { z: -0.029, rx: 0.045, rz: 0.019 },
 };
 
 const built = buildHeadCage(MALE_DESIGN);

@@ -3,13 +3,15 @@
  *
  *   node --import ./tools/ts-resolve.mjs tools/assets/essai.ts <nom> [m|f] [bare] [runner|standing]
  *     → avatar complet, `avatar=<nom>` dans l'aperçu ; `bare` : tête nue (sans casque, sangles ni lunettes).
- *   node --import ./tools/ts-resolve.mjs tools/assets/essai.ts <nom> [m|f] head
- *     → la tête nue seule (avec son cou), en quelques secondes : `shot=head&head=<nom>` dans l'aperçu.
+ *   node --import ./tools/ts-resolve.mjs tools/assets/essai.ts <nom> [m|f] head [standing]
+ *     → la tête nue seule (avec son cou), en quelques secondes : `shot=head&head=<nom>` dans l'aperçu ; `standing` :
+ *     posée sur le cou debout (coureur, garage) au lieu du cou du cycliste.
  */
 import { mkdir } from 'node:fs/promises';
 import { solvePose, solveTorsoAngle, BIND_CRANK } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
 import { buildAvatar, neckTube } from './avatar.ts';
+import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
 import { GlbWriter } from './gltf.ts';
@@ -26,7 +28,7 @@ const out = new URL(`${name}.glb`, dir).pathname.replace(/^\/(\w:)/, '$1');
 
 if (flags.includes('head')) {
   const t0 = performance.now();
-  const pose = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
+  const pose = flags.includes('standing') ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
   const shape = FIGURE[fig];
   const b = new MeshBuilder();
   await buildHead(b, pose, new Tube(neckTube(pose, false, shape.torso)), 0, { bare: true, face: shape.face });

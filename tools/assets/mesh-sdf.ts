@@ -85,6 +85,23 @@ class Bvh {
     return dx * dx + dy * dy + dz * dz;
   }
 
+  /** Appelle `hit` pour chaque triangle dont la boîte coupe la droite (·, y, z), parallèle à x. */
+  visitLine(y: number, z: number, hit: (t: number) => void) {
+    const b = this.box;
+    const stack: number[] = [0];
+    while (stack.length) {
+      const node = stack.pop()!;
+      const o = node * 6;
+      if (y < b[o + 1]! || y > b[o + 4]! || z < b[o + 2]! || z > b[o + 5]!) continue;
+      const c = this.child[node]!;
+      if (c < 0) {
+        for (let i = this.start[node]!; i < this.start[node]! + this.count[node]!; i++) hit(this.order[i]!);
+        continue;
+      }
+      stack.push(c, this.right[node]!);
+    }
+  }
+
   /** Triangle le plus proche dans `maxD2` : son numéro, le point et ses coordonnées barycentriques dans `out`. */
   nearest(x: number, y: number, z: number, maxD2: number, out: Float64Array): number {
     let best = maxD2;
@@ -116,6 +133,29 @@ class Bvh {
     }
     return bestT;
   }
+}
+
+/**
+ * Abscisses où la droite (·, y, z), parallèle à x, traverse les triangles : dans `out`, non triées. La droite est
+ * décalée d'un rien hors des arêtes et des sommets, pour ne compter chaque traversée qu'une fois.
+ */
+function crossings(bvh: Bvh, p: Float32Array, idx: Uint32Array, y0: number, z0: number, out: number[]) {
+  const y = y0 + 3.1e-9;
+  const z = z0 + 1.7e-9;
+  out.length = 0;
+  bvh.visitLine(y, z, (t) => {
+    const a = idx[t * 3]! * 3, b = idx[t * 3 + 1]! * 3, c = idx[t * 3 + 2]! * 3;
+    const ay = p[a + 1]! - y, az = p[a + 2]! - z;
+    const by = p[b + 1]! - y, bz = p[b + 2]! - z;
+    const cy = p[c + 1]! - y, cz = p[c + 2]! - z;
+    // Aires signées dans le plan (y, z) : la droite passe dans le triangle si elles ont toutes le même signe.
+    const u = by * cz - bz * cy;
+    const v = cy * az - cz * ay;
+    const w = ay * bz - az * by;
+    if (!((u > 0 && v > 0 && w > 0) || (u < 0 && v < 0 && w < 0))) return;
+    const sum = u + v + w;
+    out.push((u * p[a]! + v * p[b]! + w * p[c]!) / sum);
+  });
 }
 
 /** Point du triangle `t` le plus proche de (x, y, z) : distance au carré ; `out` = point (3) puis barycentriques (3). */
@@ -205,17 +245,78 @@ function pseudoNormals(m: Mesh) {
   return { face, vertex, edge, nv };
 }
 
+/**
+ * Le maillage sans ses triangles retournés contre au moins deux de leurs trois voisins : les fines bandes d'un pli
+ * (deux rangées de cage croisées par l'ajustement). Le plus proche de points loin sous la surface, un tel triangle les
+ * signait dehors ; sans lui, il reste un trou plus fin qu'un pas de grille, sans effet sur la distance.
+ */
+function withoutFlips(m: Mesh): Mesh {
+  const p = m.positions;
+  const I = m.indices;
+  const nt = I.length / 3;
+  const normal = new Float64Array(I.length);
+  for (let t = 0; t < nt; t++) {
+    const a = I[t * 3]! * 3, b = I[t * 3 + 1]! * 3, c = I[t * 3 + 2]! * 3;
+    const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!;
+    const vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    normal[t * 3] = nx / l;
+    normal[t * 3 + 1] = ny / l;
+    normal[t * 3 + 2] = nz / l;
+  }
+  const nv = p.length / 3;
+  const first = new Map<number, number>();
+  const opposed = new Uint8Array(nt);
+  for (let t = 0; t < nt; t++)
+    for (let k = 0; k < 3; k++) {
+      const i0 = I[t * 3 + k]!, i1 = I[t * 3 + ((k + 1) % 3)]!;
+      const key = Math.min(i0, i1) * nv + Math.max(i0, i1);
+      const o = first.get(key);
+      if (o === undefined) {
+        first.set(key, t);
+        continue;
+      }
+      if (normal[t * 3]! * normal[o * 3]! + normal[t * 3 + 1]! * normal[o * 3 + 1]! + normal[t * 3 + 2]! * normal[o * 3 + 2]! < -0.5) {
+        opposed[t]!++;
+        opposed[o]!++;
+      }
+    }
+  if (!opposed.some((n) => n >= 2)) return m;
+  const kept: number[] = [];
+  for (let t = 0; t < nt; t++) if (opposed[t]! < 2) kept.push(I[t * 3]!, I[t * 3 + 1]!, I[t * 3 + 2]!);
+  return { positions: p, indices: new Uint32Array(kept) };
+}
+
 export interface MeshSdfOptions {
   /** Demi-épaisseur de la bande calculée exactement sur la grille fine (m). */
   band?: number;
+  /**
+   * Hors de la bande, interpole la grille grossière par une courbe (Catmull-Rom) au lieu de lignes droites : la pente
+   * de la distance n'y casse plus à chaque face de la grille. Utile quand un fondu lit la distance loin de la surface.
+   */
+  smooth?: boolean;
+  /**
+   * Signe par parité : dedans si une droite parallèle à x traverse la surface un nombre impair de fois avant le point.
+   * Juste même là où la surface se replie (un pli, une plaque retournée), où les pseudo-normales se trompent.
+   */
+  parity?: boolean;
 }
+
+/** Poids de Catmull-Rom des quatre points autour de `u` ∈ [0, 1] (entre le deuxième et le troisième). */
+const catmullRom = (u: number): [number, number, number, number] => {
+  const u2 = u * u, u3 = u2 * u;
+  return [(-u3 + 2 * u2 - u) / 2, (3 * u3 - 5 * u2 + 2) / 2, (-3 * u3 + 4 * u2 + u) / 2, (u3 - u2) / 2];
+};
 
 /**
  * Distance signée à la surface fermée `mesh`, sur la boîte [`lo`, `hi`] au pas `h`. Hors de la boîte : la valeur
  * du bord plus la distance à la boîte.
  */
-export function meshSdf(mesh: Mesh, lo: V3, hi: V3, h: number, opts: MeshSdfOptions = {}): (x: number, y: number, z: number) => number {
+export function meshSdf(input: Mesh, lo: V3, hi: V3, h: number, opts: MeshSdfOptions = {}): (x: number, y: number, z: number) => number {
   const band = opts.band ?? 0.006;
+  // Par parité, la surface doit rester fermée : pas de triangle ôté.
+  const mesh = opts.parity ? input : withoutFlips(input);
   const bvh = new Bvh(mesh.positions, mesh.indices);
   const pn = pseudoNormals(mesh);
   const hit = new Float64Array(6);
@@ -242,10 +343,46 @@ export function meshSdf(mesh: Mesh, lo: V3, hi: V3, h: number, opts: MeshSdfOpti
   const n = [0, 1, 2].map((a) => Math.ceil((hi[a]! - lo[a]!) / h / C) * C + 1) as V3;
   const nc = n.map((v) => (v - 1) / C + 1) as V3;
   const H = h * C;
+  // Par parité : pour chaque droite de la grille fine parallèle à x, les points dedans (traversées impaires avant eux).
+  let inside: Uint8Array | undefined;
+  if (opts.parity) {
+    inside = new Uint8Array(n[0] * n[1] * n[2]);
+    const xs: number[] = [];
+    for (let k = 0; k < n[2]; k++)
+      for (let j = 0; j < n[1]; j++) {
+        crossings(bvh, mesh.positions, mesh.indices, lo[1] + j * h, lo[2] + k * h, xs);
+        if (!xs.length) continue;
+        xs.sort((a, b) => a - b);
+        let c = 0;
+        for (let i = 0; i < n[0]; i++) {
+          const x = lo[0] + i * h;
+          while (c < xs.length && xs[c]! < x) c++;
+          if (c % 2) inside[(k * n[1] + j) * n[0] + i] = 1;
+        }
+      }
+  }
+  /** `d` signée par parité au point fin (i, j, k), si l'option la demande. */
+  const signed = (d: number, i: number, j: number, k: number) => (inside ? (inside[(k * n[1] + j) * n[0] + i] ? -Math.abs(d) : Math.abs(d)) : d);
   const coarse = new Float32Array(nc[0] * nc[1] * nc[2]);
   for (let k = 0; k < nc[2]; k++)
     for (let j = 0; j < nc[1]; j++)
-      for (let i = 0; i < nc[0]; i++) coarse[(k * nc[1] + j) * nc[0] + i] = exact(lo[0] + i * H, lo[1] + j * H, lo[2] + k * H);
+      for (let i = 0; i < nc[0]; i++) coarse[(k * nc[1] + j) * nc[0] + i] = signed(exact(lo[0] + i * H, lo[1] + j * H, lo[2] + k * H), i * C, j * C, k * C);
+
+  const W = Array.from({ length: C + 1 }, (_, f) => catmullRom(f / C));
+  const cAt = (i: number, j: number, k: number) =>
+    coarse[(Math.min(Math.max(k, 0), nc[2] - 1) * nc[1] + Math.min(Math.max(j, 0), nc[1] - 1)) * nc[0] + Math.min(Math.max(i, 0), nc[0] - 1)]!;
+  /** Lecture lisse de la grille grossière, dans la cellule (ci, cj, ck), au point fin (fi, fj, fk). */
+  const cubic = (ci: number, cj: number, ck: number, fi: number, fj: number, fk: number) => {
+    const wx = W[fi]!, wy = W[fj]!, wz = W[fk]!;
+    let d = 0;
+    for (let c = 0; c < 4; c++)
+      for (let b = 0; b < 4; b++) {
+        const wyz = wy[b]! * wz[c]!;
+        if (wyz === 0) continue;
+        for (let a = 0; a < 4; a++) if (wx[a]) d += wx[a]! * wyz * cAt(ci - 1 + a, cj - 1 + b, ck - 1 + c);
+      }
+    return d;
+  };
 
   const fine = new Float32Array(n[0] * n[1] * n[2]);
   const near = band + H * Math.sqrt(3);
@@ -266,10 +403,14 @@ export function meshSdf(mesh: Mesh, lo: V3, hi: V3, h: number, opts: MeshSdfOpti
               const interp =
                 (1 - w) * ((1 - v) * ((1 - u) * corners[0]! + u * corners[1]!) + v * ((1 - u) * corners[2]! + u * corners[3]!)) +
                 w * ((1 - v) * ((1 - u) * corners[4]! + u * corners[5]!) + v * ((1 - u) * corners[6]! + u * corners[7]!));
-              let d = interp;
+              let d = opts.smooth ? cubic(ci, cj, ck, fi, fj, fk) : interp;
               if (isNear) {
-                const e = exact(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h, maxD2);
-                if (!Number.isNaN(e)) d = e;
+                const e = signed(exact(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h, maxD2), i, j, k);
+                if (!Number.isNaN(e)) {
+                  // Lisse : de la valeur exacte à la courbe sur un pas grossier après la bande, sans cassure entre les deux.
+                  const t = opts.smooth ? Math.min(1, Math.max(0, (Math.abs(e) - band) / H)) : 0;
+                  d = e + (d - e) * t * t * (3 - 2 * t);
+                }
               }
               fine[(k * n[1] + j) * n[0] + i] = d;
             }

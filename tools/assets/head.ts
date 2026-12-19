@@ -23,6 +23,7 @@ import { FIGURE, type FaceShape } from './figure.ts';
 import { cranium } from './skull.ts';
 import { fitCage, gridCage, subdivide, triangles } from './cage.ts';
 import { meshSdf } from './mesh-sdf.ts';
+import { tuckCage } from './cages/head-cage.ts';
 
 /** Le visage d'origine : celui que prennent les fonctions quand on ne leur en donne pas. */
 const M = FIGURE.m.face;
@@ -480,12 +481,16 @@ const cageSdfs = new WeakMap<FaceShape, Sdf>();
  */
 const CAGE_FIT = 2;
 
-/** Distance à la surface lissée de la cage du visage (mise en cache par visage). */
+/**
+ * Distance à la surface lissée de la cage du visage (mise en cache par visage). Lisse loin de la surface aussi : le
+ * fondu avec le cou la lit jusqu'à 27 mm de la peau, et une pente qui cassait à chaque face de la grille grossière y
+ * dessinait des plis et des facettes (Tom : « le cou est toujours plein de plis »).
+ */
 export function headCageSdf(f: FaceShape): Sdf {
   let s = cageSdfs.get(f);
   if (!s) {
     const smooth = subdivide(fitCage(gridCage(f.cage!), 3, CAGE_FIT), 4);
-    cageSdfs.set(f, (s = meshSdf(triangles(smooth), CAGE_BOX[0], CAGE_BOX[1], 0.0015, { band: 0.0045 })));
+    cageSdfs.set(f, (s = meshSdf(triangles(smooth), CAGE_BOX[0], CAGE_BOX[1], 0.0015, { band: 0.0045, smooth: true, parity: true })));
   }
   return s;
 }
@@ -500,17 +505,31 @@ const PARTS = {
   nose: { box: [[-0.035, -0.06, 0.07], [0.035, 0.035, 0.14]] as [V3, V3], k: 0.0065 },
   lips: { box: [[-0.04, -0.08, 0.07], [0.04, -0.04, 0.115]] as [V3, V3], k: 0.0035 },
 };
-const partSdfs = { nose: new WeakMap<FaceShape, Sdf>(), lips: new WeakMap<FaceShape, Sdf>() };
+const partSdfs = new WeakMap<V3[][], Sdf>();
 
 function partSdf(f: FaceShape, part: keyof typeof PARTS): Sdf {
-  let s = partSdfs[part].get(f);
+  const half = part === 'nose' ? f.noseCage! : f.lipsCage!;
+  let s = partSdfs.get(half);
   if (!s) {
-    const half = part === 'nose' ? f.noseCage! : f.lipsCage!;
     const [lo, hi] = PARTS[part].box;
     // Bande exacte de 6 mm : la fusion (3 à 4 mm) ne lit jamais la grille grossière, dont les erreurs dentellent le pli.
-    partSdfs[part].set(f, (s = meshSdf(triangles(subdivide(fitCage(gridCage(half), 3), 4)), lo, hi, 0.00075, { band: 0.006 })));
+    partSdfs.set(half, (s = meshSdf(triangles(subdivide(fitCage(gridCage(half), 3), 4)), lo, hi, 0.00075, { band: 0.006 })));
   }
   return s;
+}
+
+const posedFaces = new WeakMap<FaceShape, Map<string, FaceShape>>();
+/**
+ * Le visage `f` dont la tête est rentrée dans le cou d'une pose (`tuckCage`) : `neck` est la distance au cou dans le
+ * repère de la tête, `key` nomme la pose (le même visage et la même pose servent la même cage, déjà calculée).
+ */
+export function tuckedFace(f: FaceShape, neck: (x: number, y: number, z: number) => number, key: string): FaceShape {
+  if (!f.cage) return f;
+  let byPose = posedFaces.get(f);
+  if (!byPose) posedFaces.set(f, (byPose = new Map()));
+  let t = byPose.get(key);
+  if (!t) byPose.set(key, (t = { ...f, cage: tuckCage(f.cage, neck) }));
+  return t;
 }
 
 /** Fond une petite cage dans `d`, seulement dans sa boîte (au-delà, elle est trop loin pour changer la fusion). */
@@ -990,6 +1009,22 @@ function buildPonytail(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape,
   });
 }
 
+/** Moyenne de la tête près du cou : rayon de la sphère, et distance au cou en deçà de laquelle elle vient (monde), devant et vers la nuque. */
+const BLUR = { radius: 0.009 * K, near: 0.016 * K, backRadius: 0.012 * K, backNear: 0.02 * K };
+/** Directions de la moyenne : les six axes et les huit diagonales, à égale distance. */
+const BLUR_DIRS: V3[] = [
+  [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
+  ...[-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c): V3 => [a / Math.sqrt(3), b / Math.sqrt(3), c / Math.sqrt(3)]))),
+];
+
+/** Distance au cou `neck` (monde), lue dans le repère de la tête `F` et dans ses unités. */
+export function neckInHead(F: ReturnType<typeof headFrame>, neck: Tube): (x: number, y: number, z: number) => number {
+  const p = new Vector3();
+  return (x, y, z) => {
+    p.copy(F.origin).addScaledVector(F.left, x * K).addScaledVector(F.axis, y * K).addScaledVector(F.face, z * K);
+    return neck.sdf(p.x, p.y, p.z) / K;
+  };
+}
 
 /**
  * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
@@ -1000,19 +1035,23 @@ function buildPonytail(b: MeshBuilder, F: Frame, headBone: number, f: FaceShape,
  */
 export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
   const F = headFrame(pose);
-  const f = opts.face ?? M;
+  // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
+  const neckBase = neck.spec.points[1]!;
+  const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
+  // Coupé 1 cm au-dessus de la base du cou, toujours sous le col (3,6 cm) : plus bas, le coude du cou vers la poitrine
+  // passait dans la tête et y dessinait un pli en travers de la gorge (Tom : « il y a un pli résiduel »).
+  const cut = neckBase.clone().addScaledVector(neckDir, 0.01);
+  // Le cou entre droit dans le crâne : un coude à la base de la tête ferait sauter la distance d'un tronçon à
+  // l'autre, d'où une couture derrière les oreilles.
+  const straight = new Tube({ ...neck.spec, points: [neck.spec.points[0]!, neckBase, neckBase.clone().addScaledVector(neckDir, 0.14)] });
+  // La pose et le cou nomment la cage rentrée : axe du cou, et son rayon tout autour, en haut et en bas.
+  const neckKey = [...straight.spec.points.flatMap((q) => q.toArray()), ...[0, 0.5, 1].flatMap((t) => [0, 1, 2, 3].map((k) => straight.spec.radius(t, (k * Math.PI) / 2)))];
+  const f = tuckedFace(opts.face ?? M, neckInHead(F, straight), neckKey.map((v) => v.toFixed(5)).join(','));
   const headSkin: Skin = { joints: [headBone], weights: [1] };
   // Sous le casque ou la casquette, les cheveux s'écrasent contre la coiffure au lieu de la traverser.
   const gear = opts.bare ? undefined : opts.cap ? cap : helmet;
   const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f, gear), (x, y, z) => headRegion(x, y, z, f), headSkin);
 
-  // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
-  const neckBase = neck.spec.points[1]!;
-  const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
-  const cut = neckBase.clone().addScaledVector(neckDir, -0.015);
-  // Le cou entre droit dans le crâne : un coude à la base de la tête ferait sauter la distance d'un tronçon à
-  // l'autre, d'où une couture derrière les oreilles.
-  const straight = new Tube({ ...neck.spec, points: [neck.spec.points[0]!, neckBase, neckBase.clone().addScaledVector(neckDir, 0.14)] });
   const neckShape: Shape = {
     sdf: (x, y, z) => smax(straight.sdf(x, y, z), -((x - cut.x) * neckDir.x + (y - cut.y) * neckDir.y + (z - cut.z) * neckDir.z), 0.003),
     regionAt: () => REGION.skin,
@@ -1021,6 +1060,19 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // Fusion tête-cou : large à la nuque, serrée sous le menton pour garder l'angle entre la gorge et la mâchoire.
   // Sous l'angle de la mâchoire (visage en cage), le cou se creuse et la fusion se resserre : l'angle déborde du cou
   // au lieu de s'y fondre, comme sur une vraie tête (Tom : « tu l'as blendé avec le cou, ça ne doit pas être le cas »).
+  // Près du cou, la tête est lue moyennée sur une petite sphère : là où elle l'affleure, la fusion recopiait ses
+  // moindres ondulations en plis (Tom : « le cou est toujours plein de plis »). Loin du cou, rien ne change.
+  // Plus large vers la nuque, où la cage tourne de la branche de la mâchoire vers l'arrière (un pli derrière l'oreille).
+  const blurNear = (dh: number, dn: number, k: number, lz: number, x: number, y: number, z: number): number => {
+    const back = smooth(0.02, -0.03, lz);
+    const near = BLUR.near + (BLUR.backNear - BLUR.near) * back;
+    const t = 1 - Math.abs(dn) / near;
+    const radius = BLUR.radius + (BLUR.backRadius - BLUR.radius) * back;
+    if (t <= 0 || Math.abs(dh) > k + radius) return dh;
+    let sum = 0;
+    for (const [ox, oy, oz] of BLUR_DIRS) sum += headShape.sdf(x + ox * radius, y + oy * radius, z + oz * radius);
+    return dh + (sum / BLUR_DIRS.length - dh) * t * t * (3 - 2 * t);
+  };
   const head = new Body([headShape, neckShape], ([dh, dn], x, y, z) => {
     const dx = x - F.origin.x;
     const dy = y - F.origin.y;
@@ -1034,7 +1086,7 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     // miroir) : le cou y passe sous la tête au lieu de la croiser en pli.
     const J = f.features!.jawAngle;
     const w = Math.exp(-(((lx - J.x) / J.rx) ** 2 + ((ly - J.y) / J.ry) ** 2 + ((lz - J.z) / J.rz) ** 2));
-    return smin(dh!, dn! + J.recess * K * w, k * (1 - 0.1 * w));
+    return smin(blurNear(dh!, dn!, k, lz, x, y, z), dn! + J.recess * K * w, k * (1 - 0.1 * w));
   });
   const skinOf = (p: Vector3): Skin => {
     const dh = headShape.sdf(p.x, p.y, p.z);
@@ -1056,7 +1108,8 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   if (opts.cap) {
     const capBody = new Body([localShape(F, cap, capRegion, headSkin)], ([d]) => d!);
     const capTris = await extract(capBody, F, [-0.12, -0.04, -0.15], [0.12, 0.16, 0.19], 0.002, 5000, 0.0012, b, () => headSkin);
-    addGlasses(b, F, headBone, (x, y, z) => headSdf(x, y, z, f, cap));
+    // Les lunettes passent sous la casquette, comme sous le casque : la visière descend tout près du verre.
+    addGlasses(b, F, headBone, (x, y, z) => Math.min(headSdf(x, y, z, f, cap), cap(x, y, z)));
     return { headTris, helmetTris: capTris, head };
   }
 

@@ -25,6 +25,12 @@ export interface HeadDesign {
   lowerFace: number;
   /** Élargissement par colonne (0 à 7), effacé au-dessus des arcades. */
   widen: number[];
+  /**
+   * Fermeture sous la mâchoire et nuque sous le crâne (`NECK` par défaut) : une ellipse à garder dans le cou du corps
+   * dans les deux poses, avec quelques millimètres de marge (devant, le cou du cycliste ; derrière, le cou debout).
+   * À fleur du cou, la fusion les gonflait ensemble en plis.
+   */
+  closure?: { z: number; rx: number; rz: number };
 }
 
 /** Détails creusés ou peints sur le visage (head.ts), propres à chaque visage : en mètres, repère de la tête. */
@@ -57,7 +63,8 @@ const NECK_ROWS = [-0.125, -0.112];
  * bonne »).
  */
 const NECK = { z: -0.035, rx: 0.045, rz: 0.02 };
-const neckAt = (y: number, az: number): V3 => [NECK.rx * Math.sin(az), y, NECK.z + NECK.rz * Math.cos(az)];
+type Closure = { z: number; rx: number; rz: number };
+const neckAt = (y: number, az: number, c: Closure = NECK): V3 => [c.rx * Math.sin(az), y, c.z + c.rz * Math.cos(az)];
 
 /** Surface du crâne d'origine à la hauteur `y`, dans la direction `az` (0 devant, π derrière) ; `undefined` au-dessus. */
 function skullAt(y: number, az: number): V3 | undefined {
@@ -75,8 +82,8 @@ function skullAt(y: number, az: number): V3 | undefined {
 }
 
 /** Derrière l'oreille : le plus extérieur du crâne et du cou. */
-function backAt(y: number, az: number): V3 {
-  const n = neckAt(y, az);
+function backAt(y: number, az: number, c: Closure): V3 {
+  const n = neckAt(y, az, c);
   const s = skullAt(y, az);
   if (!s) return n;
   const r = (p: V3) => Math.hypot(p[0], p[2] + 0.012);
@@ -85,10 +92,16 @@ function backAt(y: number, az: number): V3 {
 
 const azimuth = (p: V3) => Math.atan2(p[0], p[2] + 0.008);
 
-/** Colonnes 9 à 13 : de l'azimut du devant de l'oreille jusqu'à la nuque, à la hauteur de la colonne 7. */
-function backColumns(c7: V3): V3[] {
+/**
+ * Colonnes 9 à 13 : de l'azimut du devant de l'oreille jusqu'à la nuque, à la hauteur de la colonne 7 près de
+ * l'oreille, glissant vers `nape` (hauteur de la rangée sur la nuque) en allant vers l'arrière.
+ */
+function backColumns(c7: V3, c: Closure, nape = c7[1]): V3[] {
   const a0 = azimuth(c7);
-  return [1, 2, 3, 4, 5].map((k) => backAt(c7[1], a0 + ((Math.PI - a0) * k) / 5));
+  return [1, 2, 3, 4, 5].map((k) => {
+    const t = k / 5;
+    return backAt(c7[1] + (nape - c7[1]) * Math.sqrt(t), a0 + (Math.PI - a0) * t, c);
+  });
 }
 
 /**
@@ -126,7 +139,49 @@ function behindRamus(c7: V3, next: V3): V3 {
   const f = Math.min(1, Math.max(0, (0.005 - c7[1]) / 0.015));
   const plain: V3 = [Math.max(chord[0], chord[0] + (full[0] - chord[0]) * f), c7[1], chord[2] + (full[2] - chord[2]) * f];
   const step: V3 = [c7[0] - RAMUS.inset, c7[1], c7[2] - RAMUS.back];
-  return [Math.max(RAMUS.floor, plain[0] + (step[0] - plain[0]) * u), c7[1], plain[2] + (step[2] - plain[2]) * u];
+  // Plancher : jamais à moins de 40 mm de l'axe, mais toujours 5 mm en dedans de la mâchoire (une mâchoire plus fine
+  // le passait sinon, et le point faisait une bosse sur le cou).
+  const floor = Math.min(RAMUS.floor, c7[0] - 0.005);
+  return [Math.max(floor, plain[0] + (step[0] - plain[0]) * u), c7[1], plain[2] + (step[2] - plain[2]) * u];
+}
+
+/** Hauteur sous laquelle l'arrière du crâne reste en dedans de la colonne derrière la mâchoire. */
+const BASE_Y = -0.065;
+
+/** Profondeur dans le cou où rentre la fermeture : presque la largeur de la fusion à la nuque, qui ne la gonfle plus. */
+const TUCK_DEPTH = 0.018;
+
+/**
+ * La cage d'une tête dont la fermeture, sous le crâne, est rentrée dans le cou d'une pose (`neck` : distance au cou
+ * dans le repère de la tête) jusqu'à `TUCK_DEPTH`. Une seule fermeture ne tient pas dans les deux cous à la fois
+ * (cycliste penché, coureur droit) : débordant du cou du coureur, elle y faisait une bosse. Le reste de la cage ne
+ * bouge pas : rentré lui aussi, il pliait la tête là où elle sort du cou (Tom : « le cou est toujours plein de plis »).
+ */
+export function tuckCage(half: V3[][], neck: (x: number, y: number, z: number) => number): V3[][] {
+  // Vers un point de la fermeture sur le plan de symétrie, juste en dedans de son devant ou de son derrière, le plus
+  // profond dans le cou : l'anneau, convexe, reste étoilé autour de lui (sans repli), et la profondeur visée y est
+  // atteinte. Vers le centre de l'anneau, trop peu enfoncé chez la femme, il s'écrasait en un point.
+  const ring = half[0]!;
+  const front = ring[0]!;
+  const back = ring[ring.length - 1]!;
+  const inner = (q: V3, o: V3): number => q[2] + (o[2] - q[2]) * 0.1;
+  const zc = -neck(...front) >= -neck(...back) ? inner(front, back) : inner(back, front);
+  return half.map((row, r) =>
+    r >= NECK_ROWS.length
+      ? row
+      : row.map((p): V3 => {
+          if (-neck(...p) >= TUCK_DEPTH) return p;
+          const at = (t: number): V3 => [p[0] * t, p[1], zc + (p[2] - zc) * t];
+          let lo = 0;
+          let hi = 1;
+          for (let i = 0; i < 30; i++) {
+            const m = (lo + hi) / 2;
+            if (-neck(...at(m)) > TUCK_DEPTH) lo = m;
+            else hi = m;
+          }
+          return at(lo);
+        }),
+  );
 }
 
 /** Les cages d'un visage : tête entière, nez et lèvres, en mètres. */
@@ -145,11 +200,23 @@ export function buildHeadCage(d: HeadDesign): { head: V3[][]; nose: V3[][]; lips
 
   const rows: V3[][] = [];
   const evenly = Array.from({ length: 14 }, (_, k) => (Math.PI * k) / 13);
-  for (const y of NECK_ROWS) rows.push(evenly.map((az) => neckAt(y, az)));
-  for (const face of faceRows) {
+  for (const y of NECK_ROWS) rows.push(evenly.map((az) => neckAt(y, az, d.closure)));
+  // Sur la nuque, les rangées de la mâchoire (de la gorge au menton) s'espacent régulièrement entre le cou et la
+  // rangée suivante : serrées à 2 mm sous 34 mm de vide, comme devant, la cage ajustée les croisait, et la surface
+  // lissée s'y repliait en une fine bande retournée, où le signe de la distance s'inversait sur des centimètres
+  // (une bosse fantôme derrière la mâchoire, des plis dans le cou ; Tom : « le cou est toujours plein de plis »).
+  const sides = faceRows.map((face) => toM(shorten(widen(face[7]!, 7)))[1]);
+  const jaw = 6; // gorge, dessous, ses deux rangées serrées autour du bord, menton
+  const y0 = NECK_ROWS[NECK_ROWS.length - 1]!;
+  const nape = (i: number) => (i < jaw ? y0 + ((sides[jaw]! - y0) * (i + 1)) / (jaw + 1) : sides[i]!);
+  for (const [i, face] of faceRows.entries()) {
     const front = face.map((p, c) => toM(shorten(widen(p, c))));
-    const back = backColumns(front[7]!);
-    rows.push([...front, behindRamus(front[7]!, back[0]!), ...back]);
+    const back = backColumns(front[7]!, d.closure ?? NECK, nape(i));
+    const ramus = behindRamus(front[7]!, back[0]!);
+    // Sous l'oreille (bas de la tête), l'arrière du crâne ne déborde pas de la colonne derrière la mâchoire : sur une
+    // mâchoire plus fine que le crâne (la femme), sa base sortait du cou en bosse derrière l'angle.
+    if (ramus[1] < BASE_Y) for (const q of back) q[0] = Math.min(q[0], ramus[0] - 0.001);
+    rows.push([...front, ramus, ...back]);
   }
   // Haut du crâne : mêmes azimuts que le front, pour que les colonnes ne se tordent pas.
   const top = rows[rows.length - 1]!.map(azimuth);

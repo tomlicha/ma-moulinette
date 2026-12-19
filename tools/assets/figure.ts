@@ -6,6 +6,7 @@
  */
 import type { Figure } from '../../src/shared/figure.ts';
 import type { V3 as CageV3 } from './cage.ts';
+import { FEATURES_F, HEAD_F, LIPS_F, NOSE_F } from './cages/head-f.ts';
 import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
 import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
@@ -31,6 +32,8 @@ export interface TorsoShape {
   /** Échelle du cou, et sa pomme d'Adam. */
   neck: number;
   adamsApple: boolean;
+  /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
+  neckRelief?: number;
 }
 
 export interface FaceShape {
@@ -158,7 +161,8 @@ const FEMALE: FigureShape = {
     ],
     deltoid: [0.036, 0.07, 0.045],
     trapezius: [0.76, 0.043, 0.055],
-    neck: 0.88,
+    neckRelief: 0, // cou lisse : trois bosses par côté, sur un cou plus fin, s'y lisaient en bosses
+    neck: 0.82, // cou de femme : 31 à 33 cm de tour contre 38 à 40 pour l'homme ; plus large, il débordait de la mâchoire
     adamsApple: false,
   },
   face: {
@@ -188,6 +192,10 @@ const FEMALE: FigureShape = {
     ],
     hair: 0.005,
     ponytail: true,
+    cage: HEAD_F,
+    noseCage: NOSE_F,
+    lipsCage: LIPS_F,
+    features: FEATURES_F,
   },
 };
 
