@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { cornersOf, OBJECTS, ROOM, VISITOR_PLACES, centerOf } from '../../domain/garage/layout';
 import { chaseStart } from '../core/ride-feel';
-import { blendFrames, chaseFrame, garageCamera, type CameraFrame } from './garage-camera';
-import { doorOpening } from './garage-opening';
+import { blendFrames, chaseFrame, frameFor, garageCamera, type CameraFrame } from './garage-camera';
+import { doorOpening, doorWarp } from './garage-opening';
 import { buildGarageRoom } from './garage-room';
 
 /** Les cinq appareils, et un écran très large (3440 × 1440). */
@@ -83,5 +83,44 @@ describe('l’ouverture de la porte à l’écran', () => {
 
   it('un cadrage d’une autre forme d’écran (pas encore recalculé) ne découpe rien', () => {
     expect(doorOpening(garageCamera(844 / 390), 1194, 834)).toBeUndefined();
+  });
+});
+
+describe('l’image derrière la porte suit la caméra', () => {
+  const D = OBJECTS.door;
+  const corners = [D.min[0], D.max[0]].flatMap((x) => [0, D.max[1]].map((y) => [x, y, ROOM.back] as const));
+  const onScreen = (c: CameraFrame, w: number, h: number) => {
+    const camera = lens(c, w / h);
+    return corners.map((p) => {
+      const v = new THREE.Vector3(...p).project(camera);
+      return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    });
+  };
+  /** Ce que le navigateur fait d'un `matrix3d` sur un point du canevas (origine en haut à gauche). */
+  const apply = (css: string, p: { x: number; y: number }) => {
+    const m = css.slice('matrix3d('.length, -1).split(',').map(Number);
+    const at = (row: number) => m[row]! * p.x + m[row + 4]! * p.y + m[row + 12]!;
+    return { x: at(0) / at(3), y: at(1) / at(3) };
+  };
+
+  it.each(SCREENS)('%s : au vestiaire, au vélo, à la vitrine et en chemin, les coins de la porte restent sur la porte', (_, w, h) => {
+    const room = garageCamera(w / h);
+    for (const focus of ['rider', 'bike', 'showcase'] as const) {
+      const close = frameFor(focus, w / h, { x: 0, z: 0 }, 0.6);
+      for (const k of [0.25, 0.5, 1]) {
+        const to = blendFrames(room, close, k);
+        const css = doorWarp(room, to, w, h)!;
+        const wanted = onScreen(to, w, h);
+        onScreen(room, w, h).forEach((p, i) => {
+          const at = apply(css, p);
+          expect(at.x).toBeCloseTo(wanted[i]!.x, 1);
+          expect(at.y).toBeCloseTo(wanted[i]!.y, 1);
+        });
+      }
+    }
+  });
+
+  it('même cadrage : rien à déformer', () => {
+    expect(doorWarp(garageCamera(1.6), garageCamera(1.6), 1280, 800)).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@
 export interface UnderlaySection {
   hidden: boolean;
   classList: { add(c: string): void; remove(c: string): void };
+  querySelector(selector: '#view'): { style: { transform: string; transformOrigin: string } } | null;
 }
 
 /**
@@ -18,11 +19,21 @@ export class RideUnderlayView {
   }
 
   hide(): void {
+    this.warp(undefined);
     this.section.classList.remove('ride-underlay');
+  }
+
+  /** Déforme l'image de la route pour qu'elle reste dans la porte du garage ; `undefined` : telle que dessinée. */
+  warp(transform: string | undefined): void {
+    const view = this.section.querySelector('#view');
+    if (!view) return;
+    view.style.transformOrigin = '0 0';
+    view.style.transform = transform ?? '';
   }
 
   /** Le passage : la section reste affichée (le routeur l'a montrée) ; son interface apparaît en fondu. */
   clear(): void {
+    this.warp(undefined);
     this.section.classList.remove('ride-underlay');
     this.section.classList.add('ride-arriving');
   }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { RideUnderlayView, type UnderlaySection } from './ride-underlay-view';
 
-function section(): UnderlaySection & { classes: Set<string> } {
+function section() {
   const classes = new Set<string>();
-  return { hidden: true, classes, classList: { add: (c) => void classes.add(c), remove: (c) => void classes.delete(c) } };
+  const canvas = { style: { transform: '', transformOrigin: '' } };
+  return { hidden: true, canvas, querySelector: () => canvas, classes, classList: { add: (c: string) => void classes.add(c), remove: (c: string) => void classes.delete(c) } };
 }
 
 describe('RideUnderlayView', () => {
@@ -24,6 +25,18 @@ describe('RideUnderlayView', () => {
     v.hide();
     expect(s.hidden).toBe(true);
     expect(s.classes.has('ride-underlay')).toBe(false);
+  });
+
+  it('warp : l’image déformée pour suivre la porte, rendue telle quelle en la quittant', () => {
+    const s: UnderlaySection & ReturnType<typeof section> = section();
+    const v = new RideUnderlayView(s);
+    v.warp('matrix3d(zoom)');
+    expect(s.canvas.style).toEqual({ transform: 'matrix3d(zoom)', transformOrigin: '0 0' });
+    for (const leave of [() => v.hide(), () => v.clear()]) {
+      v.warp('matrix3d(zoom)');
+      leave();
+      expect(s.canvas.style.transform).toBe('');
+    }
   });
 
   it('clear : le passage, la section reste comme le routeur l’a mise, sans la classe', () => {

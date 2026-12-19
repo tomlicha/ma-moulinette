@@ -247,6 +247,8 @@ module.exports = async function garage({ browser, url }) {
     await sleep(1500);
     const drawnZoomed = await page.evaluate(() => window.__worldDraws);
     if (drawnZoomed !== 0) steps.fail(`vitrine ouverte : la route a été redessinée ${drawnZoomed} fois derrière la porte (aucune attendue)`);
+    // La caméra a bougé : l'image suit la porte.
+    if ((await page.evaluate(() => !!document.querySelector('.ride-underlay') && !document.getElementById('view').style.transform)) === true) steps.fail('vitrine ouverte : l’image derrière la porte n’a pas suivi la caméra');
     await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
     await sleep(300);
     // « Défi suivant » : la place d'à côté, le compteur suit, le focus reste sur la flèche (on enchaîne sans le chercher).
