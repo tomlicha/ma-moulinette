@@ -37,6 +37,14 @@ module.exports = async function hiver({ browser, url }) {
     await page.evaluate(() => (location.hash = '#sortie'));
     await sleep(2500);
     if (!(await waitForRender(page))) steps.failures.push(`${label} : la vue 3D ne s’est pas construite`);
+    // « rendu 3D » est déjà dans le journal depuis la sortie précédente : sous WebKit, plus lent, la vue du parcours choisi
+    // arrive bien après. On attend qu'elle dise ce qu'on attend (au plus 150 s), puis on relève l'état tel qu'il est.
+    const t = Date.now();
+    while (Date.now() - t < 150_000) {
+      const s = await page.evaluate(() => globalThis.__moulinetteWinter?.() ?? null);
+      if (s && s.active === expect.active && s.snowing === expect.snowing) break;
+      await sleep(500);
+    }
     await sleep(1500);
     await steps.mark(label, expect);
     if (shot) await screenshot(page, path.join(ROOT, '.e2e', shot));
