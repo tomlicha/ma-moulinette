@@ -31,6 +31,7 @@ import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
+import { Snowfall, SNOWFLAKES } from './snowfall';
 import { WinterMask } from './winter';
 import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
@@ -83,6 +84,13 @@ export interface World {
    * plateforme de l'ascenseur pendant qu'il y est.
    */
   setRide(speedMs: number, cabin?: CabinPose): void;
+  /**
+   * Après la pose de la caméra, à chaque image : en hiver, les flocons autour d'elle et une brume plus blanche, selon la
+   * part d'hiver à sa place (`WinterMask`). Sans effet hors de la saison.
+   */
+  weather(camera: THREE.Vector3): void;
+  /** Il neige à l'image (pour les scénarios de bout en bout). */
+  readonly snowing: boolean;
   /** Ce qui est construit en ce moment, pour les mesures. */
   stats(): { chunks: number; decorInstances: number; coarseNearRoad: number };
 }
@@ -112,6 +120,8 @@ export interface WorldOptions {
   christmas?: boolean;
   /** Saison d'hiver (`isWinterSeason`) : Montréal et Mont-Tremblant sous la neige. */
   winter?: boolean;
+  /** Flocons qui tombent autour de la caméra, en hiver (`SNOWFLAKES`). */
+  snowflakes: number;
 }
 
 export const WORLD_HIGH: WorldOptions = {
@@ -122,6 +132,7 @@ export const WORLD_HIGH: WorldOptions = {
   mountainSegments: 256,
   shadowMapSize: 2048,
   wearScale: 1,
+  snowflakes: SNOWFLAKES.high,
 };
 export const WORLD_LOW: WorldOptions = {
   decor: DECOR_LOW,
@@ -131,6 +142,7 @@ export const WORLD_LOW: WorldOptions = {
   mountainSegments: 192,
   shadowMapSize: 1024,
   wearScale: 0.5,
+  snowflakes: SNOWFLAKES.low,
 };
 
 /* ---------- Routes ---------- */
@@ -529,6 +541,9 @@ function horizonRadius(layout: WorldLayout, a: number): number {
 const CLOUD_DRIFT_RAD_S = 0.0027;
 /** Profondeur de la chaîne, du pied aux derniers sommets, en m. */
 const MOUNTAIN_DEPTH_M = 3200;
+/** Part de blanc dans la brume au cœur de l'hiver (Montréal, Mont-Tremblant). */
+const WINTER_HAZE = 0.3;
+
 /** Altitude de la limite des neiges sur la chaîne, en m. */
 const SNOW_LINE_M = 880;
 
@@ -751,6 +766,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
+  // Les flocons, seulement s'il y a de l'hiver dans ce monde.
+  const snowfall = winter.active ? new Snowfall(opts.snowflakes) : undefined;
+  if (snowfall) group.add(snowfall.mesh);
 
   // Soleil et ciel à parts presque égales : les faces à l'ombre restent colorées, comme sur les maquettes.
   const sun = new SunLight(DAY.sunColor, DAY.sunIntensity);
@@ -767,6 +785,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   scene.background = backdrop;
   // Brume de la couleur de l'horizon : elle bleuit les plans lointains, qui se fondent dans le bas du ciel.
   const fog = new THREE.FogExp2(DAY.horizon.getHex(), DAY.fogDensity);
+  const horizon = DAY.horizon.clone(); // l'horizon de l'ambiance, avant la brume d'hiver
   scene.fog = fog;
   const marieSpot = layout.network.landmarks.find((l) => l.kind === 'marie');
   const marie =
@@ -797,6 +816,18 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       fog.color.copy(a.horizon);
       fog.density = a.fogDensity;
       backdrop.copy(a.horizon);
+      horizon.copy(a.horizon);
+    },
+    weather(camera) {
+      if (!snowfall) return;
+      const k = winter.at(camera.x, camera.z);
+      snowfall.update(camera, k);
+      // Une brume d'hiver, plus blanche, mais lumineuse : le ciel reste bleu au-dessus.
+      fog.color.copy(horizon).lerp(PALETTE.snowLit, WINTER_HAZE * k);
+      backdrop.copy(fog.color);
+    },
+    get snowing() {
+      return snowfall?.mesh.visible ?? false;
     },
     prime(x, z) {
       near.update(x, z);

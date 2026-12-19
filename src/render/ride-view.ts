@@ -459,6 +459,7 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
+    this.world.weather(this.camera.position);
     this.camera.updateMatrixWorld();
     if (!this.pacer.due(performance.now())) return;
     clipCanvas(this.renderer, clip);
@@ -725,6 +726,7 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
+    this.world.weather(this.camera.position);
   }
 
   /** Hors de l'écran de sortie, la vue ne dessine plus : inutile de faire chauffer le GPU pour un canevas caché. */
