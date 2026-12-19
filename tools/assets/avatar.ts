@@ -23,11 +23,15 @@ import { FIGURE, type TorsoShape } from './figure.ts';
 import type { Figure } from '../../src/shared/figure.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { Body, Ellipsoid, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube, type Shape, type TubeSpec } from './sdf.ts';
+import { fitCage, gridCage, subdivide, triangles, type V3 as CageV3 } from './cage.ts';
+import { meshSdf } from './mesh-sdf.ts';
 
 const vec = (p: V3) => new Vector3(p.x, p.y, p.z);
 
 /** Grossissement des volumes par rapport à l'anatomie réelle. */
-const CHUNK = { leg: 1.2, arm: 1.09, torso: 1.02, neck: 1.1, hand: 1.08, shoe: 1.0 };
+/** Poids des normales dans la simplification du corps (voir `body`). */
+const BODY_NORMAL_WEIGHT = 0.5;
+const CHUNK = { leg: 1.2, arm: 1.2, torso: 1.02, neck: 1.1, hand: 1.08, shoe: 1.0 };
 const BONE_INDEX = Object.fromEntries(SKELETON.map((b, i) => [b.bone, i])) as Record<string, number>;
 const bone = (name: string) => BONE_INDEX[name]!;
 
@@ -201,12 +205,12 @@ export function armTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, bare = false):
   const end = sw + 0.008; // la main prend le relais juste après le poignet
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + s0, v] as [number, number]));
   const prof: Profile = {
-    front: u([[-0.06, 0.042], [0, 0.05], [0.08, 0.048], [0.15, 0.044], [0.27, 0.036], [0.31, 0.037], [0.37, 0.042], [0.5, 0.03], [0.57, 0.026], [0.6, 0.026]]),
+    front: u([[-0.06, 0.022], [0, 0.026], [0.05, 0.04], [0.08, 0.048], [0.15, 0.044], [0.27, 0.036], [0.31, 0.037], [0.37, 0.042], [0.5, 0.03], [0.57, 0.026], [0.6, 0.026]]),
     back: u([[-0.06, 0.042], [0, 0.05], [0.1, 0.047], [0.2, 0.044], [0.29, 0.039], [0.32, 0.04], [0.38, 0.038], [0.5, 0.026], [0.57, 0.024], [0.6, 0.024]]),
-    outer: u([[-0.06, 0.044], [0.02, 0.052], [0.1, 0.046], [0.2, 0.04], [0.3, 0.038], [0.38, 0.037], [0.5, 0.024], [0.57, 0.018], [0.6, 0.018]]),
+    outer: u([[-0.06, 0.036], [0.02, 0.044], [0.1, 0.046], [0.2, 0.04], [0.3, 0.038], [0.38, 0.037], [0.5, 0.024], [0.57, 0.018], [0.6, 0.018]]),
     inner: u([[-0.06, 0.04], [0.02, 0.044], [0.1, 0.041], [0.2, 0.037], [0.3, 0.037], [0.38, 0.035], [0.5, 0.022], [0.57, 0.017], [0.6, 0.017]]),
     bumps: [
-      { s: s0 + 0.04, theta: 1.0, h: 0.008, ws: 0.05, wt: 0.75 }, // deltoïde
+      { s: s0 + 0.05, theta: 1.0, h: 0.004, ws: 0.05, wt: 0.75 }, // deltoïde
       { s: s0 + 0.15, theta: 0, h: 0.008, ws: 0.05, wt: 0.5 }, // biceps
       { s: s0 + 0.12, theta: Math.PI, h: 0.008, ws: 0.06, wt: 0.6 }, // triceps
       { s: se + 0.005, theta: Math.PI, h: 0.006, ws: 0.02, wt: 0.4 }, // coude
@@ -256,7 +260,7 @@ export function neckTube(pose: Pose, collar: boolean, shape: TorsoShape = FIGURE
   const headBase = vec(pose.joints.headBase);
   const neckStart = neckBase.clone().addScaledVector(chestDir, -0.05);
   const sn = neckStart.distanceTo(neckBase);
-  const collarTop = sn + 0.036;
+  const collarTop = sn + 0.022; // col bas, à la base du cou
   const skin = chainSkin([bone('chest'), bone('neck'), bone('head')], [{ s: sn, w: 0.03 }, { s: sn + DEFAULT_BODY.neck, w: 0.03 }]);
   return {
     points: [neckStart, neckBase, headBase, headBase.clone().addScaledVector(F.axis, 0.03)],
@@ -370,7 +374,7 @@ function deltoid(pose: Pose, s: 'l' | 'r', mirror: 1 | -1, shape: TorsoShape): S
   const ua = el.clone().sub(sh).normalize();
   const out = new Vector3(mirror, 0, 0).addScaledVector(ua, -mirror * ua.x).normalize();
   return new Ellipsoid({
-    center: sh.clone().addScaledVector(ua, 0.032),
+    center: sh.clone().addScaledVector(ua, 0.05),
     axes: [out, ua, out.clone().cross(ua).normalize()],
     radii: shape.deltoid,
     region: () => REGION.jersey,
@@ -397,15 +401,41 @@ function trapezius(pose: Pose, shape: TorsoShape): Shape {
 }
 
 /**
- * Corps continu : buste, bassin, jambes, épaules, bras et cou fondus en une seule surface, extraite d'une grille
- * de 5 mm puis simplifiée.
+ * Buste modelé sur une cage lissée (`shape.cage`, dans le repère du tronc) : la surface subdivisée à plat est posée
+ * sommet par sommet le long de l'axe du buste (`torso`), puis lue en distance signée. Zones du maillot et poids du
+ * squelette viennent du tube, aux mêmes abscisses qu'avant.
+ */
+export function cageTorso(torso: Tube, cage: CageV3[][]): Shape {
+  const local = triangles(subdivide(fitCage(gridCage(cage), 3, 2), 3));
+  const P = local.positions;
+  const W = new Float32Array(P.length);
+  const v = new Vector3();
+  const lo: CageV3 = [Infinity, Infinity, Infinity];
+  const hi: CageV3 = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) {
+    torso.at(P[i + 1]!, P[i]!, P[i + 2]!, v);
+    W.set([v.x, v.y, v.z], i);
+    for (const [a, x] of [v.x, v.y, v.z].entries()) {
+      lo[a] = Math.min(lo[a]!, x - 0.03);
+      hi[a] = Math.max(hi[a]!, x + 0.03);
+    }
+  }
+  const d = meshSdf({ positions: W, indices: local.indices }, lo, hi, 0.002, { band: 0.006, smooth: true, parity: true });
+  return { sdf: d, regionAt: (p) => torso.regionAt(p), skinAt: (p) => torso.skinAt(p) };
+}
+
+/**
+ * Surface implicite du corps continu : buste, bassin, jambes, épaules, bras et cou fondus en une seule forme, avec la
+ * boîte qui la contient. `body` l'extrait ; les tests la mesurent directement.
  *
- * Les fusions se font par paliers : très larges entre buste, bassin, trapèze, cou et épaules (le tronc doit se lire
- * d'un seul volume), plus serrées pour les cuisses et les bras (qui gardent leur forme). Jambes et bras restent dans
+ * Les fusions se font par paliers : très larges entre buste, bassin, trapèze et cou (le tronc doit se lire d'un seul
+ * volume), serrées pour le deltoïde (plus large, la fusion comblait la pente du trapèze : l'épaule paraissait carrée),
+ * les cuisses et les bras (qui gardent leur forme). Jambes et bras restent dans
  * des branches distinctes, réunies sans fusion.
  */
-async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
+export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
   const torso = new Tube(torsoTube(pose, shape));
+  const trunkShape: Shape = shape.cage ? cageTorso(torso, shape.cage) : torso;
   const pelvis = pelvisMass(pose, seated);
   const legL = new Tube(legTube(pose, 'l', 1));
   const legR = new Tube(legTube(pose, 'r', -1));
@@ -418,7 +448,7 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const collared = new Tube(neckTube(pose, true, shape));
   const neckBase = vec(pose.joints.neckBase);
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
-  const cut = neckBase.clone().addScaledVector(neckDir, 0.028);
+  const cut = neckBase.clone().addScaledVector(neckDir, 0.006);
   const neckStub: Shape = {
     sdf: (x, y, z) => smax(collared.sdf(x, y, z), (x - cut.x) * neckDir.x + (y - cut.y) * neckDir.y + (z - cut.z) * neckDir.z, 0.004),
     // Tout ce que le corps garde du cou est du maillot : la peau du cou appartient à la tête.
@@ -429,14 +459,15 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
   const trap = trapezius(pose, shape);
   const deltL = deltoid(pose, 'l', 1, shape);
   const deltR = deltoid(pose, 'r', -1, shape);
-  const shapes: Shape[] = [torso, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
+  // La cage porte les trapèzes : la masse à part ne sert qu'au buste en tube.
+  const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
   const implicit = new Body(shapes, (d) => {
     const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
     let trunk = smin(dT, dP, 0.11);
-    trunk = smin(trunk, dTr, 0.09);
+    if (!shape.cage) trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
-    trunk = smin(trunk, dDL, 0.08);
-    trunk = smin(trunk, dDR, 0.08);
+    trunk = smin(trunk, dDL, 0.025);
+    trunk = smin(trunk, dDR, 0.025);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
     return Math.min(lower, smin(trunk, dAL, 0.05), smin(trunk, dAR, 0.05));
   });
@@ -454,13 +485,24 @@ async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOpti
     }
     return d.regionAt(p);
   };
+  return { implicit, torso, armL, armR, neck, min, max };
+}
+
+/** Corps continu (`bodyImplicit`), extrait d'une grille de 5 mm puis simplifié à 18 000 triangles. */
+async function body(b: MeshBuilder, pose: Pose, seated: boolean, hands: HandOptions, shape: TorsoShape) {
+  const { implicit, armL, armR, neck, min, max } = bodyImplicit(pose, seated, hands, shape);
   const dense = polygonize(implicit, min, max, 0.005);
   // Couleurs découpées sur le maillage dense (liserés fins compris), puis simplification à limites figées.
   const split = splitRegions(implicit, dense.positions, dense.indices);
   // Au raccord avec la main, l'avant-bras garde ses sommets denses : la main le recouvre à fleur, sans marche.
   const seamL = atWristSeam(pose, 'l', 1);
   const seamR = atWristSeam(pose, 'r', -1);
-  const simple = await simplify(split.points, split.indices, 18000, 0.0012, (p) => seamL(p) || seamR(p));
+  // Les normales guident la simplification : sans elles, les 18 000 triangles laissent des facettes sur le buste
+  // sous la lumière rasante (la grille de 5 mm n'y est pour rien : plus fine, elle facette autant).
+  const gv = new Vector3();
+  const nvals = new Float32Array(split.points.length * 3);
+  split.points.forEach(({ p }, i) => nvals.set(implicit.gradient(p, gv, 0.005).toArray(), i * 3));
+  const simple = await simplify(split.points, split.indices, 18000, 0.0012, (p) => seamL(p) || seamR(p), { values: nvals, weight: BODY_NORMAL_WEIGHT });
   // Vers la main, l'avant-bras ne suit que ses propres os et prend l'éclairage du bras entier : il reste à fleur de
   // la main qui le recouvre, et son bout aminci, caché sous elle, n'assombrit pas les derniers triangles visibles.
   const ends = [

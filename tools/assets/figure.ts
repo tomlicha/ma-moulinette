@@ -8,6 +8,7 @@ import type { Figure } from '../../src/shared/figure.ts';
 import type { V3 as CageV3 } from './cage.ts';
 import { FEATURES_F, HEAD_F, LIPS_F, NOSE_F } from './cages/head-f.ts';
 import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
+import { TORSO_M } from './cages/torso-m.ts';
 import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
 
@@ -34,6 +35,11 @@ export interface TorsoShape {
   adamsApple: boolean;
   /** Relief des muscles du cou (sterno-cléido-mastoïdiens), 1 par défaut. */
   neckRelief?: number;
+  /**
+   * Demi-cage du buste (cages/torso.ts) dans le repère du tronc, `[côté, s, avant]` : présente, elle remplace le tube
+   * et le trapèze (les profils ci-dessus ne servent plus qu'aux zones du maillot et au repli).
+   */
+  cage?: CageV3[][];
 }
 
 export interface FaceShape {
@@ -99,6 +105,7 @@ const MALE: FigureShape = {
     trapezius: [0.82, 0.052, 0.062],
     neck: 1,
     adamsApple: true,
+    cage: TORSO_M,
   },
   face: {
     mass: [0.051, 0.064, 0.062],

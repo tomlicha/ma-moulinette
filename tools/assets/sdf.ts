@@ -69,6 +69,23 @@ export class Tube implements Shape {
     return this.path.length;
   }
 
+  /**
+   * Point à l'abscisse `s` de l'axe, décalé de `side` sur le côté et de `front` vers l'avant dans le repère transporté
+   * (le repère de `locate` : `side` positif du côté où `theta` est positif). Au-delà des bouts, l'axe se prolonge
+   * en ligne droite.
+   */
+  at(s: number, side: number, front: number, out = new Vector3()): Vector3 {
+    const L = this.path.length;
+    const c = Math.min(L, Math.max(0, s));
+    const tan = new Vector3();
+    this.path.at(c, out, tan);
+    out.addScaledVector(tan, s - c);
+    const k = Math.min(this.frames.length / 6 - 1, Math.round(c / FRAME_STEP)) * 6;
+    const f = this.frames;
+    const m = this.spec.mirror ?? 1;
+    return out.set(out.x + f[k]! * front + m * f[k + 3]! * side, out.y + f[k + 1]! * front + m * f[k + 4]! * side, out.z + f[k + 2]! * front + m * f[k + 5]! * side);
+  }
+
   /** Point de l'axe le plus proche, angle canonique autour de lui et distance à l'axe. */
   locate(x: number, y: number, z: number): { s: number; theta: number; dist: number } {
     const pts = this.spec.points;
