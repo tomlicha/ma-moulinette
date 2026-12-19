@@ -65,7 +65,7 @@ const FOREST_TINT = 0.6;
 function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number): number {
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
-  tint.lerp(PALETTE.grassDry, 0.55 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
+  tint.lerp(PALETTE.grassDry, 0.3 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
   const alt = layout.ecoAlt(layout.altitudeOf(y, x, z), x, z); // étage de végétation
   const wild = layout.realWeight(x, z);
   const trees = forestCover(x, z, wild) * treelineFactor(alt);
@@ -80,7 +80,7 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   // Feuilles tombées au pied des érables, le long de la route.
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
-    if (autumn > 0) tint.lerp(PALETTE.leafLitter, 0.55 * autumn * Math.exp(-litter.dist / 28));
+    if (autumn > 0) tint.lerp(PALETTE.leafLitter, 0.25 * autumn * Math.exp(-litter.dist / 28));
   }
   // En ville, le sol est un trottoir, pas un pré (`WorldLayout.urbanAt`).
   if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {

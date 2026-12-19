@@ -436,7 +436,7 @@ export class Decor {
           out.flower.colors.push(color.r, color.g, color.b);
         } else {
           out.tuft.matrices.push(...dummy.matrix.elements);
-          color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.6).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
+          color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.25).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
           out.tuft.colors.push(color.r, color.g, color.b);
         }
       }

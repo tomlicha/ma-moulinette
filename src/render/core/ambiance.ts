@@ -25,7 +25,7 @@ export interface Ambiance {
   haloTight: number;
   cloudTop: THREE.Color;
   cloudUnder: THREE.Color;
-  /** Densité de la brume : 0,00013 donne 7 % à 2 km, un quart à 4 km, les deux tiers à 8 km. */
+  /** Densité de la brume : 0,00009 donne 3 % à 2 km, 12 % à 4 km, 40 % à 8 km. */
   fogDensity: number;
   /** Étoiles et Voie lactée dans le ciel, de 0 (jour) à 1 (nuit noire). */
   stars: number;
@@ -36,14 +36,17 @@ export interface Ambiance {
   skyRoadGlow: number;
 }
 
-/** Plein jour d'automne : le soleil à 47°, un ciel bleu franc. */
+/**
+ * Plein jour d'automne : le soleil à 47°, un ciel bleu franc. Soleil fort et lumière du ciel plus faible : les faces à
+ * l'ombre restent colorées mais se lisent, les facettes ressortent.
+ */
 export const DAY: Ambiance = {
   sunDirection: new THREE.Vector3(0.55, 0.78, 0.35).normalize(),
   sunColor: 0xfff1dc,
-  sunIntensity: 2.7,
-  hemiSky: 0xcfe2ff,
-  hemiGround: 0x9fc27a,
-  hemiIntensity: 2.0,
+  sunIntensity: 4.0,
+  hemiSky: 0xb8d4ff,
+  hemiGround: 0x6a8a52,
+  hemiIntensity: 1.3,
   zenith: PALETTE.sky,
   horizon: PALETTE.horizon,
   glow: PALETTE.sunGlow,
@@ -51,7 +54,7 @@ export const DAY: Ambiance = {
   haloTight: 0.4,
   cloudTop: PALETTE.cloudTop,
   cloudUnder: PALETTE.cloudUnder,
-  fogDensity: 0.00013,
+  fogDensity: 0.00009,
   stars: 0,
   skyRoadGlow: 0,
 };
@@ -60,10 +63,10 @@ export const DAY: Ambiance = {
 export const SUNSET: Ambiance = {
   sunDirection: new THREE.Vector3(-0.8, 0.27, 0.42).normalize(),
   sunColor: 0xffc08a,
-  sunIntensity: 3.1,
+  sunIntensity: (3.1 * 4.0) / 2.7, // le soleil renforcé comme celui du jour
   hemiSky: 0xe6d2dc,
   hemiGround: 0xa89472,
-  hemiIntensity: 2.0,
+  hemiIntensity: 1.3,
   zenith: new THREE.Color(0x9f93d6),
   horizon: new THREE.Color(0xf5d9c2),
   glow: new THREE.Color(0xfff0c4),
@@ -71,7 +74,7 @@ export const SUNSET: Ambiance = {
   haloTight: 0.6,
   cloudTop: new THREE.Color(0xffd6c4),
   cloudUnder: new THREE.Color(0xc795ad),
-  fogDensity: 0.00016,
+  fogDensity: (0.00016 * 0.00009) / 0.00013, // brume allégée comme celle du jour
   stars: 0,
   skyRoadGlow: 0.25,
 };

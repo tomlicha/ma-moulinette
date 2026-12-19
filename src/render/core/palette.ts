@@ -10,12 +10,12 @@ export const PALETTE = {
   horizon: new THREE.Color(0xa9d3ee),
   /** Lueur autour du soleil. */
   sunGlow: new THREE.Color(0xfff1d2),
-  grassDark: new THREE.Color(0x58a03e),
-  grassLight: new THREE.Color(0x96cc54),
+  grassDark: new THREE.Color(0x4fa63a),
+  grassLight: new THREE.Color(0x9fdc58),
   /** Herbe sèche, par plaques. */
-  grassDry: new THREE.Color(0xb9cf5e),
+  grassDry: new THREE.Color(0xb2de68),
   /** Sol des forêts : il assombrit le terrain sous les arbres, et se voit de loin avant eux. */
-  forestFloor: new THREE.Color(0x3d8748),
+  forestFloor: new THREE.Color(0x3a8f48),
   /** Roche à nu sur les pentes raides. */
   cliff: new THREE.Color(0x9a9fa0),
   /** Les deux autres tons des parois d'une vraie montagne : bancs sombres et calcaire clair, en strates. */
@@ -34,16 +34,16 @@ export const PALETTE = {
   /** Sol de ville : trottoirs et bords de rue, gris chaud. */
   pavement: new THREE.Color(0xa7a49d),
   /** Feuilles tombées au pied des érables. */
-  leafLitter: new THREE.Color(0xc98f45),
+  leafLitter: new THREE.Color(0xd99a3e),
   trunk: new THREE.Color(0x8a5c36),
   rock: new THREE.Color(0xb7bcc4),
-  road: new THREE.Color(0x6e7488),
+  road: new THREE.Color(0x62687c),
   centerLine: new THREE.Color(0xf2cf3a),
   edgeLine: new THREE.Color(0xf4f4f0),
   wood: new THREE.Color(0xc4965c),
   gantry: new THREE.Color(0x0e1726),
   accent: '#5BE3C9',
-  mountainGrass: new THREE.Color(0x77ad55),
+  mountainGrass: new THREE.Color(0x7cbc58),
   /** Roche des montagnes de l'horizon, bleutée par la distance. */
   mountainRock: new THREE.Color(0x8797a6),
   /** Rocaille des alpages, au-dessus de la limite des arbres. */
