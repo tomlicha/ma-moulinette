@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type Node from 'three/src/nodes/core/Node.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
 import type { Edge } from '../../domain/course/network';
-import { createTones, DAY, type Ambiance, type Tones } from '../core/ambiance';
+import { createTones, DAY, type Ambiance, type Mood, type Tones } from '../core/ambiance';
 import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
@@ -31,7 +31,7 @@ import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
-import { Snowfall, SNOWFLAKES } from './snowfall';
+import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 import { WinterMask } from './winter';
 import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
@@ -88,7 +88,7 @@ export interface World {
    * Après la pose de la caméra, à chaque image : en hiver, les flocons autour d'elle et une brume plus blanche, selon la
    * part d'hiver à sa place (`WinterMask`). Sans effet hors de la saison.
    */
-  weather(camera: THREE.Vector3): void;
+  weather(camera: THREE.Vector3, mood: Mood): void;
   /** Il neige à l'image (pour les scénarios de bout en bout). */
   readonly snowing: boolean;
   /** Ce qui est construit en ce moment, pour les mesures. */
@@ -818,9 +818,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       backdrop.copy(a.horizon);
       horizon.copy(a.horizon);
     },
-    weather(camera) {
+    weather(camera, mood) {
       if (!snowfall) return;
-      const k = winter.at(camera.x, camera.z);
+      const k = snowIntensity(winter.at(camera.x, camera.z), mood);
       snowfall.update(camera, k);
       // Une brume d'hiver, plus blanche, mais lumineuse : le ciel reste bleu au-dessus.
       fog.color.copy(horizon).lerp(PALETTE.snowLit, WINTER_HAZE * k);

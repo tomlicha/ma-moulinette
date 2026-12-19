@@ -459,7 +459,7 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
-    this.world.weather(this.camera.position);
+    this.world.weather(this.camera.position, this.mood);
     this.camera.updateMatrixWorld();
     if (!this.pacer.due(performance.now())) return;
     clipCanvas(this.renderer, clip);
@@ -726,7 +726,7 @@ export class RideView {
       this.camera.updateProjectionMatrix();
     }
     this.sky.position.copy(this.camera.position);
-    this.world.weather(this.camera.position);
+    this.world.weather(this.camera.position, this.mood);
   }
 
   /** L'hiver à l'image : la saison est-elle là, et neige-t-il autour de la caméra (scénarios de bout en bout) ? */

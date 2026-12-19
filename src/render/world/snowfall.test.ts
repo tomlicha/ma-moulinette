@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { Snowfall, SNOWFLAKES } from './snowfall';
+import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 
 describe('Snowfall', () => {
   it('ne se dessine pas là où il ne neige pas', () => {
@@ -23,5 +23,16 @@ describe('Snowfall', () => {
 
   it('prend moins de flocons en qualité basse', () => {
     expect(SNOWFLAKES.low).toBeLessThan(SNOWFLAKES.high);
+  });
+});
+
+describe('snowIntensity', () => {
+  it('suit la part d’hiver de jour, au coucher du soleil aussi', () => {
+    expect(snowIntensity(0.6, 'day')).toBeCloseTo(0.6);
+    expect(snowIntensity(1, 'sunset')).toBe(1);
+  });
+
+  it('ne fait jamais neiger la nuit : la route arc-en-ciel, au-dessus de Mont-Tremblant, reste comme avant', () => {
+    expect(snowIntensity(1, 'night')).toBe(0);
   });
 });

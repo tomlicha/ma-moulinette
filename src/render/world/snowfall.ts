@@ -2,10 +2,19 @@ import * as THREE from 'three/webgpu';
 import {
   cameraProjectionMatrix, cameraViewMatrix, color, cos, float, hash, instanceIndex, length, mix, mod, positionGeometry, sin, smoothstep, time, uniform, uv, varying, vec3, vec4,
 } from 'three/tsl';
+import type { Mood } from '../core/ambiance';
 import { PALETTE } from '../core/palette';
 
 /** Nombre de flocons, selon la qualité : de quoi voir tomber la neige sans charger le téléphone. */
 export const SNOWFLAKES = { high: 5000, low: 2000 } as const;
+
+/**
+ * La force de la neige à la caméra : la part d'hiver à sa place (`WinterMask.at`), sauf la nuit. La route arc-en-ciel,
+ * de nuit, passe au-dessus de Mont-Tremblant : ni flocons ni brume blanchie dans son ciel.
+ */
+export function snowIntensity(winterAtCamera: number, mood: Mood): number {
+  return mood === 'night' ? 0 : winterAtCamera;
+}
 
 /** La boîte de neige qui suit la caméra, en m : chaque flocon y tombe en boucle. */
 const BOX = new THREE.Vector3(50, 28, 50);
