@@ -537,7 +537,7 @@ const SNOW_LINE_M = 880;
  * découpés et enneigés. Elle ferme l'horizon que le relief proche (qui retombe à plat à `FAR_MARGIN_M` des routes)
  * laisserait plat.
  */
-function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
+function buildMountains(layout: WorldLayout, segments: number, winter: WinterMask): THREE.Mesh {
   const { x: cx, z: cz } = layout.center;
   const rings = 26;
   const pos = new Float32Array(segments * (rings + 1) * 3);
@@ -588,7 +588,10 @@ function buildMountains(layout: WorldLayout, segments: number): THREE.Mesh {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx);
-  const m = new THREE.Mesh(faceted(g), new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 }));
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
+  // Vue de Montréal ou de Mont-Tremblant en hiver, la chaîne est blanche elle aussi, jusqu'en bas.
+  coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
+  const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;
   return m;
@@ -713,7 +716,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
-  mountains.add(buildMountains(layout, opts.mountainSegments));
+  mountains.add(buildMountains(layout, opts.mountainSegments, winter));
   for (const region of layout.regions) if (region.terrain.length) mountains.add(buildRealMountains(layout, region, winter));
   yield;
   const cableCar = buildCableCar(layout);

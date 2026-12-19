@@ -76,7 +76,8 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx);
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
-  if (winter) coverWithSnow(mat, winter);
+  // Au loin, la neige tient sur les versants ; seules les parois les plus raides restent sombres.
+  if (winter) coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
   const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;

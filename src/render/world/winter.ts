@@ -5,8 +5,8 @@ import { WorldLayout } from './world-layout';
 
 /**
  * Où l'hiver est à l'image : la part de neige en (x, z), de 0 (pays inventé, ou hors saison) à 1 (au cœur de Montréal
- * ou de Mont-Tremblant). Elle suit le fondu du relief des régions marquées `winter` (`docs/design/vraies-routes.md`) :
- * le blanc s'installe avec le relief réel, sans frontière nette. Le même calcul existe pour le processeur (`at`) et pour
+ * ou de Mont-Tremblant). Elle suit le fondu du relief des régions marquées `winter` (`docs/design/vraies-routes.md`),
+ * ou leur `winterFadeX` : le blanc s'installe avec le relief réel, sans frontière nette. Le même calcul existe pour le processeur (`at`) et pour
  * la carte graphique (`node`, sur la position du pixel).
  */
 export class WinterMask {
@@ -27,7 +27,7 @@ export class WinterMask {
   /** Part de neige en (x, z). */
   at(x: number, z: number): number {
     let k = 0;
-    for (const r of this.regions) k = Math.max(k, WorldLayout.regionWeight(r, x, z));
+    for (const r of this.regions) k = Math.max(k, WorldLayout.fade(r.winterFadeX ?? r.terrainFadeX, x) * (r.terrainFadeZ ? WorldLayout.fade(r.terrainFadeZ, z) : 1));
     return k;
   }
 
@@ -38,7 +38,8 @@ export class WinterMask {
       const z = positionWorld.z;
       let k: Node<'float'> = float(0);
       for (const r of this.regions) {
-        const w = r.terrainFadeZ ? mul(fadeNode(r.terrainFadeX, x), fadeNode(r.terrainFadeZ, z)) : fadeNode(r.terrainFadeX, x);
+        const fx = fadeNode(r.winterFadeX ?? r.terrainFadeX, x);
+        const w = r.terrainFadeZ ? mul(fx, fadeNode(r.terrainFadeZ, z)) : fx;
         k = max(k, w) as unknown as Node<'float'>;
       }
       this.cached = k;

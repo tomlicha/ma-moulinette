@@ -208,4 +208,6 @@ export const MONTREAL_REGION: RealRegion = {
   city: { edges: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, ID.parcBas, ID.liaison], fadeM: 200 },
   // De décembre à février, Montréal est sous la neige.
   winter: true,
+  // Vers l'ouest, la neige déborde du relief mesuré : les collines vues de l'avenue du Parc sont blanches aussi.
+  winterFadeX: [-1500, -800, 3100, 3600],
 };

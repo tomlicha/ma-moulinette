@@ -36,6 +36,25 @@ const litter: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 /** Force du modelé des prés (`meadowRelief`) dans le pays inventé ; 1 dans une vraie montagne. */
 const MEADOW_RELIEF_HOME = 0.6;
 
+/**
+ * La neige en ville, en hiver : des plaques irrégulières (au plus `CITY_SNOW` de neige) sur le sol de la ville, au-delà
+ * des trottoirs ; les rues et les trottoirs restent déneigés. Écart à la route où elle commence, puis où elle est entière, en m.
+ */
+const CITY_SNOW = 0.75;
+const CITY_SNOW_FROM_M = 9;
+const CITY_SNOW_FULL_M = 18;
+
+/** Ce que `groundColor` a vu du dernier sommet : sa part de ville et son écart à la route (la neige en ville en dépend). */
+const lastGround = { urban: 0, roadDist: Infinity };
+
+/** Part du sol qui garde la neige, en hiver : le pré (`turf`), et des plaques de neige en ville. */
+function snowBed(turf: number, x: number, z: number): number {
+  const { urban, roadDist } = lastGround;
+  if (urban <= 0) return turf;
+  const patches = smoothstep(-0.4, 0.15, fbm(x * 0.045 + 13, z * 0.045 - 7, 2));
+  return turf + (1 - turf) * CITY_SNOW * urban * patches * smoothstep(CITY_SNOW_FROM_M, CITY_SNOW_FULL_M, roadDist);
+}
+
 /** Part de sol de forêt mêlée à la prairie sous un couvert complet. */
 const FOREST_TINT = 0.6;
 
@@ -57,6 +76,7 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   const rock = rockiness(ny) * (1 - wild);
   tint.lerp(PALETTE.cliff, rock);
   let urban = 0;
+  lastGround.urban = 0;
   // Feuilles tombées au pied des érables, le long de la route.
   if (layout.hasGroves && layout.roadDistanceAt(x, z) < 120) {
     const autumn = layout.autumnAt(layout.nearestRoad(x, z, litter));
@@ -66,6 +86,8 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {
     urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
     if (urban > 0) tint.lerp(PALETTE.pavement, 0.95 * urban);
+    lastGround.urban = urban;
+    lastGround.roadDist = litter.dist;
   }
   // Autour d'un lac : une grève de sable, puis le fond sous la surface.
   const sd = layout.waterAt(x, z, water).sd;
@@ -95,6 +117,8 @@ function* gridMeshSteps(
   skirt: boolean,
   /** Hauteur à l'image en (x, z) ; par défaut le sol. Le relief lointain passe un minorant (voir `Terrain`). */
   sample: (x: number, z: number) => number = (x, z) => layout.groundY(x, z, scratch),
+  /** En hiver : la part du sol qui garde la neige, par sommet (attribut `snowBed`). */
+  winter = false,
 ): Steps<THREE.BufferGeometry> {
   const sx = w / nx;
   const sz = h / nz;
@@ -122,6 +146,7 @@ function* gridMeshSteps(
   const wild = new Float32Array(total);
   const cut = new Float32Array(total);
   const turf = new Float32Array(total); // part de pré (`turfShare`)
+  const bed = winter ? new Float32Array(total) : undefined; // part qui garde la neige (`snowBed`)
   // Grand modelé des prés, par sommet (`meadowBase`) ; trop lent pour qu'on voie l'interpolation, sauf entre les
   // mailles de 96 m du relief lointain : laissé à 0, le matériau le calcule alors au pixel.
   const meadow = new Float32Array(total * 4);
@@ -145,6 +170,7 @@ function* gridMeshSteps(
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
       turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
+      if (bed) bed[v] = snowBed(turf[v]!, x, z);
       wild[v] = layout.realWeight(x, z);
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
       if (bakeMeadow) meadowBase(x, y, z, meadow, v * 4);
@@ -182,6 +208,7 @@ function* gridMeshSteps(
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
       turf[s] = turf[v]!;
+      if (bed) bed[s] = bed[v]!;
       wall[s] = wall[v]!;
       meadow.copyWithin(s * 4, v * 4, v * 4 + 4);
     });
@@ -203,6 +230,7 @@ function* gridMeshSteps(
   g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
   g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
   g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
+  if (bed) g.setAttribute('snowBed', new THREE.BufferAttribute(bed, 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   g.computeBoundingSphere();
   return g;
@@ -267,7 +295,7 @@ export class Terrain {
     return terrain;
   }
 
-  private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M, winter?: WinterMask) {
+  private constructor(private readonly layout: WorldLayout, private readonly radiusM = TERRAIN_RADIUS_M, private readonly winter?: WinterMask) {
     // La couleur des sommets, modelée au pixel (bosses, creux, croupes plus sèches ; le grand modelé vient des sommets,
     // `meadow`), et la roche des vraies montagnes par-dessus (dessinée au pixel, éclairée à facettes) ; le tout sous les
     // ombres de nuages qui glissent sur le sol.
@@ -287,12 +315,12 @@ export class Terrain {
     // Le même pré sans la roche : exactement ce que rend le matériau à roche là où elle est nulle.
     this.meadowMaterial.colorNode = vec3(meadow.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.meadowMaterial.normalNode = distantFacets(relief.normal) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
-    // En hiver (Montréal, Mont-Tremblant) : de la neige tassée sur le pré à plat ; ni sur le trottoir, ni sur la grève,
-    // ni sur la roche des parois (`turf` nul).
+    // En hiver (Montréal, Mont-Tremblant) : de la neige tassée sur le pré à plat et par plaques en ville (`snowBed`) ;
+    // ni sur les trottoirs, ni sur la grève, ni sur la roche des parois.
     if (winter?.active) {
       const snow = snowTexture();
       for (const m of [this.meadowMaterial, this.rockMaterial]) {
-        coverWithSnow(m, winter, { flat: [CLIFF_NORMAL_Y, 0.8], amount: attribute('turf', 'float').mul(snow.cover) as unknown as Node<'float'>, grain: snow.grain });
+        coverWithSnow(m, winter, { flat: [CLIFF_NORMAL_Y, 0.8], amount: attribute('snowBed', 'float').mul(snow.cover) as unknown as Node<'float'>, grain: snow.grain });
       }
     }
   }
@@ -318,7 +346,7 @@ export class Terrain {
       for (const dx of [-half, 0, half]) for (const dz of [-half, 0, half]) m = Math.min(m, layout.groundY(x + dx, z + dz, scratch));
       return m;
     };
-    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest);
+    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, this.winter?.active ?? false);
     const far = this.groundMesh(geometry);
     far.renderOrder = BACKDROP_RENDER_ORDER;
     // Toujours dessiné, même hors du champ : les shaders précompilés avant la première image sont ceux de ce que la
@@ -354,7 +382,7 @@ export class Terrain {
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
     const n = CHUNK_M / (fine ? NEAR_CELL_M : FAR_CELL_M);
-    const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true);
+    const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true, undefined, this.winter?.active ?? false);
     const mesh = this.groundMesh(geometry);
     this.group.add(mesh);
     return { mesh, fine };

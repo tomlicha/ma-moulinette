@@ -40,6 +40,13 @@ describe('WinterMask', () => {
     expect(on.at(1500, 3600)).toBeCloseTo(WorldLayout.regionWeight(MONTREAL_REGION, 1500, 3600), 12);
   });
 
+  it('déborde de Montréal vers l’ouest : les collines vues de l’avenue du Parc sont blanches', () => {
+    const on = WinterMask.of(layout, true);
+    expect(WorldLayout.regionWeight(MONTREAL_REGION, -600, 4200)).toBeLessThan(0.5);
+    expect(on.at(-600, 4200)).toBe(1);
+    expect(on.at(-1600, 4200)).toBe(0);
+  });
+
   it('construit son nœud de carte graphique une seule fois', () => {
     const on = WinterMask.of(layout, true);
     expect(on.node()).toBe(on.node());
