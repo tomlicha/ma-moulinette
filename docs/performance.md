@@ -339,6 +339,19 @@ Relevé `ride_perf`, GP de Montréal, 4 cœurs, Intel gen-9, 1920 × 1024 : 50 m
 
 La résolution ne soulage que la puce ; un processeur à la peine reste lent au plancher. `render/core/shadow-relief.ts` retire alors les ombres : au plancher de résolution, plus d'un quart des images d'une minute entière au-delà de 40 ms. Retenu 7 jours (`mm.shadows`), puis réessayé ; jamais remises pendant une sortie. Coupées par `sun.shadow.autoUpdate = false` et `intensity = 0`, sans recompiler (`shadowMap.enabled` ou `castShadow` referaient tous les matériaux). Mesuré (`CPU=3`, Montréal) : 8 à 16 ms de processeur en moins sur 54 à 65. La collecte le dit (`noShadows`).
 
+## L'hiver à Montréal et à Mont-Tremblant (18 décembre 2026)
+
+Neige sur le sol, les arbres, les toits et les rochers (une règle de matériau, `snow-cover.ts`, sans bruit au pixel), lacs gelés et flocons (un seul dessin, `snowfall.ts`, 5 000 en qualité haute). Mesuré sur l'Intel UHD 630, Chrome sans fenêtre, `tools/perf/run-bench.mjs`, 1280 × 800, `from=1500&seconds=30&speed=35&pret`, médiane de trois passages, sans puis avec `hiver` :
+
+| | images/s | 50e centile | 95e | 99e | > 33 ms | appels de dessin | triangles |
+|---|---|---|---|---|---|---|---|
+| Montréal, été | 56,4 | 18,0 ms | 24,4 ms | 25,0 ms | 1 | 247 | 1,95 M |
+| Montréal, hiver | 55,2 | 18,4 ms | 24,4 ms | 25,0 ms | 1 | 247 | 1,96 M |
+| Tremblant, été | 56,5 | 18,1 ms | 24,3 ms | 24,9 ms | 3 | 257 | 1,99 M |
+| Tremblant, hiver | 56,1 | 18,3 ms | 24,3 ms | 24,9 ms | 3 | 258 | 2,00 M |
+
+La régularité ne bouge pas (95e et 99e centiles identiques) ; +0,3 à 0,4 ms au 50e centile. Hors saison, aucun matériau n'est touché et aucun flocon n'est construit. Non mesuré : téléphones réels.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.
