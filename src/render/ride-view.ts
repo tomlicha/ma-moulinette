@@ -249,6 +249,8 @@ export class RideView {
       drawEveryMs?: number;
       /** Décorer le monde pour Noël (`isChristmasSeason`). */
       christmas?: boolean;
+      /** Montréal et Mont-Tremblant sous la neige (`isWinterSeason`). */
+      winter?: boolean;
       /** Avancement de la préparation (0 à 1) et l'étape en cours, pour l'écran de chargement. */
       onProgress?: (done: number, step: string) => void;
       /** Le personnage du joueur (défaut : le cycliste d'origine). */
@@ -287,7 +289,7 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false }, assets, womanAssets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false }, assets, womanAssets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {

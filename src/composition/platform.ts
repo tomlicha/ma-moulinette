@@ -7,6 +7,7 @@ import { SyncJournal } from '../infra/sync/journal';
 import { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
 import { browserStore } from '../infra/storage/key-value-store';
 import { chooseQuality } from '../render/core/quality';
+import { winterOn } from '../domain/season/winter';
 import { createKeepAwake } from '../ui/shared/keep-awake';
 import { installNativeBluetooth } from '../infra/sensors/ble/native-bluetooth';
 import { migrateLegacyKeys } from '../infra/storage/legacy-storage';
@@ -94,6 +95,8 @@ export function composePlatform(w: Wiring): void {
   /** Profil de rendu : `?quality=high|low`, sinon `low` sur écran tactile (src/render/core/quality.ts). Le HUD le suit (sans flou en `low`). */
   const quality = chooseQuality(params.get('quality'), matchMedia('(pointer: coarse)').matches);
   w.quality = quality;
+  // L'hiver suit le calendrier ; `?hiver=1|0` le force ou le coupe, en développement seulement (captures, scénarios de bout en bout).
+  w.winter = winterOn(new Date(), import.meta.env.DEV ? params.get('hiver') : null);
 
   // `?relief=1` : relief réel ; `?relief=2` : plus marqué. Par défaut 1,6 : un 6 % se voit comme un 10 %.
   const reliefParam = Number(params.get('relief'));

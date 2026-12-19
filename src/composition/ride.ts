@@ -63,6 +63,7 @@ export function composeRide(w: Wiring): void {
           forceWebGL: forceWebGL || w.params.get('renderer') === 'webgl2',
           quality: w.quality,
           christmas: isChristmasSeason(new Date()),
+          winter: w.winter,
           character: figureOf(w.wardrobe.current()),
           dynamicResolution: w.params.get('resolution') !== 'fixed',
           // Posé par les scénarios de bout en bout (tools/e2e/lib.cjs), en développement seulement.

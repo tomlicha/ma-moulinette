@@ -170,6 +170,7 @@ export const MONTREAL_COURSE: CourseDef = {
   description:
     'Le circuit du Grand Prix Cycliste de Montréal autour du mont Royal : la côte Camillien-Houde, la Polytechnique, l’avenue Pagnuelo et l’arrivée en montée sur l’avenue du Parc. 12,6 km par tour.',
   tagline: 'Mont Royal · Fin d’été',
+  winterTagline: 'Mont Royal · Hiver',
   credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
   guide: [ID.parc, ID.camillien, ID.polytechnique, ID.pagnuelo, `-${ID.parc}`, ID.parcBas, `-${ID.parcBas}`],
 };

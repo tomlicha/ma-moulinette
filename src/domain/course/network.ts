@@ -179,6 +179,8 @@ export interface CourseDef {
   back?: boolean;
   /** Ce que l'accueil dit sous « Monde · » pour ce parcours ; par défaut celui du monde. */
   tagline?: string;
+  /** Le même, pendant la saison d'hiver, pour un parcours que la neige couvre (`RealRegion.winter`). */
+  winterTagline?: string;
   /** Sources à créditer (tracé OpenStreetMap, relief IGN), affichées avec le parcours. */
   credit?: string;
 }

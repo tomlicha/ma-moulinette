@@ -10,7 +10,9 @@ const { ROOT, openPage, sleep, Steps, waitForRender, screenshot, activeProfile }
 const MONTREAL = 'montreal';
 
 module.exports = async function montreal({ browser, url }) {
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  // Les vérifications d'été (« Fin d'été », « Automne ») valent toute l'année : l'hiver se teste dans hiver.cjs.
+  const summer = `${url}${url.includes('?') ? '&' : '?'}hiver=0`;
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer);
   await sleep(1500);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);

@@ -134,6 +134,8 @@ export interface Wiring {
   /** « Z3 » pour ce battement, si le coureur a importé ses zones cardiaques (composition/heart-rate.ts). */
   hrZone?: (bpm: number, sport: 'bike' | 'run') => string | undefined;
   quality: Quality;
+  /** Saison d'hiver : Montréal et Mont-Tremblant sous la neige (`winterOn`, composition/platform.ts). */
+  winter: boolean;
   readFtp: () => number;
   readings: SensorReadings;
   recap: ReturnType<typeof setupRecap>;

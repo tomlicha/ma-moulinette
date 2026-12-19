@@ -128,6 +128,7 @@ export const TREMBLANT_COURSE: CourseDef = {
   description:
     'Le parcours vélo de l’IRONMAN 70.3 Mont-Tremblant : la 117 jusqu’à Labelle, Saint-Jovite, puis les bosses du chemin Duplessis. 91 km, trois demi-tours.',
   tagline: 'Laurentides · Automne',
+  winterTagline: 'Laurentides · Hiver',
   credit: 'Tracé © les contributeurs d’OpenStreetMap (ODbL) · relief Ressources naturelles Canada (Licence du gouvernement ouvert – Canada).',
   guide: [
     ID.station,

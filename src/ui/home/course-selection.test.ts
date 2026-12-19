@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { CourseSelection, courseSummary } from './course-selection';
+import { WORLDS } from '../../domain/course/courses/worlds';
+import { CourseSelection, courseKicker, courseSummary } from './course-selection';
 
 const memory = (initial: Record<string, string> = {}) => {
   const m = new Map(Object.entries(initial));
@@ -49,5 +50,24 @@ describe('CourseSelection', () => {
     expect(s.selected.id).toBe('col');
     expect(s.select('rive')).toBe(true);
     expect(s.selected.id).toBe('rive');
+  });
+});
+
+describe('courseKicker', () => {
+  const course = (id: string) => WORLDS.courses.find((c) => c.id === id)!;
+  const kicker = (id: string, winter: boolean) => courseKicker(course(id), WORLDS.worldOf(id).def, winter);
+
+  it('dit l’hiver à Montréal et à Mont-Tremblant pendant la saison', () => {
+    expect(kicker('montreal', true)).toBe('Monde · Mont Royal · Hiver');
+    expect(kicker('tremblant', true)).toBe('Monde · Laurentides · Hiver');
+  });
+
+  it('garde leur saison d’été hors de l’hiver', () => {
+    expect(kicker('montreal', false)).toBe('Monde · Mont Royal · Fin d’été');
+    expect(kicker('tremblant', false)).toBe('Monde · Laurentides · Automne');
+  });
+
+  it('ne change rien aux Érables en hiver', () => {
+    expect(kicker('col', true)).toBe('Monde · Automne');
   });
 });
