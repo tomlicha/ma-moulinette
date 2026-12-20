@@ -67,7 +67,10 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     if (!still() && departing() && cadence.due(now, true)) draw(now);
   };
 
-  /** La fenêtre change de taille : le canevas de la route est effacé, la porte s'ouvre ailleurs ; une image, une fois tout replacé. */
+  /**
+   * La fenêtre change de taille (la porte s'ouvre ailleurs), ou le canevas de la route seul (un pixel d'arrondi quand la
+   * section s'affiche) : il est effacé ; une image, une fois tout replacé.
+   */
   let resizing = 0;
   const onResize = () => {
     cancelAnimationFrame(resizing);
@@ -103,6 +106,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
       lastDraw = 0;
       underlay.show();
       addEventListener('resize', onResize);
+      ride.onCanvasCleared = onResize;
       draw();
       raf = requestAnimationFrame(rest);
     },

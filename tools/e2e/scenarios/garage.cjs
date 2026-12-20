@@ -224,6 +224,16 @@ module.exports = async function garage({ browser, url }) {
     await sleep(2500);
     const idle = await page.evaluate(() => window.__worldDraws);
     if (idle !== 0) steps.fail(`accueil au repos : la route a été redessinée ${idle} fois derrière la porte (aucune attendue)`);
+    // Le canevas de la route change de taille sans que la fenêtre bouge (un pixel d’arrondi sur un écran à densité
+    // fractionnaire, comme le Pixel 9) : il est effacé, la route doit se redessiner.
+    await page.evaluate(() => {
+      const view = document.getElementById('view');
+      window.__worldDraws = 0;
+      view.style.width = `${view.clientWidth - 1}px`;
+    });
+    if (!(await waitFor(() => window.__worldDraws > 0, undefined, 30_000))) steps.fail('canevas de la route redimensionné : plus rien derrière la porte');
+    await page.evaluate(() => (document.getElementById('view').style.width = ''));
+    await sleep(1000);
   }
   await tap('showcase');
   if (!ready) {

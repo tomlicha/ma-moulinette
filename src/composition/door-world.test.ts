@@ -31,6 +31,7 @@ function setup(over: { slow?: boolean } = {}) {
   const frameHooks = new Set<() => void>();
   const garageFrame = { x: 1.875, z: 0, yaw: Math.PI, speed: 0, act: 'wait', chase: 0, exitDoor: false };
   const ride = {
+    onCanvasCleared: undefined as (() => void) | undefined,
     departureAnchor: vi.fn(() => ({ x: 0, y: 0, z: 0, heading: 0 })),
     drawDeparture: (_: unknown, __: number, clip?: unknown) => (drawn.push(now), clips.push(clip)),
     endDeparture: vi.fn(),
@@ -135,6 +136,16 @@ describe('la porte branchée sur la route', () => {
     t.drawn.length = 0;
     for (const cb of onResize) cb();
     for (const cb of onResize) cb(); // une rafale de tailles : une seule image
+    run(100);
+    expect(t.drawn.length).toBe(1);
+  });
+
+  it('le canevas de la route est effacé sans que la fenêtre bouge (un pixel d’arrondi) : elle est redessinée une fois', async () => {
+    const t = setup();
+    t.door.setVisible(true);
+    await settle();
+    t.drawn.length = 0;
+    t.ride.onCanvasCleared?.();
     run(100);
     expect(t.drawn.length).toBe(1);
   });
