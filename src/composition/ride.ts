@@ -128,6 +128,7 @@ export function composeRide(w: Wiring): void {
   rideSession.on('resumed', () => w.log('trainer reconnecté : sortie reprise'));
 
   rideSession.on('stopped', (distanceM) => {
+    w.autoStart.disarm(); // une séance choisie mais pas encore partie ne relance pas la sortie qu'on vient d'arrêter
     showRiderStill(distanceM);
     rideControls.showRideActive(false);
     w.riderInputs.lockMass(false);

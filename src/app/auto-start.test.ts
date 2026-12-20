@@ -124,6 +124,33 @@ describe('AutoStart', () => {
   });
 });
 
+describe('AutoStart.armChoice : séance choisie pendant une sortie libre', () => {
+  it('la séance part au coup de pédale suivant, même après le retour sur l’écran Sortie', () => {
+    const { auto, startWorkout, startRide } = setup({ workout: true, rideActive: true });
+    auto.armChoice();
+    auto.arm(); // l’arrivée sur l’écran Sortie ne doit pas oublier ce choix
+    auto.onMeasurement({ powerW: 150 });
+    expect(startWorkout).toHaveBeenCalledTimes(1);
+    expect(startRide).not.toHaveBeenCalled();
+  });
+
+  it('pendant une séance, choisir n’arme rien', () => {
+    const { auto, state, startWorkout } = setup({ workout: true, running: true });
+    auto.armChoice();
+    state.running = false;
+    auto.onMeasurement({ powerW: 150 });
+    expect(startWorkout).not.toHaveBeenCalled();
+  });
+
+  it('séance impossible (pas d’ERG) : la sortie en cours continue', () => {
+    const { auto, startWorkout, startRide } = setup({ workout: true, rideActive: true, blocked: true });
+    auto.armChoice();
+    auto.onMeasurement({ powerW: 150 });
+    expect(startWorkout).not.toHaveBeenCalled();
+    expect(startRide).not.toHaveBeenCalled();
+  });
+});
+
 describe('AutoStart.startChosen : « Rouler » avec une séance au tableau', () => {
   it('lance la séance choisie', () => {
     const { auto, startWorkout, startRide } = setup({ workout: true });

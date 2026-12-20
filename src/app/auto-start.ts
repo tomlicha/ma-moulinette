@@ -19,8 +19,8 @@ export interface AutoStartDeps {
  * Démarrage au premier coup de pédale : sur l'écran Sortie, tant que rien n'a été lancé à la main, la première puissance
  * ou cadence reçue démarre la séance chargée (et la sortie qui la porte), ou la sortie libre s'il n'y en a pas.
  *
- * Armé en arrivant sur l'écran ou en choisissant une séance ; désarmé dès qu'une sortie ou une séance démarre, donc un
- * arrêt volontaire n'est pas défait par le pédalage qui continue.
+ * Armé en arrivant sur l'écran ou en choisissant une séance ; désarmé dès qu'une sortie ou une séance démarre, et quand
+ * la sortie s'arrête, donc un arrêt volontaire n'est pas défait par le pédalage qui continue.
  */
 /** Une mesure du trainer est-elle un coup de pédale ? (Aussi ce qu'attend le départ du garage, composition/departure-kit.ts.) */
 export const isStroke = (m: { powerW?: number; cadenceRpm?: number }) => (m.powerW ?? 0) > 0 || (m.cadenceRpm ?? 0) > 0;
@@ -32,7 +32,12 @@ export class AutoStart {
 
   /** Ne s'arme que si rien ne tourne : revenir sur l'écran en pleine sortie ne doit pas lancer une séance. */
   arm(): void {
-    this.armed = !this.d.rideSession.active && !this.d.workoutSession.running;
+    if (!this.d.rideSession.active && !this.d.workoutSession.running) this.armed = true;
+  }
+
+  /** Séance choisie à la main : elle part au prochain coup de pédale sur l'écran Sortie, même si une sortie libre roule déjà. */
+  armChoice(): void {
+    this.armed = !this.d.workoutSession.running;
   }
 
   disarm(): void {
