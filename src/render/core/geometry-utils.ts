@@ -43,6 +43,24 @@ export function painted(geo: THREE.BufferGeometry, shade: (x: number, y: number,
   return geo;
 }
 
+/**
+ * Une nuance par facette : la couleur des sommets de chaque triangle est multipliée par un même facteur, tiré dans
+ * [1 − `amount`, 1 + `amount`]. Le low poly prend du grain sans un polygone de plus. Tirage à graine fixe : la même forme
+ * à chaque chargement. Géométrie non indexée attendue (`faceted`, `lumpy`) ; sans couleur, rien ne change.
+ */
+export function speckled(geo: THREE.BufferGeometry, amount: number, seed: number): THREE.BufferGeometry {
+  const col = geo.getAttribute('color');
+  if (!col) return geo;
+  let r = (seed * 9301 + 49297) % 233280;
+  for (let t = 0; t + 2 < col.count; t += 3) {
+    r = (r * 9301 + 49297) % 233280;
+    const k = 1 + (r / 233280 - 0.5) * 2 * amount;
+    for (let v = t; v < t + 3; v++) col.setXYZ(v, col.getX(v) * k, col.getY(v) * k, col.getZ(v) * k);
+  }
+  col.needsUpdate = true;
+  return geo;
+}
+
 /** Facettes nettes (style des maquettes) : sommets non partagés, normales de face. */
 export function faceted(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;

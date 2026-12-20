@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { drain, type Steps } from '../../shared/util/background';
 import { attribute, float, length, positionGeometry, positionLocal, sin, smoothstep as tslSmoothstep, time, uv, vec3 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
-import { faceted, instanced, lumpy, merge, painted } from '../core/geometry-utils';
+import { faceted, instanced, lumpy, merge, painted, speckled } from '../core/geometry-utils';
 import { mulberry32, smoothstep } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { CHUNK_M, chunkKey } from './terrain';
@@ -29,10 +29,54 @@ export interface DecorOptions {
   /** Cailloux et feuilles mortes des abords (`verges.ts`) : places, et densité du semis (1 : ordinateur). */
   pebbleCapacity: number;
   vergeDensity: number;
+  /** Herbes hautes et fleurs : distance au cycliste où elles se dessinent, largeur de la bande semée de part et d'autre de la route (m), et hauteur relative. */
+  tuftRangeM: number;
+  tuftBandM: number;
+  tuftHeight: number;
+  /** Part des feuillus hors forêt qui deviennent un buisson bas. */
+  bushShare: number;
+  /** Chance d'un arbre isolé dans un pré, et en plus au bord de la route (s'y ajoute 0,6 sous les érables). */
+  meadowTreeChance: number;
+  roadsideTreeChance: number;
 }
 
-export const DECOR_HIGH: DecorOptions = { treeCapacity: 4500, rockCapacity: 1200, treeAttempts: 130, rockAttempts: 14, tuftCapacity: 4500, tuftAttempts: 900, pebbleCapacity: 5000, vergeDensity: 1 };
-export const DECOR_LOW: DecorOptions = { treeCapacity: 1800, rockCapacity: 500, treeAttempts: 60, rockAttempts: 6, tuftCapacity: 1800, tuftAttempts: 320, pebbleCapacity: 1800, vergeDensity: 0.5 };
+export const DECOR_HIGH: DecorOptions = {
+  treeCapacity: 6500,
+  rockCapacity: 2400,
+  treeAttempts: 150,
+  rockAttempts: 22,
+  tuftCapacity: 7500,
+  tuftAttempts: 1500,
+  pebbleCapacity: 5000,
+  vergeDensity: 1,
+  tuftRangeM: 100,
+  tuftBandM: 60,
+  tuftHeight: 0.55,
+  bushShare: 0.4,
+  meadowTreeChance: 0.065,
+  roadsideTreeChance: 0.45,
+};
+/** Écrans tactiles : herbes plus nombreuses dans la même proportion que l'ordinateur, buissons ; arbres et rochers d'avant. */
+export const DECOR_LOW: DecorOptions = {
+  treeCapacity: 1800,
+  rockCapacity: 500,
+  treeAttempts: 60,
+  rockAttempts: 6,
+  tuftCapacity: 3000,
+  tuftAttempts: 530,
+  pebbleCapacity: 1800,
+  vergeDensity: 0.5,
+  tuftRangeM: 90,
+  tuftBandM: 50,
+  tuftHeight: 0.55,
+  bushShare: 0.4,
+  meadowTreeChance: 0.04,
+  roadsideTreeChance: 0.3,
+};
+
+/** Un buisson : un feuillu réduit, enfoncé pour que sa couronne touche le sol. Échelle de 0,28 à 0,46, enfoncé de 2,4 m à l'échelle 1. */
+const BUSH_SCALE = [0.28, 0.18] as const;
+const BUSH_SINK_M = 2.4;
 
 /** En deçà de cette distance au cycliste, un arbre a sa forme complète ; au-delà, une silhouette de quelques triangles. */
 const FULL_RANGE_M = 260;
@@ -56,13 +100,12 @@ function sway(mesh: THREE.InstancedMesh) {
   ) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['positionNode']>;
 }
 
-/** Les herbes et les fleurs ne se dessinent qu'à cette distance du cycliste, et ne poussent qu'à cette distance de la route, en m. */
-const TUFT_RANGE_M = 90;
 /** Un caillou de quelques centimètres ne se voit plus au-delà, en m. */
 const PEBBLE_RANGE_M = 70;
 /** Temps donné au semis des abords par image, en ms. */
 const VERGE_SLICE_MS = 3;
-const TUFT_BAND_M = 40;
+/** Essais d'herbes hautes par tranche (`tuftSteps`). */
+const TUFTS_PER_STEP = 200;
 const FLOWERS = [0xffffff, 0xf7d84a, 0xf29ac0, 0xb18cf0, 0xf2643c];
 
 /** Touffe d'herbe : trois brins en éventail, éclairés comme le sol (normales vers le haut). */
@@ -129,11 +172,12 @@ function firCrown(segments: number, openEnded: boolean): THREE.BufferGeometry {
  */
 function firGeometry() {
   const trunk = new THREE.CylinderGeometry(0.15, 0.2, 1.0, 7).translate(0, 0.45, 0);
-  return { crown: firCrown(10, false), trunk: faceted(trunk), far: firCrown(6, true).translate(0, -0.55, 0) };
+  // Une nuance par facette, un peu moins marquée de loin (le grain y scintillerait).
+  return { crown: speckled(firCrown(10, false), 0.16, 7), trunk: faceted(trunk), far: speckled(firCrown(6, true).translate(0, -0.55, 0), 0.14, 9) };
 }
 
 /** Ombrage peint d'une couronne de feuillu : bas et dessous plus sombres, sommet un peu plus clair. */
-const leafShade = (_x: number, y: number, _z: number, ny: number) => (0.74 + 0.3 * smoothstep(2.2, 5.6, y)) * (0.88 + 0.12 * smoothstep(-0.7, 0.5, ny));
+const leafShade = (_x: number, y: number, _z: number, ny: number) => (0.76 + 0.4 * smoothstep(2.2, 5.6, y)) * (0.86 + 0.18 * smoothstep(-0.7, 0.5, ny));
 
 /**
  * Feuillu en bulles : une grosse boule et trois plus petites, bosselées, à facettes nettes, sur un tronc fin (environ 6 m).
@@ -149,10 +193,10 @@ function leafyGeometry() {
     [0.2, 4.95, -0.5, 1.15],
   ];
   const crown = merge(blobs.map(([x, y, z, r], i) => lumpy(new THREE.IcosahedronGeometry(r, 1), 0.08, 11 + i).translate(x, y, z)));
-  painted(crown, leafShade);
+  speckled(painted(crown, leafShade), 0.2, 3);
   const trunk = new THREE.CylinderGeometry(0.16, 0.24, 2.6, 7).translate(0, 1.3, 0);
 
-  const farCrown = painted(lumpy(new THREE.IcosahedronGeometry(2.25, 0), 0.1, 17).scale(1.08, 0.95, 1.08).translate(0.1, 4.0, -0.1), leafShade);
+  const farCrown = speckled(painted(lumpy(new THREE.IcosahedronGeometry(2.25, 0), 0.1, 17).scale(1.08, 0.95, 1.08).translate(0.1, 4.0, -0.1), leafShade), 0.18, 5);
   const farTrunk = faceted(new THREE.CylinderGeometry(0.2, 0.28, 2.6, 4, 1, true).translate(0, 1.3, 0));
   const wood = [PALETTE.trunk.r / PALETTE.leaf.r, PALETTE.trunk.g / PALETTE.leaf.g, PALETTE.trunk.b / PALETTE.leaf.b];
   const tint = new Float32Array(farTrunk.getAttribute('position').count * 3);
@@ -196,6 +240,8 @@ interface ChunkDecor {
   pebble: Batch;
   /** Ombres de contact des arbres : matrices seulement. */
   contact: number[];
+  /** Buissons (déjà dans `leaf`) : x, y, z, échelle, sol, par cinq. */
+  bushes: number[];
 }
 
 const emptyBatch = (): Batch => ({ matrices: [], colors: [] });
@@ -266,8 +312,8 @@ export class Decor {
     private readonly radiusM = DECOR_RADIUS_M,
     shadowRangeM = 80,
     private readonly clearings: { x: number; z: number; r: number }[] = [],
-    /** En hiver : la neige sur les couronnes et les rochers (Montréal, Mont-Tremblant). */
-    winter?: WinterMask,
+    /** En hiver : la neige sur les couronnes et les rochers (Montréal, Mont-Tremblant) ; ni herbes ni fleurs dessus. */
+    private readonly winter?: WinterMask,
   ) {
     this.coarse = new CoarseGround(layout);
     this.spans = roadSpans(layout, CHUNK_M);
@@ -289,8 +335,8 @@ export class Decor {
       { shape: instanced(rock, CAST_CAPACITY, { roughness: 0.95 }), reachM: castM, n: 0 },
       { shape: instanced(rock, opts.rockCapacity, { roughness: 0.95, shadows: false }), reachM: Infinity, n: 0 },
     ];
-    this.tufts = [{ shape: instanced(tuftGeometry(), opts.tuftCapacity, { roughness: 1, shadows: false }), reachM: TUFT_RANGE_M, n: 0 }];
-    this.flowers = [{ shape: instanced(flowerGeometry(), Math.round(opts.tuftCapacity / 4), { roughness: 0.9, shadows: false }), reachM: TUFT_RANGE_M, n: 0 }];
+    this.tufts = [{ shape: instanced(tuftGeometry(), opts.tuftCapacity, { roughness: 1, shadows: false }), reachM: opts.tuftRangeM, n: 0 }];
+    this.flowers = [{ shape: instanced(flowerGeometry(), Math.round(opts.tuftCapacity / 4), { roughness: 0.9, shadows: false }), reachM: opts.tuftRangeM, n: 0 }];
     (this.tufts[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
     (this.flowers[0]!.shape.material as THREE.Material).side = THREE.DoubleSide;
     this.pebbles = [{ shape: instanced(lumpy(new THREE.IcosahedronGeometry(1, 0), 0.3, 9), opts.pebbleCapacity, { roughness: 1, shadows: false }), reachM: PEBBLE_RANGE_M, n: 0 }];
@@ -321,7 +367,7 @@ export class Decor {
     const rand = mulberry32(Math.imul(i + 7919, 73856093) ^ Math.imul(j + 104729, 19349663));
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
-    const out: ChunkDecor = { i, j, verged: true, cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [] };
+    const out: ChunkDecor = { i, j, verged: true, cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [], bushes: [] };
     const near = layout.nearestRoad(out.cx, out.cz, scratch).dist < 160;
 
     for (let t = opts.treeAttempts; t > 0; t--) {
@@ -342,7 +388,7 @@ export class Decor {
       const autumn = layout.autumnAt(scratch);
       // En ville : plus de bosquets ni de prés, seulement quelques arbres de rue (`urbanTreeChance`).
       const urban = layout.hasCity ? layout.urbanAt(scratch) : 0;
-      const chance = (0.04 + 0.86 * cover + (0.3 + 0.6 * autumn) * open * roadside) * treelineFactor(alt);
+      const chance = (opts.meadowTreeChance + 0.86 * cover + (opts.roadsideTreeChance + 0.6 * autumn) * open * roadside) * treelineFactor(alt);
       if (luck > (urban > 0 ? urbanTreeChance(chance, urban, dist) : chance)) continue;
       // Pente du sol : elle couche l'ombre de contact, et un versant trop raide reste nu.
       normal.set(y - layout.groundY(x + 1, z), 1, y - layout.groundY(x, z + 1)).normalize();
@@ -354,10 +400,14 @@ export class Decor {
       if (this.water.sd < SHORE_CHECK_M && this.coarse.heightAt(x, z) < layout.y(this.water.level, x, z) + DRY_M) continue;
 
       // Les arbres d'une forêt sont plus hauts que ceux d'un pré.
-      const scale = (0.75 + rand() * 0.8) * (1 + 0.2 * cover);
-      dummy.position.set(x, foot - 0.1, z);
+      // Hors forêt et hors ville, une part des feuillus devient un buisson bas.
+      const bush = urban === 0 && rand() < opts.bushShare * open;
+      const scale = bush ? BUSH_SCALE[0] + rand() * BUSH_SCALE[1] : (0.75 + rand() * 0.8) * (1 + 0.2 * cover);
+      const sink = bush ? scale * BUSH_SINK_M : 0;
+      dummy.position.set(x, foot - 0.1 - sink, z);
+      if (bush) out.bushes.push(x, foot - 0.1 - sink, z, scale, foot);
       dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      const isFir = rand() < firShare(x, z, alt) * (1 - 0.92 * autumn);
+      const isFir = !bush && rand() < firShare(x, z, alt) * (1 - 0.92 * autumn);
       if (isFir) {
         dummy.scale.set(scale, scale * (0.9 + rand() * 0.35), scale);
         dummy.updateMatrix();
@@ -413,36 +463,49 @@ export class Decor {
         out.rock.colors.push(color.r, color.g, color.b);
       }
     }
-    // Herbes hautes et fleurs le long de la route : ce qui défile au plus près du cycliste.
-    if (near) {
-      for (let t = opts.tuftAttempts; t > 0; t--) {
-        const x = x0 + rand() * CHUNK_M;
-        const z = z0 + rand() * CHUNK_M;
-        const y = layout.groundY(x, z, scratch);
-        if (scratch.dist < ROAD_HALF + 1.6 || scratch.dist > TUFT_BAND_M) continue;
-        if (layout.waterAt(x, z, this.water).sd < 2) continue;
-        const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
-        if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
-        if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
-        const autumn = layout.autumnAt(scratch);
-        const size = 0.4 + rand() * 0.45;
-        dummy.position.set(x, y - 0.03, z);
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-        dummy.scale.set(size * 1.4, size, size * 1.4);
-        dummy.updateMatrix();
-        if (rand() < 0.24 * (1 - autumn)) {
-          out.flower.matrices.push(...dummy.matrix.elements);
-          color.set(FLOWERS[Math.floor(rand() * FLOWERS.length)]!);
-          out.flower.colors.push(color.r, color.g, color.b);
-        } else {
-          out.tuft.matrices.push(...dummy.matrix.elements);
-          color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.6).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
-          out.tuft.colors.push(color.r, color.g, color.b);
-        }
-      }
-    }
+    // Les herbes hautes et les fleurs se sèment plus tard, par tranches, avec les abords (`tuftSteps`, `verge`).
     out.verged = !near;
     return out;
+  }
+
+  /**
+   * Herbes hautes et fleurs le long de la route, ce qui défile au plus près du cycliste : semées par tranches de
+   * `TUFTS_PER_STEP` essais, à la suite des abords (`verge`) : rien de plus à l'image qui sème les arbres du morceau.
+   * Leur coût sur l'Intel UHD 630 vient surtout de leur nombre (recopie des lots, dessin), d'où la densité modérée
+   * (`docs/performance.md`, 19 décembre 2026).
+   */
+  private *tuftSteps(chunk: ChunkDecor): Generator<void, void, void> {
+    const { layout, opts, dummy, color, scratch } = this;
+    const rand = mulberry32(Math.imul(chunk.i + 4241, 83492791) ^ Math.imul(chunk.j + 7853, 2654435761));
+    const x0 = chunk.i * CHUNK_M;
+    const z0 = chunk.j * CHUNK_M;
+    for (let t = opts.tuftAttempts; t > 0; t--) {
+      if (t % TUFTS_PER_STEP === 0) yield;
+      const x = x0 + rand() * CHUNK_M;
+      const z = z0 + rand() * CHUNK_M;
+      const y = layout.groundY(x, z, scratch);
+      if (scratch.dist < ROAD_HALF + 1.6 || scratch.dist > opts.tuftBandM) continue;
+      if (layout.waterAt(x, z, this.water).sd < 2) continue;
+      const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
+      if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
+      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+      if (this.winter && rand() < this.winter.at(x, z)) continue; // sous la neige
+      const autumn = layout.autumnAt(scratch);
+      const size = 0.4 + rand() * 0.45;
+      dummy.position.set(x, y - 0.03, z);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.set(size * 1.4, size * opts.tuftHeight, size * 1.4);
+      dummy.updateMatrix();
+      if (rand() < 0.24 * (1 - autumn)) {
+        chunk.flower.matrices.push(...dummy.matrix.elements);
+        color.set(FLOWERS[Math.floor(rand() * FLOWERS.length)]!);
+        chunk.flower.colors.push(color.r, color.g, color.b);
+      } else {
+        chunk.tuft.matrices.push(...dummy.matrix.elements);
+        color.copy(PALETTE.grassLight).lerp(PALETTE.grassDry, rand() * 0.25).lerp(PALETTE.leafLitter, 0.5 * autumn).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
+        chunk.tuft.colors.push(color.r, color.g, color.b);
+      }
+    }
   }
 
   /** Semis d'abords en cours, étalé sur plusieurs images. */
@@ -455,7 +518,12 @@ export class Decor {
   private verge(chunk: ChunkDecor): boolean {
     if (this.verging?.chunk !== chunk) {
       const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
-      this.verging = { chunk, steps: strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked }) };
+      const tufts = this.tuftSteps(chunk);
+      const verges = () => strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked });
+      this.verging = { chunk, steps: (function* () {
+        yield* tufts;
+        return yield* verges();
+      })() };
     }
     const stop = performance.now() + VERGE_SLICE_MS;
     do {
@@ -463,8 +531,12 @@ export class Decor {
       if (step.done) {
         const { pebble, tuft } = step.value;
         chunk.pebble = pebble;
-        for (const value of tuft.matrices) chunk.tuft.matrices.push(value);
-        for (const value of tuft.colors) chunk.tuft.colors.push(value);
+        // La lisière des abords : pas sous la neige (position de chaque touffe : éléments 12 et 14 de sa matrice).
+        for (let k = 0, c = 0; k < tuft.matrices.length; k += 16, c += 3) {
+          if (this.winter && this.winter.at(tuft.matrices[k + 12]!, tuft.matrices[k + 14]!) > 0.5) continue;
+          for (let v = 0; v < 16; v++) chunk.tuft.matrices.push(tuft.matrices[k + v]!);
+          chunk.tuft.colors.push(tuft.colors[c]!, tuft.colors[c + 1]!, tuft.colors[c + 2]!);
+        }
         chunk.verged = true;
         this.verging = undefined;
         return true;
@@ -620,6 +692,29 @@ export class Decor {
 
   prime(x: number, z: number) {
     drain(this.primeSteps(x, z));
+  }
+
+  /** Ce qui est semé en ce moment autour du cycliste (morceaux chargés), buissons comptés à part des arbres. */
+  counts(): { trees: number; bushes: number; tufts: number; rocks: number } {
+    let trees = 0;
+    let bushes = 0;
+    let tufts = 0;
+    let rocks = 0;
+    for (const c of this.chunks.values()) {
+      bushes += c.bushes.length / 5;
+      trees += (c.fir.matrices.length + c.leaf.matrices.length) / 16;
+      tufts += (c.tuft.matrices.length + c.flower.matrices.length) / 16;
+      rocks += c.rock.matrices.length / 16;
+    }
+    return { trees: trees - bushes, bushes, tufts, rocks };
+  }
+
+  /** Les buissons semés : position du pied (enfoncé), échelle, et hauteur du sol. */
+  bushSpots(): { x: number; y: number; z: number; scale: number; ground: number }[] {
+    const out: { x: number; y: number; z: number; scale: number; ground: number }[] = [];
+    for (const c of this.chunks.values())
+      for (let k = 0; k < c.bushes.length; k += 5) out.push({ x: c.bushes[k]!, y: c.bushes[k + 1]!, z: c.bushes[k + 2]!, scale: c.bushes[k + 3]!, ground: c.bushes[k + 4]! });
+    return out;
   }
 
   /** Arbres et rochers dessinés en ce moment. */

@@ -17,6 +17,9 @@ export function webGpuAvailable(): boolean {
  * WebGPU d'abord, repli WebGL2 : détection de capacité, jamais de navigateur.
  * `forceWebGL` sert aux comparaisons et aux appareils exclus.
  */
+/** Exposition du rendu : un peu de lumière en plus, pour un soleil plus franc. */
+export const TONE_EXPOSURE = 1.06;
+
 /** `alpha` : le canevas peut laisser voir ce qui est dessous (porte du garage ouverte sur la route). */
 export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = false, opts: { alpha?: boolean } = {}): Promise<RendererHandle> {
   const renderer = new THREE.WebGPURenderer({
@@ -29,6 +32,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, forceWebGL = fal
   renderer.library.addLight(SunLightNode, SunLight); // ombres en cascades
   // Rendu neutre : les couleurs de la palette arrivent à l'écran telles quelles (ACES les assombrit et les ternit).
   renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = TONE_EXPOSURE;
   renderer.shadowMap.enabled = true;
   // Filtre PCF simple : la variante douce tire ses échantillons au hasard et donne une ombre granuleuse sans
   // anticrénelage temporel.

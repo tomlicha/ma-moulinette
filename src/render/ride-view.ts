@@ -730,6 +730,11 @@ export class RideView {
   }
 
   /** L'hiver à l'image : la saison est-elle là, et neige-t-il autour de la caméra (scénarios de bout en bout) ? */
+  /** Arbres, buissons, herbes et rochers semés autour du cycliste (scénario `monde`). */
+  decorState(): { trees: number; bushes: number; tufts: number; rocks: number } {
+    return this.world.decorCounts();
+  }
+
   winterState(): { active: boolean; snowing: boolean } {
     return { active: this.drawn_.winter, snowing: this.world.snowing };
   }

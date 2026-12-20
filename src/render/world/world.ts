@@ -93,6 +93,8 @@ export interface World {
   readonly snowing: boolean;
   /** Ce qui est construit en ce moment, pour les mesures. */
   stats(): { chunks: number; decorInstances: number; coarseNearRoad: number };
+  /** Ce que le décor a semé autour du cycliste (pour les scénarios de bout en bout). */
+  decorCounts(): { trees: number; bushes: number; tufts: number; rocks: number };
 }
 
 /**
@@ -770,7 +772,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const snowfall = winter.active ? new Snowfall(opts.snowflakes) : undefined;
   if (snowfall) group.add(snowfall.mesh);
 
-  // Soleil et ciel à parts presque égales : les faces à l'ombre restent colorées, comme sur les maquettes.
+  // Soleil fort, ciel plus faible : les faces à l'ombre restent colorées, et les facettes se lisent.
   const sun = new SunLight(DAY.sunColor, DAY.sunIntensity);
   sun.position.copy(DAY.sunDirection);
   sun.castShadow = true;
@@ -879,6 +881,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       cabinY = cabin && !cabin.cable ? cabin.y : undefined;
       cableCar.update(cabin?.cable ? cabin : undefined);
     },
+    decorCounts: () => decor.counts(),
     stats: () => ({ chunks: terrain.chunkCount, decorInstances: decor.instanceCount, coarseNearRoad: lastRider ? terrain.coarseNear(lastRider.x, lastRider.z, 300) : 0 }),
   };
 }
