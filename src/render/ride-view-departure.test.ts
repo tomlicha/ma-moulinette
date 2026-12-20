@@ -67,3 +67,27 @@ describe('drawDeparture', () => {
     expect(render).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('resize', () => {
+  /** La vue réduite à ce que `resize` touche : un canevas affiché à la taille `css`. */
+  function sized(css: { w: number; h: number }) {
+    const v = {
+      pacer: new DrawPacer(0),
+      canvas: { clientWidth: css.w, clientHeight: css.h },
+      size: { w: 857, h: 331 },
+      renderer: { setSize: vi.fn() },
+      camera: { aspect: 1, updateProjectionMatrix: () => {} },
+      onCanvasCleared: vi.fn(),
+    };
+    (RideView.prototype as unknown as { resize(this: unknown): void }).resize.call(v);
+    return v;
+  }
+
+  it('prévient que le canevas est effacé quand sa taille change, d’un pixel même', () => {
+    expect(sized({ w: 858, h: 331 }).onCanvasCleared).toHaveBeenCalledTimes(1);
+  });
+
+  it('ne prévient pas quand la taille est la même : rien n’est effacé', () => {
+    expect(sized({ w: 857, h: 331 }).onCanvasCleared).not.toHaveBeenCalled();
+  });
+});

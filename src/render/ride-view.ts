@@ -119,6 +119,8 @@ export class RideView {
   onStats?: (s: RenderStats) => void;
   /** La densité de pixels a changé (résolution dynamique) : nouvelle valeur, en pixels par pixel CSS. */
   onResolution?: (pixelRatio: number) => void;
+  /** Le canevas a changé de taille, donc il est effacé : qui n’y dessine qu’une image (la porte du garage) la refait. */
+  onCanvasCleared?: () => void;
   /** Choisit la densité de pixels d'après le temps des images ; absent si la résolution est fixée (`?resolution=fixed`). */
   private readonly governor?: ResolutionGovernor;
   /** Retire les ombres quand la machine reste lente au plancher de résolution ; absent avec la résolution fixée. */
@@ -631,6 +633,7 @@ export class RideView {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.onCanvasCleared?.();
   }
 
   private readonly p = new THREE.Vector3();
