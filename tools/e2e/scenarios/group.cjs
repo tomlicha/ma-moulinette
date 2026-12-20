@@ -144,8 +144,11 @@ module.exports = async function group({ playwright, browser, url }) {
   await click('connect-sim');
   await waitFor(() => document.getElementById('state')?.textContent === 'Connecté');
   await page.evaluate(() => (location.hash = '#sortie'));
-  await sleep(500);
-  await click('ride-toggle');
+  // La sortie démarre seule au premier coup de pédale (le trainer simulé pédale) : un clic sur « Démarrer » l'arrêterait
+  // s'il arrivait après la première mesure, puis le récapitulatif et la reprise au pédalage décaleraient tout le reste.
+  if (!(await waitFor(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie', 10000))) {
+    steps.fail('la sortie n’a pas démarré au premier coup de pédale');
+  }
   await sleep(2500);
   await page.evaluate(() => document.querySelector('[data-tab="list"]')?.click());
   await waitFor(() => document.querySelector('.rn-follow'));
