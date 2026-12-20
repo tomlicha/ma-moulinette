@@ -161,6 +161,14 @@ Images par seconde 55 à 57 des deux côtés, irrégularité (`uneven`) 4 à 8 %
 - **Semer les herbes par tranches** (`tuftSteps`, 200 essais par tranche, à la suite des abords) : gardé, il ne change rien au rendu, mais ne retire pas le surcoût, qui vient de la recopie des lots et du dessin.
 - **Les mesures d'une série à l'autre ne se comparent pas** : le même avant est passé de 40 à 56 images par seconde entre deux séries de l'après-midi (état de la machine, alimentation probablement). Seules les paires alternées comptent.
 
+## Sur mobile (19 décembre 2026)
+
+Pixel 9 réel et relevés des téléphones ([détail, méthode et limites](audit/2026-12-19/perf-mobile.md)).
+
+- **Sortie** : environ 30 images par seconde, limitées par le **processeur** ; baisser la netteté n’y change rien. +14 à +27 % entre le 17 et le 19 décembre.
+- **Garage** : à l’écran en 2,3 s (1,2 s au retour), puis **environ 47 s d’à-coups** (gels jusqu’à 1,9 s) pendant que le monde se construit derrière, à chaque visite, avant que la porte s’ouvre. C’est le premier axe à traiter.
+- **Mesurer sur téléphone** : noter la température et la fréquence autorisée des cœurs, et regarder une photo du vrai écran.
+
 ## Ce qui reste à faire, par gain attendu
 
 0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.
