@@ -8,6 +8,19 @@ export interface DecalTarget {
   carriers: ReadonlySet<string>;
   /** Les zones de la matière (`REGION`) qui reçoivent le dessin. */
   regions: ReadonlySet<number>;
+  /**
+   * Fondu au raccord de deux dessins (le buste et la manche) : le dessin s'efface le long des triangles, de la part
+   * `[début, plein]` du poids portée par `carriers` (0 avant `début`, 1 dès `plein`), au lieu de s'arrêter net sur une
+   * dentelle de triangles. Chaque sommet reçoit alors un attribut `fade`, à lire comme opacité. Les bords de la zone
+   * (l'ourlet, le col) restent francs.
+   */
+  feather?: readonly [number, number];
+  /**
+   * Recouvrement sans bavure d'une zone étroite (la bande de couleur du maillot sur le cuissard) : les triangles qui n'ont
+   * qu'un sommet dans la zone sont gardés aussi, ce sommet-là moins opaque (`fade`), pour ne laisser aucun liseré de la
+   * couleur dessous à la lisière.
+   */
+  soft?: boolean;
 }
 
 /** L'étendue de la surface visée dans le repère de l'os : de quoi normaliser les coordonnées de texture. */
@@ -23,11 +36,18 @@ export type Projection = (p: THREE.Vector3[], n: THREE.Vector3[]) => (readonly [
 
 /** Décollement du dessin (m) : il ne scintille pas avec le maillot. */
 const LIFT = 0.0015;
+/** Opacité, sous `soft`, d'un sommet hors de la zone : assez pour cacher le liseré, pas pour se lire. */
+const SOFT_EDGE = 1;
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 /**
- * La peau qui porte un dessin : les triangles visés, avec leurs os et leurs poids, repris du modèle pour que le dessin
- * suive le corps dans toutes les poses. `projection` reçoit l'étendue de la surface et rend la projection à utiliser.
- * Rien (`undefined`) si aucun triangle n'est retenu.
+ * La peau qui porte un dessin : les triangles visés, avec leurs os, leurs poids et leurs normales lissées, repris du
+ * modèle pour que le dessin suive le corps dans toutes les poses et s'éclaire comme lui. `projection` reçoit l'étendue
+ * de la surface et rend la projection à utiliser. Rien (`undefined`) si aucun triangle n'est retenu.
  */
 export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, projection: (b: Bounds) => Projection): THREE.BufferGeometry | undefined {
   const g = source.geometry;
@@ -38,13 +58,20 @@ export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, proje
   const toFrame = boneInverses[frameAt]!.clone().multiply(source.bindMatrix);
   const normalToBind = new THREE.Matrix3().getNormalMatrix(source.bindMatrix);
   const normalToFrame = new THREE.Matrix3().getNormalMatrix(toFrame);
+  const faded = target.feather !== undefined || target.soft === true;
 
+  /** Par sommet : 1 s'il est dans la zone et porté en majorité par `carriers` (il fixe l'étendue du dessin), et son opacité. */
   const usable = new Uint8Array(position!.count);
+  const inRegion = new Uint8Array(position!.count);
+  /** Sous `soft` : dans la zone et au moins en partie porté par `carriers` (le dessin ne déborde pas sur un autre membre). */
+  const near = new Uint8Array(position!.count);
+  const fade = new Float32Array(position!.count);
   const bounds: Bounds = { min: new THREE.Vector3(Infinity, Infinity, Infinity), max: new THREE.Vector3(-Infinity, -Infinity, -Infinity), centre: new THREE.Vector3() };
   const p = new THREE.Vector3();
   let used = 0;
   for (let i = 0; i < position!.count; i++) {
     if (!target.regions.has(Math.round(region!.getX(i)))) continue;
+    inRegion[i] = 1;
     let carried = 0;
     let total = 0;
     for (let k = 0; k < 4; k++) {
@@ -52,8 +79,12 @@ export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, proje
       total += w;
       if (target.carriers.has(bones[joints!.getComponent(i, k)]!.name)) carried += w;
     }
-    if (carried <= total / 2) continue;
+    const share = total > 0 ? carried / total : 0;
+    if (share > 0.25) near[i] = 1;
+    if (target.feather) fade[i] = smoothstep(target.feather[0], target.feather[1], share);
+    if (share <= 0.5) continue;
     usable[i] = 1;
+    if (!target.feather) fade[i] = 1;
     used++;
     p.fromBufferAttribute(position!, i).applyMatrix4(toFrame);
     bounds.min.min(p);
@@ -64,13 +95,18 @@ export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, proje
   bounds.centre.divideScalar(used);
   const project = projection(bounds);
 
-  const out = { position: [] as number[], uv: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
+  const out = { position: [] as number[], normal: [] as number[], uv: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[], fade: [] as number[] };
   const index = g.index!;
   const ps = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const ns = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let t = 0; t < index.count; t += 3) {
     const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    if (!tri.every((i) => usable[i])) continue;
+    if (target.soft) {
+      if (!tri.some((i) => near[i])) continue;
+    } else if (target.feather) {
+      // Tous les sommets dans la zone (le bord de la zone reste franc) et l'un d'eux au moins visible.
+      if (!tri.every((i) => inRegion[i]) || !tri.some((i) => fade[i]! > 0)) continue;
+    } else if (!tri.every((i) => usable[i])) continue;
     tri.forEach((i, c) => {
       ps[c]!.fromBufferAttribute(position!, i).applyMatrix4(toFrame);
       ns[c]!.fromBufferAttribute(normal!, i).applyMatrix3(normalToFrame).normalize();
@@ -81,7 +117,9 @@ export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, proje
       const n = ns[c]!.fromBufferAttribute(normal!, i).applyMatrix3(normalToBind).normalize();
       p.fromBufferAttribute(position!, i).applyMatrix4(source.bindMatrix).addScaledVector(n, LIFT);
       out.position.push(p.x, p.y, p.z);
+      out.normal.push(n.x, n.y, n.z);
       out.uv.push(...uv[c]!);
+      out.fade.push(target.soft ? (inRegion[i] ? 1 : SOFT_EDGE) : fade[i]!);
       for (let k = 0; k < 4; k++) {
         out.skinIndex.push(joints!.getComponent(i, k));
         out.skinWeight.push(weights!.getComponent(i, k));
@@ -91,9 +129,11 @@ export function buildDecal(source: THREE.SkinnedMesh, target: DecalTarget, proje
   if (!out.position.length) return undefined;
   const made = new THREE.BufferGeometry();
   made.setAttribute('position', new THREE.Float32BufferAttribute(out.position, 3));
+  made.setAttribute('normal', new THREE.Float32BufferAttribute(out.normal, 3));
   made.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
   made.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out.skinIndex, 4));
   made.setAttribute('skinWeight', new THREE.Float32BufferAttribute(out.skinWeight, 4));
+  if (faded) made.setAttribute('fade', new THREE.Float32BufferAttribute(out.fade, 1));
   return made;
 }
 
@@ -142,4 +182,18 @@ export const aroundSleeve =
       );
       return ps.map((p, c) => [us[c]!, 1 - (p.y - b.min.y) / (b.max.y - b.min.y)] as const);
     };
+  };
+
+/**
+ * Projection à plat sur le côté extérieur d'une cuisse (l'os suit l'axe y vers le genou, x vers la gauche du cycliste) :
+ * `outer` vaut 1 pour la cuisse gauche, -1 pour la droite. De gauche à droite comme on regarde la cuisse de l'extérieur,
+ * de la hanche (1) au genou (0). Écarte les triangles qui regardent ailleurs, ou hors du dessin.
+ */
+export const onThighSide =
+  (outer: 1 | -1) =>
+  (b: Bounds): Projection =>
+  (ps, ns) => {
+    if ((ns.reduce((s, n) => s + n.x, 0) / 3) * outer < 0.3) return undefined;
+    const uv = ps.map((p) => [(outer * (p.z - b.centre.z)) / (b.max.z - b.min.z) + 0.5, 1 - (p.y - b.min.y) / (b.max.y - b.min.y)] as const);
+    return [0, 1].some((a) => uv.every((c) => c[a]! < 0) || uv.every((c) => c[a]! > 1)) ? undefined : uv;
   };

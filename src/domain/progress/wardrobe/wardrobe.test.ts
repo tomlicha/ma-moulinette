@@ -207,4 +207,14 @@ describe('la tenue d’une case', () => {
     expect(paints.jersey).toBeDefined();
     expect(paints.shorts).toBeDefined();
   });
+
+  it('la combinaison Dynamos : haut violet, cuissard noir, impression Dynamos ; réservée aux comptes qui l’ont', () => {
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).not.toContain('combinaison-dynamos');
+    expect(ownedPieces(EMPTY_WARDROBE, ['combinaison-dynamos']).map((p) => p.id)).toContain('combinaison-dynamos');
+    const paints = paintsOf({ jersey: 'combinaison-dynamos' });
+    expect(paints.logo).toBe('tri-dynamos');
+    expect(paints.jersey).toBeDefined();
+    expect(paints.shorts?.color).toBe(0x0d0b12);
+    expect(paints.shortsBand).toBeDefined();
+  });
 });
