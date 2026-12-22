@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { drain } from '../../shared/util/background';
-import { boundsSteps, compileRest, compileUnseen, programSampleSteps, programSamples, type Compiler } from './precompile';
+import { boundsSteps, compileNearbyLots, compileRest, compileUnseen, programSampleSteps, programSamples, type Compiler } from './precompile';
 
 const origin = new THREE.Vector3();
 
@@ -94,6 +94,66 @@ describe('compileRest', () => {
     let left = 1;
     await compileRest({ compileAsync }, scene, camera, () => left-- > 0, now);
     expect(compileAsync).toHaveBeenCalledOnce();
+  });
+});
+
+describe('compileNearbyLots', () => {
+  const material = new THREE.MeshStandardNodeMaterial();
+  const lot = (x: number) => {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, 2);
+    m.position.x = x;
+    m.visible = false; // la case est loin : cachée
+    m.updateMatrixWorld();
+    return m;
+  };
+  const camera = new THREE.PerspectiveCamera();
+  const wait = () => Promise.resolve();
+
+  /** Une exécution qui s'arrête dès qu'il n'y a plus rien de proche à préparer, ou quand `onIdle` le demande. */
+  async function run(compileAsync: Compiler['compileAsync'], scene: THREE.Scene, onIdle: () => boolean = () => true, reach = 1200) {
+    let stopped = false;
+    await compileNearbyLots({ compileAsync }, scene, camera, () => !stopped, {
+      wait,
+      idle: async () => {
+        stopped = onIdle();
+      },
+      reach,
+    });
+  }
+
+  it('prépare chaque lot d’instances à part, le plus proche d’abord, sans dépasser la portée : three.js leur fait un état de nœuds par lot', async () => {
+    const [far, mid, near, beyond] = [lot(900), lot(400), lot(100), lot(5000)] as const;
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    await run(compileAsync, sceneOf(far, mid, near, beyond));
+    expect(compileAsync.mock.calls.map((c) => c[0])).toEqual([near, mid, far]);
+  });
+
+  it('suit la caméra : un lot devenu proche est préparé à son tour, et aucun ne l’est deux fois', async () => {
+    const [a, b] = [lot(100), lot(3000)] as const;
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    let idles = 0;
+    await run(compileAsync, sceneOf(a, b), () => {
+      if (++idles === 1) camera.position.x = 3000; // le cycliste a roulé
+      return idles > 1;
+    });
+    camera.position.x = 0;
+    expect(compileAsync.mock.calls.map((c) => c[0])).toEqual([a, b]);
+  });
+
+  it('passe au suivant quand l’un échoue', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const compileAsync = vi.fn().mockRejectedValueOnce(new Error('refusé')).mockResolvedValue(undefined);
+    await run(compileAsync, sceneOf(lot(1), lot(2)));
+    expect(compileAsync).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('s’arrête dès que la vue n’est plus là', async () => {
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    let left = 2; // la boucle, puis le premier lot
+    await compileNearbyLots({ compileAsync }, sceneOf(lot(1), lot(2), lot(3)), camera, () => left-- > 0, { wait, idle: wait });
+    expect(compileAsync).toHaveBeenCalledTimes(1);
   });
 });
 

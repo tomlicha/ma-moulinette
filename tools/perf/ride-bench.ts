@@ -129,6 +129,8 @@ new PerformanceObserver((list) => {
 
 /** Images de plus de 100 ms pendant la mesure : leur durée et leur instant. */
 const slow: string[] = [];
+/** `slow=40` : le seuil (ms) des images lentes relevées dans `slowFrames` (défaut 100). */
+const slowMs = num('slow', 100);
 let t0 = performance.now();
 
 /** Fait rouler pendant `s` secondes ; renvoie la durée de chaque image, en ms. */
@@ -139,7 +141,10 @@ const roll = (s: number) =>
     const end = last + s * 1000;
     const step = (now: number) => {
       const dt = now - last;
-      if (dt > 100) slow.push(`${Math.round(dt)} ms à ${((now - t0) / 1000).toFixed(1)} s`);
+      if (dt > slowMs) {
+        const last = (v: number[]) => Math.round((v.at(-1) ?? 0) * 10) / 10;
+        slow.push(`${Math.round(dt)} ms à ${((now - t0) / 1000).toFixed(1)} s, ${Math.round(d - from)} m (processeur : image ${last(cpu.frame)}, monde ${last(cpu.world)}, rendu ${last(cpu.render)})`);
+      }
       last = now;
       frames.push(dt);
       ride(Math.min(dt, 100) / 1000);
@@ -287,7 +292,7 @@ if (params.has('draws')) {
   await new Promise(() => {});
 }
 // `hitches=1` : pendant `seconds`, pour chaque image de plus de 100 ms, les fonctions du moteur où le temps est passé
-// (durées inclusives : une fonction compte aussi ce qu'elle appelle).
+// (durées inclusives : une fonction compte aussi ce qu'elle appelle). `hitches=40` : le seuil en ms (défaut 100).
 if (params.has('hitches')) {
   const r = (view as unknown as { renderer: Record<string, object> }).renderer;
   const acc = new Map<string, number>();
@@ -316,6 +321,7 @@ if (params.has('hitches')) {
   };
   wrap('backend', r.backend);
   for (const k of ['_nodes', '_pipelines', '_textures', '_bindings', '_geometries', '_objects', '_renderLists']) wrap(k.slice(1), r[k]);
+  const hitchMs = Number(params.get('hitches')) > 1 ? Number(params.get('hitches')) : 100;
   const hitches: { ms: number; at: string; top: string[] }[] = [];
   blocking.length = 0;
   const t0h = performance.now();
@@ -325,7 +331,7 @@ if (params.has('hitches')) {
     const step = (now: number) => {
       const dt = now - last;
       last = now;
-      if (dt > 100) {
+      if (dt > hitchMs) {
         const top = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${Math.round(v)}`);
         hitches.push({ ms: Math.round(dt), at: `${((now - t0h) / 1000).toFixed(1)} s, ${Math.round(d)} m`, top });
       }
