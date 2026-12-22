@@ -26,7 +26,7 @@ import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { boundsSteps, compileRest } from './core/precompile';
-import { renderShadowsInChunks } from './core/shadow-warm';
+import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 import { ShadowRelief } from './core/shadow-relief';
@@ -346,25 +346,33 @@ export class RideView {
       ran = true;
       if (this.disposed || this.lost) return fail(new Error('vue 3D jetée avant sa préparation'));
       if (this.drawn) return done();
-      // La sortie n'a pas encore dessiné : on fait ce que compilerait sa première image, par tranches (les ombres, maillage
-      // par maillage) pour ne pas figer la page d'un bloc.
+      // La sortie n'a pas encore dessiné : on fait ce que compilerait sa première image, par tranches (quelques objets à
+      // la fois, les autres masqués) pour ne pas figer la page d'un bloc. Les images n'attendent pas : rien ne se dessine
+      // pendant ce temps (`warming`).
       this.follow(0);
-      renderShadowsInChunks(
+      this.warming = true;
+      renderInChunks(
         this.scene,
         () => renderWithSingleMatrixPass(this.renderer, this.scene, this.camera),
         () => new Promise((resolve) => setTimeout(resolve, 0)),
         () => !this.disposed && !this.lost && !this.drawn,
       ).then(() => {
+        this.warming = false;
         if (this.disposed || this.lost) return fail(new Error('vue 3D jetée avant sa préparation'));
         performance.mark('ride:warm');
         done();
-      }, fail);
+      }, (e: Error) => {
+        this.warming = false;
+        fail(e);
+      });
     };
     this.warmNow = warm;
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
     else setTimeout(warm, 500);
   }
 
+  /** Le premier rendu se fait par tranches, des objets masqués : aucune image ne se dessine avant la fin. */
+  private warming = false;
   private warmed: Promise<void> = Promise.resolve();
   private warmNow: () => void = () => {};
 
@@ -774,6 +782,7 @@ export class RideView {
       return;
     }
     this.raf = requestAnimationFrame((t) => this.frame(t));
+    if (this.warming) return; // la préparation masque des objets le temps de ses passes
     if (!this.cadence.due(now)) return; // à 30 images régulières : un rafraîchissement sur deux
     if (this.cadence.halved !== this.halved) {
       this.halved = this.cadence.halved;
