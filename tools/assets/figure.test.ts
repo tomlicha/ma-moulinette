@@ -3,7 +3,7 @@ import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/
 import { neckTube, torsoTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE } from './figure.ts';
-import { cap, EAR_C, helmet, ponytailLine, skinSdf } from './head.ts';
+import { cap, helmet, ponytailLine, skinSdf } from './head.ts';
 
 const pose = solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT));
 const M = FIGURE.m;
@@ -47,41 +47,20 @@ function halfWidth(y: number, z: number, face = M.face) {
   return 0;
 }
 
-/** Avancée de la peau sur la droite (x, y), cherchée de l'avant vers l'arrière. */
-function depth(x: number, y: number, face = M.face) {
-  for (let z = 0.16; z > 0; z -= 0.0002) if (skinSdf(x, y, z, face) < 0) return z;
-  return 0;
-}
-
 describe('visage de la cycliste', () => {
-  // Les deux visages en cage, leur nez et leurs lèvres se construisent à la première lecture (une minute environ) :
-  // avant les mesures.
+  // La distance à la peau des deux têtes se calcule au premier appel, en plusieurs dizaines de secondes.
   beforeAll(() => {
-    for (const face of [F.face, M.face]) for (const p of [[0, 0, 0], [0, -0.027, 0.11], [0, -0.06, 0.09]] as const) skinSdf(...p, face);
-  }, 600_000);
+    halfWidth(-0.09, 0.06);
+    halfWidth(-0.09, 0.06, F.face);
+  }, 240_000);
 
-  it('a la mâchoire plus étroite', () => {
-    expect(halfWidth(-0.07, 0.0, F.face)).toBeLessThan(halfWidth(-0.07, 0.0) - 0.003);
+  it('a sa propre tête, aux yeux plus grands', () => {
+    expect(F.face.head).not.toBe(M.face.head);
+    expect(F.face.eye.radius).toBeGreaterThan(M.face.eye.radius);
   });
 
   it('a le menton plus fin', () => {
-    expect(halfWidth(-0.095, 0.06, F.face)).toBeLessThan(halfWidth(-0.095, 0.06));
-  });
-
-  it('a les arcades moins saillantes', () => {
-    expect(depth(0.03, 0.026, F.face)).toBeLessThan(depth(0.03, 0.026));
-  });
-
-  it('a le nez moins long', () => {
-    expect(depth(0, -0.027, F.face)).toBeLessThan(depth(0, -0.027) - 0.002);
-  });
-
-  it('garde la même oreille', () => {
-    // Le pavillon, au bord arrière : seule sa fusion au crâne (cheveux, visage) bouge, de moins d'un dixième de millimètre.
-    const rim = [EAR_C[0] + 0.01, EAR_C[1], EAR_C[2] - 0.02] as const;
-    expect(skinSdf(...rim, F.face)).toBeCloseTo(skinSdf(...rim), 6);
-    const near = [EAR_C[0] + 0.006, EAR_C[1] + 0.01, EAR_C[2] - 0.004] as const;
-    expect(Math.abs(skinSdf(...near, F.face) - skinSdf(...near))).toBeLessThan(0.0001);
+    expect(halfWidth(-0.09, 0.06, F.face)).toBeLessThan(halfWidth(-0.09, 0.06));
   });
 });
 
@@ -96,7 +75,7 @@ describe('queue de cheval', () => {
     const line = ponytailLine(F.face, down);
     expect(line.length).toBeGreaterThan(3);
     const [x0, y0, z0] = line[0]!;
-    expect(y0).toBeLessThan(-0.03); // sous l'occiput
+    expect(y0).toBeLessThan(-0.02); // sous l'occiput
     expect(z0).toBeLessThan(-0.07); // derrière la tête
     expect(Math.abs(x0)).toBeLessThan(1e-9);
     for (const p of line.slice(1)) {

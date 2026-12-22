@@ -6,10 +6,10 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { DEFAULT_FINISH, REGION_NAMES } from '../../src/render/core/asset-contract.ts';
 import type { MeshBuilder } from './mesh.ts';
 
-const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+export const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
-/** Palette par défaut en couleurs linéaires, pour `COLOR_0`. */
-const DEFAULT_LINEAR = REGION_NAMES.map((name) => {
+/** Palette par défaut en couleurs linéaires, pour `COLOR_0` et la peinture (head.ts). */
+export const DEFAULT_LINEAR = REGION_NAMES.map((name) => {
   const hex = DEFAULT_FINISH[name].color;
   return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => srgbToLinear(v / 255));
 });
@@ -30,9 +30,10 @@ export class GlbWriter {
     const n = b.positions.length / 3;
     const acc = (type: 'SCALAR' | 'VEC2' | 'VEC3' | 'VEC4', array: Float32Array | Uint16Array | Uint32Array) =>
       doc.createAccessor().setType(type).setArray(array).setBuffer(this.buffer);
-    // Teinte de la peau (mesh.ts) : toujours écrite, à zéro hors des sommets teintés, pour que la matière la lise partout.
-    const tint = new Float32Array(n * 2);
-    tint.set(b.tint.slice(0, n * 2));
+    // Peinture (mesh.ts) : écart relatif à la couleur de la zone, toujours écrite (à zéro hors des sommets peints), pour
+    // que la matière la lise partout.
+    const paint = new Float32Array(n * 3);
+    paint.set(b.paint.slice(0, n * 3));
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) colors.set(DEFAULT_LINEAR[b.regions[i]!]!, i * 3);
     const prim = doc
@@ -43,7 +44,7 @@ export class GlbWriter {
       .setAttribute('COLOR_0', acc('VEC3', colors))
       .setAttribute('_REGION', acc('SCALAR', new Float32Array(b.regions)))
       .setAttribute('_AO', acc('SCALAR', b.ao.length === n ? new Float32Array(b.ao) : new Float32Array(n).fill(1)))
-      .setAttribute('_TINT', acc('VEC2', tint))
+      .setAttribute('_PAINT', acc('VEC3', paint))
       .setIndices(acc('SCALAR', n > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices)));
     if (skinned) {
       prim.setAttribute('JOINTS_0', acc('VEC4', new Uint16Array(b.joints)));
@@ -57,7 +58,7 @@ export class GlbWriter {
     await MeshoptEncoder.ready;
     await doc.transform(
       reorder({ encoder: MeshoptEncoder }),
-      // `_REGION`, `_AO` et `_TINT` restent en flottant : quantifiés, ils deviendraient des entiers normalisés que le moteur lirait mal.
+      // `_REGION`, `_AO` et `_PAINT` restent en flottant : quantifiés, ils deviendraient des entiers normalisés que le moteur lirait mal.
       quantize({ pattern: /^(POSITION|NORMAL|COLOR_0|JOINTS_0|WEIGHTS_0)$/, quantizationVolume: 'mesh' }),
     );
     doc.createExtension(KHRMeshQuantization).setRequired(true);

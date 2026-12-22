@@ -1,16 +1,11 @@
 /**
- * Ce qui distingue les deux personnages (src/shared/figure.ts) : le visage (oreilles et yeux exclus), les cheveux et
- * le torse, cou compris. Les valeurs de `m` sont celles du personnage d'origine, à l'identique : ses fichiers ne
- * changent pas d'un octet. Celles de `f` partent de photos de cyclistes : épaules et cou plus fins, taille marquée,
- * poitrine, mâchoire et menton plus étroits, arcades effacées, nez plus fin, lèvres plus pleines, queue de cheval.
+ * Ce qui distingue les deux personnages (src/shared/figure.ts) : la tête (modelée, heads/) et le torse, cou compris.
+ * Le torse de `f` part de photos de cyclistes : épaules et cou plus fins, taille marquée, poitrine.
  */
 import type { Figure } from '../../src/shared/figure.ts';
 import type { V3 as CageV3 } from './cage.ts';
-import { FEATURES_F, HEAD_F, LIPS_F, NOSE_F } from './cages/head-f.ts';
-import { FEATURES_M, HEAD_M, LIPS_M, NOSE_M } from './cages/head-m.ts';
 import { TORSO_M } from './cages/torso-m.ts';
 import { TORSO_F } from './cages/torso-f.ts';
-import type { CageFeatures } from './cages/head-cage.ts';
 import type { Bump } from './mesh.ts';
 
 type V3 = [number, number, number];
@@ -46,45 +41,15 @@ export interface TorsoShape {
 }
 
 export interface FaceShape {
-  /** Masse du visage (demi-axes), sous le crâne. */
-  mass: V3;
-  /** Mâchoire : demi-axes de la masse ; angle de la mandibule (centre, demi-axes). */
-  jaw: V3;
-  jawAngle: { c: V3; r: V3 };
-  chin: { c: V3; r: V3 };
-  /** Arcades sourcilières : capsule d'un bout à l'autre, rayons. */
-  brow: { a: V3; b: V3; ra: number; rb: number };
-  /** Épaisseur des sourcils, relative, et montée de leur arc (m). */
-  browWeight: number;
-  browLift: number;
-  /** Épaisseur de la ligne des cils, relative. */
-  lashWeight: number;
-  /** Échelle du nez (dos, pointe, ailes, narines), autour de sa racine. */
-  nose: number;
-  /** Épaisseur des lèvres, relative. */
-  lips: number;
-  /** Ligne des cheveux, en fonction de l'angle autour du crâne (0 devant, π derrière). */
-  hairline: Keys;
-  /** Épaisseur de la coque des cheveux. */
-  hair: number;
-  /**
-   * Coupe en volume (sinon, la coque mince `hair`) : épaisseur autour du crâne en fonction de l'angle (0 devant, π
-   * derrière), et sur le dessus. Sous le casque ou la casquette, la coupe s'écrase jusqu'à la coque mince.
-   */
-  hairVolume?: { around: Keys; top: number };
+  /** Tête modelée à la main (heads/head-m.glb, head-f.glb) : traits, peinture, coupe. */
+  head: Figure;
+  /** Yeux : demi-écart des centres, rayon des globes (m), rayon de l'iris (angle autour du regard) et sa couleur. */
+  eye: { x: number; radius: number; iris: number; colour: number };
+  /** La ligne des lèvres : hauteur au milieu, demi-largeur, et ce dont les commissures remontent. */
+  mouth: { y: number; half: number; smile: number };
+  /** Couleur des cheveux, pour la queue de cheval (la coupe porte la sienne). */
+  hairColour: number;
   ponytail: boolean;
-  /**
-   * Demi-cage du visage et du crâne (cages/), points sur la surface voulue : présente, elle remplace les volumes
-   * ci-dessus (masse, mâchoire, menton, arcades, nez, lèvres) ; les paupières, la fente des lèvres et les narines
-   * restent des découpes (head.ts).
-   */
-  cage?: CageV3[][];
-  /** Demi-cage du nez, fondue sur le visage de la cage. */
-  noseCage?: CageV3[][];
-  /** Demi-cage des lèvres, fondue sur le visage de la cage. */
-  lipsCage?: CageV3[][];
-  /** Détails creusés et peints sur le visage en cage (fente des lèvres, narines, sillon des ailes…). */
-  features?: CageFeatures;
 }
 
 export interface FigureShape {
@@ -110,50 +75,7 @@ const MALE: FigureShape = {
     adamsApple: true,
     cage: TORSO_M,
   },
-  face: {
-    mass: [0.051, 0.064, 0.062],
-    jaw: [0.052, 0.05, 0.062],
-    jawAngle: { c: [0.0505, -0.062, -0.002], r: [0.0155, 0.024, 0.022] },
-    chin: { c: [0, -0.0952, 0.0735], r: [0.023, 0.0135, 0.015] },
-    brow: { a: [0, 0.026, 0.0882], b: [0.044, 0.024, 0.0755], ra: 0.0065, rb: 0.005 },
-    browWeight: 1,
-    browLift: 0,
-    lashWeight: 1,
-    nose: 1,
-    lips: 1,
-    hairline: [
-      [0, 0.074], // front : une lisière presque droite
-      [0.45, 0.073],
-      [0.72, 0.066], // léger recul aux tempes
-      [0.98, 0.04],
-      [1.16, 0.012],
-      [1.26, 0.006], // pattes, devant les oreilles
-      [1.37, 0.009],
-      [1.5, 0.028], // contour au-dessus de l'oreille
-      [1.9, 0.031],
-      [2.35, -0.018],
-      [2.8, -0.044], // nuque
-      [Math.PI, -0.047],
-    ],
-    hair: 0.0035,
-    // Cheveux courts d'homme : du volume dessus, un peu de hauteur devant, les côtés et la nuque courts.
-    hairVolume: {
-      around: [
-        [0, 0.012],
-        [0.6, 0.011],
-        [0.95, 0.004], // tempes et côtés courts : les branches des lunettes y passent
-        [1.95, 0.004],
-        [2.5, 0.0065],
-        [Math.PI, 0.007], // arrière du crâne
-      ],
-      top: 0.017,
-    },
-    ponytail: false,
-    cage: HEAD_M,
-    noseCage: NOSE_M,
-    lipsCage: LIPS_M,
-    features: FEATURES_M,
-  },
+  face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false },
 };
 
 const FEMALE: FigureShape = {
@@ -179,38 +101,7 @@ const FEMALE: FigureShape = {
     cage: TORSO_F,
     arm: 1.09, // bras plus fins que ceux de l'homme (Tom : à 1,2, trop costauds pour une femme)
   },
-  face: {
-    mass: [0.0465, 0.061, 0.062],
-    jaw: [0.042, 0.043, 0.058],
-    jawAngle: { c: [0.04, -0.057, 0.004], r: [0.01, 0.017, 0.016] },
-    chin: { c: [0, -0.091, 0.07], r: [0.0145, 0.0115, 0.0125] },
-    brow: { a: [0, 0.026, 0.0858], b: [0.044, 0.025, 0.0745], ra: 0.0045, rb: 0.0038 },
-    browWeight: 0.5,
-    browLift: 0.003,
-    lashWeight: 2,
-    nose: 0.84,
-    lips: 1.5,
-    hairline: [
-      [0, 0.071], // front arrondi, sans recul aux tempes
-      [0.45, 0.071],
-      [0.72, 0.068],
-      [0.98, 0.044],
-      [1.16, 0.014],
-      [1.26, 0.006],
-      [1.37, 0.009],
-      [1.5, 0.028],
-      [1.9, 0.031],
-      [2.35, -0.022],
-      [2.8, -0.05],
-      [Math.PI, -0.053],
-    ],
-    hair: 0.005,
-    ponytail: true,
-    cage: HEAD_F,
-    noseCage: NOSE_F,
-    lipsCage: LIPS_F,
-    features: FEATURES_F,
-  },
+  face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true },
 };
 
 export const FIGURE: Record<Figure, FigureShape> = { m: MALE, f: FEMALE };

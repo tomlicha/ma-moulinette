@@ -211,6 +211,17 @@ function closest(p: Float32Array, idx: Uint32Array, t: number, x: number, y: num
   return (x - qx) ** 2 + (y - qy) ** 2 + (z - qz) ** 2;
 }
 
+/** Point de la surface le plus proche : les trois sommets de son triangle et leurs poids, et sa distance. */
+export function nearestOnMesh(mesh: Mesh): (x: number, y: number, z: number) => { ids: [number, number, number]; weights: [number, number, number]; distance: number } {
+  const bvh = new Bvh(mesh.positions, mesh.indices);
+  const hit = new Float64Array(6);
+  return (x, y, z) => {
+    const t = bvh.nearest(x, y, z, Infinity, hit);
+    const id = (k: number) => mesh.indices[t * 3 + k]!;
+    return { ids: [id(0), id(1), id(2)], weights: [hit[3]!, hit[4]!, hit[5]!], distance: Math.hypot(x - hit[0]!, y - hit[1]!, z - hit[2]!) };
+  };
+}
+
 /** Pseudo-normales : par face (unitaire), par sommet (pondérée par l'angle) et par arête (somme de ses deux faces). */
 function pseudoNormals(m: Mesh) {
   const p = m.positions;
