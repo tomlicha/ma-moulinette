@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, instanceIndex, mix, normalView, sin, smoothstep, time, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { drain, type Steps } from '../../shared/util/background';
 
 /**
  * La guirlande de Noël, la même partout (porte d'arrivée, arches au-dessus de la route, sapins) : des rameaux de sapin,
@@ -26,6 +27,9 @@ function paint(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   return geo;
 }
 
+/** Rameaux ou ampoules fabriqués entre deux pauses : une tranche de quelques ms. */
+const PER_SLICE = 16;
+
 /** Des rameaux le long d'un cordon : `at(t, angle, rayon)` donne un point autour du cordon à l'avancée `t` (0 à 1). */
 export function firRope(
   at: (t: number, turn: number, r: number) => THREE.Vector3,
@@ -34,12 +38,26 @@ export function firRope(
   tuftM: number,
   rand: () => number,
 ): THREE.BufferGeometry {
-  const parts = Array.from({ length: tufts }, (_, i) => {
+  return drain(firRopeSteps(at, tufts, ropeM, tuftM, rand));
+}
+
+/** `firRope` par étapes : un sapin entier porte 220 rameaux, une dizaine de ms (quarante sur un téléphone). */
+export function* firRopeSteps(
+  at: (t: number, turn: number, r: number) => THREE.Vector3,
+  tufts: number,
+  ropeM: number,
+  tuftM: number,
+  rand: () => number,
+): Steps<THREE.BufferGeometry> {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < tufts; i++) {
+    if (i % PER_SLICE === PER_SLICE - 1) yield;
     const p = at((i + rand()) / tufts, rand() * Math.PI * 2, rand() * ropeM);
     const geo = new THREE.IcosahedronGeometry(tuftM * (0.8 + rand() * 0.6), 0);
     geo.rotateX(rand() * Math.PI).rotateY(rand() * Math.PI).translate(p.x, p.y, p.z);
-    return paint(geo, NEEDLES[i % NEEDLES.length]!);
-  });
+    parts.push(paint(geo, NEEDLES[i % NEEDLES.length]!));
+  }
+  yield;
   return mergeGeometries(parts)!;
 }
 
@@ -51,23 +69,35 @@ export function fairyBulbs(
   /** Finesse des ampoules : 1 rondes, 0 à facettes (là où elles sont des milliers). */
   detail = 1,
 ): { core: THREE.BufferGeometry; halo: THREE.BufferGeometry } {
-  const cluster = (radius: number, shape: (r: number) => THREE.BufferGeometry) =>
-    mergeGeometries(
-      spots.map(({ p, color }, i) => {
-        const geo = paint(shape(radius), color);
-        const position = geo.getAttribute('position');
-        // Normales de sphère : le halo s'estompe en douceur vers le bord, même avec peu de facettes.
-        const normals = new THREE.BufferAttribute(Float32Array.from(position.array, (v) => v / radius), 3);
-        geo.setAttribute('normal', normals);
-        const phase = new Float32Array(position.count).fill(((i % 3) * Math.PI * 2) / 3);
-        geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
-        return geo.translate(p.x, p.y, p.z);
-      }),
-    )!;
-  return {
-    core: cluster(bulbM, (r) => (detail ? new THREE.OctahedronGeometry(r, detail) : new THREE.IcosahedronGeometry(r, 0))),
-    halo: cluster(haloM, (r) => new THREE.IcosahedronGeometry(r, 0)),
+  return drain(fairyBulbsSteps(spots, bulbM, haloM, detail));
+}
+
+/** `fairyBulbs` par étapes : une pause toutes les 16 ampoules, et entre l'ampoule et son halo. */
+export function* fairyBulbsSteps(
+  spots: readonly { p: THREE.Vector3; color: number }[],
+  bulbM: number,
+  haloM: number,
+  detail = 1,
+): Steps<{ core: THREE.BufferGeometry; halo: THREE.BufferGeometry }> {
+  const cluster = function* (radius: number, shape: (r: number) => THREE.BufferGeometry): Steps<THREE.BufferGeometry> {
+    const parts: THREE.BufferGeometry[] = [];
+    for (const [i, { p, color }] of spots.entries()) {
+      if (i % PER_SLICE === PER_SLICE - 1) yield;
+      const geo = paint(shape(radius), color);
+      const position = geo.getAttribute('position');
+      // Normales de sphère : le halo s'estompe en douceur vers le bord, même avec peu de facettes.
+      const normals = new THREE.BufferAttribute(Float32Array.from(position.array, (v) => v / radius), 3);
+      geo.setAttribute('normal', normals);
+      const phase = new Float32Array(position.count).fill(((i % 3) * Math.PI * 2) / 3);
+      geo.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+      parts.push(geo.translate(p.x, p.y, p.z));
+    }
+    yield;
+    return mergeGeometries(parts)!;
   };
+  const core = yield* cluster(bulbM, (r) => (detail ? new THREE.OctahedronGeometry(r, detail) : new THREE.IcosahedronGeometry(r, 0)));
+  const halo = yield* cluster(haloM, (r) => new THREE.IcosahedronGeometry(r, 0));
+  return { core, halo };
 }
 
 /** Les matières de la guirlande ; `fade` (0 à 1) la fait apparaître et disparaître, sinon elle est toujours là. */

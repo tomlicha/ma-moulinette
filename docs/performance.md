@@ -382,7 +382,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 
 - **Les tranches de 300 ms (×4) du bord de route et du décor de Noël** : une boucle sur une grande route ne rendait la main qu'à la fin de la route. Elles le font maintenant en chemin : piquets et blocs de parapet (`roadside.ts`), places de Noël essayées (`christmas-layout.ts`, 24 à la fois), une case de décor à la fois (`christmas.ts`), immeubles de la ville examinés 40 par 40 (`city-buildings.ts`), tri des triangles du relief lointain (`groupByRockSteps`), normales du vélodrome, adoption du mobilier proche. Résultats identiques (tests de la mise en place, empreintes du monde). Sur ordinateur, la plus longue tranche de la construction passe de 54 ms (un relevé à 63) à 35 ms ; à ×4, la plus longue tâche après le garage de 337–523 ms à 266 ms, et les tâches de plus de 200 ms de 8–11 à 5.
 
-Reste : des tranches de 25 à 35 ms sur ordinateur (≈ 100 à 140 ms ×4) : fabrication des guirlandes de Noël (`treeLights`, `roadArch`), ruban des routes du ciel (une route à la fois), fête du vélodrome, premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
+- **Les guirlandes de Noël** (`treeLights`, `roadArch`, 24 à 30 ms sur ordinateur) : `firRopeSteps` et `fairyBulbsSteps` (`fairy-lights.ts`) fabriquent 16 rameaux ou ampoules par tranche, la version d'un bloc (`firRope`, `fairyBulbs`, utilisée par la porte d'arrivée) en est le `drain` ; mêmes géométries (test sur les attributs). Les tranches de Noël ont disparu du relevé Node ; à ×4, la plus longue tâche de la phase `layout → world` passe de 255 à 241 ms.
+
+Reste : des tranches de 25 à 35 ms sur ordinateur (≈ 100 à 140 ms ×4) : ruban des routes du ciel (une route à la fois), fête du vélodrome, premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 

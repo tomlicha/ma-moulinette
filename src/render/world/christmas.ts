@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Steps } from '../../shared/util/background';
 import { mulberry32 } from '../core/noise';
 import { POLE_LAT_M, type ChristmasLayout, type Spot } from './christmas-layout';
-import { BULBS, fairyBulbs, fairyMaterials, firRope } from './fairy-lights';
+import { BULBS, fairyBulbsSteps, fairyMaterials, firRopeSteps } from './fairy-lights';
 import { Kit } from './places';
 
 /**
@@ -101,8 +101,15 @@ function snowman(): Kit {
   return k;
 }
 
+/** Les trois géométries d'une guirlande : cordon de rameaux, ampoules, halos. */
+interface LightsShape {
+  rope: THREE.BufferGeometry;
+  core: THREE.BufferGeometry;
+  halo: THREE.BufferGeometry;
+}
+
 /** L'arche de guirlande au-dessus de la route, le long de x, entre ses deux poteaux. */
-function roadArch(rand: () => number) {
+function* roadArch(rand: () => number): Steps<LightsShape> {
   const at = (t: number, turn: number, r: number) =>
     new THREE.Vector3((t * 2 - 1) * POLE_LAT_M, GARLAND_TOP_M - GARLAND_SAG_M * 4 * t * (1 - t) + Math.cos(turn) * r, Math.sin(turn) * r);
   const spots = [];
@@ -112,11 +119,12 @@ function roadArch(rand: () => number) {
       spots.push({ p: at(t, t * 8 * Math.PI * 2 + (s / 3) * Math.PI * 2, 0.34), color: BULBS[(k + s) % BULBS.length]! });
     }
   }
-  return { rope: firRope(at, 150, 0.2, 0.18, rand), ...fairyBulbs(spots, 0.1, 0.26) };
+  const rope = yield* firRopeSteps(at, 150, 0.2, 0.18, rand);
+  return { rope, ...(yield* fairyBulbsSteps(spots, 0.1, 0.26)) };
 }
 
 /** La guirlande enroulée autour d'un sapin, posée sur le contour de ses trois étages. */
-function treeLights(rand: () => number) {
+function* treeLights(rand: () => number): Steps<LightsShape> {
   /** Un point de la spirale à l'avancée `t` (0 en bas, 1 en haut), sur le contour des étages. */
   const spiral = (t: number) => {
     // Plus de tours par mètre en haut, où le sapin est étroit : les ampoules restent régulièrement espacées.
@@ -133,7 +141,8 @@ function treeLights(rand: () => number) {
     // En quinconce de part et d'autre du cordon, un peu devant lui.
     return { p: at(t, i % 2 ? 0.8 : -0.8, 0.22), color: BULBS[i % BULBS.length]! };
   });
-  return { rope: firRope(at, 220, 0.1, 0.15, rand), ...fairyBulbs(spots, 0.13, 0.3, 0) };
+  const rope = yield* firRopeSteps(at, 220, 0.1, 0.15, rand);
+  return { rope, ...(yield* fairyBulbsSteps(spots, 0.13, 0.3, 0)) };
 }
 
 /** Les places rangées par case. */
@@ -207,7 +216,7 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
   /** Les halos (et les cordons enroulés aux sapins), avec leur case : masqués de loin. */
   const details: { x: number; z: number; mesh: THREE.InstancedMesh }[] = [];
   /** Une instance de la guirlande `geo` à chaque place, rangée par case. */
-  const hang = function* (shape: { rope: THREE.BufferGeometry; core: THREE.BufferGeometry; halo: THREE.BufferGeometry }, spots: readonly Spot[], fineRope: boolean): Steps {
+  const hang = function* (shape: LightsShape, spots: readonly Spot[], fineRope: boolean): Steps {
     for (const [key, list] of cells(spots, (s) => s)) {
       const add = (geo: THREE.BufferGeometry, material: THREE.Material) => {
         const mesh = new THREE.InstancedMesh(geo, material, list.length);
@@ -231,10 +240,10 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
       yield;
     }
   };
-  const treeLightsShape = treeLights(mulberry32(2612));
+  const treeLightsShape = yield* treeLights(mulberry32(2612));
   yield;
   yield* hang(treeLightsShape, places.trees, true);
-  const roadArchShape = roadArch(mulberry32(2412));
+  const roadArchShape = yield* roadArch(mulberry32(2412));
   yield;
   yield* hang(
     roadArchShape,
