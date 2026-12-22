@@ -51,9 +51,9 @@ Le profil désigne `nearestRoad` (premier temps propre) et ses appelants `ground
 
 ## Reste à faire
 
-1. **`prime → compile`** : encore une tâche de 0,57 à 0,63 s (×4), non identifiée (`compileAsync` lui-même, envoi des textures, ou création des pipelines). À profiler avec `PROFILE=1 LONG=250`.
-2. **`layout → world`** : tranches de 350 ms (×4) dans `buildRoadside`, `christmasLayoutSteps` (une grande route entière) et `buildChristmas`. À couper par tronçon de route, pas par route.
-3. **Régulateur de résolution** (axe 2 du 19 décembre) : ne plus baisser la netteté quand le processeur limite, et ne pas compter les images de la préparation pour retirer les ombres. Pas touché ici.
+1. ~~**`prime → compile`**~~ : fait (PR suivante) : six maillages jamais écartés du champ dont `compileAsync` calculait la sphère d'un bloc ; 588 → 197 ms (×4). Reste le premier rendu complet `warm` (≈ 590 ms ×4).
+2. **`layout → world`** : tranches de 300 à 330 ms (×4) dans `buildRoadside`, `christmasLayoutSteps` (une grande route entière) et `buildChristmas`. À couper par tronçon de route, pas par route.
+3. ~~**Régulateur de résolution**~~ : fait, voir `docs/performance.md` (« Le régulateur ne baisse plus la netteté quand le processeur limite »). À confirmer sur le Pixel 9.
 4. **Appels de dessin en roulant** (≈ 250) : le plus gros poste, inchangé.
 5. **Pas de nouvelle mesure sur un vrai téléphone** : le ralentissement ×4 imite le processeur, pas la puce graphique ni la chauffe. À refaire sur le Pixel 9 avec la méthode du 19 décembre.
 

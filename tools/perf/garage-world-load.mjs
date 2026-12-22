@@ -55,7 +55,7 @@ if (process.env.PROFILE) {
 await page.goto(url);
 await page.waitForTimeout(Number(seconds) * 1000);
 const out = await page.evaluate(() => {
-  const marks = Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ride:')).map((m) => [m.name, Math.round(m.startTime)]));
+  const marks = Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('ride:') || m.name.startsWith('dbg:')).map((m) => [m.name, Math.round(m.startTime)]));
   return { marks, slow: globalThis.__slow ?? [], ...window.__w };
 });
 let profile;
@@ -90,6 +90,14 @@ if (process.env.SLOW) {
   const by = {};
   for (const [t, d, l] of out.slow) (by[l] ??= []).push(d);
   for (const [l, ds] of Object.entries(by).sort((a, b) => b[1].reduce((x, y) => x + y, 0) - a[1].reduce((x, y) => x + y, 0))) console.log(`  ${String(l).padEnd(18)} ${String(ds.length).padStart(3)} × · cumul ${String(ds.reduce((x, y) => x + y, 0)).padStart(5)} ms · max ${Math.max(...ds)} ms`);
+}
+if (process.env.TASKS) {
+  console.log(`tâches longues de plus de ${process.env.TASKS} ms, avec le repère le plus proche avant elles :`);
+  const marks = Object.entries(out.marks).sort((a, b) => a[1] - b[1]);
+  for (const [t, d] of out.lt.filter(([t, d]) => t >= g && d >= Number(process.env.TASKS))) {
+    const before = marks.filter(([, v]) => v <= t + d).at(-1);
+    console.log(`  ${s(t).padStart(7)}  ${String(Math.round(d)).padStart(4)} ms  après ${before?.[0] ?? '-'} (+${before ? ((t - before[1]) / 1000).toFixed(2) : '-'} s)`);
+  }
 }
 const top = Number(process.env.TOP ?? 0);
 if (top) {
@@ -150,7 +158,7 @@ if (profile && process.env.LONG) {
         if (!seen.has(k)) (seen.add(k), total.set(k, (total.get(k) ?? 0) + dt));
       }
     }
-    const rows = [...total].filter(([k]) => !/^\((root|program|idle)\)/.test(k) && !/^(run|next|tick) /.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 7);
+    const rows = [...total].filter(([k]) => !/^\((root|program|idle)\)/.test(k) && !/^(run|next|tick) /.test(k)).sort((a, b) => b[1] - a[1]).slice(0, Number(process.env.ROWS ?? 7));
     console.log(`  ${s(t)}  ${Math.round(d)} ms`);
     for (const [k, v] of rows) console.log(`      ${String(Math.round(v)).padStart(5)}  ${k}`);
   }

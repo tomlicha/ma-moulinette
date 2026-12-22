@@ -21,7 +21,12 @@
  *
  * - le lancement (`graceMs`) ne compte pas : le décor se prépare encore, les images tardent sur n'importe quelle machine.
  *   La densité baisse tout de même, mais sans interdiction, et revient d'un saut ;
- * - une densité qui a tenu longtemps à l'aise efface ses échecs passés.
+ * - une densité qui a tenu longtemps à l'aise efface ses échecs passés ;
+ * - si, descendu jusqu'au plancher, l'appareil n'a pas gagné au moins un dixième sur la durée moyenne des images, ce ne sont
+ *   pas les pixels qui le limitent mais le processeur (relevé du 19 décembre 2026, Pixel 9 : images/s = 1000 / temps de
+ *   calcul, et quinze changements de netteté en dix minutes pour rien). La densité d'avant la baisse revient d'un saut, sans
+ *   être comptée comme un échec, et on ne rebaisse plus pendant cette sortie : `limited` le dit, pour que les ombres, qui
+ *   pèsent sur le processeur, soient retirées à la place. Le lancement ne juge pas : le décor se prépare, tout est lent.
  *
  * Aucun plafond n'est posé d'office : la qualité de départ est la densité de l'écran, c'est l'appareil qui dit jusqu'où.
  */
@@ -82,6 +87,16 @@ export interface GovernorOptions {
 const GAP_MS = 1000;
 /** Évaluation au plus toutes les 500 ms : inutile de trier la fenêtre à chaque image. */
 const EVAL_EVERY_MS = 500;
+/** Gain minimal sur la durée moyenne des images pour dire que la baisse de densité a servi (un dixième). */
+const MIN_GAIN = 0.1;
+
+/** Une série de baisses qui se suivent : d'où l'on est parti, ce que durait l'image, et l'état des interdictions avant. */
+interface Descent {
+  from: number;
+  meanMs: number;
+  held: number;
+  failures: Array<[number, { count: number; until: number }]>;
+}
 
 export class ResolutionGovernor {
   private current: number;
@@ -110,6 +125,10 @@ export class ResolutionGovernor {
   private held = 0;
   /** Les densités qu'il a fallu quitter : combien de fois, et jusqu'à quand elles sont interdites (heure murale). */
   private readonly failures = new Map<number, { count: number; until: number }>();
+  /** La série de baisses en cours (hors lancement), pour juger au plancher si baisser a servi. */
+  private descent: Descent | undefined;
+  /** Baisser n'a rien gagné : le processeur limite, pas les pixels. Vaut pour la sortie (`startAt` le réessaie). */
+  private cpuBound = false;
 
   constructor(private readonly o: GovernorOptions) {
     this.current = o.max;
@@ -147,11 +166,21 @@ export class ResolutionGovernor {
     return this.current <= this.min;
   }
 
+  /**
+   * Baisser la densité ne peut plus aider : plancher atteint, ou processeur en cause. Jamais pendant le lancement, où les
+   * images tardent sur n'importe quelle machine. C'est le moment de soulager le processeur autrement (ombres).
+   */
+  get limited(): boolean {
+    return this.graceLeft <= 0 && (this.atFloor || this.cpuBound);
+  }
+
   /** Repart de la densité `ratio` (bornée), comme une vue qui reprend : après le départ du garage, dessiné en 1:1. */
   startAt(ratio: number): void {
     this.current = Math.min(this.o.max, Math.max(this.min, ratio));
     this.graceLeft = this.graceMs;
     this.beforeLaunch = 0;
+    this.descent = undefined;
+    this.cpuBound = false;
     this.reset();
   }
 
@@ -188,6 +217,10 @@ export class ResolutionGovernor {
 
     if (p95 > this.slowMs) {
       this.calmSince = undefined;
+      if (this.cpuBound) return undefined;
+      if (canLower && this.current <= this.min && this.graceLeft <= 0 && this.descent && this.noGain(sorted)) {
+        return this.giveBack(nowMs);
+      }
       if (canLower && settled && this.current > this.min) return this.change(Math.max(this.min, this.current - this.step), nowMs, true);
       return undefined;
     }
@@ -235,10 +268,34 @@ export class ResolutionGovernor {
     });
   }
 
+  /** Descendu jusqu'au plancher, l'image dure-t-elle encore presque autant qu'avant la première baisse ? */
+  private noGain(sorted: number[]): boolean {
+    const mean = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+    return mean > this.descent!.meanMs * (1 - MIN_GAIN);
+  }
+
+  /** Les pixels ne limitent pas : on rend la netteté d'avant, sans que cette baisse compte comme un échec. */
+  private giveBack(nowMs: number): number {
+    const d = this.descent!;
+    this.failures.clear();
+    for (const [level, f] of d.failures) this.failures.set(level, f);
+    this.held = d.held;
+    this.save();
+    this.cpuBound = true;
+    return this.change(d.from, nowMs, false);
+  }
+
   private change(next: number, nowMs: number, lowered: boolean): number {
+    if (!lowered) this.descent = undefined;
     if (lowered && this.graceLeft > 0) {
       this.beforeLaunch = Math.max(this.beforeLaunch, this.current);
     } else if (lowered) {
+      this.descent ??= {
+        from: this.current,
+        meanMs: this.times.reduce((a, b) => a + b, 0) / this.times.length,
+        held: this.held,
+        failures: [...this.failures].map(([level, f]) => [level, { ...f }]),
+      };
       // La densité d'où l'on part était trop lourde : on ne la reprend pas de sitôt, et de moins en moins tôt.
       const count = (this.failures.get(this.current)?.count ?? 0) + 1;
       this.failures.set(this.current, { count, until: this.wall(nowMs) + Math.min(this.maxBanMs, this.banMs * 2 ** (count - 1)) });

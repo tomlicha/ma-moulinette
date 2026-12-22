@@ -131,13 +131,20 @@ describe('boundsSteps', () => {
     expect(lot.boundingSphere!.radius).toBeGreaterThan(2); // les deux instances, pas une
   });
 
-  it('laisse de côté ce que la caméra ne teste pas : objets masqués ou jamais écartés du champ', () => {
+  it('laisse de côté les objets masqués, et les lots d’instances jamais écartés du champ (leur sphère dépend de leur nombre)', () => {
     const hidden = sign(1);
     hidden.visible = false;
+    const lot = new THREE.InstancedMesh(sign(2).geometry, new THREE.MeshBasicNodeMaterial(), 1);
+    lot.frustumCulled = false;
+    drain(boundsSteps(sceneOf(hidden, lot)));
+    expect(hidden.geometry.boundingSphere).toBeNull();
+    expect(lot.boundingSphere).toBeNull();
+  });
+
+  it('prépare aussi la géométrie d’un objet jamais écarté du champ : compileAsync la calcule de toute façon', () => {
     const always = sign(2);
     always.frustumCulled = false;
-    drain(boundsSteps(sceneOf(hidden, always)));
-    expect(hidden.geometry.boundingSphere).toBeNull();
-    expect(always.geometry.boundingSphere).toBeNull();
+    drain(boundsSteps(sceneOf(always)));
+    expect(always.geometry.boundingSphere).not.toBeNull();
   });
 });
