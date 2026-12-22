@@ -52,7 +52,7 @@ function lightenModel(model: THREE.Group): THREE.Group {
 }
 
 /** Ce que la matière des coureurs lit : les autres attributs ne servent pas. */
-const USED = ['position', 'normal', '_region', '_ao'];
+const USED = ['position', 'normal', '_region', '_ao', '_paint'];
 
 /** La géométrie d'une pièce, dans le repère du vélo, en nombres pleins (les modèles sont quantifiés). */
 function baked(mesh: THREE.Mesh): THREE.BufferGeometry {

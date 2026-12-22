@@ -81,7 +81,7 @@ const shield: GlassesSpec = {
  * Demi-cerclées : deux verres de 58 × 40 mm, pont de 16 mm. Le haut est droit, sous la barre qui court d'une tempe à
  * l'autre ; le bas a de grands coins arrondis, et remonte en biais côté nez pour lui laisser la place.
  */
-const HALF_HALF = 0.0293; // 58,6 mm le long de la coque : 5,5 cm de large au moins sur le visage élargi, plus courbé
+const HALF_HALF = 0.0295; // 59 mm le long de la coque : 5,5 cm de large au moins sur le visage élargi, plus courbé
 const HALF_TOP = 0.029;
 const half: GlassesSpec = {
   lenses: [
@@ -467,7 +467,7 @@ export function buildGlasses(b: MeshBuilder, F: Frame, sdf: Sdf, headBone: numbe
     const yHinge = spec.rim === 'full' ? EYE_Y + 0.006 : lensFor.top(side) - th / 2;
     const hinge = shellPoint(sh, sEnd - side * 0.002, yHinge, -LENS_T / 2 - tw / 2);
     const clear = th / 2 + 0.0008;
-    const rest = pushOut(sdf, [side * 0.072, 0.026, -0.011], clear);
+    const rest = pushOut(sdf, [side * 0.072, 0.023, -0.01], clear);
     const ctrl: V3[] = [
       hinge,
       pushOut(sdf, [side * 0.07, (hinge[1] + rest[1]) / 2, 0.035], clear),

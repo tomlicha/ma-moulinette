@@ -33,35 +33,35 @@ describe('balayage', () => {
   });
 });
 
-describe('teinte de peau par sommet', () => {
-  const v = (x: number, tint?: [number, number]) => ({ p: new Vector3(x, 0, 0), n: new Vector3(0, 0, 1), region: 0, skin: { joints: [0], weights: [1] }, tint });
+describe('peinture par sommet', () => {
+  const v = (x: number, paint?: [number, number, number]) => ({ p: new Vector3(x, 0, 0), n: new Vector3(0, 0, 1), region: 0, skin: { joints: [0], weights: [1] }, paint });
 
-  it('garde deux valeurs par sommet, à zéro pour les pièces sans teinte posées avant', () => {
+  it('garde trois valeurs par sommet, à zéro pour les pièces sans peinture posées avant', () => {
     const b = new MeshBuilder();
     b.addMesh([v(0), v(1), v(2)], [0, 1, 2]);
-    b.addMesh([v(3, [0.9, 0]), v(4, [0, 0.8]), v(5)], [0, 1, 2]);
-    expect(b.tint).toEqual([0, 0, 0, 0, 0, 0, 0.9, 0, 0, 0.8, 0, 0]);
+    b.addMesh([v(3, [0.5, 0, 0]), v(4, [0, -0.5, 0.25]), v(5)], [0, 1, 2]);
+    expect(b.paint).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, -0.5, 0.25, 0, 0, 0]);
   });
 
-  it('s’écrit dans le .glb (_TINT), à zéro où rien n’est teinté', async () => {
+  it('s’écrit dans le .glb (_PAINT), à zéro où rien n’est peint', async () => {
     const { GlbWriter, createIO } = await import('./gltf.ts');
     const { mkdtemp, readFile } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
     const b = new MeshBuilder();
-    b.addMesh([v(0, [0.5, 0.25]), v(1), v(2)], [0, 1, 2]);
-    b.addMesh([v(3), v(4), v(5)], [0, 1, 2]); // sans teinte : le tableau reste plus court, l'écriture le complète
+    b.addMesh([v(0, [0.5, 0.25, -0.5]), v(1), v(2)], [0, 1, 2]);
+    b.addMesh([v(3), v(4), v(5)], [0, 1, 2]); // sans peinture : le tableau reste plus court, l'écriture le complète
     const w = new GlbWriter();
     w.doc.createScene('s').addChild(w.doc.createNode('n').setMesh(w.mesh('m', b)));
-    const out = join(await mkdtemp(join(tmpdir(), 'tint-')), 't.glb');
+    const out = join(await mkdtemp(join(tmpdir(), 'paint-')), 't.glb');
     await w.write(out);
     const doc = await (await createIO()).readBinary(new Uint8Array(await readFile(out)));
     const prim = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
-    const tint = prim.getAttribute('_TINT')!;
-    // Les positions sont quantifiées (et les sommets réordonnés) : on compte les teintes plutôt que de les situer.
-    const all = Array.from({ length: tint.getCount() }, (_, i) => tint.getElement(i, []));
+    const paint = prim.getAttribute('_PAINT')!;
+    // Les positions sont quantifiées (et les sommets réordonnés) : on compte les peintures plutôt que de les situer.
+    const all = Array.from({ length: paint.getCount() }, (_, i) => paint.getElement(i, []));
     expect(all).toHaveLength(6);
-    expect(all.filter((t) => t[0] === 0.5 && t[1] === 0.25)).toHaveLength(1);
-    expect(all.filter((t) => t[0] === 0 && t[1] === 0)).toHaveLength(5);
+    expect(all.filter((t) => t[0] === 0.5 && t[1] === 0.25 && t[2] === -0.5)).toHaveLength(1);
+    expect(all.filter((t) => t.every((c) => c === 0))).toHaveLength(5);
   });
 });

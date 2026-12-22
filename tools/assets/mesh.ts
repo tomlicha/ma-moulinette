@@ -176,18 +176,18 @@ export class MeshBuilder {
    * Teinte de la peau par sommet, deux valeurs : rougeur (lèvres, joues) et part de la couleur des cheveux (sourcils),
    * de 0 à 1. Plus court que les sommets : le reste est sans teinte.
    */
-  readonly tint: number[] = [];
+  readonly paint: number[] = [];
 
   get triangleCount() {
     return this.indices.length / 3;
   }
 
   /** Ajoute un maillage déjà construit (surface implicite extraite, par exemple). */
-  addMesh(vertices: { p: Vector3; n: Vector3; region: number; skin: Skin; tint?: [number, number] }[], indices: ArrayLike<number>): this {
+  addMesh(vertices: { p: Vector3; n: Vector3; region: number; skin: Skin; paint?: readonly number[] }[], indices: ArrayLike<number>): this {
     const base = this.positions.length / 3;
-    if (vertices.some((v) => v.tint)) {
-      while (this.tint.length < base * 2) this.tint.push(0);
-      for (const v of vertices) this.tint.push(v.tint?.[0] ?? 0, v.tint?.[1] ?? 0);
+    if (vertices.some((v) => v.paint)) {
+      while (this.paint.length < base * 3) this.paint.push(0);
+      for (const v of vertices) this.paint.push(v.paint?.[0] ?? 0, v.paint?.[1] ?? 0, v.paint?.[2] ?? 0);
     }
     for (const v of vertices) {
       this.positions.push(v.p.x, v.p.y, v.p.z);
