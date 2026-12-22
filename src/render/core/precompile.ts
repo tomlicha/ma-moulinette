@@ -77,7 +77,7 @@ export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): 
 }
 
 /**
- * Les sphères englobantes de ce que le premier rendu va tester contre le champ de la caméra. `compileAsync` les calcule
+ * Les sphères englobantes de ce que le premier rendu va lire (test du champ, tri). `compileAsync` les calcule
  * sinon toutes d'un bloc, sur chaque sommet du décor : 0,2 s sur un ordinateur, 0,9 s et plus sur un téléphone. À
  * dérouler juste avant `compileAsync`, sans rien changer à la scène entre les deux (une sphère calculée sur un lot
  * d'instances reflète leur nombre du moment).
@@ -85,8 +85,11 @@ export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): 
 export function* boundsSteps(scene: THREE.Object3D): Steps {
   const tested: THREE.Mesh[] = [];
   scene.traverseVisible((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh && m.frustumCulled && m.geometry) tested.push(m);
+    const m = o as THREE.Mesh & { boundingSphere?: unknown };
+    // Un objet jamais écarté du champ n'en a pas besoin pour le test, mais `compileAsync` calcule quand même la sphère de
+    // sa géométrie (les plus lourdes du monde : 40 000 à 240 000 sommets, 50 ms en tout sur ordinateur). Pas celle d'un lot
+    // d'instances qui échappe au test : elle dépend de leur nombre du moment.
+    if (m.isMesh && m.geometry && (m.frustumCulled || m.boundingSphere === undefined)) tested.push(m);
   });
   for (const m of tested) {
     const own = m as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?(): void };
