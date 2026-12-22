@@ -367,6 +367,18 @@ Neige sur le sol, les arbres, les toits et les rochers (une règle de matériau,
 
 La régularité ne bouge pas (95e et 99e centiles identiques) ; +0,3 à 0,4 ms au 50e centile. Hors saison, aucun matériau n'est touché et aucun flocon n'est construit. Non mesuré : téléphones réels.
 
+## Derrière le garage : aucune tranche de plus de 50 ms (22 décembre 2026)
+
+Le monde de la sortie se construit sur le fil principal pendant que le garage est à l'écran. Sur le Pixel 9 : environ 47 s, avec des gels jusqu'à 1,9 s ([détail](audit/2026-12-22/perf-garage-sortie.md)). `Background.run` rend la main toutes les 8 ms, **mais seulement entre deux `yield`** : une étape qui ne cède jamais la main fige la page pour toute sa durée, et sur un téléphone (×4 à ×5 par rapport à l'ordinateur) 50 ms deviennent 200 à 250 ms.
+
+- **Règle** : tout ce que `buildWorldSteps`, `RideView.create` ou `compileRest` déroulent doit tenir en **tranches de 50 ms au plus sur l'ordinateur** (la plus longue vaut aujourd'hui 50 ms). Un constructeur de décor est un générateur (`function*` qui `yield` par route, par lieu ou par rangée), jamais une fonction d'un bloc. Une version synchrone (`drain`) reste pour les tests et les outils.
+- **Vérifier** : `$env:WORLD_STEPS='25 christmas winter'; npx vitest run tools/perf/world-steps.test.ts` liste les tranches de 25 ms ou plus ; `node tools/perf/garage-world-load.mjs <url> 100 4` rejoue le chargement derrière le garage avec le processeur ralenti ×4 (`PROFILE=1 LONG=250` nomme le coupable de chaque gel, sur un build non minifié : `npx vite build --minify false`).
+- **Les sphères englobantes** (`computeBoundingSphere`) se calculent d'un bloc au premier test de champ : `boundsSteps` (`render/core/precompile.ts`) les prépare par étapes avant `compileAsync`. Un nouvel objet qui entre dans la scène après la préparation n'a pas ce problème (un seul calcul à la fois).
+- **`nearestRoad`** ne teste plus que les segments à portée de la case (×2,5, mêmes résultats au bit près : `world-layout-golden.test.ts`). Toute future accélération de `WorldLayout` passe par cette empreinte et par `tools/perf/world-bench.ts`.
+- Piège de mesure : `tools/audit/serve.mjs` garde le contenu compressé en mémoire, par chemin ; le relancer après chaque build.
+
+Reste : une tâche de 0,6 s (×4) entre `ride:prime` et `ride:compile`, des tranches de 350 ms dans `buildRoadside` et le décor de Noël, le régulateur de résolution (axe 2 du 19/12) et les appels de dessin en roulant.
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.

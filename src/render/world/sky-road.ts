@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Steps } from '../../shared/util/background';
 import { attribute, color, float, mix, pow, sin, uniform, vec3 } from 'three/tsl';
 import type { Edge } from '../../domain/course/network';
 import { CORNER_M } from '../../domain/course/track';
@@ -369,12 +370,12 @@ function buildLift(layout: WorldLayout, lift: Edge, tones: Tones) {
   };
 }
 
-export function buildSkyRoad(layout: WorldLayout, tones: Tones): SkyRoad {
+export function* buildSkyRoadSteps(layout: WorldLayout, tones: Tones): Steps<SkyRoad> {
   const group = new THREE.Group();
   const phase = makePhase();
   const clearings: SkyRoad['clearings'] = [];
   if (layout.skyEdges.length) {
-    const road = new THREE.Mesh(ribbonMerged(layout), ribbonMaterial(tones, phase));
+    const road = new THREE.Mesh(yield* ribbonMergedSteps(layout), ribbonMaterial(tones, phase));
     road.receiveShadow = true;
     road.frustumCulled = false;
     group.add(road, buildBeacons(layout, tones));
@@ -397,12 +398,17 @@ export function buildSkyRoad(layout: WorldLayout, tones: Tones): SkyRoad {
 
     // Sous la route, là où elle passe bas (au départ du Sommet), le décor ne plante rien.
     for (const e of layout.skyEdges) {
+      yield;
       for (const p of e.sample(15)) {
         if (p.altitude - layout.groundAlt(p.x, p.z) < 30) clearings.push({ x: p.x, z: p.z, r: 16 });
       }
     }
   }
-  const lifts = layout.lifts.filter((l) => !l.def.lift!.cable).map((l) => buildLift(layout, l, tones));
+  const lifts: ReturnType<typeof buildLift>[] = [];
+  for (const l of layout.lifts.filter((l) => !l.def.lift!.cable)) {
+    yield;
+    lifts.push(buildLift(layout, l, tones));
+  }
   for (const l of lifts) group.add(l.group);
 
   return {
@@ -417,16 +423,22 @@ export function buildSkyRoad(layout: WorldLayout, tones: Tones): SkyRoad {
 }
 
 /** Le ruban de toutes les routes du ciel et leurs coins, en un seul maillage, avec ses attributs propres (que `merge` retirerait). */
-function ribbonMerged(layout: WorldLayout): THREE.BufferGeometry {
+function* ribbonMergedSteps(layout: WorldLayout): Steps<THREE.BufferGeometry> {
   const corners = skyCorners(layout.network);
-  const parts = [
-    ...layout.skyEdges.map((e) => edgeRibbon(layout, e, skyRibbonSpan(corners, e))),
-    ...corners.map((c) => cornerRibbon(layout, c)),
-    ...[...layout.network.nodes.values()]
-      .filter((n) => !layout.skyNodes.has(n.id))
-      .flatMap((n) => junctionArms(layout.network, n).filter((a) => a.sky))
-      .map((a) => tongueGeometry(layout, a)),
-  ];
+  const parts: THREE.BufferGeometry[] = [];
+  for (const e of layout.skyEdges) {
+    parts.push(edgeRibbon(layout, e, skyRibbonSpan(corners, e)));
+    yield;
+  }
+  for (const c of corners) {
+    parts.push(cornerRibbon(layout, c));
+    yield;
+  }
+  const tongues = [...layout.network.nodes.values()].filter((n) => !layout.skyNodes.has(n.id)).flatMap((n) => junctionArms(layout.network, n).filter((a) => a.sky));
+  for (const a of tongues) {
+    parts.push(tongueGeometry(layout, a));
+    yield;
+  }
   const out = new THREE.BufferGeometry();
   for (const name of ['position', 'normal', 'color', 'glowK', 'along']) {
     const size = parts[0]!.getAttribute(name).itemSize;

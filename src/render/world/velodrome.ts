@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { lumpy } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
 import { Kit, sign } from './places';
-import { buildFestivities } from './velodrome-fete';
+import { buildFestivitiesSteps } from './velodrome-fete';
+import { drain, type Steps } from '../../shared/util/background';
 import { ACCESS_M, bermEnd, FINISH_S, GATE_A, RAMP_W, rampHeight, U_MEASURING, U_TOP, U_TRACK, VELODROME, VelodromeTrack } from '../../domain/course/velodrome-track';
 
 /**
@@ -80,7 +81,7 @@ function ribbon(rows: V[][]): THREE.BufferGeometry {
  * `creaseDeg`. Le sol du vélodrome (maillage à facettes, deux triangles par bande) montrait sinon une bande d'ombrage
  * à chaque pas du maillage ; les vraies arêtes (piste relevée contre la bordure plate, talus) restent nettes.
  */
-function softenNormals(g: THREE.BufferGeometry, creaseDeg: number): void {
+function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps {
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const tris = pos.count / 3;
   const face = new Float32Array(tris * 3);
@@ -88,6 +89,7 @@ function softenNormals(g: THREE.BufferGeometry, creaseDeg: number): void {
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
   for (let t = 0; t < tris; t++) {
+    if (t % 4096 === 4095) yield;
     a.fromBufferAttribute(pos, t * 3);
     b.fromBufferAttribute(pos, t * 3 + 1).sub(a);
     c.fromBufferAttribute(pos, t * 3 + 2).sub(a);
@@ -97,6 +99,7 @@ function softenNormals(g: THREE.BufferGeometry, creaseDeg: number): void {
   const key = (i: number) => `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
   const at = new Map<string, number[]>();
   for (let i = 0; i < pos.count; i++) {
+    if (i % 8192 === 8191) yield;
     const kk = key(i);
     const list = at.get(kk);
     if (list) list.push((i / 3) | 0);
@@ -105,6 +108,7 @@ function softenNormals(g: THREE.BufferGeometry, creaseDeg: number): void {
   const cos = Math.cos((creaseDeg * Math.PI) / 180);
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
+    if (i % 8192 === 8191) yield;
     const own = (i / 3) | 0;
     const ol = Math.hypot(face[own * 3]!, face[own * 3 + 1]!, face[own * 3 + 2]!) || 1;
     let x = 0;
@@ -147,7 +151,7 @@ function straightFrame(track: VelodromeTrack, s: number) {
   };
 }
 
-export function buildVelodrome(): Velodrome {
+export function* buildVelodromeSteps(): Steps<Velodrome> {
   const track = new VelodromeTrack();
   const L = track.lapM;
   const k = new Kit();
@@ -164,6 +168,7 @@ export function buildVelodrome(): Velodrome {
   // 43 m) et les traits peints, vus de près, montrent des cassures ; à 0,5 m elles disparaissent (0,7°).
   const lap = span(0, L, LAP_STEP_M);
 
+  yield;
   // --- Piste : bande bleue, béton, lignes peintes -------------------------------------------------------------------
   flat.add(ribbon(lap.map((s) => [P(s, 0), P(s, U_TRACK)])), C.blue);
   flat.add(ribbon(lap.map((s) => [P(s, U_TRACK), P(s, U_TOP)])), C.track);
@@ -192,6 +197,7 @@ export function buildVelodrome(): Velodrome {
   band(0.72, 0.02, C.white);
   band(0.06, 0.03, C.black);
 
+  yield;
   // --- Mur, coursive, talus ----------------------------------------------------------------------------------------
   // Porte des coureurs sur la ligne droite opposée, à 22 m avant son milieu.
   const sBack = L / 2;
@@ -262,6 +268,7 @@ export function buildVelodrome(): Velodrome {
     k.box(0.9, 0.25, 0.9, p.x, track.height(s, U_TOP) + 2.6, p.z, C.deco, back.yaw);
   }
 
+  yield;
   // --- Tribune couverte, ligne droite d'arrivée --------------------------------------------------------------------
   const home = straightFrame(track, 0);
   const stand = new Kit();
@@ -332,6 +339,7 @@ export function buildVelodrome(): Velodrome {
   const boothAt = judge.at(0, 0, -APRON - 3);
   k.place(booth, boothAt.x, 0, boothAt.z, judge.yaw);
 
+  yield;
   // --- Gradins découverts, ligne droite opposée, après la porte --------------------------------------------------
   const terr = new Kit();
   const T_ROWS = 9;
@@ -349,6 +357,7 @@ export function buildVelodrome(): Velodrome {
   terr.box(tL, 1.3 + T_ROWS * 0.36 + 1.1, 0.3, tX, 0, 9.8 + T_ROWS * 0.8 + 0.15, C.wall);
   k.place(terr, back.origin.x, 0, back.origin.z, back.yaw);
 
+  yield;
   // --- Pelouse de rugby ------------------------------------------------------------------------------------------
   const inside = (x: number, z: number) => {
     // La pelouse est convexe : on compare au bord intérieur le plus proche en angle.
@@ -388,6 +397,7 @@ export function buildVelodrome(): Velodrome {
     k.box(0.15, 0.15, 5.6, sx * tryX, 3, 0, C.white);
   }
 
+  yield;
   // --- Mâts d'éclairage, aux quatre coins ---------------------------------------------------------------------
   const { straightM: S, transitionM: T } = VELODROME;
   const S_HALF = S / 2;
@@ -400,6 +410,7 @@ export function buildVelodrome(): Velodrome {
     k.place(head, p.x, 26.5, p.z, Math.atan2(-p.x, -p.z));
   }
 
+  yield;
   // --- La fête : public, drapeaux, podium, écran, pavés… (velodrome-fete.ts) -----------------------------------------
   const screenS = S_HALF + VELODROME.transitionM + track.arcM / 2;
   const parking = { x0: -5, x1: 45, z0: 22, z1: 46 };
@@ -408,7 +419,7 @@ export function buildVelodrome(): Velodrome {
   const bf = track.frame(sBack);
   const roadDX = bf.dirX * cosP - bf.outX * sinP;
   const roadDZ = bf.dirZ * cosP - bf.outZ * sinP;
-  const fete = buildFestivities({
+  const fete = yield* buildFestivitiesSteps({
     track,
     finishS,
     apron: APRON,
@@ -435,6 +446,7 @@ export function buildVelodrome(): Velodrome {
   });
   group.add(fete.group);
 
+  yield;
   // --- Arbres du parc : peupliers d'Italie et feuillus ----------------------------------------------------------
   /** Distance à l'axe de la route d'accès, et position dans le repère de la ligne droite opposée. */
   const clearOf = (x: number, z: number) => {
@@ -469,13 +481,15 @@ export function buildVelodrome(): Velodrome {
     k.box(0.5, 3.4, 0.5, p.x, 0, p.z, C.trunk);
   }
 
+  yield;
   const mesh = k.mesh();
   const mat = mesh.material as THREE.Material;
   mat.side = THREE.DoubleSide;
   // Dans la carte d'ombre, les faces arrière des volumes : pas d'acné sur leurs faces éclairées.
   mat.shadowSide = THREE.BackSide;
+  yield;
   const ground = flat.mesh();
-  softenNormals(ground.geometry, 5);
+  yield* softenNormalsSteps(ground.geometry, 5);
   (ground.material as THREE.Material).side = THREE.DoubleSide;
   ground.castShadow = false;
   group.add(mesh, ground);
@@ -487,4 +501,9 @@ export function buildVelodrome(): Velodrome {
     update: fete.update,
     setLaps: fete.setLaps,
   };
+}
+
+/** Le vélodrome d'un coup (aperçu, tests) : `buildVelodromeSteps` le rend par étapes. */
+export function buildVelodrome(): Velodrome {
+  return drain(buildVelodromeSteps());
 }

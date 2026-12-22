@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Steps } from '../../shared/util/background';
 import type { Heightmap } from '../../domain/course/heightmap';
 import { regionToWorld } from '../../domain/course/network';
 import { faceted } from '../core/geometry-utils';
@@ -21,7 +22,7 @@ const ROCK_LINE_M = 2450;
  * elles prennent la place de la chaîne inventée (`buildMountains`). À facettes nettes, comme le reste du décor lointain.
  * Sous le relief proche (la boîte du réseau élargie de `FAR_MARGIN_M`), on ne garde qu'un rebord, caché sous lui.
  */
-export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regions'][number], winter?: WinterMask): THREE.Mesh {
+export function* buildRealMountainsSteps(layout: WorldLayout, real: WorldLayout['regions'][number], winter?: WinterMask): Steps<THREE.Mesh> {
   const region = real.def;
   const h: Heightmap = real.terrain[real.terrain.length - 1]!;
   const weight = (x: number, z: number) => WorldLayout.regionWeight(region, x, z);
@@ -32,6 +33,7 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
   const rock = new THREE.Color();
   const at = (cc: number, r: number) => h.alts[Math.min(rows - 1, Math.max(0, r)) * cols + Math.min(cols - 1, Math.max(0, cc))]!;
   for (let r = 0; r < rows; r++) {
+    if (r % 4 === 3) yield;
     for (let cc = 0; cc < cols; cc++) {
       // La grille est dans les coordonnées de la région : on la place (et la tourne) dans le monde.
       const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
@@ -59,6 +61,7 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
     x > b.minX - FAR_MARGIN_M + cellM && x < b.maxX + FAR_MARGIN_M - cellM && z > b.minZ - FAR_MARGIN_M + cellM && z < b.maxZ + FAR_MARGIN_M - cellM;
   const idx: number[] = [];
   for (let r = 0; r < rows - 1; r++) {
+    if (r % 8 === 7) yield;
     for (let cc = 0; cc < cols - 1; cc++) {
       const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
       const [x2, z2] = regionToWorld(region, h.x0 + (cc + 1) * cellM, h.z0 + (r + 1) * cellM);
@@ -78,6 +81,7 @@ export function buildRealMountains(layout: WorldLayout, real: WorldLayout['regio
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
   // Au loin, la neige tient sur les versants ; seules les parois les plus raides restent sombres.
   if (winter) coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
+  yield;
   const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;

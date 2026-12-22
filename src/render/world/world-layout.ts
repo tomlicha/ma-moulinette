@@ -506,11 +506,27 @@ export class WorldLayout {
     let list = this.neighbourhood.get(key);
     if (list) return list;
     const ring = Math.ceil((ROAD_INFLUENCE_M + SAMPLE_STEP_M) / CELL_M); // un segment qui débute dans une case voisine peut arriver jusqu'ici
+    // Une case de 80 m n'a que faire d'un segment dont la boîte reste à plus de `ROAD_INFLUENCE_M` d'elle : tout point de
+    // la case en est à plus que la portée, et `nearestRoad` et `branchRamp` l'écartaient déjà. Les couronnes de cases
+    // ramenaient près du double de segments (les coins de la couronne, hors de portée) ; ceux-là ne coûtent plus rien.
+    const { x0s, z0s, sxs, szs } = this.seg;
+    const minX = ci * CELL_M - ROAD_INFLUENCE_M;
+    const maxX = (ci + 1) * CELL_M + ROAD_INFLUENCE_M;
+    const minZ = cj * CELL_M - ROAD_INFLUENCE_M;
+    const maxZ = (cj + 1) * CELL_M + ROAD_INFLUENCE_M;
     const found: number[] = [];
     for (let i = ci - ring; i <= ci + ring; i++) {
       for (let j = cj - ring; j <= cj + ring; j++) {
         const cell = this.cells.get(this.key(i, j));
-        if (cell) for (const s of cell) found.push(s);
+        if (!cell) continue;
+        for (const s of cell) {
+          const ax = x0s[s]!;
+          const az = z0s[s]!;
+          const bx = ax + sxs[s]!;
+          const bz = az + szs[s]!;
+          if (Math.max(ax, bx) < minX || Math.min(ax, bx) > maxX || Math.max(az, bz) < minZ || Math.min(az, bz) > maxZ) continue;
+          found.push(s);
+        }
       }
     }
     list = found.length ? Int32Array.from(found) : NO_SAMPLES;

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
-import { compileRest, compileUnseen, programSamples, type Compiler } from './precompile';
+import { drain } from '../../shared/util/background';
+import { boundsSteps, compileRest, compileUnseen, programSampleSteps, programSamples, type Compiler } from './precompile';
 
 const origin = new THREE.Vector3();
 
@@ -93,5 +94,50 @@ describe('compileRest', () => {
     let left = 1;
     await compileRest({ compileAsync }, scene, camera, () => left-- > 0, now);
     expect(compileAsync).toHaveBeenCalledOnce();
+  });
+});
+
+describe('programSampleSteps', () => {
+  it('rend la main entre deux objets et donne le même résultat que programSamples', () => {
+    const near = sign(100);
+    const scene = sceneOf(sign(900), near, sign(400));
+    const steps = programSampleSteps(scene, origin);
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    expect(pauses).toBeGreaterThanOrEqual(3); // un `yield` par objet dessinable
+    expect(r.value).toEqual(programSamples(scene, origin));
+    expect(r.value).toEqual([near]);
+  });
+});
+
+describe('boundsSteps', () => {
+  it('calcule la sphère englobante de ce qui sera testé contre le champ, objet par objet', () => {
+    const plain = sign(10);
+    const lot = new THREE.InstancedMesh(plain.geometry.clone(), plain.material, 2);
+    lot.setMatrixAt(0, new THREE.Matrix4().makeTranslation(4, 0, 0));
+    lot.setMatrixAt(1, new THREE.Matrix4().makeTranslation(9, 0, 0));
+    const scene = sceneOf(plain, lot);
+    expect(plain.geometry.boundingSphere).toBeNull();
+    expect(lot.boundingSphere).toBeNull();
+    const steps = boundsSteps(scene);
+    expect(steps.next().done).toBe(false);
+    drain(steps);
+    expect(plain.geometry.boundingSphere).not.toBeNull();
+    expect(lot.boundingSphere).not.toBeNull();
+    expect(lot.boundingSphere!.radius).toBeGreaterThan(2); // les deux instances, pas une
+  });
+
+  it('laisse de côté ce que la caméra ne teste pas : objets masqués ou jamais écartés du champ', () => {
+    const hidden = sign(1);
+    hidden.visible = false;
+    const always = sign(2);
+    always.frustumCulled = false;
+    drain(boundsSteps(sceneOf(hidden, always)));
+    expect(hidden.geometry.boundingSphere).toBeNull();
+    expect(always.geometry.boundingSphere).toBeNull();
   });
 });

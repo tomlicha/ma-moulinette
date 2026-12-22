@@ -5,7 +5,7 @@ import type { NodeDef } from '../../domain/course/network';
 import { lumpy } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
 import { ROAD_HALF, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
-import { buildVelodrome } from './velodrome';
+import { buildVelodromeSteps } from './velodrome';
 
 /**
  * Les lieux du monde : ce qu'on trouve à chaque carrefour nommé (`NodeDef.place`). Un village et son clocher, un moulin
@@ -362,7 +362,7 @@ export function* buildPlaces(layout: WorldLayout): Steps<Places> {
   const velodromes: { update(dtS: number): void; setLaps(n: number): void }[] = [];
   for (const site of layout.velodromes) {
     yield;
-    const v = buildVelodrome();
+    const v = yield* buildVelodromeSteps();
     v.group.position.set(site.def.x, layout.y(site.def.altitude, site.def.x, site.def.z), site.def.z);
     v.group.rotation.y = site.def.yaw;
     group.add(v.group);
