@@ -13,6 +13,19 @@ function run(g: ResolutionGovernor, state: { now: number }, ms: number, seconds:
   return changes;
 }
 
+/** Comme `run`, mais la durée d'une image suit la densité du moment : `msAtOne` à la densité 1 (un GPU qu'alourdissent les pixels). */
+function runGpu(g: ResolutionGovernor, state: { now: number }, msAtOne: number, seconds: number): Array<[number, number]> {
+  const changes: Array<[number, number]> = [];
+  const end = state.now + seconds * 1000;
+  while (state.now < end) {
+    const ms = msAtOne * g.ratio;
+    state.now += ms;
+    const r = g.frame(ms, state.now);
+    if (r !== undefined) changes.push([state.now, r]);
+  }
+  return changes;
+}
+
 const make = (o: Partial<GovernorOptions> = {}) => ({ g: new ResolutionGovernor({ max: 1.5, warmupFrames: 0, ...o }), t: { now: 0 } });
 
 describe('ResolutionGovernor', () => {
@@ -39,20 +52,20 @@ describe('ResolutionGovernor', () => {
 
   it('ne descend pas sous le plancher : un pixel par point, en deçà l’image devient floue', () => {
     const { g, t } = make({ cooldownMs: 1000 });
-    run(g, t, 80, 60);
+    runGpu(g, t, 80, 60);
     expect(g.ratio).toBe(1);
   });
 
   it('écran de densité 1 avec un plancher à 0,5 : un PC trop lent descend à 0,75 puis 0,5, et s\'y tient', () => {
     const { g, t } = make({ max: 1, min: 0.5 });
-    const changes = run(g, t, 90, 40);
+    const changes = runGpu(g, t, 90, 40);
     expect(changes.map(([, r]) => r)).toEqual([0.75, 0.5]);
     expect(g.ratio).toBe(0.5);
   });
 
   it('remonte quand le même PC redevient à l\'aise, mais pas avant la fin de l\'interdiction (30 secondes)', () => {
     const { g, t } = make({ max: 1, min: 0.5 });
-    run(g, t, 90, 40);
+    runGpu(g, t, 90, 40);
     expect(g.ratio).toBe(0.5);
     run(g, t, 12, 4);
     expect(g.ratio).toBe(0.5); // 0,75 vient d'échouer : interdit
@@ -335,7 +348,7 @@ describe('ResolutionGovernor : le lancement de la sortie', () => {
   it('après le lancement, une baisse reste retenue un moment', () => {
     const { g, t } = make(launch);
     run(g, t, 33.4, 40);
-    run(g, t, 66.7, 15);
+    runGpu(g, t, 66.7, 15);
     run(g, t, 33.4, 15);
     expect(g.ratio).toBe(0.5);
   });
@@ -381,9 +394,87 @@ describe('ResolutionGovernor : la netteté revient dès que 30 images par second
   it('après une baisse en pleine route, commence à revenir au bout de 30 secondes environ', () => {
     const { g, t } = make(ride);
     run(g, t, 33.4, 40);
-    run(g, t, 66.7, 15);
+    runGpu(g, t, 66.7, 15);
     const [first] = raises(g, t);
     expect(first![0]).toBeGreaterThan(15);
     expect(first![0]).toBeLessThan(40);
+  });
+});
+
+describe('ResolutionGovernor : un appareil limité par le processeur, pas par les pixels', () => {
+  /** `ms(ratio)` donne la durée d'une image à cette densité ; renvoie les changements (instant, densité). */
+  function simulate(g: ResolutionGovernor, minutes: number, ms: (ratio: number) => number): Array<[number, number]> {
+    const changes: Array<[number, number]> = [];
+    let now = 0;
+    while (now < minutes * 60_000) {
+      const dt = ms(g.ratio);
+      now += dt;
+      const r = g.frame(dt, now);
+      if (r !== undefined) changes.push([now, r]);
+    }
+    return changes;
+  }
+
+  it('si baisser la densité ne change rien aux durées, elle revient et ne rebaisse plus (relevé Pixel 9 : 15 changements en 10 minutes)', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    const changes = simulate(g, 10, () => 50);
+    expect(changes.map(([, r]) => r)).toEqual([1.25, 1, 1.5]);
+    expect(g.ratio).toBe(1.5);
+  });
+
+  it('ne retient pas cette baisse inutile comme un échec de la densité : rien à interdire ni à mémoriser', () => {
+    let memory: { fails: unknown[] } | undefined;
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0, remember: (m) => (memory = m) });
+    simulate(g, 10, () => 50);
+    expect(memory?.fails).toEqual([]);
+  });
+
+  it('dit que baisser ne peut plus aider (pour retirer les ombres, qui pèsent sur le processeur)', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    expect(g.limited).toBe(false);
+    simulate(g, 10, () => 50);
+    expect(g.limited).toBe(true);
+  });
+
+  it('un nouveau départ (startAt) retente : la machine peut avoir changé', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    simulate(g, 5, () => 50);
+    g.startAt(1.5);
+    expect(g.limited).toBe(false);
+  });
+
+  it('une densité plus basse qui aide vraiment (le processeur n\'est pas seul en cause) reste', () => {
+    const g = new ResolutionGovernor({ max: 1.5, min: 0.5, warmupFrames: 0 });
+    // Le coût suit les pixels : 66 ms à 1,5, 55 à 1,25, 44 à 1, 33 à 0,75.
+    const changes = simulate(g, 0.5, (r) => r * 44);
+    expect(changes.map(([, r]) => r)).toEqual([1.25, 1, 0.75]);
+    expect(g.limited).toBe(false);
+  });
+
+  it('un palier qui ne change rien en chemin, mais dont la suite aide, n\'est pas un échec (appareil à seuil)', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    simulate(g, 5, (r) => (r > 1 ? 50 : 15));
+    expect(g.ratio).toBe(1);
+    expect(g.limited).toBe(true); // au plancher
+  });
+
+  it('pendant le lancement, des images lentes à toute densité ne disent rien du processeur', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0, graceMs: 30_000 });
+    simulate(g, 0.4, () => 50); // 24 s de lancement
+    expect(g.limited).toBe(false);
+    expect(g.ratio).toBe(1); // la baisse du lancement tient, comme avant
+  });
+
+  it('au plancher pendant le lancement, les ombres ne sont pas à retirer : pas « limité »', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0, graceMs: 30_000 });
+    simulate(g, 0.4, () => 50);
+    expect(g.atFloor).toBe(true);
+    expect(g.limited).toBe(false);
+  });
+
+  it('un appareil sain n\'est jamais « limité »', () => {
+    const g = new ResolutionGovernor({ max: 1.5, warmupFrames: 0 });
+    simulate(g, 2, () => 20);
+    expect(g.limited).toBe(false);
   });
 });

@@ -46,7 +46,7 @@ export class ShadowRelief {
     return this.dropped;
   }
 
-  /** Une image de `dtMs`, `atFloor` si la résolution ne peut plus baisser. Vrai à l'image où les ombres sont retirées. */
+  /** Une image de `dtMs`, `atFloor` si baisser la résolution ne peut plus aider (plancher, ou processeur en cause). Vrai à l'image où les ombres sont retirées. */
   frame(dtMs: number, atFloor: boolean): boolean {
     if (this.dropped) return false;
     if (!atFloor || dtMs > GAP_MS) {

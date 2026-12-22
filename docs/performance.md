@@ -376,8 +376,18 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 - **Les sphères englobantes** (`computeBoundingSphere`) se calculent d'un bloc au premier test de champ : `boundsSteps` (`render/core/precompile.ts`) les prépare par étapes avant `compileAsync`. Un nouvel objet qui entre dans la scène après la préparation n'a pas ce problème (un seul calcul à la fois).
 - **`nearestRoad`** ne teste plus que les segments à portée de la case (×2,5, mêmes résultats au bit près : `world-layout-golden.test.ts`). Toute future accélération de `WorldLayout` passe par cette empreinte et par `tools/perf/world-bench.ts`.
 - Piège de mesure : `tools/audit/serve.mjs` garde le contenu compressé en mémoire, par chemin ; le relancer après chaque build.
+- **La tâche de 0,6 s entre `ride:prime` et `ride:compile`** : six gros maillages jamais écartés du champ (`frustumCulled = false`, 17 000 à 238 000 sommets) dont `compileAsync` calculait la sphère d'un bloc. `boundsSteps` les prépare aussi, par étapes : la plus longue tâche de cette phase passe de 588 à 197 ms (×4).
 
-Reste : une tâche de 0,6 s (×4) entre `ride:prime` et `ride:compile`, des tranches de 350 ms dans `buildRoadside` et le décor de Noël, le régulateur de résolution (axe 2 du 19/12) et les appels de dessin en roulant.
+Reste : des tranches de 300 ms (×4) dans `buildRoadside` et le décor de Noël, le premier rendu complet `warm` (≈ 590 ms ×4, programmes des ombres et de la passe de sortie) et les appels de dessin en roulant.
+
+## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
+
+Relevé du Pixel 9 (19/12) : images/s = 1000 / temps de calcul par image, quelle que soit la densité ; la netteté changeait pourtant 15 fois en 10 minutes entre 1 et 1,5. Baisser la densité n'allège que la puce graphique.
+
+- **Règle** (`ResolutionGovernor`) : à la première baisse d'une série (hors lancement), on retient la durée moyenne des images. Arrivé au plancher et toujours lent, si la moyenne n'a pas gagné un dixième, ce n'est pas la puce graphique qui limite : la densité d'avant revient d'un saut, sans interdiction ni mémoire d'échec, et l'on ne rebaisse plus pendant cette sortie (`startAt` réessaie). Coût sur un appareil limité par le processeur : deux réallocations des tampons et une dizaine de secondes plus floues, une seule fois, au lieu d'une oscillation sans fin.
+- **Ombres** : `ShadowRelief` compte maintenant `governor.limited` (plancher **ou** processeur en cause, et **jamais pendant le lancement**, 30 s où le décor se prépare et où toute machine est lente). Avant, des images de préparation au plancher pouvaient suffire à retirer les ombres pour 7 jours (hypothèse du relevé du 19/12, non confirmée sur l'appareil). Une fois les ombres retirées, le régulateur repart à neuf (le processeur est à rejuger).
+- **Tests** : simulations de durées en fonction de la densité dans `resolution-governor.test.ts` (appareil limité par le processeur, par les pixels, à seuil, lancement). Les anciens tests dont les images restaient lentes à toute densité décrivaient justement le comportement corrigé : ils suivent désormais la densité (`runGpu`).
+- **Pas vérifié sur appareil** : la décision ne s'appuie que sur la moyenne des images ; sur le Pixel 9, un relevé de 10 minutes dira si les 15 changements disparaissent et si les ombres restent.
 
 ## Avant de livrer un nouvel itinéraire
 

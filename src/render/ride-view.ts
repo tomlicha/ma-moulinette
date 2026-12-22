@@ -782,9 +782,9 @@ export class RideView {
       this.pacer.invalidate();
       this.onResolution?.(pixelRatio);
     }
-    if (this.cadence.halved && this.governor && this.relief?.frame(dtMs, this.governor.atFloor)) {
+    if (this.cadence.halved && this.governor && this.relief?.frame(dtMs, this.governor.limited)) {
       this.world.setShadows(false);
-      this.governor.reset(); // les durées d'avec les ombres ne disent plus rien
+      this.governor.startAt(this.governor.ratio); // les durées d'avec les ombres ne disent plus rien : le processeur est à rejuger
       this.pacer.invalidate();
       this.onShadowsOff?.();
     }
