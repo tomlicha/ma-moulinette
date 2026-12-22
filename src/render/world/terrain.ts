@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, color, float, mix, normalFlat, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
@@ -23,6 +24,11 @@ const BACKDROP_CELL_M = 96;
 const BACKDROP_DROP_M = 3;
 /** Jupe sous les bords d'un morceau : elle cache les fissures entre deux mailles différentes, en m. */
 const SKIRT_M = 6;
+/**
+ * Côté d'une tuile de morceaux grossiers, en morceaux : les morceaux en maille de 16 m (113 sommets chacun, une trentaine
+ * dans le champ à la fois, un appel de dessin chacun) se dessinent par tuiles de 4 × 4, à 512 m.
+ */
+const TILE_CHUNKS = 4;
 /** Rayon de morceaux gardés autour du cycliste, en m. */
 export const TERRAIN_RADIUS_M = 1500;
 
@@ -267,13 +273,18 @@ const MOVE_STEP_M = 16;
  * chaque pixel, même là où il n'en sort aucune roche : sur un GPU intégré, ils coûtaient la moitié de l'image à
  * Mont-Tremblant et à l'Alpe d'Huez.
  *
- * Chaque morceau garde son propre maillage. Les ranger dans un seul objet (`BatchedMesh`) économise des appels de dessin,
- * mais remplacer un morceau réécrit alors un tampon que le GPU lit encore : mesuré sur un GPU intégré Intel, chaque
- * remplacement figeait l'image de 100 à 600 ms (`tools/perf/`, 28 novembre 2026).
+ * Les morceaux en maille fine, et ceux qui portent de la roche, gardent chacun leur maillage. Les morceaux grossiers qui
+ * n'ont que le pré se dessinent par tuiles (`TILE_CHUNKS`) : une trentaine d'appels de dessin dans le champ devenaient
+ * une dizaine. Chaque changement refait la tuile en un maillage neuf (`flushTiles`) : les ranger dans un seul objet
+ * qu'on réécrit (`BatchedMesh`) économise aussi des appels, mais écrit un tampon que le GPU lit encore : mesuré sur un GPU
+ * intégré Intel, chaque remplacement figeait l'image de 100 à 600 ms (`tools/perf/`, 28 novembre 2026).
  */
 export class Terrain {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<number, Chunk>();
+  /** Les morceaux grossiers réunis, par tuile (`tileKey`) ; ceux dont la tuile a changé sont à refaire (`flushTiles`). */
+  private readonly tiles = new Map<number, THREE.Object3D>();
+  private readonly staleTiles = new Set<number>();
   private readonly corridors = new Map<number, boolean>();
   private readonly meadowMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
   private readonly rockMaterial = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
@@ -388,13 +399,71 @@ export class Terrain {
     const n = CHUNK_M / (fine ? NEAR_CELL_M : FAR_CELL_M);
     const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true, undefined, this.winter?.active ?? false);
     const mesh = this.groundMesh(geometry);
-    this.group.add(mesh);
     return { mesh, fine };
   }
 
-  private drop(chunk: Chunk) {
-    this.group.remove(chunk.mesh);
+  /**
+   * Un morceau grossier qui n'a que le pré se dessine avec ses voisins (`flushTiles`) ; les autres (maille fine, ou roche
+   * sur certains triangles : deux matériaux) gardent leur maillage.
+   */
+  private tiled(chunk: Chunk): boolean {
+    return !chunk.fine && chunk.mesh.material === this.meadowMaterial;
+  }
+
+  private tileKey(i: number, j: number): number {
+    return chunkKey(Math.floor(i / TILE_CHUNKS), Math.floor(j / TILE_CHUNKS));
+  }
+
+  /** Le morceau (i, j) entre dans le décor : seul, ou dans sa tuile, à refaire. */
+  private install(i: number, j: number, chunk: Chunk) {
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    else this.group.add(chunk.mesh);
+  }
+
+  /** Le morceau (i, j) quitte le décor. */
+  private drop(i: number, j: number, chunk: Chunk) {
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    else this.group.remove(chunk.mesh);
     chunk.mesh.geometry.dispose();
+  }
+
+  /**
+   * Refait les tuiles dont un morceau est venu ou parti : un seul maillage par tuile, copie des morceaux grossiers qui y
+   * sont. Un maillage neuf à chaque fois, jamais un tampon réécrit (le GPU le lit encore, voir plus haut). À appeler
+   * avant de rendre la main : la tuile ancienne et le morceau neuf ne doivent pas se voir séparés.
+   */
+  private flushTiles() {
+    for (const key of this.staleTiles) {
+      const old = this.tiles.get(key);
+      if (old) {
+        this.group.remove(old);
+        if ((old as THREE.Mesh).isMesh) (old as THREE.Mesh).geometry.dispose();
+        this.tiles.delete(key);
+      }
+      const ti = Math.floor(key / 8192) - 4096;
+      const tj = (key % 8192) - 4096;
+      const members: Chunk[] = [];
+      for (let i = ti * TILE_CHUNKS; i < (ti + 1) * TILE_CHUNKS; i++) {
+        for (let j = tj * TILE_CHUNKS; j < (tj + 1) * TILE_CHUNKS; j++) {
+          const chunk = this.chunks.get(chunkKey(i, j));
+          if (chunk && this.tiled(chunk)) members.push(chunk);
+        }
+      }
+      if (!members.length) continue;
+      const geometry = mergeGeometries(members.map((m) => m.mesh.geometry));
+      let tile: THREE.Object3D;
+      if (geometry) {
+        const mesh = new THREE.Mesh(geometry, this.meadowMaterial);
+        mesh.receiveShadow = true;
+        tile = mesh;
+      } else {
+        // Attributs différents (ne devrait pas arriver) : plutôt chaque morceau à sa place que des trous dans le sol.
+        tile = new THREE.Group().add(...members.map((m) => m.mesh));
+      }
+      this.group.add(tile);
+      this.tiles.set(key, tile);
+    }
+    this.staleTiles.clear();
   }
 
   /**
@@ -462,8 +531,10 @@ export class Terrain {
       }
       // On construit avant de retirer l'ancien : la construction s'étale sur plusieurs images, sans trou entre-temps.
       const built = yield* this.build(c.i, c.j, near);
-      if (cur) this.drop(cur);
+      if (cur) this.drop(c.i, c.j, cur);
       this.chunks.set(key, built);
+      this.install(c.i, c.j, built);
+      this.flushTiles();
       this.revision++;
       left--;
       changed = true;
@@ -474,12 +545,13 @@ export class Terrain {
       const i = Math.floor(key / 8192) - 4096;
       const j = (key % 8192) - 4096;
       if (Math.hypot((i + 0.5) * CHUNK_M - x, (j + 0.5) * CHUNK_M - z) > keep) {
-        this.drop(chunk);
         this.chunks.delete(key);
+        this.drop(i, j, chunk);
         this.revision++;
         changed = true;
       }
     }
+    this.flushTiles();
     return changed;
   }
 

@@ -123,3 +123,47 @@ describe('hiver', () => {
     for (const m of materials(terrain)) expect(m.userData.snow).toBeUndefined();
   });
 });
+
+describe('morceaux lointains réunis en tuiles', () => {
+  const layout = new WorldLayout(COL_DES_ERABLES);
+  /** Les maillages posés par les morceaux (hors relief lointain). */
+  const drawn = (t: Terrain, backdrop: THREE.Object3D[]) => (t.group.children as THREE.Mesh[]).filter((m) => !backdrop.includes(m));
+  const triangles = (meshes: THREE.Mesh[]) => meshes.reduce((n, m) => n + m.geometry.getIndex()!.count / 3, 0);
+
+  it('dessine les morceaux grossiers voisins en bien moins de maillages que de morceaux', () => {
+    const terrain = drain(Terrain.build(layout, 1200));
+    const backdrop = [...terrain.group.children];
+    terrain.prime(3000, 3000);
+    expect(terrain.chunkCount).toBeGreaterThan(100);
+    expect(drawn(terrain, backdrop).length).toBeLessThan(terrain.chunkCount / 4);
+  });
+
+  it('garde toute la surface : autant de triangles qu’avec un maillage par morceau', () => {
+    const terrain = drain(Terrain.build(layout, 600));
+    const backdrop = [...terrain.group.children];
+    terrain.prime(3000, 3000);
+    const meshes = drawn(terrain, backdrop);
+    // Un morceau fin garde son maillage (1 217 sommets) ; un morceau grossier : 8 × 8 mailles de 2 triangles et sa jupe
+    // (32 bandes de 4 triangles), réunis avec ses voisins.
+    const fine = meshes.filter((m) => m.geometry.getAttribute('position').count === 1217);
+    const coarse = meshes.filter((m) => !fine.includes(m));
+    expect(fine.length).toBeLessThan(terrain.chunkCount);
+    expect(triangles(coarse)).toBe((2 * 8 * 8 + 4 * 32) * (terrain.chunkCount - fine.length));
+  });
+
+  it('suit le cycliste : les tuiles de l’endroit quitté disparaissent, sans fuite de maillages', () => {
+    const terrain = drain(Terrain.build(layout, 600));
+    const backdrop = [...terrain.group.children];
+    terrain.prime(3000, 3000);
+    const first = drawn(terrain, backdrop).length;
+    const disposed: THREE.BufferGeometry[] = [];
+    for (const m of drawn(terrain, backdrop)) m.geometry.addEventListener('dispose', () => disposed.push(m.geometry));
+    terrain.prime(9000, 3000);
+    terrain.prime(9000, 3000);
+    const after = drawn(terrain, backdrop);
+    expect(after.length).toBeLessThan(first * 2);
+    expect(disposed.length).toBeGreaterThan(0);
+    expect(terrain.covers(3000, 3000)).toBe(false);
+    expect(terrain.covers(9000, 3000)).toBe(true);
+  });
+});
