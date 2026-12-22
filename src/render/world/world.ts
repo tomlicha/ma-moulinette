@@ -12,6 +12,7 @@ import { bakeNoise } from '../core/noise-texture';
 import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCoords, type WearScale } from './ground-wear';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
+import { mergeSharedMaterial } from '../core/merge-shared-material';
 import { buildChristmas } from './christmas';
 import { christmasLayoutSteps } from './christmas-layout';
 import { JUNCTION_REACH_M } from './junction-shape';
@@ -304,6 +305,8 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
     m.receiveShadow = true;
     out.add(m);
   }
+  // Les deux côtés d'un bas-côté, les deux bords blancs, l'accotement asphalté et la chaussée : une matière, un dessin.
+  mergeSharedMaterial(out);
   return out;
 }
 
@@ -519,6 +522,9 @@ function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask)
     mesh.receiveShadow = true;
     out.add(mesh);
   }
+  // Tous les lacs en un seul maillage : on en voyait seize à la fois au Col (la brume est trop fine pour cacher les plus
+  // lointains), chacun un appel de dessin. Les lacs d'un monde pèsent ensemble moins de 100 000 triangles.
+  mergeSharedMaterial(out);
   return out;
 }
 

@@ -218,14 +218,24 @@ if (params.has('ablate')) {
   document.title = 'done';
   await new Promise(() => {});
 }
-// `draws=1` : appels de dessin d'une image moyenne, par partie du monde et par passe (vue, ombres), au lieu de la mesure.
+// `draws=1` : appels de dessin d'une image dessinée moyenne, par partie du monde et par passe (vue, ombres), au lieu de la mesure.
+// `draws=2` : en plus, une ligne par objet distinct (maillage, matériau, sommets, instances) : ce qui coûte un appel, et où.
 if (params.has('draws')) {
-  type Parts = { world: { group: THREE.Group }; scene: THREE.Scene; renderer: { renderObject: (...a: unknown[]) => void } };
+  type Parts = { world: { group: THREE.Group }; scene: THREE.Scene; renderer: { renderObject: (...a: unknown[]) => void; render: (...a: unknown[]) => void } };
   const { world, scene, renderer } = view as unknown as Parts;
   const partOf = new Map<THREE.Object3D, string>();
   world.group.children.forEach((part, i) => part.traverse((o) => partOf.set(o, `${i}:${part.name || part.type}`)));
   const tally = new Map<string, { view: number; shadow: number; instances: number; tris: number }>();
   const original = renderer.renderObject.bind(renderer);
+  // Les images dessinées, pas les images de la boucle (à 30 par seconde sur 60, la moitié ne dessine rien) : chacune
+  // compte un rendu par cascade d'ombre (caméra orthographique) et un rendu de la vue.
+  let drawn = 0;
+  const originalRender = renderer.render.bind(renderer);
+  renderer.render = (...a: unknown[]) => {
+    if (!(a[1] as THREE.OrthographicCamera).isOrthographicCamera) drawn++;
+    originalRender(...a);
+  };
+  const objects = new Map<string, number>();
   renderer.renderObject = (...a: unknown[]) => {
     const [object, , camera] = a as [THREE.Object3D, THREE.Scene, THREE.Camera];
     let key = partOf.get(object);
@@ -239,6 +249,11 @@ if (params.has('draws')) {
     const grp = a[5] as { count: number } | null;
     const per = grp ? grp.count : g.index ? g.index.count : (g.attributes.position?.count ?? 0);
     t.tris += (per / 3) * ((object as THREE.InstancedMesh).isInstancedMesh ? (object as THREE.InstancedMesh).count : 1);
+    if (params.get('draws') === '2') {
+      const m = object as THREE.Mesh;
+      const k = `${key} | ${(camera as THREE.OrthographicCamera).isOrthographicCamera ? 'ombre' : 'vue'} | ${m.name || m.type} | ${(m.material as THREE.Material | undefined)?.type} | ${m.geometry?.attributes.position?.count} sommets | ${(m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 0} instances`;
+      objects.set(k, (objects.get(k) ?? 0) + 1);
+    }
     if ((camera as THREE.OrthographicCamera).isOrthographicCamera) t.shadow++;
     else t.view++;
     t.instances += (object as THREE.InstancedMesh).isInstancedMesh ? (object as THREE.InstancedMesh).count : 1;
@@ -257,14 +272,17 @@ if (params.has('draws')) {
     sent.set(key, e);
     upload(b);
   };
-  const frames = (await roll(2)).length;
+  await roll(2);
+  const frames = Math.max(1, drawn);
+  renderer.render = originalRender;
   renderer.renderObject = original;
   backend.updateBinding = upload;
   const uploads = [...sent.entries()].map(([name, e]) => ({ name, perFrame: Math.round(e.n / frames), kioPerFrame: Math.round(e.bytes / frames / 1024) })).sort((a, b) => b.kioPerFrame - a.kioPerFrame).slice(0, 12);
   const rows = [...tally.entries()]
     .map(([part, t]) => ({ part, view: Math.round(t.view / frames), shadow: Math.round(t.shadow / frames), instances: Math.round(t.instances / frames), ktris: Math.round(t.tris / frames / 1000) }))
     .sort((a, b) => b.view + b.shadow - (a.view + a.shadow));
-  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, frames, draws: rows, uploads };
+  const detail = [...objects.entries()].map(([k, n]) => `${k} x${Math.round((n / frames) * 10) / 10}`).sort();
+  (window as unknown as { __bench: unknown }).__bench = { backend: view.backend, frames, draws: rows, ...(detail.length ? { detail } : {}), uploads };
   document.title = 'done';
   await new Promise(() => {});
 }
