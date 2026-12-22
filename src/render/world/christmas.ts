@@ -168,7 +168,7 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
   const solid = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   const dummy = new THREE.Object3D();
   /** Une instance de `geo` à chaque place. */
-  const scatter = (geo: THREE.BufferGeometry, spots: readonly Spot[], shadows: boolean, scaled = true) => {
+  const scatter = function* (geo: THREE.BufferGeometry, spots: readonly Spot[], shadows: boolean, scaled = true): Steps {
     for (const [key, list] of cells(spots, (s) => s)) {
       const mesh = new THREE.InstancedMesh(geo, solid, list.length);
       list.forEach((s, i) => {
@@ -182,23 +182,32 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       cellGroup(key).add(mesh);
+      yield; // une case à la fois : des milliers d'instances en tout
     }
   };
   const geometry = (k: Kit) => k.mesh().geometry;
-  scatter(geometry(tree(mulberry32(2512))), places.trees, true);
+  const treeGeo = geometry(tree(mulberry32(2512)));
   yield;
-  scatter(geometry(gifts()), places.gifts, false);
-  scatter(geometry(snowman()), places.snowmen, true);
-  scatter(geometry(cane(2.2)), places.canes, false);
+  yield* scatter(treeGeo, places.trees, true);
+  const giftGeo = geometry(gifts());
   yield;
-  scatter(geometry(cane(GARLAND_TOP_M + 0.6)), places.garlands.flatMap((g) => [g.a, g.b]), false, false);
+  yield* scatter(giftGeo, places.gifts, false);
+  const snowmanGeo = geometry(snowman());
   yield;
+  yield* scatter(snowmanGeo, places.snowmen, true);
+  const caneGeo = geometry(cane(2.2));
+  yield;
+  yield* scatter(caneGeo, places.canes, false);
+  const garlandPoleGeo = geometry(cane(GARLAND_TOP_M + 0.6));
+  yield;
+  yield* scatter(garlandPoleGeo, places.garlands.flatMap((g) => [g.a, g.b]), false, false);
 
   const lights = fairyMaterials();
+  yield;
   /** Les halos (et les cordons enroulés aux sapins), avec leur case : masqués de loin. */
   const details: { x: number; z: number; mesh: THREE.InstancedMesh }[] = [];
   /** Une instance de la guirlande `geo` à chaque place, rangée par case. */
-  const hang = (shape: { rope: THREE.BufferGeometry; core: THREE.BufferGeometry; halo: THREE.BufferGeometry }, spots: readonly Spot[], fineRope: boolean) => {
+  const hang = function* (shape: { rope: THREE.BufferGeometry; core: THREE.BufferGeometry; halo: THREE.BufferGeometry }, spots: readonly Spot[], fineRope: boolean): Steps {
     for (const [key, list] of cells(spots, (s) => s)) {
       const add = (geo: THREE.BufferGeometry, material: THREE.Material) => {
         const mesh = new THREE.InstancedMesh(geo, material, list.length);
@@ -219,12 +228,16 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
       halo.renderOrder = 2;
       const [i, j] = key.split(',').map(Number) as [number, number];
       for (const mesh of fineRope ? [halo, rope] : [halo]) details.push({ x: (i + 0.5) * CELL_M, z: (j + 0.5) * CELL_M, mesh });
+      yield;
     }
   };
-  hang(treeLights(mulberry32(2612)), places.trees, true);
+  const treeLightsShape = treeLights(mulberry32(2612));
   yield;
-  hang(
-    roadArch(mulberry32(2412)),
+  yield* hang(treeLightsShape, places.trees, true);
+  const roadArchShape = roadArch(mulberry32(2412));
+  yield;
+  yield* hang(
+    roadArchShape,
     places.garlands.map((g) => ({ x: (g.a.x + g.b.x) / 2, y: g.y, z: (g.a.z + g.b.z) / 2, yaw: Math.atan2(g.a.z - g.b.z, g.b.x - g.a.x), scale: 1 })),
     false,
   );

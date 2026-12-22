@@ -769,8 +769,14 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le mobilier fixe ne se dessine qu'autour du cycliste : le petit jusqu'à la lisière du décor, les maisons, pylônes,
   // ponts et repères jusqu'à celle du relief détaillé (`NearField`).
   const near = new NearField();
-  for (const g of [fence, roadside, tremblantRoadside]) near.adopt(g, opts.decorRadiusM);
-  for (const g of [arches, realSites, realBuildings, bridges, skiArea]) near.adopt(g, opts.terrainRadiusM);
+  for (const g of [fence, roadside, tremblantRoadside]) {
+    near.adopt(g, opts.decorRadiusM);
+    yield; // chacun trie ses lots par cases : quelques ms (dizaines sur un téléphone)
+  }
+  for (const g of [arches, realSites, realBuildings, bridges, skiArea]) {
+    near.adopt(g, opts.terrainRadiusM);
+    yield;
+  }
   // La ville reste en quatre lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
   // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;

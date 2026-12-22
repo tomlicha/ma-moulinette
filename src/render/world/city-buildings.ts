@@ -80,6 +80,9 @@ export function bandsOf(wallM: number): number {
   return Math.max(1, Math.floor((wallM - BAND_FROM_M - 0.3) / FLOOR_M) + 1);
 }
 
+/** Immeubles examinés entre deux pauses : la tranche reste sous 5 ms. */
+const CANDIDATES_PER_SLICE = 40;
+
 /** Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble. */
 export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
   const group = new THREE.Group();
@@ -91,10 +94,14 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     const s = Math.sin(b.angle);
     return [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].every(([u, v]) => layout.nearestRoad(b.x + (u! * b.w * c) / 2 - (v! * b.d * s) / 2, b.z + (u! * b.w * s) / 2 + (v! * b.d * c) / 2).dist >= ROAD_CLEAR_M);
   };
-  const list = montrealBuildings(liaison).filter((b: CityBuilding) => {
+  // Cinq recherches de route par immeuble, des milliers d'immeubles : on rend la main toutes les quelques dizaines.
+  const list: CityBuilding[] = [];
+  let tried = 0;
+  for (const b of montrealBuildings(liaison)) {
+    if (++tried % CANDIDATES_PER_SLICE === 0) yield;
     const r = Math.hypot(b.w, b.d) / 2;
-    return !taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * OVERLAP) && offRoad(b);
-  });
+    if (!taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * OVERLAP) && offRoad(b)) list.push(b);
+  }
   const lot = (geo: THREE.BufferGeometry, count: number, color: number | undefined, shadows: boolean) => {
     const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, ...(color === undefined ? {} : { color }) });
     if (winter) coverWithSnow(mat, winter, ROOF_SNOW); // les toits plats sous la neige, en hiver

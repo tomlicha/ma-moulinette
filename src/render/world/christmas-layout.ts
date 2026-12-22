@@ -42,6 +42,8 @@ const LATERAL_M = { tree: [8, 13], cane: [5, 5], snowman: [6, 8], gift: [5.8, 7.
 export const FOOTPRINT_M = { tree: 3.4, cane: 0.4, snowman: 1, gift: 0.8 };
 /** Rien le long d'une route à cette distance de ses bouts : le carrefour a son propre décor. */
 const END_CLEAR_M = 24;
+/** Places essayées entre deux pauses : chacune cherche la route la plus proche (quelque 2 µs), la tranche reste sous 5 ms. */
+const PLACES_PER_SLICE = 24;
 export const POLE_LAT_M = ROAD_HALF + 1.4;
 /** Sapins d'un carrefour et distances au nœud où les chercher, en m. */
 const JUNCTION_TREES = 6;
@@ -103,8 +105,12 @@ export function* christmasLayoutSteps(layout: WorldLayout, clearings: readonly {
   for (const e of layout.edges) {
     yield;
     if (e.def.surface === 'track') continue;
-    const along = (every: number, put: (s: number, i: number) => void) => {
-      for (let s = END_CLEAR_M + every / 2, i = 0; s < e.lengthM - END_CLEAR_M; s += every, i++) put(s, i);
+    // Une grande route compte des centaines de places à essayer : on rend la main toutes les quelques-unes.
+    const along = function* (every: number, put: (s: number, i: number) => void): Steps {
+      for (let s = END_CLEAR_M + every / 2, i = 0; s < e.lengthM - END_CLEAR_M; s += every, i++) {
+        put(s, i);
+        if (i % PLACES_PER_SLICE === PLACES_PER_SLICE - 1) yield;
+      }
     };
     const beside = (kind: 'tree' | 'cane' | 'snowman' | 'gift', list: Spot[]) =>
       along(EVERY_M[kind], (s, i) => {
@@ -117,11 +123,11 @@ export function* christmasLayoutSteps(layout: WorldLayout, clearings: readonly {
         const spot = free(p.x + side.x * lat + f.x * jitter, p.z + side.z * lat + f.z * jitter, FOOTPRINT_M[kind], layout.y(e.altitudeAt(s), p.x, p.z));
         if (spot) list.push(spot);
       });
-    beside('tree', out.trees);
-    beside('cane', out.canes);
-    beside('snowman', out.snowmen);
-    beside('gift', out.gifts);
-    along(EVERY_M.garland, (s) => {
+    yield* beside('tree', out.trees);
+    yield* beside('cane', out.canes);
+    yield* beside('snowman', out.snowmen);
+    yield* beside('gift', out.gifts);
+    yield* along(EVERY_M.garland, (s) => {
       const p = e.pointAt(s);
       if (!layout.underVelodrome(p.x, p.z)) addGarland(p, e.headingAt(s), layout.y(e.altitudeAt(s), p.x, p.z));
     });

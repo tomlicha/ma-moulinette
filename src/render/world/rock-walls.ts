@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { drain, type Steps } from '../../shared/util/background';
 
 /**
  * Parois de roche franche d'un maillage régulier de relief, par sommet.
@@ -20,6 +21,14 @@ import * as THREE from 'three/webgpu';
  * Renvoie le nombre d'indices sans roche, ceux du début.
  */
 export function groupByRock(g: THREE.BufferGeometry, freeNy: number, wallMin: number): number {
+  return drain(groupByRockSteps(g, freeNy, wallMin));
+}
+
+/** Triangles jugés entre deux pauses (quelque 3 ms) : le relief lointain en compte des centaines de milliers. */
+const TRIANGLES_PER_SLICE = 16_384;
+
+/** `groupByRock` par étapes : le relief lointain d'une sortie se parcourt sans figer la page. */
+export function* groupByRockSteps(g: THREE.BufferGeometry, freeNy: number, wallMin: number): Steps<number> {
   const index = g.getIndex()!;
   const wild = g.getAttribute('wild');
   const wall = g.getAttribute('wall');
@@ -30,6 +39,7 @@ export function groupByRock(g: THREE.BufferGeometry, freeNy: number, wallMin: nu
   // jamais plus forte que la plus forte : les trois sommets suffisent à juger le triangle.
   const rocky = (v: number) => wall.getX(v) > wallMin || normal.getY(v) < freeNy;
   for (let t = 0; t < index.count; t += 3) {
+    if (t % (3 * TRIANGLES_PER_SLICE) === 3 * TRIANGLES_PER_SLICE - 3) yield;
     const a = index.getX(t);
     const b = index.getX(t + 1);
     const c = index.getX(t + 2);
@@ -37,7 +47,10 @@ export function groupByRock(g: THREE.BufferGeometry, freeNy: number, wallMin: nu
     (real && (rocky(a) || rocky(b) || rocky(c)) ? rock : bare).push(a, b, c);
   }
   if (bare.length && rock.length) {
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array([...bare, ...rock]), 1));
+    const sorted = new Uint32Array(bare.length + rock.length);
+    sorted.set(bare);
+    sorted.set(rock, bare.length);
+    g.setIndex(new THREE.BufferAttribute(sorted, 1));
     g.addGroup(0, bare.length, 0);
     g.addGroup(bare.length, rock.length, 1);
   }

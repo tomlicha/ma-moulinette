@@ -8,7 +8,7 @@ import type Node from 'three/src/nodes/core/Node.js';
 import { meadowWear, snowTexture, turfShare } from './ground-wear';
 import { coverWithSnow } from './snow-cover';
 import type { WinterMask } from './winter';
-import { groupByRock, wallVertices } from './rock-walls';
+import { groupByRockSteps, wallVertices } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -347,7 +347,7 @@ export class Terrain {
       return m;
     };
     const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, this.winter?.active ?? false);
-    const far = this.groundMesh(geometry);
+    const far = yield* this.groundMeshSteps(geometry);
     far.renderOrder = BACKDROP_RENDER_ORDER;
     // Toujours dessiné, même hors du champ : les shaders précompilés avant la première image sont ceux de ce que la
     // caméra voit, et ses versants les plus raides portent le matériau à roche. Sans eux, la première paroi compilerait
@@ -358,7 +358,11 @@ export class Terrain {
 
   /** Un maillage du sol : le pré, et le matériau à roche sur les seuls triangles qui peuvent en montrer. */
   private groundMesh(geometry: THREE.BufferGeometry): THREE.Mesh {
-    const bare = groupByRock(geometry, rockFreeNy(CLIFF_NORMAL_Y), WALL_MARK_MIN);
+    return drain(this.groundMeshSteps(geometry));
+  }
+
+  private *groundMeshSteps(geometry: THREE.BufferGeometry): Steps<THREE.Mesh> {
+    const bare = yield* groupByRockSteps(geometry, rockFreeNy(CLIFF_NORMAL_Y), WALL_MARK_MIN);
     const count = geometry.getIndex()!.count;
     const material = bare === count ? this.meadowMaterial : bare === 0 ? this.rockMaterial : [this.meadowMaterial, this.rockMaterial];
     const mesh = new THREE.Mesh(geometry, material);
