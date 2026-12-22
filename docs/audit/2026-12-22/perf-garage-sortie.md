@@ -51,7 +51,7 @@ Le profil désigne `nearestRoad` (premier temps propre) et ses appelants `ground
 
 ## Reste à faire
 
-1. ~~**`prime → compile`**~~ : fait (PR suivante) : six maillages jamais écartés du champ dont `compileAsync` calculait la sphère d'un bloc ; 588 → 197 ms (×4). Reste le premier rendu complet `warm` (≈ 590 ms ×4).
+1. ~~**`prime → compile`**~~ : fait (PR suivante) : six maillages jamais écartés du champ dont `compileAsync` calculait la sphère d'un bloc ; 588 → 197 ms (×4). Premier rendu complet `warm` : fait aussi (ombres en tranches de 25 maillages, ≈ 600 → 245 ms ×4), voir `docs/performance.md`.
 2. **`layout → world`** : tranches de 300 à 330 ms (×4) dans `buildRoadside`, `christmasLayoutSteps` (une grande route entière) et `buildChristmas`. À couper par tronçon de route, pas par route.
 3. ~~**Régulateur de résolution**~~ : fait, voir `docs/performance.md` (« Le régulateur ne baisse plus la netteté quand le processeur limite »). À confirmer sur le Pixel 9.
 4. **Appels de dessin en roulant** (≈ 250) : le plus gros poste, inchangé.

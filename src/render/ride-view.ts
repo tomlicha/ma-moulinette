@@ -26,6 +26,7 @@ import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { boundsSteps, compileRest } from './core/precompile';
+import { renderShadowsInChunks } from './core/shadow-warm';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 import { ShadowRelief } from './core/shadow-relief';
@@ -344,13 +345,20 @@ export class RideView {
       if (ran) return;
       ran = true;
       if (this.disposed || this.lost) return fail(new Error('vue 3D jetée avant sa préparation'));
-      if (!this.drawn) {
-        // La sortie n'a pas encore dessiné : on fait ce que compilerait sa première image.
-        this.follow(0);
-        renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
+      if (this.drawn) return done();
+      // La sortie n'a pas encore dessiné : on fait ce que compilerait sa première image, par tranches (les ombres, maillage
+      // par maillage) pour ne pas figer la page d'un bloc.
+      this.follow(0);
+      renderShadowsInChunks(
+        this.scene,
+        () => renderWithSingleMatrixPass(this.renderer, this.scene, this.camera),
+        () => new Promise((resolve) => setTimeout(resolve, 0)),
+        () => !this.disposed && !this.lost && !this.drawn,
+      ).then(() => {
+        if (this.disposed || this.lost) return fail(new Error('vue 3D jetée avant sa préparation'));
         performance.mark('ride:warm');
-      }
-      done();
+        done();
+      }, fail);
     };
     this.warmNow = warm;
     if (typeof requestIdleCallback === 'function') requestIdleCallback(warm, { timeout: 3000 });
