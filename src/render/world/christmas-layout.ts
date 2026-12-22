@@ -1,3 +1,4 @@
+import { drain, type Steps } from '../../shared/util/background';
 import { mulberry32 } from '../core/noise';
 import { groundJunctions } from './junctions';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
@@ -46,7 +47,13 @@ export const POLE_LAT_M = ROAD_HALF + 1.4;
 const JUNCTION_TREES = 6;
 const JUNCTION_AT_M = [19, 24, 30, 38];
 
+/** Le décor de Noël d'un coup (tests, outils) : `christmasLayoutSteps` le rend par étapes. */
 export function christmasLayout(layout: WorldLayout, clearings: readonly { x: number; z: number; r: number }[] = []): ChristmasLayout {
+  return drain(christmasLayoutSteps(layout, clearings));
+}
+
+/** Les places du décor de Noël, par étapes : un carrefour, puis une route à la fois. */
+export function* christmasLayoutSteps(layout: WorldLayout, clearings: readonly { x: number; z: number; r: number }[] = []): Steps<ChristmasLayout> {
   const out: ChristmasLayout = { trees: [], canes: [], snowmen: [], gifts: [], garlands: [] };
   const rand = mulberry32(2512);
   // La vraie distance à l'axe : `roadDistanceAt`, interpolée sur une grille de 48 m, laissait des sapins sur la chaussée.
@@ -65,6 +72,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
 
   const junctions = groundJunctions(layout).filter((j) => j.arms.length >= 2);
   for (const { node, arms } of junctions) {
+    yield;
     const grove: Spot[] = [];
     const y = layout.y(node.altitude, node.x, node.z);
     for (const r of JUNCTION_AT_M) {
@@ -93,6 +101,7 @@ export function christmasLayout(layout: WorldLayout, clearings: readonly { x: nu
   }
 
   for (const e of layout.edges) {
+    yield;
     if (e.def.surface === 'track') continue;
     const along = (every: number, put: (s: number, i: number) => void) => {
       for (let s = END_CLEAR_M + every / 2, i = 0; s < e.lengthM - END_CLEAR_M; s += every, i++) put(s, i);

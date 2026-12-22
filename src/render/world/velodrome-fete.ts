@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { drain, type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, max, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lumpy } from '../core/geometry-utils';
@@ -187,7 +188,7 @@ class Batch {
   }
 }
 
-export function buildFestivities(ctx: FeteContext): Fete {
+export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   const { track, home, back, finish, stand, terraces, road } = ctx;
   const rand = mulberry32(2026);
   const group = new THREE.Group();
@@ -196,6 +197,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   const person = (x: number, y: number, z: number, yaw: number, cheerP = 0.3, shirt?: number) =>
     people.push({ x, y, z, yaw: yaw + (rand() - 0.5) * 0.6, cheer: rand() < cheerP, shirt: shirt ?? SHIRTS[Math.floor(rand() * SHIRTS.length)]!, scale: 0.92 + rand() * 0.16, phase: rand() });
 
+  yield;
   // --- Drapeaux qui flottent -------------------------------------------------------------------------------------
   const flags = new Batch();
   /** Drapeau hissé en (x, y, z) (coin haut, côté hampe), qui s'étend vers le cap `yaw`. */
@@ -220,6 +222,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   const pole = (x: number, y: number, z: number, h: number, color = 0xdcdcdc) => k.box(0.08, h, 0.08, x, y, z, color);
   const randomFlag = () => FLAG_NAMES[Math.floor(rand() * FLAG_NAMES.length)]!;
 
+  yield;
   // --- Le public ---------------------------------------------------------------------------------------------------
   // Tribune couverte : comble, tout le monde debout pour l'arrivée.
   for (let i = 0; i < stand.rows; i++) {
@@ -262,6 +265,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     }
   }
 
+  yield;
   // --- Route d'accès : dernier secteur pavé, barrières, public, fanions -------------------------------------------
   const roadYawKit = road.yaw; // repère Kit : x local le long de la route
   {
@@ -338,6 +342,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   // Sous l'avant-toit de la tribune, entre les poteaux.
   for (let x = -stand.length / 2; x < stand.length / 2 - 1; x += stand.length / 6) garland(home.at(x, stand.roofY - 0.9, 8.3), home.at(x + stand.length / 6, stand.roofY - 0.9, 8.3), 0.7);
 
+  yield;
   // --- Arche de ballons sur la porte des coureurs ------------------------------------------------------------------
   const balloons = new Batch();
   const balloon = (x: number, y: number, z: number, color: number, r = 0.42) => {
@@ -366,6 +371,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     }
   }
 
+  yield;
   // --- Portique d'arrivée, cloche du dernier tour --------------------------------------------------------------------
   const topF = track.height(ctx.finishS, U_TOP);
   const gantry = new Kit();
@@ -441,6 +447,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   bell.rotation.y = finish.yaw;
   group.add(bell);
 
+  yield;
   // --- Podium, pavé, photographes, confettis ------------------------------------------------------------------------
   const podium = new Kit();
   const pz = -ctx.apron - 13;
@@ -489,6 +496,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     group.add(mesh);
   }
 
+  yield;
   // --- Fumigènes dans le public des virages ----------------------------------------------------------------------
   {
     const spots: { p: THREE.Vector3; color: number }[] = [];
@@ -522,6 +530,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     group.add(mesh);
   }
 
+  yield;
   // --- Écran géant, derrière le premier virage ---------------------------------------------------------------------
   let screen: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture } | undefined;
   const refresh = new ScreenRefresh(SCREEN_READABLE_M);
@@ -610,6 +619,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   // textures avant la première animation.
   drawScreen();
 
+  yield;
   // --- Bâches publicitaires sur le mur --------------------------------------------------------------------------
   if (typeof document !== 'undefined') {
     const msgs: [string, string, string][] = [
@@ -671,6 +681,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     group.add(mesh);
   }
 
+  yield;
   // --- Parvis : baraques à frites, tables, mâts de drapeaux --------------------------------------------------------
   const zF = stand.facadeZ;
   ['FRITES', 'GAUFRES', 'BUVETTE'].forEach((label, i) => {
@@ -727,6 +738,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     flag(p.x, 17.9, p.z, home.yaw + Math.PI / 2, 2, 1.3, ['flandre', 'france', 'damier', 'belgique', 'flandre'][i]!);
   }
 
+  yield;
   // --- Bus et voitures des équipes ---------------------------------------------------------------------------------
   {
     const { x0, x1, z0, z1 } = ctx.parking;
@@ -766,6 +778,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
     }
   }
 
+  yield;
   // --- Hélicoptère de la télévision ------------------------------------------------------------------------------
   const heli = new THREE.Group();
   const rotor = new Kit().box(11, 0.05, 0.32, 0, 0, 0, 0x2a2a2a).box(0.32, 0.05, 11, 0, 0, 0, 0x2a2a2a).mesh();
@@ -784,6 +797,7 @@ export function buildFestivities(ctx: FeteContext): Fete {
   group.add(heli);
   let heliA = 0;
 
+  yield;
   // --- Assemblage ----------------------------------------------------------------------------------------------
   group.add(k.mesh());
   for (const m of crowdMeshes(people)) group.add(m);
@@ -836,3 +850,9 @@ export function buildFestivities(ctx: FeteContext): Fete {
     },
   };
 }
+
+/** Les festivités d'un coup (aperçu, tests) : `buildFestivitiesSteps` les rend par étapes. */
+export function buildFestivities(ctx: FeteContext): Fete {
+  return drain(buildFestivitiesSteps(ctx));
+}
+

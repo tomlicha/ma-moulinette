@@ -102,10 +102,11 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
     dummy.scale.set(1, 1, 1);
   };
   /** Un ruban posé sur le sol le long de `line`, de demi-largeur `half`. */
-  const drape = (lines: Pt[][], half: number, lift: number, hex: number) => {
+  const drape = function* (lines: Pt[][], half: number, lift: number, hex: number): Steps<THREE.Mesh> {
     const pos: number[] = [];
     const idx: number[] = [];
     for (const line of lines) {
+      yield;
       const pts = resample(line, 10);
       const base = pos.length / 3;
       pts.forEach(([x, z], i) => {
@@ -172,7 +173,7 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
   yield;
 
   // La piste du P'tit Train du Nord, en poussière de pierre.
-  group.add(drape(TREMBLANT_TRAIL.map(toWorld), TRAIL_HALF_M, TRAIL_LIFT_M, COLORS.trail));
+  group.add(yield* drape(TREMBLANT_TRAIL.map(toWorld), TRAIL_HALF_M, TRAIL_LIFT_M, COLORS.trail));
   yield;
 
   // La chaussée d'en face de la 117 : asphalte et lignes de rive.
@@ -193,8 +194,8 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
   }
   if (opposite.length) {
     // Toutes les chaussées d'en face ont deux voies : une seule demi-largeur.
-    group.add(drape(opposite.map((o) => o.line), opposite[0]!.half, 0.12, COLORS.asphalt));
-    group.add(drape(edges, 0.08, 0.16, COLORS.line));
+    group.add(yield* drape(opposite.map((o) => o.line), opposite[0]!.half, 0.12, COLORS.asphalt));
+    group.add(yield* drape(edges, 0.08, 0.16, COLORS.line));
   }
   yield;
 

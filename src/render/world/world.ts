@@ -13,7 +13,7 @@ import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCo
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
 import { faceted, instanced, merge } from '../core/geometry-utils';
 import { buildChristmas } from './christmas';
-import { christmasLayout } from './christmas-layout';
+import { christmasLayoutSteps } from './christmas-layout';
 import { JUNCTION_REACH_M } from './junction-shape';
 import { groundJunctions, junctionLines, junctionPad } from './junctions';
 import { buildMarie } from './marie';
@@ -23,7 +23,7 @@ import { PALETTE } from '../core/palette';
 import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildCableCar, type CabinPose } from './cable-car';
-import { buildRealMountains, realMountainsReach } from './real-mountains';
+import { buildRealMountainsSteps, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import { buildCityBuildings } from './city-buildings';
@@ -35,7 +35,7 @@ import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 import { WinterMask } from './winter';
 import { buildTremblantRoadside } from './tremblant-roadside';
 import { NearField } from './near-field';
-import { buildSkyRoad } from './sky-road';
+import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
 import { forestCover } from './vegetation';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
@@ -166,7 +166,7 @@ type Keep = (e: Edge, i: number, s0: number, s1: number) => boolean;
  * Bande de largeur variable le long de chaque route, de `latA` à `latB` (positif = à gauche), en pas de `stepM`.
  * Un seul maillage pour toutes les routes : quelques appels de dessin pour tout le réseau.
  */
-function ribbon(
+function* ribbonSteps(
   layout: WorldLayout,
   latA: number,
   latB: number,
@@ -174,9 +174,10 @@ function ribbon(
   stepM: number,
   keep: Keep = () => true,
   span: (e: Edge) => { from: number; to: number } = (e) => ({ from: 0, to: e.lengthM }),
-): THREE.BufferGeometry {
+): Steps<THREE.BufferGeometry> {
   const parts: THREE.BufferGeometry[] = [];
   for (const e of layout.edges) {
+    yield;
     const { from, to } = span(e);
     const n = Math.max(1, Math.round((to - from) / stepM));
     const pos: number[] = [];
@@ -225,7 +226,7 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
   const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
   const cuts = new Map(shaped.flatMap((j) => j.arms.map((a) => [`${a.edge.id}@${j.node.id}`, Math.min(JUNCTION_REACH_M, a.edge.lengthM / 2)] as const)));
   const between = (e: Edge) => ({ from: cuts.get(`${e.id}@${e.from.id}`) ?? 0, to: e.lengthM - (cuts.get(`${e.id}@${e.to.id}`) ?? 0) });
-  const asphalt = new THREE.Mesh(ribbon(layout, -ROAD_HALF, ROAD_HALF, ASPHALT_LIFT_M, 4, undefined, between), asphaltMat);
+  const asphalt = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF, ROAD_HALF, ASPHALT_LIFT_M, 4, undefined, between), asphaltMat);
   asphalt.receiveShadow = true;
   out.add(asphalt);
   yield;
@@ -254,7 +255,7 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
   ];
   for (const sh of shoulders) {
     for (const [a, b] of [[-sh.out, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, sh.out]] as const) {
-      const geo = ribbon(layout, a, b, sh.lift, 4, sh.keep, between);
+      const geo = yield* ribbonSteps(layout, a, b, sh.lift, 4, sh.keep, between);
       if (!geo.getAttribute('position')) continue;
       const shoulder = new THREE.Mesh(geo, sh.mat);
       shoulder.receiveShadow = true;
@@ -268,6 +269,7 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
   const verges: THREE.BufferGeometry[] = [];
   const cornerLines: THREE.BufferGeometry[] = [];
   for (const { node: n, arms } of junctionList) {
+    yield;
     // Au bout d'une route, c'est la placette du demi-tour : sa boucle (`U_TURN_R` + demi-chaussée) y tient.
     if (n.turnaround || arms.length < 2) {
       pads.push(new THREE.CircleGeometry(JUNCTION_RADIUS_M, 28).rotateX(-Math.PI / 2).translate(n.x, layout.y(n.altitude, n.x, n.z) + 0.035, n.z));
@@ -292,11 +294,11 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
   // Ni ligne de rive en ville (le trottoir borde la chaussée) ni à la campagne.
   const edged: Keep = (e, i, s0, s1) => inside(e, i, s0, s1) && !['town', 'country'].includes(character(e, s0, s1) ?? '');
   yield;
-  const dashes = new THREE.Mesh(ribbon(layout, -0.08, 0.08, 0.06, 3, (e, i, s0, s1) => i % 3 === 0 && inside(e, i, s0, s1)), yellow);
+  const dashes = new THREE.Mesh(yield* ribbonSteps(layout, -0.08, 0.08, 0.06, 3, (e, i, s0, s1) => i % 3 === 0 && inside(e, i, s0, s1)), yellow);
   yield;
-  const edgeL = new THREE.Mesh(ribbon(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, edged), white);
+  const edgeL = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, edged), white);
   yield;
-  const edgeR = new THREE.Mesh(ribbon(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, edged), white);
+  const edgeR = new THREE.Mesh(yield* ribbonSteps(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, edged), white);
   const corners = new THREE.Mesh(merge(cornerLines), white);
   for (const m of [dashes, edgeL, edgeR, corners]) {
     m.receiveShadow = true;
@@ -458,7 +460,7 @@ function waterMaterial(tones: Tones, winter: WinterMask): THREE.MeshStandardNode
  * Surface des lacs : une grille plane au niveau de chaque lac, réduite aux mailles qui touchent l'eau. Elle suit la
  * même rive que le terrain (`WorldLayout.waterAt`) et la déborde un peu, pour que son bord soit pris dans la berge.
  */
-function buildWater(layout: WorldLayout, tones: Tones, winter: WinterMask): THREE.Group {
+function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask): Steps<THREE.Group> {
   const out = new THREE.Group();
   const hit: WaterHit = { sd: Infinity, level: 0, beach: 0 };
   const mat = waterMaterial(tones, winter);
@@ -476,7 +478,10 @@ function buildWater(layout: WorldLayout, tones: Tones, winter: WinterMask): THRE
     const nz = Math.ceil((spanZ + 6 * cell) / cell);
     const cols = nx + 1;
     const sd = new Float32Array(cols * (nz + 1));
-    for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * cell, z0 + b * cell, hit).sd;
+    for (let b = 0; b <= nz; b++) {
+      if (b % 4 === 3) yield;
+      for (let a = 0; a <= nx; a++) sd[b * cols + a] = layout.waterAt(x0 + a * cell, z0 + b * cell, hit).sd;
+    }
 
     const y = layout.y(lake.level, x0, z0);
     const slot = new Int32Array(cols * (nz + 1)).fill(-1);
@@ -493,6 +498,7 @@ function buildWater(layout: WorldLayout, tones: Tones, winter: WinterMask): THRE
       return slot[k]!;
     };
     for (let b = 0; b < nz; b++) {
+      if (b % 16 === 15) yield;
       for (let a = 0; a < nx; a++) {
         const k = b * cols + a;
         if (Math.min(sd[k]!, sd[k + 1]!, sd[k + cols]!, sd[k + cols + 1]!) > Math.max(WATER_OVERLAP_M, cell)) continue;
@@ -554,7 +560,7 @@ const SNOW_LINE_M = 880;
  * découpés et enneigés. Elle ferme l'horizon que le relief proche (qui retombe à plat à `FAR_MARGIN_M` des routes)
  * laisserait plat.
  */
-function buildMountains(layout: WorldLayout, segments: number, winter: WinterMask): THREE.Mesh {
+function* buildMountainsSteps(layout: WorldLayout, segments: number, winter: WinterMask): Steps<THREE.Mesh> {
   const { x: cx, z: cz } = layout.center;
   const rings = 26;
   const pos = new Float32Array(segments * (rings + 1) * 3);
@@ -562,6 +568,7 @@ function buildMountains(layout: WorldLayout, segments: number, winter: WinterMas
   const c = new THREE.Color();
   const bump = (t: number, a: number, b: number) => (t <= a || t >= b ? 0 : Math.pow(Math.sin((Math.PI * (t - a)) / (b - a)), 1.4));
   for (let i = 0; i < segments; i++) {
+    if (i % 8 === 7) yield;
     const a = (i / segments) * Math.PI * 2;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
@@ -592,6 +599,7 @@ function buildMountains(layout: WorldLayout, segments: number, winter: WinterMas
       col.set([c.r, c.g, c.b], k);
     }
   }
+  yield;
   const idx: number[] = [];
   for (let i = 0; i < segments; i++) {
     const i2 = (i + 1) % segments;
@@ -608,6 +616,7 @@ function buildMountains(layout: WorldLayout, segments: number, winter: WinterMas
   const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
   // Vue de Montréal ou de Mont-Tremblant en hiver, la chaîne est blanche elle aussi, jusqu'en bas.
   coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
+  yield;
   const m = new THREE.Mesh(faceted(g), mat);
   m.receiveShadow = false;
   m.frustumCulled = false;
@@ -713,14 +722,14 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter);
   const houses = new GroundedInstances([...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[]);
   yield;
-  const skyRoad = buildSkyRoad(layout, tones);
+  const skyRoad = yield* buildSkyRoadSteps(layout, tones);
   yield;
   // Rien ne pousse sur la placette d'un bout de route, où l'on fait demi-tour, ni sur ses abords que la boucle frôle.
   const turnarounds = [...layout.network.nodes.values()].filter((n) => n.turnaround).map((n) => ({ x: n.x, z: n.z, r: JUNCTION_RADIUS_M + 8 }));
   // Ni arbre ni rocher contre le panneau d'un virage numéroté.
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
-  const xmas = opts.christmas ? christmasLayout(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
+  const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
   yield;
@@ -733,8 +742,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
-  mountains.add(buildMountains(layout, opts.mountainSegments, winter));
-  for (const region of layout.regions) if (region.terrain.length) mountains.add(buildRealMountains(layout, region, winter));
+  mountains.add(yield* buildMountainsSteps(layout, opts.mountainSegments, winter));
+  for (const region of layout.regions) if (region.terrain.length) mountains.add(yield* buildRealMountainsSteps(layout, region, winter));
   yield;
   const cableCar = buildCableCar(layout);
   yield;
@@ -750,7 +759,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   plane.position.set(layout.center.x, -3, layout.center.z);
   plane.receiveShadow = true;
   plane.renderOrder = GROUND_PLANE_RENDER_ORDER;
-  const water = buildWater(layout, tones, winter);
+  const water = yield* buildWaterSteps(layout, tones, winter);
   yield;
   const roadside = yield* buildRoadside(layout);
   const bridges = yield* buildBridges(layout);

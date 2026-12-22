@@ -25,7 +25,7 @@ import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
-import { compileRest } from './core/precompile';
+import { boundsSteps, compileRest } from './core/precompile';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
 import { ShadowRelief } from './core/shadow-relief';
@@ -309,6 +309,7 @@ export class RideView {
     // premier `render()` les compile tous d'un coup et fige la page à l'ouverture de la sortie. `compileAsync` construit
     // les matériaux objet par objet en rendant la main entre deux, et crée les pipelines de façon asynchrone.
     view.follow(0);
+    await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
     const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), 'Lumières et matériaux');
     await renderer.compileAsync(scene, view.camera, null, compiled).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
     performance.mark('ride:compile');

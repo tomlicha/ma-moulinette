@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import { Background, drain, type Steps } from '../../shared/util/background';
 
 /**
  * Les programmes graphiques de ce que la caméra ne voit pas encore.
@@ -53,17 +54,47 @@ function distanceTo(o: Drawable, from: THREE.Vector3): number {
  * plus lointain, pour que ce qu'on va croiser soit prêt d'abord.
  */
 export function programSamples(root: THREE.Object3D, from: THREE.Vector3): THREE.Object3D[] {
+  return drain(programSampleSteps(root, from));
+}
+
+/** `programSamples` par étapes, un objet à la fois : sur un téléphone, le parcours de toute la scène figeait la page 0,2 s. */
+export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): Steps<THREE.Object3D[]> {
   const samples = new Map<string, { object: THREE.Object3D; distance: number }>();
   root.updateMatrixWorld(); // la vue ne tient pas à jour ce qui est caché, et les distances se lisent là
+  const drawables: Drawable[] = [];
   root.traverse((o) => {
     const d = o as Drawable;
-    if (!(d.isMesh || d.isLine || d.isPoints) || !d.geometry || !d.material) return;
+    if ((d.isMesh || d.isLine || d.isPoints) && d.geometry && d.material) drawables.push(d);
+  });
+  for (const d of drawables) {
     const key = programKey(d);
     const distance = distanceTo(d, from);
     const best = samples.get(key);
     if (!best || distance < best.distance) samples.set(key, { object: d, distance });
-  });
+    yield;
+  }
   return [...samples.values()].sort((a, b) => a.distance - b.distance).map((s) => s.object);
+}
+
+/**
+ * Les sphères englobantes de ce que le premier rendu va tester contre le champ de la caméra. `compileAsync` les calcule
+ * sinon toutes d'un bloc, sur chaque sommet du décor : 0,2 s sur un ordinateur, 0,9 s et plus sur un téléphone. À
+ * dérouler juste avant `compileAsync`, sans rien changer à la scène entre les deux (une sphère calculée sur un lot
+ * d'instances reflète leur nombre du moment).
+ */
+export function* boundsSteps(scene: THREE.Object3D): Steps {
+  const tested: THREE.Mesh[] = [];
+  scene.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.frustumCulled && m.geometry) tested.push(m);
+  });
+  for (const m of tested) {
+    const own = m as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?(): void };
+    if (own.boundingSphere !== undefined) {
+      if (own.boundingSphere === null) own.computeBoundingSphere?.();
+    } else if (m.geometry.boundingSphere === null) m.geometry.computeBoundingSphere();
+    yield;
+  }
 }
 
 export interface Compiler {
@@ -104,8 +135,9 @@ export async function compileRest(
   camera: THREE.Camera,
   alive: () => boolean,
   wait: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, GAP_MS)),
+  background = new Background(),
 ): Promise<void> {
-  for (const sample of programSamples(scene, camera.position)) {
+  for (const sample of await background.run(programSampleSteps(scene, camera.position))) {
     await wait();
     if (!alive()) return;
     await compileUnseen(renderer, sample, camera, scene).catch((e: unknown) => console.warn('rendu 3D : précompilation différée impossible', e));
