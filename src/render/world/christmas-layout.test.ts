@@ -12,7 +12,10 @@ describe('christmasLayoutSteps', () => {
     const steps = christmasLayoutSteps(layout, []);
     let pauses = 0;
     let r = steps.next();
-    while (!r.done) (pauses++, (r = steps.next()));
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
     const out = r.value;
     const perRoad = layout.edges.length + groundJunctions(layout).length;
     // Chaque place essayée qui compte (un arbre, une canne, un bonhomme, un cadeau) se paie ; une pause toutes les 24.

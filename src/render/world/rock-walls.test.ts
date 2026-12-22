@@ -96,7 +96,10 @@ describe('groupByRockSteps', () => {
     const steps = groupByRockSteps(a, 0.75, 0.18);
     let pauses = 0;
     let r = steps.next();
-    while (!r.done) (pauses++, (r = steps.next()));
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
     expect(pauses).toBeGreaterThanOrEqual(5);
     expect(r.value).toBe(groupByRock(b, 0.75, 0.18));
     expect([...a.getIndex()!.array]).toEqual([...b.getIndex()!.array]);
