@@ -23,7 +23,17 @@ const RIDE = process.env.WORLD_RIDE;
 describe.skipIf(!process.env.WORLD_STEPS)('étapes du monde', () => {
   it('chronomètre chaque tranche', { timeout: 300_000 }, () => {
     const opts = { ...(flags.includes('low') ? WORLD_LOW : WORLD_HIGH), christmas: flags.includes('christmas'), winter: flags.includes('winter') };
-    const layout = drain(WorldLayout.build(COL_DES_ERABLES));
+    // Le plan lui-même (`WorldLayout.build`), tranche par tranche, avant le monde.
+    const buildSlices: number[] = [];
+    const building = WorldLayout.build(COL_DES_ERABLES);
+    let built: IteratorResult<void, WorldLayout>;
+    for (;;) {
+      const t = performance.now();
+      built = building.next();
+      buildSlices.push(performance.now() - t);
+      if (built.done) break;
+    }
+    const layout = built.value;
     const steps = buildWorldSteps(layout, new THREE.Scene(), opts);
     const slices: { at: number; ms: number; label: string }[] = [];
     const start = performance.now();
@@ -37,6 +47,7 @@ describe.skipIf(!process.env.WORLD_STEPS)('étapes du monde', () => {
     const long = slices.filter((s) => s.ms >= Number(threshold)).sort((a, b) => b.ms - a.ms);
     const lines = [
       `monde construit en ${total.toFixed(0)} ms, ${slices.length} tranches, plus longue ${Math.max(...slices.map((s) => s.ms)).toFixed(0)} ms`,
+      `plan (WorldLayout.build) : ${buildSlices.length} tranches, plus longue ${Math.max(...buildSlices).toFixed(0)} ms, ${buildSlices.filter((m) => m >= Number(threshold)).length} de ${threshold} ms ou plus`,
       `tranches de ${threshold} ms ou plus : ${long.length}, cumul ${long.reduce((a, s) => a + s.ms, 0).toFixed(0)} ms`,
       ...long.slice(0, 30).map((s) => `  ${s.ms.toFixed(0).padStart(5)} ms  à ${(s.at / 1000).toFixed(1).padStart(5)} s  ${s.label}`),
     ];

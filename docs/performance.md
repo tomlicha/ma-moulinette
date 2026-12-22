@@ -388,7 +388,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 
 - **La fête du vélodrome** (`velodrome-fete.ts`, 17 à 27 ms par section sur ordinateur) : une pause par rangée de gradins, par virage (40 places), par 16 rangs de pavés et 256 pavés posés, par 4 barrières, par 3 ballons, et entre chaque maillage de l'assemblage. Le tirage au hasard garde son ordre : mêmes objets, sommet pour sommet (empreintes de chaque maillage dans `velodrome-fete.test.ts`, relevées avant la découpe : 111 pauses avant, plus de 131 après).
 
-Reste : des tranches de 15 à 30 ms sur ordinateur (≈ 60 à 120 ms ×4) : premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
+- **Les premières tranches (« premier calcul de `WorldLayout` »)** : l'attribution des relevés précédents était fausse. `WorldLayout.build` est déjà fin (523 tranches, la plus longue 16 ms : le constructeur) ; les tranches de 28 à 34 ms du début du relevé étaient la cuisson du bruit (`bakeNoise`, `noise-texture.ts`) : 32 rangées par étape (9 ms, et 15 à 29 ms les premières fois, avant que le moteur n'optimise le calcul). Désormais 8 rangées du plan et 2 tranches du cube par étape. `tools/perf/world-steps.test.ts` chronomètre aussi `WorldLayout.build`. À ×4, tâches de plus de 200 ms 4 → 3, cumul des tâches longues 9,2 → 8,0 s, plus longue tâche 266 → 244 ms.
+
+Reste : des tranches de 15 à 25 ms sur ordinateur (≈ 60 à 100 ms ×4) : mobilier proche (`NearField.adopt`), fin du tri du relief lointain, murs de bord de route Tremblant ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 
