@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { drain, type Steps } from '../../shared/util/background';
 
 /**
  * Le mobilier fixe du réseau (piquets, glissières, panneaux, maisons, pylônes…) ne se dessine qu'autour du cycliste.
@@ -39,15 +40,24 @@ export class NearField {
 
   /** Prend en charge le mobilier fixe de `root` : à appeler une fois, `root` construit, avant de l'ajouter à la scène. */
   adopt(root: THREE.Object3D, reachM: number): void {
+    drain(this.adoptSteps(root, reachM));
+  }
+
+  /**
+   * `adopt` par étapes : un lot d'instances de bord de route compte des dizaines de milliers de positions à ranger par
+   * case (une clé en chaîne chacune), 20 ms et plus en un bloc sur ordinateur.
+   */
+  *adoptSteps(root: THREE.Object3D, reachM: number): Steps {
     root.updateMatrixWorld(true);
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
     for (const mesh of meshes) {
+      yield;
       const reach = reachOf(mesh, reachM);
       if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
-        for (const tile of splitByCell(mesh as THREE.InstancedMesh)) this.track(tile, reach);
+        for (const tile of yield* splitByCellSteps(mesh as THREE.InstancedMesh)) this.track(tile, reach);
       } else {
         if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
         const s = mesh.geometry.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld);
@@ -85,12 +95,21 @@ function reachOf(o: THREE.Object3D, fallback: number): number {
  * est retiré.
  */
 export function splitByCell(mesh: THREE.InstancedMesh, cellM = CELL_M): THREE.InstancedMesh[] {
+  return drain(splitByCellSteps(mesh, cellM));
+}
+
+/** Instances rangées entre deux pauses : une clé en chaîne chacune (≈ 1 µs), la tranche reste sous 2 ms. */
+const PER_SLICE = 1024;
+
+/** `splitByCell` par étapes. */
+export function* splitByCellSteps(mesh: THREE.InstancedMesh, cellM = CELL_M): Steps<THREE.InstancedMesh[]> {
   const parent = mesh.parent;
   mesh.updateMatrixWorld(true);
   const m = new THREE.Matrix4();
   const p = new THREE.Vector3();
   const cells = new Map<string, number[]>();
   for (let i = 0; i < mesh.count; i++) {
+    if (i % PER_SLICE === PER_SLICE - 1) yield;
     mesh.getMatrixAt(i, m);
     p.setFromMatrixPosition(m).applyMatrix4(mesh.matrixWorld);
     const key = `${Math.floor(p.x / cellM)},${Math.floor(p.z / cellM)}`;
@@ -109,14 +128,15 @@ export function splitByCell(mesh: THREE.InstancedMesh, cellM = CELL_M): THREE.In
     const color = new THREE.Color();
     for (const list of cells.values()) {
       const tile = new THREE.InstancedMesh(mesh.geometry, mesh.material, list.length);
-      list.forEach((i, k) => {
+      for (const [k, i] of list.entries()) {
+        if (k % PER_SLICE === PER_SLICE - 1) yield;
         mesh.getMatrixAt(i, m);
         tile.setMatrixAt(k, m);
         if (mesh.instanceColor) {
           mesh.getColorAt(i, color);
           tile.setColorAt(k, color);
         }
-      });
+      }
       tile.castShadow = mesh.castShadow;
       tile.receiveShadow = mesh.receiveShadow;
       tile.renderOrder = mesh.renderOrder;
@@ -125,6 +145,7 @@ export function splitByCell(mesh: THREE.InstancedMesh, cellM = CELL_M): THREE.In
       tile.quaternion.copy(mesh.quaternion);
       tile.scale.copy(mesh.scale);
       tiles.push(tile);
+      yield;
     }
     parent?.remove(mesh);
     for (const t of tiles) parent?.add(t);

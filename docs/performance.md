@@ -390,7 +390,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 
 - **Les premières tranches (« premier calcul de `WorldLayout` »)** : l'attribution des relevés précédents était fausse. `WorldLayout.build` est déjà fin (523 tranches, la plus longue 16 ms : le constructeur) ; les tranches de 28 à 34 ms du début du relevé étaient la cuisson du bruit (`bakeNoise`, `noise-texture.ts`) : 32 rangées par étape (9 ms, et 15 à 29 ms les premières fois, avant que le moteur n'optimise le calcul). Désormais 8 rangées du plan et 2 tranches du cube par étape. `tools/perf/world-steps.test.ts` chronomètre aussi `WorldLayout.build`. À ×4, tâches de plus de 200 ms 4 → 3, cumul des tâches longues 9,2 → 8,0 s, plus longue tâche 266 → 244 ms.
 
-Reste : des tranches de 15 à 25 ms sur ordinateur (≈ 60 à 100 ms ×4) : mobilier proche (`NearField.adopt`), fin du tri du relief lointain, murs de bord de route Tremblant ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
+- **L'adoption du mobilier proche** (`NearField.adopt`, 24 ms sur ordinateur) : `adoptSteps` et `splitByCellSteps` rangent les instances par case 1 024 à la fois (une clé en chaîne chacune) et rendent la main entre les maillages et les cases ; `adopt` et `splitByCell` en sont le `drain`. Mêmes cases, mêmes objets suivis (tests comparant les deux versions). À ×4, la plus longue tâche de `layout → world` passe de 219 à 127 ms, les tâches de plus de 200 ms de 3 à 1.
+
+Reste : des tranches de 12 à 25 ms sur ordinateur (≈ 50 à 100 ms ×4) : fin du tri du relief lointain (`groupByRockSteps`, 25 ms après la dernière pause), murs de bord de route Tremblant, normales du vélodrome ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 
