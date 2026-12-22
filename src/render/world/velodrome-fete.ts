@@ -226,6 +226,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   // --- Le public ---------------------------------------------------------------------------------------------------
   // Tribune couverte : comble, tout le monde debout pour l'arrivée.
   for (let i = 0; i < stand.rows; i++) {
+    yield; // une rangée de la tribune à la fois
     for (let x = -stand.length / 2 + 0.5; x < stand.length / 2 - 0.4; x += 0.62) {
       if (rand() > 0.82) continue;
       const p = home.at(x + (rand() - 0.5) * 0.15, 0, stand.rowZ(i) + 0.17);
@@ -238,6 +239,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   }
   // Gradins découverts.
   for (let i = 0; i < terraces.rows; i++) {
+    yield;
     for (let x = terraces.x - terraces.length / 2 + 0.5; x < terraces.x + terraces.length / 2 - 0.4; x += 0.6) {
       if (rand() > 0.85) continue;
       const p = back.at(x + (rand() - 0.5) * 0.2, 0, terraces.rowZ(i) + 0.4);
@@ -250,7 +252,8 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   }
   // Coursive des virages : deux rangs contre le mur.
   for (const [s0, s1] of ctx.bends) {
-    for (let s = s0; s < s1; s += 0.68) {
+    for (let s = s0, n = 0; s < s1; s += 0.68) {
+      if (++n % 40 === 0) yield;
       const f = track.frame(s);
       const y = track.height(s, U_TOP) + 0.2;
       for (const u of [U_TOP + 0.6, U_TOP + 1.35]) {
@@ -273,6 +276,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
     const rows: [THREE.Vector3, number][] = [];
     let r = 0;
     for (let b = road.cobblesFrom; b < road.cobblesTo; b += 0.42, r++) {
+      if (r % 16 === 15) yield;
       for (let o = -road.halfWidth + 0.25 + (r % 2) * 0.25; o < road.halfWidth - 0.2; o += 0.5) {
         const p = road.at(b + (rand() - 0.5) * 0.06, o + (rand() - 0.5) * 0.06);
         p.y = 0.04 + 0.07 * (1 - (o / road.halfWidth) ** 2) + rand() * 0.02;
@@ -285,19 +289,21 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
     const q = new THREE.Quaternion();
     const c = new THREE.Color();
     const tones = [0x8d8a84, 0x9d968a, 0x7c7a78, 0xa79f90, 0x6f6c6a, 0x958b7a];
-    rows.forEach(([p, t], i) => {
+    for (const [i, [p, t]] of rows.entries()) {
+      if (i % 256 === 255) yield;
       q.setFromEuler(new THREE.Euler((t - 0.5) * 0.12, roadYawKit + (t - 0.5) * 0.3, (rand() - 0.5) * 0.12));
       m.compose(p, q, new THREE.Vector3(1.1 + t * 0.3, 1, 0.85 + rand() * 0.2));
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c.set(tones[Math.floor(t * tones.length)]!));
-    });
+    }
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     group.add(mesh);
   }
   // Barrières Vauban et public derrière, de part et d'autre.
   for (const side of [-1, 1]) {
-    for (let b = road.cobblesFrom + 2; b < road.cobblesTo - 1; b += 2.4) {
+    for (let b = road.cobblesFrom + 2, n = 0; b < road.cobblesTo - 1; b += 2.4) {
+      if (++n % 4 === 0) yield;
       const p = road.at(b + 1.2, side * (road.halfWidth + 0.7));
       const bar = new Kit();
       for (const y of [0.15, 1.05]) bar.box(2.3, 0.05, 0.05, 0, y, 0, 0xb8bec6);
@@ -362,6 +368,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
     const f = track.frame(ctx.gate.from);
     const n = Math.round((Math.PI * half) / 0.75);
     for (let i = 0; i <= n; i++) {
+      if (i % 3 === 2) yield;
       const th = (Math.PI * i) / n;
       const t = (1 - Math.cos(th)) / 2;
       const y = base + Math.sin(th) * 4.2;
@@ -800,13 +807,18 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   yield;
   // --- Assemblage ----------------------------------------------------------------------------------------------
   group.add(k.mesh());
-  for (const m of crowdMeshes(people)) group.add(m);
+  yield;
+  for (const m of crowdMeshes(people)) {
+    group.add(m);
+    yield;
+  }
   group.add(
     flags.mesh((a, v) => {
       const u = a('flagU');
       return positionLocal.add(v('flagN').mul(sin(time.mul(6).sub(u.mul(5)).add(a('phase').mul(6.28))).mul(u)));
     }),
   );
+  yield;
   group.add(
     bunting.mesh((a) => {
       const h = a('hang');
@@ -814,6 +826,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       return positionLocal.add(vec3(sin(time.mul(2.4).add(ph)).mul(0.12).mul(h), 0, cos(time.mul(1.9).add(ph.mul(1.3))).mul(0.12).mul(h)));
     }),
   );
+  yield;
   group.add(
     balloons.mesh((a) => {
       const ph = a('phase');

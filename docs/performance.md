@@ -386,7 +386,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 
 - **Le ruban des routes du ciel** (`sky-road.ts`, 22 à 25 ms par route sur ordinateur) : `ribbonGeometry` rend la main tous les 8 pas (32 m de route). Le ruban est identique sommet pour sommet (empreintes dans `sky-road.test.ts`, relevées avant la découpe) ; ses tranches ont disparu du relevé Node.
 
-Reste : des tranches de 25 à 35 ms sur ordinateur (≈ 100 à 140 ms ×4) : fête du vélodrome, premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
+- **La fête du vélodrome** (`velodrome-fete.ts`, 17 à 27 ms par section sur ordinateur) : une pause par rangée de gradins, par virage (40 places), par 16 rangs de pavés et 256 pavés posés, par 4 barrières, par 3 ballons, et entre chaque maillage de l'assemblage. Le tirage au hasard garde son ordre : mêmes objets, sommet pour sommet (empreintes de chaque maillage dans `velodrome-fete.test.ts`, relevées avant la découpe : 111 pauses avant, plus de 131 après).
+
+Reste : des tranches de 15 à 30 ms sur ordinateur (≈ 60 à 120 ms ×4) : premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 
