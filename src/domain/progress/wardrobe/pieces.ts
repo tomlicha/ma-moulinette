@@ -163,6 +163,8 @@ const BASE: Piece[] = [
   // Le cuissard et les chaussettes de la tenue vert et blanc ; son maillot se gagne en croisant Marie (`INVITED`).
   special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
   special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
+  // La combinaison du club Dynamos : un dégradé violet qui s'embrase vers la ceinture, un cuissard noir.
+  { ...special('base', 'combinaison-dynamos', 'jersey', 'Combinaison Dynamos', DYNAMOS_PAINT), logo: 'tri-dynamos' },
   // Enlever ses lunettes n'est pas une récompense.
   glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
 ];
@@ -177,8 +179,6 @@ const INVITED: Piece[] = [
   // Le maillot vert et blanc à l'écusson : on le gagne en croisant Marie (`encounters.ts`).
   { ...special('invitation', 'tenue-vert-blanc', 'jersey', 'Maillot vert et blanc', { jersey: { color: 0x0a8a3c }, jerseyAlt: { color: 0xffffff }, jerseyAccent: { color: 0xffffff } }), logo: 'crest' },
   { ...special('invitation', 'combinaison-france', 'jersey', 'Combinaison France', TRI_PAINT), logo: 'tri-france' },
-  // La combinaison du club Dynamos : un dégradé violet qui s'embrase vers la ceinture, un cuissard noir. À donner par `users.pieces`.
-  { ...special('invitation', 'combinaison-dynamos', 'jersey', 'Combinaison Dynamos', DYNAMOS_PAINT), logo: 'tri-dynamos' },
 ];
 
 export const PIECES: readonly Piece[] = [...BASE, ...LEVEL_PIECES, ...MILESTONE, ...CHALLENGE, ...INVITED];
