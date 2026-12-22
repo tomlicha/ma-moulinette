@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { groupByRock, wallVertices } from './rock-walls';
+import { groupByRock, groupByRockSteps, wallVertices } from './rock-walls';
 
 /** Grille de 4 × 1 mailles de 4 m, hauteur par colonne. */
 function grid(heights: number[], cutCols: number[] = []) {
@@ -76,5 +76,33 @@ describe('groupByRock', () => {
     const steep = strip({ ny: [0.3, 0.3, 0.3, 0.3, 0.3, 0.3] });
     expect(groupByRock(steep, 0.75, 0.18)).toBe(0);
     expect([...flat.groups, ...steep.groups]).toEqual([]);
+  });
+});
+
+describe('groupByRockSteps', () => {
+  /** Une grande nappe de `n` triangles, un sur trois en paroi sur une vraie montagne. */
+  function sheet(n: number) {
+    const g = new THREE.BufferGeometry();
+    const v = n * 3;
+    g.setAttribute('wild', new THREE.BufferAttribute(new Float32Array(v).fill(1), 1));
+    g.setAttribute('wall', new THREE.BufferAttribute(Float32Array.from({ length: v }, (_, i) => (Math.floor(i / 3) % 3 === 0 ? 1 : 0)), 1));
+    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: v * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setIndex(Array.from({ length: v }, (_, i) => i));
+    return g;
+  }
+
+  it('rend la main pendant qu\'il parcourt une grande nappe, et range comme la version d\'un bloc', () => {
+    const [a, b] = [sheet(100_000), sheet(100_000)];
+    const steps = groupByRockSteps(a, 0.75, 0.18);
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    expect(pauses).toBeGreaterThanOrEqual(5);
+    expect(r.value).toBe(groupByRock(b, 0.75, 0.18));
+    expect([...a.getIndex()!.array]).toEqual([...b.getIndex()!.array]);
+    expect(a.groups).toEqual(b.groups);
   });
 });

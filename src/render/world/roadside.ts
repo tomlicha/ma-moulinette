@@ -15,6 +15,8 @@ import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
  */
 
 /** Écart entre deux piquets, et entre deux bornes, en m. */
+/** Pas de la boucle d'une route entre deux pauses (piquets, blocs de parapet) : la tranche reste sous 5 ms. */
+const STEPS_PER_SLICE = 100;
 const POST_EVERY_M = 50;
 const STONE_EVERY_M = 1000;
 /** Rien dans la zone d'un carrefour, en m depuis le nœud. */
@@ -128,7 +130,8 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
   const character = (e: (typeof edges)[number], s: number) => layout.network.characterAt(e.id, s);
   for (const e of edges) {
     yield;
-    for (let s = JUNCTION_CLEAR_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += POST_EVERY_M) {
+    for (let s = JUNCTION_CLEAR_M, n = 0; s <= e.lengthM - JUNCTION_CLEAR_M; s += POST_EVERY_M) {
+      if (++n % STEPS_PER_SLICE === 0) yield; // une grande route : on rend la main en chemin
       // Ni piquets le long d'une glissière (voie rapide) ni d'un trottoir (en ville).
       if (['highway', 'ramp', 'town'].includes(character(e, s) ?? '')) continue;
       // Le parapet remplace le piquet de son côté.
@@ -149,8 +152,10 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
   const shade = new THREE.Color();
   for (const e of edges) {
     yield;
+    let laid = 0;
     for (const w of walls.get(e.id)!) {
       for (let s = w.from; s <= w.to; s += WALL_STEP_M) {
+        if (++laid % STEPS_PER_SLICE === 0) yield;
         const p = e.pointAt(s);
         const h = e.headingAt(s);
         const side = sideOf(h);

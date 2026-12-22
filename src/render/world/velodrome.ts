@@ -99,7 +99,7 @@ function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps 
   const key = (i: number) => `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
   const at = new Map<string, number[]>();
   for (let i = 0; i < pos.count; i++) {
-    if (i % 8192 === 8191) yield;
+    if (i % 2048 === 2047) yield;
     const kk = key(i);
     const list = at.get(kk);
     if (list) list.push((i / 3) | 0);
@@ -108,7 +108,7 @@ function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps 
   const cos = Math.cos((creaseDeg * Math.PI) / 180);
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
-    if (i % 8192 === 8191) yield;
+    if (i % 1024 === 1023) yield; // chaque sommet : une clé en chaîne et une recherche (≈ 8 µs)
     const own = (i / 3) | 0;
     const ol = Math.hypot(face[own * 3]!, face[own * 3 + 1]!, face[own * 3 + 2]!) || 1;
     let x = 0;
