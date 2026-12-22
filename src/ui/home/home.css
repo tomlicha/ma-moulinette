@@ -783,6 +783,9 @@ button.home-ride[data-departing]:hover { transform: none; }
 /* La section garde `hidden` : le garage (garage-kit.ts) libère sa scène quand la Sortie se démasque. */
 [data-view="sortie"].ride-underlay[hidden] { display: block !important; position: fixed; inset: 0; z-index: 0; pointer-events: none; visibility: hidden; }
 [data-view="sortie"].ride-underlay #view { visibility: visible; }
+/* Le reste de la section (interface, menus, voile de préparation) n'est pas mis en page tant que le canevas seul se montre :
+   sinon toute la Sortie est mise en page d'un coup, à l'ouverture de la porte. Il reparaît au passage (`ride-arriving`). */
+[data-view="sortie"].ride-underlay > h1, [data-view="sortie"].ride-underlay .ride > :not(#view) { display: none; }
 body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1; background: transparent; }
 :where(:root:not([data-home=classic])) body:has(.ride-underlay) .home { background: transparent; }
 /* Au départ, l'interface de l'accueil s'efface ; seule l'image reste. */

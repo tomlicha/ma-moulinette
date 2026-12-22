@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RideUnderlayView, type UnderlaySection } from './ride-underlay-view';
 
@@ -48,5 +50,13 @@ describe('RideUnderlayView', () => {
     expect(s.hidden).toBe(false);
     expect(s.classes.has('ride-underlay')).toBe(false);
     expect(s.classes.has('ride-arriving')).toBe(true);
+  });
+
+  it('la feuille de style ne met pas en page le reste de la Sortie tant que le canevas seul se montre', () => {
+    // Sinon toute l'interface de la Sortie est mise en page d'un coup (≈ 70 ms ×4) dans la tâche qui ouvre la porte.
+    // (vitest vide les `?raw` de feuilles de style : on lit le fichier)
+    const css = readFileSync(new URL('../home/home.css', import.meta.url), 'utf8');
+    const rule = css.split('\n').find((l) => l.includes('.ride-underlay .ride > :not(#view)'));
+    expect(rule).toMatch(/display:\s*none/);
   });
 });
