@@ -378,7 +378,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 - Piège de mesure : `tools/audit/serve.mjs` garde le contenu compressé en mémoire, par chemin ; le relancer après chaque build.
 - **La tâche de 0,6 s entre `ride:prime` et `ride:compile`** : six gros maillages jamais écartés du champ (`frustumCulled = false`, 17 000 à 238 000 sommets) dont `compileAsync` calculait la sphère d'un bloc. `boundsSteps` les prépare aussi, par étapes : la plus longue tâche de cette phase passe de 588 à 197 ms (×4).
 
-Reste : des tranches de 300 ms (×4) dans `buildRoadside` et le décor de Noël, le premier rendu complet `warm` (≈ 590 ms ×4, programmes des ombres et de la passe de sortie) et les appels de dessin en roulant.
+- **Le premier rendu complet (`ride:warm`)** : `compileAsync` ne prépare pas les ombres ; la première passe d'ombre construisait d'un bloc les programmes de tous les maillages qui projettent (≈ 135) : 412 ms de rendu (×4), 590 à 660 ms de tâche avec ce qui l'entoure. `renderShadowsInChunks` (`render/core/shadow-warm.ts`) dessine d'abord sans ombre portée, puis rend leur ombre aux maillages 25 par 25 avec une pause entre deux passes. Plus longue tâche de la phase : ≈ 600 → 245 ms (×4, deux relevés), plus aucune tâche de plus de 350 ms après le garage. Le total ne baisse pas (six rendus de plus, 6 ms chacun sur ordinateur). **Piège** : ne jamais basculer `castShadow` sur la lumière : le soleil sans ombre change les programmes de tout le monde, le premier rendu a pris 4,7 s au lieu de 0,15 s dans l'essai.
+
+Reste : des tranches de 300 ms (×4) dans `buildRoadside` et le décor de Noël, le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 
