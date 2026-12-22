@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { NearField, splitByCell } from './near-field';
+import { NearField, splitByCell, splitByCellSteps } from './near-field';
 
 /** Un lot de `xs.length` cubes posés en (x, 0, 0), chacun de sa couleur. */
 function lot(xs: number[]): THREE.InstancedMesh {
@@ -83,5 +83,55 @@ describe('NearField', () => {
     expect(field.size).toBe(0);
     field.update(9000, 9000);
     expect(ribbon.visible).toBe(true);
+  });
+});
+
+describe('adoptSteps et splitByCellSteps', () => {
+  /** Vide un générateur : le nombre de pauses et sa valeur. */
+  function run<T>(steps: Generator<void, T>): { pauses: number; value: T } {
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    return { pauses, value: r.value };
+  }
+
+  /** Un lot de 5 000 cubes sur 2,5 km : une vingtaine de cases. */
+  const big = () => lot(Array.from({ length: 5000 }, (_, i) => i * 0.5));
+
+  it('recoupe un grand lot en rendant la main en chemin, comme la version d\'un bloc', () => {
+    const [a, b] = [big(), big()];
+    new THREE.Group().add(a);
+    new THREE.Group().add(b);
+    const { pauses, value } = run(splitByCellSteps(a, 250));
+    const once = splitByCell(b, 250);
+    expect(pauses).toBeGreaterThanOrEqual(5);
+    expect(value.map((t) => t.count)).toEqual(once.map((t) => t.count));
+    expect(value.map((t) => t.boundingSphere!.center.x)).toEqual(once.map((t) => t.boundingSphere!.center.x));
+  });
+
+  it('adopte le mobilier d\'un groupe en rendant la main entre ses maillages, avec les mêmes objets suivis', () => {
+    const make = () => {
+      const root = new THREE.Group();
+      root.add(big(), big(), new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+      return root;
+    };
+    const [rootA, rootB] = [make(), make()];
+    const a = new NearField();
+    const b = new NearField();
+    const { pauses } = run(a.adoptSteps(rootA, 300));
+    b.adopt(rootB, 300);
+    expect(pauses).toBeGreaterThanOrEqual(10);
+    expect(a.size).toBe(b.size);
+    a.update(100, 0);
+    b.update(100, 0);
+    const shown = (r: THREE.Object3D) => {
+      const out: boolean[] = [];
+      r.traverse((o) => out.push(o.visible));
+      return out;
+    };
+    expect(shown(rootA)).toEqual(shown(rootB));
   });
 });
