@@ -18,8 +18,8 @@ export const NOISE_SIZE = 512;
 export const NOISE_PERIOD = 64;
 /** Plan de coupe du bruit 3D : hors des nœuds de la grille, où un bruit de gradient s'annule. */
 const SLICE_Y = 0.37;
-/** Rangées par étape : ~16 ms chacune. */
-const ROWS_PER_STEP = 32;
+/** Rangées par étape : 2 à 4 ms chacune (9 ms avec 32, et 29 ms la première fois, avant que le moteur n'ait optimisé le calcul). */
+const ROWS_PER_STEP = 8;
 
 const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4);
 const map = new THREE.DataTexture(data, NOISE_SIZE, NOISE_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -35,7 +35,7 @@ map.colorSpace = THREE.NoColorSpace;
  */
 export const CUBE_SIZE = 64;
 export const CUBE_PERIOD = 16;
-const CUBE_SLICES_PER_STEP = 8;
+const CUBE_SLICES_PER_STEP = 2;
 const cubeData = new Uint8Array(CUBE_SIZE ** 3);
 const cube = new THREE.Data3DTexture(cubeData, CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
 cube.format = THREE.RedFormat;
