@@ -384,7 +384,9 @@ Le monde de la sortie se construit sur le fil principal pendant que le garage es
 
 - **Les guirlandes de Noël** (`treeLights`, `roadArch`, 24 à 30 ms sur ordinateur) : `firRopeSteps` et `fairyBulbsSteps` (`fairy-lights.ts`) fabriquent 16 rameaux ou ampoules par tranche, la version d'un bloc (`firRope`, `fairyBulbs`, utilisée par la porte d'arrivée) en est le `drain` ; mêmes géométries (test sur les attributs). Les tranches de Noël ont disparu du relevé Node ; à ×4, la plus longue tâche de la phase `layout → world` passe de 255 à 241 ms.
 
-Reste : des tranches de 25 à 35 ms sur ordinateur (≈ 100 à 140 ms ×4) : ruban des routes du ciel (une route à la fois), fête du vélodrome, premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
+- **Le ruban des routes du ciel** (`sky-road.ts`, 22 à 25 ms par route sur ordinateur) : `ribbonGeometry` rend la main tous les 8 pas (32 m de route). Le ruban est identique sommet pour sommet (empreintes dans `sky-road.test.ts`, relevées avant la découpe) ; ses tranches ont disparu du relevé Node.
+
+Reste : des tranches de 25 à 35 ms sur ordinateur (≈ 100 à 140 ms ×4) : fête du vélodrome, premier calcul de `WorldLayout` ; le premier rendu « sans ombre » (≈ 150 ms ×4 : objets et passe de sortie) et les appels de dessin en roulant.
 
 ## Le régulateur ne baisse plus la netteté quand le processeur limite (22 décembre 2026)
 

@@ -77,9 +77,9 @@ function ribbonMaterial(tones: Tones, phase: ReturnType<typeof makePhase>): THRE
 type Section = (i: number) => { x: number; y: number; z: number; heading: number; s: number };
 
 /** La part d'une route du ciel que son ruban couvre, de `from` à `to`. */
-function edgeRibbon(layout: WorldLayout, e: Edge, { from, to }: { from: number; to: number }): THREE.BufferGeometry {
+function* edgeRibbon(layout: WorldLayout, e: Edge, { from, to }: { from: number; to: number }): Steps<THREE.BufferGeometry> {
   const n = Math.max(2, Math.ceil((to - from) / STEP_M));
-  return ribbonGeometry(n, (i) => {
+  return yield* ribbonGeometry(n, (i) => {
     const s = from + (i * (to - from)) / n;
     const p = e.pointAt(s);
     return { x: p.x, y: layout.skyY(e.altitudeAt(s)), z: p.z, heading: e.smoothHeadingAt(s), s };
@@ -87,11 +87,11 @@ function edgeRibbon(layout: WorldLayout, e: Edge, { from, to }: { from: number; 
 }
 
 /** Un coin rond entre deux routes du ciel : les mêmes bandes, qui tournent. */
-function cornerRibbon(layout: WorldLayout, c: SkyCorner): THREE.BufferGeometry {
+function* cornerRibbon(layout: WorldLayout, c: SkyCorner): Steps<THREE.BufferGeometry> {
   const first = c.into.lengthM - CORNER_M;
   // La lumière qui court est périodique : le coin l'étire ou la serre un peu pour la raccorder aussi à la route suivante.
   const last = CORNER_M + FLOW_SPACING_M * Math.round((first + CORNER_M) / FLOW_SPACING_M);
-  return ribbonGeometry(CORNER_STEPS, (i) => {
+  return yield* ribbonGeometry(CORNER_STEPS, (i) => {
     const t = i / CORNER_STEPS;
     const p = skyCornerPoint(c, t);
     return { x: p.x, y: layout.skyY(p.altitude) - c.drop, z: p.z, heading: p.heading, s: first + t * (last - first) };
@@ -148,8 +148,11 @@ function tongueGeometry(layout: WorldLayout, arm: Arm): THREE.BufferGeometry {
   return g;
 }
 
+/** Pas du ruban entre deux pauses : chacun appelle `section` une soixantaine de fois (≈ 0,3 ms), la tranche reste sous 3 ms. */
+const STEPS_PER_SLICE = 8;
+
 /** Un ruban de `n` pas : six bandes dessus, les deux bords, le dessous. */
-function ribbonGeometry(n: number, section: Section): THREE.BufferGeometry {
+function* ribbonGeometry(n: number, section: Section): Steps<THREE.BufferGeometry> {
   const pos: number[] = [];
   const col: number[] = [];
   const glowK: number[] = [];
@@ -171,6 +174,7 @@ function ribbonGeometry(n: number, section: Section): THREE.BufferGeometry {
   };
   const w = (2 * HALF_M) / BANDS.length;
   for (let i = 0; i < n; i++) {
+    if (i % STEPS_PER_SLICE === STEPS_PER_SLICE - 1) yield;
     const s0 = section(i).s;
     const s1 = section(i + 1).s;
     // Dessus : du bord droit (lat négatif) au bord gauche, la dernière bande (violet) à droite.
@@ -427,11 +431,11 @@ function* ribbonMergedSteps(layout: WorldLayout): Steps<THREE.BufferGeometry> {
   const corners = skyCorners(layout.network);
   const parts: THREE.BufferGeometry[] = [];
   for (const e of layout.skyEdges) {
-    parts.push(edgeRibbon(layout, e, skyRibbonSpan(corners, e)));
+    parts.push(yield* edgeRibbon(layout, e, skyRibbonSpan(corners, e)));
     yield;
   }
   for (const c of corners) {
-    parts.push(cornerRibbon(layout, c));
+    parts.push(yield* cornerRibbon(layout, c));
     yield;
   }
   const tongues = [...layout.network.nodes.values()].filter((n) => !layout.skyNodes.has(n.id)).flatMap((n) => junctionArms(layout.network, n).filter((a) => a.sky));
