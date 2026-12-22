@@ -35,9 +35,10 @@ export type ZonePaints = Partial<Record<PaintZone, Paint>>;
 
 /**
  * Un dessin imprimé sur le maillot : l'écusson posé sur la poitrine (`src/assets/logos/`), ou une combinaison de
- * triathlon aux couleurs de la France (hexagones, manches au pinceau, logo, nom du cycliste dans le dos).
+ * triathlon aux couleurs de la France (hexagones, manches au pinceau, logo, nom du cycliste dans le dos), ou celle du
+ * club Dynamos (dégradé violet et orange, nom du club sur la poitrine, dans le dos et sur les cuisses).
  */
-export type Logo = 'crest' | 'tri-france';
+export type Logo = 'crest' | 'tri-france' | 'tri-dynamos';
 
 /** La forme que donne une pièce : un modèle de lunettes. */
 export interface Shape {
@@ -150,12 +151,20 @@ const CHALLENGE: Piece[] = [
 /** Le blanc du haut et le marine du cuissard de la combinaison de triathlon ; les manches et les hexagones sont imprimés par-dessus. */
 const TRI_PAINT: ZonePaints = { jersey: { color: 0xf3f5f9 }, jerseyAlt: { color: 0xf3f5f9 }, jerseyAccent: { color: 0xf3f5f9 }, shorts: { color: 0x15245c }, shortsBand: { color: 0x15245c } };
 
+/**
+ * Le violet du haut, le noir du cuissard et du col, le parme du revers de jambe de la combinaison Dynamos ; le dégradé
+ * violet, rose et orange, le zip et le nom du club sont imprimés par-dessus (render/riders/suit-art.ts).
+ */
+const DYNAMOS_PAINT: ZonePaints = { jersey: { color: 0x7864b4 }, jerseyAlt: { color: 0x0d0b12 }, jerseyAccent: { color: 0x0d0b12 }, shorts: { color: 0x0d0b12 }, shortsBand: { color: 0x8c78c6 } };
+
 /** Données à tous : on roule mains nues au départ, et chacun peut mettre des gants sans attendre un niveau. */
 const BASE: Piece[] = [
   special('base', 'gants-gris', 'glove', 'Gants gris', { glove: { color: 0xd4d7dc, roughness: 0.7 } }),
   // Le cuissard et les chaussettes de la tenue vert et blanc ; son maillot se gagne en croisant Marie (`INVITED`).
   special('base', 'cuissard-blanc', 'shorts', 'Cuissard blanc', { shorts: { color: 0xf4f6f2 } }),
   special('base', 'chaussettes-vertes', 'sock', 'Chaussettes vertes', { sock: { color: 0x0a8a3c } }),
+  // La combinaison du club Dynamos : un dégradé violet qui s'embrase vers la ceinture, un cuissard noir.
+  { ...special('base', 'combinaison-dynamos', 'jersey', 'Combinaison Dynamos', DYNAMOS_PAINT), logo: 'tri-dynamos' },
   // Enlever ses lunettes n'est pas une récompense.
   glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
 ];

@@ -16,7 +16,7 @@
  * - `gate=z1..z6|free` pose la porte d'un changement de palier `ahead` m devant le cycliste (60 par défaut), comme en séance.
  * - `shot=velodrome` : le vélodrome de Roubaix seul ; `view=aerial|porte|tribune|piste|virage|entree|facade|podium|parking`,
  *   `anim=0` fige les coureurs (le décor s'anime toujours, `t` en avance l'horloge), `budget` affiche les triangles par partie.
- * - `suit=france` : la combinaison de triathlon (`name=` : le nom dans le dos) ; essayer `shot=close&yaw=0|180|90`, `shot=runner`.
+ * - `suit=france|dynamos` : la combinaison de triathlon (`name=` : le nom dans le dos) ; essayer `shot=close&yaw=0|180|90`, `shot=runner`.
  * - `pale` : cuissard et maillot gris clair sur le premier coureur, pour juger le modelé du bassin et du buste, invisible en couleur sombre.
  * - `fig=mf` : le personnage de chaque coureur, dans l'ordre (`m` d'origine, `f` la cycliste ; le dernier vaut pour les suivants) ;
  *   aussi pour `shot=runner`. `avatar=<nom>` remplace le modèle du premier coureur par `tools/preview/essais/<nom>.glb` (un modèle d'essai, tête nue par exemple).

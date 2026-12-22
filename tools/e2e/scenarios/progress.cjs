@@ -352,7 +352,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: inGarage ? 2 : 1, toChoose: inGarage ? '' : /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
   await press('dialog.closet-screen [data-c="turnRight"]');

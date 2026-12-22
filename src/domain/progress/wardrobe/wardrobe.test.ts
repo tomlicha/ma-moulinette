@@ -50,7 +50,7 @@ describe('choisir et porter', () => {
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
-    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'cuissard-blanc', 'chaussettes-vertes', 'sans-lunettes']);
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'cuissard-blanc', 'chaussettes-vertes', 'combinaison-dynamos', 'sans-lunettes']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
     const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
@@ -206,5 +206,15 @@ describe('la tenue d’une case', () => {
     expect(paints.logo).toBe('tri-france');
     expect(paints.jersey).toBeDefined();
     expect(paints.shorts).toBeDefined();
+  });
+
+  it('la combinaison Dynamos : haut violet, cuissard noir, impression Dynamos ; donnée à tous dès le départ, une seule fois', () => {
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toContain('combinaison-dynamos');
+    expect(ownedPieces(EMPTY_WARDROBE, ['combinaison-dynamos']).filter((p) => p.id === 'combinaison-dynamos')).toHaveLength(1);
+    const paints = paintsOf({ jersey: 'combinaison-dynamos' });
+    expect(paints.logo).toBe('tri-dynamos');
+    expect(paints.jersey).toBeDefined();
+    expect(paints.shorts?.color).toBe(0x0d0b12);
+    expect(paints.shortsBand).toBeDefined();
   });
 });
