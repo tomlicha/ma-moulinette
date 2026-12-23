@@ -22,7 +22,7 @@ export interface RideFrame {
   snapshot: RideSnapshot;
   powerW: number;
   cadenceRpm: number;
-  /** Distance à enregistrer, en m : celle du trajet, plus ce qui était déjà enregistré avant qu'il soit déplacé. */
+  /** Distance à enregistrer, en m : celle du trajet, plus ce qui était déjà enregistré avant qu'il soit déplacé. Ne recule pas. */
   recordedM: number;
 }
 
@@ -77,6 +77,8 @@ export class RideSession extends TypedEmitter<{
   private draftReduction = 0;
   /** Distance enregistrée avant le début du trajet en cours, en m. */
   private recordedBaseM = 0;
+  /** Dernière distance enregistrée publiée, en m : celle sous laquelle on ne redescend pas. */
+  private lastRecordedM = 0;
   /** Rythme imposé par un groupe : la sortie avance avec lui et non avec la puissance mesurée. */
   private pacing?: RidePacing;
   private readonly climb = new ClimbCounter();
@@ -131,6 +133,7 @@ export class RideSession extends TypedEmitter<{
     this.last = this.ride.snapshot();
     this.pausedFlag = false;
     this.recordedBaseM = fromRecordedM;
+    this.lastRecordedM = fromRecordedM;
     this.climb.reset();
     this.deps.grade.reset();
     this.lastTickMs = this.clock();
@@ -155,7 +158,7 @@ export class RideSession extends TypedEmitter<{
     this.pacing = pacing;
     this.ride = new Ride(this.deps.journey, pacing.rider);
     this.last = this.ride.snapshot();
-    this.climb.reset();
+    this.climb.jump(); // le dénivelé déjà monté reste ; le retour au départ n'est ni monté ni descendu
     this.deps.grade.reset();
   }
 
@@ -234,7 +237,7 @@ export class RideSession extends TypedEmitter<{
     this.lastTickMs = now;
     this.last = snapshot;
     this.climb.add(snapshot.altitudeM);
-    this.emit('tick', { snapshot, powerW, cadenceRpm: readings.cadenceRpm(), recordedM: this.recordedBaseM + snapshot.distanceM });
+    this.emit('tick', { snapshot, powerW, cadenceRpm: readings.cadenceRpm(), recordedM: this.record(snapshot.distanceM) });
 
     const command = grade.update({
       nowMs: now,
@@ -248,6 +251,13 @@ export class RideSession extends TypedEmitter<{
       canSimulate: trainer.canSimulate,
     });
     if (command) trainer.sendCourseGrade(command);
+  }
+
+  /** La distance à enregistrer : un recalage peut rejouer le trajet plus court, elle repart alors d'où elle en était. */
+  private record(distanceM: number): number {
+    if (this.recordedBaseM + distanceM < this.lastRecordedM) this.recordedBaseM = this.lastRecordedM - distanceM;
+    this.lastRecordedM = Math.max(this.lastRecordedM, this.recordedBaseM + distanceM); // le max : à l'arrondi près
+    return this.lastRecordedM;
   }
 
   /** Aspiration derrière les coureurs que la salle montre : recalculée à chaque pas, avec la position du coureur local. */

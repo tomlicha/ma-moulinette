@@ -387,6 +387,69 @@ describe('RideSession', () => {
       expect(session.snapshot!.distanceM).toBeGreaterThan(before);
     });
 
+    /** Un rythme qui rejoue d'un trait `seconds` de groupe à son premier pas, puis avance de 0,1 s à chaque pas. */
+    const replaying = (seconds: number) => {
+      let played = false;
+      return {
+        rider: DEFAULT_RIDER,
+        advance: (ride: { advance: (dt: number, w: number) => unknown }) => {
+          const steps = played ? 1 : seconds * 10;
+          played = true;
+          for (let i = 0; i < steps; i++) ride.advance(0.1, 250);
+          return 0;
+        },
+      };
+    };
+
+    it('un rejeu qui arrive plus court ne fait pas reculer la distance enregistrée, échauffement compris', () => {
+      const { session } = setup();
+      const recorded: number[] = [];
+      session.on('tick', (f) => recorded.push(f.recordedM));
+      session.start(80, COURSE, undefined, replaying(60) as never, 3200);
+      vi.advanceTimersByTime(1000);
+      const before = recorded.at(-1)!;
+      session.repace(replaying(20) as never);
+      vi.advanceTimersByTime(100);
+      expect(session.snapshot!.distanceM).toBeLessThan(before - 3200); // le trajet, lui, est bien plus court
+      expect(recorded.at(-1)).toBe(before);
+      const short = session.snapshot!.distanceM;
+      vi.advanceTimersByTime(2000);
+      expect(recorded.at(-1)! - before).toBeCloseTo(session.snapshot!.distanceM - short, 6); // puis elle reprend avec le trajet
+      expect(recorded).toEqual([...recorded].sort((a, b) => a - b));
+    });
+
+    it('deux recalages sans pas entre eux, en pause, ne font pas non plus reculer la distance', () => {
+      const { session } = setup();
+      const recorded: number[] = [];
+      session.on('tick', (f) => recorded.push(f.recordedM));
+      session.start(80, COURSE, undefined, replaying(60) as never);
+      vi.advanceTimersByTime(1000);
+      const before = recorded.at(-1)!;
+      session.pause();
+      session.repace(replaying(20) as never);
+      session.repace(replaying(10) as never);
+      session.resume();
+      vi.advanceTimersByTime(100);
+      expect(recorded.at(-1)).toBe(before);
+      // Une sortie suivante repart de sa propre distance.
+      session.stop();
+      session.start(80, COURSE);
+      vi.advanceTimersByTime(100);
+      expect(recorded.at(-1)).toBe(0);
+    });
+
+    it('le recalage garde le dénivelé affiché', () => {
+      const { session } = setup();
+      session.start(80, COURSE, undefined, replaying(300) as never);
+      vi.advanceTimersByTime(60_000);
+      const climbed = session.climbM;
+      expect(climbed).toBeGreaterThan(0);
+      session.repace(replaying(20) as never);
+      expect(session.climbM).toBe(climbed);
+      vi.advanceTimersByTime(100);
+      expect(session.climbM).toBe(climbed);
+    });
+
     it("ne fait rien hors séance de groupe : une sortie libre garde sa distance", () => {
       const { session, readings } = setup();
       readings.record({ powerW: 250 });
