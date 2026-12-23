@@ -186,6 +186,7 @@ function* ribbonSteps(
     const road: number[] = [];
     const drawn = e.def.surface !== 'track';
     for (let i = 0; i < n; i++) {
+      if (i % 256 === 255) yield; // une grande route compte des milliers de bandes : on rend la main en chemin
       const s0 = from + (i * (to - from)) / n;
       const s1 = from + ((i + 1) * (to - from)) / n;
       if (!drawn || !keep(e, i, s0, s1)) continue;
@@ -634,7 +635,7 @@ function* buildMountainsSteps(layout: WorldLayout, segments: number, winter: Win
  * posés derrière les montagnes, bas sur l'horizon. Ils ne reçoivent ni la lumière de la scène (le vert du sol les
  * teintait) ni la brume (elle effacerait ceux de l'horizon) : blancs dessus, gris-bleu dessous, d'après leur orientation.
  */
-function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.InstancedMesh {
+function* buildCloudsSteps(layout: WorldLayout, count: number, tones: Tones): Steps<THREE.InstancedMesh> {
   const rand = mulberry32(99);
   const puffs: [number, number, number, number][] = [
     [0, 0, 0, 1],
@@ -652,11 +653,14 @@ function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.In
   const clouds = new THREE.InstancedMesh(geo, mat, count + far);
   clouds.frustumCulled = false;
   const dummy = new THREE.Object3D();
+  yield;
   // Au-dessus de la plus haute route, station de l'Alpe comprise : on ne roule pas dans un nuage plein.
   const top = layout.edges.reduce((m, e) => Math.max(m, layout.y(e.to.altitude, e.to.x, e.to.z), layout.y(e.from.altitude, e.from.x, e.from.z)), 0);
   // Les cumulus d'horizon, au-delà de tout le réseau (à l'ouest, l'Alpe va bien plus loin que le pays inventé).
   const reach = Math.max(...[layout.bounds.minX, layout.bounds.maxX].flatMap((x) => [layout.bounds.minZ, layout.bounds.maxZ].map((z) => Math.hypot(x - layout.center.x, z - layout.center.z)))) - layout.radius;
+  yield;
   for (let i = 0; i < count + far; i++) {
+    if (i % 24 === 23) yield; // `horizonRadius` fouille le réseau pour chaque nuage de l'horizon
     const a = rand() * Math.PI * 2;
     const horizon = i >= count;
     // Les cumulus de l'horizon sont derrière la ligne de crête : ils dépassent des cols et des sommets bas.
@@ -716,7 +720,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const winter = WinterMask.of(layout, opts.winter ?? false);
   const group = new THREE.Group();
   const tones = createTones(DAY);
-  const clouds = buildClouds(layout, opts.clouds, tones);
+  const clouds = yield* buildCloudsSteps(layout, opts.clouds, tones);
   yield;
   const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter);
   const places = yield* buildPlaces(layout);
