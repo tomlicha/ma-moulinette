@@ -5,6 +5,7 @@
 import type { RoadNetwork } from '../../domain/course/network';
 import { RemoteTrack } from '../../domain/course/remote-track';
 import type { JourneyPoint, NetPosition } from '../../domain/course/track';
+import { checkLook, DEFAULT_LOOK, type Look, type LookSport } from '../../domain/progress/wardrobe/saved';
 import { Interpolator } from './interpolation';
 import type { Workout } from '../../domain/workout/model';
 import { parseServerMessage, type ClientGroupMessage, type JoinableBy, type ServerGroupMessage } from './group-protocol';
@@ -56,6 +57,11 @@ export interface RemoteRiderView {
   sideM?: number;
   /** Son personnage (homme, femme). */
   figure: Figure;
+  /** Son allure : à vélo ou à pied, et les pièces qu'il porte pour ce sport. */
+  sport: LookSport;
+  outfit: Look['outfit'];
+  /** La couleur de son maillot, si sa tenue en donne une (`jerseyColorOf`). */
+  jerseyColor?: number;
 }
 
 interface Remote {
@@ -107,6 +113,10 @@ export class WorldClient {
   onRoster?: (event: 'join' | 'leave', name: string) => void;
   /** Ce que le serveur dit du suivi : accepté, fini, quelqu'un me suit ou ne me suit plus. */
   onGroup?: (msg: ServerGroupMessage) => void;
+  /** Les allures connues ont changé. */
+  onLook?: () => void;
+  /** La couleur du maillot d'une tenue, donnée par qui connaît le catalogue des pièces (hors du lancement). */
+  jerseyColorOf?: (outfit: Look['outfit']) => number | undefined;
 
   private readonly codec: StateCodec;
   private readonly remotes = new Map<number, Remote>();
@@ -114,6 +124,8 @@ export class WorldClient {
   /** Les coureurs au personnage féminin ; les autres ont celui d'origine. */
   private readonly women = new Set<number>();
   private figure: Figure = 'm';
+  private readonly looks = new Map<number, Look>();
+  private look = DEFAULT_LOOK;
   private socket: SocketLike | undefined;
   private selfSlot: number | undefined;
   private status_: WorldStatus = 'offline';
@@ -156,6 +168,18 @@ export class WorldClient {
     if (figure === this.figure) return;
     this.figure = figure;
     this.sendGroup({ type: 'figure', figure });
+  }
+
+  /** Mon allure : retenue, renvoyée à chaque connexion si elle n'est pas celle d'origine. */
+  setLook(look: Look): void {
+    if (JSON.stringify(look) === JSON.stringify(this.look)) return;
+    this.look = look;
+    this.sendGroup({ type: 'look', ...look });
+  }
+
+  /** L'allure du coureur `slot` ; celle d'origine s'il n'a rien annoncé. */
+  lookOf(slot: number): Look {
+    return this.looks.get(slot) ?? DEFAULT_LOOK;
   }
 
   /** Mes amis (identifiants de compte) : la salle les montre en tête et laisse entrer ceux de « mes amis ». Retenus, renvoyés à chaque connexion. */
@@ -279,6 +303,7 @@ export class WorldClient {
       }
       const s = r.interp.at(nowMs);
       if (!s || r.track.empty) continue;
+      const { sport, outfit } = this.lookOf(r.slot);
       out.push({
         slot: r.slot,
         name: r.name,
@@ -290,6 +315,9 @@ export class WorldClient {
         powerW: r.powerW,
         riding: r.riding && !s.stale,
         figure: this.women.has(r.slot) ? 'f' : 'm',
+        sport,
+        outfit,
+        jerseyColor: this.jerseyColorOf?.(outfit),
       });
     }
     return out;
@@ -343,7 +371,7 @@ export class WorldClient {
   }
 
   private onText(text: string) {
-    let msg: { type?: string; slot?: number; name?: string; figure?: unknown; members?: { slot: number; name: string; figure?: unknown }[] };
+    let msg: { type?: string; slot?: number; name?: string; figure?: unknown; members?: { slot: number; name: string; figure?: unknown; look?: unknown }[] };
     try {
       msg = JSON.parse(text);
     } catch {
@@ -356,17 +384,26 @@ export class WorldClient {
       for (const m of msg.members ?? []) {
         this.names.set(m.slot, m.name);
         if (m.figure === 'f') this.women.add(m.slot);
+        const look = checkLook(m.look);
+        if (look) this.looks.set(m.slot, look);
       }
       this.attempt = 0;
       this.lastSent = -Infinity;
       this.onlineAt = this.now();
       this.setStatus('online');
+      if (this.looks.size) this.onLook?.();
       if (this.joinable !== 'all') this.sendGroup({ type: 'joinable', who: this.joinable });
       if (this.friends.length) this.sendGroup({ type: 'friends', ids: [...this.friends] });
       if (this.figure !== 'm') this.sendGroup({ type: 'figure', figure: this.figure });
+      if (JSON.stringify(this.look) !== JSON.stringify(DEFAULT_LOOK)) this.sendGroup({ type: 'look', ...this.look });
     } else if (msg.type === 'figure' && typeof msg.slot === 'number' && isFigure(msg.figure)) {
       if (msg.figure === 'f') this.women.add(msg.slot);
       else this.women.delete(msg.slot);
+    } else if (msg.type === 'look' && typeof msg.slot === 'number') {
+      const look = checkLook(msg);
+      if (!look) return;
+      this.looks.set(msg.slot, look);
+      this.onLook?.();
     } else if (msg.type === 'join' && typeof msg.slot === 'number' && typeof msg.name === 'string') {
       this.names.set(msg.slot, msg.name);
       const r = this.remotes.get(msg.slot);
@@ -377,6 +414,7 @@ export class WorldClient {
       this.names.delete(msg.slot);
       this.women.delete(msg.slot);
       this.remotes.delete(msg.slot);
+      if (this.looks.delete(msg.slot)) this.onLook?.();
       if (name) this.onRoster?.('leave', name);
     } else {
       const group = parseServerMessage(msg as Record<string, unknown>);
@@ -408,6 +446,9 @@ export class WorldClient {
     this.names.clear();
     this.women.clear();
     this.selfSlot = undefined;
+    if (!this.looks.size) return;
+    this.looks.clear();
+    this.onLook?.();
   }
 
   private clearRetry() {

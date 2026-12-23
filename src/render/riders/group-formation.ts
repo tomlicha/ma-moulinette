@@ -5,6 +5,7 @@
  */
 import type { JourneyPoint } from '../../domain/course/track';
 import { DRIFT_DISTANCE_M } from '../../domain/group/drift';
+import { DEFAULT_LOOK } from '../../domain/progress/wardrobe/saved';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 
 /** Une rangée : écart en travers depuis ma voie (positif à gauche) et avance, en m. Personne derrière : la vue reste dégagée. */
@@ -37,6 +38,7 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
     powerW: 0,
     riding: speedMs > 0.3,
     figure: i % 3 === 1 ? 'f' : 'm', // un tiers de femmes : le peloton les montre aussi
+    ...DEFAULT_LOOK,
   }));
 }
 
