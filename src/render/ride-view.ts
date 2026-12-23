@@ -14,6 +14,7 @@ import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
+import { poseOnRoad, steerOf } from './riders/road-pose';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
@@ -473,7 +474,7 @@ export class RideView {
     else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
-    this.others.place(dt, riders, this.p, lanes.others);
+    this.others.place(dt, riders, this.p, lanes.others, undefined, (slot) => this.traffic.driftOf(slot));
     this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
     const mood = this.journey.course?.ambiance ?? 'day';
     if (mood !== this.mood) {
@@ -711,10 +712,10 @@ export class RideView {
     const group = running ? this.runner!.group : this.rider.group;
     // La chaussée est posée 4 cm au-dessus de la route (`world.ts`) : les pneus comme les semelles reposent dessus.
     const above = ASPHALT_LIFT_M;
-    group.position.set(this.p.x, this.p.y + above, this.p.z);
-    group.lookAt(this.p.x + f.x * 2, this.p.y + above + rise, this.p.z + f.z * 2);
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));
-    if (this.bank) group.rotateZ(-this.bank);
+    const steer = steerOf(this.traffic.selfDrift, this.state.speedKmh / 3.6);
+    // À pied, on s'oriente sans se pencher.
+    poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : steer);
   }
 
   /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
@@ -863,7 +864,7 @@ export class RideView {
     }
     this.gates.update(dt, this.dist);
     const leaderSlot = this.leaderSource();
-    const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot);
+    const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot, (slot) => this.traffic.driftOf(slot));
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
       this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z }))));
