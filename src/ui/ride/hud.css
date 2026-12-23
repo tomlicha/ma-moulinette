@@ -238,6 +238,14 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-next-head span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .hud-wo-controls { margin-top: 2px; }
 .hud-next-list { display: flex; flex-direction: column; gap: 4px; }
+/* Taille constante du panneau : la liste et les copies invisibles (hud.ts, `sizeUpcoming`) partagent la même case. */
+.hud-next-stack { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.hud-next-stack > * { grid-area: 1 / 1; }
+.hud-next-size { visibility: hidden; }
+/* Temps fait, puis cadence : chacun sur sa ligne, gardée même vide. */
+.hud-step-meta > span { display: block; line-height: 1.3; white-space: nowrap; }
+.hud-step-meta > span:empty::before { content: '\00a0'; }
+.hud-step-meta > span[hidden] { display: none; }
 .hud-next-list.enter { animation: hud-next-in .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes hud-next-in { from { transform: translateY(18px); opacity: .25; } to { transform: none; opacity: 1; } }
 .hud-next-list > .f3 { opacity: .92; }
