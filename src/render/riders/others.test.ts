@@ -127,6 +127,17 @@ describe('OthersLayer : personnage des autres', () => {
   });
 });
 
+describe('OthersLayer : en changeant de ligne', () => {
+  it('oriente et penche celui qui déboîte, et lui seul', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    const self = new THREE.Vector3(0, 0, 0);
+    layer.place(0.016, [remote(1, 'm'), remote(2, 'm')], self, undefined, undefined, (slot) => (slot === 1 ? 1.1 : 0));
+    const front = (i: number) => new THREE.Vector3(0, 0, 1).applyQuaternion(layer.group.children[i]!.quaternion);
+    expect(front(0).z).toBeLessThan(-0.1); // cap vers +x : la gauche est −z
+    expect(front(1).z).toBeCloseTo(0);
+  });
+});
+
 const rider = (slot: number, x: number, figure: Figure = 'm'): RemoteRiderView => ({ ...remote(slot, figure), point: { x, y: 0, z: 0, heading: 0, edgeId: 'e' } });
 
 describe('OthersLayer : le détail selon la distance', () => {
