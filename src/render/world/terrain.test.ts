@@ -175,3 +175,24 @@ describe('morceaux lointains réunis en tuiles', () => {
     expect(terrain.covers(9000, 3000)).toBe(true);
   });
 });
+
+describe('sphère englobante des maillages du sol', () => {
+  it('est celle que calcule three.js : mêmes centre et rayon, sur les morceaux comme sur le relief lointain', () => {
+    const layout = new WorldLayout(COL_DES_ERABLES);
+    const terrain = drain(Terrain.build(layout, 600));
+    terrain.prime(3000, 3000);
+    const meshes = terrain.group.children as THREE.Mesh[];
+    expect(meshes.length).toBeGreaterThan(3);
+    let checked = 0;
+    for (const m of meshes) {
+      if (!m.geometry.boundingSphere) continue; // une tuile réunie : three.js calcule la sienne au premier rendu
+      const given = m.geometry.boundingSphere.clone();
+      m.geometry.computeBoundingSphere();
+      const exact = m.geometry.boundingSphere!;
+      checked++;
+      expect(given.center.distanceTo(exact.center)).toBeLessThan(1e-3);
+      expect(given.radius).toBeCloseTo(exact.radius, 2);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});

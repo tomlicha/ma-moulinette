@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { mergeSharedMaterial } from './merge-shared-material';
+import { mergeSharedMaterial, mergeSharedMaterialSteps } from './merge-shared-material';
 
 const quad = (x: number, y = 0, extra?: string) => {
   const g = new THREE.BufferGeometry();
@@ -72,5 +72,65 @@ describe('maillages qui partagent leur matière', () => {
     mergeSharedMaterial(group);
     expect(meshes(group)).toHaveLength(2);
     expect(meshes(group).includes(moved)).toBe(true);
+  });
+});
+
+describe('mergeSharedMaterialSteps : par tranches', () => {
+  /** Une grille de `n` quads : 4 n sommets, 6 n indices. */
+  const grid = (n: number, x0 = 0) => {
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 12);
+    const nor = new Float32Array(n * 12);
+    const index = new Uint32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      pos.set([x0 + i, 0, 0, x0 + i + 1, 0, 0, x0 + i, 1, 0, x0 + i + 1, 1, 0], i * 12);
+      nor.set([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], i * 12);
+      index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
+    return g;
+  };
+  const run = <T,>(steps: Generator<void, T, void>) => {
+    let pauses = 0;
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return { pauses, value: r.value };
+      pauses++;
+    }
+  };
+
+  it('rend le même maillage que la version d’un bloc', () => {
+    const m = new THREE.MeshStandardMaterial();
+    const build = () => {
+      const group = new THREE.Group();
+      group.add(mesh(m, grid(40_000, 0)), mesh(m, grid(30_000, 50_000)));
+      return group;
+    };
+    const whole = build();
+    mergeSharedMaterial(whole);
+    const sliced = build();
+    run(mergeSharedMaterialSteps(sliced));
+    const [a] = meshes(whole);
+    const [b] = meshes(sliced);
+    expect(b!.geometry.getAttribute('position').array).toEqual(a!.geometry.getAttribute('position').array);
+    expect(b!.geometry.getAttribute('normal').array).toEqual(a!.geometry.getAttribute('normal').array);
+    expect(Array.from(b!.geometry.getIndex()!.array)).toEqual(Array.from(a!.geometry.getIndex()!.array));
+  });
+
+  it('s’arrête en route sur un gros maillage : aucune tranche ne copie tout d’un coup', () => {
+    const m = new THREE.MeshStandardMaterial();
+    const group = new THREE.Group();
+    group.add(mesh(m, grid(60_000, 0)), mesh(m, grid(60_000, 70_000)));
+    const { pauses } = run(mergeSharedMaterialSteps(group));
+    expect(meshes(group)).toHaveLength(1);
+    expect(pauses).toBeGreaterThanOrEqual(8);
+  });
+
+  it('ne s’arrête presque pas quand il n’y a rien à réunir', () => {
+    const group = new THREE.Group();
+    group.add(mesh(new THREE.MeshStandardMaterial(), quad(0)), mesh(new THREE.MeshStandardMaterial(), quad(3)));
+    expect(run(mergeSharedMaterialSteps(group)).pauses).toBeLessThanOrEqual(1);
   });
 });
