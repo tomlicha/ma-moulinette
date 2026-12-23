@@ -63,6 +63,7 @@ module.exports = async function run({ browser, url }) {
         cadence: h('cad'),
         speed: h('speed'),
         // La petite vitesse des séances vélo : jamais en course, l'allure est déjà en grand.
+        woAverageShown: !!document.querySelector('#hud .hud-wo-avg')?.getClientRects().length,
         woSpeedShown: !!document.querySelector('#hud .hud-wo-speed')?.getClientRects().length,
         zone: h('zone'),
         pctLab: h('pctLab'),
@@ -258,6 +259,7 @@ module.exports = async function run({ browser, url }) {
     belt: /^bande à \d+,\d km\/h$/,
     ergChip: true,
     woSpeedShown: false,
+    woAverageShown: false,
   });
   await shot('seance');
   // Arrêter la course arrête la séance ; le récapitulatif de la course s'ouvre, refermé sans rien envoyer.

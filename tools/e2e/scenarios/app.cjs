@@ -86,6 +86,29 @@ module.exports = async function app({ browser, url }) {
         exportFit: t('export-fit'),
         exportFitBlocked: blocked('export-fit'),
         exportStravaHidden: h('export-strava'),
+        // La puissance moyenne de la séance, sous les chiffres, et sa place : dans le bloc central, sous un message de séance.
+        woAverage: (() => {
+          const e = document.querySelector('#hud .hud-wo-avg');
+          return e?.getClientRects().length ? e.textContent.trim() : null;
+        })(),
+        woAveragePlace: (() => {
+          const q = (s) => document.querySelector(`#hud ${s}`);
+          const avg = q('.hud-wo-avg');
+          if (!avg?.getClientRects().length) return null;
+          const message = q('[data-h="message"]');
+          const [wasHidden, text] = [message.hidden, message.textContent];
+          message.hidden = false;
+          message.textContent = 'Message';
+          const [a, n, panel, m] = [avg, q('[data-h="power"]'), q('.hud-center'), message].map((e) => e.getBoundingClientRect());
+          message.hidden = wasHidden;
+          message.textContent = text;
+          const wrong = [
+            a.top < n.bottom - 6 && 'sur les chiffres',
+            (a.bottom > panel.bottom || a.left < panel.left) && 'hors du bloc',
+            m.top < panel.bottom - 1 && m.left < panel.right && m.right > panel.left && 'recouverte par le message',
+          ].filter(Boolean);
+          return wrong.length ? wrong.join(', ') : 'sous les chiffres';
+        })(),
         route: document.getElementById('hud')?.innerText?.replace(/\s+/g, ' ').slice(0, 200) ?? null,
         // L'accueil : parcours retenu, vignettes des parcours, bouton « Rouler » (sans son fond animé).
         homeTitle: t('home-title'),
@@ -169,7 +192,7 @@ module.exports = async function app({ browser, url }) {
   await sleep(500);
   for (const key of ['+', '+', '-']) await page.keyboard.press(key);
   await sleep(200);
-  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–) km\/h$/, woSpeedPlace: 'en haut à droite du W' });
+  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–) km\/h$/, woSpeedPlace: 'en haut à droite du W', woAverage: /^moy\. \d+ W$/, woAveragePlace: 'sous les chiffres' });
   await page.keyboard.press('Space');
   await sleep(300);
   await steps.mark('clavier Espace : pause', { woPause: 'Reprendre' });

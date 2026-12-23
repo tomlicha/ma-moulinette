@@ -40,7 +40,7 @@ Le HUD est mis en page dans une scène fixe de **1280 × 720 px**, puis ajustée
 États :
 
 - **Sortie libre**, y compris avant le départ : les trois panneaux, version sortie. Avant le départ, le parcours et la pente sont en « – », le profil montre la première route en entier ; le HUD ne change donc pas de forme au démarrage.
-- **Séance** : les trois panneaux, version séance ; la vitesse sort des colonnes du bloc central pour laisser la place à la cible, et reste en petit (16 px) en haut à droite du « W » (vélo seulement : en course, l'allure est déjà en grand).
+- **Séance** : les trois panneaux, version séance ; la vitesse sort des colonnes du bloc central pour laisser la place à la cible, et reste en petit (16 px) en haut à droite du « W » (vélo seulement : en course, l'allure est déjà en grand). Sous les chiffres, « moy. 243 W » : la puissance moyenne depuis le début de la séance, pauses exclues et roue libre comprise.
 
 **Portes de séance** (dans la scène 3D, pas dans le HUD) : une arche enjambe la route à chaque changement de palier à venir, de la couleur de la zone du palier qui commence (`--hz1` … `--hz6`, blanc devant un palier libre), **dès qu'elle est à portée de vue** (600 m), sans délai : plusieurs peuvent se voir à la fois. La fin du dernier palier a sa **porte d'arrivée**, une guirlande de Noël dense et lumineuse (toute l'année pour le moment), qui reste allumée pendant qu'on passe dessous ; le récapitulatif attend 4 s. La séance avançant au temps, chaque porte est posée là où le cycliste sera à sa vitesse du moment (au moins 2 m/s) et se recale en douceur, d'autant plus mollement qu'elle est loin. Rien en pause. Logique dans `domain/workout/gate.ts`, rendu dans `render/world/interval-gate.ts` et `finish-garland.ts`.
 

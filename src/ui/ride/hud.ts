@@ -47,6 +47,8 @@ export interface HudInput {
   heartRateZone?: string;
   cadenceRpm?: number;
   speedKmh?: number;
+  /** Puissance moyenne depuis le début de la séance. */
+  averagePowerW?: number;
   ftpW: number;
   ride?: { snapshot: RideSnapshot; climbM: number };
   /** `intensity` : multiplicateur des consignes en cours (1 = séance telle quelle). */
@@ -140,6 +142,7 @@ const TEMPLATE = `
       <div class="col hud-power-main">
         <span class="lab" data-h="powerLab">Puissance 3 s</span>
         <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="hud-unit"><span class="hud-wo-speed" data-when="workout"><span data-h="woSpeed">–</span> km/h</span><span class="unit" data-h="powerUnit">W</span></span></span>
+        <span class="hud-wo-avg" data-when="workout">moy. <span data-h="woAvg">–</span> W</span>
       </div>
       <div class="divider"></div>
       <div class="hud-metrics">
@@ -365,6 +368,7 @@ export class RideHud {
     const speed = i.speedKmh === undefined ? '–' : fmt1(i.speedKmh);
     this.text('speed', speed);
     this.text('woSpeed', speed);
+    this.text('woAvg', i.averagePowerW === undefined ? '–' : String(i.averagePowerW));
     if (run) {
       this.text('power', run.paceSPerKm === undefined ? '–' : formatPace(run.paceSPerKm));
       this.zone('zone', run.zone?.id ?? '', run.zone?.name ?? '–');

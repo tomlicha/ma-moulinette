@@ -2,7 +2,7 @@ import type { CatalogEntry } from '../entries';
 
 export default {
   kind: 'improved',
-  title: 'Ta vitesse pendant les séances',
-  text: 'En séance à vélo, ta vitesse s’affiche en petit à côté de tes watts, sans quitter des yeux ta puissance ni ta cible.',
+  title: 'Vitesse et moyenne en séance',
+  text: 'En séance à vélo, ta vitesse et ta puissance moyenne depuis le départ s’affichent en petit autour de tes watts.',
   icon: 'layers',
 } satisfies CatalogEntry;
