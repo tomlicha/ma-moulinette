@@ -81,6 +81,8 @@ module.exports = async function passing({ playwright, browser, url }) {
   await waitFor(() => room.riding);
   // La page relève elle-même la place du joueur, à chaque image où elle change : un dépassement ne dure que quelques
   // secondes, et un saut ne se voit que d'une image à l'autre.
+  // La place est écrite à la première image de la sortie, qui tarde sur une machine lente.
+  await page.waitForSelector('canvas[data-lane]', { state: 'attached', timeout: 90_000 });
   await page.evaluate(() => {
     const canvas = document.querySelector('canvas[data-lane]');
     window.__lanes = [Number(canvas.dataset.lane)];
