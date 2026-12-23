@@ -8,8 +8,23 @@ export class ClimbCounter {
     this.last = altitudeM;
   }
 
+  /** Le trajet est déplacé : l'écart avec la dernière altitude n'est pas une montée. Le total reste. */
+  jump() {
+    this.last = undefined;
+  }
+
   reset() {
     this.last = undefined;
     this.total = 0;
   }
+}
+
+/** Dénivelé positif d'échantillons enregistrés ; `relocated` marque le premier pris après un trajet déplacé. */
+export function recordedClimbM(samples: readonly { altitudeM?: number; relocated?: boolean }[]): number {
+  const climb = new ClimbCounter();
+  for (const s of samples) {
+    if (s.relocated) climb.jump();
+    if (s.altitudeM !== undefined) climb.add(s.altitudeM);
+  }
+  return climb.total;
 }

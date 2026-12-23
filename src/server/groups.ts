@@ -5,6 +5,8 @@ import { readWireWorkout } from '../domain/workout/wire';
 /** Un groupe ne peut pas démarrer plus tôt que cela, ni plus tard : de quoi se réunir, sans réserver la salle pour la journée. */
 export const MIN_START_IN_S = 30;
 export const MAX_START_IN_S = 30 * 60;
+/** Délai du départ quand le créateur choisit « Partir maintenant », en s. */
+export const START_NOW_IN_S = 10;
 /** Coureurs dans un même groupe. */
 export const MAX_MEMBERS = 30;
 /** Groupes ouverts en même temps dans la salle. */
@@ -195,6 +197,15 @@ export class Groups {
     g.routes.set(leg, index);
     this.saved(g);
     return g.id;
+  }
+
+  /** « Partir maintenant » : le créateur seul ramène le départ à `START_NOW_IN_S` secondes ; sans effet s'il en reste moins. */
+  startNow(slot: number, nowMs: number): { id: string; t0: number } | undefined {
+    const g = this.groups.get(this.of.get(slot) ?? '');
+    if (!g || this.leader(g) !== slot || g.t0 - nowMs <= START_NOW_IN_S * 1000) return undefined;
+    g.t0 = nowMs + START_NOW_IN_S * 1000;
+    this.saved(g);
+    return { id: g.id, t0: g.t0 };
   }
 
   groupOf(slot: number): string | undefined {

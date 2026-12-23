@@ -21,7 +21,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, te
 };
 
 /** Profil par zones : barres colorées, et, si demandé, la ligne de FTP en pointillé. */
-function profileSvg(c: WorkoutCardModel, withFtp: boolean): SVGSVGElement {
+export function profileSvg(c: WorkoutCardModel, withFtp: boolean): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'wo-profile');
   svg.setAttribute('viewBox', `0 0 ${PROFILE_W} ${PROFILE_H}`);

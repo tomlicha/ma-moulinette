@@ -36,6 +36,7 @@ import type { SettingsStore } from '../app/settings-store';
 import type { SyncJournal } from '../infra/sync/journal';
 import type { SyncSource } from '../infra/sync/client';
 import type { TrainerController } from '../app/trainer-controller';
+import type { WorkoutCatalog } from '../app/workout-catalog';
 import type { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
 import type { Workout } from '../domain/workout/model';
 import type { HomeWorkoutsView } from '../ui/home/home-workouts-view';
@@ -62,6 +63,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
+  /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
+  catalog: WorkoutCatalog;
   chooseWorkout: (value: string) => void;
   /** La surveillance du Zwift Cog, jointe aux rapports. */
   cog: CogDiagnostics;
@@ -145,6 +148,10 @@ export interface Wiring {
   refreshWorkoutButtons: () => void;
   refreshWorkoutChoices: () => void;
   relief: number | undefined;
+  /** Le parcours d'une sortie qui démarre : celui choisi sur l'accueil, ou celui du groupe qu'on attend (composition/ride.ts). */
+  rideCourseId(): string;
+  /** La distance enregistrée qu'une sortie qui démarre doit continuer : en attendant un groupe seulement, 0 sinon. */
+  carriedRecordedM(): number;
   renderDevices: () => void;
   /** Ce qui empêche de démarrer, selon le sport : trainer à vélo, tapis ou capteur de foulée en course (composition/trainer.ts). */
   refreshRideBlock: () => void;

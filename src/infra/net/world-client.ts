@@ -207,6 +207,11 @@ export class WorldClient {
     this.sendGroup({ type: 'groupResume', id });
   }
 
+  /** Le créateur du groupe ramène le départ à dans dix secondes. La réponse est `groupTime`, à tout le groupe. */
+  startGroupNow(): void {
+    this.sendGroup({ type: 'groupStartNow' });
+  }
+
   /** Le créateur du groupe choisit l'option `index` au carrefour qui précède la route `leg` du trajet. */
   routeGroup(leg: number, index: number): void {
     this.sendGroup({ type: 'groupRoute', leg, index });

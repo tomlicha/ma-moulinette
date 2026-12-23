@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, durationText, friendErrorText, groupLine, groupPill, leftText, ridersTitle, riderStatus } from './online-model';
+import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -49,7 +49,8 @@ describe('la pastille et les raisons de départ', () => {
   });
   it('explique tout sauf ce que le coureur a voulu', () => {
     expect(leftText('manual', 'x')).toBe('');
-    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'busy']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
+    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
+    expect(leftText('run', 'x')).toBe('Départ manqué : une course à pied était en cours.');
     expect(leftText('over', 'Séance de Léa')).toContain('Séance de Léa');
   });
 
@@ -61,4 +62,78 @@ describe('friendErrorText', () => {
     expect(friendErrorText('unavailable')).toContain('serveur');
   });
 });
+});
+
+describe('lancement de la séance de groupe', () => {
+  it('pastille et décompte final', () => {
+    expect(pillText(185_000, 3)).toBe('Départ 3:05 · 3 coureurs');
+    expect(pillText(44_200, 1)).toBe('Départ 0:45 · 1 coureur');
+    expect(finalCount(10_001)).toBeUndefined();
+    expect(finalCount(10_000)).toBe(10);
+    expect(finalCount(400)).toBe(1);
+    expect(finalCount(0)).toBeUndefined();
+  });
+
+  it('invitation : jamais pendant une séance ni dans un groupe', () => {
+    expect(inviteText('Léa')).toBe('Léa ouvre une séance');
+    expect(inviteAllowed({ inGroup: false, workoutRunning: false })).toBe(true);
+    expect(inviteAllowed({ inGroup: true, workoutRunning: false })).toBe(false);
+    expect(inviteAllowed({ inGroup: false, workoutRunning: true })).toBe(false);
+  });
+
+  it('rejoindre un groupe : une sortie en cours ne bloque que s’il est déjà parti', () => {
+    const riding = { rider: 'sortie', started: 'sortie' };
+    expect(joinBlock({ t0: 1000 }, 500, riding)).toBeUndefined();
+    expect(joinBlock({ t0: 1000 }, 1000, riding)).toBe('sortie');
+    expect(joinBlock({ t0: 1000 }, 500, { group: 'trainer' })).toBe('trainer');
+    expect(joinBlock({ t0: 1000 }, 1500, { group: 'trainer' })).toBe('trainer');
+    expect(joinBlock({ t0: 1000 }, 1500, {})).toBeUndefined();
+  });
+});
+
+describe('createPick', () => {
+  const values = ['lib:a', 'sample:sweet-spot', 'sample:vo2'];
+
+  it('celle de l’accueil tant qu’on n’a pas touché la liste', () => {
+    expect(createPick(values, undefined, 'sample:vo2')).toBe('sample:vo2');
+  });
+
+  it('celle qu’on a prise dans la liste, même si l’accueil dit autre chose', () => {
+    expect(createPick(values, 'sample:sweet-spot', 'sample:vo2')).toBe('sample:sweet-spot');
+  });
+
+  it('la première de la liste sans choix à l’accueil, ou quand le choix n’est pas dans la liste', () => {
+    expect(createPick(values, undefined, '')).toBe('lib:a');
+    expect(createPick(values, undefined, 'sample:course-a-pied')).toBe('lib:a');
+  });
+
+  it('retombe sur l’accueil quand la séance prise a disparu', () => {
+    expect(createPick(values, 'lib:supprimee', 'sample:vo2')).toBe('sample:vo2');
+  });
+
+  it('vide quand la liste l’est', () => {
+    expect(createPick([], 'lib:a', 'lib:a')).toBe('');
+  });
+});
+
+describe('leftNoticePlace : on ne perd pas son groupe sans le savoir', () => {
+  const home = { text: leftText('missed', ''), onRideScreen: false, panelOpen: false, busy: false };
+
+  it('départ manqué vu de l’accueil, panneau fermé : le panneau s’ouvre', () => {
+    expect(leftNoticePlace(home)).toBe('panel');
+  });
+
+  it('une sortie ou une séance en cours hors de l’écran Sortie : un message par-dessus, sans ouvrir le panneau', () => {
+    expect(leftNoticePlace({ ...home, busy: true })).toBe('toast');
+  });
+
+  it('rien de plus quand le texte se voit déjà : sur la Sortie, ou dans le panneau ouvert', () => {
+    expect(leftNoticePlace({ ...home, onRideScreen: true })).toBeUndefined();
+    expect(leftNoticePlace({ ...home, onRideScreen: true, busy: true })).toBeUndefined();
+    expect(leftNoticePlace({ ...home, panelOpen: true })).toBeUndefined();
+  });
+
+  it('parti de soi-même : rien à dire', () => {
+    expect(leftNoticePlace({ ...home, text: leftText('manual', '') })).toBeUndefined();
+  });
 });

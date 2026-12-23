@@ -776,6 +776,43 @@ describe('RideExport : une sortie, un seul fichier', () => {
   });
 });
 
+describe('RideExport : la distance à reprendre', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const at = (distanceM: number) => ({ speedKmh: 30, distanceM, altitudeM: 10 }) as Parameters<RideExport['onRide']>[0];
+
+  it('rien d’enregistré : 0', async () => {
+    const { exporter } = await started();
+    expect(exporter.carriedM()).toBe(0);
+  });
+
+  it('sortie arrêtée et pas encore partie : la dernière distance, même après des secondes sans distance', async () => {
+    const { exporter, pedal } = await started();
+    exporter.onRide(at(3000));
+    pedal(2);
+    exporter.onRide(at(3200));
+    pedal(2);
+    expect(exporter.carriedM()).toBe(3200);
+    exporter.onRideStopped();
+    expect(exporter.carriedM()).toBe(3200);
+    pedal(20); // le trainer tourne encore : des secondes sans distance, dans le même enregistrement
+    expect(exporter.carriedM()).toBe(3200);
+  });
+
+  it('sortie téléchargée : la suivante est une autre activité, elle repart de 0', async () => {
+    const { exporter, pedal } = await started();
+    exporter.onRide(at(3200));
+    pedal(5);
+    exporter.onRideStopped();
+    await exporter.downloadFit();
+    expect(exporter.carriedM()).toBe(0);
+  });
+});
+
 describe('RideExport : course à pied', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -842,6 +879,20 @@ describe('RideExport : course à pied', () => {
     expect(out.ok).toBe(true);
     expect(strava.send).toHaveBeenCalledTimes(1);
     expect(vi.mocked(encoder.encodeActivity).mock.calls[0]![0].sport).toBe('run');
+  });
+
+  it('trajet déplacé : la sortie enregistrée marque le premier échantillon pris avec la nouvelle position', async () => {
+    const { exporter, pedal } = await started();
+    const snapshot = (distanceM: number, altitudeM: number) => ({ speedKmh: 36, distanceM, altitudeM }) as never;
+    exporter.onRide(snapshot(0, 100));
+    pedal(1);
+    exporter.onRelocated();
+    pedal(1); // le capteur parle avant le premier pas du nouveau trajet
+    exporter.onRide(snapshot(10, 400));
+    pedal(2);
+    const samples = exporter.current()!.samples;
+    expect(samples.map((s) => s.altitudeM)).toEqual([100, undefined, 400, 400]);
+    expect(samples.map((s) => !!s.relocated)).toEqual([false, false, true, false]);
   });
 });
 
