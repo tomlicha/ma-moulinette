@@ -453,11 +453,14 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   /* Tout tient sur 390 px : icônes d'emplacement plus basses, cases qui se partagent la hauteur restante. */
   :where(:root:not([data-home=classic])) .gw-body { gap: 5px; }
   :where(:root:not([data-home=classic])) .gw-switch button { min-height: 30px; padding: 0 10px; font-size: .85rem; }
-  :where(:root:not([data-home=classic])) .gw-slots { gap: 4px; }
+  /* Les emplacements sur une rangée, tant qu'ils y gardent 36 px : la hauteur va aux pièces. */
+  :where(:root:not([data-home=classic])) .gw-slots { grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 4px; }
   :where(:root:not([data-home=classic])) button.gw-slot { aspect-ratio: auto; height: 36px; padding: 3px; border-radius: 9px; }
   :where(:root:not([data-home=classic])) .gw-slot-head b { font-size: 1.05rem; }
   :where(:root:not([data-home=classic])) .gw-slot-head span { font-size: .8rem; }
   :where(:root:not([data-home=classic])) .gw-grid { grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  /* Trois pièces au plus : une seule rangée, haute (deux vélos s'y voient). */
+  :where(:root:not([data-home=classic])) .gw-grid:not(:has(> :nth-child(4))) { grid-template-rows: minmax(0, 150px); }
   :where(:root:not([data-home=classic])) button.gw-tile { padding: 4px 4px 3px; border-radius: 12px; }
   :where(:root:not([data-home=classic])) .gw-name { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .gw-check { width: 16px; height: 16px; top: 4px; right: 4px; }

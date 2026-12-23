@@ -33,4 +33,13 @@ describe('photo d’une pièce : ce qui est gardé', () => {
     expect(sphere.radius).toBeLessThan(0.2);
     expect(bike.geometry.getIndex()!.count).toBe(0);
   });
+
+  it('un nœud que le modèle n’a pas (un bidon, sur le vélo de route) : rien à photographier, pas le vélo entier', () => {
+    const material = new THREE.MeshStandardMaterial();
+    const bike = new THREE.Mesh(triangle(REGION.carbon, 0), material);
+    const group = new THREE.Group();
+    group.add(bike);
+    const shown = [...new Array(64).keys()].map(() => 1);
+    expect(() => isolate({ group, material } as unknown as PosedFigure, shown, framingOf('frontbottle', 'bike'))).toThrow();
+  });
 });

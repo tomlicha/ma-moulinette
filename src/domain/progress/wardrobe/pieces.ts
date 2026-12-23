@@ -128,7 +128,7 @@ const MILESTONE: Piece[] = [
   special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
   triOption('roue-batons', 'frontwheel', 'Roue à bâtons', { batons: true }),
   triOption('roue-pleine', 'wheel', 'Roue pleine', { disc: true }),
-  triOption('bidon-avant', 'frontbottle', 'Bidon de prolongateurs', { frontBottle: true }),
+  triOption('bidon-avant', 'frontbottle', 'Bidon aéro', { frontBottle: true }),
   triOption('bidon-selle', 'rearbottle', 'Bidon de selle', { rearBottle: true }),
   special('milestone', 'helmet-cuivre', 'helmet', 'Casque cuivre', { helmet: metal(0xe0875a) }),
   special('milestone', 'lens-miroir-bleu', 'lens', 'Verres bleu miroir', { lens: metal(0x4fa8ff) }),

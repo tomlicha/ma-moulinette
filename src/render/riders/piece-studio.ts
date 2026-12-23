@@ -196,7 +196,8 @@ function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing):
     const region = source.getAttribute('_region');
     const position = source.getAttribute('position');
     if (!region || !position) return;
-    const inside = (!under || isUnder(mesh, under)) && isVisible(mesh);
+    // Un nœud demandé que le modèle n'a pas (un bidon, sur le vélo de route) : rien à garder, pas le modèle entier.
+    const inside = (!framing.under || (!!under && isUnder(mesh, under))) && isVisible(mesh);
     const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh ? (mesh as THREE.SkinnedMesh) : undefined;
     const bones = framing.bones && new Set(framing.bones);
     const skinIndex = source.getAttribute('skinIndex');
