@@ -139,7 +139,7 @@ const TEMPLATE = `
     <div class="hud-power">
       <div class="col hud-power-main">
         <span class="lab" data-h="powerLab">Puissance 3 s</span>
-        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="unit" data-h="powerUnit">W</span></span>
+        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="hud-unit"><span class="hud-wo-speed" data-when="workout"><span data-h="woSpeed">–</span> km/h</span><span class="unit" data-h="powerUnit">W</span></span></span>
       </div>
       <div class="divider"></div>
       <div class="hud-metrics">
@@ -362,7 +362,9 @@ export class RideHud {
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
     this.text('hrUnit', i.heartRateZone ? `bpm · ${i.heartRateZone}` : 'bpm');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
-    this.text('speed', i.speedKmh === undefined ? '–' : fmt1(i.speedKmh));
+    const speed = i.speedKmh === undefined ? '–' : fmt1(i.speedKmh);
+    this.text('speed', speed);
+    this.text('woSpeed', speed);
     if (run) {
       this.text('power', run.paceSPerKm === undefined ? '–' : formatPace(run.paceSPerKm));
       this.zone('zone', run.zone?.id ?? '', run.zone?.name ?? '–');

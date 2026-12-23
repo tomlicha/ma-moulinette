@@ -174,9 +174,14 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-wo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
 
 .hud-power { display: flex; align-items: center; gap: 20px; }
-.hud-power-main { width: 176px; flex: none; gap: 4px; }
+.hud-power-main { min-width: 176px; flex: none; gap: 4px; }
 .hud-power-main .n { font-size: 76px; font-weight: 700; line-height: .92; }
 .hud-power-main .unit { font-size: 24px; font-weight: 600; }
+/* Séance : la vitesse, en petit, en haut à droite du « W ». La colonne prend toute la hauteur des chiffres. */
+.hud-unit { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
+.hud-wo-speed { margin-top: 6px; font-size: 16px; color: var(--hud-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Course : l'allure est déjà en grand. */
+.hud[data-sport='run'] .hud-wo-speed { display: none; }
 .hud-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 0; }
 .hud-metrics .n { font-size: 38px; }
 .hud-metrics .col { gap: 2px; }
