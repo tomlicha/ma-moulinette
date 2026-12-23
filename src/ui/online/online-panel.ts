@@ -2,13 +2,13 @@ import './online.css';
 import type { Workout } from '../../domain/workout/model';
 import type { GroupMember, GroupState, GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
-import { FINAL_COUNT_MS, START_DELAYS, countdownText, durationText, groupLine, joinBlock, riderStatus, ridersTitle, type JoinBlocks } from './online-model';
+import { FINAL_COUNT_MS, START_DELAYS, countdownText, createPick, durationText, groupLine, joinBlock, riderStatus, ridersTitle, type JoinBlocks } from './online-model';
 
 /**
  * « Rouler avec d'autres » (docs/design/groupe.md) : un panneau qui glisse depuis la droite, ouvert depuis l'accueil ou, en
  * attendant un départ, depuis la sortie (la pastille, departure-pill.ts) sans l'arrêter. Les
  * coureurs en ligne (avec recherche) et leur bouton **Rejoindre**, les séances de groupe ouvertes, de quoi **créer** la sienne
- * (la séance et le parcours choisis sur l'accueil), et, une fois dans un groupe, la salle d'attente : décompte, profil de la
+ * (séance, parcours et délai ; les listes partent du choix de l'accueil), et, une fois dans un groupe, la salle d'attente : décompte, profil de la
  * séance, qui pédale déjà, s'échauffer, et partir maintenant pour le meneur.
  * Il affiche et signale des intentions ; ce que la salle en fait est dans `GroupSession` et `FollowSession`.
  */
@@ -21,8 +21,8 @@ export interface OnlineActions {
   joinGroup(id: string): void;
   /** Ajouter (`on`) ou retirer un coureur de mes amis : `uid` est son compte. */
   toggleFriend(uid: string, name: string, on: boolean): void;
-  /** Créer une séance de groupe qui démarre dans `startInS` secondes. */
-  createGroup(startInS: number): void;
+  /** Créer une séance de groupe qui démarre dans `startInS` secondes, avec la séance et le parcours pris dans le panneau. */
+  createGroup(startInS: number, workoutValue: string, courseId: string): void;
   leaveGroup(): void;
   /** Rouler sur le parcours du groupe en attendant le départ. */
   warmUp(): void;
@@ -32,10 +32,13 @@ export interface OnlineActions {
   onClose(): void;
 }
 
-/** Ce que la création d'une séance de groupe va prendre : la séance et le parcours choisis sur l'accueil. */
+/** Ce que la création d'une séance de groupe propose, et le choix de l'accueil, qui préremplit les listes. */
 export interface CreatePlan {
-  workoutName?: string;
-  courseName: string;
+  workouts: { value: string; label: string }[];
+  courses: { id: string; name: string }[];
+  /** La séance choisie sur l'accueil, vide en sortie libre. */
+  workoutValue: string;
+  courseId: string;
 }
 
 /** Ce qui bouge pendant l'attente. */
@@ -98,7 +101,10 @@ const TEMPLATE = `
 
       <section aria-labelledby="op-create-title" class="op-create">
         <h3 id="op-create-title" class="op-kicker">Créer une séance de groupe</h3>
-        <p class="op-sub" data-o="plan"></p>
+        <div class="op-create-row">
+          <label class="op-select op-choice"><span class="op-sr">Séance</span><select data-o="workout"></select></label>
+          <label class="op-select op-choice"><span class="op-sr">Parcours</span><select data-o="course"></select></label>
+        </div>
         <div class="op-create-row">
           <label class="op-select"><span class="op-sr">Départ</span><select data-o="delay"></select></label>
           <button class="op-btn" type="button" data-o="create">Créer</button>
@@ -136,12 +142,16 @@ export function setupOnlinePanel(
   const createBtn = o<HTMLButtonElement>('create');
   for (const d of START_DELAYS) delay.append(Object.assign(el('option'), { value: String(d.s), textContent: d.label }));
   delay.value = String(START_DELAYS[1]!.s);
+  const workoutSel = o<HTMLSelectElement>('workout');
+  const courseSel = o<HTMLSelectElement>('course');
+  /** Ce qu'on a pris dans les listes : tant qu'on n'y a pas touché, elles suivent l'accueil. */
+  let pickedWorkout: string | undefined;
+  let pickedCourse: string | undefined;
 
   let timer: ReturnType<typeof setInterval> | undefined;
   let typing: ReturnType<typeof setTimeout> | undefined;
   let tick: ReturnType<typeof setInterval> | undefined;
   let blocks: JoinBlocks = {};
-  let plan: CreatePlan = { courseName: '' };
   let group: GroupState | undefined;
   let live = STILL;
   /** Ce que montrent le profil et la liste des membres : on ne les refait que s'ils changent. */
@@ -173,13 +183,26 @@ export function setupOnlinePanel(
     renderControls();
   }
 
+  /** Les options ne sont refaites que si elles changent : une liste ouverte ne doit pas se refermer à chaque rafraîchissement. */
+  function fill(select: HTMLSelectElement, options: { value: string; label: string }[], picked: string | undefined, home: string) {
+    const key = JSON.stringify(options);
+    if (select.dataset.key !== key) {
+      select.dataset.key = key;
+      select.replaceChildren(...options.map((x) => Object.assign(el('option'), { value: x.value, textContent: x.label })));
+    }
+    const value = createPick(
+      options.map((x) => x.value),
+      picked,
+      home,
+    );
+    if (select.value !== value) select.value = value;
+  }
+
   /** Les boutons qui demandent un trainer (rejoindre un coureur, créer, s'échauffer) : désactivés avec la raison dite en haut. */
   function renderControls() {
-    const noWorkout = !plan.workoutName;
-    createBtn.disabled = !!blocks.group || noWorkout;
+    createBtn.disabled = !!blocks.group || !workoutSel.value;
     for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-needs-trainer]')) b.disabled = !!blocks.group;
     for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-joins-rider]')) b.disabled = !!blocks.rider;
-    o('plan').textContent = noWorkout ? 'Choisis d’abord une séance sur l’accueil.' : `${plan.workoutName} · ${plan.courseName}`;
   }
 
   function renderLobby() {
@@ -245,7 +268,9 @@ export function setupOnlinePanel(
     clearTimeout(typing);
     typing = setTimeout(search, TYPING_MS);
   });
-  createBtn.addEventListener('click', () => actions.createGroup(Number(delay.value)));
+  createBtn.addEventListener('click', () => actions.createGroup(Number(delay.value), workoutSel.value, courseSel.value));
+  workoutSel.addEventListener('change', () => (pickedWorkout = workoutSel.value));
+  courseSel.addEventListener('change', () => (pickedCourse = courseSel.value));
   o('leave').addEventListener('click', () => actions.leaveGroup());
   o('warmup').addEventListener('click', () => actions.warmUp());
   o('now').addEventListener('click', () => actions.startNow());
@@ -275,7 +300,13 @@ export function setupOnlinePanel(
     },
 
     setPlan(p: CreatePlan): void {
-      plan = p;
+      fill(workoutSel, p.workouts, pickedWorkout, p.workoutValue);
+      fill(
+        courseSel,
+        p.courses.map((c) => ({ value: c.id, label: c.name })),
+        pickedCourse,
+        p.courseId,
+      );
       renderControls();
     },
 

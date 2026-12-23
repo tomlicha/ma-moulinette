@@ -22,6 +22,11 @@ export function durationText(s: number): string {
   return min >= 60 ? `${Math.floor(min / 60)} h ${pad(min % 60)}` : `${min} min`;
 }
 
+/** Ce qu'une liste de la création montre : ce qu'on y a pris, sinon le choix de l'accueil, sinon la première. */
+export function createPick(values: readonly string[], picked: string | undefined, home: string): string {
+  return [picked, home].find((v): v is string => v !== undefined && values.includes(v)) ?? values[0] ?? '';
+}
+
 const people = (n: number) => `${n} coureur${n > 1 ? 's' : ''}`;
 
 /** La ligne d'un groupe dans la liste : séance, parcours, durée, départ, nombre de coureurs. */

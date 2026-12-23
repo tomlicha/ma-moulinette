@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus } from './online-model';
+import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -88,5 +88,30 @@ describe('lancement de la séance de groupe', () => {
     expect(joinBlock({ t0: 1000 }, 500, { group: 'trainer' })).toBe('trainer');
     expect(joinBlock({ t0: 1000 }, 1500, { group: 'trainer' })).toBe('trainer');
     expect(joinBlock({ t0: 1000 }, 1500, {})).toBeUndefined();
+  });
+});
+
+describe('createPick', () => {
+  const values = ['lib:a', 'sample:sweet-spot', 'sample:vo2'];
+
+  it('celle de l’accueil tant qu’on n’a pas touché la liste', () => {
+    expect(createPick(values, undefined, 'sample:vo2')).toBe('sample:vo2');
+  });
+
+  it('celle qu’on a prise dans la liste, même si l’accueil dit autre chose', () => {
+    expect(createPick(values, 'sample:sweet-spot', 'sample:vo2')).toBe('sample:sweet-spot');
+  });
+
+  it('la première de la liste sans choix à l’accueil, ou quand le choix n’est pas dans la liste', () => {
+    expect(createPick(values, undefined, '')).toBe('lib:a');
+    expect(createPick(values, undefined, 'sample:course-a-pied')).toBe('lib:a');
+  });
+
+  it('retombe sur l’accueil quand la séance prise a disparu', () => {
+    expect(createPick(values, 'lib:supprimee', 'sample:vo2')).toBe('sample:vo2');
+  });
+
+  it('vide quand la liste l’est', () => {
+    expect(createPick([], 'lib:a', 'lib:a')).toBe('');
   });
 });

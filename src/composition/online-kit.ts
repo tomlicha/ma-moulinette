@@ -6,7 +6,7 @@ import type { Workout } from '../domain/workout/model';
 import type { GroupState, OnlineRider } from '../infra/net/group-protocol';
 import { setupDeparturePill } from '../ui/online/departure-pill';
 import { friendErrorText, groupPill, inviteAllowed, leftText } from '../ui/online/online-model';
-import { setupOnlinePanel, type LobbyLive } from '../ui/online/online-panel';
+import { setupOnlinePanel, type CreatePlan, type LobbyLive } from '../ui/online/online-panel';
 import { followEndText } from '../ui/ride/follow-view';
 import { byId as $ } from '../ui/shared/dom';
 import { createGroupRideKit } from './group-ride-kit';
@@ -66,10 +66,10 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
         });
       },
       joinGroup,
-      createGroup: (startInS) => {
-        const workout = w.workoutSession.workout;
+      createGroup: (startInS, workoutValue, courseId) => {
+        const workout = w.catalog.resolve(workoutValue);
         // Le groupe prend l'allure de son créateur : sa FTP et sa masse du moment fixent la vitesse de tous.
-        if (workout && ergReady()) groups.create(workout, w.home.selectedCourseId(), startInS, { ftpW: w.readFtp(), massKg: w.riderInputs.rideMassKg });
+        if (workout && ergReady()) groups.create(workout, courseId, startInS, { ftpW: w.readFtp(), massKg: w.riderInputs.rideMassKg });
       },
       leaveGroup: () => groups.leave('manual'),
       warmUp: () => {
@@ -89,11 +89,11 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
   const pill = setupDeparturePill(
     $('group-departure'),
     {
-      open: () => panel.open(),
+      open: () => openPanel(),
       // Le panneau s'ouvre dans tous les cas : sur la salle d'attente, ou sur ce qui empêche de rejoindre.
       join: (id) => {
         if (!trainerBlock()) joinGroup(id);
-        panel.open();
+        openPanel();
       },
     },
     { serverNow: () => groups.serverNow() },
@@ -109,11 +109,20 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     return { riding, leading: groups.isLeader, active: active || w.runActive() };
   };
 
+  /** Les listes de la création, et le choix de l'accueil qui les préremplit. */
+  const createPlan = (): CreatePlan => {
+    const home = w.homeWorkouts.choice;
+    // `home` reste proposée même rangée (séance planifiée passée), quand le cycliste l'a choisie pour la refaire.
+    const { mine, samples } = w.catalog.choices('ride', home);
+    return { workouts: [...mine, ...samples], courses: w.journey.network.courses, workoutValue: home, courseId: w.home.selectedCourseId() };
+  };
+
   const showList = () => panel.render(withFriends(groups.online.riders), groups.online.groups, groups.online.total);
   const refresh = () => {
     const g = groups.group;
     panel.setBlock({ rider: riderBlock(), group: trainerBlock(), started: riderBlock() });
-    panel.setPlan({ workoutName: w.workoutSession.workout?.name, courseName: courseName(w.home.selectedCourseId()) });
+    // Panneau fermé, rien à montrer : le carnet des séances n'est pas relu à chaque seconde.
+    if (panel.isOpen) panel.setPlan(createPlan());
     panel.setGroup(g, live());
     pill.setGroup(g && groups.pending ? { t0: g.t0, count: g.members.length } : undefined);
     if (!canInvite()) pill.hideInvite();
@@ -121,6 +130,12 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
   // Panneau et pastille suivent l'état de la salle, de la séance et du trainer : un coup d'œil par seconde suffit.
   setInterval(refresh, 1000);
   w.rideSession.on('started', refresh);
+
+  /** Ouvre le panneau, à jour tout de suite. */
+  function openPanel(): void {
+    panel.open();
+    refresh();
+  }
 
   /** La séance partie : départ, recalage, dérive. */
   const departure = createGroupRideKit(w, pace, () => panel.close());
@@ -151,7 +166,8 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     if (w.workoutSession.synced) w.workoutSession.stop('séance de groupe quittée');
     if (w.rideSession.paced) w.rideSession.releasePacing();
     w.journey.setGroupRouting(undefined);
-    if (wasRiding && before !== undefined) w.workoutSession.select(before);
+    // Sans séance à l'accueil avant le départ, celle du groupe ne doit pas y rester.
+    if (wasRiding) w.workoutSession.select(before);
     before = undefined;
     const text = leftText(reason, name);
     if (text) {
@@ -174,7 +190,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
   showList();
 
   return {
-    open: () => panel.open(),
+    open: openPanel,
     invite: (i) => {
       if (canInvite()) pill.invite(i);
     },

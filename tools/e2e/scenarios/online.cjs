@@ -147,7 +147,8 @@ module.exports = async function online({ playwright, browser, url }) {
         lobbyHidden: document.querySelector('[data-o="lobby"]')?.hidden ?? null,
         lobbyCount: t('[data-o="lobby-count"]'),
         lobbyMembers: [...document.querySelectorAll('[data-o="lobby-members"] li')].map((n) => n.textContent),
-        planText: t('[data-o="plan"]'),
+        picks: ['workout', 'course'].map((k) => document.querySelector(`[data-o="${k}"]`)?.value).join(),
+        homeChoice: document.querySelector('[data-wo][aria-pressed="true"]')?.dataset.wo ?? null,
         createDisabled: document.querySelector('[data-o="create"]')?.disabled ?? null,
         crowd: t('#crowd'),
         stopLabel: document.getElementById('wo-stop')?.textContent ?? null,
@@ -226,12 +227,16 @@ module.exports = async function online({ playwright, browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await sleep(500);
 
-  // Une séance choisie, puis créée en groupe : salle d'attente, départ commun.
-  await page.evaluate(() => document.querySelector('[data-wo="sample:sweet-spot"]')?.click());
-  await sleep(300);
+  // Créée en groupe depuis le panneau, sans rien choisir sur l'accueil : salle d'attente, départ commun.
   await click('home-online-chip');
   await waitFor(() => !document.querySelector('[data-o="create"]')?.disabled);
-  await steps.mark('créer : séance choisie', (s) => (/sweet spot · Col des Érables/i.test(s.planText ?? '') && !s.createDisabled ? undefined : `plan = ${s.planText}, bouton désactivé = ${s.createDisabled}`));
+  await page.selectOption('[data-o="workout"]', 'sample:sweet-spot');
+  await page.selectOption('[data-o="course"]', 'col');
+  await sleep(1300); // le panneau se rafraîchit chaque seconde : le choix doit tenir
+  await steps.mark('créer : séance et parcours choisis dans le panneau', (s) => {
+    if (s.picks !== 'sample:sweet-spot,col' || s.createDisabled) return `choix = ${s.picks}, bouton désactivé = ${s.createDisabled}`;
+    if (s.homeChoice !== '') return `l’accueil a changé de séance : ${s.homeChoice}`;
+  });
   await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
   await waitFor(() => !document.querySelector('[data-o="lobby"]')?.hidden);
   await sleep(1300);

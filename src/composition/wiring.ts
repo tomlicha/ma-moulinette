@@ -36,6 +36,7 @@ import type { SettingsStore } from '../app/settings-store';
 import type { SyncJournal } from '../infra/sync/journal';
 import type { SyncSource } from '../infra/sync/client';
 import type { TrainerController } from '../app/trainer-controller';
+import type { WorkoutCatalog } from '../app/workout-catalog';
 import type { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
 import type { Workout } from '../domain/workout/model';
 import type { HomeWorkoutsView } from '../ui/home/home-workouts-view';
@@ -62,6 +63,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
+  /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
+  catalog: WorkoutCatalog;
   chooseWorkout: (value: string) => void;
   /** La surveillance du Zwift Cog, jointe aux rapports. */
   cog: CogDiagnostics;

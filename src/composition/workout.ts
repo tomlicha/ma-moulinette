@@ -223,6 +223,7 @@ export function composeWorkout(w: Wiring): void {
 
   /** Les séances que l'on peut choisir pour rouler : les nôtres et les modèles (app/workout-catalog.ts). */
   const catalog = new WorkoutCatalog({ library, log: w.log });
+  w.catalog = catalog;
 
   /** L'éditeur de la page Séances, chargé à la première arrivée sur l'écran (ui/editor/lazy-editor.ts). */
   const editor = lazyWorkoutEditor({
