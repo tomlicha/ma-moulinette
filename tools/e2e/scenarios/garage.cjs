@@ -428,7 +428,9 @@ module.exports = async function garage({ browser, url }) {
   // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au repos, son étiquette la résume.
   await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
   await tap('rider');
-  if (await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready')) {
+  const sheetInGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  console.log(`  fiche du coureur : ${sheetInGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
+  if (sheetInGarage) {
     await panelSettled('garage-rider');
     await steps.mark('fiche au garage', { open: 'garage-rider', panelFits: true, riderFits: true, scrim: false, ride: false, catcher: true, dialog: '', riderFtp: '200' });
     await screenshot(page, path.join(ROOT, '.e2e', `garage-fiche-velo-${activeProfile()?.name ?? 'desktop'}.png`));

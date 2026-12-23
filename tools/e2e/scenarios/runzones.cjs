@@ -67,7 +67,9 @@ module.exports = async function runzones({ browser, url }) {
   };
 
   await sleep(1500);
-  if (await garageReady()) {
+  const inGarage = await garageReady();
+  console.log(`  zones de course : ${inGarage ? 'fiche au garage, puis fenêtre' : 'fenêtre seule (sans scène)'}`);
+  if (inGarage) {
     await openPanel();
     await steps.mark('onglet Course par défaut', { where: 'garage', pace: '5:00', heart: ',,,', fits: true });
     await page.click('#garage-rider [data-step="pace"][data-dir="1"]');

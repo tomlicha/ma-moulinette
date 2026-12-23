@@ -262,6 +262,7 @@ module.exports = async function progress({ browser, url }) {
   await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
   const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   await press('dialog.progress-screen [data-p="rider"]');
+  console.log(`  « Ma fiche » : ${inGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
   if (inGarage) {
     // Au garage, « Ma fiche » ferme la Progression et ouvre le panneau du coureur.
     await until(() => page.evaluate(() => document.getElementById('garage-rider')?.hasAttribute('data-open') === true), 20_000);
