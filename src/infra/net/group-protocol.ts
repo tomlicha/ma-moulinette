@@ -17,6 +17,7 @@
  *   { type: 'groupResume', id }          reprendre sa place dans le groupe `id` après une coupure (même compte, nouveau numéro) : la salle
  *                                       renvoie `groupState`, ou `groupClosed` « unknown » si la place a été rendue
  *   { type: 'groupRoute', leg, index }   le créateur du groupe choisit la route `index` au carrefour qui précède la route `leg` du trajet
+ *   { type: 'groupStartNow' }            le créateur du groupe ramène le départ à dans 10 secondes
  *
  * Serveur → client :
  *   { type: 'followStart', slot, name, pos }   accepté : où se trouve le coureur suivi, pour se placer derrière lui
@@ -29,6 +30,8 @@
  *   { type: 'groupMembers', id, leader, members }   les membres ont changé (et peut-être le créateur : le plus ancien qui reste)
  *   { type: 'groupRoute', leg, index }          le choix du créateur, à appliquer par tous quand leur trajet valide cette route
  *   { type: 'groupClosed', id, reason }        le groupe n'existe plus pour nous (refusé, plein, fini, vide)
+ *   { type: 'groupTime', id, t0 }              le départ de notre groupe a changé
+ *   { type: 'groupInvite', id, name, workoutName, t0 }   un coureur que j'ai ajouté en ami (`name`) ouvre une séance
  */
 import type { NetPosition } from '../../domain/course/track';
 import type { Workout } from '../../domain/workout/model';
@@ -110,7 +113,8 @@ export type ClientGroupMessage =
   | { type: 'groupJoin'; id: string }
   | { type: 'groupLeave' }
   | { type: 'groupResume'; id: string }
-  | { type: 'groupRoute'; leg: number; index: number };
+  | { type: 'groupRoute'; leg: number; index: number }
+  | { type: 'groupStartNow' };
 
 export type ServerGroupMessage =
   | { type: 'followStart'; slot: number; name: string; pos: NetPosition }
@@ -122,7 +126,9 @@ export type ServerGroupMessage =
   | { type: 'groupState'; group: GroupState }
   | { type: 'groupMembers'; id: string; leader: number; members: GroupMember[] }
   | { type: 'groupRoute'; leg: number; index: number }
-  | { type: 'groupClosed'; id: string; reason: GroupClosedReason };
+  | { type: 'groupClosed'; id: string; reason: GroupClosedReason }
+  | { type: 'groupTime'; id: string; t0: number }
+  | { type: 'groupInvite'; id: string; name: string; workoutName: string; t0: number };
 
 /** Taille maximale d'un petit ordre du client : tout le reste est rejeté. */
 const MAX_TEXT_CHARS = 256;
@@ -187,6 +193,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return isId(m.id, MAX_ID_CHARS) ? { type: 'groupJoin', id: m.id } : undefined;
     case 'groupLeave':
       return { type: 'groupLeave' };
+    case 'groupStartNow':
+      return { type: 'groupStartNow' };
     case 'groupResume':
       return isId(m.id, MAX_ID_CHARS) ? { type: 'groupResume', id: m.id } : undefined;
     case 'groupRoute':
@@ -281,6 +289,12 @@ export function parseServerMessage(m: Record<string, unknown>): ServerGroupMessa
     }
     case 'groupRoute':
       return isRoute(m.leg, m.index) ? { type: 'groupRoute', leg: m.leg as number, index: m.index as number } : undefined;
+    case 'groupTime':
+      return isId(m.id, MAX_ID_CHARS) && isFiniteNumber(m.t0) ? { type: 'groupTime', id: m.id, t0: m.t0 } : undefined;
+    case 'groupInvite':
+      return isId(m.id, MAX_ID_CHARS) && typeof m.name === 'string' && typeof m.workoutName === 'string' && isFiniteNumber(m.t0)
+        ? { type: 'groupInvite', id: m.id, name: m.name, workoutName: m.workoutName, t0: m.t0 }
+        : undefined;
     case 'groupClosed':
       return isId(m.id, MAX_ID_CHARS) && (m.reason === 'unknown' || m.reason === 'full' || m.reason === 'invalid' || m.reason === 'over' || m.reason === 'empty')
         ? { type: 'groupClosed', id: m.id, reason: m.reason }
