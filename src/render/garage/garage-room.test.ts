@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
-import { placeBoxes, type Showcase } from '../../domain/garage/showcase';
+import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
 import { buildGarageRoom, showcaseCase } from './garage-room';
 
 const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
@@ -136,6 +136,24 @@ describe('décor du garage', () => {
     expect(c.y).toBeLessThan(b.max[1]);
     r.highlight(undefined);
     expect(h.visible).toBe(false);
+  });
+
+  it('vue de biais, la lueur reste derrière la place : elle ne glisse pas sur la voisine', () => {
+    const r = room();
+    r.setShowcase(case22);
+    const eye = new THREE.Vector3(0.4, 2.17, -0.3);
+    r.lookFrom(eye);
+    r.highlight(13);
+    r.root.updateMatrixWorld(true);
+    const lit = new THREE.Box3().setFromObject(r.showcase.highlight);
+    const face = placeFaces(22)[13]!;
+    // Chaque coin de la lueur, ramené le long du regard à la profondeur de l'objet, tombe sur le coin de sa place.
+    const onFace = (p: THREE.Vector3) => eye.clone().lerp(p, (eye.z - face.min[2]) / (eye.z - p.z));
+    for (const [corner, want] of [[lit.min, face.min], [lit.max, face.max]] as const) {
+      const at = onFace(corner);
+      expect(at.x).toBeCloseTo(want[0]);
+      expect(at.y).toBeCloseTo(want[1]);
+    }
   });
 
   it('trace le tableau en le découvrant de gauche à droite, sans le repeindre', () => {

@@ -479,6 +479,7 @@ export class GarageView {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.lastCamera = c;
+    this.room.lookFrom(c.position);
   }
 
   /** Joue l'image `f` du metteur en scène, `dtS` après la précédente, et dessine. */
