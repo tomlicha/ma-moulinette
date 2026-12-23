@@ -14,7 +14,7 @@
 
 - Centre du vélo jamais à gauche de −0,4 m (`LEFT_LIMIT_M`), jamais à droite de −2,9 m (`RIGHT_EDGE_M`), qu'il y ait quelqu'un en face ou non.
 - Placement à l'image seulement : physique, vitesses, aspiration, protocole inchangés.
-- Superposition seulement quand la voie est pleine. Courbe de déport de 1,5 à 2 s environ.
+- Superposition seulement quand la voie est pleine. Courbe de déport de 1,5 à 2 s environ, **sans anticipation** : on reste dans la roue et on déboîte au dernier moment.
 - Couches : `domain` sans DOM ni import de `render` ; rien dans `main.ts`.
 - Tests unitaires, lint et `tsc` en local ; e2e **sur la CI seulement**, cinq profils (`desktop`, `mac`, `pixel9`, `iphone13`, `ipad`).
 - Branche `claude/eloquent-wozniak-fs6dnl` ; pas de PR sans demande.
@@ -60,13 +60,13 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 **Interfaces — Produces:** `class LaneMotion { constructor(startM: number); get offsetM(): number; get velocityMs(): number; step(dtS: number, targetM: number, restM: number): void }`
 
 - [ ] **Step 1 : tests** (départ −1,6, `dt = 1/60` sauf mention)
-  - `part sans à-coup` : un pas vers −0,5 → `Math.abs(velocityMs) < 0.2`.
-  - `arrive en moins de 2 s, pas avant 0,8 s` : à 0,8 s `offsetM < -0.6` ; à 2 s `offsetM` à moins de 0,06 de −0,5 ; jamais au-delà de −0,49.
+  - `part sans à-coup` : un pas vers −0,5 → `Math.abs(velocityMs) < 0.05`.
+  - `arrive en moins de 2 s, pas avant 0,8 s` : à 0,8 s `offsetM < -0.6` ; à 1 s `offsetM > -0.9` (assez écarté avant la roue) ; à 2 s `offsetM` à moins de 0,06 de −0,5 ; jamais au-delà de −0,49.
   - `reste sous la ligne avec des pas de 0,1 s` : vers −0,4, 50 pas → toujours `<= -0.4`, et final à moins de 0,02.
   - `attend avant de se rabattre` : installé à −0,5 puis cible = repos = −1,6 : à 0,7 s `>= -0.51` ; à 3,5 s à moins de 0,1 de −1,6.
   - `ne change pas d'avis` : installé à −0,5, cible alternée −0,5 / −1,6 toutes les 0,3 s pendant 6 s → toujours `> -0.6`.
 - [ ] **Step 2 :** échec attendu.
-- [ ] **Step 3 : implémenter.** Ressort à amortissement critique, raideur 2,7 /s, vitesse bornée à 1,5 m/s, place bornée à `[RIGHT_EDGE_M, LEFT_LIMIT_M]` (vitesse annulée à la borne). Une cible plus proche de `restM` que la cible tenue (de plus de 5 cm) n'est adoptée qu'après 0,8 s d'affilée ; les autres le sont tout de suite.
+- [ ] **Step 3 : implémenter.** Cible lissée (premier ordre, 4 /s) puis ressort à amortissement critique, raideur 4 /s (départ sans à-coup : accélération nulle au premier instant), vitesse bornée à 1,5 m/s, place bornée à `[RIGHT_EDGE_M, LEFT_LIMIT_M]` (vitesse annulée à la borne). Une cible plus proche de `restM` que la cible tenue (de plus de 5 cm) n'est adoptée qu'après 0,8 s d'affilée ; les autres le sont tout de suite.
 - [ ] **Step 4 :** tests verts. **Step 5 :** commit `feat: un déport en courbe douce`.
 
 ### Tâche 3 : le planificateur
@@ -80,6 +80,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 
 - [ ] **Step 1 : adapter et ajouter les tests**
   - Supprimer la notion « en face » ; `ne va pas sur la voie d'en face` devient : avec et sans coureur en face, toutes les places `<= LEFT_LIMIT_M` à chaque pas (cas à trois de front, `noContact` conservé).
+  - `reste dans la roue jusqu'au dernier moment` : suiveur à 9 m/s derrière un meneur à 8 → tant que `along > 3` la place reste −1,6 ; dès que `along <= 1.8`, écart en travers `>= 0.6`.
   - `alongOf` : virage serré reconnu dans le même sens ; `undefined` pour un sens contraire, un lacet, un croisement, un pont.
   - `sépare deux coureurs côte à côte à la même allure` : même `x`, même vitesse, même base → après 3 s, écart `>= 0.8`.
   - `garde l'ordre malgré la gigue` : deux côte à côte, `x` de l'un décalé de ±5 cm à chaque pas pendant 5 s → après 2 s, chaque place varie de moins de 5 cm.
@@ -88,7 +89,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
   - `un départ en plein dépassement` : on retire le doublé → entre deux pas, la place du doubleur bouge de moins de 0,03.
   - `un nouveau venu paraît à sa place` : son premier écart vaut sa place voulue, `driftOf` = 0.
 - [ ] **Step 2 :** échec attendu.
-- [ ] **Step 3 : implémenter.** Retirer `facing`, `limits`, `LEFT_FREE_M`, `LEFT_ONCOMING_M`. Anticipation : 3,5 s, entre 6 et 20 m. `shoulder` vaut pour **tous** les coureurs à hauteur (`|along| < 1,8 m` et places voulues à moins de 0,8 m) : celui de derrière double (à égalité, le plus grand numéro), sauf si le doublé le double déjà, même indirectement. `update` : oublier, relâcher, lier, `fitLanes`, puis un `LaneMotion` par coureur (créé à sa place voulue).
+- [ ] **Step 3 : implémenter.** Retirer `facing`, `limits`, `LEFT_FREE_M`, `LEFT_ONCOMING_M`. Sans anticipation : on lie quand `along <= min(15, 1,8 + rapprochement × 1 s)` (`PASS_LEAD_S = 1`). `shoulder` vaut pour **tous** les coureurs à hauteur (`|along| < 1,8 m` et places voulues à moins de 0,8 m) : celui de derrière double (à égalité, le plus grand numéro), sauf si le doublé le double déjà, même indirectement. `update` : oublier, relâcher, lier, `fitLanes`, puis un `LaneMotion` par coureur (créé à sa place voulue).
 - [ ] **Step 4 :** `npx vitest run src/domain/sim src/render/riders` vert.
 - [ ] **Step 5 :** commit `fix: plus personne sur la voie d'en face, peloton calme`.
 
@@ -123,6 +124,6 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 
 - [ ] **Step 1 : scénario.** Relever la place par `MutationObserver` sur `data-lane` (une valeur par image). Exiger à chaque phase `max <= -0.4` et jamais plus de 0,2 m entre deux relevés ; ajouter la phase « peloton » (`[{ slot: 2 }, { slot: 7 }, { slot: 8 }]`). Mettre à jour l'en-tête du fichier.
 - [ ] **Step 2 : doc.** Réécrire les tables de `depassements.md` d'après la spec et les valeurs ci-dessus.
-- [ ] **Step 3 : nouveauté** : `kind: 'improved'`, titre « Des dépassements en douceur », texte « Tu doubles et tu te rabats en douceur, ton vélo s'incline dans le mouvement, et personne ne passe plus sur la voie d'en face, même en peloton. », icône `route`.
+- [ ] **Step 3 : nouveauté** : `kind: 'improved'`, titre « Des dépassements en douceur », texte « Tu restes dans la roue jusqu'au dernier moment puis tu déboîtes en douceur, ton vélo s'incline dans le mouvement, et personne ne passe plus sur la voie d'en face, même en peloton. », icône `route`.
 - [ ] **Step 4 : réglage à l'œil** (skill `design-iteratif`, `scenes-animees`) : suite de captures d'un dépassement seul, puis en peloton, au format iPhone 844 × 390 ; ajuster raideur, angles et caméra ; reporter les valeurs retenues dans les tests et la doc.
 - [ ] **Step 5 :** `npx vitest run`, `npm run lint`, `npx tsc --noEmit` verts ; commit, push, puis lancer la CI : `gh api -X POST repos/tomlicha/ma-moulinette/actions/workflows/e2e.yml/dispatches -f ref=claude/eloquent-wozniak-fs6dnl`, et vérifier `passing` et `group` sur les cinq profils.

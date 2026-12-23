@@ -15,7 +15,7 @@ Doubler doit paraître naturel, et personne ne doit rouler sur la voie d'en face
 
 1. **Personne ne franchit la ligne centrale**, qu'il y ait quelqu'un en face ou non, centre du vélo à 0,4 m au moins de l'axe.
 2. **Faute de place, on se serre** ; les coureurs ne se superposent que si la voie est vraiment pleine. Chacun garde sa vraie position le long de la route.
-3. **Déport en courbe douce** : amorcé plus tôt, départ et arrivée progressifs, le vélo s'oriente et se penche légèrement. De même pour se rabattre.
+3. **Déport au dernier moment, mais fluide** : pas d'anticipation, on reste dans la roue pour profiter de l'aspiration et on déboîte environ 1 s avant de toucher la roue de devant ; départ et arrivée sans à-coup, le vélo s'oriente et se penche légèrement. De même pour se rabattre. (Précisé par l'utilisateur le 2026-12-23, à la place de « amorcé plus tôt ».)
 4. **Caméra** : elle accompagne le déport avec retard, et moins loin que le vélo.
 5. **Peloton calme** : on ne bouge que pour ceux qui sont vraiment à sa hauteur, sans changer d'avis à tout bout de champ.
 
