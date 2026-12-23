@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { drain } from '../../shared/util/background';
-import { boundsSteps, compileNearbyLots, compileRest, compileUnseen, programSampleSteps, programSamples, type Compiler } from './precompile';
+import { boundsSteps, compileNearbyLots, compileRest, compileUnseen, instancedSteps, programSampleSteps, programSamples, type Compiler } from './precompile';
 
 const origin = new THREE.Vector3();
 
@@ -213,5 +213,44 @@ describe('boundsSteps', () => {
     always.frustumCulled = false;
     drain(boundsSteps(sceneOf(always)));
     expect(always.geometry.boundingSphere).not.toBeNull();
+  });
+});
+
+describe('instancedSteps : le relevé ne fige pas la page', () => {
+  /** Une scène de 6 000 objets ordinaires et de quelques lots, comme le Col (13 000 objets, 6 000 lots). */
+  const bigScene = () => {
+    const scene = new THREE.Scene();
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    const material = new THREE.MeshBasicMaterial();
+    for (let i = 0; i < 6000; i++) scene.add(new THREE.Mesh(geometry, material));
+    const lots = [100, 400].map((x) => {
+      const m = new THREE.InstancedMesh(geometry, material, 2);
+      m.position.x = x;
+      return m;
+    });
+    scene.add(...lots);
+    scene.updateMatrixWorld(true);
+    return { scene, lots };
+  };
+
+  it('se parcourt par tranches, et rend les mêmes lots, du plus proche au plus lointain', () => {
+    const { scene, lots } = bigScene();
+    const steps = instancedSteps(scene, origin, new WeakSet(), 1200);
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    expect(r.value).toEqual(lots);
+    // Parcourir 6 000 objets d'un bloc coûte 2 ms sur ordinateur, 8 ms sur un téléphone, à chaque relevé.
+    expect(pauses).toBeGreaterThanOrEqual(6);
+  });
+
+  it('ne recalcule pas les matrices de toute la scène : le moteur les tient à jour à chaque image', () => {
+    const { scene } = bigScene();
+    const spy = vi.spyOn(scene, 'updateMatrixWorld');
+    drain(instancedSteps(scene, origin, new WeakSet(), 1200));
+    expect(spy).not.toHaveBeenCalled();
   });
 });

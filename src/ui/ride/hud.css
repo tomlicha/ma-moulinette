@@ -183,6 +183,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 
 .hud-pill { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-ink); background: var(--hud-track); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
 .hud-chip { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-on-accent); background: var(--hud-accent); border-radius: 6px; padding: 2px 10px; letter-spacing: .04em; white-space: nowrap; }
+.hud-fill { background: var(--hud-fg); }
 .hud-pill[data-z='z1'], .hud-fill[data-z='z1'] { background: var(--hz1); }
 .hud-pill[data-z='z2'], .hud-fill[data-z='z2'] { background: var(--hz2); }
 .hud-pill[data-z='z3'], .hud-fill[data-z='z3'] { background: var(--hz3); }
@@ -195,7 +196,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-zfg[data-z='z5'] { color: var(--hzt5); } .hud-zfg[data-z='z6'] { color: var(--hzt6); }
 
 .hud-prog { position: relative; height: 8px; border-radius: 4px; background: var(--hud-track); overflow: hidden; }
-.hud-prog .hud-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: var(--hz4); transition: width .25s linear; }
+.hud-prog .hud-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; transition: width .25s linear; }
 
 .hud-zbar { position: relative; height: 22px; }
 .hud-zbar .segs { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 2px; }

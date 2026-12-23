@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { groupByRock, groupByRockSteps, wallVertices } from './rock-walls';
+import { groupByRock, groupByRockSteps, wallVertices, wallVerticesSteps } from './rock-walls';
 
 /** Grille de 4 × 1 mailles de 4 m, hauteur par colonne. */
 function grid(heights: number[], cutCols: number[] = []) {
@@ -34,6 +34,24 @@ describe('wallVertices', () => {
   it('ne compte pas en mur de lacet une facette dont un sommet est hors du talus', () => {
     const g = grid([0, 0, 7, 7, 7], [2]);
     expect(g.col(wallVertices(g.pos, g.nx, g.nz, g.cut))).toEqual([0, 0, 0, 0, 0]);
+  });
+
+  it('par étapes : le même résultat, avec des pauses sur une grande grille', () => {
+    // 300 × 300 mailles, une paroi toutes les dix colonnes.
+    const nx = 300;
+    const nz = 300;
+    const pos = new Float32Array((nx + 1) * (nz + 1) * 3);
+    for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) pos.set([a * 4, a % 10 < 5 ? 0 : 14, b * 4], (b * (nx + 1) + a) * 3);
+    const cut = new Float32Array((nx + 1) * (nz + 1));
+    const steps = wallVerticesSteps(pos, nx, nz, cut);
+    let pauses = 0;
+    let r = steps.next();
+    while (!r.done) {
+      pauses++;
+      r = steps.next();
+    }
+    expect(pauses).toBeGreaterThanOrEqual(4);
+    expect(Array.from(r.value)).toEqual(Array.from(wallVertices(pos, nx, nz, cut)));
   });
 });
 

@@ -1,7 +1,7 @@
 'use strict';
 // Porte d'arrivée (docs/design/hud.md) : une séance très courte menée au bout avec le trainer simulé. La guirlande est sur
 // la route avant la fin, et le récapitulatif attend qu'on soit passé dessous avant de s'ouvrir. Le dessin et la portée de
-// vue sont couverts par src/render/world/interval-gate.test.ts. Captures `.e2e/finish-<profil>-*.png`.
+// vue sont couverts par src/render/world/interval-gate.test.ts. En route, la barre du palier en cours a la couleur de sa zone. Captures `.e2e/finish-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile } = require('../lib.cjs');
 
@@ -37,7 +37,13 @@ module.exports = async function finish({ browser, url }) {
     await click('#wo-start');
     await sleep(500);
     await page.evaluate(() => (location.hash = '#sortie'));
-    await sleep(45_000);
+    // La barre du palier en cours porte la couleur de sa zone, celle de la pastille.
+    const t0 = await waitFor('la zone du palier au HUD', () => page.evaluate(() => Boolean(document.querySelector('#hud [data-h="woZone"]')?.dataset.z)), 30_000);
+    const colors = await page.evaluate(() => ['stepProg', 'woZone'].map((k) => getComputedStyle(document.querySelector(`#hud [data-h="${k}"]`)).backgroundColor));
+    if (colors[0] !== colors[1]) failures.push(`barre du palier ${colors[0]}, zone ${colors[1]}`);
+    else steps.push('barre du palier à la couleur de la zone');
+    await capture('palier');
+    await sleep(Math.max(0, 45_000 - (Date.now() - t0)));
     await capture('en-vue');
     steps.push('arrivée en vue');
 
