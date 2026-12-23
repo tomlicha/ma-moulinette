@@ -120,6 +120,25 @@ describe('sauvegarde de la dernière sortie', () => {
     expect(backup.latest()).toBeUndefined();
   });
 
+  it('compte la durée pédalée même quand l’appareil a sauté des secondes (onglet masqué, machine lente)', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    const full = recording(10);
+    await backup.record({ ...full, samples: full.samples.filter((_, i) => i % 10 === 0 || i === full.samples.length - 1) }, names, 0);
+    expect(api.saved.map((r) => r.timerS)).toEqual([600]);
+  });
+
+  it('ne compte pas la pause comme pédalée ni comme attente', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    // 150 s pédalées, une seconde à l'arrêt, puis 10 min de pause sans échantillon.
+    const rec = recording(0, undefined, { idleS: 0 });
+    const samples = Array.from({ length: 151 }, (_, i) => ({ t: START + i * 1000, powerW: i < 150 ? 200 : 0 }));
+    samples.push({ t: START + 751_000, powerW: 200 });
+    await backup.record({ ...rec, endMs: START + 752_000, elapsedS: 752, timerS: 152, samples, pauses: [{ fromMs: START + 151_000, toMs: START + 751_000 }] }, names, 0);
+    expect(api.saved).toHaveLength(1);
+  });
+
   it('journalise un encodage impossible', async () => {
     const store = new MemStore();
     const log: string[] = [];

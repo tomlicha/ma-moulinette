@@ -25,8 +25,21 @@ const OWNER = 'mamoulinette.lastride.owner';
 const PENDING = 'mamoulinette.lastride.pending';
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-/** Les secondes pédalées (ou courues) : un échantillon par seconde, l'attente à l'arrêt ne compte pas. */
-const riddenSeconds = (rec: Recording) => rec.samples.filter((s) => (s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0).length;
+/**
+ * La durée pédalée (ou courue) : le chrono moins l'attente à l'arrêt. On retranche l'attente plutôt que de compter les
+ * échantillons : un onglet masqué ou une machine lente sautent des secondes, qui restent roulées.
+ */
+function riddenSeconds({ samples, pauses, timerS }: Recording): number {
+  let idleMs = 0;
+  samples.forEach((s, i) => {
+    if ((s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0) return;
+    const until = samples[i + 1]?.t ?? s.t + 1000;
+    // Une pause est déjà hors du chrono : elle ne se retranche pas une seconde fois.
+    const paused = pauses.reduce((sum, p) => sum + Math.max(0, Math.min(p.toMs, until) - Math.max(p.fromMs, s.t)), 0);
+    idleMs += until - s.t - paused;
+  });
+  return Math.round(timerS - idleMs / 1000);
+}
 const metaOf = ({ fit: _fit, ...meta }: SavedRide): LastRideMeta => meta;
 
 /**
