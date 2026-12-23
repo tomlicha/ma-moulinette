@@ -252,11 +252,11 @@ async function openComputer(page) {
   if (!(await page.evaluate(() => document.getElementById('garage-computer').hasAttribute('data-open')))) {
     await page.locator('[data-spot="computer"]').click({ timeout: 30_000 });
   }
-  // La fin réelle du glissement : quand la scène 3D occupe la page, un délai fixe mesurait le panneau en route.
+  // La caméra arrivée devant l'écran, puis l'écran apparu (la scène 3D peut prendre du temps sans carte graphique).
   await page.waitForFunction(() => {
     const panel = document.getElementById('garage-computer');
-    return panel.hasAttribute('data-open') && panel.getBoundingClientRect().left >= -0.5 && panel.getAnimations().length === 0;
-  }, null, { timeout: 15_000 });
+    return panel.hasAttribute('data-open') && panel.hasAttribute('data-arrived') && panel.getAnimations({ subtree: true }).length === 0;
+  }, null, { timeout: 30_000 });
 }
 
 /**

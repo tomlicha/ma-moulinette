@@ -1,8 +1,10 @@
 'use strict';
 // L'ordinateur du garage, « le trajet » (docs/design/ordinateur.md), serveur de comptes et intégrations simulés : visiteur,
 // compte relié, la carte d'un service qui ouvre sa fenêtre et reprend le focus, une connexion qui arrive sans déplacer le
-// focus, la déconnexion de Strava sans rouvrir l'écran, et le serveur de comptes en panne. À chaque étape : rien qui défile,
-// rien hors de l'écran, cibles de 44 px. Captures `.e2e/journey-<profil>-*.png`.
+// focus, Échap pendant que la caméra approche, toucher à côté de l'écran, une petite fenêtre, la déconnexion de Strava sans
+// rouvrir l'écran, le serveur de comptes en panne et un garage sans 3D. L'écran se pose sur la dalle vue de près, ou passe en
+// plein sur les téléphones. À chaque étape : rien qui défile, rien hors de l'écran, cibles de 44 px. Captures
+// `.e2e/journey-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
 const { activeProfile, openComputer, openPage, screenshot, sleep, ROOT, Steps } = require('../lib.cjs');
@@ -51,6 +53,8 @@ module.exports = async function journey({ browser, url }) {
       return {
         label,
         open: panel.hasAttribute('data-open'),
+        // Posé sur la dalle vue de près, en plein (petit écran), ou au centre (sans scène 3D).
+        mode: panel.hasAttribute('data-flat') ? 'plein' : panel.hasAttribute('data-placed') ? 'posé' : 'centré',
         account: panel.dataset.account ?? null,
         title: panel.querySelector('h2').textContent.trim(),
         cards: cards.map((c) => `${name(c)}:${c.dataset.state}`).join(','),
@@ -73,6 +77,9 @@ module.exports = async function journey({ browser, url }) {
     }, label);
 
   const s = new Steps(snapshot);
+  const viewport = () => page.viewportSize() ?? { width: 1280, height: 800 };
+  /** Les téléphones couchés : l'écran y est en plein ; ailleurs, il se pose sur la dalle. */
+  const phone = /pixel|iphone/.test(profile);
   const waitFor = async (fn, arg, ms = 8000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
@@ -120,6 +127,7 @@ module.exports = async function journey({ browser, url }) {
       disabled: 0,
       strava: 0,
       links: 3,
+      mode: phone ? 'plein' : 'posé',
       captionAsExpected: true,
       caption: (c) => c.startsWith('Ma Moulinette') && c.includes('2 services reliés'),
       rider: /Testeur/,
@@ -147,6 +155,43 @@ module.exports = async function journey({ browser, url }) {
     await page.locator('#name-later').click();
     await waitFor(() => !document.querySelector('dialog[open]'));
 
+    // Échap aussitôt touché, pendant que la caméra approche : rien n'apparaît après coup, le garage revient.
+    await page.keyboard.press('Escape');
+    await page.locator('[data-spot="computer"]').click();
+    await page.keyboard.press('Escape');
+    await sleep(2000);
+    const left = await page.evaluate(() => {
+      const panel = document.getElementById('garage-computer');
+      return {
+        open: panel.hasAttribute('data-open'),
+        arrived: panel.hasAttribute('data-arrived'),
+        spots: getComputedStyle(document.getElementById('garage-spots')).visibility,
+        focus: document.activeElement?.dataset?.spot ?? null,
+      };
+    });
+    if (left.open || left.arrived || left.spots !== 'visible' || left.focus !== 'computer') s.fail(`Échap pendant l’approche : ${JSON.stringify(left)}`);
+
+    // Toucher à côté de l'écran le ferme, et le focus revient à l'ordinateur (en plein, il n'y a pas d'à côté).
+    if (!phone) {
+      await openComputer(page);
+      await page.mouse.click(8, viewport().height - 8);
+      if (!(await waitFor(() => !document.getElementById('garage-computer').hasAttribute('data-open')))) s.fail('toucher à côté de l’écran : il reste ouvert');
+      if (!(await waitFor(() => document.activeElement?.dataset?.spot === 'computer'))) s.fail('toucher à côté de l’écran : le focus ne revient pas à l’ordinateur');
+    }
+
+    // Une petite fenêtre d'ordinateur : l'écran passe en plein, les cibles restent de 44 px.
+    await openComputer(page);
+    if (!activeProfile()?.touch) {
+      const size = viewport();
+      await page.setViewportSize({ width: 900, height: 600 });
+      await waitFor(() => document.getElementById('garage-computer').hasAttribute('data-flat'));
+      await sleep(400);
+      await s.mark('fenêtre 900 × 600', { ...sound, mode: 'plein', links: 4 });
+      await page.setViewportSize(size);
+      await sleep(400);
+      await s.mark('fenêtre rendue', { ...sound, mode: 'posé', links: 4 });
+    }
+
     // 6. Se déconnecter depuis la fenêtre Strava : l'écran passe à « sans compte » sans être rouvert.
     await card('to', 'strava').click();
     await waitFor(() => document.querySelector('dialog.strava-dialog')?.open, undefined, 15_000);
@@ -163,6 +208,21 @@ module.exports = async function journey({ browser, url }) {
     await s.mark('comptes indisponibles', { ...sound, account: 'unavailable', cards: '', note: 'Comptes indisponibles pour l’instant', strava: 0 });
   } finally {
     await page.context().close();
+  }
+
+  // 8. La scène 3D introuvable : l'ordinateur s'ouvre quand même, au centre, avec ses cartes.
+  const flat = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  try {
+    await flat.page.route('**/render/garage/garage-view*', (r) => r.abort());
+    await flat.page.reload();
+    await openComputer(flat.page);
+    const bare = await flat.page.evaluate(() => ({
+      garage: document.querySelector('.home').dataset.garage,
+      cards: [...document.querySelectorAll('#garage-computer [data-service]')].filter((c) => c.getClientRects().length).length,
+    }));
+    if (bare.garage !== 'failed' || bare.cards !== 8) s.fail(`sans 3D : ${JSON.stringify(bare)}`);
+  } finally {
+    await flat.page.context().close();
   }
 
   // Les refus 500 simulés (serveur en panne) sont voulus : le navigateur les note en erreur de ressource.

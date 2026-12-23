@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
@@ -456,6 +456,16 @@ export class GarageView {
    */
   get zoomed(): boolean {
     return this.focus.to !== 'room' || this.focus.t < 1;
+  }
+
+  /** La caméra est arrivée au cadrage demandé. */
+  get arrived(): boolean {
+    return this.focus.t >= 1;
+  }
+
+  /** Où est la dalle de l'ordinateur à l'écran (pixels CSS du canevas). */
+  screenRect(): ScreenRect | null {
+    return this.project(SCREEN_FACE);
   }
 
   /** Au vestiaire, le personnage tourné sur lui-même de `degrees` (0 : face à la caméra). */

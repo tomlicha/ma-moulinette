@@ -128,3 +128,10 @@ export function miniScreen(j: Journey): { from: { color: string; on: boolean }[]
   const side = (s: Side) => j.cards.filter((c) => c.side === s).map((c) => ({ color: COLORS[c.id], on: c.state === 'on' }));
   return { from: side('from'), to: side('to') };
 }
+
+/** L'écran de l'ordinateur est dessiné à 1000 × 606 (garage-journey.css) et mis à l'échelle de la dalle vue de près ; trop
+ *  petite (les cibles passeraient sous 44 px), il s'affiche en plein. */
+export function screenFit(w: number, h: number): { scale: number; flat: boolean } {
+  const scale = Math.min(w / 1000, h / 606);
+  return { scale, flat: scale < 0.9 };
+}

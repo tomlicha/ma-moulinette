@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { BENCH, centerOf, cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, cornersOf, OBJECTS, SCREEN_FACE, SPOTS, VISITOR_PLACES, type Box } from '../../domain/garage/layout';
 import { placeFaces } from '../../domain/garage/showcase';
 import { describe, expect, it } from 'vitest';
 import { CHASE_BACK_M, chaseStart, LOOK_AHEAD_M } from '../core/ride-feel';
 import { CHASE_BACK_M as PORTAL_CHASE_BACK_M, passagePose, toWorld } from '../../domain/garage/portal';
-import { blendFrames, chaseFrame, focusFrame, frameFor, garageCamera, HALF_HEIGHT, HALF_WIDTH, RIDER_BOX, type CameraFrame } from './garage-camera';
+import { blendFrames, chaseFrame, computerFrame, focusFrame, frameFor, garageCamera, HALF_HEIGHT, HALF_WIDTH, RIDER_BOX, type CameraFrame } from './garage-camera';
 
 /** Demi-largeur et demi-hauteur vues à la distance de la cible. */
 function seen(aspect: number) {
@@ -230,5 +230,25 @@ describe('focusFrame : la caméra du vestiaire', () => {
   it('le cadrage du garage reste celui de garageCamera', () => {
     expect(frameFor('room', 1.6, SPOTS.dressing, 0.66)).toEqual(garageCamera(1.6));
     expect(frameFor('rider', 1.6, SPOTS.dressing, 0.66)).toEqual(focusFrame(1.6, 'rider', SPOTS.dressing, 0.66));
+  });
+});
+
+describe('computerFrame : la caméra devant l’écran de l’ordinateur', () => {
+  it.each([['desktop', 1280 / 800], ['ipad', 1194 / 834], ['iphone13', 844 / 390]])('%s : l’écran de face, presque plein cadre', (_, aspect) => {
+    const c = computerFrame(aspect as number);
+    const pts = onScreen(c, aspect as number, SCREEN_FACE);
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    for (const v of [...xs, ...ys]) {
+      expect(v).toBeGreaterThanOrEqual(0.08);
+      expect(v).toBeLessThanOrEqual(0.92);
+    }
+    expect(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))).toBeGreaterThanOrEqual(0.75);
+    const top = ys.filter((y) => y < 0.5);
+    expect(Math.max(...top) - Math.min(...top)).toBeLessThan(0.001); // les coins du haut au même niveau
+  });
+
+  it('c’est le cadrage du point de vue « ordinateur »', () => {
+    expect(frameFor('computer', 1.6, SPOTS.dressing, 1)).toEqual(computerFrame(1.6));
   });
 });

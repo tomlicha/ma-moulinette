@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caption, cardLabel, linkPath, miniScreen, readJourney } from './garage-journey-model';
+import { caption, cardLabel, linkPath, miniScreen, readJourney, screenFit } from './garage-journey-model';
 
 /** Un compte factice : chaque sélecteur rend son élément, ou rien. */
 function account(found: Record<string, { textContent: string; hidden?: boolean; dataset?: { tone?: string } }>): ParentNode {
@@ -64,5 +64,11 @@ describe('le trajet de l’ordinateur', () => {
     const m = miniScreen(readJourney(account({ '.account-who b': { textContent: 'T' }, '.account-menu-strava': { textContent: 'Strava connecté' }, '.account-menu-intervals': { textContent: 'intervals.icu connecté' } })));
     expect(m.from).toEqual([{ color: '#1d4ed8', on: true }]);
     expect(m.to).toEqual([{ color: '#FC5200', on: true }, { color: '#1d4ed8', on: true }]);
+  });
+
+  it('l’écran se met à l’échelle de la dalle vue de près, ou passe en plein quand elle est trop petite', () => {
+    const big = screenFit(1024, 620);
+    expect([big.flat, Math.round(big.scale * 1000) / 1000]).toEqual([false, 1.023]);
+    expect(screenFit(720, 440).flat).toBe(true);
   });
 });

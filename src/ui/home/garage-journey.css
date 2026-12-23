@@ -6,8 +6,18 @@
 :where(:root:not([data-home=classic])) #garage-computer[data-open] { opacity: 1; visibility: visible; transition: opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) #garage-computer { transition: none; } }
 
+/* L'écran n'apparaît qu'une fois la caméra arrivée ; avant, il n'est ni vu ni touché (la croix garde le focus). */
+#garage-computer .journey-screen { transition: opacity .2s ease; }
+#garage-computer:not([data-arrived]) .journey-screen { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #garage-computer .journey-screen { transition: none; } }
+
 #garage-computer .journey-screen { width: min(1000px, 100vw - 32px); height: min(606px, 100vh - 32px); overflow: hidden; border-radius: 10px; background: #FBF7F0; color: var(--fg); box-shadow: 0 18px 48px rgb(0 0 0 / .35); }
 #garage-computer .journey-fit { display: flex; flex-direction: column; width: 100%; height: 100%; }
+/* Posé sur la dalle vue de près (`--screen-*`, composition/garage-kit.ts) : la taille logique, mise à l'échelle. */
+#garage-computer[data-placed] .journey-screen { position: fixed; left: var(--screen-x); top: var(--screen-y); width: var(--screen-w); height: var(--screen-h); }
+#garage-computer[data-placed] .journey-fit { width: 1000px; height: 606px; transform: scale(var(--screen-scale)); transform-origin: 0 0; }
+/* La dalle trop petite (téléphone, petite fenêtre) : en plein. */
+#garage-computer[data-flat] .journey-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 
 /* La barre : le titre, le coureur et l'état de la route, la croix. */
 #garage-computer .journey-bar { flex: none; align-items: center; gap: 12px; height: 66px; padding: 0 18px 0 26px; background: #fff; border-bottom: 1px solid #ECE3D5; }
