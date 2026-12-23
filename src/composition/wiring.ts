@@ -63,6 +63,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, et ce que porte celui du mur. */
+  calendar: { open(): void; wall(): { day: string | undefined; today: boolean } | undefined; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   chooseWorkout: (value: string) => void;

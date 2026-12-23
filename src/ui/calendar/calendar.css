@@ -1,0 +1,92 @@
+/*
+ * Le calendrier « À venir » (docs/superpowers/specs/2026-12-23-calendrier-design.md), chargé à la demande. Même famille que
+ * « Rouler avec d'autres » (ui/online/online.css) : un panneau qui glisse depuis la droite. Jetons de src/style.css.
+ * L'accueil reste clair la nuit (ui/home/home.css) : le panneau aussi. iPhone en paysage : plein écran 844 × 390.
+ */
+.cal {
+  --cal-num: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  color-scheme: light; --fg: #14171A; --muted: #4F5865; --card: #fff; --raised: #fff; --line: rgb(90 60 30 / .16); --btn-line: #8B8478;
+  --accent: #C2410C; --on-accent: #fff; --err: #C92A2A; --ok: #2B8A3E;
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden;
+  background: transparent; color: var(--fg); font: 500 16px/1.35 Barlow, system-ui, sans-serif; overscroll-behavior: contain;
+}
+.cal[open] { display: flex; justify-content: flex-end; }
+.cal::backdrop { background: rgb(20 23 26 / .42); }
+.cal button, .cal input, .cal select { font-family: inherit; }
+.cal button { cursor: pointer; }
+.cal :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.cal [hidden] { display: none !important; }
+
+.cal-panel { width: min(560px, 100%); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--card); box-shadow: -18px 0 48px rgb(20 23 26 / .25); animation: cal-in .22s ease-out; }
+@keyframes cal-in { from { transform: translateX(32px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cal-panel { animation: none; } }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 28px 12px; border-bottom: 1px solid var(--line); }
+.cal-title { margin: 0; font: 700 38px/1 var(--cal-num); }
+.cal-close { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); }
+.cal-close svg { width: 20px; height: 20px; }
+.cal-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 28px 28px; display: flex; flex-direction: column; gap: 14px; }
+.cal-scroll > * { flex: none; }
+
+.cal-notice, .cal-note { margin: 0; padding: 10px 14px; border-radius: 12px; font-weight: 600; font-size: 15px; }
+.cal-notice { background: #FDEBDD; color: #7A2E0A; }
+.cal-note { background: #F8F3EB; }
+.cal-empty { margin: 4px 0; color: var(--muted); }
+.cal-day + .cal-day { margin-top: 16px; }
+.cal-kicker { margin: 0 0 4px; font: 700 13px var(--cal-num); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.cal-list { list-style: none; margin: 0; padding: 0; }
+.cal-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cal-txt { flex: 1 1 240px; min-width: 0; }
+.cal-what { display: flex; align-items: baseline; gap: 10px; margin: 0; font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.cal-time { flex: none; font: 700 24px/1 var(--cal-num); font-variant-numeric: tabular-nums; }
+.cal-badge { flex: none; align-self: center; padding: 1px 8px; border-radius: 6px; background: #F1E9DC; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.cal-sub { margin: 2px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.cal-tag { margin: 4px 0 0; color: var(--ok); font-weight: 700; font-size: 14px; }
+.cal-cancelled { color: var(--err); }
+.cal-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.cal-btn { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 16px; }
+.cal-btn:disabled { opacity: .4; cursor: not-allowed; }
+.cal-btn-quiet { background: var(--raised); color: var(--fg); border: 1px solid var(--btn-line); }
+.cal-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 14px; text-decoration: underline; }
+.cal-plan { align-self: flex-start; }
+
+.cal-form { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.cal-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.cal-row > * { flex: 1 1 160px; }
+.cal-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 600; font-size: 14px; }
+.cal-field input, .cal-field select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
+.cal-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.cal-error { margin: 0; color: var(--err); font-weight: 700; }
+
+/* « Salle ouverte · 18:30 » : le coin libre en bas à gauche de l'accueil, comme la pastille du départ (departure-pill.css). */
+#calendar-room { display: contents; }
+.cal-room {
+  position: fixed; z-index: 45; box-sizing: border-box; left: max(20px, env(safe-area-inset-left)); bottom: max(32px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border: 1px solid rgb(90 60 30 / .18); border-radius: 999px;
+  background: rgb(255 251 246 / .96); color: #14171A; box-shadow: 0 8px 24px rgb(80 50 20 / .22); font: 700 1rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.cal-room::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #C2410C; }
+.cal-room:focus-visible { outline: 3px solid #14171A; outline-offset: 2px; }
+.cal-room[hidden] { display: none; }
+html[data-home='classic'] .cal-room { left: 52px; bottom: auto; top: 102px; }
+/* Seulement sur l'accueil, et jamais à côté de la pastille d'un départ déjà rejoint. */
+body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.gd-pill:not([hidden])) .cal-room { display: none; }
+
+/* La pastille « Calendrier » : ancien menu seulement ; le signe seul là où l'en-tête est plein. */
+:where(:root:not([data-home=classic])) .home .chip-calendar { display: none; }
+@media (max-width: 1300px), (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :root:where([data-home=classic]) .home .chip-calendar { width: 48px; padding: 0; justify-content: center; }
+  :root:where([data-home=classic]) .home .calendar-label { display: none; }
+}
+
+/* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .cal-panel { width: 540px; }
+  .cal-head { padding: 8px max(48px, env(safe-area-inset-right)) 8px 24px; }
+  .cal-title { font-size: 30px; }
+  .cal-close { border: 0; background: transparent; }
+  .cal-scroll { padding: 8px max(48px, env(safe-area-inset-right)) 20px 24px; gap: 10px; }
+  .cal-item { padding: 6px 0; }
+  .cal-day + .cal-day { margin-top: 10px; }
+  .cal-room { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
+  html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }
+}

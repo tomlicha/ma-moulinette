@@ -1,0 +1,215 @@
+/** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
+import { EventsBook } from '../app/events-book';
+import { calendarDays, wallSummary, type PlannedSession } from '../domain/group/calendar';
+import { icsOf } from '../domain/group/ics';
+import { localDay } from '../domain/workout/plan-return';
+import { plannedDay } from '../domain/workout/schedule';
+import { changeEvents, fetchEvents } from '../infra/net/events';
+import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
+import type { EventAction } from '../ui/calendar/calendar-model';
+import { defaultStart, failureText, parseStart, roomOpen, startError } from '../ui/calendar/calendar-model';
+import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
+import { setupCalendarChip } from '../ui/calendar/calendar-chip';
+import { leftText } from '../ui/online/online-model';
+import { byId as $ } from '../ui/shared/dom';
+import type { Wiring } from './wiring';
+
+/** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
+const TICK_MS = 15_000;
+
+export interface CalendarKit {
+  /** Ouvre « À venir », la liste relue. */
+  open(): void;
+  /** Ce que porte le calendrier au mur du garage. */
+  wall(): { day: string | undefined; today: boolean };
+}
+
+export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
+  const book = new EventsBook({ list: () => fetchEvents(), change: (c) => changeEvents(c) });
+  const courseName = (id: string) => w.journey.network.course(id)?.name ?? id;
+  const eventOf = (id: string) => book.events.find((e) => e.id === id);
+
+  /** Mes séances prévues à une date, des deux sports. */
+  const sessions = (): PlannedSession[] =>
+    w.library.list().flatMap((s) => {
+      const day = plannedDay(s);
+      return day ? [{ id: s.id, day, name: s.name, sport: s.sport ?? 'ride', done: !!s.progress?.doneOn }] : [];
+    });
+
+  const panel = setupCalendarPanel($<HTMLDialogElement>('calendar-panel'), {
+    ride: (s) => {
+      if (w.workoutSession.running) return panel.notice('Une séance est déjà en cours.');
+      panel.close();
+      w.devicesView.chooseSport(s.sport === 'run' ? 'run' : 'bike');
+      w.chooseWorkout(`lib:${s.id}`);
+      w.autoStart.armChoice();
+      // Le « Rouler » de l'accueil, avec ses vérifications : s'il manque un appareil, il le dit.
+      $('home-ride').click();
+    },
+    event: (action, id) => void act(action, id),
+    ics: (id) => saveIcs(id),
+    plan: () => {
+      const { mine, samples } = w.catalog.choices('ride');
+      const now = Date.now();
+      panel.showForm({
+        workouts: [...mine, ...samples],
+        courses: w.journey.network.courses,
+        workoutValue: w.homeWorkouts.choice,
+        courseId: w.home.selectedCourseId(),
+        ...defaultStart(now),
+        min: localDay(now + MIN_AHEAD_MS),
+        max: localDay(now + MAX_AHEAD_MS),
+      });
+    },
+    create: (form) => void create(form),
+  });
+
+  async function create(form: Parameters<CalendarActions['create']>[0]): Promise<void> {
+    const startAt = parseStart(form.date, form.time);
+    const error = startError(startAt, Date.now());
+    if (error) return panel.formError(error);
+    const workout = w.catalog.resolve(form.workoutValue);
+    if (!workout) return panel.formError('Choisis une séance.');
+    const result = await book.change({
+      create: {
+        // Les bornes du serveur (domain/workout/wire.ts) : un nom ou une description trop longs ne refusent pas le rendez-vous.
+        workout: { ...workout, name: workout.name.slice(0, 80), ...(workout.description && { description: workout.description.slice(0, 400) }) },
+        courseId: form.courseId,
+        startAt: startAt!,
+        visibility: form.visibility,
+        // Comme un groupe créé sur le moment : le groupe roulera à l'allure de son créateur.
+        ftpW: w.readFtp(),
+        massKg: w.riderInputs.rideMassKg,
+      },
+    });
+    if (result.ok) panel.formDone();
+    else panel.formError(failureText(result.reason));
+  }
+
+  /** Dit dans le panneau, en l'ouvrant s'il le faut (la pastille « Salle ouverte »). */
+  const tell = (text: string) => {
+    open();
+    panel.notice(text);
+  };
+
+  async function act(action: EventAction, id: string): Promise<void> {
+    panel.notice('');
+    if (action === 'enter') return enter(id);
+    const result = await book.change(action === 'join' ? { join: id } : action === 'leave' ? { leave: id } : { cancel: id });
+    if (!result.ok) return panel.notice(failureText(result.reason));
+    // La salle d'attente d'un rendez-vous annulé se ferme pour ceux qui y sont.
+    if (action === 'cancel') w.group.eventCancelled(id);
+  }
+
+  // --- La salle d'attente d'un rendez-vous ---
+  /** Le rendez-vous dont on a demandé la salle : sa réponse ouvre le panneau des séances de groupe. */
+  let wanted: string | undefined;
+
+  const showLobby = () => {
+    panel.close();
+    $('home-online-chip').click();
+  };
+
+  function enterBlock(startAt: number): string {
+    if (!w.trainerCtl.connected) return 'Connecte ton home trainer pour rouler avec d’autres.';
+    if (!w.trainerCtl.canErg) return 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.';
+    if (startAt <= Date.now() && (w.rideSession.active || w.runActive())) return 'Une sortie est en cours : termine-la avant de rejoindre la séance.';
+    if (w.world.status !== 'online') return 'Pas encore relié à la salle : réessaie dans un instant.';
+    return '';
+  }
+
+  function enter(id: string): void {
+    const e = eventOf(id);
+    if (!e || w.departure.phase !== 'idle') return;
+    if (w.group.group?.eventId === id) return showLobby();
+    const block = enterBlock(e.startAt);
+    if (block) return tell(block);
+    wanted = id;
+    w.group.openEvent(id);
+  }
+
+  w.group.on('changed', (g) => {
+    if (wanted !== undefined && g?.eventId === wanted) {
+      wanted = undefined;
+      showLobby();
+    }
+    showPill();
+  });
+  // La salle a dit non (pas encore ouverte, annulé, terminé).
+  w.group.on('left', (reason) => {
+    if (wanted === undefined) return;
+    wanted = undefined;
+    const text = leftText(reason, '');
+    if (text) tell(text);
+    void book.load();
+  });
+
+  function saveIcs(id: string): void {
+    const e = eventOf(id);
+    if (!e) return;
+    const ics = icsOf({ id: e.id, title: `Séance de groupe : ${e.workout.name}`, location: `${courseName(e.courseId)} · Ma Moulinette`, startAt: e.startAt, durationS: e.durationS, now: Date.now() });
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'ma-moulinette.ics' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  // La pastille « Calendrier » de l'ancien menu ; au garage, c'est le calendrier au mur (calendar.css la cache).
+  const chip = setupCalendarChip($('home-devices-chip'));
+  chip.addEventListener('click', open);
+
+  // --- « Salle ouverte · 18:30 » à l'accueil ---
+  const pill = document.createElement('button');
+  pill.type = 'button';
+  pill.className = 'cal-room';
+  pill.hidden = true;
+  pill.addEventListener('click', () => enter(pill.dataset.event!));
+  $('calendar-room').append(pill);
+  function showPill(): void {
+    const room = w.group.group ? undefined : roomOpen(book.events, Date.now());
+    pill.hidden = !room;
+    if (!room) return;
+    pill.dataset.event = room.id;
+    pill.textContent = room.text;
+  }
+
+  function render(): void {
+    if (!panel.isOpen) return;
+    const now = Date.now();
+    panel.render({
+      days: calendarDays(book.events, sessions(), now),
+      now,
+      today: localDay(now),
+      courseName,
+      note: book.status === 'signed-out' ? 'Connecte-toi avec Strava pour programmer des séances de groupe et voir celles des autres.' : book.status === 'name' ? failureText('name') : '',
+      canPlan: book.status === 'ok',
+    });
+  }
+
+  function open(): void {
+    if (panel.isOpen) return;
+    panel.open();
+    panel.notice('');
+    render();
+    void book.load();
+  }
+
+  book.on('changed', () => {
+    render();
+    showPill();
+    changed();
+  });
+  setInterval(() => {
+    render();
+    showPill();
+  }, TICK_MS);
+  // L'accueil revient (ou l'onglet) : la liste se relit, d'autres ont pu s'inscrire ou annuler.
+  const home = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
+  const back = () => {
+    if (!home.hidden && !document.hidden) void book.load();
+  };
+  new MutationObserver(back).observe(home, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', back);
+  void book.load();
+
+  return { open, wall: () => wallSummary(book.events, sessions(), Date.now()) };
+}
