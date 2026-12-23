@@ -398,4 +398,84 @@ describe('RideSession', () => {
       expect(session.paced).toBe(false);
     });
   });
+
+  describe('bascule dans le groupe et distance enregistrée', () => {
+    const pacing = { rider: DEFAULT_RIDER, advance: () => 0 };
+    const pedal = (readings: SensorReadings, halfSeconds = 20) => {
+      for (let i = 0; i < halfSeconds; i++) {
+        readings.record({ powerW: 250, cadenceRpm: 90 });
+        vi.advanceTimersByTime(500);
+      }
+    };
+
+    it('bascule dans le groupe : le trajet repart de 0, la distance enregistrée continue', () => {
+      const { session, readings } = setup();
+      const frames: RideFrame[] = [];
+      const moved = vi.fn();
+      session.on('tick', (f) => frames.push(f));
+      session.on('relocated', moved);
+      session.start(72, COURSE);
+      pedal(readings);
+      const before = frames.at(-1)!.recordedM;
+      expect(before).toBeGreaterThan(20);
+      session.switchToGroup(COURSE, pacing);
+      vi.advanceTimersByTime(100);
+      expect(moved).toHaveBeenCalledTimes(1);
+      expect(session.paced).toBe(true);
+      expect(frames.at(-1)!.snapshot.distanceM).toBe(0);
+      expect(frames.at(-1)!.recordedM).toBeCloseTo(before, 0);
+    });
+
+    it('départ sans sortie en cours : reprend la distance déjà enregistrée', () => {
+      const { session } = setup();
+      const frames: RideFrame[] = [];
+      session.on('tick', (f) => frames.push(f));
+      session.start(72, COURSE, undefined, pacing, 3200);
+      vi.advanceTimersByTime(100);
+      expect(frames.at(-1)!.recordedM).toBe(3200);
+    });
+
+    it('un départ qui reprend une distance est un trajet déplacé, annoncé après le départ', () => {
+      const { session } = setup();
+      const events: string[] = [];
+      session.on('started', () => events.push('started'));
+      session.on('relocated', () => events.push('relocated'));
+      session.start(72, COURSE, undefined, pacing, 3200);
+      expect(events).toEqual(['started', 'relocated']);
+      session.stop();
+      events.length = 0;
+      session.start(72, COURSE); // une sortie ordinaire repart de 0, sans saut à signaler
+      expect(events).toEqual(['started']);
+      const frames: RideFrame[] = [];
+      session.on('tick', (f) => frames.push(f));
+      vi.advanceTimersByTime(100);
+      expect(frames.at(-1)!.recordedM).toBe(0);
+    });
+
+    it('la bascule garde le dénivelé déjà monté, sans compter le saut d’altitude', () => {
+      const { session, readings } = setup();
+      session.start(72, COURSE);
+      pedal(readings, 600);
+      const climbed = session.climbM;
+      expect(climbed).toBeGreaterThan(0);
+      session.switchToGroup(COURSE, pacing);
+      vi.advanceTimersByTime(100);
+      expect(session.climbM).toBe(climbed);
+    });
+
+    it('sans effet hors sortie, ou déjà au rythme d’un groupe', () => {
+      const { session, readings } = setup();
+      const moved = vi.fn();
+      session.on('relocated', moved);
+      session.switchToGroup(COURSE, pacing);
+      expect(session.active).toBe(false);
+      const playing = { rider: DEFAULT_RIDER, advance: (ride: { advance: (dt: number, w: number) => unknown }) => void ride.advance(0.1, 200) };
+      session.start(72, COURSE, undefined, playing as never);
+      pedal(readings, 4);
+      const d = session.snapshot!.distanceM;
+      session.switchToGroup(COURSE, pacing);
+      expect(session.snapshot!.distanceM).toBe(d);
+      expect(moved).not.toHaveBeenCalled();
+    });
+  });
 });

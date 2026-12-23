@@ -116,10 +116,17 @@ export function composeRide(w: Wiring): void {
     w.log(`sortie virtuelle démarrée (${massKg} kg)`);
   });
 
-  rideSession.on('tick', ({ snapshot: s, powerW, cadenceRpm }) => {
-    w.exporter.onRide(s);
+  rideSession.on('tick', ({ snapshot: s, recordedM, powerW, cadenceRpm }) => {
+    w.exporter.onRide({ ...s, distanceM: recordedM });
     rideViews.view?.setState({ distanceM: s.distanceM, speedKmh: s.speedKmh, cadenceRpm, powerW, ftpW: w.readFtp() });
     w.world.update({ pos: journey.locate(s.distanceM), speedMs: s.speedKmh / 3.6, powerW, cadenceRpm, riding: true });
+  });
+
+  // Le trajet repart ailleurs sans que la sortie s'arrête : autre monde peut-être, et la caméra ne traverse pas la carte.
+  rideSession.on('relocated', () => {
+    w.exporter.onRelocated();
+    w.syncViewWorld();
+    rideViews.view?.snapCamera();
   });
 
   rideSession.on('paused', (distanceM) => {

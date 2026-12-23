@@ -22,6 +22,8 @@ export interface RideFrame {
   snapshot: RideSnapshot;
   powerW: number;
   cadenceRpm: number;
+  /** Distance à enregistrer, en m : celle du trajet, plus ce qui était déjà enregistré avant qu'il soit déplacé. */
+  recordedM: number;
 }
 
 /** La part du trainer dont la sortie a besoin (et rien de plus : c'est ce qu'un test doit simuler). */
@@ -56,7 +58,8 @@ const TICK_MS = 100;
  * Elle décide en revanche de la pente à envoyer au trainer (par le `GradeController`), puisque c'est une conséquence du pas.
  *
  * Événements : `started` (masse), `tick` (à chaque pas), `paused` / `stopped` (distance où le cycliste s'arrête),
- * `resumed`. Pendant `stopped`, la sortie est déjà terminée (`active` vaut `false`).
+ * `resumed`, `relocated` (le trajet a été déplacé sans que l'enregistrement reparte de zéro : sa position et son altitude
+ * sautent). Pendant `stopped`, la sortie est déjà terminée (`active` vaut `false`).
  */
 export class RideSession extends TypedEmitter<{
   started: [massKg: number];
@@ -64,6 +67,7 @@ export class RideSession extends TypedEmitter<{
   paused: [distanceM: number];
   resumed: [];
   stopped: [distanceM: number];
+  relocated: [];
 }> {
   private ride?: Ride;
   private timer?: ReturnType<typeof setInterval>;
@@ -71,6 +75,8 @@ export class RideSession extends TypedEmitter<{
   private last?: RideSnapshot;
   private pausedFlag = false;
   private draftReduction = 0;
+  /** Distance enregistrée avant le début du trajet en cours, en m. */
+  private recordedBaseM = 0;
   /** Rythme imposé par un groupe : la sortie avance avec lui et non avec la puissance mesurée. */
   private pacing?: RidePacing;
   private readonly climb = new ClimbCounter();
@@ -113,9 +119,10 @@ export class RideSession extends TypedEmitter<{
 
   /**
    * Démarre une sortie au départ du parcours `courseId`, ou derrière le coureur qu'on rejoint si `behind` est donné
-   * (ses kilomètres se comptent alors depuis ce point). Sans effet si une sortie est déjà en cours.
+   * (ses kilomètres se comptent alors depuis ce point). `fromRecordedM` : distance déjà enregistrée avant ce départ
+   * (échauffement arrêté), que l'enregistrement continue. Sans effet si une sortie est déjà en cours.
    */
-  start(massKg: number, courseId: string, behind?: NetPosition, pacing?: RidePacing): void {
+  start(massKg: number, courseId: string, behind?: NetPosition, pacing?: RidePacing, fromRecordedM = 0): void {
     if (this.ride) return;
     this.pacing = pacing;
     this.deps.journey.setCourse(courseId); // repart du départ du parcours choisi, sans choix de carrefour en mémoire
@@ -123,11 +130,13 @@ export class RideSession extends TypedEmitter<{
     this.ride = new Ride(this.deps.journey, pacing?.rider ?? { ...DEFAULT_RIDER, massKg });
     this.last = this.ride.snapshot();
     this.pausedFlag = false;
+    this.recordedBaseM = fromRecordedM;
     this.climb.reset();
     this.deps.grade.reset();
     this.lastTickMs = this.clock();
     this.timer = setInterval(() => this.tick(), TICK_MS);
     this.emit('started', massKg);
+    if (fromRecordedM > 0) this.emit('relocated');
   }
 
   /** Une séance de groupe impose son rythme à la sortie. */
@@ -148,6 +157,23 @@ export class RideSession extends TypedEmitter<{
     this.last = this.ride.snapshot();
     this.climb.reset();
     this.deps.grade.reset();
+  }
+
+  /**
+   * La sortie libre en cours rejoint le départ d'un groupe sans s'arrêter : le trajet repart de zéro sur le parcours du
+   * groupe, à son rythme, tandis que la distance et le dénivelé enregistrés continuent. Sans effet hors sortie libre.
+   */
+  switchToGroup(courseId: string, pacing: RidePacing): void {
+    if (!this.ride || this.pacing) return;
+    this.recordedBaseM += this.last!.distanceM;
+    this.pacing = pacing;
+    this.deps.journey.setCourse(courseId);
+    this.ride = new Ride(this.deps.journey, pacing.rider);
+    this.last = this.ride.snapshot();
+    this.draftReduction = 0;
+    this.climb.jump();
+    this.deps.grade.reset();
+    this.emit('relocated');
   }
 
   /** Rend la sortie à la puissance du coureur (il quitte le groupe) : elle continue de là où elle est. */
@@ -208,7 +234,7 @@ export class RideSession extends TypedEmitter<{
     this.lastTickMs = now;
     this.last = snapshot;
     this.climb.add(snapshot.altitudeM);
-    this.emit('tick', { snapshot, powerW, cadenceRpm: readings.cadenceRpm() });
+    this.emit('tick', { snapshot, powerW, cadenceRpm: readings.cadenceRpm(), recordedM: this.recordedBaseM + snapshot.distanceM });
 
     const command = grade.update({
       nowMs: now,

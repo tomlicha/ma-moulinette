@@ -319,6 +319,11 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.recorder.update({ speedMs: s.speedKmh / 3.6, distanceM: s.distanceM, altitudeM: s.altitudeM }, this.clock());
   }
 
+  /** Le trajet vient d'être déplacé (départ d'un groupe) : le saut d'altitude ne compte pas comme une montée. */
+  onRelocated(): void {
+    this.recorder.relocated();
+  }
+
   /** À appeler à chaque changement d'état du trainer : l'enregistrement se met en pause hors connexion. */
   onTrainerState(s: ConnectionState): void {
     this.trainerLost = s !== 'connected';

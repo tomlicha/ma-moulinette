@@ -842,4 +842,18 @@ describe('RideExport : course à pied', () => {
     expect(strava.send).toHaveBeenCalledTimes(1);
     expect(vi.mocked(encoder.encodeActivity).mock.calls[0]![0].sport).toBe('run');
   });
+
+  it('trajet déplacé : la sortie enregistrée marque le premier échantillon pris avec la nouvelle position', async () => {
+    const { exporter, pedal } = await started();
+    const snapshot = (distanceM: number, altitudeM: number) => ({ speedKmh: 36, distanceM, altitudeM }) as never;
+    exporter.onRide(snapshot(0, 100));
+    pedal(1);
+    exporter.onRelocated();
+    pedal(1); // le capteur parle avant le premier pas du nouveau trajet
+    exporter.onRide(snapshot(10, 400));
+    pedal(2);
+    const samples = exporter.current()!.samples;
+    expect(samples.map((s) => s.altitudeM)).toEqual([100, undefined, 400, 400]);
+    expect(samples.map((s) => !!s.relocated)).toEqual([false, false, true, false]);
+  });
 });

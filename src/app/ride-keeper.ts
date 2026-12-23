@@ -69,6 +69,11 @@ export class RideKeeper {
     if (++this.unsaved >= SAVE_EVERY_S) this.saveOnTheWay();
   }
 
+  /** Le trajet de la sortie est déplacé : voir `RideTally.relocated`. */
+  relocated(): void {
+    this.tally?.relocated();
+  }
+
   /** La séance peut démarrer avant la sortie qui la porte : elle est retenue jusqu'à sa fin. */
   workoutStarted(workout: Workout, ftpW: number, plannedDay?: string): void {
     this.workout = { workout, ftpW, plannedDay };

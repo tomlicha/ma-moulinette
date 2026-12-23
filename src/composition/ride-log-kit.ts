@@ -21,12 +21,12 @@ export function createRideLogKit(w: Wiring) {
     keeper.workoutStarted(workout, w.readFtp(), mine && plannedDay(mine));
   }
 
-  function moment({ snapshot: s, powerW, cadenceRpm }: RideFrame): RideMoment {
+  function moment({ snapshot: s, recordedM, powerW, cadenceRpm }: RideFrame): RideMoment {
     return {
       powerW,
       cadenceRpm,
       speedKmh: s.speedKmh,
-      distanceM: s.distanceM,
+      distanceM: recordedM,
       altitudeM: s.altitudeM,
       together: w.rideSession.paced || w.follow.state !== undefined,
       // Les comptes des autres membres du groupe : de quoi dire, après coup, avec qui on a roulé.
@@ -53,6 +53,7 @@ export function createRideLogKit(w: Wiring) {
   return {
     open: (massKg: number) => keeper.open({ courseId: w.journey.course?.id ?? '', ftpW: w.readFtp(), massKg }),
     tick: (frame: RideFrame) => keeper.tick(() => moment(frame)),
+    relocated: () => keeper.relocated(),
     flush,
     close: () => {
       keeper.close();

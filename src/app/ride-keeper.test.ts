@@ -87,4 +87,21 @@ describe('tenue de la sortie en cours', () => {
     keeper.workoutEnded(false);
     expect(saved.at(-1)!.workouts).toEqual([{ name: 'Sweet spot', completed: false }]);
   });
+
+  it('trajet déplacé : la seconde suivante ne compte pas de dénivelé', () => {
+    let now = Date.UTC(2026, 11, 4, 12);
+    const saved: RideEntry[] = [];
+    const keeper = new RideKeeper({ save: (e) => saved.push(e), clock: () => now, random: () => 'x' });
+    keeper.open({ courseId: 'col', ftpW: 220, massKg: 70 });
+    let d = 0;
+    const second = (altitudeM: number) => {
+      keeper.tick(() => ({ powerW: 150, cadenceRpm: 85, speedKmh: 30, distanceM: (d += 8), altitudeM, together: false, simulated: false, roads: () => [] }));
+      now += 1000;
+    };
+    for (let i = 0; i < MIN_PEDALING_S; i++) second(100);
+    keeper.relocated();
+    second(400);
+    keeper.close();
+    expect(saved.at(-1)).toMatchObject({ climbM: 0 });
+  });
 });
