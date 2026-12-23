@@ -1,12 +1,15 @@
 /**
  * Vélo de route aéro, taille M, aux cotes d'un vrai : roues de 700 × 28, jantes de 55 mm, 20 et 24 rayons, cassette de
- * douze pignons (11-34), disques de 160 mm avec leurs étriers, cintre intégré et haubans abaissés. Seuls les plateaux
- * gardent leur denture grossie. Les appuis du cycliste (selle, cocottes, pédalier) ne bougent pas.
+ * douze pignons (11-34), disques de 160 mm avec leurs étriers, cadre moulé d'un seul tenant et poste de pilotage
+ * intégré (`bike-monocoque.ts`), sans câble ni gaine apparents. Seuls les plateaux gardent leur denture grossie. Les
+ * appuis du cycliste (selle, cocottes, pédalier) ne bougent pas.
  */
 import { CatmullRomCurve3, Vector3 } from 'three';
 import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
 import type { BikeFit } from '../../src/render/riders/rider-pose.ts';
 import { bakeAo } from './ao.ts';
+import { BAR_CENTER, BB, forwardPerp, FRONT_AXLE, HEAD_BOTTOM, REAR_AXLE, SADDLE_CLAMP, SEAT_CLUSTER, SEAT_DIR, STEER_FWD, STEER_UP, TIRE_HALF, TIRE_R } from './bike-geometry.ts';
+import { cockpit, monocoque } from './bike-monocoque.ts';
 import { GlbWriter } from './gltf.ts';
 import { circle, curve, keys, loop, MeshBuilder, oval, polyline, roundEnds, smooth, type SectionPoint } from './mesh.ts';
 
@@ -15,25 +18,10 @@ const X = V(1, 0, 0);
 const Y = V(0, 1, 0);
 const Z = V(0, 0, 1);
 
-/* ---------- Géométrie (m) ---------- */
+/* ---------- Géométrie (m), le reste dans bike-geometry.ts ---------- */
 
-const TIRE_R = 0.34; // rayon extérieur du pneu
-const TIRE_HALF = 0.014; // demi-largeur d'un pneu de 28 mm
-const BB = V(0, 0.27, 0);
-const REAR_AXLE = V(0, TIRE_R, -0.405);
-const FRONT_AXLE = V(0, TIRE_R, 0.585);
-const SEAT_DIR = V(0, Math.sin((73.5 * Math.PI) / 180), -Math.cos((73.5 * Math.PI) / 180));
-const STEER_UP = V(0, Math.sin((73 * Math.PI) / 180), -Math.cos((73 * Math.PI) / 180));
-/** Perpendiculaire au tube de direction, vers l'avant. */
-const STEER_FWD = V(0, -STEER_UP.z, STEER_UP.y);
-const HEAD_TOP = V(0, 0.82, 0.385);
-const HEAD_BOTTOM = HEAD_TOP.clone().addScaledVector(STEER_UP, -0.15);
-const SEAT_CLUSTER = BB.clone().addScaledVector(SEAT_DIR, 0.5);
-const SADDLE_CLAMP = BB.clone().addScaledVector(SEAT_DIR, 0.69);
 const CRANK = 0.1725;
 const PEDAL_X = 0.1;
-const STEM_BASE = HEAD_TOP.clone().addScaledVector(STEER_UP, 0.04);
-const BAR_CENTER = STEM_BASE.clone().add(V(0, -0.01, 0.11));
 /** Écart des cocottes à l'axe du vélo. */
 export const HOOD_X = 0.205;
 
@@ -52,12 +40,6 @@ export const BIKE_FIT: BikeFit = {
 function airfoil(th: number, front: number, back: number, half: number): SectionPoint {
   const [a, b] = oval(th, front, back, half, half, 2.2);
   return [Math.max(a, -back * 0.8), b];
-}
-
-/** Perpendiculaire à `dir` dans le plan du vélo, orientée vers l'avant. */
-function forwardPerp(dir: Vector3): Vector3 {
-  const p = V(0, dir.z, -dir.y).normalize();
-  return p.z < 0 ? p.negate() : p;
 }
 
 interface TubeOpts {
@@ -96,163 +78,26 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /* ---------- Cadre, fourche, poste de pilotage, selle ---------- */
 
-/** Courbe lisse passant par `points`. */
-function spline(points: Vector3[]) {
-  const c = new CatmullRomCurve3(points, false, 'centripetal');
-  return curve((t) => c.getPoint(t), 48);
-}
-
-/** Tube profilé le long d'une courbe lisse ; la section reçoit la position relative `t` ∈ [0, 1]. */
-function blade(
-  b: MeshBuilder,
-  points: Vector3[],
-  o: { front: Vector3; region: number | ((t: number) => number); section: (t: number, th: number) => SectionPoint; ds?: number; radial?: number; sCuts?: number[] },
-) {
-  const path = spline(points);
-  const region = o.region;
-  b.sweep({
-    path,
-    ds: o.ds ?? 0.02,
-    radial: o.radial ?? 18,
-    front: o.front,
-    sCuts: o.sCuts?.map((t) => t * path.length),
-    section: (s, th) => o.section(s / path.length, th),
-    region: typeof region === 'number' ? region : (s) => region(s / path.length),
-    capStart: 'flat',
-    capEnd: 'flat',
-  });
-}
-
-export function frame(): MeshBuilder {
+export async function frame(): Promise<MeshBuilder> {
   const b = new MeshBuilder();
+  await monocoque(b);
 
-  // Tube de direction en sablier, d'un seul tenant avec le tube diagonal et la tête de fourche.
-  const htFront = keys([[0, 0.031], [0.5, 0.026], [1, 0.037]]);
-  const htBack = keys([[0, 0.052], [0.45, 0.04], [1, 0.06]]);
-  const htHalf = keys([[0, 0.027], [0.5, 0.023], [1, 0.032]]);
-  tube(b, [HEAD_TOP.clone().addScaledVector(STEER_UP, 0.012), HEAD_BOTTOM.clone().addScaledVector(STEER_UP, -0.012)], {
-    front: STEER_FWD,
-    region: REGION.frame,
-    section: (t, th) => airfoil(th, htFront(t), htBack(t), htHalf(t)),
-    ds: 0.015,
-    radial: 22,
-  });
-  // Tube horizontal : plat et large, à peine cintré, évasé aux deux raccords ; bande d'accent vers l'arrière.
-  const ttUp = keys([[0, 0.019], [0.2, 0.015], [0.8, 0.013], [1, 0.018]]);
-  const ttDown = keys([[0, 0.046], [0.2, 0.021], [0.7, 0.016], [1, 0.032]]);
-  const ttHalf = keys([[0, 0.027], [0.25, 0.019], [0.75, 0.016], [1, 0.02]]);
-  blade(b, [V(0, 0.801, 0.398), V(0, 0.793, 0.25), V(0, 0.775, 0.06), SEAT_CLUSTER.clone().add(V(0, 0.004, -0.004))], {
-    front: Y,
-    region: (t) => (t > 0.78 && t < 0.86 ? REGION.frameAlt : REGION.frame),
-    sCuts: [0.78, 0.86],
-    section: (t, th) => oval(th, ttUp(t), ttDown(t), ttHalf(t), ttHalf(t), 2.8),
-    ds: 0.025,
-  });
-  // Tube diagonal : très profond côté triangle, échancré côté roue, et qui s'élargit jusqu'au boîtier.
-  const dtA = HEAD_BOTTOM.clone().add(V(0, 0.028, -0.012));
-  const dtB = BB.clone().add(V(0, 0.012, 0.012));
-  const dtWheel = keys([[0, 0.027], [0.3, 0.026], [1, 0.037]]);
-  const dtInside = keys([[0, 0.064], [0.22, 0.048], [0.7, 0.05], [1, 0.064]]);
-  const dtHalf = keys([[0, 0.027], [0.3, 0.027], [0.75, 0.032], [1, 0.043]]);
-  tube(b, [dtA, dtB], {
-    region: (t, th) => (t > 0.3 && t < 0.66 && Math.abs(Math.abs(th) - Math.PI / 2) < 0.6 ? REGION.decal : REGION.frame),
-    sCuts: [0.3, 0.66],
-    thetaCuts: [Math.PI / 2 - 0.6, Math.PI / 2 + 0.6, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6],
-    section: (t, th) => airfoil(th, dtWheel(t), dtInside(t), dtHalf(t)),
-    ds: 0.025,
-    radial: 22,
-    caps: 'open',
-  });
-  // Tube de selle : large au boîtier, puis creusé autour de la roue arrière.
-  const stFront = keys([[0, 0.034], [0.3, 0.023], [1, 0.022]]);
-  const stBack = keys([[0, 0.048], [0.2, 0.03], [0.6, 0.03], [1, 0.036]]);
-  const stHalf = keys([[0, 0.034], [0.3, 0.021], [0.85, 0.018], [1, 0.022]]);
-  tube(b, [BB.clone().addScaledVector(SEAT_DIR, 0.02), SEAT_CLUSTER.clone().addScaledVector(SEAT_DIR, 0.018)], {
-    region: REGION.frame,
-    section: (t, th) => airfoil(th, stFront(t), stBack(t), stHalf(t)),
-    ds: 0.025,
-    caps: 'flat',
-  });
   // Tige de selle aéro en carbone, et son collier.
-  tube(b, [SEAT_CLUSTER.clone().addScaledVector(SEAT_DIR, 0.01), SADDLE_CLAMP.clone().addScaledVector(SEAT_DIR, -0.01)], {
+  tube(b, [SEAT_CLUSTER.clone().addScaledVector(SEAT_DIR, 0.01), SADDLE_CLAMP.clone().addScaledVector(SEAT_DIR, -0.004)], {
     region: (t) => (t < 0.08 ? REGION.frameAlt : REGION.carbon),
     sCuts: [0.08],
-    section: (_t, th) => airfoil(th, 0.017, 0.036, 0.0135),
+    section: (_t, th) => airfoil(th, 0.018, 0.044, 0.0145),
     ds: 0.03,
     radial: 16,
     caps: 'flat',
   });
-  // Boîtier de pédalier, large.
-  tube(b, [V(0.044, BB.y, BB.z), V(-0.044, BB.y, BB.z)], {
-    front: Z,
-    region: REGION.frame,
-    section: (t, th) => oval(th, 0.045, 0.045, 0.045, 0.045, 2).map((v) => v * roundEnds(t, 0, 1, 0.1)) as SectionPoint,
-    ds: 0.02,
-    radial: 20,
-    caps: 'pole',
-  });
-
-  // Haubans abaissés et bases, par paires.
-  for (const side of [1, -1]) {
-    const csUp = keys([[0, 0.027], [0.4, 0.017], [1, 0.011]]);
-    const csHalf = keys([[0, 0.016], [0.4, 0.012], [1, 0.0095]]);
-    blade(b, [V(side * 0.03, BB.y + 0.006, -0.025), V(side * 0.056, 0.291, -0.14), V(side * 0.067, REAR_AXLE.y, REAR_AXLE.z + 0.012)], {
-      front: Y,
-      region: REGION.frame,
-      section: (t, th) => oval(th, csUp(t), csUp(t) * 0.85, csHalf(t), csHalf(t), 2.8),
-      ds: 0.035,
-      radial: 14,
-    });
-    const junction = BB.clone().addScaledVector(SEAT_DIR, 0.385);
-    const flare = keys([[0, 1.15], [0.2, 1], [1, 1]]);
-    blade(
-      b,
-      [
-        junction.clone().add(V(side * 0.012, 0, -0.007)),
-        V(side * 0.032, 0.575, -0.185),
-        V(side * 0.052, 0.47, -0.29),
-        V(side * 0.067, REAR_AXLE.y + 0.012, REAR_AXLE.z + 0.006),
-      ],
-      {
-        front: forwardPerp(junction.clone().sub(REAR_AXLE).normalize()),
-        region: REGION.frame,
-        section: (t, th) => airfoil(th, lerp(0.012, 0.0095, t) * flare(t), lerp(0.022, 0.014, t) * flare(t), lerp(0.011, 0.0085, t) * flare(t)),
-        ds: 0.035,
-        radial: 14,
-      },
-    );
-    // Pattes arrière.
-    tube(b, [V(side * 0.068, REAR_AXLE.y + 0.024, REAR_AXLE.z + 0.022), V(side * 0.068, REAR_AXLE.y - 0.01, REAR_AXLE.z - 0.005)], {
-      front: Z,
-      region: REGION.frame,
-      section: (t, th) => oval(th, 0.02, 0.02, 0.007, 0.007, 3).map((v) => v * roundEnds(t, 0, 1, 0.25)) as SectionPoint,
-      ds: 0.01,
-      radial: 12,
-      caps: 'pole',
-    });
-  }
-
-  // Fourche : les fourreaux sortent du tube de direction, s'écartent en tête puis filent vers l'avant (déport).
-  const fork = (d: number, f: number, x: number) => HEAD_BOTTOM.clone().addScaledVector(STEER_UP, -d).addScaledVector(STEER_FWD, f).add(V(x, 0, 0));
-  for (const side of [1, -1]) {
-    const path = [
-      fork(-0.012, 0, side * 0.01),
-      fork(0.03, 0.001, side * 0.038),
-      fork(0.1, 0.003, side * 0.048),
-      fork(0.19, 0.012, side * 0.053),
-      fork(0.28, 0.028, side * 0.058),
-      fork(0.368, 0.0505, side * 0.058),
-    ];
-    const front = keys([[0, 0.026], [0.3, 0.017], [1, 0.011]]);
-    const back = keys([[0, 0.052], [0.3, 0.034], [1, 0.019]]);
-    const half = keys([[0, 0.022], [0.3, 0.014], [1, 0.0095]]);
-    blade(b, path, { front: STEER_FWD, region: REGION.frame, section: (t, th) => airfoil(th, front(t), back(t), half(t)), radial: 16 });
-  }
 
   // Bidon et porte-bidon sur le tube diagonal.
+  const dtA = HEAD_BOTTOM.clone().add(V(0, 0.03, -0.016));
+  const dtB = BB.clone().add(V(0, 0.012, 0.012));
   const dt = dtB.clone().sub(dtA).normalize();
   const dtUp = forwardPerp(dt).negate();
-  const bottleA = dtA.clone().lerp(dtB, 0.32).addScaledVector(dtUp, 0.07);
+  const bottleA = dtA.clone().lerp(dtB, 0.32).addScaledVector(dtUp, 0.071);
   const bottleB = bottleA.clone().addScaledVector(dt, 0.2);
   tube(b, [bottleA, bottleB], {
     front: dtUp,
@@ -267,31 +112,13 @@ export function frame(): MeshBuilder {
     caps: 'pole',
   });
 
-  // Poste de pilotage d'une pièce : la potence prolonge le tube de direction et s'élargit dans le dessus du cintre.
-  tube(b, [HEAD_TOP.clone().addScaledVector(STEER_UP, 0.01), STEM_BASE.clone().addScaledVector(STEER_UP, 0.012)], {
-    front: STEER_FWD,
-    region: REGION.carbon,
-    section: (_t, th) => airfoil(th, 0.029, 0.048, 0.026),
-    ds: 0.01,
-    radial: 18,
-  });
-  tube(b, [STEM_BASE.clone().add(V(0, 0, -0.022)), BAR_CENTER.clone().add(V(0, 0, 0.012))], {
-    front: Y,
-    region: REGION.carbon,
-    section: (t, th) => {
-      const half = lerp(0.024, 0.04, t * t);
-      return oval(th, lerp(0.022, 0.012, t), lerp(0.02, 0.012, t), half, half, 3.2);
-    },
-    ds: 0.015,
-    radial: 18,
-  });
+  await cockpit(b);
   bar(b);
   for (const side of [1, -1] as const) hood(b, side);
   saddle(b);
   derailleurs(b);
   chain(b);
   calipers(b);
-  hoses(b, fork);
   return b;
 }
 
@@ -317,40 +144,6 @@ function calipers(b: MeshBuilder) {
   const behindFork = STEER_UP.clone().multiplyScalar(0.85).addScaledVector(STEER_FWD, -0.52);
   caliper(FRONT_AXLE, FRONT_ROTOR_X, behindFork, V(0.056, FRONT_AXLE.y + 0.068, FRONT_AXLE.z - 0.022));
   caliper(REAR_AXLE, REAR_ROTOR_X, V(0, 0.36, 0.93), V(0.064, REAR_AXLE.y - 0.006, REAR_AXLE.z + 0.068));
-}
-
-/** Gaines de frein et de dérailleur : ce qu'un cintre intégré laisse encore voir. */
-function hoses(b: MeshBuilder, fork: (d: number, f: number, x: number) => Vector3) {
-  const hose = (points: Vector3[]) =>
-    b.sweep({
-      path: spline(points),
-      ds: 0.02,
-      radial: 6,
-      front: X,
-      section: (_s, th) => oval(th, 0.0028, 0.0028, 0.0028, 0.0028),
-      region: REGION.rubber,
-      capStart: 'open',
-      capEnd: 'open',
-    });
-  // Du dessus de cintre au haut du tube de direction.
-  for (const side of [1, -1]) {
-    hose([
-      V(side * 0.062, BAR_CENTER.y - 0.006, BAR_CENTER.z + 0.008),
-      V(side * 0.036, BAR_CENTER.y - 0.034, BAR_CENTER.z - 0.012),
-      V(side * 0.012, HEAD_TOP.y - 0.022, HEAD_TOP.z + 0.03),
-    ]);
-  }
-  // Frein avant : le long de l'arrière du fourreau gauche.
-  hose([
-    fork(0.02, -0.04, 0.035),
-    fork(0.12, -0.032, 0.046),
-    fork(0.22, -0.014, 0.047),
-    FRONT_AXLE.clone().add(V(FRONT_ROTOR_X + 0.006, 0.083, -0.04)),
-  ]);
-  // Frein arrière : sur la base gauche.
-  hose([V(0.026, 0.31, -0.035), V(0.048, 0.322, -0.17), V(0.056, 0.352, -0.28), REAR_AXLE.clone().add(V(REAR_ROTOR_X, 0.04, 0.062))]);
-  // Dérailleur arrière : la boucle qui sort de la base droite.
-  hose([V(-0.058, 0.318, -0.27), V(-0.07, 0.31, -0.37), V(-0.08, 0.298, -0.432), V(-0.072, 0.275, -0.435)]);
 }
 
 /** Cintre complet d'une extrémité de cintre à l'autre : dessus aplati en carbone, cocottes et cintre guidoliné. */
@@ -512,44 +305,64 @@ function hood(b: MeshBuilder, side: 1 | -1) {
   );
 }
 
+/**
+ * Selle courte d'une seule coque (bec plat, troussequin un peu relevé, flancs qui retombent, dessous en carbone), deux
+ * rails d'un seul jet qui entrent dans la coque à chaque bout, et un chariot compact qui les serre en haut de la tige.
+ * La hauteur au point d'assise ne change pas, et le dessus reste mince : plus épais, il traverserait le cuissard.
+ */
 function saddle(b: MeshBuilder) {
   const top = SADDLE_CLAMP.y + 0.035;
-  const path = polyline([V(0, top - 0.004, -0.06), V(0, top - 0.012, -0.335)]);
+  const NOSE = -0.085;
+  const TAIL = -0.335;
+  const zAt = (t: number) => lerp(NOSE, TAIL, t);
+  // Des courbes d'un seul jet : des paliers entre clés se voient comme des bosses.
+  const roof = (t: number) => top + 0.001 - 0.008 * t + 0.014 * t * t;
+  const under = (t: number) => top - 0.012 - 0.027 * t + 0.028 * t * t;
+  const width = (t: number) => lerp(0.018, 0.071, smooth(0.22, 0.9, t)) - 0.008 * smooth(0.86, 1, t);
+  const middle = (t: number) => (roof(t) + under(t)) / 2;
+  const path = polyline(Array.from({ length: 11 }, (_, i) => V(0, middle(i / 10), zAt(i / 10))), 0.012);
   const L = path.length;
-  const width = keys([[0, 0.014], [0.25, 0.024], [0.55, 0.058], [0.78, 0.068], [1, 0.056]]);
+  // Sous cet angle, on passe au dessous de la coque.
+  const edge = Math.acos(-0.3);
   b.sweep({
     path,
-    ds: 0.008,
+    ds: 0.014,
     radial: 20,
     front: Y,
+    // Les bouts arrondis demandent des tranches serrées, sinon ils finissent en biseau.
+    sCuts: [0.0015, 0.005, 0.01, L - 0.016, L - 0.008, L - 0.002],
+    thetaCuts: [edge, -edge],
     section: (s, th) => {
       const t = s / L;
-      const k = roundEnds(s, 0, L, 0.012, 0.02);
+      const k = roundEnds(s, 0, L, 0.018, 0.026);
+      const half = ((roof(t) - under(t)) / 2) * k;
       const w = width(t);
-      // Le dessus reste mince : plus épais, il traverserait le cuissard du coureur assis.
-      return oval(th, 0.011 * k, 0.017 * k, w * k, w * k, 3.2);
+      const [up, side] = oval(th, half, half, w * k, w * k, 2.6);
+      return [up - 0.007 * (side / w) ** 2, side];
     },
-    region: REGION.saddle,
+    region: (_s, th) => (Math.cos(th) < -0.3 ? REGION.carbon : REGION.saddle),
     capStart: 'pole',
     capEnd: 'pole',
   });
-  // Rails et chariot de serrage.
+  // Rails : du bec au troussequin, à plat dans le chariot.
+  const flat = SADDLE_CLAMP.y + 0.004;
   for (const side of [1, -1]) {
-    tube(b, [V(side * 0.004, top - 0.012, -0.085), V(side * 0.022, top - 0.03, -0.17), V(side * 0.03, top - 0.028, -0.29)], {
+    tube(b, [V(side * 0.007, under(0.1) + 0.004, zAt(0.1)), V(side * 0.019, flat, -0.168), V(side * 0.022, flat, -0.245), V(side * 0.03, under(0.9) + 0.003, zAt(0.9))], {
       front: Y,
-      region: REGION.alloy,
-      section: (_t, th) => oval(th, 0.0045, 0.0045, 0.0045, 0.0045),
-      ds: 0.03,
+      region: REGION.carbon,
+      section: (_t, th) => oval(th, 0.0038, 0.0038, 0.0038, 0.0038),
+      ds: 0.016,
       radial: 6,
       caps: 'open',
     });
   }
-  tube(b, [SADDLE_CLAMP.clone().add(V(0.034, 0.002, 0)), SADDLE_CLAMP.clone().add(V(-0.034, 0.002, 0))], {
+  // Chariot : deux joues en une, dans l'axe de la tige.
+  tube(b, [V(0, SADDLE_CLAMP.y + 0.002, -0.171), V(0, SADDLE_CLAMP.y + 0.002, -0.239)], {
     front: Y,
     region: REGION.carbon,
-    section: (t, th) => oval(th, 0.012, 0.012, 0.016, 0.016, 3).map((v) => v * roundEnds(t, 0, 1, 0.12)) as SectionPoint,
-    ds: 0.01,
-    radial: 14,
+    section: (t, th) => oval(th, 0.008, 0.017, 0.028, 0.028, 4).map((v) => v * roundEnds(t, 0, 1, 0.1)) as SectionPoint,
+    ds: 0.009,
+    radial: 16,
     caps: 'pole',
   });
 }
@@ -785,60 +598,93 @@ export function cassette(b: MeshBuilder) {
 
 /* ---------- Pédalier (repère local : axe du pédalier, manivelle gauche vers le haut) ---------- */
 
+/**
+ * Plaque découpée, d'axe X, entre `x0` et `x1` : contour en coordonnées polaires (angle, rayon), percée d'un rond de rayon
+ * `hole`. Chaque face a ses propres sommets : les arêtes restent vives, dents et bras nets. `rim` et `bore` disent si le
+ * tour extérieur et celui du trou se voient : une paroi cachée par la pièce voisine n'est pas dessinée.
+ */
+function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline: [number, number][], hole: number, region: number, { rim = true, bore = true, inward = true } = {}) {
+  const at = (x: number, a: number, r: number) => V(x, center.y + r * Math.cos(a), center.z + r * Math.sin(a));
+  const face = (p: Vector3[]) => {
+    const n = p[1]!.clone().sub(p[0]!).cross(p[2]!.clone().sub(p[0]!));
+    if (p.length === 4) n.copy(p[2]!.clone().sub(p[0]!).cross(p[3]!.clone().sub(p[1]!)));
+    b.addMesh(p.map((v) => ({ p: v, n: n.normalize(), region, skin: { joints: [0], weights: [1] } })), p.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]);
+  };
+  outline.forEach(([a0, r0], i) => {
+    const [next, r1] = outline[(i + 1) % outline.length]!;
+    const a1 = next <= a0 ? next + Math.PI * 2 : next;
+    if (hole > 0) {
+      // La face tournée vers le cadre (x1) : inutile quand la pièce est posée contre une autre.
+      if (inward) face([at(x1, a0, hole), at(x1, a0, r0), at(x1, a1, r1), at(x1, a1, hole)]);
+      face([at(x0, a0, hole), at(x0, a1, hole), at(x0, a1, r1), at(x0, a0, r0)]);
+      if (bore) face([at(x0, a0, hole), at(x1, a0, hole), at(x1, a1, hole), at(x0, a1, hole)]);
+    } else {
+      face([at(x1, a0, 0), at(x1, a0, r0), at(x1, a1, r1)]);
+      face([at(x0, a0, 0), at(x0, a1, r1), at(x0, a0, r0)]);
+    }
+    if (rim) face([at(x0, a0, r0), at(x0, a1, r1), at(x1, a1, r1), at(x1, a0, r0)]);
+  });
+}
+
+const round = (r: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [(i / n) * Math.PI * 2, r]);
+
+/** Denture : `teeth` dents entre le creux et la pointe, chacune décrite par ses points `[fraction du pas, hauteur 0..1]`. */
+const toothed = (teeth: number, valley: number, tip: number, shape: [number, number][]): [number, number][] =>
+  Array.from({ length: teeth }, (_, k) => shape.map(([u, h]): [number, number] => [((k + u) / teeth) * Math.PI * 2, lerp(valley, tip, h)])).flat();
+
+/** Araignée : un moyeu et quatre bras à bords parallèles. */
+function spider(hub: number, reach: number, half: number, taper: number, samples: number): [number, number][] {
+  return Array.from({ length: samples }, (_, i) => {
+    const a = (i / samples) * Math.PI * 2;
+    const off = ((((a - Math.PI / 4) % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2));
+    const d = Math.min(off, Math.PI / 2 - off);
+    // La demi-largeur diminue avec le rayon : `half - taper × r`.
+    return [a, Math.max(hub, Math.min(reach, half / (Math.sin(d) + taper)))];
+  });
+}
+
 export function crankset(): MeshBuilder {
   const b = new MeshBuilder();
-  // Deux plateaux à grosses dents (une sur deux d'un vrai plateau) : faces noires, denture claire.
-  for (const [x, rMid, w, teeth] of [[-0.072, 0.094, 0.024, 26], [-0.063, 0.064, 0.018, 18]] as const) {
-    const L = 2 * Math.PI * rMid;
-    b.sweep({
-      path: circle(V(x, 0, 0), X, Y, rMid),
-      ds: L / (teeth * 3),
-      radial: 8,
-      front: Y,
-      thetaCuts: [0.55, -0.55],
-      section: (s, th) => {
-        const t = ((s / L) * teeth) % 1;
-        const tooth = Math.max(0, 1 - Math.abs(t - 0.5) * 2.6);
-        const [a, bb] = oval(th, w / 2, w / 2, 0.003, 0.003, 8);
-        return [a + (Math.cos(th) > 0.5 ? 0.006 * tooth : 0), bb];
-      },
-      region: (_s, th) => (Math.abs(th) < 0.55 ? REGION.alloy : REGION.carbon),
-    });
-  }
-  // Araignée à quatre branches.
+  const O = V(0, 0, 0);
+  // Grand plateau (52 dents) : tout noir, un filet métal discret sous la denture.
+  plate(b, O, -0.074, -0.07, round(0.1015, 72), 0.072, REGION.carbon, { rim: false });
+  plate(b, O, -0.0737, -0.0703, toothed(52, 0.1032, 0.1078, [[0.06, 0], [0.32, 1], [0.64, 1], [0.9, 0]]), 0.1015, REGION.carbon, { bore: false });
+  plate(b, O, -0.0745, -0.074, round(0.0962, 48), 0.0938, REGION.alloy, { rim: false, bore: false, inward: false });
+  plate(b, O, -0.0752, -0.074, round(0.0875, 48), 0.0835, REGION.carbon, { inward: false });
+  // Petit plateau (36 dents), en retrait.
+  plate(b, O, -0.0645, -0.0615, toothed(36, 0.0703, 0.0742, [[0.08, 0], [0.36, 1], [0.7, 1]]), 0.052, REGION.carbon);
+  // Araignée à quatre bras, en relief devant les plateaux, et ses quatre vis.
+  plate(b, O, -0.079, -0.068, spider(0.03, 0.083, 0.017, 0.1, 80), 0, REGION.carbon);
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + (k / 4) * Math.PI * 2;
-    const d = V(0, Math.cos(a), Math.sin(a));
-    tube(b, [d.clone().multiplyScalar(0.012).add(V(-0.07, 0, 0)), d.clone().multiplyScalar(0.088).add(V(-0.068, 0, 0))], {
-      front: X,
-      region: REGION.carbon,
-      section: (t, th) => oval(th, 0.0055, 0.0055, lerp(0.016, 0.01, t), lerp(0.016, 0.01, t), 3),
-      ds: 0.03,
-      radial: 10,
-      caps: 'pole',
-    });
+    plate(b, V(0, 0.074 * Math.cos(a), 0.074 * Math.sin(a)), -0.0808, -0.079, round(0.0052, 6), 0, REGION.alloy);
   }
-  // Axe et manivelles profilées, gauche vers le haut, droite vers le bas.
   tube(b, [V(0.082, 0, 0), V(-0.082, 0, 0)], { front: Y, region: REGION.alloy, section: (_t, th) => oval(th, 0.011, 0.011, 0.011, 0.011), ds: 0.05, radial: 14 });
+  // Manivelles plates aux angles adoucis, un œil rond à chaque bout : gauche vers le haut, droite vers le bas.
   for (const side of [1, -1]) {
-    const a = V(side * 0.084, 0, 0);
-    const z = V(side * 0.09, side * CRANK, 0);
-    const arm = polyline([a.clone().add(V(0, -side * 0.012, 0)), z.clone().add(V(0, side * 0.012, 0))]);
+    const axle = V(side * 0.086, 0, 0);
+    const eye = V(side * 0.09, side * CRANK, 0);
+    const arm = polyline([axle, eye]);
     const L = arm.length;
     b.sweep({
       path: arm,
-      ds: 0.015,
-      radial: 14,
+      ds: 0.026,
+      radial: 12,
       front: Z,
       section: (s, th) => {
         const t = s / L;
-        const k = roundEnds(s, 0, L, 0.014, 0.012);
-        return oval(th, lerp(0.025, 0.017, t) * k, lerp(0.025, 0.017, t) * k, lerp(0.013, 0.0105, t) * k, lerp(0.013, 0.0105, t) * k, 2.4);
+        // La taille fine au milieu de la manivelle.
+        const w = lerp(0.0185, 0.0125, smooth(0, 0.75, t));
+        const x = lerp(0.0085, 0.0068, t);
+        return oval(th, w, w, x, x, 4);
       },
       region: REGION.carbon,
-      capStart: 'pole',
-      capEnd: 'pole',
+      capStart: 'flat',
+      capEnd: 'flat',
     });
+    for (const [c, r] of [[axle, 0.0225], [eye, 0.0155]] as const) plate(b, c, c.x - 0.009, c.x + 0.009, round(r, 16), 0, REGION.carbon);
+    // Le bouchon de l'axe, sur la face extérieure.
+    plate(b, axle, axle.x + side * 0.009 - 0.0012, axle.x + side * 0.009 + 0.0012, round(0.012, 16), 0.005, REGION.alloy);
   }
   return b;
 }
@@ -893,7 +739,7 @@ export async function buildBike(out: string) {
     parent.addChild(node);
     return node;
   };
-  const frameMesh = frame();
+  const frameMesh = await frame();
   const front = wheel(false);
   const rear = wheel(true);
   const cranks = crankset();

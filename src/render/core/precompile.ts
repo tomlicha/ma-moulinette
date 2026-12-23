@@ -83,12 +83,17 @@ export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): 
  * le payaient ensemble : 52 ms figées à 45 km/h.
  */
 export function* instancedSteps(root: THREE.Object3D, from: THREE.Vector3, done: WeakSet<THREE.Object3D>, reach: number): Steps<THREE.Object3D[]> {
-  root.updateMatrixWorld();
+  // Ni `updateMatrixWorld` (6 ms sur ordinateur pour les 13 000 objets du Col : le moteur le fait à chaque image) ni `traverse`
+  // (2 ms) d'un bloc : à chaque relevé, ils figeaient l'image 25 à 30 ms sur un téléphone. Le parcours se fait par tranches.
   const lots: Drawable[] = [];
-  root.traverse((o) => {
-    const d = o as Drawable;
+  const stack: THREE.Object3D[] = [root];
+  let seen = 0;
+  while (stack.length) {
+    const d = stack.pop() as Drawable;
     if (d.isInstancedMesh && d.geometry && d.material && !done.has(d)) lots.push(d);
-  });
+    for (const child of d.children) stack.push(child);
+    if (++seen % NODES_PER_SLICE === 0) yield;
+  }
   const ranked: { object: THREE.Object3D; distance: number }[] = [];
   for (const d of lots) {
     const distance = distanceTo(d, from);
@@ -146,6 +151,9 @@ export function compileUnseen(renderer: Compiler, object: THREE.Object3D, camera
     for (const o of hidden) o.visible = false;
   }
 }
+
+/** Objets de la scène parcourus entre deux pauses du relevé des lots : une fraction de ms, même sur un téléphone. */
+const NODES_PER_SLICE = 1024;
 
 /** Entre deux objets, le temps de dessiner quelques images, en ms. */
 const GAP_MS = 30;

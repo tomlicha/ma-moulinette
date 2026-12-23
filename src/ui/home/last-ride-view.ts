@@ -1,0 +1,106 @@
+import type { LastRideBackup } from '../../app/last-ride-backup';
+import { savedTargets, sendSavedEverywhere, type Destination, type SavedSend } from '../../app/last-ride-sync';
+import type { RideExport } from '../../app/ride-export';
+import type { SavedRide } from '../../domain/progress/last-ride';
+import { LOG_PLATFORM_LABEL } from '../../domain/workout/log-platforms';
+import { lastRideLabel } from './last-ride-label';
+import './last-ride.css';
+
+const SERVICE: Record<Destination, string> = { strava: 'Strava', ...LOG_PLATFORM_LABEL };
+
+/** « Strava : envoyée · intervals.icu : déjà reçue ». */
+function say({ to, outcome }: SavedSend): string {
+  const done = () => ('duplicate' in outcome && outcome.duplicate ? 'déjà reçue' : 'processing' in outcome && outcome.processing ? 'reçue, en traitement' : 'envoyée');
+  // Strava connaît déjà la sortie : le détail de sa réponse n'apprend rien.
+  return `${SERVICE[to]} : ${outcome.ok ? done() : outcome.message.startsWith('déjà envoyée') ? 'déjà envoyée' : outcome.message}`;
+}
+
+export interface LastRideViewDeps {
+  backup: LastRideBackup;
+  exporter: RideExport;
+  chip: HTMLButtonElement;
+  dialog: HTMLDialogElement;
+}
+
+/**
+ * La pastille « Dernière sortie » de l'accueil et sa fenêtre : télécharger le fichier ou le synchroniser. Elle affiche et
+ * signale ; la sauvegarde est dans app/last-ride-backup.ts, les envois dans app/ride-export.ts.
+ */
+export function setupLastRide({ backup, exporter, chip, dialog }: LastRideViewDeps): void {
+  // Sans `name-dialog` : cette classe désigne la fenêtre du nom (ui/account/account-chip.ts), et celle-ci la précède dans la page.
+  dialog.className = 'rider-dialog lastride-dialog';
+  dialog.setAttribute('aria-labelledby', 'lastride-title');
+  dialog.innerHTML = `
+    <div class="rider-card name-card lastride-card">
+      <div><span class="home-kicker">Sauvegarde</span><h2 id="lastride-title">Dernière sortie</h2></div>
+      <p class="note" id="lastride-label"></p>
+      <div class="lastride-actions">
+        <button type="button" id="lastride-fit">Télécharger le FIT</button>
+        <button type="button" class="secondary" id="lastride-sync"></button>
+      </div>
+      <p class="note lastride-status" id="lastride-status" role="status"></p>
+      <div class="lastride-close"><button type="button" class="secondary" id="lastride-close" autofocus>Fermer</button></div>
+    </div>`;
+
+  const $ = <T extends HTMLElement>(id: string) => dialog.querySelector<T>(`#${id}`)!;
+  const label = $('lastride-label');
+  const status = $('lastride-status');
+  const fit = $<HTMLButtonElement>('lastride-fit');
+  const sync = $<HTMLButtonElement>('lastride-sync');
+  /** La sortie chargée : sans elle, aucun envoi (la connexion à Strava doit s'ouvrir dans le geste, fichier en main). */
+  let ride: SavedRide | undefined;
+  let busy = false;
+  let opened = 0;
+
+  function render(): void {
+    const off = !ride || busy;
+    const targets = savedTargets(exporter);
+    const login = targets.includes('strava') && exporter.strava() === 'login';
+    fit.disabled = off;
+    sync.disabled = off;
+    sync.hidden = !targets.length;
+    sync.textContent = `${login ? 'Connecter Strava et synchroniser' : 'Synchroniser'}\n${targets.map((to) => SERVICE[to]).join(' · ')}`;
+  }
+
+  async function open(): Promise<void> {
+    const meta = backup.latest();
+    if (!meta) return;
+    const mine = ++opened;
+    ride = undefined;
+    label.textContent = lastRideLabel(meta);
+    status.textContent = 'Récupération du fichier…';
+    render();
+    dialog.showModal();
+    const loaded = await backup.load().catch(() => undefined);
+    if (mine !== opened) return;
+    ride = loaded;
+    if (loaded) label.textContent = lastRideLabel(loaded);
+    status.textContent = loaded ? '' : 'Impossible de récupérer le fichier. Vérifie ta connexion et réessaie.';
+    render();
+  }
+
+  async function synchronise(r: SavedRide): Promise<void> {
+    busy = true;
+    render();
+    // L'envoi part avant tout `await` : la fenêtre de connexion à Strava s'ouvre dans le geste.
+    const sending = sendSavedEverywhere(exporter, r);
+    status.textContent = 'Synchronisation…';
+    const sent = await sending;
+    busy = false;
+    status.textContent = sent.map(say).join(' · ');
+    render();
+  }
+
+  chip.addEventListener('click', () => void open());
+  $('lastride-close').addEventListener('click', () => dialog.close());
+  fit.addEventListener('click', () => {
+    if (ride) void exporter.downloadSaved(ride).catch(() => (status.textContent = 'Le téléchargement a échoué. Réessaie.'));
+  });
+  sync.addEventListener('click', () => {
+    if (ride) void synchronise(ride);
+  });
+  exporter.on('changed', () => dialog.open && render());
+  const show = () => (chip.hidden = !backup.latest());
+  backup.on('changed', show);
+  show();
+}

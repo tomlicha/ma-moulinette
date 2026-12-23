@@ -101,15 +101,16 @@ module.exports = async function update({ browser }) {
           const dialog = document.getElementById('update-invite');
           // L'entrée de la carte part à 80 % de sa taille : on mesure une fois posée (les animations en boucle, elles, ne finissent pas).
           await Promise.allSettled(dialog.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished));
-          const card = dialog.querySelector('.upd-card')?.getBoundingClientRect();
-          const buttons = [...dialog.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+          const cardEl = dialog.querySelector('.upd-card, .wn-card');
+          const card = cardEl?.getBoundingClientRect();
+          const buttons = [...dialog.querySelectorAll('button:not([hidden])')].map((b) => b.getBoundingClientRect());
           return {
             label,
             inviteOpen: dialog.open,
-            inviteNews: [...dialog.querySelectorAll('.upd-news b')].map((b) => b.textContent),
+            inviteNews: [...dialog.querySelectorAll('.wn-hero-title, .wn-also b')].map((b) => b.textContent),
             newsCardOpen: !!document.getElementById('whatsnew-card').open,
             announced: localStorage.getItem('mamoulinette.whatsnew.announced'),
-            inviteScrolls: dialog.open ? dialog.scrollHeight > dialog.clientHeight + 1 : null,
+            inviteScrolls: dialog.open ? [dialog, cardEl].some((el) => el.scrollHeight > el.clientHeight + 1) : null,
             inviteFull: card ? card.width >= innerWidth - 1 && card.height >= innerHeight - 1 : null,
             phone: matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches,
             inviteButtons: dialog.open
@@ -165,7 +166,26 @@ module.exports = async function update({ browser }) {
         return undefined;
       });
 
-      await page.locator('#update-invite [data-u="later"]').click();
+      // Sans bouton, le clic ne dirait que « introuvable » : on rend ce que la page sait, avec ses erreurs.
+      const later = page.locator('#update-invite button', { hasText: 'Plus tard' });
+      if (!(await later.count())) {
+        const state = await page.evaluate(async () => {
+          const dialog = document.getElementById('update-invite');
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sheets = [...document.querySelectorAll('link[rel=stylesheet], link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')}${l.rel === 'stylesheet' && !l.sheet ? ' (non chargée)' : ''}`);
+          const urls = [];
+          for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
+          const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
+          const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
+          return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, chunk, imported, sheets };
+        });
+        steps.fail(tag(`pas de bouton « Plus tard » : ${JSON.stringify(state)} ; erreurs : ${errors.join(' | ') || 'aucune'}`));
+        failures.push(...steps.failures);
+        trace[mode] = { steps: steps.list };
+        await page.context().close();
+        break;
+      }
+      await later.click();
       await sleep(400);
       await steps.mark(tag('« Plus tard » : l’invitation se ferme, la pastille reste'), { inviteOpen: false, chipShown: true });
 

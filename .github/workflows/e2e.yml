@@ -7,7 +7,7 @@
 #   Un fichier de src/ que la carte ne désigne pas joue la fumée (boot, autostart).
 # - Sur main, chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
 #   encore été mesuré sur les quatre autres profils). C'est le filet de ce que la carte aurait laissé passer.
-# Les scénarios de l'horloge réelle (route, group, passing, finish : impact.cjs ALONE) se jouent SEULS, avec la vue 3D (job « seuls »).
+# Les scénarios de l'horloge réelle ou d'une vue lourde (liste ALONE d'impact.cjs) se jouent SEULS, avec la vue 3D (job « seuls »).
 # Dans un job « rapides », 3 scénarios tournent à la fois (`--workers`, impact.cjs RAPIDES_WORKERS) contre le même serveur de dev : le runner
 #   a 4 cœurs et la 3D se dessine par le processeur ; à 3 il est occupé à plus de 90 %, à 5 les gestes dépassent leurs délais.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.

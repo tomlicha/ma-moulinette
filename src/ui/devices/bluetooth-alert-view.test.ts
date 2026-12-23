@@ -44,13 +44,14 @@ const guide = (more: Partial<BluetoothGuide> = {}): BluetoothGuide => ({ title: 
 describe('BluetoothAlertView', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
-  it('montre le titre, chaque étape avec son dessin, et le lien des réglages', () => {
+  it('montre le titre, chaque étape avec son dessin, et le lien des réglages', async () => {
     const { el, view } = setup();
     view.onScreen(true);
     view.show(guide({ title: 'Titre', settingsUrl: 'ms-settings:bluetooth' }));
     expect(el('bt-alert').open).toBe(true);
     expect(el('bt-alert-title').textContent).toBe('Titre');
-    expect(el('bt-alert-steps').children).toMatchObject([{ children: [{ innerHTML: stepArt('switch') }, { textContent: 'un' }] }]);
+    // Les dessins arrivent à la demande : la phrase, elle, est là tout de suite.
+    await vi.waitFor(() => expect(el('bt-alert-steps').children).toMatchObject([{ children: [{ innerHTML: stepArt('switch') }, { textContent: 'un' }] }]));
     expect(el('bt-alert-permission').hidden).toBe(true);
     expect(el('bt-alert-settings')).toMatchObject({ hidden: false, href: 'ms-settings:bluetooth' });
     expect(el('bt-alert-copy').hidden).toBe(true);

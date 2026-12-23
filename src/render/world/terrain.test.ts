@@ -142,13 +142,21 @@ describe('morceaux lointains réunis en tuiles', () => {
     const terrain = drain(Terrain.build(layout, 600));
     const backdrop = [...terrain.group.children];
     terrain.prime(3000, 3000);
-    const meshes = drawn(terrain, backdrop);
-    // Un morceau fin garde son maillage (1 217 sommets) ; un morceau grossier : 8 × 8 mailles de 2 triangles et sa jupe
-    // (32 bandes de 4 triangles), réunis avec ses voisins.
-    const fine = meshes.filter((m) => m.geometry.getAttribute('position').count === 1217);
-    const coarse = meshes.filter((m) => !fine.includes(m));
-    expect(fine.length).toBeLessThan(terrain.chunkCount);
-    expect(triangles(coarse)).toBe((2 * 8 * 8 + 4 * 32) * (terrain.chunkCount - fine.length));
+    const fine = terrain.fineChunkCount;
+    expect(fine).toBeGreaterThan(0);
+    // Un morceau fin : 32 × 32 mailles de 2 triangles et sa jupe (128 bandes de 4 triangles) ; un morceau grossier :
+    // 8 × 8 mailles et sa jupe (32 bandes). Réunis avec leurs voisins, il ne s'en perd aucun.
+    expect(triangles(drawn(terrain, backdrop))).toBe((2 * 32 * 32 + 4 * 128) * fine + (2 * 8 * 8 + 4 * 32) * (terrain.chunkCount - fine));
+  });
+
+  it('réunit aussi les morceaux fins, le long de la route : moins de maillages que de morceaux', () => {
+    const terrain = drain(Terrain.build(layout, 600));
+    const backdrop = [...terrain.group.children];
+    terrain.prime(3000, 3000);
+    const fine = drawn(terrain, backdrop).filter((m) => m.geometry.getAttribute('position').count % 1217 === 0);
+    expect(terrain.fineChunkCount).toBeGreaterThan(3);
+    expect(fine.length).toBeGreaterThan(0);
+    expect(fine.length).toBeLessThan(terrain.fineChunkCount);
   });
 
   it('suit le cycliste : les tuiles de l’endroit quitté disparaissent, sans fuite de maillages', () => {
@@ -165,5 +173,26 @@ describe('morceaux lointains réunis en tuiles', () => {
     expect(disposed.length).toBeGreaterThan(0);
     expect(terrain.covers(3000, 3000)).toBe(false);
     expect(terrain.covers(9000, 3000)).toBe(true);
+  });
+});
+
+describe('sphère englobante des maillages du sol', () => {
+  it('est celle que calcule three.js : mêmes centre et rayon, sur les morceaux comme sur le relief lointain', () => {
+    const layout = new WorldLayout(COL_DES_ERABLES);
+    const terrain = drain(Terrain.build(layout, 600));
+    terrain.prime(3000, 3000);
+    const meshes = terrain.group.children as THREE.Mesh[];
+    expect(meshes.length).toBeGreaterThan(3);
+    let checked = 0;
+    for (const m of meshes) {
+      if (!m.geometry.boundingSphere) continue; // une tuile réunie : three.js calcule la sienne au premier rendu
+      const given = m.geometry.boundingSphere.clone();
+      m.geometry.computeBoundingSphere();
+      const exact = m.geometry.boundingSphere!;
+      checked++;
+      expect(given.center.distanceTo(exact.center)).toBeLessThan(1e-3);
+      expect(given.radius).toBeCloseTo(exact.radius, 2);
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

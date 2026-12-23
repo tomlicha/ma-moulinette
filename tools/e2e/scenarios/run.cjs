@@ -62,6 +62,9 @@ module.exports = async function run({ browser, url }) {
         cadUnit: h('cadUnit'),
         cadence: h('cad'),
         speed: h('speed'),
+        // La petite vitesse des séances vélo : jamais en course, l'allure est déjà en grand.
+        woAverageShown: !!document.querySelector('#hud .hud-wo-avg')?.getClientRects().length,
+        woSpeedShown: !!document.querySelector('#hud .hud-wo-speed')?.getClientRects().length,
         zone: h('zone'),
         pctLab: h('pctLab'),
         dot: h('dotTrainerLab'),
@@ -195,6 +198,9 @@ module.exports = async function run({ browser, url }) {
   // 3. La bande ralentit : le coureur marche, sa zone baisse.
   await setBelt(5);
   await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), BELT_WAIT_MS);
+  // La vitesse affichée est celle de la bande ; l'allure est celle du coureur, qui la rejoint après (bien plus tard quand
+  // la machine est chargée).
+  await waitFor(async () => /^1[1-3]:\d\d$/.test((await hudText('power')) ?? ''), BELT_WAIT_MS);
   await sleep(2500);
   await steps.mark('le tapis ralentit : marche', {
     pace: /^1[1-3]:\d\d$/,
@@ -255,6 +261,8 @@ module.exports = async function run({ browser, url }) {
     targetUnit: '/km',
     belt: /^bande à \d+,\d km\/h$/,
     ergChip: true,
+    woSpeedShown: false,
+    woAverageShown: false,
   });
   await shot('seance');
   // Arrêter la course arrête la séance ; le récapitulatif de la course s'ouvre, refermé sans rien envoyer.

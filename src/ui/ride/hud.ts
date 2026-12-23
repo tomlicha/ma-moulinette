@@ -33,6 +33,7 @@ import {
   runStepLeft,
   thresholdSpeedMs,
   type Series,
+  type UpcomingItem,
   type UpcomingStep,
 } from './hud-model';
 
@@ -47,6 +48,8 @@ export interface HudInput {
   heartRateZone?: string;
   cadenceRpm?: number;
   speedKmh?: number;
+  /** Puissance moyenne depuis le début de la séance. */
+  averagePowerW?: number;
   ftpW: number;
   ride?: { snapshot: RideSnapshot; climbM: number };
   /** `intensity` : multiplicateur des consignes en cours (1 = séance telle quelle). */
@@ -124,12 +127,12 @@ const TEMPLATE = `
     </div>
     <div class="col" style="gap:6px" data-when="workout">
       <div class="lab" data-h="stepName">–</div>
-      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700" data-h="stepLeft">–</span><span class="lab">restant</span></div>
+      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700; white-space:nowrap" data-h="stepLeft">–</span><span class="lab">restant</span></div>
       <div class="hud-prog"><i class="hud-fill" data-h="stepProg"></i></div>
-      <div class="row lab"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
+      <div class="col lab" style="white-space:nowrap"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
       <div class="hud-next" aria-label="Paliers à venir">
         <div class="hud-next-head"><span data-h="upTitle"></span><span data-h="upInfo"></span></div>
-        <div class="hud-next-list" data-h="upList"></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr); align-items:start" data-h="upStack"><div class="hud-next-list" style="grid-area:1/1" data-h="upList"></div></div>
       </div>
       <div class="hud-wo-controls" data-h="controls"></div>
     </div>
@@ -139,7 +142,8 @@ const TEMPLATE = `
     <div class="hud-power">
       <div class="col hud-power-main">
         <span class="lab" data-h="powerLab">Puissance 3 s</span>
-        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="unit" data-h="powerUnit">W</span></span>
+        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="hud-unit"><span class="hud-wo-speed" data-when="workout"><span data-h="woSpeed">–</span> km/h</span><span class="unit" data-h="powerUnit">W</span></span></span>
+        <span class="hud-wo-avg" data-when="workout">moy. <span data-h="woAvg">–</span> W</span>
       </div>
       <div class="divider"></div>
       <div class="hud-metrics">
@@ -228,6 +232,22 @@ function upRow(s: UpcomingStep, ftpW: number, cls: string, pace?: (w: number) =>
   return row;
 }
 
+/** Un élément de la liste « À suivre » : un palier, ou une série d'intervalles en un cadre. `k` : son rang dans la liste. */
+function upItem(it: UpcomingItem, k: number, ftpW: number, pace?: (w: number) => string) {
+  const cls = `f${k + 1}`;
+  if (it.kind === 'step') return upRow(it.step, ftpW, k === 0 ? `${cls} first` : cls, pace);
+  const g = hEl('div', `hud-up-grp ${cls}`);
+  const rows = hEl('div', 'hud-up-rows');
+  rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '', pace)));
+  const n = hEl('div', 'hud-up-x');
+  n.setAttribute('aria-label', `Répétition ${it.rep} sur ${it.reps}`);
+  const b = hEl('b', '', String(it.rep));
+  b.append(hEl('i', '', `/${it.reps}`));
+  n.append(hEl('small', '', 'rép.'), b);
+  g.append(rows, n);
+  return g;
+}
+
 /**
  * HUD de la sortie (docs/design/hud.md) : parcours ou palier à gauche, puissance et mesures du cycliste au centre,
  * profil du parcours ou de la séance en bas. Ne fait qu'afficher : l'état vient de `update`.
@@ -256,6 +276,8 @@ export class RideHud {
   private wo?: { key: string; shapes: SVGPathElement[]; cursor: SVGLineElement };
   private series?: { workout: Workout; list: Series[] };
   private upKey = '';
+  /** Ce qui a servi à réserver la hauteur de la liste « À suivre » (`sizeUpcoming`). */
+  private upSize?: { workout: Workout; max: number };
   private upMax = UP_ITEMS;
 
   /** Emplacement des commandes de la séance (intensité, pause, bloc suivant), en bas de l'encart de séance. */
@@ -362,7 +384,10 @@ export class RideHud {
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
     this.text('hrUnit', i.heartRateZone ? `bpm · ${i.heartRateZone}` : 'bpm');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
-    this.text('speed', i.speedKmh === undefined ? '–' : fmt1(i.speedKmh));
+    const speed = i.speedKmh === undefined ? '–' : fmt1(i.speedKmh);
+    this.text('speed', speed);
+    this.text('woSpeed', speed);
+    this.text('woAvg', i.averagePowerW === undefined ? '–' : String(i.averagePowerW));
     if (run) {
       this.text('power', run.paceSPerKm === undefined ? '–' : formatPace(run.paceSPerKm));
       this.zone('zone', run.zone?.id ?? '', run.zone?.name ?? '–');
@@ -561,9 +586,9 @@ export class RideHud {
       'stepName',
       r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`,
     );
-    this.text('stepLeft', fmtTime(s.stepRemainingS));
+    this.stepLeft(fmtTime(s.stepRemainingS));
     this.text('stepDone', `${fmtTime(s.stepElapsedS)} / ${fmtTime(s.step.durationS)}`);
-    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '');
+    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '\u00a0');
     const targetCenterW = band ? (s.targetRangeW!.fromW + s.targetRangeW!.toW) / 2 : s.targetW;
     const z = zoneLabel(targetCenterW ?? p ?? 0, ftpW);
     const prog = this.node('stepProg');
@@ -612,7 +637,7 @@ export class RideHud {
     const r = repetitionAt(this.series!.list, s.stepIndex);
     this.text('stepName', r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`);
     const left = runStepLeft(s);
-    this.text('stepLeft', left.left);
+    this.stepLeft(left.left);
     this.text('stepDone', left.done);
     const target = s.targetSpeedMs;
     const free = target === undefined;
@@ -664,27 +689,38 @@ export class RideHud {
     const animate = !fresh && this.upKey.split('|')[0] !== String(s.stepIndex);
     this.upKey = key;
     const list = this.node('upList');
-    list.replaceChildren(
-      ...items.map((it, k) => {
-        const cls = `f${k + 1}`;
-        if (it.kind === 'step') return upRow(it.step, ftpW, k === 0 ? `${cls} first` : cls, run?.pace);
-        const g = hEl('div', `hud-up-grp ${cls}`);
-        const rows = hEl('div', 'hud-up-rows');
-        rows.append(...it.steps.map((x, i) => upRow(x, ftpW, it.nextIs === i ? 'first' : '', run?.pace)));
-        const n = hEl('div', 'hud-up-x');
-        n.setAttribute('aria-label', `Répétition ${it.rep} sur ${it.reps}`);
-        const b = hEl('b', '', String(it.rep));
-        b.append(hEl('i', '', `/${it.reps}`));
-        n.append(hEl('small', '', 'rép.'), b);
-        g.append(rows, n);
-        return g;
-      }),
-    );
+    list.replaceChildren(...items.map((it, k) => upItem(it, k, ftpW, run?.pace)));
+    this.sizeUpcoming(ftpW, intensity, run);
     if (animate) {
       list.classList.remove('enter');
       void list.offsetWidth; // relance l'animation
       list.classList.add('enter');
     }
+  }
+
+  /**
+   * Le panneau du palier garde la même taille d'un bout à l'autre de la séance : derrière la liste affichée, des copies
+   * invisibles de chaque forme qu'elle prendra (séries et paliers seuls) lui réservent la hauteur de la plus haute.
+   */
+  private sizeUpcoming(ftpW: number, intensity: number, run?: { pace: (w: number) => string; zoneFn: (f: number) => Exclude<Zone, 'free'> }) {
+    const { workout, list: series } = this.series!;
+    if (this.upSize?.workout === workout && this.upSize.max === this.upMax) return;
+    this.upSize = { workout, max: this.upMax };
+    // La ligne de cadence est réservée à tous les paliers si la séance en a une ; en course, elle dit la vitesse de bande.
+    this.node('stepCadence').hidden = !run && workout.steps.every((s) => s.cadenceRpm === undefined);
+    const shapes = new Map<string, UpcomingItem[]>();
+    workout.steps.forEach((_, i) => {
+      const { items } = upcoming(workout.steps, series, i, ftpW, intensity, this.upMax, run?.zoneFn);
+      shapes.set(items.map((it) => it.kind).join(), items);
+    });
+    const ghosts = [...shapes.values()].map((items) => {
+      const g = hEl('div', 'hud-next-list');
+      g.style.cssText = 'grid-area:1/1; visibility:hidden';
+      g.setAttribute('aria-hidden', 'true');
+      g.append(...items.map((it, k) => upItem(it, k, ftpW, run?.pace)));
+      return g;
+    });
+    this.node('upStack').replaceChildren(this.node('upList'), ...ghosts);
   }
 
   /** Redessine le profil de séance quand la séance ou la FTP change. */
@@ -695,6 +731,13 @@ export class RideHud {
     svg.replaceChildren();
     const shapes = profileShapes(workout, ftpW, WO_W, WO_H, zoneFn).map((s) => svgEl('path', { d: s.d, class: s.zone }, svg));
     this.wo = { key, shapes, cursor: svgEl('line', { y1: -2, y2: WO_H, class: 'wo-cursor' }, svg) };
+  }
+
+  /** Le grand décompte du palier. Au-delà de cinq caractères (« 1:00:00 », « 1000 m »), il s'écrit plus petit : le panneau garde sa taille. */
+  private stepLeft(v: string) {
+    this.text('stepLeft', v);
+    const long = v.length > 5;
+    Object.assign(this.node('stepLeft').style, { fontSize: long ? '44px' : '64px', lineHeight: long ? '64px' : '' });
   }
 
   private node<T extends HTMLElement | SVGElement = HTMLElement>(k: string): T {

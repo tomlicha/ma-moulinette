@@ -1,0 +1,13 @@
+/* La fenêtre « Dernière sortie » : la carte des fenêtres du compte. Elle tient sur un téléphone couché sans défiler. */
+.lastride-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.lastride-actions button { min-height: 44px; }
+.lastride-actions button[hidden] { display: none; }
+/* « Synchroniser », et dessous les services servis. */
+#lastride-sync { white-space: pre-line; line-height: 1.25; }
+.lastride-status:empty { display: none; }
+.lastride-close { display: flex; justify-content: flex-end; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .rider-dialog.lastride-dialog { max-height: 100dvh; }
+  .rider-card.lastride-card { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); gap: 8px; padding: 14px 20px; }
+}

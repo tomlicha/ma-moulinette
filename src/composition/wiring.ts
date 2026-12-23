@@ -6,6 +6,7 @@ import type { ChaseStart } from '../render/core/ride-feel';
 
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';
+import type { BackupAccount } from '../app/last-ride-backup';
 import type { BlockLibrary } from '../domain/workout/block-library';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { ConnectionState } from '../infra/sensors/types';
@@ -125,6 +126,8 @@ export interface Wiring {
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
   progressLive: (rideId: string) => void;
+  /** La sortie en cours telle qu'elle est en mémoire, toutes les 5 s : la barre de niveau du HUD suit. */
+  progressTally: (entry: import('../domain/progress/ride-entry').RideEntry) => void;
   /** Pose les points de la sortie sur le récapitulatif, pour la période qu'il montre. */
   progressRecap: (fromMs: number, toMs: number) => void;
   /** Écrit au carnet ce que la sortie compte jusqu'ici, après ce qu'il a déjà entendu. */
@@ -166,6 +169,8 @@ export interface Wiring {
   runSensors: () => Promise<RunSensors>;
   /** Le compte connecté (ou non), pour le carnet des sorties. Rangé par `ride-log`. */
   rideLogAccount: (user: { id: string } | undefined, adoptDevice: boolean) => void;
+  /** Le compte (ou son absence), pour la sauvegarde de la dernière sortie. Rangé par `last-ride`. */
+  lastRideAccount: (account: BackupAccount) => void;
   /** L'identifiant du compte connecté (`undefined` : visiteur), rangé par `account`. */
   accountUserId?: string;
   /** Les pièces du vestiaire que le serveur réserve à ce compte (`User.pieces`). */

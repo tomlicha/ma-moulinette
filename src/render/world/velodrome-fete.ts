@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { drain, type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, max, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lumpy } from '../core/geometry-utils';
+import { boxByFace, lumpy } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
 import { Kit, sign } from './places';
 import { ScreenRefresh } from './screen-refresh';
@@ -438,7 +438,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       face = new THREE.MeshStandardNodeMaterial({ map: lapTex, roughness: 0.7 });
       drawLaps();
     }
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.25, 0.08), [plain, plain, plain, plain, face, face]);
+    const board = boxByFace(1.5, 1.25, 0.08, [plain, plain, plain, plain, face, face]);
     board.position.set(bellAt.x, 3.55, bellAt.z);
     board.rotation.y = finish.yaw - Math.PI / 2;
     board.castShadow = true;

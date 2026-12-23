@@ -3,6 +3,7 @@ import type { RideSession } from '../../app/ride-session';
 import type { RunFrame } from '../../app/run-session';
 import type { Sport } from '../../app/settings-store';
 import type { SensorReadings } from '../../app/sensor-readings';
+import type { WorkoutAveragePower } from '../../app/workout-average-power';
 import type { TrainerController } from '../../app/trainer-controller';
 import type { WorkoutSession } from '../../app/workout-session';
 import { RUN_REF } from '../../domain/workout/scale';
@@ -25,6 +26,7 @@ export interface HudPresenterContext {
   devices: DeviceManager;
   rideSession: RideSession;
   workoutSession: WorkoutSession;
+  workoutAverage: WorkoutAveragePower;
   readFtp: () => number;
   /** L'écran Sortie est ouvert : le HUD ne se met à jour (et les flèches ne servent) que là. */
   rideScreenOpen: () => boolean;
@@ -79,6 +81,7 @@ export class HudPresenter {
       cadenceRpm: readings.liveCadenceRpm(),
       // Pendant la sortie, la vitesse virtuelle (celle qui fait avancer la vue) ; sinon celle mesurée par le trainer.
       speedKmh: live ? live.speedKmh : readings.speedKmh(),
+      averagePowerW: this.c.workoutAverage.averageW,
       ftpW: runner?.ftpW ?? this.c.readFtp(),
       ride: live ? { snapshot: live, climbM: rideSession.climbM } : undefined,
       workout: runner && woState ? { workout: runner.workout, state: woState, ftpW: runner.ftpW, intensity: runner.intensity } : undefined,
