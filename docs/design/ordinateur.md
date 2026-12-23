@@ -33,12 +33,20 @@ Choix proposés, à corriger au besoin :
 
 ## Ce qu'on voit
 
-Les maquettes montrent le contenu de l'écran. Le cadre et le fond dessinés autour sont remplacés par l'ordinateur 3D.
+Captures d'un prototype jetable : le vrai garage 3D, avec l'écran élargi et le cadrage rapproché, et le trajet posé en HTML par-dessus.
 
-![Ordinateur](captures/ordinateur/maquette-ordinateur.png)
-![Téléphone couché](captures/ordinateur/maquette-telephone.png)
+![De loin](captures/ordinateur/1-garage.jpg)
+![Pendant l'approche](captures/ordinateur/2-approche.jpg)
+![Sur l'ordinateur](captures/ordinateur/3-ordinateur.jpg)
+![Sans compte](captures/ordinateur/4-sans-compte.jpg)
+![Téléphone couché](captures/ordinateur/5-telephone.jpg)
 
-Titré « Où vont tes données » ; sur téléphone, les marges de l'encoche sont comprises.
+- **En haut** : « Où vont tes données », la pastille du nom (avec l'état de la route : point vert, « en ligne ») et la croix.
+- **Cartes** : logo dans une tuile, nom, ce qu'il apporte. Reliée : blanche, bord vert, coche. Pas reliée : en retrait, bouton « Relier » en contour.
+- **Au centre** : la roue de la Moulinette et le nombre de services reliés (« Relie ton carnet d'entraînement » si aucun carnet ne l'est). Une pointe verte dit le sens.
+- **En bas** : « Changer de nom », « Mes données », « Compatible with Strava » ; sans compte, les conditions et la confidentialité.
+- **Sans compte** : au centre, « Commence par Strava » et le bouton officiel.
+- Pendant le zoom, les boutons et étiquettes du garage s'effacent, et la pastille des nouveautés posée sur le bureau est masquée.
 
 | Service | « Tes séances arrivent de… » | « …et repartent vers » |
 |---|---|---|
@@ -49,12 +57,10 @@ Titré « Où vont tes données » ; sur téléphone, les marges de l'encoche so
 | Strava | | tes sorties |
 | Garmin | | séances sur ta montre |
 
-Au centre, « Ma Moulinette ». En bas : le nom, l'état de la route (« La route : en ligne »), « Changer de nom », « Mes données », « Compatible with Strava ».
-
 ## Comportement
 
 - **Toute la carte se touche** et ouvre la fenêtre actuelle du service, reliée (la gérer) ou non (la relier).
-- **Relié** : bord vert, coche, et un trait vers le centre. intervals.icu et Nolio s'allument des deux côtés (une seule connexion). Sur téléphone, les traits sont remplacés par une flèche entre les colonnes, et « Relier » par « + ».
+- **Relié** : bord vert, coche, et un trait vers le centre. intervals.icu et Nolio s'allument des deux côtés (une seule connexion). Sur téléphone, les traits et « Relier » restent, en plus serré.
 - **Une connexion ou une déconnexion** met l'écran à jour sans le fermer.
 - Fermeture par la croix, Échap ou un toucher hors de l'écran ; le focus revient à l'ordinateur (comme les autres panneaux).
 
