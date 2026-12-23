@@ -42,8 +42,12 @@ module.exports = async function cabines({ browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   if (!(await waitForRender(page, 420_000))) steps.fail('la vue 3D ne s’est pas construite');
   await click('connect-sim');
-  await sleep(1000);
-  await click('ride-toggle');
+  // Sur cet écran, le premier coup de pédale du trainer simulé lance la sortie. Le bouton dit si elle tourne : on ne le
+  // touche que si elle ne tourne pas, sinon le clic l'arrêterait.
+  const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
+  const autoStartBy = Date.now() + 20_000;
+  while (Date.now() < autoStartBy && !(await rideOn())) await sleep(500);
+  if (!(await rideOn())) await click('ride-toggle');
   // Le pied de l'ascenseur est à 480 m, à quelque 25 km/h.
   await until((s) => Number(s.cosmos) >= 0.9, 420_000);
   await steps.mark('dans l’ascenseur, en pleine galaxie', { cosmos: (c) => Number(c) >= 0.9, hud: /Gare céleste dans/ });
