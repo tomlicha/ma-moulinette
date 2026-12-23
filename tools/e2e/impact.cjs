@@ -125,6 +125,10 @@ const SCENARIOS = {
     'src/app/{wardrobe-keeper,challenge-watch,ride-keeper}.ts', 'src/ui/ride/hud.{ts,css}', 'src/render/riders/{rider-stage,rider-portrait,rider-portrait-render}.ts', 'src/render/core/region-material.ts',
     'src/ui/home/home.css', 'src/ui/account/account-chip.ts',
   ],
+  levelup: [
+    'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
+    'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
+  ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',
@@ -178,8 +182,11 @@ const LONG = ['recap'];
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements
  * qui durent quelques secondes, la fin d'une séance, la cadence des images de la vue) : joués SEULS, un à la fois, dans le job de la vue 3D. Mesure du 17 décembre
  * 2026 : sur un processeur partagé à 3 scénarios ils échouaient deux fois de suite (sur mac surtout, densité 2).
+ * Depuis le 23 décembre 2026 aussi : `bluetooth` (10 s de puissance nulle puis des envois attendus à l'heure ; sur mac, 325 s
+ * et un échec contre 129 s les jours où il passe) et les vues de Montréal, la ville la plus lourde à construire (`montreal`,
+ * `hiver` : sur iPad à 3, pas prête au bout de 150 s).
  */
-const ALONE = ['route', 'group', 'passing', 'finish', 'resolution'];
+const ALONE = ['route', 'group', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

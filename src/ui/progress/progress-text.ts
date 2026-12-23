@@ -10,7 +10,7 @@ export type CourseName = (id: string) => string | undefined;
 
 export const number = (x: number, digits = 0) => x.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const km = (m: number) => `${number(m / 1000, m < 100_000 ? 1 : 0)} km`;
-const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n > 1 ? many : one}`;
 
 export function duration(seconds: number): string {
   const min = Math.round(seconds / 60);

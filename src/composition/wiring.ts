@@ -126,6 +126,8 @@ export interface Wiring {
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
   progressLive: (rideId: string) => void;
+  /** La sortie en cours telle qu'elle est en mémoire, toutes les 5 s : la barre de niveau du HUD suit. */
+  progressTally: (entry: import('../domain/progress/ride-entry').RideEntry) => void;
   /** Pose les points de la sortie sur le récapitulatif, pour la période qu'il montre. */
   progressRecap: (fromMs: number, toMs: number) => void;
   /** Écrit au carnet ce que la sortie compte jusqu'ici, après ce qu'il a déjà entendu. */
