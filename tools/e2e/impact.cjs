@@ -169,6 +169,7 @@ const SCENARIOS = {
     'src/render/world/cabins/**', 'src/render/world/{cable-car,sky-road,world}.ts', 'src/render/ride-view.ts',
     'src/render/core/{ambiance,precompile}.ts', 'src/domain/course/courses/{arc-en-ciel,alpe-dhuez}.ts',
   ],
+  'panneau-seance': ['src/ui/ride/{hud,hud-model}.ts', 'src/ui/ride/hud.css', 'src/style.css', 'src/composition/{hud,workout}.ts'],
   run: [
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
