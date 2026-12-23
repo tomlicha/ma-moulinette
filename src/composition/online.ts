@@ -142,6 +142,7 @@ export function composeOnline(w: Wiring): void {
   }, 1000);
 
   // La vue place les membres du groupe autour de moi (render/riders/group-formation.ts).
+  w.leaderSlot = () => groups.markedLeaderSlot;
   const here = w.ridersHere;
   w.ridersHere = () => here().map((r) => ({ ...r, groupRank: groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1 }));
 

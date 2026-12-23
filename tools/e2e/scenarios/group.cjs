@@ -121,6 +121,17 @@ module.exports = async function group({ playwright, browser, url }) {
     fs.mkdirSync(dir, { recursive: true });
     return screenshot(page, path.join(dir, `group-${name}.png`));
   };
+  // La scène 3D n'est redessinée que de loin en loin (voir DrawPacer) : changer la fenêtre efface le canevas et la redessine,
+  // pour que la capture montre l'instant présent et non une vieille image.
+  // Pas en CI : sans carte graphique, redessiner coûte si cher que les captures sont abandonnées et que le scénario double.
+  const redraw = async () => {
+    if (process.env.CI) return;
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: size.width, height: size.height - 2 });
+    await sleep(400);
+    await page.setViewportSize(size);
+    await sleep(1500);
+  };
   const snap = (label) =>
     page.evaluate((label) => {
       // La pastille est lue par `textContent` : sur l'accueil, la section Sortie est dessous (porte sur le monde), en
@@ -221,7 +232,7 @@ module.exports = async function group({ playwright, browser, url }) {
       group: {
         id: 'g1',
         name: 'Groupe de Lucie',
-        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [] },
+        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [{ atS: 0, text: 'Message de séance (test)', durationS: 600 }] },
         courseId: 'erables',
         t0: Date.now() + 1000,
         members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Tom L.' }],
@@ -259,6 +270,72 @@ module.exports = async function group({ playwright, browser, url }) {
   const gap = await page.evaluate(() => [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent))?.querySelector('.rn-gap')?.textContent ?? null);
   await steps.mark('séance de groupe : Lucie à ma hauteur malgré son retard', () => (gap === '0 m' ? undefined : `écart affiché à Lucie : ${JSON.stringify(gap)}`));
   await shot('5-groupe');
+
+  // Lucie mène la séance : son nom porte la couronne, et tant qu'elle roule avec nous aucun chevron ne la cherche.
+  // Le récapitulatif de la sortie libre arrêtée plus haut est resté ouvert : le fermer pour voir la route sur les captures.
+  await page.evaluate(() => document.getElementById('recap')?.close());
+  const leader = () =>
+    page.evaluate(() => {
+      const beacon = document.querySelector('.leader-beacon');
+      const box = (e) => e.getBoundingClientRect();
+      const shown = !!beacon && !beacon.hidden;
+      const hits = [];
+      let inside = true;
+      if (shown) {
+        const a = box(beacon.querySelector('.leader-beacon-arrow'));
+        // Le chevron tourne dans un carré de 56 px : on juge son cœur, pas les coins vides du carré tourné.
+        const core = { left: a.left + a.width / 2 - 20, right: a.left + a.width / 2 + 20, top: a.top + a.height / 2 - 20, bottom: a.top + a.height / 2 + 20 };
+        for (const r of [core, box(beacon.querySelector('.leader-beacon-label'))]) {
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) inside = false;
+          for (const panel of document.querySelectorAll('#hud .hud-p, #near, #crowd, #click-lost, #ride-menu-open, #ride-quick, #ride-gears')) {
+            const p = box(panel);
+            if (p.width && p.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) hits.push(panel.id || panel.className);
+          }
+        }
+      }
+      return { tag: document.querySelector('.rider-tag.leader')?.textContent ?? null, shown, text: shown ? beacon.textContent : '', inside, hits };
+    });
+  await waitFor(() => !!document.querySelector('.rider-tag.leader'), 20000);
+  const near = await leader();
+  await steps.mark('séance de groupe : le nom du meneur porte la couronne, sans chevron', () =>
+    /Lucie/.test(near.tag ?? '') && !near.shown ? undefined : `meneur en vue : ${JSON.stringify(near)}`,
+  );
+  await redraw();
+  await shot('7-meneur-en-vue');
+
+  // Lucie s'arrête là : au-delà de 30 m elle n'est plus dessinée à côté de nous, le chevron la montre derrière.
+  const stop = sent.at(-1);
+  clearInterval(timer);
+  timer = setInterval(() => socket.send(snapshot({ slot: 2, edgeRank: stop.edgeRank, forward: stop.forward, sM: stop.sM, speedMs: 0, tMs: Date.now() - t0 })), 250);
+  await waitFor(() => document.querySelector('.leader-beacon')?.hidden === false, 30000);
+  await sleep(700); // le chevron glisse jusqu'à sa place, les panneaux sont remesurés
+  const away = await leader();
+  await steps.mark('séance de groupe : meneur séparé, un chevron le montre hors des panneaux', () => {
+    if (!away.shown || !/Lucie\s*\d+([,.]\d+)? k?m/.test(away.text)) return `chevron : ${JSON.stringify(away)}`;
+    if (!away.inside) return 'le chevron ou son nom dépasse de l’écran';
+    if (away.hits.length) return `le chevron recouvre : ${away.hits.join(', ')}`;
+  });
+  await redraw();
+  await shot('8-meneur-hors-champ');
+
+  // Puis loin devant (non dessinée), un message de séance affiché : le chevron monte sans couvrir de panneau.
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const me = sent.at(-1);
+    socket.send(snapshot({ slot: 2, edgeRank: me.edgeRank, forward: me.forward, sM: me.sM + (me.forward ? 400 : -400), speedMs: me.speedMs, tMs: Date.now() - t0 }));
+  }, 250);
+  await waitFor(() => /[34]\d\d\s*m/.test(document.querySelector('.leader-beacon:not([hidden])')?.textContent ?? ''), 30000);
+  await sleep(700);
+  const ahead = await leader();
+  const message = await page.evaluate(() => document.querySelector('#hud .hud-message')?.getBoundingClientRect().height ?? 0);
+  await steps.mark('séance de groupe : meneur loin devant, le chevron évite le message et la puissance', () => {
+    if (!message) return 'le message de séance n’est pas affiché';
+    if (!ahead.shown || !/Lucie\s*[34]\d\d\s*m/.test(ahead.text)) return `chevron : ${JSON.stringify(ahead)}`;
+    if (!ahead.inside) return 'le chevron ou son nom dépasse de l’écran';
+    if (ahead.hits.length) return `le chevron recouvre : ${ahead.hits.join(', ')}`;
+  });
+  await redraw();
+  await shot('9-meneur-devant');
 
   // Compte de développement : trois coureurs virtuels rejoignent le peloton depuis le menu de la sortie.
   await page.evaluate(() => {

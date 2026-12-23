@@ -28,6 +28,7 @@ function view(everyMs: number) {
     othersSource: () => [],
     traffic: { update: () => ({}) },
     others: { place: noop },
+    leader: { object: { visible: true } },
     shownDistance: { reset: noop },
     journey: { pointAt: () => ({}) },
     mood: 'day',
@@ -49,6 +50,7 @@ describe('drawDeparture', () => {
     const v = view(0);
     for (let i = 0; i < 3; i++) draw(v);
     expect(render).toHaveBeenCalledTimes(3);
+    expect(v.leader.object.visible).toBe(false); // pas de couronne au départ du garage
   });
 
   it('ne dessine que l’ouverture demandée, et rend tout le canevas à la fin', () => {
@@ -89,5 +91,28 @@ describe('resize', () => {
 
   it('ne prévient pas quand la taille est la même : rien n’est effacé', () => {
     expect(sized({ w: 857, h: 331 }).onCanvasCleared).not.toHaveBeenCalled();
+  });
+});
+
+describe('dispose', () => {
+  it('efface les noms et le chevron : une vue perdue ne laisse rien à l’écran', () => {
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('removeEventListener', () => {});
+    const noop = () => {};
+    const v = {
+      disposed: false,
+      fill: { stop: noop },
+      raf: 0,
+      resizeObserver: { disconnect: noop },
+      others: { dispose: noop },
+      leader: { dispose: noop },
+      renderer: { dispose: noop },
+      onTags: vi.fn(),
+      onLeader: vi.fn(),
+    };
+    RideView.prototype.dispose.call(v as unknown as RideView);
+    expect(v.onTags).toHaveBeenCalledWith([]);
+    expect(v.onLeader).toHaveBeenCalledWith(undefined);
+    vi.unstubAllGlobals();
   });
 });

@@ -28,6 +28,7 @@ export function composeRide(w: Wiring): void {
    */
   const journey = new Journey(WORLDS);
   w.journey = journey;
+  w.leaderSlot = () => undefined;
   w.ridersHere = () => w.world.riders().filter((r) => journey.world.edges.has(r.point.edgeId));
 
   /** La sortie virtuelle : son cycle de vie et son pas de 100 ms. Le reste de la page s'abonne à ses événements. */
