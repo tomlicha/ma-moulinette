@@ -1,0 +1,173 @@
+'use strict';
+// L'ordinateur du garage, « le trajet » (docs/design/ordinateur.md), serveur de comptes et intégrations simulés : visiteur,
+// compte relié, la carte d'un service qui ouvre sa fenêtre et reprend le focus, une connexion qui arrive sans déplacer le
+// focus, la déconnexion de Strava sans rouvrir l'écran, et le serveur de comptes en panne. À chaque étape : rien qui défile,
+// rien hors de l'écran, cibles de 44 px. Captures `.e2e/journey-<profil>-*.png`.
+const fs = require('node:fs');
+const path = require('node:path');
+const { activeProfile, openComputer, openPage, screenshot, sleep, ROOT, Steps } = require('../lib.cjs');
+
+module.exports = async function journey({ browser, url }) {
+  const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const profile = activeProfile()?.name ?? 'desktop';
+  fs.mkdirSync(path.join(ROOT, '.e2e'), { recursive: true });
+  const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `journey-${profile}-${name}.png`));
+
+  const server = { user: null, broken: false, connected: { intervals: true } };
+  const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  await page.route('**/api/auth/**', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    if (server.broken) return json(route, 500, {});
+    if (name === 'me') return json(route, 200, { user: server.user, methods: { strava: true, dev: false } });
+    if (name === 'logout') server.user = null;
+    return json(route, 200, {});
+  });
+  await page.route('**/api/integrations/**', (route) => {
+    const [, , , provider, name] = new URL(route.request().url()).pathname.split('/');
+    if (name === 'status') return json(route, 200, { configured: true, connected: !!server.connected[provider] });
+    return json(route, 200, {});
+  });
+  await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
+
+  const snapshot = (label) =>
+    page.evaluate((label) => {
+      const panel = document.getElementById('garage-computer');
+      const screen = panel.querySelector('.journey-screen');
+      const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const all = (selector) => [...panel.querySelectorAll(selector)].filter(shown);
+      const name = (el) => el.dataset.service ? `${el.dataset.side}:${el.dataset.service}` : el.className || el.id || el.textContent.trim().slice(0, 30);
+      const frame = screen?.getBoundingClientRect();
+      const inside = (r) => !!frame && r.top >= frame.top - 1 && r.left >= frame.left - 1 && r.bottom <= frame.bottom + 1 && r.right <= frame.right + 1;
+      const targets = all('button, a[href]');
+      const overlaps = [];
+      for (let i = 0; i < targets.length; i++) {
+        const a = targets[i].getBoundingClientRect();
+        for (let j = i + 1; j < targets.length; j++) {
+          const b = targets[j].getBoundingClientRect();
+          if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) overlaps.push(`${name(targets[i])} / ${name(targets[j])}`);
+        }
+      }
+      const cards = all('[data-service]');
+      return {
+        label,
+        open: panel.hasAttribute('data-open'),
+        account: panel.dataset.account ?? null,
+        title: panel.querySelector('h2').textContent.trim(),
+        cards: cards.map((c) => `${name(c)}:${c.dataset.state}`).join(','),
+        disabled: cards.filter((c) => c.disabled).length,
+        labels: cards.map((c) => c.getAttribute('aria-label')).join(' | '),
+        links: all('.journey-links path.journey-link').length,
+        caption: panel.querySelector('.journey-caption')?.textContent.trim() ?? '',
+        // Sur un écran bas ou étroit, la roue se resserre et sa légende s'efface.
+        captionAsExpected: all('.journey-caption').length === (matchMedia('(max-width: 900px), (max-height: 560px)').matches ? 0 : 1),
+        rider: all('.journey-rider')[0]?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+        note: all('.journey-unavailable')[0]?.textContent.trim() ?? '',
+        strava: all('.strava-connect').length,
+        footer: all('.journey-foot button, .journey-foot span').map((e) => e.textContent.trim()).join(' | '),
+        focus: document.activeElement?.dataset?.service ? `${document.activeElement.dataset.side}:${document.activeElement.dataset.service}` : (document.activeElement?.className ?? null),
+        small: targets.filter((t) => { const r = t.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5; }).map((t) => `${name(t)} ${Math.round(t.getBoundingClientRect().width)}x${Math.round(t.getBoundingClientRect().height)}`).join(', '),
+        outside: [...targets, ...all('h2, h3, .journey-caption, .journey-note, .account-legal, .account-pitch')].filter((e) => !inside(e.getBoundingClientRect())).map(name).join(', '),
+        overlaps: overlaps.join(', '),
+        scrolls: screen ? screen.scrollHeight > screen.clientHeight + 1 || screen.scrollWidth > screen.clientWidth + 1 : null,
+      };
+    }, label);
+
+  const s = new Steps(snapshot);
+  const waitFor = async (fn, arg, ms = 8000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await page.evaluate(fn, arg)) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+  const card = (side, id) => page.locator(`#garage-computer [data-side="${side}"][data-service="${id}"]`);
+  const cardState = (side, id, state) => waitFor(([side, id, state]) => document.querySelector(`#garage-computer [data-side="${side}"][data-service="${id}"]`)?.dataset.state === state, [side, id, state]);
+  /** Ce que tout écran du trajet doit tenir, dans tous ses états. */
+  const sound = { open: true, title: 'Où vont tes données', small: '', outside: '', overlaps: '', scrolls: false };
+  const EIGHT = ['from:intervals', 'from:trainingpeaks', 'from:final-surge', 'from:nolio', 'to:strava', 'to:intervals', 'to:garmin', 'to:nolio'];
+  const states = (on) => EIGHT.map((c) => `${c}:${on.includes(c) ? 'on' : 'off'}`).join(',');
+
+  try {
+    // 1. Visiteur : huit cartes fermées, le bouton officiel au centre.
+    await page.reload();
+    await openComputer(page);
+    await waitFor(() => !!document.querySelector('#garage-computer .strava-connect'));
+    await sleep(400);
+    await s.mark('visiteur', {
+      ...sound,
+      account: 'out',
+      cards: EIGHT.map((c) => `${c}:locked`).join(','),
+      disabled: 8,
+      strava: 1,
+      links: 0,
+      rider: '',
+      footer: 'Compatible with Strava',
+    });
+    await capture('visiteur');
+
+    // 2. Connecté, intervals.icu relié : deux côtés allumés, trois traits.
+    server.user = { id: 'u1', displayName: 'Testeur', nameConfirmed: true };
+    await page.reload();
+    await openComputer(page);
+    await cardState('to', 'intervals', 'on');
+    await cardState('from', 'trainingpeaks', 'off');
+    await sleep(500);
+    await s.mark('connecté', {
+      ...sound,
+      account: 'in',
+      cards: states(['from:intervals', 'to:intervals', 'to:strava']),
+      disabled: 0,
+      strava: 0,
+      links: 3,
+      captionAsExpected: true,
+      caption: (c) => c.startsWith('Ma Moulinette') && c.includes('2 services reliés'),
+      rider: /Testeur/,
+      footer: 'Changer de nom | Mes données | Compatible with Strava',
+      labels: /Relier TrainingPeaks/,
+    });
+    await capture('connecte');
+
+    // 3. Une carte ouvre la fenêtre du service ; fermée, le focus revient sur la carte.
+    await card('from', 'trainingpeaks').click();
+    if (!(await waitFor(() => document.querySelector('dialog[aria-labelledby="trainingpeaks-title"]')?.open, undefined, 15_000))) s.fail('carte TrainingPeaks : sa fenêtre ne s’ouvre pas');
+    await page.locator('dialog[open] [data-act="close"]').click();
+    await waitFor(() => !document.querySelector('dialog[open]'));
+    await s.mark('fenêtre TrainingPeaks refermée', { ...sound, focus: 'from:trainingpeaks' });
+
+    // 4. La réponse d'un service arrive pendant que sa carte a le focus : il y reste.
+    await card('from', 'trainingpeaks').focus();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('mm:trainingpeaks-changed', { detail: { connected: true } })));
+    await cardState('from', 'trainingpeaks', 'on');
+    await s.mark('TrainingPeaks vient d’être relié', { ...sound, focus: 'from:trainingpeaks', links: 4, caption: /3 services reliés/ });
+
+    // 5. Changer de nom : la fenêtre du nom.
+    await page.locator('#garage-computer [data-journey="name"]').click();
+    if (!(await waitFor(() => document.querySelector('dialog.name-dialog')?.open))) s.fail('« Changer de nom » : la fenêtre ne s’ouvre pas');
+    await page.locator('#name-later').click();
+    await waitFor(() => !document.querySelector('dialog[open]'));
+
+    // 6. Se déconnecter depuis la fenêtre Strava : l'écran passe à « sans compte » sans être rouvert.
+    await card('to', 'strava').click();
+    await waitFor(() => document.querySelector('dialog.strava-dialog')?.open, undefined, 15_000);
+    await page.locator('#strava-logout').click();
+    await waitFor(() => document.getElementById('garage-computer').dataset.account === 'out');
+    await waitFor(() => !document.querySelector('dialog[open]'));
+    await s.mark('déconnecté de Strava', { ...sound, account: 'out', disabled: 8, strava: 1, links: 0, rider: '' });
+
+    // 7. Serveur de comptes en panne : on le dit, aucune carte.
+    server.broken = true;
+    await page.reload();
+    await openComputer(page);
+    await sleep(800);
+    await s.mark('comptes indisponibles', { ...sound, account: 'unavailable', cards: '', note: 'Comptes indisponibles pour l’instant', strava: 0 });
+  } finally {
+    await page.context().close();
+  }
+
+  // Les refus 500 simulés (serveur en panne) sont voulus : le navigateur les note en erreur de ressource.
+  const errors = pageErrors.filter((e) => !/Failed to load resource/.test(e));
+  const failures = [...s.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, steps: s.list }, failures };
+};

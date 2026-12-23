@@ -360,16 +360,6 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .gw-offer .gw-name { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .gw-switch::before { transition: none; } }
 
-/* L'ordinateur : le compte ; son menu se déplie sur place, sous la pastille. */
-:where(:root:not([data-home=classic])) .garage-computer-account { min-height: 0; overflow-y: auto; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account { margin: 0; flex-direction: column; align-items: stretch; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-out { padding: 14px; border-radius: 16px; background: #F8F3EB; border: 0; box-shadow: none; backdrop-filter: none; align-items: flex-start; gap: 12px; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-pitch { display: flex; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-legal { position: static; background: none; padding: 0; white-space: normal; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-chip { width: 100%; box-shadow: none; background: #F8F3EB; border: 0; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-status { display: flex; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-menu { position: static; width: auto; min-width: 0; max-height: none !important; overflow: visible !important; margin-top: 6px; padding: 4px 0 0; box-shadow: none; background: none; }
-
 /* Le tableau : les séances, une colonne, la choisie dépliée. */
 :where(:root:not([data-home=classic])) .home-seances { --panel-w: 480px; gap: 10px; }
 :where(:root:not([data-home=classic])) .home-seances-head { align-items: center; }
@@ -441,11 +431,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .home-kicker { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }
   /* Le placard tient sans défiler : l'explication cède sa place aux quatre appareils. */
-  :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
-  /* L'ordinateur : le menu du compte sur deux colonnes, pour qu'il tienne sans défiler. */
-  :where(:root:not([data-home=classic])) #garage-computer { --panel-w: 640px; }
-  :where(:root:not([data-home=classic])) .garage-computer-account .account-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-  :where(:root:not([data-home=classic])) .garage-computer-account .account-note { grid-column: 1 / -1; }
+  :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint { display: none; }
   :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
   /* Le vestiaire : la moitié gauche reste au personnage. */

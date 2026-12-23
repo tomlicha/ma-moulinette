@@ -259,4 +259,27 @@ async function openComputer(page) {
   }, null, { timeout: 15_000 });
 }
 
-module.exports = { openComputer, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
+/**
+ * Le compte relié, là où le cycliste le voit : sur l'accueil, la carte Strava de l'ordinateur est allumée ; ailleurs, la
+ * pastille du compte est dans l'en-tête.
+ */
+async function openAccount(page) {
+  await openComputer(page);
+  const onHome = await page.evaluate(() => !document.querySelector('[data-view="accueil"]').hidden);
+  await page.locator(onHome ? '#garage-computer [data-service="strava"][data-state="on"]' : '.account-chip:visible').first().waitFor();
+}
+
+/** Ouvre la fenêtre d'un service : sur l'accueil, sa carte dans l'ordinateur ; ailleurs, sa ligne du menu du compte. */
+async function openService(page, id) {
+  const onHome = await page.evaluate(() => !document.querySelector('[data-view="accueil"]').hidden);
+  if (onHome) {
+    await openComputer(page);
+    // Un service à deux cartes (intervals.icu, Nolio) : la première, celle d'où viennent les séances.
+    await page.locator(`#garage-computer [data-service="${id}"]`).first().click();
+    return;
+  }
+  await page.locator('.account-chip:visible').first().click();
+  await page.locator(`.account-menu:visible [data-act="${id}"]`).click();
+}
+
+module.exports = { openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };

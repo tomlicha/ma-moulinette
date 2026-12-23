@@ -15,7 +15,7 @@ export function setupHomeStyle(toggle: () => void): (classic: boolean) => void {
   const courseHead = $('home-courses').querySelector('.garage-panel-head')!;
   const account = $('garage-computer-account');
   const header = button.parentElement!;
-  const computer = $('garage-computer');
+  const computer = $('garage-journey-body');
   const seances = $('home-seances-title');
   const board = seances.previousElementSibling as HTMLElement;
   button.addEventListener('click', toggle);

@@ -23,6 +23,8 @@ import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
 import { DressGesture } from '../ui/home/dress-gesture';
 import { GarageGearView } from '../ui/home/garage-gear-view';
+import { readJourney } from '../ui/home/garage-journey-model';
+import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
@@ -81,7 +83,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       if (panel === 'gear') void w.runSensors();
     },
     document,
-    (panel) => (panel === 'wardrobe' ? dressing.close() : panel === 'showcase' && showcase.close()), // la croix, Échap
+    (panel) => {
+      // La croix, Échap.
+      if (panel === 'wardrobe') dressing.close();
+      else if (panel === 'showcase') showcase.close();
+      else if (panel === 'computer') spotsHost.inert = false;
+    },
   );
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
@@ -166,7 +173,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'poster':
         return panels.show('courses', opener);
       case 'computer':
-        return panels.show('computer', opener);
+        panels.show('computer', opener);
+        spotsHost.inert = true;
+        return;
       case 'board':
         return $('home-seance-card').click();
       case 'envelope':
@@ -294,12 +303,28 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     void showPoster();
   };
 
-  // --- L'ordinateur, l'enveloppe, la porte ---
+  // --- L'ordinateur : le trajet des données, lu dans le compte qui y est posé ---
+  const spotsHost = $('garage-spots');
+  /** Une carte touchée : la ligne du même service dans le menu du compte, caché, qui ouvre sa fenêtre. */
+  const menuRow = (act: string) => computer.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)?.click();
+  const journey = new GarageJourneyView($('garage-journey'), $('garage-journey-rider'), {
+    open: (id) => menuRow(id),
+    rename: () => menuRow('name'),
+    data: () => menuRow('data'),
+  });
+  // Toucher autour de l'écran le ferme.
+  $('garage-computer').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) panels.close();
+  });
   const showScreen = () => {
     const s = readComputerScreen(computer);
     view?.setScreen(s.title, s.lines);
+    journey.render(readJourney(computer));
   };
   new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  showScreen();
+
+  // --- L'enveloppe, la porte ---
   const showChips = () => {
     const unread = newsChip.dataset.unread !== undefined && newsChip.dataset.unread !== '0' && newsChip.dataset.unread !== '';
     spots.setDot('envelope', unread);
@@ -332,7 +357,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Le vestiaire : il s'avance face à la caméra, qui vient à lui ; le panneau à droite, sans voile ---
   const wardrobePanel = $('garage-wardrobe');
-  const spotsHost = $('garage-spots');
   const catcher = $('garage-dress-catcher');
   const wardrobeView = new GarageWardrobeView(
     $('garage-wardrobe-body'),

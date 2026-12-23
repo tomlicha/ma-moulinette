@@ -52,7 +52,7 @@ const SCENARIOS = {
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
     'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
-    'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*.ts',
+    'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*',
   ],
   garage: [
     'src/domain/garage/**', 'src/app/{garage-stage,garage-departure,view-prepared,first-stride}.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
@@ -93,20 +93,20 @@ const SCENARIOS = {
   ],
   integrations: [
     'src/ui/account/{final-surge,trainingpeaks}-dialog.ts', 'src/ui/account/integration-events.ts', 'src/app/{final-surge,trainingpeaks,provider}-*.ts',
-    'src/infra/integrations/**', 'src/infra/net/{final-surge,trainingpeaks,integration-error}.ts', 'src/composition/account.ts',
+    'src/infra/integrations/**', 'src/infra/net/{final-surge,trainingpeaks,integration-error}.ts', 'src/composition/account.ts', 'src/ui/home/garage-journey*',
   ],
   garmin: [
     'src/ui/account/garmin-dialog.ts', 'src/ui/editor/garmin-send-dialog.ts', 'src/ui/ride/garmin-export-button.ts', 'src/app/garmin-*.ts',
-    'src/domain/workout/garmin.ts', 'src/infra/net/garmin.ts', 'src/composition/account.ts',
+    'src/domain/workout/garmin.ts', 'src/infra/net/garmin.ts', 'src/composition/account.ts', 'src/ui/home/garage-journey*',
   ],
   intervals: [
     'src/ui/account/intervals-dialog.ts', 'src/ui/editor/intervals-send-dialog.ts', 'src/app/intervals-*.ts', 'src/domain/workout/intervals.ts',
-    'src/infra/net/{intervals,intervals-status}.ts', 'src/infra/integrations/intervals/**', 'src/composition/account.ts',
+    'src/infra/net/{intervals,intervals-status}.ts', 'src/infra/integrations/intervals/**', 'src/composition/account.ts', 'src/ui/home/garage-journey*',
   ],
   nolio: [
     'src/ui/account/nolio-dialog.ts', 'src/ui/editor/{platform,nolio}-send*.ts', 'src/app/nolio*.ts', 'src/app/ride-export.ts',
     'src/domain/workout/{nolio,log-platforms}.ts', 'src/infra/net/{nolio,nolio-status}.ts', 'src/infra/integrations/nolio/**',
-    'src/ui/ride/export-buttons.ts', 'src/composition/{account,recap}.ts',
+    'src/ui/ride/export-buttons.ts', 'src/composition/{account,recap}.ts', 'src/ui/home/garage-journey*',
   ],
   planreturn: [
     'src/app/{plan-return,plan-progress,provider-sync,provider-auto-sync,provider-import,final-surge-sync,recap-sender}.ts', 'src/domain/workout/plan-return.ts',
@@ -148,6 +148,7 @@ const SCENARIOS = {
     'src/domain/season/winter.ts', 'src/render/world/{winter,snow-cover,snowfall,terrain,decor,world,ground-wear,city-buildings,real-buildings,real-sites,real-mountains,ski-area}.ts',
     'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
   ],
+  journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
   update: [
     'src/app/app-updater.ts', 'src/infra/offline/**', 'src/ui/shared/update-chip.*', 'src/ui/shared/update-invite*', 'src/app/{update-invite,incoming-news}.ts', 'src/composition/{update,update-invite,platform}.ts', 'tools/offline/**',
