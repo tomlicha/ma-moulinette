@@ -112,3 +112,19 @@ export function linkPath(side: Side, card: Rect, hub: Rect): { d: string; tip: {
   const c = (x1 + x2) / 2;
   return { d: `M${x1} ${y1} C${c} ${y1} ${c} ${y2} ${x2} ${y2}`, tip: { x: x2, y: y2 } };
 }
+
+/** La couleur de chaque service, pour l'écran en miniature du garage (render/garage/garage-textures.ts). */
+const COLORS: Record<ServiceId, string> = {
+  strava: '#FC5200',
+  intervals: '#1d4ed8',
+  trainingpeaks: '#0A5DA6',
+  'final-surge': '#b91c1c',
+  nolio: '#1E64E6',
+  garmin: '#1A7FC1',
+};
+
+/** Le trajet réduit à ses pastilles : une par carte, allumée si le service est relié. */
+export function miniScreen(j: Journey): { from: { color: string; on: boolean }[]; to: { color: string; on: boolean }[] } {
+  const side = (s: Side) => j.cards.filter((c) => c.side === s).map((c) => ({ color: COLORS[c.id], on: c.state === 'on' }));
+  return { from: side('from'), to: side('to') };
+}

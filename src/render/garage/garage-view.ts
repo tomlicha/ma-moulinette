@@ -23,7 +23,7 @@ import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
-import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
+import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
 
@@ -48,7 +48,7 @@ export class GarageView {
   private readonly boardCanvas = makeCanvas(1024, 640);
   private readonly blankCanvas = makeCanvas(1024, 640);
   private readonly posterCanvas = makeCanvas(700, 980);
-  private readonly screenCanvas = makeCanvas(512, 352);
+  private readonly screenCanvas = makeCanvas(528, 320);
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
@@ -159,7 +159,7 @@ export class GarageView {
     const pg = this.posterCanvas.getContext('2d')!;
     pg.fillStyle = '#fff6e2';
     pg.fillRect(0, 0, this.posterCanvas.width, this.posterCanvas.height);
-    drawScreen(this.screenCanvas, 'Connexions', []);
+    drawScreen(this.screenCanvas, { from: [], to: [] });
     this.setItems({ trainer: false, hr: false, footpod: false, treadmill: false });
   }
 
@@ -298,8 +298,8 @@ export class GarageView {
     this.posterPop = 0;
   }
 
-  setScreen(title: string, lines: ScreenLine[]): void {
-    drawScreen(this.screenCanvas, title, lines);
+  setScreen(screen: MiniScreen): void {
+    drawScreen(this.screenCanvas, screen);
     this.room.screen.texture.needsUpdate = true;
   }
 

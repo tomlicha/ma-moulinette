@@ -19,11 +19,10 @@ import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
-import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
 import { DressGesture } from '../ui/home/dress-gesture';
 import { GarageGearView } from '../ui/home/garage-gear-view';
-import { readJourney } from '../ui/home/garage-journey-model';
+import { miniScreen, readJourney } from '../ui/home/garage-journey-model';
 import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
@@ -316,10 +315,17 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   $('garage-computer').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) panels.close();
   });
+  /** Le petit écran 3D n'est repeint que si son dessin change (et toujours sur une scène neuve). */
+  let painted = '';
   const showScreen = () => {
-    const s = readComputerScreen(computer);
-    view?.setScreen(s.title, s.lines);
-    journey.render(readJourney(computer));
+    const j = readJourney(computer);
+    journey.render(j);
+    const screen = miniScreen(j);
+    const key = JSON.stringify(screen);
+    if (!view || key === painted) return;
+    painted = key;
+    view.setScreen(screen);
+    stage.redraw();
   };
   new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   showScreen();
@@ -651,6 +657,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
       view = undefined;
+      painted = '';
       stage.detach();
       // Un canevas garde le contexte graphique qu'on vient de détruire : la prochaine scène en prend un neuf.
       const fresh = canvas.cloneNode() as HTMLCanvasElement;

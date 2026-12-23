@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { BENCH, centerOf, DESK, OBJECTS, ROOM, SCREEN_FACE, type Box } from '../../domain/garage/layout';
 import { placeBoxes, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
 import { mergeStatic } from '../core/merge-static';
 import { tint, veilMaterial } from './garage-veil';
@@ -503,8 +503,9 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   const [sw, sh] = size(S);
   const [sx, sy, sz] = centerOf(S);
   box(sw, sh, 0.035, C.darker, sx, sy, sz, root);
-  const screen = paintedPlane(sw - 0.04, sh - 0.04, canvases.screen, root);
-  screen.mesh.position.set(sx, sy, sz + 0.019);
+  const [fw, fh] = size(SCREEN_FACE);
+  const screen = paintedPlane(fw, fh, canvases.screen, root);
+  screen.mesh.position.set(...centerOf(SCREEN_FACE));
   box(0.05, sy - sh / 2 - dh, 0.04, C.darker, sx, (dh + sy - sh / 2) / 2, sz - 0.01, root);
   box(0.22, 0.012, 0.14, C.darker, sx, dh + 0.006, sz, root);
   box(0.36, 0.015, 0.12, C.dark, sx + 0.12, dh + 0.008, sz + 0.22, root);

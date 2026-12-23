@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caption, cardLabel, linkPath, readJourney } from './garage-journey-model';
+import { caption, cardLabel, linkPath, miniScreen, readJourney } from './garage-journey-model';
 
 /** Un compte factice : chaque sélecteur rend son élément, ou rien. */
 function account(found: Record<string, { textContent: string; hidden?: boolean; dataset?: { tone?: string } }>): ParentNode {
@@ -58,5 +58,11 @@ describe('le trajet de l’ordinateur', () => {
     const hub = { x: 430, y: 250, w: 140, h: 140 };
     expect(linkPath('from', { x: 26, y: 112, w: 334, h: 96 }, hub)).toEqual({ d: 'M360 160 C395 160 395 320 430 320', tip: { x: 430, y: 320 } });
     expect(linkPath('to', { x: 640, y: 112, w: 334, h: 96 }, hub)).toEqual({ d: 'M570 320 C605 320 605 160 640 160', tip: { x: 640, y: 160 } });
+  });
+
+  it('l’écran en miniature : une pastille par service, à la couleur du service, allumée s’il est relié', () => {
+    const m = miniScreen(readJourney(account({ '.account-who b': { textContent: 'T' }, '.account-menu-strava': { textContent: 'Strava connecté' }, '.account-menu-intervals': { textContent: 'intervals.icu connecté' } })));
+    expect(m.from).toEqual([{ color: '#1d4ed8', on: true }]);
+    expect(m.to).toEqual([{ color: '#FC5200', on: true }, { color: '#1d4ed8', on: true }]);
   });
 });
