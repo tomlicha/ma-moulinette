@@ -219,7 +219,7 @@ module.exports = async function group({ playwright, browser, url }) {
       group: {
         id: 'g1',
         name: 'Groupe de Lucie',
-        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [{ atS: 0, text: 'Garde un œil sur le meneur', durationS: 600 }] },
+        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [{ atS: 0, text: 'Message de séance (test)', durationS: 600 }] },
         courseId: 'erables',
         t0: Date.now() + 1000,
         members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Tom L.' }],
