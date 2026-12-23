@@ -94,8 +94,15 @@ export function trySlot(wardrobe: Wardrobe, slot: Slot, pieceId: string | undefi
   const piece = pieceId === undefined ? undefined : pieceById(pieceId);
   if (pieceId !== undefined && piece?.slot !== slot) return wardrobe;
   const where = sportFor(slot, sport);
-  const outfit = outfitOf(wardrobe, where);
-  return withOutfit(wardrobe, where, piece ? putOn(outfit, piece) : takeOff(outfit, slot));
+  return withOutfit(wardrobe, where, outfitWith(outfitOf(wardrobe, where), slot, piece));
+}
+
+/**
+ * La tenue avec `piece` à l'emplacement `slot`, et celle qu'elle demande ; sans pièce, l'emplacement revient à l'origine, avec
+ * ce qui ne va pas sans lui. Pour montrer une pièce : une roue pleine se voit sur le vélo de triathlon, le seul à la porter.
+ */
+export function outfitWith(outfit: Wardrobe['outfit'], slot: Slot, piece: Piece | undefined): Wardrobe['outfit'] {
+  return piece ? putOn(outfit, piece) : takeOff(outfit, slot);
 }
 
 /** Les couleurs d'une tenue, zone par zone (un cuissard choisi remplace celui de la « Tenue brique »), et ses lunettes. */

@@ -82,6 +82,12 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(choice.offers![0]!.paints).toMatchObject(offer[0]!.paint);
   });
 
+  it('la photo d’une roue ou d’un bidon la montre montée sur le vélo de triathlon, même si on roule sur le vélo de route', () => {
+    const offer = PIECES.filter((p) => ['roue-batons', 'roue-pleine', 'bidon-avant'].includes(p.id));
+    const p = wardrobePanel(state({ mode: 'choice', content: content({ pending: { count: 1, level: 5, offer } }) }));
+    expect(p.offers!.map((o) => o.paints)).toMatchObject([{ bike: 'tri', batons: true }, { bike: 'tri', disc: true }, { bike: 'tri', frontBottle: true }]);
+  });
+
   it('à vélo, deux sous-menus : Tenue (les vêtements) et Vélo (modèle, cadre, guidoline, selle, roues, bidons), selon l’emplacement regardé', () => {
     const p = wardrobePanel(state());
     expect(p.groups!.map((g) => [g.label, g.pressed, g.first])).toEqual([['Tenue', true, 'jersey'], ['Vélo', false, 'bike']]);

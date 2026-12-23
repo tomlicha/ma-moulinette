@@ -169,6 +169,8 @@ async function unlock(browser, url, profile) {
     await page.locator('[data-spot="wardrobe"]').click();
     await page.locator('#garage-wardrobe [data-c="choose"]').click();
     await steps.mark('niveau 5 : les deux roues proposées', { offers: (o) => o.includes('roue-batons') && o.includes('roue-pleine'), outfit: '' });
+    // Chaque carte finit par montrer sa pièce (photo du modèle, ou son dessin à défaut).
+    await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-offer .gw-art')].every((a) => !a.classList.contains('gw-wait') && a.querySelector('img, svg')), null, { timeout: 90_000 });
     await page.locator('#garage-wardrobe .gw-offer[data-piece="roue-batons"]').click();
     await sleep(1500);
     await steps.mark('essayer ne garde rien', { level5: '', outfit: '' });
