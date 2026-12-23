@@ -33,7 +33,7 @@ export const OBJECTS: Record<GarageObject, Box> = {
   posterPrev: { min: [-2.59, 1.54, -1.96], max: [-2.37, 1.76, -1.94] },
   posterNext: { min: [-1.79, 1.54, -1.96], max: [-1.57, 1.76, -1.94] },
   // L'écran de l'ordinateur, sur le bureau, à droite et en avant : il ne cache pas la porte.
-  computer: { min: [2.11, 0.78, -0.4], max: [2.81, 1.22, -0.2] },
+  computer: { min: [2.11, 0.81, -0.4], max: [2.81, 1.25, -0.2] },
   // L'enveloppe des nouveautés, posée sur le bureau.
   envelope: { min: [2.2, 0.76, -0.1], max: [2.44, 0.8, 0.06] },
   // La porte du garage, dans le mur du fond à droite : levée sur la route, où sont les amis.
@@ -46,8 +46,8 @@ export const OBJECTS: Record<GarageObject, Box> = {
 
 /** Le bureau sous l'ordinateur (décor). */
 /** La dalle de cet écran, au format large : le trajet s'y dessine en petit, et l'écran de la page s'ouvre dessus. */
-export const SCREEN_FACE: Box = { min: [2.13, 0.8, -0.281], max: [2.79, 1.2, -0.281] };
-export const DESK: Box = { min: [2.1, 0, -0.5], max: [2.82, 0.76, 0.1] };
+export const SCREEN_FACE: Box = { min: [2.13, 0.84, -0.281], max: [2.79, 1.24, -0.281] };
+export const DESK: Box = { min: [2.04, 0, -0.52], max: [2.86, 0.76, 0.1] };
 
 /**
  * Le banc devant l'affiche (décor), qu'on contourne. Décalé vers le centre pour dégager la penderie : le personnage s'y
