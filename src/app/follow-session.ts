@@ -1,4 +1,5 @@
 import { FollowTracker, type FollowEnd, type FollowPhase, type FollowSelf } from '../domain/group/follow';
+import type { LookSport } from '../domain/progress/wardrobe/saved';
 import type { NetPosition } from '../domain/course/track';
 import type { FollowEndReason, ServerGroupMessage } from '../infra/net/group-protocol';
 import { TypedEmitter } from '../shared/util/typed-emitter';
@@ -10,6 +11,7 @@ export interface FollowedRider {
   point: { x: number; z: number };
   speedMs: number;
   riding: boolean;
+  sport?: LookSport;
 }
 
 /** La part de la salle dont le suivi a besoin (et rien de plus : c'est ce qu'un test doit simuler). */
@@ -149,7 +151,7 @@ export class FollowSession extends TypedEmitter<{
     const cur = this.current;
     if (!cur || cur.phase === 'requesting') return;
     const r = this.deps.world.riders().find((x) => x.slot === cur.slot);
-    const status = this.tracker.update(dtS, self, r && { x: r.point.x, z: r.point.z, speedMs: r.speedMs, riding: r.riding });
+    const status = this.tracker.update(dtS, self, r && { x: r.point.x, z: r.point.z, speedMs: r.speedMs, riding: r.riding, sport: r.sport });
     if (status.ended) return this.stop(status.ended);
     this.current = { ...cur, phase: status.phase, gapM: status.gapM, assist: status.assist, ...(status.gapS !== undefined ? { gapS: status.gapS } : {}) };
     if (status.gapS === undefined) delete this.current.gapS;

@@ -44,6 +44,12 @@ describe('FollowTracker', () => {
     expect(t.update(0.1, me(), lead(60, { speedMs: 1 })).assist).toBe(0);
   });
 
+  it('n’aide pas derrière un coureur à pied : il ne donne aucune aspiration', () => {
+    const t = new FollowTracker();
+    expect(t.update(0.1, me(), lead(60, { sport: 'run' })).assist).toBe(0);
+    expect(t.update(0.1, me(), lead(60, { sport: 'bike' })).assist).toBeCloseTo(ASSIST_REDUCTION);
+  });
+
   it("l'aide reste modérée : de l'ordre de 15 % de la traînée", () => {
     expect(ASSIST_REDUCTION).toBeGreaterThan(0.1);
     expect(ASSIST_REDUCTION).toBeLessThan(0.2);

@@ -67,6 +67,18 @@ describe('FollowSession', () => {
     expect(session.assist).toBe(0);
   });
 
+  it('pas d’aide derrière un coureur à pied, et elle revient quand il reprend son vélo', () => {
+    const riders = [lucie(60, { sport: 'run' })];
+    const { session } = setup(riders);
+    session.request(7, 'Lucie', 'chase');
+    session.handle({ type: 'followStart', slot: 7, name: 'Lucie', pos });
+    session.update(0.1, self);
+    expect(session.assist).toBe(0);
+    riders[0] = lucie(60, { sport: 'bike' });
+    session.update(0.1, self);
+    expect(session.assist).toBeGreaterThan(0.1);
+  });
+
   it("n'émet `changed` que lorsque l'écart lu change à l'œil (par 5 m)", () => {
     const riders = [lucie(60)];
     const { session } = setup(riders);

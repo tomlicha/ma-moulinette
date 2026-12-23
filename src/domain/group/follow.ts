@@ -6,6 +6,7 @@
  * `ASSIST_FROM_M` derrière lui (et à moins de `ASSIST_RANGE_M`), une aspiration de rappel s'ajoute, celle qu'on aurait à
  * `ASSIST_AS_IF_M` de sa roue ; plus près, la vraie aspiration (`draft.ts`) fait le travail.
  */
+import type { LookSport } from '../progress/wardrobe/saved';
 import { DRAFT_DECAY_M, DRAFT_MAX, DRAFT_MIN_SPEED_MS } from '../sim/draft';
 
 /** Sous cet écart, l'aspiration normale suffit : pas d'aide en plus, en m. */
@@ -47,6 +48,8 @@ export interface FollowLeader {
   z: number;
   speedMs: number;
   riding: boolean;
+  /** À pied, il n'abrite personne : aucune aide derrière lui. Absent : à vélo. */
+  sport?: LookSport;
 }
 
 export interface FollowStatus {
@@ -93,7 +96,7 @@ export class FollowTracker {
     this.farS = dist > ASSIST_RANGE_M ? this.farS + dtS : 0;
     const dropped = this.farS >= DROP_AFTER_S;
 
-    const canAssist = ahead && leader.riding && leader.speedMs >= DRAFT_MIN_SPEED_MS && dist > ASSIST_FROM_M && dist <= ASSIST_RANGE_M;
+    const canAssist = ahead && leader.riding && leader.sport !== 'run' && leader.speedMs >= DRAFT_MIN_SPEED_MS && dist > ASSIST_FROM_M && dist <= ASSIST_RANGE_M;
     return {
       phase: paused ? 'leader-paused' : dropped ? 'dropped' : 'following',
       gapM,
