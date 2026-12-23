@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { centerOf, OBJECTS } from '../../domain/garage/layout';
-import { drawBoard, POSTER_PILLS, posterNameLines, type BoardContent } from './garage-textures';
+import { drawBoard, drawScreen, POSTER_PILLS, posterNameLines, type BoardContent, type MiniScreen } from './garage-textures';
 
 /** Un canevas factice : une police plus large que la moyenne, et la place que prend chaque texte écrit. */
 function board(content: BoardContent | null) {
@@ -59,5 +59,29 @@ describe('l’affiche du parcours', () => {
       expect(Math.abs(((x - P.min[0]) / (P.max[0] - P.min[0])) * 700 - POSTER_PILLS[key].x)).toBeLessThan(5);
       expect(Math.abs(((P.max[1] - y) / (P.max[1] - P.min[1])) * 980 - POSTER_PILLS[key].y)).toBeLessThan(5);
     }
+  });
+});
+
+describe('l’écran de l’ordinateur, en miniature', () => {
+  /** Les tracés que le dessin demande : un trait courbe par service relié, et aucun texte (illisible à cette taille). */
+  function calls(screen: MiniScreen) {
+    const count: Record<string, number> = {};
+    const context = new Proxy({} as Record<string, unknown>, {
+      get: (t, k: string) => (k in t ? t[k] : () => void (count[k] = (count[k] ?? 0) + 1)),
+      set: (t, k: string, v) => ((t[k] = v), true),
+    });
+    drawScreen({ width: 528, height: 320, getContext: () => context } as unknown as HTMLCanvasElement, screen);
+    return count;
+  }
+  const s = (on: boolean) => ({ color: '#FC5200', on });
+
+  it('un trait pour chaque service relié, aucun texte', () => {
+    const count = calls({ from: [s(true), s(false)], to: [s(true), s(true)] });
+    expect(count.bezierCurveTo).toBe(3);
+    expect(count.fillText ?? 0).toBe(0);
+  });
+
+  it('rien de relié : aucun trait', () => {
+    expect(calls({ from: [s(false)], to: [s(false), s(false)] }).bezierCurveTo ?? 0).toBe(0);
   });
 });

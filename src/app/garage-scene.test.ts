@@ -7,7 +7,7 @@ interface Fake {
   dispose(): void;
 }
 
-function setup() {
+function setup(attach?: () => Promise<void>) {
   const log: string[] = [];
   const builds: { view: Fake; arrive: () => Promise<void>; fail: () => Promise<void> }[] = [];
   const flush = () => new Promise<void>((ok) => setTimeout(ok, 0));
@@ -17,7 +17,10 @@ function setup() {
         const view: Fake = { id: builds.length + 1, disposed: false, dispose: () => ((view.disposed = true), log.push(`dispose ${view.id}`)) };
         builds.push({ view, arrive: () => (ok(view), flush()), fail: () => (fail(new Error('pas de GPU')), flush()) });
       }),
-    attach: async (v) => void log.push(`attach ${v.id}`),
+    attach: async (v) => {
+      log.push(`attach ${v.id}`);
+      await attach?.();
+    },
     detach: () => log.push('detach'),
     shown: () => log.push('shown'),
     failed: () => log.push('failed'),
@@ -34,6 +37,16 @@ describe('GarageScene', () => {
     await builds[0]!.arrive();
     expect(log).toEqual(['attach 1', 'shown']);
     expect(scene.view?.id).toBe(1);
+  });
+
+  it('en échec une fois branchée, elle est débranchée avant d’être détruite : plus rien ne la vise', async () => {
+    const { scene, log, builds } = setup(async () => {
+      throw new Error('pas de GPU');
+    });
+    scene.load();
+    await builds[0]!.arrive();
+    expect(log).toEqual(['attach 1', 'detach', 'dispose 1', 'failed']);
+    expect(scene.view).toBeUndefined();
   });
 
   it('libérée, elle est détachée puis détruite, et se refait au retour', async () => {

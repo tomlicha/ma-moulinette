@@ -126,7 +126,7 @@ export function setupAccount(o: {
       <p class="account-pitch"><b>Rouler avec les autres</b><span>Sans compte : seul, export FIT</span></p>
       ${s.methods.strava ? `<a class="strava-connect" href="${loginUrl()}"><img src="/strava/connect-with-strava-orange.svg" alt="Connect with Strava" width="237" height="48" /></a>` : ''}
       ${s.methods.dev ? `<button type="button" class="secondary account-dev">Connexion de développement</button>` : ''}
-      <p class="account-legal">En te connectant, tu acceptes <a href="${LEGAL.terms}" target="_blank" rel="noopener">les conditions</a> · <a href="${LEGAL.privacy}" target="_blank" rel="noopener">la confidentialité</a></p>`;
+      <p class="account-legal">En te connectant, tu acceptes <span class="account-legal-links"><a href="${LEGAL.terms}" target="_blank" rel="noopener">les conditions</a> · <a href="${LEGAL.privacy}" target="_blank" rel="noopener">la confidentialité</a></span></p>`;
     // Le chemin se décide au toucher (app/account-session.ts) : session système en coquille native, sinon app Strava ou page web.
     el.querySelector<HTMLAnchorElement>('.strava-connect')?.addEventListener('click', (e) => {
       if (session.nativeLogin) {

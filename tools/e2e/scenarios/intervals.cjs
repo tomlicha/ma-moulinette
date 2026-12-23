@@ -4,7 +4,7 @@
 // bibliothèque, « Envoyer à intervals.icu » depuis l'éditeur (jour proposé, refus dit en clair, compte non relié qui mène à la
 // connexion), le bouton d'envoi de la sortie qui suit le compte, la déconnexion. Le serveur est simulé à la main : sa fidélité au vrai
 // Worker est celle de src/server/intervals.test.ts. Sur téléphone, le bouton de l'éditeur est dans le menu « ⋯ ».
-const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
@@ -60,7 +60,7 @@ module.exports = async function intervals({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /intervals-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
+  await openAccount(page);
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -114,6 +114,7 @@ module.exports = async function intervals({ browser, url }) {
         },
         menuText: [...new Set(menuRow.map((b) => b.textContent.replace(/\s+/g, ' ').trim()))].join(' | '),
         menuHidden: menuRow.every((b) => b.hidden),
+        cardsShown: [...document.querySelectorAll('#garage-computer [data-service="intervals"]')].filter((c) => !c.hidden).length,
         exportHidden: exportBtn?.hidden ?? null,
         exportText: exportBtn?.textContent.trim() ?? '',
         icuWorkouts: library.filter((w) => w.source?.provider === 'intervals').length,
@@ -130,16 +131,6 @@ module.exports = async function intervals({ browser, url }) {
     return false;
   };
   const state = () => snapshot('attente');
-  const openMenu = async () => { await openComputer(page); await page.locator('.account-chip:visible').first().click(); await sleep(250); };
-  /** Touche la ligne du menu ; si le menu s'est refermé entre-temps (le compte se redessine à chaque changement), il est rouvert d'abord. */
-  const touchMenuRow = async (act) => {
-    const row = page.locator(`.account-menu:visible [data-act="${act}"]`);
-    if (!(await row.count())) await openMenu();
-    try { await row.click({ timeout: 4000 }); } catch (e) {
-      const info = await page.evaluate(() => [...document.querySelectorAll('.account')].map((a) => ({ cls: a.className, hidden: a.hidden, menuHidden: a.querySelector('.account-menu')?.hidden, rows: [...a.querySelectorAll('[data-act]')].map((b) => b.dataset.act + (b.hidden ? '(h)' : '')).join(','), disp: a.querySelector('.account-menu') && getComputedStyle(a.querySelector('.account-menu')).display })));
-      throw new Error('ligne du menu introuvable : ' + JSON.stringify(info));
-    }
-  };
   const closeDialog = async () => {
     await page.locator('dialog[open] [data-act="close"]').click();
     await waitFor(async () => !(await page.locator('dialog[open]').count()));
@@ -152,22 +143,21 @@ module.exports = async function intervals({ browser, url }) {
 
   try {
     // 1. Le serveur n'a pas la clé de chiffrement : ni ligne dans le menu, ni bouton d'envoi de la sortie.
-    await openMenu();
+    await openAccount(page);
     await waitFor(async () => server.calls.some((c) => c.name === 'status'));
     await sleep(300);
-    await s.mark('serveur sans clé intervals.icu', { menuHidden: true, exportHidden: true, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur sans clé intervals.icu', { menuHidden: true, cardsShown: 0, exportHidden: true, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
     await page.keyboard.press('Escape');
 
     // 2. Avec la clé : la ligne arrive, le code de la fenêtre n'est pas encore chargé.
     server.configured = true;
     await page.reload();
-    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
-    await openMenu();
+    await openAccount(page);
     await waitFor(async () => !(await state()).menuHidden);
-    await s.mark('serveur avec clé intervals.icu', { menuHidden: false, menuText: 'Connecter intervals.icu', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur avec clé intervals.icu', { cardsShown: 2, menuHidden: false, menuText: 'Connecter intervals.icu', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
 
     // 3. Première ouverture : la fenêtre se charge, un seul bouton, aucun identifiant à saisir.
-    await touchMenuRow('intervals');
+    await openService(page, 'intervals');
     await waitFor(async () => (await state()).account?.open && (await state()).account.credentialsVisible);
     await s.mark('fenêtre intervals.icu, première ouverture', {
       account: (d) => d?.open && d.inView && d.fits && d.credentialsVisible && !d.connectedVisible && d.connectLabel === 'Connecter intervals.icu' && d.secretFields === 0 && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
@@ -245,8 +235,7 @@ module.exports = async function intervals({ browser, url }) {
     // 10. Déconnexion depuis la fenêtre : le serveur est prévenu, le menu suit, le bouton d'envoi de sortie propose de se connecter.
     server.connected = true;
     await closeDialog();
-    await openMenu();
-    await touchMenuRow('intervals');
+    await openService(page, 'intervals');
     await waitFor(async () => (await state()).account?.connectedVisible);
     await page.locator('dialog[open] [data-act="disconnect"]').click();
     await waitFor(async () => (await state()).account?.credentialsVisible);
