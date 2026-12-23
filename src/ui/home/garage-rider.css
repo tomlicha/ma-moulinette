@@ -10,10 +10,11 @@
 .gr-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .gr-label { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .gr-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-/* Sur un champ fin, la valeur et son unité restent au centre. */
-.gr-body .rider-stepper input { min-width: 0; }
+/* Comme sur la fiche « Mon coureur » : un grand chiffre sans cadre, entre les deux boutons. */
+.gr-body .rider-stepper .rider-stepper-val input[type='text'] { grid-column: 2; width: 4.2ch; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--fg); text-align: center; font: 800 1.8rem/1.2 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.gr-body .rider-stepper-val input:disabled { opacity: .45; }
 .gr-zones, .gr-rows { list-style: none; margin: 0; padding: 0; min-height: 0; }
-.gr-zones { flex: 1; display: grid; grid-auto-rows: minmax(0, 62px); gap: 4px; }
+.gr-zones { flex: 1; display: grid; grid-auto-rows: minmax(0, 74px); gap: 4px; }
 .gr-zones li { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 0; padding: 0 10px; border-left: 6px solid var(--zone); border-radius: 10px; font-weight: 600; font-size: .92rem; background: linear-gradient(90deg, color-mix(in srgb, var(--zone) 35%, #F8F3EB) var(--share), #F8F3EB var(--share)); }
 .gr-zones :is(span, b) { padding: 0 6px; border-radius: 6px; background: rgb(255 255 255 / .8); white-space: nowrap; }
 .gr-run { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); gap: 12px; }
@@ -39,9 +40,10 @@
   .gr-body { gap: 6px; }
   .gr-wkg b { font-size: 1.5rem; }
   .gr-label { margin-bottom: 1px; font-size: .66rem; }
-  .gr-body .rider-stepper { padding: 2px; }
+  .gr-body .rider-stepper { height: 40px; padding: 2px; }
+  .gr-body .rider-stepper .rider-stepper-val input[type='text'] { font-size: 1.45rem; }
   .gr-body .rider-stepper button { width: 34px; height: 34px; min-height: 0; }
-  .gr-zones { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 46px); gap: 4px; }
+  .gr-zones { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 56px); gap: 4px; }
   .gr-zones li { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 0 6px; font-size: .76rem; }
   .gr-run { gap: 8px; }
   .gr-rows { gap: 3px; margin-top: 4px; }

@@ -28,6 +28,8 @@ export function setupRiderProfile(o: {
   briefs?: HTMLElement[];
   dialog: HTMLDialogElement;
   wheel: ReturnType<typeof setupWheel>;
+  /** La masse ou la FTP affichées ont pu changer. */
+  onRefresh?: () => void;
   /** Ouvreurs : la pastille du coureur (d'autres peuvent appeler `open`). */
   openers: HTMLElement[];
 }) {
@@ -58,6 +60,7 @@ export function setupRiderProfile(o: {
         return li;
       }),
     );
+    o.onRefresh?.();
   };
 
   /** Écrit la valeur dans le champ de la sortie et prévient ceux qui l'écoutent (enregistrement, profil de séance). */

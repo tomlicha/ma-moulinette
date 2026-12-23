@@ -20,5 +20,10 @@ export function composeProgress(w: Wiring): void {
   w.progressRecap = (fromMs, toMs) =>
     void setTimeout(() => void w.rideLogSettled().then(async () => (await kit)?.recap(fromMs, toMs)));
   // La pastille du coureur ouvre la progression (la fiche y a son bouton) ; à défaut de progression, la fiche.
-  $('home-rider-open').addEventListener('click', () => void kit.then((k) => (k ? k.open() : w.riderProfile.open())));
+  $('home-rider-open').addEventListener('click', () =>
+    void kit.then((k) => {
+      if (k) k.open();
+      else if (!w.openGarageRider?.()) w.riderProfile.open();
+    }),
+  );
 }

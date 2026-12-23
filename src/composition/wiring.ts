@@ -122,6 +122,8 @@ export interface Wiring {
   openGarageWardrobe?: () => boolean;
   /** La vitrine des défis du garage, sur le défi `id` s'il est donné ; faux sans garage (l'écran des défis prend le relais). */
   openGarageShowcase?: (id?: string) => boolean;
+  /** La fiche du coureur au garage ; faux sans garage (la fenêtre « Mon coureur » prend le relais). */
+  openGarageRider?: () => boolean;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
@@ -186,6 +188,10 @@ export interface Wiring {
   leaderSlot: () => number | undefined;
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
+  /** Masse, FTP, allure ou sport ont pu changer : l'étiquette du coureur au garage et sa fiche suivent. */
+  riderChanged: () => void;
+  /** La roulette des valeurs, au tactile (une seule pour la page). */
+  wheel: ReturnType<typeof import('../ui/shared/wheel-picker').setupWheel>;
   riderTags: RiderTags;
   router: ReturnType<typeof setupRouter>;
   setState: (s: ConnectionState, detail?: string) => void;

@@ -30,6 +30,7 @@ import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
 import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
+import { composeGarageRider } from './garage-rider';
 import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { Wiring } from './wiring';
 
@@ -81,7 +82,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       if (panel === 'gear') void w.runSensors();
     },
     document,
-    (panel) => (panel === 'wardrobe' ? dressing.close() : panel === 'showcase' && showcase.close()), // la croix, Échap
+    (panel) => {
+      // La croix, Échap, ou un autre panneau.
+      if (panel === 'wardrobe') dressing.close();
+      else if (panel === 'showcase') showcase.close();
+      else if (panel === 'rider') sheet.close();
+    },
   );
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
@@ -172,7 +178,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'envelope':
         return newsChip.click();
       case 'rider':
-        return w.riderProfile.open(); // la pastille, elle, ouvre la progression
+        // La pastille, elle, ouvre la progression. Sans la scène : la fenêtre ; pendant un départ : rien.
+        if (!openRider() && w.departure.phase === 'idle') w.riderProfile.open();
+        return;
       case 'bike':
       case 'shoes':
         // Le matériel de ce sport ; « Ajouter » l'installe ici même.
@@ -330,6 +338,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   w.wardrobe.on('changed', rack);
   w.wardrobe.on('changed', () => dressing.refresh());
 
+  /** La part gauche de la scène que le panneau laisse libre. */
+  const freeShareBeside = (panel: HTMLElement) => {
+    const scene = canvas.getBoundingClientRect().width;
+    return scene ? Math.max(0.3, 1 - panel.getBoundingClientRect().width / scene) : 1;
+  };
+
   // --- Le vestiaire : il s'avance face à la caméra, qui vient à lui ; le panneau à droite, sans voile ---
   const wardrobePanel = $('garage-wardrobe');
   const spotsHost = $('garage-spots');
@@ -356,11 +370,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   let shotsLoading: Promise<typeof import('../render/riders/piece-shots')> | undefined;
   const loadShots = () => (shotsLoading ??= import('../render/riders/piece-shots').then((m) => (shots = m)));
   let dressOpener: HTMLElement | null = null;
-  /** La part gauche de la scène que le panneau laisse libre. */
-  const freeShareBeside = (panel: HTMLElement) => {
-    const scene = canvas.getBoundingClientRect().width;
-    return scene ? Math.max(0.3, 1 - panel.getBoundingClientRect().width / scene) : 1;
-  };
   const freeShare = () => freeShareBeside(wardrobePanel);
   const dressing = new GarageDressing({
     closet: {
@@ -411,7 +420,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const noop = () => {};
   const preload = new WardrobePreload({
     whenIdle: (run) => (typeof requestIdleCallback === 'function' ? void requestIdleCallback(run, { timeout: 8000 }) : void setTimeout(run, 3000)),
-    canRun: () => !!view && !view.slow && !!w.closet && active() && w.departure.phase === 'idle' && !dressing.isOpen && !showcase.isOpen,
+    canRun: () => !!view && !view.slow && !!w.closet && active() && w.departure.phase === 'idle' && !dressing.isOpen && !showcase.isOpen && !sheet.isOpen,
     shoot: async () => {
       const m = await loadShots();
       const pending: Promise<unknown>[] = [];
@@ -432,16 +441,58 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   function openDressing(opener: HTMLElement | null): boolean {
     if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle' || !w.closet) return false;
     showcase.close(); // un seul à la fois : il quitte la vitrine pour la penderie
+    sheet.close();
     dressOpener = opener;
     dressing.open();
     return true;
   }
   w.openGarageWardrobe = () => openDressing(spots.button('wardrobe'));
+
+  // --- La fiche du coureur : la caméra vient à lui ; le panneau à droite, sans voile, et « Rouler » se tait ---
+  const riderPanel = $('garage-rider');
+  const sheet = composeGarageRider(w, {
+    stage: { dress: () => stage.dress(), leave: () => stage.leave() },
+    view: {
+      setFocus: (f) => {
+        view?.setFocus(f, f === 'room' ? 1 : freeShareBeside(riderPanel), reducedMotion || !!view?.slow);
+        stage.redraw();
+      },
+      setSpin: (deg) => {
+        view?.setSpin(deg);
+        stage.redraw();
+      },
+    },
+    panel: {
+      show: () => {
+        if (panels.open !== 'rider') panels.show('rider', spots.button('rider'));
+        home.dataset.riderSheet = '';
+        spotsHost.inert = true;
+        catcher.hidden = false;
+      },
+      hide: () => {
+        delete home.dataset.riderSheet; // avant de fermer : le focus peut revenir sur lui
+        spotsHost.inert = false;
+        catcher.hidden = true;
+        if (panels.open === 'rider') panels.close();
+      },
+    },
+    tag: (text) => spots.setLabel('rider', 'Ma fiche de coureur', text),
+  });
+  /** Ouvre la fiche si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */
+  function openRider(): boolean {
+    if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle') return false;
+    door?.close();
+    dressing.close(); // un seul à la fois
+    showcase.close();
+    sheet.open();
+    return true;
+  }
+  w.openGarageRider = openRider;
   // Glisser sur la scène le tourne ; un toucher bref hors de ce qu'on regarde ferme.
   const gesture = new DressGesture();
   // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.
   const onSubject = (x: number, y: number) => {
-    const r = view?.rects()[showcase.isOpen ? 'showcase' : dressing.subject];
+    const r = view?.rects()[sheet.isOpen ? 'rider' : showcase.isOpen ? 'showcase' : dressing.subject];
     const c = canvas.getBoundingClientRect();
     return !!r && x >= c.left + r.x && x <= c.left + r.x + r.w && y >= c.top + r.y && y <= c.top + r.y + r.h;
   };
@@ -451,23 +502,25 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   });
   catcher.addEventListener('pointermove', (e) => {
     const deg = gesture.move(e.pointerId, e.clientX, e.clientY);
-    if (deg) dressing.spin(deg);
+    if (deg) (sheet.isOpen ? sheet : dressing).spin(deg);
   });
   catcher.addEventListener('pointerup', (e) => {
     if (gesture.release(e.pointerId, e.clientX, e.clientY, onSubject(e.clientX, e.clientY)) !== 'close') return;
-    if (showcase.isOpen) showcase.close();
+    if (sheet.isOpen) sheet.close();
+    else if (showcase.isOpen) showcase.close();
     else dressing.close();
   });
   catcher.addEventListener('pointercancel', () => gesture.cancel());
   // Les flèches le tournent aussi, au clavier.
   document.addEventListener('keydown', (e) => {
-    if (!dressing.isOpen || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if ((!dressing.isOpen && !sheet.isOpen) || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     if ((e.target as Element | null)?.closest?.('input, select, textarea, dialog')) return;
-    dressing.spin(e.key === 'ArrowLeft' ? -20 : 20);
+    (sheet.isOpen ? sheet : dressing).spin(e.key === 'ArrowLeft' ? -20 : 20);
   });
   addEventListener('hashchange', () => {
     dressing.close();
     showcase.close();
+    sheet.close();
   });
 
   // --- La vitrine des défis : il s'approche du tableau, la caméra monte vers elle ; le panneau à droite, sans voile ---
@@ -527,6 +580,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   function openShowcase(opener: HTMLElement | null, id?: string): boolean {
     if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle' || !w.challenges) return false;
     dressing.close(); // un seul à la fois
+    sheet.close();
     showcaseOpener = opener;
     showcase.open(id);
     return true;
@@ -545,6 +599,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // Le personnage du garage suit le sport choisi (composition/wardrobe.ts : dressSport).
   w.garageSport = () => {
     showSport(); // le vélo et les chaussures disent le sport choisi
+    w.riderChanged(); // son étiquette aussi
     void view?.setSport(w.devicesView.sport).then(() => stage.redraw());
   };
   w.garageCharacter = (figure) => void view?.setCharacter(figure).then(() => stage.redraw());
@@ -557,6 +612,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     depart: (sport) => {
       dressing.close(); // il quitte le vestiaire pour partir
       showcase.close();
+      sheet.close();
       return stage.depart(sport);
     },
     go: () => stage.go(),
@@ -623,6 +679,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     detach: () => {
       dressing.close();
       showcase.close();
+      sheet.close();
       doorWorld.setVisible(false);
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
@@ -660,6 +717,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       door?.close();
       dressing.close();
       showcase.close();
+      sheet.close();
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).
       w.departure.cancel?.();
     }
