@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
+import { BIKE_AHEAD_M, BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
 import type { FitGesture } from '../../domain/garage/fit';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo } from '../riders/chest-logo';
@@ -8,20 +8,19 @@ import {
   ARM_BONES,
   glanceAt,
   glanceWait,
-  LEFT_ARM_BONES,
+  HOLD_BONES,
   solveHelmetPose,
   solveLeanPose,
-  solvePushPose,
+  solveHoldPose,
   modelLifeAt,
   solveTendPose,
   solveStraddlePose,
-  solveUnhookPose,
   solveWritePose,
   STRADDLE_CRANK,
   waitLifeAt,
   waitLifeWake,
 } from '../riders/garage-pose';
-import { SKELETON, solvePose, solveTorsoAngle, type BikeFit, type V3 } from '../riders/rider-pose';
+import { SKELETON, solvePose, solveTorsoAngle, v3, type BikeFit, type V3 } from '../riders/rider-pose';
 import { poseTable, type PoseTable } from '../riders/rider';
 import { runShapeAt, solveStandPose, solveStridePose, strideLength, WALK_SHAPE } from '../riders/run-pose';
 
@@ -93,8 +92,8 @@ const tables = (bike: GarageBike): Tables => {
     tend: poseTable([solveTendPose()]),
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
     lean: poseTable([solveLeanPose()]),
-    unhook: poseTable([solveUnhookPose(bike.fit, bike.onTrainer)]),
-    push: poseTable([solvePushPose(bike.fit, BIKE_SIDE_M)]),
+    unhook: poseTable([solveHoldPose(bike.fit, bike.onTrainer)]),
+    push: poseTable([solveHoldPose(bike.fit, v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M))]),
     straddle: poseTable([straddle]),
     pedal: poseTable(Array.from({ length: PEDAL_SAMPLES }, (_, k) => solvePose(bike.fit, (k / PEDAL_SAMPLES) * TAU, torso))),
     helmetStand: poseTable([solveHelmetPose(solveStandPose())]),
@@ -104,7 +103,7 @@ const tables = (bike: GarageBike): Tables => {
 
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
-const LEFT_ARM_INDEX = indexOf(LEFT_ARM_BONES);
+const HOLD_INDEX = indexOf(HOLD_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
 const LEFT = new THREE.Vector3(1, 0, 0);
@@ -207,7 +206,7 @@ export class GarageRider {
     // Sur le vélo : assis dès qu'il est sous lui (le vélo glisse de son côté vers lui, l'assise suit).
     const ridden = f.bike.on === 'ridden';
     const apart = f.bike.on === 'trainer' ? 0 : Math.hypot(f.bike.x - f.x, f.bike.z - f.z);
-    this.seatW = toward(this.seatW, ridden ? Math.max(0, 1 - apart / BIKE_SIDE_M) : 0);
+    this.seatW = toward(this.seatW, ridden ? Math.max(0, 1 - apart / Math.hypot(BIKE_SIDE_M, BIKE_AHEAD_M)) : 0);
     // Course à pied : le vélo reste sur son trainer pendant tout le départ ; à cette allure, il trottine.
     const trotting = !ridden && f.exitDoor && f.bike.on === 'trainer' && f.act !== 'unhook' && f.speed >= TROT_FROM;
     const stride = ridden || trotting ? 0 : f.speed > 0 ? Math.min(1, Math.max(SHORT_STEP, f.speed / WALK_SPEED)) : turning ? SHORT_STEP : 0;
@@ -308,8 +307,11 @@ export class GarageRider {
       if (ARM_INDEX.has(i)) {
         if (this.w.tend > 0) qa!.slerp(at(tend, 0, i, qb!), this.w.tend);
         if (this.w.write > 0) qa!.slerp(at(write, r0, i, qb!).slerp(at(write, r1, i, qc!), rt), this.w.write);
+      }
+      // Il tient le vélo : le buste se penche avec les bras.
+      if (HOLD_INDEX.has(i)) {
         if (this.w.unhook > 0) qa!.slerp(at(unhook, 0, i, qb!), this.w.unhook);
-        if (this.w.push > 0 && LEFT_ARM_INDEX.has(i)) qa!.slerp(at(push, 0, i, qb!), this.w.push);
+        if (this.w.push > 0) qa!.slerp(at(push, 0, i, qb!), this.w.push);
       }
       if (this.seatW > 0) {
         // Assis : pied à terre, ou pédalant (le pédalage ne se mêle qu'en roulant).

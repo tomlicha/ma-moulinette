@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { passagePose } from './portal';
 import { FIT_S } from './fit';
-import { GarageDirector, PLANT_S, STRADDLE_S,TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame } from './director';
+import { GarageDirector, PLANT_S, STRADDLE_S,TROT_SPEED, UNHOOK_S, WALK_SPEED, WRITE_S, type GarageFrame, BIKE_AHEAD_M } from './director';
 import { BENCH, DESK, OBJECTS, SPOTS, type Box, type SpotId } from './layout';
 
 /** Fait avancer le metteur en scène par pas de 1/30 s pendant `s` secondes ; rend les images et tous les événements. */
@@ -468,5 +468,28 @@ describe('GarageDirector : le vestiaire', () => {
     d.dress(true);
     const f = d.update(0);
     expect(f).toMatchObject({ x: SPOTS.dressing.x, z: SPOTS.dressing.z, yaw: 0, doorOpen: 0, act: 'model', busy: false });
+  });
+});
+
+describe('tenir le vélo', () => {
+  const run = () => {
+    const d = new GarageDirector();
+    d.depart('bike');
+    return Array.from({ length: 600 }, () => d.update(1 / 60));
+  };
+  /** Ce dont le personnage devance le pied du vélo, selon son cap. */
+  const ahead = (f: ReturnType<typeof run>[number]) => (f.bike.on === 'trainer' ? 0 : (f.x - f.bike.x) * Math.sin(f.yaw) + (f.z - f.bike.z) * Math.cos(f.yaw));
+
+  it('en poussant, il est à hauteur du guidon, pas du pédalier', () => {
+    const pushed = run().filter((f) => f.act === 'push');
+    expect(pushed.length).toBeGreaterThan(10);
+    for (const f of pushed) expect(ahead(f)).toBeCloseTo(BIKE_AHEAD_M, 5);
+  });
+
+  it('en l’enjambant, il recule sur la selle : le vélo ne glisse pas vers l’avant', () => {
+    const frames = run().filter((f) => f.act === 'straddle' || f.act === 'wait');
+    const zs = frames.map((f) => (f.bike.on === 'trainer' ? NaN : f.bike.z));
+    for (const z of zs) expect(z).toBeCloseTo(zs[0]!, 5);
+    expect(ahead(frames.at(-1)!)).toBeCloseTo(0, 5);
   });
 });

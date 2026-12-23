@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
-import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, solvePushPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { BIKE_AHEAD_M, BIKE_SIDE_M } from '../../domain/garage/director';
+import { add, DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
+import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, gripAt, solveHoldPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -86,8 +87,9 @@ const keepsBones = (p: Pose) => {
 const lowest = (p: Pose, s: 'l' | 'r') => Math.min(p.joints[`ball_${s}`].y, p.joints[`ankle_${s}`].y);
 
 describe('poses du départ', () => {
-  const origin = v3(0.075, 0, 1.06);
-  const poses = { unhook: solveUnhookPose(FIT, origin), push: solvePushPose(FIT, 0.32), straddle: solveStraddlePose(FIT) };
+  // Le vélo à sa droite (`BIKE_SIDE_M`), lui à hauteur du guidon (`BIKE_AHEAD_M`).
+  const origin = v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M);
+  const poses = { hold: solveHoldPose(FIT, origin), straddle: solveStraddlePose(FIT) };
 
   it('les os gardent leur longueur', () => {
     for (const p of Object.values(poses)) keepsBones(p);
@@ -95,16 +97,18 @@ describe('poses du départ', () => {
     keepsBones(solveHelmetPose(solveLeanPose()));
   });
 
-  it('en décrochant, il tend les bras vers le vélo, devant lui', () => {
-    for (const s of ['l', 'r'] as const) expect(poses.unhook.joints[`wrist_${s}`].z).toBeGreaterThan(0.3);
+  it('en tenant le vélo, chaque main est posée sur sa cocotte, pas dans le vide', () => {
+    for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) {
+      expect(dist(poses.hold.joints[`wrist_${s}`], add(origin, gripAt(hood)))).toBeLessThan(0.02);
+    }
   });
 
-  it('en poussant, la main gauche tient la cocotte gauche, à sa droite et devant lui', () => {
-    const wrist = poses.push.joints.wrist_l;
-    expect(wrist.x).toBeLessThan(0.1);
-    expect(wrist.z).toBeGreaterThan(0.25);
-    expect(wrist.y).toBeGreaterThan(0.8);
-    expect(poses.push.joints.wrist_r).toEqual(solveStandPose().joints.wrist_r); // la droite reste le long du corps
+  it('il se penche vers le guidon, la tête droite, sans bouger les jambes', () => {
+    const stand = solveStandPose();
+    expect(poses.hold.joints.neckBase.z).toBeGreaterThan(stand.joints.neckBase.z + 0.1);
+    expect(poses.hold.joints.neckBase.y).toBeLessThan(stand.joints.neckBase.y);
+    expect(poses.hold.bases.head).toEqual(stand.bases.head);
+    for (const j of ['root', 'hip_l', 'knee_l', 'ankle_l', 'hip_r', 'knee_r', 'ankle_r'] as const) expect(poses.hold.joints[j]).toEqual(stand.joints[j]);
   });
 
   it('pied à terre : le pied gauche touche le sol sur la pointe, le droit est sur la pédale, sans que rien ne traverse le sol', () => {
@@ -131,6 +135,14 @@ describe('poses du départ', () => {
     expect(dist(p.joints.wrist_r, head)).toBeLessThan(0.22);
     expect(p.joints.wrist_r.y).toBeGreaterThan(base.joints.wrist_r.y + 0.2);
     expect(p.joints.wrist_l).toEqual(base.joints.wrist_l);
+  });
+
+  it('ajuster le casque : le coude passe devant l’épaule, le bras ne part pas en arrière', () => {
+    for (const base of [poses.straddle, solveStandPose()]) {
+      const { elbow_r, shoulder_r } = solveHelmetPose(base).joints;
+      expect(elbow_r.z).toBeGreaterThan(shoulder_r.z);
+      expect(elbow_r.y).toBeLessThan(shoulder_r.y + 0.15);
+    }
   });
 
   it('debout aussi, la main va au casque, au-dessus de l’épaule', () => {

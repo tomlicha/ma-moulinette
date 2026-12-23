@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { BIKE_SIDE_M, type GarageFrame } from '../../domain/garage/director';
+import { BIKE_AHEAD_M, BIKE_SIDE_M, type GarageFrame } from '../../domain/garage/director';
 import { STRADDLE_CRANK } from '../riders/garage-pose';
 import { SKELETON, v3, type BikeFit } from '../riders/rider-pose';
 import { GarageRider } from './garage-rider';
@@ -111,7 +111,7 @@ describe('le personnage du garage au départ', () => {
     const seat = () => (r as unknown as { seatW: number }).seatW;
     play(r, 1, () => frame({ act: 'push', bike: { on: 'hand', x: 1.5, z: -1.5, yaw: Math.PI } }));
     expect(seat()).toBe(0);
-    play(r, 1, () => frame({ act: 'straddle', bike: { on: 'ridden', x: 1.875 - BIKE_SIDE_M * 0.5, z: -1.5, yaw: Math.PI } }));
+    play(r, 1, () => frame({ act: 'straddle', bike: { on: 'ridden', x: 1.875 - BIKE_SIDE_M * 0.5, z: -1.5 + BIKE_AHEAD_M * 0.5, yaw: Math.PI } }));
     expect(seat()).toBeCloseTo(0.5, 1);
     play(r, 1, () => ridden({ act: 'wait' }));
     expect(seat()).toBe(1);

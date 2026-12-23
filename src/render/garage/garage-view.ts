@@ -144,7 +144,7 @@ export class GarageView {
     this.room.setDoor(this.doorway.lift);
 
     // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
-    const bikeSpot = SPOTS.bike;
+    const bikeSpot = SPOTS.grab;
     const dx = onTrainer.x - bikeSpot.x;
     const dz = onTrainer.z - bikeSpot.z;
     const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);

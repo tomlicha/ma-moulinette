@@ -144,25 +144,41 @@ function firstMoveStart(): number {
 /** Les os d'un bras : ceux que le geste remplace dans la pose de la marche. */
 export const ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l', 'upperarm_r', 'forearm_r', 'hand_r'] as const;
 
-/** Les os du bras gauche seul (la main qui tient le guidon quand il pousse le vélo). */
-export const LEFT_ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l'] as const;
+/** Les os que remplace la tenue du vélo : le buste se penche avec les bras, les jambes gardent la marche. */
+export const HOLD_BONES = ['spine', 'chest', 'neck', 'head', ...ARM_BONES] as const;
 
 /** Où est le poignet quand la main tient une cocotte : un peu en arrière et au-dessus du point d'appui. */
-const gripAt = (hood: V3): V3 => offset(hood, [v3(0, 1, 0), 0.03], [v3(0, 0, 1), -0.085]);
+export const gripAt = (hood: V3): V3 => offset(hood, [v3(0, 1, 0), 0.03], [v3(0, 0, 1), -0.085]);
 
-/**
- * Il décroche le vélo : la main gauche va à la cocotte gauche, la droite à la selle. `origin` : où est le pied du vélo
- * (sous le pédalier) dans le repère du personnage ; hors de portée, les bras se tendent vers leur cible.
- */
-export function solveUnhookPose(fit: BikeFit, origin: V3, body: Body = DEFAULT_BODY): Pose {
-  let p = solveStandPose(body);
-  p = withArm(p, 'l', add(origin, gripAt(fit.hoodL)), v3(0.7, -0.6, 0), undefined, body);
-  return withArm(p, 'r', add(origin, offset(fit.saddle, [v3(0, 0, 1), 0.08])), v3(-0.7, -0.6, 0), undefined, body);
+/** Penché sur le vélo pour le tenir : le buste basculé vers l'avant depuis les lombaires, en rad. */
+const HOLD_BEND = 0.5;
+
+/** Pose `base` dont tout ce qui est au-dessus des lombaires bascule de `angle` rad vers l'avant ; la tête reste droite. */
+function withBend(base: Pose, angle: number): Pose {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  const turn = (d: V3) => v3(d.x, d.y * c - d.z * s, d.z * c + d.y * s);
+  const pivot = base.joints.lumbar;
+  const moved = (j: V3) => add(pivot, turn(sub(j, pivot)));
+  const joints = { ...base.joints };
+  const bases = { ...base.bases };
+  for (const j of ['thorax', 'neckBase', 'shoulder_l', 'shoulder_r'] as const) joints[j] = moved(base.joints[j]);
+  for (const j of ['headBase', 'headTop'] as const) joints[j] = add(joints.neckBase, sub(base.joints[j], base.joints.neckBase));
+  for (const b of ['spine', 'chest'] as const) {
+    const { x, y, z } = base.bases[b];
+    bases[b] = { x: turn(x), y: turn(y), z: turn(z) };
+  }
+  return { joints, bases, torsoAngle: base.torsoAngle };
 }
 
-/** Il pousse le vélo à sa droite, écarté de `side` m : la main gauche tient la cocotte gauche, la plus proche de lui. */
-export function solvePushPose(fit: BikeFit, side: number, body: Body = DEFAULT_BODY): Pose {
-  return withArm(solveStandPose(body), 'l', add(v3(-side, 0, 0), gripAt(fit.hoodL)), v3(0.7, -0.6, 0), undefined, body);
+/**
+ * Il tient le vélo, pour le décrocher puis le pousser : penché vers le guidon, une main sur chaque cocotte. `origin` : où
+ * est le pied du vélo (sous le pédalier) dans le repère du personnage, le vélo à sa droite.
+ */
+export function solveHoldPose(fit: BikeFit, origin: V3, body: Body = DEFAULT_BODY): Pose {
+  let p = withBend(solveStandPose(body), HOLD_BEND);
+  p = withArm(p, 'l', add(origin, gripAt(fit.hoodL)), v3(0.7, -0.3, -0.6), v3(0, -0.2, 1), body);
+  return withArm(p, 'r', add(origin, gripAt(fit.hoodR)), v3(-0.7, -0.3, -0.6), v3(0, -0.2, 1), body);
 }
 
 /** Angle du pédalier, quand il enjambe et attend : la pédale droite devant et en haut, prête pour le départ. */
@@ -209,7 +225,7 @@ export function solveStraddlePose(fit: BikeFit, body: Body = DEFAULT_BODY): Pose
 export function solveHelmetPose(base: Pose, body: Body = DEFAULT_BODY): Pose {
   const { headBase, headTop } = base.joints;
   const centre = offset(headBase, [sub(headTop, headBase), 0.5]);
-  return withArm(base, 'r', offset(centre, [v3(-1, 0, 0), 0.16], [v3(0, 1, 0), -0.03], [v3(0, 0, 1), 0.04]), v3(-1, -0.2, -0.3), undefined, body);
+  return withArm(base, 'r', offset(centre, [v3(-1, 0, 0), 0.16], [v3(0, 1, 0), -0.03], [v3(0, 0, 1), 0.04]), v3(-0.7, -0.6, 0.6), undefined, body);
 }
 
 /** Les gestes de vie en attendant pied à terre : [instant (s), tête tournée de (rad, + vers sa gauche), main au casque (0 à 1)], en boucle. */
