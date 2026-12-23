@@ -1,0 +1,30 @@
+import type { CourseDef } from '../../../domain/course/network';
+import { fmt1 } from '../../ride/hud-model';
+import { courseSummary } from '../course-selection';
+
+export interface CourseCard {
+  name: string;
+  /** Les chiffres en grand dans la fiche. */
+  chips: { value: string; label: string }[];
+  /** La ligne sous le nom, sur la pastille. */
+  pinLine: string;
+  /** Sources à créditer (vraies routes). */
+  credit: string | undefined;
+}
+
+/** Ce que la carte des parcours dit d'un parcours. La piste du vélodrome s'annonce par son tour. */
+export function courseCard(course: CourseDef, stats: { lengthM: number; climbM: number; maxGradePct: number }): CourseCard {
+  const base = { name: course.name, credit: course.credit };
+  const flat = { value: 'plat', label: 'relief' };
+  if (course.id === 'velodrome') {
+    const lap = `${Math.round(stats.lengthM / 10) * 10} m`;
+    return { ...base, chips: [{ value: lap, label: 'le tour' }, flat], pinLine: `piste de ${lap}` };
+  }
+  const km = { value: fmt1(stats.lengthM / 1000), label: 'km' };
+  // Le même seuil que « plat » dans `courseSummary`.
+  const chips =
+    stats.climbM >= 40
+      ? [km, { value: `+${Math.round(stats.climbM / 10) * 10}`, label: 'm montés' }, { value: `${Math.round(stats.maxGradePct)}\u00a0%`, label: 'pente max' }]
+      : [km, flat];
+  return { ...base, chips, pinLine: courseSummary(stats) };
+}
