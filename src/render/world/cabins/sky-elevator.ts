@@ -188,7 +188,7 @@ export function buildSkyElevator(layout: WorldLayout, lift: Edge): SkyElevator {
   // Les étoiles qui filent le long de la cabine : c'est elle qui monte, elles restent sur place.
   const rush = uniform(0);
   const streaks = stardust({
-    count: 170,
+    count: 60,
     seed: 23,
     tall: 6,
     place: (s) => {
@@ -197,12 +197,12 @@ export function buildSkyElevator(layout: WorldLayout, lift: Edge): SkyElevator {
       const reach = s.d.mul(22).add(LIFT_RADIUS_M + 4);
       return vec3(angle.cos().mul(reach), fall.oneMinus().mul(52).sub(18), angle.sin().mul(reach));
     },
-    size: (s) => s.c.mul(0.09).add(0.07),
+    size: (s) => s.c.mul(0.06).add(0.05),
     glow: (s) => time.mul(s.c.mul(0.25).add(0.35)).add(s.b).fract().mul(Math.PI).sin().mul(rush),
   });
   streaks.visible = false;
 
-  const cabin = buildCelestialCabin({ radius: CABIN_RADIUS_M, apex: APEX_M, dust: 220 });
+  const cabin = buildCelestialCabin({ radius: CABIN_RADIUS_M, apex: APEX_M, dust: 80 });
   const face = (heading: number) => (cabin.group.rotation.y = Math.PI / 2 - heading);
   cabin.group.position.set(x, yBottom + 0.08, z);
   face(inHeading);

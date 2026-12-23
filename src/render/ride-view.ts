@@ -860,7 +860,7 @@ export class RideView {
     // Tours de piste bouclés : le tableau et l'écran géant du vélodrome les affichent (rien n'est redessiné s'ils n'ont pas changé).
     this.world.setVelodromeLaps(this.journey.lapsAt(this.dist));
     const cabin = this.journey.liftAt(this.dist);
-    this.world.setRide(speedMs, cabin ? { x: this.p.x, y: this.p.y, z: this.p.z, heading: this.heading, cable: cabin.cable === true, progress: cabin.progress } : undefined);
+    this.world.setRide(speedMs, cabin ? { x: this.p.x, y: this.p.y, z: this.p.z, heading: this.heading, line: this.journey.pointAt(cabin.startM + cabin.lengthM / 2).heading, cable: cabin.cable === true, progress: cabin.progress } : undefined);
     // La nuit étoilée du trajet en cabine est aussi écrite sur le canevas : les scénarios de bout en bout la lisent.
     const veil = cabin ? cosmicVeil(cabin.progress).toFixed(1) : '0.0';
     if (this.canvas.dataset.cosmos !== veil) this.canvas.dataset.cosmos = veil;

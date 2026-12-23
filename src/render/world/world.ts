@@ -910,6 +910,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       richard?.update(dtS, rider);
       clouds.rotation.y += dtS * CLOUD_DRIFT_RAD_S;
       places.update(dtS);
+      cosmos.update(dtS);
       skyRoad.update(dtS, rideSpeed, cabinPose, rider);
       cableCar.update(dtS, cabinPose?.cable ? cabinPose : undefined, rider);
       if (rider) christmas?.update(rider.x, rider.z);
@@ -931,7 +932,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         veil = k;
         light(veil ? blendAmbiance(mood, COSMIC, veil, mixed) : mood);
       }
-      cosmos.set(veil, cabin?.heading ?? 0);
+      cosmos.set(veil, cabin?.line ?? 0);
+      // En pleine nuit, des nuages sombres passeraient pour des rochers devant les étoiles.
+      clouds.visible = veil < 0.9;
       // Le ciel cosmique le cache entièrement : le dessiner dessous serait du travail perdu (ses enfants restent dessinés).
       (sky.material as THREE.Material).visible = veil === 0;
       // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.

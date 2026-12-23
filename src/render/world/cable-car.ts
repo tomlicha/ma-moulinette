@@ -44,6 +44,8 @@ export interface CabinPose {
   y: number;
   z: number;
   heading: number;
+  /** Le cap au milieu du trajet, fixe : le ciel s'y oriente (`heading`, lissé, tourne en route). */
+  line: number;
   /** Vrai pour un téléphérique ; sinon l'ascenseur céleste, qui a sa propre cabine (`cabins/sky-elevator.ts`). */
   cable: boolean;
   /** La part du trajet faite, de 0 à 1. */
@@ -171,7 +173,7 @@ function station(layout: WorldLayout, node: Edge['from'], heading: number, gold:
 
 /** La cabine : la cabine céleste, pendue au câble par sa poulie, et sa queue de comète. */
 function buildCabin(gold: THREE.Material) {
-  const cabin = buildCelestialCabin({ radius: CABIN_RADIUS_M, apex: APEX_M, dust: 90 });
+  const cabin = buildCelestialCabin({ radius: CABIN_RADIUS_M, apex: APEX_M, dust: 36 });
   const hanger = merge([
     new THREE.CylinderGeometry(0.07, 0.07, CABLE_HEIGHT_M - APEX_M, 6).translate(0, (CABLE_HEIGHT_M + APEX_M) / 2, 0),
     new THREE.TorusGeometry(0.26, 0.07, 6, 16).rotateY(Math.PI / 2).translate(0, CABLE_HEIGHT_M, 0),
@@ -183,7 +185,7 @@ function buildCabin(gold: THREE.Material) {
   const rush = uniform(0);
   // Chaque grain part du bord du plancher et s'éloigne en s'amenuisant : deux rubans de poussière.
   const tail = stardust({
-    count: 420,
+    count: 180,
     seed: 41,
     place: (s) => {
       const life = time.mul(s.c.mul(0.12).add(0.22)).add(s.b).fract();
@@ -193,7 +195,7 @@ function buildCabin(gold: THREE.Material) {
       const spread = s.d.sub(0.5).mul(life.mul(1.8).add(0.2));
       return vec3(side.mul(life.mul(11).add(CABIN_RADIUS_M * 0.95)).add(sway).add(spread), back.mul(slope).add(spread.mul(0.6)).add(life.mul(2.5)).add(0.2), back.negate().add(0.6));
     },
-    size: (s) => time.mul(s.c.mul(0.12).add(0.22)).add(s.b).fract().oneMinus().mul(s.d.mul(0.14).add(0.09)),
+    size: (s) => time.mul(s.c.mul(0.12).add(0.22)).add(s.b).fract().oneMinus().mul(s.d.mul(0.09).add(0.06)),
     glow: (s) => time.mul(s.c.mul(0.12).add(0.22)).add(s.b).fract().oneMinus().mul(rush),
   });
   tail.name = 'traîne';

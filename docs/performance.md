@@ -471,3 +471,4 @@ Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correc
 
 Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
 
+**Mieux encore, ne pas le calculer au pixel.** Ce qui varie lentement (dégradé, nébuleuses, Voie lactée) se calcule aux sommets d'une voûte assez fine (`varying`) ; les détails ponctuels (étoiles) sont des points en un seul appel. La voûte des cabines est passée ainsi d'environ 220 à 35 ms par image en rendu logiciel, plein écran. Pour isoler une pièce, la mesurer seule à l'écran : la masquer dans la scène complète noie son coût dans le bruit.

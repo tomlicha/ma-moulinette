@@ -121,8 +121,9 @@ export const COSMIC: Ambiance = {
   glow: new THREE.Color(0xc7b2ff),
   haloWide: 0.1,
   haloTight: 0.25,
-  cloudTop: new THREE.Color(0x8d6fd0),
-  cloudUnder: new THREE.Color(0x271a55),
+  // Les nuages se fondent dans la nuit (puis disparaissent, `world.ts`) : le ciel reste net.
+  cloudTop: new THREE.Color(0x120d33),
+  cloudUnder: new THREE.Color(0x0a0722),
   fogDensity: 0.00008,
   stars: 1,
   skyRoadGlow: 1,

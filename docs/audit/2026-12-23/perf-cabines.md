@@ -26,6 +26,24 @@ La voûte étoilée est calculée au pixel sur tout l'écran, et elle était des
 
 Images avant et après la correction : identiques à l'œil sur les captures.
 
+## Deuxième passe : le ciel épuré
+
+Demande de Tom : pas de grosses planètes, un ciel étoilé de qualité. C'était aussi la pièce la plus chère. Mesurée **seule à l'écran** (tout le reste masqué), la voûte coûtait environ 220 ms par image (270 contre 50 à vide) ; les planchers une dizaine, les poussières presque rien.
+
+- Le fond (nuit, Voie lactée, nébuleuses) est calculé **aux sommets** de la voûte, pas à chaque pixel.
+- Les étoiles sont 7 000 points en un seul appel de dessin (`star-field.ts`) : seuls leurs pixels coûtent.
+- Les étoiles filantes sont deux rubans de quatre sommets (`meteors.ts`), au lieu de quatre calculs par pixel du ciel.
+- Planète à anneaux, lune, halo, aurore et petites planètes de la cabine : retirés.
+
+Voûte seule après : environ 35 ms (90 contre 55). Images entières, `main` (`aeaefd9`) et branche en alternant, quatre tours, médiane :
+
+| Place sur le trajet | `main` | Branche |
+|---|---|---|
+| Ascenseur, à mi-hauteur | 392 ms | 408 ms |
+| Téléphérique, aux trois quarts | 500 ms | 500 ms |
+
+L'écart de l'ascenseur est plus petit que la dispersion d'un tour à l'autre (jusqu'à 100 ms sur la même variante). Triangles : un peu moins que `main` (les nuages sont masqués en pleine nuit). Appels de dessin : 95 contre 89, et 144 contre 137.
+
 ## Construction de la vue
 
 Montréal partage le monde des deux cabines. Profil iPad (WebKit logiciel), jusqu'à la vue construite : la première version mettait environ 10 % de plus que `main`, toute la différence dans la préparation des matériaux (126 s → 141 s).

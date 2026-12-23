@@ -1,8 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { atan, attribute, clamp, color, cos, dot, exp, float, floor, fract, length, mix, normalLocal, normalWorld, positionLocal, pow, sin, smoothstep, step, time, vec3 } from 'three/tsl';
+import { atan, attribute, clamp, color, cos, dot, exp, float, floor, fract, length, mix, normalWorld, positionLocal, pow, sin, smoothstep, step, time, vec3 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import { merge } from '../../core/geometry-utils';
-import type { V } from './stardust';
 
 /**
  * Les matières et les formes féeriques communes aux cabines et à leurs gares : l'or, le cristal, les étoiles, et le
@@ -26,15 +25,6 @@ export function glowMaterial(boost = 1.25): Basic {
   const mat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
   const breath = float(0.9).add(sin(time.mul(2.1).add(positionLocal.x.add(positionLocal.z).mul(1.7))).mul(0.12));
   mat.colorNode = asColor(attribute('color', 'vec3').mul(breath.mul(boost)));
-  return mat;
-}
-
-/** Des astres : éclairés de côté par leur seule matière, avec un liseré pâle du côté de la nuit. */
-export function planetMaterial(): Basic {
-  const mat = new THREE.MeshBasicNodeMaterial({ vertexColors: true });
-  const lit = smoothstep(-0.25, 0.95, dot(normalLocal, vec3(-0.6, 0.62, -0.5).normalize()));
-  const rim = pow(float(1).sub(dot(normalLocal, vec3(0, 0.25, -1).normalize()).abs()), 3);
-  mat.colorNode = asColor(attribute('color', 'vec3').mul(lit.mul(1.05).add(0.16)).add(color(0x8fb8ff).mul(rim.mul(0.22))));
   return mat;
 }
 
@@ -101,8 +91,8 @@ export function galaxyFloorMaterial(radius: number, progress: Node<'float'>, spi
   const q = vec3(cos(turned).mul(r), 0, sin(turned).mul(r)).mul(radius * 3.4);
   const cell = floor(q);
   const h = hash(dot(cell, vec3(12.9898, 78.233, 37.719)));
-  const speck = smoothstep(0.42, 0.05, length(fract(q).sub(0.5).mul(vec3(1, 0, 1))))
-    .mul(step(0.86, h))
+  const speck = smoothstep(0.24, 0.03, length(fract(q).sub(0.5).mul(vec3(1, 0, 1))))
+    .mul(step(0.89, h))
     .mul(float(0.65).add(sin(time.mul(h.mul(6).add(1)).add(h.mul(300))).mul(0.35)));
 
   // La rose des vents : huit branches aux bords droits, quatre grandes et quatre petites, en filet d'or.
@@ -142,16 +132,7 @@ export function disc(radius: number, thick: number, segments = 48): THREE.Buffer
   return new THREE.CylinderGeometry(radius, radius * 0.93, thick, segments).translate(0, -thick / 2, 0);
 }
 
-/** Une position qui tourne autour de l'axe vertical : `speed` (rad/s) et `phase` lus sur les sommets. */
-export function orbiting(): V {
-  const angle = time.mul(attribute('speed', 'float')).add(attribute('phase', 'float'));
-  const c = cos(angle);
-  const s = sin(angle);
-  const bob = sin(time.mul(1.3).add(attribute('phase', 'float').mul(3))).mul(0.12);
-  return vec3(positionLocal.x.mul(c).sub(positionLocal.z.mul(s)), positionLocal.y.add(bob), positionLocal.x.mul(s).add(positionLocal.z.mul(c))) as unknown as V;
-}
-
-/** Un attribut constant sur toute une forme (phase, vitesse d'un astre ou d'une lanterne). */
+/** Un attribut constant sur toute une forme (la phase d'une lanterne). */
 export function constant(geo: THREE.BufferGeometry, name: string, value: number): THREE.BufferGeometry {
   geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(value), 1));
   return geo;
