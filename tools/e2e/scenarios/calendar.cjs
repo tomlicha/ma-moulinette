@@ -1,0 +1,317 @@
+'use strict';
+// Le calendrier « À venir » (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes et
+// salle simulés : le calendrier au mur du garage et son point, la pastille « Salle ouverte », le panneau (ma séance du jour et
+// les rendez-vous), « J'y serai » et son retrait, l'agenda (.ics), programmer (heure refusée, puis acceptée), annuler le sien
+// en deux touches, la salle d'attente (bloquée sans trainer), la pastille de l'ancien menu, et le visiteur sans compte.
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
+
+const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
+const METHODS = { strava: true, dev: false };
+const WORKOUT = { name: 'Sweet spot', steps: [{ kind: 'steady', durationS: 3000, target: { kind: 'ftp', from: 0.9, to: 0.9 } }], messages: [], warnings: [] };
+
+module.exports = async function calendar({ browser, url }) {
+  const inDays = (days, h, m) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(h, m, 0, 0);
+    return d.getTime();
+  };
+  // Les rendez-vous du faux serveur (src/server/events.ts) : l'un a sa salle ouverte, l'autre attend une inscription.
+  const base = { mine: false, joined: false, cancelled: false, courseId: 'col', durationS: 3000, visibility: 'all', workout: WORKOUT };
+  const events = [
+    { ...base, id: 'e-open', name: 'Léa', joined: true, startAt: Date.now() + 5 * 60_000, riders: ['Léa', 'Tom L.'] },
+    { ...base, id: 'e-lea', name: 'Léa', startAt: inDays(2, 18, 30), riders: ['Léa'] },
+  ];
+  const posts = [];
+  const apply = (body) => {
+    if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
+    const e = events.find((x) => x.id === (body.join ?? body.leave ?? body.cancel));
+    if (body.join) Object.assign(e, { joined: true, riders: [...e.riders, USER.displayName] });
+    if (body.leave) Object.assign(e, { joined: false, riders: e.riders.filter((r) => r !== USER.displayName) });
+    if (body.cancel) e.cancelled = true;
+  };
+
+  const errors = [];
+  const heard = [];
+  const fakeServer = (signedIn) => async (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    const json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (name === 'me') return json({ user: signedIn ? USER : null, methods: METHODS });
+    if (name === 'friends') return json({ friends: [] });
+    if (name !== 'events') return json({}, 404);
+    // Sans session, l'adresse refuse : la console du navigateur le note, ce n'est pas une erreur de l'application.
+    if (!signedIn) return json({ error: 'unauthorized' }, 401);
+    if (r.request().method() === 'POST') {
+      const body = JSON.parse(r.request().postData() || '{}');
+      posts.push(body);
+      apply(body);
+    }
+    return json({ events });
+  };
+
+  /** Une page neuve, avec une séance prévue aujourd'hui dans la bibliothèque. */
+  const open = async (signedIn) => {
+    const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+    await context.addInitScript(() => {
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const workout = { id: 'w1', name: 'Endurance 1 h', blocks: [{ type: 'steady', durationS: 3600, power: 0.65 }], source: { provider: 'nolio', externalId: 'x', scheduledAt: day }, updatedAt: Date.now() };
+      if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    watchErrors(page, errors);
+    await page.route('**/api/**', fakeServer(signedIn));
+    await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
+      const send = (m) => ws.send(JSON.stringify(m));
+      send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }] });
+      ws.onMessage((raw) => {
+        if (typeof raw !== 'string') return;
+        const msg = JSON.parse(raw);
+        heard.push(msg);
+        if (msg.type === 'time') send({ type: 'time', c: msg.c, s: Date.now() });
+        if (msg.type === 'who') send({ type: 'who', riders: [], groups: [], total: 0 });
+        if (msg.type === 'groupOpen') {
+          // Comme la salle : elle lit le rendez-vous en base et ouvre son groupe, départ à l'heure dite.
+          const e = events.find((x) => x.id === msg.eventId);
+          send({ type: 'groupState', group: { id: 'g1', eventId: e.id, name: `Séance de ${e.name}`, workout: e.workout, courseId: e.courseId, t0: e.startAt, members: [{ slot: 1, name: USER.displayName }], ftpW: 250, massKg: 80, leader: 1, routes: [] } });
+        }
+      });
+    });
+    await page.goto(url, { waitUntil: 'load' });
+    return { context, page };
+  };
+
+  // Large : un runner sans GPU se fige plusieurs secondes, et le garage y est long à construire.
+  const waitFor = async (page, fn, ms = 30_000) => {
+    const t = Date.now();
+    while (Date.now() - t < ms) {
+      if (await page.evaluate(fn)) return true;
+      await sleep(200);
+    }
+    return false;
+  };
+  const shot = (page, name) => {
+    const dir = path.join(ROOT, '.e2e');
+    fs.mkdirSync(dir, { recursive: true });
+    return screenshot(page, path.join(dir, `calendar-${name}.png`));
+  };
+
+  let { context, page } = await open(true);
+  const snap = (label) =>
+    page.evaluate((label) => {
+      const panel = document.getElementById('calendar-panel');
+      const text = (n) => n?.textContent.replace(/\s+/g, ' ').trim() ?? null;
+      const q = (sel) => panel.querySelector(sel);
+      const rect = (n) => n.getBoundingClientRect();
+      const shown = (n) => !!n && rect(n).width > 0 && getComputedStyle(n).visibility !== 'hidden';
+      const spot = document.querySelector('[data-spot="calendar"]');
+      const pill = document.querySelector('.cal-room');
+      const side = q('.cal-panel');
+      return {
+        label,
+        garage: document.querySelector('[data-view="accueil"] .home')?.dataset.garage ?? null,
+        dot: spot?.hasAttribute('data-dot') ?? null,
+        spotLabel: spot?.getAttribute('aria-label') ?? null,
+        pill: shown(pill) ? text(pill) : null,
+        open: panel.open,
+        days: [...panel.querySelectorAll('.cal-day .cal-kicker')].map(text),
+        sessions: [...panel.querySelectorAll('.cal-mine')].map(text),
+        events: Object.fromEntries([...panel.querySelectorAll('[data-event]')].map((row) => [row.dataset.event, { text: text(row), actions: [...row.querySelectorAll('[data-action]')].map((b) => b.dataset.action), buttons: [...row.querySelectorAll('button')].map(text) }])),
+        note: q('[data-c="note"]:not([hidden])')?.textContent ?? null,
+        notice: q('[data-c="notice"]:not([hidden])')?.textContent ?? null,
+        canPlan: q('[data-c="plan"]') ? !q('[data-c="plan"]').hidden : null,
+        formOpen: q('[data-c="form"]') ? !q('[data-c="form"]').hidden : null,
+        formError: q('[data-c="error"]:not([hidden])')?.textContent ?? null,
+        // La mise en page : le panneau dans l'écran, rien qui déborde en largeur, des cibles d'au moins 44 px.
+        layout:
+          panel.open && side
+            ? {
+                inside: rect(side).left >= -1 && rect(side).right <= innerWidth + 1 && rect(side).bottom <= innerHeight + 1,
+                overflow: q('.cal-scroll').scrollWidth - q('.cal-scroll').clientWidth,
+                small: [...panel.querySelectorAll('button, input, select')].filter((n) => shown(n) && rect(n).height < 43.5).map((n) => text(n) || n.dataset.c),
+              }
+            : null,
+        lobby: document.querySelector('[data-o="lobby"]')?.hidden === false && !!document.getElementById('online-panel')?.open,
+        startNowHidden: document.querySelector('[data-o="now"]')?.hidden ?? null,
+      };
+    }, label);
+  const steps = new Steps(snap);
+  const fits = (s) => {
+    if (!s.layout) return 'le panneau n’est pas ouvert';
+    if (!s.layout.inside || s.layout.overflow > 1 || s.layout.small.length) return `mise en page = ${JSON.stringify(s.layout)}`;
+  };
+  const tap = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
+  const rowAction = (id, action) => tap(`#calendar-panel [data-event="${id}"] [data-action="${action}"]`);
+  const rowText = (id, re) => waitFor(page, `${re}.test(document.querySelector('#calendar-panel [data-event="${id}"]')?.textContent ?? '')`);
+
+  // --- L'accueil : le calendrier au mur et la salle ouverte ---
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await waitFor(page, () => !!document.querySelector('.cal-room:not([hidden])') && !!document.querySelector('[data-spot="calendar"]')?.hasAttribute('data-dot'));
+  await steps.mark('garage : un point sur le calendrier, la salle ouverte signalée', (s) => {
+    if (!s.dot || !/aujourd’hui/.test(s.spotLabel ?? '')) return `calendrier = ${s.dot} ${s.spotLabel}`;
+    if (!/^Salle ouverte · \d\d:\d\d$/.test(s.pill ?? '')) return `pastille = ${s.pill}`;
+    if (s.open) return 'le panneau est déjà ouvert';
+  });
+  await shot(page, '0-garage');
+
+  // --- Le panneau ---
+  await tap('[data-spot="calendar"]');
+  await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 2);
+  await sleep(400); // le panneau glisse depuis la droite
+  await steps.mark('« À venir » : ma séance du jour et les deux rendez-vous', (s) => {
+    if (!s.open) return 'le panneau est fermé';
+    if (s.days[0] !== 'Aujourd’hui' || !/Endurance 1 h.*Rouler/.test(s.sessions[0] ?? '')) return `jours = ${s.days}, séances = ${s.sessions}`;
+    if (s.events['e-open']?.actions.join() !== 'enter') return `salle ouverte : ${s.events['e-open']?.actions}`;
+    if (s.events['e-lea']?.actions.join() !== 'join') return `à venir : ${s.events['e-lea']?.actions}`;
+    if (!/18:30.*Sweet spot.*Léa · Col des Érables · 1 inscrit/.test(s.events['e-lea'].text)) return `ligne = ${s.events['e-lea'].text}`;
+    return fits(s);
+  });
+  await shot(page, '1-panneau');
+
+  await rowAction('e-lea', 'join');
+  await rowText('e-lea', /Tu y es/);
+  await steps.mark('« J’y serai » : inscrit', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ join: 'e-lea' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    const e = s.events['e-lea'];
+    if (e.actions.join() !== 'leave' || !/2 inscrits/.test(e.text)) return `ligne = ${e.text}`;
+  });
+  await rowAction('e-lea', 'leave');
+  await waitFor(page, () => !!document.querySelector('#calendar-panel [data-event="e-lea"] [data-action="join"]'));
+  await steps.mark('« Je n’y serai plus » : désinscrit', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ leave: 'e-lea' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    if (/Tu y es/.test(s.events['e-lea'].text)) return `ligne = ${s.events['e-lea'].text}`;
+  });
+
+  // « Ajouter à mon agenda » : un fichier .ics, avec le rappel.
+  try {
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), tap('#calendar-panel [data-event="e-lea"] .cal-link')]);
+    const ics = fs.readFileSync(await download.path(), 'utf8');
+    if (!/BEGIN:VCALENDAR[\s\S]*SUMMARY:Séance de groupe : Sweet spot[\s\S]*BEGIN:VALARM/.test(ics)) steps.fail(`agenda = ${ics.slice(0, 200)}`);
+  } catch (e) {
+    steps.fail(`agenda : aucun fichier (${String(e.message).split('\n')[0]})`);
+  }
+
+  // --- Programmer ---
+  await tap('#calendar-panel [data-c="plan"]');
+  await waitFor(page, () => !document.querySelector('#calendar-panel [data-c="form"]').hidden);
+  /** Dans trois jours à 19 h, à l'heure du navigateur. */
+  const { day, at } = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    d.setHours(19, 0, 0, 0);
+    return { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, at: d.getTime() };
+  });
+  const sent = posts.length;
+  // Il y a une minute : trop tard pour être programmé.
+  const past = await page.evaluate(() => {
+    const d = new Date(Date.now() - 60_000);
+    const two = (n) => String(n).padStart(2, '0');
+    return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+  });
+  await page.fill('#calendar-panel [data-c="date"]', past.date);
+  await page.fill('#calendar-panel [data-c="time"]', past.time);
+  await tap('#calendar-panel [data-c="submit"]');
+  await steps.mark('programmer : une heure passée est refusée, rien n’est envoyé', (s) => {
+    if (!/30 minutes/.test(s.formError ?? '')) return `erreur = ${s.formError}`;
+    if (posts.length !== sent) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    return fits(s);
+  });
+  await shot(page, '2-formulaire');
+  await page.fill('#calendar-panel [data-c="date"]', day);
+  await page.fill('#calendar-panel [data-c="time"]', '19:00');
+  await page.selectOption('#calendar-panel [data-c="course"]', 'col');
+  await page.selectOption('#calendar-panel [data-c="visibility"]', 'friends');
+  await tap('#calendar-panel [data-c="submit"]');
+  await waitFor(page, () => !!document.querySelector('#calendar-panel [data-event="e-new"]'));
+  await steps.mark('programmé : mon rendez-vous entre amis, le formulaire refermé', (s) => {
+    const create = posts.at(-1)?.create;
+    if (!create || create.courseId !== 'col' || create.visibility !== 'friends' || create.startAt !== at || !create.workout?.name || !(create.ftpW > 0) || !(create.massKg > 0)) return `envoi = ${JSON.stringify(create)}, attendu à ${at}`;
+    if (s.formOpen) return 'le formulaire est resté ouvert';
+    const e = s.events['e-new'];
+    if (!/19:00.*Ta séance de groupe.*entre amis.*Tu y es/.test(e.text) || e.actions.join() !== 'cancel') return `ligne = ${e.text} ${e.actions}`;
+  });
+
+  // Annuler le sien prévient les inscrits : deux touches.
+  const before = posts.length;
+  await rowAction('e-new', 'cancel');
+  await steps.mark('annuler : une confirmation est demandée', (s) => {
+    if (!s.events['e-new'].buttons.includes('Confirmer l’annulation')) return `boutons = ${s.events['e-new'].buttons}`;
+    if (posts.length !== before) return 'annulé sans confirmation';
+  });
+  await rowAction('e-new', 'cancel');
+  await rowText('e-new', /Annulé/);
+  await sleep(300);
+  await steps.mark('annulé : la ligne le dit, la salle est prévenue', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ cancel: 'e-new' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    if (s.events['e-new'].actions.length) return `gestes restants = ${s.events['e-new'].actions}`;
+    if (!heard.some((m) => m.type === 'eventCancelled' && m.eventId === 'e-new')) return 'la salle n’a pas reçu « eventCancelled »';
+  });
+
+  // --- La salle d'attente ---
+  await rowAction('e-open', 'enter');
+  await steps.mark('salle d’attente sans trainer : la raison est dite', (s) => {
+    if (!/Connecte ton home trainer/.test(s.notice ?? '')) return `raison = ${s.notice}`;
+    if (heard.some((m) => m.type === 'groupOpen')) return 'la salle a été demandée';
+  });
+  await tap('#calendar-panel [data-c="close"]');
+  await tap('#connect-sim');
+  await waitFor(page, () => document.getElementById('state')?.textContent === 'Connecté');
+  await tap('.cal-room');
+  await waitFor(page, () => document.querySelector('[data-o="lobby"]')?.hidden === false && document.getElementById('online-panel')?.open);
+  await steps.mark('pastille « Salle ouverte » : la salle d’attente du rendez-vous', (s) => {
+    if (!s.lobby) return 'la salle d’attente n’est pas ouverte';
+    if (s.startNowHidden !== true) return '« Partir maintenant » est proposé pour un rendez-vous';
+    if (s.open) return 'le calendrier est resté ouvert';
+    if (s.pill) return `pastille encore là : ${s.pill}`;
+    if (heard.find((m) => m.type === 'groupOpen')?.eventId !== 'e-open') return 'la salle n’a pas reçu « groupOpen »';
+  });
+  await shot(page, '3-salle');
+
+  // --- L'ancien menu : la pastille « Calendrier » ---
+  await page.evaluate(() => localStorage.setItem('mamoulinette.accueil', 'classique'));
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(page, () => !!document.getElementById('home-calendar-chip')?.getBoundingClientRect().width);
+  await sleep(500);
+  const header = await page.evaluate(() => {
+    const rect = (n) => n.getBoundingClientRect();
+    const chip = document.getElementById('home-calendar-chip');
+    const kicker = document.getElementById('home-world-kicker');
+    const covered = [...document.querySelectorAll('.home-chips .home-chip')].some((c) => {
+      const [a, b] = [rect(c), rect(kicker)];
+      return a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    });
+    return { width: rect(chip).width, height: rect(chip).height, right: rect(chip).right, screen: innerWidth, covered };
+  });
+  if (header.width < 43.5 || header.height < 43.5 || header.right > header.screen) steps.fail(`pastille de l’ancien menu = ${JSON.stringify(header)}`);
+  if (header.covered) steps.fail('une pastille de l’en-tête couvre le titre du monde');
+  await shot(page, '4-ancien-menu');
+  await tap('#home-calendar-chip');
+  await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 3);
+  await sleep(400);
+  await steps.mark('ancien menu : la pastille ouvre « À venir »', (s) => (s.open ? fits(s) : 'le panneau est fermé'));
+  await context.close();
+
+  // --- Sans compte : mes séances seules, et comment voir le reste ---
+  ({ context, page } = await open(false));
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await waitFor(page, () => !!document.getElementById('home-calendar-chip'));
+  await tap('[data-spot="calendar"]');
+  await waitFor(page, () => !!document.querySelector('#calendar-panel[open] [data-c="note"]:not([hidden])'));
+  await sleep(400);
+  await steps.mark('visiteur : ma séance, l’invitation à se connecter, rien à programmer', (s) => {
+    if (!/Connecte-toi avec Strava/.test(s.note ?? '')) return `note = ${s.note}`;
+    if (s.canPlan !== false) return '« Programmer » est proposé';
+    if (Object.keys(s.events).length || !/Endurance 1 h/.test(s.sessions[0] ?? '')) return `rendez-vous = ${Object.keys(s.events)}, séances = ${s.sessions}`;
+    if (s.pill) return `pastille = ${s.pill}`;
+    return fits(s);
+  });
+  await shot(page, '5-visiteur');
+  await context.close();
+  // Ce que le navigateur écrit seul en console : le 401 du visiteur, les adresses non simulées.
+  const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
+  if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);
+  return { trace: { steps: steps.list, heard: heard.map((m) => m.type) }, failures: steps.failures };
+};
