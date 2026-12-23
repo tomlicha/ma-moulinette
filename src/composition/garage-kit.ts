@@ -19,10 +19,11 @@ import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
 import { courseSummary } from '../ui/home/course-selection';
 import { workoutCard, PROFILE_H, PROFILE_W } from '../ui/home/home-workouts-model';
-import { readComputerScreen } from '../ui/home/garage-computer';
 import { GarageLoadingView } from '../ui/home/garage-loading-view';
 import { DressGesture } from '../ui/home/dress-gesture';
 import { GarageGearView } from '../ui/home/garage-gear-view';
+import { miniScreen, readJourney, screenFit } from '../ui/home/garage-journey-model';
+import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
@@ -86,6 +87,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       // La croix, Échap, ou un autre panneau.
       if (panel === 'wardrobe') dressing.close();
       else if (panel === 'showcase') showcase.close();
+      else if (panel === 'computer') leaveComputer();
       else if (panel === 'rider') sheet.close();
     },
   );
@@ -94,6 +96,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const placeAll = (v: GarageView) => {
     spots.place(v.rects());
     visitors.place(v.visitorRects());
+    placeComputer();
   };
 
   // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre la liste ---
@@ -172,7 +175,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'poster':
         return panels.show('courses', opener);
       case 'computer':
-        return panels.show('computer', opener);
+        return faceComputer(opener);
       case 'board':
         return $('home-seance-card').click();
       case 'envelope':
@@ -302,16 +305,84 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     void showPoster();
   };
 
-  // --- L'ordinateur, l'enveloppe, la porte ---
+  // --- L'ordinateur : le trajet des données, lu dans le compte qui y est posé ---
+  const spotsHost = $('garage-spots');
+  /** Une carte touchée : la ligne du même service dans le menu du compte, caché, qui ouvre sa fenêtre. */
+  const menuRow = (act: string) => computer.querySelector<HTMLButtonElement>(`[data-act="${act}"]`)?.click();
+  const journey = new GarageJourneyView($('garage-journey'), $('garage-journey-rider'), {
+    open: (id) => menuRow(id),
+    rename: () => menuRow('name'),
+    data: () => menuRow('data'),
+  });
+  const computerPanel = $('garage-computer');
+  // Toucher autour de l'écran le ferme (une fois qu'il est là).
+  computerPanel.addEventListener('click', (e) => {
+    if (e.target === computerPanel && computerPanel.hasAttribute('data-arrived')) panels.close();
+  });
+  /** Le téléphone couché : l'écran y est toujours en plein (garage-journey.css). */
+  const phone = matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)');
+  /** La scène à qui l'on a demandé de s'approcher : la seule dont la dalle sert à poser l'écran. */
+  let facing: GarageView | undefined;
+  function faceComputer(opener: HTMLElement | null): void {
+    panels.show('computer', opener);
+    spotsHost.inert = true;
+    home.dataset.computer = '';
+    showChips(); // la pastille des nouveautés, devant l'écran, se cache
+    facing = view;
+    view?.setFocus('computer', 1, reducedMotion || view.slow);
+    stage.redraw();
+    computerPanel.removeAttribute('data-placed');
+    computerPanel.removeAttribute('data-flat');
+    placeComputer();
+  }
+  /** La caméra arrivée, l'écran se pose sur la dalle ; sans scène (ou pas encore), tout de suite, au centre. */
+  function placeComputer(): void {
+    if (panels.open !== 'computer') return;
+    const v = view === facing ? view : undefined;
+    if (v && !v.arrived) return;
+    const rect = v?.screenRect();
+    const fit = rect && screenFit(rect.w, rect.h);
+    const flat = phone.matches || !!fit?.flat;
+    computerPanel.toggleAttribute('data-flat', flat);
+    computerPanel.toggleAttribute('data-placed', !!fit && !flat);
+    if (rect && fit && !flat) {
+      const at = canvas.getBoundingClientRect();
+      const vars = { x: `${at.left + rect.x}px`, y: `${at.top + rect.y}px`, w: `${rect.w}px`, h: `${rect.h}px`, scale: String(fit.scale) };
+      for (const [name, value] of Object.entries(vars)) computerPanel.style.setProperty(`--screen-${name}`, value);
+    }
+    computerPanel.setAttribute('data-arrived', '');
+  }
+  function leaveComputer(): void {
+    spotsHost.inert = false;
+    delete home.dataset.computer;
+    computerPanel.removeAttribute('data-arrived'); // l'écran s'efface là où il est
+    facing = undefined;
+    showChips();
+    // Parti vers la penderie, la vitrine ou la fiche, la caméra est déjà à elles.
+    if (view && !dressing.isOpen && !showcase.isOpen && !sheet.isOpen) view.setFocus('room', 1, reducedMotion || view.slow);
+    stage.redraw();
+  }
+  window.addEventListener('resize', () => placeComputer());
+  /** Le petit écran 3D n'est repeint que si son dessin change (et toujours sur une scène neuve). */
+  let painted = '';
   const showScreen = () => {
-    const s = readComputerScreen(computer);
-    view?.setScreen(s.title, s.lines);
+    const j = readJourney(computer);
+    journey.render(j);
+    const screen = miniScreen(j);
+    const key = JSON.stringify(screen);
+    if (!view || key === painted) return;
+    painted = key;
+    view.setScreen(screen);
+    stage.redraw();
   };
-  new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-unconfigured'] });
+  showScreen();
+
+  // --- L'enveloppe, la porte ---
   const showChips = () => {
     const unread = newsChip.dataset.unread !== undefined && newsChip.dataset.unread !== '0' && newsChip.dataset.unread !== '';
     spots.setDot('envelope', unread);
-    view?.setNews(unread);
+    view?.setNews(unread && panels.open !== 'computer');
   };
   new MutationObserver(showChips).observe(newsChip, { attributes: true, attributeFilter: ['data-unread'] });
 
@@ -346,7 +417,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Le vestiaire : il s'avance face à la caméra, qui vient à lui ; le panneau à droite, sans voile ---
   const wardrobePanel = $('garage-wardrobe');
-  const spotsHost = $('garage-spots');
   const catcher = $('garage-dress-catcher');
   const wardrobeView = new GarageWardrobeView(
     $('garage-wardrobe-body'),
@@ -613,6 +683,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       dressing.close(); // il quitte le vestiaire pour partir
       showcase.close();
       sheet.close();
+      if (panels.open === 'computer') panels.close();
       return stage.depart(sport);
     },
     go: () => stage.go(),
@@ -680,10 +751,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       dressing.close();
       showcase.close();
       sheet.close();
+      if (panels.open === 'computer') panels.close();
       doorWorld.setVisible(false);
       resizer?.disconnect();
       resizer = undefined; // son rappel tient la vue
       view = undefined;
+      painted = '';
       stage.detach();
       // Un canevas garde le contexte graphique qu'on vient de détruire : la prochaine scène en prend un neuf.
       const fresh = canvas.cloneNode() as HTMLCanvasElement;

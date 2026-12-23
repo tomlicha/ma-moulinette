@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
 import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
@@ -13,6 +13,7 @@ import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
+import { mountLean } from '../riders/garage-pose';
 import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
@@ -23,7 +24,7 @@ import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
-import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type PosterContent, type ScreenLine } from './garage-textures';
+import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
 
@@ -48,7 +49,7 @@ export class GarageView {
   private readonly boardCanvas = makeCanvas(1024, 640);
   private readonly blankCanvas = makeCanvas(1024, 640);
   private readonly posterCanvas = makeCanvas(700, 980);
-  private readonly screenCanvas = makeCanvas(512, 352);
+  private readonly screenCanvas = makeCanvas(528, 320);
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
   private readonly rider: GarageRider;
@@ -144,7 +145,7 @@ export class GarageView {
     this.room.setDoor(this.doorway.lift);
 
     // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
-    const bikeSpot = SPOTS.bike;
+    const bikeSpot = SPOTS.grab;
     const dx = onTrainer.x - bikeSpot.x;
     const dz = onTrainer.z - bikeSpot.z;
     const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);
@@ -159,7 +160,7 @@ export class GarageView {
     const pg = this.posterCanvas.getContext('2d')!;
     pg.fillStyle = '#fff6e2';
     pg.fillRect(0, 0, this.posterCanvas.width, this.posterCanvas.height);
-    drawScreen(this.screenCanvas, 'Connexions', []);
+    drawScreen(this.screenCanvas, { from: [], to: [] });
     this.setItems({ trainer: false, hr: false, footpod: false, treadmill: false });
   }
 
@@ -298,8 +299,8 @@ export class GarageView {
     this.posterPop = 0;
   }
 
-  setScreen(title: string, lines: ScreenLine[]): void {
-    drawScreen(this.screenCanvas, title, lines);
+  setScreen(screen: MiniScreen): void {
+    drawScreen(this.screenCanvas, screen);
     this.room.screen.texture.needsUpdate = true;
   }
 
@@ -458,6 +459,16 @@ export class GarageView {
     return this.focus.to !== 'room' || this.focus.t < 1;
   }
 
+  /** La caméra est arrivée au cadrage demandé. */
+  get arrived(): boolean {
+    return this.focus.t >= 1;
+  }
+
+  /** Où est la dalle de l'ordinateur à l'écran (pixels CSS du canevas). */
+  screenRect(): ScreenRect | null {
+    return this.project(SCREEN_FACE);
+  }
+
   /** Au vestiaire, le personnage tourné sur lui-même de `degrees` (0 : face à la caméra). */
   setSpin(degrees: number): void {
     this.spin = (degrees * Math.PI) / 180;
@@ -495,7 +506,7 @@ export class GarageView {
     right.rotation.y = Math.max(WARDROBE_REST[1], f.doorOpen * DOOR_SWING);
     // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
-    this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle);
+    this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle, mountLean(f.mount));
     this.room.setBikeOnStand(this.bike.visible);
     // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;

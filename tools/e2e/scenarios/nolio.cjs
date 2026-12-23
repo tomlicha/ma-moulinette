@@ -5,7 +5,7 @@
 // relié qui mène à la connexion), le bouton d'envoi de la sortie qui suit le compte, la déconnexion qui retire les séances
 // importées. Le serveur est simulé à la main : sa fidélité au vrai Worker est celle de src/server/nolio.test.ts. Sur téléphone,
 // le bouton de l'éditeur est dans le menu « ⋯ ».
-const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 
@@ -62,7 +62,7 @@ module.exports = async function nolio({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /nolio-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
+  await openAccount(page);
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -116,6 +116,7 @@ module.exports = async function nolio({ browser, url }) {
         },
         menuText: [...new Set(menuRow.map((b) => b.textContent.replace(/\s+/g, ' ').trim()))].join(' | '),
         menuHidden: menuRow.every((b) => b.hidden),
+        cardsShown: [...document.querySelectorAll('#garage-computer [data-service="nolio"]')].filter((c) => !c.hidden).length,
         exportHidden: exportBtn?.hidden ?? null,
         editorHidden: document.getElementById('ed-nolio')?.hidden ?? null,
         exportText: exportBtn?.textContent.trim() ?? '',
@@ -133,16 +134,6 @@ module.exports = async function nolio({ browser, url }) {
     return false;
   };
   const state = () => snapshot('attente');
-  const openMenu = async () => { await openComputer(page); await page.locator('.account-chip:visible').first().click(); await sleep(250); };
-  /** Touche la ligne du menu ; si le menu s'est refermé entre-temps (le compte se redessine à chaque changement), il est rouvert d'abord. */
-  const touchMenuRow = async (act) => {
-    const row = page.locator(`.account-menu:visible [data-act="${act}"]`);
-    if (!(await row.count())) await openMenu();
-    try { await row.click({ timeout: 4000 }); } catch (e) {
-      const info = await page.evaluate(() => [...document.querySelectorAll('.account')].map((a) => ({ cls: a.className, hidden: a.hidden, menuHidden: a.querySelector('.account-menu')?.hidden, rows: [...a.querySelectorAll('[data-act]')].map((b) => b.dataset.act + (b.hidden ? '(h)' : '')).join(','), disp: a.querySelector('.account-menu') && getComputedStyle(a.querySelector('.account-menu')).display })));
-      throw new Error('ligne du menu introuvable : ' + JSON.stringify(info));
-    }
-  };
   const closeDialog = async () => {
     await page.locator('dialog[open] [data-act="close"]').click();
     await waitFor(async () => !(await page.locator('dialog[open]').count()));
@@ -155,22 +146,21 @@ module.exports = async function nolio({ browser, url }) {
 
   try {
     // 1. Le serveur n'a pas la clé de chiffrement : ni ligne dans le menu, ni bouton d'envoi de la sortie.
-    await openMenu();
+    await openAccount(page);
     await waitFor(async () => server.calls.some((c) => c.name === 'status'));
     await sleep(300);
-    await s.mark('serveur sans clé Nolio', { menuHidden: true, exportHidden: true, editorHidden: true, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur sans clé Nolio', { menuHidden: true, cardsShown: 0, exportHidden: true, editorHidden: true, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
     await page.keyboard.press('Escape');
 
     // 2. Avec la clé : la ligne arrive, le code de la fenêtre n'est pas encore chargé.
     server.configured = true;
     await page.reload();
-    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
-    await openMenu();
+    await openAccount(page);
     await waitFor(async () => !(await state()).menuHidden);
-    await s.mark('serveur avec clé Nolio', { menuHidden: false, menuText: 'Connecter Nolio', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur avec clé Nolio', { cardsShown: 2, menuHidden: false, menuText: 'Connecter Nolio', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
 
     // 3. Première ouverture : la fenêtre se charge, un seul bouton, aucun identifiant à saisir.
-    await touchMenuRow('nolio');
+    await openService(page, 'nolio');
     await waitFor(async () => (await state()).account?.open && (await state()).account.credentialsVisible);
     await s.mark('fenêtre Nolio, première ouverture', {
       account: (d) => d?.open && d.inView && d.fits && d.credentialsVisible && !d.connectedVisible && d.connectLabel === 'Connecter Nolio' && d.secretFields === 0 && /^\d+x\d+$/.test(d.logo) && d.logo !== '0x0',
@@ -250,8 +240,7 @@ module.exports = async function nolio({ browser, url }) {
     // 10. Déconnexion depuis la fenêtre : le serveur est prévenu, le menu suit, le bouton d'envoi de sortie propose de se connecter.
     server.connected = true;
     await closeDialog();
-    await openMenu();
-    await touchMenuRow('nolio');
+    await openService(page, 'nolio');
     await waitFor(async () => (await state()).account?.connectedVisible);
     await page.locator('dialog[open] [data-act="disconnect"]').click();
     await waitFor(async () => (await state()).account?.credentialsVisible);

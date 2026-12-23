@@ -1,6 +1,7 @@
 'use strict';
 // Compte du joueur (pastille en haut à droite) contre un serveur de comptes simulé : visiteur, connexion Strava par la page
-// web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), menu, déconnexion,
+// web ou par l'app (Android), connexion de développement, nom à valider (refusé, erreur serveur, accepté), l'ordinateur de
+// l'accueil et le menu du compte ailleurs, déconnexion,
 // « Mes données » (pages légales, suppression du compte avec ou sans effacement de l'appareil).
 const { activeProfile, openComputer, openPage, sleep, Steps } = require('../lib.cjs');
 
@@ -120,7 +121,8 @@ module.exports = async function account({ playwright, browser, url }) {
         };
       }, label);
     const s = new Steps(snapshot);
-    const waitFor = async (fn, arg, ms = 5000) => {
+    // Un délai large ne coûte rien quand l'état arrive ; sur un runner chargé, 5 s ne suffisaient pas à se déconnecter.
+    const waitFor = async (fn, arg, ms = 30_000) => {
       const t0 = Date.now();
       while (Date.now() - t0 < ms) {
         if (await page.evaluate(fn, arg)) return true;
@@ -189,18 +191,16 @@ module.exports = async function account({ playwright, browser, url }) {
     await sleep(300);
     await s.mark('nom accepté', { nameDialogOpen: false, chipLabel: 'Compte de Tom L.' });
 
-    // Le menu : ouvrir, changer de nom (réouvre la boîte), refermer, se déconnecter.
-    await page.evaluate(() => document.querySelector('.account-chip').click());
-    await s.mark('menu ouvert', { menuOpen: true });
-    await page.evaluate(() => document.querySelector('.account-menu [data-act="name"]').click());
+    // Sur l'accueil, ces gestes sont ceux de l'ordinateur : « Changer de nom » (réouvre la boîte), puis la carte Strava.
+    await openComputer(page);
+    await touch(page.locator('#garage-computer [data-journey="name"]'));
     await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
     await s.mark('changer de nom', { nameDialogOpen: true, nameValue: 'Tom L.', menuOpen: false });
     await page.evaluate(() => document.getElementById('name-later').click());
-    await page.evaluate(() => document.querySelector('.account-chip').click());
     await s.mark('le menu n’a pas de bouton de déconnexion direct', (snap) => (snap.menuLogout ? 'un bouton « Se déconnecter » est resté dans le menu' : undefined));
-    await page.evaluate(() => document.querySelector('.account-menu [data-act="strava"]').click());
+    await touch(page.locator('#garage-computer [data-service="strava"]'));
     await waitFor(() => document.querySelector('dialog.strava-dialog')?.open);
-    await s.mark('ligne Strava : sous-menu ouvert', { stravaDialogOpen: true, menuOpen: false, stravaDialogText: /Strava connecté[\s\S]*Tom L\./ });
+    await s.mark('carte Strava : sa fenêtre', { stravaDialogOpen: true, menuOpen: false, stravaDialogText: /Strava connecté[\s\S]*Tom L\./ });
     await page.evaluate(() => document.getElementById('strava-logout').click());
     await waitFor(() => document.querySelector('.strava-connect'));
     await s.mark('déconnecté', { stravaHref: '/api/auth/login', nameDialogOpen: false, stravaDialogOpen: false });
@@ -212,7 +212,7 @@ module.exports = async function account({ playwright, browser, url }) {
     server.hint = 'f';
     await page.evaluate(() => document.querySelector('.account-dev').click());
     await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
-    await waitFor(() => !document.getElementById('name-figure').hidden, undefined, 15_000);
+    await waitFor(() => !document.getElementById('name-figure').hidden, undefined);
     await s.mark('le personnage féminin est proposé', { nameDialogOpen: true, figureShown: true, figurePressed: 'f', figureNote: /Strava/ });
     for (const selector of ['#name-figure button[data-figure="m"]', '#name-figure button[data-figure="f"]', '#name-save']) {
       const problem = await page.evaluate(VISIBLE, selector);
@@ -242,7 +242,7 @@ module.exports = async function account({ playwright, browser, url }) {
     server.user = { id: 'u2', displayName: 'Léa M.', nameConfirmed: true };
     server.hint = 'f';
     await page.reload();
-    await waitFor(() => document.querySelector('dialog.figure-dialog')?.open, undefined, 15_000);
+    await waitFor(() => document.querySelector('dialog.figure-dialog')?.open, undefined);
     await s.mark('« Une cycliste au départ ? »', { figureDialogOpen: true, nameDialogOpen: false, wardrobeFigure: null });
     for (const selector of ['dialog.figure-dialog h2', 'dialog.figure-dialog .fc-pair', 'dialog.figure-dialog button[value="f"]', 'dialog.figure-dialog button[value="m"]']) {
       const problem = await page.evaluate(VISIBLE, selector);
@@ -295,8 +295,19 @@ module.exports = async function account({ playwright, browser, url }) {
     await waitFor(() => !document.querySelector('dialog.name-dialog').open);
     await sleep(300);
 
-    // Connecté : la pastille, puis le menu ouvert au toucher, entièrement dans l'écran, avec Final Surge.
-    for (const view of ['accueil', 'appareils', 'seances']) {
+    // Connecté, sur l'accueil : le trajet de l'ordinateur ; la carte Strava ouvre son sous-menu, entier à l'écran.
+    await goTo('accueil');
+    await seen('accueil, connecté : le trajet', ['strava', 'final-surge', 'trainingpeaks'].map((id) => `#garage-computer [data-service="${id}"]`).concat('#garage-computer [data-journey="data"]'));
+    if (s.failures.length) return; // cartes introuvables : inutile d'essayer de les toucher
+    await touch(page.locator('#garage-computer [data-service="strava"]'));
+    await sleep(300);
+    await seen('accueil, sous-menu Strava', ['dialog.strava-dialog', 'dialog.strava-dialog #strava-logout', 'dialog.strava-dialog #strava-close']);
+    if (s.failures.length) return;
+    await touch(page.locator('#strava-close'));
+    await sleep(200);
+
+    // Ailleurs : la pastille, puis le menu ouvert au toucher, entièrement dans l'écran, avec Final Surge.
+    for (const view of ['appareils', 'seances']) {
       await goTo(view);
       const root = `[data-view="${view}"]`;
       await seen(`${view}, connecté : pastille du compte`, [`${root} .account .account-chip`]);
@@ -361,10 +372,7 @@ module.exports = async function account({ playwright, browser, url }) {
     };
     const openData = async () => {
       await openComputer(page);
-      await touch(page.locator(`${home} .account-chip`));
-      await sleep(300);
-      // Sur un écran bas, le menu défile : la ligne est amenée à l'écran par le toucher lui-même.
-      await touch(page.locator(`${home} .account-menu [data-act="data"]`));
+      await touch(page.locator('#garage-computer [data-journey="data"]'));
       await waitFor(() => document.querySelector('dialog.data-dialog')?.open);
       await sleep(200);
     };

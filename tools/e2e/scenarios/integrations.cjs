@@ -3,7 +3,7 @@
 // ouverture seulement, connexion refusée puis acceptée, bilan de l'import, séance rangée dans la bibliothèque, resynchronisation
 // sans changement, déconnexion, mot de passe jamais gardé. Le serveur est simulé à la main : sa fidélité au vrai Worker est
 // l'affaire du test de contrat (src/integration/trainingpeaks-contract.test.ts), pas de ce scénario.
-const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 const PASSWORD = 'mot-de-passe-secret-e2e';
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -63,7 +63,7 @@ module.exports = async function integrations({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /(trainingpeaks|final-surge)-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
+  await openAccount(page);
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -114,49 +114,28 @@ module.exports = async function integrations({ browser, url }) {
     return false;
   };
   const state = async () => snapshot('attente');
-  const openFromMenu = async (act) => {
-    await openComputer(page); await page.locator('.account-chip:visible').first().click();
-    await page.locator(`.account-menu:visible [data-act="${act}"]`).click();
-  };
   const closeDialog = async () => {
     await page.locator('dialog[open] [data-act="close"]').click();
     await waitFor(async () => !(await page.locator('dialog[open]').count()));
   };
-  const menuLabel = async (act) => {
-    await openComputer(page); await page.locator('.account-chip:visible').first().click();
-    const label = await page.locator(`.account-menu:visible [data-act="${act}"]`).textContent();
-    await page.keyboard.press('Escape');
-    return label.replace(/\s+/g, ' ').trim();
-  };
-
-  // Le logo TrainingPeaks du menu : le fichier est servi, et il s'affiche (masque appliqué, taille non nulle).
-  const menuMark = async () => {
-    await openComputer(page); await page.locator('.account-chip:visible').first().click();
-    const found = await page.evaluate(async () => {
-      const el = document.querySelector('.account-menu:not([hidden]) .tp-logo');
-      const st = el && getComputedStyle(el);
-      const r = el?.getBoundingClientRect();
+  /** Sur l'ordinateur : l'état de la carte du service, et la taille et l'image de son logo TrainingPeaks. */
+  const homeCard = async (id) => {
+    await openComputer(page);
+    return page.evaluate(async (id) => {
+      const card = document.querySelector(`#garage-computer [data-service="${id}"]`);
+      const logo = card?.querySelector('.tp-logo');
+      const r = logo?.getBoundingClientRect();
       const file = await fetch('/trainingpeaks/trainingpeaks-logo.svg');
-      return { file: file.ok && /svg/.test(file.headers.get('content-type') ?? ''), mask: st ? st.backgroundImage : '', width: r?.width ?? 0, height: r?.height ?? 0 };
-    });
-    await page.keyboard.press('Escape');
-    return found;
+      return { state: card?.dataset.state, file: file.ok && /svg/.test(file.headers.get('content-type') ?? ''), mask: logo ? getComputedStyle(logo).backgroundImage : '', width: r?.width ?? 0, height: r?.height ?? 0 };
+    }, id);
   };
 
   try {
     // Avant tout clic, aucune fenêtre n'existe et leur code n'est pas chargé : elles ne pèsent pas sur le lancement.
     await s.mark('avant le premier clic', { menuTp: 'Connecter TrainingPeaks', menuFs: 'Connecter Final Surge', tpDialogsInPage: 0, fsDialogsInPage: 0, loadedChunks: (c) => c.length === 0 });
 
-    // Le menu se referme au toucher hors du compte, mais pas au toucher d'une de ses lignes (le clic doit l'atteindre).
-    const menuOpen = () => page.locator('.account-menu:visible').count().then((n) => n > 0);
-    await openComputer(page); await page.locator('.account-chip:visible').first().click();
-    if (!(await menuOpen())) s.fail('menu : la pastille ne l\'ouvre pas');
-    await page.mouse.click(5, 790);
-    await waitFor(async () => !(await menuOpen()));
-    if (await menuOpen()) s.fail('menu : un toucher hors du compte ne le referme pas');
-
     // TrainingPeaks : première ouverture.
-    await openFromMenu('trainingpeaks');
+    await openService(page, 'trainingpeaks');
     await waitFor(async () => (await state()).tp?.open);
     await s.mark('TrainingPeaks, première ouverture', {
       tp: (d) => d?.open === true && d.credentialsHidden === false && d.connectedHidden === true && d.loginField === 'text'
@@ -194,7 +173,7 @@ module.exports = async function integrations({ browser, url }) {
 
     // Fermer puis rouvrir depuis le menu : la même fenêtre, pas une seconde.
     await closeDialog();
-    await openFromMenu('trainingpeaks');
+    await openService(page, 'trainingpeaks');
     await waitFor(async () => (await state()).tp?.open);
     await s.mark('TrainingPeaks, rouverte', { tp: (d) => d?.open === true && d.connectedHidden === false, tpDialogsInPage: 1 });
 
@@ -208,7 +187,7 @@ module.exports = async function integrations({ browser, url }) {
     await closeDialog();
 
     // Final Surge : même chargement à la première ouverture, même réouverture sans doublon.
-    await openFromMenu('final-surge');
+    await openService(page, 'final-surge');
     await waitFor(async () => (await state()).fs?.open);
     await s.mark('Final Surge, première ouverture', {
       fs: (d) => d?.open === true && d.credentialsHidden === false && d.loginField === 'email',
@@ -216,7 +195,7 @@ module.exports = async function integrations({ browser, url }) {
       loadedChunks: (c) => c.some((x) => /final-surge-dialog/.test(x)),
     });
     await closeDialog();
-    await openFromMenu('final-surge');
+    await openService(page, 'final-surge');
     await waitFor(async () => (await state()).fs?.open);
     await s.mark('Final Surge, rouverte', { fs: (d) => d?.open === true, fsDialogsInPage: 1 });
 
@@ -242,16 +221,32 @@ module.exports = async function integrations({ browser, url }) {
     // Rechargement avec TrainingPeaks connecté : le menu le dit, la séance est déjà là, et rien n'est resynchronisé en double.
     server.tp.connected = true;
     await page.reload();
-    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
+    await openAccount(page);
     await waitFor(async () => server.calls.some((c) => c.provider === 'trainingpeaks' && c.name === 'workouts' && c.method === 'POST') && (await state()).tpWorkouts === 1);
-    const label = await menuLabel('trainingpeaks');
-    if (label !== 'TrainingPeaks connecté') s.fail(`menu après rechargement : ligne TrainingPeaks = ${JSON.stringify(label)}, attendu « TrainingPeaks connecté »`);
-    const mark = await menuMark();
-    if (!mark.file) s.fail('le fichier /trainingpeaks/trainingpeaks-logo.svg n’est pas servi comme une image SVG');
-    // Toujours le logo en couleurs : le menu est sur fond blanc, même quand l'OS est en mode sombre.
-    if (!/trainingpeaks-logo\.svg/.test(mark.mask)) s.fail(`menu : le logo TrainingPeaks n’a pas son image de fond (background-image = ${JSON.stringify(mark.mask)})`);
-    if (mark.width < 60 || mark.height < 14) s.fail(`menu : le logo TrainingPeaks est trop petit (${Math.round(mark.width)} × ${Math.round(mark.height)})`);
+    await waitFor(async () => (await homeCard('trainingpeaks')).state === 'on');
+    const card = await homeCard('trainingpeaks');
+    if (card.state !== 'on') s.fail(`ordinateur après rechargement : carte TrainingPeaks = ${JSON.stringify(card.state)}, attendu « on »`);
+    if (!card.file) s.fail('le fichier /trainingpeaks/trainingpeaks-logo.svg n’est pas servi comme une image SVG');
+    // Toujours le logo en couleurs : la carte est sur fond clair, même quand l'OS est en mode sombre.
+    if (!/trainingpeaks-logo\.svg/.test(card.mask)) s.fail(`ordinateur : le logo TrainingPeaks n’a pas son image de fond (background-image = ${JSON.stringify(card.mask)})`);
+    if (card.width < 36 || card.height < 14) s.fail(`ordinateur : le logo TrainingPeaks est trop petit (${Math.round(card.width)} × ${Math.round(card.height)})`);
     await s.mark('après rechargement', { tpWorkouts: 1, menuTp: 'TrainingPeaks connecté' });
+
+    // Hors de l'accueil, le menu du compte : il se referme au toucher hors du compte, mais pas au toucher d'une de ses
+    // lignes (le clic doit l'atteindre : sur iPad, « Connecter TrainingPeaks » n'ouvrait rien).
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (location.hash = '#appareils'));
+    await waitFor(async () => (await page.locator('[data-view="appareils"] .account-chip:visible').count()) > 0);
+    const menuOpen = () => page.locator('.account-menu:visible').count().then((n) => n > 0);
+    await page.locator('.account-chip:visible').first().click();
+    if (!(await menuOpen())) s.fail('menu : la pastille ne l\'ouvre pas');
+    await page.mouse.click(5, (page.viewportSize()?.height ?? 800) - 10);
+    await waitFor(async () => !(await menuOpen()));
+    if (await menuOpen()) s.fail('menu : un toucher hors du compte ne le referme pas');
+    await openService(page, 'trainingpeaks');
+    await waitFor(async () => (await state()).tp?.open);
+    await s.mark('ligne du menu, sur Appareils', { tp: (d) => d?.open === true });
+    await closeDialog();
 
     // Le serveur : le mot de passe n'est parti que dans « connect », avec l'en-tête anti-CSRF, sous le nom `username`.
     const connects = server.calls.filter((c) => c.provider === 'trainingpeaks' && c.name === 'connect');

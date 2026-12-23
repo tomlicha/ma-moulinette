@@ -94,8 +94,8 @@ const DONE = '@@echecs=';
 function playInChild({ name, profile, url, out, browser }) {
   return new Promise((resolve) => {
     const argv = [__filename, name, '--solo', '--url', url, '--out', out, ...(profile ? ['--profile', profile] : ['--browser', browser])];
-    // Les gestes sont plus lents quand les scénarios se partagent le processeur : leurs délais par défaut doublent (lib.cjs).
-    const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, E2E_TIMEOUT_FACTOR: '2' } });
+    // Les gestes sont plus lents quand les scénarios se partagent le processeur : leurs délais par défaut quadruplent (lib.cjs).
+    const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, E2E_TIMEOUT_FACTOR: '4' } });
     let output = '';
     child.stdout.on('data', (c) => (output += c));
     child.stderr.on('data', (c) => (output += c));

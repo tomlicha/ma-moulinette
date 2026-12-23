@@ -4,7 +4,7 @@
  * bouton « Rouler » et le haut de l'affiche sous la marque. Sans three.js : se teste seul.
  */
 
-import { cornersOf, OBJECTS, type Box, type Vec3 } from '../../domain/garage/layout';
+import { cornersOf, OBJECTS, SCREEN_FACE, type Box, type Vec3 } from '../../domain/garage/layout';
 import { LOOK_AHEAD_M, type ChaseStart } from '../core/ride-feel';
 
 export interface CameraFrame {
@@ -61,7 +61,7 @@ const MARGIN = 0.06;
 /** Plongée de la caméra du vestiaire, comme celle du garage. */
 const PLUNGE = 0.13;
 
-export type GarageFocus = 'room' | 'rider' | 'bike' | 'showcase';
+export type GarageFocus = 'room' | 'rider' | 'bike' | 'showcase' | 'computer';
 
 /** Où tombe le point `p` sur l'écran de la caméra `c`, de 0 à 1 (x vers la droite, y vers le bas). */
 function screenOf(c: CameraFrame, aspect: number, p: Vec3): { x: number; y: number } {
@@ -115,7 +115,21 @@ export function focusFrame(aspect: number, focus: 'rider' | 'bike' | 'showcase',
   return frameAt(d);
 }
 
-/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, le vélo, ou la vitrine. */
+/**
+ * Devant l'ordinateur (docs/design/ordinateur.md) : la dalle de face, sans plongée, sur 80 % de la largeur ou 78 % de la
+ * hauteur ; l'écran de la page vient s'y poser (composition/garage-kit.ts).
+ */
+export function computerFrame(aspect: number): CameraFrame {
+  const [x, y] = [0, 1].map((i) => (SCREEN_FACE.min[i]! + SCREEN_FACE.max[i]!) / 2) as [number, number];
+  const [w, h] = [0, 1].map((i) => SCREEN_FACE.max[i]! - SCREEN_FACE.min[i]!) as [number, number];
+  const t = Math.tan((FOV * Math.PI) / 360);
+  const d = Math.max(w / (2 * t * Math.max(0.3, aspect) * 0.8), h / (2 * t * 0.78));
+  const target = { x, y: y - 0.012, z: SCREEN_FACE.min[2] };
+  return { fov: FOV, position: { ...target, z: target.z + d }, target };
+}
+
+/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, le vélo, la vitrine, ou l'ordinateur. */
 export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number): CameraFrame {
+  if (focus === 'computer') return computerFrame(aspect);
   return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus, at, freeShare);
 }

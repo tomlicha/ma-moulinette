@@ -27,6 +27,7 @@ function showConnection(root: ParentNode, id: IntegrationId, connected: boolean,
   if (!action || !label || !action.isConnected) return;
   const name = NAMES[id];
   action.hidden = !configured && !connected;
+  action.toggleAttribute('data-unconfigured', action.hidden); // l'ordinateur du garage montre une ligne en attente, pas celle-ci
   label.textContent = connected ? `${name} connecté` : `Connecter ${name}`;
   action.classList.toggle('is-connected', connected);
   action.setAttribute('aria-label', connected ? `Gérer ${name}, compte connecté` : `Connecter ${name}`);

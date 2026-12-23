@@ -648,14 +648,22 @@
             </header>
             <div id="garage-showcase-body" class="gs-body"></div>
           </aside>
-          <!-- L'ordinateur : le compte et les services reliés (Strava, intervals.icu, Garmin, TrainingPeaks…). -->
-          <aside id="garage-computer" class="garage-panel" data-side="left" aria-labelledby="garage-computer-title">
-            <header class="garage-panel-head">
-              <div><span class="home-kicker">L’ordinateur</span><h2 id="garage-computer-title">Tes connexions</h2></div>
-              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-            </header>
-            <p class="garage-panel-hint">Ton compte, et ce que le garage envoie et reçoit : tes sorties vers Strava, tes séances planifiées.</p>
-            <div id="garage-computer-account" class="garage-computer-account"></div>
+          <!-- L'ordinateur : le trajet des données, d'où viennent les séances et où elles repartent (ui/home/garage-journey-view.ts).
+               Le compte y est posé : ses lignes sont la source du trajet (docs/design/ordinateur.md). -->
+          <aside id="garage-computer" class="garage-panel garage-screen" data-scrimless aria-labelledby="garage-computer-title">
+            <div class="journey-screen">
+              <div class="journey-fit">
+                <header class="garage-panel-head journey-bar">
+                  <h2 id="garage-computer-title">Où vont tes données</h2>
+                  <span id="garage-journey-rider" class="journey-rider" hidden></span>
+                  <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </header>
+                <div id="garage-journey-body" class="journey-body">
+                  <div id="garage-journey" class="journey"></div>
+                  <div id="garage-computer-account" class="garage-computer-account"></div>
+                </div>
+              </div>
+            </div>
           </aside>
 
           <button id="home-seance-card" class="home-seance-card" type="button" aria-controls="home-seances" aria-expanded="false">
