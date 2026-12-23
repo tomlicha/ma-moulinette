@@ -172,6 +172,15 @@ describe('la fiche du coureur au garage', () => {
     expect(calls).toContain('load heart');
   });
 
+  it('le sport changé ailleurs (un tapis qui se connecte) : les zones de course se chargent', () => {
+    const { sheet, calls, kept } = setup();
+    sheet.open();
+    kept.sport = 'run';
+    sheet.refresh();
+    sheet.refresh();
+    expect(calls.filter((c) => c === 'load heart')).toHaveLength(1);
+  });
+
   it('après un import, les zones importées remplacent une saisie en cours', () => {
     const { sheet, kept, state, imported } = setup();
     sheet.open();

@@ -53,6 +53,7 @@ export class GarageRiderSheet {
   private spun = 0;
   private fields: string[] = [];
   private invalid = false;
+  private shownSport: RiderSport | undefined;
 
   constructor(private readonly deps: RiderSheetDeps) {}
 
@@ -68,12 +69,12 @@ export class GarageRiderSheet {
     this.show();
     // Le panneau posé d'abord : la caméra cadre la part qu'il laisse libre.
     this.deps.view.setFocus('rider');
-    if (this.deps.values.sport() === 'run') this.loadHeart();
   }
 
   close(): void {
     if (!this.open_) return;
     this.open_ = false; // d'abord : le panneau qui se cache peut rappeler close()
+    this.shownSport = undefined;
     this.deps.stage.leave();
     this.deps.view.setFocus('room');
     this.spun = 0;
@@ -98,7 +99,6 @@ export class GarageRiderSheet {
     if (!this.open_) return;
     this.deps.values.chooseSport(s);
     this.show();
-    if (s === 'run') this.loadHeart();
   }
 
   mass(v: number): void {
@@ -178,8 +178,12 @@ export class GarageRiderSheet {
   private show(): void {
     if (!this.open_) return;
     const { values } = this.deps;
+    const sport = values.sport();
+    // D'où que vienne le sport (onglet, appareil qui se connecte), passer en course charge les zones cardiaques.
+    const toRun = sport === 'run' && this.shownSport !== 'run';
+    this.shownSport = sport;
     this.deps.panel.show({
-      sport: values.sport(),
+      sport,
       ftpW: values.ftpW(),
       massKg: values.massKg(),
       massLocked: values.massLocked(),
@@ -187,5 +191,6 @@ export class GarageRiderSheet {
       heart: [...this.fields],
       heartInvalid: this.invalid,
     });
+    if (toRun) this.loadHeart();
   }
 }
