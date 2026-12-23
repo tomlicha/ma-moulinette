@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { placeChevron, turnTo } from './leader-chevron-model';
+import { placeChevron, turnTo, type Box } from './leader-chevron-model';
+
+/** Recouvrements du chevron (46 × 46) ou de son nom (58 × 34) avec les panneaux, ou débordements de l’écran. */
+function faults(width: number, height: number, panels: readonly Box[]): number[] {
+  const out: number[] = [];
+  for (let bearing = -180; bearing < 180; bearing++) {
+    const p = placeChevron(bearing, width, height, panels);
+    const bad = [{ x: p.x, y: p.y, w: 46, h: 46 }, { x: p.labelX, y: p.labelY, w: 58, h: 34 }].some(
+      (r) =>
+        r.x - r.w / 2 < 0 || r.y - r.h / 2 < 0 || r.x + r.w / 2 > width || r.y + r.h / 2 > height ||
+        panels.some((b) => r.x + r.w / 2 > b.x && r.x - r.w / 2 < b.x + b.w && r.y + r.h / 2 > b.y && r.y - r.h / 2 < b.y + b.h),
+    );
+    if (bad) out.push(bearing);
+  }
+  return out;
+}
+
+/** La sortie sur un téléphone de 844 × 390 : encart de séance, puissance, pastille, encart des coureurs, bandeau. */
+const PHONE: Box[] = [
+  { x: 4, y: 6, w: 176, h: 142 },
+  { x: 322, y: 6, w: 201, h: 132 },
+  { x: 596, y: 6, w: 244, h: 36 },
+  { x: 637, y: 48, w: 160, h: 226 },
+  { x: 4, y: 339, w: 836, h: 46 },
+];
 
 describe('placeChevron', () => {
   it('derrière : en bas, au-dessus du bandeau', () => {
@@ -21,6 +45,22 @@ describe('placeChevron', () => {
       expect(v).toBeGreaterThanOrEqual(31);
       expect(v).toBeLessThanOrEqual(max - 31);
     }
+  });
+});
+
+describe('placeChevron, petit écran chargé', () => {
+  it('avec un message de séance, ne recouvre aucun panneau, quel que soit le cap', () => {
+    expect(faults(844, 390, [...PHONE, { x: 272, y: 144, w: 300, h: 34 }])).toEqual([]);
+  });
+
+  it('au carrefour, ne recouvre aucun panneau, quel que soit le cap', () => {
+    expect(faults(844, 390, [...PHONE, { x: 204, y: 144, w: 580, h: 53 }])).toEqual([]);
+  });
+
+  it('devant avec le carrefour ouvert : reste en haut, près de la direction', () => {
+    const p = placeChevron(0, 844, 390, [...PHONE, { x: 204, y: 144, w: 580, h: 53 }]);
+    expect(p.y).toBeLessThan(100);
+    expect(Math.abs(p.x - 422)).toBeLessThan(160);
   });
 });
 

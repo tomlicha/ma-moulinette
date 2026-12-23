@@ -93,3 +93,26 @@ describe('resize', () => {
     expect(sized({ w: 857, h: 331 }).onCanvasCleared).not.toHaveBeenCalled();
   });
 });
+
+describe('dispose', () => {
+  it('efface les noms et le chevron : une vue perdue ne laisse rien à l’écran', () => {
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('removeEventListener', () => {});
+    const noop = () => {};
+    const v = {
+      disposed: false,
+      fill: { stop: noop },
+      raf: 0,
+      resizeObserver: { disconnect: noop },
+      others: { dispose: noop },
+      leader: { dispose: noop },
+      renderer: { dispose: noop },
+      onTags: vi.fn(),
+      onLeader: vi.fn(),
+    };
+    RideView.prototype.dispose.call(v as unknown as RideView);
+    expect(v.onTags).toHaveBeenCalledWith([]);
+    expect(v.onLeader).toHaveBeenCalledWith(undefined);
+    vi.unstubAllGlobals();
+  });
+});

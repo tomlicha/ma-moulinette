@@ -219,7 +219,7 @@ module.exports = async function group({ playwright, browser, url }) {
       group: {
         id: 'g1',
         name: 'Groupe de Lucie',
-        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [] },
+        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [{ atS: 0, text: 'Garde un œil sur le meneur', durationS: 600 }] },
         courseId: 'erables',
         t0: Date.now() + 1000,
         members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Tom L.' }],
@@ -299,6 +299,25 @@ module.exports = async function group({ playwright, browser, url }) {
   });
   await redraw();
   await shot('8-meneur-hors-champ');
+
+  // Puis loin devant (non dessinée), un message de séance affiché : le chevron monte sans couvrir de panneau.
+  clearInterval(timer);
+  timer = setInterval(() => {
+    const me = sent.at(-1);
+    socket.send(snapshot({ slot: 2, edgeRank: me.edgeRank, forward: me.forward, sM: me.sM + (me.forward ? 400 : -400), speedMs: me.speedMs, tMs: Date.now() - t0 }));
+  }, 250);
+  await waitFor(() => /[34]\d\d\s*m/.test(document.querySelector('.leader-beacon:not([hidden])')?.textContent ?? ''), 30000);
+  await sleep(700);
+  const ahead = await leader();
+  const message = await page.evaluate(() => document.querySelector('#hud .hud-message')?.getBoundingClientRect().height ?? 0);
+  await steps.mark('séance de groupe : meneur loin devant, le chevron évite le message et la puissance', () => {
+    if (!message) return 'le message de séance n’est pas affiché';
+    if (!ahead.shown || !/Lucie\s*[34]\d\d\s*m/.test(ahead.text)) return `chevron : ${JSON.stringify(ahead)}`;
+    if (!ahead.inside) return 'le chevron ou son nom dépasse de l’écran';
+    if (ahead.hits.length) return `le chevron recouvre : ${ahead.hits.join(', ')}`;
+  });
+  await redraw();
+  await shot('9-meneur-devant');
 
   // Compte de développement : trois coureurs virtuels rejoignent le peloton depuis le menu de la sortie.
   await page.evaluate(() => {

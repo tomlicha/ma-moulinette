@@ -637,6 +637,9 @@ export class RideView {
     this.resizeObserver.disconnect();
     this.others.dispose();
     this.leader.dispose();
+    // La vue jetée (GPU perdu, autre monde) ne met plus rien à jour : ni nom ni chevron ne doivent rester à l'écran.
+    this.onTags?.([]);
+    this.onLeader?.(undefined);
     releaseGroundWear();
     removeEventListener('resize', this.onWindowResize);
     void this.renderer.dispose();
