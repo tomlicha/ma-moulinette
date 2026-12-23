@@ -17,9 +17,7 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
     ride: w.rideSession,
     stopFollowing: () => w.follow.stop('manual'),
     massKg: () => w.riderInputs.rideMassKg,
-    // L'export garde la sortie d'échauffement arrêtée tant qu'elle n'est pas partie, et la prochaine s'y ajoute : sa dernière
-    // distance est celle d'où repartir. Envoyée ou téléchargée, il n'en reste rien.
-    carriedM: () => (w.exporter.current()?.samples ?? []).reduce((m, s) => s.distanceM ?? m, 0),
+    carriedM: () => w.exporter.carriedM(),
     pace,
     elapsedS: () => groups.elapsedS(),
     enterRide: () => {

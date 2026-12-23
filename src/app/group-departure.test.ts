@@ -25,13 +25,19 @@ function setup(over: Over = {}) {
   const workout = {
     running: over.soloRunning ?? false,
     workout: solo as Workout | undefined,
-    stop: spy('workout.stop'),
+    stop: vi.fn((_why?: string) => {
+      calls.push('workout.stop');
+      workout.running = false;
+    }),
     select: vi.fn((chosen: Workout | undefined) => {
       calls.push('select');
       workout.workout = chosen;
       return true;
     }),
-    start: spy('workout.start'),
+    start: vi.fn((_clockS?: () => number) => {
+      calls.push('workout.start');
+      workout.running = true;
+    }),
   };
   const ride = { active: over.rideActive ?? false, start: spy('ride.start'), switchToGroup: spy('switchToGroup') };
   const deps = {
@@ -52,7 +58,7 @@ function setup(over: Over = {}) {
 describe('GroupDeparture', () => {
   it('bascule une sortie libre', () => {
     const { departure, ride, workout, calls, deps } = setup({ rideActive: true });
-    expect(departure.depart(plan)).toEqual({ ok: true, before: solo });
+    expect(departure.depart(plan)).toEqual({ ok: true, before: solo, over: false });
     expect(calls).toEqual(['stopFollowing', 'select', 'enterRide', 'switchToGroup', 'workout.start']);
     expect(ride.switchToGroup).toHaveBeenCalledWith('col', pacing);
     expect(ride.start).not.toHaveBeenCalled();
@@ -71,11 +77,18 @@ describe('GroupDeparture', () => {
       during = departure.departing;
     });
     expect(departure.departing).toBe(false);
-    expect(departure.depart(plan)).toEqual({ ok: true, before: solo });
+    expect(departure.depart(plan)).toEqual({ ok: true, before: solo, over: false });
     expect(workout.stop).toHaveBeenCalledWith('départ du groupe');
     expect(calls.indexOf('workout.stop')).toBeLessThan(calls.indexOf('select'));
     expect(during).toBe(true);
     expect(departure.departing).toBe(false);
+  });
+
+  it('arrivé après la fin de la séance : elle se termine dans le départ même, et c’est dit', () => {
+    const { departure, workout } = setup();
+    // La vraie séance, déjà finie à son horloge, se termine dans `start` : elle ne tourne pas après.
+    workout.start.mockImplementation(() => {});
+    expect(departure.depart(plan)).toEqual({ ok: true, before: solo, over: true });
   });
 
   it('part avec la distance déjà enregistrée', () => {

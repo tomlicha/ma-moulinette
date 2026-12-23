@@ -60,6 +60,8 @@ export interface RecapActions {
   calibrate(distanceKm: number): Promise<RecapCalibration>;
   /** « Terminer » : arrêter la sortie et revenir à l'accueil. */
   onFinish(): void;
+  /** Rien ne doit partir tout seul pour l'instant : voir `RecapSender`. */
+  held?(): boolean;
   /** Envoyer (ou renvoyer) la sortie à la plateforme de la séance planifiée. */
   sendToPlan(): void;
   /** Annuler le rangement de la séance planifiée dans l'archive, ou l'archiver quand même. */
@@ -210,7 +212,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
   drain.style.animationDuration = `${COUNTDOWN_S}s`;
 
   let content: RecapContent | undefined;
-  const sender = new RecapSender({ send: (name) => actions.send(name), name: () => nameInput.value, pedaling: () => actions.pedaling() });
+  const sender = new RecapSender({ send: (name) => actions.send(name), name: () => nameInput.value, pedaling: () => actions.pedaling(), held: () => actions.held?.() ?? false });
 
   /** Ce que dit l'écran d'un résultat d'envoi : le message d'état, et l'adresse de l'activité si Strava en a donné une. */
   function describe(s: SendState, out: StravaOutcome | undefined): { title: string; sub: string; url?: string; urlLabel?: string } | undefined {

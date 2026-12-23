@@ -38,9 +38,11 @@ export class GroupDeparture {
 
   /**
    * C'est l'heure. `before` : la séance choisie avant le départ (séance solo en cours comprise), à remettre après le groupe.
+   * `over` : la séance du groupe était déjà finie (arrivée en sursis, onglet endormi) ; elle s'est terminée dans le départ
+   * même, sans que la composition l'entende : à elle de quitter le groupe.
    * En échec, rien ne bouge : une course à pied en cours (`run`), ou pas de home trainer (`missed`).
    */
-  depart(plan: GroupPlan): { ok: true; before: Workout | undefined } | { ok: false; reason: 'missed' | 'run' } {
+  depart(plan: GroupPlan): { ok: true; before: Workout | undefined; over: boolean } | { ok: false; reason: 'missed' | 'run' } {
     const { workout, ride } = this.deps;
     if (this.deps.runActive()) return { ok: false, reason: 'run' };
     if (!this.deps.trainerConnected()) return { ok: false, reason: 'missed' };
@@ -56,7 +58,7 @@ export class GroupDeparture {
       if (ride.active) ride.switchToGroup(plan.courseId, pace);
       else ride.start(this.deps.massKg(), plan.courseId, undefined, pace, this.deps.carriedM());
       workout.start(() => this.deps.elapsedS());
-      return { ok: true, before };
+      return { ok: true, before, over: !workout.running };
     } finally {
       this.busy = false;
     }

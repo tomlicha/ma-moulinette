@@ -775,6 +775,43 @@ describe('RideExport : une sortie, un seul fichier', () => {
   });
 });
 
+describe('RideExport : la distance à reprendre', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const at = (distanceM: number) => ({ speedKmh: 30, distanceM, altitudeM: 10 }) as Parameters<RideExport['onRide']>[0];
+
+  it('rien d’enregistré : 0', async () => {
+    const { exporter } = await started();
+    expect(exporter.carriedM()).toBe(0);
+  });
+
+  it('sortie arrêtée et pas encore partie : la dernière distance, même après des secondes sans distance', async () => {
+    const { exporter, pedal } = await started();
+    exporter.onRide(at(3000));
+    pedal(2);
+    exporter.onRide(at(3200));
+    pedal(2);
+    expect(exporter.carriedM()).toBe(3200);
+    exporter.onRideStopped();
+    expect(exporter.carriedM()).toBe(3200);
+    pedal(20); // le trainer tourne encore : des secondes sans distance, dans le même enregistrement
+    expect(exporter.carriedM()).toBe(3200);
+  });
+
+  it('sortie téléchargée : la suivante est une autre activité, elle repart de 0', async () => {
+    const { exporter, pedal } = await started();
+    exporter.onRide(at(3200));
+    pedal(5);
+    exporter.onRideStopped();
+    await exporter.downloadFit();
+    expect(exporter.carriedM()).toBe(0);
+  });
+});
+
 describe('RideExport : course à pied', () => {
   beforeEach(() => {
     vi.useFakeTimers();

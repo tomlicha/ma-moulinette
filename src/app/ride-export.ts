@@ -409,6 +409,11 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     return this.ridden ?? this.deps.route();
   }
 
+  /** Distance de la sortie que la suivante prolongera, en m ; 0 sans elle (rien d'enregistré, ou déjà envoyée ou téléchargée). */
+  carriedM(): number {
+    return this.current()?.samples.reduce((m, s) => s.distanceM ?? m, 0) ?? 0;
+  }
+
   /** Où en est Strava pour cet appareil (voir `StravaReadiness`). */
   strava(): StravaReadiness {
     const s = this.stravaStatus;

@@ -144,6 +144,8 @@ export interface Wiring {
   relief: number | undefined;
   /** Le parcours d'une sortie qui démarre : celui choisi sur l'accueil, ou celui du groupe qu'on attend (composition/ride.ts). */
   rideCourseId(): string;
+  /** La distance enregistrée qu'une sortie qui démarre doit continuer : en attendant un groupe seulement, 0 sinon. */
+  carriedRecordedM(): number;
   renderDevices: () => void;
   /** Ce qui empêche de démarrer, selon le sport : trainer à vélo, tapis ou capteur de foulée en course (composition/trainer.ts). */
   refreshRideBlock: () => void;

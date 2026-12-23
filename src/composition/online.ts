@@ -181,6 +181,8 @@ export function composeOnline(w: Wiring): void {
         before = out.before;
         w.crowd.setGroupLine(groupPill(groups.members().length));
         w.log(`séance de groupe : ${plan.name}, ${plan.workout.name}`);
+        // Sans quoi la sortie resterait au rythme d'une séance finie, immobile : on quitte aussitôt, la sortie redevient libre.
+        if (out.over) groups.leave('manual');
       })
       .catch((e: unknown) => {
         w.log(`séance de groupe : départ impossible (${e instanceof Error ? e.message : e})`);
