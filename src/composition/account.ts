@@ -335,6 +335,7 @@ export function composeAccount(w: Wiring): void {
     else world.disconnect();
     firstSync = sync.setUser(s.kind === 'signed-in' ? s.user : undefined, { adoptDevice: s.kind === 'signed-in' && s.adoptDevice === true });
     w.rideLogAccount(s.kind === 'signed-in' ? s.user : undefined, s.kind === 'signed-in' && s.adoptDevice === true);
+    w.lastRideAccount(s.kind === 'signed-in' ? { kind: 'signed-in', id: s.user.id } : { kind: s.kind === 'signed-out' ? 'signed-out' : 'unknown' });
     if (signedIn) void firstSync.then(synchronizeConnectedFinalSurge).then(() => trainingPeaksAutoSync.run()).then(() => intervalsAutoSync.run()).then(() => nolioAutoSync.run());
   });
   // Qui est connecté, puis la première synchronisation : ce qui dépend du compte attend cela.

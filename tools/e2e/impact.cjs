@@ -116,6 +116,10 @@ const SCENARIOS = {
     'src/app/{ride-keeper,ride-session,workout-session}.ts', 'src/domain/progress/**', 'src/domain/sim/journey.ts',
     'src/infra/sync/rides-*.ts', 'src/composition/{ride-log,ride-log-kit,account}.ts',
   ],
+  lastride: [
+    'src/app/{last-ride-backup,last-ride-sync,ride-export}.ts', 'src/infra/net/last-ride.ts', 'src/infra/export/**', 'src/domain/progress/last-ride.ts',
+    'src/ui/home/{last-ride*,home.css}', 'src/composition/{last-ride,last-ride-kit,account,recap}.ts',
+  ],
   progress: [
     'src/domain/progress/**', 'src/ui/progress/**', 'src/ui/recap/**', 'src/composition/{progress,progress-kit,recap,rider,ride-log,ride-log-kit,wardrobe,devices}.ts',
     'src/app/{wardrobe-keeper,challenge-watch,ride-keeper}.ts', 'src/ui/ride/hud.{ts,css}', 'src/render/riders/{rider-stage,rider-portrait,rider-portrait-render}.ts', 'src/render/core/region-material.ts',

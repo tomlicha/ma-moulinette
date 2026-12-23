@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Recording } from '../infra/export/recorder';
 import type { StravaStatus } from '../infra/export/strava/client';
 import type { StravaPort } from '../infra/export/strava/port';
 import type { Measurement } from '../infra/sensors/types';
@@ -892,5 +893,99 @@ describe('RideExport : course à pied', () => {
     const samples = exporter.current()!.samples;
     expect(samples.map((s) => s.altitudeM)).toEqual([100, undefined, 400, 400]);
     expect(samples.map((s) => !!s.relocated)).toEqual([false, false, true, false]);
+  });
+});
+
+describe('RideExport : la sauvegarde de la dernière sortie', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const connected = { configured: true, connected: true };
+  const saved = { startMs: T0 - 86_400_000, endMs: T0 - 82_800_000, timerS: 3600, name: 'Ma Moulinette - Hier', description: '🍁 Col', fit: new Uint8Array([7, 7]) };
+
+  async function listening(...args: Parameters<typeof setup>) {
+    const ctx = await started(...args);
+    const rides: { rec: Recording; name: string; description: string; outing: number }[] = [];
+    ctx.exporter.on('recorded', (rec, names, outing) => void rides.push({ rec, ...names, outing }));
+    return { ...ctx, rides };
+  }
+
+  it('publie la sortie arrêtée, sans attendre un export ni charger le SDK FIT', async () => {
+    const { exporter, pedal, encoder, rides } = await listening();
+    pedal(130);
+    exporter.onRideStopped();
+    expect(rides).toHaveLength(1);
+    expect(rides[0]).toMatchObject({ name: 'Ma Moulinette - Col des Érables', description: expect.stringContaining('Col des Érables'), outing: 0 });
+    expect(rides[0]!.rec).toMatchObject({ startMs: T0 + 1000, timerS: 130 });
+    expect(encoder.encodeActivity).not.toHaveBeenCalled();
+  });
+
+  it('publie la séance terminée sous son nom', async () => {
+    const { exporter, pedal, rides } = await listening();
+    exporter.onWorkoutStarted('Sweet spot');
+    pedal(130);
+    exporter.onWorkoutFinished();
+    expect(rides.map((r) => r.name)).toEqual(['Ma Moulinette - Sweet spot']);
+  });
+
+  it('publie au départ de l’écran la sortie en cours, sous l’ancien numéro de sortie', async () => {
+    const { exporter, pedal, rides } = await listening();
+    pedal(130);
+    exporter.endOuting();
+    pedal(130);
+    exporter.endOuting();
+    expect(rides.map((r) => [r.outing, r.rec.timerS])).toEqual([[0, 130], [1, 260]]);
+  });
+
+  it('publie une sortie en cours qu’on exporte', async () => {
+    const { exporter, pedal, rides } = await listening();
+    pedal(130);
+    await exporter.downloadFit();
+    expect(rides.map((r) => r.rec.timerS)).toEqual([130]);
+  });
+
+  it('publie de nouveau la version complète après une reprise', async () => {
+    const { exporter, pedal, rides } = await listening();
+    pedal(130);
+    exporter.onRideStopped();
+    exporter.releaseFrozen();
+    pedal(60);
+    exporter.onRideStopped();
+    expect(rides.map((r) => [r.rec.startMs, r.rec.timerS])).toEqual([[T0 + 1000, 130], [T0 + 1000, 190]]);
+  });
+
+  it('renvoie une sauvegarde à Strava avec le même identifiant, sans toucher l’enregistrement en cours', async () => {
+    const { exporter, pedal, strava } = await listening(connected);
+    pedal(10);
+    const out = await exporter.sendSavedToStrava(saved);
+    expect(out).toMatchObject({ ok: true, name: 'Ma Moulinette - Hier' });
+    expect(strava.send).toHaveBeenCalledWith(saved.fit, { name: saved.name, description: saved.description, externalId: `mamoulinette-${saved.startMs}` });
+    expect(exporter.status().samples).toBe(10);
+    expect(exporter.status().kept).toBe(false);
+    expect(exporter.followUp()).toBe(false);
+  });
+
+  it('dit « déjà envoyée » quand Strava connaît la sortie', async () => {
+    const { exporter, strava } = await listening(connected);
+    strava.send.mockResolvedValueOnce({ ok: false, reason: 'rejected', message: 'duplicate of activity 1' });
+    expect(await exporter.sendSavedToStrava(saved)).toMatchObject({ ok: false, message: expect.stringContaining('déjà envoyée'), kept: false });
+  });
+
+  it('ouvre la connexion à Strava dans le geste pour une sauvegarde', async () => {
+    const { exporter, platform } = await listening({ configured: true, connected: false });
+    const sending = exporter.sendSavedToStrava(saved);
+    expect(platform.openLoginWindow).toHaveBeenCalled(); // avant tout `await`
+    await sending;
+  });
+
+  it('renvoie une sauvegarde à un carnet, et la télécharge sous le nom daté', async () => {
+    const { exporter, intervals, platform } = await listening();
+    expect(await exporter.sendSavedToPlatform('intervals', saved)).toMatchObject({ ok: true, name: saved.name });
+    expect(intervals.upload).toHaveBeenCalledWith(saved.fit, { name: saved.name, externalId: `mamoulinette-${saved.startMs}` });
+    await exporter.downloadSaved(saved);
+    expect(platform.saveFile).toHaveBeenCalledWith(`sortie-${saved.startMs}.fit`, saved.fit);
   });
 });

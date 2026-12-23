@@ -790,3 +790,13 @@ body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1;
 :where(:root:not([data-home=classic])) body:has(.ride-underlay) .home { background: transparent; }
 /* Au départ, l'interface de l'accueil s'efface ; seule l'image reste. */
 .home[data-leaving] > :not(.home-world), .home[data-leaving] .home-world > :not(.garage-canvas) { opacity: 0; transition: opacity 300ms ease; pointer-events: none; }
+
+/* La pastille « Dernière sortie » (ui/home/last-ride-view.ts). Ici et non dans sa feuille, chargée à part : sa règle
+   `[hidden]` doit valoir dès le lancement. Sur l'accueil seulement, et l'icône seule là où la place manque. */
+.chip-lastride { gap: 8px; padding: 0 16px 0 12px; }
+.chip-lastride[hidden], [data-view="seances"] .chip-lastride { display: none !important; }
+.lastride-ico svg { display: block; width: 22px; height: 22px; color: var(--accent); }
+@media (max-width: 760px), (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .chip-lastride { width: 52px; height: 52px; padding: 0 !important; justify-content: center; border: 2px solid #fff !important; }
+  .lastride-label { display: none; }
+}
