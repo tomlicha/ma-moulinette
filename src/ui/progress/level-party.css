@@ -30,5 +30,6 @@
 .hud.compact .hud-party p { font-size: 16px; }
 .hud.compact .hp-piece i { width: 52px; height: 52px; }
 .hud.compact .hp-piece svg { width: 40px; height: 40px; }
-/* Un défi ou un message arrivé pendant la fête : sur téléphone, la carte se passe des dessins pour tenir dessous. */
-.hud.compact :is(.hud-message, .hud-challenge):not([hidden]) ~ .hud-party .hp-piece i { display: none; }
+/* Sous le message d'une séance, sur téléphone : la carte garde le niveau et le nom des pièces, sans les dessins, et tient dessous. */
+.hud.compact .hud-message:not([hidden]) ~ .hud-party :is(.hp-piece i, p) { display: none; }
+.hud.compact .hud-message:not([hidden]) ~ .hud-party h2 { font-size: 28px; }

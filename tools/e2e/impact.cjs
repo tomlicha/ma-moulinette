@@ -178,7 +178,7 @@ const LONG = ['recap'];
  * qui durent quelques secondes, la fin d'une séance, la cadence des images de la vue) : joués SEULS, un à la fois, dans le job de la vue 3D. Mesure du 17 décembre
  * 2026 : sur un processeur partagé à 3 scénarios ils échouaient deux fois de suite (sur mac surtout, densité 2).
  */
-const ALONE = ['route', 'group', 'passing', 'finish', 'resolution'];
+const ALONE = ['route', 'group', 'passing', 'finish', 'resolution', 'levelup'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

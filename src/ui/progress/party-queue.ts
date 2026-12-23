@@ -1,4 +1,7 @@
-/** Les fêtes de niveau à la file : une à la fois, après le remplissage de la barre, et jamais pendant qu'il faut l'écran. */
+/**
+ * Les fêtes de niveau à la file : une à la fois, après le remplissage de la barre, et jamais pendant qu'il faut l'écran. Si
+ * l'écran est réclamé pendant l'une d'elles, elle se retire et revient entière ensuite.
+ */
 export const RETRY_MS = 500;
 
 export interface PartyQueueDeps<T> {
@@ -39,12 +42,23 @@ export class PartyQueue<T> {
       this.timer = setTimeout(() => this.start(), RETRY_MS);
       return;
     }
+    const item = this.items.shift()!;
     this.showing = true;
-    this.deps.show(this.items.shift()!);
+    this.deps.show(item);
+    this.watch(item, 0);
+  }
+
+  /** Jusqu'à la fin de la fête, l'écran peut lui être repris. */
+  private watch(item: T, elapsed: number): void {
+    const step = Math.min(RETRY_MS, this.deps.ms - elapsed);
     this.timer = setTimeout(() => {
+      const over = elapsed + step >= this.deps.ms;
+      if (!over && !this.deps.busy()) return this.watch(item, elapsed + step);
       this.showing = false;
       this.deps.hide();
-      this.wait();
-    }, this.deps.ms);
+      if (over) return this.wait();
+      this.items.unshift(item);
+      this.timer = setTimeout(() => this.start(), RETRY_MS);
+    }, step);
   }
 }

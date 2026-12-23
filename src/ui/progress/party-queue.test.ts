@@ -41,6 +41,24 @@ describe('les fêtes à la file', () => {
     expect(log).toEqual(['show 2']);
   });
 
+  it('un carrefour arrivé pendant la fête : elle se retire, et revient entière ensuite', () => {
+    const { queue, log, state } = setup();
+    queue.push([2]);
+    vi.advanceTimersByTime(2600);
+    state.busy = true;
+    vi.advanceTimersByTime(500);
+    expect(log).toEqual(['show 2', 'hide']);
+    vi.advanceTimersByTime(10_000);
+    expect(log).toHaveLength(2);
+    state.busy = false;
+    vi.advanceTimersByTime(500);
+    expect(log).toEqual(['show 2', 'hide', 'show 2']);
+    vi.advanceTimersByTime(5999);
+    expect(log).toHaveLength(3);
+    vi.advanceTimersByTime(1);
+    expect(log.at(-1)).toBe('hide');
+  });
+
   it('la sortie arrêtée : tout disparaît, et la suivante refait une file neuve', () => {
     const { queue, log } = setup();
     queue.push([2, 3]);

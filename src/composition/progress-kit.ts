@@ -89,8 +89,13 @@ export function createProgressKit(w: Wiring) {
   const levels = new LevelWatch({ past: () => (past ??= rides.list()), loops });
   const bar = new LevelBar($('hud').querySelector<HTMLElement>('.hud-center')!);
   const onHud = (selector: string) => document.querySelector<HTMLElement>(`#hud ${selector}`)?.hidden === false;
-  /** La fête attend qu'on puisse la voir : écran de la sortie devant soi, sans carrefour à choisir ni bandeau de défi. */
-  const partyBusy = () => document.hidden || w.router.current() !== 'sortie' || onHud('[data-h="junction"]') || onHud('.hud-challenge');
+  /** La vue 3D se prépare par-dessus le HUD ; en panne pour de bon, la sortie continue sans elle et l'écran reste lisible. */
+  const loading = () => {
+    const veil = document.getElementById('ride-loading');
+    return !!veil && !veil.hidden && veil.dataset.state !== 'error';
+  };
+  /** La fête attend qu'on puisse la voir : écran de la sortie devant soi et dégagé, sans carrefour à choisir ni bandeau de défi. */
+  const partyBusy = () => document.hidden || w.router.current() !== 'sortie' || loading() || onHud('[data-h="junction"]') || onHud('.hud-challenge');
   const party = setupLevelParty($('hud'), {
     wardrobeOffer: (level) => offerAt(w.wardrobe.current(), level),
     busy: partyBusy,
