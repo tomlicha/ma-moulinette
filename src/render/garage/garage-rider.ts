@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
+import { BIKE_AHEAD_M, BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../domain/garage/director';
 import type { FitGesture } from '../../domain/garage/fit';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo } from '../riders/chest-logo';
@@ -8,20 +8,20 @@ import {
   ARM_BONES,
   glanceAt,
   glanceWait,
-  LEFT_ARM_BONES,
+  HOLD_BONES,
   solveHelmetPose,
   solveLeanPose,
-  solvePushPose,
+  solveHoldPose,
+  solveMountPose,
   modelLifeAt,
   solveTendPose,
   solveStraddlePose,
-  solveUnhookPose,
   solveWritePose,
   STRADDLE_CRANK,
   waitLifeAt,
   waitLifeWake,
 } from '../riders/garage-pose';
-import { SKELETON, solvePose, solveTorsoAngle, type BikeFit, type V3 } from '../riders/rider-pose';
+import { SKELETON, solvePose, solveTorsoAngle, v3, type BikeFit, type V3 } from '../riders/rider-pose';
 import { poseTable, type PoseTable } from '../riders/rider';
 import { runShapeAt, solveStandPose, solveStridePose, strideLength, WALK_SHAPE } from '../riders/run-pose';
 
@@ -51,6 +51,10 @@ const TROT_FROM = 1.4;
 /** Échantillons d'une foulée de course et d'un tour de pédale. */
 const TROT_SAMPLES = 48;
 const PEDAL_SAMPLES = 72;
+/** Échantillons de l'enjambement (un de plus pour sa fin). */
+const MOUNT_SAMPLES = 60;
+/** Vitesse à laquelle la marche s'efface devant l'enjambement, en 1/s. */
+const MOUNT_BLEND = 12;
 const TAU = Math.PI * 2;
 /** Cadence du pédalier en partant : tr/min, selon la vitesse du vélo (m/s) ; elle ne dépasse pas le plafond. */
 const CADENCE_BASE = 30;
@@ -74,6 +78,7 @@ interface Tables {
   unhook: PoseTable;
   push: PoseTable;
   straddle: PoseTable;
+  mount: PoseTable;
   pedal: PoseTable;
   helmetStand: PoseTable;
   helmetSeat: PoseTable;
@@ -93,9 +98,10 @@ const tables = (bike: GarageBike): Tables => {
     tend: poseTable([solveTendPose()]),
     write: poseTable(Array.from({ length: WRITE_SAMPLES }, (_, k) => solveWritePose(k / WRITE_SAMPLES))),
     lean: poseTable([solveLeanPose()]),
-    unhook: poseTable([solveUnhookPose(bike.fit, bike.onTrainer)]),
-    push: poseTable([solvePushPose(bike.fit, BIKE_SIDE_M)]),
+    unhook: poseTable([solveHoldPose(bike.fit, bike.onTrainer)]),
+    push: poseTable([solveHoldPose(bike.fit, v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M))]),
     straddle: poseTable([straddle]),
+    mount: poseTable(Array.from({ length: MOUNT_SAMPLES + 1 }, (_, k) => solveMountPose(bike.fit, k / MOUNT_SAMPLES))),
     pedal: poseTable(Array.from({ length: PEDAL_SAMPLES }, (_, k) => solvePose(bike.fit, (k / PEDAL_SAMPLES) * TAU, torso))),
     helmetStand: poseTable([solveHelmetPose(solveStandPose())]),
     helmetSeat: poseTable([solveHelmetPose(straddle)]),
@@ -104,7 +110,7 @@ const tables = (bike: GarageBike): Tables => {
 
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
-const LEFT_ARM_INDEX = indexOf(LEFT_ARM_BONES);
+const HOLD_INDEX = indexOf(HOLD_BONES);
 const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
 const LEFT = new THREE.Vector3(1, 0, 0);
@@ -129,6 +135,9 @@ export class GarageRider {
   /** Assis sur le vélo (1) ou debout (0) ; `rideW` : pédalant (1) ou pied à terre (0), une fois assis. */
   private seatW = 0;
   private rideW = 0;
+  /** En train d'enjamber : le poids de la pose d'enjambement, et son avancement. */
+  private mountW = 0;
+  private mount = 0;
   /** Angle du pédalier (rad) : le vélo détaché le reprend. */
   private crank = STRADDLE_CRANK;
   private look = 0;
@@ -202,12 +211,14 @@ export class GarageRider {
     this.group.position.set(f.x, 0, f.z);
     this.group.rotation.order = 'YXZ';
     this.group.rotation.y = f.yaw;
-    const toward = (from: number, to: number) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), dtS * BLEND_RATE);
+    const toward = (from: number, to: number, rate = BLEND_RATE) => from + Math.sign(to - from) * Math.min(Math.abs(to - from), dtS * rate);
     const turning = Math.abs(f.turn) > TURN_STEP;
-    // Sur le vélo : assis dès qu'il est sous lui (le vélo glisse de son côté vers lui, l'assise suit).
+    // Sur le vélo : il l'enjambe (`mount`, joué pose par pose), puis il est assis.
     const ridden = f.bike.on === 'ridden';
-    const apart = f.bike.on === 'trainer' ? 0 : Math.hypot(f.bike.x - f.x, f.bike.z - f.z);
-    this.seatW = toward(this.seatW, ridden ? Math.max(0, 1 - apart / BIKE_SIDE_M) : 0);
+    const mounting = f.act === 'straddle';
+    this.mount = f.mount;
+    this.mountW = mounting ? toward(this.mountW, 1, MOUNT_BLEND) : 0;
+    this.seatW = ridden && !mounting ? 1 : 0;
     // Course à pied : le vélo reste sur son trainer pendant tout le départ ; à cette allure, il trottine.
     const trotting = !ridden && f.exitDoor && f.bike.on === 'trainer' && f.act !== 'unhook' && f.speed >= TROT_FROM;
     const stride = ridden || trotting ? 0 : f.speed > 0 ? Math.min(1, Math.max(SHORT_STEP, f.speed / WALK_SPEED)) : turning ? SHORT_STEP : 0;
@@ -270,7 +281,7 @@ export class GarageRider {
       this.walkW > 0 ||
       this.trotW > 0 ||
       this.rideW > 0 ||
-      fading(this.seatW) ||
+      this.mountW > 0 ||
       fading(this.modelW) ||
       this.lifeMoving ||
       (this.leanW > 0 && this.leanW < 1) ||
@@ -280,7 +291,7 @@ export class GarageRider {
   }
 
   private pose() {
-    const { walk, trot, stand, tend, write, lean, unhook, push, straddle, pedal, helmetStand, helmetSeat } = this.t;
+    const { walk, trot, stand, tend, write, lean, unhook, push, straddle, mount, pedal, helmetStand, helmetSeat } = this.t;
     const n = this.bones.length;
     const at = (table: PoseTable, k: number, i: number, out: THREE.Quaternion) => out.fromArray(table.quats, (k * n + i) * 4);
     const fw = this.walkPhase * WALK_SAMPLES;
@@ -299,6 +310,10 @@ export class GarageRider {
     const p0 = Math.floor(fp) % PEDAL_SAMPLES;
     const p1 = (p0 + 1) % PEDAL_SAMPLES;
     const pt = fp - Math.floor(fp);
+    const fm = this.mount * MOUNT_SAMPLES;
+    const m0 = Math.min(MOUNT_SAMPLES, Math.floor(fm));
+    const m1 = Math.min(MOUNT_SAMPLES, m0 + 1);
+    const mt = fm - m0;
     const [qa, qb, qc, qd] = this.q;
     for (let i = 0; i < n; i++) {
       at(stand, 0, i, qa!);
@@ -308,8 +323,11 @@ export class GarageRider {
       if (ARM_INDEX.has(i)) {
         if (this.w.tend > 0) qa!.slerp(at(tend, 0, i, qb!), this.w.tend);
         if (this.w.write > 0) qa!.slerp(at(write, r0, i, qb!).slerp(at(write, r1, i, qc!), rt), this.w.write);
+      }
+      // Il tient le vélo : le buste se penche avec les bras.
+      if (HOLD_INDEX.has(i)) {
         if (this.w.unhook > 0) qa!.slerp(at(unhook, 0, i, qb!), this.w.unhook);
-        if (this.w.push > 0 && LEFT_ARM_INDEX.has(i)) qa!.slerp(at(push, 0, i, qb!), this.w.push);
+        if (this.w.push > 0) qa!.slerp(at(push, 0, i, qb!), this.w.push);
       }
       if (this.seatW > 0) {
         // Assis : pied à terre, ou pédalant (le pédalage ne se mêle qu'en roulant).
@@ -317,6 +335,7 @@ export class GarageRider {
         if (this.rideW > 0) qb!.slerp(at(pedal, p0, i, qc!).slerp(at(pedal, p1, i, qd!), pt), this.rideW);
         qa!.slerp(qb!, this.seatW);
       }
+      if (this.mountW > 0) qa!.slerp(at(mount, m0, i, qb!).slerp(at(mount, m1, i, qc!), mt), this.mountW);
       if (this.w.helmet > 0 && ARM_INDEX.has(i)) {
         at(helmetStand, 0, i, qb!);
         if (this.seatW > 0) qb!.slerp(at(helmetSeat, 0, i, qc!), this.seatW);
@@ -355,6 +374,12 @@ export class GarageRider {
       x += (pa!.x - x) * this.seatW;
       y += (pa!.y - y) * this.seatW;
       z += (pa!.z - z) * this.seatW;
+    }
+    if (this.mountW > 0) {
+      pa!.fromArray(mount.roots, m0 * 3).lerp(pb!.fromArray(mount.roots, m1 * 3), mt);
+      x += (pa!.x - x) * this.mountW;
+      y += (pa!.y - y) * this.mountW;
+      z += (pa!.z - z) * this.mountW;
     }
     this.bones[0]!.position.set(x, y, z);
   }
