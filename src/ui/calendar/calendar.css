@@ -72,6 +72,8 @@
 html[data-home='classic'] .cal-room { left: 52px; bottom: auto; top: 102px; }
 /* Seulement sur l'accueil, et jamais à côté de la pastille d'un départ déjà rejoint. */
 body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.gd-pill:not([hidden])) .cal-room { display: none; }
+/* Ni par-dessus un panneau du garage ouvert (l'écran de l'ordinateur, la penderie…). */
+body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none; }
 
 /* La pastille « Calendrier » : ancien menu seulement ; le signe seul là où l'en-tête est plein. */
 :where(:root:not([data-home=classic])) .home .chip-calendar { display: none; }
