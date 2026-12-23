@@ -43,7 +43,7 @@ Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), 
 
 ## Pull requests : toujours les ouvrir
 
-**Dès que le travail est poussé, ouvre la pull request vers `main` sans attendre qu'on te la demande** (demande de Tom, plus simple à suivre), avec le modèle `.github/pull_request_template.md`. Si la PR de la branche est déjà ouverte, le nouveau push la met à jour : pas de seconde PR. La fusion reste à Tom.
+**Dès que le travail est poussé, ouvre la pull request vers `main` sans attendre qu'on te la demande** (demande de Tom, plus simple à suivre), avec le modèle `.github/pull_request_template.md`. Si la PR de la branche est déjà ouverte, le nouveau push la met à jour : pas de seconde PR. La fusion reste à Tom. Quand un contrôle de la PR échoue, pousse le correctif dès que la cause est trouvée, sans attendre la fin du reste de la CI.
 
 ## iPhone : toujours sans bordures
 
