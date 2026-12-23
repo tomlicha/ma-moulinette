@@ -15,6 +15,7 @@ import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
 import { poseOnRoad, steerOf } from './riders/road-pose';
+import { chaseLane } from './core/chase-lane';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
@@ -171,6 +172,8 @@ export class RideView {
   private readonly traffic = new Traffic(LANE_M);
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
   private lane = LANE_M;
+  /** Écart à l'axe autour duquel la caméra de poursuite se place : il suit `lane` de loin. */
+  private cameraLane = LANE_M;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
   private leaderSource: () => number | undefined = () => undefined;
   private readonly leader = new LeaderMarker();
@@ -441,7 +444,10 @@ export class RideView {
   departureAnchor(distanceM = 0): WorldAnchor {
     const pt = this.journey.pointAt(distanceM);
     // Au départ : le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
-    if (!distanceM) this.setLane(LANE_M);
+    if (!distanceM) {
+      this.setLane(LANE_M);
+      this.cameraLane = LANE_M;
+    }
     const a = anchorAt(pt, LANE_M, 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
@@ -750,7 +756,12 @@ export class RideView {
     const f = forwardOf(this.heading + orbit);
     this.fwd.set(f.x, 0, f.z);
     const back = CHASE_BACK_M + (cabin?.backM ?? 0) * k;
-    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, this.p.z - this.fwd.z * back);
+    // Elle ne suit le coureur qui change de ligne qu'avec retard et à moitié (`chaseLane`).
+    this.cameraLane = chaseLane(this.cameraLane, this.lane, LANE_M, dtS);
+    const side = sideOf(this.heading);
+    const cx = this.p.x + side.x * (this.cameraLane - this.lane);
+    const cz = this.p.z + side.z * (this.cameraLane - this.lane);
+    this.camTarget.set(cx - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, cz - this.fwd.z * back);
     if (!this.cameraReady) {
       this.camera.position.copy(this.camTarget);
       this.cameraReady = true;
@@ -770,9 +781,9 @@ export class RideView {
       aheadY = boardingLookY(this.roadAheadY(this.journey.pointAt(next.startM - 0.5)), boardY, next.startM - this.dist, LOOK_AHEAD_M);
     } else aheadY = this.roadAheadY(lookPt);
     this.look.set(
-      this.p.x + this.fwd.x * LOOK_AHEAD_M,
+      cx + this.fwd.x * LOOK_AHEAD_M,
       lookHeight(this.p.y, aheadY),
-      this.p.z + this.fwd.z * LOOK_AHEAD_M,
+      cz + this.fwd.z * LOOK_AHEAD_M,
     );
     this.camera.lookAt(this.look);
 
