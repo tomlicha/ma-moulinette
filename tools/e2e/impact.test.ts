@@ -129,6 +129,13 @@ describe('carte fichiers → scénarios e2e', () => {
     for (const n of ALONE) expect(SCENARIOS).toHaveProperty(n);
   });
 
+  it('ceux qui échouaient à 3 par processeur (mac bluetooth, vue de Montréal sous WebKit) se jouent seuls', () => {
+    expect(splitSteps(['boot', 'bluetooth', 'montreal', 'hiver'])).toMatchObject({
+      fast: ['boot'],
+      alone: ['bluetooth', 'montreal', 'hiver'],
+    });
+  });
+
   it('matrice de CI : les scénarios rapides se jouent à plusieurs, les autres étapes un seul à la fois', () => {
     const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
     for (const j of include) expect(j.workers).toBe(j.part === 'rapides' ? RAPIDES_WORKERS : 1);
