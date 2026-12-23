@@ -238,17 +238,6 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-next-head span:first-child { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .hud-wo-controls { margin-top: 2px; }
 .hud-next-list { display: flex; flex-direction: column; gap: 4px; }
-/* Taille constante du panneau : la liste et les copies invisibles (hud.ts, `sizeUpcoming`) partagent la même case. */
-.hud-next-stack { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.hud-next-stack > * { grid-area: 1 / 1; }
-.hud-next-size { visibility: hidden; }
-/* Décompte du palier : toujours sur une ligne, et la même hauteur en petits caractères. */
-.hud .hud-step-left { font-size: 64px; font-weight: 700; white-space: nowrap; }
-.hud .hud-step-left.long { font-size: 44px; line-height: 64px; }
-/* Temps fait, puis cadence : chacun sur sa ligne, gardée même vide. */
-.hud-step-meta > span { display: block; line-height: 1.3; white-space: nowrap; }
-.hud-step-meta > span:empty::before { content: '\00a0'; }
-.hud-step-meta > span[hidden] { display: none; }
 .hud-next-list.enter { animation: hud-next-in .45s cubic-bezier(.2, .8, .2, 1); }
 @keyframes hud-next-in { from { transform: translateY(18px); opacity: .25; } to { transform: none; opacity: 1; } }
 .hud-next-list > .f3 { opacity: .92; }
@@ -372,7 +361,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
   .hud.compact .hud-left { padding: 8px 14px; }
   .hud.compact .hud-left [data-h='routeName'], .hud.compact .hud-left [data-when='ride'] > .lab { display: none; }
   .hud.compact .hud-left [data-when='workout'] .hud-next { display: none; }
-  .hud.compact .hud-left [data-h='stepLeft'] { font-size: 44px; line-height: 1; }
+  .hud.compact .hud-left [data-h='stepLeft'] { font-size: 44px !important; }
   .hud.compact .hud-center { padding: 6px 12px; gap: 2px 12px; }
   .hud.compact .hud-power-main .n { font-size: 46px; }
   .hud.compact[data-sport='run'] .hud-power-main .n { font-size: 38px; }

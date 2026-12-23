@@ -127,12 +127,12 @@ const TEMPLATE = `
     </div>
     <div class="col" style="gap:6px" data-when="workout">
       <div class="lab" data-h="stepName">–</div>
-      <div style="display:flex; align-items:baseline; gap:8px"><span class="n hud-step-left" data-h="stepLeft">–</span><span class="lab">restant</span></div>
+      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700; white-space:nowrap" data-h="stepLeft">–</span><span class="lab">restant</span></div>
       <div class="hud-prog"><i class="hud-fill" data-h="stepProg"></i></div>
-      <div class="hud-step-meta lab"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
+      <div class="col lab" style="white-space:nowrap"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
       <div class="hud-next" aria-label="Paliers à venir">
         <div class="hud-next-head"><span data-h="upTitle"></span><span data-h="upInfo"></span></div>
-        <div class="hud-next-stack" data-h="upStack"><div class="hud-next-list" data-h="upList"></div></div>
+        <div style="display:grid; grid-template-columns:minmax(0,1fr); align-items:start" data-h="upStack"><div class="hud-next-list" style="grid-area:1/1" data-h="upList"></div></div>
       </div>
       <div class="hud-wo-controls" data-h="controls"></div>
     </div>
@@ -588,7 +588,7 @@ export class RideHud {
     );
     this.stepLeft(fmtTime(s.stepRemainingS));
     this.text('stepDone', `${fmtTime(s.stepElapsedS)} / ${fmtTime(s.step.durationS)}`);
-    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '');
+    this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '\u00a0');
     const targetCenterW = band ? (s.targetRangeW!.fromW + s.targetRangeW!.toW) / 2 : s.targetW;
     const z = zoneLabel(targetCenterW ?? p ?? 0, ftpW);
     const prog = this.node('stepProg');
@@ -714,7 +714,8 @@ export class RideHud {
       shapes.set(items.map((it) => it.kind).join(), items);
     });
     const ghosts = [...shapes.values()].map((items) => {
-      const g = hEl('div', 'hud-next-list hud-next-size');
+      const g = hEl('div', 'hud-next-list');
+      g.style.cssText = 'grid-area:1/1; visibility:hidden';
       g.setAttribute('aria-hidden', 'true');
       g.append(...items.map((it, k) => upItem(it, k, ftpW, run?.pace)));
       return g;
@@ -735,7 +736,8 @@ export class RideHud {
   /** Le grand décompte du palier. Au-delà de cinq caractères (« 1:00:00 », « 1000 m »), il s'écrit plus petit : le panneau garde sa taille. */
   private stepLeft(v: string) {
     this.text('stepLeft', v);
-    this.node('stepLeft').classList.toggle('long', v.length > 5);
+    const long = v.length > 5;
+    Object.assign(this.node('stepLeft').style, { fontSize: long ? '44px' : '64px', lineHeight: long ? '64px' : '' });
   }
 
   private node<T extends HTMLElement | SVGElement = HTMLElement>(k: string): T {

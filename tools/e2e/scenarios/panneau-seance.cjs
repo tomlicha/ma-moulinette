@@ -37,7 +37,7 @@ module.exports = async function panneauSeance({ browser, url }) {
         height: panel.offsetHeight,
         step: h('stepName').textContent,
         next: h('upTitle').textContent,
-        cadence: h('stepCadence').textContent,
+        cadence: h('stepCadence').textContent.trim(),
         // Le bas du panneau reste au-dessus du bandeau de la séance.
         clear: panel.getBoundingClientRect().bottom <= document.querySelector('#hud .hud-bottom').getBoundingClientRect().top,
       };
