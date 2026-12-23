@@ -52,6 +52,16 @@ module.exports = async function app({ browser, url }) {
         erg: t('erg-send'),
         ergBlocked: blocked('erg-send'),
         woName: t('wo-name'),
+        // La barre du palier en cours porte la couleur de sa zone, celle de la pastille.
+        woBar: (() => {
+          const bg = (q) => {
+            const e = document.querySelector(q);
+            return e ? getComputedStyle(e).backgroundColor : null;
+          };
+          const bar = bg('#hud [data-h="stepProg"]');
+          const pill = bg('#hud [data-h="woZone"]');
+          return bar === pill ? 'couleur de la zone' : `barre ${bar}, zone ${pill}`;
+        })(),
         woStartHidden: h('wo-start'),
         woPause: t('wo-pause'),
         woIntensity: t('wo-intensity'),
@@ -133,7 +143,8 @@ module.exports = async function app({ browser, url }) {
 
   await click('wo-start');
   await sleep(2500);
-  await steps.mark('séance démarrée', { ride: RIDE_STOP, woStartHidden: true, rideQuickHidden: false, woIntensity: '100 %', erg: ERG_ON });
+  await page.waitForFunction(() => document.querySelector('#hud [data-h="woZone"]')?.dataset.z, null, { timeout: 60_000 });
+  await steps.mark('séance démarrée', { ride: RIDE_STOP, woStartHidden: true, rideQuickHidden: false, woIntensity: '100 %', erg: ERG_ON, woBar: 'couleur de la zone' });
   await click('wo-harder');
   await click('wo-harder');
   await steps.mark('séance +2 %', { woIntensity: '102 %' });
