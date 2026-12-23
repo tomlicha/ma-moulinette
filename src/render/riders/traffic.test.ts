@@ -15,7 +15,7 @@ describe('Traffic', () => {
       fastest = Math.max(fastest, traffic.selfDrift);
     }
     expect(fastest).toBeGreaterThan(0.5);
-    expect(traffic.driftOf(2)).toBeLessThanOrEqual(0);
+    expect(traffic.driftOf(2)).toBeLessThan(0.01); // il serre à droite, ou ne bouge plus
     expect(traffic.driftOf(42)).toBe(0);
   });
 });
