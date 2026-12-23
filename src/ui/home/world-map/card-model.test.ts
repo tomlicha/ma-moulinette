@@ -25,7 +25,9 @@ describe('courseCard', () => {
     expect(courseCard(course('velodrome'), { lengthM: 499.7, climbM: 0, maxGradePct: 0 })).toMatchObject({
       chips: [{ value: '500 m', label: 'le tour' }, { value: 'plat', label: 'relief' }],
       pinLine: 'piste de 500 m',
+      profile: false,
     });
+    expect(courseCard(course('rive'), { lengthM: 9200, climbM: 3, maxGradePct: 0.4 }).profile).toBe(true);
   });
 
   it('garde les crédits d’une vraie route', () => {

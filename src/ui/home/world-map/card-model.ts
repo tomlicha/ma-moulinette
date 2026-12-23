@@ -10,11 +10,13 @@ export interface CourseCard {
   pinLine: string;
   /** Sources à créditer (vraies routes). */
   credit: string | undefined;
+  /** Le profil d'altitude vaut d'être dessiné : pas celui d'une piste, un simple trait. */
+  profile: boolean;
 }
 
 /** Ce que la carte des parcours dit d'un parcours. La piste du vélodrome s'annonce par son tour. */
 export function courseCard(course: CourseDef, stats: { lengthM: number; climbM: number; maxGradePct: number }): CourseCard {
-  const base = { name: course.name, credit: course.credit };
+  const base = { name: course.name, credit: course.credit, profile: course.id !== 'velodrome' };
   const flat = { value: 'plat', label: 'relief' };
   if (course.id === 'velodrome') {
     const lap = `${Math.round(stats.lengthM / 10) * 10} m`;

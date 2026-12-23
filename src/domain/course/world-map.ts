@@ -45,8 +45,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 export function mapFrame(viewportW: number, viewportH: number): MapFrame {
   const phone = viewportH < PHONE_MAX_H;
-  const height = phone ? 390 : 800;
-  const width = Math.round(clamp((height * viewportW) / viewportH, phone ? 760 : 1200, phone ? 900 : 1500));
+  const base = phone ? 390 : 800;
+  const width = Math.round(clamp((base * viewportW) / viewportH, phone ? 760 : 1200, phone ? 900 : 1500));
+  // Fenêtre plus carrée que le monde : il grandit en hauteur, dans la limite de 15 %.
+  const height = Math.round(clamp((width * viewportH) / viewportW, base, base * 1.15));
   const unit = phone ? 0.66 : Math.min(width / 1280, height / 800);
   const scale = Math.min(viewportW / width, viewportH / height);
   return { width, height, phone, unit, scale, left: (viewportW - width * scale) / 2, top: (viewportH - height * scale) / 2 };

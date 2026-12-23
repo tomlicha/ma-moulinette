@@ -41,7 +41,7 @@ module.exports = async function carte({ browser, url }) {
         credit: q('.wm-credit')?.textContent ?? '',
         homeTitle: document.getElementById('home-title').textContent.trim(),
         detail: document.getElementById('map-dialog').open ? document.getElementById('map-desc').textContent : '',
-        svgs: map.querySelectorAll('svg').length,
+        svgs: map.querySelectorAll('.wm-stage svg').length,
         focus: document.activeElement?.getAttribute('data-spot') ?? document.activeElement?.getAttribute('data-id') ?? '',
         overlaps: overlaps.join(' '),
         outside: outside.map(name).join(' '),

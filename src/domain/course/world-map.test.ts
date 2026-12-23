@@ -31,7 +31,7 @@ describe('places sur la carte', () => {
     expect(Object.keys(MAP_SPOTS).sort()).toEqual(WORLDS.courses.map((c) => c.id).sort());
   });
 
-  it.each([[1280, 800], [844, 390]])('à %i × %i, les pastilles tiennent dans la carte sans se chevaucher', (w, h) => {
+  it.each([[1280, 800], [844, 390], [1194, 834]])('à %i × %i, les pastilles tiennent dans la carte sans se chevaucher', (w, h) => {
     const f = mapFrame(w, h);
     const boxes = Object.values(MAP_SPOTS).map((s) => pinBox(s, f));
     for (const b of boxes) expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= f.width && b.y + b.h <= f.height).toBe(true);
@@ -44,8 +44,15 @@ describe('mapFrame', () => {
   it('le cadre suit la fenêtre', () => {
     expect(mapFrame(1280, 800)).toEqual({ width: 1280, height: 800, phone: false, unit: 1, scale: 1, left: 0, top: 0 });
     expect(mapFrame(844, 390)).toEqual({ width: 844, height: 390, phone: true, unit: 0.66, scale: 1, left: 0, top: 0 });
-    expect(mapFrame(1194, 834)).toMatchObject({ width: 1200, height: 800, phone: false });
-    expect(mapFrame(1194, 834).scale).toBeCloseTo(0.995, 3);
+  });
+
+  it('sur une fenêtre plus carrée (tablette), le monde grandit en hauteur : pas de bandes en haut et en bas', () => {
+    const f = mapFrame(1194, 834);
+    expect(f).toMatchObject({ width: 1200, height: 838, phone: false });
+    expect(f.scale).toBeCloseTo(0.995, 3);
+    expect(f.top).toBeCloseTo(0, 0);
+    // Très carrée : la hauteur s'arrête, des marges restent plutôt qu'un dessin étiré.
+    expect(mapFrame(900, 900).height).toBe(920);
   });
 });
 

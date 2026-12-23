@@ -160,7 +160,8 @@ export class WorldMapView implements WorldMapScreen {
     const chips = card.chips.map((c) => `<span><b>${c.value}</b>${c.label}</span>`).join('');
     this.el('.wm-card').innerHTML =
       `${banner}<div class="wm-card-body"><h3></h3><div class="wm-chips">${chips}</div>` +
-      `<div class="wm-spark">${renderCourseSparkline(network, id, 284, 54).svg}</div>` +
+      // Plus bas sur téléphone : la fiche ne doit pas monter sur les parcours.
+      (card.profile ? `<div class="wm-spark">${renderCourseSparkline(network, id, 284, frame.phone ? 40 : 54).svg}</div>` : '') +
       '<div class="wm-actions"><button class="wm-go" type="button">Choisir ce parcours</button><button class="wm-plan" type="button" aria-haspopup="dialog">Plan détaillé</button></div>' +
       '<small class="wm-credit"></small></div>';
     this.el('.wm-card h3').textContent = card.name;

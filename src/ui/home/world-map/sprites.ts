@@ -12,16 +12,19 @@ export type Tint = readonly [light: string, dark: string];
 export const AUTUMN: readonly Tint[] = [['#F76707', '#D9480F'], ['#FAB005', '#E67700'], ['#E03131', '#B02525'], ['#FD7E14', '#D9630C']];
 export const CONIFER: Tint = ['#3F8552', '#2C6640'];
 export const BROADLEAF: Tint = ['#5FA35F', '#417F47'];
-/** Sous la neige : les feuillus sont nus, leurs branches blanchies. */
-const BARE: Tint = ['#FFFFFF', '#C9D6DF'];
 
 export function pine([c1, c2]: Tint, snow = false): string {
   const cap = snow ? '<path d="M0 -20 L4.6 -13 L-4.6 -13Z M0 -13 L4 -8.4 L-4 -8.4Z" fill="#fff"/>' : '';
   return `${shadow(9)}<rect x="-1.5" y="-4" width="3" height="5" fill="#6B4A2B"/><path d="M0 -20 L8 -8 L-8 -8Z M0 -13 L10 -2 L-10 -2Z" fill="${c1}"/><path d="M0 -20 L8 -8 L0 -8Z M0 -13 L10 -2 L0 -2Z" fill="${c2}"/>${cap}`;
 }
 
-export function leaf(tint: Tint, snow = false): string {
-  const [c1, c2] = snow ? BARE : tint;
+/** Sous la neige, un feuillu est nu : son tronc, ses branches et ce qui s'y est posé. */
+const BARE =
+  '<path d="M0 1 V-14 M0 -5 L-6 -12 M0 -7 L6 -13 M0 -11 L-4 -18 M0 -11 L4 -18" stroke="#8A6B58" stroke-width="1.8" stroke-linecap="round" fill="none"/>' +
+  '<path d="M-7 -13 L-4 -11 M4 -12 L7 -14 M-5 -18.6 L-2.6 -17 M2.6 -17 L5 -18.6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>';
+
+export function leaf([c1, c2]: Tint, snow = false): string {
+  if (snow) return `${shadow(7)}${BARE}`;
   return `${shadow(9)}<rect x="-1.5" y="-7" width="3" height="8" fill="#7A5232"/><circle cy="-12" r="8.5" fill="${c2}"/><circle cx="-1.8" cy="-14" r="6.6" fill="${c1}"/>`;
 }
 
@@ -48,8 +51,10 @@ export function tower(h: number, body: string, side: string, snow = false): stri
 
 /** Le mont Royal et sa croix. */
 export function royal(snow = false): string {
-  const [light, dark] = snow ? ['#EEF4F8', '#D3E0E9'] : ['#6FA35E', '#5B8C4E'];
-  return `${shadow(46, 10, 6)}<path d="M-48 0 C-30 -44 24 -48 48 0Z" fill="${light}"/><path d="M4 -34 C24 -30 38 -16 48 0 L12 0Z" fill="${dark}"/><path d="M0 -50 V-30 M-7 -44 H7" stroke="${snow ? '#5B6470' : '#fff'}" stroke-width="3.5" stroke-linecap="round"/>`;
+  const [light, dark] = snow ? ['#DCE8EF', '#C3D6E2'] : ['#6FA35E', '#5B8C4E'];
+  // Sous la neige, quelques sapins sur ses pentes : sans eux le mont ressemble à une coupole.
+  const trees = snow ? [[-28, -6], [-12, -16], [20, -10]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(.6)">${pine(CONIFER, true)}</g>`).join('') : '';
+  return `${shadow(46, 10, 6)}<path d="M-48 0 C-30 -44 24 -48 48 0Z" fill="${light}"/><path d="M4 -34 C24 -30 38 -16 48 0 L12 0Z" fill="${dark}"/><path d="M0 -50 V-30 M-7 -44 H7" stroke="${snow ? '#5B6470' : '#fff'}" stroke-width="3.5" stroke-linecap="round"/>${trees}`;
 }
 
 export const windmill =
