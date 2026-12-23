@@ -1,4 +1,5 @@
 import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
+import { LAST_RIDE_MIN_S, type SavedRide } from '../domain/progress/last-ride';
 import type { RideSnapshot } from '../domain/sim/ride';
 import type { RunSnapshot } from '../domain/run/run';
 import { RideRecorder, type RecordedSport, type Recording } from '../infra/export/recorder';
@@ -165,12 +166,14 @@ function combine(strava: StravaOutcome | undefined, platforms: PlatformResult[])
 
 /**
  * L'export de la sortie : enregistrement à 1 Hz, sortie figée à la fin d'une séance ou à l'arrêt, fichier FIT, envoi à Strava.
+ * Chaque sortie terminée est aussi publiée (`recorded`) pour la sauvegarde de la dernière sortie (app/last-ride-backup.ts),
+ * qui peut la renvoyer ou la télécharger plus tard par les mêmes chemins.
  *
  * Une seule responsabilité : garder la sortie et la remettre au coureur (fichier ou Strava). Il ne dessine rien :
  * il publie `changed` (de quoi redessiner les boutons), `resumed` (le cycliste est reparti après la sortie figée,
  * à dire avant que la sortie figée soit abandonnée) et `idle` (la sortie prolongée semble finie, elle vient d'être figée).
  */
-export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [] }> {
+export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: []; recorded: [ride: SavedRide, outing: number] }> {
   private readonly recorder = new RideRecorder();
   private exported?: Exported;
   /**
@@ -186,6 +189,8 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   /** Une partie de cette sortie est déjà arrivée à destination : ce qui suit ne part pas sans un geste. */
   private delivered = false;
   private outing = 0;
+  /** La dernière sortie publiée (départ et fin), pour ne pas la publier deux fois. */
+  private recorded?: string;
   private stravaStatus?: StravaStatus;
   private readonly platformStatus: Partial<Record<LogPlatformId, { configured: boolean; connected: boolean }>> = {};
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
@@ -262,8 +267,14 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     return this.delivered;
   }
 
-  /** Le cycliste a quitté la sortie : la prochaine n'est la suite de rien. */
+  /** Le cycliste a quitté la sortie : ce qu'il a roulé est publié, et la prochaine n'est la suite de rien. */
   endOuting(): void {
+    const rec = this.current();
+    if (rec) this.record(rec);
+    this.newOuting();
+  }
+
+  private newOuting(): void {
     this.outing++;
     this.delivered = false;
   }
@@ -361,7 +372,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.frozen = undefined;
     this.watchFrom = undefined;
     this.awaitingEnd = false;
-    this.endOuting(); // une nouvelle séance est une nouvelle activité
+    this.newOuting(); // une nouvelle séance est une nouvelle activité
     this.emit('changed');
   }
 
@@ -416,6 +427,41 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     return !s?.configured ? 'none' : s.connected ? 'ready' : 'login';
   }
 
+  /**
+   * Publie une sortie terminée, encodée en FIT, avec le nom sous lequel elle partirait. Une fois par sortie ; une sortie
+   * trop courte n'est pas publiée (et le SDK FIT n'est pas chargé pour elle).
+   */
+  private record(rec: Recording, name?: string): void {
+    if (rec.timerS < LAST_RIDE_MIN_S) return;
+    const key = `${rec.startMs}-${rec.endMs}`;
+    if (key === this.recorded) return;
+    this.recorded = key;
+    // Pris avant tout `await` : la route et la séance peuvent changer pendant le chargement du SDK.
+    const meta = {
+      startMs: rec.startMs,
+      endMs: rec.endMs,
+      timerS: rec.timerS,
+      name: name || this.defaultName(),
+      description: activityDescription(this.route()),
+      ...(rec.sport === 'run' ? { sport: 'run' as const } : {}),
+    };
+    const outing = this.outing;
+    void this.encoder()
+      .then(({ encodeActivity }) => this.emit('recorded', { ...meta, fit: encodeActivity(rec) }, outing))
+      .catch((e) => this.deps.log(`dernière sortie : encodage impossible (${errMsg(e)})`));
+  }
+
+  /** Télécharge une sortie sauvegardée sous son nom daté. */
+  async downloadSaved(ride: SavedRide): Promise<void> {
+    const { fitFileName } = await this.encoder();
+    this.deps.platform.saveFile(fitFileName(ride.startMs), ride.fit);
+  }
+
+  /** Une sortie sauvegardée, prête à partir : elle ne touche ni à l'enregistrement ni à la sortie gardée en mémoire. */
+  private fromSaved({ fit, startMs, timerS, name, description, sport }: SavedRide): Exported {
+    return { bytes: fit, startMs, samples: Math.round(timerS), name, description, ...(sport ? { sport } : {}), sent: {}, outing: -1 };
+  }
+
   async downloadFit(): Promise<void> {
     const { log } = this.deps;
     this.busy = true;
@@ -440,7 +486,17 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
    * Envoie la sortie à Strava sous le nom donné. À appeler dans le geste de l'utilisateur si `strava()` n'est pas
    * `ready` : la fenêtre de connexion doit s'ouvrir avant tout `await`.
    */
-  async sendToStrava(name?: string): Promise<StravaOutcome> {
+  sendToStrava(name?: string): Promise<StravaOutcome> {
+    return this.stravaSend(() => this.prepare(name, 'strava'));
+  }
+
+  /** Renvoie à Strava une sortie sauvegardée. Comme `sendToStrava`, à appeler dans le geste si `strava()` n'est pas `ready`. */
+  sendSavedToStrava(ride: SavedRide): Promise<StravaOutcome> {
+    const out = this.fromSaved(ride);
+    return this.stravaSend(async () => out);
+  }
+
+  private async stravaSend(take: () => Promise<Exported | undefined>): Promise<StravaOutcome> {
     const { log, platform } = this.deps;
     const strava = this.port;
     const fail = (message: string, kept: boolean): StravaOutcome => {
@@ -467,7 +523,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.emit('changed');
     try {
       if (popup) popup.location.href = await strava.loginUrl();
-      const out = await this.prepare(name, 'strava');
+      const out = await take();
       if (!out) return fail('rien à envoyer', false);
       if (needsLogin && native) {
         await strava.nativeLogin();
@@ -534,7 +590,17 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
    * Envoie la sortie à un carnet sous le nom donné. Le serveur écarte les doublons (même `externalId`) : un second envoi
    * du même fichier répond « déjà reçue », pas une erreur.
    */
-  async sendToPlatform(id: LogPlatformId, name?: string): Promise<PlatformOutcome> {
+  sendToPlatform(id: LogPlatformId, name?: string): Promise<PlatformOutcome> {
+    return this.platformSend(id, () => this.prepare(name, id));
+  }
+
+  /** Renvoie à un carnet une sortie sauvegardée. */
+  sendSavedToPlatform(id: LogPlatformId, ride: SavedRide): Promise<PlatformOutcome> {
+    const out = this.fromSaved(ride);
+    return this.platformSend(id, async () => out);
+  }
+
+  private async platformSend(id: LogPlatformId, take: () => Promise<Exported | undefined>): Promise<PlatformOutcome> {
     const { log } = this.deps;
     const port = this.deps.platforms?.[id];
     const label = LOG_PLATFORM_LABEL[id];
@@ -546,7 +612,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.busy = true;
     this.emit('changed');
     try {
-      const out = await this.prepare(name, id);
+      const out = await take();
       if (!out) return fail('rien à envoyer', false);
       log(`${label} : envoi en cours…`);
       const result = await port.upload(out.bytes, { name: out.name, externalId: `mamoulinette-${out.startMs}` });
@@ -604,6 +670,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
       if (this.exported && name) this.exported.name = name;
       return this.exported && !this.exported.sent[dest] ? this.exported : undefined;
     }
+    this.record(rec, name);
     this.exported = {
       bytes: encodeActivity(rec),
       startMs: rec.startMs,
@@ -624,6 +691,7 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
     this.awaitingEnd = false;
     this.frozen = this.recorder.snapshot(now, { trimIdle });
     if (!this.frozen) return;
+    this.record(this.frozen);
     this.watchFrom = this.frozen.endMs;
     const effort = this.recorder.sport === 'run' ? 'course' : 'pédalage';
     this.deps.log(`${why} : l’export s’arrêtera ici (${this.frozen.samples.length} s), sauf si tu repars (arrêt puis ${RESUME_S} s de ${effort})`);
