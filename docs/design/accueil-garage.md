@@ -38,6 +38,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-13 | **Interrupteur « Vélo / Course » au-dessus de « Rouler »** (icônes seules et petit sur téléphone), caché au départ et en sortie ; **un appareil qui se connecte choisit son sport** (home trainer : vélo ; tapis ou capteur de foulée : course), sauf en sortie. Le dernier connecté l'emporte ; ensuite le choix du coureur reste. | Toucher le vélo ou les chaussures ne se devinait pas et demandait un appareil branché. |
 | 2026-12-23 | **L'ordinateur montre « le trajet »** : la caméra s'approche de son écran élargi, au lieu d'ouvrir un panneau ([ordinateur.md](ordinateur.md)). | Tom ne trouvait pas les connexions intuitives. |
 | 2026-12-23 | **Le coin bureau redessiné** : tréteaux, caisson à tiroirs, écran sur pied, clavier, tasse, tabouret, tapis, roue au mur. | Demande de Tom : « les améliorer ». |
+| 2026-12-23 | **Plus de roue de secours au mur** au-dessus du bureau. | Demande de Tom : « retire ça ». |
 
 ## Plan du garage
 
