@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { HrScale } from '../domain/hr/hr-zones';
 import { GarageRiderSheet, type RiderSheetDeps, type RiderSheetState } from './garage-rider-sheet';
 
-function setup(start: { sport?: 'bike' | 'run'; heart?: HrScale; massLocked?: boolean } = {}) {
+function setup(start: { sport?: 'bike' | 'run'; heart?: HrScale; bikeHeart?: HrScale; massLocked?: boolean } = {}) {
   const calls: string[] = [];
-  const kept = { sport: start.sport ?? ('bike' as 'bike' | 'run'), ftp: 200, mass: 80, pace: 300, heart: start.heart, locked: !!start.massLocked };
+  const kept = { sport: start.sport ?? ('bike' as 'bike' | 'run'), ftp: 200, mass: 80, pace: 300, heart: { run: start.heart, bike: start.bikeHeart }, locked: !!start.massLocked };
   let shown: RiderSheetState | undefined;
   let imported: (() => void) | undefined;
   const deps: RiderSheetDeps = {
@@ -20,9 +20,9 @@ function setup(start: { sport?: 'bike' | 'run'; heart?: HrScale; massLocked?: bo
       setPace: (v) => void ((kept.pace = v), calls.push(`pace ${v}`)),
     },
     heart: {
-      current: () => kept.heart,
+      current: (sport) => kept.heart[sport],
       load: async () => void calls.push('load heart'),
-      set: (s) => void ((kept.heart = s), calls.push(`heart ${s?.join(',') ?? 'none'}`)),
+      set: (sport, s) => void ((kept.heart[sport] = s), calls.push(`heart ${sport} ${s?.join(',') ?? 'none'}`)),
       import: (done) => void (imported = done),
     },
     stage: { dress: () => calls.push('dress'), leave: () => calls.push('leave') },
@@ -39,7 +39,7 @@ describe('la fiche du coureur au garage', () => {
   it('ouvrir : il s’avance, le panneau se pose, puis la caméra cadre la part libre', () => {
     const { sheet, calls, state } = setup();
     sheet.open();
-    expect(calls).toEqual(['dress', 'show', 'focus rider']);
+    expect(calls).toEqual(['dress', 'show', 'focus rider', 'load heart']);
     expect(sheet.isOpen).toBe(true);
     expect(state()).toMatchObject({ sport: 'bike', ftpW: 200, massKg: 80, paceSPerKm: 300, massLocked: false, heart: ['', '', '', ''], heartInvalid: false });
   });
@@ -105,7 +105,7 @@ describe('la fiche du coureur au garage', () => {
   });
 
   it('cardio : rien d’écrit tant que l’échelle est incomplète ou désordonnée', () => {
-    const { sheet, writes, state } = setup();
+    const { sheet, writes, state } = setup({ sport: 'run' });
     sheet.open();
     sheet.heartCeiling(0, '142');
     sheet.heartCeiling(1, '140');
@@ -114,26 +114,26 @@ describe('la fiche du coureur au garage', () => {
     sheet.heartCeiling(1, '156');
     sheet.heartCeiling(2, '170');
     sheet.heartCeiling(3, '182');
-    expect(writes()).toEqual(['heart 142,156,170,182']);
+    expect(writes()).toEqual(['heart run 142,156,170,182']);
     expect(state().heartInvalid).toBe(false);
   });
 
   it('cardio tout effacé : les zones de course partent', () => {
-    const { sheet, writes } = setup({ heart: [142] });
+    const { sheet, writes } = setup({ sport: 'run', heart: [142] });
     sheet.open();
     sheet.heartCeiling(0, '');
-    expect(writes()).toEqual(['heart none']);
+    expect(writes()).toEqual(['heart run none']);
   });
 
   it('cardio sans changement : leur provenance reste (rien n’est écrit)', () => {
-    const { sheet, writes } = setup({ heart: [142, 156] });
+    const { sheet, writes } = setup({ sport: 'run', heart: [142, 156] });
     sheet.open();
     sheet.heartCeiling(1, '156');
     expect(writes()).toEqual([]);
   });
 
   it('une saisie incomplète est abandonnée à la réouverture', () => {
-    const { sheet, state } = setup({ heart: [142, 156, 170, 182] });
+    const { sheet, state } = setup({ sport: 'run', heart: [142, 156, 170, 182] });
     sheet.open();
     sheet.heartCeiling(1, '');
     sheet.close();
@@ -142,22 +142,22 @@ describe('la fiche du coureur au garage', () => {
   });
 
   it('changé ailleurs : les valeurs suivent, sans écraser une saisie cardio en cours', () => {
-    const { sheet, kept, state } = setup({ heart: [142, 156] });
+    const { sheet, kept, state } = setup({ sport: 'run', heart: [142, 156] });
     sheet.open();
     kept.ftp = 250;
-    kept.heart = [130, 150];
+    kept.heart.run = [130, 150];
     sheet.refresh();
     expect(state()).toMatchObject({ ftpW: 250, heart: ['130', '150'] });
     sheet.heartCeiling(1, '1');
-    kept.heart = [120, 140];
+    kept.heart.run = [120, 140];
     sheet.refresh();
     expect(state().heart).toEqual(['130', '1']);
   });
 
-  it('l’onglet Course change le sport, charge les zones puis les montre', async () => {
+  it('l’onglet Course change le sport et montre ses zones', async () => {
     const { sheet, calls, kept, state } = setup();
     sheet.open();
-    kept.heart = [140, 160];
+    kept.heart.run = [140, 160];
     sheet.sport('run');
     await Promise.resolve();
     await Promise.resolve();
@@ -166,27 +166,40 @@ describe('la fiche du coureur au garage', () => {
     expect(state()).toMatchObject({ sport: 'run', heart: ['140', '160'] });
   });
 
-  it('ouverte en course, elle charge aussi les zones', () => {
-    const { sheet, calls } = setup({ sport: 'run' });
+  it('à vélo : la saisie cardio s’enregistre pour le vélo, celles de course restent', () => {
+    const { sheet, writes, kept } = setup({ heart: [142] });
     sheet.open();
-    expect(calls).toContain('load heart');
+    for (const [i, v] of ['120', '135', '150', '165'].entries()) sheet.heartCeiling(i, v);
+    expect(writes()).toEqual(['heart bike 120,135,150,165']);
+    expect(kept.heart.run).toEqual([142]);
   });
 
-  it('le sport changé ailleurs (un tapis qui se connecte) : les zones de course se chargent', () => {
-    const { sheet, calls, kept } = setup();
+  it('chaque onglet montre ses zones, et garde sa saisie en cours', () => {
+    const { sheet, state } = setup({ heart: [150, 165], bikeHeart: [130, 145] });
     sheet.open();
-    kept.sport = 'run';
-    sheet.refresh();
-    sheet.refresh();
-    expect(calls.filter((c) => c === 'load heart')).toHaveLength(1);
+    expect(state().heart).toEqual(['130', '145']);
+    sheet.heartCeiling(1, '1');
+    sheet.sport('run');
+    expect(state()).toMatchObject({ heart: ['150', '165'], heartInvalid: false });
+    sheet.sport('bike');
+    expect(state()).toMatchObject({ heart: ['130', '1'], heartInvalid: true });
+  });
+
+  it('les zones chargées après l’ouverture apparaissent, à vélo aussi', async () => {
+    const { sheet, state, kept } = setup();
+    sheet.open();
+    kept.heart.bike = [128, 148];
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(state().heart).toEqual(['128', '148']);
   });
 
   it('après un import, les zones importées remplacent une saisie en cours', () => {
-    const { sheet, kept, state, imported } = setup();
+    const { sheet, kept, state, imported } = setup({ sport: 'run' });
     sheet.open();
     sheet.heartCeiling(0, '1');
     sheet.importHeart();
-    kept.heart = [120, 140, 160];
+    kept.heart.run = [120, 140, 160];
     imported();
     expect(state()).toMatchObject({ heart: ['120', '140', '160'], heartInvalid: false });
   });

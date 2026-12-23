@@ -138,7 +138,9 @@ module.exports = async function garage({ browser, url }) {
           if (!open.includes('garage-rider')) return true;
           const body = document.getElementById('garage-rider-body');
           const bottom = document.getElementById('garage-rider').getBoundingClientRect().bottom;
-          return body.scrollHeight <= body.clientHeight + 1 && [...body.querySelectorAll('button, input, li')].filter(vis).every((e) => inScreen(e) && e.getBoundingClientRect().bottom <= bottom + 1);
+          // Jusqu'à sept zones cardiaques, leur colonne ne défile pas.
+          const hearts = [...body.querySelectorAll('.gr-heart')].filter(vis).every((l) => l.children.length > 7 || l.scrollHeight <= l.clientHeight + 1);
+          return hearts && body.scrollHeight <= body.clientHeight + 1 && [...body.querySelectorAll('button, input, li')].filter(vis).every((e) => inScreen(e) && e.getBoundingClientRect().bottom <= bottom + 1);
         })(),
         riderFtp: document.querySelector('#garage-rider [data-r="ftp"]')?.value ?? '',
         riderPace: document.querySelector('#garage-rider [data-r="pace"]')?.value ?? '',

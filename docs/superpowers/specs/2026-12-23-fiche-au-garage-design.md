@@ -82,3 +82,11 @@ La croix, Échap (une fenêtre ouverte par-dessus d'abord), un toucher bref sur 
 ## Laissé à la réalisation
 
 Le partage du code entre le panneau et les fenêtres actuelles, les noms des classes, la mise en page au pixel.
+
+## Ajout : le cardio à vélo
+
+Demande de Tom après la première livraison : « les zones vélo pourraient aussi être corrélées à des fréquences cardiaques ».
+
+- **Choisi (A)** : l'onglet Vélo a la forme de l'onglet Course, la puissance à gauche, les zones cardiaques **de vélo** à droite (plafonds saisis ou « Importer… »), sous les mêmes règles de saisie. Jusqu'à sept zones sans défiler.
+- **Écarté (B)** : les battements sur la ligne de chaque zone de puissance. La correspondance se faisait par le numéro de zone, et un jeu de sept zones ou plus n'avait pas de ligne.
+- On ne déduit pas les battements des watts : ce sont les zones du coureur. Vélo et course sont gardées à part ; la fenêtre « Mon coureur » (ancien menu) ne change pas.

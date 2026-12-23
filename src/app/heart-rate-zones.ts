@@ -105,13 +105,13 @@ export class HeartRateZones {
     return true;
   }
 
-  /** Les zones de course saisies à la main (`undefined` : aucune) ; celles du vélo restent. */
-  setRun(scale: HrScale | undefined): void {
+  /** Les zones d'un sport saisies à la main (`undefined` : aucune) ; celles de l'autre restent. */
+  set(sport: HrSport, scale: HrScale | undefined): void {
     this.expire();
-    const bike = this.zones?.bike;
-    this.zones = scale || bike ? { source: 'manual', ...(bike ? { bike } : {}), ...(scale ? { run: scale } : {}) } : undefined;
-    // La course est désormais celle du coureur : seul le vélo peut encore venir de Strava.
-    const sports = this.strava?.sports.filter((s) => s !== 'run') ?? [];
+    const kept = hrZonesBySport({ bike: this.zones?.bike, run: this.zones?.run, [sport]: scale });
+    this.zones = kept ? { source: 'manual', ...kept } : undefined;
+    // Ce sport est désormais celui du coureur : seul l'autre peut encore venir de Strava.
+    const sports = this.strava?.sports.filter((s) => s !== sport) ?? [];
     this.strava = sports.length ? { readAt: this.strava!.readAt, sports } : undefined;
     this.keep();
   }

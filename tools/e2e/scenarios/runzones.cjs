@@ -1,7 +1,7 @@
 'use strict';
 // Zones de course (docs/design/zones-cardiaques.md) : dans la fiche du coureur au garage (onglet Course), l'allure au
 // seuil (pas et saisie, zones recalculées) et les zones cardiaques de course (échelle désordonnée refusée, saisie
-// abandonnée à la fermeture), sans bouton « Enregistrer » ; puis la fenêtre « Zones de course » de l'ancien menu, qui
+// abandonnée à la fermeture), sans bouton « Enregistrer » ; les zones cardiaques de vélo, à part, dans l'onglet Vélo ; puis la fenêtre « Zones de course » de l'ancien menu, qui
 // montre les mêmes valeurs. Tout est gardé après un rechargement et tient sur l'écran de chaque appareil sans défiler.
 // Sans scène 3D (garage « failed »), seule la fenêtre existe.
 const path = require('node:path');
@@ -25,6 +25,7 @@ module.exports = async function runzones({ browser, url }) {
         pace: root?.querySelector('[data-r="pace"]')?.value ?? null,
         threshold: root?.querySelector('[data-r="paceZones"] li:nth-child(4) b')?.textContent ?? null,
         heart: [...(root?.querySelectorAll('[data-r="heart"] input') ?? [])].map((i) => i.value).join(','),
+        bikeHeart: [...(panel.querySelectorAll('[data-r="bikeHeart"] input') ?? [])].map((i) => i.value).join(','),
         last: root?.querySelector('[data-r="heart"] li:last-child')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
         error: root?.querySelector('[data-r="error"]')?.textContent ?? null,
         saveOff: dialog?.querySelector('[data-r="save"]')?.disabled ?? null,
@@ -89,10 +90,20 @@ module.exports = async function runzones({ browser, url }) {
     await openPanel();
     await steps.mark('saisie abandonnée', { heart: '142,156,170,182', error: '' });
 
+    // L'onglet Vélo a ses propres zones cardiaques, à côté de la puissance.
+    await page.locator('#garage-rider [data-sport="bike"]').click();
+    await steps.mark('onglet Vélo : cardio à part', { bikeHeart: ',,,', fits: true });
+    const bikeInputs = page.locator('#garage-rider [data-r="bikeHeart"] input');
+    for (const [i, v] of ['130', '145', '160', '175'].entries()) await bikeInputs.nth(i).fill(v);
+    await steps.mark('cardio vélo saisi, la course inchangée', { bikeHeart: '130,145,160,175', heart: '142,156,170,182' });
+    await screenshot(page, path.join(ROOT, '.e2e', `runzones-velo-${profile}.png`));
+
     await reload();
     await garageReady();
     await openPanel();
     await steps.mark('gardées après rechargement', { where: 'garage', pace: '4:30', heart: '142,156,170,182', fits: true });
+    await page.locator('#garage-rider [data-sport="bike"]').click();
+    await steps.mark('cardio vélo gardé', { bikeHeart: '130,145,160,175' });
     await page.keyboard.press('Escape');
     await sleep(500);
     // La fenêtre reste, en ancien menu.

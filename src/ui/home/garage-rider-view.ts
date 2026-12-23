@@ -7,6 +7,15 @@ import { riderPanel, type RiderPanel } from './garage-rider-model';
 /** Les gestes que le panneau signale. */
 export type RiderSheetSignals = Pick<GarageRiderSheet, 'sport' | 'mass' | 'stepMass' | 'ftp' | 'stepFtp' | 'pace' | 'stepPace' | 'heartCeiling' | 'importHeart'>;
 
+/** La colonne cardio d'un sport : ses plafonds, le refus d'une saisie, l'import. */
+const heartColumn = (heart: string, error: string) => `
+  <section aria-label="Zones cardiaques">
+    <span class="gr-label">Fréquence cardiaque</span>
+    <ul class="gr-rows gr-heart" data-r="${heart}"></ul>
+    <p class="gr-error" data-r="${error}" role="alert"></p>
+    <button type="button" class="secondary gr-import">Importer…</button>
+  </section>`;
+
 const stepper = (key: string, label: string, unit: string, minus: string, plus: string, mode = 'numeric') => `
   <div class="rider-stepper">
     <button type="button" data-step="${key}" data-dir="-1" aria-label="${minus}">−</button>
@@ -28,21 +37,21 @@ const TEMPLATE = `
     <div class="rider-field"><span class="gr-label">FTP</span>${stepper('ftp', 'FTP en watts', 'W', 'FTP moins 1 W', 'FTP plus 1 W')}</div>
   </div>
   <p class="note" data-r="massNote" hidden>La masse est figée pendant la sortie.</p>
-  <ul class="gr-zones" data-r="power" aria-label="Zones de puissance"></ul>
+  <div class="gr-columns">
+    <section aria-label="Zones de puissance">
+      <span class="gr-label">Puissance</span>
+      <ul class="gr-zones" data-r="power"></ul>
+    </section>${heartColumn('bikeHeart', 'bikeError')}
+  </div>
 </div>
-<div class="gr-pane gr-run" data-pane="run">
+<div class="gr-pane" data-pane="run"><div class="gr-columns">
   <section aria-label="Zones d’allure">
     <span class="gr-label">Allure au seuil</span>
     ${stepper('pace', 'Allure au seuil, minutes et secondes par kilomètre', '/km', 'Seuil plus lent', 'Seuil plus rapide', 'decimal')}
     <ul class="gr-rows" data-r="paceZones"></ul>
   </section>
-  <section aria-label="Zones cardiaques">
-    <span class="gr-label">Fréquence cardiaque</span>
-    <ul class="gr-rows gr-heart" data-r="heart"></ul>
-    <p class="gr-error" data-r="error" role="alert"></p>
-    <button type="button" class="secondary gr-import" data-r="import">Importer…</button>
-  </section>
-</div>`;
+  ${heartColumn('heart', 'error')}
+</div></div>`;
 
 /**
  * Le panneau de la fiche du coureur au garage : une Vue, elle affiche l'état et signale les gestes, sans règle. Le DOM
@@ -78,6 +87,9 @@ export class GarageRiderView {
     for (const pane of this.host.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== s.sport;
     this.renderBike(s, p);
     this.renderRun(p);
+    // Seule la colonne du sport montré reçoit ses plafonds : l'autre garde les siens jusqu'à son tour.
+    if (s.sport === 'bike') this.renderHeart('bikeHeart', 'bikeError', p);
+    else this.renderHeart('heart', 'error', p);
   }
 
   private renderBike(s: RiderSheetState, p: RiderPanel): void {
@@ -108,8 +120,11 @@ export class GarageRiderView {
       li.children[0]!.textContent = z.label;
       li.children[1]!.textContent = z.range;
     });
+  }
+
+  private renderHeart(list: string, error: string, p: RiderPanel): void {
     const last = p.heart.length - 1;
-    this.rows('heart', p.heart.length, (i) =>
+    this.rows(list, p.heart.length, (i) =>
       i < last
         ? `<li><span>Z${i + 1} <em></em></span><b><input type="text" data-ceiling="${i}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Plafond de la zone ${i + 1}, en battements par minute"> bpm</b></li>`
         : `<li><span>Z${i + 1}</span><b><em></em> bpm et plus</b></li>`,
@@ -120,7 +135,7 @@ export class GarageRiderView {
       li.querySelector('em')!.textContent = input ? (row.from ? `${row.from} à` : 'jusqu’à') : row.from;
       if (input) this.write(input, row.value ?? '');
     });
-    this.el('error').textContent = p.heartError;
+    this.el(error).textContent = p.heartError;
   }
 
   private listen(): void {
@@ -150,11 +165,13 @@ export class GarageRiderView {
         else this.signals.stepPace(dir === 1 ? -1 : 1);
       });
     }
-    this.el('heart').addEventListener('input', (e) => {
-      const input = e.target as HTMLInputElement;
-      this.signals.heartCeiling(Number(input.dataset.ceiling), input.value);
-    });
-    this.el('import').addEventListener('click', () => this.signals.importHeart());
+    for (const key of ['bikeHeart', 'heart']) {
+      this.el(key).addEventListener('input', (e) => {
+        const input = e.target as HTMLInputElement;
+        this.signals.heartCeiling(Number(input.dataset.ceiling), input.value);
+      });
+    }
+    for (const b of this.host.querySelectorAll('.gr-import')) b.addEventListener('click', () => this.signals.importHeart());
   }
 
   private openWheel(key: 'mass' | 'ftp'): void {

@@ -14,7 +14,7 @@ export interface RiderSheetState {
   massKg: number;
   massLocked: boolean;
   paceSPerKm: number;
-  /** Les plafonds cardio de course, tels qu'ils sont dans les champs. */
+  /** Les plafonds cardio du sport montré, tels qu'ils sont dans les champs. */
   heart: readonly string[];
   /** La saisie cardio ne fait pas une échelle : rien n'est enregistré. */
   heartInvalid: boolean;
@@ -33,9 +33,9 @@ export interface RiderSheetDeps {
     setPace(v: number): void;
   };
   heart: {
-    current(): HrScale | undefined;
+    current(sport: RiderSport): HrScale | undefined;
     load(): Promise<void>;
-    set(scale: HrScale | undefined): void;
+    set(sport: RiderSport, scale: HrScale | undefined): void;
     import(done: () => void): void;
   };
   stage: { dress(): void; leave(): void };
@@ -45,15 +45,14 @@ export interface RiderSheetDeps {
 
 /**
  * La fiche du coureur au garage (docs/superpowers/specs/2026-12-23-fiche-au-garage-design.md) : il s'avance, la caméra
- * vient à lui, le panneau montre masse, FTP et zones à vélo, allure au seuil et cardio en course. Chaque changement
+ * vient à lui, le panneau montre masse, FTP et zones à vélo, allure au seuil en course, et le cardio du sport. Chaque changement
  * s'enregistre aussitôt ; les zones cardiaques seulement quand la saisie fait une échelle.
  */
 export class GarageRiderSheet {
   private open_ = false;
   private spun = 0;
-  private fields: string[] = [];
-  private invalid = false;
-  private shownSport: RiderSport | undefined;
+  private readonly fields: Record<RiderSport, string[]> = { bike: [], run: [] };
+  private readonly invalid: Record<RiderSport, boolean> = { bike: false, run: false };
 
   constructor(private readonly deps: RiderSheetDeps) {}
 
@@ -64,17 +63,18 @@ export class GarageRiderSheet {
   open(): void {
     if (this.open_) return this.show();
     this.open_ = true;
+    this.invalid.bike = this.invalid.run = false;
     this.seedHeart();
     this.deps.stage.dress();
     this.show();
     // Le panneau posé d'abord : la caméra cadre la part qu'il laisse libre.
     this.deps.view.setFocus('rider');
+    this.loadHeart();
   }
 
   close(): void {
     if (!this.open_) return;
     this.open_ = false; // d'abord : le panneau qui se cache peut rappeler close()
-    this.shownSport = undefined;
     this.deps.stage.leave();
     this.deps.view.setFocus('room');
     this.spun = 0;
@@ -85,7 +85,7 @@ export class GarageRiderSheet {
   /** Une valeur a pu changer ailleurs (compte synchronisé, import, sport du garage) : la fiche suit. */
   refresh(): void {
     if (!this.open_) return;
-    if (!this.invalid) this.seedHeart();
+    this.seedHeart();
     this.show();
   }
 
@@ -137,18 +137,20 @@ export class GarageRiderSheet {
   }
 
   heartCeiling(index: number, text: string): void {
-    if (!this.open_ || index < 0 || index >= this.fields.length) return;
-    this.fields[index] = text;
-    const scale = typedHrScale(this.fields);
-    this.invalid = scale === null;
+    const sport = this.deps.values.sport();
+    const fields = this.fields[sport];
+    if (!this.open_ || index < 0 || index >= fields.length) return;
+    fields[index] = text;
+    const scale = typedHrScale(fields);
+    this.invalid[sport] = scale === null;
     // Sans changement, rien n'est écrit : la provenance des zones reste la leur.
-    if (scale !== null && scale?.join() !== this.deps.heart.current()?.join()) this.deps.heart.set(scale);
+    if (scale !== null && scale?.join() !== this.deps.heart.current(sport)?.join()) this.deps.heart.set(sport, scale);
     this.show();
   }
 
   importHeart(): void {
     this.deps.heart.import(() => {
-      this.invalid = false;
+      this.invalid.bike = this.invalid.run = false;
       this.refresh();
     });
   }
@@ -161,10 +163,13 @@ export class GarageRiderSheet {
     this.show();
   }
 
+  /** Les champs reprennent les zones gardées, sauf un sport dont la saisie refusée est encore en cours. */
   private seedHeart(): void {
-    const scale = this.deps.heart.current();
-    this.fields = scale ? scale.map(String) : Array<string>(DEFAULT_HR_CEILINGS).fill('');
-    this.invalid = false;
+    for (const sport of ['bike', 'run'] as const) {
+      if (this.invalid[sport]) continue;
+      const scale = this.deps.heart.current(sport);
+      this.fields[sport] = scale ? scale.map(String) : Array<string>(DEFAULT_HR_CEILINGS).fill('');
+    }
   }
 
   /** Les zones cardiaques sont chargées à part : la fiche les montre dès qu'elles arrivent. */
@@ -179,18 +184,14 @@ export class GarageRiderSheet {
     if (!this.open_) return;
     const { values } = this.deps;
     const sport = values.sport();
-    // D'où que vienne le sport (onglet, appareil qui se connecte), passer en course charge les zones cardiaques.
-    const toRun = sport === 'run' && this.shownSport !== 'run';
-    this.shownSport = sport;
     this.deps.panel.show({
       sport,
       ftpW: values.ftpW(),
       massKg: values.massKg(),
       massLocked: values.massLocked(),
       paceSPerKm: values.paceSPerKm(),
-      heart: [...this.fields],
-      heartInvalid: this.invalid,
+      heart: [...this.fields[sport]],
+      heartInvalid: this.invalid[sport],
     });
-    if (toRun) this.loadHeart();
   }
 }

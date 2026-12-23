@@ -40,9 +40,9 @@ export function composeGarageRider(
   const sheet = new GarageRiderSheet({
     values,
     heart: {
-      current: () => heart?.zones.current()?.run,
+      current: (sport) => heart?.zones.current()?.[sport],
       load: async () => void (await loadHeart()),
-      set: (scale) => void loadHeart().then((h) => h.zones.setRun(scale)),
+      set: (sport, scale) => void loadHeart().then((h) => h.zones.set(sport, scale)),
       import: (done) => void loadHeart().then((h) => h.open(done)),
     },
     stage: o.stage,

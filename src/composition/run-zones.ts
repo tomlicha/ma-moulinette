@@ -10,7 +10,7 @@ export async function openRunZones(w: Wiring): Promise<void> {
   screen ??= createRunZonesScreen({
     save: (values, heartChanged) => {
       saveRunPace(w, values.thresholdPaceSPerKm);
-      if (heartChanged) heart.zones.setRun(values.heart);
+      if (heartChanged) heart.zones.set('run', values.heart);
       w.log('zones de course enregistrées');
     },
     importHeart: (done) => heart.open(() => done(heart.zones.current()?.run)),
