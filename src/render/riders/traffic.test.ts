@@ -11,11 +11,11 @@ describe('Traffic', () => {
     let self = 0;
     let fastest = 0;
     for (let i = 0; i < 120; i++) {
-      traffic.update(0.05, { point: at((self += 0.5)), speedMs: 10 }, [remote(5, 15, 0)]);
+      traffic.update(0.05, { point: at((self += 0.5)), speedMs: 10 }, [remote(2, 15, 0)]);
       fastest = Math.max(fastest, traffic.selfDrift);
     }
     expect(fastest).toBeGreaterThan(0.5);
-    expect(traffic.driftOf(5)).toBeLessThanOrEqual(0);
+    expect(traffic.driftOf(2)).toBeLessThanOrEqual(0);
     expect(traffic.driftOf(42)).toBe(0);
   });
 });
