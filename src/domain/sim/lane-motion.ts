@@ -36,7 +36,8 @@ export class LaneMotion {
 
   /** Avance de `dtS` secondes vers `targetM` ; `restM` : sa place quand il ne double personne. */
   step(dtS: number, targetM: number, restM: number): void {
-    const returning = Math.abs(targetM - restM) < Math.abs(this.held - restM) - RETURN_M;
+    // Un retour se rapproche de sa place sans la franchir : aller de l'autre côté, c'est faire de la place, tout de suite.
+    const returning = Math.abs(targetM - restM) < Math.abs(this.held - restM) - RETURN_M && (targetM - restM) * (this.held - restM) >= 0;
     this.returningS = returning ? this.returningS + dtS : 0;
     if (!returning || this.returningS >= REST_DELAY_S) this.held = targetM;
 

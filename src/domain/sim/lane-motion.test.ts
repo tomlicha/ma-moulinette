@@ -40,6 +40,13 @@ describe('LaneMotion', () => {
     expect(m.offsetM).toBeCloseTo(-0.4, 1);
   });
 
+  it('serre à droite tout de suite, même en passant de l’autre côté de sa place', () => {
+    const m = new LaneMotion(BASE);
+    run(m, 4, OUT);
+    run(m, 0.6, -2.6);
+    expect(m.offsetM).toBeLessThan(-0.8);
+  });
+
   it('attend avant de se rabattre', () => {
     const m = new LaneMotion(BASE);
     run(m, 4, OUT);
