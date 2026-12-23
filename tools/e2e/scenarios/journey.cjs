@@ -49,7 +49,14 @@ module.exports = async function journey({ browser, url }) {
           if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) overlaps.push(`${name(targets[i])} / ${name(targets[j])}`);
         }
       }
+      const canScroll = (el) => {
+        el.scrollTop = el.scrollLeft = 1e4;
+        const moved = el.scrollTop > 0 || el.scrollLeft > 0;
+        el.scrollTop = el.scrollLeft = 0;
+        return moved;
+      };
       const cards = all('[data-service]');
+      const legal = all('.account-legal a').map((a) => Math.round(a.getBoundingClientRect().top));
       return {
         label,
         open: panel.hasAttribute('data-open'),
@@ -69,10 +76,14 @@ module.exports = async function journey({ browser, url }) {
         strava: all('.strava-connect').length,
         footer: all('.journey-foot button, .journey-foot span').map((e) => e.textContent.trim()).join(' | '),
         focus: document.activeElement?.dataset?.service ? `${document.activeElement.dataset.side}:${document.activeElement.dataset.service}` : (document.activeElement?.className ?? null),
+        // Les deux liens légaux du visiteur, côte à côte.
+        legal: legal.length === 2 ? (Math.abs(legal[0] - legal[1]) < 2 ? 'côte à côte' : 'séparés') : '',
         small: targets.filter((t) => { const r = t.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5; }).map((t) => `${name(t)} ${Math.round(t.getBoundingClientRect().width)}x${Math.round(t.getBoundingClientRect().height)}`).join(', '),
         outside: [...targets, ...all('h2, h3, .journey-caption, .journey-note, .account-legal, .account-pitch')].filter((e) => !inside(e.getBoundingClientRect())).map(name).join(', '),
         overlaps: overlaps.join(', '),
-        scrolls: screen ? screen.scrollHeight > screen.clientHeight + 1 || screen.scrollWidth > screen.clientWidth + 1 : null,
+        // Le focus peut faire défiler un cadre même caché : on essaie. Posé sur la dalle, la boîte avant réduction compte
+        // dans scrollHeight sans rien faire défiler ; ailleurs, un débordement compte aussi.
+        scrolls: screen ? canScroll(screen) || (!panel.hasAttribute('data-placed') && (screen.scrollHeight > screen.clientHeight + 1 || screen.scrollWidth > screen.clientWidth + 1)) : null,
       };
     }, label);
 
@@ -110,8 +121,19 @@ module.exports = async function journey({ browser, url }) {
       links: 0,
       rider: '',
       footer: 'Compatible with Strava',
+      legal: 'côte à côte',
     });
     await capture('visiteur');
+
+    // La dalle un peu réduite (taille d'un iPad) : les cibles gardent 44 px à l'écran.
+    if (!activeProfile()?.touch) {
+      const size = viewport();
+      await page.setViewportSize({ width: 1194, height: 834 });
+      await sleep(600);
+      await s.mark('visiteur, dalle réduite', { ...sound, mode: 'posé', legal: 'côte à côte' });
+      await page.setViewportSize(size);
+      await sleep(400);
+    }
 
     // 2. Connecté, intervals.icu relié : deux côtés allumés, trois traits.
     server.user = { id: 'u1', displayName: 'Testeur', nameConfirmed: true };
