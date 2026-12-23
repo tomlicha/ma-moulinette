@@ -16,8 +16,8 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 6 décembre 2026 (cartes) | `7c8b437` | Alpe d'Huez : 34 → 25 ms par image à 5,9 km, WebGL2 28 → 40 i/s ; Col et Montréal inchangés (Intel, ordinateur) | — | — | [2026-12-06/perf-cartes.md](2026-12-06/perf-cartes.md) |
 | 9 décembre 2026 (garage porte ouverte) | `915c795` | garage : 61 → 48 appels de dessin, démarrage à chaud égal (WebGPU), +4 % (WebGL2) | — | — | [2026-12-09/perf-garage-porte-ouverte.md](2026-12-09/perf-garage-porte-ouverte.md) |
 | 12 décembre 2026 (garage, monde derrière la porte) | `869b846` | accueil : 17–23 → 52–53 i/s en marche, puce au repos 87–97 → 26–46 % (Intel, ordinateur) | — | — | [2026-12-12/perf-garage-monde-porte.md](2026-12-12/perf-garage-monde-porte.md) |
-| 22 décembre 2026 (garage → sortie) | `6cd553f` | préparation du monde derrière le garage (ordinateur ralenti ×4) : plus longue tâche 1,7–2,3 s → 0,6 s, tâches > 500 ms 9–10 → 1 ; `nearestRoad` ×2,5 | — | — | [2026-12-22/perf-garage-sortie.md](2026-12-22/perf-garage-sortie.md) |
 | 19 décembre 2026 (mobile) | `bf7015d`, `534ffce` | Pixel 9 : sortie à 30 i/s (processeur), +14 à +27 % depuis le 17/12 ; garage à l’écran en 2,3 s puis 47 s d’à-coups | — | — | [2026-12-19/perf-mobile.md](2026-12-19/perf-mobile.md) |
+| 22 décembre 2026 (garage → sortie) | `6cd553f` | préparation du monde derrière le garage (ordinateur ralenti ×4) : plus longue tâche 1,7–2,3 s → 0,6 s, tâches > 500 ms 9–10 → 1 ; `nearestRoad` ×2,5 | — | — | [2026-12-22/perf-garage-sortie.md](2026-12-22/perf-garage-sortie.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 
