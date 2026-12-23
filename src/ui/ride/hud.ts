@@ -127,7 +127,7 @@ const TEMPLATE = `
     </div>
     <div class="col" style="gap:6px" data-when="workout">
       <div class="lab" data-h="stepName">–</div>
-      <div style="display:flex; align-items:baseline; gap:8px"><span class="n" style="font-size:64px; font-weight:700" data-h="stepLeft">–</span><span class="lab">restant</span></div>
+      <div style="display:flex; align-items:baseline; gap:8px"><span class="n hud-step-left" data-h="stepLeft">–</span><span class="lab">restant</span></div>
       <div class="hud-prog"><i class="hud-fill" data-h="stepProg"></i></div>
       <div class="hud-step-meta lab"><span data-h="stepDone">–</span><span data-h="stepCadence"></span></div>
       <div class="hud-next" aria-label="Paliers à venir">
@@ -586,7 +586,7 @@ export class RideHud {
       'stepName',
       r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`,
     );
-    this.text('stepLeft', fmtTime(s.stepRemainingS));
+    this.stepLeft(fmtTime(s.stepRemainingS));
     this.text('stepDone', `${fmtTime(s.stepElapsedS)} / ${fmtTime(s.step.durationS)}`);
     this.text('stepCadence', s.step.cadenceRpm !== undefined ? `cadence ${s.step.cadenceRpm}${s.step.cadenceRpmTo !== undefined ? `–${s.step.cadenceRpmTo}` : ''} rpm` : '');
     const targetCenterW = band ? (s.targetRangeW!.fromW + s.targetRangeW!.toW) / 2 : s.targetW;
@@ -637,7 +637,7 @@ export class RideHud {
     const r = repetitionAt(this.series!.list, s.stepIndex);
     this.text('stepName', r ? `${STEP_LABEL[s.step.kind]} · rép. ${r.rep} / ${r.reps}` : `${STEP_LABEL[s.step.kind]} · ${s.stepIndex + 1} / ${workout.steps.length}`);
     const left = runStepLeft(s);
-    this.text('stepLeft', left.left);
+    this.stepLeft(left.left);
     this.text('stepDone', left.done);
     const target = s.targetSpeedMs;
     const free = target === undefined;
@@ -730,6 +730,12 @@ export class RideHud {
     svg.replaceChildren();
     const shapes = profileShapes(workout, ftpW, WO_W, WO_H, zoneFn).map((s) => svgEl('path', { d: s.d, class: s.zone }, svg));
     this.wo = { key, shapes, cursor: svgEl('line', { y1: -2, y2: WO_H, class: 'wo-cursor' }, svg) };
+  }
+
+  /** Le grand décompte du palier. Au-delà de cinq caractères (« 1:00:00 », « 1000 m »), il s'écrit plus petit : le panneau garde sa taille. */
+  private stepLeft(v: string) {
+    this.text('stepLeft', v);
+    this.node('stepLeft').classList.toggle('long', v.length > 5);
   }
 
   private node<T extends HTMLElement | SVGElement = HTMLElement>(k: string): T {
