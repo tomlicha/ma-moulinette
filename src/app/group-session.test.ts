@@ -10,7 +10,7 @@ function setup(skewMs = 0, me: number | null = 1) {
   let t = 1_000_000; // heure de l'appareil
   const timers: { at: number; fn: () => void; id: number }[] = [];
   let nextId = 1;
-  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn() } satisfies GroupWorld;
+  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn(), openEvent: vi.fn(), eventCancelled: vi.fn() } satisfies GroupWorld;
   const session = new GroupSession({
     world,
     selfSlot: () => me ?? undefined,

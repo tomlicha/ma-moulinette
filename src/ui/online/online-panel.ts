@@ -252,7 +252,7 @@ export function setupOnlinePanel(
     o('count-label').textContent = wait > 0 ? 'Départ dans' : '';
     o('count-value').textContent = wait > 0 ? countdownText(wait) : 'C’est parti…';
     o('lobby-count').toggleAttribute('data-final', wait > 0 && wait <= FINAL_COUNT_MS);
-    o('now').hidden = !live.leading || wait <= FINAL_COUNT_MS;
+    o('now').hidden = !live.leading || wait <= FINAL_COUNT_MS || group.eventId !== undefined;
   }
 
   o('close').addEventListener('click', close);

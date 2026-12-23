@@ -32,6 +32,7 @@ import { byId as $ } from '../ui/shared/dom';
 import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
 import { figureOf } from '../domain/progress/wardrobe/saved';
+import { localDay } from '../domain/workout/plan-return';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
@@ -170,6 +171,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
+      case 'calendar':
+        return w.calendar.open();
       case 'poster':
         return panels.show('courses', opener);
       case 'computer':
@@ -261,6 +264,17 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     stage.write(key);
   };
   w.tripChanged = showBoard;
+
+  // --- Le calendrier : ma prochaine séance au mur, une pastille quand c'est aujourd'hui ---
+  const showCalendar = () => {
+    const next = w.calendar.wall();
+    const today = localDay(Date.now());
+    spots.setDot('calendar', !!next?.today);
+    spots.setLabel('calendar', next?.today ? 'Le calendrier : une séance aujourd’hui' : 'Le calendrier : tes prochaines séances');
+    view?.setCalendar({ day: next?.day ?? today, marked: next?.day !== undefined });
+    stage.redraw();
+  };
+  w.calendar.onChange(showCalendar);
 
   // --- La vitrine : les défis, lus dans le carnet sans retarder le garage ---
   const showShowcase = () => {
@@ -674,6 +688,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       await showPoster();
       showScreen();
       showChips();
+      showCalendar();
       dress();
       rack();
       w.garageSport?.();
@@ -755,6 +770,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   renderDevices();
   showChips();
   showBoard();
+  showCalendar();
   sync();
 }
 

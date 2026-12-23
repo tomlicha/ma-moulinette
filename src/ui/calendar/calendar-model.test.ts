@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import type { GroupEvent } from '../../infra/net/events-protocol';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, startError, timeText } from './calendar-model';
+
+const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
+const event = (over: Partial<GroupEvent> = {}) =>
+  ({ id: 'ev1', startAt: at(18, 30), durationS: 3600, joined: false, mine: false, cancelled: false, riders: ['Léa'], ...over }) as GroupEvent;
+
+describe('les mots du calendrier', () => {
+  it('nomme les jours à partir d’aujourd’hui', () => {
+    expect(dayLabel('2026-12-23', '2026-12-23')).toBe('Aujourd’hui');
+    expect(dayLabel('2026-12-24', '2026-12-23')).toBe('Demain');
+    expect(dayLabel('2027-01-02', '2026-12-31')).toBe('Samedi 2 janvier');
+  });
+
+  it('écrit l’heure et les inscrits', () => {
+    expect(timeText(at(8, 5))).toBe('08:05');
+    expect(ridersText(['Léa'])).toBe('1 inscrit');
+    expect(ridersText(['Léa', 'Tom', 'Zoé'])).toBe('3 inscrits');
+  });
+
+  it('dit pourquoi un geste est refusé', () => {
+    expect(failureText('full')).toBe('C’est complet : 30 inscrits.');
+    expect(failureText('too_many')).toBe('Tu as déjà 10 rendez-vous à venir.');
+    expect(failureText('unavailable')).toBe('Impossible de joindre le serveur : réessaie dans un instant.');
+  });
+});
+
+describe('les boutons d’un rendez-vous', () => {
+  const noon = at(12);
+  it('avant l’ouverture : s’inscrire, se désinscrire, ou annuler le sien', () => {
+    expect(eventActions(event(), noon)).toEqual(['join']);
+    expect(eventActions(event({ joined: true }), noon)).toEqual(['leave']);
+    expect(eventActions(event({ joined: true, mine: true }), noon)).toEqual(['cancel']);
+  });
+
+  it('salle ouverte : y entrer ; le créateur peut encore annuler avant l’heure', () => {
+    expect(eventActions(event(), at(18, 21))).toEqual(['enter']);
+    expect(eventActions(event({ joined: true, mine: true }), at(18, 21))).toEqual(['enter', 'cancel']);
+    expect(eventActions(event({ joined: true, mine: true }), at(18, 40))).toEqual(['enter']);
+  });
+
+  it('annulé ou fini : plus rien à faire', () => {
+    expect(eventActions(event({ cancelled: true, joined: true }), noon)).toEqual([]);
+    expect(eventActions(event(), at(20))).toEqual([]);
+  });
+
+  it('l’accueil signale la salle ouverte où l’on est inscrit', () => {
+    const events = [event({ id: 'a' }), event({ id: 'b', joined: true })];
+    expect(roomOpen(events, noon)).toBeUndefined();
+    expect(roomOpen(events, at(18, 25))).toEqual({ id: 'b', text: 'Salle ouverte · 18:30' });
+    expect(roomOpen([event({ joined: true, cancelled: true })], at(18, 25))).toBeUndefined();
+  });
+});
+
+describe('la saisie d’un rendez-vous', () => {
+  it('lit la date et l’heure dans le fuseau du coureur', () => {
+    expect(parseStart('2026-12-24', '18:30')).toBe(at(18, 30, 24));
+    expect(parseStart('', '18:30')).toBeUndefined();
+    expect(parseStart('2026-12-24', '')).toBeUndefined();
+  });
+
+  it('refuse trop tôt ou trop loin', () => {
+    const now = at(12);
+    expect(startError(undefined, now)).toBe('Choisis une date et une heure.');
+    expect(startError(now + 20 * 60_000, now)).toBe('Choisis une heure au moins 30 minutes à l’avance.');
+    expect(startError(now + 61 * 24 * 3600_000, now)).toBe('Pas plus de 60 jours à l’avance.');
+    expect(startError(now + 3600_000, now)).toBeUndefined();
+  });
+
+  it('propose le prochain quart d’heure, une heure plus tard', () => {
+    expect(defaultStart(at(12, 7))).toEqual({ date: '2026-12-23', time: '13:15' });
+    expect(defaultStart(at(23, 30))).toEqual({ date: '2026-12-24', time: '00:30' });
+  });
+});
