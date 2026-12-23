@@ -10,7 +10,8 @@ import { stardust } from './cabins/stardust';
 import type { WorldLayout } from './world-layout';
 
 /**
- * Le téléphérique à l'image (`lift.cable`) : à chaque gare une rose des étoiles et son arche, le câble perlé de
+ * Le téléphérique à l'image (`lift.cable`) : à la gare du haut une rose des étoiles et son arche (rien au village),
+ * le câble perlé de
  * lumières, ses pylônes coiffés d'étoiles et la cabine céleste (`cabins/cabin.ts`) qui emporte le cycliste et son vélo
  * en traînant une queue de comète. La cabine suit le cycliste : c'est le trajet qui la fait avancer (`Journey.liftAt`).
  */
@@ -213,7 +214,9 @@ export function buildCableCar(layout: WorldLayout): CableCar {
     cabin.tail.visible = false;
   };
   park();
-  group.add(buildLine(layout, line), station(layout, line.from, heading, gold), station(layout, line.to, heading, gold), cabin.group);
+  // Pas de gare en bas : le village est le départ de plusieurs parcours, rien ne s'y pose sur la route ni devant la porte du
+  // garage. La cabine apporte son propre plancher.
+  group.add(buildLine(layout, line), station(layout, line.from, heading, gold), cabin.group);
   let done = 0;
   return {
     group,

@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { buildCableCar, cableFloor, pylonSpots } from './cable-car';
@@ -27,6 +28,31 @@ describe('téléphérique', () => {
     expect(cabin.position.toArray()).toEqual([-3000, 400, -1500]);
     car.update(0.016);
     expect(cabin.position.distanceTo(top)).toBeLessThan(0.01);
+  });
+
+  it('ne pose rien au village, d’où partent des parcours : ni plateforme ni arche sur la route ou devant le garage', () => {
+    expect(COL_DES_ERABLES.nodes.get('village')).toBe(cable.to);
+    const car = buildCableCar(layout);
+    car.group.updateMatrixWorld(true);
+    const road = layout.y(cable.to.altitude, cable.to.x, cable.to.z);
+    const v = new THREE.Vector3();
+    let low = 0;
+    car.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const at = mesh.isMesh ? mesh.geometry.getAttribute('position') : undefined;
+      // Les perles du câble sont des copies d'un seul gabarit : on regarde chaque copie, pas le gabarit.
+      const copies = (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1;
+      const place = new THREE.Matrix4();
+      for (let c = 0; c < copies; c++) {
+        if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).getMatrixAt(c, place);
+        for (let i = 0; at && i < at.count; i++) {
+          v.fromBufferAttribute(at, i).applyMatrix4(place).applyMatrix4(mesh.matrixWorld);
+          // Le câble passe à 4 m : tout ce qui est plus bas, à moins de 8 m du départ, gênerait la route.
+          if (Math.hypot(v.x - cable.to.x, v.z - cable.to.z) < 8 && v.y < road + 2) low++;
+        }
+      }
+    });
+    expect(low).toBe(0);
   });
 
   it('traîne sa queue de comète pendant la descente seulement', () => {

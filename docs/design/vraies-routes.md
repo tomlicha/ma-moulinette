@@ -15,7 +15,7 @@ Des routes plus longues (sorties de 45 min à 1 h 30), dans d'autres paysages. D
 - **Vallée de la Romanche** : une liaison inventée et plate de 1,7 km, du Village au Bourg.
 - **Vrai profil** à l'écran, dans la vitesse et dans le fichier FIT ; **résistance envoyée au home-trainer plafonnée à ±10 %** (`TRAINER_MAX_GRADE_PCT`, `src/app/grade-controller.ts`).
 - **Relief réel à l'image** autour de l'Alpe (pas d'exagération ×1,6) : une rampe à 13 % exagérée aurait l'air d'un mur.
-- **Au sommet**, la descente par la route (proposée d'office) ou le **téléphérique** vers le Village : 90 s, sans pédaler, à sens unique pour que l'Alpe se monte toujours à la force des jambes. On ne le prend jamais sans l'avoir demandé. La descente en cabine ne change pas l'altitude pédalée (comme l'ascenseur céleste).
+- **Au sommet**, la descente par la route (proposée d'office) ou le **téléphérique** vers le Village : 90 s, sans pédaler, à sens unique pour que l'Alpe se monte toujours à la force des jambes. On ne le prend jamais sans l'avoir demandé. La descente en cabine ne change pas l'altitude pédalée (comme l'ascenseur céleste). La gare du haut porte une rose des étoiles et une arche ; il n'y en a pas au Village, d'où partent le Col et la Rive, pour ne rien poser sur la route ni devant la porte du garage.
 - **Au Bourg**, en redescendant : remonter (proposé d'office sur le parcours « Alpe d'Huez ») ou rentrer au Village.
 
 ## L'Alpe d'Huez
