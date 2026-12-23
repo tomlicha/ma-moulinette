@@ -88,10 +88,12 @@ export function createProgressKit(w: Wiring) {
   let current: RideEntry | undefined;
   const levels = new LevelWatch({ past: () => (past ??= rides.list()), loops });
   const bar = new LevelBar($('hud').querySelector<HTMLElement>('.hud-center')!);
-  const junction = () => document.querySelector<HTMLElement>('#hud [data-h="junction"]');
+  const onHud = (selector: string) => document.querySelector<HTMLElement>(`#hud ${selector}`)?.hidden === false;
+  /** La fête attend qu'on puisse la voir : écran de la sortie devant soi, sans carrefour à choisir ni bandeau de défi. */
+  const partyBusy = () => document.hidden || w.router.current() !== 'sortie' || onHud('[data-h="junction"]') || onHud('.hud-challenge');
   const party = setupLevelParty($('hud'), {
     wardrobeOffer: (level) => offerAt(w.wardrobe.current(), level),
-    busy: () => junction()?.hidden === false,
+    busy: partyBusy,
     light: w.quality === 'low',
     reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   });

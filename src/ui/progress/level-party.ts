@@ -18,7 +18,7 @@ export function partyText(level: number, offer: readonly Piece[]): { title: stri
 
 export interface LevelPartyDeps {
   wardrobeOffer: (level: number) => readonly Piece[];
-  /** Un carrefour est à choisir : la fête attend. */
+  /** La fête ne se verrait pas, ou un carrefour, un défi, occupe l'écran : elle attend. */
   busy: () => boolean;
   /** Appareil en qualité réduite : moins de particules, et un canevas sans surdensité. */
   light: boolean;
