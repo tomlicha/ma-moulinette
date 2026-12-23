@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { BIKE_AHEAD_M, BIKE_SIDE_M, type GarageFrame } from '../../domain/garage/director';
+import type { GarageFrame } from '../../domain/garage/director';
 import { STRADDLE_CRANK } from '../riders/garage-pose';
 import { SKELETON, v3, type BikeFit } from '../riders/rider-pose';
 import { GarageRider } from './garage-rider';
@@ -35,11 +35,12 @@ const frame = (over: Partial<GarageFrame> = {}): GarageFrame => ({
   chase: 0,
   waitS: 0,
   grounded: 0,
+  mount: 0,
   fit: null,
   ...over,
 });
 
-const ridden = (over: Partial<GarageFrame> = {}) => frame({ bike: { on: 'ridden', x: 1.875, z: -1.5, yaw: Math.PI }, ...over });
+const ridden = (over: Partial<GarageFrame> = {}) => frame({ bike: { on: 'ridden', x: 1.875, z: -1.5, yaw: Math.PI }, mount: 1, ...over });
 const rider = () => new GarageRider(avatar(), { fit: FIT, onTrainer: v3(0.1, 0, 1.06) });
 
 /** Joue `s` secondes à 60 images par seconde ; `at(t)` donne l'image. */
@@ -106,15 +107,21 @@ describe('le personnage du garage au départ', () => {
     expect(r.crankAngle).toBe(STRADDLE_CRANK);
   });
 
-  it('assis pas avant que le vélo soit sous lui', () => {
+  it('il enjambe pose par pose, la jambe droite en l’air à mi-chemin, et n’est assis qu’à la fin', () => {
     const r = rider();
     const seat = () => (r as unknown as { seatW: number }).seatW;
+    const thigh = () => r.group.getObjectByName('thigh_r')!.quaternion.clone();
+    const straddling = (mount: number) => frame({ act: 'straddle', mount, bike: { on: 'ridden', x: 1.875, z: -1.5, yaw: Math.PI } });
     play(r, 1, () => frame({ act: 'push', bike: { on: 'hand', x: 1.5, z: -1.5, yaw: Math.PI } }));
+    const before = thigh();
+    play(r, 1, () => straddling(0.5));
     expect(seat()).toBe(0);
-    play(r, 1, () => frame({ act: 'straddle', bike: { on: 'ridden', x: 1.875 - BIKE_SIDE_M * 0.5, z: -1.5 + BIKE_AHEAD_M * 0.5, yaw: Math.PI } }));
-    expect(seat()).toBeCloseTo(0.5, 1);
+    expect(before.angleTo(thigh())).toBeGreaterThan(0.8);
+    play(r, 1, () => straddling(1));
+    const end = thigh();
     play(r, 1, () => ridden({ act: 'wait' }));
     expect(seat()).toBe(1);
+    expect(end.angleTo(thigh())).toBeLessThan(0.02); // la fin du geste est l'assise : rien ne saute
   });
 });
 

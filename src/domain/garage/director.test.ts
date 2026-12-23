@@ -486,10 +486,22 @@ describe('tenir le vélo', () => {
     for (const f of pushed) expect(ahead(f)).toBeCloseTo(BIKE_AHEAD_M, 5);
   });
 
-  it('en l’enjambant, il recule sur la selle : le vélo ne glisse pas vers l’avant', () => {
+  it('en l’enjambant, c’est lui qui vient sur le vélo : le vélo ne bouge plus', () => {
     const frames = run().filter((f) => f.act === 'straddle' || f.act === 'wait');
-    const zs = frames.map((f) => (f.bike.on === 'trainer' ? NaN : f.bike.z));
-    for (const z of zs) expect(z).toBeCloseTo(zs[0]!, 5);
+    const places = frames.map((f) => (f.bike.on === 'trainer' ? { x: NaN, z: NaN } : f.bike));
+    for (const p of places) {
+      expect(p.x).toBeCloseTo(SPOTS.exit.x, 5);
+      expect(p.z).toBeCloseTo(SPOTS.exit.z, 5);
+    }
     expect(ahead(frames.at(-1)!)).toBeCloseTo(0, 5);
+  });
+
+  it('l’enjambement avance de 0 à 1, puis reste à 1', () => {
+    const frames = run();
+    const straddling = frames.filter((f) => f.act === 'straddle').map((f) => f.mount);
+    expect(straddling.length).toBeGreaterThan(50);
+    expect(straddling).toEqual([...straddling].sort((a, b) => a - b));
+    expect(frames.find((f) => f.act === 'push')!.mount).toBe(0);
+    expect(frames.at(-1)!.mount).toBe(1);
   });
 });

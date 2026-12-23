@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BIKE_AHEAD_M, BIKE_SIDE_M } from '../../domain/garage/director';
-import { add, DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
-import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, gripAt, solveHoldPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
+import { add, DEFAULT_BODY, dist, dot, length, sub, v3, type BikeFit, type Pose, type V3 } from './rider-pose';
+import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, gripAt, solveHoldPose, leaned, mountLean, solveMountPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -215,6 +215,104 @@ describe('au vestiaire', () => {
     for (const s of ['l', 'r'] as const) {
       expect(p.joints[`wrist_${s}`].z).toBeGreaterThan(0.25);
       expect(p.joints[`wrist_${s}`].y).toBeLessThan(1.05);
+    }
+  });
+});
+
+describe('l’enjambement', () => {
+  const steps = Array.from({ length: 101 }, (_, i) => i / 100);
+  /** La pose à `k`, et le passage de son repère à celui du vélo (immobile : c'est lui qui s'y déplace). */
+  const at = (k: number) => {
+    const { side, ahead } = mountShift(k);
+    const pose = solveMountPose(FIT, k);
+    const onBike = (p: V3) => v3(p.x + side, p.y, p.z + ahead);
+    return { pose, onBike, origin: v3(-side, 0, -ahead) };
+  };
+
+  it('part de la tenue à côté du vélo et finit assis, pied à terre', () => {
+    const hold = solveHoldPose(FIT, v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M));
+    const straddle = solveStraddlePose(FIT);
+    for (const [k, want] of [[0, hold], [1, straddle]] as const) {
+      const { joints } = at(k).pose;
+      for (const j of Object.keys(want.joints) as (keyof Pose['joints'])[]) expect(dist(joints[j], want.joints[j]), `${k} ${j}`).toBeLessThan(0.01);
+    }
+  });
+
+  it('les mains ne lâchent pas les cocottes et les os gardent leur longueur', () => {
+    for (const k of steps) {
+      const { pose, origin } = at(k);
+      keepsBones(pose);
+      for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) expect(dist(pose.joints[`wrist_${s}`], add(origin, leaned(gripAt(hood), mountLean(k)))), `${k} ${s}`).toBeLessThan(0.02);
+    }
+  });
+
+  it('la jambe droite passe par-dessus la selle, d’un côté à l’autre, sans la traverser', () => {
+    let highest = 0;
+    for (const k of steps) {
+      const { pose, onBike } = at(k);
+      const leg = (['hip_r', 'knee_r', 'ankle_r', 'ball_r'] as const).map((j) => onBike(pose.joints[j]));
+      highest = Math.max(highest, leg[2]!.y);
+      for (let i = 1; i < leg.length; i++)
+        for (let u = 0; u <= 1; u += 0.05) {
+          const a = leg[i - 1]!;
+          const b = leg[i]!;
+          const p = v3(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
+          // La selle, penchée avec le vélo : 24 cm de long, 7 cm de demi-largeur au plus. Assis (fin), les cuisses la bordent.
+          const saddle = leaned(FIT.saddle, mountLean(k));
+          const over = Math.abs(p.x - saddle.x) < 0.07 && Math.abs(p.z - saddle.z) < 0.12;
+          if (over && k < 0.8) expect(p.y, `k=${k}`).toBeGreaterThan(saddle.y + 0.04);
+        }
+    }
+    expect(highest).toBeGreaterThan(FIT.saddle.y + 0.08);
+    // Le vélo se couche vers lui le temps de passer la jambe, et se redresse sous lui.
+    expect(mountLean(0)).toBe(0);
+    expect(mountLean(0.45)).toBeGreaterThan(0.15);
+    expect(mountLean(1)).toBe(0);
+    expect(at(0).onBike(at(0).pose.joints.ankle_r).x).toBeGreaterThan(0);
+    expect(at(1).onBike(at(1).pose.joints.ankle_r).x).toBeLessThan(0);
+  });
+
+  it('aucun pied ne passe sous le sol, et le gauche reste près de lui', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) expect(joints[`ball_${s}`].y, `${k} ${s}`).toBeGreaterThan(-0.01);
+      expect(joints.ball_l.y, `${k}`).toBeLessThan(0.08);
+    }
+  });
+
+  it('sans à-coup : d’un centième à l’autre, aucune articulation ne saute', () => {
+    for (let i = 1; i < steps.length; i++) {
+      const a = at(steps[i - 1]!);
+      const b = at(steps[i]!);
+      for (const j of Object.keys(a.pose.joints) as (keyof Pose['joints'])[]) expect(dist(a.onBike(a.pose.joints[j]), b.onBike(b.pose.joints[j])), `${i} ${j}`).toBeLessThan(0.08);
+    }
+  });
+
+  it('aucune cheville ne se casse : le pied suit le tibia', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) {
+        const shin = sub(joints[`ankle_${s}`], joints[`knee_${s}`]);
+        const foot = sub(joints[`ball_${s}`], joints[`ankle_${s}`]);
+        const degrees = (Math.acos(dot(shin, foot) / (length(shin) * length(foot))) * 180) / Math.PI;
+        // Debout, à plat : 60°. En deçà de 20° la pointe est tendue à l'excès, au-delà de 100° le pied se retourne.
+        expect(degrees, `${k} ${s}`).toBeGreaterThan(20);
+        expect(degrees, `${k} ${s}`).toBeLessThan(100);
+      }
+    }
+  });
+
+  it('les genoux bougent comme des genoux : jamais verrouillés ni repliés à fond, ni jetés sur le côté', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) {
+        const thigh = sub(joints[`knee_${s}`], joints[`hip_${s}`]);
+        const shin = sub(joints[`ankle_${s}`], joints[`knee_${s}`]);
+        const flex = (Math.acos(Math.min(1, dot(thigh, shin) / (length(thigh) * length(shin)))) * 180) / Math.PI;
+        expect(flex, `${k} ${s}`).toBeGreaterThan(5);
+        expect(flex, `${k} ${s}`).toBeLessThan(125);
+        expect(Math.abs(joints[`knee_${s}`].x - joints[`hip_${s}`].x), `${k} ${s}`).toBeLessThan(0.32);
+      }
     }
   });
 });

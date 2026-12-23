@@ -47,6 +47,8 @@ export interface GarageFrame {
   chase: number;
   /** Temps passé à attendre pied à terre, en s (gestes de vie de la vue). */
   waitS: number;
+  /** L'enjambement du vélo : de 0 (encore à côté) à 1 (assis dessus). */
+  mount: number;
   /** Arrivé au départ, il pose le pied à terre : de 0 (sur les pédales) à 1. */
   grounded: number;
   /** Au vestiaire, le geste d'essai en cours et son avancement, de 0 à 1. */
@@ -71,7 +73,7 @@ export const INSTALL_S = 0.35;
 export const WRITE_S = 2.4;
 /** Départ vers la route : décrocher le vélo, l'enjamber (s) ; accélération en partant (m/s²) ; trot jusqu'à la porte en course à pied (m/s). */
 export const UNHOOK_S = 0.4;
-export const STRADDLE_S = 0.6;
+export const STRADDLE_S = 1.1;
 export const RIDE_ACCEL = 1.2;
 /** Arrivé : son freinage (m/s²), puis le temps de poser le pied (s). */
 export const RIDE_BRAKE = 1.6;
@@ -99,8 +101,17 @@ const RUN_OUT_MAX = 3;
  */
 const PUSH_PATH: readonly Point[] = [{ x: 1.62, z: -1.14 }];
 
-/** `PUSH_PATH` mené au bout `BIKE_AHEAD_M` plus loin : en reculant sur la selle, il revient à la place `exit`. */
-const pushPath = (): Point[] => [{ ...PUSH_PATH[0]! }, { x: SPOTS.exit.x, z: SPOTS.exit.z - BIKE_AHEAD_M }];
+/** `PUSH_PATH` mené à côté de la place `exit` et au-delà : en enjambant, il y revient (`mountShift`), le vélo au milieu de la porte. */
+const pushPath = (): Point[] => [{ ...PUSH_PATH[0]! }, { x: SPOTS.exit.x - BIKE_SIDE_M, z: SPOTS.exit.z - BIKE_AHEAD_M }];
+
+/**
+ * À l'avancement `k` (0 à 1) de l'enjambement, où est encore le personnage par rapport au vélo : à `side` m à sa gauche et
+ * `ahead` m en avant du pédalier. Il s'en approche pendant que la jambe passe, puis recule sur la selle.
+ */
+export const mountShift = (k: number): { side: number; ahead: number } => ({
+  side: BIKE_SIDE_M * (1 - smoothstep(0.35, 0.95, k)),
+  ahead: BIKE_AHEAD_M * (1 - smoothstep(0, 0.9, k)),
+});
 
 const smoothstep = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -166,6 +177,7 @@ export class GarageDirector {
   /** Ce dont il devance le pied du vélo, en m. */
   private ahead = 0;
   private departing = false;
+  private mountK = 0;
   private sport: 'bike' | 'run' = 'bike';
   private waitS = 0;
   /** Temps écoulé depuis le départ (`go`), en s ; `gone` : il est sorti. */
@@ -313,6 +325,7 @@ export class GarageDirector {
     this.bikeOn = 'trainer';
     this.side = 0;
     this.ahead = 0;
+    this.mountK = 0;
     this.waitS = 0;
     this.queue = this.queue.filter((t) => t.kind !== 'depart');
     if (this.current?.kind === 'depart') this.current = undefined;
@@ -392,6 +405,7 @@ export class GarageDirector {
       exitDoor: this.departing,
       chase: this.gone || this.rideS > 0 ? smoothstep(0, CHASE_S, this.rideS) : 0,
       waitS: this.waitS,
+      mount: this.mountK,
       grounded: this.grounded,
       fit: this.fitNow(),
     };
@@ -416,6 +430,7 @@ export class GarageDirector {
     this.bikeOn = 'trainer';
     this.side = 0;
     this.ahead = 0;
+    this.mountK = 0;
   }
 
   private writeSteps(key: string): Step[] {
@@ -550,13 +565,15 @@ export class GarageDirector {
         this.bikeOn = 'ridden';
         const used = Math.min(dt, STRADDLE_S - step.t);
         step.t += used;
-        const left = 1 - Math.min(1, step.t / STRADDLE_S);
-        this.side = BIKE_SIDE_M * left;
-        // Il recule sur la selle, le vélo reste où il est.
-        const back = this.ahead - BIKE_AHEAD_M * left;
-        this.x -= Math.sin(this.yaw) * back;
-        this.z -= Math.cos(this.yaw) * back;
-        this.ahead -= back;
+        // Il vient sur le vélo, qui reste où il est : vers sa droite, et en arrière sur la selle.
+        this.mountK = Math.min(1, step.t / STRADDLE_S);
+        const to = mountShift(this.mountK);
+        const right = this.side - to.side;
+        const back = this.ahead - to.ahead;
+        this.x -= Math.cos(this.yaw) * right + Math.sin(this.yaw) * back;
+        this.z += Math.sin(this.yaw) * right - Math.cos(this.yaw) * back;
+        this.side = to.side;
+        this.ahead = to.ahead;
         const finished = step.t >= STRADDLE_S;
         if (finished) [this.x, this.z] = [SPOTS.exit.x, SPOTS.exit.z]; // sans le reste des arrondis du recul
         return { used, finished };

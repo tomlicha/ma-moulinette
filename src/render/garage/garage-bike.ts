@@ -59,7 +59,7 @@ export class DetachedBike {
   }
 
   /** Pose le vélo d'après l'image : `speed` en m/s fait tourner les roues, `crank` (rad) place le pédalier. */
-  show(place: BikePlace, dtS: number, speed: number, crank: number): void {
+  show(place: BikePlace, dtS: number, speed: number, crank: number, lean = 0): void {
     if (place.on === 'trainer') {
       this.away = false;
       this.group.visible = false;
@@ -79,7 +79,8 @@ export class DetachedBike {
     if (!this.easing) this.gap.x = this.gap.z = this.gap.yaw = 0;
     this.group.visible = true;
     this.group.position.set(place.x + this.gap.x, 0, place.z + this.gap.z);
-    this.group.rotation.y = place.yaw + this.gap.yaw;
+    // Penché de `lean` rad vers la gauche du personnage, sur le point de contact des roues (l'origine du modèle).
+    this.group.rotation.set(0, place.yaw + this.gap.yaw, -lean, 'YXZ');
     const spin = (speed / this.wheelRadius) * dtS;
     this.frontWheel.rotation.x += spin;
     this.rearWheel.rotation.x += spin;

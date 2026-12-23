@@ -13,6 +13,7 @@ import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
+import { mountLean } from '../riders/garage-pose';
 import { readBikeFit } from '../riders/rider';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
@@ -494,7 +495,7 @@ export class GarageView {
     right.rotation.y = Math.max(WARDROBE_REST[1], f.doorOpen * DOOR_SWING);
     // Le vélo : sur son support, ou en route (à la main, monté).
     this.bike.visible = f.bike.on === 'trainer';
-    this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle);
+    this.rideBike.show(f.bike, dtS, f.speed, this.active.crankAngle, mountLean(f.mount));
     this.room.setBikeOnStand(this.bike.visible);
     // Le rideau ne descend qu'au départ, quand le monde se prépare ; le dehors s'éblouit sans toucher aux amis.
     this.departing = f.exitDoor;
