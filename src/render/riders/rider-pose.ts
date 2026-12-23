@@ -66,7 +66,53 @@ export interface BikeFit {
   crankLength: number;
   /** Demi-écartement des pédales (distance de l'axe du vélo au centre de chaque pédale). */
   pedalHalfWidth: number;
+  /** La forme de la main du personnage : absente, celle du cycliste (`hood`). */
+  hands?: HandShape;
+  /** Les prolongateurs, s'il y en a : assis, les coudes posent sur les coussinets et les mains tiennent les poignées. */
+  aero?: AeroBars;
 }
+
+/** Appuis des prolongateurs : dessus des coussinets et milieu des poignées. */
+export interface AeroBars {
+  padL: V3;
+  padR: V3;
+  gripL: V3;
+  gripR: V3;
+}
+
+/** Du dessus du coussinet à l'articulation du coude posé dessus, en m : la chair de l'avant-bras. */
+const ELBOW_ON_PAD = 0.04;
+const elbowOn = (pad: V3): V3 => offset(pad, [v3(0, 1, 0), ELBOW_ON_PAD]);
+/** Sur les prolongateurs : assis seulement ; en danseuse, on reprend les cocottes. */
+const tucked = (fit: BikeFit, stance: Stance) => (stance.lift === 0 ? fit.aero : undefined);
+/** Une forme de main des modèles (`tools/assets/hand.ts`) : `hood`, le cycliste ; `relaxed`, le personnage du garage. */
+export type HandShape = 'hood' | 'relaxed';
+
+/**
+ * Chaque main modelée, main gauche : son repère dans celui de son os (`ahead` en avant, `back` le dos, `across` vers
+ * l'auriculaire), et la poignée qu'elle enserre, en coordonnées de ce repère (milieu, puis axe vers l'auriculaire, en
+ * biais dans la paume comme un bâton de ski). La main droite en est le miroir. Un test des modèles vérifie ces valeurs.
+ */
+export const HAND_MESH = {
+  hood: {
+    ahead: v3(0.0556, 0.7307, 0.6805),
+    back: v3(0.9897, 0.0499, -0.1344),
+    across: v3(0.1321, -0.6809, 0.7204),
+    grip: { centre: v3(0.103, -0.035, 0.005), axis: v3(-0.64, 0.032, 0.768) },
+  },
+  relaxed: {
+    ahead: v3(-0.0311, 0.9988, 0.0391),
+    back: v3(0.6211, 0.05, -0.7821),
+    across: v3(0.7831, 0, 0.6219),
+    grip: { centre: v3(0.092, -0.0405, 0.005), axis: v3(-0.572, 0.146, 0.807) },
+  },
+} as const;
+
+/**
+ * L'inclinaison de la main sur un prolongateur : un peu moins que la poignée (55°, `GRIP_DIR` de `tools/assets/tri-bike.ts`),
+ * les doigts descendent vers l'avant au lieu de pointer à l'horizontale.
+ */
+export const AERO_GRIP_PITCH = 46 * (Math.PI / 180);
 
 /** Mesures du corps, en m. Les longueurs d'os de l'avatar en sont tirées. */
 export interface Body {
@@ -190,9 +236,13 @@ const LEFT = v3(1, 0, 0);
 /** Axe « gauche » incliné de `roll` radians autour de l'axe du vélo (positif : le côté gauche monte). */
 const leftRolled = (roll: number) => v3(Math.cos(roll), Math.sin(roll), 0);
 
-/** Prise des mains : poignet un peu en arrière et au-dessus du point d'appui, phalanges juste devant. */
-function handTargets(hood: V3): { wrist: V3; knuckle: V3 } {
-  return { wrist: offset(hood, [v3(0, 1, 0), 0.03], [v3(0, 0, 1), -0.085]), knuckle: offset(hood, [v3(0, 0, 1), 0.012]) };
+/**
+ * Prise des cocottes : poignet en arrière, au-dessus et en dehors du point d'appui, la main un peu plongeante. La paume
+ * se pose derrière le bec et les doigts passent sous la cocotte (la main est modelée pour, `tools/assets/hand.ts`).
+ */
+function handTargets(hood: V3, side: 1 | -1): { wrist: V3; knuckle: V3 } {
+  const wrist = offset(hood, [v3(side, 0, 0), 0.027], [v3(0, 1, 0), 0.042], [v3(0, 0, 1), -0.04]);
+  return { wrist, knuckle: offset(wrist, [dirAt(-0.3), 0.1]) };
 }
 
 interface Torso {
@@ -230,8 +280,10 @@ function shoulder(t: Torso, body: Body, side: 1 | -1): V3 {
  * épaules des mains : la distance croît avec l'angle, une dichotomie suffit.
  */
 export function solveTorsoAngle(fit: BikeFit, body: Body = DEFAULT_BODY, stance: Stance = SEATED): number {
-  const wrist = handTargets(fit.hoodL).wrist;
-  const want = stance.reach * (body.upperArm + body.forearm);
+  // Couché sur les prolongateurs, c'est le bras seul qui fixe le buste : l'épaule à sa longueur du coude posé.
+  const aero = tucked(fit, stance);
+  const wrist = aero ? elbowOn(aero.padL) : handTargets(fit.hoodL, 1).wrist;
+  const want = aero ? body.upperArm : stance.reach * (body.upperArm + body.forearm);
   let lo = 5 * DEG;
   let hi = 85 * DEG;
   for (let i = 0; i < 40; i++) {
@@ -240,6 +292,83 @@ export function solveTorsoAngle(fit: BikeFit, body: Body = DEFAULT_BODY, stance:
     else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+/** Bras d'un côté : coude, main, et l'axe « gauche » de l'os de la main (dont l'avant-bras prend la moitié de la rotation). */
+interface Arm {
+  elbow: V3;
+  hand: { wrist: V3; knuckle: V3 };
+  left: V3;
+}
+
+/** Repère d'une main dans l'espace : en avant, le dos, vers l'auriculaire. */
+interface Palm {
+  ahead: V3;
+  back: V3;
+  across: V3;
+}
+
+/** La somme `a.x · u + a.y · v + a.z · w` : des coordonnées `a` posées sur les axes `u`, `v`, `w`. */
+const along = (a: V3, u: V3, v: V3, w: V3): V3 => offset(v3(0, 0, 0), [u, a.x], [v, a.y], [w, a.z]);
+
+/** La main droite est le miroir de la gauche : dans le repère de l'os, seul `x` change de signe. */
+const mirrored = (v: V3, side: 1 | -1): V3 => v3(v.x * side, v.y, v.z);
+
+/** Les axes `x` et `y` de l'os d'une main de forme `shape` dont le repère doit être `palm`. */
+function handBone(shape: HandShape, side: 1 | -1, palm: Palm): { x: V3; y: V3 } {
+  const mesh = HAND_MESH[shape];
+  const [a, b, c] = [mirrored(mesh.ahead, side), mirrored(mesh.back, side), mirrored(mesh.across, side)];
+  return {
+    x: offset(v3(0, 0, 0), [palm.ahead, a.x], [palm.back, b.x], [palm.across, c.x]),
+    y: offset(v3(0, 0, 0), [palm.ahead, a.y], [palm.back, b.y], [palm.across, c.y]),
+  };
+}
+
+/** Le repère d'une main dont l'os a les axes `bone`. */
+function palmOf(shape: HandShape, side: 1 | -1, bone: Basis): Palm {
+  const mesh = HAND_MESH[shape];
+  const of = (v: V3) => along(mirrored(v, side), bone.x, bone.y, bone.z);
+  return { ahead: of(mesh.ahead), back: of(mesh.back), across: of(mesh.across) };
+}
+
+/**
+ * La main sur la poignée d'un prolongateur : la poignée dans le creux des doigts, l'index en haut et l'auriculaire en
+ * bas, la paume vers l'intérieur. `toGrip` : du poignet au milieu de la poignée.
+ */
+export function aeroHand(shape: HandShape, side: 1 | -1): { x: V3; y: V3; toGrip: V3 } {
+  const { centre, axis } = HAND_MESH[shape].grip;
+  // Dans le repère de la main : l'axe de la poignée, le dos redressé contre lui, et leur produit.
+  const a = normalize(axis);
+  const b = normalize(sub(v3(0, 1, 0), scale(a, a.y)));
+  const c = cross(a, b);
+  // Dans l'espace : la poignée vers l'auriculaire redescend, le dos de la main regarde dehors et un peu en haut.
+  const down = scale(dirAt(AERO_GRIP_PITCH), -1);
+  const out = v3(side, 0.3, 0);
+  const back = normalize(sub(out, scale(down, dot(out, down))));
+  // Le repère d'une main gauche est indirect (avant, dos, travers), celui d'une droite direct.
+  const third = side === 1 ? cross(back, down) : cross(down, back);
+  const to = (v: V3) => along(v3(dot(v, a), dot(v, b), dot(v, c)), down, back, third);
+  const palm = { ahead: to(v3(1, 0, 0)), back: to(v3(0, 1, 0)), across: to(v3(0, 0, 1)) };
+  return { ...handBone(shape, side, palm), toGrip: along(centre, palm.ahead, palm.back, palm.across) };
+}
+
+/** Coude et main d'un bras, d'après l'épaule. */
+function armOf(fit: BikeFit, stance: Stance, body: Body, sh: V3, side: 1 | -1): Arm {
+  const shape = fit.hands ?? 'hood';
+  const aero = tucked(fit, stance);
+  if (aero) {
+    // Le bras garde sa longueur : le coude est à `upperArm` de l'épaule, au plus près de son coussinet.
+    const elbow = offset(sh, [normalize(sub(elbowOn(side === 1 ? aero.padL : aero.padR), sh)), body.upperArm]);
+    const { x, y, toGrip } = aeroHand(shape, side);
+    const wrist = offset(elbow, [normalize(sub(sub(side === 1 ? aero.gripL : aero.gripR, toGrip), elbow)), body.forearm]);
+    return { elbow, hand: { wrist, knuckle: offset(wrist, [y, body.hand]) }, left: x };
+  }
+  const hand = handTargets(side === 1 ? fit.hoodL : fit.hoodR, side);
+  const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, v3(side * 0.55, -0.15, -0.8));
+  if (shape === 'hood') return { elbow, hand, left: LEFT };
+  // Une autre forme de main se tourne comme celle du cycliste sur sa cocotte.
+  const { x, y } = handBone(shape, side, palmOf('hood', side, aimBasis(sub(hand.knuckle, hand.wrist), LEFT)));
+  return { elbow, hand: { wrist: hand.wrist, knuckle: offset(hand.wrist, [y, body.hand]) }, left: x };
 }
 
 /**
@@ -277,18 +406,19 @@ export function solvePose(fit: BikeFit, crank: number, torsoAngle: number, body:
     bases[`shin_${s}`] = aimBasis(sub(ankle, knee), LEFT);
     bases[`foot_${s}`] = aimBasis(sub(ball, ankle), LEFT);
 
-    // Bras : épaule, coude ouvert vers l'extérieur et l'arrière, poignet sur la cocotte.
-    const hand = handTargets(side === 1 ? fit.hoodL : fit.hoodR);
+    // Bras : épaule, coude ouvert vers l'extérieur et l'arrière, poignet sur la cocotte. Sur les prolongateurs, le coude
+    // est sur son coussinet et l'avant-bras file vers la poignée.
     const sh = shoulder(t, body, side);
-    const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, v3(side * 0.55, -0.15, -0.8));
+    const { elbow, hand, left } = armOf(fit, stance, body, sh, side);
     const knuckle = offset(hand.wrist, [normalize(sub(hand.knuckle, hand.wrist)), body.hand]);
     joints[`shoulder_${s}`] = sh;
     joints[`elbow_${s}`] = elbow;
     joints[`wrist_${s}`] = hand.wrist;
     joints[`knuckle_${s}`] = knuckle;
     bases[`upperarm_${s}`] = aimBasis(sub(elbow, sh), LEFT);
-    bases[`forearm_${s}`] = aimBasis(sub(hand.wrist, elbow), LEFT);
-    bases[`hand_${s}`] = aimBasis(sub(knuckle, hand.wrist), LEFT);
+    // L'avant-bras prend la moitié de la rotation de la main : sans quoi le poignet se vrille.
+    bases[`forearm_${s}`] = aimBasis(sub(hand.wrist, elbow), offset(LEFT, [left, 1]));
+    bases[`hand_${s}`] = aimBasis(sub(knuckle, hand.wrist), left);
   }
   return { joints, bases, torsoAngle };
 }

@@ -9,7 +9,8 @@ import { SKELETON } from './rider-pose';
 /** Un vélo et un avatar réduits à leurs nœuds, aux points d'appui de bike.glb. */
 function assets(): RiderAssets {
   const bike = new THREE.Group();
-  const at: Record<keyof typeof BIKE_NODE, [number, number, number]> = {
+  // Le vélo de route : sans les appuis des prolongateurs.
+  const at: Partial<Record<keyof typeof BIKE_NODE, [number, number, number]>> = {
     frontWheel: [0, 0.34, 0.6],
     rearWheel: [0, 0.34, -0.4],
     crankset: [0, 0.27, 0],
@@ -19,10 +20,10 @@ function assets(): RiderAssets {
     hoodL: [0.205, 0.892, 0.588],
     hoodR: [-0.205, 0.892, 0.588],
   };
-  for (const [key, name] of Object.entries(BIKE_NODE)) {
+  for (const [key, position] of Object.entries(at)) {
     const o = new THREE.Object3D();
-    o.name = name;
-    o.position.set(...at[key as keyof typeof BIKE_NODE]);
+    o.name = BIKE_NODE[key as keyof typeof BIKE_NODE];
+    o.position.set(...position);
     bike.add(o);
   }
   const avatar = new THREE.Group();

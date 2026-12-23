@@ -20,8 +20,8 @@ const Z = V(0, 0, 1);
 
 /* ---------- Géométrie (m), le reste dans bike-geometry.ts ---------- */
 
-const CRANK = 0.1725;
-const PEDAL_X = 0.1;
+export const CRANK = 0.1725;
+export const PEDAL_X = 0.1;
 /** Écart des cocottes à l'axe du vélo. */
 export const HOOD_X = 0.205;
 
@@ -37,7 +37,7 @@ export const BIKE_FIT: BikeFit = {
 /* ---------- Profils ---------- */
 
 /** Profil d'aile tronqué (Kamm) : bord d'attaque rond devant, queue coupée derrière. */
-function airfoil(th: number, front: number, back: number, half: number): SectionPoint {
+export function airfoil(th: number, front: number, back: number, half: number): SectionPoint {
   const [a, b] = oval(th, front, back, half, half, 2.2);
   return [Math.max(a, -back * 0.8), b];
 }
@@ -55,7 +55,7 @@ interface TubeOpts {
 }
 
 /** Tube droit ou coudé ; la section reçoit la position relative `t` ∈ [0, 1]. */
-function tube(b: MeshBuilder, points: Vector3[], o: TubeOpts) {
+export function tube(b: MeshBuilder, points: Vector3[], o: TubeOpts) {
   const path = polyline(points, 0.03);
   const len = path.length;
   const dir = points[points.length - 1]!.clone().sub(points[0]!).normalize();
@@ -74,7 +74,7 @@ function tube(b: MeshBuilder, points: Vector3[], o: TubeOpts) {
   });
 }
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /* ---------- Cadre, fourche, poste de pilotage, selle ---------- */
 
@@ -116,14 +116,15 @@ export async function frame(): Promise<MeshBuilder> {
   bar(b);
   for (const side of [1, -1] as const) hood(b, side);
   saddle(b);
-  derailleurs(b);
+  frontDerailleur(b);
+  rearDerailleur(b);
   chain(b);
   calipers(b);
   return b;
 }
 
 /** Étrier à plat sur son disque : un corps arqué qui enserre le bord, et sa patte vers le cadre. */
-function calipers(b: MeshBuilder) {
+export function calipers(b: MeshBuilder) {
   const caliper = (axle: Vector3, x: number, toward: Vector3, mount: Vector3) => {
     const a0 = Math.atan2(toward.z, toward.y);
     const at = (a: number, r: number) => axle.clone().add(V(x, r * Math.cos(a), r * Math.sin(a)));
@@ -367,8 +368,8 @@ function saddle(b: MeshBuilder) {
   });
 }
 
-function derailleurs(b: MeshBuilder) {
-  // Dérailleur avant, côté droit, sur le tube de selle.
+/** Dérailleur avant, côté droit, sur le tube de selle. */
+function frontDerailleur(b: MeshBuilder) {
   const fd = BB.clone().addScaledVector(SEAT_DIR, 0.155);
   tube(b, [fd.clone().add(V(-0.012, 0, 0.02)), fd.clone().add(V(-0.078, -0.012, 0.035))], {
     front: Z,
@@ -378,7 +379,10 @@ function derailleurs(b: MeshBuilder) {
     radial: 14,
     caps: 'pole',
   });
-  // Dérailleur arrière : corps, chape et galets, sous le pignon engagé.
+}
+
+/** Dérailleur arrière : corps, chape et galets, sous le pignon engagé. */
+export function rearDerailleur(b: MeshBuilder) {
   const x = CHAIN_REAR_X;
   const hanger = V(-0.066, REAR_AXLE.y - 0.025, REAR_AXLE.z - 0.005);
   tube(b, [hanger, V(x - 0.022, REAR_AXLE.y - 0.062, REAR_AXLE.z - 0.035), V(x - 0.012, REAR_AXLE.y - 0.08, REAR_AXLE.z - 0.012)], {
@@ -428,7 +432,7 @@ const COG_R = sprocketRadius(SPROCKET_TEETH[ENGAGED]!);
 const CHAIN_REAR_X = CASSETTE_X - ENGAGED * SPROCKET_STEP - SPROCKET_THICK / 2;
 
 /** Chaîne : boucle plateau, pignon, galets ; fins maillons en alternance de couleur, au pas d'un demi-pouce. */
-function chain(b: MeshBuilder) {
+export function chain(b: MeshBuilder) {
   const arc = (x: number, c: Vector3, r: number, a0: number, a1: number, n: number) =>
     Array.from({ length: n + 1 }, (_, i) => {
       const a = a0 + ((a1 - a0) * i) / n;
@@ -463,10 +467,9 @@ function chain(b: MeshBuilder) {
 const FRONT_ROTOR_X = 0.038;
 const REAR_ROTOR_X = 0.055;
 
-export function wheel(rear: boolean): MeshBuilder {
-  const b = new MeshBuilder();
+/** Pneu de 28 mm. */
+export function tyreRing(b: MeshBuilder) {
   const O = V(0, 0, 0);
-  // Pneu de 28 mm.
   const tireC = TIRE_R - TIRE_HALF;
   b.sweep({
     path: circle(O, X, Y, tireC),
@@ -476,6 +479,12 @@ export function wheel(rear: boolean): MeshBuilder {
     section: (_s, th) => oval(th, TIRE_HALF, TIRE_HALF, TIRE_HALF, TIRE_HALF, 2.1),
     region: REGION.rubber,
   });
+}
+
+export function wheel(rear: boolean): MeshBuilder {
+  const b = new MeshBuilder();
+  const O = V(0, 0, 0);
+  tyreRing(b);
   // Jante de 55 mm : profil en U arrondi, liseré de la couleur du cadre près du pneu, marquage en blocs clairs.
   const rimC = 0.2865;
   const depth = 0.0275;
@@ -504,22 +513,9 @@ export function wheel(rear: boolean): MeshBuilder {
       return logo(s, c) ? REGION.decal : REGION.carbon;
     },
   });
-  // Moyeu : deux flasques, rapprochées du côté droit à l'arrière pour laisser place à la cassette.
-  const half = rear ? 0.07 : 0.056;
-  const flangeL = rear ? 0.048 : 0.032;
-  const flangeR = rear ? 0.019 : 0.032;
-  const hub = keys([[-half, 0.008], [-flangeR - 0.008, 0.012], [-flangeR, 0.027], [-flangeR + 0.008, 0.016], [flangeL - 0.008, 0.016], [flangeL, 0.027], [flangeL + 0.008, 0.012], [half, 0.008]]);
-  tube(b, [V(-half, 0, 0), V(half, 0, 0)], {
-    front: Y,
-    region: REGION.carbon,
-    section: (t, th) => {
-      const r = hub((2 * t - 1) * half);
-      return oval(th, r, r, r, r);
-    },
-    ds: 0.006,
-    radial: 14,
-  });
+  hubShell(b, rear);
   // Rayons plats et fins, alternés d'une flasque à l'autre : 20 devant, 24 derrière.
+  const { flangeL, flangeR } = flanges(rear);
   const n = rear ? 24 : 20;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
@@ -536,7 +532,33 @@ export function wheel(rear: boolean): MeshBuilder {
       caps: 'open',
     });
   }
-  // Disque de frein de 160 mm côté gauche, et son araignée.
+  rotor(b, rear);
+  if (rear) cassette(b);
+  return b;
+}
+
+/** Écart des flasques de chaque côté : rapprochées à droite à l'arrière, pour laisser place à la cassette. */
+export const flanges = (rear: boolean) => ({ flangeL: rear ? 0.048 : 0.032, flangeR: rear ? 0.019 : 0.032 });
+
+/** Moyeu : un corps et ses deux flasques. */
+export function hubShell(b: MeshBuilder, rear: boolean) {
+  const half = rear ? 0.07 : 0.056;
+  const { flangeL, flangeR } = flanges(rear);
+  const hub = keys([[-half, 0.008], [-flangeR - 0.008, 0.012], [-flangeR, 0.027], [-flangeR + 0.008, 0.016], [flangeL - 0.008, 0.016], [flangeL, 0.027], [flangeL + 0.008, 0.012], [half, 0.008]]);
+  tube(b, [V(-half, 0, 0), V(half, 0, 0)], {
+    front: Y,
+    region: REGION.carbon,
+    section: (t, th) => {
+      const r = hub((2 * t - 1) * half);
+      return oval(th, r, r, r, r);
+    },
+    ds: 0.006,
+    radial: 14,
+  });
+}
+
+/** Disque de frein de 160 mm côté gauche, et son araignée. */
+export function rotor(b: MeshBuilder, rear: boolean) {
   const rotorX = rear ? REAR_ROTOR_X : FRONT_ROTOR_X;
   const rotorC = 0.072;
   const RL = 2 * Math.PI * rotorC;
@@ -567,8 +589,6 @@ export function wheel(rear: boolean): MeshBuilder {
       caps: 'open',
     });
   }
-  if (rear) cassette(b);
-  return b;
 }
 
 /** Cassette de douze pignons, côté droit, solidaire de la roue arrière. */
@@ -603,7 +623,7 @@ export function cassette(b: MeshBuilder) {
  * `hole`. Chaque face a ses propres sommets : les arêtes restent vives, dents et bras nets. `rim` et `bore` disent si le
  * tour extérieur et celui du trou se voient : une paroi cachée par la pièce voisine n'est pas dessinée.
  */
-function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline: [number, number][], hole: number, region: number, { rim = true, bore = true, inward = true } = {}) {
+export function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline: [number, number][], hole: number, region: number, { rim = true, bore = true, inward = true } = {}) {
   const at = (x: number, a: number, r: number) => V(x, center.y + r * Math.cos(a), center.z + r * Math.sin(a));
   const face = (p: Vector3[]) => {
     const n = p[1]!.clone().sub(p[0]!).cross(p[2]!.clone().sub(p[0]!));
@@ -626,10 +646,10 @@ function plate(b: MeshBuilder, center: Vector3, x0: number, x1: number, outline:
   });
 }
 
-const round = (r: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [(i / n) * Math.PI * 2, r]);
+export const round = (r: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [(i / n) * Math.PI * 2, r]);
 
 /** Denture : `teeth` dents entre le creux et la pointe, chacune décrite par ses points `[fraction du pas, hauteur 0..1]`. */
-const toothed = (teeth: number, valley: number, tip: number, shape: [number, number][]): [number, number][] =>
+export const toothed = (teeth: number, valley: number, tip: number, shape: [number, number][]): [number, number][] =>
   Array.from({ length: teeth }, (_, k) => shape.map(([u, h]): [number, number] => [((k + u) / teeth) * Math.PI * 2, lerp(valley, tip, h)])).flat();
 
 /** Araignée : un moyeu et quatre bras à bords parallèles. */
@@ -659,6 +679,12 @@ export function crankset(): MeshBuilder {
     const a = Math.PI / 4 + (k / 4) * Math.PI * 2;
     plate(b, V(0, 0.074 * Math.cos(a), 0.074 * Math.sin(a)), -0.0808, -0.079, round(0.0052, 6), 0, REGION.alloy);
   }
+  crankArms(b);
+  return b;
+}
+
+/** L'axe et les deux manivelles : gauche vers le haut, droite vers le bas. */
+export function crankArms(b: MeshBuilder) {
   tube(b, [V(0.082, 0, 0), V(-0.082, 0, 0)], { front: Y, region: REGION.alloy, section: (_t, th) => oval(th, 0.011, 0.011, 0.011, 0.011), ds: 0.05, radial: 14 });
   // Manivelles plates aux angles adoucis, un œil rond à chaque bout : gauche vers le haut, droite vers le bas.
   for (const side of [1, -1]) {
@@ -686,7 +712,6 @@ export function crankset(): MeshBuilder {
     // Le bouchon de l'axe, sur la face extérieure.
     plate(b, axle, axle.x + side * 0.009 - 0.0012, axle.x + side * 0.009 + 0.0012, round(0.012, 16), 0.005, REGION.alloy);
   }
-  return b;
 }
 
 /** Pédale automatique (repère local : centre de la pédale ; `side` = 1 à gauche). */
@@ -718,19 +743,36 @@ export function pedal(side: 1 | -1): MeshBuilder {
  * elles-mêmes, pour que leur ombrage reste juste à tout angle. Chaîne, cassette et disques, très fins et serrés, sont
  * gardés clairs : sinon ils virent au noir.
  */
-export function bakeBikeAo({ frame, front, rear, cranks }: { frame: MeshBuilder; front: MeshBuilder; rear: MeshBuilder; cranks: MeshBuilder }) {
+export function bakeBikeAo({ frame, front, rear, cranks, extras = [] }: BikeMeshes) {
   bakeAo({ mesh: frame }, [{ mesh: frame }, { mesh: front, offset: FRONT_AXLE }, { mesh: rear, offset: REAR_AXLE }]);
   for (const mesh of [front, rear, cranks]) bakeAo({ mesh }, [{ mesh }]);
-  for (const mesh of [frame, front, rear]) {
+  // Une option est ombrée par elle-même et par ce qui la porte : la roue arrière, ou le cadre.
+  for (const { mesh, on } of extras) bakeAo({ mesh }, [{ mesh }, { mesh: on === 'rear' ? rear : frame }]);
+  for (const mesh of [frame, front, rear, ...extras.map((e) => e.mesh)]) {
     mesh.ao = mesh.ao.map((v, i) => (mesh.regions[i] === REGION.chain || mesh.regions[i] === REGION.steel ? Math.max(v, 0.85) : v));
   }
 }
 
 export async function buildBike(out: string) {
+  const anchors = [[BIKE_NODE.saddle, BIKE_FIT.saddle], [BIKE_NODE.hoodL, BIKE_FIT.hoodL], [BIKE_NODE.hoodR, BIKE_FIT.hoodR]] as const;
+  return writeBike(out, 'bike', { frame: await frame(), front: wheel(false), rear: wheel(true), cranks: crankset() }, anchors);
+}
+
+export interface BikeMeshes {
+  frame: MeshBuilder;
+  front: MeshBuilder;
+  rear: MeshBuilder;
+  cranks: MeshBuilder;
+  /** Des pièces qu'on montre ou non : sur le cadre, ou tournant avec la roue arrière (repère de son moyeu). */
+  extras?: readonly { name: string; on: 'frame' | 'rear'; mesh: MeshBuilder }[];
+}
+
+/** Assemble un vélo selon le contrat (`asset-contract.ts`) : pièces mobiles, pédales, points d'appui. */
+export async function writeBike(out: string, name: string, meshes: BikeMeshes, anchors: readonly (readonly [string, { x: number; y: number; z: number }])[]) {
   const w = new GlbWriter();
   const doc = w.doc;
-  const scene = doc.createScene('bike');
-  const root = doc.createNode('bike');
+  const scene = doc.createScene(name);
+  const root = doc.createNode(name);
   scene.addChild(root);
   const parts: Record<string, number> = {};
   const add = (name: string, mesh: MeshBuilder, translation: Vector3, parent = root) => {
@@ -739,14 +781,19 @@ export async function buildBike(out: string) {
     parent.addChild(node);
     return node;
   };
-  const frameMesh = await frame();
-  const front = wheel(false);
-  const rear = wheel(true);
-  const cranks = crankset();
-  bakeBikeAo({ frame: frameMesh, front, rear, cranks });
+  const { frame: frameMesh, front, rear, cranks, extras = [] } = meshes;
+  bakeBikeAo(meshes);
   add('frame', frameMesh, V(0, 0, 0));
   add(BIKE_NODE.frontWheel, front, FRONT_AXLE);
-  add(BIKE_NODE.rearWheel, rear, REAR_AXLE);
+  const onRear = extras.filter((e) => e.on === 'rear');
+  // Avec des pièces au choix, la roue est un pivot vide : la compression des sommets met à l'échelle le nœud d'un maillage.
+  let rearPivot = null;
+  if (onRear.length) {
+    rearPivot = doc.createNode(BIKE_NODE.rearWheel).setTranslation([REAR_AXLE.x, REAR_AXLE.y, REAR_AXLE.z]);
+    root.addChild(rearPivot);
+    add(`${BIKE_NODE.rearWheel}_body`, rear, V(0, 0, 0), rearPivot);
+  } else add(BIKE_NODE.rearWheel, rear, REAR_AXLE);
+  for (const e of extras) add(e.name, e.mesh, V(0, 0, 0), e.on === 'rear' ? rearPivot! : root);
   const cs = add(BIKE_NODE.crankset, cranks, BB);
   // Chaque pédale : un pivot vide sur l'axe, la pièce dans un enfant. La compression des sommets déplace et met à l'échelle
   // le nœud qui porte un maillage ; sur le pivot lui-même, la pédale tournerait autour d'un autre point que son axe.
@@ -755,7 +802,7 @@ export async function buildBike(out: string) {
     cs.addChild(pivot);
     add(`${name}_body`, pedal(side), V(0, 0, 0), pivot);
   }
-  for (const [name, p] of [[BIKE_NODE.saddle, BIKE_FIT.saddle], [BIKE_NODE.hoodL, BIKE_FIT.hoodL], [BIKE_NODE.hoodR, BIKE_FIT.hoodR]] as const) {
+  for (const [name, p] of anchors) {
     root.addChild(doc.createNode(name).setTranslation([p.x, p.y, p.z]));
   }
   const glb = await w.write(out);

@@ -84,8 +84,10 @@ const TROT_SHAPE = runShapeAt(0);
 const TROT_STRIDE_M = strideLength(TROT_SHAPE);
 
 const tables = (bike: GarageBike): Tables => {
-  const straddle = solveStraddlePose(bike.fit);
-  const torso = solveTorsoAngle(bike.fit);
+  // En selle, ce personnage a les mains au repos (il se tient debout le reste du temps) : elles se tournent autrement.
+  const seated: BikeFit = { ...bike.fit, hands: 'relaxed' };
+  const straddle = solveStraddlePose(seated);
+  const torso = solveTorsoAngle(seated);
   return {
     walk: poseTable(Array.from({ length: WALK_SAMPLES }, (_, k) => solveStridePose(k / WALK_SAMPLES, WALK_SHAPE))),
     trot: poseTable(Array.from({ length: TROT_SAMPLES }, (_, k) => solveStridePose(k / TROT_SAMPLES, TROT_SHAPE))),
@@ -96,7 +98,7 @@ const tables = (bike: GarageBike): Tables => {
     unhook: poseTable([solveUnhookPose(bike.fit, bike.onTrainer)]),
     push: poseTable([solvePushPose(bike.fit, BIKE_SIDE_M)]),
     straddle: poseTable([straddle]),
-    pedal: poseTable(Array.from({ length: PEDAL_SAMPLES }, (_, k) => solvePose(bike.fit, (k / PEDAL_SAMPLES) * TAU, torso))),
+    pedal: poseTable(Array.from({ length: PEDAL_SAMPLES }, (_, k) => solvePose(seated, (k / PEDAL_SAMPLES) * TAU, torso))),
     helmetStand: poseTable([solveHelmetPose(solveStandPose())]),
     helmetSeat: poseTable([solveHelmetPose(straddle)]),
   };
@@ -145,7 +147,7 @@ export class GarageRider {
   private glanceT = 0;
   private glancing = false;
   private readonly pod: THREE.Object3D;
-  private readonly t: Tables;
+  private t: Tables;
   private readonly q = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
@@ -186,6 +188,12 @@ export class GarageRider {
     new ChestLogo(avatar, this.material, this.material.worn);
     this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
     this.avatar = avatar;
+  }
+
+  /** Change de vélo (route, triathlon) : ses gestes autour de lui se calculent sur les appuis du nouveau. */
+  setBike(bike: GarageBike): void {
+    this.t = tables(bike);
+    this.pose();
   }
 
   /** Ce qu'il porte sur lui. */

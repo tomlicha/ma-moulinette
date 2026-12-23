@@ -38,6 +38,24 @@ function withOutfit(wardrobe: Wardrobe, sport: WardrobeSport, outfit: Wardrobe['
   return Object.keys(outfit).length ? { ...rest, runOutfit: outfit } : rest;
 }
 
+/** La tenue avec la pièce à son emplacement, et celle qu'elle demande (`needs`). */
+function putOn(outfit: Wardrobe['outfit'], piece: Piece): Wardrobe['outfit'] {
+  const needed = piece.needs === undefined ? undefined : pieceById(piece.needs);
+  return { ...outfit, ...(needed ? { [needed.slot]: needed.id } : {}), [piece.slot]: piece.id };
+}
+
+/** La tenue sans la pièce de l'emplacement, ni celles qui ne vont pas sans elle. */
+function takeOff(outfit: Wardrobe['outfit'], slot: Slot): Wardrobe['outfit'] {
+  const rest = { ...outfit };
+  delete rest[slot];
+  const worn = new Set(Object.values(rest));
+  for (const [other, id] of Object.entries(rest)) {
+    const needs = id === undefined ? undefined : pieceById(id)?.needs;
+    if (needs !== undefined && !worn.has(needs)) delete rest[other as Slot];
+  }
+  return rest;
+}
+
 /** Prend une pièce à un niveau et la porte, dans la tenue du sport (`sportFor`). Sans effet si ce niveau n'attend pas de choix ou ne la propose pas. */
 export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, pieceId: string, sport: WardrobeSport): Wardrobe {
   if (!pendingLevels(wardrobe, currentLevel).includes(level)) return wardrobe;
@@ -45,7 +63,7 @@ export function choose(wardrobe: Wardrobe, level: number, currentLevel: number, 
   if (!piece) return wardrobe;
   const where = sportFor(piece.slot, sport);
   const taken = { ...wardrobe, choices: { ...wardrobe.choices, [level]: piece.id } };
-  return withOutfit(taken, where, { ...outfitOf(wardrobe, where), [piece.slot]: piece.id });
+  return withOutfit(taken, where, putOn(outfitOf(wardrobe, where), piece));
 }
 
 /** Les pièces qu'on possède, dans l'ordre du catalogue : celles données à tous, plus les choisies. `rewards` : celles des défis réussis. */
@@ -57,11 +75,9 @@ export function ownedPieces(wardrobe: Wardrobe, rewards: readonly string[]): Pie
 /** Porte une pièce qu'on possède, ou revient à l'origine (`undefined`) sur un emplacement, dans la tenue du sport (`sportFor`). */
 export function wear(wardrobe: Wardrobe, rewards: readonly string[], slot: Slot, pieceId: string | undefined, sport: WardrobeSport): Wardrobe {
   const where = sportFor(slot, sport);
-  const outfit = { ...outfitOf(wardrobe, where) };
-  if (pieceId === undefined) delete outfit[slot];
-  else if (ownedPieces(wardrobe, rewards).some((p) => p.id === pieceId && p.slot === slot)) outfit[slot] = pieceId;
-  else return wardrobe;
-  return withOutfit(wardrobe, where, outfit);
+  if (pieceId === undefined) return withOutfit(wardrobe, where, takeOff(outfitOf(wardrobe, where), slot));
+  const piece = ownedPieces(wardrobe, rewards).find((p) => p.id === pieceId && p.slot === slot);
+  return piece ? withOutfit(wardrobe, where, putOn(outfitOf(wardrobe, where), piece)) : wardrobe;
 }
 
 /**
@@ -75,12 +91,11 @@ export function tryOn(wardrobe: Wardrobe, pieceId: string, sport: WardrobeSport)
 
 /** La tenue avec, à l'emplacement `slot`, la pièce `pieceId` ou l'origine (`undefined`) : pour la montrer (une case du vestiaire), jamais l'enregistrer. */
 export function trySlot(wardrobe: Wardrobe, slot: Slot, pieceId: string | undefined, sport: WardrobeSport): Wardrobe {
-  if (pieceId !== undefined && pieceById(pieceId)?.slot !== slot) return wardrobe;
+  const piece = pieceId === undefined ? undefined : pieceById(pieceId);
+  if (pieceId !== undefined && piece?.slot !== slot) return wardrobe;
   const where = sportFor(slot, sport);
-  const outfit = { ...outfitOf(wardrobe, where) };
-  if (pieceId === undefined) delete outfit[slot];
-  else outfit[slot] = pieceId;
-  return withOutfit(wardrobe, where, outfit);
+  const outfit = outfitOf(wardrobe, where);
+  return withOutfit(wardrobe, where, piece ? putOn(outfit, piece) : takeOff(outfit, slot));
 }
 
 /** Les couleurs d'une tenue, zone par zone (un cuissard choisi remplace celui de la « Tenue brique »), et ses lunettes. */

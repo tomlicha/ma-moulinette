@@ -5,6 +5,8 @@
  * - `shot=lineup` (défaut) : trois coureurs, trois quarts avant, profil, trois quarts arrière ;
  *   `shot=close` : un coureur en gros plan ; `shot=chase` : vue de poursuite comme en jeu.
  * - `yaw` (degrés) et `zoom` pour `shot=close`, `crank` (degrés) pour figer le pédalier, `spin=1` pour animer.
+ * - `vise=x,y,z` (avec `yaw=0`) : gros plan d'un point du vélo, vu à `tour` degrés, à `dist` m.
+ * - `velo=tri` : tous les coureurs sur le vélo de triathlon, couchés sur les prolongateurs ; `bare=1` : le vélo seul.
  * - `shot=marie` : Marie dans le vrai décor, vue de près (`yaw`, `zoom`) ; `shot=richard` : Richard et son escalier (`t` : secondes d'animation avant la capture) ; `shot=marie-chase` : vue de poursuite à son approche.
  * - `noel=1` : le décor de Noël aux carrefours.
  * - `shot=ride` : vue de poursuite sur le réseau, à `d` m du départ (défaut 0). `route=col,descente` force les choix de
@@ -23,7 +25,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { ambianceFor, type Mood } from '../../src/render/core/ambiance';
-import { loadRiderAssets, loadRunnerAvatar } from '../../src/render/core/assets';
+import { loadBike, loadRiderAssets, loadRunnerAvatar } from '../../src/render/core/assets';
 import { Runner } from '../../src/render/riders/runner';
 import type { Figure } from '../../src/shared/figure';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -105,8 +107,11 @@ if (!inWorld) scene.add(sun);
 
 const figs = params.get('fig') ?? 'm';
 const figureOf = (i: number): Figure => (figs[Math.min(i, figs.length - 1)] === 'f' ? 'f' : 'm');
-const assets = await loadRiderAssets();
-const assetsF = await loadRiderAssets('f');
+const bikeModel = params.get('velo') === 'tri' ? 'tri' : 'road';
+/** Les options du vélo de triathlon : `disc` (roue pleine), `bta` (bidon entre les prolongateurs), `selle` (bidon de selle). */
+const options: Kit = { disc: params.has('disc'), frontBottle: params.has('bta'), rearBottle: params.has('selle') };
+const assets = { ...(await loadRiderAssets()), bike: await loadBike(bikeModel) };
+const assetsF = { ...(await loadRiderAssets('f')), bike: assets.bike };
 /** Modèles d'essai posés dans tools/preview/essais/ (non suivis par git) : `avatar=<nom sans .glb>`. */
 const ESSAIS = import.meta.glob<string>('./essais/*.glb', { query: '?url', import: 'default', eager: true });
 const customUrl = params.has('avatar') ? ESSAIS[`./essais/${params.get('avatar')}.glb`] : undefined;
@@ -117,8 +122,10 @@ const riders: Rider[] = [];
 const place = (kit: Kit, x: number, z: number, yawDeg: number, y = 0) => {
   const i = riders.length;
   const base = figureOf(i) === 'f' ? assetsF : assets;
-  const r = new Rider(i === 0 && custom ? { bike: base.bike, avatar: custom } : base, kit);
+  const r = new Rider(i === 0 && custom ? { bike: base.bike, avatar: custom } : base, { ...kit, ...options });
   r.group.position.set(x, y, z);
+  // Le vélo seul : le personnage (tout ce qui a un squelette) caché.
+  if (params.has('bare')) r.group.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && (o.visible = false)));
   r.group.rotation.y = (yawDeg * Math.PI) / 180;
   if (crank !== undefined) r.setCrank(crank);
   scene.add(r.group);
@@ -400,6 +407,16 @@ if (params.has('focus')) {
     camera.position.copy(target).add(new THREE.Vector3(0, num('up', 0.03), num('dist', 0.7)));
     camera.lookAt(target);
   }
+}
+
+// `vise=x,y,z` (m, repère du vélo, coureur à `yaw=0`) : gros plan de ce point, vu à `tour` degrés (0 de face, 90 du côté
+// gauche), à `dist` m, la caméra `up` m plus haut.
+if (params.has('vise')) {
+  const target = new THREE.Vector3(...(params.get('vise')!.split(',').map(Number) as [number, number, number]));
+  const a = (num('tour', 90) * Math.PI) / 180;
+  camera.fov = 30;
+  camera.position.copy(target).add(new THREE.Vector3(Math.sin(a) * num('dist', 0.8), num('up', 0.1), Math.cos(a) * num('dist', 0.8)));
+  camera.lookAt(target);
 }
 
 const resize = () => {

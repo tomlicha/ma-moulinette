@@ -20,7 +20,7 @@ export interface Framing {
    * chaussettes du modèle qui reprennent ses couleurs.
    */
   bones?: readonly string[];
-  /** Seuls les maillages sous ce nœud du vélo (la roue avant). */
+  /** Seuls les maillages sous ce nœud du vélo (une roue, un bidon). */
   under?: string;
   /** Seuls les sommets dans cette boîte, en mètres autour du personnage (le poste de pilotage du vélo). */
   within?: { min: readonly [number, number, number]; max: readonly [number, number, number] };
@@ -35,6 +35,9 @@ const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearH
 
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 
+/** Les zones du modèle de vélo entier : une roue ou un bidon les mêlent, le nœud du cadrage les isole. */
+const BIKE_REGIONS: readonly RegionName[] = ['rubber', 'carbon', 'alloy', 'steel', 'decal', 'frame', 'frameAlt'];
+
 type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under' | 'within' | 'stand'> & { figure: WardrobeSport | 'sport' };
 
 const OWN: Record<Slot, Own> = {
@@ -47,12 +50,18 @@ const OWN: Record<Slot, Own> = {
   shoe: { regions: ['shoe', 'sole', 'jersey', 'carbon', 'steel', 'alloy', 'runUpper', 'runFoam'], figure: 'sport', view: [-1, 0.35, 0.25], bones: [BONE.footR] },
   sock: { regions: ['sock'], figure: 'run', view: [-1, 0.3, 0.55], stand: 'sock' },
   glove: { regions: ['glove'], figure: 'bike', view: [-0.6, 0.5, 1], bones: [BONE.handR] },
+  // Le vélo entier : route ou triathlon.
+  bike: { regions: [...BIKE_REGIONS, 'tape', 'saddle'], figure: 'bike', view: [-1, 0.12, 0.05] },
   frame: { regions: ['frame', 'frameAlt', 'decal'], figure: 'bike', view: [-1, 0.12, 0.05] },
   // La guidoline sur tout le guidon : cintre, potence et cocottes, au-dessus de la roue et devant le tube de direction.
   tape: { regions: ['tape', 'carbon', 'rubber'], figure: 'bike', view: [-0.5, 0.55, 1], within: { min: [-0.4, 0.7, 0.42], max: [0.4, 1.1, 0.9] } },
   saddle: { regions: ['saddle'], figure: 'bike', view: [-1, 0.5, 0.35] },
   // Le pneu sur sa roue : la roue avant entière.
-  tyre: { regions: ['rubber', 'carbon', 'alloy', 'steel', 'decal', 'frame', 'frameAlt'], figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+  tyre: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+  // La roue arrière, du côté sans cassette : à rayons ou pleine.
+  wheel: { regions: BIKE_REGIONS, figure: 'bike', view: [1, 0.1, -0.12], under: BIKE_NODE.rearWheel },
+  frontbottle: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.4, 0.5], under: BIKE_NODE.frontBottle },
+  rearbottle: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.3, -0.45], under: BIKE_NODE.rearBottle },
 };
 
 export function framingOf(slot: Slot, sport: WardrobeSport): Framing {
@@ -62,7 +71,7 @@ export function framingOf(slot: Slot, sport: WardrobeSport): Framing {
 
 /**
  * La part de la tenue `kit` qui change la photo de la pièce : les couleurs de ses zones (et de celles qu'elles suivent),
- * le modèle de lunettes porté, l'écusson du maillot. Le reste n'y paraît pas : la photo d'une pièce ne se refait pas
+ * le modèle de lunettes porté, l'écusson du maillot, et sur le vélo son modèle et ses options. Le reste n'y paraît pas : la photo d'une pièce ne se refait pas
  * quand une autre change.
  */
 export function pieceKit(kit: Kit, f: Framing): Kit {
@@ -75,6 +84,7 @@ export function pieceKit(kit: Kit, f: Framing): Kit {
     if (GLASSES.includes(r)) keys.add('glasses');
   }
   if (f.logo) keys.add('logo');
+  if (f.figure === 'bike') keys.add('bike').add('disc').add('frontBottle').add('rearBottle');
   return Object.fromEntries(Object.entries(kit).filter(([k]) => keys.has(k))) as Kit;
 }
 

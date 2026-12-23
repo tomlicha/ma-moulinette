@@ -80,6 +80,7 @@ Ils ne compteront qu'à partir du jour où leur champ entrera au carnet.
 ## Vestiaire
 
 - **Couleurs et finitions** seulement dans ce lot : maillot, cuissard, casque, verres, chaussures, chaussettes, gants, cadre, guidoline, selle, pneus.
+- **Le vélo de triathlon** (23 décembre 2026) est la première pièce qui change une forme : emplacement « Modèle » (vélo de route ou de triathlon), proposé parmi les pièces d’origine. Trois options ne se montent que sur lui et se gagnent aux paliers de niveau : roue pleine, bidon de prolongateurs, bidon de selle. En porter une monte le vélo de triathlon ; revenir au vélo de route les retire. Les autres cyclistes (multijoueur, amis) restent montrés sur le vélo de route.
 - À chaque niveau à partir du 2, **une pièce au choix parmi trois** ; aux niveaux 5, 10, 15…, trois pièces plus rares (métal, mat, tricolore). Les deux qu'on laisse sont reproposées plus tard.
 - Les niveaux atteints sans avoir choisi attendent : rien ne se perd.
 - Chaque défi donne une pièce introuvable autrement.
