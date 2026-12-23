@@ -33,8 +33,12 @@ export function* groupByRockSteps(g: THREE.BufferGeometry, freeNy: number, wallM
   const wild = g.getAttribute('wild');
   const wall = g.getAttribute('wall');
   const normal = g.getAttribute('normal');
-  const bare: number[] = [];
-  const rock: number[] = [];
+  // Deux tampons d'index à la taille de l'index : pousser des centaines de milliers de nombres dans des tableaux, puis les
+  // recopier d'un bloc dans le tampon trié, coûtait la tranche la plus longue du relief lointain (40 ms).
+  const bare = new Uint32Array(index.count);
+  const rock = new Uint32Array(index.count);
+  let nBare = 0;
+  let nRock = 0;
   // Entre ses sommets, la normale interpolée n'est jamais plus raide que le plus raide d'entre eux, la marque de paroi
   // jamais plus forte que la plus forte : les trois sommets suffisent à juger le triangle.
   const rocky = (v: number) => wall.getX(v) > wallMin || normal.getY(v) < freeNy;
@@ -44,17 +48,25 @@ export function* groupByRockSteps(g: THREE.BufferGeometry, freeNy: number, wallM
     const b = index.getX(t + 1);
     const c = index.getX(t + 2);
     const real = wild.getX(a) > 0 || wild.getX(b) > 0 || wild.getX(c) > 0;
-    (real && (rocky(a) || rocky(b) || rocky(c)) ? rock : bare).push(a, b, c);
+    if (real && (rocky(a) || rocky(b) || rocky(c))) {
+      rock[nRock++] = a;
+      rock[nRock++] = b;
+      rock[nRock++] = c;
+    } else {
+      bare[nBare++] = a;
+      bare[nBare++] = b;
+      bare[nBare++] = c;
+    }
   }
-  if (bare.length && rock.length) {
-    const sorted = new Uint32Array(bare.length + rock.length);
-    sorted.set(bare);
-    sorted.set(rock, bare.length);
+  if (nBare && nRock) {
+    const sorted = new Uint32Array(nBare + nRock);
+    sorted.set(bare.subarray(0, nBare));
+    sorted.set(rock.subarray(0, nRock), nBare);
     g.setIndex(new THREE.BufferAttribute(sorted, 1));
-    g.addGroup(0, bare.length, 0);
-    g.addGroup(bare.length, rock.length, 1);
+    g.addGroup(0, nBare, 0);
+    g.addGroup(nBare, nRock, 1);
   }
-  return bare.length;
+  return nBare;
 }
 
 /** Verticale de la normale d'une facette sous laquelle elle est une paroi : 70° ailleurs, 50° entre deux branches. */
@@ -66,6 +78,14 @@ export const CUT_WALL_NY = 0.64;
  * entre deux branches. Renvoie 1 pour chaque sommet d'une facette de paroi, 0 ailleurs.
  */
 export function wallVertices(pos: Float32Array, nx: number, nz: number, cut: Float32Array): Float32Array {
+  return drain(wallVerticesSteps(pos, nx, nz, cut));
+}
+
+/** Facettes jugées entre deux pauses : le relief lointain en compte plus de 140 000, une quinzaine de ms d'un bloc. */
+const FACETS_PER_SLICE = 16_384;
+
+/** `wallVertices` par étapes, une pause toutes les quelques rangées de mailles. */
+export function* wallVerticesSteps(pos: Float32Array, nx: number, nz: number, cut: Float32Array): Steps<Float32Array> {
   const out = new Float32Array((nx + 1) * (nz + 1));
   const facet = (a: number, b: number, c: number) => {
     const ax = pos[b * 3]! - pos[a * 3]!;
@@ -81,7 +101,9 @@ export function wallVertices(pos: Float32Array, nx: number, nz: number, cut: Flo
     const limit = cut[a]! >= 1 && cut[b]! >= 1 && cut[c]! >= 1 ? CUT_WALL_NY : WALL_NY;
     if (ny < limit) out[a] = out[b] = out[c] = 1;
   };
+  const rows = Math.max(1, Math.floor(FACETS_PER_SLICE / (2 * nx)));
   for (let b = 0; b < nz; b++) {
+    if (b % rows === rows - 1) yield;
     for (let a = 0; a < nx; a++) {
       const v00 = b * (nx + 1) + a;
       const v10 = v00 + 1;

@@ -9,7 +9,7 @@ import type Node from 'three/src/nodes/core/Node.js';
 import { meadowWear, snowTexture, turfShare } from './ground-wear';
 import { coverWithSnow } from './snow-cover';
 import type { WinterMask } from './winter';
-import { groupByRockSteps, wallVertices } from './rock-walls';
+import { groupByRockSteps, wallVerticesSteps } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -192,16 +192,21 @@ function* gridMeshSteps(
 
   // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
   const wall = new Float32Array(total);
-  wall.set(wallVertices(pos, nx, nz, cut));
+  wall.set(yield* wallVerticesSteps(pos, nx, nz, cut));
 
-  const idx: number[] = [];
+  // L'index à sa taille exacte, écrit tel quel : des centaines de milliers de nombres poussés dans un tableau, puis recopiés,
+  // coûtaient une dizaine de ms d'une traite au relief lointain.
+  const idx = new Uint32Array(6 * nx * nz + (skirt ? 12 * ringCount : 0));
+  let n = 0;
   for (let b = 0; b < nz; b++) {
+    if (b % 32 === 31) yield;
     for (let a = 0; a < nx; a++) {
       const v00 = b * (nx + 1) + a;
       const v10 = v00 + 1;
       const v01 = v00 + (nx + 1);
       const v11 = v01 + 1;
-      idx.push(v00, v01, v10, v10, v01, v11); // faces vers le haut
+      idx.set([v00, v01, v10, v10, v01, v11], n); // faces vers le haut
+      n += 6;
     }
   }
 
@@ -231,7 +236,8 @@ function* gridMeshSteps(
       const b = ring[k2]!;
       const sa = vertCount + k;
       const sb = vertCount + k2;
-      idx.push(a, b, sb, a, sb, sa, a, sb, b, a, sa, sb); // les deux faces : la jupe se voit de l'extérieur du morceau
+      idx.set([a, b, sb, a, sb, sa, a, sb, b, a, sa, sb], n); // les deux faces : la jupe se voit de l'extérieur du morceau
+      n += 12;
     }
   }
 
@@ -244,9 +250,42 @@ function* gridMeshSteps(
   g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
   g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
   if (bed) g.setAttribute('snowBed', new THREE.BufferAttribute(bed, 1));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  g.computeBoundingSphere();
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.boundingSphere = boundingSphereOf(pos);
   return g;
+}
+
+/**
+ * La sphère englobante d'un tableau de sommets, comme `computeBoundingSphere` (centre de la boîte, rayon jusqu'au sommet le
+ * plus loin) mais sur le tableau brut : 12 ms pour les 72 000 sommets du relief lointain, 1 ms ici.
+ */
+function boundingSphereOf(pos: Float32Array): THREE.Sphere {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i]!;
+    const y = pos[i + 1]!;
+    const z = pos[i + 2]!;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const center = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  let far = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const dx = pos[i]! - center.x;
+    const dy = pos[i + 1]! - center.y;
+    const dz = pos[i + 2]! - center.z;
+    far = Math.max(far, dx * dx + dy * dy + dz * dz);
+  }
+  return new THREE.Sphere(center, Math.sqrt(far));
 }
 
 interface Chunk {
