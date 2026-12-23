@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
+import { boardingLookY, cosmicVeil, rideSwell } from './world/cabins/ride-envelope';
 import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
@@ -98,13 +99,17 @@ const MAX_DT_S = 0.1;
 const LANE_M = -1.6;
 /** Raideur du suivi du cap, en 1/s : le cycliste tourne dans un carrefour sans à-coup. */
 const HEADING_RATE = 5;
-/** Dans l'ascenseur, à mi-montée, la caméra recule de tant (et monte de tant), en m à l'image. */
-const LIFT_CAM_BACK_M = 1.2;
-const LIFT_CAM_UP_M = 0;
-/** Dans l'ascenseur, le regard se lève un peu au-dessus du cycliste : plus de vallée, moins de plancher. */
-const LIFT_LOOK_UP_M = 1.5;
-/** Dans le téléphérique, le regard plonge : la vallée est en contrebas. */
-const CABLE_LOOK_M = -3;
+/**
+ * En cabine, au milieu du trajet (`rideSwell`), la caméra prend du recul, monte à peine et tourne un peu autour de la
+ * cabine (sans atteindre ses arceaux de derrière, à 34° de l'axe) ; aux deux bouts elle est la caméra de poursuite. Elle
+ * reste basse et regarde presque à plat : les étoiles occupent le haut de l'image, et le cycliste reste au-dessus du
+ * bandeau du HUD (le quart du bas sur un téléphone couché). Par genre de cabine : recul et montée ajoutés (m), hauteur
+ * du point visé au-dessus du cycliste aux bouts et au milieu (m), et tour (rad).
+ */
+const CABIN_CAMERA = {
+  lift: { backM: 3.6, upM: 0.4, lookM: 0.4, lookMidM: 1.2, orbitRad: 0.3 },
+  cable: { backM: 2.2, upM: 0.3, lookM: -2.5, lookMidM: 0.5, orbitRad: 0.3 },
+};
 
 const wrapPi = (a: number) => {
   let x = (a + Math.PI) % (2 * Math.PI);
@@ -707,34 +712,45 @@ export class RideView {
   /** Dévers sous le coureur, lissé : il se penche en entrant dans le virage, pas d'un coup. */
   private bank = 0;
 
+  /** La hauteur de la route à l'image en un point devant le cycliste, ralentisseurs et dévers compris. */
+  private roadAheadY(at: ReturnType<Journey['pointAt']>): number {
+    return this.layout.roadY(at.edgeId, at.y, at.x, at.z) + this.layout.surfaceAt(at.x, at.z, this.surfAhead).lift;
+  }
+
   /**
    * Caméra de poursuite : 4,4 m derrière, 1,85 m au-dessus, et le regard posé sur la route 14 m devant. Ce regard monte
    * avec la route (`lookHeight`) : en côte la vue se redresse, l'horizon descend à l'écran et la route se dresse devant ;
    * en descente elle plonge. Le champ de vision se resserre en côte et s'élargit en descente et à grande vitesse.
    */
   private follow(dtS: number) {
-    const f = forwardOf(this.heading);
-    this.fwd.set(f.x, 0, f.z);
-    // La caméra reste dans l'axe de la route : seul le coureur se balance, sinon l'image paraît ballotter. Dans
-    // l'ascenseur, elle recule et monte un peu, pour montrer le lac et la vallée qui s'éloignent.
+    // La caméra reste dans l'axe de la route : seul le coureur se balance, sinon l'image paraît ballotter. En cabine,
+    // elle tourne autour d'elle au milieu du trajet, le cycliste toujours au centre.
     const lift = this.journey.liftAt(this.dist);
-    // Le téléphérique descend : la caméra reste au plus près, le regard plonge vers la vallée.
-    const k = lift && !lift.cable ? Math.sin(Math.PI * lift.progress) : 0;
-    const back = CHASE_BACK_M + LIFT_CAM_BACK_M * k;
-    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + CHASE_UP_M + LIFT_CAM_UP_M * k, this.p.z - this.fwd.z * back);
+    const cabin = lift ? CABIN_CAMERA[lift.cable ? 'cable' : 'lift'] : undefined;
+    const k = lift ? rideSwell(lift.progress) : 0;
+    const orbit = cabin && lift ? k * cabin.orbitRad * Math.sin(lift.progress * 2 * Math.PI) : 0;
+    const f = forwardOf(this.heading + orbit);
+    this.fwd.set(f.x, 0, f.z);
+    const back = CHASE_BACK_M + (cabin?.backM ?? 0) * k;
+    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, this.p.z - this.fwd.z * back);
     if (!this.cameraReady) {
       this.camera.position.copy(this.camTarget);
       this.cameraReady = true;
     } else {
       this.camera.position.lerp(this.camTarget, 1 - Math.exp(-dtS * 7));
-      // La cabine monte jusqu'à 20 m/s à l'image : amortie, la caméra resterait sous son plancher.
-      if (lift) this.camera.position.y = this.camTarget.y;
-      // La cabine du téléphérique file à plus de 100 m/s : amortie, la caméra resterait loin derrière elle.
-      if (lift?.cable) this.camera.position.copy(this.camTarget);
+      // La cabine monte jusqu'à 20 m/s à l'image (le téléphérique file à plus de 100 m/s) : amortie, la caméra resterait
+      // sous son plancher, ou loin derrière elle.
+      if (lift) this.camera.position.copy(this.camTarget);
     }
     const lookPt = this.journey.pointAt(this.dist + LOOK_AHEAD_M);
     // Dans la cabine, le regard reste à hauteur du cycliste : la route d'après est 600 m plus haut.
-    const aheadY = lift ? this.p.y + (lift.cable ? CABLE_LOOK_M : LIFT_LOOK_UP_M) : this.layout.roadY(lookPt.edgeId, lookPt.y, lookPt.x, lookPt.z) + this.layout.surfaceAt(lookPt.x, lookPt.z, this.surfAhead).lift;
+    const next = lift ? undefined : this.journey.liftAt(this.dist + LOOK_AHEAD_M);
+    let aheadY: number;
+    if (cabin) aheadY = this.p.y + cabin.lookM + (cabin.lookMidM - cabin.lookM) * k;
+    else if (next) {
+      const boardY = this.p.y + CABIN_CAMERA[next.cable ? 'cable' : 'lift'].lookM;
+      aheadY = boardingLookY(this.roadAheadY(this.journey.pointAt(next.startM - 0.5)), boardY, next.startM - this.dist, LOOK_AHEAD_M);
+    } else aheadY = this.roadAheadY(lookPt);
     this.look.set(
       this.p.x + this.fwd.x * LOOK_AHEAD_M,
       lookHeight(this.p.y, aheadY),
@@ -843,7 +859,10 @@ export class RideView {
     // Tours de piste bouclés : le tableau et l'écran géant du vélodrome les affichent (rien n'est redessiné s'ils n'ont pas changé).
     this.world.setVelodromeLaps(this.journey.lapsAt(this.dist));
     const cabin = this.journey.liftAt(this.dist);
-    this.world.setRide(speedMs, cabin ? { x: this.p.x, y: this.p.y, z: this.p.z, heading: this.heading, cable: cabin.cable === true } : undefined);
+    this.world.setRide(speedMs, cabin ? { x: this.p.x, y: this.p.y, z: this.p.z, heading: this.heading, cable: cabin.cable === true, progress: cabin.progress } : undefined);
+    // La nuit étoilée du trajet en cabine est aussi écrite sur le canevas : les scénarios de bout en bout la lisent.
+    const veil = cabin ? cosmicVeil(cabin.progress).toFixed(1) : '0.0';
+    if (this.canvas.dataset.cosmos !== veil) this.canvas.dataset.cosmos = veil;
     this.world.update(dt, this.p);
     this.follow(dt);
     this.camera.updateMatrixWorld(); // les noms se projettent avec la caméra de cette image, pas celle de la précédente

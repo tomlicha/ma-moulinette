@@ -10,7 +10,7 @@ import { Background, drain, type Steps } from '../../shared/util/background';
  * fois.
  */
 
-type Drawable = THREE.Mesh & { isLine?: boolean; isPoints?: boolean; isInstancedMesh?: boolean; instanceColor?: unknown };
+type Drawable = THREE.Mesh & { isLine?: boolean; isPoints?: boolean; isSprite?: boolean; isInstancedMesh?: boolean; instanceColor?: unknown };
 
 /**
  * Ce qui, dans un matériau, peut changer le programme : son genre, les images qu'il porte et ses réglages simples (faces,
@@ -64,7 +64,7 @@ export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): 
   const drawables: Drawable[] = [];
   root.traverse((o) => {
     const d = o as Drawable;
-    if ((d.isMesh || d.isLine || d.isPoints) && d.geometry && d.material) drawables.push(d);
+    if ((d.isMesh || d.isLine || d.isPoints || d.isSprite) && d.geometry && d.material) drawables.push(d);
   });
   for (const d of drawables) {
     const key = programKey(d);

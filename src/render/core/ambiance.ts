@@ -105,6 +105,51 @@ export const NIGHT: Ambiance = {
   skyRoadGlow: 1,
 };
 
+/**
+ * En pleine galaxie, le temps d'un trajet en cabine (`render/world/cabins/`) : le ciel cosmique prend la place du ciel
+ * du parcours, et la lumière, la brume et les nuages deviennent violets avec lui.
+ */
+export const COSMIC: Ambiance = {
+  sunDirection: new THREE.Vector3(-0.35, 0.55, 0.5).normalize(),
+  sunColor: 0xc9bcff,
+  sunIntensity: 1.5,
+  hemiSky: 0x8f80ee,
+  hemiGround: 0x4a3488,
+  hemiIntensity: 2,
+  zenith: new THREE.Color(0x04031a),
+  horizon: new THREE.Color(0x35216e),
+  glow: new THREE.Color(0xc7b2ff),
+  haloWide: 0.1,
+  haloTight: 0.25,
+  cloudTop: new THREE.Color(0x8d6fd0),
+  cloudUnder: new THREE.Color(0x271a55),
+  fogDensity: 0.00008,
+  stars: 1,
+  skyRoadGlow: 1,
+};
+
+const COLOR_KEYS = ['zenith', 'horizon', 'glow', 'cloudTop', 'cloudUnder'] as const;
+const HEX_KEYS = ['sunColor', 'hemiSky', 'hemiGround'] as const;
+const NUMBER_KEYS = ['sunIntensity', 'hemiIntensity', 'haloWide', 'haloTight', 'fogDensity', 'stars', 'skyRoadGlow'] as const;
+const from = new THREE.Color();
+const to = new THREE.Color();
+
+/** `a` fondue vers `b` à la part `k` (0 à 1), écrite dans `out` (à réutiliser d'une image à l'autre : rien d'alloué). */
+export function blendAmbiance(a: Ambiance, b: Ambiance, k: number, out: Ambiance = copyAmbiance(a)): Ambiance {
+  out.sunDirection.copy(a.sunDirection).lerp(b.sunDirection, k).normalize();
+  for (const key of COLOR_KEYS) out[key].copy(a[key]).lerp(b[key], k);
+  for (const key of HEX_KEYS) out[key] = from.set(a[key]).lerp(to.set(b[key]), k).getHex();
+  for (const key of NUMBER_KEYS) out[key] = a[key] + (b[key] - a[key]) * k;
+  return out;
+}
+
+/** Une ambiance à soi : ses vecteurs et couleurs ne sont pas ceux de `a`. */
+function copyAmbiance(a: Ambiance): Ambiance {
+  const out = { ...a, sunDirection: a.sunDirection.clone() };
+  for (const key of COLOR_KEYS) out[key] = a[key].clone();
+  return out;
+}
+
 export type Mood = 'day' | 'sunset' | 'night';
 
 export function ambianceFor(mood: Mood | undefined): Ambiance {

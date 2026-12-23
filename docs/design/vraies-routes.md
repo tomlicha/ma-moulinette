@@ -127,7 +127,7 @@ Conception : [2026-12-17-montreal-ville-design.md](../superpowers/specs/2026-12-
 - `NodeDef.turnaround` : placette de demi-tour ; le demi-tour s'ajoute aux autres routes du carrefour.
 - `WorldLayout` : à l'ouest de x = −950, l'image passe en 500 m du relief ×1,6 au relief réel (`reliefAt`, la liaison y est à plat) ; le relief mesuré se fond dans le pays inventé entre x = −950 et −2 300 (`realWeight`). Les routes de l'Alpe ne soutiennent aucun versant inventé : les Érables gardent leur relief, sauf aux abords de la liaison, qui entaille la colline à l'ouest du Village.
 - Horizon : la chaîne inventée entoure le pays inventé et s'efface du côté de l'Alpe, où `buildRealMountains` dessine la grille mesurée.
-- Téléphérique : un ascenseur (`surface: 'lift'`, `lift.cable`) qui avance en plan, droit d'une tête de pylône à l'autre (`profile`). Image : [`cable-car.ts`](../../src/render/world/cable-car.ts) ; pas de mât au-dessus de 60 m, le câble franchit la vallée d'une portée.
+- Téléphérique : un ascenseur (`surface: 'lift'`, `lift.cable`) qui avance en plan, droit d'une tête de pylône à l'autre (`profile`). Image : [`cable-car.ts`](../../src/render/world/cable-car.ts) ; pas de mât au-dessus de 60 m, le câble franchit la vallée d'une portée. Depuis le 23 décembre 2026, la cabine céleste de l'ascenseur ([route-arc-en-ciel.md](route-arc-en-ciel.md)), en plus petit (2,5 m), sous un câble perlé de lumières : la galaxie tombe pendant le trajet, et la cabine traîne une queue de comète.
 - Le mécanisme de mondes réunis (`RoadNetwork.join`, `WORLDS`) reste, pour une future route qui aurait son monde à elle.
 
 ### Les 21 virages

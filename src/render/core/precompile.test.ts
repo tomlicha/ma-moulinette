@@ -46,6 +46,13 @@ describe('programSamples', () => {
     expect(programSamples(sceneOf(node(), node()), origin)).toHaveLength(2);
   });
 
+  it('prépare aussi les particules (des sprites instanciés), même masquées', () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteNodeMaterial());
+    sprite.count = 40;
+    sprite.visible = false;
+    expect(programSamples(sceneOf(sprite), origin)).toEqual([sprite]);
+  });
+
   it('commence par le plus proche, même masqué', () => {
     const far = sign(500, new THREE.MeshBasicNodeMaterial());
     const near = sign(50);
