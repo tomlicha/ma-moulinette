@@ -18,6 +18,7 @@ import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type
 import { FollowBook } from './follow-book';
 import { MAX_FRIENDS } from '../shared/protocol/friends';
 import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './groups';
+import type { ReadRoomEvent, RoomEventResult } from './events';
 import type { Figure } from '../shared/figure';
 
 /** Cadence des instantanés, en ms. */
@@ -69,6 +70,8 @@ export interface RoomOptions {
    * amis ». Par défaut, les listes envoyées par les coureurs (`friends`) ; une autre règle ne sert qu'aux tests.
    */
   areFriends?: (userId: string, ofUserId: string) => boolean;
+  /** Lit un rendez-vous du calendrier en base ; sans lui, leurs salles restent fermées. */
+  events?: ReadRoomEvent;
 }
 
 /** Où la salle range la liste d'amis de chaque coureur connecté (le stockage du Durable Object). */
@@ -102,6 +105,8 @@ interface Live extends Member {
   figureDirty?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
+  /** Une salle de rendez-vous est en cours de lecture pour lui : on n'en lit pas deux à la fois. */
+  opening?: boolean;
   /** Les 18 octets d'état du dernier message accepté, prêts à relayer. */
   body?: Uint8Array;
   at: number;
@@ -136,6 +141,7 @@ export class Room {
   /** Les amis de chaque compte connecté (ceux qu'il a ajoutés), tels qu'il les a envoyés : il est le seul à en décider. */
   private readonly friendsOf = new Map<string, Set<string>>();
   private readonly friendStore: FriendListStore | undefined;
+  private readonly events: ReadRoomEvent | undefined;
 
   constructor(
     private readonly network: RoadNetwork,
@@ -148,6 +154,7 @@ export class Room {
     this.friendStore = opts.friendStore;
     this.areFriends = opts.areFriends ?? ((userId, ofUserId) => this.friendsOf.get(ofUserId)?.has(userId) ?? false);
     this.groups = new Groups(opts.groupStore);
+    this.events = opts.events;
   }
 
   get size(): number {
@@ -219,8 +226,11 @@ export class Room {
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
   }
 
-  /** Message reçu d'un coureur : un état binaire, ou un petit ordre de suivi en texte. */
-  receive(slot: number, data: string | ArrayBuffer): void {
+  /**
+   * Message reçu d'un coureur : un état binaire, ou un petit ordre de suivi en texte. Rend une promesse pour les seuls ordres
+   * qui lisent la base (les rendez-vous).
+   */
+  receive(slot: number, data: string | ArrayBuffer): void | Promise<void> {
     const m = this.members.get(slot);
     if (!m) return;
     if (typeof data === 'string') return this.receiveText(m, data);
@@ -241,16 +251,16 @@ export class Room {
     m.z = p.z;
   }
 
-  private receiveText(m: Live, text: string): void {
+  private receiveText(m: Live, text: string): void | Promise<void> {
     const msg = parseClientMessage(text);
     if (!msg) {
       this.rejected++;
       return;
     }
-    this.handle(m, msg);
+    return this.handle(m, msg);
   }
 
-  private handle(m: Live, msg: ClientGroupMessage): void {
+  private handle(m: Live, msg: ClientGroupMessage): void | Promise<void> {
     switch (msg.type) {
       case 'joinable':
         m.joinable = msg.who;
@@ -296,7 +306,11 @@ export class Room {
       }
       case 'groupJoin':
         this.releaseAway(m.userId);
-        return this.afterJoin(m, this.groups.join({ slot: m.slot, name: m.name }, msg.id), msg.id);
+        return this.afterJoin(m, this.groups.join({ slot: m.slot, name: m.name, uid: m.userId }, msg.id), msg.id);
+      case 'groupOpen':
+        return this.openEvent(m, msg.eventId);
+      case 'eventCancelled':
+        return this.closeCancelled(m, msg.eventId);
       case 'groupResume':
         return this.afterJoin(m, this.groups.resume(m.userId, msg.id, m.slot, m.name), msg.id);
       case 'groupLeave':
@@ -355,7 +369,33 @@ export class Room {
     // Mes amis d'abord, puis ceux qui roulent, puis par nom.
     found.sort((a, b) => Number(b.friend) - Number(a.friend) || Number(b.riding) - Number(a.riding) || a.name.localeCompare(b.name, 'fr'));
     this.expireGroups();
-    this.tell(m.slot, { type: 'who', riders: found.slice(0, WHO_MAX), groups: this.groups.summaries(), total: found.length });
+    this.tell(m.slot, { type: 'who', riders: found.slice(0, WHO_MAX), groups: this.groups.summaries(m.userId), total: found.length });
+  }
+
+  /** La salle d'attente d'un rendez-vous : la séance, l'heure et l'allure viennent de la base, jamais du coureur. */
+  private async openEvent(m: Live, eventId: string): Promise<void> {
+    if (m.opening) return;
+    m.opening = true;
+    const read = await this.readEvent(eventId, m.userId);
+    m.opening = false;
+    if (this.members.get(m.slot) !== m) return; // parti pendant la lecture
+    if (!read.ok) return this.tell(m.slot, { type: 'groupClosed', id: 'none', reason: read.reason });
+    this.releaseAway(m.userId);
+    const who = { slot: m.slot, name: m.name, uid: m.userId };
+    this.afterJoin(m, this.groups.openEvent(who, read.event, read.event.creatorId === m.userId, this.now()), undefined);
+  }
+
+  /** Annulé alors que sa salle est ouverte : la base le confirme, ceux qui attendent l'apprennent. */
+  private async closeCancelled(m: Live, eventId: string): Promise<void> {
+    const read = await this.readEvent(eventId, m.userId);
+    if (read.ok || read.reason !== 'cancelled') return;
+    const closed = this.groups.closeEvent(eventId);
+    for (const slot of closed?.members ?? []) this.tell(slot, { type: 'groupClosed', id: closed!.id, reason: 'cancelled' });
+  }
+
+  private readEvent(eventId: string, userId: string): Promise<RoomEventResult> {
+    const unknown: RoomEventResult = { ok: false, reason: 'unknown' };
+    return this.events ? this.events(eventId, userId).catch(() => unknown) : Promise.resolve(unknown);
   }
 
   /** Ce qui suit une création ou une arrivée dans un groupe : l'état au nouveau venu, la liste des membres à tous les autres. */

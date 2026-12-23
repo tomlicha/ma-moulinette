@@ -5,8 +5,11 @@
  * Le Worker (`worker/app.ts`) a déjà vérifié la session et la version : il passe le coureur dans les en-têtes.
  */
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
+import { createRoomEvents } from '../src/server/events.ts';
 import type { GroupSnapshot, GroupStore } from '../src/server/groups.ts';
 import { Room, TICK_MS, type Connection, type FriendListStore, type Member } from '../src/server/room.ts';
+import type { D1Database } from './d1-store.ts';
+import { createD1EventStore } from './event-store.ts';
 
 /** Ce que ce module utilise des WebSocket de Cloudflare : de quoi le tester sans leurs types. */
 export interface CfWebSocket {
@@ -54,7 +57,10 @@ export class WorldRoom {
   private readonly room: Room;
   private timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(private readonly ctx: DurableObjectStateLike) {
+  constructor(
+    private readonly ctx: DurableObjectStateLike,
+    env?: { DB?: D1Database },
+  ) {
     // Les groupes sont rangés à chaque changement : sans cela, un redémarrage de l'objet les oublierait alors que les coureurs
     // restent connectés. Les écritures ne sont pas attendues (le stockage les regroupe) ; une écriture ratée n'arrête personne.
     const ignore = () => undefined;
@@ -74,7 +80,9 @@ export class WorldRoom {
       save: (userId, ids) => void ctx.storage.put(FRIENDS_PREFIX + userId, ids).catch(ignore),
       remove: (userId) => void ctx.storage.delete(FRIENDS_PREFIX + userId).catch(ignore),
     };
-    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore });
+    // Les rendez-vous du calendrier se lisent dans la même base que les comptes.
+    const events = env?.DB && createRoomEvents(createD1EventStore(env.DB));
+    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events });
     for (const ws of ctx.getWebSockets()) {
       const m = ws.deserializeAttachment() as Member | null;
       if (m) this.room.restore(m, connectionOf(ws));
@@ -104,11 +112,13 @@ export class WorldRoom {
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
 
-  webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): void {
+  webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): void | Promise<void> {
     const m = ws.deserializeAttachment() as Member | null;
     if (!m) return;
-    this.room.receive(m.slot, message);
+    // Une promesse (lecture d'un rendez-vous) est rendue à Cloudflare : l'objet n'est pas mis en veille avant sa fin.
+    const pending = this.room.receive(m.slot, message);
     this.ensureTicking();
+    return pending;
   }
 
   webSocketClose(ws: CfWebSocket, code: number, reason: string): void {
