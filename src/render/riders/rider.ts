@@ -109,6 +109,8 @@ export class Rider {
   private readonly pedalR: THREE.Object3D;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
+  /** Projette une ombre (`castShadows`). */
+  private casting = true;
   private readonly table: PoseTable;
   private readonly wheelRadius: number;
   private readonly qa = new THREE.Quaternion();
@@ -167,8 +169,17 @@ export class Rider {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.material = this.material;
-      mesh.castShadow = !mesh.userData.noShadow;
+      mesh.castShadow = this.casting && !mesh.userData.noShadow;
       mesh.receiveShadow = true;
+    });
+  }
+
+  /** Donne ou retire son ombre portée au vélo et au cycliste. */
+  castShadows(on: boolean): void {
+    this.casting = on;
+    this.rig.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
     });
   }
 

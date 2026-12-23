@@ -83,6 +83,8 @@ export class OthersLayer {
   /** Les modèles allégés de chaque personnage, une fois calculés. */
   private readonly lightModels = new Map<Figure, RiderAssets>();
   private readonly lightening = new Set<Figure>();
+  /** Les autres coureurs projettent une ombre (`setShadows`). */
+  private shadows = true;
 
   /** `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine. */
   constructor(
@@ -127,6 +129,12 @@ export class OthersLayer {
   /** Nombre de coureurs actuellement dans la scène. */
   get count(): number {
     return this.shown.size;
+  }
+
+  /** Retire (ou rend) l'ombre des autres coureurs, présents et à venir : sur un appareil à la peine, en groupe. */
+  setShadows(on: boolean): void {
+    this.shadows = on;
+    for (const s of this.shown.values()) s.rider.castShadows(on);
   }
 
   /**
@@ -175,6 +183,7 @@ export class OthersLayer {
       }
       if (!s) {
         const rider = new Rider(model, kitFor(r.slot));
+        rider.castShadows(this.shadows);
         s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
         if (previous) rider.setCrank(previous.rider.crankAngle); // le pédalage continue
         this.shown.set(r.slot, s);

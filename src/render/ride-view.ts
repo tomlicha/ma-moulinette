@@ -34,7 +34,7 @@ import { boundsSteps, compileNearbyLots, compileRest } from './core/precompile';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
-import { ShadowRelief } from './core/shadow-relief';
+import { ShadowRelief, type ShadowLevel } from './core/shadow-relief';
 import { loadResolutionMemory, saveResolutionMemory } from './core/resolution-memory';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
@@ -137,6 +137,8 @@ export class RideView {
   private readonly relief?: ShadowRelief;
   /** Les ombres viennent d'être retirées. */
   onShadowsOff?: () => void;
+  /** Les ombres sont allégées (premier palier). */
+  onShadowsReduced?: () => void;
   /** La vue vient de passer à 30 images par seconde régulières. */
   onHalved?: () => void;
   private halved = false;
@@ -239,7 +241,7 @@ export class RideView {
       });
       renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
       this.relief = new ShadowRelief();
-      if (this.relief.off) world.setShadows(false); // appris lors d'une sortie précédente : avant toute préparation
+      if (this.relief.off) this.applyShadows('off'); // appris lors d'une sortie précédente : avant toute préparation
     }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -824,6 +826,11 @@ export class RideView {
     return this.relief?.off ?? false;
   }
 
+  private applyShadows(level: ShadowLevel) {
+    this.world.setShadows(level);
+    this.others.setShadows(level === 'full');
+  }
+
   private frame(now: number) {
     if (!this.active || this.lost || this.disposed) {
       this.raf = 0;
@@ -847,11 +854,15 @@ export class RideView {
       this.pacer.invalidate();
       this.onResolution?.(pixelRatio);
     }
-    if (this.cadence.halved && this.governor && this.relief?.frame(dtMs, this.governor.limited)) {
-      this.world.setShadows(false);
-      this.governor.startAt(this.governor.ratio); // les durées d'avec les ombres ne disent plus rien : le processeur est à rejuger
+    const shadows = this.cadence.halved && this.governor ? this.relief?.frame(dtMs, this.governor.limited, this.governor.launching) : undefined;
+    if (shadows && this.governor) {
+      this.applyShadows(shadows);
       this.pacer.invalidate();
-      this.onShadowsOff?.();
+      if (shadows === 'reduced') this.onShadowsReduced?.();
+      else {
+        this.governor.startAt(this.governor.ratio); // les durées d'avec les ombres ne disent plus rien : le processeur est à rejuger
+        this.onShadowsOff?.();
+      }
     }
 
     const speedMs = this.state.speedKmh / 3.6;
