@@ -13,7 +13,7 @@ import { LaneMotion } from './lane-motion';
 
 /** Deux coureurs plus proches que cela en long se toucheraient sur la même ligne (longueur d'un vélo), en m. */
 const OVERLAP_M = 1.8;
-/** On se rabat quand celui qu'on a doublé est au moins à cette distance derrière, en m. */
+/** On se rabat quand celui qu'on a doublé est au moins à cette distance derrière (ou devant, si on y renonce), en m. */
 const CLEAR_M = 3;
 /** On déboîte tant de secondes avant de toucher sa roue, pas plus tôt, et jamais de plus loin que cela. */
 const PASS_LEAD_S = 1;
@@ -97,6 +97,11 @@ export class PassingPlanner {
     return this.offsets;
   }
 
+  /** Tient le coureur `id` à la place `offsetM`, immobile : il en repartira en douceur. */
+  settle(id: number, offsetM: number): void {
+    this.motions.set(id, new LaneMotion(offsetM));
+  }
+
   /** Vitesse en travers du coureur `id`, en m/s (positive vers la gauche) : le rendu l'oriente et le penche avec. */
   driftOf(id: number): number {
     return this.motions.get(id)?.velocityMs ?? 0;
@@ -122,7 +127,7 @@ export class PassingPlanner {
           along === undefined ||
           along < -CLEAR_M ||
           along > leadM(closing, CROWDED_LEAD_S) + CLEAR_M || // retombé loin derrière : il reprend la roue
-          (along > OVERLAP_M && closing < CLOSING_STOP_MS);
+          (along > CLEAR_M && closing < CLOSING_STOP_MS); // plus loin qu'à la mise à hauteur : pas d'ondulation dans la roue
         if (over) set.delete(otherId);
       }
       if (!set.size) this.passing.delete(id);

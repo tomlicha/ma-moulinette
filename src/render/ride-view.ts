@@ -480,6 +480,7 @@ export class RideView {
     else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
+    this.traffic.holdSelf();
     this.others.place(dt, riders, this.p, lanes.others, undefined, (slot) => this.traffic.driftOf(slot));
     this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
     const mood = this.journey.course?.ambiance ?? 'day';

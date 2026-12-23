@@ -17,7 +17,14 @@ export interface Lanes {
 export class Traffic {
   private readonly planner = new PassingPlanner();
 
-  constructor(private readonly laneM: number) {}
+  constructor(private readonly laneM: number) {
+    this.holdSelf(); // le joueur paraît dans sa voie, même si d'autres attendent au même endroit
+  }
+
+  /** Pendant le départ du garage, l'avatar est dessiné dans sa voie : il en repart en douceur une fois sur la route. */
+  holdSelf(): void {
+    this.planner.settle(SELF, this.laneM);
+  }
 
   update(dtS: number, self: { point: JourneyPoint; speedMs: number }, riders: readonly RemoteRiderView[]): Lanes {
     const all: PassingRider[] = [toPassing(SELF, self.point, self.speedMs, this.laneM)];

@@ -18,4 +18,25 @@ describe('Traffic', () => {
     expect(traffic.driftOf(2)).toBeLessThan(0.01); // il serre à droite, ou ne bouge plus
     expect(traffic.driftOf(42)).toBe(0);
   });
+
+  it('au départ, le joueur ne saute pas de côté quand d’autres attendent sur la ligne', () => {
+    const traffic = new Traffic(-1.6);
+    const others = [remote(2, 0, 0), remote(7, 0, 0)];
+    // Pendant le départ du garage, l'avatar est tenu dans sa voie.
+    for (let i = 0; i < 60; i++) {
+      traffic.update(0.05, { point: at(0), speedMs: 0 }, others);
+      traffic.holdSelf();
+    }
+    let last = -1.6;
+    for (let i = 0; i < 60; i++) {
+      const { self } = traffic.update(0.05, { point: at(0), speedMs: 0 }, others);
+      expect(Math.abs(self - last)).toBeLessThan(0.08);
+      last = self;
+    }
+  });
+
+  it('paraît dans sa voie à la première image', () => {
+    const traffic = new Traffic(-1.6);
+    expect(traffic.update(0.05, { point: at(0), speedMs: 0 }, [remote(2, 0, 0), remote(7, 0, 0)]).self).toBeCloseTo(-1.6, 1);
+  });
 });

@@ -144,6 +144,32 @@ describe('PassingPlanner', () => {
     for (const k of [0, 1]) expect(Math.max(...seen.map((s) => s[k]!)) - Math.min(...seen.map((s) => s[k]!))).toBeLessThan(0.05);
   });
 
+  it.each([
+    { gap: 1.8, swing: 0.3, periodS: 5 },
+    { gap: 2, swing: 0.5, periodS: 8 },
+  ])('dans la roue à $gap m ± $swing : pas d’ondulation', ({ gap, swing, periodS }) => {
+    const riders = [rider(1, 0, 8), rider(2, gap, 8)];
+    const planner = new PassingPlanner();
+    let turns = 0;
+    let way = 0;
+    let extreme = BASE;
+    for (let i = 0; i < 60 / DT; i++) {
+      const wave = (2 * Math.PI * i * DT) / periodS;
+      riders[0]!.speedMs = 8 - ((swing * 2 * Math.PI) / periodS) * Math.cos(wave);
+      riders[0]!.x = riders[1]!.x - gap - swing * Math.sin(wave);
+      const now = planner.update(DT, riders).get(1)!;
+      // Un changement de sens : on revient de plus de 15 cm sur ce qu'on avait fait.
+      const back = way >= 0 && now < extreme - 0.15;
+      if (back || (way <= 0 && now > extreme + 0.15)) {
+        if (way) turns++;
+        way = back ? -1 : 1;
+        extreme = now;
+      } else if ((way > 0 && now > extreme) || (way < 0 && now < extreme)) extreme = now;
+      riders[1]!.x += riders[1]!.speedMs * DT;
+    }
+    expect(turns).toBeLessThanOrEqual(2);
+  });
+
   it('ne fait pas de va-et-vient au seuil de rattrapage', () => {
     const riders = [rider(1, 0, 8.4), rider(2, 6, 8)];
     const planner = new PassingPlanner();
