@@ -1,6 +1,7 @@
 import type { Journey } from '../domain/sim/journey';
 import { ClimbCounter } from '../domain/sim/climb-counter';
 import { draftFrom } from '../domain/sim/draft';
+import type { LookSport } from '../domain/progress/wardrobe/saved';
 import { DEFAULT_RIDER } from '../domain/sim/physics';
 import type { NetPosition } from '../domain/course/track';
 import type { RidePacing } from '../domain/group/group-pace';
@@ -15,6 +16,8 @@ export interface NearbyRider {
   point: { x: number; z: number; heading: number };
   speedMs: number;
   riding: boolean;
+  /** À pied, il n'abrite personne. Absent : à vélo. */
+  sport?: LookSport;
 }
 
 /** Ce que la sortie publie à chaque pas : où en est le cycliste, avec les mesures qui l'ont fait avancer. */
@@ -233,7 +236,8 @@ export class RideSession extends TypedEmitter<{
       return;
     }
     const me = this.deps.journey.pointAt(this.last?.distanceM ?? 0);
-    const leaders = others.map((r) => ({ x: r.point.x, z: r.point.z, heading: r.point.heading, speedMs: r.speedMs, riding: r.riding }));
+    // Un coureur à pied ne donne aucune aspiration.
+    const leaders = others.filter((r) => r.sport !== 'run').map((r) => ({ x: r.point.x, z: r.point.z, heading: r.point.heading, speedMs: r.speedMs, riding: r.riding }));
     const real = draftFrom({ x: me.x, z: me.z, heading: me.heading }, leaders).reduction;
     // L'aide du suivi ne s'ajoute pas à la vraie aspiration : la meilleure des deux compte, comme entre deux meneurs.
     this.draftReduction = Math.max(real, this.deps.assist?.() ?? 0);

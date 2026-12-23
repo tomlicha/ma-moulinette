@@ -263,6 +263,23 @@ describe('RideSession', () => {
       vi.advanceTimersByTime(300);
       expect(session.draft).toBeGreaterThan(0.2);
     });
+
+    it('un coureur à pied à 3 m/s à 2 m devant ne donne aucune aspiration, un cycliste à la même place en donne', () => {
+      let sport: 'bike' | 'run' = 'run';
+      const { session, readings, journey } = setup({
+        riders: () => {
+          const me = journey.pointAt(session.snapshot?.distanceM ?? 0);
+          return [{ point: { x: me.x + 2 * Math.cos(me.heading), z: me.z + 2 * Math.sin(me.heading), heading: me.heading }, speedMs: 3, riding: true, sport }];
+        },
+      });
+      readings.record({ powerW: 250 });
+      session.start(80, COURSE);
+      vi.advanceTimersByTime(300);
+      expect(session.draft).toBe(0);
+      sport = 'bike';
+      vi.advanceTimersByTime(300);
+      expect(session.draft).toBeGreaterThan(0);
+    });
   });
 
   describe('suivi', () => {

@@ -110,6 +110,7 @@ export function composeRide(w: Wiring): void {
     w.exporter.setSport('bike');
     // Toute sortie, quel que soit son départ (accueil, coureur rejoint, séance de groupe), peut changer de monde.
     w.syncViewWorld();
+    w.announceLook(); // à vélo, même garage en course
     rideViews.view?.setFigure('bike');
     rideControls.showRideActive(true);
     w.riderInputs.lockMass(true);
@@ -136,6 +137,7 @@ export function composeRide(w: Wiring): void {
     rideControls.showRideActive(false);
     w.riderInputs.lockMass(false);
     w.applyFigure();
+    w.announceLook(); // garage en course : de nouveau à pied
     w.log('sortie virtuelle arrêtée');
     w.setState(w.trainerCtl.state, w.trainerCtl.name);
   });

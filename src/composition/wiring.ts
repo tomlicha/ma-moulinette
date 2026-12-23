@@ -163,6 +163,8 @@ export interface Wiring {
   garageCharacter?: (figure: import('../shared/figure').Figure) => void;
   /** Le sport du garage a changé : le personnage du garage (et le portrait) prennent la tenue de ce sport (composition/wardrobe.ts). */
   dressSport: () => void;
+  /** Mon allure (sport et pièces) a peut-être changé : la salle la redit aux autres (composition/wardrobe.ts). */
+  announceLook: () => void;
   rideControls: RideControlsView;
   rideMenu: ReturnType<typeof setupRideMenu>;
   /** Le tapis et le capteur de foulée, fusionnés en une lecture pour la course à pied (chargés à part, à la demande). */
