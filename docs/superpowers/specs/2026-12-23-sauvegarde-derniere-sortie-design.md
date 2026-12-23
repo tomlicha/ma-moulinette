@@ -28,6 +28,7 @@ Une sortie roulée ne doit pas être perdue parce qu'un export a échoué. Aujou
 - **Échec ou hors ligne** : la sauvegarde attend sur l'appareil, puis part au retour du réseau ou au lancement suivant.
 - **Récupération** : sur l'accueil, « Dernière sortie : date, durée » avec « Télécharger le FIT » et un bouton unique « Synchroniser », qui renvoie la sortie à tous les services reliés (Strava, intervals.icu, Nolio) ; sans aucun service relié, il propose de connecter Strava. Jamais d'envoi sans un clic.
 - **Effacement** : avec le compte.
+- **Place** (révisée le 23 décembre, choix de Tom) : plus discrète, en ligne en bas de l'écran de l'ordinateur du garage (« Dernière sortie · date, durée »). L'ancien menu, sans ordinateur, garde la pastille. Écartée : sur la roue centrale, plus visible et serrée sur téléphone.
 
 ## Contraintes
 

@@ -84,7 +84,12 @@
 #garage-journey .journey-foot[hidden] { display: none; }
 #garage-journey .journey-foot button { min-height: 50px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
 #garage-journey .journey-foot button[hidden] { display: none; }
-#garage-journey .journey-foot span { margin-left: auto; font-weight: 500; }
+#garage-journey .journey-foot span { margin-left: auto; font-weight: 500; white-space: nowrap; }
+#garage-journey .journey-foot button { white-space: nowrap; }
+/* La dernière sortie : une ligne parmi les autres ; sa date s'abrège si la place manque. */
+#garage-journey .journey-foot [data-journey='ride'] { overflow: hidden; text-overflow: ellipsis; }
+#garage-journey .journey-foot .journey-ride-when { margin: 0; }
+#garage-computer #garage-journey-body > [data-journey='ride'] { display: none; }
 
 /* Le compte posé sur l'ordinateur ne se voit que sans compte : le bouton Strava, au centre. Connecté, ses lignes restent la
    source du trajet, cachées. Tout est limité à `#garage-computer` : l'ancien menu déplace le compte dans l'en-tête. */

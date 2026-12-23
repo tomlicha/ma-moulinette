@@ -18,15 +18,18 @@ function say({ to, outcome }: SavedSend): string {
 export interface LastRideViewDeps {
   backup: LastRideBackup;
   exporter: RideExport;
+  /** La pastille de l'ancien menu. */
   chip: HTMLButtonElement;
+  /** La ligne en bas de l'écran de l'ordinateur, au garage. */
+  entry: HTMLButtonElement;
   dialog: HTMLDialogElement;
 }
 
 /**
- * La pastille « Dernière sortie » de l'accueil et sa fenêtre : télécharger le fichier ou le synchroniser. Elle affiche et
+ * « Dernière sortie » (dans l'ordinateur du garage, en pastille dans l'ancien menu) et sa fenêtre : télécharger le fichier ou le synchroniser. Elle affiche et
  * signale ; la sauvegarde est dans app/last-ride-backup.ts, les envois dans app/ride-export.ts.
  */
-export function setupLastRide({ backup, exporter, chip, dialog }: LastRideViewDeps): void {
+export function setupLastRide({ backup, exporter, chip, entry, dialog }: LastRideViewDeps): void {
   // Sans `name-dialog` : cette classe désigne la fenêtre du nom (ui/account/account-chip.ts), et celle-ci la précède dans la page.
   dialog.className = 'rider-dialog lastride-dialog';
   dialog.setAttribute('aria-labelledby', 'lastride-title');
@@ -91,7 +94,12 @@ export function setupLastRide({ backup, exporter, chip, dialog }: LastRideViewDe
     render();
   }
 
-  chip.addEventListener('click', () => void open());
+  for (const opener of [chip, entry]) {
+    opener.addEventListener('click', () => {
+      opener.focus({ preventScroll: true }); // la fenêtre fermée, le focus y revient (Safari ne le donne pas au toucher)
+      void open();
+    });
+  }
   $('lastride-close').addEventListener('click', () => dialog.close());
   fit.addEventListener('click', () => {
     if (ride) void exporter.downloadSaved(ride).catch(() => (status.textContent = 'Le téléchargement a échoué. Réessaie.'));
@@ -100,7 +108,11 @@ export function setupLastRide({ backup, exporter, chip, dialog }: LastRideViewDe
     if (ride) void synchronise(ride);
   });
   exporter.on('changed', () => dialog.open && render());
-  const show = () => (chip.hidden = !backup.latest());
+  const show = () => {
+    const meta = backup.latest();
+    chip.hidden = entry.hidden = !meta;
+    entry.querySelector('span')!.textContent = meta ? ` · ${lastRideLabel(meta)}` : '';
+  };
   backup.on('changed', show);
   show();
 }
