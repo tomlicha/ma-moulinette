@@ -63,7 +63,7 @@
 
 **Files:**
 - Modify: `src/infra/net/world-client.ts`
-- Test: `src/infra/net/world-client.test.ts`
+- Test: `src/infra/net/world-client.test.ts` (à créer, à côté de `world-client-close.test.ts`)
 
 **Interfaces:**
 - Consumes: `Look`, `DEFAULT_LOOK`, `checkLook` (tâche 1).
