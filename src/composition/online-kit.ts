@@ -177,11 +177,8 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     }
   });
 
-  // Une fois partie, la séance de groupe va jusqu'au bout, ou on l'arrête : dans les deux cas, on quitte le groupe. Avant le
-  // départ (échauffement), on le garde ; les arrêts que la bascule provoque ne comptent pas.
-  const leaveIfOver = () => {
-    if (groups.running && !departure.departing) groups.leave('manual');
-  };
+  // Une fois partie, la séance de groupe va jusqu'au bout, ou on l'arrête : dans les deux cas, on quitte le groupe.
+  const leaveIfOver = () => departure.leaveIfOver(groups);
   w.workoutSession.on('ended', leaveIfOver);
   w.rideSession.on('stopped', leaveIfOver);
 

@@ -1,6 +1,6 @@
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
-import type { GroupPlan } from './group-session';
+import type { GroupPlan, GroupSession } from './group-session';
 import type { RideSession } from './ride-session';
 import type { WorkoutSession } from './workout-session';
 
@@ -34,6 +34,14 @@ export class GroupDeparture {
   /** Vrai pendant `depart()` : les arrêts qu'il provoque ne font pas quitter le groupe. */
   get departing(): boolean {
     return this.busy;
+  }
+
+  /**
+   * Une sortie s'arrête ou une séance finit. Une séance de groupe partie est alors finie pour nous : on quitte. Avant le
+   * départ, ce n'était que l'échauffement, on garde son groupe ; les arrêts que la bascule provoque ne comptent pas.
+   */
+  leaveIfOver(group: Pick<GroupSession, 'running' | 'leave'>): void {
+    if (group.running && !this.busy) group.leave('manual');
   }
 
   /**
