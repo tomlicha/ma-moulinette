@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, durationText, friendErrorText, groupLine, groupPill, leftText, ridersTitle, riderStatus } from './online-model';
+import { countdownText, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -62,4 +62,31 @@ describe('friendErrorText', () => {
     expect(friendErrorText('unavailable')).toContain('serveur');
   });
 });
+});
+
+describe('lancement de la séance de groupe', () => {
+  it('pastille et décompte final', () => {
+    expect(pillText(185_000, 3)).toBe('Départ 3:05 · 3 coureurs');
+    expect(pillText(44_200, 1)).toBe('Départ 0:45 · 1 coureur');
+    expect(finalCount(10_001)).toBeUndefined();
+    expect(finalCount(10_000)).toBe(10);
+    expect(finalCount(400)).toBe(1);
+    expect(finalCount(0)).toBeUndefined();
+  });
+
+  it('invitation : jamais pendant une séance ni dans un groupe', () => {
+    expect(inviteText('Léa')).toBe('Léa ouvre une séance');
+    expect(inviteAllowed({ inGroup: false, workoutRunning: false })).toBe(true);
+    expect(inviteAllowed({ inGroup: true, workoutRunning: false })).toBe(false);
+    expect(inviteAllowed({ inGroup: false, workoutRunning: true })).toBe(false);
+  });
+
+  it('rejoindre un groupe : une sortie en cours ne bloque que s’il est déjà parti', () => {
+    const riding = { rider: 'sortie', started: 'sortie' };
+    expect(joinBlock({ t0: 1000 }, 500, riding)).toBeUndefined();
+    expect(joinBlock({ t0: 1000 }, 1000, riding)).toBe('sortie');
+    expect(joinBlock({ t0: 1000 }, 500, { group: 'trainer' })).toBe('trainer');
+    expect(joinBlock({ t0: 1000 }, 1500, { group: 'trainer' })).toBe('trainer');
+    expect(joinBlock({ t0: 1000 }, 1500, {})).toBeUndefined();
+  });
 });

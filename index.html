@@ -695,8 +695,6 @@
           <!-- Nouveautés depuis la dernière visite : la carte (N1) et le journal (N3), remplis par ui/whatsnew/ (docs/design/nouveautes.md). -->
           <dialog id="whatsnew-card"></dialog>
           <dialog id="whatsnew-journal"></dialog>
-          <!-- Rouler avec d'autres : coureurs en ligne, séances de groupe, salle d'attente (ui/online/, docs/design/groupe.md). -->
-          <dialog id="online-panel"></dialog>
           <!-- La dernière sortie, à télécharger ou à renvoyer (ui/home/last-ride-view.ts). -->
           <dialog id="lastride-dialog"></dialog>
         </div>
@@ -1079,6 +1077,10 @@
           </div>
         </dialog>
     </main>
+    <!-- Rouler avec d'autres : coureurs en ligne, séances de groupe, salle d'attente (ui/online/, docs/design/groupe.md). Hors des
+         écrans : il s'ouvre aussi pendant la sortie. Dessous : la pastille du départ, le décompte et l'invitation (departure-pill.ts). -->
+    <dialog id="online-panel"></dialog>
+    <div id="group-departure"></div>
     <!-- La lumière du dehors, au-dessus des deux scènes : l'écran Sortie prend le relais dessous (ui/home/departure-view.ts). -->
     <div id="departure-white" class="departure-white" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>

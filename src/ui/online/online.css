@@ -58,8 +58,20 @@
 .op-select select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-size: 16px; font-weight: 600; }
 
 .op-lobby { display: flex; flex-direction: column; }
-.op-name { margin: 0; font: 700 30px/1.1 var(--op-num); }
-.op-count { margin: 6px 0 12px; font: 700 40px/1 var(--op-num); color: var(--accent); font-variant-numeric: tabular-nums; }
+.op-lobby-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.op-lobby-id { flex: 1; min-width: 0; }
+.op-name { margin: 0; overflow-wrap: anywhere; font: 700 30px/1.1 var(--op-num); }
+/* Le décompte, à droite du nom : ce qu'on vient lire. Il grandit pour les dix dernières secondes. */
+.op-count { flex: none; margin: 0; text-align: right; font: 700 13px/normal var(--op-num); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.op-count b { display: block; margin-top: 2px; font-size: 52px; line-height: .9; letter-spacing: 0; text-transform: none; color: var(--accent); font-variant-numeric: tabular-nums; }
+.op-count[data-final] b { font-size: 70px; }
+.op-lobby .op-sub { margin: 8px 0 0; }
+.op-lobby .wo-profile { height: 96px; margin: 12px 0 0; border-radius: 6px; }
+.op-lobby .ftp-line { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+.op-lobby-go { display: flex; gap: 10px; margin: 16px 0 10px; }
+.op-lobby-go > .op-btn { flex: 1; margin: 0; min-height: 48px; }
+.op-pedals { color: var(--ok); font-weight: 700; }
+.op-lobby-leave { align-self: flex-start; }
 
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
@@ -71,5 +83,10 @@
   .op-row { min-height: 48px; }
   .op-who { font-size: 16px; }
   .op-name { font-size: 26px; }
-  .op-count { font-size: 34px; margin: 2px 0 8px; }
+  .op-count b { font-size: 42px; }
+  .op-count[data-final] b { font-size: 60px; }
+  .op-lobby .op-sub { margin-top: 4px; }
+  .op-lobby .wo-profile { height: 52px; margin-top: 8px; }
+  .op-lobby-go { margin: 12px 0 4px; }
+  .op-lobby-go > .op-btn { min-height: 44px; }
 }

@@ -1,4 +1,4 @@
-/** La séance de groupe une fois partie : la bascule à l'heure, la dérive et le recalage (docs/design/groupe.md). Chargé à part (composition/online.ts). */
+/** La séance de groupe une fois partie : la bascule à l'heure, la dérive et le recalage (docs/design/groupe.md). Chargé à part (composition/online-kit.ts). */
 import { GroupDeparture } from '../app/group-departure';
 import type { GroupPlan } from '../app/group-session';
 import { GroupDrift } from '../domain/group/drift';
