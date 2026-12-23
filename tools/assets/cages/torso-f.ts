@@ -9,9 +9,9 @@ import { buildTorsoCage, type TorsoRow } from './torso.ts';
 
 /** Colonnes : avant, 22,5°, 45°, 67,5°, côté, 112,5°, 135°, 157,5°, dos. */
 const ROWS: TorsoRow[] = [
-  { s: 0.03, w: 0.1, front: 0.074, back: 0.074 }, // dans le bassin, comme l'homme
-  { s: 0.08, w: 0.126, front: 0.087, back: 0.087 },
-  { s: 0.14, w: 0.134, front: 0.092, back: 0.088 }, // crêtes iliaques
+  { s: 0.03, w: 0.1, front: 0.074, back: 0.046 }, // dans le bassin, comme l'homme
+  { s: 0.08, w: 0.126, front: 0.087, back: 0.056 },
+  { s: 0.14, w: 0.134, front: 0.092, back: 0.068 }, // crêtes iliaques
   { s: 0.22, w: 0.118, front: 0.088, back: 0.086 }, // taille
   { s: 0.3, w: 0.12, front: 0.09, back: 0.088, dr: [0, 0, 0, 0, 0, 0, 0, 0, -0.003] },
   // Sous la poitrine : la cage thoracique, d'où la poitrine part en pente douce.
