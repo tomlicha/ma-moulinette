@@ -2,7 +2,7 @@
 
 Spécification permanente. Proposée et construite le 18 novembre 2026. Une route de lumière suspendue dans le ciel de nuit, au-dessus du Col des Érables, où l'on monte par un ascenseur posé au bord du lac. Le document décrit le tracé, l'ascenseur, le rendu, ce qui a changé dans le moteur ([parcours.md](parcours.md)) et ce qui reste.
 
-Code : données [`src/domain/course/courses/arc-en-ciel.ts`](../../src/domain/course/courses/arc-en-ciel.ts), rendu [`src/render/world/sky-road.ts`](../../src/render/world/sky-road.ts), tests [`src/domain/sim/lift.test.ts`](../../src/domain/sim/lift.test.ts).
+Code : données [`src/domain/course/courses/arc-en-ciel.ts`](../../src/domain/course/courses/arc-en-ciel.ts), rendu [`src/render/world/sky-road.ts`](../../src/render/world/sky-road.ts) et [`src/render/world/cabins/`](../../src/render/world/cabins/), tests [`src/domain/sim/lift.test.ts`](../../src/domain/sim/lift.test.ts).
 
 ![Plan et profil](route-arc-en-ciel-plan.svg)
 
@@ -79,11 +79,14 @@ Ce que ça donne : le trainer reste à plat dans la cabine ; la montée du réca
 
 ### Ce que l'on voit
 
-- **En bas** : une plateforme ronde au bout de la Jetée, cerclée de lumière, et l'arche « ROUTE ARC-EN-CIEL · ASCENSEUR » à l'entrée de la Jetée.
-- **La colonne** : des anneaux de lumière tous les 20 m (à l'image), de la plateforme à la Gare, et quatre faisceaux. Les anneaux s'allument quand la cabine les passe. La cabine est un disque de verre pâle, sans parois : rien ne cache la vue. De jour, la colonne est un trait pâle, visible de loin.
-- **La caméra** recule de 1,2 m à mi-montée et lève un peu le regard (1,5 m au-dessus du cycliste) : le lac et la vallée s'éloignent autour de la cabine. Sa hauteur suit la cabine sans amorti (elle monte jusqu'à 20 m/s à l'image), et le cycliste reste à plat dessus.
+Refait le 23 décembre 2026 ([spec](../superpowers/specs/2026-12-23-cabines-celestes-design.md)), avec le même vocabulaire pour le téléphérique de l'Alpe ([vraies-routes.md](vraies-routes.md)).
+
+- **La nuit tombe avec la cabine.** Le ciel du parcours se fond dans un ciel étoilé épuré (nuit profonde, Voie lactée et très douces nébuleuses face au cycliste, étoiles fines dont quelques-unes à aigrettes, deux étoiles filantes rares), et revient avant l'arrivée. Ni planète ni lune (demande de Tom). La lumière et la brume suivent ; les nuages se fondent puis disparaissent. La force de ce voile ne dépend que de l'avancée du trajet (`ride-envelope.ts`) ; le canevas l'écrit dans `data-cosmos`.
+- **La cabine céleste** (`cabin.ts`) : un plancher-galaxie qui tourne avec une rose des étoiles, un anneau qui se remplit avec le trajet, une balustrade, des arceaux dorés en dôme, une étoile au sommet, des lanternes qui se balancent, de la poussière d'étoiles qui monte.
+- **La colonne** : une double hélice semée d'étoiles qui s'allument au passage, un anneau tous les 24 m (à l'image), des traînées qui filent le long de la cabine. Les deux brins partent sur les côtés de la route qui arrive, pour ne pas passer devant la caméra.
+- **Les gares** : en bas, une rose des étoiles au bout de la Jetée et l'arche « ROUTE ARC-EN-CIEL · ASCENSEUR » à son entrée ; en haut, la Gare céleste, un anneau de 12,5 m bordé de bornes étoilées, avec une arche d'étoiles d'où l'Arche s'élance. Le ruban commence au bord de la Gare.
+- **La caméra** (`CABIN_CAMERA` de `ride-view.ts`) : au milieu du trajet elle recule de 3,6 m, monte à peine (40 cm) et tourne un peu autour de la cabine ; elle reste basse pour que les étoiles occupent le haut de l'image et que le cycliste reste au-dessus du bandeau du HUD (le quart du bas sur un téléphone couché) ; aux deux bouts elle est la caméra de poursuite. Dans les 14 derniers mètres avant d'embarquer, elle reste sur la gare au lieu de viser le trajet, des centaines de mètres plus haut. Sa position suit la cabine sans amorti.
 - **En haut**, la cabine passe par la trémie de la Gare et en devient le milieu. Elle reste en haut tant que personne ne la reprend.
-- **En haut, la Gare céleste** : une plateforme plus large, bordée de lanternes, d'où l'Arche s'élance.
 - **Dans le HUD**, le bandeau du bas change de sens pendant la montée ([hud.md](hud.md)) :
   - « Altitude 263 m » à la place de la pente ;
   - « Ascenseur céleste · 100 → 480 m » ;
@@ -98,7 +101,7 @@ Ce que ça donne : le trainer reste à plat dans la cabine ; la montée du réca
 
 - **Six bandes de couleur** sur la largeur, du rouge au violet, en facettes nettes comme le reste du monde. La matière émet un peu de lumière : elle se lit dans le noir sans éblouir.
 - **Une lumière qui court** le long des bandes, dans le sens de la marche, un peu plus vite que le cycliste (un trait tous les 36 m). C'est ce qui donne la vitesse, là où le sol donne d'habitude des herbes et des piquets qui défilent.
-- **Le dessous** est bleu nuit, avec un liseré lumineux sur les bords : c'est ce qu'on voit de la Spirale au-dessus de soi et de la Crête depuis la Plongée.
+- **Le dessous** est bleu nuit (de nuit, une lueur violette, pour qu'il ne fasse pas un trou noir dans le ciel), avec un liseré lumineux sur les bords : c'est ce qu'on voit de la Spirale au-dessus de soi et de la Crête depuis la Plongée.
 - **Des coins ronds** : d'une route du ciel à la suivante, les six bandes tournent avec la route, sur l'arc que suit le cycliste ([`sky-corners.ts`](../../src/render/world/sky-corners.ts)). À la fourche de la Porte des nuages, la route du parcours passe au-dessus.
 - **Pas de garde-corps.** À la place des piquets blancs, des **balises** flottent tous les 50 m de chaque côté (petits prismes de lumière). Les bornes kilométriques deviennent des anneaux posés sur la chaussée.
 - Pas d'asphalte ni de tirets.
@@ -108,8 +111,8 @@ Ce que ça donne : le trainer reste à plat dans la cabine ; la montée du réca
 
 | Lieu | Ce qu'on y trouve |
 |---|---|
-| Pied de l'ascenseur | la plateforme de lumière ; l'arche du départ à l'entrée de la Jetée |
-| Gare céleste | la plateforme flottante et ses lanternes |
+| Pied de l'ascenseur | la rose des étoiles et la cabine ; l'arche du départ à l'entrée de la Jetée |
+| Gare céleste | l'anneau flottant, ses bornes étoilées et son arche d'étoiles |
 | Porte des nuages | cinq anneaux de lumière qui se resserrent, à l'entrée de la Spirale |
 | Le Zénith | un îlot de roche flottant, des cristaux à facettes, une coupole d'observatoire |
 | La Bascule | un grand anneau incliné au début de la Plongée |
@@ -127,7 +130,7 @@ Une ambiance `night`, à côté de `day` et `sunset` ([`ambiance.ts`](../../src/
 - assez de lumière pour lire le relief et la Descente au sol ;
 - `Ambiance.skyRoadGlow` règle la lumière propre de la route : 0 de jour (pastel), 0,25 au couchant, 1 la nuit.
 
-Ce qui bouge : la lumière qui court, les étoiles qui scintillent, les anneaux de l'ascenseur qui s'allument. Tout se calcule dans la carte graphique, sauf la cabine et la couleur des anneaux.
+Ce qui bouge : la lumière qui court, les étoiles qui scintillent, les étoiles de l'ascenseur qui s'allument, l'intérieur de la cabine. Tout se calcule dans la carte graphique, sauf la position de la cabine et de ses quelques pièces tournantes.
 
 ## La physique ne triche pas
 
@@ -173,6 +176,6 @@ Dans le menu « Rouler », la Route arc-en-ciel est une quatrième touche ; son 
 - De jour, la route reste opaque : pastel, mais pas translucide.
 - Les sons (il n'y en a pas encore dans l'application).
 - **Non vérifié** :
-  - la lumière qui court et la montée regardées en mouvement (jugées sur des images fixes) ;
+  - la lumière qui court, la montée et les animations de la cabine regardées en mouvement (jugées sur des images fixes) ;
   - la performance sur un vrai téléphone (le ruban fait environ 80 000 triangles) ;
   - le sol sous l'Arche loin du Sommet, vu de près.
