@@ -50,6 +50,7 @@ export function composeHud(w: Wiring): void {
     void v.firstFrame.then(() => rideLoading.hide());
     v.setActive(w.router.current() === 'sortie');
     v.setOthers(() => w.ridersHere());
+    v.setLeader(() => w.leaderSlot());
     v.onTags = (tags) => riderTags.set(tags);
     v.onNearby = (n) => ridePanel.setNearby(n, w.rideSession.active ? w.rideSession.draft : 0);
     v.onStats = (s) => {

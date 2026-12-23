@@ -217,6 +217,11 @@ html[data-notch='left'] .ride { --edge-r: 12px; }
 }
 .rider-tag-dist { color: #E3EAF3; font-weight: 500; font-variant-numeric: tabular-nums; }
 .rider-tag.far { opacity: .6; }
+/* Le meneur de la séance de groupe : médaillon à couronne, fond plus soutenu (couleur : shared/leader-color.ts). */
+.rider-tag-crown { display: none; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #FF5A1F; }
+.rider-tag-crown svg { width: 14px; height: 14px; }
+.rider-tag.leader { align-items: center; padding-left: 3px; background: rgb(18 23 32 / .72); }
+.rider-tag.leader .rider-tag-crown { display: grid; }
 /* Pastille de la salle, à gauche du bouton du menu : dit tout de suite si les autres nous voient. */
 .ride-crowd {
   position: absolute; z-index: 3; top: var(--edge-t); right: calc(var(--edge-r) + 52px); height: 44px; box-sizing: border-box;

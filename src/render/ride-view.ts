@@ -10,6 +10,8 @@ import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
 import { inFormation } from './riders/group-formation';
+import { LeaderMarker } from './riders/leader-marker';
+import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
@@ -139,6 +141,8 @@ export class RideView {
   onLost?: (loss: GpuLoss) => void;
   /** Noms des autres coureurs proches avec leur place à l'écran, à chaque image (pixels CSS du canevas). */
   onTags?: (tags: RiderTag[]) => void;
+  /** Où chercher le meneur de la séance de groupe quand il est hors de vue, à chaque image ; `undefined` : rien à montrer. */
+  onLeader?: (beacon: LeaderBeacon | undefined) => void;
   /** Coureurs proches devant et derrière le joueur, quatre fois par seconde. */
   onNearby?: (n: NearbyRiders) => void;
   private lastNearby = 0;
@@ -162,6 +166,8 @@ export class RideView {
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
   private lane = LANE_M;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
+  private leaderSource: () => number | undefined = () => undefined;
+  private readonly leader = new LeaderMarker();
   private readonly sky: THREE.Mesh;
   private readonly world: World;
   private mood: Mood = 'day';
@@ -210,7 +216,7 @@ export class RideView {
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
     this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
-    this.scene.add(this.rider.group, this.others.group, this.gates.group);
+    this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
     if (dynamicResolution) {
@@ -462,6 +468,7 @@ export class RideView {
     const riders = this.othersSource();
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
     this.others.place(dt, riders, this.p, lanes.others);
+    this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
     const mood = this.journey.course?.ambiance ?? 'day';
     if (mood !== this.mood) {
       this.mood = mood;
@@ -598,6 +605,11 @@ export class RideView {
     this.othersSource = source;
   }
 
+  /** Le numéro du meneur à repérer : appelée à chaque image ; `undefined` : personne. */
+  setLeader(source: () => number | undefined) {
+    this.leaderSource = source;
+  }
+
   /** Portes des paliers de séance à venir, vide hors séance. */
   setGates(
     { state, runner, paused }: { state?: WorkoutState; runner?: WorkoutRunner; paused: boolean },
@@ -624,6 +636,7 @@ export class RideView {
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
     this.others.dispose();
+    this.leader.dispose();
     releaseGroundWear();
     removeEventListener('resize', this.onWindowResize);
     void this.renderer.dispose();
@@ -829,7 +842,8 @@ export class RideView {
       this.rider.animate(dt, this.state.cadenceRpm, speedMs, this.standing.on, this.grounded);
     }
     this.gates.update(dt, this.dist);
-    const others = this.others.place(dt, riders, this.p, lanes.others);
+    const leaderSlot = this.leaderSource();
+    const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot);
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
       this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z }))));
@@ -847,7 +861,9 @@ export class RideView {
     this.world.update(dt, this.p);
     this.follow(dt);
     this.camera.updateMatrixWorld(); // les noms se projettent avec la caméra de cette image, pas celle de la précédente
-    this.onTags?.(this.others.tags(others, this.camera, this.size.w, this.size.h));
+    const lead = this.leader.update(dt, leaderSlot, riders, this.others, this.p, this.camera);
+    this.onTags?.(this.others.tags(others, this.camera, this.size.w, this.size.h, lead.tag));
+    this.onLeader?.(lead.beacon);
     if (this.pacer.due(now)) renderWithSingleMatrixPass(this.renderer, this.scene, this.camera);
     if (!this.drawn) {
       this.drawn = true;

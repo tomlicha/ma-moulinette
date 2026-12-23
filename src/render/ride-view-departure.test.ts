@@ -28,6 +28,7 @@ function view(everyMs: number) {
     othersSource: () => [],
     traffic: { update: () => ({}) },
     others: { place: noop },
+    leader: { object: { visible: true } },
     shownDistance: { reset: noop },
     journey: { pointAt: () => ({}) },
     mood: 'day',
@@ -49,6 +50,7 @@ describe('drawDeparture', () => {
     const v = view(0);
     for (let i = 0; i < 3; i++) draw(v);
     expect(render).toHaveBeenCalledTimes(3);
+    expect(v.leader.object.visible).toBe(false); // pas de couronne au départ du garage
   });
 
   it('ne dessine que l’ouverture demandée, et rend tout le canevas à la fin', () => {
