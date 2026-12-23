@@ -99,7 +99,7 @@ function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps 
   const key = (i: number) => `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
   const at = new Map<string, number[]>();
   for (let i = 0; i < pos.count; i++) {
-    if (i % 2048 === 2047) yield;
+    if (i % 512 === 511) yield;
     const kk = key(i);
     const list = at.get(kk);
     if (list) list.push((i / 3) | 0);
@@ -108,7 +108,7 @@ function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps 
   const cos = Math.cos((creaseDeg * Math.PI) / 180);
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
-    if (i % 1024 === 1023) yield; // chaque sommet : une clé en chaîne et une recherche (≈ 8 µs)
+    if (i % 256 === 255) yield; // chaque sommet : une clé en chaîne et une recherche (≈ 20 µs sur ordinateur)
     const own = (i / 3) | 0;
     const ol = Math.hypot(face[own * 3]!, face[own * 3 + 1]!, face[own * 3 + 2]!) || 1;
     let x = 0;
@@ -170,13 +170,19 @@ export function* buildVelodromeSteps(): Steps<Velodrome> {
 
   yield;
   // --- Piste : bande bleue, béton, lignes peintes -------------------------------------------------------------------
+  // Une pause entre deux bandes : chacune calcule un millier de rangées de points (30 ms en tout d'un bloc).
   flat.add(ribbon(lap.map((s) => [P(s, 0), P(s, U_TRACK)])), C.blue);
+  yield;
   flat.add(ribbon(lap.map((s) => [P(s, U_TRACK), P(s, U_TOP)])), C.track);
+  yield;
   const paint = (u: number, w: number, color: number) =>
     flat.add(ribbon(lap.map((s) => [P(s, u - w / 2, track.height(s, u - w / 2) + 0.015), P(s, u + w / 2, track.height(s, u + w / 2) + 0.015)])), color);
   paint(U_MEASURING, 0.05, C.black); // ligne de mesure, 20 cm au-dessus du bord intérieur
+  yield;
   paint(U_TRACK + 0.85, 0.05, C.red); // ligne des sprinteurs
+  yield;
   paint(U_MEASURING + 2.45, 0.05, C.stayer); // ligne des stayers
+  yield;
 
   // Bordure intérieure en béton clair, puis la pelouse.
   const APRON = 2.5;
@@ -226,8 +232,12 @@ export function* buildVelodromeSteps(): Steps<Velodrome> {
   };
   const ring = span(gapTo, gapFrom + L, LAP_STEP_M);
   const profiles = ring.map((s) => profile(s).pts.map(([u, y]) => P(s, u, y)));
+  yield;
   // Le mur projette son ombre sur la piste ; la coursive et le talus, non.
-  profile(0).colors.forEach((color, j) => (j < 3 ? k : flat).add(ribbon(profiles.map((row) => [row[j]!, row[j + 1]!])), color));
+  for (const [j, color] of profile(0).colors.entries()) {
+    (j < 3 ? k : flat).add(ribbon(profiles.map((row) => [row[j]!, row[j + 1]!])), color);
+    yield;
+  }
   // Bouts du talus de part et d'autre de la porte, et flanc de la piste dans l'ouverture.
   for (const [s, flip] of [[gapFrom, false], [gapTo, true]] as const) {
     const pts = profile(s).pts.map(([u, y]) => P(s, u, y));

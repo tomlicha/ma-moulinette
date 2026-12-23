@@ -313,7 +313,11 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
 /* ---------- Clôture ---------- */
 
 /** Clôture en bois sur le bord droit, par tronçons : piquets tous les 2,6 m et deux lisses. */
-function buildFence(layout: WorldLayout): THREE.Group {
+/** Piquets ou lisses posés entre deux pauses : une tranche de quelques ms, même sur un téléphone. */
+const FENCE_PER_SLICE = 512;
+
+/** La clôture, par étapes : plus de 20 ms d'un bloc sur ordinateur, 80 ms sur un téléphone. */
+export function* buildFenceSteps(layout: WorldLayout): Steps<THREE.Group> {
   const lat = -(ROAD_HALF + 2.3); // côté négatif : à droite dans le sens de définition de la route
   const step = 2.6;
   const posts: THREE.Vector3[][] = [];
@@ -322,6 +326,7 @@ function buildFence(layout: WorldLayout): THREE.Group {
     const e = layout.network.edges.get(l.edge)!;
     const out: THREE.Vector3[] = [];
     for (let s = l.from; s <= l.to; s += step) {
+      if (out.length % FENCE_PER_SLICE === FENCE_PER_SLICE - 1) yield;
       const p = e.pointAt(s);
       const side = sideOf(e.headingAt(s));
       const x = p.x + side.x * lat;
@@ -343,14 +348,15 @@ function buildFence(layout: WorldLayout): THREE.Group {
   let ip = 0;
   let ir = 0;
   for (const line of posts) {
-    line.forEach((q, k) => {
+    for (const [k, q] of line.entries()) {
+      if (ip % FENCE_PER_SLICE === FENCE_PER_SLICE - 1) yield;
       dummy.position.copy(q);
       dummy.rotation.set(0, k * 1.7, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       postMesh.setMatrixAt(ip++, dummy.matrix);
       const next = line[k + 1];
-      if (!next) return;
+      if (!next) continue;
       for (const h of [0.5, 0.95]) {
         mid.copy(q).add(next).multiplyScalar(0.5);
         dummy.position.set(mid.x, mid.y + h, mid.z);
@@ -359,7 +365,7 @@ function buildFence(layout: WorldLayout): THREE.Group {
         dummy.updateMatrix();
         railMesh.setMatrixAt(ir++, dummy.matrix);
       }
-    });
+    }
   }
   railMesh.count = ir;
   g.add(postMesh, railMesh);
@@ -741,7 +747,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;
-  const fence = buildFence(layout);
+  const fence = yield* buildFenceSteps(layout);
   yield;
   const arches = buildArches(layout);
   arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches
