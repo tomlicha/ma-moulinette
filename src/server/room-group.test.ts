@@ -410,3 +410,33 @@ describe('Room : une connexion tombée garde sa place dans le groupe', () => {
     expect(conn.last('groupState')!.group).toMatchObject({ id: 'g1', leader: slot });
   });
 });
+
+describe('Room : partir maintenant et invitation', () => {
+  const create = (send: (i: number, m: object) => void) => send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+
+  it('« partir maintenant » : le meneur seul avance le départ à 10 s, une seule fois', () => {
+    const { conns, send, advance, now } = setup();
+    create(send);
+    const id = conns[0]!.last('groupState')!.group.id as string;
+    send(1, { type: 'groupJoin', id });
+    send(1, { type: 'groupStartNow' });
+    expect(conns[1]!.count('groupTime')).toBe(0);
+    send(0, { type: 'groupStartNow' });
+    const t0 = now() + 10_000;
+    expect(conns[0]!.last('groupTime')).toEqual({ type: 'groupTime', id, t0 });
+    expect(conns[1]!.last('groupTime')).toEqual({ type: 'groupTime', id, t0 });
+    advance(1000);
+    send(0, { type: 'groupStartNow' });
+    expect(conns[0]!.count('groupTime')).toBe(1);
+  });
+
+  it('invite les coureurs connectés qui ont ajouté le créateur en ami, et eux seuls', () => {
+    const { conns, send, now } = setup();
+    send(1, { type: 'friends', ids: ['u0'] }); // Léa a ajouté Tom
+    send(0, { type: 'friends', ids: ['u2'] }); // Tom a ajouté Émile : ne suffit pas
+    create(send);
+    expect(conns[1]!.last('groupInvite')).toMatchObject({ name: 'Tom', workoutName: 'Sweet spot', t0: now() + 300_000 });
+    expect(conns[2]!.count('groupInvite')).toBe(0);
+    expect(conns[0]!.count('groupInvite')).toBe(0);
+  });
+});

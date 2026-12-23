@@ -5,7 +5,8 @@ import { Rider } from './rider';
 import { lightRiderAssets } from './light-assets';
 import { kitFor } from './jersey';
 import { declutter, laneOf } from './others-model';
-import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
+import { sideOf, type WorldLayout } from '../world/world-layout';
+import { poseOnRoad, steerOf } from './road-pose';
 import type { Surface } from '../../domain/course/velodrome-track';
 import type { Figure } from '../../shared/figure';
 
@@ -136,8 +137,18 @@ export class OthersLayer {
     for (const s of this.shown.values()) s.rider.castShadows(on);
   }
 
-  /** Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés. */
-  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3, lanes?: ReadonlyMap<number, number>, keepSlot?: number): PlacedRider[] {
+  /**
+   * Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés.
+   * `lanes` : leur place en travers ; `driftOf` : la vitesse à laquelle ils en changent, en m/s.
+   */
+  place(
+    dtS: number,
+    riders: readonly RemoteRiderView[],
+    self: THREE.Vector3,
+    lanes?: ReadonlyMap<number, number>,
+    keepSlot?: number,
+    driftOf?: (slot: number) => number,
+  ): PlacedRider[] {
     const near: { r: RemoteRiderView; dist: number }[] = [];
     for (const r of riders) {
       const dist = Math.hypot(r.point.x - self.x, r.point.z - self.z);
@@ -186,7 +197,6 @@ export class OthersLayer {
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;
 
-      const f = forwardOf(s.heading);
       const side = sideOf(s.heading);
       const lane = lanes?.get(r.slot) ?? laneOf(r.slot, this.laneM);
       const x = r.point.x + side.x * lane;
@@ -196,9 +206,7 @@ export class OthersLayer {
       const ground = this.layout.roadY(r.point.edgeId, r.point.y, r.point.x, r.point.z);
       const y = ground + surf.lift;
       const rise = this.layout.roadY(r.point.edgeId, r.point.y + (2 * r.gradePct) / 100, r.point.x, r.point.z) - ground; // montée sur 2 m, relief exagéré compris
-      s.rider.group.position.set(x, y + 0.04, z);
-      s.rider.group.lookAt(x + f.x * 2, y + 0.04 + rise, z + f.z * 2);
-      if (surf.bank) s.rider.group.rotateZ(-surf.bank);
+      poseOnRoad(s.rider.group, { x, y: y + 0.04, z }, s.heading, rise, surf.bank, steerOf(driftOf?.(r.slot) ?? 0, r.speedMs));
       s.rider.animate(dtS, r.riding ? r.cadenceRpm : 0, r.speedMs);
       placed.push({ slot: r.slot, name: r.name, x, y, z, distanceM: dist });
     }

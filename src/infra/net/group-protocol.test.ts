@@ -57,3 +57,23 @@ describe('message « figure »', () => {
     expect(m).toEqual({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom', uid: 'd09b3a41-f775' }, { slot: 2, name: 'Léa' }, { slot: 3, name: 'X' }] });
   });
 });
+
+describe('lancement de groupe', () => {
+  it('lit « groupStartNow » du client', () => {
+    expect(parseClientMessage('{"type":"groupStartNow"}')).toEqual({ type: 'groupStartNow' });
+  });
+
+  it('relit le nouvel horaire et l’invitation', () => {
+    const time = { type: 'groupTime', id: 'g1', t0: 5000 } as const;
+    const invite = { type: 'groupInvite', id: 'g1', name: 'Léa', workoutName: 'Sweet spot', t0: 5000 } as const;
+    expect(parseServerMessage({ ...time })).toEqual(time);
+    expect(parseServerMessage({ ...invite })).toEqual(invite);
+  });
+
+  it.each([
+    ['groupTime sans heure', { type: 'groupTime', id: 'g1', t0: 'bientôt' }],
+    ['groupInvite sans nom', { type: 'groupInvite', id: 'g1', workoutName: 'x', t0: 1 }],
+  ])('refuse : %s', (_l, m) => {
+    expect(parseServerMessage(m)).toBeUndefined();
+  });
+});

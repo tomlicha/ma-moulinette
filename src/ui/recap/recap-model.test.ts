@@ -118,6 +118,12 @@ describe('summarize', () => {
     expect(s.chartPeakW).toBe(1.3 * FTP);
   });
 
+  it('ne compte pas dans le dénivelé le saut d’altitude d’un trajet déplacé', () => {
+    const samples: Sample[] = Array.from({ length: 20 }, (_, i) => ({ t: T0 + i * 1000, powerW: 150, altitudeM: (i < 10 ? 100 : 400) + i, ...(i === 10 ? { relocated: true } : {}) }));
+    expect(summarize(recording(samples), { ftpW: FTP }).climbM).toBe(18);
+    expect(summarizeRun(recording(samples), { thresholdPaceSPerKm: 300 }).climbM).toBe(18);
+  });
+
   it('laisse vides les mesures sans capteur', () => {
     const samples: Sample[] = Array.from({ length: 120 }, (_, i) => ({ t: T0 + i * 1000, powerW: 150 }));
     const s = summarize(recording(samples), { ftpW: FTP });

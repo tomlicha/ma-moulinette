@@ -10,7 +10,7 @@ function setup(skewMs = 0, me: number | null = 1) {
   let t = 1_000_000; // heure de l'appareil
   const timers: { at: number; fn: () => void; id: number }[] = [];
   let nextId = 1;
-  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn() } satisfies GroupWorld;
+  const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn() } satisfies GroupWorld;
   const session = new GroupSession({
     world,
     selfSlot: () => me ?? undefined,
@@ -351,6 +351,97 @@ describe('GroupSession', () => {
     session.handle({ type: 'groupState', group: state({ ftpW: 310, massKg: 82, t0: 1_000_000 - 1000 }) });
     answerPing();
     expect(go.mock.calls[0]![0].ref).toEqual({ ftpW: 310, massKg: 82 });
+  });
+
+  describe('lancement : attente, nouvel horaire, invitation', () => {
+    it('un nouvel horaire reprogramme le départ', () => {
+      const { session, advance, answerPing, state, now } = setup();
+      const go = vi.fn();
+      session.on('go', go);
+      session.handle({ type: 'groupState', group: state() });
+      answerPing();
+      expect(session.pending).toBe(true);
+      session.handle({ type: 'groupTime', id: 'g1', t0: now() + 10_000 });
+      advance(10_500);
+      expect(go).toHaveBeenCalledTimes(1);
+      expect(session.pending).toBe(false);
+    });
+
+    it('un nouvel horaire reçu avant l’horloge commune ne fait pas partir', () => {
+      const { session, state, now } = setup();
+      const go = vi.fn();
+      session.on('go', go);
+      session.handle({ type: 'groupState', group: state() });
+      session.handle({ type: 'groupTime', id: 'g1', t0: now() - 1 });
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it('sans horloge commune, un départ déjà programmé suit le nouvel horaire', () => {
+      const { session, advance, state, now } = setup();
+      const go = vi.fn();
+      session.on('go', go);
+      session.handle({ type: 'groupState', group: state() });
+      advance(2100); // pas de réponse : le départ est programmé avec l'heure de l'appareil
+      session.handle({ type: 'groupTime', id: 'g1', t0: now() + 10_000 });
+      advance(10_500);
+      expect(go).toHaveBeenCalledTimes(1);
+    });
+
+    it('le nouvel horaire d’un autre groupe est ignoré ; le sien est signalé par `changed`', () => {
+      const { session, state } = setup();
+      const changed = vi.fn();
+      session.on('changed', changed);
+      session.handle({ type: 'groupState', group: state() });
+      session.handle({ type: 'groupTime', id: 'autre', t0: 5 });
+      expect(session.group?.t0).toBe(state().t0);
+      expect(changed).toHaveBeenCalledTimes(1);
+      session.handle({ type: 'groupTime', id: 'g1', t0: 2_000_000 });
+      expect(session.group?.t0).toBe(2_000_000);
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it('startNow : le meneur seul, avant le départ', () => {
+      const guest = setup(0, 2);
+      guest.session.handle({ type: 'groupState', group: guest.state() });
+      guest.session.startNow();
+      expect(guest.world.startGroupNow).not.toHaveBeenCalled();
+      const lead = setup(0, 1);
+      lead.session.handle({ type: 'groupState', group: lead.state() });
+      lead.session.startNow();
+      expect(lead.world.startGroupNow).toHaveBeenCalledTimes(1);
+    });
+
+    it('startNow est sans effet une fois parti', () => {
+      const { session, world, state, answerPing } = setup(0, 1);
+      session.handle({ type: 'groupState', group: state({ t0: 1_000_000 - 1000 }) });
+      answerPing();
+      session.startNow();
+      expect(world.startGroupNow).not.toHaveBeenCalled();
+    });
+
+    it('invitation : une fois par groupe, jamais quand on est déjà dans un groupe', () => {
+      const { session, state } = setup();
+      const invite = vi.fn();
+      session.on('invite', invite);
+      const msg = { type: 'groupInvite', id: 'g7', name: 'Léa', workoutName: 'Sweet spot', t0: 5 } as const;
+      session.handle(msg);
+      session.handle(msg);
+      expect(invite).toHaveBeenCalledTimes(1);
+      expect(invite).toHaveBeenCalledWith({ id: 'g7', name: 'Léa', workoutName: 'Sweet spot', t0: 5 });
+      session.handle({ type: 'groupState', group: state() });
+      session.handle({ ...msg, id: 'g8' });
+      expect(invite).toHaveBeenCalledTimes(1);
+    });
+
+    it('départ manqué à cause d’une course à pied : la salle est prévenue', () => {
+      const { session, world, state } = setup();
+      const left = vi.fn();
+      session.on('left', left);
+      session.handle({ type: 'groupState', group: state() });
+      session.leave('run');
+      expect(world.leaveGroup).toHaveBeenCalledTimes(1);
+      expect(left).toHaveBeenCalledWith('run', 'Séance de Léa');
+    });
   });
 
   describe('recalage sur le groupe', () => {

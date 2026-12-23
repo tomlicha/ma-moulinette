@@ -26,7 +26,7 @@ function view(everyMs: number) {
     figure: 'ride',
     rider: { group: { position: { set: noop }, lookAt: noop }, animate: noop },
     othersSource: () => [],
-    traffic: { update: () => ({}) },
+    traffic: { update: () => ({}), holdSelf: vi.fn() },
     others: { place: noop },
     leader: { object: { visible: true } },
     shownDistance: { reset: noop },
@@ -51,6 +51,7 @@ describe('drawDeparture', () => {
     for (let i = 0; i < 3; i++) draw(v);
     expect(render).toHaveBeenCalledTimes(3);
     expect(v.leader.object.visible).toBe(false); // pas de couronne au départ du garage
+    expect(v.traffic.holdSelf).toHaveBeenCalledTimes(3); // l'avatar est tenu dans sa voie : il ne saute pas ensuite
   });
 
   it('ne dessine que l’ouverture demandée, et rend tout le canevas à la fin', () => {
