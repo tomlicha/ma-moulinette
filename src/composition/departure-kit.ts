@@ -32,7 +32,7 @@ export function composeDepartureKit(w: Wiring): GarageDeparture {
     hurryWorld: () => {
       // Sans ami : le trajet repart du départ du parcours, pas de là où la sortie d'avant s'est arrêtée (le garage s'y ancre).
       if (!friend && !w.rideSession.active && !w.runActive()) {
-        w.journey.setCourse(w.home.selectedCourseId());
+        w.journey.setCourse(w.rideCourseId());
         w.syncViewWorld();
       }
       w.rideViews.hurry();

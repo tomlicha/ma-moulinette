@@ -17,6 +17,8 @@ export interface RecapSenderDeps {
   name(): string;
   /** Le cycliste pédale en ce moment : le compte à rebours attend qu'il s'arrête. */
   pedaling?(): boolean;
+  /** Rien ne doit partir tout seul (une séance de groupe est attendue : ce qui suit fait partie de la même activité). */
+  held?(): boolean;
   countdownS?: number;
 }
 
@@ -65,8 +67,8 @@ export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcom
     if (readiness === 'ready' && !followUp) {
       this.left = this.countdownS;
       this.setState('countdown');
-      this.tick();
       this.timer = setInterval(() => this.tick(), 1000);
+      this.tick();
     } else {
       this.setState(readiness === 'none' ? 'none' : 'manual');
     }
@@ -107,6 +109,7 @@ export class RecapSender extends TypedEmitter<{ state: [state: SendState, outcom
   }
 
   private tick(): void {
+    if (this.deps.held?.()) return this.hold();
     if (this.deps.pedaling?.()) {
       this.left = this.countdownS;
       this.emit('tick', this.left, true);

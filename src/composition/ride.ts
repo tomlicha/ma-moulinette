@@ -7,6 +7,7 @@ import { CogDiagnostics } from '../app/cog-diagnostics';
 import { RideControlsView } from '../ui/ride/ride-controls-view';
 import { RideSession } from '../app/ride-session';
 import { RideViewLoader } from '../app/ride-view-loader';
+import { warmUpCourseId, warmUpRecordedM } from '../app/warm-up';
 import { ShiftControllers } from '../app/shift-controllers';
 import { VirtualGearbox } from '../app/virtual-gearbox';
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
@@ -21,6 +22,9 @@ export function composeRide(w: Wiring): void {
   w.startRide = startRide;
   w.startRideBehind = startRideBehind;
   w.stopRide = stopRide;
+  // En attendant le départ d'un groupe, on s'échauffe sur son parcours, dans la même activité (app/warm-up.ts).
+  w.rideCourseId = () => warmUpCourseId(w.group, w.home.selectedCourseId());
+  w.carriedRecordedM = () => warmUpRecordedM(w.group, () => w.exporter.carriedM());
 
   /**
    * Le trajet de la page, sur tous les mondes réunis : la simulation, la vue 3D et le HUD le partagent ; il repart du
@@ -88,12 +92,12 @@ export function composeRide(w: Wiring): void {
     // Garage en course à pied : « Rouler » démarre une course (composition/run.ts).
     if (w.devicesView.sport === 'run') return void w.startRun();
     w.autoStart.disarm();
-    rideSession.start(w.riderInputs.rideMassKg, w.home.selectedCourseId());
+    rideSession.start(w.riderInputs.rideMassKg, w.rideCourseId(), undefined, undefined, w.carriedRecordedM());
   }
 
   function startRideBehind(pos: NetPosition) {
     w.autoStart.disarm();
-    rideSession.start(w.riderInputs.rideMassKg, w.home.selectedCourseId(), pos);
+    rideSession.start(w.riderInputs.rideMassKg, w.home.selectedCourseId(), pos, undefined, w.carriedRecordedM());
   }
 
   function stopRide(resetTrainer = true) {
@@ -117,10 +121,17 @@ export function composeRide(w: Wiring): void {
     w.log(`sortie virtuelle démarrée (${massKg} kg)`);
   });
 
-  rideSession.on('tick', ({ snapshot: s, powerW, cadenceRpm }) => {
-    w.exporter.onRide(s);
+  rideSession.on('tick', ({ snapshot: s, recordedM, powerW, cadenceRpm }) => {
+    w.exporter.onRide({ ...s, distanceM: recordedM });
     rideViews.view?.setState({ distanceM: s.distanceM, speedKmh: s.speedKmh, cadenceRpm, powerW, ftpW: w.readFtp() });
     w.world.update({ pos: journey.locate(s.distanceM), speedMs: s.speedKmh / 3.6, powerW, cadenceRpm, riding: true });
+  });
+
+  // Le trajet repart ailleurs sans que la sortie s'arrête : autre monde peut-être, et la caméra ne traverse pas la carte.
+  rideSession.on('relocated', () => {
+    w.exporter.onRelocated();
+    w.syncViewWorld();
+    rideViews.view?.snapCamera();
   });
 
   rideSession.on('paused', (distanceM) => {

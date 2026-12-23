@@ -14,6 +14,12 @@
 .op button, .op input, .op select { font-family: inherit; }
 .op button { cursor: pointer; }
 .op :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+/* L'accueil reste clair la nuit (ui/home/home.css, `.home`) : le panneau ouvert dessus aussi, avec ses valeurs. Sur la sortie,
+   il suit l'appareil. */
+body:has(section[data-view='accueil']:not([hidden])) .op {
+  color-scheme: light; --fg: #14171A; --muted: #4F5865; --card: #fff; --raised: #fff; --line: rgb(90 60 30 / .16); --btn-line: #8B8478;
+  --accent: #C2410C; --on-accent: #fff; --err: #C92A2A; --ok: #2B8A3E;
+}
 .op-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .op-panel { width: min(560px, 100%); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--card); box-shadow: -18px 0 48px rgb(20 23 26 / .25); animation: op-in .22s ease-out; }
@@ -55,11 +61,29 @@
 .op-btn-quiet { background: var(--raised); color: var(--fg); border: 1px solid var(--btn-line); margin-top: 14px; }
 
 .op-create-row { display: flex; gap: 10px; align-items: center; }
+.op-create-row + .op-create-row { margin-top: 10px; }
+.op-create .op-kicker { margin-bottom: 8px; }
+/* Séance et parcours se partagent la ligne : les noms de séance, plus longs, ont la plus grande part. */
+.op-choice { flex: 1; min-width: 0; }
+.op-choice:first-child { flex: 1.4; }
+.op-choice select { width: 100%; text-overflow: ellipsis; }
 .op-select select { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); font-size: 16px; font-weight: 600; }
 
 .op-lobby { display: flex; flex-direction: column; }
-.op-name { margin: 0; font: 700 30px/1.1 var(--op-num); }
-.op-count { margin: 6px 0 12px; font: 700 40px/1 var(--op-num); color: var(--accent); font-variant-numeric: tabular-nums; }
+.op-lobby-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.op-lobby-id { flex: 1; min-width: 0; }
+.op-name { margin: 0; overflow-wrap: anywhere; font: 700 30px/1.1 var(--op-num); }
+/* Le décompte, à droite du nom : ce qu'on vient lire. Il grandit pour les dix dernières secondes. */
+.op-count { flex: none; margin: 0; text-align: right; font: 700 13px/normal var(--op-num); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.op-count b { display: block; margin-top: 2px; font-size: 52px; line-height: .9; letter-spacing: 0; text-transform: none; color: var(--accent); font-variant-numeric: tabular-nums; }
+.op-count[data-final] b { font-size: 70px; }
+.op-lobby .op-sub { margin: 8px 0 0; }
+.op-lobby .wo-profile { height: 96px; margin: 12px 0 0; border-radius: 6px; }
+.op-lobby .ftp-line { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+.op-lobby-go { display: flex; gap: 10px; margin: 16px 0 10px; }
+.op-lobby-go > .op-btn { flex: 1; margin: 0; min-height: 48px; }
+.op-pedals { color: var(--ok); font-weight: 700; }
+.op-lobby-leave { align-self: flex-start; }
 
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
@@ -71,5 +95,10 @@
   .op-row { min-height: 48px; }
   .op-who { font-size: 16px; }
   .op-name { font-size: 26px; }
-  .op-count { font-size: 34px; margin: 2px 0 8px; }
+  .op-count b { font-size: 42px; }
+  .op-count[data-final] b { font-size: 60px; }
+  .op-lobby .op-sub { margin-top: 4px; }
+  .op-lobby .wo-profile { height: 52px; margin-top: 8px; }
+  .op-lobby-go { margin: 12px 0 4px; }
+  .op-lobby-go > .op-btn { min-height: 44px; }
 }

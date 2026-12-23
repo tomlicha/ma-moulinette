@@ -75,21 +75,21 @@ const SCENARIOS = {
   ],
   finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
   group: [
-    'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+    'src/app/{group-session,group-departure,warm-up,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
     'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
   ],
   online: [
-    'src/app/{group-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+    'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
   ],
   passing: [
     'src/domain/sim/passing.ts', 'src/render/{ride-view.ts,riders/{traffic,others,others-model}.ts}',
     'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
   ],
   route: [
-    'src/app/group-session.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/group.ts',
+    'src/app/{group-session,group-departure}.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/{group,online-kit,group-ride-kit}.ts',
   ],
   integrations: [
     'src/ui/account/{final-surge,trainingpeaks}-dialog.ts', 'src/ui/account/integration-events.ts', 'src/app/{final-surge,trainingpeaks,provider}-*.ts',
@@ -191,8 +191,10 @@ const LONG = ['recap'];
  * Depuis le 23 décembre 2026 aussi : `bluetooth` (10 s de puissance nulle puis des envois attendus à l'heure ; sur mac, 325 s
  * et un échec contre 129 s les jours où il passe) et les vues de Montréal, la ville la plus lourde à construire (`montreal`,
  * `hiver` : sur iPad à 3, pas prête au bout de 150 s).
+ * `online` : son invitation s'efface au bout de 20 s et le grand décompte du départ dure 10 s d'horloge réelle, écran Sortie
+ * ouvert ; une page figée par les voisins les laisse passer sans les voir.
  */
-const ALONE = ['route', 'group', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

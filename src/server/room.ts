@@ -281,9 +281,19 @@ export class Room {
         this.friendStore?.save(m.userId, ids);
         return;
       }
-      case 'groupCreate':
+      case 'groupCreate': {
         this.releaseAway(m.userId);
-        return this.afterJoin(m, this.groups.create({ slot: m.slot, name: m.name }, msg.workout, msg.courseId, msg.startInS, this.now(), { ftpW: msg.ftpW, massKg: msg.massKg }), undefined);
+        const created = this.groups.create({ slot: m.slot, name: m.name }, msg.workout, msg.courseId, msg.startInS, this.now(), { ftpW: msg.ftpW, massKg: msg.massKg });
+        this.afterJoin(m, created, undefined);
+        if (created.ok) this.invite(m, created.group);
+        return;
+      }
+      case 'groupStartNow': {
+        const moved = this.groups.startNow(m.slot, this.now());
+        if (!moved) return;
+        for (const member of this.groups.members(moved.id)) this.tell(member.slot, { type: 'groupTime', id: moved.id, t0: moved.t0 });
+        return;
+      }
       case 'groupJoin':
         this.releaseAway(m.userId);
         return this.afterJoin(m, this.groups.join({ slot: m.slot, name: m.name }, msg.id), msg.id);
@@ -358,6 +368,14 @@ export class Room {
     if (left !== undefined) this.announceMembers(left);
     this.tell(m.slot, { type: 'groupState', group: { ...group, members: this.withUids(group.members) } });
     this.announceMembers(group.id, m.slot);
+  }
+
+  /** Les coureurs connectés qui ont ajouté le créateur en ami, et ne sont dans aucun groupe, apprennent qu'une séance s'ouvre. */
+  private invite(creator: Live, group: { id: string; workout: { name: string }; t0: number }): void {
+    for (const o of this.members.values()) {
+      if (o.userId === creator.userId || !this.areFriends(creator.userId, o.userId) || this.groups.groupOf(o.slot) !== undefined) continue;
+      this.tell(o.slot, { type: 'groupInvite', id: group.id, name: creator.name, workoutName: group.workout.name, t0: group.t0 });
+    }
   }
 
   private announceMembers(id: string, except?: number): void {
