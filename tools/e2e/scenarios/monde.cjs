@@ -11,8 +11,11 @@ module.exports = async function monde({ browser, url }) {
   await sleep(1500);
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const decor = () => page.evaluate(() => globalThis.__moulinetteDecor?.() ?? null);
+  // Le relevé jugé est celui qui a mis fin à l'attente, pas un second relevé pris plus tard : à moins d'une image par seconde
+  // (WebKit sans carte graphique), le cycliste avance de dizaines de mètres entre deux images, les morceaux semés sortent du
+  // rayon et les herbes, semées après les arbres, peuvent être à zéro à ce moment-là.
+  let d = null;
   const steps = new Steps(async (label) => {
-    const d = await decor();
     return { label, trees: (d?.trees ?? 0) > 0, bushes: (d?.bushes ?? 0) > 0, tufts: (d?.tufts ?? 0) > 0, rocks: (d?.rocks ?? 0) > 0 };
   });
 
@@ -26,8 +29,8 @@ module.exports = async function monde({ browser, url }) {
   // sur iPad, à 3 scénarios par processeur, elle n'était pas prête au bout de 300 s ; le scénario est joué avec la vue 3D).
   const t = Date.now();
   while (Date.now() - t < 480_000) {
-    const d = await decor();
-    if (d && d.tufts > 0 && d.bushes > 0) break;
+    d = await decor();
+    if (d && d.trees > 0 && d.bushes > 0 && d.tufts > 0 && d.rocks > 0) break;
     await sleep(500);
   }
   await sleep(1500);
