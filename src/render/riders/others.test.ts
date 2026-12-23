@@ -39,6 +39,12 @@ describe('OthersLayer.tags', () => {
     expect(layer.tags([at(1, 5, 30)], camera(), 1000, 500)).toEqual([]);
   });
 
+  it('le nom du meneur ne cède jamais sa place, même loin et masqué', () => {
+    const tags = layer.tags([at(1, 20), at(2, 160, 0, 160)], camera(), 1000, 500, { slot: 2, topY: 2 });
+    expect(tags[0]).toMatchObject({ slot: 2, leader: true });
+    expect(tags).toHaveLength(1);
+  });
+
   it('ne montre pas les coureurs trop lointains', () => {
     expect(layer.tags([at(1, 200, 0, 200)], camera(), 1000, 500)).toEqual([]);
   });
@@ -164,5 +170,19 @@ describe('OthersLayer : le détail selon la distance', () => {
     const far = l.group.children.filter((g) => g.position.x > 15);
     expect(far.filter((g) => has(g, 'femme léger'))).toHaveLength(1);
     expect(far.filter((g) => has(g, 'homme léger'))).toHaveLength(1);
+  });
+});
+
+describe('OthersLayer : le meneur', () => {
+  it('est dessiné même hors des plus proches, et l’on sait où est sa tête', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    const self = new THREE.Vector3();
+    const riders = Array.from({ length: 17 }, (_, i) => rider(i + 1, (i + 1) * 3));
+    expect(layer.place(0.016, riders, self).map((p) => p.slot)).not.toContain(17);
+    const placed = layer.place(0.016, riders, self, undefined, 17);
+    expect(placed.map((p) => p.slot)).toContain(17);
+    expect(placed).toHaveLength(16);
+    expect(layer.headOf(17, new THREE.Vector3())!.x).toBeCloseTo(51);
+    expect(layer.headOf(16, new THREE.Vector3())).toBeUndefined(); // lui a cédé sa place
   });
 });

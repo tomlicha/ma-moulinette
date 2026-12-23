@@ -36,6 +36,8 @@ export interface RiderTag {
   y: number;
   /** Distance au joueur, en m. */
   distanceM: number;
+  /** Le meneur de la séance de groupe : son nom est posé au-dessus de sa couronne et passe avant les autres. */
+  leader?: true;
 }
 
 const wrapPi = (a: number) => {
@@ -127,13 +129,15 @@ export class OthersLayer {
   }
 
   /** Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés. */
-  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3, lanes?: ReadonlyMap<number, number>): PlacedRider[] {
+  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3, lanes?: ReadonlyMap<number, number>, keepSlot?: number): PlacedRider[] {
     const near: { r: RemoteRiderView; dist: number }[] = [];
     for (const r of riders) {
       const dist = Math.hypot(r.point.x - self.x, r.point.z - self.z);
       if (dist <= SHOW_WITHIN_M) near.push({ r, dist });
     }
     near.sort((a, b) => a.dist - b.dist);
+    const kept = near.findIndex((n) => n.r.slot === keepSlot);
+    if (kept >= MAX_SHOWN) near[MAX_SHOWN - 1] = near[kept]!; // le meneur prend la place du plus lointain
     near.length = Math.min(near.length, MAX_SHOWN);
 
     const keep = new Set(near.map((n) => n.r.slot));
@@ -192,30 +196,41 @@ export class OthersLayer {
     return placed;
   }
 
+  /** La tête du coureur `slot`, dans le monde ; `undefined` s'il n'est pas dessiné. */
+  headOf(slot: number, out: THREE.Vector3): THREE.Vector3 | undefined {
+    return this.shown.get(slot)?.rider.group.getObjectByName('head')?.getWorldPosition(out);
+  }
+
   private remove(slot: number, s: Shown): void {
     this.group.remove(s.rider.group);
     s.rider.material.dispose();
     this.shown.delete(slot);
   }
 
-  /** Noms à afficher : les coureurs proches et visibles, avec leur place à l'écran (`width` × `height`, pixels CSS du canevas). */
-  tags(placed: readonly PlacedRider[], camera: THREE.Camera, width: number, height: number): RiderTag[] {
+  /**
+   * Noms à afficher : les coureurs proches et visibles, avec leur place à l'écran (`width` × `height`, pixels CSS du canevas).
+   * Le nom du `leader` passe en premier, à la hauteur `topY` (au-dessus de sa couronne), quelle que soit sa distance.
+   */
+  tags(placed: readonly PlacedRider[], camera: THREE.Camera, width: number, height: number, leader?: { slot: number; topY: number }): RiderTag[] {
     const tags: RiderTag[] = [];
     for (const p of placed) {
-      if (p.distanceM > TAG_WITHIN_M) continue;
+      const lead = p.slot === leader?.slot;
+      if (!lead && p.distanceM > TAG_WITHIN_M) continue;
       // Profondeur dans le repère de la caméra d'abord : `project` renvoie des coordonnées inversées, et pas toujours
       // hors de [−1, 1], pour un point derrière la caméra (un coureur qu'on vient de dépasser).
-      this.tmp.set(p.x, p.y + TAG_HEIGHT_M, p.z).applyMatrix4(camera.matrixWorldInverse);
+      this.tmp.set(p.x, lead ? leader!.topY : p.y + TAG_HEIGHT_M, p.z).applyMatrix4(camera.matrixWorldInverse);
       if (this.tmp.z > -NEAR_TAG_M) continue;
       this.tmp.applyMatrix4(camera.projectionMatrix);
       if (Math.abs(this.tmp.x) > 1.05 || Math.abs(this.tmp.y) > 1.05) continue;
-      tags.push({
+      const tag: RiderTag = {
         slot: p.slot,
         name: p.name,
         x: ((this.tmp.x + 1) / 2) * width,
         y: ((1 - this.tmp.y) / 2) * height,
         distanceM: p.distanceM,
-      });
+      };
+      if (lead) tags.unshift({ ...tag, leader: true });
+      else tags.push(tag);
     }
     return declutter(tags); // `placed` va du plus proche au plus loin : le proche garde son nom
   }

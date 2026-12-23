@@ -10,6 +10,10 @@ const { ROOT, openPage, sleep, screenshot, activeProfile, waitForRender, Steps }
 
 const NOW = Date.parse('2026-10-14T12:00:00Z');
 const RIDE_STOP = 'Arrêter la sortie';
+// Sans carte graphique (runner de CI), la première image de la vue 3D fige la page : sur le profil mac (densité 2), la sortie
+// a mis plus de 15 s à démarrer et la fête plus de 3 s à se retirer. Les attentes finissent dès que c'est fait.
+const START_MS = 90_000;
+const RETIRE_MS = 20_000;
 const LIBRARY = [{ id: 'longue', name: 'longue', updatedAt: 1, blocks: [{ type: 'steady', durationS: 900, power: 0.6 }] }];
 const MESSAGE = 'Mouline à 95 tours et garde les épaules relâchées jusqu’à la fin du bloc, puis récupère tranquillement avant le suivant.';
 
@@ -107,8 +111,10 @@ module.exports = async function levelup({ browser, url }) {
         await click('#wo-start');
         await sleep(500);
       }
+      const asked = Date.now();
       await go('#sortie');
-      if (!(await until(async () => (await toggle()) === RIDE_STOP, 15_000))) steps.fail(`${label} : la sortie ne démarre pas`);
+      if (!(await until(async () => (await toggle()) === RIDE_STOP, START_MS))) steps.fail(`${label} : la sortie ne démarre pas`);
+      else console.log(`  (${label} : sortie démarrée en ${Math.round((Date.now() - asked) / 1000)} s)`);
     }
     /** La fête à l'écran, son apparition finie. */
     async function party() {
@@ -150,7 +156,7 @@ module.exports = async function levelup({ browser, url }) {
         return up;
       }, shown);
     if (!(await banner(true))) steps.fail('la fête est finie avant le bandeau de défi');
-    if (!(await until(hidden, 3000))) steps.fail('la fête ne se retire pas devant un bandeau de défi');
+    if (!(await until(hidden, RETIRE_MS))) steps.fail('la fête ne se retire pas devant un bandeau de défi');
     await banner(false);
     await party();
     await steps.mark('la fête revient après le bandeau', { party: 'Niveau 2 !', pieces: 3, over: '' });

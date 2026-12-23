@@ -61,6 +61,24 @@ function setup(skewMs = 0, me: number | null = 1) {
 }
 
 describe('GroupSession', () => {
+  it('marque le meneur pour les autres, seulement quand la séance roule', () => {
+    const { session, answerPing, state } = setup(0, 1);
+    session.handle({ type: 'groupState', group: state({ leader: 2, members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Léa' }] }) });
+    expect(session.markedLeaderSlot).toBeUndefined(); // pas encore partie
+    session.handle({ type: 'groupState', group: state({ t0: 1_000_000 - 1000, leader: 2 }) });
+    answerPing();
+    expect(session.markedLeaderSlot).toBe(2);
+    session.handle({ type: 'groupMembers', id: 'g1', members: [{ slot: 1, name: 'Léa' }], leader: 1 });
+    expect(session.markedLeaderSlot).toBeUndefined(); // c'est moi
+  });
+
+  it('sans numéro dans la salle, ne marque personne', () => {
+    const { session, answerPing, state } = setup(0, null);
+    session.handle({ type: 'groupState', group: state({ t0: 1_000_000 - 1000, leader: 2 }) });
+    answerPing();
+    expect(session.markedLeaderSlot).toBeUndefined();
+  });
+
   it("entre dans le groupe, mesure l'horloge, et dit `go` à l'heure du serveur, pas à celle de l'appareil", () => {
     const { session, world, advance, answerPing, state } = setup(5000); // le serveur avance de 5 s sur l'appareil
     const go = vi.fn();

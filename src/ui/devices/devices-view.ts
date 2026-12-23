@@ -1,3 +1,4 @@
+import { offersSimulator } from '../../domain/devices/simulator-access';
 import './garage.css';
 import type { RecallStatus, RunRole } from '../../app/device-manager';
 import type { Sport } from '../../app/settings-store';
@@ -97,7 +98,7 @@ export class DevicesView {
   private chosenSport: Sport = 'bike';
 
   /** Boutons « Trainer simulé » et « Tapis simulé » proposés (domain/devices/simulator-access.ts) ; redessiner après un changement. */
-  simulator: boolean = import.meta.env.DEV;
+  simulator: boolean = offersSimulator(import.meta.env.DEV, location.hostname);
 
   constructor(
     private readonly statusDisplays: readonly DeviceStatusDisplay[],

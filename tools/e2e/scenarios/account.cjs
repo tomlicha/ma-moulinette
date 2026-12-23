@@ -120,7 +120,8 @@ module.exports = async function account({ playwright, browser, url }) {
         };
       }, label);
     const s = new Steps(snapshot);
-    const waitFor = async (fn, arg, ms = 5000) => {
+    // Un délai large ne coûte rien quand l'état arrive ; sur un runner chargé, 5 s ne suffisaient pas à se déconnecter.
+    const waitFor = async (fn, arg, ms = 30_000) => {
       const t0 = Date.now();
       while (Date.now() - t0 < ms) {
         if (await page.evaluate(fn, arg)) return true;
@@ -212,7 +213,7 @@ module.exports = async function account({ playwright, browser, url }) {
     server.hint = 'f';
     await page.evaluate(() => document.querySelector('.account-dev').click());
     await waitFor(() => document.querySelector('dialog.name-dialog')?.open);
-    await waitFor(() => !document.getElementById('name-figure').hidden, undefined, 15_000);
+    await waitFor(() => !document.getElementById('name-figure').hidden, undefined);
     await s.mark('le personnage féminin est proposé', { nameDialogOpen: true, figureShown: true, figurePressed: 'f', figureNote: /Strava/ });
     for (const selector of ['#name-figure button[data-figure="m"]', '#name-figure button[data-figure="f"]', '#name-save']) {
       const problem = await page.evaluate(VISIBLE, selector);
@@ -242,7 +243,7 @@ module.exports = async function account({ playwright, browser, url }) {
     server.user = { id: 'u2', displayName: 'Léa M.', nameConfirmed: true };
     server.hint = 'f';
     await page.reload();
-    await waitFor(() => document.querySelector('dialog.figure-dialog')?.open, undefined, 15_000);
+    await waitFor(() => document.querySelector('dialog.figure-dialog')?.open, undefined);
     await s.mark('« Une cycliste au départ ? »', { figureDialogOpen: true, nameDialogOpen: false, wardrobeFigure: null });
     for (const selector of ['dialog.figure-dialog h2', 'dialog.figure-dialog .fc-pair', 'dialog.figure-dialog button[value="f"]', 'dialog.figure-dialog button[value="m"]']) {
       const problem = await page.evaluate(VISIBLE, selector);

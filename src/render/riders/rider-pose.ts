@@ -236,13 +236,27 @@ const LEFT = v3(1, 0, 0);
 /** Axe « gauche » incliné de `roll` radians autour de l'axe du vélo (positif : le côté gauche monte). */
 const leftRolled = (roll: number) => v3(Math.cos(roll), Math.sin(roll), 0);
 
+/** Vers où vont les phalanges sur une cocotte : la main un peu plongeante. */
+export const HOOD_DIR: V3 = v3(0, Math.sin(-0.3), Math.cos(-0.3));
+
 /**
  * Prise des cocottes : poignet en arrière, au-dessus et en dehors du point d'appui, la main un peu plongeante. La paume
  * se pose derrière le bec et les doigts passent sous la cocotte (la main est modelée pour, `tools/assets/hand.ts`).
  */
 function handTargets(hood: V3, side: 1 | -1): { wrist: V3; knuckle: V3 } {
   const wrist = offset(hood, [v3(side, 0, 0), 0.027], [v3(0, 1, 0), 0.042], [v3(0, 0, 1), -0.04]);
-  return { wrist, knuckle: offset(wrist, [dirAt(-0.3), 0.1]) };
+  return { wrist, knuckle: offset(wrist, [HOOD_DIR, 0.1]) };
+}
+
+/** Le poignet de la main posée sur la cocotte `hood` (la gauche ou la droite, selon son côté). */
+export const hoodWrist = (hood: V3): V3 => handTargets(hood, hood.x >= 0 ? 1 : -1).wrist;
+
+/**
+ * Une main d'une autre forme que celle du cycliste, tournée comme la sienne quand ses phalanges vont vers `dir` : la
+ * direction de ses phalanges et l'axe « gauche » de son os.
+ */
+export function turnedHand(shape: HandShape, side: 1 | -1, dir: V3): { y: V3; x: V3 } {
+  return handBone(shape, side, palmOf('hood', side, aimBasis(dir, LEFT)));
 }
 
 interface Torso {
@@ -367,7 +381,7 @@ function armOf(fit: BikeFit, stance: Stance, body: Body, sh: V3, side: 1 | -1): 
   const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, v3(side * 0.55, -0.15, -0.8));
   if (shape === 'hood') return { elbow, hand, left: LEFT };
   // Une autre forme de main se tourne comme celle du cycliste sur sa cocotte.
-  const { x, y } = handBone(shape, side, palmOf('hood', side, aimBasis(sub(hand.knuckle, hand.wrist), LEFT)));
+  const { x, y } = turnedHand(shape, side, sub(hand.knuckle, hand.wrist));
   return { elbow, hand: { wrist: hand.wrist, knuckle: offset(hand.wrist, [y, body.hand]) }, left: x };
 }
 

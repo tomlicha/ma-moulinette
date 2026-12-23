@@ -1,5 +1,6 @@
 import { WorkoutAveragePower } from '../app/workout-average-power';
 import { HudPresenter } from '../ui/ride/hud-presenter';
+import type { LeaderChevron } from '../ui/ride/leader-chevron';
 import { RideHud } from '../ui/ride/hud';
 import { RideLoadingView } from '../ui/ride/ride-loading-view';
 import { RidePanel } from '../ui/ride/ride-panel';
@@ -17,6 +18,12 @@ export function composeHud(w: Wiring): void {
 
   const riderTags = new RiderTags($('rider-tags'));
   w.riderTags = riderTags;
+  // Le chevron et l'habillage du meneur : chargés au premier meneur à montrer, seules les séances de groupe en ont besoin
+  // (budget du JS et du CSS au lancement).
+  let chevron: LeaderChevron | undefined;
+  let chevronLoading: Promise<unknown> | undefined;
+  const loadChevron = () =>
+    (chevronLoading ??= import('../ui/ride/leader-chevron').then((m) => (chevron = new m.LeaderChevron($('view').parentElement!))));
 
   const ridePanel = new RidePanel($('near'), { journey: w.journey, prefs: w.prefs });
   w.ridePanel = ridePanel;
@@ -52,7 +59,15 @@ export function composeHud(w: Wiring): void {
     void v.firstFrame.then(() => rideLoading.hide());
     v.setActive(w.router.current() === 'sortie');
     v.setOthers(() => w.ridersHere());
-    v.onTags = (tags) => riderTags.set(tags);
+    v.setLeader(() => w.leaderSlot());
+    v.onTags = (tags) => {
+      riderTags.set(tags);
+      if (tags[0]?.leader) void loadChevron(); // le nom du meneur, toujours en tête, attend son habillage
+    };
+    v.onLeader = (beacon) => {
+      if (chevron) chevron.set(beacon);
+      else if (beacon) void loadChevron();
+    };
     v.onNearby = (n) => ridePanel.setNearby(n, w.rideSession.active ? w.rideSession.draft : 0);
     v.onStats = (s) => {
       w.telemetry.perf(s);

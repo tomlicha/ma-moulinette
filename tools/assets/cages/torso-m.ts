@@ -9,9 +9,10 @@ import { buildTorsoCage, type TorsoRow } from './torso.ts';
 
 /** Colonnes : avant, 22,5°, 45°, 67,5°, côté, 112,5°, 135°, 157,5°, dos. */
 const ROWS: TorsoRow[] = [
-  { s: 0.03, w: 0.1, front: 0.074, back: 0.074 }, // dans le bassin
-  { s: 0.08, w: 0.126, front: 0.087, back: 0.087 },
-  { s: 0.14, w: 0.134, front: 0.092, back: 0.088 }, // crêtes iliaques
+  // Sous la taille, le dos reste en retrait : les fesses viennent du bassin (`pelvisMass`), pas de la cage.
+  { s: 0.03, w: 0.1, front: 0.074, back: 0.046 }, // dans le bassin
+  { s: 0.08, w: 0.126, front: 0.087, back: 0.056 },
+  { s: 0.14, w: 0.134, front: 0.092, back: 0.068 }, // crêtes iliaques
   { s: 0.22, w: 0.126, front: 0.085, back: 0.083 }, // taille
   { s: 0.3, w: 0.131, front: 0.087, back: 0.086, dr: [0, 0, 0, 0, 0, 0, 0, 0, -0.003] },
   { s: 0.38, w: 0.146, front: 0.093, back: 0.091, dr: [0, -0.002, -0.002, 0, 0, 0, 0.002, 0, -0.004] }, // côtes basses, sous le bord des pectoraux

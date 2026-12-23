@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BODY, dist, v3, type BikeFit, type Pose } from './rider-pose';
-import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, solvePushPose, solveStraddlePose, solveUnhookPose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
+import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
+import { add, DEFAULT_BODY, dist, dot, length, sub, v3, type BikeFit, type Pose, type V3 } from './rider-pose';
+import { modelLifeAt, solveTendPose, glanceAt, glanceWait, groundedCrank, groundedStep, STRADDLE_CRANK, solveHelmetPose, solveLeanPose, gripAt, solveHoldPose, leaned, mountLean, solveMountPose, solveStraddlePose, solveWritePose, waitLifeAt, waitLifeWake, writingTarget } from './garage-pose';
 import { solveStandPose } from './run-pose';
 
 const arm = (p: Pose, s: 'l' | 'r') => ({
@@ -86,8 +87,9 @@ const keepsBones = (p: Pose) => {
 const lowest = (p: Pose, s: 'l' | 'r') => Math.min(p.joints[`ball_${s}`].y, p.joints[`ankle_${s}`].y);
 
 describe('poses du départ', () => {
-  const origin = v3(0.075, 0, 1.06);
-  const poses = { unhook: solveUnhookPose(FIT, origin), push: solvePushPose(FIT, 0.32), straddle: solveStraddlePose(FIT) };
+  // Le vélo à sa droite (`BIKE_SIDE_M`), lui à hauteur du guidon (`BIKE_AHEAD_M`).
+  const origin = v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M);
+  const poses = { hold: solveHoldPose(FIT, origin), straddle: solveStraddlePose(FIT) };
 
   it('les os gardent leur longueur', () => {
     for (const p of Object.values(poses)) keepsBones(p);
@@ -95,16 +97,18 @@ describe('poses du départ', () => {
     keepsBones(solveHelmetPose(solveLeanPose()));
   });
 
-  it('en décrochant, il tend les bras vers le vélo, devant lui', () => {
-    for (const s of ['l', 'r'] as const) expect(poses.unhook.joints[`wrist_${s}`].z).toBeGreaterThan(0.3);
+  it('en tenant le vélo, chaque main est posée sur sa cocotte, pas dans le vide', () => {
+    for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) {
+      expect(dist(poses.hold.joints[`wrist_${s}`], add(origin, gripAt(hood)))).toBeLessThan(0.02);
+    }
   });
 
-  it('en poussant, la main gauche tient la cocotte gauche, à sa droite et devant lui', () => {
-    const wrist = poses.push.joints.wrist_l;
-    expect(wrist.x).toBeLessThan(0.1);
-    expect(wrist.z).toBeGreaterThan(0.25);
-    expect(wrist.y).toBeGreaterThan(0.8);
-    expect(poses.push.joints.wrist_r).toEqual(solveStandPose().joints.wrist_r); // la droite reste le long du corps
+  it('il se penche vers le guidon, la tête droite, sans bouger les jambes', () => {
+    const stand = solveStandPose();
+    expect(poses.hold.joints.neckBase.z).toBeGreaterThan(stand.joints.neckBase.z + 0.1);
+    expect(poses.hold.joints.neckBase.y).toBeLessThan(stand.joints.neckBase.y);
+    expect(poses.hold.bases.head).toEqual(stand.bases.head);
+    for (const j of ['root', 'hip_l', 'knee_l', 'ankle_l', 'hip_r', 'knee_r', 'ankle_r'] as const) expect(poses.hold.joints[j]).toEqual(stand.joints[j]);
   });
 
   it('pied à terre : le pied gauche touche le sol sur la pointe, le droit est sur la pédale, sans que rien ne traverse le sol', () => {
@@ -133,6 +137,14 @@ describe('poses du départ', () => {
     expect(p.joints.wrist_l).toEqual(base.joints.wrist_l);
   });
 
+  it('ajuster le casque : le coude passe devant l’épaule, le bras ne part pas en arrière', () => {
+    for (const base of [poses.straddle, solveStandPose()]) {
+      const { elbow_r, shoulder_r } = solveHelmetPose(base).joints;
+      expect(elbow_r.z).toBeGreaterThan(shoulder_r.z);
+      expect(elbow_r.y).toBeLessThan(shoulder_r.y + 0.15);
+    }
+  });
+
   it('debout aussi, la main va au casque, au-dessus de l’épaule', () => {
     const stand = solveLeanPose();
     const p = solveHelmetPose(stand);
@@ -141,6 +153,26 @@ describe('poses du départ', () => {
 
   it('les pieds restent au-dessus du sol dans toutes les poses', () => {
     for (const p of [...Object.values(poses), solveHelmetPose(poses.straddle)]) for (const s of ['l', 'r'] as const) expect(lowest(p, s)).toBeGreaterThan(-0.005);
+  });
+});
+
+describe('la main du garage sur la cocotte', () => {
+  const fit: BikeFit = { ...FIT, hands: 'relaxed' };
+
+  it('à la fin de l’enjambement, elle est tournée comme en selle : pas d’à-coup au passage', () => {
+    const mounted = solveMountPose(fit, 1);
+    const seated = solveStraddlePose(fit);
+    for (const s of ['l', 'r'] as const)
+      for (const axis of ['x', 'y'] as const) expect(dist(mounted.bases[`hand_${s}`][axis], seated.bases[`hand_${s}`][axis])).toBeLessThan(0.01);
+  });
+});
+
+describe('pied à terre sur un vélo à prolongateurs', () => {
+  const aero = { padL: v3(0.11, 0.99, 0.5), padR: v3(-0.11, 0.99, 0.5), gripL: v3(0.05, 1.03, 0.82), gripR: v3(-0.05, 1.03, 0.82) };
+
+  it('il tient le cintre de base, pas les prolongateurs', () => {
+    const p = solveStraddlePose({ ...FIT, aero });
+    for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) expect(dist(p.joints[`wrist_${s}`], hood)).toBeLessThan(0.15);
   });
 });
 
@@ -203,6 +235,113 @@ describe('au vestiaire', () => {
     for (const s of ['l', 'r'] as const) {
       expect(p.joints[`wrist_${s}`].z).toBeGreaterThan(0.25);
       expect(p.joints[`wrist_${s}`].y).toBeLessThan(1.05);
+    }
+  });
+});
+
+describe('l’enjambement', () => {
+  const steps = Array.from({ length: 101 }, (_, i) => i / 100);
+  /** La pose à `k`, et le passage de son repère à celui du vélo (immobile : c'est lui qui s'y déplace). */
+  const at = (k: number) => {
+    const { side, ahead } = mountShift(k);
+    const pose = solveMountPose(FIT, k);
+    const onBike = (p: V3) => v3(p.x + side, p.y, p.z + ahead);
+    return { pose, onBike, origin: v3(-side, 0, -ahead) };
+  };
+
+  it('part de la tenue à côté du vélo et finit assis, pied à terre', () => {
+    const hold = solveHoldPose(FIT, v3(-BIKE_SIDE_M, 0, -BIKE_AHEAD_M));
+    const straddle = solveStraddlePose(FIT);
+    for (const [k, want] of [[0, hold], [1, straddle]] as const) {
+      const { joints } = at(k).pose;
+      for (const j of Object.keys(want.joints) as (keyof Pose['joints'])[]) expect(dist(joints[j], want.joints[j]), `${k} ${j}`).toBeLessThan(0.01);
+    }
+  });
+
+  it('les mains ne lâchent pas les cocottes et les os gardent leur longueur', () => {
+    for (const k of steps) {
+      const { pose, origin } = at(k);
+      keepsBones(pose);
+      for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) expect(dist(pose.joints[`wrist_${s}`], add(origin, leaned(gripAt(hood), mountLean(k)))), `${k} ${s}`).toBeLessThan(0.02);
+    }
+  });
+
+  it('la jambe droite passe par-dessus la selle, d’un côté à l’autre, sans la traverser', () => {
+    let highest = 0;
+    for (const k of steps) {
+      const { pose, onBike } = at(k);
+      const [hip, knee, ankle, ball] = (['hip_r', 'knee_r', 'ankle_r', 'ball_r'] as const).map((j) => onBike(pose.joints[j]));
+      highest = Math.max(highest, ankle!.y);
+      // La jambe a une épaisseur : rayon mesuré sur le maillage, de la hanche à la pointe.
+      for (const [a, b, from, to] of [[hip!, knee!, 0.085, 0.06], [knee!, ankle!, 0.055, 0.04], [ankle!, ball!, 0.04, 0.04]] as const)
+        for (let u = 0; u <= 1; u += 0.05) {
+          const p = v3(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
+          const radius = from + (to - from) * u;
+          // La selle, penchée avec le vélo : 24 cm de long, 7 cm de demi-largeur au plus. Assis (fin), les cuisses la bordent.
+          const saddle = leaned(FIT.saddle, mountLean(k));
+          const over = Math.abs(p.x - saddle.x) < 0.05 + radius / 2 && Math.abs(p.z - saddle.z) < 0.08 + radius / 2;
+          if (over && k < 0.8) expect(p.y - radius, `k=${k}`).toBeGreaterThan(saddle.y);
+        }
+    }
+    expect(highest).toBeGreaterThan(FIT.saddle.y + 0.08);
+    // Le vélo se couche vers lui le temps de passer la jambe, et se redresse sous lui.
+    expect(mountLean(0)).toBe(0);
+    expect(mountLean(0.45)).toBeGreaterThan(0.15);
+    expect(mountLean(1)).toBe(0);
+    expect(at(0).onBike(at(0).pose.joints.ankle_r).x).toBeGreaterThan(0);
+    expect(at(1).onBike(at(1).pose.joints.ankle_r).x).toBeLessThan(0);
+  });
+
+  it('en s’asseyant, il se pose sur la selle par le dessus : les fesses ne la traversent pas', () => {
+    const seatedAt = at(1).pose.joints.root.y - FIT.saddle.y;
+    for (const k of steps.filter((k) => k >= 0.55)) {
+      const root = at(k).onBike(at(k).pose.joints.root);
+      const saddle = leaned(FIT.saddle, mountLean(k));
+      if (Math.abs(root.x - saddle.x) < 0.14 && root.z - saddle.z < 0.2) expect(root.y - saddle.y, `k=${k}`).toBeGreaterThan(seatedAt - 0.015 + (k < 0.85 ? 0.03 : 0));
+    }
+  });
+
+  it('aucun pied ne passe sous le sol, et le gauche reste près de lui', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) expect(joints[`ball_${s}`].y, `${k} ${s}`).toBeGreaterThan(-0.01);
+      expect(joints.ball_l.y, `${k}`).toBeLessThan(0.08);
+    }
+  });
+
+  it('sans à-coup : d’un centième à l’autre, aucune articulation ne saute', () => {
+    for (let i = 1; i < steps.length; i++) {
+      const a = at(steps[i - 1]!);
+      const b = at(steps[i]!);
+      for (const j of Object.keys(a.pose.joints) as (keyof Pose['joints'])[]) expect(dist(a.onBike(a.pose.joints[j]), b.onBike(b.pose.joints[j])), `${i} ${j}`).toBeLessThan(0.08);
+    }
+  });
+
+  it('aucune cheville ne se casse : le pied suit le tibia', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) {
+        const shin = sub(joints[`ankle_${s}`], joints[`knee_${s}`]);
+        const foot = sub(joints[`ball_${s}`], joints[`ankle_${s}`]);
+        const degrees = (Math.acos(dot(shin, foot) / (length(shin) * length(foot))) * 180) / Math.PI;
+        // Debout, à plat : 60°. En deçà de 20° la pointe est tendue à l'excès, au-delà de 100° le pied se retourne.
+        expect(degrees, `${k} ${s}`).toBeGreaterThan(20);
+        expect(degrees, `${k} ${s}`).toBeLessThan(100);
+      }
+    }
+  });
+
+  it('les genoux bougent comme des genoux : jamais verrouillés ni repliés à fond, ni jetés sur le côté', () => {
+    for (const k of steps) {
+      const { joints } = at(k).pose;
+      for (const s of ['l', 'r'] as const) {
+        const thigh = sub(joints[`knee_${s}`], joints[`hip_${s}`]);
+        const shin = sub(joints[`ankle_${s}`], joints[`knee_${s}`]);
+        const flex = (Math.acos(Math.min(1, dot(thigh, shin) / (length(thigh) * length(shin)))) * 180) / Math.PI;
+        expect(flex, `${k} ${s}`).toBeGreaterThan(s === 'l' ? 2 : 5); // la jambe d'appui peut être presque tendue
+        expect(flex, `${k} ${s}`).toBeLessThan(125);
+        expect(Math.abs(joints[`knee_${s}`].x - joints[`hip_${s}`].x), `${k} ${s}`).toBeLessThan(0.32);
+      }
     }
   });
 });
