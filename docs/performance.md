@@ -423,6 +423,14 @@ Relevé du Pixel 9 (19/12) : images/s = 1000 / temps de calcul par image, quelle
 - **Tests** : simulations de durées en fonction de la densité dans `resolution-governor.test.ts` (appareil limité par le processeur, par les pixels, à seuil, lancement). Les anciens tests dont les images restaient lentes à toute densité décrivaient justement le comportement corrigé : ils suivent désormais la densité (`runGpu`).
 - **Pas vérifié sur appareil** : la décision ne s'appuie que sur la moyenne des images ; sur le Pixel 9, un relevé de 10 minutes dira si les 15 changements disparaissent et si les ombres restent.
 
+## Un grand ciel calculé au pixel se dessine après le monde (23 décembre 2026)
+
+La voûte des cabines (`render/world/cabins/cosmic-sky.ts`), calculée au pixel sur tout l'écran et dessinée en premier, coûtait jusqu'à 40 % de durée d'image en rendu logiciel : on la payait aussi sous le relief. Règle : tout ciel ou fond plein écran qui calcule quelque chose au pixel est dessiné **après** le monde, repoussé au fond de l'image (`vertexNode`, profondeur presque 1), et le ciel qu'il recouvre est masqué. Chiffres : [audit du 23 décembre](audit/2026-12-23/perf-cabines.md). Non mesuré sur appareil réel.
+
+## Ce qui n'est montré qu'à proximité doit être caché avant la préparation (23 décembre 2026)
+
+`compileAsync` prépare tout ce qui est visible et dans le champ à l'instant de l'appel. Un objet que `update` cache quand il est loin est encore visible à ce moment-là, puisque `update` n'a pas tourné : les cabines du monde entier se préparaient avant la première image. Régler leur visibilité d'abord (`World.placeCabins`). Chiffres : [audit du 23 décembre](audit/2026-12-23/perf-cabines.md).
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.
@@ -463,3 +471,4 @@ Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correc
 
 Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
 
+**Mieux encore, ne pas le calculer au pixel.** Ce qui varie lentement (dégradé, nébuleuses, Voie lactée) se calcule aux sommets d'une voûte assez fine (`varying`) ; les détails ponctuels (étoiles) sont des points en un seul appel. La voûte des cabines est passée ainsi d'environ 220 à 35 ms par image en rendu logiciel, plein écran. Pour isoler une pièce, la mesurer seule à l'écran : la masquer dans la scène complète noie son coût dans le bruit.

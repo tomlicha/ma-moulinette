@@ -52,7 +52,7 @@ Refonte du 25 novembre 2026, proposition **D6.3 · Affiches**. Écran de **confi
 | `empty` | aucun appareil | silhouette en pointillé ; contour orange pour le trainer | « Chercher mon trainer » (orange), « Chercher un capteur » |
 
 - **Consigne** : « Allume-le et pédale quelques tours pour le réveiller » (aucun trainer) ; « … il se reconnecte seul » quand la reconnexion du lancement le guette ; sinon « Allume-le, puis touche « Reconnecter » » ; « Connexion en cours… » ; « La connexion a échoué… ». Le conseil du modèle de trainer (mise à jour du firmware…) s'affiche sous le pilotage, trainer branché.
-- **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne aux comptes de développement (`dev` dans D1) (`src/domain/devices/simulator-access.ts`, depuis le 27/11/2026).
+- **Trainer simulé** : bouton proposé en développement (`import.meta.env.DEV`), pour les essais et les scénarios de bout en bout, et en ligne aux comptes de développement (`dev` dans D1, depuis le 27/11/2026) et, sans compte, sur les aperçus de branche (depuis le 23/12/2026, pour essayer un changement sur son téléphone sans matériel) (`src/domain/devices/simulator-access.ts`).
 - **Téléphone en paysage** (tactile, 600 px de haut ou moins) : deux **moitiés d'écran bord à bord** (pas de carte flottante), la barre du haut posée dessus : « Accueil » et « ? » (l'aide) à gauche, le titre en pastille au centre, le compte à droite. Le pilotage ne se règle qu'une fois le trainer branché ; l'aide s'ouvre en plein écran.
 - Le coureur (masse, FTP, zones) n'est plus sur cet écran : sa fiche s'ouvre depuis l'accueil (la pastille du coureur, puis « Ma fiche » dans la [progression](progression.md)).
 
@@ -71,7 +71,7 @@ Ajoutée le 1er décembre 2026 ([course-a-pied.md](course-a-pied.md)). Un **inte
 
 - **Course** : trois affiches, **Tapis de course** (tapis sur sa colline), **Capteur de foulée** (chaussure et capteur sur la piste) et le **capteur cardiaque**, commun aux deux sports. Sur téléphone, trois tiers bord à bord.
 - Mêmes aspects (`live`, `known`, `empty`), mêmes boutons que le trainer : « Chercher mon tapis » (orange, comme le trainer), « Chercher un capteur » (discret : facultatif quand le tapis donne l'allure), « Reconnecter », « Autre… », « Oublier », « Déconnecter ». Branché, des pastilles disent ce que l'appareil sait faire : protocole du tapis (FTMS, WalkingPad, RSC) et inclinaison, puissance du capteur (Stryd).
-- **Tapis simulé** : comme le trainer simulé (développement, compte de développement).
+- **Tapis simulé** : comme le trainer simulé (développement, aperçu de branche, compte de développement).
 - **Aide** : le lien devient « Ton tapis n'apparaît pas ? » et la fenêtre donne les conseils de la course (applications à fermer, Bluetooth du tapis, capteur endormi, Windows).
 - **Intitulé du cardio** : « Cardio · facultatif » en course (trois affiches), « Cardio » seul sur téléphone, pour tenir sur une ligne.
 - Tapis et capteur connus sont retrouvés au lancement comme le trainer ; sans trainer connu, l'application passe à l'accueil dès qu'un appareil de course est reconnecté.

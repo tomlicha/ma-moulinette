@@ -30,6 +30,20 @@ describe('buildSkyRoadSteps', () => {
     expect(pauses).toBeGreaterThan(metres / 32 / 2);
   });
 
+  it('commence au bord de la Gare céleste : le ruban ne traverse pas le plancher de la cabine', () => {
+    const road = drain(buildSkyRoadSteps(layout, tones)).group.children[0] as THREE.Mesh;
+    const lift = layout.lifts.find((l) => !l.def.lift!.cable)!;
+    const top = layout.y(lift.to.altitude, lift.to.x, lift.to.z);
+    const pos = road.geometry.getAttribute('position');
+    let nearest = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      // Le ruban à hauteur de la Gare (la Grande Plongée, elle, passe bien plus bas).
+      if (Math.abs(pos.getY(i) - top) < 3) nearest = Math.min(nearest, Math.hypot(pos.getX(i) - lift.to.x, pos.getZ(i) - lift.to.z));
+    }
+    expect(nearest).toBeGreaterThan(11);
+    expect(nearest).toBeLessThan(14);
+  });
+
   it('dessine toujours le même ruban', () => {
     const road = drain(buildSkyRoadSteps(layout, tones)).group.children[0] as THREE.Mesh;
     const g = road.geometry;
@@ -38,5 +52,5 @@ describe('buildSkyRoadSteps', () => {
   });
 });
 
-/** Relevé avant la découpe en tranches : le ruban ne doit pas changer d'un sommet. */
-const EXPECTED = { count: 237834, prints: ['f2fa1315', '737ba6cb', '761dcbeb', '91560b05', 'b161f1c0'] };
+/** Relevé avant la découpe en tranches, repris quand l'Arche a commencé au bord de la Gare (23 décembre 2026). */
+const EXPECTED = { count: 237672, prints: ['c78a1c07', 'be1a7d4e', 'cf51949d', '608c9945', '746dcda2'] };

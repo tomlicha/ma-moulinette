@@ -18,6 +18,7 @@ Un dossier par audit, daté, jamais réécrit : on compare d'un audit à l'autre
 | 12 décembre 2026 (garage, monde derrière la porte) | `869b846` | accueil : 17–23 → 52–53 i/s en marche, puce au repos 87–97 → 26–46 % (Intel, ordinateur) | — | — | [2026-12-12/perf-garage-monde-porte.md](2026-12-12/perf-garage-monde-porte.md) |
 | 19 décembre 2026 (mobile) | `bf7015d`, `534ffce` | Pixel 9 : sortie à 30 i/s (processeur), +14 à +27 % depuis le 17/12 ; garage à l’écran en 2,3 s puis 47 s d’à-coups | — | — | [2026-12-19/perf-mobile.md](2026-12-19/perf-mobile.md) |
 | 22 décembre 2026 (garage → sortie) | `6cd553f` | préparation du monde derrière le garage (ordinateur ralenti ×4) : plus longue tâche 1,7–2,3 s → 0,6 s, tâches > 500 ms 9–10 → 1 ; `nearestRoad` ×2,5 | — | — | [2026-12-22/perf-garage-sortie.md](2026-12-22/perf-garage-sortie.md) |
+| 23 décembre 2026 (cabines célestes) | branche des cabines, contre `ec72100` | pendant le trajet, rendu logiciel : +5 à +10 % de durée d'image après correction (+20 à +40 % avant) | — | — | [2026-12-23/perf-cabines.md](2026-12-23/perf-cabines.md) |
 
 Chaque dossier contient `rapport.md` (constats et plan d'action), `captures/` (écrans par format) et `lighthouse/` (rapports HTML complets).
 

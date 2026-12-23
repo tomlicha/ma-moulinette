@@ -4,8 +4,8 @@ import { byId as $ } from '../ui/shared/dom';
 let wired = false;
 
 /**
- * Comptes de développement : le curseur « Coureurs virtuels » du menu de la sortie, de 1 à la taille d'un groupe (moi
- * compris). Chargé à la demande : le lancement des autres comptes ne le porte pas.
+ * Là où le trainer simulé est proposé (domain/devices/simulator-access.ts) : le curseur « Coureurs virtuels » du menu de la sortie, de 1 à la taille d'un groupe (moi
+ * compris). Chargé à la demande : le lancement des autres ne le porte pas.
  */
 export function setupVirtualRiders(): void {
   if (wired) return;
