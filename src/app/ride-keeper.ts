@@ -7,6 +7,8 @@ import { localDay } from '../domain/workout/plan-return';
 export const MIN_PEDALING_S = 30;
 /** La sortie en cours est écrite au carnet à ce rythme : une page fermée ne perd que la fin. */
 export const SAVE_EVERY_S = 30;
+/** À ce rythme, elle est montrée telle qu'elle est en mémoire, sans rien écrire : le niveau suit en roulant. */
+export const LIVE_EVERY_S = 5;
 
 export interface RideOpening {
   courseId: string;
@@ -21,6 +23,8 @@ export interface RideKeeperDeps {
   save: (entry: RideEntry) => void;
   /** La sortie vient de s'écrire et continue : ce qu'elle a déjà réussi peut s'annoncer. */
   progressed?: (rideId: string) => void;
+  /** La sortie en cours, toutes les `LIVE_EVERY_S` secondes comptées, dès `MIN_PEDALING_S`. */
+  live?: (entry: RideEntry) => void;
   clock?: () => number;
   /** Part aléatoire de l'identifiant d'une sortie : deux appareils partis à la même milliseconde ne se mêlent pas. */
   random?: () => string;
@@ -40,6 +44,7 @@ export class RideKeeper {
   private tally: RideTally | undefined;
   private second = 0;
   private unsaved = 0;
+  private unshown = 0;
   private workout: Planned | undefined;
   private readonly clock: () => number;
   private readonly random: () => string;
@@ -56,6 +61,7 @@ export class RideKeeper {
     this.tally = new RideTally({ ...opening, id: `${startMs}-${this.random()}`, startMs, day: localDay(startMs), startMinute: d.getHours() * 60 + d.getMinutes() });
     this.second = 0;
     this.unsaved = 0;
+    this.unshown = 0;
     if (this.workout) this.tally.workoutStarted(this.workout.workout, this.workout.ftpW, this.workout.plannedDay);
   }
 
@@ -67,6 +73,7 @@ export class RideKeeper {
     this.second = t;
     this.tally.add({ t, ...moment() });
     if (++this.unsaved >= SAVE_EVERY_S) this.saveOnTheWay();
+    if (++this.unshown >= LIVE_EVERY_S) this.show();
   }
 
   /** La séance peut démarrer avant la sortie qui la porte : elle est retenue jusqu'à sa fin. */
@@ -97,6 +104,12 @@ export class RideKeeper {
   close(): void {
     this.save();
     this.tally = undefined;
+  }
+
+  private show(): void {
+    this.unshown = 0;
+    if (!this.deps.live || !this.tally || this.tally.pedaled < MIN_PEDALING_S) return;
+    this.deps.live(this.tally.entry(this.clock()));
   }
 
   private saveOnTheWay(): void {
