@@ -122,6 +122,50 @@ export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, re
   g.restore();
 }
 
+/** Ce que montre le calendrier du mur : le jour de ma prochaine séance, ou rien (la grille du mois). */
+export interface CalendarPage {
+  /** Le jour montré, « AAAA-MM-JJ » : la prochaine séance, sinon aujourd'hui. */
+  day: string;
+  /** Il y a une séance à ce jour ; sans, la page montre le mois. */
+  marked: boolean;
+}
+
+/** La page du calendrier : bandeau du mois, puis le jour en grand, ou la grille du mois quand rien n'est prévu. */
+export function drawCalendar(c: HTMLCanvasElement, page: CalendarPage): void {
+  const g = c.getContext('2d')!;
+  const { width: W, height: H } = c;
+  const date = new Date(`${page.day}T12:00:00`);
+  g.fillStyle = '#fdfcf8';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c2410c';
+  g.fillRect(0, 0, W, H * 0.24);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  g.font = `700 ${Math.round(H * 0.15)}px ${SANS}`;
+  g.fillText(date.toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase(), W / 2, H * 0.13, W * 0.9);
+  g.fillStyle = '#14171a';
+  if (page.marked) {
+    g.font = `700 ${Math.round(H * 0.52)}px ${SANS}`;
+    g.fillText(String(date.getDate()), W / 2, H * 0.55, W * 0.9);
+    g.fillStyle = '#4f5865';
+    g.font = `600 ${Math.round(H * 0.11)}px ${SANS}`;
+    g.fillText(date.toLocaleDateString('fr-FR', { weekday: 'long' }), W / 2, H * 0.86, W * 0.9);
+  } else {
+    const first = (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7; // lundi en tête
+    const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    const cell = (W * 0.88) / 7;
+    for (let k = 0; k < days; k++) {
+      const n = first + k;
+      const x = W * 0.06 + (n % 7) * cell;
+      const y = H * 0.31 + Math.floor(n / 7) * H * 0.11;
+      g.fillStyle = k + 1 === date.getDate() ? '#c2410c' : '#c9c2b4';
+      g.fillRect(x + cell * 0.14, y, cell * 0.72, H * 0.07);
+    }
+  }
+  g.textAlign = 'left';
+}
+
 /** Écrit `text`, resserré horizontalement s'il dépasse `maxW`. */
 function fitText(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number) {
   const w = g.measureText(text).width;

@@ -43,6 +43,8 @@
 .cal-tag { margin: 4px 0 0; color: var(--ok); font-weight: 700; font-size: 14px; }
 .cal-cancelled { color: var(--err); }
 .cal-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+/* Les gestes d'un rendez-vous, toujours sous son texte : d'une ligne à l'autre, ils restent à la même place. */
+.cal-item:not(.cal-mine) .cal-actions { flex-basis: 100%; justify-content: flex-start; gap: 14px; }
 .cal-btn { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 16px; }
 .cal-btn:disabled { opacity: .4; cursor: not-allowed; }
 .cal-btn-quiet { background: var(--raised); color: var(--fg); border: 1px solid var(--btn-line); }
@@ -78,6 +80,9 @@ body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.
   :root:where([data-home=classic]) .home .calendar-label { display: none; }
 }
 
+/* Au garage, l'étiquette du calendrier se lit dessous : au-dessus, elle couvrirait le tableau. */
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='calendar'] .garage-spot-tag { bottom: auto; top: calc(100% + 4px); }
+
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .cal-panel { width: 540px; }
@@ -89,4 +94,6 @@ body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.
   .cal-day + .cal-day { margin-top: 10px; }
   .cal-room { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
   html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }
+  /* Ancien menu : avec une pastille de plus, l'en-tête déborde sur le titre du monde ; il descend sous elle. */
+  html[data-home='classic'] .home-world-txt { top: 70px; }
 }

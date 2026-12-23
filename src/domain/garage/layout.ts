@@ -18,13 +18,15 @@ export interface Box {
 export const ROOM = { halfWidth: 3, back: -2, front: 2, height: 2.5 } as const;
 
 /** Les objets qu'on peut toucher (le personnage, mobile, à part). */
-export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase';
+export type GarageObject = 'wardrobe' | 'board' | 'poster' | 'computer' | 'envelope' | 'door' | 'bike' | 'shoes' | 'posterPrev' | 'posterNext' | 'showcase' | 'calendar';
 
 export const OBJECTS: Record<GarageObject, Box> = {
   // La penderie, adossée au mur de gauche ; ses portes regardent la pièce (+x).
   wardrobe: { min: [-3, 0, -1.75], max: [-2.54, 2.15, -1.05] },
   // Le tableau blanc, au mur du fond, à gauche de la porte.
   board: { min: [-1.4, 1.045, -2], max: [-0.26, 1.875, -1.96] },
+  // Le calendrier des séances, accroché sous la moitié droite du tableau (docs/superpowers/specs/2026-12-23-calendrier-design.md).
+  calendar: { min: [-0.64, 0.58, -2], max: [-0.3, 0.99, -1.96] },
   // La vitrine des défis, au mur au-dessus du tableau, de sa largeur (choix de Tom, 15/12/2026).
   showcase: { min: [-1.43, 1.93, -2], max: [-0.23, 2.41, -1.8] },
   // La grande affiche du parcours, au mur du fond à gauche.
@@ -60,7 +62,7 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'showcase' | 'bike' | 'grab' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
+export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'showcase' | 'bike' | 'grab' | 'poster' | 'computer' | 'door' | 'shoes' | 'calendar' | 'exit';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au montant gauche de la porte, face à la caméra.
@@ -78,6 +80,8 @@ export const SPOTS: Record<SpotId, Spot> = {
   grab: { x: 1.355, z: -1, yaw: Math.PI / 2 },
   // À droite de la vitrine, entre le tableau et la porte, tourné vers elle : il la regarde sans passer devant la caméra.
   showcase: { x: 0.15, z: -1.3, yaw: -2.1 },
+  // À droite du calendrier, tourné vers lui : sans le cacher.
+  calendar: { x: 0, z: -1.5, yaw: -2.3 },
   // À droite de l'affiche, tourné vers elle.
   poster: { x: -1.4, z: -1.5, yaw: -2.2 },
   // Devant le bureau, à gauche de l'écran.
