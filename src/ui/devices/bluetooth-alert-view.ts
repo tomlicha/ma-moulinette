@@ -2,7 +2,6 @@ import macPrivacy from '../../assets/bluetooth/mac-confidentialite.png';
 import macSettings from '../../assets/bluetooth/mac-reglages.png';
 import type { BluetoothGuide, GuideStep, StepPhoto } from '../../infra/sensors/ble/bluetooth-problem';
 import { byId } from '../shared/dom';
-import { stepArt } from './bluetooth-art';
 
 /** Les captures et leur taille : la place est réservée avant le chargement. */
 const PHOTOS: Record<StepPhoto, { src: string; width: number; height: number }> = {
@@ -14,7 +13,11 @@ const PHOTOS: Record<StepPhoto, { src: string; width: number; height: number }> 
 function picture({ art, photo }: GuideStep): Element {
   if (photo) return Object.assign(document.createElement('img'), { ...PHOTOS[photo], alt: '', className: 'bt-photo' });
   const drawing = document.createElement('span');
-  drawing.innerHTML = stepArt(art); // dessins fixes du code, aucune donnée extérieure
+  // Chargés à la demande (budget du lancement) : la modale ne s'ouvre que sur un problème. Sans eux, la phrase suffit.
+  void import('./bluetooth-art').then(
+    ({ stepArt }) => (drawing.innerHTML = stepArt(art)), // dessins fixes du code, aucune donnée extérieure
+    () => {},
+  );
   return drawing;
 }
 
