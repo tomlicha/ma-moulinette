@@ -84,7 +84,7 @@ const SCENARIOS = {
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
   ],
   passing: [
-    'src/domain/sim/passing.ts', 'src/render/{ride-view.ts,riders/{traffic,others,others-model}.ts}',
+    'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',
     'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
   ],
   route: [
