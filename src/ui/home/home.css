@@ -676,7 +676,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 }
 
 /* L'ancien menu n'a rien du garage : ni scène, ni objets, ni ses panneaux. */
-:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
+:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
 :root:where([data-home=classic]) .home .garage-computer-account { display: contents; }
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */

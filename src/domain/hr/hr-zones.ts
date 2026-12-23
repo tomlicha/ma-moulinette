@@ -50,3 +50,6 @@ export function typedHrScale(raw: readonly string[]): HrScale | undefined | null
   if (values.every((v) => !v)) return undefined;
   return hrScale(values.map(Number)) ?? null;
 }
+
+/** Ce qu'on dit d'une saisie refusée. */
+export const HR_SCALE_ERROR = 'Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).';

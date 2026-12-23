@@ -1,4 +1,4 @@
-import { DEFAULT_HR_CEILINGS, typedHrScale, type HrScale } from '../../domain/hr/hr-zones';
+import { DEFAULT_HR_CEILINGS, HR_SCALE_ERROR, typedHrScale, type HrScale } from '../../domain/hr/hr-zones';
 import { formatPace, parsePace } from '../../domain/run/pace';
 import { paceRangeText, paceZoneRanges } from '../../domain/run/pace-zones';
 import { THRESHOLD_PACE_LIMITS } from '../../domain/run/runner-params';
@@ -71,7 +71,7 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
   function check() {
     const bad = typedHeart() === null;
     save.disabled = bad;
-    q('error').textContent = bad ? 'Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).' : '';
+    q('error').textContent = bad ? HR_SCALE_ERROR : '';
     // Chaque zone commence au battement qui suit le plafond de la précédente.
     const inputs = ceilings();
     dialog.querySelectorAll<HTMLElement>('[data-r="heart"] [data-from]').forEach((el, i) => {
