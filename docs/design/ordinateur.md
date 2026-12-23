@@ -81,6 +81,17 @@ Ces choix sont les miens, à corriger au besoin.
 - Sans scène 3D (indisponible ou pas encore chargée), l'écran s'ouvre tout de suite, au centre.
 - La ligne légale reste sous le bouton Strava ; ses deux liens sont côte à côte, chacun une cible de 44 px.
 
+## Le coin bureau
+
+Ajouté à la demande de Tom, puis validé sur captures (`src/render/garage/garage-desk.ts`).
+
+- Plateau arrondi sur deux tréteaux d'acier ; caisson à trois tiroirs sur roulettes, de la couleur de la penderie.
+- Écran fin aux coins arrondis, repère orange au menton, pied d'aluminium ; il est monté de 3 cm pour laisser voir son pied.
+- Sous-main, clavier à touches (une orange), souris, tasse, enveloppe des nouveautés avec son rabat et son timbre.
+- Tabouret, tapis, et une roue de secours au mur de droite.
+- Une lampe de bureau a été essayée puis retirée : de près, le bord de la vue la coupait ; à sa droite, l'écran la cachait.
+- Rien à hauteur de buste là où le personnage se tient, et rien devant la dalle vue de près (`garage-desk.test.ts`).
+
 ## Approches envisagées
 
 - **A. Le trajet** (retenue par Tom) : montre à quoi sert chaque service ; intervals.icu et Nolio y figurent deux fois.
