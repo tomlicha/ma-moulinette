@@ -1,3 +1,4 @@
+import { WorkoutAveragePower } from '../app/workout-average-power';
 import { HudPresenter } from '../ui/ride/hud-presenter';
 import { RideHud } from '../ui/ride/hud';
 import { RideLoadingView } from '../ui/ride/ride-loading-view';
@@ -30,6 +31,7 @@ export function composeHud(w: Wiring): void {
     devices: w.devices,
     rideSession: w.rideSession,
     workoutSession: w.workoutSession,
+    workoutAverage: new WorkoutAveragePower(w.workoutSession, () => w.readings.powerW()),
     readFtp: w.readFtp,
     rideScreenOpen: () => w.router.current() === 'sortie',
     sport: () => w.devicesView.sport,

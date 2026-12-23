@@ -275,6 +275,7 @@ export function* buildPlaces(layout: WorldLayout): Steps<Places> {
         k.place(church(), spot.x, spot.y, spot.z, spot.yaw);
         clear([spot], 17);
       }
+      yield; // la place de l'église, puis celles des maisons : chaque tirage essaie jusqu'à 400 emplacements
       const homes = sites(layout, node, 11, 24, 125, 15, rand, spot ? [spot, spot] : []);
       homes.forEach((s) => k.place(house(rand), s.x, s.y, s.z, s.yaw));
       clear(homes, 11);
@@ -355,6 +356,7 @@ export function* buildPlaces(layout: WorldLayout): Steps<Places> {
       const [seat] = sites(layout, node, 1, 14, 26, 5, rand);
       if (seat) bench(k, seat.x, seat.y, seat.z, seat.yaw + Math.PI);
     }
+    yield;
     if (!k.isEmpty) group.add(k.mesh());
   }
 

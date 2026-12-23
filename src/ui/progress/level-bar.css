@@ -1,6 +1,6 @@
 /*
- * La barre du niveau, en haut du bloc central du HUD (docs/design/hud.md). `--hud-lv` : ce qu'elle ajoute à la hauteur du
- * bloc, dont descendent le message de séance, le bandeau d'un défi et le carrefour. Pas de points en course à pied.
+ * La barre du niveau, en haut du bloc central du HUD (docs/design/hud.md). Le message de séance, le bandeau d'un défi et le
+ * carrefour, placés sous le bloc, descendent d'autant que la barre l'allonge (`margin-top`). Pas de points en course à pied.
  */
 .hud-level { display: flex; align-items: center; gap: 10px; height: 20px; flex: none; font: 600 16px/20px var(--hud-text); white-space: nowrap; }
 .hud-level b { font: 700 20px/20px var(--hud-num); font-variant-numeric: tabular-nums; }
@@ -8,11 +8,11 @@
 .hl-track { flex: 1; min-width: 0; height: 10px; border-radius: 5px; overflow: hidden; background: var(--hud-track); box-shadow: inset 0 0 0 1px var(--hud-divider); }
 .hl-track i { display: block; width: 0; height: 100%; border-radius: 5px; background: linear-gradient(90deg, #FFE45C, #FFC21A 55%, #FF9F00); transition: width .5s ease-out; }
 .hud[data-sport='run'] .hud-level { display: none; }
-.hud:not([data-sport='run']):has(.hud-level) { --hud-lv: 29px; }
+.hud:not([data-sport='run']):has(.hud-level) :is(.hud-message, .hud-junction, .hud-challenge) { margin-top: 29px; }
 
 /* Téléphone couché : le bloc central est une grille, la barre en prend la première rangée. */
 .hud.compact .hud-level { grid-column: 1 / -1; grid-row: 1; gap: 8px; }
-.hud.compact:not([data-sport='run']):has(.hud-level) { --hud-lv: 24px; }
+.hud.compact:not([data-sport='run']):has(.hud-level) :is(.hud-message, .hud-junction, .hud-challenge) { margin-top: 24px; }
 .hud.compact:not([data-sport='run']):has(.hud-level) :is(.hud-power-main, .hud-side) { grid-row: 2; }
 .hud.compact:not([data-sport='run']):has(.hud-level) .hud-metrics { grid-row: 3; }
 .hud.compact:not([data-sport='run']):has(.hud-level) .hud-zbar { grid-row: 4; }

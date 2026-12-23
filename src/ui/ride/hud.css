@@ -126,12 +126,16 @@ html[data-notch='right'] .hud.compact { left: 0; }
 }
 .rf-btn:focus-visible { outline: 2px solid var(--hud-fg); outline-offset: 1px; }
 /* Message de la séance (consigne écrite dans le fichier), sous le panneau central. */
-.hud-message { left: 340px; top: calc(178px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
+.hud-message { left: 340px; top: calc(178px + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
 
 /* Carrefour : une touche par route, sous le panneau central. Seul élément du HUD qu'on touche, d'où pointer-events. */
-.hud-junction { left: 290px; top: calc(196px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
+.hud-junction { left: 290px; top: calc(196px + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
 .hud-junction[hidden] { display: none; }
-.hud-message:not([hidden]) ~ .hud-junction { top: calc(246px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud-message:not([hidden]) ~ .hud-junction { top: calc(246px + var(--hud-m) - var(--hud-oy, 0px)); }
+/* Séance à vélo : la ligne « moy. » allonge le bloc central d'autant. */
+.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-message { top: calc(208px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-junction { top: calc(226px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(276px + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud-junction-head { display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 18px; }
 .hud-junction-head [data-role='dist'] { color: var(--hud-accent); }
 .hud-junction-hint { margin-left: auto; font-weight: 500; font-size: 15px; color: var(--hud-muted); }
@@ -174,15 +178,23 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-wo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
 
 .hud-power { display: flex; align-items: center; gap: 20px; }
-.hud-power-main { width: 176px; flex: none; gap: 4px; }
+.hud-power-main { min-width: 176px; flex: none; gap: 4px; }
 .hud-power-main .n { font-size: 76px; font-weight: 700; line-height: .92; }
 .hud-power-main .unit { font-size: 24px; font-weight: 600; }
+/* Séance : la vitesse, en petit, en haut à droite du « W ». La colonne prend toute la hauteur des chiffres. */
+.hud-unit { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
+.hud-wo-speed { margin-top: 6px; font-size: 16px; color: var(--hud-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Séance : la moyenne depuis le départ, en petit, sous les chiffres. */
+.hud-wo-avg { font-size: 16px; line-height: 1.1; color: var(--hud-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Course : l'allure est déjà en grand. */
+.hud[data-sport='run'] :is(.hud-wo-speed, .hud-wo-avg) { display: none; }
 .hud-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 0; }
 .hud-metrics .n { font-size: 38px; }
 .hud-metrics .col { gap: 2px; }
 
 .hud-pill { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-ink); background: var(--hud-track); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
 .hud-chip { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-on-accent); background: var(--hud-accent); border-radius: 6px; padding: 2px 10px; letter-spacing: .04em; white-space: nowrap; }
+.hud-fill { background: var(--hud-fg); }
 .hud-pill[data-z='z1'], .hud-fill[data-z='z1'] { background: var(--hz1); }
 .hud-pill[data-z='z2'], .hud-fill[data-z='z2'] { background: var(--hz2); }
 .hud-pill[data-z='z3'], .hud-fill[data-z='z3'] { background: var(--hz3); }
@@ -195,7 +207,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud-zfg[data-z='z5'] { color: var(--hzt5); } .hud-zfg[data-z='z6'] { color: var(--hzt6); }
 
 .hud-prog { position: relative; height: 8px; border-radius: 4px; background: var(--hud-track); overflow: hidden; }
-.hud-prog .hud-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: var(--hz4); transition: width .25s linear; }
+.hud-prog .hud-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; transition: width .25s linear; }
 
 .hud-zbar { position: relative; height: 22px; }
 .hud-zbar .segs { position: absolute; left: 0; right: 0; top: 7px; height: 8px; display: flex; gap: 2px; }
@@ -276,6 +288,8 @@ html[data-notch='right'] .hud.compact { left: 0; }
   left: calc(506px - var(--hud-cx, 0px)); width: 268px; padding: 8px 14px; transform-origin: 50% 0;
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center;
 }
+/* Séance à vélo : la vitesse à côté du « W » demande un bloc plus large, toujours centré (506 + 268 / 2 = 640). */
+.hud.compact[data-mode='workout'][data-sport='bike'] .hud-center { left: calc(470px - var(--hud-cx, 0px)); width: 340px; }
 .hud.compact .hud-power { display: contents; }
 .hud.compact .hud-power > .divider { display: none; }
 .hud.compact .hud-power-main { grid-column: 1; grid-row: 1; width: auto; }
@@ -297,7 +311,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud.compact .hud-metrics .lab { line-height: 1.1; }
 .hud.compact .hud-metrics .u { display: none; }
 .hud.compact .hud-zbar { grid-column: 1 / -1; grid-row: 3; }
-.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(172px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
+.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
 /*
  * Carrefour, version téléphone : un bandeau d'une ligne par route, calé comme les autres panneaux. À droite du panneau de
  * gauche et jusqu'au bord de la fenêtre (même marge que le bandeau du bas), sous le panneau central, pour ne pas recouvrir
@@ -308,9 +322,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
  */
 .hud.compact .hud-junction {
   left: calc(var(--hud-m) - var(--hud-ox, 0px) + 264px); right: calc(var(--hud-m) - var(--hud-ox, 0px) + var(--near-clear, 0px) / var(--hud-s, 1)); width: auto;
-  top: calc(172px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
+  top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
 }
-.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(252px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(252px + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud.compact .hud-junction-head {
   position: absolute; top: -13px; right: 14px; padding: 0 10px; border-radius: 999px; background: var(--hud-panel-flat); border: 1px solid var(--hud-edge);
   font-size: 16px; line-height: 22px; white-space: nowrap;
@@ -353,9 +367,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
   .hud.compact[data-sport='run'] .hud-power-main .n { font-size: 38px; }
   .hud.compact .hud-metrics .n { font-size: 26px; }
   .hud.compact .hud-bottom { padding: 6px 18px; }
-  .hud.compact .hud-message { top: calc(150px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-junction { top: calc(150px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(220px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-junction { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(220px + var(--hud-m) - var(--hud-oy, 0px)); }
 }
 
 /*
@@ -363,10 +377,10 @@ html[data-notch='right'] .hud.compact { left: 0; }
  * central est plus haut (cible, écart, plage). Le bandeau des directions et le message s'arrêtent donc avant les boutons et
  * passent sous le panneau central. Les valeurs sont celles qu'on mesure dans la page, voir tools/mobile.
  */
-.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); top: calc(184px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message { top: calc(184px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(260px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-message { top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(260px + var(--hud-m) - var(--hud-oy, 0px)); }
 @media (max-height: 360px) {
-  .hud.compact[data-mode='workout'] .hud-junction, .hud.compact[data-mode='workout'] .hud-message { top: calc(174px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(249px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact[data-mode='workout'] .hud-junction, .hud.compact[data-mode='workout'] .hud-message { top: calc(174px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(249px + var(--hud-m) - var(--hud-oy, 0px)); }
 }

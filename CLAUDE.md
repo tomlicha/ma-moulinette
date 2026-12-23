@@ -18,6 +18,10 @@ L'écran « Nouveautés » (carte après une mise à jour, journal sur l'accueil
 - **Pas d'entrée** pour : refonte interne (découpage du code, `main.ts`, classes extraites), tests, CI, déploiement, outillage, docs, dépendances, correction que personne n'aurait remarquée, performance qui ne se sent pas. Test : *un cycliste qui n'a jamais vu le code s'en apercevrait-il ?* Sinon, aucune entrée.
 - Dis-le dans ton compte rendu : « entrée de nouveauté ajoutée : … », ou « pas d'entrée : changement interne ». `npx vitest run src/domain/whatsnew` (depuis PowerShell) vérifie l'ordre, les ids, les champs, et refuse le jargon de développeur.
 
+## Design : itérer avant de montrer
+
+Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), suivre le skill [`design-iteratif`](.claude/skills/design-iteratif/SKILL.md) : captures de près sous plusieurs angles, comparaison à la référence, corrections répétées jusqu’à un résultat satisfaisant, puis seulement le montrer.
+
 ## Tests : chaque fonctionnalité, sur les cinq appareils
 
 **Toute fonctionnalité, nouvelle ou ancienne, doit avoir une couverture de test complète sur cinq profils.** Un changement n'est pas terminé tant que ses scénarios ne passent pas sur les cinq (ou que l'écart n'est pas dit et expliqué dans le compte rendu).

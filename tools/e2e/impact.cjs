@@ -73,7 +73,7 @@ const SCENARIOS = {
     'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
     'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
   ],
-  finish: ['src/domain/workout/gate.ts', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
+  finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
   group: [
     'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
@@ -115,6 +115,10 @@ const SCENARIOS = {
   ridelog: [
     'src/app/{ride-keeper,ride-session,workout-session}.ts', 'src/domain/progress/**', 'src/domain/sim/journey.ts',
     'src/infra/sync/rides-*.ts', 'src/composition/{ride-log,ride-log-kit,account}.ts',
+  ],
+  lastride: [
+    'src/app/{last-ride-backup,last-ride-sync,ride-export}.ts', 'src/infra/net/last-ride.ts', 'src/infra/export/**', 'src/domain/progress/last-ride.ts',
+    'src/ui/home/{last-ride*,home.css}', 'src/composition/{last-ride,last-ride-kit,account,recap}.ts',
   ],
   progress: [
     'src/domain/progress/**', 'src/ui/progress/**', 'src/ui/recap/**', 'src/composition/{progress,progress-kit,recap,rider,ride-log,ride-log-kit,wardrobe,devices}.ts',

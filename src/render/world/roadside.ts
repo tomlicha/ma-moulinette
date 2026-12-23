@@ -318,7 +318,7 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
     const posts = lot(colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
     const rails = lot(colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);
     for (const [k, { e, s }] of guardSpots.entries()) {
-      if (k % 500 === 0) yield;
+      if (k % 150 === 0) yield; // quatre pas par tour de boucle : ≈ 25 µs chacun, 6 ms par tranche
       for (const side of [1, -1]) {
         at(posts, e, s, side * GUARD_LAT_M);
         span(rails, e, s, side * GUARD_LAT_M, GUARD_STEP_M);

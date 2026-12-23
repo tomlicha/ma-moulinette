@@ -11,8 +11,8 @@ import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
 import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCoords, type WearScale } from './ground-wear';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
-import { faceted, instanced, merge } from '../core/geometry-utils';
-import { mergeSharedMaterial } from '../core/merge-shared-material';
+import { boxByFace, faceted, instanced, merge } from '../core/geometry-utils';
+import { mergeSharedMaterialSteps } from '../core/merge-shared-material';
 import { buildChristmas } from './christmas';
 import { christmasLayoutSteps } from './christmas-layout';
 import { JUNCTION_REACH_M } from './junction-shape';
@@ -186,6 +186,7 @@ function* ribbonSteps(
     const road: number[] = [];
     const drawn = e.def.surface !== 'track';
     for (let i = 0; i < n; i++) {
+      if (i % 256 === 255) yield; // une grande route compte des milliers de bandes : on rend la main en chemin
       const s0 = from + (i * (to - from)) / n;
       const s1 = from + ((i + 1) * (to - from)) / n;
       if (!drawn || !keep(e, i, s0, s1)) continue;
@@ -306,14 +307,18 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
     out.add(m);
   }
   // Les deux côtés d'un bas-côté, les deux bords blancs, l'accotement asphalté et la chaussée : une matière, un dessin.
-  mergeSharedMaterial(out);
+  yield* mergeSharedMaterialSteps(out);
   return out;
 }
 
 /* ---------- Clôture ---------- */
 
 /** Clôture en bois sur le bord droit, par tronçons : piquets tous les 2,6 m et deux lisses. */
-function buildFence(layout: WorldLayout): THREE.Group {
+/** Piquets ou lisses posés entre deux pauses : une tranche de quelques ms, même sur un téléphone. */
+const FENCE_PER_SLICE = 512;
+
+/** La clôture, par étapes : plus de 20 ms d'un bloc sur ordinateur, 80 ms sur un téléphone. */
+export function* buildFenceSteps(layout: WorldLayout): Steps<THREE.Group> {
   const lat = -(ROAD_HALF + 2.3); // côté négatif : à droite dans le sens de définition de la route
   const step = 2.6;
   const posts: THREE.Vector3[][] = [];
@@ -322,6 +327,7 @@ function buildFence(layout: WorldLayout): THREE.Group {
     const e = layout.network.edges.get(l.edge)!;
     const out: THREE.Vector3[] = [];
     for (let s = l.from; s <= l.to; s += step) {
+      if (out.length % FENCE_PER_SLICE === FENCE_PER_SLICE - 1) yield;
       const p = e.pointAt(s);
       const side = sideOf(e.headingAt(s));
       const x = p.x + side.x * lat;
@@ -343,14 +349,15 @@ function buildFence(layout: WorldLayout): THREE.Group {
   let ip = 0;
   let ir = 0;
   for (const line of posts) {
-    line.forEach((q, k) => {
+    for (const [k, q] of line.entries()) {
+      if (ip % FENCE_PER_SLICE === FENCE_PER_SLICE - 1) yield;
       dummy.position.copy(q);
       dummy.rotation.set(0, k * 1.7, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       postMesh.setMatrixAt(ip++, dummy.matrix);
       const next = line[k + 1];
-      if (!next) return;
+      if (!next) continue;
       for (const h of [0.5, 0.95]) {
         mid.copy(q).add(next).multiplyScalar(0.5);
         dummy.position.set(mid.x, mid.y + h, mid.z);
@@ -359,7 +366,7 @@ function buildFence(layout: WorldLayout): THREE.Group {
         dummy.updateMatrix();
         railMesh.setMatrixAt(ir++, dummy.matrix);
       }
-    });
+    }
   }
   railMesh.count = ir;
   g.add(postMesh, railMesh);
@@ -403,7 +410,7 @@ function buildArch(layout: WorldLayout, edge: Edge, s: number, text: string): TH
   const tex = bannerTexture(text);
   const face = tex ? new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.7 }) : navy;
   const width = 2 * span + 0.6;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(width, width / 8, 0.25), [navy, navy, navy, navy, face, face]);
+  const banner = boxByFace(width, width / 8, 0.25, [navy, navy, navy, navy, face, face]);
   banner.position.y = 5.6 - width / 16;
   banner.castShadow = true;
   g.add(banner);
@@ -524,7 +531,7 @@ function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask)
   }
   // Tous les lacs en un seul maillage : on en voyait seize à la fois au Col (la brume est trop fine pour cacher les plus
   // lointains), chacun un appel de dessin. Les lacs d'un monde pèsent ensemble moins de 100 000 triangles.
-  mergeSharedMaterial(out);
+  yield* mergeSharedMaterialSteps(out);
   return out;
 }
 
@@ -634,7 +641,7 @@ function* buildMountainsSteps(layout: WorldLayout, segments: number, winter: Win
  * posés derrière les montagnes, bas sur l'horizon. Ils ne reçoivent ni la lumière de la scène (le vert du sol les
  * teintait) ni la brume (elle effacerait ceux de l'horizon) : blancs dessus, gris-bleu dessous, d'après leur orientation.
  */
-function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.InstancedMesh {
+function* buildCloudsSteps(layout: WorldLayout, count: number, tones: Tones): Steps<THREE.InstancedMesh> {
   const rand = mulberry32(99);
   const puffs: [number, number, number, number][] = [
     [0, 0, 0, 1],
@@ -652,11 +659,14 @@ function buildClouds(layout: WorldLayout, count: number, tones: Tones): THREE.In
   const clouds = new THREE.InstancedMesh(geo, mat, count + far);
   clouds.frustumCulled = false;
   const dummy = new THREE.Object3D();
+  yield;
   // Au-dessus de la plus haute route, station de l'Alpe comprise : on ne roule pas dans un nuage plein.
   const top = layout.edges.reduce((m, e) => Math.max(m, layout.y(e.to.altitude, e.to.x, e.to.z), layout.y(e.from.altitude, e.from.x, e.from.z)), 0);
   // Les cumulus d'horizon, au-delà de tout le réseau (à l'ouest, l'Alpe va bien plus loin que le pays inventé).
   const reach = Math.max(...[layout.bounds.minX, layout.bounds.maxX].flatMap((x) => [layout.bounds.minZ, layout.bounds.maxZ].map((z) => Math.hypot(x - layout.center.x, z - layout.center.z)))) - layout.radius;
+  yield;
   for (let i = 0; i < count + far; i++) {
+    if (i % 24 === 23) yield; // `horizonRadius` fouille le réseau pour chaque nuage de l'horizon
     const a = rand() * Math.PI * 2;
     const horizon = i >= count;
     // Les cumulus de l'horizon sont derrière la ligne de crête : ils dépassent des cols et des sommets bas.
@@ -716,7 +726,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const winter = WinterMask.of(layout, opts.winter ?? false);
   const group = new THREE.Group();
   const tones = createTones(DAY);
-  const clouds = buildClouds(layout, opts.clouds, tones);
+  const clouds = yield* buildCloudsSteps(layout, opts.clouds, tones);
   yield;
   const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter);
   const places = yield* buildPlaces(layout);
@@ -741,7 +751,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;
-  const fence = buildFence(layout);
+  const fence = yield* buildFenceSteps(layout);
   yield;
   const arches = buildArches(layout);
   arches.add(buildHairpinSigns(layout)); // les panneaux des virages : des repères le long de la route, comme les arches

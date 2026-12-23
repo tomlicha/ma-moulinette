@@ -6,6 +6,7 @@ import type { ChaseStart } from '../render/core/ride-feel';
 
 import type { CogDiagnostics } from '../app/cog-diagnostics';
 import type { LogFn } from '../shared/util/log';
+import type { BackupAccount } from '../app/last-ride-backup';
 import type { BlockLibrary } from '../domain/workout/block-library';
 import type { BlockReason } from '../ui/shared/blocked';
 import type { ConnectionState } from '../infra/sensors/types';
@@ -168,6 +169,8 @@ export interface Wiring {
   runSensors: () => Promise<RunSensors>;
   /** Le compte connecté (ou non), pour le carnet des sorties. Rangé par `ride-log`. */
   rideLogAccount: (user: { id: string } | undefined, adoptDevice: boolean) => void;
+  /** Le compte (ou son absence), pour la sauvegarde de la dernière sortie. Rangé par `last-ride`. */
+  lastRideAccount: (account: BackupAccount) => void;
   /** L'identifiant du compte connecté (`undefined` : visiteur), rangé par `account`. */
   accountUserId?: string;
   /** Les pièces du vestiaire que le serveur réserve à ce compte (`User.pieces`). */

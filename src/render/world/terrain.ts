@@ -9,7 +9,7 @@ import type Node from 'three/src/nodes/core/Node.js';
 import { meadowWear, snowTexture, turfShare } from './ground-wear';
 import { coverWithSnow } from './snow-cover';
 import type { WinterMask } from './winter';
-import { groupByRockSteps, wallVertices } from './rock-walls';
+import { groupByRockSteps, wallVerticesSteps } from './rock-walls';
 import { CLIFF_NORMAL_Y, forestCover, rockiness, treelineFactor } from './vegetation';
 import { FAR_MARGIN_M, ROAD_INFLUENCE_M, URBAN_GONE_M, type RoadHit, type WaterHit, type WorldLayout } from './world-layout';
 
@@ -29,6 +29,13 @@ const SKIRT_M = 6;
  * dans le champ à la fois, un appel de dessin chacun) se dessinent par tuiles de 4 × 4, à 512 m.
  */
 const TILE_CHUNKS = 4;
+/**
+ * Côté d'une tuile de morceaux fins, en morceaux : ils pèsent 1 217 sommets chacun, une tuile plus large coûterait trop à
+ * refaire à chaque morceau qui vient ou part (256 m : quatre morceaux au plus).
+ */
+const FINE_TILE_CHUNKS = 2;
+/** Ajouté à la clé d'une tuile de morceaux fins : les deux sortes de tuiles ne se confondent pas. */
+const FINE_TILE_KEY = 8192 * 8192;
 /** Rayon de morceaux gardés autour du cycliste, en m. */
 export const TERRAIN_RADIUS_M = 1500;
 
@@ -185,16 +192,21 @@ function* gridMeshSteps(
 
   // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
   const wall = new Float32Array(total);
-  wall.set(wallVertices(pos, nx, nz, cut));
+  wall.set(yield* wallVerticesSteps(pos, nx, nz, cut));
 
-  const idx: number[] = [];
+  // L'index à sa taille exacte, écrit tel quel : des centaines de milliers de nombres poussés dans un tableau, puis recopiés,
+  // coûtaient une dizaine de ms d'une traite au relief lointain.
+  const idx = new Uint32Array(6 * nx * nz + (skirt ? 12 * ringCount : 0));
+  let n = 0;
   for (let b = 0; b < nz; b++) {
+    if (b % 32 === 31) yield;
     for (let a = 0; a < nx; a++) {
       const v00 = b * (nx + 1) + a;
       const v10 = v00 + 1;
       const v01 = v00 + (nx + 1);
       const v11 = v01 + 1;
-      idx.push(v00, v01, v10, v10, v01, v11); // faces vers le haut
+      idx.set([v00, v01, v10, v10, v01, v11], n); // faces vers le haut
+      n += 6;
     }
   }
 
@@ -224,7 +236,8 @@ function* gridMeshSteps(
       const b = ring[k2]!;
       const sa = vertCount + k;
       const sb = vertCount + k2;
-      idx.push(a, b, sb, a, sb, sa, a, sb, b, a, sa, sb); // les deux faces : la jupe se voit de l'extérieur du morceau
+      idx.set([a, b, sb, a, sb, sa, a, sb, b, a, sa, sb], n); // les deux faces : la jupe se voit de l'extérieur du morceau
+      n += 12;
     }
   }
 
@@ -237,9 +250,42 @@ function* gridMeshSteps(
   g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
   g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
   if (bed) g.setAttribute('snowBed', new THREE.BufferAttribute(bed, 1));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  g.computeBoundingSphere();
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.boundingSphere = boundingSphereOf(pos);
   return g;
+}
+
+/**
+ * La sphère englobante d'un tableau de sommets, comme `computeBoundingSphere` (centre de la boîte, rayon jusqu'au sommet le
+ * plus loin) mais sur le tableau brut : 12 ms pour les 72 000 sommets du relief lointain, 1 ms ici.
+ */
+function boundingSphereOf(pos: Float32Array): THREE.Sphere {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i]!;
+    const y = pos[i + 1]!;
+    const z = pos[i + 2]!;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const center = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  let far = 0;
+  for (let i = 0; i < pos.length; i += 3) {
+    const dx = pos[i]! - center.x;
+    const dy = pos[i + 1]! - center.y;
+    const dz = pos[i + 2]! - center.z;
+    far = Math.max(far, dx * dx + dy * dy + dz * dz);
+  }
+  return new THREE.Sphere(center, Math.sqrt(far));
 }
 
 interface Chunk {
@@ -273,9 +319,9 @@ const MOVE_STEP_M = 16;
  * chaque pixel, même là où il n'en sort aucune roche : sur un GPU intégré, ils coûtaient la moitié de l'image à
  * Mont-Tremblant et à l'Alpe d'Huez.
  *
- * Les morceaux en maille fine, et ceux qui portent de la roche, gardent chacun leur maillage. Les morceaux grossiers qui
- * n'ont que le pré se dessinent par tuiles (`TILE_CHUNKS`) : une trentaine d'appels de dessin dans le champ devenaient
- * une dizaine. Chaque changement refait la tuile en un maillage neuf (`flushTiles`) : les ranger dans un seul objet
+ * Les morceaux qui portent de la roche gardent chacun leur maillage. Ceux qui n'ont que le pré se dessinent par tuiles
+ * (`TILE_CHUNKS` en maille grossière, `FINE_TILE_CHUNKS` en maille fine) : une trentaine d'appels de dessin dans le champ
+ * devenaient une dizaine, et les morceaux fins le long de la route, une dizaine, la moitié. Chaque changement refait la tuile en un maillage neuf (`flushTiles`) : les ranger dans un seul objet
  * qu'on réécrit (`BatchedMesh`) économise aussi des appels, mais écrit un tampon que le GPU lit encore : mesuré sur un GPU
  * intégré Intel, chaque remplacement figeait l'image de 100 à 600 ms (`tools/perf/`, 28 novembre 2026).
  */
@@ -403,26 +449,27 @@ export class Terrain {
   }
 
   /**
-   * Un morceau grossier qui n'a que le pré se dessine avec ses voisins (`flushTiles`) ; les autres (maille fine, ou roche
-   * sur certains triangles : deux matériaux) gardent leur maillage.
+   * Un morceau qui n'a que le pré se dessine avec ses voisins de même maille (`flushTiles`) ; les autres (roche sur
+   * certains triangles : deux matériaux) gardent leur maillage.
    */
   private tiled(chunk: Chunk): boolean {
-    return !chunk.fine && chunk.mesh.material === this.meadowMaterial;
+    return chunk.mesh.material === this.meadowMaterial;
   }
 
-  private tileKey(i: number, j: number): number {
-    return chunkKey(Math.floor(i / TILE_CHUNKS), Math.floor(j / TILE_CHUNKS));
+  private tileKey(i: number, j: number, fine: boolean): number {
+    const side = fine ? FINE_TILE_CHUNKS : TILE_CHUNKS;
+    return chunkKey(Math.floor(i / side), Math.floor(j / side)) + (fine ? FINE_TILE_KEY : 0);
   }
 
   /** Le morceau (i, j) entre dans le décor : seul, ou dans sa tuile, à refaire. */
   private install(i: number, j: number, chunk: Chunk) {
-    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j, chunk.fine));
     else this.group.add(chunk.mesh);
   }
 
   /** Le morceau (i, j) quitte le décor. */
   private drop(i: number, j: number, chunk: Chunk) {
-    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j, chunk.fine));
     else this.group.remove(chunk.mesh);
     chunk.mesh.geometry.dispose();
   }
@@ -440,13 +487,16 @@ export class Terrain {
         if ((old as THREE.Mesh).isMesh) (old as THREE.Mesh).geometry.dispose();
         this.tiles.delete(key);
       }
-      const ti = Math.floor(key / 8192) - 4096;
-      const tj = (key % 8192) - 4096;
+      const fine = key >= FINE_TILE_KEY;
+      const side = fine ? FINE_TILE_CHUNKS : TILE_CHUNKS;
+      const at = fine ? key - FINE_TILE_KEY : key;
+      const ti = Math.floor(at / 8192) - 4096;
+      const tj = (at % 8192) - 4096;
       const members: Chunk[] = [];
-      for (let i = ti * TILE_CHUNKS; i < (ti + 1) * TILE_CHUNKS; i++) {
-        for (let j = tj * TILE_CHUNKS; j < (tj + 1) * TILE_CHUNKS; j++) {
+      for (let i = ti * side; i < (ti + 1) * side; i++) {
+        for (let j = tj * side; j < (tj + 1) * side; j++) {
           const chunk = this.chunks.get(chunkKey(i, j));
-          if (chunk && this.tiled(chunk)) members.push(chunk);
+          if (chunk && chunk.fine === fine && this.tiled(chunk)) members.push(chunk);
         }
       }
       if (!members.length) continue;
@@ -572,6 +622,13 @@ export class Terrain {
 
   get chunkCount(): number {
     return this.chunks.size;
+  }
+
+  /** Morceaux en maille fine. */
+  get fineChunkCount(): number {
+    let n = 0;
+    for (const c of this.chunks.values()) if (c.fine) n++;
+    return n;
   }
 
   /** Morceaux en maille grossière à moins de `withinM` de (x, z) : doit rester nul le long des routes proches. */

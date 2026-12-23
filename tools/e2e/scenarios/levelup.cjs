@@ -204,17 +204,18 @@ module.exports = async function levelup({ browser, url }) {
       const card = q('#hud .hud-party').getBoundingClientRect();
       const m = message.getBoundingClientRect();
       junction.hidden = false;
+      // Ce qui reste, en pixels, entre chaque paire (négatif : l'un recouvre l'autre).
       const result = {
-        messageUnderCenter: m.top >= center.bottom - 1,
-        cardUnderMessage: card.top >= m.bottom - 1,
-        junctionUnderCenter: junction.getBoundingClientRect().top >= center.bottom - 1,
+        'message sous le bloc central': Math.round(m.top - center.bottom),
+        'carte sous le message': Math.round(card.top - m.bottom),
+        'carrefour sous le bloc central': Math.round(junction.getBoundingClientRect().top - center.bottom),
       };
       message.hidden = was.hidden;
       message.textContent = was.text;
       junction.hidden = was.junction;
       return result;
     }, MESSAGE);
-    for (const [name, ok] of Object.entries(under)) if (!ok) steps.fail(`séance : ${name} est faux`);
+    for (const [name, px] of Object.entries(under)) if (px < -1) steps.fail(`séance : ${name}, recouvrement de ${-px} px`);
     await capture('seance');
   });
 
