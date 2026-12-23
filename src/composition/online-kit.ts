@@ -5,7 +5,7 @@ import type { RidePacing } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState, OnlineRider } from '../infra/net/group-protocol';
 import { setupDeparturePill } from '../ui/online/departure-pill';
-import { friendErrorText, groupPill, inviteAllowed, leftText } from '../ui/online/online-model';
+import { friendErrorText, groupPill, inviteAllowed, leftNoticePlace, leftText } from '../ui/online/online-model';
 import { setupOnlinePanel, type CreatePlan, type LobbyLive } from '../ui/online/online-panel';
 import { followEndText } from '../ui/ride/follow-view';
 import { byId as $ } from '../ui/shared/dom';
@@ -33,7 +33,7 @@ export interface OnlineKit {
   invite(i: GroupInvite): void;
   /** C'est l'heure : on roule avec le groupe. */
   depart(plan: GroupPlan): void;
-  /** Un message passager dans le panneau. */
+  /** Le groupe est perdu : le dire dans le panneau, ou là où cela se verra. */
   notice(text: string): void;
 }
 
@@ -137,6 +137,19 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     refresh();
   }
 
+  /** Un groupe perdu se dit où l'on est (`leftNoticePlace`). */
+  function tellLost(text: string): void {
+    panel.notice(text);
+    const place = leftNoticePlace({
+      text,
+      onRideScreen: w.router.current() === 'sortie',
+      panelOpen: panel.isOpen,
+      busy: w.rideSession.active || w.runActive() || w.workoutSession.running || w.departure.phase !== 'idle',
+    });
+    if (place === 'panel') openPanel();
+    if (place === 'toast') pill.left(text);
+  }
+
   /** La séance partie : départ, recalage, dérive. */
   const departure = createGroupRideKit(w, pace, () => panel.close());
 
@@ -167,12 +180,16 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     if (w.rideSession.paced) w.rideSession.releasePacing();
     w.journey.setGroupRouting(undefined);
     // Sans séance à l'accueil avant le départ, celle du groupe ne doit pas y rester.
-    if (wasRiding) w.workoutSession.select(before);
+    if (wasRiding) {
+      w.workoutSession.select(before);
+      // La séance arrêtée plus haut les avait mis à jour avec celle du groupe encore choisie.
+      w.refreshWorkoutButtons();
+    }
     before = undefined;
     const text = leftText(reason, name);
     if (text) {
       w.log(`séance de groupe : ${text}`);
-      panel.notice(text);
+      tellLost(text);
       w.followNotice(text);
     }
   });
@@ -202,6 +219,6 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
       // Sans quoi la sortie resterait au rythme d'une séance finie, immobile : on quitte aussitôt, la sortie redevient libre.
       if (out.over) groups.leave('manual');
     },
-    notice: (text) => panel.notice(text),
+    notice: tellLost,
   };
 }

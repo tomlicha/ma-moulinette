@@ -76,12 +76,12 @@ const SCENARIOS = {
   finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
   group: [
     'src/app/{group-session,group-departure,warm-up,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
     'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
   ],
   online: [
-    'src/app/{group-session,group-departure,warm-up,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit}.ts',
+    'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
   ],
   passing: [
     'src/domain/sim/passing.ts', 'src/render/{ride-view.ts,riders/{traffic,others,others-model}.ts}',

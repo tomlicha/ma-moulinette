@@ -21,7 +21,6 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
     pace,
     elapsedS: () => groups.elapsedS(),
     enterRide: () => {
-      w.autoStart.disarm();
       drift.reset();
       // Le même trajet pour tous, donc la même simulation : au carrefour, le choix du créateur du groupe, relayé par la salle.
       w.journey.setGroupRouting({
@@ -35,6 +34,9 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
       // Le récapitulatif d'un échauffement arrêté : son envoi programmé couperait en deux la sortie qui continue.
       w.recap.withdraw();
       w.router.go('sortie');
+      // Après le routeur : déjà sur la Sortie, il arme le départ automatique tout de suite, avant que la sortie ne roule, et la
+      // séance d'avant, remise à la fin du groupe, partirait toute seule au coup de pédale suivant.
+      w.autoStart.disarm();
     },
   });
 

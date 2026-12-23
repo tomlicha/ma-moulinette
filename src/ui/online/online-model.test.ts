@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus } from './online-model';
+import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -113,5 +113,27 @@ describe('createPick', () => {
 
   it('vide quand la liste l’est', () => {
     expect(createPick([], 'lib:a', 'lib:a')).toBe('');
+  });
+});
+
+describe('leftNoticePlace : on ne perd pas son groupe sans le savoir', () => {
+  const home = { text: leftText('missed', ''), onRideScreen: false, panelOpen: false, busy: false };
+
+  it('départ manqué vu de l’accueil, panneau fermé : le panneau s’ouvre', () => {
+    expect(leftNoticePlace(home)).toBe('panel');
+  });
+
+  it('une sortie ou une séance en cours hors de l’écran Sortie : un message par-dessus, sans ouvrir le panneau', () => {
+    expect(leftNoticePlace({ ...home, busy: true })).toBe('toast');
+  });
+
+  it('rien de plus quand le texte se voit déjà : sur la Sortie, ou dans le panneau ouvert', () => {
+    expect(leftNoticePlace({ ...home, onRideScreen: true })).toBeUndefined();
+    expect(leftNoticePlace({ ...home, onRideScreen: true, busy: true })).toBeUndefined();
+    expect(leftNoticePlace({ ...home, panelOpen: true })).toBeUndefined();
+  });
+
+  it('parti de soi-même : rien à dire', () => {
+    expect(leftNoticePlace({ ...home, text: leftText('manual', '') })).toBeUndefined();
   });
 });

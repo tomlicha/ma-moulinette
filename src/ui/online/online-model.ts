@@ -118,3 +118,11 @@ export function leftText(reason: string, name: string): string {
       return '';
   }
 }
+
+/**
+ * Où dire en plus qu'on n'est plus dans le groupe, pour qu'on ne le perde pas sans le savoir : la Sortie et le panneau ouvert
+ * le montrent déjà. Ailleurs, on ouvre le panneau ; une sortie ou une séance en cours (`busy`) n'est pas interrompue : un
+ * message par-dessus l'écran.
+ */
+export const leftNoticePlace = (s: { text: string; onRideScreen: boolean; panelOpen: boolean; busy: boolean }): 'panel' | 'toast' | undefined =>
+  !s.text || s.onRideScreen || s.panelOpen ? undefined : s.busy ? 'toast' : 'panel';

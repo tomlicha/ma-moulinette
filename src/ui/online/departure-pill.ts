@@ -10,11 +10,13 @@ const TICK_MS = 200;
 const TEMPLATE = `
 <button id="group-pill" class="gd-pill" type="button" aria-haspopup="dialog" hidden><i class="gd-dot" aria-hidden="true"></i><span data-g="text"></span></button>
 <div id="group-countdown" class="gd-count" role="timer" hidden><span>Départ dans</span><b data-g="count"></b></div>
-<div id="group-invite" class="gd-invite" role="status" hidden><p data-g="invite"></p><button type="button" data-g="join">Rejoindre</button></div>`;
+<div id="group-invite" class="gd-invite" role="status" hidden><p data-g="invite"></p><button type="button" data-g="join">Rejoindre</button></div>
+<div id="group-left" class="gd-invite" role="status" hidden><p data-g="left"></p><button type="button" data-g="ok">OK</button></div>`;
 
 /**
  * Le départ du groupe, hors du panneau : la pastille « Départ 3:05 · 3 coureurs » sur l'accueil et la sortie, les dix dernières
- * secondes en grand, et l'invitation d'un ami qui ouvre une séance. Affiche et signale ; chargé avec le reste du groupe.
+ * secondes en grand, l'invitation d'un ami qui ouvre une séance, et le groupe perdu loin de la Sortie. Affiche et signale ;
+ * chargé avec le reste du groupe.
  */
 export function setupDeparturePill(host: HTMLElement, actions: { open(): void; join(id: string): void }, env: { serverNow(): number }) {
   host.innerHTML = TEMPLATE;
@@ -22,6 +24,7 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
   const pill = host.querySelector<HTMLButtonElement>('#group-pill')!;
   const countdown = host.querySelector<HTMLElement>('#group-countdown')!;
   const invitation = host.querySelector<HTMLElement>('#group-invite')!;
+  const lost = host.querySelector<HTMLElement>('#group-left')!;
 
   let group: { t0: number; count: number } | undefined;
   let tick: ReturnType<typeof setInterval> | undefined;
@@ -44,6 +47,7 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
   }
 
   pill.addEventListener('click', () => actions.open());
+  part('ok').addEventListener('click', () => (lost.hidden = true));
   part('join').addEventListener('click', () => {
     const id = invited;
     hideInvite();
@@ -59,6 +63,7 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
         tick = undefined;
       } else {
         hideInvite();
+        lost.hidden = true;
         tick ??= setInterval(render, TICK_MS);
       }
       render();
@@ -67,6 +72,7 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
     /** Un ami ouvre une séance. La plus récente remplace celle d'avant. */
     invite(i: { id: string; name: string }): void {
       hideInvite();
+      if (!lost.hidden) return; // à la même place : on ne couvre pas un groupe perdu pas encore lu
       invited = i.id;
       part('invite').textContent = inviteText(i.name);
       invitation.hidden = false;
@@ -74,6 +80,13 @@ export function setupDeparturePill(host: HTMLElement, actions: { open(): void; j
     },
 
     hideInvite,
+
+    /** On n'est plus dans le groupe : le message reste jusqu'à « OK ». */
+    left(text: string): void {
+      hideInvite();
+      part('left').textContent = text;
+      lost.hidden = false;
+    },
   };
 }
 

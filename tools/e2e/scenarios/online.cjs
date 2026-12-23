@@ -256,7 +256,10 @@ module.exports = async function online({ playwright, browser, url }) {
   await page.evaluate(() => (location.hash = '#accueil'));
   await sleep(500);
 
-  // Créée en groupe depuis le panneau, sans rien choisir sur l'accueil : salle d'attente, départ commun.
+  // Une autre séance que celle du groupe reste choisie sur l'accueil : ni l'échauffement ni la fin du groupe ne la lancent.
+  await page.evaluate(() => document.querySelector('[data-wo="sample:decouverte"]')?.click());
+
+  // Créée en groupe depuis le panneau, avec sa propre séance : salle d'attente, départ commun.
   await click('home-online-chip');
   await waitFor(() => !document.querySelector('[data-o="create"]')?.disabled);
   await page.selectOption('[data-o="workout"]', 'sample:sweet-spot');
@@ -264,7 +267,7 @@ module.exports = async function online({ playwright, browser, url }) {
   await sleep(1300); // le panneau se rafraîchit chaque seconde : le choix doit tenir
   await steps.mark('créer : séance et parcours choisis dans le panneau', (s) => {
     if (s.picks !== 'sample:sweet-spot,col' || s.createDisabled) return `choix = ${s.picks}, bouton désactivé = ${s.createDisabled}`;
-    if (s.homeChoice !== '') return `l’accueil a changé de séance : ${s.homeChoice}`;
+    if (s.homeChoice !== 'sample:decouverte') return `l’accueil a changé de séance : ${s.homeChoice}`;
   });
   await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
   await waitFor(() => document.querySelectorAll('[data-o="lobby-members"] .op-who').length === 2 && document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length === 1);
@@ -294,6 +297,19 @@ module.exports = async function online({ playwright, browser, url }) {
     if (s.workoutShown) return 'la séance choisie a démarré avant le départ';
   });
   await shot('4-echauffement');
+
+  // Arrêter puis reprendre l'échauffement avant le départ : on garde son groupe.
+  await click('ride-toggle');
+  await waitFor(() => document.getElementById('ride-toggle')?.textContent.trim() === 'Démarrer la sortie');
+  // Le récapitulatif de l'arrêt, s'il s'est ouvert, propose la reprise ; sinon le bouton de la sortie.
+  await page.evaluate(() => (document.querySelector('#recap[open] [data-r="continue"]') ?? document.getElementById('ride-toggle')).click());
+  await waitFor(() => document.getElementById('ride-toggle')?.textContent.trim() === 'Arrêter la sortie' && !document.getElementById('recap').open);
+  await steps.mark('échauffement arrêté puis repris : toujours dans le groupe', (s) => {
+    if (last('groupLeave')) return 'le groupe a été quitté avant le départ';
+    if (s.rideLabel !== 'Arrêter la sortie' || s.recapOpen) return `bouton = ${s.rideLabel}, récapitulatif ouvert = ${s.recapOpen}`;
+    if (!/· 2 coureurs$/.test(s.departPill ?? '')) return `pastille du départ = ${s.departPill}`;
+    if (s.workoutShown) return 'la séance choisie a démarré avant le départ';
+  });
 
   // La pastille ouvre la salle d'attente sans quitter ni arrêter la sortie.
   await page.click('#group-pill', { timeout: 30_000 });
@@ -341,8 +357,9 @@ module.exports = async function online({ playwright, browser, url }) {
 
   // Quitter le groupe : la salle le sait, la pastille redevient celle de la salle, la sortie redevient libre.
   await page.evaluate(() => document.getElementById('wo-stop')?.click());
-  await sleep(600);
+  await sleep(1500); // quelques mesures du trainer : un départ automatique resté armé aurait lancé la séance
   await steps.mark('groupe quitté', (s) => {
+    if (s.workoutShown) return 'la séance de l’accueil a démarré toute seule après le groupe';
     if (!last('groupLeave')) return 'la salle n’a pas reçu « groupLeave »';
     if (/Séance de groupe/.test(s.crowd ?? '')) return `pastille = ${s.crowd}`;
     if (/Quitter/.test(s.stopLabel ?? '')) return `bouton = ${s.stopLabel}`;
