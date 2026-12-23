@@ -126,12 +126,12 @@ html[data-notch='right'] .hud.compact { left: 0; }
 }
 .rf-btn:focus-visible { outline: 2px solid var(--hud-fg); outline-offset: 1px; }
 /* Message de la séance (consigne écrite dans le fichier), sous le panneau central. */
-.hud-message { left: 340px; top: calc(178px + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
+.hud-message { left: 340px; top: calc(178px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
 
 /* Carrefour : une touche par route, sous le panneau central. Seul élément du HUD qu'on touche, d'où pointer-events. */
-.hud-junction { left: 290px; top: calc(196px + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
+.hud-junction { left: 290px; top: calc(196px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
 .hud-junction[hidden] { display: none; }
-.hud-message:not([hidden]) ~ .hud-junction { top: calc(246px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud-message:not([hidden]) ~ .hud-junction { top: calc(246px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud-junction-head { display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 18px; }
 .hud-junction-head [data-role='dist'] { color: var(--hud-accent); }
 .hud-junction-hint { margin-left: auto; font-weight: 500; font-size: 15px; color: var(--hud-muted); }
@@ -297,7 +297,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud.compact .hud-metrics .lab { line-height: 1.1; }
 .hud.compact .hud-metrics .u { display: none; }
 .hud.compact .hud-zbar { grid-column: 1 / -1; grid-row: 3; }
-.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
+.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(172px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
 /*
  * Carrefour, version téléphone : un bandeau d'une ligne par route, calé comme les autres panneaux. À droite du panneau de
  * gauche et jusqu'au bord de la fenêtre (même marge que le bandeau du bas), sous le panneau central, pour ne pas recouvrir
@@ -308,9 +308,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
  */
 .hud.compact .hud-junction {
   left: calc(var(--hud-m) - var(--hud-ox, 0px) + 264px); right: calc(var(--hud-m) - var(--hud-ox, 0px) + var(--near-clear, 0px) / var(--hud-s, 1)); width: auto;
-  top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
+  top: calc(172px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
 }
-.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(252px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(252px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud.compact .hud-junction-head {
   position: absolute; top: -13px; right: 14px; padding: 0 10px; border-radius: 999px; background: var(--hud-panel-flat); border: 1px solid var(--hud-edge);
   font-size: 16px; line-height: 22px; white-space: nowrap;
@@ -353,9 +353,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
   .hud.compact[data-sport='run'] .hud-power-main .n { font-size: 38px; }
   .hud.compact .hud-metrics .n { font-size: 26px; }
   .hud.compact .hud-bottom { padding: 6px 18px; }
-  .hud.compact .hud-message { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-junction { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(220px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message { top: calc(150px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-junction { top: calc(150px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(220px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
 }
 
 /*
@@ -363,10 +363,10 @@ html[data-notch='right'] .hud.compact { left: 0; }
  * central est plus haut (cible, écart, plage). Le bandeau des directions et le message s'arrêtent donc avant les boutons et
  * passent sous le panneau central. Les valeurs sont celles qu'on mesure dans la page, voir tools/mobile.
  */
-.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message { top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(260px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); top: calc(184px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-message { top: calc(184px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(260px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
 @media (max-height: 360px) {
-  .hud.compact[data-mode='workout'] .hud-junction, .hud.compact[data-mode='workout'] .hud-message { top: calc(174px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(249px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact[data-mode='workout'] .hud-junction, .hud.compact[data-mode='workout'] .hud-message { top: calc(174px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(249px + var(--hud-lv, 0px) + var(--hud-m) - var(--hud-oy, 0px)); }
 }

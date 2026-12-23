@@ -1,9 +1,11 @@
 /** La progression à l'écran : calcul à partir du carnet, pastille, écrans et récapitulatif. Chargé à part (composition/progress.ts). */
 import { ChallengeWatch } from '../app/challenge-watch';
+import { LevelWatch } from '../app/level-watch';
 import { teasedChallenge } from '../domain/progress/climb';
 import { courseLoops } from '../domain/progress/course-loops';
 import { levelAt } from '../domain/progress/level';
 import { gainsBetween, overviewOf } from '../domain/progress/overview';
+import type { RideEntry } from '../domain/progress/ride-entry';
 import { progressionOf, rewardsOf, unlockedBetween } from '../domain/progress/progression';
 import { metPieces } from '../domain/progress/wardrobe/encounters';
 import type { Slot, WardrobeSport } from '../domain/progress/wardrobe/pieces';
@@ -15,6 +17,7 @@ import { RideLog } from '../infra/storage/ride-log';
 import { setupChallengeBanner } from '../ui/progress/challenge-banner';
 import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
 import { setupDiscoveryScreen } from '../ui/progress/discovery-screen';
+import { LevelBar } from '../ui/progress/level-bar';
 import { LevelChip } from '../ui/progress/level-chip';
 import { RIDES_SHOWN, setupProgressScreen } from '../ui/progress/progress-screen';
 import { renderRecapProgress } from '../ui/progress/recap-progress';
@@ -79,6 +82,19 @@ export function createProgressKit(w: Wiring) {
   const banner = setupChallengeBanner($('hud'));
   w.rideSession.on('stopped', () => banner.clear());
 
+  // La barre de niveau du HUD. Le carnet est lu une fois et gardé : il ne change pas entre deux écritures.
+  let past: RideEntry[] | undefined;
+  let current: RideEntry | undefined;
+  const levels = new LevelWatch({ past: () => (past ??= rides.list()), loops });
+  const bar = new LevelBar($('hud').querySelector<HTMLElement>('.hud-center')!);
+  function paintLevel(): void {
+    bar.show(levels.update(current).level);
+  }
+  w.rideSession.on('stopped', () => {
+    current = undefined;
+    paintLevel();
+  });
+
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({
     openRider: () => w.riderProfile.open(),
@@ -106,6 +122,8 @@ export function createProgressKit(w: Wiring) {
 
   /** Le carnet ou le vestiaire ont changé (sortie écrite, reçue du compte) : la pastille et les écrans ouverts suivent. */
   function refresh(): void {
+    past = undefined;
+    paintLevel();
     const p = progression();
     chip.show(levelAt(p.scored.at(-1)?.total ?? 0));
     if (screen.open) screen.show(content(p));
@@ -119,6 +137,12 @@ export function createProgressKit(w: Wiring) {
 
   return {
     refresh,
+    /** La sortie en cours, telle qu'elle est en mémoire. */
+    tally(entry: RideEntry): void {
+      if (!w.rideSession.active) return;
+      current = entry;
+      paintLevel();
+    },
     /** La sortie en cours vient de s'écrire : ce qu'elle a réussi passe au bandeau. */
     live(rideId: string): void {
       if (w.rideSession.active) banner.show(watch.fresh(progression().challenges, rideId));
