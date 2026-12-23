@@ -6,8 +6,6 @@ const FAR_M = 80;
 const UNDER_PANEL_PX = 30;
 /** Le panneau ne bouge guère : on ne le remesure qu'à cet intervalle, en ms. */
 const MEASURE_EVERY_MS = 500;
-/** Couronne du médaillon du meneur. */
-const CROWN = '<svg viewBox="-12 -12 24 24"><path d="M-7 6-8.5-5-3.5-.5 0-7.5 3.5-.5 8.5-5 7 6Z" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
 /** La hauteur à donner au bas d'un nom pour qu'il ne passe pas sous `panel` (pixels CSS, repère du canevas). */
 export function belowPanel(x: number, y: number, panel: { left: number; right: number; bottom: number } | undefined): number {
@@ -38,10 +36,7 @@ export class RiderTags {
         name.className = 'rider-tag-name';
         const dist = document.createElement('span');
         dist.className = 'rider-tag-dist';
-        const crown = document.createElement('span');
-        crown.className = 'rider-tag-crown';
-        crown.innerHTML = CROWN; // dessin fixe, aucune donnée
-        el.append(crown, name, dist);
+        el.append(name, dist);
         this.host.append(el);
         this.items.set(t.slot, (it = { el, name, dist }));
       }

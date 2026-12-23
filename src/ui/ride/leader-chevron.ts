@@ -1,12 +1,13 @@
 import type { LeaderBeacon } from '../../render/riders/leader-sight';
 import { formatGap } from '../../render/riders/others-model';
 import { placeChevron, turnTo, type Box } from './leader-chevron-model';
+import './leader.css';
 
 /** Ce que le chevron ne doit pas recouvrir ; ce qui est caché (taille nulle) ne compte pas. */
 const PANELS = '#hud .hud-p, #near, #crowd, #click-lost, #ride-menu-open, #ride-quick, #ride-gears';
 /** Les panneaux ne bougent guère : on ne les remesure qu'à cet intervalle, en ms. */
 const MEASURE_EVERY_MS = 500;
-/** Chevron néon, pointe en bas à 0° (couleur : shared/leader-color.ts, reprise dans sortie.css). */
+/** Chevron néon, pointe en bas à 0° (couleur : shared/leader-color.ts, reprise dans leader.css). */
 const CHEVRON = '<svg viewBox="-32 -32 64 64"><path class="lb-glow" d="M-18-8 0 10 18-8"/><path class="lb-core" d="M-18-8 0 10 18-8"/></svg>';
 
 /**
