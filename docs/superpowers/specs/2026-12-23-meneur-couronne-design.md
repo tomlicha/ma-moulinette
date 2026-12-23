@@ -1,6 +1,6 @@
 # Repérer le meneur d'une séance de groupe dans la vue 3D
 
-Date : 23 décembre 2026. Statut : **à valider**.
+Date : 23 décembre 2026. Statut : **validée**.
 
 ## Intention
 
