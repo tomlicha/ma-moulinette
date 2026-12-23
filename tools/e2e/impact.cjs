@@ -57,7 +57,7 @@ const SCENARIOS = {
   garage: [
     'src/domain/garage/**', 'src/app/{garage-stage,garage-departure,view-prepared,first-stride}.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
     'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
-    'src/composition/{garage,garage-kit,departure,departure-kit,account,devices,workout,wardrobe}.ts', 'src/app/device-manager.ts', 'tools/assets/{avatar,build}.ts',
+    'src/composition/{garage,garage-kit,garage-rider,departure,departure-kit,account,devices,workout,wardrobe,rider}.ts', 'src/app/{device-manager,garage-rider-sheet}.ts', 'tools/assets/{avatar,build}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
@@ -128,7 +128,7 @@ const SCENARIOS = {
   progress: [
     'src/domain/progress/**', 'src/ui/progress/**', 'src/ui/recap/**', 'src/composition/{progress,progress-kit,recap,rider,ride-log,ride-log-kit,wardrobe,devices}.ts',
     'src/app/{wardrobe-keeper,challenge-watch,ride-keeper}.ts', 'src/ui/ride/hud.{ts,css}', 'src/render/riders/{rider-stage,rider-portrait,rider-portrait-render}.ts', 'src/render/core/region-material.ts',
-    'src/ui/home/home.css', 'src/ui/account/account-chip.ts',
+    'src/ui/home/home.css', 'src/ui/account/account-chip.ts', 'src/composition/garage-rider.ts', 'src/app/garage-rider-sheet.ts',
   ],
   levelup: [
     'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
@@ -162,6 +162,7 @@ const SCENARIOS = {
   runzones: [
     'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
     'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
+    'src/app/garage-rider-sheet.ts', 'src/composition/{garage-rider,garage-kit,progress-kit}.ts', 'src/ui/home/garage-rider*',
   ],
   runcalib: [
     'src/ui/recap/**', 'src/app/{run-calibrator,settings-store,ride-export}.ts', 'src/domain/run/calibration.ts', 'src/infra/export/recorder.ts',

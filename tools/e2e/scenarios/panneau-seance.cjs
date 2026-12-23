@@ -49,7 +49,14 @@ module.exports = async function panneauSeance({ browser, url }) {
     return m * 60 + sec;
   });
 
-  await sleep(600);
+  // La liste « À suivre » prend sa longueur au rafraîchissement qui suit la mise à l'échelle du HUD (sur un téléphone, deux
+  // éléments tant qu'il est masqué, trois ensuite) : on mesure une fois la hauteur posée.
+  await page.waitForFunction(() => {
+    const height = document.querySelector('#hud .hud-left').offsetHeight;
+    const seen = (window.__panneau ??= { height: 0, since: 0 });
+    if (height !== seen.height) Object.assign(seen, { height, since: performance.now() });
+    return height > 0 && performance.now() - seen.since >= 2000;
+  }, null, { polling: 200, timeout: 30_000 });
   const first = await steps.mark('palier 1', { height: (v) => v > 0 });
   let cadences = first.cadence ? 1 : 0;
   for (let i = 2; i <= 40 && steps.last.next !== 'Dernier palier'; i++) {

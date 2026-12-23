@@ -15,7 +15,7 @@ Référence du calcul et des écrans, deuxième morceau du lot 1 ([motivation.md
 
 ### Accueil (E)
 
-La pastille du coureur porte un **anneau** autour du portrait : la part parcourue du niveau. Elle **ouvre la progression** ; la fiche du coureur (masse, FTP, zones) s'ouvre par « Ma fiche » en haut de la progression.
+La pastille du coureur porte un **anneau** autour du portrait : la part parcourue du niveau. Elle **ouvre la progression** ; « Ma fiche », en haut de la progression, la ferme et ouvre la fiche du coureur au garage (on peut aussi toucher le personnage) ; en ancien menu ou sans scène, c'est la fenêtre « Mon coureur ».
 
 | Taille | La pastille montre |
 |---|---|

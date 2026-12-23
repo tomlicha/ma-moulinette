@@ -32,7 +32,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
   shoes: { label: 'Les chaussures de course', tag: 'Course' },
   bike: { label: 'Le vélo', tag: 'Vélo' },
-  rider: { label: 'Ma fiche de coureur', tag: 'Toi' },
+  rider: { label: 'Ma fiche de coureur', tag: 'Moi', always: true },
 };
 
 /** Taille minimale d'une cible tactile, en px. */

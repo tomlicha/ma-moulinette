@@ -61,7 +61,7 @@ const MARGIN = 0.06;
 /** Plongée de la caméra du vestiaire, comme celle du garage. */
 const PLUNGE = 0.13;
 
-export type GarageFocus = 'room' | 'rider' | 'bike' | 'showcase' | 'computer';
+export type GarageFocus = 'room' | 'rider' | 'sheet' | 'bike' | 'showcase' | 'computer';
 
 /** Où tombe le point `p` sur l'écran de la caméra `c`, de 0 à 1 (x vers la droite, y vers le bas). */
 function screenOf(c: CameraFrame, aspect: number, p: Vec3): { x: number; y: number } {
@@ -128,8 +128,11 @@ export function computerFrame(aspect: number): CameraFrame {
   return { fov: FOV, position: { ...target, z: target.z + d }, target };
 }
 
-/** Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, le vélo, la vitrine, ou l'ordinateur. */
+/**
+ * Le cadrage d'un point de vue : tout le garage, le personnage au vestiaire, sa fiche (`sheet` : le même cadrage, `at` étant
+ * là où il se tient), le vélo, la vitrine, ou l'ordinateur.
+ */
 export function frameFor(focus: GarageFocus, aspect: number, at: { x: number; z: number }, freeShare: number): CameraFrame {
   if (focus === 'computer') return computerFrame(aspect);
-  return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus, at, freeShare);
+  return focus === 'room' ? garageCamera(aspect) : focusFrame(aspect, focus === 'sheet' ? 'rider' : focus, at, freeShare);
 }

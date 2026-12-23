@@ -1,5 +1,5 @@
 import { FTP_LIMITS, MASS_LIMITS, clampValue, wattsPerKg } from '../../domain/sim/rider-limits';
-import { zoneRangesW } from '../../domain/workout/zones';
+import { powerRangeText, zoneRangesW } from '../../domain/workout/zones';
 import type { setupWheel } from '../shared/wheel-picker';
 
 interface Field {
@@ -28,6 +28,8 @@ export function setupRiderProfile(o: {
   briefs?: HTMLElement[];
   dialog: HTMLDialogElement;
   wheel: ReturnType<typeof setupWheel>;
+  /** La masse ou la FTP affichées ont pu changer. */
+  onRefresh?: () => void;
   /** Ouvreurs : la pastille du coureur (d'autres peuvent appeler `open`). */
   openers: HTMLElement[];
 }) {
@@ -54,11 +56,11 @@ export function setupRiderProfile(o: {
     zonesOut.replaceChildren(
       ...zoneRangesW(ftp).map((z) => {
         const li = document.createElement('li');
-        const range = z.fromW === undefined ? `≤ ${z.toW} W` : z.toW === undefined ? `≥ ${z.fromW} W` : `${z.fromW}–${z.toW} W`;
-        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${range}</b>`;
+        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${powerRangeText(z)}</b>`;
         return li;
       }),
     );
+    o.onRefresh?.();
   };
 
   /** Écrit la valeur dans le champ de la sortie et prévient ceux qui l'écoutent (enregistrement, profil de séance). */

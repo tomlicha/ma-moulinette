@@ -40,3 +40,16 @@ export const hrZoneOf = (bpm: number, scale: HrScale): number => 1 + scale.filte
 export function hrZoneRanges(scale: HrScale): string[] {
   return [`≤ ${scale[0]}`, ...scale.slice(1).map((c, i) => `${scale[i]! + 1}–${c}`), `> ${scale.at(-1)}`];
 }
+
+/** Cinq zones quand le coureur n'en a pas encore : quatre plafonds à saisir. */
+export const DEFAULT_HR_CEILINGS = 4;
+
+/** Les plafonds saisis : `undefined` si tout est vide, `null` si la saisie ne fait pas une échelle. */
+export function typedHrScale(raw: readonly string[]): HrScale | undefined | null {
+  const values = raw.map((v) => v.trim());
+  if (values.every((v) => !v)) return undefined;
+  return hrScale(values.map(Number)) ?? null;
+}
+
+/** Ce qu'on dit d'une saisie refusée. */
+export const HR_SCALE_ERROR = 'Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).';
