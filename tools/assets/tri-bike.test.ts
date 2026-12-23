@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIKE_FIT, pedal } from './bike.ts';
 import { MeshBuilder } from './mesh.ts';
-import { discWheel, frontBottle, rearHub, rearSpokes, saddleBottle, TRI_FIT, triCrankset, triFrame, triSpokeWheel } from './tri-bike.ts';
+import { discWheel, frontBottle, frontHub, frontSpokes, rearHub, rearSpokes, saddleBottle, TRI_FIT, triCrankset, triFrame, triSpokeWheel } from './tri-bike.ts';
 
 const built = await triFrame();
 
@@ -63,8 +63,8 @@ describe('vélo de triathlon', () => {
 
   it('reste léger : monté d’origine comme le vélo de route, et à peine plus avec toutes ses options', () => {
     const count = (...meshes: MeshBuilder[]) => meshes.reduce((n, m) => n + m.triangleCount, 0);
-    const always = count(built, triSpokeWheel(), rearHub(), triCrankset(), pedal(1), pedal(-1));
-    expect(always + count(rearSpokes())).toBeLessThan(43_000);
-    expect(always + count(discWheel(), frontBottle(), saddleBottle())).toBeLessThan(47_000);
+    const always = count(built, frontHub(), rearHub(), triCrankset(), pedal(1), pedal(-1));
+    expect(always + count(frontSpokes(), rearSpokes())).toBeLessThan(45_000);
+    expect(always + count(triSpokeWheel(), discWheel(), frontBottle(), saddleBottle())).toBeLessThan(47_000);
   });
 });

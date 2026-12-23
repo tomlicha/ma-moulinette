@@ -5,7 +5,7 @@ import { showBikeOptions } from './bike-options';
 
 const bike = () => {
   const root = new THREE.Group();
-  for (const name of [BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc, BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) {
+  for (const name of [BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc, BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) {
     const node = new THREE.Object3D();
     node.name = name;
     root.add(node);
@@ -15,20 +15,22 @@ const bike = () => {
 const shown = (root: THREE.Object3D) => root.children.filter((c) => c.visible).map((c) => c.name);
 
 describe('les options du vélo de triathlon', () => {
-  it('sans rien de choisi : des rayons, ni roue pleine ni bidon', () => {
+  it('sans rien de choisi : des rayons devant et derrière, ni bâtons, ni roue pleine, ni bidon', () => {
     const b = bike();
     showBikeOptions(b, {});
-    expect(shown(b)).toEqual([BIKE_NODE.rearSpokes]);
+    expect(shown(b)).toEqual([BIKE_NODE.frontSpokes, BIKE_NODE.rearSpokes]);
   });
 
-  it('chaque option se montre seule, la roue pleine remplaçant les rayons', () => {
+  it('chaque option se montre seule, les roues à bâtons et pleine remplaçant les rayons', () => {
     const b = bike();
     showBikeOptions(b, { disc: true });
-    expect(shown(b)).toEqual([BIKE_NODE.rearDisc]);
+    expect(shown(b)).toEqual([BIKE_NODE.frontSpokes, BIKE_NODE.rearDisc]);
+    showBikeOptions(b, { batons: true });
+    expect(shown(b)).toEqual([BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes]);
     showBikeOptions(b, { frontBottle: true });
-    expect(shown(b)).toEqual([BIKE_NODE.rearSpokes, BIKE_NODE.frontBottle]);
+    expect(shown(b)).toEqual([BIKE_NODE.frontSpokes, BIKE_NODE.rearSpokes, BIKE_NODE.frontBottle]);
     showBikeOptions(b, { rearBottle: true });
-    expect(shown(b)).toEqual([BIKE_NODE.rearSpokes, BIKE_NODE.rearBottle]);
+    expect(shown(b)).toEqual([BIKE_NODE.frontSpokes, BIKE_NODE.rearSpokes, BIKE_NODE.rearBottle]);
   });
 
   it('un vélo sans ces nœuds (le vélo de route) n’en souffre pas', () => {

@@ -43,7 +43,12 @@ export const BONE = {
 export const BIKE_NODE = {
   frontWheel: 'wheel_front',
   rearWheel: 'wheel_rear',
-  /** Vélo de triathlon : la jante et ses rayons, ou la roue pleine à leur place ; les bidons derrière la selle et entre les prolongateurs. */
+  /**
+   * Vélo de triathlon : devant, la jante à rayons ou celle à bâtons ; derrière, à rayons ou pleine ; les bidons derrière
+   * la selle et entre les prolongateurs.
+   */
+  frontSpokes: 'front_spokes',
+  frontBatons: 'front_batons',
   rearSpokes: 'rear_spokes',
   rearDisc: 'rear_disc',
   rearBottle: 'rear_bottle',

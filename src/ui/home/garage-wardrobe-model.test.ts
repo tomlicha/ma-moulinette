@@ -88,7 +88,7 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove']);
     const bike = wardrobePanel(state({ slot: 'saddle' }));
     expect(bike.groups!.map((g) => g.pressed)).toEqual([false, true]);
-    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'wheel', 'frontbottle', 'rearbottle']);
+    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
   });
 
   it('en course à pied, pas de sous-menu : il n’y a que la tenue', () => {

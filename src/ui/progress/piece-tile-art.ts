@@ -46,6 +46,7 @@ const ZONES: Record<Slot, readonly PaintZone[]> = {
   tyre: ['rubber'],
   // Le vélo et ses options n'ont pas de couleur à eux : ils prennent celles de la tenue.
   bike: [],
+  frontwheel: [],
   wheel: [],
   frontbottle: [],
   rearbottle: [],
@@ -156,6 +157,12 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
         `<path d="M17 18 L33 17 L22 33 L17 18" fill="none" stroke="${main}" stroke-width="4.4"/>`,
         `<path d="M14.5 15.5 L20.5 15.5 M33 17 L33 13 L38 13 L45 9" fill="none" stroke="${DARK}" stroke-width="2"/>`,
       ].join('');
+    }
+    case 'frontwheel': {
+      const tyre = `<circle cx="24" cy="24" r="18" fill="none" stroke="${zone('rubber')}" stroke-width="4"/>`;
+      const hub = `<circle cx="24" cy="24" r="3" fill="${GREY}"/>`;
+      if (!piece?.shape?.batons) return `<g stroke="${GREY}" stroke-width=".9"><path d="M24 8 L24 40 M8 24 L40 24 M12.7 12.7 L35.3 35.3 M35.3 12.7 L12.7 35.3"/></g>${tyre}${hub}`;
+      return [`<path d="M24 24 L24 8 M24 24 L10.1 32 M24 24 L37.9 32" fill="none" stroke="#22262d" stroke-width="4.5"/>`, tyre, `<circle cx="24" cy="24" r="14.5" fill="none" stroke="${zone('frame')}" stroke-width="2"/>`, hub].join('');
     }
     case 'wheel': {
       const tyre = `<circle cx="24" cy="24" r="18" fill="none" stroke="${zone('rubber')}" stroke-width="4"/>`;

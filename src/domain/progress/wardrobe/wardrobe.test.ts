@@ -220,17 +220,21 @@ describe('la tenue d’une case', () => {
 });
 
 describe('le vélo de triathlon et ses options', () => {
-  const owned = ['roue-pleine', 'bidon-avant', 'bidon-selle'];
+  const owned = ['roue-batons', 'roue-pleine', 'bidon-avant', 'bidon-selle'];
 
-  it('le vélo est donné à tous ; la roue pleine et les bidons se gagnent dès le niveau 5', () => {
+  it('le vélo est donné à tous ; les roues et les bidons se gagnent aux paliers, les roues d’abord, dès le niveau 5', () => {
     expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toContain('velo-triathlon');
     for (const id of owned) expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).not.toContain(id);
-    expect(offerAt(EMPTY_WARDROBE, 5).map((p) => p.id)).toEqual(['frame-chrome', 'roue-pleine', 'bidon-avant']);
+    expect(offerAt(EMPTY_WARDROBE, 5).map((p) => p.id)).toEqual(['frame-chrome', 'roue-batons', 'roue-pleine']);
     const chosen = choose(EMPTY_WARDROBE, 5, 5, 'frame-chrome', 'bike');
-    expect(offerAt(chosen, 10).map((p) => p.id)).toEqual(['roue-pleine', 'bidon-avant', 'bidon-selle']);
+    expect(offerAt(chosen, 10).map((p) => p.id)).toEqual(['roue-batons', 'roue-pleine', 'bidon-avant']);
+    // Prises l'une après l'autre : les deux roues et les deux bidons finissent tous dans le vestiaire.
+    let all = chosen;
+    for (const level of [10, 15, 20, 25]) all = choose(all, level, level, offerAt(all, level)[0]!.id, 'bike');
+    expect(ownedPieces(all, []).map((p) => p.id)).toEqual(expect.arrayContaining(owned));
   });
 
-  it('sans rien choisir, on roule sur le vélo de route ; celui de triathlon vient sans option', () => {
+  it('sans rien choisir, on roule sur le vélo de route ; celui de triathlon vient sans option, sur ses roues à rayons', () => {
     expect(paintsOf(EMPTY_WARDROBE.outfit)).toEqual({});
     const tri = wear(EMPTY_WARDROBE, [], 'bike', 'velo-triathlon', 'bike');
     expect(paintsOf(tri.outfit)).toEqual({ bike: 'tri' });
@@ -240,11 +244,13 @@ describe('le vélo de triathlon et ses options', () => {
     const w = wear(EMPTY_WARDROBE, owned, 'wheel', 'roue-pleine', 'bike');
     expect(w.outfit).toEqual({ wheel: 'roue-pleine', bike: 'velo-triathlon' });
     expect(paintsOf(w.outfit)).toEqual({ bike: 'tri', disc: true });
+    const front = wear(EMPTY_WARDROBE, owned, 'frontwheel', 'roue-batons', 'bike');
+    expect(paintsOf(front.outfit)).toEqual({ bike: 'tri', batons: true });
   });
 
   it('la prendre à un niveau, ou l’essayer, aussi', () => {
-    const w = choose(EMPTY_WARDROBE, 5, 5, 'bidon-avant', 'run');
-    expect(w.outfit).toEqual({ frontbottle: 'bidon-avant', bike: 'velo-triathlon' });
+    const w = choose(EMPTY_WARDROBE, 5, 5, 'roue-batons', 'run');
+    expect(w.outfit).toEqual({ frontwheel: 'roue-batons', bike: 'velo-triathlon' });
     expect(w.runOutfit).toBeUndefined();
     expect(paintsOf(tryOn(EMPTY_WARDROBE, 'roue-pleine', 'bike').outfit)).toEqual({ bike: 'tri', disc: true });
   });

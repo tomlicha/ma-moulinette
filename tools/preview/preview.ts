@@ -109,7 +109,7 @@ const figs = params.get('fig') ?? 'm';
 const figureOf = (i: number): Figure => (figs[Math.min(i, figs.length - 1)] === 'f' ? 'f' : 'm');
 const bikeModel = params.get('velo') === 'tri' ? 'tri' : 'road';
 /** Les options du vélo de triathlon : `disc` (roue pleine), `bta` (bidon entre les prolongateurs), `selle` (bidon de selle). */
-const options: Kit = { disc: params.has('disc'), frontBottle: params.has('bta'), rearBottle: params.has('selle') };
+const options: Kit = { batons: params.has('batons'), disc: params.has('disc'), frontBottle: params.has('bta'), rearBottle: params.has('selle') };
 const assets = { ...(await loadRiderAssets()), bike: await loadBike(bikeModel) };
 const assetsF = { ...(await loadRiderAssets('f')), bike: assets.bike };
 /** Modèles d'essai posés dans tools/preview/essais/ (non suivis par git) : `avatar=<nom sans .glb>`. */

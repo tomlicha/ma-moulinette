@@ -11,6 +11,8 @@ export function showBikeOptions(bike: THREE.Object3D, kit: Kit): void {
     const node = bike.getObjectByName(name);
     if (node) node.visible = visible;
   };
+  show(BIKE_NODE.frontSpokes, !kit.batons);
+  show(BIKE_NODE.frontBatons, !!kit.batons);
   show(BIKE_NODE.rearSpokes, !kit.disc);
   show(BIKE_NODE.rearDisc, !!kit.disc);
   show(BIKE_NODE.frontBottle, !!kit.frontBottle);

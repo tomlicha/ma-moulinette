@@ -1,14 +1,14 @@
 /**
  * Vélo de triathlon, aux cotes d'un contre-la-montre : cadre profilé à tube horizontal plat, tube de selle
- * redressé qui épouse la roue, haubans abaissés, coffre dans le triangle et sacoche sur le tube horizontal, roue arrière
- * pleine et roue avant à trois bâtons, cintre de base plat et prolongateurs à coussinets, bidon entre les bras et un
+ * redressé qui épouse la roue, haubans abaissés, coffre dans le triangle et sacoche sur le tube horizontal, roues à rayons
+ * (au choix : bâtons devant, pleine derrière), cintre de base plat et prolongateurs à coussinets, bidon entre les bras et un
  * autre derrière la selle, selle courte à bec fendu, mono-plateau. Mêmes axes, boîtier et pièces mobiles que le vélo de
  * route (`bike.ts`) ; le cycliste, lui, roule couché sur les prolongateurs.
  */
 import { Vector3 } from 'three';
 import { BIKE_NODE, REGION } from '../../src/render/core/asset-contract.ts';
 import type { BikeFit } from '../../src/render/riders/rider-pose.ts';
-import { airfoil, calipers, cassette, chain, CRANK, crankArms, flanges, hubShell, lerp, PEDAL_X, plate, rearDerailleur, rotor, round, toothed, tube, tyreRing, writeBike } from './bike.ts';
+import { airfoil, calipers, cassette, chain, CRANK, crankArms, hubShell, lerp, PEDAL_X, plate, rearDerailleur, roadRim, roadSpokes, rotor, round, toothed, tube, tyreRing, writeBike } from './bike.ts';
 import { BB, forwardPerp, FRONT_AXLE, REAR_AXLE, TIRE_HALF, TIRE_R } from './bike-geometry.ts';
 import { curve, keys, MeshBuilder, oval, polyline, roundEnds, smooth, type SectionPoint } from './mesh.ts';
 import { Body, polygonize, simplify, smax, smin, splitRegions, type Shape } from './sdf.ts';
@@ -574,6 +574,15 @@ function lathe(b: MeshBuilder, rings: Ring[], half: (r: number) => number, regio
   }
 }
 
+/** Ce que les deux roues avant ont en commun : le pneu, le moyeu et le disque de frein. */
+export function frontHub(): MeshBuilder {
+  const b = new MeshBuilder();
+  tyreRing(b);
+  hubShell(b, false);
+  rotor(b, false);
+  return b;
+}
+
 /** Ce que les deux roues arrière ont en commun : le pneu, le moyeu, le disque de frein et la cassette. */
 export function rearHub(): MeshBuilder {
   const b = new MeshBuilder();
@@ -584,27 +593,18 @@ export function rearHub(): MeshBuilder {
   return b;
 }
 
-/** Roue arrière d'origine : la même jante haute qu'à l'avant, et vingt rayons plats. */
+/** Les roues d'origine : la jante et les rayons du vélo de route. */
+export function frontSpokes(): MeshBuilder {
+  const b = new MeshBuilder();
+  roadRim(b);
+  roadSpokes(b, false);
+  return b;
+}
+
 export function rearSpokes(): MeshBuilder {
   const b = new MeshBuilder();
-  const { rimC, depth } = deepRim(b);
-  const { flangeL, flangeR } = flanges(true);
-  const n = 20;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU;
-    const side = i % 2 === 0 ? 1 : -1;
-    const dir = V(0, Math.cos(a), Math.sin(a));
-    const offset = V(0, -Math.sin(a), Math.cos(a)).multiplyScalar(side * 0.008);
-    const flange = side > 0 ? flangeL : flangeR;
-    tube(b, [dir.clone().multiplyScalar(0.026).add(V(side * flange, 0, 0)).add(offset), dir.clone().multiplyScalar(rimC - depth + 0.003).add(V(side * 0.003, 0, 0))], {
-      front: X,
-      region: REGION.carbon,
-      section: (_t, th) => oval(th, 0.001, 0.001, 0.0022, 0.0022, 2.6),
-      ds: 1,
-      radial: 6,
-      caps: 'open',
-    });
-  }
+  roadRim(b);
+  roadSpokes(b, true);
   return b;
 }
 
@@ -667,10 +667,9 @@ function deepRim(b: MeshBuilder) {
   return { rimC, depth };
 }
 
-/** Roue avant à trois bâtons profilés, jante très haute. */
+/** Roue avant à trois bâtons profilés, jante très haute (une option). */
 export function triSpokeWheel(): MeshBuilder {
   const b = new MeshBuilder();
-  tyreRing(b);
   const { rimC, depth } = deepRim(b);
   // Trois bâtons en aile, évasés au moyeu et à la jante.
   for (let k = 0; k < 3; k++) {
@@ -692,8 +691,6 @@ export function triSpokeWheel(): MeshBuilder {
       region: REGION.carbon,
     });
   }
-  hubShell(b, false);
-  rotor(b, false);
   return b;
 }
 
@@ -726,10 +723,12 @@ export async function buildTriBike(out: string) {
     [BIKE_NODE.gripR, TRI_FIT.aero!.gripR],
   ] as const;
   const extras = [
+    { name: BIKE_NODE.frontSpokes, on: 'front', mesh: frontSpokes() },
+    { name: BIKE_NODE.frontBatons, on: 'front', mesh: triSpokeWheel() },
     { name: BIKE_NODE.rearSpokes, on: 'rear', mesh: rearSpokes() },
     { name: BIKE_NODE.rearDisc, on: 'rear', mesh: discWheel() },
     { name: BIKE_NODE.rearBottle, on: 'frame', mesh: saddleBottle() },
     { name: BIKE_NODE.frontBottle, on: 'frame', mesh: frontBottle() },
   ] as const;
-  return writeBike(out, 'bike-tri', { frame: await triFrame(), front: triSpokeWheel(), rear: rearHub(), cranks: triCrankset(), extras }, anchors);
+  return writeBike(out, 'bike-tri', { frame: await triFrame(), front: frontHub(), rear: rearHub(), cranks: triCrankset(), extras }, anchors);
 }

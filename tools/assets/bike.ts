@@ -483,8 +483,18 @@ export function tyreRing(b: MeshBuilder) {
 
 export function wheel(rear: boolean): MeshBuilder {
   const b = new MeshBuilder();
-  const O = V(0, 0, 0);
   tyreRing(b);
+  roadRim(b);
+  hubShell(b, rear);
+  roadSpokes(b, rear);
+  rotor(b, rear);
+  if (rear) cassette(b);
+  return b;
+}
+
+/** La jante d'origine, des deux roues (et de celles du vélo de triathlon, sans pièce au choix). */
+export function roadRim(b: MeshBuilder) {
+  const O = V(0, 0, 0);
   // Jante de 55 mm : profil en U arrondi, liseré de la couleur du cadre près du pneu, marquage en blocs clairs.
   const rimC = 0.2865;
   const depth = 0.0275;
@@ -513,8 +523,10 @@ export function wheel(rear: boolean): MeshBuilder {
       return logo(s, c) ? REGION.decal : REGION.carbon;
     },
   });
-  hubShell(b, rear);
-  // Rayons plats et fins, alternés d'une flasque à l'autre : 20 devant, 24 derrière.
+}
+
+/** Rayons plats et fins, alternés d'une flasque à l'autre : 20 devant, 24 derrière. */
+export function roadSpokes(b: MeshBuilder, rear: boolean) {
   const { flangeL, flangeR } = flanges(rear);
   const n = rear ? 24 : 20;
   for (let i = 0; i < n; i++) {
@@ -532,9 +544,6 @@ export function wheel(rear: boolean): MeshBuilder {
       caps: 'open',
     });
   }
-  rotor(b, rear);
-  if (rear) cassette(b);
-  return b;
 }
 
 /** Écart des flasques de chaque côté : rapprochées à droite à l'arrière, pour laisser place à la cassette. */
@@ -747,7 +756,8 @@ export function bakeBikeAo({ frame, front, rear, cranks, extras = [] }: BikeMesh
   bakeAo({ mesh: frame }, [{ mesh: frame }, { mesh: front, offset: FRONT_AXLE }, { mesh: rear, offset: REAR_AXLE }]);
   for (const mesh of [front, rear, cranks]) bakeAo({ mesh }, [{ mesh }]);
   // Une option est ombrée par elle-même et par ce qui la porte : la roue arrière, ou le cadre.
-  for (const { mesh, on } of extras) bakeAo({ mesh }, [{ mesh }, { mesh: on === 'rear' ? rear : frame }]);
+  const host = { front, rear, frame };
+  for (const { mesh, on } of extras) bakeAo({ mesh }, [{ mesh }, { mesh: host[on] }]);
   for (const mesh of [frame, front, rear, ...extras.map((e) => e.mesh)]) {
     mesh.ao = mesh.ao.map((v, i) => (mesh.regions[i] === REGION.chain || mesh.regions[i] === REGION.steel ? Math.max(v, 0.85) : v));
   }
@@ -763,8 +773,8 @@ export interface BikeMeshes {
   front: MeshBuilder;
   rear: MeshBuilder;
   cranks: MeshBuilder;
-  /** Des pièces qu'on montre ou non : sur le cadre, ou tournant avec la roue arrière (repère de son moyeu). */
-  extras?: readonly { name: string; on: 'frame' | 'rear'; mesh: MeshBuilder }[];
+  /** Des pièces qu'on montre ou non : sur le cadre, ou tournant avec une roue (repère de son moyeu). */
+  extras?: readonly { name: string; on: 'frame' | 'front' | 'rear'; mesh: MeshBuilder }[];
 }
 
 /** Assemble un vélo selon le contrat (`asset-contract.ts`) : pièces mobiles, pédales, points d'appui. */
@@ -784,16 +794,17 @@ export async function writeBike(out: string, name: string, meshes: BikeMeshes, a
   const { frame: frameMesh, front, rear, cranks, extras = [] } = meshes;
   bakeBikeAo(meshes);
   add('frame', frameMesh, V(0, 0, 0));
-  add(BIKE_NODE.frontWheel, front, FRONT_AXLE);
-  const onRear = extras.filter((e) => e.on === 'rear');
-  // Avec des pièces au choix, la roue est un pivot vide : la compression des sommets met à l'échelle le nœud d'un maillage.
-  let rearPivot = null;
-  if (onRear.length) {
-    rearPivot = doc.createNode(BIKE_NODE.rearWheel).setTranslation([REAR_AXLE.x, REAR_AXLE.y, REAR_AXLE.z]);
-    root.addChild(rearPivot);
-    add(`${BIKE_NODE.rearWheel}_body`, rear, V(0, 0, 0), rearPivot);
-  } else add(BIKE_NODE.rearWheel, rear, REAR_AXLE);
-  for (const e of extras) add(e.name, e.mesh, V(0, 0, 0), e.on === 'rear' ? rearPivot! : root);
+  // Avec des pièces au choix, une roue est un pivot vide qui les porte : la compression des sommets met à l'échelle le nœud
+  // d'un maillage.
+  const wheelNode = (name: string, mesh: MeshBuilder, axle: Vector3, on: 'front' | 'rear') => {
+    if (!extras.some((e) => e.on === on)) return add(name, mesh, axle);
+    const pivot = doc.createNode(name).setTranslation([axle.x, axle.y, axle.z]);
+    root.addChild(pivot);
+    add(`${name}_body`, mesh, V(0, 0, 0), pivot);
+    return pivot;
+  };
+  const wheels = { front: wheelNode(BIKE_NODE.frontWheel, front, FRONT_AXLE, 'front'), rear: wheelNode(BIKE_NODE.rearWheel, rear, REAR_AXLE, 'rear') };
+  for (const e of extras) add(e.name, e.mesh, V(0, 0, 0), e.on === 'frame' ? root : wheels[e.on]);
   const cs = add(BIKE_NODE.crankset, cranks, BB);
   // Chaque pédale : un pivot vide sur l'axe, la pièce dans un enfant. La compression des sommets déplace et met à l'échelle
   // le nœud qui porte un maillage ; sur le pivot lui-même, la pédale tournerait autour d'un autre point que son axe.

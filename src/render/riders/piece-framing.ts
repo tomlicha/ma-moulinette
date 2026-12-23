@@ -58,6 +58,8 @@ const OWN: Record<Slot, Own> = {
   saddle: { regions: ['saddle'], figure: 'bike', view: [-1, 0.5, 0.35] },
   // Le pneu sur sa roue : la roue avant entière.
   tyre: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
+  // La roue avant : à rayons ou à bâtons.
+  frontwheel: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.1, 0.12], under: BIKE_NODE.frontWheel },
   // La roue arrière, du côté sans cassette : à rayons ou pleine.
   wheel: { regions: BIKE_REGIONS, figure: 'bike', view: [1, 0.1, -0.12], under: BIKE_NODE.rearWheel },
   frontbottle: { regions: BIKE_REGIONS, figure: 'bike', view: [-1, 0.4, 0.5], under: BIKE_NODE.frontBottle },
@@ -84,7 +86,7 @@ export function pieceKit(kit: Kit, f: Framing): Kit {
     if (GLASSES.includes(r)) keys.add('glasses');
   }
   if (f.logo) keys.add('logo');
-  if (f.figure === 'bike') keys.add('bike').add('disc').add('frontBottle').add('rearBottle');
+  if (f.figure === 'bike') keys.add('bike').add('batons').add('disc').add('frontBottle').add('rearBottle');
   return Object.fromEntries(Object.entries(kit).filter(([k]) => keys.has(k))) as Kit;
 }
 

@@ -41,8 +41,8 @@ describe('pièces', () => {
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
   });
 
-  it('à vélo seize emplacements, à pied sept dans l’ordre de la tenue de course', () => {
-    expect(slotCounts([], 'bike')).toHaveLength(16);
+  it('à vélo dix-sept emplacements, à pied sept dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(17);
     expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
   });
@@ -86,8 +86,9 @@ describe('figureChoices', () => {
 
 describe('le vélo et ses options au vestiaire', () => {
   it('nomme leurs emplacements et ce qu’on a sans rien choisir', () => {
-    expect((['bike', 'wheel', 'frontbottle', 'rearbottle'] as const).map((s) => [slotLabel(s, 'bike'), originLabel(s)])).toEqual([
+    expect((['bike', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const).map((s) => [slotLabel(s, 'bike'), originLabel(s)])).toEqual([
       ['Modèle', 'Vélo de route'],
+      ['Roue avant', 'À rayons'],
       ['Roue arrière', 'À rayons'],
       ['Bidon avant', 'Sans bidon'],
       ['Bidon de selle', 'Sans bidon'],

@@ -11,7 +11,7 @@ import type { Glasses } from './glasses';
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
  * et échangés avec le compte : minuscules, chiffres et tirets seulement, sinon `saved.ts` refuse tout le vestiaire.
  */
-export const SLOTS = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'wheel', 'frontbottle', 'rearbottle'] as const;
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
@@ -19,7 +19,7 @@ export type WardrobeSport = 'bike' | 'run';
 export const RUN_SLOTS: readonly Slot[] = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock'];
 
 /** Les pièces du vélo (les autres emplacements habillent le personnage). */
-export const BIKE_PARTS: readonly Slot[] = ['bike', 'frame', 'tape', 'saddle', 'tyre', 'wheel', 'frontbottle', 'rearbottle'];
+export const BIKE_PARTS: readonly Slot[] = ['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'];
 
 export const slotsOf = (sport: WardrobeSport): readonly Slot[] => (sport === 'run' ? RUN_SLOTS : SLOTS);
 
@@ -44,10 +44,11 @@ export type ZonePaints = Partial<Record<PaintZone, Paint>>;
  */
 export type Logo = 'crest' | 'tri-france' | 'tri-dynamos';
 
-/** La forme que donne une pièce : un modèle de lunettes, un modèle de vélo, une roue arrière pleine, un bidon de plus. */
+/** La forme que donne une pièce : un modèle de lunettes ou de vélo, une roue à bâtons ou pleine, un bidon de plus. */
 export interface Shape {
   glasses?: Glasses;
   bike?: BikeModel;
+  batons?: boolean;
   disc?: boolean;
   rearBottle?: boolean;
   frontBottle?: boolean;
@@ -72,7 +73,7 @@ export interface Piece {
 }
 
 /** Les emplacements dont les pièces de niveau sont des couleurs ; le vélo et ses options n'en ont pas. */
-type ColourSlot = Exclude<Slot, 'bike' | 'wheel' | 'frontbottle' | 'rearbottle'>;
+type ColourSlot = Exclude<Slot, 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
 const ZONE: Record<ColourSlot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
@@ -125,6 +126,7 @@ const triOption = (id: string, slot: Slot, name: string, shape: Shape): Piece =>
 
 const MILESTONE: Piece[] = [
   special('milestone', 'frame-chrome', 'frame', 'Cadre chrome', { frame: metal(0xe8ecf2) }),
+  triOption('roue-batons', 'frontwheel', 'Roue à bâtons', { batons: true }),
   triOption('roue-pleine', 'wheel', 'Roue pleine', { disc: true }),
   triOption('bidon-avant', 'frontbottle', 'Bidon de prolongateurs', { frontBottle: true }),
   triOption('bidon-selle', 'rearbottle', 'Bidon de selle', { rearBottle: true }),

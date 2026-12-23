@@ -27,9 +27,10 @@ describe('bike.glb', () => {
 });
 
 describe('bike-tri.glb', () => {
-  it('les options sont des nœuds à part, que le jeu montre ou cache : roue arrière (rayons ou pleine) et bidons', async () => {
+  it('les options sont des nœuds à part, que le jeu montre ou cache : roues (rayons, bâtons, pleine) et bidons', async () => {
     const all = await nodes('bike-tri');
     const children = (name: string) => all.get(name)!.listChildren().map((n) => n.getName());
+    expect(children(BIKE_NODE.frontWheel)).toEqual([`${BIKE_NODE.frontWheel}_body`, BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons]);
     expect(children(BIKE_NODE.rearWheel)).toEqual([`${BIKE_NODE.rearWheel}_body`, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc]);
     for (const name of [BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) expect(all.has(name), name).toBe(true);
   });

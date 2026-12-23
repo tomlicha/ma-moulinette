@@ -1,6 +1,6 @@
 'use strict';
 // Le vélo de triathlon au vestiaire du garage : on le choisit (tous l'ont), puis ses options gagnées aux niveaux (roue
-// pleine, bidon entre les prolongateurs, bidon de selle), seedées ici comme des choix déjà faits. Vérifie que les cases
+// avant à bâtons, roue pleine, bidon entre les prolongateurs, bidon de selle), seedées ici comme des choix déjà faits. Vérifie que les cases
 // tiennent dans le panneau (cibles de 44 px, sans défilement), que la tenue gardée suit les règles (une option enfourche le
 // vélo de triathlon, le quitter la range), que le modèle de triathlon n'est pas chargé au lancement, et qu'on peut
 // partir avec (trainer simulé). Captures `.e2e/tribike-<profil>-*.png`.
@@ -21,7 +21,7 @@ module.exports = async function tribike({ browser, url }) {
   });
   // Les options gagnées : des choix de niveau déjà faits.
   await page.evaluate(() => {
-    localStorage.setItem('mamoulinette.wardrobe', JSON.stringify({ choices: { 5: 'roue-pleine', 10: 'bidon-avant', 15: 'bidon-selle' }, outfit: {} }));
+    localStorage.setItem('mamoulinette.wardrobe', JSON.stringify({ choices: { 5: 'roue-pleine', 10: 'bidon-avant', 15: 'bidon-selle', 20: 'roue-batons' }, outfit: {} }));
   });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
@@ -77,7 +77,7 @@ module.exports = async function tribike({ browser, url }) {
   await waitFor(() => document.getElementById('garage-wardrobe').hasAttribute('data-open') && document.getElementById('garage-wardrobe').getAnimations().length === 0);
   await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
   await settled();
-  await steps.mark('vélo : huit emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'bike,frame,tape,saddle,tyre,wheel,frontbottle,rearbottle' });
+  await steps.mark('vélo : neuf emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'bike,frame,tape,saddle,tyre,frontwheel,wheel,frontbottle,rearbottle' });
 
   await slot('bike');
   await settled();
@@ -85,12 +85,13 @@ module.exports = async function tribike({ browser, url }) {
   await shot('modele');
   await piece('velo-triathlon');
   await settled();
-  await steps.mark('triathlon porté', { outfit: 'bike:velo-triathlon', fits: true });
+  // Il vient sur ses roues à rayons : aucune option n'est portée tant qu'on n'en choisit pas.
+  await steps.mark('triathlon porté, roues d’origine', { outfit: 'bike:velo-triathlon', fits: true });
   await sleep(1500);
   await shot('triathlon');
   if (!models.includes('bike-tri')) steps.fail('le modèle du vélo de triathlon n’a pas été chargé');
 
-  for (const [s, id, name] of [['wheel', 'roue-pleine', 'roue'], ['frontbottle', 'bidon-avant', 'bidon-avant'], ['rearbottle', 'bidon-selle', 'bidon-selle']]) {
+  for (const [s, id, name] of [['frontwheel', 'roue-batons', 'batons'], ['wheel', 'roue-pleine', 'roue'], ['frontbottle', 'bidon-avant', 'bidon-avant'], ['rearbottle', 'bidon-selle', 'bidon-selle']]) {
     await slot(s);
     await settled();
     await steps.mark(`${name} : proposé`, { pieces: `origine,${id}`, photos: true, fits: true, small: '', clipped: '' });
@@ -122,8 +123,59 @@ module.exports = async function tribike({ browser, url }) {
   await sleep(8000);
   await shot('sortie');
 
-  const failures = [...steps.failures];
-  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  const offers = await unlock(browser, url, profile);
+  const failures = [...steps.failures, ...offers.failures];
+  if (errors.length || offers.errors.length) failures.push(`erreurs de la page : ${[...errors, ...offers.errors].join(' | ')}`);
   await page.context().close();
-  return { trace: { errors, steps: steps.list }, failures };
+  return { trace: { errors, steps: [...steps.list, ...offers.steps] }, failures };
 };
+
+/**
+ * Les roues se débloquent vraiment en montant de niveau : un carnet de vingt sorties (niveau 5), les choix des niveaux 2 à 4
+ * faits, le vestiaire propose au niveau 5 les deux roues ; on prend celle à bâtons, qui monte le vélo de triathlon.
+ */
+async function unlock(browser, url, profile) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  page.setDefaultTimeout(60_000);
+  const rides = Array.from({ length: 20 }, (_, i) => {
+    const startMs = Date.now() - (i + 2) * 86_400_000;
+    return {
+      v: 1, id: `vieux${i}`, startMs, endMs: startMs + 1_800_000, updatedAt: startMs, day: new Date(startMs).toISOString().slice(0, 10), startMinute: 720,
+      movingS: 1800, pedalingS: 1750, distanceM: 14_000, climbM: 0, workKj: 270, load: 30, ftpW: 200, massKg: 75,
+      best: { s5: 20, s60: 15, s300: 10, s1200: 5 }, maxSpeedKmh: 42, spinS: 0, togetherS: 0, courseId: 'col', roads: [], workouts: [], simulated: false,
+    };
+  });
+  await page.evaluate((rides) => {
+    for (const ride of rides) localStorage.setItem(`mamoulinette.ride.${ride.id}`, JSON.stringify(ride));
+    localStorage.setItem('mamoulinette.rides', JSON.stringify({ owner: null, rev: 0, ids: rides.map((r) => r.id), dirty: [] }));
+    localStorage.setItem('mamoulinette.wardrobe', JSON.stringify({ choices: { 2: 'jersey-corail', 3: 'sock-soleil', 4: 'frame-azur' }, outfit: {} }));
+  }, rides);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
+  await sleep(800);
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const panel = document.getElementById('garage-wardrobe');
+      const saved = JSON.parse(localStorage.getItem('mamoulinette.wardrobe'));
+      return {
+        label,
+        offers: [...panel.querySelectorAll('.gw-offer')].map((e) => e.dataset.piece).join(','),
+        outfit: Object.entries(saved.outfit).sort().map(([k, v]) => `${k}:${v}`).join(','),
+        level5: saved.choices[5] ?? '',
+      };
+    }, label),
+  );
+  if ((await page.evaluate(() => document.querySelector('.home').dataset.garage)) === 'ready') {
+    await page.locator('[data-spot="wardrobe"]').click();
+    await page.locator('#garage-wardrobe [data-c="choose"]').click();
+    await steps.mark('niveau 5 : les deux roues proposées', { offers: (o) => o.includes('roue-batons') && o.includes('roue-pleine'), outfit: '' });
+    await page.locator('#garage-wardrobe .gw-offer[data-piece="roue-batons"]').click();
+    await sleep(1500);
+    await steps.mark('essayer ne garde rien', { level5: '', outfit: '' });
+    await screenshot(page, path.join(ROOT, '.e2e', `tribike-${profile}-offre.png`));
+    await page.locator('#garage-wardrobe [data-c="take"]').click();
+    await steps.mark('roue à bâtons prise', { level5: 'roue-batons', outfit: 'bike:velo-triathlon,frontwheel:roue-batons' });
+  }
+  await page.context().close();
+  return { errors, steps: steps.list, failures: steps.failures };
+}
