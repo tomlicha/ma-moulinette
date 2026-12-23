@@ -472,3 +472,7 @@ Relevé `ride_perf`, GP de Montréal, Intel gen-9, 1868 × 922, après la correc
 Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (quelques secondes plus lentes à chaque fois), souvent au début puis toutes les 16 min. Non mesuré sur appareil réel.
 
 **Mieux encore, ne pas le calculer au pixel.** Ce qui varie lentement (dégradé, nébuleuses, Voie lactée) se calcule aux sommets d'une voûte assez fine (`varying`) ; les détails ponctuels (étoiles) sont des points en un seul appel. La voûte des cabines est passée ainsi d'environ 220 à 35 ms par image en rendu logiciel, plein écran. Pour isoler une pièce, la mesurer seule à l'écran : la masquer dans la scène complète noie son coût dans le bruit.
+
+## Ombre du cycliste nette (23 décembre 2026)
+
+La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en paysage, un texel valait 6,4 cm au sol (2,5 cm sur ordinateur) et l'ombre du vélo n'était qu'une tache, quelle que soit la cadence. `render/core/near-shadow.ts` l'arrête à 12 m : 3,4 cm (1,4 cm), mêmes cartes d'ombre, appels de dessin inchangés (149 → 148, banc WebGL2 logiciel, 915 × 412). **En contrepartie**, entre 12 et 22 m les ombres passent par la seconde cascade (22 cm sur téléphone, 9 cm sur ordinateur). Un rayon de filtre plus grand (2 ou 3) a été essayé : grain visible, laissé à 1. Images par seconde non mesurées sur appareil.
