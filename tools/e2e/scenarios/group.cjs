@@ -113,7 +113,9 @@ module.exports = async function group({ playwright, browser, url }) {
   };
   // La scène 3D n'est redessinée que de loin en loin (voir DrawPacer) : changer la fenêtre efface le canevas et la redessine,
   // pour que la capture montre l'instant présent et non une vieille image.
+  // Pas en CI : sans carte graphique, redessiner coûte si cher que les captures sont abandonnées et que le scénario double.
   const redraw = async () => {
+    if (process.env.CI) return;
     const size = page.viewportSize();
     await page.setViewportSize({ width: size.width, height: size.height - 2 });
     await sleep(400);
