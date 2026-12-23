@@ -77,6 +77,28 @@ export function* programSampleSteps(root: THREE.Object3D, from: THREE.Vector3): 
 }
 
 /**
+ * Les lots d'instances de la scène à moins de `reach` m de `from` et hors `done`, du plus proche au plus lointain. Un lot est
+ * unique pour three.js : son identité entre dans la clé de son état de nœuds, que le programme soit partagé ou non. Le
+ * premier dessin de chacun (8 à 9 ms) se paie donc à part ; les huit à dix lots d'une case de décor qui entre dans le champ
+ * le payaient ensemble : 52 ms figées à 45 km/h.
+ */
+export function* instancedSteps(root: THREE.Object3D, from: THREE.Vector3, done: WeakSet<THREE.Object3D>, reach: number): Steps<THREE.Object3D[]> {
+  root.updateMatrixWorld();
+  const lots: Drawable[] = [];
+  root.traverse((o) => {
+    const d = o as Drawable;
+    if (d.isInstancedMesh && d.geometry && d.material && !done.has(d)) lots.push(d);
+  });
+  const ranked: { object: THREE.Object3D; distance: number }[] = [];
+  for (const d of lots) {
+    const distance = distanceTo(d, from);
+    if (distance <= reach) ranked.push({ object: d, distance });
+    yield;
+  }
+  return ranked.sort((a, b) => a.distance - b.distance).map((r) => r.object);
+}
+
+/**
  * Les sphères englobantes de ce que le premier rendu va lire (test du champ, tri). `compileAsync` les calcule
  * sinon toutes d'un bloc, sur chaque sommet du décor : 0,2 s sur un ordinateur, 0,9 s et plus sur un téléphone. À
  * dérouler juste avant `compileAsync`, sans rien changer à la scène entre les deux (une sphère calculée sur un lot
@@ -144,5 +166,43 @@ export async function compileRest(
     await wait();
     if (!alive()) return;
     await compileUnseen(renderer, sample, camera, scene).catch((e: unknown) => console.warn('rendu 3D : précompilation différée impossible', e));
+  }
+}
+
+/** Jusqu'où, devant et derrière le cycliste, on prépare les lots d'instances, en m : la portée du décor plus ce qu'il parcourt pendant qu'on s'y met. */
+const LOTS_REACH_M = 1400;
+/** Combien de lots préparer avant de relever ceux qui sont proches : le cycliste a avancé. */
+const LOTS_ROUND = 32;
+/** Quand il n'y a plus rien de proche à préparer, le temps avant de regarder à nouveau, en ms. */
+const IDLE_MS = 1000;
+
+/**
+ * Prépare, tant que `alive` le permet, chaque lot d'instances proche de la caméra, un à la fois et du plus proche au plus
+ * lointain : le décor qui entre dans le champ pendant la sortie a son état de nœuds prêt, au lieu de le construire d'un bloc
+ * à sa première image (`instancedSteps`). La liste est relevée à chaque tour, à l'endroit où est le cycliste.
+ */
+export async function compileNearbyLots(
+  renderer: Compiler,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  alive: () => boolean,
+  options: { wait?: () => Promise<void>; idle?: () => Promise<void>; reach?: number; background?: Background } = {},
+): Promise<void> {
+  const wait = options.wait ?? (() => new Promise<void>((resolve) => setTimeout(resolve, GAP_MS)));
+  const idle = options.idle ?? (() => new Promise<void>((resolve) => setTimeout(resolve, IDLE_MS)));
+  const background = options.background ?? new Background();
+  const done = new WeakSet<THREE.Object3D>();
+  while (alive()) {
+    const near = await background.run(instancedSteps(scene, camera.position, done, options.reach ?? LOTS_REACH_M));
+    if (near.length === 0) {
+      await idle();
+      continue;
+    }
+    for (const lot of near.slice(0, LOTS_ROUND)) {
+      await wait();
+      if (!alive()) return;
+      done.add(lot);
+      await compileUnseen(renderer, lot, camera, scene).catch((e: unknown) => console.warn('rendu 3D : précompilation différée impossible', e));
+    }
   }
 }

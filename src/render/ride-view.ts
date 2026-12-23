@@ -25,7 +25,7 @@ import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
-import { boundsSteps, compileRest } from './core/precompile';
+import { boundsSteps, compileNearbyLots, compileRest } from './core/precompile';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
@@ -512,8 +512,11 @@ export class RideView {
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */
   private async compileTheRest() {
-    await compileRest(this.renderer, this.scene, this.camera, () => !this.disposed && !this.lost);
+    const alive = () => !this.disposed && !this.lost;
+    await compileRest(this.renderer, this.scene, this.camera, alive);
     performance.mark('ride:rest');
+    // Puis, tant que la vue vit, les lots d'instances (le décor de Noël) devant le cycliste, un à la fois.
+    await compileNearbyLots(this.renderer, this.scene, this.camera, alive);
   }
 
   /**

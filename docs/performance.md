@@ -212,6 +212,7 @@ Images par seconde 55 à 57 des deux côtés, irrégularité (`uneven`) 4 à 8 %
 - **Un objet par forme de programme, jamais un par panneau** : préparer les 342 combinaisons envoyait toutes les images à la puce (156 Mio de plus) ; en réunissant les matériaux qui ne diffèrent que par leur image, 91 objets, 12 à 35 Mio.
 - **Tous les réglages simples du matériau entrent dans cette forme**, et le fait d'être un lot d'instances : une clé trop grossière laissait un matériau se compiler en route.
 - Un matériau à nœuds (`colorNode`…) a toujours son programme à lui : en créer un par objet coûte une compilation par objet.
+- **Chaque lot d'instances se prépare à part** (`compileNearbyLots`, 22/12) : three.js r186 ajoute l'identité d'un `InstancedMesh` à la clé de son état de nœuds (`RenderObject.getMaterialCacheKey`), donc le programme est partagé et préparé, mais **le premier dessin de chaque lot construit son état : 8 à 9 ms** (2 ms pour une guirlande à matière simple). Une case de Noël de 300 m qui entre dans le champ apporte huit à dix lots d'un coup : **un gel de 52 ms à 45 km/h au Col, à 314 m (un second de 35 ms à 424 m)**, au même endroit à chaque passage, aussi à 30 km/h (donc lié au lieu, non au temps). Le profil ne montre aucune fonction dominante ; la cause se lit en journalisant les objets dessinés pour la première fois (`nodes.getForRender` ≈ 9 ms chacun). Après la préparation du reste, un tour de fond prépare les lots à moins de 1 400 m de la caméra, du plus proche au plus lointain, 30 ms entre deux, en relevant la liste à l'endroit où est le cycliste tous les 32 lots. Préparer tous les lots du monde (6 153 au Col) prenait 4 min : d'où la portée. Col, Noël, 1280 × 720, WebGPU, `VSYNC` du banc, 45 km/h sur 30 s : image maximale **52,5 ms → 18,9 / 19,2 ms** (une première passe a donné 25,7 ms), images de plus de 33 ms 2 → 0. Non mesuré : téléphone (le tour relève la scène entière toutes les 1 à 2 s : quelques ms sur ordinateur, ×4 prévus), GPU intégré réel.
 
 ### Résolution
 
@@ -250,7 +251,8 @@ PORT=5199 node tools/perf/run-bench.mjs "course=montreal&from=100&speed=0&second
 | À l'arrêt à un endroit | `speed=0&from=<mètres>` |
 | **Temps de chaque passe et des gros dessins sur la puce graphique** | `gpu=1&from=<mètres>` (WebGPU) |
 | Appels de dessin, triangles, envois au GPU par partie du monde (par image dessinée, vue et ombres) | `draws=1` ; `draws=2` ajoute une ligne par objet (matière, sommets, instances) |
-| Fonctions du moteur pendant les images de plus de 100 ms | `hitches=1` |
+| Fonctions du moteur pendant les images de plus de 100 ms (seuil réglable : `hitches=40`) | `hitches=1` |
+| Images lentes (seuil en ms, défaut 100) avec leur heure, leur distance et le temps processeur de l'image : un gel dont le processeur est petit vient d'un premier dessin | `slow=25` |
 | Coût de chaque partie du monde, masquée tour à tour | `ablate=1` (indicatif, voir les pièges) |
 | Profil processeur | variable `PROFILE=1` |
 | Image de fin de passage | variable `SHOT=fichier.png` |
