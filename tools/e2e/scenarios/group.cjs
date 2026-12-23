@@ -154,12 +154,14 @@ module.exports = async function group({ playwright, browser, url }) {
   // Trainer simulé, sortie libre ; l'encart ouvre sa liste (un toucher), Lucie y a son bouton « Suivre ».
   await click('connect-sim');
   await waitFor(() => document.getElementById('state')?.textContent === 'Connecté');
+  const asked = Date.now();
   await page.evaluate(() => (location.hash = '#sortie'));
   // La sortie démarre seule au premier coup de pédale (le trainer simulé pédale) : un clic sur « Démarrer » l'arrêterait
   // s'il arrivait après la première mesure, puis le récapitulatif et la reprise au pédalage décaleraient tout le reste.
-  if (!(await waitFor(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie', 10000))) {
+  // Attente large : sans carte graphique, la première image de la vue 3D fige la page bien plus de 10 s sur certains runners.
+  if (!(await waitFor(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie', 90_000))) {
     steps.fail('la sortie n’a pas démarré au premier coup de pédale');
-  }
+  } else console.log(`  (séance de groupe : sortie démarrée en ${Math.round((Date.now() - asked) / 1000)} s)`);
   await sleep(2500);
   await page.evaluate(() => document.querySelector('[data-tab="list"]')?.click());
   await waitFor(() => document.querySelector('.rn-follow'));
