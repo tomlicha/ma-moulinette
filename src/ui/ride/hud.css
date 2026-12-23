@@ -287,6 +287,8 @@ html[data-notch='right'] .hud.compact { left: 0; }
   left: calc(506px - var(--hud-cx, 0px)); width: 268px; padding: 8px 14px; transform-origin: 50% 0;
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center;
 }
+/* Séance à vélo : la vitesse à côté du « W » demande un bloc plus large, toujours centré (506 + 268 / 2 = 640). */
+.hud.compact[data-mode='workout'][data-sport='bike'] .hud-center { left: calc(470px - var(--hud-cx, 0px)); width: 340px; }
 .hud.compact .hud-power { display: contents; }
 .hud.compact .hud-power > .divider { display: none; }
 .hud.compact .hud-power-main { grid-column: 1; grid-row: 1; width: auto; }

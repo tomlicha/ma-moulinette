@@ -71,12 +71,14 @@ module.exports = async function app({ browser, url }) {
           nodes[0].textContent = '1888';
           nodes[1].textContent = '88,8';
           const [v, w, n, panel, divider] = [speed, q('[data-h="powerUnit"]'), nodes[0], q('.hud-center'), q('.hud-power > .divider')].map((e) => e.getBoundingClientRect());
+          const overflow = ['.hud-wo-line', '[data-h="range"]'].some((s) => q(s).getBoundingClientRect().right > panel.right + 1);
           nodes.forEach((e, i) => (e.textContent = before[i]));
           const wrong = [
             v.bottom > w.top + 4 && 'pas au-dessus du W',
             v.left < n.right - 1 && 'sur les chiffres',
             divider.width > 0 && v.right > divider.left && 'sur le trait',
             (v.right > panel.right || v.top < panel.top) && 'hors du bloc',
+            overflow && 'écart ou plage hors du bloc',
           ].filter(Boolean);
           return wrong.length ? wrong.join(', ') : 'en haut à droite du W';
         })(),
