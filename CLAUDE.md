@@ -41,6 +41,10 @@ Pour tout travail d’apparence (modèles 3D, écrans, icônes, illustrations), 
 - WebKit de Playwright est le moteur de Safari, pas Safari : il reproduit le focus des boutons, les événements et la mise en page, mais pas les réglages du système, la barre d'adresse ni le plein écran réel. Ce qu'il ne couvre pas se vérifie sur l'appareil : dis-le.
 - Dans le compte rendu : « vérifié sur desktop, mac, pixel9, iphone13, ipad », ou la liste de ceux qui manquent et pourquoi. Installation : `npx playwright install chromium webkit`.
 
+## Pull requests : toujours les ouvrir
+
+**Dès que le travail est poussé, ouvre la pull request vers `main` sans attendre qu'on te la demande** (demande de Tom, plus simple à suivre), avec le modèle `.github/pull_request_template.md`. Si la PR de la branche est déjà ouverte, le nouveau push la met à jour : pas de seconde PR. La fusion reste à Tom.
+
 ## iPhone : toujours sans bordures
 
 Sur iPhone, l'application s'affiche **sans bordures, en plein écran**, y compris dans le navigateur : pas de barres Safari autour de la page. Pour tout test, audit, capture ou calcul de mise en page sur iPhone, utiliser la **taille plein écran** de l'appareil, jamais la fenêtre réduite de Safari :
