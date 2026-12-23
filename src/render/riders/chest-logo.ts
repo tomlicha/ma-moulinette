@@ -123,7 +123,9 @@ export class ChestLogo {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   private readonly suit: SuitPrint;
-  private wanted?: Logo;
+  /** La dernière tenue demandée : un chargement qui aboutit après une autre repeinte ne la remplace pas. */
+  private kit: Kit = {};
+  private disposed = false;
 
   /** `figure` : le personnage (son maillage à squelette reçoit l'écusson). */
   constructor(figure: THREE.Object3D, material: RegionMaterial, kit?: Kit) {
@@ -148,15 +150,16 @@ export class ChestLogo {
 
   /** Montre l'écusson ou la combinaison de la tenue, dès que leurs dessins sont chargés ; cachés sans logo ou en attendant. */
   private apply(kit: Kit, only?: readonly RegionName[]): void {
+    if (this.disposed) return;
+    this.kit = kit;
     const logo = kit.logo;
-    this.wanted = logo;
     if (isSuit(logo)) {
       for (const m of this.meshes) m.visible = false;
-      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'));
+      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer);
       else {
         this.suit.apply(undefined);
         void preloadLogo(logo).then(() => {
-          if (this.wanted === logo) this.apply({ logo }, only);
+          if (this.kit === kit) this.apply(kit, only);
         });
       }
       return;
@@ -174,8 +177,20 @@ export class ChestLogo {
       }
       return;
     }
-    void preloadLogo(logo).then(() => {
-      if (this.wanted === logo) this.apply({ logo });
+    void preloadLogo(logo).then((loaded) => {
+      // Sans dessin (fichier introuvable), on n'insiste pas : redemander tournerait sans fin.
+      if (loaded && this.kit === kit) this.apply(kit, only);
     });
+  }
+
+  /**
+   * Retire l'écusson et la combinaison du personnage et libère ce qui est à lui : sa matière, les textures de la
+   * combinaison, l'abonnement au nom. La géométrie et le dessin de l'écusson, partagés entre coureurs, restent.
+   */
+  dispose(): void {
+    this.disposed = true;
+    this.suit.apply(undefined);
+    for (const m of this.meshes) m.removeFromParent();
+    this.material.dispose();
   }
 }

@@ -89,6 +89,8 @@ export class SuitPrint {
   private readonly legMeshes: THREE.Mesh[] = [];
   private readonly materials: THREE.MeshStandardNodeMaterial[] = [];
   private shown?: SuitLogo;
+  /** Le nom du porteur s'il n'est pas moi. */
+  private wearer?: string;
   private back?: HTMLCanvasElement;
   private backTexture?: THREE.CanvasTexture;
   private readonly sources: THREE.SkinnedMesh[];
@@ -101,25 +103,34 @@ export class SuitPrint {
   /**
    * Montre la combinaison de ce pays, ou la retire (`undefined`). Les dessins ne se préparent que lorsqu'on la porte.
    * `legs` : le cuissard est dessiné (la photo du seul maillot ne montre pas le recouvrement de ses côtés).
+   * `wearer` : le nom à imprimer dans le dos d'un autre que moi ; absent, c'est le mien, redessiné quand il change.
    */
-  apply(suit: SuitLogo | undefined, legs = true): void {
+  apply(suit: SuitLogo | undefined, legs = true, wearer?: string): void {
+    const renamed = wearer !== this.wearer;
+    this.wearer = wearer;
     if (suit !== this.shown) {
       this.shown = suit;
-      this.unsubscribe?.();
-      this.unsubscribe = undefined;
       this.dispose();
-      if (suit && typeof document !== 'undefined') {
-        this.build();
-        this.unsubscribe = wearerName.subscribe(() => this.drawBack());
-      }
+      if (suit && typeof document !== 'undefined') this.build();
+      this.follow();
+    } else if (renamed) {
+      this.drawBack();
+      this.follow();
     }
     for (const m of this.legMeshes) m.visible = legs;
+  }
+
+  /** Suit mon nom quand c'est moi qui porte la combinaison, et elle seulement. */
+  private follow(): void {
+    this.unsubscribe?.();
+    const mine = this.wearer === undefined && this.backTexture;
+    this.unsubscribe = mine ? wearerName.subscribe(() => this.drawBack()) : undefined;
   }
 
   private drawBack(): void {
     if (!this.shown || !this.back || !this.backTexture) return;
     const ctx = this.back.getContext('2d')!;
-    SUIT_ART[this.shown].back(ctx, logoImage, wearerName.get());
+    SUIT_ART[this.shown].back(ctx, logoImage, this.wearer ?? wearerName.get());
     this.backTexture.needsUpdate = true;
   }
 

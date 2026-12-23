@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OthersLayer, type PlacedRider } from './others';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { Figure } from '../../shared/figure';
 import { SKELETON } from './rider-pose';
+import { Rider } from './rider';
+import { RegionMaterial } from '../core/region-material';
+import { kitFor } from './jersey';
 
 // `tags` ne lit ni les modèles ni le relief : des coquilles suffisent.
 const layer = new OthersLayer({} as never, {} as never, -1.6);
@@ -183,5 +186,66 @@ describe('OthersLayer : le meneur', () => {
     expect(placed).toHaveLength(16);
     expect(layer.headOf(17, new THREE.Vector3())!.x).toBeCloseTo(51);
     expect(layer.headOf(16, new THREE.Vector3())).toBeUndefined(); // lui a cédé sa place
+  });
+});
+
+describe('OthersLayer : la tenue des autres', () => {
+  afterEach(() => void vi.restoreAllMocks());
+  const self = new THREE.Vector3();
+  const dressed = (slot: number, x: number, outfit: RemoteRiderView['outfit']): RemoteRiderView => ({ ...rider(slot, x), outfit });
+
+  it('repeint un coureur dont l’allure change, sans le recréer, et seulement alors', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    const paint = vi.spyOn(RegionMaterial.prototype, 'paint');
+    layer.place(0.016, [dressed(1, 3, {})], self);
+    const group = layer.group.children[0]!;
+    layer.place(0.016, [dressed(1, 3, {})], self);
+    expect(paint).not.toHaveBeenCalled(); // habillé dès sa construction, et la même allure ne repeint pas
+    layer.place(0.016, [dressed(1, 3, { jersey: 'jersey-corail' })], self);
+    layer.place(0.016, [dressed(1, 3, { jersey: 'jersey-corail' })], self);
+    expect(paint).toHaveBeenCalledTimes(1);
+    expect(paint.mock.calls[0]![0]).toMatchObject({ jersey: { color: 0xff6b5a }, frame: kitFor(1).frame, wearer: 'C1' });
+    layer.place(0.016, [{ ...dressed(1, 3, { jersey: 'jersey-corail' }), name: 'Léa' }], self);
+    expect(paint.mock.calls[1]![0]).toMatchObject({ wearer: 'Léa' });
+    layer.place(0.016, [{ ...dressed(1, 3, { jersey: 'jersey-corail' }), name: 'Léa', sport: 'run' }], self);
+    expect(paint.mock.calls[2]![0].frame).toBeUndefined();
+    expect(layer.group.children[0]).toBe(group);
+  });
+
+  it('n’imprime l’écusson que sur les plus proches', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => new Promise(() => {}));
+    const outfit = { jersey: 'tenue-vert-blanc' };
+    const others = [1, 2, 3].map((i) => rider(i, i * 3));
+    layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 40)], self);
+    const paint = vi.spyOn(RegionMaterial.prototype, 'paint');
+    layer.place(0.016, [...others, dressed(9, 1, outfit), rider(10, 40)], self);
+    const mine = () => paint.mock.calls.map((c) => c[0]).filter((k) => k.wearer === 'C9');
+    expect(mine()).toHaveLength(1);
+    expect(mine()[0]!.logo).toBe('crest');
+    layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 40)], self);
+    expect(mine()).toHaveLength(1); // 4e rang : il reste parmi les proches
+    layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 20)], self);
+    expect(mine()).toHaveLength(2);
+    expect(mine()[1]!.logo).toBeUndefined();
+  });
+
+  it('retirer un coureur, ou jeter la couche, appelle Rider.dispose', () => {
+    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    layer.place(0.016, [rider(1, 3), rider(2, 6)], self);
+    layer.place(0.016, [rider(1, 3)], self);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    layer.dispose();
+    expect(dispose).toHaveBeenCalledTimes(2);
+  });
+
+  it('un coureur qui passe au modèle allégé jette l’ancien', async () => {
+    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    const layer = new OthersLayer(riderAssets('complet'), flat, -1.6, undefined, () => Promise.resolve(riderAssets('léger')));
+    const riders = [1, 2, 3, 4, 5].map((i) => rider(i, i * 3));
+    layer.place(0.016, riders, self);
+    await Promise.resolve();
+    layer.place(0.016, riders, self);
+    expect(dispose).toHaveBeenCalledTimes(2); // les 4e et 5e
   });
 });

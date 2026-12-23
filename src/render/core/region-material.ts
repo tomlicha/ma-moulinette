@@ -4,8 +4,11 @@ import type { Glasses } from '../../domain/progress/wardrobe/glasses';
 import type { Logo } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
-/** Les couleurs d'une tenue, zone par zone, et le modèle de lunettes porté (absent : le grand écran). */
-export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses; logo?: Logo };
+/**
+ * Les couleurs d'une tenue, zone par zone, et le modèle de lunettes porté (absent : le grand écran). `wearer` : le nom à
+ * imprimer dans le dos d'une combinaison quand le porteur n'est pas moi ; absent, c'est le mien (`wearerName`), suivi.
+ */
+export type Kit = Partial<Record<RegionName, Partial<Finish>>> & { glasses?: Glasses; logo?: Logo; wearer?: string };
 
 /** Zones des lunettes qui suivent la couleur choisie pour celles du grand écran. */
 export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
-import { BIKE_NODE } from '../core/asset-contract';
+import { describe, expect, it, vi } from 'vitest';
+import { BIKE_NODE, REGION } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { STRADDLE_CRANK, solveStraddlePose } from './garage-pose';
 import { poseTable, readBikeFit, Rider } from './rider';
@@ -77,5 +77,62 @@ describe('changer de personnage', () => {
     r.animate(0.2, 90, 5);
     expect(r.group.getObjectByName('thigh_l')!.quaternion.equals(q)).toBe(false);
     expect(next.getObjectByName(SKELETON[0].bone)!.position.y).toBe(0); // le modèle partagé n'est pas touché
+  });
+});
+
+/** Les mêmes modèles, avec un maillage à squelette d'un triangle de maillot sur le buste : de quoi recevoir l'écusson. */
+function skinned(): RiderAssets {
+  const a = assets();
+  const bones = SKELETON.map((b) => a.avatar.getObjectByName(b.bone) as THREE.Bone);
+  const chest = SKELETON.findIndex((b) => b.bone === 'chest');
+  const g = new THREE.BufferGeometry();
+  const set = (name: string, size: number, values: number[]) => g.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+  set('position', 3, [-0.05, 0.05, 0, 0.05, 0.05, 0, 0, 0.12, 0]);
+  set('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  set('_region', 1, [REGION.jersey, REGION.jersey, REGION.jersey]);
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 1, 2].flatMap(() => [chest, 0, 0, 0]), 4));
+  set('skinWeight', 4, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  g.setIndex([0, 1, 2]);
+  const body = new THREE.SkinnedMesh(g);
+  body.name = 'corps';
+  a.avatar.add(body);
+  body.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  return a;
+}
+
+/** L'écusson posé sur le personnage : le maillage à squelette qui n'est pas le corps. */
+function decalOf(r: Rider): THREE.SkinnedMesh[] {
+  const out: THREE.SkinnedMesh[] = [];
+  r.group.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && o.name !== 'corps' && out.push(o as THREE.SkinnedMesh)));
+  return out;
+}
+
+describe('jeter un coureur', () => {
+  it('libère sa matière et celle de l’écusson, et garde la géométrie partagée', () => {
+    const a = skinned();
+    const r = new Rider(a);
+    const other = new Rider(a);
+    const [decal] = decalOf(r);
+    expect(decalOf(other)[0]!.geometry).toBe(decal!.geometry);
+    const freed = { body: vi.fn(), logo: vi.fn(), geometry: vi.fn() };
+    r.material.addEventListener('dispose', freed.body);
+    (decal!.material as THREE.Material).addEventListener('dispose', freed.logo);
+    decal!.geometry.addEventListener('dispose', freed.geometry);
+    r.dispose();
+    expect(freed.body).toHaveBeenCalledTimes(1);
+    expect(freed.logo).toHaveBeenCalledTimes(1);
+    expect(freed.geometry).not.toHaveBeenCalled();
+    expect(decalOf(r)).toEqual([]);
+  });
+
+  it('changer de personnage libère l’écusson précédent', () => {
+    const r = new Rider(skinned());
+    const [before] = decalOf(r);
+    const freed = vi.fn();
+    (before!.material as THREE.Material).addEventListener('dispose', freed);
+    r.setAvatar(skinned().avatar);
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(before!.parent).toBeNull();
+    expect(decalOf(r)).toHaveLength(1);
   });
 });

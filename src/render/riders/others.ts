@@ -3,7 +3,7 @@ import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
 import { lightRiderAssets } from './light-assets';
-import { kitFor } from './jersey';
+import { kitOfRider } from './rider-kit';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
 import type { Surface } from '../../domain/course/velodrome-track';
@@ -64,6 +64,8 @@ interface Shown {
   light: boolean;
   /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
   close: boolean;
+  /** L'allure peinte (sport, tenue, nom, écussons ou non) : on ne repeint que quand elle change. */
+  look: string;
 }
 
 /**
@@ -162,9 +164,10 @@ export class OthersLayer {
         this.remove(r.slot, previous);
         s = undefined;
       }
+      const look = JSON.stringify([r.sport, r.outfit, r.name, close]);
       if (!s) {
-        const rider = new Rider(model, kitFor(r.slot));
-        s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
+        const rider = new Rider(model, kitOfRider(r, close));
+        s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, look };
         if (previous) rider.setCrank(previous.rider.crankAngle); // le pédalage continue
         this.shown.set(r.slot, s);
         this.group.add(s.rider.group);
@@ -172,6 +175,10 @@ export class OthersLayer {
         // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
         s.rider.setAvatar(model.avatar);
         s.figure = figure;
+      }
+      if (s.look !== look) {
+        s.rider.material.paint(kitOfRider(r, close));
+        s.look = look;
       }
       s.close = close;
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
@@ -203,7 +210,7 @@ export class OthersLayer {
 
   private remove(slot: number, s: Shown): void {
     this.group.remove(s.rider.group);
-    s.rider.material.dispose();
+    s.rider.dispose();
     this.shown.delete(slot);
   }
 
@@ -236,7 +243,7 @@ export class OthersLayer {
   }
 
   dispose() {
-    for (const s of this.shown.values()) s.rider.material.dispose();
+    for (const s of this.shown.values()) s.rider.dispose();
     this.shown.clear();
     this.group.clear();
   }

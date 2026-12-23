@@ -109,6 +109,7 @@ export class Rider {
   private readonly pedalR: THREE.Object3D;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
+  private chest?: ChestLogo;
   private readonly table: PoseTable;
   private readonly wheelRadius: number;
   private readonly qa = new THREE.Quaternion();
@@ -144,9 +145,16 @@ export class Rider {
 
   /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
   setAvatar(source: THREE.Group): void {
+    this.chest?.dispose();
     this.rig.remove(this.avatar);
     this.attach(source);
     this.pose();
+  }
+
+  /** Le coureur quitte la scène : libère ce qui est à lui (matière, écusson, combinaison), pas les modèles partagés. */
+  dispose(): void {
+    this.chest?.dispose();
+    this.material.dispose();
   }
 
   private attach(source: THREE.Group): void {
@@ -158,7 +166,7 @@ export class Rider {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(avatar, this.material, this.material.worn);
+    this.chest = new ChestLogo(avatar, this.material, this.material.worn);
     this.avatar = avatar;
   }
 
