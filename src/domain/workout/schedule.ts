@@ -47,6 +47,20 @@ export function scheduleOf(w: Pick<SavedWorkout, 'source' | 'progress'>, today: 
   return { kind: today < addDays(since, LATE_DAYS) ? 'late' : 'missed', day };
 }
 
+/** La pastille de date d'une séance : le jour qu'elle montre, et ce qu'en dit sa couleur. */
+export interface DayMark {
+  day: string;
+  tone: 'today' | 'next' | 'late' | 'done' | 'missed';
+}
+
+/** La même pastille sur l'écran Séances et dans la liste de l'accueil ; rien pour une séance sans date. */
+export function dayMark(w: Pick<SavedWorkout, 'source' | 'progress'>, today: string): DayMark | undefined {
+  const s = scheduleOf(w, today);
+  if (s.kind === 'undated') return undefined;
+  if (s.kind === 'done') return { day: s.doneOn, tone: 'done' };
+  return { day: s.day, tone: s.kind === 'upcoming' || s.kind === 'later' ? 'next' : s.kind };
+}
+
 export const isArchived = (w: Pick<SavedWorkout, 'source' | 'progress'>, today: string): boolean => {
   const { kind } = scheduleOf(w, today);
   return kind === 'done' || kind === 'missed';

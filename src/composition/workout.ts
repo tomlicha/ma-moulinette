@@ -141,7 +141,7 @@ export function composeWorkout(w: Wiring): void {
     const { mine, samples } = catalog.choices(sport(), homeWorkouts.choice);
     const cards = [...mine, ...samples].flatMap((c) => {
       const wo = catalog.resolve(c.value);
-      return wo ? [datedCard(workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace())), c.when)] : [];
+      return wo ? [datedCard(workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace())), c.when, c.mark)] : [];
     });
     homeWorkouts.showCards(cards);
     showTripLine();

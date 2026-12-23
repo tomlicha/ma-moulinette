@@ -1,0 +1,12 @@
+/* Le carré de date d'une séance planifiée (day-tile.ts) : écran Séances et liste des séances de l'accueil. */
+.lib-day { display: grid; place-content: center; justify-items: center; width: 46px; height: 46px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--glass-line); background: #FFFFFF; }
+.lib-day span { font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+.lib-day b { font: 700 1.45rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.lib-day.today { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.lib-day.late { background: #FCE7F0; border-color: #E7A3C2; color: #9D1C56; }
+.lib-day.done { background: #E3F2E6; border-color: #B5D9BD; color: #1F6B31; }
+.lib-day.missed { background: #EEEBE6; color: var(--muted); }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 460px) {
+  .lib-day { width: 38px; height: 38px; }
+  .lib-day b { font-size: 1.2rem; }
+}

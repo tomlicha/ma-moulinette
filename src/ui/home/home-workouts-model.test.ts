@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Workout, WorkoutStep } from '../../domain/workout/model';
-import { filterCards, workoutCard } from './home-workouts-model';
+import { datedCard, filterCards, workoutCard } from './home-workouts-model';
 
 const step = (kind: WorkoutStep['kind'], durationS: number, ftp: number): WorkoutStep => ({ kind, durationS, target: { kind: 'ftp', from: ftp, to: ftp } });
 const sweet: Workout = {
@@ -32,5 +32,24 @@ describe('workoutCard', () => {
     expect(filterCards(cards, 'all')).toHaveLength(2);
     expect(filterCards(cards, 'endurance').map((c) => c.value)).toEqual(['b']);
     expect(filterCards(cards, 'vo2')).toEqual([]);
+  });
+});
+
+describe('datedCard', () => {
+  const mark = { day: '2026-12-03', tone: 'today' } as const;
+
+  it('dans la liste, la pastille dit la date : la ligne ne la répète pas', () => {
+    const c = datedCard(workoutCard('lib:b', easy, 230), 'Aujourd’hui', mark);
+    expect(c.mark).toEqual(mark);
+    expect(c.line).toBe('45 min · 150 W');
+  });
+
+  it('la carte du téléphone, sans pastille, garde la date en tête', () => {
+    expect(datedCard(workoutCard('lib:b', easy, 230), 'Aujourd’hui', mark).phoneLine).toBe('Aujourd’hui · 45 min · 150 W · ERG');
+  });
+
+  it('une séance sans date reste telle quelle', () => {
+    const card = workoutCard('lib:b', easy, 230);
+    expect(datedCard(card, undefined, undefined)).toEqual(card);
   });
 });

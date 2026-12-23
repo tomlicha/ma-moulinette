@@ -53,4 +53,12 @@ describe('WorkoutCatalog', () => {
     expect(catalog.resolve('')).toBeUndefined();
     expect(log).not.toHaveBeenCalled();
   });
+
+  it('une séance planifiée porte la pastille de son jour', () => {
+    const { catalog, library } = setup();
+    const a = library.save({ name: 'Du jour', blocks: [defaultBlock('steady')], source: { provider: 'intervals', externalId: 'x', scheduledAt: '2026-12-03' } });
+    const dated = new WorkoutCatalog({ library, log: () => {}, today: () => '2026-12-03' });
+    expect(dated.choices().mine).toEqual([{ value: `lib:${a.id}`, label: 'Du jour', when: 'Aujourd’hui', mark: { day: '2026-12-03', tone: 'today' } }]);
+    expect(catalog.choices().samples[0]).not.toHaveProperty('mark');
+  });
 });

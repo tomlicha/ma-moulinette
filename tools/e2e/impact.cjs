@@ -69,7 +69,7 @@ const SCENARIOS = {
     'src/ui/home/home-workouts-*.ts',
   ],
   schedule: [
-    'src/ui/editor/{library-view,planned-rows,plan-badge,workout-editor,lazy-editor}.ts', 'src/ui/editor/seances.css',
+    'src/ui/editor/{library-view,planned-rows,plan-badge,workout-editor,lazy-editor}.ts', 'src/ui/editor/seances.css', 'src/ui/shared/day-tile.*',
     'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
     'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
   ],
