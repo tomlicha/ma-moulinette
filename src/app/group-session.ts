@@ -294,6 +294,12 @@ export class GroupSession extends TypedEmitter<{
     return this.current?.members.find((m) => m.slot === this.current?.leader)?.name;
   }
 
+  /** Le numéro du meneur à repérer dans la vue : seulement quand la séance roule, et jamais moi. */
+  get markedLeaderSlot(): number | undefined {
+    const me = this.deps.selfSlot?.();
+    return this.running && me !== undefined && this.current!.leader !== me ? this.current!.leader : undefined;
+  }
+
   /** Le choix du créateur pour la route numéro `leg` ; `undefined` : pas encore décidé. */
   routeFor(leg: number): number | undefined {
     return this.routeChoices.get(leg);

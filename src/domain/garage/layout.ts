@@ -60,7 +60,7 @@ export interface Spot {
   yaw: number;
 }
 
-export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'showcase' | 'bike' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
+export type SpotId = 'home' | 'wardrobe' | 'dressing' | 'board' | 'showcase' | 'bike' | 'grab' | 'poster' | 'computer' | 'door' | 'shoes' | 'exit';
 
 export const SPOTS: Record<SpotId, Spot> = {
   // Au repos : adossé au montant gauche de la porte, face à la caméra.
@@ -74,6 +74,8 @@ export const SPOTS: Record<SpotId, Spot> = {
   // Contre le vélo, côté porte, à hauteur du pédalier et face au guidon : il le prend là où il est, sans le tirer en
   // arrière, et part droit vers la porte. Du mur, il y va sans le traverser.
   bike: { x: 1.06, z: -1, yaw: Math.PI / 2 },
+  // Pour partir : à hauteur du guidon (`BIKE_AHEAD_M` en avant du pédalier), les deux mains aux cocottes.
+  grab: { x: 1.355, z: -1, yaw: Math.PI / 2 },
   // À droite de la vitrine, entre le tableau et la porte, tourné vers elle : il la regarde sans passer devant la caméra.
   showcase: { x: 0.15, z: -1.3, yaw: -2.1 },
   // À droite de l'affiche, tourné vers elle.

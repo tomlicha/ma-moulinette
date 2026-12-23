@@ -1,0 +1,20 @@
+/* Le meneur d'une séance de groupe (couleur : shared/leader-color.ts). Chargé avec le chevron, seulement quand il y en a un. */
+/* Son nom : médaillon à couronne, fond plus soutenu. */
+.rider-tag.leader { align-items: center; padding-left: 3px; background: rgb(18 23 32 / .72); }
+.rider-tag.leader::before {
+  content: ''; flex: none; width: 18px; height: 18px; border-radius: 50%;
+  background: #FF5A1F url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cpath d='M-7 6-8.5-5-3.5-.5 0-7.5 3.5-.5 8.5-5 7 6Z' fill='%23fff'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+/* Meneur hors champ : un chevron néon au bord de la zone libre (leader-chevron.ts), sans capter le toucher. */
+.leader-beacon { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.leader-beacon[hidden] { display: none; }
+.leader-beacon > * { position: absolute; left: 0; top: 0; transition: transform .12s linear; }
+.leader-beacon svg { display: block; width: 56px; height: 56px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.leader-beacon .lb-glow { stroke: #FF5A1F; stroke-width: 12; filter: drop-shadow(0 0 3px #FF5A1F) drop-shadow(0 0 8px #FF5A1F) drop-shadow(0 0 7px rgb(12 8 28 / .6)); }
+.leader-beacon .lb-core { stroke: #fff; stroke-width: 3.5; }
+.leader-beacon-label {
+  display: grid; justify-items: center; gap: 2px; color: #fff; white-space: nowrap; font: 700 1rem/1.05 Barlow, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 3px rgb(10 14 22), 0 0 3px rgb(10 14 22 / .9), 0 1px 8px rgb(10 14 22 / .8);
+}
+.leader-beacon-label span + span { font-size: .8125rem; font-weight: 600; }
+.leader-beacon-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }

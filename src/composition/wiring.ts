@@ -189,6 +189,8 @@ export interface Wiring {
   rideViews: RideViewLoader;
   /** Les autres coureurs du monde où l'on roule (ceux d'un autre monde ne se voient pas et n'abritent pas). */
   ridersHere: () => RemoteRiderView[];
+  /** Le meneur de la séance de groupe à repérer dans la vue (`composition/online.ts`) ; `undefined` : personne. */
+  leaderSlot: () => number | undefined;
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
   riderTags: RiderTags;

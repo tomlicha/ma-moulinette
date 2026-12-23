@@ -241,6 +241,15 @@ Décision de Tom : **le créateur du groupe choisit** (pas de vote). Tous les cl
 
 Tests : `group-routing.test.ts` (choix, fenêtre, option absurde, déterminisme), `room-group.test.ts` (relais, créateur seul, historique, relève), `group-session.test.ts`, et le scénario `npm run e2e -- route` (iPhone 13 paysage : créateur qui choisit et voit son choix revenir, puis suiveur aux touches grisées).
 
+### Repérer le meneur (23 décembre 2026)
+
+Le meneur (`leader` du groupe : le créateur, ou le plus ancien membre qui reste) est désigné aux autres pendant que la séance roule. Le meneur lui-même ne voit rien, et le suivi en sortie libre ne change pas. Détail du dessin : [spec](../superpowers/specs/2026-12-23-meneur-couronne-design.md).
+
+- **Dans la vue 3D** : une couronne néon orange, vide, flotte au-dessus de sa tête et grandit avec la distance ([`leader-crown.ts`](../../src/render/riders/leader-crown.ts)). Son nom porte un médaillon à couronne, passe avant les autres et ne disparaît pas avec la distance ; il reste sous le panneau de puissance.
+- **Hors champ** (derrière, sur le côté, ou trop loin pour être dessiné) : un seul chevron au bord de l'écran montre sa direction, avec son nom et la distance ([`leader-sight.ts`](../../src/render/riders/leader-sight.ts), [`leader-chevron-model.ts`](../../src/ui/ride/leader-chevron-model.ts)). Il évite les panneaux, et ne clignote pas quand le meneur longe le bord.
+- **Rare en pratique** : à moins de 30 m, les membres du groupe sont dessinés côte à côte (`group-formation.ts`) ; le chevron sert surtout quand le meneur s'est arrêté ou a décroché.
+- Tests : `leader-crown`, `leader-sight`, `leader-marker`, `leader-chevron-model`, `others.test.ts`, `group-session.test.ts`, et le scénario `npm run e2e -- group`.
+
 ### Allure du créateur (20 novembre 2026)
 
 Décision de Tom : **l'allure du groupe, la distance et la vitesse sont calées sur le leader**, c'est-à-dire sur le **créateur** du groupe.
