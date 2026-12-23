@@ -55,6 +55,16 @@ describe('téléphérique', () => {
     expect(low).toBe(0);
   });
 
+  it('de loin, ni la cabine ni la gare du haut ne sont dessinées : rien à préparer pour elles avant la première image', () => {
+    const car = buildCableCar(layout);
+    const cabin = car.group.children[car.group.children.length - 1]!;
+    const gare = car.group.getObjectByName('gare du haut')!;
+    car.update(0, undefined, { x: 0, z: 0 });
+    expect([cabin.visible, gare.visible]).toEqual([false, false]);
+    car.update(0, undefined, { x: cable.from.x + 100, z: cable.from.z });
+    expect([cabin.visible, gare.visible]).toEqual([true, true]);
+  });
+
   it('traîne sa queue de comète pendant la descente seulement', () => {
     const car = buildCableCar(layout);
     const cabin = car.group.children[car.group.children.length - 1]!;

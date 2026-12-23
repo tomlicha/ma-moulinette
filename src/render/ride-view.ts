@@ -315,6 +315,7 @@ export class RideView {
     // premier `render()` les compile tous d'un coup et fige la page à l'ouverture de la sortie. `compileAsync` construit
     // les matériaux objet par objet en rendant la main entre deux, et crée les pipelines de façon asynchrone.
     view.follow(0);
+    world.placeCabins(view.p); // sinon les cabines, encore toutes visibles, se prépareraient de l'autre bout du monde
     await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
     const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), 'Lumières et matériaux');
     await renderer.compileAsync(scene, view.camera, null, compiled).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));

@@ -33,6 +33,8 @@ const PEARL_M = 14;
 const PEARL_COLORS = [0xffe59a, 0x9fe8ff, 0xffa6e2, 0xc9b6ff];
 /** Au-delà, le détail de la cabine ne se voit plus : elle n'est pas dessinée. */
 const CABIN_SEEN_M = 900;
+/** Au-delà, la gare du haut ne fait plus que quelques pixels : elle n'est pas dessinée. */
+const STATION_SEEN_M = 2500;
 /** Au-dessus de cette hauteur, pas de mât : le câble franchit la vallée d'une seule portée. */
 const MAST_MAX_M = 60;
 
@@ -216,7 +218,9 @@ export function buildCableCar(layout: WorldLayout): CableCar {
   park();
   // Pas de gare en bas : le village est le départ de plusieurs parcours, rien ne s'y pose sur la route ni devant la porte du
   // garage. La cabine apporte son propre plancher.
-  group.add(buildLine(layout, line), station(layout, line.from, heading, gold), cabin.group);
+  const top = station(layout, line.from, heading, gold);
+  top.name = 'gare du haut';
+  group.add(buildLine(layout, line), top, cabin.group);
   let done = 0;
   return {
     group,
@@ -235,6 +239,7 @@ export function buildCableCar(layout: WorldLayout): CableCar {
         park();
         done = 0;
       }
+      top.visible = !rider || Math.hypot(rider.x - line.from.x, rider.z - line.from.z) < STATION_SEEN_M;
       cabin.group.visible = !rider || !!pose || Math.hypot(rider.x - cabin.group.position.x, rider.z - cabin.group.position.z) < CABIN_SEEN_M;
       if (cabin.group.visible) cabin.update(dtS, done);
     },

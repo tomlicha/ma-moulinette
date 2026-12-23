@@ -88,6 +88,11 @@ export interface World {
    */
   setRide(speedMs: number, cabin?: CabinPose): void;
   /**
+   * Montre ou cache les cabines selon la place du cycliste, avant la préparation des matériaux : ce qui est loin ne se
+   * prépare pas avant la première image (`compileRest` s'en charge ensuite).
+   */
+  placeCabins(rider: { x: number; y: number; z: number }): void;
+  /**
    * Après la pose de la caméra, à chaque image : en hiver, les flocons autour d'elle et une brume plus blanche, selon la
    * part d'hiver à sa place (`WinterMask`). Sans effet hors de la saison.
    */
@@ -908,6 +913,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       skyRoad.update(dtS, rideSpeed, cabinPose, rider);
       cableCar.update(dtS, cabinPose?.cable ? cabinPose : undefined, rider);
       if (rider) christmas?.update(rider.x, rider.z);
+    },
+    placeCabins(rider) {
+      skyRoad.update(0, 0, undefined, rider);
+      cableCar.update(0, undefined, rider);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
     setShadows(on) {

@@ -427,6 +427,10 @@ Relevé du Pixel 9 (19/12) : images/s = 1000 / temps de calcul par image, quelle
 
 La voûte des cabines (`render/world/cabins/cosmic-sky.ts`), calculée au pixel sur tout l'écran et dessinée en premier, coûtait jusqu'à 40 % de durée d'image en rendu logiciel : on la payait aussi sous le relief. Règle : tout ciel ou fond plein écran qui calcule quelque chose au pixel est dessiné **après** le monde, repoussé au fond de l'image (`vertexNode`, profondeur presque 1), et le ciel qu'il recouvre est masqué. Chiffres : [audit du 23 décembre](audit/2026-12-23/perf-cabines.md). Non mesuré sur appareil réel.
 
+## Ce qui n'est montré qu'à proximité doit être caché avant la préparation (23 décembre 2026)
+
+`compileAsync` prépare tout ce qui est visible et dans le champ à l'instant de l'appel. Un objet que `update` cache quand il est loin est encore visible à ce moment-là, puisque `update` n'a pas tourné : les cabines du monde entier se préparaient avant la première image. Régler leur visibilité d'abord (`World.placeCabins`). Chiffres : [audit du 23 décembre](audit/2026-12-23/perf-cabines.md).
+
 ## Avant de livrer un nouvel itinéraire
 
 - [ ] Mesuré à l'arrêt à plusieurs endroits et en roulant, à côté du Col, dans les deux sens de la caméra.

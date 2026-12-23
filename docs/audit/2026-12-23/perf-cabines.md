@@ -28,7 +28,13 @@ Images avant et après la correction : identiques à l'œil sur les captures.
 
 ## Construction de la vue
 
-Montréal partage le monde des deux cabines. Profil iPad (WebKit logiciel), jusqu'à la vue construite : 135 et 127 s sur `main`, 143 et 148 s sur la branche. L'écart est dans la préparation des matériaux (126 s → 141 s, un tour). **Cause non établie.** Le scénario `montreal` dépasse déjà son délai sur iPad avec `main`.
+Montréal partage le monde des deux cabines. Profil iPad (WebKit logiciel), jusqu'à la vue construite : la première version mettait environ 10 % de plus que `main`, toute la différence dans la préparation des matériaux (126 s → 141 s).
+
+**Cause**, en listant ce que `compileAsync` prépare avant la première image : 101 objets contre 91 sur `main`. Les cabines et la gare du haut du téléphérique, à plus de 5 km de Montréal, y étaient : leur visibilité selon la distance n'était réglée qu'à la première image dessinée, après la préparation. Les nuages de particules et le plancher-galaxie coûtent cher à préparer.
+
+**Correction** : `World.placeCabins` règle cette visibilité avant la préparation, et la gare du haut n'est dessinée qu'à moins de 2,5 km. Restent 87 objets ; le reste se prépare ensuite, au fil de l'eau (`compileRest`). Après : `main` 125 et 137 s, branche 133 et 127 s, soit le même temps.
+
+Sur `main`, le scénario `montreal` dépasse déjà son délai de temps en temps (sur 14 passages : 1 sur iPhone, environ 6 sur iPad).
 
 ## Pas mesuré
 
