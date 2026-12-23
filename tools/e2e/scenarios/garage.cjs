@@ -5,7 +5,8 @@
 // annulée : il revient les mains vides), le trainer connecté qui fait choisir le vélo, puis « Rouler » : « Annuler » pendant l'attente, le départ jusqu'à l'écran Sortie (blanc qui monte et redescend), et le départ de l'ancien menu. L'appareil est
 // celui du profil demandé (lib.cjs). Sur un GPU logiciel (runner de CI), la scène ne s'anime pas : les trajets se jouent
 // d'un coup : c'est le chemin SANS trajet du départ qui est vérifié ici (monde prêt, blanc, Sortie) ;  la marche elle-même l'est par les tests unitaires et sur l'appareil.
-const { openPage, sleep, Steps } = require('../lib.cjs');
+const path = require('node:path');
+const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
 
 module.exports = async function garage({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
@@ -124,6 +125,7 @@ module.exports = async function garage({ browser, url }) {
         worn: Object.values(JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit).join(','),
         figure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? 'm',
         slotOn: document.querySelector('#garage-wardrobe .gw-slot[aria-pressed="true"]')?.dataset.slot ?? '',
+        tiles: [...document.querySelectorAll('#garage-wardrobe .gw-piece')].map((b) => b.dataset.piece).join(','),
         bikeLabel: spot('bike')?.getAttribute('aria-label') ?? null,
         homeSport: document.querySelector('#home-sport [aria-pressed="true"]')?.dataset.sport ?? null,
         rideLabel: document.getElementById('home-ride-label').textContent.trim(),
@@ -348,10 +350,15 @@ module.exports = async function garage({ browser, url }) {
     await steps.mark('vestiaire : course', { homeSport: 'run', slotOn: 'jersey', wardrobeFits: true });
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
     await sleep(300);
-    // Deux sous-menus à vélo : Tenue et Vélo ; le second s'ouvre sur le cadre.
+    // Deux sous-menus à vélo : Tenue et Vélo ; le second s'ouvre sur le modèle. Un joueur neuf y a déjà le vélo de triathlon.
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
     await sleep(300);
-    await steps.mark('vestiaire : le cadre', { homeSport: 'bike', slotOn: 'frame', wardrobeFits: true });
+    await steps.mark('vestiaire : le modèle', { homeSport: 'bike', slotOn: 'bike', tiles: 'origine,velo-triathlon', wardrobeFits: true });
+    await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-piece .gw-art')].every((a) => !a.classList.contains('gw-wait')), null, { timeout: 60_000 });
+    await screenshot(page, path.join(ROOT, '.e2e', `garage-${activeProfile()?.name ?? 'desktop'}-modeles.png`));
+    await page.locator('#garage-wardrobe .gw-slot[data-slot="frame"]').click();
+    await sleep(300);
+    await steps.mark('vestiaire : le cadre', { slotOn: 'frame', wardrobeFits: true });
     await page.locator('#garage-wardrobe .gw-slot[data-slot="saddle"]').click();
     await sleep(300);
     await steps.mark('vestiaire : la selle', { slotOn: 'saddle', wardrobeFits: true });
