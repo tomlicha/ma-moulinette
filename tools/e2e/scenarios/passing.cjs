@@ -1,7 +1,8 @@
 'use strict';
 // Dépassements (docs/design/depassements.md) : dans une salle simulée, un coureur arrêté est posé 20 m devant le joueur,
-// qui se déporte à gauche pour le doubler puis se rabat ; puis de même avec quelqu'un en face à la même hauteur, et le
-// joueur ne passe pas sur sa voie. La place du joueur se lit sur le canevas (`data-lane`, en m, positif à gauche).
+// qui déboîte à gauche pour le doubler puis se rabat ; puis avec quelqu'un en face à la même hauteur, puis avec trois
+// coureurs au même endroit. Jamais le joueur ne franchit la ligne centrale, et il change de ligne sans saut. Sa place se
+// lit sur le canevas (`data-lane`, en m, positif à gauche), relevée à chaque image où elle change.
 const { sleep, Steps, newContext, watchErrors, waitForRender } = require('../lib.cjs');
 
 const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
@@ -78,18 +79,19 @@ module.exports = async function passing({ playwright, browser, url }) {
   const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
   if (!(await waitFor(rideOn, 20_000))) await click('ride-toggle');
   await waitFor(() => room.riding);
-  // La page relève elle-même la place du joueur : un dépassement ne dure que quelques secondes.
+  // La page relève elle-même la place du joueur, à chaque image où elle change : un dépassement ne dure que quelques
+  // secondes, et un saut ne se voit que d'une image à l'autre.
   await page.evaluate(() => {
-    window.__lanes = [];
-    setInterval(() => {
-      const lane = document.querySelector('canvas[data-lane]')?.dataset.lane;
-      if (lane !== undefined) window.__lanes.push(Number(lane));
-    }, 50);
+    const canvas = document.querySelector('canvas[data-lane]');
+    window.__lanes = [Number(canvas.dataset.lane)];
+    new MutationObserver(() => window.__lanes.push(Number(canvas.dataset.lane))).observe(canvas, { attributeFilter: ['data-lane'] });
   });
-  const read = () => page.evaluate(() => ({ now: window.__lanes.at(-1) ?? null, max: Math.max(...window.__lanes) }));
+  const read = () => page.evaluate(() => {
+    const lanes = window.__lanes;
+    const jump = Math.max(0, ...lanes.slice(1).map((v, i) => Math.abs(v - lanes[i])));
+    return { now: lanes.at(-1) ?? null, max: Math.max(...lanes), jump: Math.round(jump * 10) / 10 };
+  });
   const steps = new Steps(async (label) => ({ label, riding: room.riding, ...(await read()) }));
-  await waitFor(async () => (await read()).now !== null); // le premier relevé arrive 50 ms plus tard
-
   /** Pose les coureurs de `phase`, attend le déport puis le rabattement. */
   const overtake = async (phase) => {
     await page.evaluate(() => (window.__lanes = [window.__lanes.at(-1) ?? -1.6]));
@@ -104,15 +106,27 @@ module.exports = async function passing({ playwright, browser, url }) {
   await overtake([{ slot: 2 }]);
   // Ce que la salle a reçu du joueur, écrit dans l'échec : sans cela, « pas de déport » ne dit pas pourquoi.
   const why = () => `en sortie : ${room.riding}, coureurs posés : ${!!room.placed}, joueur : ${JSON.stringify(room.seen)}`;
+  /** Ligne centrale jamais franchie, et jamais plus de 20 cm d'une image à l'autre. */
+  const clean = (s) => {
+    if (!(s.max <= -0.4)) return `place la plus à gauche = ${s.max}, sur la voie d’en face`;
+    if (!(s.jump <= 0.2)) return `saut de ${s.jump} m d’une image à l’autre`;
+  };
   await steps.mark('doubler : déport à gauche, puis rabattement', (s) => {
-    if (!(s.max >= -0.4)) return `place la plus à gauche = ${s.max}, attendu au moins −0,4 (${why()})`;
+    if (!(s.max >= -0.5)) return `place la plus à gauche = ${s.max}, attendu au moins −0,5 (${why()})`;
     if (!(s.now <= -1.5)) return `place après le dépassement = ${s.now}`;
+    return clean(s);
   });
 
   await overtake([{ slot: 7 }, { slot: 8, facing: true }]);
   await steps.mark('doubler avec quelqu’un en face : on reste de son côté', (s) => {
     if (!(s.max > -1.2)) return `pas de déport : ${s.max} (${why()})`;
-    if (!(s.max <= -0.4)) return `place la plus à gauche = ${s.max}, sur la voie d’en face`;
+    return clean(s);
+  });
+
+  await overtake([{ slot: 2 }, { slot: 7 }, { slot: 8 }]);
+  await steps.mark('doubler un peloton : toujours dans sa voie', (s) => {
+    if (!(s.max > -1.2)) return `pas de déport : ${s.max} (${why()})`;
+    return clean(s);
   });
 
   const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));

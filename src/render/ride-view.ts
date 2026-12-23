@@ -702,7 +702,6 @@ export class RideView {
     } else {
       this.heading += wrapPi(pt.heading - this.heading) * (1 - Math.exp(-dtS * HEADING_RATE));
     }
-    const f = forwardOf(this.heading);
     const side = sideOf(this.heading);
     const x = pt.x + side.x * this.lane;
     const z = pt.z + side.z * this.lane;
