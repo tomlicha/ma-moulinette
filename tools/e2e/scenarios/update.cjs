@@ -166,7 +166,26 @@ module.exports = async function update({ browser }) {
         return undefined;
       });
 
-      await page.locator('#update-invite button', { hasText: 'Plus tard' }).click();
+      // Sans bouton, le clic ne dirait que « introuvable » : on rend ce que la page sait, avec ses erreurs.
+      const later = page.locator('#update-invite button', { hasText: 'Plus tard' });
+      if (!(await later.count())) {
+        const state = await page.evaluate(async () => {
+          const dialog = document.getElementById('update-invite');
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sheets = [...document.querySelectorAll('link[rel=stylesheet], link[rel=modulepreload]')].map((l) => `${l.getAttribute('href')}${l.rel === 'stylesheet' && !l.sheet ? ' (non chargée)' : ''}`);
+          const urls = [];
+          for (const name of await caches.keys()) urls.push(...(await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname));
+          const chunk = urls.find((u) => /\/update-invite-[^/]+\.js$/.test(u));
+          const imported = chunk ? await import(chunk).then(() => 'importé', (e) => String(e)) : 'absent du cache';
+          return { dialog: dialog.innerHTML.length, open: dialog.open, hash: location.hash, waiting: !!reg?.waiting, chip: !document.getElementById('home-update-chip').hidden, chunk, imported, sheets };
+        });
+        steps.fail(tag(`pas de bouton « Plus tard » : ${JSON.stringify(state)} ; erreurs : ${errors.join(' | ') || 'aucune'}`));
+        failures.push(...steps.failures);
+        trace[mode] = { steps: steps.list };
+        await page.context().close();
+        break;
+      }
+      await later.click();
       await sleep(400);
       await steps.mark(tag('« Plus tard » : l’invitation se ferme, la pastille reste'), { inviteOpen: false, chipShown: true });
 
