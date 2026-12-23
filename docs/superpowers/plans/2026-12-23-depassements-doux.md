@@ -29,7 +29,7 @@
 
 ---
 
-### Tâche 1 : la place de chacun dans la voie
+### Task 1: la place de chacun dans la voie
 
 **Files:** Create `src/domain/sim/lane-fit.ts`, `src/domain/sim/lane-fit.test.ts`
 
@@ -53,7 +53,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 - [ ] **Step 4 :** tests verts.
 - [ ] **Step 5 :** commit `feat: la place de chacun tient dans sa voie`.
 
-### Tâche 2 : le mouvement doux
+### Task 2: le mouvement doux
 
 **Files:** Create `src/domain/sim/lane-motion.ts`, `src/domain/sim/lane-motion.test.ts`
 
@@ -69,7 +69,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 - [ ] **Step 3 : implémenter.** Cible lissée (premier ordre, 4 /s) puis ressort à amortissement critique, raideur 4 /s (départ sans à-coup : accélération nulle au premier instant), vitesse bornée à 1,5 m/s, place bornée à `[RIGHT_EDGE_M, LEFT_LIMIT_M]` (vitesse annulée à la borne). Une cible plus proche de `restM` que la cible tenue (de plus de 5 cm) n'est adoptée qu'après 0,8 s d'affilée ; les autres le sont tout de suite.
 - [ ] **Step 4 :** tests verts. **Step 5 :** commit `feat: un déport en courbe douce`.
 
-### Tâche 3 : le planificateur
+### Task 3: le planificateur
 
 **Files:** Modify `src/domain/sim/passing.ts`, `src/domain/sim/passing.test.ts`, `src/render/riders/traffic.ts`
 
@@ -93,7 +93,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 - [ ] **Step 4 :** `npx vitest run src/domain/sim src/render/riders` vert.
 - [ ] **Step 5 :** commit `fix: plus personne sur la voie d'en face, peloton calme`.
 
-### Tâche 4 : le vélo s'oriente et se penche
+### Task 4: le vélo s'oriente et se penche
 
 **Files:** Create `src/render/riders/road-pose.ts`, `road-pose.test.ts` ; Modify `src/render/riders/others.ts`, `src/render/ride-view.ts` (`place`, `drawDeparture`)
 
@@ -107,7 +107,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 - [ ] **Step 3 : implémenter.** `yaw = atan2(dérive, max(vitesse, 4))`, `lean = dérive × 0,08`, bornés ; `poseOnRoad` : `lookAt` 2 m devant le long de `forwardOf·cos(yaw) + sideOf·sin(yaw)`, puis `rotateZ(−bank − lean)`. La coureuse ou le coureur à pied s'oriente sans se pencher (`leanRad = 0`).
 - [ ] **Step 4 :** `npx vitest run src/render` et `npx tsc --noEmit` verts. **Step 5 :** commit `feat: le vélo s'oriente et se penche en doublant`.
 
-### Tâche 5 : la caméra
+### Task 5: la caméra
 
 **Files:** Create `src/render/core/chase-lane.ts`, `chase-lane.test.ts` ; Modify `src/render/ride-view.ts` (`follow`, `departureAnchor`)
 
@@ -118,7 +118,7 @@ it('ne boucle pas sur deux coureurs qui se doublent l’un l’autre', () => { f
 - [ ] **Step 3 : implémenter.** Cible `rest + 0,5 × (rider − rest)`, suivie à 1,5 /s. Dans `follow`, position et regard partent de `p` décalé de `sideOf(cap) × (camLane − lane)` ; `departureAnchor` remet `camLane = LANE_M`.
 - [ ] **Step 4 :** tests et `tsc` verts. **Step 5 :** commit `feat: la caméra accompagne le déport sans glisser avec lui`.
 
-### Tâche 6 : bout en bout, docs, nouveauté, réglage à l'œil
+### Task 6: bout en bout, docs, nouveauté, réglage à l'œil
 
 **Files:** Modify `tools/e2e/scenarios/passing.cjs`, `tools/e2e/impact.cjs` (ajouter les quatre nouveaux fichiers à côté de `passing.ts`), `docs/design/depassements.md` ; Create `src/domain/whatsnew/catalog/2026-12-23-depassements-doux.ts`
 
