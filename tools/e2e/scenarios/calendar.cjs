@@ -101,8 +101,11 @@ module.exports = async function calendar({ browser, url }) {
 
   let { context, page } = await open(true);
   const snap = (label) =>
-    page.evaluate((label) => {
+    page.evaluate(async (label) => {
       const panel = document.getElementById('calendar-panel');
+      // Le panneau glisse depuis la droite : on ne mesure qu'une fois arrivé (sur un runner sans GPU, la page fige et
+      // l'animation prend bien plus que ses 220 ms).
+      await Promise.all(panel.querySelector('.cal-panel')?.getAnimations().map((a) => a.finished.catch(() => {})) ?? []);
       const text = (n) => n?.textContent.replace(/\s+/g, ' ').trim() ?? null;
       const q = (sel) => panel.querySelector(sel);
       const rect = (n) => n.getBoundingClientRect();
