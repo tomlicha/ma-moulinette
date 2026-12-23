@@ -161,7 +161,7 @@ const cuts = new WeakMap<PosedFigure, Map<string, Cut>>();
  * du cadrage ; renvoie la sphère qui les contient, à leur place sur le squelette. Les sommets restent ceux du modèle (même
  * mémoire) : seul l'index change. Aucune face gardée : une erreur (la case garde son dessin).
  */
-function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
+export function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
   let byKey = cuts.get(posed);
   if (!byKey) cuts.set(posed, (byKey = new Map()));
   const key = JSON.stringify([framing.regions, framing.bones ?? null, framing.under ?? null, framing.within ?? null, shown]);
@@ -191,14 +191,15 @@ function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing):
     if (!region || !position) return;
     const inside = !under || isUnder(mesh, under);
     const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh ? (mesh as THREE.SkinnedMesh) : undefined;
-    const bones = framing.bones && skinned ? new Set(framing.bones) : undefined;
+    const bones = framing.bones && new Set(framing.bones);
     const skinIndex = source.getAttribute('skinIndex');
     const skinWeight = source.getAttribute('skinWeight');
     const kept = new Uint8Array(position.count);
     if (inside)
       for (let i = 0; i < position.count; i++) {
         if (!shown[Math.round(region.getX(i))]) continue;
-        if (bones && !bones.has(skinned!.skeleton.bones[strongest(skinIndex, skinWeight, i)]?.name ?? '')) continue;
+        // Une pièce portée par des os n'est jamais sur un maillage sans squelette (le vélo).
+        if (bones && (!skinned || !bones.has(skinned.skeleton.bones[strongest(skinIndex, skinWeight, i)]?.name ?? ''))) continue;
         v.fromBufferAttribute(position, i);
         if (skinned) skinned.applyBoneTransform(i, v);
         v.applyMatrix4(mesh.matrixWorld);
