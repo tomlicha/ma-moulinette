@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
+import { boxByFace } from '../core/geometry-utils';
 import { RegionMaterial } from '../core/region-material';
 import { aimBasis, DEFAULT_BODY as BODY, offset, SKELETON, sub, twoBone, v3, type Basis, type Joint, type V3 } from '../riders/rider-pose';
 import type { Edge } from '../../domain/course/network';
@@ -256,7 +257,7 @@ export function buildSign(zM: number, lines: readonly string[] = SIGN_LINES, bef
   const w = 3.6;
   const h = 1.8;
   for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) g.add(box(v(0.14, 2.4, 0.14), v(x, 1.2, -0.07), wood));
-  const board = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), [wood, wood, wood, wood, face, wood]));
+  const board = shadowed(boxByFace(w, h, 0.06, [wood, wood, wood, wood, face, wood]));
   board.position.set(0, 0.6 + h / 2, 0);
   g.add(board);
   g.rotation.y = Math.PI; // face vers le coureur qui arrive, c'est-à-dire vers -z

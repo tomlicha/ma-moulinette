@@ -92,3 +92,29 @@ export function instanced(geo: THREE.BufferGeometry, count: number, opts: { colo
   m.frustumCulled = false; // les instances couvrent une grande zone : la sphère englobante de base ne vaut rien
   return m;
 }
+
+/**
+ * Une boîte dont chaque face a sa matière (ordre de three.js : +x, −x, +y, −y, +z, −z). Un tableau de six matières fait
+ * six appels de dessin, un par face, même quand quatre sont la même : ici les faces de même matière se suivent dans
+ * l'index et ne font qu'un groupe, un appel par matière. Une seule matière : pas de groupe du tout.
+ */
+export function boxByFace(width: number, height: number, depth: number, faces: readonly THREE.Material[]): THREE.Mesh {
+  const geometry = new THREE.BoxGeometry(width, height, depth);
+  const materials = [...new Set(faces)];
+  if (materials.length === 1) {
+    geometry.clearGroups();
+    return new THREE.Mesh(geometry, materials[0]);
+  }
+  const source = geometry.getIndex()!.array;
+  const index: number[] = [];
+  geometry.clearGroups();
+  materials.forEach((material, materialIndex) => {
+    const start = index.length;
+    faces.forEach((m, face) => {
+      if (m === material) for (let i = face * 6; i < face * 6 + 6; i++) index.push(source[i]!);
+    });
+    geometry.addGroup(start, index.length - start, materialIndex);
+  });
+  geometry.setIndex(index);
+  return new THREE.Mesh(geometry, materials);
+}
