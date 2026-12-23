@@ -130,7 +130,7 @@ describe('une sortie ou une séance qui s’arrête, en groupe', () => {
 
   /** Un groupe rejoint, son horloge mesurée ; `t0` avant `NOW` : il est déjà parti. */
   function inGroup(t0: number) {
-    const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn() } satisfies GroupWorld;
+    const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn(), openEvent: vi.fn(), eventCancelled: vi.fn() } satisfies GroupWorld;
     const session = new GroupSession({ world, now: () => NOW, setTimer: () => 0, clearTimer: () => {} });
     session.handle({ type: 'groupState', group: { id: 'g1', name: 'Séance de Léa', workout: group, courseId: 'col', t0, members: [], ftpW: 250, massKg: 75, leader: 1, routes: [] } });
     session.handle({ type: 'time', c: NOW, s: NOW });
