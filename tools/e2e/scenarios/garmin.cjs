@@ -4,7 +4,7 @@
 // montrées avant l'envoi, date au calendrier, refus de Garmin dits en clair, compte non relié qui mène à la connexion, déconnexion.
 // Le serveur et Garmin sont simulés à la main : la fidélité au vrai Worker est celle des tests de src/server/garmin.test.ts.
 // Sur téléphone, le bouton est dans le menu « ⋯ » de l'éditeur : le scénario le touche comme le fait le cycliste.
-const { openComputer, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
+const { openAccount, openComputer, openService, openPage, sleep, Steps, activeProfile } = require('../lib.cjs');
 
 module.exports = async function garmin({ browser, url }) {
   const { page, errors: pageErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
@@ -55,7 +55,7 @@ module.exports = async function garmin({ browser, url }) {
   const loaded = [];
   page.on('request', (r) => /garmin-dialog/.test(r.url()) && loaded.push(r.url().split('/').pop()?.split('?')[0]));
   await page.reload();
-  await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
+  await openAccount(page);
 
   const snapshot = (label) =>
     page.evaluate(([label, loaded]) => {
@@ -98,6 +98,7 @@ module.exports = async function garmin({ browser, url }) {
         // Une ligne par écran : toutes disent la même chose ; « cachée » quand le serveur n'a pas les clés.
         menuText: [...new Set(menuRow.map((b) => b.textContent.replace(/\s+/g, ' ').trim()))].join(' | '),
         menuHidden: menuRow.every((b) => b.hidden),
+        cardsShown: [...document.querySelectorAll('#garage-computer [data-service="garmin"]')].filter((c) => !c.hidden).length,
         today: (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(),
         storageHoldsToken: (JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })).toLowerCase().includes('access'),
       };
@@ -115,10 +116,6 @@ module.exports = async function garmin({ browser, url }) {
   const state = () => snapshot('attente');
   /** La fenêtre Garmin a fini de se charger : elle montre « connecter » ou « connecté », plus rien de vide. */
   const accountReady = async () => { const d = (await state()).account; return !!d?.open && (d.inVisible || d.outVisible); };
-  const openMenu = async () => {
-    await openComputer(page); await page.locator('.account-chip:visible').first().click();
-    await sleep(250);
-  };
   const closeDialog = async (selector = 'dialog[open]') => {
     await page.locator(`${selector} [data-act="close"]`).click();
     await waitFor(async () => !(await page.locator('dialog[open]').count()));
@@ -134,23 +131,22 @@ module.exports = async function garmin({ browser, url }) {
   };
 
   try {
-    // 1. Le serveur n'a pas les clés : la ligne n'apparaît pas dans le menu.
-    await openMenu();
+    // 1. Le serveur n'a pas les clés : ni ligne dans le menu, ni carte sur l'ordinateur.
+    await openAccount(page);
     await waitFor(async () => server.calls.some((c) => c.name === 'status'));
     await sleep(300);
-    await s.mark('serveur sans clés Garmin', { menuHidden: true, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur sans clés Garmin', { menuHidden: true, cardsShown: 0, accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
     await page.keyboard.press('Escape');
 
     // 2. Avec les clés : la ligne arrive, le code de la fenêtre n'est pas encore chargé.
     server.configured = true;
     await page.reload();
-    await openComputer(page); await page.locator('.account-chip:visible').first().waitFor();
-    await openMenu();
+    await openAccount(page);
     await waitFor(async () => !(await state()).menuHidden);
-    await s.mark('serveur avec clés Garmin', { menuHidden: false, menuText: 'Connecter Garmin Connect', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
+    await s.mark('serveur avec clés Garmin', { cardsShown: 1, menuHidden: false, menuText: 'Connecter Garmin Connect', accountDialogs: 0, loadedChunks: (c) => c.length === 0 });
 
     // 3. Première ouverture : la fenêtre se charge, le bouton de connexion est proposé.
-    await page.locator('.account-menu:visible [data-act="garmin"]').click();
+    await openService(page, 'garmin');
     await waitFor(accountReady);
     await s.mark('fenêtre Garmin, première ouverture', {
       account: (d) => d?.open && d.inView && d.title === 'Garmin Connect™' && d.outVisible && !d.inVisible && d.connectDisabled === false && d.tileLoaded,
@@ -171,8 +167,7 @@ module.exports = async function garmin({ browser, url }) {
 
     // 5. Même fenêtre à la réouverture, jamais une seconde.
     await closeDialog();
-    await openMenu();
-    await page.locator('.account-menu:visible [data-act="garmin"]').click();
+    await openService(page, 'garmin');
     await waitFor(accountReady);
     await s.mark('fenêtre Garmin rouverte', { account: (d) => d?.open && d.inVisible, accountDialogs: 1 });
     await closeDialog();
@@ -239,8 +234,7 @@ module.exports = async function garmin({ browser, url }) {
 
     // 10. Déconnexion depuis la fenêtre : le serveur est prévenu, le menu suit.
     server.connected = true;
-    await openMenu();
-    await page.locator('.account-menu:visible [data-act="garmin"]').click();
+    await openService(page, 'garmin');
     await waitFor(async () => (await accountReady()) && (await state()).account.inVisible);
     await page.locator('dialog[open] [data-act="disconnect"]').click();
     await waitFor(async () => (await state()).account?.outVisible);
