@@ -54,6 +54,20 @@ const SUPPORT_BUCKET_M = 256;
 /** Marge sur les distances minorées : bien au-dessus des erreurs d'arrondi des racines carrées (≈ 1e-12 m ici). */
 const BOUND_EPS_M = 0.01;
 
+/** Un paquet de points de route : coordonnées, altitudes et la plus haute. */
+interface SupportBucket {
+  xs: Float64Array;
+  zs: Float64Array;
+  alts: Float64Array;
+  maxAlt: number;
+}
+
+/** Le paquet sans point, partagé par tous les paquets vides de la grille. */
+const EMPTY_BUCKET: SupportBucket = { xs: new Float64Array(0), zs: new Float64Array(0), alts: new Float64Array(0), maxAlt: -Infinity };
+
+/** Points examinés entre deux pauses de `SupportPoints.build` : quelques ms au plus, même sur un téléphone. */
+const SUPPORT_POINTS_PER_SLICE = 24_576;
+
 /**
  * Points de route qui soutiennent le relief de fond (un sur `MACRO_STRIDE`), rangés par paquets de 256 m. Pour un nœud
  * de la grille, `query` donne le plus haut versant (`top`, jamais sous 0) et la distance au point le plus proche
@@ -64,41 +78,59 @@ const BOUND_EPS_M = 0.01;
 class SupportPoints {
   top = 0;
   nearest = Infinity;
-  private readonly x0: number;
-  private readonly z0: number;
-  private readonly cols: number;
-  private readonly rows: number;
-  private readonly buckets: { xs: Float64Array; zs: Float64Array; alts: Float64Array; maxAlt: number }[] = [];
-  private readonly maxAlt: number;
 
-  constructor(xs: readonly number[], zs: readonly number[], alts: readonly number[]) {
+  private constructor(
+    private readonly x0: number,
+    private readonly z0: number,
+    private readonly cols: number,
+    private readonly rows: number,
+    private readonly maxAlt: number,
+    private readonly buckets: SupportBucket[],
+  ) {}
+
+  /** Les paquets, par étapes : 25 ms d'un bloc sur ordinateur (100 ms sur un téléphone) pour des centaines de milliers de points. */
+  static *build(xs: ArrayLike<number>, zs: ArrayLike<number>, alts: ArrayLike<number>): Steps<SupportPoints> {
+    const every = SUPPORT_POINTS_PER_SLICE * MACRO_STRIDE;
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, maxAlt = -Infinity;
     for (let i = 0; i < xs.length; i += MACRO_STRIDE) {
+      if (i % every === every - MACRO_STRIDE) yield;
       minX = Math.min(minX, xs[i]!);
       maxX = Math.max(maxX, xs[i]!);
       minZ = Math.min(minZ, zs[i]!);
       maxZ = Math.max(maxZ, zs[i]!);
       maxAlt = Math.max(maxAlt, alts[i]!);
     }
-    this.x0 = minX;
-    this.z0 = minZ;
-    this.cols = Math.max(1, Math.floor((maxX - minX) / SUPPORT_BUCKET_M) + 1);
-    this.rows = Math.max(1, Math.floor((maxZ - minZ) / SUPPORT_BUCKET_M) + 1);
-    this.maxAlt = maxAlt;
-    const lists: number[][] = Array.from({ length: this.cols * this.rows }, () => []);
+    const cols = Math.max(1, Math.floor((maxX - minX) / SUPPORT_BUCKET_M) + 1);
+    const rows = Math.max(1, Math.floor((maxZ - minZ) / SUPPORT_BUCKET_M) + 1);
+    const lists: number[][] = Array.from({ length: cols * rows }, () => []);
     for (let i = 0; i < xs.length; i += MACRO_STRIDE) {
+      if (i % every === every - MACRO_STRIDE) yield;
       const bc = Math.floor((xs[i]! - minX) / SUPPORT_BUCKET_M);
       const br = Math.floor((zs[i]! - minZ) / SUPPORT_BUCKET_M);
-      lists[br * this.cols + bc]!.push(i);
+      lists[br * cols + bc]!.push(i);
     }
+    const buckets: SupportBucket[] = [];
+    let copied = 0;
     for (const list of lists) {
-      this.buckets.push({
+      copied += list.length + 1;
+      if (copied >= SUPPORT_POINTS_PER_SLICE) {
+        copied = 0;
+        yield;
+      }
+      // La grille couvre tout le réseau, régions lointaines comprises : la plupart des paquets sont vides, et un
+      // seul paquet vide, partagé, leur suffit (`scan` et `queryNearest` les passent sans le lire).
+      if (list.length === 0) {
+        buckets.push(EMPTY_BUCKET);
+        continue;
+      }
+      buckets.push({
         xs: Float64Array.from(list, (i) => xs[i]!),
         zs: Float64Array.from(list, (i) => zs[i]!),
         alts: Float64Array.from(list, (i) => alts[i]!),
         maxAlt: list.reduce((m, i) => Math.max(m, alts[i]!), -Infinity),
       });
     }
+    return new SupportPoints(minX, minZ, cols, rows, maxAlt, buckets);
   }
 
   /**
@@ -425,7 +457,12 @@ export class WorldLayout {
     // Les routes d'une région réelle ne soutiennent aucun versant inventé : sa montagne vient de son relief mesuré, et
     // leurs 1 100 m de dénivelé soulèveraient tout le pays voisin.
     const inRegion = this.edges.map((e) => this.regionEdges.has(e.id));
-    const support = new SupportPoints(this.xs, this.zs, this.alts.map((a, i) => (inRegion[this.edgeOf[i]!] ? 0 : a)));
+    const supportAlts = new Float64Array(this.alts.length);
+    for (let i = 0; i < supportAlts.length; i++) {
+      if (i % SUPPORT_POINTS_PER_SLICE === SUPPORT_POINTS_PER_SLICE - 1) yield;
+      supportAlts[i] = inRegion[this.edgeOf[i]!] ? 0 : this.alts[i]!;
+    }
+    const support = yield* SupportPoints.build(this.xs, this.zs, supportAlts);
     // Au cœur d'une région réelle (les cases voisines comprises : la grille s'interpole), le versant inventé ne sert pas,
     // et la distance à la route ne compte que jusqu'à quelques centaines de mètres (`roadDistanceAt`).
     const deep = (x: number, z: number) => {
