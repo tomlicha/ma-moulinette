@@ -8,7 +8,7 @@ import type { Wiring } from './wiring';
 
 export function createLastRideKit(w: Wiring) {
   const backup = new LastRideBackup({ api: createLastRideApi(), store: w.prefs, log: w.log });
-  setupLastRide({ backup, exporter: w.exporter, chip: $<HTMLButtonElement>('home-lastride-chip'), dialog: $<HTMLDialogElement>('lastride-dialog') });
+  setupLastRide({ backup, exporter: w.exporter, chip: $<HTMLButtonElement>('home-lastride-chip'), entry: $<HTMLButtonElement>('garage-lastride'), dialog: $<HTMLDialogElement>('lastride-dialog') });
   addEventListener('online', () => void backup.flush());
   return {
     account: (account: BackupAccount) => void backup.setAccount(account),
