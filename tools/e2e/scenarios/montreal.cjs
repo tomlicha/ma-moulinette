@@ -117,7 +117,8 @@ module.exports = async function montreal({ browser, url }) {
   await sleep(2500);
   await steps.mark('sortie à Montréal', { hud: /GP de Montréal|Avenue du Parc/ });
   // La ville se construit avec la vue 3D (immeubles, sol de trottoir) : elle doit aboutir, sans erreur de la page.
-  if (!(await waitForRender(page))) steps.failures.push('la vue 3D de Montréal ne s’est pas construite');
+  // Sous WebKit la première vue de Montréal met plus de 150 s à s'écrire (hiver.cjs) : au plus 300 s.
+  if (!(await waitForRender(page, 300_000))) steps.failures.push('la vue 3D de Montréal ne s’est pas construite');
   await sleep(1500);
   await screenshot(page, path.join(ROOT, '.e2e', `montreal-${activeProfile()?.name ?? 'defaut'}-ville.png`));
   await click('ride-toggle'); // arrêt : le récapitulatif s'ouvre

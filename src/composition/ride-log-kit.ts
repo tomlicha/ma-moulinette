@@ -10,7 +10,9 @@ import type { Wiring } from './wiring';
 export function createRideLogKit(w: Wiring) {
   const rides = new RideLog(w.prefs, w.log);
   const client = createRidesClient({ rides, log: w.log });
-  const keeper = new RideKeeper({ save: (entry) => void rides.put(entry), progressed: (rideId) => w.progressLive(rideId) });
+  const keeper = new RideKeeper({ save: (entry) => void rides.put(entry), progressed: (rideId) => w.progressLive(rideId), live: (entry) => w.progressTally(entry) });
+  /** En développement, un scénario de bout en bout fait compter le trainer simulé pour voir des points. */
+  const simulatedCounts = () => import.meta.env.DEV && (globalThis as { __moulinetteSimulatedCounts?: boolean }).__moulinetteSimulatedCounts === true;
 
   /** La séance qui démarre : la FTP avec laquelle elle se roule, et son jour prévu si c'est une des nôtres. */
   function workoutStarted(): void {
@@ -31,7 +33,7 @@ export function createRideLogKit(w: Wiring) {
       together: w.rideSession.paced || w.follow.state !== undefined,
       // Les comptes des autres membres du groupe : de quoi dire, après coup, avec qui on a roulé.
       companions: w.rideSession.paced ? w.group.members().flatMap((m) => (m.uid && m.uid !== w.accountUserId ? [m.uid] : [])) : [],
-      simulated: w.trainerCtl.device instanceof SimulatedTrainer,
+      simulated: w.trainerCtl.device instanceof SimulatedTrainer && !simulatedCounts(),
       roads: () => w.journey.riddenRoads(s.distanceM),
     };
   }

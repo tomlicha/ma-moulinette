@@ -41,6 +41,10 @@ Décor par étape : **la plaine** (niveaux 1 à 9), **les cols** (10 à 29), **a
 
 Petit écran (moins de 1 000 px de large ou 760 de haut) : mêmes éléments, plus petits ; les panneaux prennent tout l'écran. « Vestiaire », « Défis » et « Ma fiche » sont en tête. L'écran se ferme par la flèche, par Échap (qui ferme d'abord un panneau ouvert), ou quand l'écran change (départ au pédalage).
 
+### Pendant la sortie
+
+À vélo, le bloc central du HUD porte la barre du niveau ([hud.md](hud.md)), et un niveau passé s'y fête aussitôt. La sortie en cours est lue **en mémoire toutes les 5 s** (`app/level-watch.ts`, `domain/progress/live-level.ts`) : le carnet n'est ni écrit ni envoyé plus souvent. Un défi jugé à l'arrivée n'ajoute rien en route ; des sorties reçues du compte font monter la barre sans fête. Une sortie au trainer simulé ou en course à pied ne bouge pas la barre.
+
 ### Fin de sortie (A et D)
 
 Les points arrivent un instant après le [récapitulatif](recap.md), le temps que le carnet écrive la sortie.
@@ -100,8 +104,9 @@ Le calcul est dans `domain/progress/`, pur et testé :
 | `overview.ts` | ce que les écrans montrent : les gains d'un récapitulatif, la vue d'ensemble |
 | `score.ts` | le barème : ce que chaque sortie rapporte, les totaux, les records |
 | `level.ts` | la courbe des niveaux |
+| `live-level.ts` | le niveau pendant une sortie, et ceux qu'elle a fait passer |
 | `climb.ts` | ce que la montée place le long de la route : étapes, sommet, défi de la montgolfière |
 | `highlights.ts` | les faits marquants d'une sortie |
 | `course-loops.ts` | les boucles des parcours, et si une sortie en a bouclé une |
 
-Les écrans sont dans `ui/progress/` (pastille, montée — `climb-layout.ts` place, `climb-scene.ts` dessine —, colonne du récapitulatif, mots testés), branchés par `composition/progress.ts` et **chargés à part** (`progress-kit.ts`) : le budget du lancement ne les paie pas. Scénario de bout en bout : `progress`.
+Les écrans sont dans `ui/progress/` (pastille, montée — `climb-layout.ts` place, `climb-scene.ts` dessine —, colonne du récapitulatif, mots testés), branchés par `composition/progress.ts` et **chargés à part** (`progress-kit.ts`) : le budget du lancement ne les paie pas. Scénarios de bout en bout : `progress`, `levelup` (la barre et la fête).

@@ -7,7 +7,8 @@ function setup() {
   const saved: RideEntry[] = [];
   let ids = 0;
   const told: string[] = [];
-  const keeper = new RideKeeper({ save: (e) => saved.push(e), progressed: (id) => told.push(id), clock: () => now, random: () => `x${++ids}` });
+  const shown: RideEntry[] = [];
+  const keeper = new RideKeeper({ save: (e) => saved.push(e), progressed: (id) => told.push(id), live: (e) => shown.push(e), clock: () => now, random: () => `x${++ids}` });
   const moment = (distanceM: number): RideMoment => ({
     powerW: 150,
     cadenceRpm: 85,
@@ -27,7 +28,7 @@ function setup() {
     }
   };
   const open = () => keeper.open({ courseId: 'col', ftpW: 220, massKg: 70 });
-  return { keeper, saved, told, pedal, open };
+  return { keeper, saved, told, shown, pedal, open };
 }
 
 describe('tenue de la sortie en cours', () => {
@@ -45,6 +46,14 @@ describe('tenue de la sortie en cours', () => {
     pedal(SAVE_EVERY_S * 3);
     expect(saved.map((e) => e.movingS)).toEqual([30, 60, 90]);
     expect(new Set(saved.map((e) => e.id)).size).toBe(1);
+  });
+
+  it('montre la sortie toutes les 5 s sans l’écrire', () => {
+    const { saved, shown, pedal, open } = setup();
+    open();
+    pedal(45);
+    expect(shown.map((e) => e.movingS)).toEqual([30, 35, 40, 45]);
+    expect(saved.map((e) => e.movingS)).toEqual([30]);
   });
 
   it('signale les écritures en route, pas celle de la fin', () => {

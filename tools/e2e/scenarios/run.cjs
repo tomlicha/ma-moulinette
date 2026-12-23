@@ -198,6 +198,9 @@ module.exports = async function run({ browser, url }) {
   // 3. La bande ralentit : le coureur marche, sa zone baisse.
   await setBelt(5);
   await waitFor(async () => /^(5,\d|4,9)$/.test((await hudText('speed')) ?? ''), BELT_WAIT_MS);
+  // La vitesse affichée est celle de la bande ; l'allure est celle du coureur, qui la rejoint après (bien plus tard quand
+  // la machine est chargée).
+  await waitFor(async () => /^1[1-3]:\d\d$/.test((await hudText('power')) ?? ''), BELT_WAIT_MS);
   await sleep(2500);
   await steps.mark('le tapis ralentit : marche', {
     pace: /^1[1-3]:\d\d$/,

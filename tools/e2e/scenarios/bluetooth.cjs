@@ -56,7 +56,8 @@ async function dropReport(browser, url, steps) {
   const loss = () => sent.find((m) => m.startsWith('puissance perdue'));
   const lossEnd = Date.now() + 50_000; // 10 s d'anomalie, puis l'envoi (jusqu'à 30 s après le rapport précédent)
   while (!loss() && Date.now() < lossEnd) await sleep(500);
-  if (!loss()) steps.fail('la perte de puissance n’est pas arrivée au serveur');
+  const received = () => `(dernières lignes reçues : ${sent.slice(-5).join(' | ') || 'aucune'})`;
+  if (!loss()) steps.fail(`la perte de puissance n’est pas arrivée au serveur ${received()}`);
   else if (!/0 W depuis .*90 tr\/min.*page visible, trames : Indoor Bike Data \[44 00 /.test(loss())) steps.fail(`ligne de perte de puissance incomplète : ${loss()}`);
   await page.evaluate(() => (window.__bluefy.watts = 180));
   await sleep(1500);
@@ -65,7 +66,7 @@ async function dropReport(browser, url, steps) {
   const end = Date.now() + 45_000;
   const line = () => sent.find((m) => m.startsWith('coupure du trainer'));
   while (!line() && Date.now() < end) await sleep(500);
-  if (!line()) steps.fail('la coupure du trainer n’est pas arrivée au serveur');
+  if (!line()) steps.fail(`la coupure du trainer n’est pas arrivée au serveur ${received()}`);
   else if (!/180 W .*90 tr\/min .*page visible/.test(line())) steps.fail(`ligne de coupure incomplète : ${line()}`);
   await context.close();
   return line();
