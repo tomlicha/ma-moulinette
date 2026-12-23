@@ -77,18 +77,19 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
   const ankle = vec(J[`ankle_${s}`]);
   const thighDir = knee.clone().sub(hip).normalize();
   const shinDir = ankle.clone().sub(knee).normalize();
-  // La jambe part de l'intérieur du bassin, juste derrière la hanche : la masse du bassin fait les fesses.
-  const start = hip.clone().addScaledVector(thighDir, -0.04);
+  // La jambe part de l'intérieur du bassin, sous les fessiers (`pelvisMass`) : elle y naît ronde et plus fine, puis
+  // s'épaissit doucement. Un rayon qui grandit vite à son bout y creusait un entonnoir qui marquait la fesse.
+  const start = hip.clone().addScaledVector(thighDir, -0.02);
   const end = ankle.clone().addScaledVector(shinDir, 0.03);
   const sh = start.distanceTo(hip); // hanche
   const sk = sh + DEFAULT_BODY.thigh; // genou
   const sa = sk + DEFAULT_BODY.shin; // cheville
   const u = (list: [number, number][]) => keys(list.map(([x, v]) => [x + sh, v] as [number, number]));
   const prof: Profile = {
-    front: u([[-0.04, 0.066], [0, 0.072], [0.15, 0.072], [0.3, 0.06], [0.4, 0.05], [0.445, 0.05], [0.49, 0.041], [0.64, 0.038], [0.79, 0.029], [0.9, 0.03]]),
-    back: u([[-0.04, 0.068], [0, 0.073], [0.1, 0.071], [0.3, 0.057], [0.42, 0.045], [0.47, 0.046], [0.54, 0.058], [0.6, 0.06], [0.7, 0.044], [0.8, 0.03], [0.9, 0.03]]),
-    outer: u([[-0.04, 0.062], [0, 0.068], [0.15, 0.067], [0.32, 0.056], [0.44, 0.047], [0.54, 0.049], [0.64, 0.044], [0.79, 0.031], [0.86, 0.033], [0.9, 0.031]]),
-    inner: u([[-0.04, 0.06], [0, 0.066], [0.08, 0.062], [0.2, 0.058], [0.36, 0.05], [0.44, 0.046], [0.56, 0.051], [0.66, 0.042], [0.79, 0.03], [0.86, 0.032], [0.9, 0.03]]),
+    front: u([[-0.02, 0.05], [0.07, 0.072], [0.15, 0.072], [0.3, 0.06], [0.4, 0.05], [0.445, 0.05], [0.49, 0.041], [0.64, 0.038], [0.79, 0.029], [0.9, 0.03]]),
+    back: u([[-0.02, 0.05], [0.1, 0.069], [0.3, 0.057], [0.42, 0.045], [0.47, 0.046], [0.54, 0.058], [0.6, 0.06], [0.7, 0.044], [0.8, 0.03], [0.9, 0.03]]),
+    outer: u([[-0.02, 0.064], [0.06, 0.064], [0.16, 0.06], [0.32, 0.056], [0.44, 0.047], [0.54, 0.049], [0.64, 0.044], [0.79, 0.031], [0.86, 0.033], [0.9, 0.031]]),
+    inner: u([[-0.02, 0.05], [0.08, 0.062], [0.2, 0.058], [0.36, 0.05], [0.44, 0.046], [0.56, 0.051], [0.66, 0.042], [0.79, 0.03], [0.86, 0.032], [0.9, 0.03]]),
     bumps: [
       { s: sh + 0.34, theta: -0.75, h: 0.011, ws: 0.05, wt: 0.5 }, // vaste interne
       { s: sh + 0.2, theta: 1.0, h: 0.008, ws: 0.1, wt: 0.6 }, // vaste externe
@@ -112,13 +113,16 @@ export function legTube(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): TubeSpec {
     [{ s: sh + 0.02, w: 0.07 }, { s: sk, w: 0.05 }, { s: sa, w: 0.025 }],
   );
   return {
-    points: [start, hip, knee, ankle, end],
+    // Pas de point à la hanche, alignée avec le départ et le genou : la distance y prenait aussi une sphère de rayon
+    // inégal selon l'angle, pincée en étoile sur la fesse.
+    points: [start, knee, ankle, end],
     blend: 0.06,
     front: vec(pose.bases[`thigh_${s}`].z).negate(), // l'avant de la cuisse regarde vers le haut et l'avant
     mirror,
+    // Exactement ronde à sa naissance : la section un peu carrée (2,15) y dessinait une étoile à quatre branches.
     radius: (ss, th) =>
-      (r(ss, th) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) + plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002) + ridge(ss, sockTop + 0.002, 0.0015)) *
-      buriedEnd(ss, 0, 0.04, 0.25),
+      lerp(0.059, r(ss, th), smooth(0, sh + 0.04, ss)) * lerp(1.03, CHUNK.leg, smooth(sh, sh + 0.14, ss)) +
+      plateau(ss, band, shortsEnd, 0.0012) + ridge(ss, shortsEnd - 0.002) + ridge(ss, sockTop + 0.002, 0.0015),
     region: (ss, th) => {
       // Bande latérale de la couleur du maillot sur le cuissard, côté extérieur.
       if (ss > sh + 0.1 && ss < band && Math.abs(angleDiff(th, Math.PI / 2)) < 0.34) return REGION.jersey;
@@ -174,7 +178,7 @@ export function torsoTube(pose: Pose, shape: TorsoShape = FIGURE.m.torso): TubeS
     points: [bottom, root, lumbar, thorax, neck, top],
     blend: 0.06,
     front: vec(pose.bases.pelvis.z), // ventre
-    // Le bas du buste s'arrondit sous les hanches : les fesses viennent des jambes, fondues dans le bassin.
+    // Le bas du buste s'arrondit sous les hanches : les fesses viennent du bassin (`pelvisMass`).
     radius: (s, th) => (r(s, th) * CHUNK.torso + spineFill(s, th) + ridge(s, hem + 0.003, 0.0012)) * buriedEnd(s, 0.025, 0.095) * roundEnds(s, 0, end, 0, 0.025),
     region: (s, th) => {
       if (s < hem) return REGION.shorts;
@@ -340,32 +344,74 @@ function collarRim(b: MeshBuilder, body: Body, head: Body, neck: Tube) {
   });
 }
 
-/** Épaisseur de matière ajoutée au milieu de l'arrière du bassin pour combler le sillon entre les fessiers, en m. */
-const SEAT_FILL = 0.02;
+type V3Tuple = [number, number, number];
 
 /**
- * Bassin assis : une seule masse large et lisse. Les cuisses en sortent par l'avant ; le buste s'y pose par le
- * haut. Style arcade : pas de sillon entre les fessiers. Les deux cuisses, fondues dans le bassin, en creusent un
- * d'elles-mêmes ; un apport de matière au milieu de l'arrière le comble, et l'assise se lit comme un seul volume.
+ * Les fessiers, dans le repère du bassin (côté, le long du bassin, vers le ventre), en m : demi-écart, puis centre et
+ * demi-axes d'un côté. Assis, la hanche pliée les étire et les aplatit : plus petits, ils dépassent moins.
+ */
+const GLUTE = {
+  x: 0.046,
+  seated: { y: -0.038, z: 0.006, radii: [0.062, 0.072, 0.045] as V3Tuple },
+  standing: { y: -0.045, z: -0.042, radii: [0.062, 0.082, 0.055] as V3Tuple },
+};
+/** Part de la cuisse dans les poids du bas des fessiers : il suit un peu la jambe qui pédale ou court. */
+const GLUTE_THIGH = 0.25;
+
+/**
+ * Assis, le bas du tronc s'écrase sur la selle : il s'arrête à cette profondeur sous son dessus, en m, et l'arrière de la
+ * selle dépasse dessous. Les cuisses passent de part et d'autre : leur ôter aussi l'empreinte les creusait.
+ */
+const SADDLE_SINK = 0.01;
+
+/** L'empreinte de la selle, à ôter du tronc assis : un dos arrondi à peine plus large qu'elle, et rien ailleurs. */
+function saddlePrint(pose: Pose): Ellipsoid {
+  const radii: V3Tuple = [0.06, 0.045, 0.11];
+  return new Ellipsoid({
+    center: new Vector3(0, BIKE_FIT.saddle.y - SADDLE_SINK - radii[1], pose.joints.root.z + 0.025),
+    axes: [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)],
+    radii,
+    region: () => REGION.shorts,
+    skin: { joints: [bone('pelvis')], weights: [1] },
+  });
+}
+
+/**
+ * Bassin et fessiers : une base (sacrum, entrejambe) et un volume plat de chaque côté, largement fondus. Les cuisses en
+ * sortent par l'avant ; le buste s'y pose par le haut. Le galbe reste **discret, sans séparation** : le personnage est
+ * sportif et neutre. Ni plaque ni ballon pour autant : la courbe va des reins au pli de la cuisse (`pelvis.test.ts`).
  */
 function pelvisMass(pose: Pose, seated: boolean): Shape {
   const B = pose.bases.pelvis;
   const x = vec(B.x);
   const y = vec(B.y);
   const z = vec(B.z); // vers le ventre
-  const center = vec(pose.joints.root).addScaledVector(y, -0.02);
-  return new Ellipsoid({
-    center,
-    axes: [x, y, z],
-    // Allongé vers le bas : il descend entre les deux cuisses jusqu'à la selle, sans laisser d'entaille à leur départ.
-    radii: [0.104, 0.108, 0.094],
-    shape: (lx, _ly, lz, d) => {
-      const back = smooth(-0.02, -0.09, lz); // 0 devant, 1 à l'arrière
-      return d - (seated ? SEAT_FILL : SEAT_FILL * 0.35) * Math.exp(-((lx / 0.055) ** 2)) * back;
+  const root = vec(pose.joints.root);
+  const at = (lx: number, ly: number, lz: number) => root.clone().addScaledVector(x, lx).addScaledVector(y, ly).addScaledVector(z, lz);
+  const skin = { joints: [bone('pelvis')], weights: [1] };
+  const mass = (center: Vector3, radii: V3Tuple) => new Ellipsoid({ center, axes: [x, y, z], radii, region: () => REGION.shorts, skin });
+  // Allongée vers le bas : elle descend entre les deux cuisses jusqu'à la selle, sans laisser d'entaille à leur départ.
+  const core = mass(at(0, -0.022, seated ? 0.014 : 0.006), [0.098, 0.102, seated ? 0.07 : 0.075]);
+  const g = seated ? GLUTE.seated : GLUTE.standing;
+  const [left, right] = [1, -1].map((side) => mass(at(side * GLUTE.x, g.y, g.z), g.radii)) as [Ellipsoid, Ellipsoid];
+  // Assis, le bas du dos s'arrondit jusqu'aux fessiers : sans cette masse, un creux les détachait en boule.
+  const sacrum = seated ? mass(at(0, 0.022, -0.012), [0.078, 0.082, 0.046]) : undefined;
+  return {
+    sdf: (px, py, pz) => {
+      const d = smin(core.sdf(px, py, pz), smin(left.sdf(px, py, pz), right.sdf(px, py, pz), 0.035), 0.035);
+      return sacrum ? smin(d, sacrum.sdf(px, py, pz), 0.03) : d;
     },
-    region: () => REGION.shorts,
-    skin: { joints: [bone('pelvis')], weights: [1] },
-  });
+    regionAt: () => REGION.shorts,
+    skinAt: (p) => {
+      const d = p.clone().sub(root);
+      const lx = d.dot(x);
+      const t = GLUTE_THIGH * smooth(-0.02, -0.1, d.dot(y)) * smooth(0.005, 0.045, Math.abs(lx));
+      if (t <= 0) return skin;
+      // Le côté +x du bassin porte la hanche gauche ou droite selon la pose : on le lit sur l'articulation.
+      const onLeftHip = Math.sign(vec(pose.joints.hip_l).sub(root).dot(x)) === Math.sign(lx);
+      return { joints: [bone('pelvis'), bone(onLeftHip ? 'thigh_l' : 'thigh_r')], weights: [1 - t, t] };
+    },
+  };
 }
 
 /** Deltoïde : enveloppe le haut du bras ; le bras part sous cette masse au lieu de sortir du buste comme un tube. */
@@ -462,13 +508,15 @@ export function bodyImplicit(pose: Pose, seated: boolean, hands: HandOptions, sh
   const deltR = deltoid(pose, 'r', -1, shape);
   // La cage porte les trapèzes : la masse à part ne sert qu'au buste en tube.
   const shapes: Shape[] = [trunkShape, pelvis, legL, legR, forearmL, forearmR, neckStub, trap, deltL, deltR];
-  const implicit = new Body(shapes, (d) => {
+  const saddle = seated ? saddlePrint(pose) : undefined;
+  const implicit = new Body(shapes, (d, x, y, z) => {
     const [dT, dP, dLL, dLR, dAL, dAR, dN, dTr, dDL, dDR] = d as [number, number, number, number, number, number, number, number, number, number];
-    let trunk = smin(dT, dP, 0.11);
+    let trunk = smin(dT, dP, seated ? 0.025 : 0.045);
     if (!shape.cage) trunk = smin(trunk, dTr, 0.09);
     trunk = smin(trunk, dN, 0.035);
     trunk = smin(trunk, dDL, 0.025);
     trunk = smin(trunk, dDR, 0.025);
+    if (saddle) trunk = smax(trunk, -saddle.sdf(x, y, z), 0.022);
     const lower = smin(smin(trunk, dLL, 0.07), dLR, 0.07);
     return Math.min(lower, smin(trunk, dAL, 0.04), smin(trunk, dAR, 0.04));
   });
