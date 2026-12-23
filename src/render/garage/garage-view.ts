@@ -477,7 +477,9 @@ export class GarageView {
   /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
   private placeCamera(f: GarageFrame | undefined): void {
     const aspect = this.size.w / this.size.h;
-    let c: CameraFrame = frameFor(this.focus.to, aspect, SPOTS.dressing, this.focus.freeShare);
+    // Sa fiche le cadre là où il est ; le vestiaire cadre la place devant la penderie, où il se rend.
+    const at = this.focus.to === 'sheet' && f ? f : SPOTS.dressing;
+    let c: CameraFrame = frameFor(this.focus.to, aspect, at, this.focus.freeShare);
     if (this.focus.from && this.focus.t < 1) {
       const k = this.focus.t * this.focus.t * (3 - 2 * this.focus.t);
       c = blendFrames(this.focus.from, c, k);
@@ -528,7 +530,7 @@ export class GarageView {
       this.drawn = f.board.key;
     }
     this.room.revealBoard(f.board.reveal);
-    if (f.chase > 0 || gliding) this.placeCamera(f);
+    if (f.chase > 0 || gliding || (this.focus.to === 'sheet' && f.speed > 0)) this.placeCamera(f);
     this.renderer.render(this.scene, this.camera);
   }
 

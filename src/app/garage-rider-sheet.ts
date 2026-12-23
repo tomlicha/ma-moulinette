@@ -38,14 +38,14 @@ export interface RiderSheetDeps {
     set(sport: RiderSport, scale: HrScale | undefined): void;
     import(done: () => void): void;
   };
-  stage: { dress(): void; leave(): void };
-  view: { setFocus(f: 'room' | 'rider'): void; setSpin(deg: number): void };
+  stage: { pose(): void; unpose(): void };
+  view: { setFocus(f: 'room' | 'sheet'): void; setSpin(deg: number): void };
   panel: { show(s: RiderSheetState): void; hide(): void };
 }
 
 /**
- * La fiche du coureur au garage (docs/superpowers/specs/2026-12-23-fiche-au-garage-design.md) : il s'avance, la caméra
- * vient à lui, le panneau montre masse, FTP et zones à vélo, allure au seuil en course, et le cardio du sport. Chaque changement
+ * La fiche du coureur au garage (docs/superpowers/specs/2026-12-23-fiche-au-garage-design.md) : la caméra vient à lui là où
+ * il est, le panneau montre masse, FTP et zones à vélo, allure au seuil en course, et le cardio du sport. Chaque changement
  * s'enregistre aussitôt ; les zones cardiaques seulement quand la saisie fait une échelle.
  */
 export class GarageRiderSheet {
@@ -65,17 +65,17 @@ export class GarageRiderSheet {
     this.open_ = true;
     this.invalid.bike = this.invalid.run = false;
     this.seedHeart();
-    this.deps.stage.dress();
+    this.deps.stage.pose();
     this.show();
     // Le panneau posé d'abord : la caméra cadre la part qu'il laisse libre.
-    this.deps.view.setFocus('rider');
+    this.deps.view.setFocus('sheet');
     this.loadHeart();
   }
 
   close(): void {
     if (!this.open_) return;
     this.open_ = false; // d'abord : le panneau qui se cache peut rappeler close()
-    this.deps.stage.leave();
+    this.deps.stage.unpose();
     this.deps.view.setFocus('room');
     this.spun = 0;
     this.deps.view.setSpin(0);

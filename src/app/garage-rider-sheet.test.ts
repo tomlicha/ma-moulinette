@@ -25,7 +25,7 @@ function setup(start: { sport?: 'bike' | 'run'; heart?: HrScale; bikeHeart?: HrS
       set: (sport, s) => void ((kept.heart[sport] = s), calls.push(`heart ${sport} ${s?.join(',') ?? 'none'}`)),
       import: (done) => void (imported = done),
     },
-    stage: { dress: () => calls.push('dress'), leave: () => calls.push('leave') },
+    stage: { pose: () => calls.push('pose'), unpose: () => calls.push('unpose') },
     view: { setFocus: (f) => calls.push(`focus ${f}`), setSpin: (d) => calls.push(`spin ${d}`) },
     panel: { show: (s) => void ((shown = s), calls.push('show')), hide: () => calls.push('hide') },
   };
@@ -39,7 +39,7 @@ describe('la fiche du coureur au garage', () => {
   it('ouvrir : il s’avance, le panneau se pose, puis la caméra cadre la part libre', () => {
     const { sheet, calls, state } = setup();
     sheet.open();
-    expect(calls).toEqual(['dress', 'show', 'focus rider', 'load heart']);
+    expect(calls).toEqual(['pose', 'show', 'focus sheet', 'load heart']);
     expect(sheet.isOpen).toBe(true);
     expect(state()).toMatchObject({ sport: 'bike', ftpW: 200, massKg: 80, paceSPerKm: 300, massLocked: false, heart: ['', '', '', ''], heartInvalid: false });
   });
@@ -51,7 +51,7 @@ describe('la fiche du coureur au garage', () => {
     calls.length = 0;
     sheet.close();
     sheet.close();
-    expect(calls).toEqual(['leave', 'focus room', 'spin 0', 'hide']);
+    expect(calls).toEqual(['unpose', 'focus room', 'spin 0', 'hide']);
   });
 
   it('glisser le tourne, seulement tant qu’elle est ouverte', () => {

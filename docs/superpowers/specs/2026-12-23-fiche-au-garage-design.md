@@ -42,7 +42,7 @@ Une étiquette sur le personnage, toujours affichée, à côté de sa tête : «
 ### Ouvrir
 
 - En touchant le personnage, ou « Ma fiche » dans la Progression (qui se ferme, comme pour « Vestiaire »). Si la Progression n'a pas pu se charger, la pastille ouvre aussi la fiche du garage.
-- Il vient se placer face à la caméra devant la penderie, comme au vestiaire ; on le tourne en glissant, les flèches du clavier aussi.
+- Il ne se déplace pas : il se redresse là où il est et la caméra vient à lui (demande de Tom, « inutile qu'il marche jusqu'au vestiaire ») ; on le tourne en glissant, les flèches du clavier aussi.
 - La barre « Rouler » et les étiquettes des objets sont cachées tant que la fiche est ouverte.
 - L'onglet montré est celui du sport du garage. En changer dans la fiche change le sport du garage, comme au vestiaire.
 - Un seul panneau à la fois : la fiche, le vestiaire et la vitrine se remplacent.

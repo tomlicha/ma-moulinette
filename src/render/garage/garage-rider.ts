@@ -233,7 +233,7 @@ export class GarageRider {
     this.walkW = toward(this.walkW, stride);
     this.trotW = toward(this.trotW, trotting ? 1 : 0);
     this.w.tend = toward(this.w.tend, f.act === 'tend' ? 1 : 0);
-    // Au vestiaire : il pose et respire ; un essai ne bouge que la tête (il regarde ses pieds pour des chaussures), jamais les bras.
+    // Au vestiaire ou sa fiche ouverte : il pose et respire ; un essai ne bouge que la tête, jamais les bras.
     const posing = f.act === 'model' || f.act === 'fit';
     this.modelW = toward(this.modelW, posing ? 1 : 0);
     this.modelT = this.modelW > 0 ? this.modelT + dtS : 0;
@@ -242,7 +242,7 @@ export class GarageRider {
     this.w.write = toward(this.w.write, f.act === 'write' ? 1 : 0);
     this.w.unhook = toward(this.w.unhook, f.act === 'unhook' ? 1 : 0);
     this.w.push = toward(this.w.push, f.act === 'push' ? 1 : 0);
-    this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 ? 1 : 0);
+    this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 && !posing ? 1 : 0);
     // Les coups d'œil reprennent du début chaque fois qu'il revient s'adosser.
     this.glanceT = this.leanW > 0 ? this.glanceT + dtS : 0;
     this.group.rotation.x = -LEAN_TILT * this.leanW + TEND_TILT * this.w.tend;

@@ -184,6 +184,8 @@ export class GarageDirector {
   private rideS = 0;
   private gone = false;
   private grounded = 0;
+  /** Sa fiche est ouverte : il pose là où il est, sans aller nulle part. */
+  private posing = false;
   /** Au vestiaire, son cap : face à la caméra (0), ou tourné vers le vélo. */
   private dressYaw = SPOTS.dressing.yaw;
 
@@ -256,6 +258,15 @@ export class GarageDirector {
       kind: 'visit',
       steps: [...goTo('wardrobe'), { k: 'face', to: 'dressing' }], // il reste devant la penderie, qu'il laisse comme elle est
     });
+  }
+
+  /** Sa fiche : sans se déplacer (ou son chemin fini), il se redresse et pose jusqu'à `unpose`. */
+  pose(): void {
+    this.posing = true;
+  }
+
+  unpose(): void {
+    this.posing = false;
   }
 
   /** Au vestiaire, un geste d'essai ; il remplace celui en cours ou en attente. */
@@ -456,9 +467,10 @@ export class GarageDirector {
     return s?.k === 'fit' ? { gesture: s.gesture, phase: Math.min(1, s.t / FIT_S) } : null;
   }
 
-  /** Au vestiaire, sans rien d'autre à faire : il pose. */
+  /** Au vestiaire ou sa fiche ouverte, sans rien d'autre à faire : il pose. */
   private get modelling(): boolean {
-    return this.staying === 'dressing' && !this.current && this.queue.length === 0 && this.x === SPOTS.dressing.x && this.z === SPOTS.dressing.z;
+    if (this.current || this.queue.length > 0) return false;
+    return this.posing || (this.staying === 'dressing' && this.x === SPOTS.dressing.x && this.z === SPOTS.dressing.z);
   }
 
   private act(): GarageAct {

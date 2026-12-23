@@ -521,7 +521,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // --- La fiche du coureur : la caméra vient à lui ; le panneau à droite, sans voile, et « Rouler » se tait ---
   const riderPanel = $('garage-rider');
   const sheet = composeGarageRider(w, {
-    stage: { dress: () => stage.dress(), leave: () => stage.leave() },
+    stage: { pose: () => stage.pose(), unpose: () => stage.unpose() },
     view: {
       setFocus: (f) => {
         view?.setFocus(f, f === 'room' ? 1 : freeShareBeside(riderPanel), reducedMotion || !!view?.slow);

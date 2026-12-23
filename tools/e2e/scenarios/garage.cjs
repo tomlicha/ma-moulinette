@@ -429,12 +429,13 @@ module.exports = async function garage({ browser, url }) {
 
   // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au repos, son étiquette la résume.
   await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
+  await waitFor(() => !globalThis.__moulinetteGarage?.frame || (globalThis.__moulinetteGarage.frame.atHome && !globalThis.__moulinetteGarage.frame.busy), undefined, 30_000);
   await tap('rider');
   const sheetInGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   console.log(`  fiche du coureur : ${sheetInGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
   if (sheetInGarage) {
     await panelSettled('garage-rider');
-    await steps.mark('fiche au garage', { open: 'garage-rider', panelFits: true, riderFits: true, scrim: false, ride: false, catcher: true, dialog: '', riderFtp: '200' });
+    await steps.mark('fiche au garage', { open: 'garage-rider', panelFits: true, riderFits: true, scrim: false, ride: false, catcher: true, dialog: '', riderFtp: '200', atHome: true, busy: false }); // sa fiche ne le déplace pas
     await screenshot(page, path.join(ROOT, '.e2e', `garage-fiche-velo-${activeProfile()?.name ?? 'desktop'}.png`));
     await page.locator('#garage-rider [data-step="ftp"][data-dir="1"]').click();
     await steps.mark('FTP plus un watt, enregistrée', { riderFtp: '201', riderTag: /201 W/ });
