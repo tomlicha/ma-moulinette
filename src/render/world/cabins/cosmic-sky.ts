@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, atan, clamp, color, cos, dot, exp, float, floor, fract, length, max, mix, normalize, positionLocal, pow, sin, smoothstep, sqrt, step, time, uniform, vec3 } from 'three/tsl';
+import { abs, atan, cameraProjectionMatrix, clamp, color, cos, dot, exp, float, floor, fract, length, max, mix, modelViewMatrix, normalize, positionLocal, pow, sin, smoothstep, sqrt, step, time, uniform, vec3, vec4 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import { forwardOf } from '../world-layout';
 import type { Tones } from '../../core/ambiance';
@@ -8,13 +8,14 @@ import { cubeNoise } from '../../core/noise-texture';
 /**
  * Le ciel d'un trajet en cabine : l'espace profond, des nébuleuses, la Voie lactée, des étoiles en couches, des étoiles
  * filantes devant soi, une planète à anneaux et sa lune. Tout se calcule au pixel, sans géométrie ni image à envoyer.
- * Une seconde voûte, posée juste devant le ciel du parcours, qui ne se dessine que pendant un trajet (`veil` > 0).
+ * Une seconde voûte qui cache celle du ciel du parcours, et ne se dessine que pendant un trajet (`veil` > 0). Peinte après
+ * le monde, au fond de l'image : ses nébuleuses et ses étoiles ne se calculent que là où rien ne les cache.
  */
 
-/** Juste en deçà de la voûte du ciel (6 km). */
+/** La taille de la voûte ; à l'image elle est toujours au fond, quel que soit ce rayon. */
 const RADIUS_M = 5900;
-/** Entre le ciel du parcours (-1) et le monde (0). */
-const RENDER_ORDER = -0.9;
+/** Après le monde (0) : le test de profondeur écarte tout ce qu'il cache. */
+const RENDER_ORDER = 10;
 /** Normale du grand cercle de la Voie lactée : elle monte en écharpe devant soi. */
 const BAND = new THREE.Vector3(0.62, 0.5, -0.6).normalize();
 /** Les étoiles filantes : leur période (s) et leur décalage. */
@@ -166,6 +167,9 @@ export function buildCosmicSky(tones: Tones): CosmicSky {
 
   const material = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false, depthWrite: false });
   material.colorNode = mix(base, withRing, veil) as unknown as NonNullable<THREE.MeshBasicNodeMaterial['colorNode']>;
+  // Au fond de l'image (profondeur presque 1) : sans cela, la voûte passerait devant le relief à plus de 5,9 km.
+  const clip = cameraProjectionMatrix.mul(modelViewMatrix).mul(vec4(positionLocal, 1));
+  material.vertexNode = vec4(clip.xy, clip.w.mul(0.999999), clip.w) as unknown as NonNullable<THREE.MeshBasicNodeMaterial['vertexNode']>;
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS_M, 32, 16), material);
   mesh.renderOrder = RENDER_ORDER;
   mesh.frustumCulled = false;

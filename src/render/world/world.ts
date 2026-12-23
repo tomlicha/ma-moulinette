@@ -923,6 +923,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         light(veil ? blendAmbiance(mood, COSMIC, veil, mixed) : mood);
       }
       cosmos.set(veil, cabin?.heading ?? 0);
+      // Le ciel cosmique le cache entièrement : le dessiner dessous serait du travail perdu (ses enfants restent dessinés).
+      (sky.material as THREE.Material).visible = veil === 0;
       // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.
       cabinPose = cabin;
     },
