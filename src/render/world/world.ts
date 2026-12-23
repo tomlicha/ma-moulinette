@@ -11,7 +11,7 @@ import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
 import { asphaltPatch, asphaltWear, bakeGroundWear, grained, paintedLine, roadCoords, type WearScale } from './ground-wear';
 import { Decor, DECOR_HIGH, DECOR_LOW, type DecorOptions } from './decor';
-import { faceted, instanced, merge } from '../core/geometry-utils';
+import { boxByFace, faceted, instanced, merge } from '../core/geometry-utils';
 import { mergeSharedMaterial } from '../core/merge-shared-material';
 import { buildChristmas } from './christmas';
 import { christmasLayoutSteps } from './christmas-layout';
@@ -403,7 +403,7 @@ function buildArch(layout: WorldLayout, edge: Edge, s: number, text: string): TH
   const tex = bannerTexture(text);
   const face = tex ? new THREE.MeshStandardNodeMaterial({ map: tex, roughness: 0.7 }) : navy;
   const width = 2 * span + 0.6;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(width, width / 8, 0.25), [navy, navy, navy, navy, face, face]);
+  const banner = boxByFace(width, width / 8, 0.25, [navy, navy, navy, navy, face, face]);
   banner.position.y = 5.6 - width / 16;
   banner.castShadow = true;
   g.add(banner);

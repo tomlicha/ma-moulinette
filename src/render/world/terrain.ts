@@ -29,6 +29,13 @@ const SKIRT_M = 6;
  * dans le champ à la fois, un appel de dessin chacun) se dessinent par tuiles de 4 × 4, à 512 m.
  */
 const TILE_CHUNKS = 4;
+/**
+ * Côté d'une tuile de morceaux fins, en morceaux : ils pèsent 1 217 sommets chacun, une tuile plus large coûterait trop à
+ * refaire à chaque morceau qui vient ou part (256 m : quatre morceaux au plus).
+ */
+const FINE_TILE_CHUNKS = 2;
+/** Ajouté à la clé d'une tuile de morceaux fins : les deux sortes de tuiles ne se confondent pas. */
+const FINE_TILE_KEY = 8192 * 8192;
 /** Rayon de morceaux gardés autour du cycliste, en m. */
 export const TERRAIN_RADIUS_M = 1500;
 
@@ -273,9 +280,9 @@ const MOVE_STEP_M = 16;
  * chaque pixel, même là où il n'en sort aucune roche : sur un GPU intégré, ils coûtaient la moitié de l'image à
  * Mont-Tremblant et à l'Alpe d'Huez.
  *
- * Les morceaux en maille fine, et ceux qui portent de la roche, gardent chacun leur maillage. Les morceaux grossiers qui
- * n'ont que le pré se dessinent par tuiles (`TILE_CHUNKS`) : une trentaine d'appels de dessin dans le champ devenaient
- * une dizaine. Chaque changement refait la tuile en un maillage neuf (`flushTiles`) : les ranger dans un seul objet
+ * Les morceaux qui portent de la roche gardent chacun leur maillage. Ceux qui n'ont que le pré se dessinent par tuiles
+ * (`TILE_CHUNKS` en maille grossière, `FINE_TILE_CHUNKS` en maille fine) : une trentaine d'appels de dessin dans le champ
+ * devenaient une dizaine, et les morceaux fins le long de la route, une dizaine, la moitié. Chaque changement refait la tuile en un maillage neuf (`flushTiles`) : les ranger dans un seul objet
  * qu'on réécrit (`BatchedMesh`) économise aussi des appels, mais écrit un tampon que le GPU lit encore : mesuré sur un GPU
  * intégré Intel, chaque remplacement figeait l'image de 100 à 600 ms (`tools/perf/`, 28 novembre 2026).
  */
@@ -403,26 +410,27 @@ export class Terrain {
   }
 
   /**
-   * Un morceau grossier qui n'a que le pré se dessine avec ses voisins (`flushTiles`) ; les autres (maille fine, ou roche
-   * sur certains triangles : deux matériaux) gardent leur maillage.
+   * Un morceau qui n'a que le pré se dessine avec ses voisins de même maille (`flushTiles`) ; les autres (roche sur
+   * certains triangles : deux matériaux) gardent leur maillage.
    */
   private tiled(chunk: Chunk): boolean {
-    return !chunk.fine && chunk.mesh.material === this.meadowMaterial;
+    return chunk.mesh.material === this.meadowMaterial;
   }
 
-  private tileKey(i: number, j: number): number {
-    return chunkKey(Math.floor(i / TILE_CHUNKS), Math.floor(j / TILE_CHUNKS));
+  private tileKey(i: number, j: number, fine: boolean): number {
+    const side = fine ? FINE_TILE_CHUNKS : TILE_CHUNKS;
+    return chunkKey(Math.floor(i / side), Math.floor(j / side)) + (fine ? FINE_TILE_KEY : 0);
   }
 
   /** Le morceau (i, j) entre dans le décor : seul, ou dans sa tuile, à refaire. */
   private install(i: number, j: number, chunk: Chunk) {
-    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j, chunk.fine));
     else this.group.add(chunk.mesh);
   }
 
   /** Le morceau (i, j) quitte le décor. */
   private drop(i: number, j: number, chunk: Chunk) {
-    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j));
+    if (this.tiled(chunk)) this.staleTiles.add(this.tileKey(i, j, chunk.fine));
     else this.group.remove(chunk.mesh);
     chunk.mesh.geometry.dispose();
   }
@@ -440,13 +448,16 @@ export class Terrain {
         if ((old as THREE.Mesh).isMesh) (old as THREE.Mesh).geometry.dispose();
         this.tiles.delete(key);
       }
-      const ti = Math.floor(key / 8192) - 4096;
-      const tj = (key % 8192) - 4096;
+      const fine = key >= FINE_TILE_KEY;
+      const side = fine ? FINE_TILE_CHUNKS : TILE_CHUNKS;
+      const at = fine ? key - FINE_TILE_KEY : key;
+      const ti = Math.floor(at / 8192) - 4096;
+      const tj = (at % 8192) - 4096;
       const members: Chunk[] = [];
-      for (let i = ti * TILE_CHUNKS; i < (ti + 1) * TILE_CHUNKS; i++) {
-        for (let j = tj * TILE_CHUNKS; j < (tj + 1) * TILE_CHUNKS; j++) {
+      for (let i = ti * side; i < (ti + 1) * side; i++) {
+        for (let j = tj * side; j < (tj + 1) * side; j++) {
           const chunk = this.chunks.get(chunkKey(i, j));
-          if (chunk && this.tiled(chunk)) members.push(chunk);
+          if (chunk && chunk.fine === fine && this.tiled(chunk)) members.push(chunk);
         }
       }
       if (!members.length) continue;
@@ -572,6 +583,13 @@ export class Terrain {
 
   get chunkCount(): number {
     return this.chunks.size;
+  }
+
+  /** Morceaux en maille fine. */
+  get fineChunkCount(): number {
+    let n = 0;
+    for (const c of this.chunks.values()) if (c.fine) n++;
+    return n;
   }
 
   /** Morceaux en maille grossière à moins de `withinM` de (x, z) : doit rester nul le long des routes proches. */
