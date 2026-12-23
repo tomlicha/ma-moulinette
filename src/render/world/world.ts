@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type Node from 'three/src/nodes/core/Node.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
 import type { Edge } from '../../domain/course/network';
-import { createTones, DAY, type Ambiance, type Mood, type Tones } from '../core/ambiance';
+import { createTones, DAY, blendAmbiance, COSMIC, type Ambiance, type Mood, type Tones } from '../core/ambiance';
 import type { RiderAssets } from '../core/assets';
 import { drain, type Steps } from '../../shared/util/background';
 import { bakeNoise } from '../core/noise-texture';
@@ -24,6 +24,8 @@ import { PALETTE } from '../core/palette';
 import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildCableCar, type CabinPose } from './cable-car';
+import { buildCosmicSky } from './cabins/cosmic-sky';
+import { cosmicVeil } from './cabins/ride-envelope';
 import { buildRealMountainsSteps, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
@@ -72,7 +74,7 @@ export interface World {
    * Anime les éléments vivants du décor (Marie et sa roue, Richard et son escalier) et peuple le terrain et le décor autour du cycliste.
    * Marie disparaît quand le cycliste en est loin.
    */
-  update(dtS: number, rider?: { x: number; z: number }): void;
+  update(dtS: number, rider?: { x: number; y: number; z: number }): void;
   /** Tours de piste bouclés par le joueur : le vélodrome les affiche (tableau, écran géant) et sonne la cloche. */
   setVelodromeLaps(n: number): void;
   /**
@@ -81,10 +83,15 @@ export interface World {
    */
   setShadows(on: boolean): void;
   /**
-   * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabinY` (hauteur à l'image) monte la
-   * plateforme de l'ascenseur pendant qu'il y est.
+   * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabin` place la cabine (ascenseur ou
+   * téléphérique) pendant qu'il y est, et fait tomber la nuit étoilée du trajet.
    */
   setRide(speedMs: number, cabin?: CabinPose): void;
+  /**
+   * Montre ou cache les cabines selon la place du cycliste, avant la préparation des matériaux : ce qui est loin ne se
+   * prépare pas avant la première image (`compileRest` s'en charge ensuite).
+   */
+  placeCabins(rider: { x: number; y: number; z: number }): void;
   /**
    * Après la pose de la caméra, à chaque image : en hiver, les flocons autour d'elle et une brume plus blanche, selon la
    * part d'hiver à sa place (`WinterMask`). Sans effet hors de la saison.
@@ -808,6 +815,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const fill = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiIntensity);
 
   const sky = buildSky(tones);
+  // Le ciel des cabines suit celui du parcours (et donc la caméra) : masqué hors trajet.
+  const cosmos = buildCosmicSky(tones);
+  sky.add(cosmos.mesh);
   const backdrop = DAY.horizon.clone();
   scene.background = backdrop;
   // Brume de la couleur de l'horizon : elle bleuit les plans lointains, qui se fondent dans le bas du ciel.
@@ -827,23 +837,31 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   let lastRider: { x: number; z: number } | undefined;
   let filling = false;
   let rideSpeed = 0;
-  let cabinY: number | undefined;
+  let cabinPose: CabinPose | undefined;
+  // L'ambiance du parcours, et la force du ciel cosmique du trajet en cabine qui la recouvre.
+  let mood: Ambiance = DAY;
+  let veil = 0;
+  const mixed = blendAmbiance(DAY, COSMIC, 0);
+  const light = (a: Ambiance) => {
+    tones.apply(a);
+    sun.color.set(a.sunColor);
+    sun.intensity = a.sunIntensity;
+    sun.position.copy(a.sunDirection);
+    fill.color.set(a.hemiSky);
+    fill.groundColor.set(a.hemiGround);
+    fill.intensity = a.hemiIntensity;
+    fog.color.copy(a.horizon);
+    fog.density = a.fogDensity;
+    backdrop.copy(a.horizon);
+    horizon.copy(a.horizon);
+  };
   return {
     group,
     sky,
     sun,
     setAmbiance(a) {
-      tones.apply(a);
-      sun.color.set(a.sunColor);
-      sun.intensity = a.sunIntensity;
-      sun.position.copy(a.sunDirection);
-      fill.color.set(a.hemiSky);
-      fill.groundColor.set(a.hemiGround);
-      fill.intensity = a.hemiIntensity;
-      fog.color.copy(a.horizon);
-      fog.density = a.fogDensity;
-      backdrop.copy(a.horizon);
-      horizon.copy(a.horizon);
+      mood = a;
+      light(veil ? blendAmbiance(mood, COSMIC, veil, mixed) : mood);
     },
     weather(camera, mood) {
       if (!snowfall) return;
@@ -892,8 +910,14 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       richard?.update(dtS, rider);
       clouds.rotation.y += dtS * CLOUD_DRIFT_RAD_S;
       places.update(dtS);
-      skyRoad.update(dtS, rideSpeed, cabinY);
+      cosmos.update(dtS);
+      skyRoad.update(dtS, rideSpeed, cabinPose, rider);
+      cableCar.update(dtS, cabinPose?.cable ? cabinPose : undefined, rider);
       if (rider) christmas?.update(rider.x, rider.z);
+    },
+    placeCabins(rider) {
+      skyRoad.update(0, 0, undefined, rider);
+      cableCar.update(0, undefined, rider);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
     setShadows(on) {
@@ -902,9 +926,19 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     },
     setRide(speedMs, cabin) {
       rideSpeed = speedMs;
+      // En cabine, la nuit tombe puis le jour revient : la lumière, la brume et les nuages suivent le ciel.
+      const k = cabin ? cosmicVeil(cabin.progress) : 0;
+      if (Math.abs(k - veil) > 0.002 || (k === 0) !== (veil === 0)) {
+        veil = k;
+        light(veil ? blendAmbiance(mood, COSMIC, veil, mixed) : mood);
+      }
+      cosmos.set(veil, cabin?.line ?? 0);
+      // En pleine nuit, des nuages sombres passeraient pour des rochers devant les étoiles.
+      clouds.visible = veil < 0.9;
+      // Le ciel cosmique le cache entièrement : le dessiner dessous serait du travail perdu (ses enfants restent dessinés).
+      (sky.material as THREE.Material).visible = veil === 0;
       // Dans la cabine du téléphérique ou sur celle de l'ascenseur : chacun ne bouge que la sienne.
-      cabinY = cabin && !cabin.cable ? cabin.y : undefined;
-      cableCar.update(cabin?.cable ? cabin : undefined);
+      cabinPose = cabin;
     },
     decorCounts: () => decor.counts(),
     stats: () => ({ chunks: terrain.chunkCount, decorInstances: decor.instanceCount, coarseNearRoad: lastRider ? terrain.coarseNear(lastRider.x, lastRider.z, 300) : 0 }),

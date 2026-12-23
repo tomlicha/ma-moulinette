@@ -15,7 +15,7 @@ Des routes plus longues (sorties de 45 min à 1 h 30), dans d'autres paysages. D
 - **Vallée de la Romanche** : une liaison inventée et plate de 1,7 km, du Village au Bourg.
 - **Vrai profil** à l'écran, dans la vitesse et dans le fichier FIT ; **résistance envoyée au home-trainer plafonnée à ±10 %** (`TRAINER_MAX_GRADE_PCT`, `src/app/grade-controller.ts`).
 - **Relief réel à l'image** autour de l'Alpe (pas d'exagération ×1,6) : une rampe à 13 % exagérée aurait l'air d'un mur.
-- **Au sommet**, la descente par la route (proposée d'office) ou le **téléphérique** vers le Village : 90 s, sans pédaler, à sens unique pour que l'Alpe se monte toujours à la force des jambes. On ne le prend jamais sans l'avoir demandé. La descente en cabine ne change pas l'altitude pédalée (comme l'ascenseur céleste).
+- **Au sommet**, la descente par la route (proposée d'office) ou le **téléphérique** vers le Village : 90 s, sans pédaler, à sens unique pour que l'Alpe se monte toujours à la force des jambes. On ne le prend jamais sans l'avoir demandé. La descente en cabine ne change pas l'altitude pédalée (comme l'ascenseur céleste). La gare du haut porte une rose des étoiles et une arche ; il n'y en a pas au Village, d'où partent le Col et la Rive, pour ne rien poser sur la route ni devant la porte du garage.
 - **Au Bourg**, en redescendant : remonter (proposé d'office sur le parcours « Alpe d'Huez ») ou rentrer au Village.
 
 ## L'Alpe d'Huez
@@ -127,7 +127,7 @@ Conception : [2026-12-17-montreal-ville-design.md](../superpowers/specs/2026-12-
 - `NodeDef.turnaround` : placette de demi-tour ; le demi-tour s'ajoute aux autres routes du carrefour.
 - `WorldLayout` : à l'ouest de x = −950, l'image passe en 500 m du relief ×1,6 au relief réel (`reliefAt`, la liaison y est à plat) ; le relief mesuré se fond dans le pays inventé entre x = −950 et −2 300 (`realWeight`). Les routes de l'Alpe ne soutiennent aucun versant inventé : les Érables gardent leur relief, sauf aux abords de la liaison, qui entaille la colline à l'ouest du Village.
 - Horizon : la chaîne inventée entoure le pays inventé et s'efface du côté de l'Alpe, où `buildRealMountains` dessine la grille mesurée.
-- Téléphérique : un ascenseur (`surface: 'lift'`, `lift.cable`) qui avance en plan, droit d'une tête de pylône à l'autre (`profile`). Image : [`cable-car.ts`](../../src/render/world/cable-car.ts) ; pas de mât au-dessus de 60 m, le câble franchit la vallée d'une portée.
+- Téléphérique : un ascenseur (`surface: 'lift'`, `lift.cable`) qui avance en plan, droit d'une tête de pylône à l'autre (`profile`). Image : [`cable-car.ts`](../../src/render/world/cable-car.ts) ; pas de mât au-dessus de 60 m, le câble franchit la vallée d'une portée. Depuis le 23 décembre 2026, la cabine céleste de l'ascenseur ([route-arc-en-ciel.md](route-arc-en-ciel.md)), en plus petit (2,5 m), sous un câble perlé de lumières : la galaxie tombe pendant le trajet, et la cabine traîne une queue de comète.
 - Le mécanisme de mondes réunis (`RoadNetwork.join`, `WORLDS`) reste, pour une future route qui aurait son monde à elle.
 
 ### Les 21 virages

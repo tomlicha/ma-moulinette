@@ -166,6 +166,11 @@ const SCENARIOS = {
     'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/{hr-zones-view.ts,garage.css}',
     'src/infra/net/hr-zones.ts', 'src/infra/export/strava/zones.ts', 'src/infra/integrations/intervals/hr-zones.ts', 'src/ui/ride/{hud,hud-presenter}.ts',
   ],
+  cabines: [
+    'src/render/world/cabins/**', 'src/render/world/{cable-car,sky-road,world}.ts', 'src/render/ride-view.ts',
+    'src/render/core/{ambiance,precompile}.ts', 'src/domain/course/courses/{arc-en-ciel,alpe-dhuez}.ts',
+  ],
+  'panneau-seance': ['src/ui/ride/{hud,hud-model}.ts', 'src/ui/ride/hud.css', 'src/style.css', 'src/composition/{hud,workout}.ts'],
   run: [
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
@@ -177,7 +182,7 @@ const SCENARIOS = {
 for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scenarios/${name}.cjs`);
 
 /** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
-const THREE_D = ['app', 'gpu', 'monde'];
+const THREE_D = ['app', 'gpu', 'monde', 'cabines'];
 const LONG = ['recap'];
 /**
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements

@@ -5,7 +5,7 @@ import { WorldClient } from '../infra/net/world-client';
 import { blockSource, workoutSource } from '../infra/sync/sources';
 import { createSyncClient } from '../infra/sync/client';
 import { AccountSession } from '../app/account-session';
-import { keepsSimulator } from '../domain/devices/simulator-access';
+import { offersSimulator } from '../domain/devices/simulator-access';
 import { synchronizeFinalSurge } from '../app/final-surge-sync';
 import { purgeProviderWorkouts } from '../app/provider-purge';
 import { synchronizeProvider } from '../app/provider-sync';
@@ -328,7 +328,7 @@ export function composeAccount(w: Wiring): void {
       void import('./figure-offer-kit').then((m) => m.offerFigure(w, s.user)).catch((e: unknown) => w.log(`personnage : proposition impossible (${e instanceof Error ? e.message : e})`));
     }
     signedIn = s.kind === 'signed-in';
-    w.devicesView.simulator = import.meta.env.DEV || keepsSimulator(s.kind === 'signed-in' ? s.user : undefined);
+    w.devicesView.simulator = offersSimulator(import.meta.env.DEV, location.hostname, s.kind === 'signed-in' ? s.user : undefined);
     if (w.devicesView.simulator) void import('./virtual-riders').then((m) => m.setupVirtualRiders());
     w.renderDevices();
     if (s.kind === 'signed-in' && s.user.nameConfirmed) world.connect();

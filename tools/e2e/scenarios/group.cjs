@@ -53,6 +53,16 @@ module.exports = async function group({ playwright, browser, url }) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
+  // Sans GPU, la page se fige par à-coups : les silences d'une minuterie de 100 ms au-delà d'une seconde, pour le dire.
+  await page.addInitScript(() => {
+    window.__stalls = [];
+    let last = performance.now();
+    setInterval(() => {
+      const now = performance.now();
+      if (now - last > 1000) window.__stalls.push(Math.round((now - last) / 100) / 10);
+      last = now;
+    }, 100);
+  });
   const errors = [];
   watchErrors(page, errors);
   await page.route('**/api/**', (r) => {
@@ -146,7 +156,8 @@ module.exports = async function group({ playwright, browser, url }) {
   await page.evaluate(() => (location.hash = '#sortie'));
   // La sortie démarre seule au premier coup de pédale (le trainer simulé pédale) : un clic sur « Démarrer » l'arrêterait
   // s'il arrivait après la première mesure, puis le récapitulatif et la reprise au pédalage décaleraient tout le reste.
-  if (!(await waitFor(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie', 10000))) {
+  // Sur une page qui se fige, le premier coup de pédale peut arriver bien après dix secondes.
+  if (!(await waitFor(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie', 60_000))) {
     steps.fail('la sortie n’a pas démarré au premier coup de pédale');
   }
   await sleep(2500);
@@ -229,8 +240,13 @@ module.exports = async function group({ playwright, browser, url }) {
   }, 250);
   await sleep(6000); // départ, puis le temps de prendre de la vitesse
   sent.length = 0;
-  await sleep(4000);
+  // Au moins 4 s d'envois, et assez d'états en roulant pour juger : une page figée par à-coups en envoie peu en 4 s.
+  const since = Date.now();
+  const enough = () => Date.now() - since >= 4000 && sent.filter((s) => s.speedMs > 2).length >= 5;
+  while (!enough() && Date.now() - since < 60_000) await sleep(250);
   const moving = sent.filter((s) => s.speedMs > 2);
+  const stalls = await page.evaluate(() => window.__stalls);
+  console.log(`  (group : ${moving.length} états en roulant en ${Math.round((Date.now() - since) / 1000)} s ; page figée ${stalls.length} fois, au plus ${Math.max(0, ...stalls)} s)`);
   // Le journal de la page dit pourquoi le groupe n'est pas parti (« sortie (busy) », « sortie (manual) »…).
   const journal = await page.evaluate(() => (document.getElementById('log')?.textContent ?? '').split('\n').filter((l) => /groupe|sortie|récap/i.test(l)).slice(-12).join(' | '));
   await steps.mark('séance de groupe : position envoyée sans à-coups', () => {

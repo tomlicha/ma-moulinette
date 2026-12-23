@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Steps } from '../../shared/util/background';
 import { mulberry32 } from '../core/noise';
+import { gifts } from './christmas-gifts';
 import { POLE_LAT_M, type ChristmasLayout, type Spot } from './christmas-layout';
 import { BULBS, fairyBulbsSteps, fairyMaterials, firRopeSteps } from './fairy-lights';
 import { Kit } from './places';
@@ -59,21 +60,6 @@ function tree(rand: () => number): Kit {
     }
   });
   k.add(new THREE.OctahedronGeometry(0.62, 0).scale(1, 1.25, 0.45), COLORS.gold, 0, 7.9, 0);
-  return k;
-}
-
-/** Trois cadeaux posés ensemble. */
-function gifts(): Kit {
-  const k = new Kit();
-  const boxes = [
-    { x: 0, z: 0, s: 0.9, c: COLORS.red },
-    { x: 0.95, z: 0.35, s: 0.6, c: COLORS.blue },
-    { x: -0.3, z: 0.9, s: 0.7, c: COLORS.green },
-  ];
-  for (const b of boxes) {
-    k.box(b.s, b.s * 0.8 + 0.3, b.s, b.x, -0.3, b.z, b.c, b.x);
-    k.box(b.s * 0.18, b.s * 0.8 + 0.33, b.s * 1.02, b.x, -0.3, b.z, COLORS.gold, b.x);
-  }
   return k;
 }
 
