@@ -476,3 +476,7 @@ Coût accepté : un appareil qui ne tient vraiment pas une densité la retente (
 ## Ombre du cycliste nette (23 décembre 2026)
 
 La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en paysage, un texel valait 6,4 cm au sol (2,5 cm sur ordinateur) et l'ombre du vélo n'était qu'une tache, quelle que soit la cadence. `render/core/near-shadow.ts` l'arrête à 12 m : 3,4 cm (1,4 cm), mêmes cartes d'ombre, appels de dessin inchangés (149 → 148, banc WebGL2 logiciel, 915 × 412). **En contrepartie**, entre 12 et 22 m les ombres passent par la seconde cascade (22 cm sur téléphone, 9 cm sur ordinateur). Un rayon de filtre plus grand (2 ou 3) a été essayé : grain visible, laissé à 1. Images par seconde non mesurées sur appareil.
+
+## Ombres en deux paliers (23 décembre 2026)
+
+`ShadowRelief` gagne un palier avant le retrait. **Allégées** après quinze secondes (hors lancement, cadence déjà à 30) dont plus d'un quart des images au-delà de 40 ms, quelle que soit la résolution : les autres coureurs ne projettent plus d'ombre (`OthersLayer.setShadows`) et la carte d'ombre est divisée par deux (l'ombre du cycliste redevient douce : 6,8 cm par texel sur téléphone). **Retirées** ensuite comme avant (une minute au plancher de résolution). Pas de retour en arrière pendant une sortie ; l'allègement n'est pas retenu d'un lancement à l'autre.

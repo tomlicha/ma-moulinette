@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { describe, expect, it } from 'vitest';
-import { keepNearShadowSharp, NEAR_SHADOW_M } from './near-shadow';
+import { keepNearShadowSharp, NEAR_SHADOW_M, setSunShadowLevel } from './sun-shadow';
 
 interface Cascades {
   _cascadeData: { x: number; y: number; z: number }[];
@@ -37,5 +37,21 @@ describe('keepNearShadowSharp', () => {
 
   it('tient quand le champ de la caméra change en roulant', () => {
     expect(cascades(true, 66).data[0]!.y).toBe(NEAR_SHADOW_M);
+  });
+});
+
+describe('setSunShadowLevel', () => {
+  it('allège en divisant la carte par deux, sans l’éteindre', () => {
+    const { shadow } = new SunLight();
+    setSunShadowLevel(shadow, 'reduced', 1024);
+    expect([shadow.mapSize.x, shadow.autoUpdate, shadow.intensity]).toEqual([512, true, 1]);
+  });
+
+  it('retire la passe d’ombre et son effet, puis rend le tout', () => {
+    const { shadow } = new SunLight();
+    setSunShadowLevel(shadow, 'off', 2048);
+    expect([shadow.autoUpdate, shadow.intensity]).toEqual([false, 0]);
+    setSunShadowLevel(shadow, 'full', 2048);
+    expect([shadow.mapSize.x, shadow.autoUpdate, shadow.intensity]).toEqual([2048, true, 1]);
   });
 });
