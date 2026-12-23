@@ -250,17 +250,17 @@ describe('l’enjambement', () => {
     let highest = 0;
     for (const k of steps) {
       const { pose, onBike } = at(k);
-      const leg = (['hip_r', 'knee_r', 'ankle_r', 'ball_r'] as const).map((j) => onBike(pose.joints[j]));
-      highest = Math.max(highest, leg[2]!.y);
-      for (let i = 1; i < leg.length; i++)
+      const [hip, knee, ankle, ball] = (['hip_r', 'knee_r', 'ankle_r', 'ball_r'] as const).map((j) => onBike(pose.joints[j]));
+      highest = Math.max(highest, ankle!.y);
+      // La jambe a une épaisseur : rayon mesuré sur le maillage, de la hanche à la pointe.
+      for (const [a, b, from, to] of [[hip!, knee!, 0.085, 0.06], [knee!, ankle!, 0.055, 0.04], [ankle!, ball!, 0.04, 0.04]] as const)
         for (let u = 0; u <= 1; u += 0.05) {
-          const a = leg[i - 1]!;
-          const b = leg[i]!;
           const p = v3(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u);
+          const radius = from + (to - from) * u;
           // La selle, penchée avec le vélo : 24 cm de long, 7 cm de demi-largeur au plus. Assis (fin), les cuisses la bordent.
           const saddle = leaned(FIT.saddle, mountLean(k));
-          const over = Math.abs(p.x - saddle.x) < 0.07 && Math.abs(p.z - saddle.z) < 0.12;
-          if (over && k < 0.8) expect(p.y, `k=${k}`).toBeGreaterThan(saddle.y + 0.04);
+          const over = Math.abs(p.x - saddle.x) < 0.05 + radius / 2 && Math.abs(p.z - saddle.z) < 0.08 + radius / 2;
+          if (over && k < 0.8) expect(p.y - radius, `k=${k}`).toBeGreaterThan(saddle.y);
         }
     }
     expect(highest).toBeGreaterThan(FIT.saddle.y + 0.08);
@@ -270,6 +270,15 @@ describe('l’enjambement', () => {
     expect(mountLean(1)).toBe(0);
     expect(at(0).onBike(at(0).pose.joints.ankle_r).x).toBeGreaterThan(0);
     expect(at(1).onBike(at(1).pose.joints.ankle_r).x).toBeLessThan(0);
+  });
+
+  it('en s’asseyant, il se pose sur la selle par le dessus : les fesses ne la traversent pas', () => {
+    const seatedAt = at(1).pose.joints.root.y - FIT.saddle.y;
+    for (const k of steps.filter((k) => k >= 0.55)) {
+      const root = at(k).onBike(at(k).pose.joints.root);
+      const saddle = leaned(FIT.saddle, mountLean(k));
+      if (Math.abs(root.x - saddle.x) < 0.14 && root.z - saddle.z < 0.2) expect(root.y - saddle.y, `k=${k}`).toBeGreaterThan(seatedAt - 0.015 + (k < 0.85 ? 0.03 : 0));
+    }
   });
 
   it('aucun pied ne passe sous le sol, et le gauche reste près de lui', () => {
@@ -309,7 +318,7 @@ describe('l’enjambement', () => {
         const thigh = sub(joints[`knee_${s}`], joints[`hip_${s}`]);
         const shin = sub(joints[`ankle_${s}`], joints[`knee_${s}`]);
         const flex = (Math.acos(Math.min(1, dot(thigh, shin) / (length(thigh) * length(shin)))) * 180) / Math.PI;
-        expect(flex, `${k} ${s}`).toBeGreaterThan(5);
+        expect(flex, `${k} ${s}`).toBeGreaterThan(s === 'l' ? 2 : 5); // la jambe d'appui peut être presque tendue
         expect(flex, `${k} ${s}`).toBeLessThan(125);
         expect(Math.abs(joints[`knee_${s}`].x - joints[`hip_${s}`].x), `${k} ${s}`).toBeLessThan(0.32);
       }

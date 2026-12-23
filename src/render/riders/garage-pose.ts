@@ -233,7 +233,7 @@ export function solveMountPose(fit: BikeFit, k: number, body: Body = DEFAULT_BOD
   const joints = { ...from.joints };
   const bases = { ...from.bases };
   joints.root = mix(from.joints.root, add(to.joints.root, origin), seat);
-  joints.root = add(joints.root, v3(0, 0.02 * Math.sin(Math.PI * smooth(0.2, 0.85, k)) - 0.04 * Math.sin(Math.PI * smooth(0, 0.3, k)), 0)); // il plie pour s'élancer, puis monte sur la pointe gauche
+  joints.root = add(joints.root, v3(0, 0.048 * Math.sin(Math.PI * smooth(0.45, 1, k)) - 0.027 * Math.sin(Math.PI * smooth(0, 0.3, k)), 0)); // il plie pour s'élancer, puis monte sur la pointe gauche
   for (const bone of ['pelvis', 'spine', 'chest', 'neck', 'head'] as const) {
     bases[bone] = aimBasis(mix(from.bases[bone].y, to.bases[bone].y, lean), mix(from.bases[bone].x, to.bases[bone].x, lean));
   }
@@ -258,26 +258,26 @@ export function solveMountPose(fit: BikeFit, k: number, body: Body = DEFAULT_BOD
   // Les chevilles se règlent dans le repère du vélo : le pied posé y reste, quoi que fasse le personnage.
   const start = mountShift(0);
   const onBike = (j: V3) => v3(j.x + start.side, j.y, j.z + start.ahead);
-  const stepped = v3(0.37, body.ankleHeight, -0.01);
+  const stepped = v3(0.204, body.ankleHeight, -0.05);
   const left = along([[0, onBike(from.joints.ankle_l)], [0.18, stepped], [0.74, stepped], [1, to.joints.ankle_l]], k);
   const lift = v3(0, 0.03 * (Math.sin(Math.PI * smooth(0, 0.18, k)) + Math.sin(Math.PI * smooth(0.74, 1, k))), 0);
   const right = along(
     [
-      [0, onBike(from.joints.ankle_r)],
+      [0.015, onBike(from.joints.ankle_r)],
       [0.02, onBike(from.joints.ankle_r)],
-      [0.37, v3(0.46, 0.94, -0.53)],
-      [0.48, v3(0.22, 1.305, -0.643)],
-      [0.57, v3(-0.06, 1.27, -0.54)],
-      [0.73, v3(-0.18, 0.74, -0.46)],
-      [0.83, v3(-0.19, 0.54, -0.29)],
+      [0.368, v3(0.381, 1.033, -0.584)],
+      [0.494, v3(0.254, 1.345, -0.633)],
+      [0.587, v3(-0.007, 1.359, -0.589)],
+      [0.711, v3(-0.178, 0.864, -0.501)],
+      [0.853, v3(-0.21, 0.527, -0.27)],
       [1, to.joints.ankle_r],
     ],
     k,
   );
   const pitchR = footPitch(STRADDLE_CRANK + Math.PI) * smooth(0.6, 1, k);
   // Le bassin monte : il se hisse sur la pointe gauche, le genou d'appui garde un peu de souplesse.
-  const pitchL = 0.61 * smooth(0.15, 0.4, k) * (1 - smooth(0.74, 1, k)) + TIPTOE * smooth(0.74, 1, k);
-  const toe = v3(0, Math.max(0, body.foot * Math.sin(pitchL) + body.ankleHeight * (Math.cos(pitchL) - 1)) * (1 - smooth(0.74, 1, k)), 0);
+  const pitchL = 0.64 * smooth(0.077, 0.203, k) * (1 - smooth(0.78, 1, k)) + TIPTOE * smooth(0.78, 1, k);
+  const toe = v3(0, Math.max(0, body.foot * Math.sin(pitchL) + body.ankleHeight * (Math.cos(pitchL) - 1)) * (1 - smooth(0.78, 1, k)), 0);
   pose = withLeg(pose, 'l', add(add(left, add(lift, toe)), origin), pitchL, v3(0.1, 0.3, 1), body);
   const knee = along([[0, v3(0, 0.3, 1)], [0.36, v3(0, -1, 0.3)], [0.6, v3(-0.4, -0.9, 0.2)], [0.84, v3(-0.2, 0, 1)], [1, v3(-0.08, 0.35, 1)]], k);
   pose = withLeg(pose, 'r', add(right, origin), pitchR, knee, body);
@@ -285,7 +285,7 @@ export function solveMountPose(fit: BikeFit, k: number, body: Body = DEFAULT_BOD
 }
 
 /** Pointe du pied en l'air, en rad (négatif : un peu relevée). */
-const SWING_POINT = -0.25;
+const SWING_POINT = -0.387;
 
 /**
  * Le pied `side` en l'air suit son tibia (la pointe du côté du genou, un peu tendue) au lieu de rester parallèle au sol :
