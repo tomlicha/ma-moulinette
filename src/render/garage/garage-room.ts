@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
-import { placeBoxes, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
+import { placeBoxes, placeFaces, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
 import { mergeStatic } from '../core/merge-static';
 import { tint, veilMaterial } from './garage-veil';
 
@@ -287,6 +287,8 @@ export interface GarageRoom {
   setShowcase(s: Showcase): void;
   /** Éclaire la place `index` (une seule) ; aucune sans index. */
   highlight(index: number | undefined): void;
+  /** D'où l'on regarde : la lueur, au fond de la caisse, s'aligne derrière sa place vue de là. */
+  lookFrom(eye: THREE.Vector3Like): void;
   /** Ce qui change dans la vitrine : ses objets, sa lumière, la lueur derrière la place choisie. */
   showcase: { places: THREE.Group; strip: THREE.Mesh; highlight: THREE.Mesh };
   /** Les pastilles du vélo et des chaussures : vertes, l'appareil est connecté ; grises, à brancher. */
@@ -605,14 +607,31 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     if (shelves) showcaseHost.add(shelves);
     shown = { places, shelves, total: sc.total };
     (strip.material as THREE.MeshBasicMaterial).color.lerpColors(SHOWCASE_DIM, SHOWCASE_LIT, 0.25 + 0.75 * sc.glow);
+    lit = undefined;
     glowPlate.visible = false;
   };
+  let lit: number | undefined;
+  let eye: THREE.Vector3Like | undefined;
+  // Au fond de la caisse, 9 cm derrière les objets : vue de biais, la lueur glisserait sur la voisine. Elle est donc
+  // posée dans le prolongement du regard, agrandie d'autant.
+  const placeGlow = () => {
+    const face = shown && lit !== undefined && lit >= 0 && lit < shown.total ? placeFaces(shown.total)[lit] : undefined;
+    glowPlate.visible = !!face;
+    if (!face) return;
+    const z = OBJECTS.showcase.min[2] + 0.014;
+    const [x, y, faceZ] = centerOf(face);
+    const k = eye ? (eye.z - z) / (eye.z - faceZ) : 1;
+    const from = eye ?? { x, y };
+    glowPlate.scale.set((face.max[0] - face.min[0]) * k, (face.max[1] - face.min[1]) * k, 1);
+    glowPlate.position.set(from.x + (x - from.x) * k, from.y + (y - from.y) * k, z);
+  };
   const highlight = (index: number | undefined) => {
-    const b = shown && index !== undefined && index >= 0 && index < shown.total ? placeBoxes(shown.total)[index] : undefined;
-    glowPlate.visible = !!b;
-    if (!b) return;
-    glowPlate.scale.set(b.max[0] - b.min[0], b.max[1] - b.min[1], 1);
-    glowPlate.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, OBJECTS.showcase.min[2] + 0.014);
+    lit = index;
+    placeGlow();
+  };
+  const lookFrom = (from: THREE.Vector3Like) => {
+    eye = { x: from.x, y: from.y, z: from.z };
+    placeGlow();
   };
   const showcaseParts = { get places() { return shown?.places ?? showcaseHost; }, strip, highlight: glowPlate };
 
@@ -649,6 +668,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     setBikeOnStand,
     setShowcase,
     highlight,
+    lookFrom,
     showcase: showcaseParts,
     newsDot,
     setDoor,
