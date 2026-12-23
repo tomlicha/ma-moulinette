@@ -31,6 +31,7 @@ export interface DurableObjectStateLike {
   acceptWebSocket(ws: CfWebSocket): void;
   getWebSockets(): CfWebSocket[];
   storage: DurableObjectStorageLike;
+  waitUntil?(work: Promise<unknown>): void;
   /** Rien d'autre ne s'exécute dans l'objet tant que ceci n'est pas fini : de quoi relire le stockage avant le premier message. */
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
@@ -82,7 +83,7 @@ export class WorldRoom {
     };
     // Les rendez-vous du calendrier se lisent dans la même base que les comptes.
     const events = env?.DB && createRoomEvents(createD1EventStore(env.DB));
-    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events });
+    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events, defer: (work) => ctx.waitUntil?.(work) });
     for (const ws of ctx.getWebSockets()) {
       const m = ws.deserializeAttachment() as Member | null;
       if (m) this.room.restore(m, connectionOf(ws));
@@ -112,13 +113,11 @@ export class WorldRoom {
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
 
-  webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): void | Promise<void> {
+  webSocketMessage(ws: CfWebSocket, message: string | ArrayBuffer): void {
     const m = ws.deserializeAttachment() as Member | null;
     if (!m) return;
-    // Une promesse (lecture d'un rendez-vous) est rendue à Cloudflare : l'objet n'est pas mis en veille avant sa fin.
-    const pending = this.room.receive(m.slot, message);
+    this.room.receive(m.slot, message);
     this.ensureTicking();
-    return pending;
   }
 
   webSocketClose(ws: CfWebSocket, code: number, reason: string): void {

@@ -72,6 +72,8 @@ export interface RoomOptions {
   areFriends?: (userId: string, ofUserId: string) => boolean;
   /** Lit un rendez-vous du calendrier en base ; sans lui, leurs salles restent fermées. */
   events?: ReadRoomEvent;
+  /** Reçoit le travail qui lit la base, pour que l'hôte l'attende (`waitUntil`). */
+  defer?: (work: Promise<void>) => void;
 }
 
 /** Où la salle range la liste d'amis de chaque coureur connecté (le stockage du Durable Object). */
@@ -142,6 +144,7 @@ export class Room {
   private readonly friendsOf = new Map<string, Set<string>>();
   private readonly friendStore: FriendListStore | undefined;
   private readonly events: ReadRoomEvent | undefined;
+  private readonly defer: (work: Promise<void>) => void;
 
   constructor(
     private readonly network: RoadNetwork,
@@ -155,6 +158,7 @@ export class Room {
     this.areFriends = opts.areFriends ?? ((userId, ofUserId) => this.friendsOf.get(ofUserId)?.has(userId) ?? false);
     this.groups = new Groups(opts.groupStore);
     this.events = opts.events;
+    this.defer = opts.defer ?? ((work) => void work);
   }
 
   get size(): number {
@@ -226,11 +230,8 @@ export class Room {
     for (const f of followers) this.tell(f, { type: 'followEnd', reason: 'left' });
   }
 
-  /**
-   * Message reçu d'un coureur : un état binaire, ou un petit ordre de suivi en texte. Rend une promesse pour les seuls ordres
-   * qui lisent la base (les rendez-vous).
-   */
-  receive(slot: number, data: string | ArrayBuffer): void | Promise<void> {
+  /** Message reçu d'un coureur : un état binaire, ou un petit ordre de suivi en texte. */
+  receive(slot: number, data: string | ArrayBuffer): void {
     const m = this.members.get(slot);
     if (!m) return;
     if (typeof data === 'string') return this.receiveText(m, data);
@@ -251,16 +252,16 @@ export class Room {
     m.z = p.z;
   }
 
-  private receiveText(m: Live, text: string): void | Promise<void> {
+  private receiveText(m: Live, text: string): void {
     const msg = parseClientMessage(text);
     if (!msg) {
       this.rejected++;
       return;
     }
-    return this.handle(m, msg);
+    this.handle(m, msg);
   }
 
-  private handle(m: Live, msg: ClientGroupMessage): void | Promise<void> {
+  private handle(m: Live, msg: ClientGroupMessage): void {
     switch (msg.type) {
       case 'joinable':
         m.joinable = msg.who;
@@ -308,9 +309,9 @@ export class Room {
         this.releaseAway(m.userId);
         return this.afterJoin(m, this.groups.join({ slot: m.slot, name: m.name, uid: m.userId }, msg.id), msg.id);
       case 'groupOpen':
-        return this.openEvent(m, msg.eventId);
+        return this.defer(this.openEvent(m, msg.eventId));
       case 'eventCancelled':
-        return this.closeCancelled(m, msg.eventId);
+        return this.defer(this.closeCancelled(m, msg.eventId));
       case 'groupResume':
         return this.afterJoin(m, this.groups.resume(m.userId, msg.id, m.slot, m.name), msg.id);
       case 'groupLeave':

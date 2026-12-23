@@ -24,7 +24,9 @@ const event: RoomEvent = { id: 'ev1', name: 'Tom', creatorId: 'u0', workout, cou
 function setup(answer: (userId: string) => RoomEventResult = () => ({ ok: true, event })) {
   let t = T0 - 5 * 60_000;
   const reads: string[] = [];
+  const work: Promise<void>[] = [];
   const room = new Room(COL_DES_ERABLES, () => t, {
+    defer: (w) => work.push(w),
     events: async (id, userId) => {
       reads.push(`${id}:${userId}`);
       return answer(userId);
@@ -33,7 +35,10 @@ function setup(answer: (userId: string) => RoomEventResult = () => ({ ok: true, 
   const names = ['Tom', 'Léa', 'Zoé'];
   const conns = names.map(() => new FakeConn());
   const slots = names.map((n, i) => room.join({ id: `u${i}`, name: n }, conns[i]!));
-  const send = async (i: number, msg: object) => room.receive(slots[i]!, JSON.stringify(msg));
+  const send = async (i: number, msg: object) => {
+    room.receive(slots[i]!, JSON.stringify(msg));
+    await Promise.all(work);
+  };
   const open = (i: number) => send(i, { type: 'groupOpen', eventId: 'ev1' });
   const state = (i: number) => conns[i]!.last('groupState')?.group;
   return { room, conns, slots, send, open, state, reads, at: (x: number) => (t = x) };
@@ -113,10 +118,12 @@ describe('Room : la salle d’un rendez-vous', () => {
   });
 
   it('sans base, ou base en panne : la salle répond « introuvable »', async () => {
-    const room = new Room(COL_DES_ERABLES, () => T0, { events: () => Promise.reject(new Error('D1')) });
+    const work: Promise<void>[] = [];
+    const room = new Room(COL_DES_ERABLES, () => T0, { events: () => Promise.reject(new Error('D1')), defer: (w) => work.push(w) });
     const conn = new FakeConn();
     const slot = room.join({ id: 'u1', name: 'Léa' }, conn);
-    await room.receive(slot, JSON.stringify({ type: 'groupOpen', eventId: 'ev1' }));
+    room.receive(slot, JSON.stringify({ type: 'groupOpen', eventId: 'ev1' }));
+    await Promise.all(work);
     expect(conn.last('groupClosed')).toMatchObject({ reason: 'unknown' });
   });
 });
