@@ -53,9 +53,12 @@ function setup(store = new MemStore()) {
   return { api, store, log, backup, encoded };
 }
 
-/** Une sortie telle que l'export la publie (app/ride-export.ts). */
-function recording(minutes: number, sport?: 'run'): Recording {
-  return { ...(sport ? { sport } : {}), startMs: START, endMs: START + minutes * 60_000, elapsedS: minutes * 60, timerS: minutes * 60, samples: [], pauses: [] };
+/** Une sortie telle que l'export la publie (app/ride-export.ts) : `pedalledS` secondes pédalées, puis `idleS` à l'arrêt. */
+function recording(minutes: number, sport?: 'run', { startMs = START, idleS = 0 } = {}): Recording {
+  const pedalledS = minutes * 60;
+  const totalS = pedalledS + idleS;
+  const samples = Array.from({ length: totalS }, (_, i) => ({ t: startMs + i * 1000, powerW: i < pedalledS ? 200 : 0 }));
+  return { ...(sport ? { sport } : {}), startMs, endMs: startMs + totalS * 1000, elapsedS: totalS, timerS: totalS, samples, pauses: [] };
 }
 const names = { name: 'Ma Moulinette - Col', description: '🍁 Col' };
 
@@ -77,6 +80,44 @@ describe('sauvegarde de la dernière sortie', () => {
     await backup.record(recording(60), names, 0);
     expect(encoded).toHaveLength(1);
     expect(api.saved).toHaveLength(1);
+  });
+
+  it('ne compte que le temps pédalé : quelques coups de pédale puis l’attente ne remplacent rien', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    await backup.record(recording(0, undefined, { idleS: 600 }), names, 0);
+    await backup.record(recording(1, undefined, { idleS: 600 }), names, 1);
+    expect(api.saved).toEqual([]);
+  });
+
+  it('ne renvoie pas un enregistrement qui n’a gagné que de l’attente', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    await backup.record(recording(60), names, 0);
+    await backup.record(recording(60, undefined, { idleS: 900 }), names, 1);
+    expect(api.saved).toHaveLength(1);
+  });
+
+  it('un reste d’enregistrement garde la sortie où il est né, même publié de nouveau plus tard', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    await backup.record(recording(60), names, 0);
+    const rest = { startMs: START + 3_700_000 };
+    await backup.record(recording(3, undefined, rest), names, 0); // retour au calme, au départ de l'écran
+    await backup.record(recording(4, undefined, rest), names, 1); // le même, publié de nouveau
+    expect(api.saved.map((r) => r.startMs)).toEqual([START]);
+    expect(backup.latest()?.timerS).toBe(3600);
+  });
+
+  it('ne range jamais sous un compte ce qui a été roulé sur un autre', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    await backup.record(recording(60), names, 0);
+    await backup.setAccount({ kind: 'signed-out' });
+    await backup.setAccount(u2);
+    await backup.record(recording(61), names, 1);
+    expect(api.saved).toHaveLength(1);
+    expect(backup.latest()).toBeUndefined();
   });
 
   it('journalise un encodage impossible', async () => {

@@ -25,6 +25,8 @@ const OWNER = 'mamoulinette.lastride.owner';
 const PENDING = 'mamoulinette.lastride.pending';
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Les secondes pédalées (ou courues) : un échantillon par seconde, l'attente à l'arrêt ne compte pas. */
+const riddenSeconds = (rec: Recording) => rec.samples.filter((s) => (s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0).length;
 const metaOf = ({ fit: _fit, ...meta }: SavedRide): LastRideMeta => meta;
 
 /**
@@ -38,10 +40,12 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
   private ownerStored = false;
   private pending: Pending | undefined;
   private remote: LastRideMeta | undefined;
-  private offered: { outing: number; startMs: number; timerS: number } | undefined;
+  private offered: { outing: number; startMs: number; riddenS: number } | undefined;
   private sending: Promise<void> | undefined;
-  /** La dernière sortie encodée (départ et fin) : publiée deux fois, elle n'est prise qu'une. */
+  /** La dernière sortie encodée (départ et secondes pédalées) : publiée de nouveau sans avoir roulé, elle n'est pas reprise. */
   private taken: string | undefined;
+  /** La sortie et le compte où chaque enregistrement a été vu la première fois : un reste publié plus tard les garde. */
+  private readonly seen = new Map<number, { outing: number; owner: string | undefined }>();
 
   constructor(private readonly deps: LastRideBackupDeps) {
     super();
@@ -79,8 +83,13 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
 
   /** Une sortie publiée par l'export : encodée en FIT si elle est à garder, puis proposée. */
   async record(rec: Recording, names: { name: string; description: string }, outing: number): Promise<void> {
-    const key = `${rec.startMs}-${rec.endMs}`;
-    if (rec.timerS < LAST_RIDE_MIN_S || !this.owner || key === this.taken) return;
+    const first = this.seen.get(rec.startMs) ?? { outing, owner: this.owner };
+    this.seen.set(rec.startMs, first);
+    // Ce qui a été roulé sur un compte ne part pas sous un autre.
+    if (!this.owner || (first.owner && first.owner !== this.owner)) return;
+    const riddenS = riddenSeconds(rec);
+    const key = `${rec.startMs}-${riddenS}`;
+    if (riddenS < LAST_RIDE_MIN_S || key === this.taken) return;
     this.taken = key;
     const { startMs, endMs, timerS, sport } = rec;
     let fit: Uint8Array;
@@ -92,16 +101,16 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
       this.deps.log(`dernière sortie : encodage impossible (${errMsg(e)})`);
       return;
     }
-    await this.offer({ startMs, endMs, timerS, ...names, ...(sport === 'run' ? { sport } : {}), fit }, outing);
+    await this.offer({ startMs, endMs, timerS, ...names, ...(sport === 'run' ? { sport } : {}), fit }, first.outing, riddenS);
   }
 
-  /** Une sortie terminée. `outing` : la sortie du cycliste dont elle vient (app/ride-export.ts). */
-  async offer(ride: SavedRide, outing: number): Promise<void> {
+  /** Une sortie terminée. `outing` : la sortie du cycliste dont elle vient (app/ride-export.ts) ; `riddenS` : le temps pédalé. */
+  async offer(ride: SavedRide, outing: number, riddenS = ride.timerS): Promise<void> {
     if (ride.timerS < LAST_RIDE_MIN_S || !this.owner) return;
     const last = this.offered;
     // Un retour au calme après l'envoi donne un second fichier, plus court : il ne remplace pas la sortie elle-même.
-    if (last && last.outing === outing && last.startMs !== ride.startMs && ride.timerS < last.timerS) return;
-    this.offered = { outing, startMs: ride.startMs, timerS: ride.timerS };
+    if (last && last.outing === outing && last.startMs !== ride.startMs && riddenS < last.riddenS) return;
+    this.offered = { outing, startMs: ride.startMs, riddenS };
     if (this.pending?.owner === this.owner && !supersedes(ride, this.pending.ride)) return;
     this.pending = { owner: this.owner, ride };
     const { fit, ...meta } = ride;
