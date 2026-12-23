@@ -136,7 +136,7 @@
   #garage-computer[data-account='out'] #garage-computer-account { width: 210px; margin-left: -105px; }
   #garage-computer .strava-connect { min-height: 44px; }
   #garage-computer .strava-connect img { width: 198px; height: 40px; }
-  #garage-computer .account-dev { min-height: 44px; }
+  #garage-computer .account-dev { min-height: 44px; font-size: 12px; white-space: nowrap; } /* sur une ligne : sinon les liens légaux sortent d'un iPhone */
   #garage-computer .account-legal a { height: 44px; }
   #garage-computer .account-pitch span, #garage-computer .account-legal { font-size: 11px; }
 }
