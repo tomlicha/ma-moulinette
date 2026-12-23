@@ -5,7 +5,7 @@
 // l'Alpe est à 14 km : il se vérifie sur la vraie vue 3D posée à mi-trajet (tools/perf/lift-bench.html). Captures
 // `.e2e/cabines-<profil>-*.png`. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
-const { ROOT, openPage, newContext, watchErrors, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
+const { ROOT, openPage, newContext, watchErrors, sleep, Steps, screenshot, activeProfile, waitForRender } = require('../lib.cjs');
 
 module.exports = async function cabines({ browser, url }) {
   const shot = (page, name) => screenshot(page, path.join(ROOT, '.e2e', `cabines-${activeProfile()?.name ?? 'defaut'}-${name}.png`));
@@ -37,11 +37,14 @@ module.exports = async function cabines({ browser, url }) {
     return false;
   };
 
-  await click('connect-sim');
-  await until(() => false, 1000);
-  await click('ride-toggle');
+  // La vue 3D d'abord, sur l'écran Sortie où sa construction se presse : sans carte graphique, WebKit met plusieurs minutes,
+  // et le cycliste aurait passé l'ascenseur avant la première image.
   await page.evaluate(() => (location.hash = '#sortie'));
-  // Le pied de l'ascenseur est à 480 m, à quelque 25 km/h ; la vue 3D se construit pendant ce temps.
+  if (!(await waitForRender(page, 420_000))) steps.fail('la vue 3D ne s’est pas construite');
+  await click('connect-sim');
+  await sleep(1000);
+  await click('ride-toggle');
+  // Le pied de l'ascenseur est à 480 m, à quelque 25 km/h.
   await until((s) => Number(s.cosmos) >= 0.9, 420_000);
   await steps.mark('dans l’ascenseur, en pleine galaxie', { cosmos: (c) => Number(c) >= 0.9, hud: /Gare céleste dans/ });
   await shot(page, 'ascenseur');
