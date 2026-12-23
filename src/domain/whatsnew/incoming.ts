@@ -1,8 +1,8 @@
-import type { EntryIcon, EntryKind, WhatsNewEntry } from './entries';
+import type { EntryArt, EntryIcon, EntryKind, WhatsNewEntry } from './entries';
 import { newestId, selectForCard } from './unseen';
 
-/** Combien de nouveautés l'invitation à mettre à jour détaille ; le reste se compte, et se lit dans le journal. */
-export const INCOMING_SHOWN = 3;
+/** Combien de nouveautés l'invitation à mettre à jour détaille (le héros et trois « Et aussi ») ; le reste se compte, et se lit dans le journal. */
+export const INCOMING_SHOWN = 4;
 
 /** Ce que la nouvelle version apporte, tel que l'invitation à mettre à jour le présente. */
 export interface Incoming {
@@ -19,10 +19,10 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 /** Une entrée venue du réseau, réduite à ce qui s'affiche ; `undefined` si elle est mal formée. */
 function parse(raw: unknown): WhatsNewEntry | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { id, kind, title, text, icon, featured } = raw as Record<string, unknown>;
+  const { id, kind, title, text, icon, art, featured } = raw as Record<string, unknown>;
   if (!isText(id) || !isText(title) || !isText(text) || !isText(icon)) return undefined;
   const k: EntryKind = kind === 'new' ? 'new' : 'improved';
-  return { id, kind: k, title, text, icon: icon as EntryIcon, featured: featured === true };
+  return { id, kind: k, title, text, icon: icon as EntryIcon, ...(isText(art) && { art: art as EntryArt }), featured: featured === true };
 }
 
 /**

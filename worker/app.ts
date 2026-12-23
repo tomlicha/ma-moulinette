@@ -16,6 +16,8 @@ import { createFriends } from '../src/server/friends.ts';
 import { createSync } from '../src/server/sync.ts';
 import { createRides } from '../src/server/rides.ts';
 import { createD1RideStore } from './ride-store.ts';
+import { createLastRide } from '../src/server/last-ride.ts';
+import { createD1LastRideStore } from './last-ride-store.ts';
 import { createUserStrava } from '../src/server/user-strava.ts';
 import { createAccountDeletion, createAccountErasure, stravaAccess } from '../src/server/account-erasure.ts';
 import { createStravaRevocations } from '../src/server/strava-revocation.ts';
@@ -174,6 +176,9 @@ export default {
 
     const ridden = await createRides(accounts, createD1RideStore(env.DB))(req);
     if (ridden) return ridden;
+
+    const lastRide = await createLastRide(accounts, createD1LastRideStore(env.DB))(req);
+    if (lastRide) return lastRide;
 
     const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
     if (friends) return friends;

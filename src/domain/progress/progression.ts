@@ -1,5 +1,5 @@
 import { challengeStates, type ChallengeState } from './challenges/challenges';
-import { CHALLENGE_POINTS } from './challenges/model';
+import { CHALLENGE_POINTS, type Challenge } from './challenges/model';
 import type { CourseLoop } from './course-loops';
 import type { RideEntry } from './ride-entry';
 import { scoreRides, type ScoredRide } from './score';
@@ -10,9 +10,10 @@ export interface Progression {
   challenges: ChallengeState[];
 }
 
-export function progressionOf(rides: readonly RideEntry[], loops: readonly CourseLoop[]): Progression {
+/** `list` : les défis du catalogue, ou ceux d'un essai. */
+export function progressionOf(rides: readonly RideEntry[], loops: readonly CourseLoop[], list?: readonly Challenge[]): Progression {
   const base = scoreRides(rides, loops);
-  const challenges = challengeStates(base, { loops });
+  const challenges = challengeStates(base, { loops }, list);
   let bonus = 0;
   const scored = base.map((s) => {
     const gains = challenges

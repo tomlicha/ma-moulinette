@@ -18,12 +18,17 @@ describe('incomingNews', () => {
     expect(news?.shown.map((e) => e.id)).toEqual(['2026-12-04-z', '2026-12-03-m']);
   });
 
-  it('en détaille trois, la vedette d’abord, et compte toutes les autres', () => {
-    const published = ['b', 'c', 'd', 'e'].map((n) => entry(`2026-12-04-${n}`, { featured: n === 'c' }));
+  it('en détaille quatre, la vedette d’abord, et compte toutes les autres', () => {
+    const published = ['b', 'c', 'd', 'e', 'f'].map((n) => entry(`2026-12-04-${n}`, { featured: n === 'c' }));
     const news = incomingNews(published, [], undefined, NOW);
-    expect(news?.shown.map((e) => e.id)).toEqual(['2026-12-04-c', '2026-12-04-e', '2026-12-04-d']);
-    expect(news?.total).toBe(4);
-    expect(news?.newestId).toBe('2026-12-04-e');
+    expect(news?.shown.map((e) => e.id)).toEqual(['2026-12-04-c', '2026-12-04-f', '2026-12-04-e', '2026-12-04-d']);
+    expect(news?.total).toBe(5);
+    expect(news?.newestId).toBe('2026-12-04-f');
+  });
+
+  it('garde le dessin de la vedette, montré en grand', () => {
+    const news = incomingNews([entry('2026-12-04-a', { art: 'map' })], [], undefined, NOW);
+    expect(news?.shown[0]?.art).toBe('map');
   });
 
   it('ne dit rien sans nouveauté, ni sur un catalogue illisible', () => {
