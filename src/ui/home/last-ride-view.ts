@@ -27,7 +27,8 @@ export interface LastRideViewDeps {
  * signale ; la sauvegarde est dans app/last-ride-backup.ts, les envois dans app/ride-export.ts.
  */
 export function setupLastRide({ backup, exporter, chip, dialog }: LastRideViewDeps): void {
-  dialog.className = 'rider-dialog name-dialog lastride-dialog';
+  // Sans `name-dialog` : cette classe désigne la fenêtre du nom (ui/account/account-chip.ts), et celle-ci la précède dans la page.
+  dialog.className = 'rider-dialog lastride-dialog';
   dialog.setAttribute('aria-labelledby', 'lastride-title');
   dialog.innerHTML = `
     <div class="rider-card name-card lastride-card">
