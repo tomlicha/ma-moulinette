@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import { GroupDeparture, type GroupDepartureDeps } from './group-departure';
-import type { GroupPlan } from './group-session';
+import { GroupSession, type GroupPlan, type GroupWorld } from './group-session';
 
 const solo = { name: 'Solo', steps: [], warnings: [] } as unknown as Workout;
 const group = { name: 'Groupe', steps: [], warnings: [] } as unknown as Workout;
@@ -122,5 +122,44 @@ describe('GroupDeparture', () => {
     });
     expect(() => departure.depart(plan)).toThrow('boum');
     expect(departure.departing).toBe(false);
+  });
+});
+
+describe('une sortie ou une séance qui s’arrête, en groupe', () => {
+  const NOW = 1_000_000;
+
+  /** Un groupe rejoint, son horloge mesurée ; `t0` avant `NOW` : il est déjà parti. */
+  function inGroup(t0: number) {
+    const world = { who: vi.fn(), ping: vi.fn(), createGroup: vi.fn(), joinGroup: vi.fn(), leaveGroup: vi.fn(), routeGroup: vi.fn(), resumeGroup: vi.fn(), startGroupNow: vi.fn() } satisfies GroupWorld;
+    const session = new GroupSession({ world, now: () => NOW, setTimer: () => 0, clearTimer: () => {} });
+    session.handle({ type: 'groupState', group: { id: 'g1', name: 'Séance de Léa', workout: group, courseId: 'col', t0, members: [], ftpW: 250, massKg: 75, leader: 1, routes: [] } });
+    session.handle({ type: 'time', c: NOW, s: NOW });
+    return { session, world };
+  }
+
+  it('échauffement arrêté avant le départ : on garde son groupe', () => {
+    const { session, world } = inGroup(NOW + 60_000);
+    setup().departure.leaveIfOver(session);
+    expect(session.pending).toBe(true);
+    expect(world.leaveGroup).not.toHaveBeenCalled();
+  });
+
+  it('séance partie : on quitte le groupe', () => {
+    const { session, world } = inGroup(NOW - 1000);
+    expect(session.running).toBe(true);
+    setup().departure.leaveIfOver(session);
+    expect(session.group).toBeUndefined();
+    expect(world.leaveGroup).toHaveBeenCalledTimes(1);
+  });
+
+  it('un arrêt provoqué par la bascule ne fait pas quitter', () => {
+    const { session, world } = inGroup(NOW - 1000);
+    const { departure, ride } = setup();
+    ride.start.mockImplementation(() => {
+      departure.leaveIfOver(session);
+    });
+    departure.depart(plan);
+    expect(session.running).toBe(true);
+    expect(world.leaveGroup).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,8 @@
 'use strict';
 // Rouler avec d'autres, côté accueil (docs/design/groupe.md) : sur iPhone 13 en paysage plein écran, compte connecté, salle
-// simulée. La pastille « En ligne », le panneau (coureurs, recherche, groupes), rejoindre un coureur en sortie, créer une
-// séance de groupe, la salle d'attente, le départ commun, la séance verrouillée (ni pause ni palier), quitter le groupe.
+// simulée. La pastille « En ligne », le panneau (coureurs, recherche, groupes), les amis et leur invitation, rejoindre un
+// coureur en sortie, créer une séance de groupe, la salle d'attente, s'échauffer, la pastille du départ, « Partir
+// maintenant », la bascule, la séance verrouillée (ni pause ni palier), quitter le groupe.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
@@ -71,7 +72,8 @@ module.exports = async function online({ playwright, browser, url }) {
       buf[4] = (start.forward ? 1 : 0) | 8;
       buf.writeUInt16LE(start.edgeRank, 5);
       buf.writeUInt16LE(0xffff, 7);
-      buf.writeUInt32LE(Math.round(toRoadS(aheadM + ((Date.now() - t0) / 1000) * 4) * 100), 9);
+      // Bornée au bout de la route : le scénario peut durer (vue 3D d'un runner sans GPU).
+      buf.writeUInt32LE(Math.round(toRoadS(Math.min(start.lengthM - 5, aheadM + ((Date.now() - t0) / 1000) * 4)) * 100), 9);
       buf.writeUInt32LE((Date.now() - t0) >>> 0, 13);
       buf.writeUInt16LE(400, 17);
       buf.writeUInt16LE(230, 19);
@@ -85,7 +87,11 @@ module.exports = async function online({ playwright, browser, url }) {
       heard.push(msg);
       const send = (m) => ws.send(JSON.stringify(m));
       if (msg.type === 'time') send({ type: 'time', c: msg.c, s: Date.now() });
-      if (msg.type === 'friends') friendsSaid = msg.ids;
+      if (msg.type === 'friends') {
+        friendsSaid = msg.ids;
+        // Comme la salle : qui a ajouté le créateur en ami (ici Marc) apprend qu'il ouvre une séance.
+        if (msg.ids.includes('u-marc')) send({ type: 'groupInvite', id: 'g8', name: 'Marc', workoutName: 'Sweet spot', t0: Date.now() + 120_000 });
+      }
       if (msg.type === 'who') {
         const q = fold(msg.q ?? '');
         send({
@@ -103,10 +109,11 @@ module.exports = async function online({ playwright, browser, url }) {
         send({ type: 'followStart', slot: 2, name: 'Lucie', pos: { edgeId: start.edgeId, forward: start.forward, s: toRoadS(aheadM) } });
       }
       if (msg.type === 'groupCreate') {
-        // Le départ est dans 4 s (la vraie salle borne à 30 s au moins : ici, on veut un scénario court).
-        send({ type: 'groupState', group: { id: 'g1', name: 'Séance de Tom L.', workout: msg.workout, courseId: msg.courseId, t0: Date.now() + 4000, members: [{ slot: 1, name: 'Tom L.' }], ftpW: msg.ftpW, massKg: msg.massKg, leader: 1, routes: [] } });
+        // Comme la salle : le départ dans le délai demandé (des minutes) ; « Partir maintenant » l'avancera.
+        send({ type: 'groupState', group: { id: 'g1', name: 'Séance de Tom L.', workout: msg.workout, courseId: msg.courseId, t0: Date.now() + msg.startInS * 1000, members: [{ slot: 1, name: 'Tom L.' }], ftpW: msg.ftpW, massKg: msg.massKg, leader: 1, routes: [] } });
         setTimeout(() => send({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom L.' }, { slot: 2, name: 'Lucie' }] }), 1000);
       }
+      if (msg.type === 'groupStartNow') send({ type: 'groupTime', id: 'g1', t0: Date.now() + 10_000 });
     });
   });
   await page.reload({ waitUntil: 'load' });
@@ -118,7 +125,8 @@ module.exports = async function online({ playwright, browser, url }) {
     fs.mkdirSync(dir, { recursive: true });
     return screenshot(page, path.join(dir, `online-${name}.png`));
   };
-  const waitFor = async (fn, ms = 8000) => {
+  // Large : un runner sans GPU se fige plusieurs secondes ; l'attente rend la main dès que l'état est là.
+  const waitFor = async (fn, ms = 30_000) => {
     const t = Date.now();
     while (Date.now() - t < ms) {
       if (await page.evaluate(fn)) return true;
@@ -132,6 +140,11 @@ module.exports = async function online({ playwright, browser, url }) {
       const t = (sel) => document.querySelector(sel)?.innerText?.replace(/\s+/g, ' ').trim() ?? null;
       const chip = document.getElementById('home-online-chip');
       const panel = document.getElementById('online-panel');
+      // `#group-pill`, `#group-countdown` et `#group-invite` n'existent qu'une fois le lot du groupe chargé.
+      const shown = (id) => {
+        const e = document.getElementById(id);
+        return e && !e.hidden ? e.textContent.replace(/\s+/g, ' ').trim() : null;
+      };
       return {
         label,
         hash: location.hash,
@@ -145,8 +158,21 @@ module.exports = async function online({ playwright, browser, url }) {
         groups: [...document.querySelectorAll('[data-o="groups"] .op-group')].map((n) => n.innerText.replace(/\s+/g, ' ').trim()),
         block: t('[data-o="block"]:not([hidden])'),
         lobbyHidden: document.querySelector('[data-o="lobby"]')?.hidden ?? null,
-        lobbyCount: t('[data-o="lobby-count"]'),
-        lobbyMembers: [...document.querySelectorAll('[data-o="lobby-members"] li')].map((n) => n.textContent),
+        // `textContent` : les capitales viennent du CSS, `innerText` les rendrait.
+        lobbyCount: document.querySelector('[data-o="lobby-count"]')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+        lobbyMembers: [...document.querySelectorAll('[data-o="lobby-members"] .op-who')].map((n) => n.textContent),
+        pedals: document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length,
+        nowHidden: document.querySelector('[data-o="now"]')?.hidden ?? null,
+        warmupHidden: document.querySelector('[data-o="warmup"]')?.hidden ?? null,
+        invite: shown('group-invite'),
+        departPill: shown('group-pill'),
+        departCount: shown('group-countdown'),
+        countsSeen: window.__counts ?? [],
+        rideLabel: document.getElementById('ride-toggle')?.textContent.trim() ?? null,
+        workoutShown: document.getElementById('wo-stop')?.hidden === false,
+        recapOpen: document.getElementById('recap')?.open ?? false,
+        // Un départ manqué se dit dans le panneau, sur la sortie et dans le journal (qui, lui, le garde).
+        missed: ['[data-o="notice"]', '#follow', '#log'].some((sel) => /Départ manqué|départ impossible/.test(document.querySelector(sel)?.textContent ?? '')),
         planText: t('[data-o="plan"]'),
         createDisabled: document.querySelector('[data-o="create"]')?.disabled ?? null,
         crowd: t('#crowd'),
@@ -184,6 +210,9 @@ module.exports = async function online({ playwright, browser, url }) {
   // Ajouter Marc en ami (l'étoile) : il passe en tête, le serveur de comptes et la salle le savent. À sens unique : rien d'autre.
   await steps.mark('avant les amis : aucun ami, étoiles vides', (s) => (s.stars.join() === 'false,false' ? undefined : `étoiles = ${s.stars}`));
   await page.evaluate(() => [...document.querySelectorAll('[data-o="riders"] .op-star')][1]?.click());
+  // L'invitation s'efface au bout de 20 s : on la relève dès qu'elle paraît.
+  await page.waitForSelector('#group-invite:not([hidden])', { state: 'attached', timeout: 15_000 }).catch(() => {});
+  await steps.mark('invitation : Marc, mon ami, ouvre une séance', (s) => (/^Marc ouvre une séance ?Rejoindre$/.test(s.invite ?? '') ? undefined : `invitation = ${s.invite}`));
   await waitFor(() => document.querySelector('[data-o="riders"] .op-who')?.textContent === 'Marc');
   await sleep(400);
   await steps.mark('Marc ajouté en ami : en tête, étoile pleine', (s) => {
@@ -233,27 +262,77 @@ module.exports = async function online({ playwright, browser, url }) {
   await waitFor(() => !document.querySelector('[data-o="create"]')?.disabled);
   await steps.mark('créer : séance choisie', (s) => (/sweet spot · Col des Érables/i.test(s.planText ?? '') && !s.createDisabled ? undefined : `plan = ${s.planText}, bouton désactivé = ${s.createDisabled}`));
   await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
-  await waitFor(() => !document.querySelector('[data-o="lobby"]')?.hidden);
-  await sleep(1300);
+  await waitFor(() => document.querySelectorAll('[data-o="lobby-members"] .op-who').length === 2 && document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length === 1);
   await steps.mark('salle d’attente', (s) => {
     if (s.lobbyHidden !== false) return 'la salle d’attente est cachée';
-    if (!/Départ dans/.test(s.lobbyCount ?? '')) return `décompte = ${s.lobbyCount}`;
+    if (!/Départ dans ?\d+:\d\d/.test(s.lobbyCount ?? '')) return `décompte = ${s.lobbyCount}`;
     if (s.lobbyMembers.join() !== 'Tom L.,Lucie') return `membres = ${s.lobbyMembers}`;
+    if (s.pedals !== 1) return `un seul coureur pédale (Lucie) : ${s.pedals}`;
+    if (s.nowHidden !== false) return '« Partir maintenant » est caché au créateur';
+    if (s.warmupHidden !== false) return '« S’échauffer » est caché';
+    if (s.invite) return `invitation encore affichée dans un groupe : ${s.invite}`;
     const created = last('groupCreate');
     if (!/sweet spot/i.test(created?.workout?.name ?? '') || created?.courseId !== 'col') return `création = ${JSON.stringify(created && { w: created.workout?.name, c: created.courseId })}`;
   });
   await shot('3-attente');
 
-  // Au départ : la sortie s'ouvre, la séance tourne avec l'horloge du groupe, sans pause ni palier suivant.
-  await waitFor(() => location.hash === '#sortie', 9000);
-  await sleep(2500);
+  // « S'échauffer » : une sortie libre sur le parcours du groupe, pas la séance choisie ; la pastille garde le décompte.
+  // La vue 3D d'abord : sa construction fige la page d'un runner sans GPU, et la suite suit l'horloge réelle.
+  await waitForRender(page);
+  await page.click('[data-o="warmup"]', { timeout: 30_000 });
+  await waitFor(() => location.hash === '#sortie' && document.getElementById('group-pill')?.hidden === false && document.getElementById('ride-toggle')?.textContent.trim() === 'Arrêter la sortie');
+  await steps.mark('échauffement : sortie libre et pastille du départ', (s) => {
+    if (s.hash !== '#sortie') return `écran = ${s.hash}`;
+    if (s.panelOpen) return 'le panneau est resté ouvert';
+    if (!/^Départ \d+:\d\d · 2 coureurs$/.test(s.departPill ?? '')) return `pastille du départ = ${s.departPill}`;
+    if (s.rideLabel !== 'Arrêter la sortie') return `la sortie n’est pas lancée : ${s.rideLabel}`;
+    if (s.workoutShown) return 'la séance choisie a démarré avant le départ';
+  });
+  await shot('4-echauffement');
+
+  // La pastille ouvre la salle d'attente sans quitter ni arrêter la sortie.
+  await page.click('#group-pill', { timeout: 30_000 });
+  await waitFor(() => document.getElementById('online-panel').open && document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length === 2 && document.querySelector('[data-o="warmup"]').hidden);
+  await steps.mark('pastille touchée : la salle d’attente, sans arrêter la sortie', (s) => {
+    if (!s.panelOpen || s.lobbyHidden !== false) return 'la salle d’attente n’est pas ouverte';
+    if (s.hash !== '#sortie' || s.rideLabel !== 'Arrêter la sortie') return `écran = ${s.hash}, bouton = ${s.rideLabel}`;
+    if (s.pedals !== 2) return `les deux coureurs pédalent : ${s.pedals}`;
+    if (s.warmupHidden !== true) return '« S’échauffer » reste proposé alors que je roule';
+  });
+  await shot('5-attente-en-sortie');
+
+  // « Partir maintenant » : la salle ramène le départ à dix secondes. La page note elle-même les chiffres du grand décompte :
+  // elle peut se figer et ne laisser au test que quelques-unes de ces secondes.
+  await page.evaluate(() => {
+    const seen = (window.__counts = []);
+    new MutationObserver(() => {
+      const count = document.getElementById('group-countdown');
+      const n = count && !count.hidden ? count.querySelector('b').textContent : '';
+      if (n && seen.at(-1) !== n) seen.push(n);
+    }).observe(document.getElementById('group-departure'), { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  await page.click('[data-o="now"]', { timeout: 30_000 });
+  await waitFor(() => window.__counts.length > 0);
+  await steps.mark('« Partir maintenant » : le grand décompte', (s) => {
+    const asked = heard.filter((m) => m.type === 'groupStartNow').length;
+    if (asked !== 1) return `la salle a reçu ${asked} « groupStartNow »`;
+    if (!s.countsSeen.length || s.countsSeen.some((n) => !(Number(n) >= 1 && Number(n) <= 10))) return `grand décompte = ${JSON.stringify(s.countsSeen)}`;
+    if (last('groupLeave')) return 'le groupe a été quitté avant le départ';
+  });
+
+  // Au départ : la sortie bascule dans le groupe, la séance tourne avec son horloge, sans pause ni palier suivant.
+  await waitFor(() => /Séance de groupe · 2 coureurs/.test(document.getElementById('crowd')?.textContent ?? '') && document.getElementById('wo-stop')?.hidden === false, 60_000);
   await steps.mark('départ du groupe : séance verrouillée', (s) => {
     if (s.hash !== '#sortie') return `écran = ${s.hash}`;
     if (!/Séance de groupe · 2 coureurs/.test(s.crowd ?? '')) return `pastille = ${s.crowd}`;
     if (s.pauseHidden !== true || s.skipHidden !== true) return `pause cachée = ${s.pauseHidden}, palier cachée = ${s.skipHidden}`;
     if (!/Quitter/.test(s.stopLabel ?? '')) return `bouton = ${s.stopLabel}`;
+    if (s.departPill || s.departCount) return `le décompte reste : ${s.departPill ?? s.departCount}`;
+    if (s.panelOpen || s.recapOpen) return `panneau ouvert = ${s.panelOpen}, récapitulatif ouvert = ${s.recapOpen}`;
+    if (s.rideLabel !== 'Arrêter la sortie') return `la sortie s’est arrêtée : ${s.rideLabel}`;
+    if (s.missed) return 'un message de départ manqué est affiché';
   });
-  await shot('4-groupe');
+  await shot('6-groupe');
 
   // Quitter le groupe : la salle le sait, la pastille redevient celle de la salle, la sortie redevient libre.
   await page.evaluate(() => document.getElementById('wo-stop')?.click());
