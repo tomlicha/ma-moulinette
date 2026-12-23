@@ -1,5 +1,5 @@
 import { FTP_LIMITS, MASS_LIMITS, clampValue, wattsPerKg } from '../../domain/sim/rider-limits';
-import { zoneRangesW } from '../../domain/workout/zones';
+import { powerRangeText, zoneRangesW } from '../../domain/workout/zones';
 import type { setupWheel } from '../shared/wheel-picker';
 
 interface Field {
@@ -54,8 +54,7 @@ export function setupRiderProfile(o: {
     zonesOut.replaceChildren(
       ...zoneRangesW(ftp).map((z) => {
         const li = document.createElement('li');
-        const range = z.fromW === undefined ? `≤ ${z.toW} W` : z.toW === undefined ? `≥ ${z.fromW} W` : `${z.fromW}–${z.toW} W`;
-        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${range}</b>`;
+        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${powerRangeText(z)}</b>`;
         return li;
       }),
     );
