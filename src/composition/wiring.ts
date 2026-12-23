@@ -142,6 +142,8 @@ export interface Wiring {
   refreshWorkoutButtons: () => void;
   refreshWorkoutChoices: () => void;
   relief: number | undefined;
+  /** Le parcours d'une sortie qui démarre : celui choisi sur l'accueil, ou celui du groupe qu'on attend (composition/ride.ts). */
+  rideCourseId(): string;
   renderDevices: () => void;
   /** Ce qui empêche de démarrer, selon le sport : trainer à vélo, tapis ou capteur de foulée en course (composition/trainer.ts). */
   refreshRideBlock: () => void;

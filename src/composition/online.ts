@@ -1,7 +1,7 @@
 import { FriendsList } from '../app/friends-list';
-import { GroupSession, type GroupLeaveReason } from '../app/group-session';
+import type { GroupDeparture } from '../app/group-departure';
+import { GroupSession, type GroupLeaveReason, type GroupPlan } from '../app/group-session';
 import { changeFriend, fetchFriends } from '../infra/net/friends';
-import type { GroupDrift } from '../domain/group/drift';
 import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { OnlineRider } from '../infra/net/group-protocol';
@@ -145,15 +145,10 @@ export function composeOnline(w: Wiring): void {
   const here = w.ridersHere;
   w.ridersHere = () => here().map((r) => ({ ...r, groupRank: groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1 }));
 
-  /** Se compare aux autres membres du groupe : seul hors du peloton, il se recale (docs/design/groupe.md). */
-  let drift: GroupDrift | undefined; // chargé au premier départ (budget du lancement)
-  groups.on('resync', (plan) => {
-    w.journey.refreshRouting();
-    w.rideSession.repace(new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref));
-    drift?.reset();
-    w.log('séance de groupe : recalé sur le groupe');
-    w.followNotice('Recalé sur le groupe.');
-  });
+  /** La séance partie (départ, recalage, dérive) : chargée à part (budget), dès qu'on entre dans un groupe. */
+  let departure: GroupDeparture | undefined;
+  const pace = (plan: GroupPlan) => new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
+  const loadDeparture = () => import('./group-ride-kit').then((m) => (departure ??= m.createGroupRideKit(w, pace, () => online.panel?.close())));
 
   // Un choix du créateur est arrivé : le prolongement de la route déjà calculé par défaut n'est plus le bon.
   groups.on('routes', () => w.journey.refreshRouting());
@@ -165,6 +160,7 @@ export function composeOnline(w: Wiring): void {
   groups.on('changed', (g) => {
     const line = g ? `${g.id}, ${g.members.length} membre(s), ${groups.isLeader ? 'créateur' : 'invité'}` : '';
     if (line !== loggedGroup && (loggedGroup = line)) w.log(`séance de groupe : ${line}, départ dans ${Math.round(-groups.elapsedMs() / 1000)} s`);
+    if (g) void loadDeparture().catch(() => {}); // prêt avant l'heure ; un échec se dit au départ
     online.whenLoaded((panel) => panel.setGroup(g));
     w.crowd.setGroupLine(g && groups.running ? groupPill(g.members.length) : undefined);
   });
@@ -175,29 +171,24 @@ export function composeOnline(w: Wiring): void {
   /** La séance choisie sur l'accueil avant le départ du groupe : on la remet à la fin. */
   let before: Workout | undefined;
 
-  /** Le départ : même séance, même parcours, au même instant. */
+  /** Le départ : même séance, même parcours, au même instant (app/group-departure.ts). */
   groups.on('go', (plan) => {
-    if (w.rideSession.active || w.workoutSession.running) return groups.leave('busy');
-    if (!w.trainerCtl.connected) return groups.leave('missed');
-    w.autoStart.disarm();
-    void import('../domain/group/drift').then((m) => (drift ??= new m.GroupDrift()));
-    before = w.workoutSession.workout;
-    w.workoutSession.select(plan.workout);
-    // Le même trajet pour tous, donc la même simulation : au carrefour, le choix du créateur du groupe, relayé par la salle.
-    w.journey.setGroupRouting({
-      choiceFor: (leg) => groups.routeFor(leg),
-      get decides() {
-        return groups.isLeader;
-      },
-      decide: (leg, index) => groups.decide(leg, index),
-    });
-    online.panel?.close();
-    w.router.go('sortie');
-    const pace = new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
-    w.rideSession.start(w.riderInputs.rideMassKg, plan.courseId, undefined, pace);
-    w.workoutSession.start(() => groups.elapsedS());
-    w.crowd.setGroupLine(groupPill(groups.members().length));
-    w.log(`séance de groupe : ${plan.name}, ${plan.workout.name}`);
+    void loadDeparture()
+      .then((d) => {
+        if (groups.group?.id !== plan.id) return; // quitté le temps du chargement
+        const out = d.depart(plan);
+        if (!out.ok) return groups.leave(out.reason);
+        before = out.before;
+        w.crowd.setGroupLine(groupPill(groups.members().length));
+        w.log(`séance de groupe : ${plan.name}, ${plan.workout.name}`);
+      })
+      .catch((e: unknown) => {
+        w.log(`séance de groupe : départ impossible (${e instanceof Error ? e.message : e})`);
+        groups.leave('manual');
+        const text = 'Départ manqué : recharge la page.';
+        online.whenLoaded((panel) => panel.notice(text));
+        w.followNotice(text);
+      });
   });
 
   /** On n'est plus dans le groupe (choix, décrochage, fin, connexion perdue) : la sortie redevient libre. */
@@ -219,30 +210,11 @@ export function composeOnline(w: Wiring): void {
     }
   });
 
-  // La séance de groupe va jusqu'au bout, ou on l'arrête : dans les deux cas, on quitte le groupe.
-  w.workoutSession.on('ended', () => {
-    if (groups.group) groups.leave('manual');
-  });
-  w.rideSession.on('stopped', () => {
-    if (groups.group) groups.leave('manual');
-  });
-
-  // Chaque pas de la sortie en groupe : sans pédaler pendant une minute, on sort du groupe.
-  let lastMs = performance.now();
-  w.rideSession.on('started', () => {
-    lastMs = performance.now();
-    drift?.reset();
-  });
-  w.rideSession.on('tick', ({ snapshot, powerW }) => {
-    const now = performance.now();
-    const dtS = Math.min(1, (now - lastMs) / 1000);
-    lastMs = now;
-    if (!groups.running) return;
-    groups.update(dtS, powerW);
-    // Les autres membres qui roulent et que la salle nous montre : on doit être avec eux.
-    // Leurs positions reçues, pas leurs places à l'écran : c'est elles qui disent si l'on s'est écarté.
-    const seen = w.ridersHere().filter((r) => r.riding && r.groupRank! >= 0);
-    const p = w.journey.pointAt(snapshot.distanceM);
-    if (drift?.update(dtS, p, seen.map((r) => r.point), groups.members().length - 1)) groups.resync();
-  });
+  // Une fois partie, la séance de groupe va jusqu'au bout, ou on l'arrête : dans les deux cas, on quitte le groupe. Avant le
+  // départ (échauffement), on le garde ; les arrêts que la bascule provoque ne comptent pas.
+  const leaveIfOver = () => {
+    if (groups.running && !departure?.departing) groups.leave('manual');
+  };
+  w.workoutSession.on('ended', leaveIfOver);
+  w.rideSession.on('stopped', leaveIfOver);
 }

@@ -57,12 +57,12 @@ const SYNC_GIVE_UP_MS = 2000;
 export const RESUME_WAIT_MS = 9.5 * 60_000;
 
 /**
- * Pourquoi on n'est plus dans le groupe. `missed`, `busy` et `run` : le départ est venu sans que le trainer soit prêt, en pleine
- * sortie, ou pendant une course à pied.
+ * Pourquoi on n'est plus dans le groupe. `missed` et `run` : le départ est venu sans que le trainer soit prêt, ou pendant une
+ * course à pied.
  */
-export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'busy' | 'run' | 'offline' | GroupClosedReason;
+export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'run' | 'offline' | GroupClosedReason;
 /** Quitter pour ces raisons-là vient de nous : la salle doit le savoir. Les autres, c'est elle qui l'a dit (ou la connexion est perdue). */
-const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'busy', 'run'];
+const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'run'];
 
 export interface GroupSessionDeps {
   world: GroupWorld;

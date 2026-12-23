@@ -49,7 +49,7 @@ describe('la pastille et les raisons de départ', () => {
   });
   it('explique tout sauf ce que le coureur a voulu', () => {
     expect(leftText('manual', 'x')).toBe('');
-    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'busy', 'run']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
+    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
     expect(leftText('run', 'x')).toBe('Départ manqué : une course à pied était en cours.');
     expect(leftText('over', 'Séance de Léa')).toContain('Séance de Léa');
   });

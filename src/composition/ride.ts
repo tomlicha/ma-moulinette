@@ -21,6 +21,8 @@ export function composeRide(w: Wiring): void {
   w.startRide = startRide;
   w.startRideBehind = startRideBehind;
   w.stopRide = stopRide;
+  // En attendant le départ d'un groupe, on s'échauffe sur son parcours.
+  w.rideCourseId = () => (w.group?.pending ? w.group.group!.courseId : w.home.selectedCourseId());
 
   /**
    * Le trajet de la page, sur tous les mondes réunis : la simulation, la vue 3D et le HUD le partagent ; il repart du
@@ -87,7 +89,7 @@ export function composeRide(w: Wiring): void {
     // Garage en course à pied : « Rouler » démarre une course (composition/run.ts).
     if (w.devicesView.sport === 'run') return void w.startRun();
     w.autoStart.disarm();
-    rideSession.start(w.riderInputs.rideMassKg, w.home.selectedCourseId());
+    rideSession.start(w.riderInputs.rideMassKg, w.rideCourseId());
   }
 
   function startRideBehind(pos: NetPosition) {

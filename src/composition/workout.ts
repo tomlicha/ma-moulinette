@@ -53,7 +53,8 @@ export function composeWorkout(w: Wiring): void {
     workoutSession,
     trainer: w.trainerCtl,
     rideScreenOpen: () => w.router.current() === 'sortie',
-    workoutBlocked: () => workoutStartBlock() !== undefined,
+    // En attendant le départ d'un groupe, le coup de pédale et « Rouler » lancent une sortie libre, pour s'échauffer.
+    workoutBlocked: () => w.group?.pending === true || workoutStartBlock() !== undefined,
     startWorkout: () => startWorkout(),
     startRide: () => w.startRide(),
     log: w.log,

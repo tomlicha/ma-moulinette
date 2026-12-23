@@ -1,0 +1,64 @@
+import type { RidePacing } from '../domain/group/group-pace';
+import type { Workout } from '../domain/workout/model';
+import type { GroupPlan } from './group-session';
+import type { RideSession } from './ride-session';
+import type { WorkoutSession } from './workout-session';
+
+export interface GroupDepartureDeps {
+  trainerConnected(): boolean;
+  runActive(): boolean;
+  workout: Pick<WorkoutSession, 'running' | 'workout' | 'stop' | 'select' | 'start'>;
+  ride: Pick<RideSession, 'active' | 'start' | 'switchToGroup'>;
+  stopFollowing(): void;
+  massKg(): number;
+  /** Distance déjà enregistrée d'une sortie arrêtée et pas encore partie, en m. */
+  carriedM(): number;
+  /** Le rythme du groupe, que la sortie suivra. */
+  pace(plan: GroupPlan): RidePacing;
+  /** L'horloge de la séance : secondes depuis le départ du groupe. */
+  elapsedS(): number;
+  /** Ferme le panneau, ouvre la Sortie, pose les choix de route du groupe. */
+  enterRide(): void;
+}
+
+/**
+ * La bascule à l'heure du départ (docs/superpowers/specs/2026-12-23-lancement-groupe-design.md) : ce qu'on faisait en
+ * attendant (échauffement libre, suivi d'un coureur, séance solo, ou rien) laisse place à la séance du groupe, au départ de
+ * son parcours, sans que l'enregistrement recule.
+ */
+export class GroupDeparture {
+  private busy = false;
+
+  constructor(private readonly deps: GroupDepartureDeps) {}
+
+  /** Vrai pendant `depart()` : les arrêts qu'il provoque ne font pas quitter le groupe. */
+  get departing(): boolean {
+    return this.busy;
+  }
+
+  /**
+   * C'est l'heure. `before` : la séance choisie avant le départ (séance solo en cours comprise), à remettre après le groupe.
+   * En échec, rien ne bouge : une course à pied en cours (`run`), ou pas de home trainer (`missed`).
+   */
+  depart(plan: GroupPlan): { ok: true; before: Workout | undefined } | { ok: false; reason: 'missed' | 'run' } {
+    const { workout, ride } = this.deps;
+    if (this.deps.runActive()) return { ok: false, reason: 'run' };
+    if (!this.deps.trainerConnected()) return { ok: false, reason: 'missed' };
+    this.busy = true;
+    try {
+      const before = workout.workout;
+      this.deps.stopFollowing();
+      if (workout.running) workout.stop('départ du groupe');
+      workout.select(plan.workout);
+      // Avant la bascule : les choix de route du groupe doivent être posés quand le trajet se refait.
+      this.deps.enterRide();
+      const pace = this.deps.pace(plan);
+      if (ride.active) ride.switchToGroup(plan.courseId, pace);
+      else ride.start(this.deps.massKg(), plan.courseId, undefined, pace, this.deps.carriedM());
+      workout.start(() => this.deps.elapsedS());
+      return { ok: true, before };
+    } finally {
+      this.busy = false;
+    }
+  }
+}

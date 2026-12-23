@@ -666,6 +666,10 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     close() {
       if (dialog.open) leave(() => sender.dismiss(), () => {});
     },
+    /** La sortie continue sans geste du cycliste (départ d'un groupe) : l'envoi programmé est annulé, rien n'est relancé. */
+    withdraw() {
+      if (dialog.open) leave(() => sender.hold(), () => {});
+    },
     /** Le cycliste est reparti (arrêt puis quelques secondes de pédalage) : comme « Continuer ». */
     dismissByPedaling() {
       if (dialog.open) carryOn();

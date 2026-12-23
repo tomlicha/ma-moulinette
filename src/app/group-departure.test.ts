@@ -1,0 +1,113 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { RidePacing } from '../domain/group/group-pace';
+import type { Workout } from '../domain/workout/model';
+import { GroupDeparture, type GroupDepartureDeps } from './group-departure';
+import type { GroupPlan } from './group-session';
+
+const solo = { name: 'Solo', steps: [], warnings: [] } as unknown as Workout;
+const group = { name: 'Groupe', steps: [], warnings: [] } as unknown as Workout;
+const plan: GroupPlan = { id: 'g1', name: 'Séance de Léa', workout: group, courseId: 'col', ref: { ftpW: 250, massKg: 75 } };
+const pacing = {} as RidePacing;
+
+interface Over {
+  trainerConnected?: boolean;
+  runActive?: boolean;
+  rideActive?: boolean;
+  soloRunning?: boolean;
+  carriedM?: number;
+  massKg?: number;
+}
+
+/** Des faux qui notent leur nom dans `calls`, dans l'ordre où ils sont appelés. */
+function setup(over: Over = {}) {
+  const calls: string[] = [];
+  const spy = (name: string) => vi.fn((..._args: unknown[]) => void calls.push(name));
+  const workout = {
+    running: over.soloRunning ?? false,
+    workout: solo as Workout | undefined,
+    stop: spy('workout.stop'),
+    select: vi.fn((chosen: Workout | undefined) => {
+      calls.push('select');
+      workout.workout = chosen;
+      return true;
+    }),
+    start: spy('workout.start'),
+  };
+  const ride = { active: over.rideActive ?? false, start: spy('ride.start'), switchToGroup: spy('switchToGroup') };
+  const deps = {
+    trainerConnected: () => over.trainerConnected ?? true,
+    runActive: () => over.runActive ?? false,
+    workout,
+    ride,
+    stopFollowing: spy('stopFollowing'),
+    massKg: () => over.massKg ?? 75,
+    carriedM: () => over.carriedM ?? 0,
+    pace: vi.fn(() => pacing),
+    elapsedS: () => 12,
+    enterRide: spy('enterRide'),
+  } satisfies GroupDepartureDeps;
+  return { departure: new GroupDeparture(deps), deps, workout, ride, calls };
+}
+
+describe('GroupDeparture', () => {
+  it('bascule une sortie libre', () => {
+    const { departure, ride, workout, calls, deps } = setup({ rideActive: true });
+    expect(departure.depart(plan)).toEqual({ ok: true, before: solo });
+    expect(calls).toEqual(['stopFollowing', 'select', 'enterRide', 'switchToGroup', 'workout.start']);
+    expect(ride.switchToGroup).toHaveBeenCalledWith('col', pacing);
+    expect(ride.start).not.toHaveBeenCalled();
+    expect(deps.pace).toHaveBeenCalledWith(plan);
+    expect(workout.select).toHaveBeenCalledWith(group);
+    // La séance suit l'horloge du groupe.
+    const clockS = workout.start.mock.calls[0]![0] as () => number;
+    expect(clockS()).toBe(12);
+  });
+
+  it("arrête d'abord une séance solo", () => {
+    const { departure, workout, calls } = setup({ soloRunning: true, rideActive: true });
+    let during: boolean | undefined;
+    workout.stop.mockImplementation(() => {
+      calls.push('workout.stop');
+      during = departure.departing;
+    });
+    expect(departure.departing).toBe(false);
+    expect(departure.depart(plan)).toEqual({ ok: true, before: solo });
+    expect(workout.stop).toHaveBeenCalledWith('départ du groupe');
+    expect(calls.indexOf('workout.stop')).toBeLessThan(calls.indexOf('select'));
+    expect(during).toBe(true);
+    expect(departure.departing).toBe(false);
+  });
+
+  it('part avec la distance déjà enregistrée', () => {
+    const { departure, ride } = setup({ carriedM: 3200, massKg: 72 });
+    departure.depart(plan);
+    expect(ride.start).toHaveBeenCalledWith(72, 'col', undefined, pacing, 3200);
+    expect(ride.switchToGroup).not.toHaveBeenCalled();
+  });
+
+  it('sans trainer : manqué, rien ne bouge', () => {
+    const { departure, calls } = setup({ trainerConnected: false, rideActive: true });
+    expect(departure.depart(plan)).toEqual({ ok: false, reason: 'missed' });
+    expect(calls).toEqual([]);
+  });
+
+  it('course à pied en cours', () => {
+    const { departure, calls } = setup({ runActive: true });
+    expect(departure.depart(plan)).toEqual({ ok: false, reason: 'run' });
+    expect(calls).toEqual([]);
+  });
+
+  it('course à pied sans home trainer : la raison dite est la course', () => {
+    const { departure } = setup({ runActive: true, trainerConnected: false });
+    expect(departure.depart(plan)).toEqual({ ok: false, reason: 'run' });
+  });
+
+  it('un départ qui échoue en route ne laisse pas `departing` levé', () => {
+    const { departure, ride } = setup();
+    ride.start.mockImplementation(() => {
+      throw new Error('boum');
+    });
+    expect(() => departure.depart(plan)).toThrow('boum');
+    expect(departure.departing).toBe(false);
+  });
+});

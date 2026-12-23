@@ -77,8 +77,6 @@ export function leftText(reason: string, name: string): string {
       return 'Cette séance n’a pas pu être créée.';
     case 'missed':
       return 'Départ manqué : le trainer n’était pas prêt.';
-    case 'busy':
-      return 'Départ manqué : une sortie était déjà en cours.';
     case 'run':
       return 'Départ manqué : une course à pied était en cours.';
     default:
