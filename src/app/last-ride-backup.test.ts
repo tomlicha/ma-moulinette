@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LastRideMeta, SavedRide } from '../domain/progress/last-ride';
+import type { Recording } from '../infra/export/recorder';
 import type { LastRideApi } from '../infra/net/last-ride';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import { LastRideBackup } from './last-ride-backup';
@@ -46,11 +47,47 @@ class FakeApi implements LastRideApi {
 function setup(store = new MemStore()) {
   const api = new FakeApi();
   const log: string[] = [];
-  const backup = new LastRideBackup({ api, store, log: (m) => log.push(m) });
-  return { api, store, log, backup };
+  const encoded: Recording[] = [];
+  const loadEncoder = async () => ({ encodeActivity: (rec: Recording) => (encoded.push(rec), new Uint8Array([encoded.length])) });
+  const backup = new LastRideBackup({ api, store, log: (m) => log.push(m), loadEncoder });
+  return { api, store, log, backup, encoded };
 }
 
+/** Une sortie telle que l'export la publie (app/ride-export.ts). */
+function recording(minutes: number, sport?: 'run'): Recording {
+  return { ...(sport ? { sport } : {}), startMs: START, endMs: START + minutes * 60_000, elapsedS: minutes * 60, timerS: minutes * 60, samples: [], pauses: [] };
+}
+const names = { name: 'Ma Moulinette - Col', description: '🍁 Col' };
+
 describe('sauvegarde de la dernière sortie', () => {
+  it('encode et envoie la sortie publiée, avec son nom et son sport', async () => {
+    const { api, backup } = setup();
+    await backup.setAccount(u1);
+    await backup.record(recording(60, 'run'), names, 0);
+    expect(api.saved).toEqual([{ startMs: START, endMs: START + 3_600_000, timerS: 3600, ...names, sport: 'run', fit: new Uint8Array([1]) }]);
+  });
+
+  it('n’encode rien sous 2 minutes, sans compte, ni deux fois la même sortie', async () => {
+    const { api, backup, encoded } = setup();
+    await backup.record(recording(60), names, 0); // pas encore de compte
+    await backup.setAccount(u1);
+    await backup.record(recording(1), names, 0);
+    expect(encoded).toHaveLength(0);
+    await backup.record(recording(60), names, 0);
+    await backup.record(recording(60), names, 0);
+    expect(encoded).toHaveLength(1);
+    expect(api.saved).toHaveLength(1);
+  });
+
+  it('journalise un encodage impossible', async () => {
+    const store = new MemStore();
+    const log: string[] = [];
+    const backup = new LastRideBackup({ api: new FakeApi(), store, log: (m) => log.push(m), loadEncoder: async () => Promise.reject(new Error('hors ligne')) });
+    await backup.setAccount(u1);
+    await backup.record(recording(60), names, 0);
+    expect(log.join()).toContain('encodage impossible');
+  });
+
   it('envoie la sortie puis vide l’attente', async () => {
     const { api, store, backup } = setup();
     await backup.setAccount(u1);

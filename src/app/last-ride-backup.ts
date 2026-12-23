@@ -1,4 +1,5 @@
 import { LAST_RIDE_MIN_S, supersedes, type LastRideMeta, type SavedRide } from '../domain/progress/last-ride';
+import type { Recording } from '../infra/export/recorder';
 import type { LastRideApi } from '../infra/net/last-ride';
 import { toBase64 } from '../shared/util/base64';
 import type { KeyValueStore } from '../shared/util/key-value-store';
@@ -11,6 +12,8 @@ export interface LastRideBackupDeps {
   api: LastRideApi;
   store: KeyValueStore;
   log: (message: string) => void;
+  /** Le SDK FIT, chargé seulement quand une sortie est à garder. */
+  loadEncoder?: () => Promise<{ encodeActivity(rec: Recording): Uint8Array }>;
 }
 
 interface Pending {
@@ -37,6 +40,8 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
   private remote: LastRideMeta | undefined;
   private offered: { outing: number; startMs: number; timerS: number } | undefined;
   private sending: Promise<void> | undefined;
+  /** La dernière sortie encodée (départ et fin) : publiée deux fois, elle n'est prise qu'une. */
+  private taken: string | undefined;
 
   constructor(private readonly deps: LastRideBackupDeps) {
     super();
@@ -52,6 +57,7 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
       this.owner = undefined;
       this.remote = undefined;
       this.offered = undefined;
+      this.taken = undefined;
       this.remove(OWNER);
     }
     if (account.kind !== 'signed-in') {
@@ -61,6 +67,7 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
     if (this.owner !== account.id) {
       this.remote = undefined;
       this.offered = undefined;
+      this.taken = undefined;
     }
     this.owner = account.id;
     this.ownerStored = this.write(OWNER, account.id);
@@ -68,6 +75,24 @@ export class LastRideBackup extends TypedEmitter<{ changed: [] }> {
     this.emit('changed');
     await this.refresh();
     await this.flush();
+  }
+
+  /** Une sortie publiée par l'export : encodée en FIT si elle est à garder, puis proposée. */
+  async record(rec: Recording, names: { name: string; description: string }, outing: number): Promise<void> {
+    const key = `${rec.startMs}-${rec.endMs}`;
+    if (rec.timerS < LAST_RIDE_MIN_S || !this.owner || key === this.taken) return;
+    this.taken = key;
+    const { startMs, endMs, timerS, sport } = rec;
+    let fit: Uint8Array;
+    try {
+      const { encodeActivity } = await (this.deps.loadEncoder?.() ?? import('../infra/export/fit-activity'));
+      fit = encodeActivity(rec);
+    } catch (e) {
+      this.taken = undefined;
+      this.deps.log(`dernière sortie : encodage impossible (${errMsg(e)})`);
+      return;
+    }
+    await this.offer({ startMs, endMs, timerS, ...names, ...(sport === 'run' ? { sport } : {}), fit }, outing);
   }
 
   /** Une sortie terminée. `outing` : la sortie du cycliste dont elle vient (app/ride-export.ts). */

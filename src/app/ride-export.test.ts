@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SavedRide } from '../domain/progress/last-ride';
+import type { Recording } from '../infra/export/recorder';
 import type { StravaStatus } from '../infra/export/strava/client';
 import type { StravaPort } from '../infra/export/strava/port';
 import type { Measurement } from '../infra/sensors/types';
@@ -857,86 +857,53 @@ describe('RideExport : la sauvegarde de la dernière sortie', () => {
 
   async function listening(...args: Parameters<typeof setup>) {
     const ctx = await started(...args);
-    const rides: { ride: SavedRide; outing: number }[] = [];
-    ctx.exporter.on('recorded', (ride, outing) => void rides.push({ ride, outing }));
+    const rides: { rec: Recording; name: string; description: string; outing: number }[] = [];
+    ctx.exporter.on('recorded', (rec, names, outing) => void rides.push({ rec, ...names, outing }));
     return { ...ctx, rides };
   }
 
-  it('publie la sortie arrêtée, sans attendre un export', async () => {
-    const { exporter, pedal, flush, rides } = await listening();
+  it('publie la sortie arrêtée, sans attendre un export ni charger le SDK FIT', async () => {
+    const { exporter, pedal, encoder, rides } = await listening();
     pedal(130);
     exporter.onRideStopped();
-    await flush();
     expect(rides).toHaveLength(1);
-    expect(rides[0]!.ride).toMatchObject({ startMs: T0 + 1000, timerS: 130, name: 'Ma Moulinette - Col des Érables', description: expect.stringContaining('Col des Érables') });
-    expect(rides[0]!.ride.fit.length).toBe(13_000);
-    expect(rides[0]!.ride.sport).toBeUndefined();
+    expect(rides[0]).toMatchObject({ name: 'Ma Moulinette - Col des Érables', description: expect.stringContaining('Col des Érables'), outing: 0 });
+    expect(rides[0]!.rec).toMatchObject({ startMs: T0 + 1000, timerS: 130 });
+    expect(encoder.encodeActivity).not.toHaveBeenCalled();
   });
 
   it('publie la séance terminée sous son nom', async () => {
-    const { exporter, pedal, flush, rides } = await listening();
+    const { exporter, pedal, rides } = await listening();
     exporter.onWorkoutStarted('Sweet spot');
     pedal(130);
     exporter.onWorkoutFinished();
-    await flush();
-    expect(rides.map((r) => r.ride.name)).toEqual(['Ma Moulinette - Sweet spot']);
-  });
-
-  it('publie une course comme une course', async () => {
-    const { exporter, flush, rides } = await listening();
-    exporter.setSport('run');
-    for (let i = 0; i < 130; i++) {
-      exporter.onRun({ speedKmh: 10, distanceM: i * 3, altitudeM: 0, cadenceSpm: 170, energyKcal: i } as never);
-      vi.advanceTimersByTime(1000);
-    }
-    exporter.onRideStopped();
-    await flush();
-    expect(rides[0]!.ride.sport).toBe('run');
+    expect(rides.map((r) => r.name)).toEqual(['Ma Moulinette - Sweet spot']);
   });
 
   it('publie au départ de l’écran la sortie en cours, sous l’ancien numéro de sortie', async () => {
-    const { exporter, pedal, flush, rides } = await listening();
+    const { exporter, pedal, rides } = await listening();
     pedal(130);
     exporter.endOuting();
     pedal(130);
     exporter.endOuting();
-    await flush();
-    expect(rides.map((r) => [r.outing, r.ride.timerS])).toEqual([[0, 130], [1, 260]]);
+    expect(rides.map((r) => [r.outing, r.rec.timerS])).toEqual([[0, 130], [1, 260]]);
   });
 
   it('publie une sortie en cours qu’on exporte', async () => {
-    const { exporter, pedal, flush, rides } = await listening();
+    const { exporter, pedal, rides } = await listening();
     pedal(130);
     await exporter.downloadFit();
-    await flush();
-    expect(rides.map((r) => r.ride.timerS)).toEqual([130]);
-  });
-
-  it('ne publie ni sous 2 minutes, ni deux fois la même sortie', async () => {
-    const short = await listening();
-    short.pedal(100);
-    short.exporter.onRideStopped();
-    await short.flush();
-    expect(short.rides).toHaveLength(0);
-
-    const { exporter, pedal, flush, rides } = await listening(connected);
-    pedal(130);
-    exporter.onRideStopped();
-    await exporter.sendToStrava();
-    exporter.endOuting();
-    await flush();
-    expect(rides).toHaveLength(1);
+    expect(rides.map((r) => r.rec.timerS)).toEqual([130]);
   });
 
   it('publie de nouveau la version complète après une reprise', async () => {
-    const { exporter, pedal, flush, rides } = await listening();
+    const { exporter, pedal, rides } = await listening();
     pedal(130);
     exporter.onRideStopped();
     exporter.releaseFrozen();
     pedal(60);
     exporter.onRideStopped();
-    await flush();
-    expect(rides.map((r) => [r.ride.startMs, r.ride.timerS])).toEqual([[T0 + 1000, 130], [T0 + 1000, 190]]);
+    expect(rides.map((r) => [r.rec.startMs, r.rec.timerS])).toEqual([[T0 + 1000, 130], [T0 + 1000, 190]]);
   });
 
   it('renvoie une sauvegarde à Strava avec le même identifiant, sans toucher l’enregistrement en cours', async () => {

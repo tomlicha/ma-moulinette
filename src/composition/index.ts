@@ -6,6 +6,7 @@ import { composeDevices } from './devices';
 import { composeGarage } from './garage';
 import { composeGroup } from './group';
 import { composeHud } from './hud';
+import { composeLastRide } from './last-ride';
 import { composeLaunch } from './launch';
 import { composeOnline } from './online';
 import { composePlatform } from './platform';
@@ -47,6 +48,7 @@ function composeModules(): void {
   composeRideLog(w); // le carnet des sorties, tenu pendant qu'on roule (chargé à part)
   composeHud(w); // le HUD posé sur la vue 3D, son chargement
   composeRecap(w); // l'export de la sortie et son récapitulatif
+  composeLastRide(w); // la sauvegarde de la dernière sortie, sur l'export (chargée à part)
   composeProgress(w); // le niveau sur la pastille du coureur, l'écran Progression, les points du récapitulatif (chargé à part)
   composeScreens(w); // l'accueil, le menu de la sortie, le routeur
   composeAccount(w); // synchronisation, compte, salle temps réel

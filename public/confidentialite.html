@@ -25,7 +25,7 @@
 <main>
 <nav><a href="/">← Ma Moulinette</a></nav>
 <h1>Politique de confidentialité</h1>
-<p class="date">Dernière mise à jour : 13 décembre 2026</p>
+<p class="date">Dernière mise à jour : 23 décembre 2026</p>
 <p>Ma Moulinette est une application gratuite d’entraînement sur home trainer. Cette page dit ce qu’elle sait de toi, où c’est gardé, et comment tout effacer.</p>
 <p>Responsable du traitement : l’éditeur de Ma Moulinette. Contact : <a href="mailto:tom.licha.pro@gmail.com">tom.licha.pro@gmail.com</a>.</p>
 
@@ -38,7 +38,7 @@
 </ul>
 
 <h2>Sans compte</h2>
-<p>Sont gardés dans le navigateur de ton appareil : ta FTP et ta masse, ton allure au seuil en course, tes zones cardiaques, tes réglages, tes séances et tes blocs, les appareils Bluetooth que tu as reliés, et le carnet de tes sorties à vélo (voir « Carnet des sorties »). Les mesures détaillées d’une sortie (puissance, cadence, vitesse, fréquence cardiaque, seconde par seconde) restent en mémoire sur l’appareil ; elles n’en partent que si tu exportes ou envoies la sortie. Les rapports de diagnostic décrits plus bas concernent aussi les visiteurs sans compte.</p>
+<p>Sont gardés dans le navigateur de ton appareil : ta FTP et ta masse, ton allure au seuil en course, tes zones cardiaques, tes réglages, tes séances et tes blocs, les appareils Bluetooth que tu as reliés, et le carnet de tes sorties à vélo (voir « Carnet des sorties »). Les mesures détaillées d’une sortie (puissance, cadence, vitesse, fréquence cardiaque, seconde par seconde) restent en mémoire sur l’appareil ; elles n’en partent que si tu exportes ou envoies la sortie, ou, avec un compte, par la sauvegarde de ta dernière sortie. Les rapports de diagnostic décrits plus bas concernent aussi les visiteurs sans compte.</p>
 
 <h2>Carnet des sorties</h2>
 <p>Pour suivre ta progression, l’application garde un résumé de chaque sortie à vélo : date et heure de départ, durée, distance, dénivelé, puissance (moyenne, normalisée, meilleurs efforts), travail et charge d’effort, vitesse maximale, durée de pédalage à haute cadence, temps roulé en groupe, FTP et masse du moment, parcours et routes empruntées, séance suivie. La fréquence cardiaque n’y est pas.</p>
@@ -48,6 +48,8 @@
 <p>Quand tu te connectes avec Strava, nous recevons ton identifiant d’athlète, ton prénom et ton nom, et des jetons d’accès. Le prénom et le nom servent à te proposer un nom affiché (« Prénom N. »), que tu peux changer ; ils ne sont pas conservés tels quels. Ma Moulinette lit le sexe indiqué sur ton profil Strava pour te proposer un personnage ; il n’est ni gardé ni montré à personne : le serveur retient seulement s’il reste un personnage féminin à te proposer, jusqu’à ce que tu répondes. Les autres informations de profil que Strava joint à sa réponse (ville, photo…) ne sont ni lues ni gardées. L’autorisation demandée à la connexion sert à envoyer tes sorties. Ma Moulinette ne lit pas tes activités, tes segments, tes photos ni tes abonnés. Elle ne lit tes zones que si tu le demandes (voir « Zones cardiaques »).</p>
 <h3>Ce que nous envoyons à Strava</h3>
 <p>À la fin d’une sortie, si ton compte est relié, la sortie part vers Strava après un compte à rebours que tu peux annuler : le fichier FIT (heure, puissance, cadence, vitesse, distance, tracé sur le parcours virtuel et fréquence cardiaque si un capteur est relié), le nom et la description de l’activité.</p>
+<h3>Sauvegarde de ta dernière sortie</h3>
+<p>À la fin de chaque sortie de 2 minutes ou plus, notre serveur garde son fichier FIT (heure, puissance, cadence, vitesse, distance, tracé sur le parcours virtuel et fréquence cardiaque si un capteur est relié), pour que tu puisses le récupérer si un export a échoué. La sortie suivante le remplace, et il est effacé avec ton compte.</p>
 <h3>Zones cardiaques</h3>
 <p>Tu peux saisir tes zones de course à la main, ou importer tes zones depuis Strava ou intervals.icu. Pour « Importer de Strava », Strava te demande une autorisation de plus, la lecture de ton profil complet (<code>profile:read_all</code>) : Ma Moulinette ne s’en sert que pour lire tes zones, et n’en retient que les zones cardiaques. Chez intervals.icu, elle lit tes réglages par sport et n’en retient, de même, que les zones cardiaques. Notre serveur les transmet à ton appareil sans les garder : elles restent dans ton navigateur, sans synchronisation avec ton compte, jusqu’à ce que tu les remplaces ou les effaces (écran « Appareils », cardio, « Zones », « Effacer »). Celles venues de Strava ne sont pas gardées plus de 7 jours : l’application les relit chez Strava tant que ton compte est relié, et sinon les efface (à son ouverture suivante, si elle est restée fermée).</p>
 <h3>Ce que garde notre serveur</h3>
@@ -58,6 +60,7 @@
   <li>ce qui se synchronise entre tes appareils : FTP, masse, allure au seuil en course, séances (avec leur suivi), blocs, tenue et personnage choisis au vestiaire, nouveautés déjà lues ;</li>
   <li>s’il reste un personnage à te proposer d’après Strava, jusqu’à ta réponse ;</li>
   <li>le carnet de tes sorties, y compris celles faites sur cet appareil avant la connexion ;</li>
+  <li>le fichier de ta dernière sortie (voir « Sauvegarde de ta dernière sortie ») ;</li>
   <li>la liste des coureurs que tu as ajoutés en amis ;</li>
   <li>si tu relies un autre service : pour Final Surge et TrainingPeaks, ton identifiant et ton mot de passe, chiffrés ; pour Garmin Connect, des jetons chiffrés, ton identifiant Garmin et les autorisations accordées ; pour intervals.icu, un jeton ou une ancienne clé d’accès, chiffrés ; pour Nolio, des jetons chiffrés, ton identifiant Nolio et la référence des sorties déjà envoyées.</li>
 </ul>
@@ -87,7 +90,7 @@
 
 <h2>Retirer un accès, supprimer ton compte</h2>
 <ul>
-  <li><b>Supprimer ton compte</b> (menu du compte, « Mes données ») : le nom, les réglages et séances synchronisés, le carnet des sorties, les amis, les sessions et les services reliés sont effacés immédiatement, et Ma Moulinette retire son accès chez Strava, Garmin, intervals.icu et Nolio. Tu peux aussi effacer ce qui est sur ton appareil. Les activités déjà envoyées à Strava, et ce qui a été envoyé au calendrier d’un autre service, y restent : supprime-les là-bas.</li>
+  <li><b>Supprimer ton compte</b> (menu du compte, « Mes données ») : le nom, les réglages et séances synchronisés, le carnet des sorties, la sauvegarde de ta dernière sortie, les amis, les sessions et les services reliés sont effacés immédiatement, et Ma Moulinette retire son accès chez Strava, Garmin, intervals.icu et Nolio. Tu peux aussi effacer ce qui est sur ton appareil. Les activités déjà envoyées à Strava, et ce qui a été envoyé au calendrier d’un autre service, y restent : supprime-les là-bas.</li>
   <li><b>Retirer l’accès depuis Strava</b>, dans <a href="https://www.strava.com/settings/apps" target="_blank" rel="noopener">les réglages de Strava (« Mes applications »)</a> : Ma Moulinette efface les jetons et ferme tes sessions dès que Strava le confirme, puis supprime le compte entier 7 jours plus tard, sauf si tu te reconnectes avant. Ce qui est enregistré sur tes appareils y reste, sauf les zones venues de Strava, effacées au bout de 7 jours au plus (à l’ouverture suivante de l’application, si elle est restée fermée).</li>
   <li><b>Nolio</b> : si tu le déconnectes, ou si tu retires l’accès chez eux, les jetons, ton identifiant Nolio, les références des sorties envoyées et les séances importées de Nolio sont effacés.</li>
   <li>Les copies de secours automatiques de l’hébergeur peuvent garder une trace des données effacées jusqu’à 30 jours.</li>

@@ -6,7 +6,7 @@
 
 Une sortie roulée ne doit pas être perdue parce qu'un export a échoué. Aujourd'hui la sortie détaillée ne vit qu'en mémoire : après un envoi raté, recharger ou fermer la page l'efface. D1 n'en garde qu'un résumé (`user_rides`).
 
-- **But** : retrouver le fichier de sa dernière sortie, depuis n'importe quel appareil du compte, pour le télécharger ou le renvoyer.
+- **But** : retrouver le fichier de sa dernière sortie, depuis n'importe quel appareil du compte, pour le télécharger ou le synchroniser de nouveau.
 - **Hors sujet** : plantage ou fermeture en pleine sortie, avant la fin ; historique de plusieurs sorties ; sans compte (rien ne change).
 - **Raté si** : une petite sortie d'essai efface une vraie sortie, une ancienne sauvegarde en remplace une plus récente, ou une sortie repart vers une plateforme sans un clic.
 
@@ -26,7 +26,7 @@ Une sortie roulée ne doit pas être perdue parce qu'un export a échoué. Aujou
 - **Une par compte**, remplacée par une sortie plus récente. Même départ : la plus longue gagne. Une sauvegarde arrivée en retard (appareil resté hors ligne) n'écrase pas une plus récente.
 - **Moins de 2 minutes** de chronomètre : ne remplace rien.
 - **Échec ou hors ligne** : la sauvegarde attend sur l'appareil, puis part au retour du réseau ou au lancement suivant.
-- **Récupération** : sur l'accueil, « Dernière sortie : date, durée » avec « Télécharger le FIT » et « Envoyer à » Strava, intervals.icu ou Nolio. Jamais d'envoi sans un clic.
+- **Récupération** : sur l'accueil, « Dernière sortie : date, durée » avec « Télécharger le FIT » et un bouton unique « Synchroniser », qui renvoie la sortie à tous les services reliés (Strava, intervals.icu, Nolio) ; sans aucun service relié, il propose de connecter Strava. Jamais d'envoi sans un clic.
 - **Effacement** : avec le compte.
 
 ## Contraintes

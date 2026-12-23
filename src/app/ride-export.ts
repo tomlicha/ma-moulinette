@@ -1,5 +1,5 @@
 import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
-import { LAST_RIDE_MIN_S, type SavedRide } from '../domain/progress/last-ride';
+import type { SavedRide } from '../domain/progress/last-ride';
 import type { RideSnapshot } from '../domain/sim/ride';
 import type { RunSnapshot } from '../domain/run/run';
 import { RideRecorder, type RecordedSport, type Recording } from '../infra/export/recorder';
@@ -167,13 +167,13 @@ function combine(strava: StravaOutcome | undefined, platforms: PlatformResult[])
 /**
  * L'export de la sortie : enregistrement à 1 Hz, sortie figée à la fin d'une séance ou à l'arrêt, fichier FIT, envoi à Strava.
  * Chaque sortie terminée est aussi publiée (`recorded`) pour la sauvegarde de la dernière sortie (app/last-ride-backup.ts),
- * qui peut la renvoyer ou la télécharger plus tard par les mêmes chemins.
+ * qui peut la synchroniser ou la télécharger plus tard par les mêmes chemins.
  *
  * Une seule responsabilité : garder la sortie et la remettre au coureur (fichier ou Strava). Il ne dessine rien :
  * il publie `changed` (de quoi redessiner les boutons), `resumed` (le cycliste est reparti après la sortie figée,
  * à dire avant que la sortie figée soit abandonnée) et `idle` (la sortie prolongée semble finie, elle vient d'être figée).
  */
-export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: []; recorded: [ride: SavedRide, outing: number] }> {
+export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: []; recorded: [rec: Recording, names: { name: string; description: string }, outing: number] }> {
   private readonly recorder = new RideRecorder();
   private exported?: Exported;
   /**
@@ -189,8 +189,6 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   /** Une partie de cette sortie est déjà arrivée à destination : ce qui suit ne part pas sans un geste. */
   private delivered = false;
   private outing = 0;
-  /** La dernière sortie publiée (départ et fin), pour ne pas la publier deux fois. */
-  private recorded?: string;
   private stravaStatus?: StravaStatus;
   private readonly platformStatus: Partial<Record<LogPlatformId, { configured: boolean; connected: boolean }>> = {};
   /** Séance démarrée depuis le dernier export ; sans elle, la sortie porte le nom de la route. */
@@ -428,27 +426,11 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
   }
 
   /**
-   * Publie une sortie terminée, encodée en FIT, avec le nom sous lequel elle partirait. Une fois par sortie ; une sortie
-   * trop courte n'est pas publiée (et le SDK FIT n'est pas chargé pour elle).
+   * Publie une sortie terminée avec le nom sous lequel elle partirait. Synchrone : la route et la séance sont celles de
+   * l'instant. Ce qu'on en garde se décide à l'arrivée (app/last-ride-backup.ts), chargée à part.
    */
   private record(rec: Recording, name?: string): void {
-    if (rec.timerS < LAST_RIDE_MIN_S) return;
-    const key = `${rec.startMs}-${rec.endMs}`;
-    if (key === this.recorded) return;
-    this.recorded = key;
-    // Pris avant tout `await` : la route et la séance peuvent changer pendant le chargement du SDK.
-    const meta = {
-      startMs: rec.startMs,
-      endMs: rec.endMs,
-      timerS: rec.timerS,
-      name: name || this.defaultName(),
-      description: activityDescription(this.route()),
-      ...(rec.sport === 'run' ? { sport: 'run' as const } : {}),
-    };
-    const outing = this.outing;
-    void this.encoder()
-      .then(({ encodeActivity }) => this.emit('recorded', { ...meta, fit: encodeActivity(rec) }, outing))
-      .catch((e) => this.deps.log(`dernière sortie : encodage impossible (${errMsg(e)})`));
+    this.emit('recorded', rec, { name: name || this.defaultName(), description: activityDescription(this.route()) }, this.outing);
   }
 
   /** Télécharge une sortie sauvegardée sous son nom daté. */
