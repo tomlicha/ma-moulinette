@@ -94,10 +94,13 @@ export class SuitPrint {
   private back?: HTMLCanvasElement;
   private backTexture?: THREE.CanvasTexture;
   private readonly sources: THREE.SkinnedMesh[];
+  private readonly parentOf: (source: THREE.SkinnedMesh) => THREE.Object3D;
   private unsubscribe?: () => void;
 
-  constructor(sources: THREE.SkinnedMesh[]) {
+  /** `parentOf` : où poser les dessins d'un maillage (à côté de lui par défaut). */
+  constructor(sources: THREE.SkinnedMesh[], parentOf: (source: THREE.SkinnedMesh) => THREE.Object3D = (s) => s.parent!) {
     this.sources = sources;
+    this.parentOf = parentOf;
   }
 
   /**
@@ -231,7 +234,7 @@ export class SuitPrint {
         if (geometry === undefined) byLayer.set(layer.key, (geometry = buildDecal(source, layer.target, layer.projection(source, layer.target)) ?? null));
         if (!geometry) continue;
         const mesh = new THREE.SkinnedMesh(geometry, material);
-        source.parent!.add(mesh);
+        this.parentOf(source).add(mesh);
         mesh.bind(source.skeleton, new THREE.Matrix4());
         mesh.frustumCulled = false;
         mesh.renderOrder = (layer.over ? 200 : 100) + order;

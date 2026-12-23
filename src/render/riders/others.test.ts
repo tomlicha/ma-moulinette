@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OthersLayer, type PlacedRider } from './others';
-import { BIKE_NODE } from '../core/asset-contract';
+import { BIKE_NODE, REGION } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { Figure } from '../../shared/figure';
@@ -9,6 +9,7 @@ import { SKELETON } from './rider-pose';
 import { Rider } from './rider';
 import { RegionMaterial } from '../core/region-material';
 import { kitFor } from './jersey';
+import { preloadLogo } from './chest-logo';
 
 // `tags` ne lit ni les modèles ni le relief : des coquilles suffisent.
 const layer = new OthersLayer({} as never, {} as never, -1.6);
@@ -52,6 +53,10 @@ describe('OthersLayer.tags', () => {
     expect(layer.tags([at(1, 200, 0, 200)], camera(), 1000, 500)).toEqual([]);
   });
 });
+
+// Sans navigateur, le dessin de l'écusson ne se charge pas : une texture vide le remplace.
+beforeAll(() => void vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => new THREE.Texture() as THREE.Texture<HTMLImageElement>));
+afterAll(() => void vi.restoreAllMocks());
 
 /** Un vélo et un avatar réduits à leurs nœuds ; `marker` distingue un modèle de l'autre. */
 function riderAssets(marker: string): RiderAssets {
@@ -190,13 +195,20 @@ describe('OthersLayer : le meneur', () => {
 });
 
 describe('OthersLayer : la tenue des autres', () => {
-  afterEach(() => void vi.restoreAllMocks());
+  // Les espions de ces cas seulement : la texture de l'écusson reste en place pour le reste du fichier.
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
+  const spyOn = <T extends object>(o: T, method: keyof T & string) => {
+    const spy = vi.spyOn(o, method as never);
+    spies.push(spy);
+    return spy as unknown as ReturnType<typeof vi.fn>;
+  };
   const self = new THREE.Vector3();
   const dressed = (slot: number, x: number, outfit: RemoteRiderView['outfit']): RemoteRiderView => ({ ...rider(slot, x), outfit });
 
   it('repeint un coureur dont l’allure change, sans le recréer, et seulement alors', () => {
     const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
-    const paint = vi.spyOn(RegionMaterial.prototype, 'paint');
+    const paint = spyOn(RegionMaterial.prototype, 'paint');
     layer.place(0.016, [dressed(1, 3, {})], self);
     const group = layer.group.children[0]!;
     layer.place(0.016, [dressed(1, 3, {})], self);
@@ -217,20 +229,21 @@ describe('OthersLayer : la tenue des autres', () => {
     const outfit = { jersey: 'tenue-vert-blanc' };
     const others = [1, 2, 3].map((i) => rider(i, i * 3));
     layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 40)], self);
-    const paint = vi.spyOn(RegionMaterial.prototype, 'paint');
+    const paint = spyOn(RegionMaterial.prototype, 'paint');
     layer.place(0.016, [...others, dressed(9, 1, outfit), rider(10, 40)], self);
     const mine = () => paint.mock.calls.map((c) => c[0]).filter((k) => k.wearer === 'C9');
     expect(mine()).toHaveLength(1);
     expect(mine()[0]!.logo).toBe('crest');
     layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 40)], self);
     expect(mine()).toHaveLength(1); // 4e rang : il reste parmi les proches
+    const show = spyOn(Rider.prototype, 'showPrints');
     layer.place(0.016, [...others, dressed(9, 30, outfit), rider(10, 20)], self);
-    expect(mine()).toHaveLength(2);
-    expect(mine()[1]!.logo).toBeUndefined();
+    expect(mine()).toHaveLength(1); // son écusson est caché, pas refait
+    expect(show.mock.calls.map((c) => c[0])).toEqual([true, true, true, false, false]);
   });
 
   it('retirer un coureur, ou jeter la couche, appelle Rider.dispose', () => {
-    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    const dispose = spyOn(Rider.prototype, 'dispose');
     const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
     layer.place(0.016, [rider(1, 3), rider(2, 6)], self);
     layer.place(0.016, [rider(1, 3)], self);
@@ -240,12 +253,103 @@ describe('OthersLayer : la tenue des autres', () => {
   });
 
   it('un coureur qui passe au modèle allégé jette l’ancien', async () => {
-    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    const dispose = spyOn(Rider.prototype, 'dispose');
     const layer = new OthersLayer(riderAssets('complet'), flat, -1.6, undefined, () => Promise.resolve(riderAssets('léger')));
     const riders = [1, 2, 3, 4, 5].map((i) => rider(i, i * 3));
     layer.place(0.016, riders, self);
     await Promise.resolve();
     layer.place(0.016, riders, self);
     expect(dispose).toHaveBeenCalledTimes(2); // les 4e et 5e
+  });
+});
+
+/** Les mêmes modèles, avec un maillage à squelette sur le buste : de quoi recevoir l'écusson. */
+function printable(marker: string): RiderAssets {
+  const a = riderAssets(marker);
+  const bones = SKELETON.map((b) => a.avatar.getObjectByName(b.bone) as THREE.Bone);
+  const chest = SKELETON.findIndex((b) => b.bone === 'chest');
+  const g = new THREE.BufferGeometry();
+  const set = (name: string, size: number, values: number[]) => g.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+  set('position', 3, [-0.05, 0.05, 0, 0.05, 0.05, 0, 0, 0.12, 0]);
+  set('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  set('_region', 1, [REGION.jersey, REGION.jersey, REGION.jersey]);
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 1, 2].flatMap(() => [chest, 0, 0, 0]), 4));
+  set('skinWeight', 4, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  g.setIndex([0, 1, 2]);
+  const body = new THREE.SkinnedMesh(g);
+  body.name = 'corps';
+  a.avatar.add(body);
+  body.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  return a;
+}
+
+describe('OthersLayer : le dessin d’un porteur qui s’éloigne et revient', () => {
+  const self = new THREE.Vector3();
+  const outfit = { jersey: 'tenue-vert-blanc' };
+  const near = [1, 2, 3].map((i) => rider(i, i * 3));
+  const worn = (x: number, more: Partial<RemoteRiderView> = {}): RemoteRiderView => ({ ...rider(9, x), outfit, ...more });
+  const close = (l: OthersLayer, more?: Partial<RemoteRiderView>) => l.place(0.016, [...near, worn(1, more), rider(10, 20)], self);
+  const far = (l: OthersLayer, more?: Partial<RemoteRiderView>) => l.place(0.016, [...near, worn(30, more), rider(10, 20)], self);
+  /** Le groupe du porteur dans la scène : le seul à l'abscisse 1 (près) ou 30 (loin). */
+  const groupAt = (l: OthersLayer, x: number) => l.group.children.find((g) => Math.abs(g.position.x - x) < 0.5)!;
+
+  beforeAll(() => preloadLogo('crest'));
+
+  /** Une couche dont le porteur a été vu de près, puis éloigné au modèle allégé. */
+  async function parked() {
+    const layer = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')));
+    close(layer);
+    await Promise.resolve();
+    close(layer);
+    const full = groupAt(layer, 1);
+    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    far(layer);
+    expect(has(groupAt(layer, 30), 'léger')).toBe(true);
+    const light = groupAt(layer, 30);
+    /** Les libérations du porteur seul : d'autres coureurs changent aussi de modèle quand il s'écarte. */
+    const freed = (group: THREE.Object3D) => dispose.mock.contexts.filter((r) => (r as Rider).group === group).length;
+    return { layer, full, light, dispose, freed };
+  }
+
+  it('au modèle allégé, le modèle complet habillé est gardé de côté et reparaît tel quel', async () => {
+    const { layer, full, light, dispose, freed } = await parked();
+    expect(freed(full)).toBe(0);
+    const paint = vi.spyOn(RegionMaterial.prototype, 'paint');
+    close(layer);
+    expect(groupAt(layer, 1)).toBe(full);
+    expect(freed(light)).toBe(1); // le modèle allégé
+    expect(freed(full)).toBe(0);
+    expect(paint).not.toHaveBeenCalled();
+    expect(layer.group.children).toHaveLength(5);
+    paint.mockRestore();
+    dispose.mockRestore();
+  });
+
+  it('il est libéré quand le coureur quitte la scène, ou quand la couche est jetée', async () => {
+    const gone = await parked();
+    gone.layer.place(0.016, [...near, rider(10, 20)], self);
+    expect([gone.freed(gone.light), gone.freed(gone.full)]).toEqual([1, 1]); // l'allégé et le complet gardé
+    gone.dispose.mockRestore();
+    const thrown = await parked();
+    thrown.layer.dispose();
+    expect([thrown.freed(thrown.light), thrown.freed(thrown.full)]).toEqual([1, 1]);
+    thrown.dispose.mockRestore();
+  });
+
+  it('il est libéré quand l’allure change : de retour, le coureur est rhabillé à neuf', async () => {
+    const { layer, full, dispose, freed } = await parked();
+    const more = { outfit: { jersey: 'jersey-corail' } };
+    far(layer, more);
+    expect(freed(full)).toBe(1);
+    close(layer, more);
+    expect(groupAt(layer, 1)).not.toBe(full);
+    dispose.mockRestore();
+  });
+
+  it('passe la préparation à ses coureurs : l’écusson d’un nouvel arrivant attend d’être compilé', () => {
+    const prepare = vi.fn(() => new Promise<void>(() => {}));
+    const layer = new OthersLayer(printable('homme'), flat, -1.6, undefined, undefined, prepare);
+    layer.place(0.016, [{ ...rider(1, 3), outfit }], self);
+    expect(prepare).toHaveBeenCalledTimes(1);
   });
 });

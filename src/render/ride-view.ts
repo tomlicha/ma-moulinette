@@ -28,7 +28,7 @@ import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
-import { boundsSteps, compileNearbyLots, compileRest } from './core/precompile';
+import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
@@ -220,7 +220,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, (o) => this.prepare(o));
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -521,6 +521,11 @@ export class RideView {
     if (this.governor) this.governor.startAt(1);
     else this.renderer.setPixelRatio(was.ratio);
     this.pacer.invalidate(); // la route se redessine tout de suite
+  }
+
+  /** Le programme d'un dessin arrivé en route (l'écusson d'un ami), préparé avant qu'il paraisse. */
+  private prepare(object: THREE.Object3D): Promise<unknown> {
+    return this.disposed || this.lost ? Promise.resolve() : compileUnseen(this.renderer, object, this.camera, this.scene);
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */

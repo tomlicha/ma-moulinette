@@ -3,6 +3,7 @@ import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
 import { lightRiderAssets } from './light-assets';
+import type { Prepare } from './chest-logo';
 import { kitOfRider } from './rider-kit';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
@@ -56,16 +57,24 @@ export interface PlacedRider {
   distanceM: number;
 }
 
-interface Shown {
+/** Le coureur 3D d'un ami et ce qu'on a peint dessus. */
+interface Dressed {
   rider: Rider;
+  /** L'allure peinte (sport, tenue, nom) : on ne repeint que quand elle change. */
+  look: string;
+  /** Peinte avec son écusson ou sa combinaison : sinon ils restent à faire quand il se rapproche. */
+  printed: boolean;
+}
+
+interface Shown extends Dressed {
+  /** Le modèle complet, habillé d'un dessin, mis de côté le temps qu'il est au modèle allégé : à son retour, rien à refaire. */
+  parked?: Dressed;
   figure: Figure;
   heading: number;
   ready: boolean;
   light: boolean;
   /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
   close: boolean;
-  /** L'allure peinte (sport, tenue, nom, écussons ou non) : on ne repeint que quand elle change. */
-  look: string;
 }
 
 /**
@@ -85,13 +94,17 @@ export class OthersLayer {
   private readonly lightModels = new Map<Figure, RiderAssets>();
   private readonly lightening = new Set<Figure>();
 
-  /** `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine. */
+  /**
+   * `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine.
+   * `prepare` : compile un dessin neuf avant qu'il paraisse ; sans lui, il paraît aussitôt.
+   */
   constructor(
     assets: RiderAssets,
     private readonly layout: WorldLayout,
     private readonly laneM: number,
     private readonly loadAssets?: (figure: Figure) => Promise<RiderAssets>,
     private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
+    private readonly prepare?: Prepare,
   ) {
     this.models.set('m', assets);
   }
@@ -159,16 +172,26 @@ export class OthersLayer {
       const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
       const light = !close && this.lightModels.has(figure);
       const model = (light ? this.lightModels.get(figure) : this.models.get(figure))!;
-      const previous = s && s.light !== light ? s : undefined;
-      if (previous) {
-        this.remove(r.slot, previous);
-        s = undefined;
+      const look = JSON.stringify([r.sport, r.outfit, r.name]);
+      // Le modèle mis de côté ne vaut que pour ce personnage et cette allure.
+      if (s?.parked && (s.figure !== figure || s.parked.look !== look)) {
+        s.parked.rider.dispose();
+        s.parked = undefined;
       }
-      const look = JSON.stringify([r.sport, r.outfit, r.name, close]);
-      if (!s) {
-        const rider = new Rider(model, kitOfRider(r, close));
-        s = { rider, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, look };
-        if (previous) rider.setCrank(previous.rider.crankAngle); // le pédalage continue
+      const previous = s && s.light !== light ? s : undefined;
+      if (!s || previous) {
+        // Au retour au modèle complet, celui qu'on a mis de côté ; au départ, on met de côté celui qui porte un dessin.
+        let body = previous?.parked;
+        let parked: Dressed | undefined;
+        if (previous) {
+          this.group.remove(previous.rider.group);
+          const keep = light && !!previous.rider.material.worn.logo && previous.look === look && previous.figure === figure;
+          if (keep) parked = { rider: previous.rider, look: previous.look, printed: previous.printed };
+          else previous.rider.dispose();
+        }
+        body ??= { rider: new Rider(model, kitOfRider(r, close), this.prepare), look, printed: close };
+        if (previous) body.rider.setCrank(previous.rider.crankAngle); // le pédalage continue
+        s = { ...body, parked, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
         this.shown.set(r.slot, s);
         this.group.add(s.rider.group);
       } else if (s.figure !== figure) {
@@ -176,10 +199,12 @@ export class OthersLayer {
         s.rider.setAvatar(model.avatar);
         s.figure = figure;
       }
-      if (s.look !== look) {
+      if (s.look !== look || (close && !s.printed)) {
         s.rider.material.paint(kitOfRider(r, close));
         s.look = look;
+        s.printed = close;
       }
+      s.rider.showPrints(close);
       s.close = close;
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;
@@ -208,9 +233,14 @@ export class OthersLayer {
     return this.shown.get(slot)?.rider.group.getObjectByName('head')?.getWorldPosition(out);
   }
 
+  private release(s: Shown): void {
+    s.rider.dispose();
+    s.parked?.rider.dispose();
+  }
+
   private remove(slot: number, s: Shown): void {
     this.group.remove(s.rider.group);
-    s.rider.dispose();
+    this.release(s);
     this.shown.delete(slot);
   }
 
@@ -243,7 +273,7 @@ export class OthersLayer {
   }
 
   dispose() {
-    for (const s of this.shown.values()) s.rider.dispose();
+    for (const s of this.shown.values()) this.release(s);
     this.shown.clear();
     this.group.clear();
   }

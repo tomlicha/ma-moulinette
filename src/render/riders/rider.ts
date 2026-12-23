@@ -3,7 +3,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { RegionMaterial, type Kit } from '../core/region-material';
-import { ChestLogo } from './chest-logo';
+import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
@@ -110,14 +110,19 @@ export class Rider {
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
   private chest?: ChestLogo;
+  private readonly prepare?: Prepare;
+  /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
+  private prints = true;
   private readonly table: PoseTable;
   private readonly wheelRadius: number;
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
   private readonly qc = new THREE.Quaternion();
 
-  constructor(assets: RiderAssets, kit?: Kit) {
+  /** `prepare` : l'écusson ou la combinaison attendent d'être compilés pour paraître (un autre coureur, en pleine sortie). */
+  constructor(assets: RiderAssets, kit?: Kit, prepare?: Prepare) {
     this.assets = assets;
+    this.prepare = prepare;
     const bike = assets.bike.clone(true);
     this.material = new RegionMaterial(kit);
     this.wear(bike);
@@ -151,6 +156,12 @@ export class Rider {
     this.pose();
   }
 
+  /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
+  showPrints(shown: boolean): void {
+    this.prints = shown;
+    this.chest?.show(shown);
+  }
+
   /** Le coureur quitte la scène : libère ce qui est à lui (matière, écusson, combinaison), pas les modèles partagés. */
   dispose(): void {
     this.chest?.dispose();
@@ -166,7 +177,8 @@ export class Rider {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    this.chest = new ChestLogo(avatar, this.material, this.material.worn);
+    this.chest = new ChestLogo(avatar, this.material, this.material.worn, this.prepare);
+    this.chest.show(this.prints);
     this.avatar = avatar;
   }
 

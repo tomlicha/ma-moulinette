@@ -57,6 +57,20 @@ Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenê
 
 **Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
 
+## La combinaison d'un ami qui arrive en route (23 décembre 2026)
+
+Ses dessins restent cachés le temps de préparer leurs programmes (`prepare` de `OthersLayer`, `compileUnseen`), et ceux d'un porteur qui s'éloigne sont gardés tant qu'il reste dans la scène. Banc temporaire sans GPU (Chrome sans fenêtre, SwiftShader, WebGL2, 320 × 180, décor masqué, deux tours), rendu le plus long de l'image où la combinaison paraît :
+
+| | Avant | Après |
+|---|---|---|
+| Première combinaison | 264 à 284 ms, 7 canevas | 5 ms, 7 canevas |
+| Retour d'un porteur éloigné | 470 à 560 ms, 7 canevas, 10 programmes liés | 5 à 12 ms, aucun |
+
+- En WebGPU logiciel, le moteur lâche à la première combinaison, avant comme après : pas de durées. Programmes créés d'un bloc à ce moment : 7 avant, 0 après.
+- **Reste synchrone** : la première construction (canevas et décalques), 267 à 278 ms ici pour la combinaison Dynamos, une fois par porteur (les décalques : une fois par modèle).
+- Inchangé par ce travail : un coureur qui passe au modèle allégé ou en revient lie encore 3 à 7 programmes d'un bloc pour sa propre matière (150 à 450 ms en logiciel).
+- Rien mesuré sur un appareil réel.
+
 ## Cadence régulière (13 décembre 2026)
 
 Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.
