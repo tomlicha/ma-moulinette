@@ -1,4 +1,5 @@
 import { HudPresenter } from '../ui/ride/hud-presenter';
+import { LeaderChevron } from '../ui/ride/leader-chevron';
 import { RideHud } from '../ui/ride/hud';
 import { RideLoadingView } from '../ui/ride/ride-loading-view';
 import { RidePanel } from '../ui/ride/ride-panel';
@@ -16,6 +17,7 @@ export function composeHud(w: Wiring): void {
 
   const riderTags = new RiderTags($('rider-tags'));
   w.riderTags = riderTags;
+  const leaderChevron = new LeaderChevron($('view').parentElement!);
 
   const ridePanel = new RidePanel($('near'), { journey: w.journey, prefs: w.prefs });
   w.ridePanel = ridePanel;
@@ -52,6 +54,7 @@ export function composeHud(w: Wiring): void {
     v.setOthers(() => w.ridersHere());
     v.setLeader(() => w.leaderSlot());
     v.onTags = (tags) => riderTags.set(tags);
+    v.onLeader = (beacon) => leaderChevron.set(beacon);
     v.onNearby = (n) => ridePanel.setNearby(n, w.rideSession.active ? w.rideSession.draft : 0);
     v.onStats = (s) => {
       w.telemetry.perf(s);
