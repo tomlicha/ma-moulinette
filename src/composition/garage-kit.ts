@@ -371,7 +371,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     view.setScreen(screen);
     stage.redraw();
   };
-  new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(showScreen).observe(computer, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-unconfigured'] });
   showScreen();
 
   // --- L'enveloppe, la porte ---

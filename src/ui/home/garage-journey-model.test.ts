@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { caption, cardLabel, linkPath, miniScreen, readJourney, screenFit } from './garage-journey-model';
 
 /** Un compte factice : chaque sélecteur rend son élément, ou rien. */
-function account(found: Record<string, { textContent: string; hidden?: boolean; dataset?: { tone?: string } }>): ParentNode {
-  return { querySelector: (sel: string) => found[sel] ?? null } as unknown as ParentNode;
+function account(found: Record<string, { textContent: string; hidden?: boolean; unconfigured?: boolean; dataset?: { tone?: string } }>): ParentNode {
+  const element = (e: (typeof found)[string]) => ({ ...e, hasAttribute: (name: string) => name === 'data-unconfigured' && !!e.unconfigured });
+  return { querySelector: (sel: string) => (found[sel] ? element(found[sel]) : null) } as unknown as ParentNode;
 }
 
 describe('le trajet de l’ordinateur', () => {
@@ -16,7 +17,7 @@ describe('le trajet de l’ordinateur', () => {
         '.account-menu-intervals': { textContent: 'intervals.icu connecté' },
         '.account-menu-trainingpeaks': { textContent: 'Connecter TrainingPeaks' },
         '.account-menu-final-surge': { textContent: 'Final Surge' },
-        '.account-menu-garmin': { textContent: 'Connecter Garmin Connect', hidden: true },
+        '.account-menu-garmin': { textContent: 'Connecter Garmin Connect', hidden: true, unconfigured: true },
       }),
     );
     expect(j.account).toBe('in');
@@ -30,6 +31,11 @@ describe('le trajet de l’ordinateur', () => {
       'to:intervals:on',
     ]);
     expect(caption(j)).toBe('2 services reliés');
+  });
+
+  it('pas encore de réponse : la carte au nom seul, même si le menu cache encore sa ligne', () => {
+    const j = readJourney(account({ '.account-who b': { textContent: 'T' }, '.account-menu-intervals': { textContent: 'intervals.icu', hidden: true }, '.account-menu-nolio': { textContent: 'Connecter Nolio', hidden: true } }));
+    expect(j.cards.map((c) => `${c.side}:${c.id}:${c.state}`)).toEqual(['from:intervals:unknown', 'from:nolio:off', 'to:intervals:unknown', 'to:nolio:off']);
   });
 
   it('sans compte : huit cartes fermées', () => {

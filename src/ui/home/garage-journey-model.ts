@@ -75,7 +75,8 @@ export function readJourney(account: ParentNode): Journey {
   const text = status?.textContent?.split('·')[0]?.trim() ?? '';
   const cards = CARDS.flatMap((c) => {
     const row = account.querySelector<HTMLElement>(`.account-menu-${c.id}`);
-    if (!row || row.hidden) return [];
+    // Cachée en attendant sa réponse, la ligne a sa carte (nom seul) ; sans clés sur le serveur, non.
+    if (!row || row.hasAttribute('data-unconfigured')) return [];
     return [{ ...c, state: stateOf(row.textContent?.trim() ?? '') }];
   });
   const road = text ? { text: text[0]!.toLowerCase() + text.slice(1), tone: status!.dataset.tone ?? 'off' } : null;

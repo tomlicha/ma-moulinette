@@ -26,7 +26,8 @@ module.exports = async function journey({ browser, url }) {
   });
   await page.route('**/api/integrations/**', (route) => {
     const [, , , provider, name] = new URL(route.request().url()).pathname.split('/');
-    if (name === 'status') return json(route, 200, { configured: true, connected: !!server.connected[provider] });
+    if (server.silent) return json(route, 500, {});
+    if (name === 'status') return json(route, 200, { configured: provider !== server.unconfigured, connected: !!server.connected[provider] && provider !== server.unconfigured });
     return json(route, 200, {});
   });
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
@@ -222,7 +223,30 @@ module.exports = async function journey({ browser, url }) {
     await waitFor(() => !document.querySelector('dialog[open]'));
     await s.mark('déconnecté de Strava', { ...sound, account: 'out', disabled: 8, strava: 1, links: 0, rider: '' });
 
-    // 7. Serveur de comptes en panne : on le dit, aucune carte.
+    // 7. Des services qui ne répondent pas gardent leur carte, avec « Relier » ; sans clés sur le serveur, pas de carte.
+    server.silent = true;
+    server.user = { id: 'u1', displayName: 'Testeur', nameConfirmed: true };
+    // Sans les derniers états connus, gardés sur l'appareil.
+    const forget = () => page.evaluate(() => localStorage.removeItem('mm:integration-statuses'));
+    await forget();
+    await page.reload();
+    await openComputer(page);
+    await cardState('from', 'intervals', 'off');
+    await sleep(400);
+    await s.mark('services sans réponse', { ...sound, account: 'in', cards: states(['to:strava']) });
+    server.silent = false;
+    server.unconfigured = 'nolio';
+    await forget();
+    await page.reload();
+    await openComputer(page);
+    await cardState('to', 'intervals', 'on');
+    await sleep(400);
+    await s.mark('Nolio sans clés', {
+      ...sound,
+      cards: states(['from:intervals', 'to:intervals', 'to:strava']).split(',').filter((c) => !c.includes('nolio')).join(','),
+    });
+
+    // 8. Serveur de comptes en panne : on le dit, aucune carte.
     server.broken = true;
     await page.reload();
     await openComputer(page);
@@ -232,7 +256,7 @@ module.exports = async function journey({ browser, url }) {
     await page.context().close();
   }
 
-  // 8. La scène 3D introuvable : l'ordinateur s'ouvre quand même, au centre, avec ses cartes.
+  // 9. La scène 3D introuvable : l'ordinateur s'ouvre quand même, au centre, avec ses cartes.
   const flat = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
   try {
     await flat.page.route('**/render/garage/garage-view*', (r) => r.abort());
@@ -245,6 +269,22 @@ module.exports = async function journey({ browser, url }) {
     if (bare.garage !== 'failed' || bare.cards !== 8) s.fail(`sans 3D : ${JSON.stringify(bare)}`);
   } finally {
     await flat.page.context().close();
+  }
+
+  // 10. La scène 3D qui échoue une fois construite : rien ne doit continuer à viser sa caméra.
+  const dead = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  try {
+    await dead.page.route('**/render/garage/garage-view.ts*', async (route) => {
+      const response = await route.fetch();
+      // La vue se construit, sans « rendu lent » (la caméra glisse), puis sa préparation échoue.
+      const broken = `\nconst create = GarageView.create;\nGarageView.create = async (...args) => {\n  const view = await create.apply(GarageView, args);\n  view.slow = false;\n  view.prepare = async () => { throw new Error('échec simulé'); };\n  return view;\n};\n`;
+      await route.fulfill({ response, body: (await response.text()) + broken });
+    });
+    await dead.page.reload();
+    await dead.page.waitForSelector('.home[data-garage="failed"]', { timeout: 60_000 });
+    await openComputer(dead.page).catch(() => s.fail('3D en échec après sa construction : l’écran de l’ordinateur n’apparaît pas'));
+  } finally {
+    await dead.page.context().close();
   }
 
   // Les refus 500 simulés (serveur en panne) sont voulus : le navigateur les note en erreur de ressource.
