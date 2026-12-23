@@ -42,6 +42,8 @@ Samedi 26
 ## Règles
 
 - **Programmer** : date et heure (de 30 min à 60 jours), séance (bibliothèque, vélo), parcours, visible par **tous** (défaut, comme les groupes aujourd'hui) ou **mes amis** (ceux que j'ai ajoutés). 10 rendez-vous à venir au plus par coureur. Le créateur est inscrit d'office. À moins de 30 min, on utilise la création immédiate du lot 1.
+- Un rendez-vous « mes amis » le reste une fois la salle ouverte : absent de la liste « En ligne » des autres, et la salle leur refuse l'entrée.
+- 30 inscrits au plus, la taille d'un groupe.
 - **Compte** nécessaire pour voir les rendez-vous, programmer et s'inscrire. Sans compte, le calendrier montre mes séances seules.
 - **Allure** : FTP et masse du créateur au moment de la programmation.
 - **Jour J** : la salle d'attente du lot 1 s'ouvre 10 min avant. S'inscrire n'est pas obligatoire pour la rejoindre. Le départ est à l'heure annoncée, **sans « Partir maintenant »** (des inscrits comptent sur l'heure).

@@ -45,6 +45,8 @@ L'échauffement, seul point où le choix change ce que le cycliste obtient :
 - À l'heure, une sortie en cours (libre, en suivi, ou séance solo) **bascule** : le suivi s'arrête, la séance solo est arrêtée, le trajet repart au départ du parcours du groupe. « Départ manqué : une sortie était déjà en cours » disparaît.
 - **Une seule activité** : la distance et le dénivelé enregistrés (FIT, carnet, récapitulatif) continuent depuis l'échauffement et ne reculent jamais. La position affichée, elle, repart de zéro. Le saut de position et d'altitude dans le fichier est accepté.
 - Le temps « roulé en groupe » ne compte qu'à partir du départ.
+- Une **course à pied** en cours ne bascule pas : on quitte le groupe avec un message.
+- L'invitation « ouvre une séance » ne concerne que les groupes créés depuis le panneau, pas les rendez-vous du calendrier.
 - Sans trainer à l'heure : on quitte le groupe avec le message actuel, et la sortie en cours (s'il y en a une) continue.
 - Rejoindre un groupe **pendant une sortie libre** devient possible avant son départ. Après le départ, la règle actuelle reste (terminer sa sortie d'abord).
 
