@@ -4,6 +4,8 @@ import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIKE_FIT, bakeBikeAo, cassette, crankset, frame, pedal, wheel } from './bike.ts';
 import { MeshBuilder } from './mesh.ts';
 
+const built = await frame();
+
 const FRONT_AXLE = new Vector3(0, 0.34, 0.585);
 const REAR_AXLE = new Vector3(0, 0.34, -0.405);
 
@@ -61,20 +63,23 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
     }
   });
 
-  it('un étrier à chaque disque, et sa gaine y arrive', () => {
-    const f = frame();
-    const all = vertices(f);
+  it('un étrier à chaque disque', () => {
+    const all = vertices(built);
     for (const [axle, rotorX] of [[FRONT_AXLE, 0.038], [REAR_AXLE, 0.055]] as const) {
       // L'étrier enserre le bord du disque, rayon 80 mm.
       const caliper = all.filter((v) => Math.abs(v.x - rotorX) < 0.006 && radius(v.clone().sub(axle)) > 0.062 && radius(v.clone().sub(axle)) < 0.084);
       expect(caliper.length, 'étrier').toBeGreaterThan(20);
-      const hose = all.filter((v, i) => f.regions[i] === REGION.rubber && v.distanceTo(axle) < 0.14);
-      expect(hose.length, 'gaine').toBeGreaterThan(0);
     }
   });
 
+  it('aucun câble ni gaine apparents : le seul caoutchouc du cadre est celui des cocottes', () => {
+    const f = built;
+    const stray = vertices(f).filter((v, i) => f.regions[i] === REGION.rubber && Math.abs(Math.abs(v.x) - 0.205) > 0.03);
+    expect(stray).toEqual([]);
+  });
+
   it('la chaîne et la cassette gardent leur éclat : l’ombrage précalculé ne les noircit pas', () => {
-    const meshes = { frame: frame(), front: wheel(false), rear: wheel(true), cranks: crankset() };
+    const meshes = { frame: built, front: wheel(false), rear: wheel(true), cranks: crankset() };
     bakeBikeAo(meshes);
     for (const m of [meshes.frame, meshes.rear]) {
       const metal = m.ao.filter((_, i) => m.regions[i] === REGION.chain || m.regions[i] === REGION.steel);
@@ -84,7 +89,7 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
   });
 
   it('cocottes : sous la paume, un bec relevé devant les doigts, et une lame qui descend', () => {
-    const f = frame();
+    const f = built;
     for (const side of [1, -1]) {
       const near = (region: number) => vertices(f).filter((v, i) => f.regions[i] === region && Math.abs(v.x - side * 0.205) < 0.022);
       const body = near(REGION.rubber);
@@ -107,6 +112,50 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
     }
   });
 
+  it('cadre moulé : des pattes arrière au tube de direction, une seule pièce', () => {
+    // Les sommets d'une même place (limite de deux couleurs) ne comptent qu'une fois.
+    const at = new Map<string, number>();
+    const id = vertices(built).map((v) => {
+      const key = v.toArray().map((c) => Math.round(c * 1e5)).join();
+      if (!at.has(key)) at.set(key, at.size);
+      return at.get(key)!;
+    });
+    const welded = new MeshBuilder();
+    for (const key of at.keys()) welded.positions.push(...key.split(',').map((c) => Number(c) / 1e5));
+    welded.indices.push(...built.indices.map((i) => id[i]!));
+    const holds = (p: Vector3[], target: Vector3) => p.some((v) => v.distanceTo(target) < 0.05);
+    const one = pieces(welded).find((p) => holds(p, new Vector3(0, 0.75, 0.406)));
+    expect(one, 'tube de direction').toBeDefined();
+    expect(holds(one!, new Vector3(0.067, 0.34, -0.405)), 'patte arrière').toBe(true);
+    expect(holds(one!, new Vector3(0, 0.27, 0)), 'boîtier').toBe(true);
+  });
+
+  it('le cadre et la fourche laissent au moins 5 mm autour de chaque pneu', () => {
+    // Le pneu est un tore : grand rayon jusqu'au milieu de sa section, petit rayon de la demi-largeur.
+    const gap = (axle: Vector3, p: Vector3) => Math.hypot(Math.hypot(p.y - axle.y, p.z - axle.z) - (0.34 - 0.014), p.x) - 0.014;
+    for (const axle of [REAR_AXLE, FRONT_AXLE]) {
+      let closest = Infinity;
+      for (let t = 0; t < built.indices.length; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => vertex(built, built.indices[t + k]!)) as [Vector3, Vector3, Vector3];
+        const middle = a.clone().add(b).add(c).divideScalar(3);
+        closest = Math.min(closest, gap(axle, a), gap(axle, b), gap(axle, c), gap(axle, middle));
+      }
+      expect(closest).toBeGreaterThan(0.005);
+    }
+  });
+
+  it('de profil, le jour entre le tube de selle et le pneu arrière se voit : au moins 10 mm', () => {
+    // Un jeu mesuré au plus près ne suffit pas : des flancs qui enjambent le pneu le cachent de profil, et il a l'air de frotter.
+    const along = new Vector3(0, Math.sin((73.5 * Math.PI) / 180), -Math.cos((73.5 * Math.PI) / 180));
+    const flank = vertices(built).filter((v) => {
+      const from = v.clone().sub(new Vector3(0, BIKE_FIT.bb.y, BIKE_FIT.bb.z));
+      const s = from.dot(along);
+      return s > 0.08 && s < 0.32 && Math.abs(v.x) < 0.025 && from.addScaledVector(along, -s).length() < 0.05;
+    });
+    expect(flank.length).toBeGreaterThan(50);
+    expect(Math.min(...flank.map((v) => Math.hypot(v.y - REAR_AXLE.y, v.z - REAR_AXLE.z)))).toBeGreaterThan(0.35);
+  });
+
   it('les appuis du cycliste ne bougent pas', () => {
     expect(BIKE_FIT.saddle.y).toBeCloseTo(0.9666, 3);
     expect(BIKE_FIT.saddle.z).toBeCloseTo(-0.266, 3);
@@ -117,7 +166,7 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
   });
 
   it('reste léger : le cycliste est dessiné trois fois par image (docs/performance.md)', () => {
-    const meshes = [frame(), wheel(false), wheel(true), crankset(), pedal(1), pedal(-1)];
+    const meshes = [built, wheel(false), wheel(true), crankset(), pedal(1), pedal(-1)];
     expect(meshes.reduce((n, m) => n + m.triangleCount, 0)).toBeLessThan(43_000);
   });
 });
