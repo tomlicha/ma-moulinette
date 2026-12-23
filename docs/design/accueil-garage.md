@@ -11,7 +11,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 - **Le matériel** se lit sur les objets : le vélo et les chaussures sont toujours là, leur pastille verte dit que le home trainer ou le tapis est connecté (grise : à brancher) ; la ceinture cardio se voit sur son affiche mais pas sur le personnage (elle est sous le maillot), le capteur de foulée se clipse sur sa chaussure.
 - **Le parcours** choisi est une **grande affiche** au mur, façon affiche rétro : son relief en paysage, son nom, ses chiffres, et deux flèches ‹ › pour en changer.
 - **La séance** choisie, le personnage **l'écrit au tableau** : le nom, la durée, puis le profil par zones et la ligne de FTP, tracés au feutre. En sortie libre, le tableau est effacé.
-- **Les connexions** (Strava, intervals.icu, Garmin Connect, TrainingPeaks) sont sur **l'ordinateur** du bureau : une coche s'allume à l'écran pour chaque service relié.
+- **Les connexions** (Strava, intervals.icu, Nolio, TrainingPeaks, Final Surge, Garmin Connect) sont sur **l'ordinateur** du bureau. De loin, son écran montre le trajet en miniature (un trait vert par service relié) ; au toucher, la caméra s'en approche et on voit d'où viennent les séances, où repartent les sorties, et on relie d'un geste ([ordinateur.md](ordinateur.md)).
 
 ## Décisions
 
@@ -36,6 +36,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-15 | **Le vestiaire se fait dans le garage** : la **penderie** remplace le placard ; la toucher fait aller le personnage devant elle, retourné face à la caméra qui vient l'y cadrer (le banc et les chaussures ont glissé vers le centre pour ne pas lui cacher les jambes ; 17/12), et ouvre le panneau « Ma tenue » à droite, **sans voile** (on regarde le personnage). Une pièce portée se voit aussitôt, avec un petit geste ; une pièce offerte s'**essaie** avant d'être prise ; Vélo / Course dans le panneau. **Le matériel** s'ouvre en touchant le vélo (trainer, ceinture) ou les chaussures (tapis, capteur de foulée, ceinture) : le personnage l'installe sur place. | Demande de Tom : le vestiaire était trop statique, hors du « monde » du garage. [Spec](../superpowers/specs/2026-12-15-vestiaire-garage-design.md) ; la vitrine des défis suit (PR 2). |
 | 2026-12-15 | **La vitrine des défis remplace l’étagère à trophées** : au-dessus du tableau, de sa largeur, une place par défi ; la toucher fait monter la caméra vers elle et le personnage se range à sa droite ; « Défis » de la Progression y mène aussi. L'ancien écran des défis reste en ancien menu et sans scène. | Variante A (vitrine murale compacte) choisie par Tom sur rendus, contre une armoire sur pieds et une vitrine haute. |
 | 2026-12-13 | **Interrupteur « Vélo / Course » au-dessus de « Rouler »** (icônes seules et petit sur téléphone), caché au départ et en sortie ; **un appareil qui se connecte choisit son sport** (home trainer : vélo ; tapis ou capteur de foulée : course), sauf en sortie. Le dernier connecté l'emporte ; ensuite le choix du coureur reste. | Toucher le vélo ou les chaussures ne se devinait pas et demandait un appareil branché. |
+| 2026-12-23 | **L'ordinateur montre « le trajet »** : la caméra s'approche de son écran élargi, au lieu d'ouvrir un panneau ([ordinateur.md](ordinateur.md)). | Tom ne trouvait pas les connexions intuitives. |
 
 ## Plan du garage
 
@@ -51,13 +52,13 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 | **Personnage** | adossé au montant de la porte | sa tenue, la ceinture cardio, le capteur de foulée | ouvre « Ta fiche » |
 | **Vélo** | devant la porte, sur un petit support | pastille verte : home trainer connecté | ouvre « Matériel vélo » : home trainer, ceinture ; « Ajouter » ou « Installé » |
 | **Porte du garage** | mur du fond, à droite, **levée au repos** | le départ du parcours choisi et, devant sur leur vélo, mes amis en ligne (trois au plus), posés | ouvre la liste : un ami qui roule touché, le rejoindre ; « Tout le monde » : « Rouler avec d'autres » |
-| **Bureau, ordinateur** | à droite, en avant de la porte | une ligne par service relié ; une enveloppe s'il y a des nouveautés | ouvre « Tes connexions » ; l'enveloppe ouvre les nouveautés |
+| **Bureau, ordinateur** | à droite, en avant de la porte, écran large | le trajet en miniature, sans texte ; une enveloppe s'il y a des nouveautés | la caméra s'approche : « Où vont tes données » ; l'enveloppe ouvre les nouveautés |
 
 Derrière la porte, le départ du parcours choisi, en direct : le rideau reste baissé tant que le monde se prépare, et ne se referme que pour changer de parcours ou rejoindre un ami ([spec](../superpowers/specs/2026-12-09-porte-monde-vivant-design.md)). Au départ, il sort dans ce qu'on voyait déjà ; le vélo quitte son support, « Annuler » l'y repose. Sur téléphone, la barre « Ta sortie » reste à droite et ne couvre ni le vélo ni les chaussures.
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 
-Les panneaux s'ouvrent **du côté opposé à l'objet** (penderie, vélo, chaussures et tableau : à droite ; affiche et ordinateur : à gauche), pour qu'on voie l'objet changer pendant qu'on choisit. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
+Les panneaux s'ouvrent **du côté opposé à l'objet** (penderie, vélo, chaussures et tableau : à droite ; affiche : à gauche), pour qu'on voie l'objet changer pendant qu'on choisit. L'ordinateur, lui, n'ouvre pas de panneau : la caméra s'approche de son écran. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
 
 ## Les gestes du personnage
 
@@ -93,7 +94,7 @@ Chorégraphie, sans jamais bloquer l'écran (on peut toucher autre chose pendant
 - **Appareil qui peine** : sur un GPU logiciel (SwiftShader, llvmpipe, adaptateur de secours WebGPU), ou après six images de plus de 0,2 s de suite, le garage passe en rendu léger (définition 1:1, sans ombres) et ne s'anime plus : comme en mouvements réduits, tout se fait d'un coup. Les runners de CI sont dans ce cas : les trajets y sont vérifiés par les tests unitaires, la marche se voit sur l'appareil.
 - **Accessibilité** : chaque objet est un vrai bouton posé sur la scène (nom et rôle lus par un lecteur d'écran) ; mouvements réduits : pas de trajet, l'appareil apparaît, le tableau s'écrit d'un coup.
 - **Repli** : sans WebGPU ni WebGL2, les objets deviennent une rangée de boutons au milieu de l'écran (`.home[data-garage='failed']`) : rien ne se perd.
-- **Compte** : sur l'accueil, le compte (bouton Strava, menu des intégrations) est posé dans le panneau de l'ordinateur ; l'écran de l'ordinateur en recopie les services reliés. Ailleurs, il reste dans l'en-tête.
+- **Compte** : sur l'accueil, le compte (bouton Strava, menu des intégrations) est posé dans l'ordinateur et, connecté, caché : ses lignes sont la source du trajet (`ui/home/garage-journey-model.ts`) et toucher une carte clique la sienne. Ailleurs, il reste dans l'en-tête.
 
 ## Ce qui disparaît de l'accueil actuel
 

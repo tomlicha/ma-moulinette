@@ -73,6 +73,14 @@ Ces choix sont les miens, à corriger au besoin.
 - **Service sans clés sur le serveur** et non relié : sa carte n'apparaît pas.
 - **Serveur de comptes indisponible** : « Comptes indisponibles pour l'instant ».
 
+## Précisé à la réalisation
+
+- L'écran 3D mesure 70 × 44 cm ; de près, il occupe 80 % de la largeur ou 78 % de la hauteur.
+- L'écran de la page se pose sur cette dalle, à la taille logique 1000 × 606 mise à l'échelle. Sous 0,9 (téléphone, petite fenêtre), les cibles passeraient sous 44 px : il s'affiche en plein.
+- Pendant l'approche, toucher la vue ne ferme rien (l'écran n'est pas encore là) ; Échap ferme.
+- Sans scène 3D (indisponible ou pas encore chargée), l'écran s'ouvre tout de suite, au centre.
+- La ligne légale reste sous le bouton Strava ; ses deux liens sont côte à côte, chacun une cible de 44 px.
+
 ## Approches envisagées
 
 - **A. Le trajet** (retenue par Tom) : montre à quoi sert chaque service ; intervals.icu et Nolio y figurent deux fois.
