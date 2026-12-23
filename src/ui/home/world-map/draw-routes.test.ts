@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { WORLDS } from '../../../domain/course/courses/worlds';
+import { drawRoutes } from './draw-routes';
+import { frame, routes } from './routes.fixture';
+
+describe('drawRoutes', () => {
+  it('une zone à toucher par parcours, un seul personnage, sur le parcours mis en avant', () => {
+    const svg = drawRoutes(frame, routes, 'alpe-dhuez', 'bike');
+    expect(svg.match(/data-id="/g)).toHaveLength(7); // vélodrome compris : son icône se touche
+    expect(svg.match(/<animateMotion/g)).toHaveLength(1);
+    expect(svg).toContain('wm-rider');
+  });
+
+  it('en course à pied, un coureur', () => {
+    const svg = drawRoutes(frame, routes, 'col', 'run');
+    expect(svg).toContain('wm-runner');
+    expect(svg).not.toContain('wm-rider');
+  });
+
+  it('au vélodrome, personne sur la piste', () => {
+    expect(drawRoutes(frame, routes, 'velodrome', 'bike')).not.toContain('<animateMotion');
+  });
+
+  it.each(WORLDS.courses.map((c) => c.id))('%s se dessine sans valeur cassée', (id) => {
+    expect(drawRoutes(frame, routes, id, 'bike')).not.toMatch(/NaN|undefined/);
+  });
+});
