@@ -31,6 +31,7 @@ import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
 import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
+import { composeWorldMap } from './world-map';
 import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { Wiring } from './wiring';
 
@@ -139,6 +140,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     },
     () => stage.leave(),
   );
+  const worldMap = composeWorldMap(w, (on) => stage.setCovered(on));
   function walkTo(spot: SpotId): void {
     stage.visit(spot);
     attention.follow();
@@ -168,10 +170,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     }
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
-    if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
+    // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
+    if (spot !== 'rider' && spot !== 'poster') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
       case 'poster':
-        return panels.show('courses', opener);
+        return worldMap.open(opener);
       case 'computer':
         return faceComputer(opener);
       case 'board':
@@ -740,6 +743,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       // Accueil quitté ou caché pendant l'attente : le départ s'annule (une fois parti, il ne s'annule plus).
       w.departure.cancel?.();
     }
+    // Accueil quitté (« Retour », un lien) : la carte, modale, bloquerait l'écran suivant.
+    if (style.classic || section.hidden) worldMap.dismiss();
     if (style.classic || !ride.hidden) scene.release();
     else if (!section.hidden) scene.load();
     // Ouvert sur un autre écran que l'accueil : personne n'attend le garage.

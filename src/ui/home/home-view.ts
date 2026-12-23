@@ -9,7 +9,7 @@ import type { CourseDef, RoadNetwork } from '../../domain/course/network';
 import { renderCourseSparkline } from '../../domain/course/network-map';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import { byId } from '../shared/dom';
-import { setupCourseMap } from './course-map';
+import { setupCourseMap, type CourseMap } from './course-map';
 import { setupCoursePicker, type CoursePicker } from './course-picker';
 import { courseKicker, courseSummary } from './course-selection';
 import { COURSE_SCENE } from './home-course-art';
@@ -35,6 +35,7 @@ export interface HomeViewActions {
  */
 export class HomeView {
   private readonly picker: CoursePicker;
+  private readonly map: CourseMap;
   private readonly rideBtn = byId<HTMLButtonElement>('home-ride');
   private workoutLine = '';
 
@@ -49,7 +50,7 @@ export class HomeView {
     const scenes = network.courses.map((c) => HOME_SCENES.find((s) => s.name === COURSE_SCENE[c.id]) ?? HOME_SCENES[0]!);
     const background = setupHomeBackground(byId('home-scenes'), undefined, undefined, scenes, Infinity);
     // La grande carte du monde : ouverte par « Voir la carte du monde » (la touche cachée `course-map` porte la miniature). Créée avant le choix, qui l'appelle d'emblée.
-    const map = setupCourseMap(network, {
+    const map = (this.map = setupCourseMap(network, {
       thumb: byId<HTMLButtonElement>('course-map'),
       dialog: byId<HTMLDialogElement>('map-dialog'),
       title: byId('map-title'),
@@ -57,7 +58,7 @@ export class HomeView {
       plan: byId('map-plan'),
       profile: byId('map-profile'),
       close: byId<HTMLButtonElement>('map-close'),
-    });
+    }));
     byId('home-map-link').addEventListener('click', () => byId('course-map').click());
     this.picker = setupCoursePicker({
       root: byId('course-thumbs'),
@@ -87,6 +88,16 @@ export class HomeView {
   /** Le parcours retenu (son identifiant). */
   selectedCourseId(): string {
     return this.picker.selected();
+  }
+
+  /** Retient un parcours, comme un toucher sur sa vignette (la carte des parcours). */
+  chooseCourse(id: string): void {
+    this.picker.choose(id);
+  }
+
+  /** La carte détaillée (carrefours, altitudes, kilomètres) d'un parcours, sans le choisir. */
+  openCourseDetail(id: string): void {
+    this.map.open(this.network.course(id)!);
   }
 
   /** « avec Sweet spot 2×20 · 50 min en ERG » : ce qu'on roulera, sous le parcours dans « Ta sortie ». */
