@@ -9,6 +9,7 @@
  *   { type: 'refuse', slot }        le coureur suivi ne veut plus de ce suiveur
  *   { type: 'who', q? }             qui est en ligne (filtré par nom) et quels groupes existent
  *   { type: 'figure', figure }    le personnage porté, 'm' ou 'f' (envoyé à la connexion s'il est 'f', et à chaque changement)
+ *   { type: 'look', sport, outfit }  mon allure : sport ('bike' ou 'run') et pièces de la tenue de ce sport (voir `Look`)
  *   { type: 'friends', ids }        mes amis (identifiants de compte) : la salle s'en sert pour les montrer en tête et pour « mes amis peuvent me rejoindre »
  *   { type: 'time', c }             heure du client, pour régler l'horloge commune
  *   { type: 'groupCreate', workout, courseId, startInS, ftpW, massKg }   crée une séance de groupe qui démarre dans `startInS`
@@ -31,6 +32,7 @@
  *   { type: 'groupClosed', id, reason }        le groupe n'existe plus pour nous (refusé, plein, fini, vide)
  */
 import type { NetPosition } from '../../domain/course/track';
+import { checkLook, type Look } from '../../domain/progress/wardrobe/saved';
 import type { Workout } from '../../domain/workout/model';
 import { isAccountId, MAX_FRIENDS } from '../../shared/protocol/friends';
 import { readWireWorkout } from '../../domain/workout/wire';
@@ -105,6 +107,7 @@ export type ClientGroupMessage =
   | { type: 'who'; q: string }
   | { type: 'friends'; ids: string[] }
   | { type: 'figure'; figure: Figure }
+  | ({ type: 'look' } & Look)
   | { type: 'time'; c: number }
   | { type: 'groupCreate'; workout: Workout; courseId: string; startInS: number; ftpW: number; massKg: number }
   | { type: 'groupJoin'; id: string }
@@ -128,6 +131,8 @@ export type ServerGroupMessage =
 const MAX_TEXT_CHARS = 256;
 /** Taille maximale de la liste d'amis envoyée à la salle : `MAX_FRIENDS` identifiants de 40 caractères au plus. */
 const MAX_FRIENDS_CHARS = 5000;
+/** Taille maximale d'une allure : une douzaine de pièces dépasse la limite des petits ordres. */
+export const MAX_LOOK_CHARS = 1000;
 /** Taille maximale de la création d'un groupe, qui porte une séance entière. */
 export const MAX_CREATE_CHARS = 40_000;
 export const MAX_QUERY_CHARS = 40;
@@ -155,7 +160,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
     return undefined;
   }
   if (!m || typeof m !== 'object' || Array.isArray(m)) return undefined;
-  if (m.type === 'friends' ? text.length > MAX_FRIENDS_CHARS : m.type !== 'groupCreate' && text.length > MAX_TEXT_CHARS) return undefined;
+  const maxChars = m.type === 'groupCreate' ? MAX_CREATE_CHARS : m.type === 'friends' ? MAX_FRIENDS_CHARS : m.type === 'look' ? MAX_LOOK_CHARS : MAX_TEXT_CHARS;
+  if (text.length > maxChars) return undefined;
   switch (m.type) {
     case 'joinable':
       return JOINABLE_VALUES.includes(m.who as JoinableBy) ? { type: 'joinable', who: m.who as JoinableBy } : undefined;
@@ -173,6 +179,10 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return isFiniteNumber(m.c) ? { type: 'time', c: m.c } : undefined;
     case 'figure':
       return isFigure(m.figure) ? { type: 'figure', figure: m.figure } : undefined;
+    case 'look': {
+      const look = checkLook(m);
+      return look ? { type: 'look', ...look } : undefined;
+    }
     case 'friends': {
       if (!Array.isArray(m.ids) || m.ids.length > MAX_FRIENDS || !m.ids.every(isAccountId)) return undefined;
       return { type: 'friends', ids: [...new Set(m.ids as string[])] };

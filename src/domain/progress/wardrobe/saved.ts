@@ -3,6 +3,8 @@
  * au lancement, ne le paie pas : une pièce inconnue est gardée telle quelle et simplement pas montrée.
  */
 import { isFigure, type Figure } from '../../../shared/figure';
+// Le type seul : un import de valeur ferait entrer le catalogue dans le lancement.
+import type { WardrobeSport } from './pieces';
 
 export interface Wardrobe {
   /** La pièce prise à chaque niveau, par niveau. */
@@ -17,17 +19,30 @@ export interface Wardrobe {
 
 export const EMPTY_WARDROBE: Wardrobe = { choices: {}, outfit: {} };
 
+export type LookSport = WardrobeSport;
+
+/** L'allure qu'un coureur annonce à la salle : son sport et les pièces de la tenue de ce sport. */
+export interface Look {
+  sport: LookSport;
+  outfit: Wardrobe['outfit'];
+}
+
+/** L'allure d'un coureur qui n'a rien annoncé : à vélo, sans pièce. */
+export const DEFAULT_LOOK: Look = { sport: 'bike', outfit: {} };
+/** Borne d'une allure : avec elle, la pièce jointe d'une connexion de la salle tient sous ses 2048 octets. */
+export const MAX_LOOK_SLOTS = 16;
+
 const ID = /^[a-z0-9-]{1,48}$/;
 const MAX_LEVEL = 500;
 const MAX_SLOTS = 32;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 
-/** Une tenue bien formée (emplacement et pièce reconnaissables, pas plus de `MAX_SLOTS`), ou `undefined`. */
-function checkOutfit(raw: unknown): Wardrobe['outfit'] | undefined {
+/** Une tenue bien formée (emplacement et pièce reconnaissables, pas plus de `max`), ou `undefined`. */
+function checkOutfit(raw: unknown, max = MAX_SLOTS): Wardrobe['outfit'] | undefined {
   if (!isObject(raw)) return undefined;
   const slots = Object.entries(raw);
-  return slots.length <= MAX_SLOTS && slots.every(([slot, id]) => isId(slot) && isId(id)) ? (raw as Wardrobe['outfit']) : undefined;
+  return slots.length <= max && slots.every(([slot, id]) => isId(slot) && isId(id)) ? (raw as Wardrobe['outfit']) : undefined;
 }
 
 export function checkWardrobe(raw: unknown): Wardrobe | undefined {
@@ -45,6 +60,16 @@ export function checkWardrobe(raw: unknown): Wardrobe | undefined {
     ...(raw.figure !== undefined ? { figure: raw.figure } : {}),
   };
 }
+
+/** Une allure bien formée, sans rien d'autre que ses deux champs, ou `undefined`. */
+export function checkLook(raw: unknown): Look | undefined {
+  if (!isObject(raw) || (raw.sport !== 'bike' && raw.sport !== 'run')) return undefined;
+  const outfit = checkOutfit(raw.outfit, MAX_LOOK_SLOTS);
+  return outfit && { sport: raw.sport, outfit };
+}
+
+/** L'allure à annoncer pour ce sport. À pied sans tenue de course : les couleurs d'origine, pas la tenue du vélo. */
+export const lookOf = (wardrobe: Wardrobe, sport: LookSport): Look => ({ sport, outfit: sport === 'run' ? (wardrobe.runOutfit ?? {}) : wardrobe.outfit });
 
 /**
  * Deux vestiaires d'un même compte : les choix de niveau s'additionnent (rien ne se perd), `winner` l'emporte pour un niveau

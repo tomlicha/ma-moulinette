@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkLook } from '../../domain/progress/wardrobe/saved';
 import { MAX_FRIENDS } from '../../shared/protocol/friends';
 import { parseClientMessage, parseServerMessage } from './group-protocol';
 
@@ -55,5 +56,34 @@ describe('message « figure »', () => {
   it('les membres d’un groupe portent l’identifiant de leur compte quand il est valable, sans lui sinon', () => {
     const m = parseServerMessage({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom', uid: 'd09b3a41-f775' }, { slot: 2, name: 'Léa' }, { slot: 3, name: 'X', uid: 'pas valable' }] });
     expect(m).toEqual({ type: 'groupMembers', id: 'g1', leader: 1, members: [{ slot: 1, name: 'Tom', uid: 'd09b3a41-f775' }, { slot: 2, name: 'Léa' }, { slot: 3, name: 'X' }] });
+  });
+});
+
+describe('message « look »', () => {
+  const look = (outfit: Record<string, string>, sport = 'bike') => JSON.stringify({ type: 'look', sport, outfit });
+  const worn = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'];
+
+  it('accepte une allure de 12 emplacements, plus longue qu’un petit ordre', () => {
+    const outfit = Object.fromEntries(worn.map((slot) => [slot, `${slot}-framboise`]));
+    const text = look(outfit);
+    expect(text.length).toBeGreaterThan(256);
+    expect(parseClientMessage(text)).toEqual({ type: 'look', sport: 'bike', outfit });
+  });
+
+  it('refuse au-delà de 1000 caractères', () => {
+    // 16 emplacements au plus long : une allure que `checkLook` accepte, refusée pour sa seule longueur.
+    const outfit = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [String(i).padStart(48, 's'), 'x'.repeat(48)]));
+    expect(checkLook({ sport: 'bike', outfit })).toBeDefined();
+    const fits = look(Object.fromEntries(Object.entries(outfit).slice(0, 8)));
+    expect(fits.length).toBeLessThanOrEqual(1000);
+    expect(parseClientMessage(fits)).toBeDefined();
+    expect(look(outfit).length).toBeGreaterThan(1000);
+    expect(parseClientMessage(look(outfit))).toBeUndefined();
+  });
+
+  it('refuse une allure mal formée', () => {
+    expect(parseClientMessage(look({}, 'ski'))).toBeUndefined();
+    expect(parseClientMessage(look({ jersey: 'Pas Un Id' }))).toBeUndefined();
+    expect(parseClientMessage('{"type":"look","sport":"run"}')).toBeUndefined();
   });
 });

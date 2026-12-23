@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { RoadNetwork } from '../domain/course/network';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { checkLook, MAX_LOOK_SLOTS, type Look } from '../domain/progress/wardrobe/saved';
 import { Journey } from '../domain/sim/journey';
 import { MSG_SNAPSHOT, StateCodec, type RiderState } from '../infra/net/protocol';
 import { WorldClient, type WorldStatus } from '../infra/net/world-client';
-import { CLOSE_REPLACED, MAX_SPEED_MS, Room, STATE_TTL_MS, TICK_MS, type Connection } from './room';
+import { CLOSE_REPLACED, MAX_SPEED_MS, Room, STATE_TTL_MS, TICK_MS, type Connection, type Member } from './room';
 
 const codec = new StateCodec(COL_DES_ERABLES);
 const edge0 = [...COL_DES_ERABLES.edges.keys()][0]!;
@@ -349,6 +350,75 @@ describe('personnage porté', () => {
     const c = new FakeConn();
     woken.join({ id: 'u3', name: 'Zoé' }, c);
     expect(c.texts()[0].members[0]).toEqual({ slot: 4, name: 'Léa', figure: 'f' });
+  });
+});
+
+describe('allure annoncée', () => {
+  const look = (sport: string, jersey: string) => JSON.stringify({ type: 'look', sport, outfit: { jersey } });
+  const looksOf = (c: FakeConn) => c.texts().filter((m) => m.type === 'look');
+
+  function pair() {
+    const room = new Room(COL_DES_ERABLES);
+    const saved: Member[] = [];
+    const a = Object.assign(new FakeConn(), { save: (m: Member) => saved.push(m) });
+    const b = new FakeConn();
+    const sa = room.join({ id: 'u1', name: 'Léa' }, a);
+    const sb = room.join({ id: 'u2', name: 'Tom' }, b);
+    return { room, saved, a, b, sa, sb };
+  }
+
+  it('la salle annonce une allure au prochain instantané, une seule fois, la dernière, pas à son auteur', () => {
+    const { room, saved, a, b, sa } = pair();
+    room.receive(sa, look('bike', 'jersey-corail'));
+    room.receive(sa, look('run', 'jersey-azur'));
+    expect(looksOf(b)).toEqual([]);
+    room.tick();
+    room.tick();
+    expect(looksOf(b)).toEqual([{ type: 'look', slot: sa, sport: 'run', outfit: { jersey: 'jersey-azur' } }]);
+    expect(looksOf(a)).toEqual([]);
+    expect(saved.at(-1)).toEqual({ slot: sa, userId: 'u1', name: 'Léa', joinable: 'all', look: { sport: 'run', outfit: { jersey: 'jersey-azur' } } });
+  });
+
+  it('ne répète pas une allure inchangée, ni celle d’origine', () => {
+    const { room, b, sa } = pair();
+    room.receive(sa, JSON.stringify({ type: 'look', sport: 'bike', outfit: {} }));
+    room.tick();
+    expect(looksOf(b)).toEqual([]);
+    room.receive(sa, look('bike', 'jersey-corail'));
+    room.tick();
+    room.receive(sa, look('bike', 'jersey-corail'));
+    room.tick();
+    expect(looksOf(b)).toHaveLength(1);
+  });
+
+  it('un arrivant reçoit l’allure dans welcome', () => {
+    const { room, sa, sb } = pair();
+    room.receive(sa, look('run', 'jersey-azur'));
+    const c = new FakeConn();
+    room.join({ id: 'u3', name: 'Zoé' }, c);
+    expect(c.texts()[0].members).toEqual([
+      { slot: sa, name: 'Léa', look: { sport: 'run', outfit: { jersey: 'jersey-azur' } } },
+      { slot: sb, name: 'Tom' },
+      expect.objectContaining({ name: 'Zoé' }),
+    ]);
+  });
+
+  it('restore d’un Member avec allure la redonne', () => {
+    const woken = new Room(COL_DES_ERABLES);
+    const kept: Look = { sport: 'run', outfit: { shoe: 'shoe-ocre' } };
+    woken.restore({ slot: 4, userId: 'u1', name: 'Léa', look: kept }, new FakeConn());
+    const c = new FakeConn();
+    woken.join({ id: 'u3', name: 'Zoé' }, c);
+    expect(c.texts()[0].members[0]).toEqual({ slot: 4, name: 'Léa', look: kept });
+  });
+
+  it('Member sérialisé avec 16 emplacements de 48 caractères tient sous 2048 octets', () => {
+    // La pièce jointe d’une connexion Cloudflare est limitée à 2048 octets : tout ce que `Member` porte, au plus long.
+    const long = (i: number) => String(i).padStart(48, 'x');
+    const worn: Look = { sport: 'bike', outfit: Object.fromEntries(Array.from({ length: MAX_LOOK_SLOTS }, (_, i) => [long(i), long(i)])) };
+    expect(checkLook(worn)).toEqual(worn);
+    const member: Member = { slot: 0xfffe, userId: 'u'.repeat(40), name: '🚴'.repeat(32), joinable: 'friends', figure: 'f', look: worn };
+    expect(new TextEncoder().encode(JSON.stringify(member)).byteLength).toBeLessThan(2048);
   });
 });
 

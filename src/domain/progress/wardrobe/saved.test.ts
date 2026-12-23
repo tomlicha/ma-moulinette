@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkWardrobe, EMPTY_WARDROBE, figureOf, mergeWardrobes, withFigure } from './saved';
+import { checkLook, checkWardrobe, DEFAULT_LOOK, EMPTY_WARDROBE, figureOf, lookOf, MAX_LOOK_SLOTS, mergeWardrobes, withFigure } from './saved';
 
 describe('vestiaire gardé', () => {
   it('lit un vestiaire d’avant la tenue de course, sans clé runOutfit', () => {
@@ -45,5 +45,42 @@ describe('personnage', () => {
   it('change de personnage sans toucher au reste', () => {
     const w = { choices: { 2: 'jersey-corail' }, outfit: { jersey: 'jersey-corail' } };
     expect(withFigure(w, 'f')).toEqual({ ...w, figure: 'f' });
+  });
+});
+
+describe('allure annoncée à la salle', () => {
+  const slots = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`s${i}`, `p${i}`]));
+
+  it('lit une allure bien formée, sans rien garder d’autre', () => {
+    expect(checkLook({ type: 'look', sport: 'run', outfit: { shoe: 'shoe-ocre' } })).toEqual({ sport: 'run', outfit: { shoe: 'shoe-ocre' } });
+    expect(checkLook(DEFAULT_LOOK)).toEqual({ sport: 'bike', outfit: {} });
+  });
+
+  it('refuse un sport inconnu, 17 emplacements, un id hors [a-z0-9-]{1,48}', () => {
+    expect(MAX_LOOK_SLOTS).toBe(16);
+    expect(checkLook({ sport: 'bike', outfit: slots(16) })).toBeDefined();
+    expect(checkLook({ sport: 'bike', outfit: slots(17) })).toBeUndefined();
+    expect(checkLook({ sport: 'ski', outfit: {} })).toBeUndefined();
+    expect(checkLook({ outfit: {} })).toBeUndefined();
+    expect(checkLook({ sport: 'bike' })).toBeUndefined();
+    expect(checkLook({ sport: 'bike', outfit: [] })).toBeUndefined();
+    expect(checkLook({ sport: 'bike', outfit: { jersey: 'Pas Un Id' } })).toBeUndefined();
+    expect(checkLook({ sport: 'bike', outfit: { jersey: 'x'.repeat(49) } })).toBeUndefined();
+    expect(checkLook({ sport: 'bike', outfit: { ['x'.repeat(49)]: 'a' } })).toBeUndefined();
+    expect(checkLook(null)).toBeUndefined();
+  });
+
+  it('garde une pièce inconnue mais bien formée', () => {
+    expect(checkLook({ sport: 'bike', outfit: { jersey: 'jersey-de-demain' } })?.outfit).toEqual({ jersey: 'jersey-de-demain' });
+  });
+
+  it('prend la tenue du sport : celle du vélo à vélo, celle de course à pied', () => {
+    const w = { choices: {}, outfit: { jersey: 'jersey-corail' }, runOutfit: { shoe: 'shoe-ocre' } };
+    expect(lookOf(w, 'bike')).toEqual({ sport: 'bike', outfit: { jersey: 'jersey-corail' } });
+    expect(lookOf(w, 'run')).toEqual({ sport: 'run', outfit: { shoe: 'shoe-ocre' } });
+  });
+
+  it('lookOf à pied sans tenue de course : les couleurs d’origine, pas la tenue du vélo', () => {
+    expect(lookOf({ choices: {}, outfit: { jersey: 'jersey-corail' } }, 'run')).toEqual({ sport: 'run', outfit: {} });
   });
 });

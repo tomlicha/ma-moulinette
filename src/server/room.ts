@@ -5,14 +5,17 @@
  * que brancher les WebSocket dessus.
  *
  * Messages texte (JSON), serveur → client :
- *   { type: 'welcome', slot, members: [{ slot, name, figure? }] }   à la connexion ; `slot` est le numéro du nouveau venu ;
- *                                                           `figure: 'f'` pour un personnage féminin, absent sinon
+ *   { type: 'welcome', slot, members: [{ slot, name, figure?, look? }] }   à la connexion ; `slot` est le numéro du nouveau venu ;
+ *                                                           `figure: 'f'` pour un personnage féminin, absent sinon ;
+ *                                                           `look` : l'allure annoncée (sport et pièces), absente sinon
  *   { type: 'join', slot, name }                            un coureur arrive
  *   { type: 'figure', slot, figure }                        un coureur a changé de personnage
+ *   { type: 'look', slot, sport, outfit }                   un coureur a changé d'allure
  *   { type: 'leave', slot }                                  un coureur part
  */
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../shared/protocol/close-codes';
 import type { RoadNetwork } from '../domain/course/network';
+import { DEFAULT_LOOK, type Look } from '../domain/progress/wardrobe/saved';
 import { INTEREST_K, INTEREST_RANGE_M, MSG_SNAPSHOT, SNAPSHOT_MAX, StateCodec, STATE_BYTES } from '../infra/net/protocol';
 import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type GroupMember, type JoinableBy, type OnlineRider, type ServerGroupMessage } from '../infra/net/group-protocol';
 import { FollowBook } from './follow-book';
@@ -92,6 +95,8 @@ export interface Member {
   joinable?: JoinableBy;
   /** Son personnage ; absent : celui d'origine (`m`). */
   figure?: Figure;
+  /** Son allure ; absente : celle d'origine (`DEFAULT_LOOK`). */
+  look?: Look;
 }
 
 interface Live extends Member {
@@ -100,6 +105,8 @@ interface Live extends Member {
   joinable: JoinableBy;
   /** Son personnage a changé depuis le dernier instantané : à annoncer au prochain (`tick`), une fois. */
   figureDirty?: boolean;
+  /** Son allure a changé depuis le dernier instantané : de même. */
+  lookDirty?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
   /** Les 18 octets d'état du dernier message accepté, prêts à relayer. */
@@ -174,7 +181,7 @@ export class Room {
     }
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
-    const members = [...this.members.values()].map(({ slot, name, figure }) => ({ slot, name, ...(figure === 'f' && { figure }) }));
+    const members = [...this.members.values()].map(({ slot, name, figure, look }) => ({ slot, name, ...(figure === 'f' && { figure }), ...(look && { look }) }));
     deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
@@ -262,6 +269,15 @@ export class Room {
         // Annoncé au prochain instantané : une rafale de changements ne fait partir qu'un message, le dernier.
         m.figureDirty = true;
         return;
+      case 'look': {
+        const look: Look = { sport: msg.sport, outfit: msg.outfit };
+        if (JSON.stringify(m.look ?? DEFAULT_LOOK) === JSON.stringify(look)) return;
+        m.look = look;
+        this.save(m);
+        // Comme le personnage : annoncée au prochain instantané, la dernière seulement.
+        m.lookDirty = true;
+        return;
+      }
       case 'follow':
         return this.startFollow(m, msg.slot);
       case 'unfollow': {
@@ -310,7 +326,7 @@ export class Room {
 
   /** Garde ce que le coureur a réglé avec sa connexion, pour le retrouver au réveil de la salle. */
   private save(m: Live): void {
-    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }) });
+    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }), ...(m.look && { look: m.look }) });
   }
 
   /** Le coureur `f` veut rejoindre et suivre `targetSlot` : accepté s'il roule et si son réglage le permet. */
@@ -408,9 +424,14 @@ export class Room {
    */
   tick(): void {
     for (const m of this.members.values()) {
-      if (!m.figureDirty) continue;
-      m.figureDirty = false;
-      this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: m.figure ?? 'm' }), m.slot);
+      if (m.figureDirty) {
+        m.figureDirty = false;
+        this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: m.figure ?? 'm' }), m.slot);
+      }
+      if (m.lookDirty) {
+        m.lookDirty = false;
+        this.broadcast(JSON.stringify({ type: 'look', slot: m.slot, ...m.look }), m.slot);
+      }
     }
     this.expireGroups();
     const t = this.now();

@@ -18,9 +18,10 @@ import type { NetPosition } from '../../domain/course/track';
 
 /**
  * 2 : la séance de groupe prend l'allure du créateur (`groupCreate` porte sa FTP et sa masse).
- * 3 : les amis (`friends`, et `uid`, `friend`, `open` dans `who`). Un ancien client est invité à recharger la page.
+ * 3 : les amis (`friends`, et `uid`, `friend`, `open` dans `who`).
+ * 4 : l'allure (`look` : sport et pièces portées, aussi dans `welcome`). Un ancien client est invité à recharger la page.
  */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /**
  * Gestion d'intérêt : au-delà de `INTEREST_K + 1` coureurs, la salle n'envoie à chacun que ses `INTEREST_K` plus proches
