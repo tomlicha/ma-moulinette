@@ -25,6 +25,15 @@ export class Traffic {
     const offsets = this.planner.update(dtS, all);
     return { self: offsets.get(SELF)!, others: offsets };
   }
+
+  /** Vitesse en travers de la route, en m/s (positive vers la gauche) : le vélo s'oriente et se penche avec. */
+  get selfDrift(): number {
+    return this.planner.driftOf(SELF);
+  }
+
+  driftOf(slot: number): number {
+    return this.planner.driftOf(slot);
+  }
 }
 
 const toPassing = (id: number, p: JourneyPoint, speedMs: number, baseM: number): PassingRider => ({
