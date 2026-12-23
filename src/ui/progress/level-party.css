@@ -1,0 +1,31 @@
+/*
+ * La fête d'un niveau (docs/design/hud.md) : la carte entre le bloc central et le bandeau du bas, dorée dans les deux thèmes
+ * comme le bandeau d'un défi ; les particules sur toute la vue. Rien à toucher.
+ */
+.hud .hud-p.hud-party {
+  left: 370px; width: 540px; bottom: calc(102px + var(--hud-m) - var(--hud-oy, 0px)); align-items: center; gap: 10px; padding: 14px 18px; transform-origin: 50% 100%;
+  background: #FFF6D8; border: 2px solid #FFC21A; border-radius: 22px; box-shadow: 0 10px 34px rgba(255, 170, 0, .5);
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: #14171A; text-shadow: none; text-align: center;
+}
+.hud .hud-p.hud-party[hidden], .hud-party [hidden] { display: none; }
+.hud-party h2 { margin: 0; font: 700 52px/1 var(--hud-num); text-transform: uppercase; }
+.hud-party p { margin: 0; font-size: 18px; font-weight: 700; color: #7F4F00; }
+.hp-offer { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; align-self: stretch; }
+.hp-piece { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.hp-piece i { display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; border-radius: 999px; background: radial-gradient(circle at 50% 38%, #fff 0%, #f6ead2 62%, #ecdcbb 100%); box-shadow: inset 0 -5px 0 0 var(--piece, transparent); overflow: hidden; }
+.hp-piece svg { width: 62px; height: 62px; }
+.hp-piece b { font-size: 16px; line-height: 1.15; font-weight: 700; }
+/* Le carrefour passe d'abord : la carte s'efface tant qu'il se choisit. */
+.hud-junction:not([hidden]) ~ .hud-party { visibility: hidden; }
+.hud .hp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.hud-party:not([hidden]) { animation: hp-in .35s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes hp-in { from { opacity: 0; scale: .7; } }
+@media (prefers-reduced-motion: reduce) { .hud-party:not([hidden]) { animation: none; } }
+
+/* Téléphone couché : centrée sur l'écran comme le message de séance, plus petite. */
+.hud.compact .hud-p.hud-party { left: calc(440px - var(--hud-cx, 0px)); width: 400px; gap: 4px; padding: 8px 12px; }
+.hud.compact .hud-party h2 { font-size: 34px; }
+.hud.compact .hud-party p { font-size: 16px; }
+.hud.compact .hp-piece i { width: 52px; height: 52px; }
+.hud.compact .hp-piece svg { width: 40px; height: 40px; }

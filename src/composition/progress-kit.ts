@@ -18,6 +18,7 @@ import { setupChallengeBanner } from '../ui/progress/challenge-banner';
 import { setupClosetScreen, type ClosetContent } from '../ui/progress/closet-screen';
 import { setupDiscoveryScreen } from '../ui/progress/discovery-screen';
 import { LevelBar } from '../ui/progress/level-bar';
+import { setupLevelParty } from '../ui/progress/level-party';
 import { LevelChip } from '../ui/progress/level-chip';
 import { RIDES_SHOWN, setupProgressScreen } from '../ui/progress/progress-screen';
 import { renderRecapProgress } from '../ui/progress/recap-progress';
@@ -87,10 +88,20 @@ export function createProgressKit(w: Wiring) {
   let current: RideEntry | undefined;
   const levels = new LevelWatch({ past: () => (past ??= rides.list()), loops });
   const bar = new LevelBar($('hud').querySelector<HTMLElement>('.hud-center')!);
+  const junction = () => document.querySelector<HTMLElement>('#hud [data-h="junction"]');
+  const party = setupLevelParty($('hud'), {
+    wardrobeOffer: (level) => offerAt(w.wardrobe.current(), level),
+    busy: () => junction()?.hidden === false,
+    light: w.quality === 'low',
+    reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
   function paintLevel(): void {
-    bar.show(levels.update(current).level);
+    const { level, fresh } = levels.update(current);
+    bar.show(level);
+    party.show(fresh);
   }
   w.rideSession.on('stopped', () => {
+    party.clear();
     current = undefined;
     paintLevel();
   });
