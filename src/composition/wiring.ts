@@ -63,6 +63,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, et ce que porte celui du mur. */
+  calendar: { open(): void; wall(): { day: string | undefined; today: boolean } | undefined; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   chooseWorkout: (value: string) => void;
@@ -125,6 +127,8 @@ export interface Wiring {
   openGarageWardrobe?: () => boolean;
   /** La vitrine des défis du garage, sur le défi `id` s'il est donné ; faux sans garage (l'écran des défis prend le relais). */
   openGarageShowcase?: (id?: string) => boolean;
+  /** La fiche du coureur au garage ; faux sans garage (la fenêtre « Mon coureur » prend le relais). */
+  openGarageRider?: () => boolean;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
@@ -193,6 +197,10 @@ export interface Wiring {
   leaderSlot: () => number | undefined;
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
+  /** Masse, FTP, allure ou sport ont pu changer : l'étiquette du coureur au garage et sa fiche suivent. */
+  riderChanged: () => void;
+  /** La roulette des valeurs, au tactile (une seule pour la page). */
+  wheel: ReturnType<typeof import('../ui/shared/wheel-picker').setupWheel>;
   riderTags: RiderTags;
   router: ReturnType<typeof setupRouter>;
   setState: (s: ConnectionState, detail?: string) => void;

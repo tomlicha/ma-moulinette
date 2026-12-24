@@ -1,13 +1,14 @@
 'use strict';
 // Sauvegarde de la dernière sortie, compte et serveur simulés, trainer simulé : la sortie terminée part vers le compte
-// (après un premier échec, au retour du réseau), l'accueil la rend à télécharger, un appareil neuf la synchronise
+// (après un premier échec, au retour du réseau), l'ordinateur du garage (la pastille dans l'ancien menu) la rend à télécharger, un appareil neuf la synchronise
 // (Strava et intervals.icu d'un seul bouton) seulement sur un clic, et un visiteur ne voit rien.
 const path = require('node:path');
-const { openPage, sleep, Steps, screenshot, ROOT, activeProfile } = require('../lib.cjs');
+const { openPage, sleep, Steps, screenshot, ROOT, activeProfile, openComputer } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
 const RIDE_STOP = 'Arrêter la sortie';
 const CHIP = 'home-lastride-chip';
+const ENTRY = 'garage-lastride';
 
 module.exports = async function lastride({ browser, url }) {
   const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
@@ -65,6 +66,7 @@ module.exports = async function lastride({ browser, url }) {
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
   const shown = (id) => page.evaluate((id) => !!document.getElementById(id)?.getClientRects().length, id);
+  const offered = () => page.evaluate((id) => document.getElementById(id)?.hidden === false, ENTRY);
   const goTo = (hash) => page.evaluate((h) => (location.hash = h), hash);
   async function until(check, ms) {
     const end = Date.now() + ms;
@@ -77,6 +79,7 @@ module.exports = async function lastride({ browser, url }) {
   const steps = new Steps(async (label) => ({
     label,
     chip: await shown(CHIP),
+    entry: await offered(),
     pending: await page.evaluate(() => localStorage.getItem('mamoulinette.lastride.pending') !== null),
     saved: !!server.saved,
     sends: server.sends.length,
@@ -85,29 +88,28 @@ module.exports = async function lastride({ browser, url }) {
 
   /** La fenêtre et ses boutons : entiers dans l'écran, cibles de 44 px. */
   const layout = () =>
-    page.evaluate((chipId) => {
+    page.evaluate((entryId) => {
       const box = (e) => e.getBoundingClientRect();
       const inside = (r) => r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5;
       const card = document.querySelector('#lastride-dialog .rider-card');
       const buttons = [...document.querySelectorAll('#lastride-dialog button')].filter((b) => b.getClientRects().length);
-      const element = document.getElementById(chipId);
-      if (!element) return { card: false, small: [], chip: false, overlaps: [] };
-      const chip = box(element);
-      const overlaps = [...document.querySelectorAll('#home-chips > *, #home-style-chip')]
-        .filter((e) => e.id !== chipId && e.getClientRects().length)
-        .filter((e) => box(e).left < chip.right - 0.5 && box(e).right > chip.left + 0.5 && box(e).top < chip.bottom - 0.5 && box(e).bottom > chip.top + 0.5)
-        .map((e) => e.id);
+      const element = document.getElementById(entryId);
+      const entry = box(element);
+      const overlaps = [...element.parentElement.children]
+        .filter((e) => e !== element && e.getClientRects().length)
+        .filter((e) => box(e).left < entry.right - 0.5 && box(e).right > entry.left + 0.5 && box(e).top < entry.bottom - 0.5 && box(e).bottom > entry.top + 0.5)
+        .map((e) => e.textContent.trim());
       return {
         card: card ? inside(box(card)) : false,
         small: buttons.filter((b) => box(b).height < 43.5 || box(b).width < 43.5).map((b) => b.textContent.trim()),
-        chip: inside(chip) && chip.height >= 43.5 && chip.width >= 43.5,
+        entry: inside(entry) && entry.height >= 43.5 && entry.width >= 43.5 && !!element.closest('.journey-foot'),
         overlaps,
       };
-    }, CHIP);
+    }, ENTRY);
 
   await click('connect-sim');
   await until(async () => (await text('state')) === 'Connecté', 10_000);
-  await steps.mark('compte connecté, rien de sauvegardé', { chip: false, saved: false });
+  await steps.mark('compte connecté, rien de sauvegardé', { chip: false, entry: false, saved: false });
 
   await goTo('#sortie');
   await until(async () => (await text('ride-toggle')) === RIDE_STOP, 10_000);
@@ -128,13 +130,15 @@ module.exports = async function lastride({ browser, url }) {
 
   await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await goTo('#accueil');
-  await until(() => shown(CHIP), 10_000);
-  await steps.mark('accueil : la pastille', { chip: true });
-  await click(CHIP);
+  await until(offered, 10_000);
+  await steps.mark('accueil : rien en haut, la sortie est dans l’ordinateur', { chip: false, entry: true });
+  await openComputer(page);
+  await screenshot(page, path.join(ROOT, '.e2e', `lastride-${activeProfile()?.name ?? 'defaut'}-ordinateur.png`));
+  await click(ENTRY);
   await until(() => page.evaluate(() => !document.getElementById('lastride-fit')?.disabled), 10_000);
   await screenshot(page, path.join(ROOT, '.e2e', `lastride-${activeProfile()?.name ?? 'defaut'}.png`));
   const seen = await layout();
-  if (!seen.card || !seen.chip || seen.small.length || seen.overlaps.length) steps.fail(`mise en page : ${JSON.stringify(seen)}`);
+  if (!seen.card || !seen.entry || seen.small.length || seen.overlaps.length) steps.fail(`mise en page : ${JSON.stringify(seen)}`);
   const download = page.waitForEvent('download', { timeout: 15_000 }).then(
     (d) => d.suggestedFilename(),
     () => null,
@@ -148,9 +152,10 @@ module.exports = async function lastride({ browser, url }) {
   server.strava = true;
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await until(() => shown(CHIP), 20_000);
-  await steps.mark('appareil neuf : la pastille, sans rien envoyer', { chip: true, pending: false, sends: 0 });
-  await click(CHIP);
+  await until(offered, 20_000);
+  await steps.mark('appareil neuf : la sortie offerte, sans rien envoyer', { entry: true, pending: false, sends: 0 });
+  await openComputer(page);
+  await click(ENTRY);
   await until(() => page.evaluate(() => document.getElementById('lastride-sync')?.disabled === false), 10_000);
   await steps.mark('fenêtre ouverte : toujours rien d’envoyé', { sends: 0, notebook: 0 });
   const offer = await text('lastride-sync');
@@ -167,11 +172,22 @@ module.exports = async function lastride({ browser, url }) {
   if (filed?.externalId !== sent?.externalId || filed?.bytes !== fit.length) steps.fail(`intervals.icu : ${JSON.stringify(filed)}`);
   await click('lastride-close');
 
+  // L'ancien menu n'a pas d'ordinateur : la pastille y reste.
+  await page.keyboard.press('Escape');
+  await click('home-style-chip');
+  await steps.mark('ancien menu : la pastille', { chip: true });
+  await click(CHIP);
+  await until(() => page.evaluate(() => !!document.getElementById('lastride-dialog')?.open), 10_000);
+  await steps.mark('ancien menu : la fenêtre s’ouvre', { chip: true });
+  if (!(await page.evaluate(() => document.getElementById('lastride-dialog')?.open))) steps.fail('ancien menu : pas de fenêtre');
+  await click('lastride-close');
+  await click('home-style-chip');
+
   server.user = null;
   server.calls = 0;
   await page.reload();
   await sleep(3000);
-  await steps.mark('visiteur : rien', { chip: false, pending: false });
+  await steps.mark('visiteur : rien', { chip: false, entry: false, pending: false });
   if (server.calls) steps.fail(`visiteur : ${server.calls} appel(s) à /api/last-ride`);
 
   // La panne simulée au premier envoi se lit dans la console : c'est la seule erreur attendue.

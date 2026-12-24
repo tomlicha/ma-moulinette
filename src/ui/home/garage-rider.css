@@ -1,0 +1,59 @@
+/* La fiche du coureur au garage (ui/home/garage-rider-view.ts) : chargée avec sa Vue, pas au lancement. */
+:where(:root:not([data-home=classic])) .garage-rider { --panel-w: clamp(380px, 34vw, 480px); }
+/* Celle du coureur, longue, se pose à droite de sa tête : au-dessus, elle couvrirait « Séances » sur un téléphone. */
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'] .garage-spot-tag { left: calc(100% - 6px); bottom: auto; top: 4px; translate: none; }
+/* La fiche ouverte, la barre « Rouler » et les étiquettes des objets se taisent. */
+:where(:root:not([data-home=classic])) .home[data-rider-sheet] :is(.home-trip, .garage-spots) { visibility: hidden; }
+.gr-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.gr-body [hidden] { display: none !important; }
+.gr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gr-wkg { margin: 0; color: var(--muted); font: 600 .95rem Barlow, system-ui, sans-serif; white-space: nowrap; }
+.gr-wkg b { color: var(--fg); font: 800 2.2rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; margin-right: 2px; }
+.gr-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.gr-label { display: block; margin-bottom: 4px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.gr-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Comme sur la fiche « Mon coureur » : un grand chiffre sans cadre, entre les deux boutons. */
+.gr-body .rider-stepper .rider-stepper-val input[type='text'] { grid-column: 2; width: 4.2ch; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--fg); text-align: center; font: 800 1.8rem/1.2 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.gr-body .rider-stepper-val input:disabled { opacity: .45; }
+.gr-zones, .gr-rows { list-style: none; margin: 0; padding: 0; min-height: 0; }
+.gr-zones { flex: 1; display: grid; grid-auto-rows: minmax(0, 62px); gap: 5px; margin-top: 0; }
+.gr-zones li { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 0; padding: 0 10px; border-left: 6px solid var(--zone); border-radius: 10px; font-weight: 600; font-size: .92rem; background: linear-gradient(90deg, color-mix(in srgb, var(--zone) 35%, #F8F3EB) var(--share), #F8F3EB var(--share)); }
+.gr-zones :is(span, b) { padding: 0 6px; border-radius: 6px; background: rgb(255 255 255 / .8); white-space: nowrap; }
+.gr-zones li { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+/* Les deux onglets ont la même forme : à gauche puissance ou allure, à droite le cardio du sport. */
+.gr-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); gap: 12px; }
+.gr-columns section { display: flex; flex-direction: column; min-height: 0; }
+.gr-rows { display: grid; align-content: start; gap: 5px; margin-top: 8px; }
+.gr-rows li { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 38px; padding: 2px 8px; border-left: 6px solid var(--zone); border-radius: 10px; background: #F8F3EB; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.gr-rows li b { font-weight: 700; }
+.gr-rows em { font-style: normal; font-weight: 500; color: var(--muted); }
+.gr-columns .gr-heart { margin-top: 0; overflow-y: auto; }
+.gr-body .gr-heart input { width: 3.1em; min-width: 0; min-height: 0; height: 28px; margin: 0; padding: 0 2px; text-align: center; border: 1px solid #C9BFB0; border-radius: 6px; background: #fff; font: 700 .9rem Barlow, system-ui, sans-serif; }
+.gr-error { margin: 4px 0 0; color: var(--err, #C92A2A); font-size: .8rem; font-weight: 600; line-height: 1.25; }
+.gr-error:empty { display: none; }
+.gr-body button.gr-import { flex: none; margin-top: 8px; min-height: 40px; }
+/* La couleur d'une zone ; au-delà de la cinquième (vitesse, zones cardiaques importées), le rouge. */
+.gr-body [data-zone] { --zone: #D93632; }
+.gr-body [data-zone='z1'] { --zone: #A7B1BC; }
+.gr-body [data-zone='z2'] { --zone: #4A90D9; }
+.gr-body [data-zone='z3'] { --zone: #2FA36B; }
+.gr-body [data-zone='z4'] { --zone: #E8B020; }
+.gr-body [data-zone='z5'] { --zone: #EF7B22; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :where(:root:not([data-home=classic])) .garage-rider { --panel-w: 50vw; }
+  .gr-body { gap: 6px; }
+  .gr-pane { gap: 4px; }
+  .gr-wkg b { font-size: 1.5rem; }
+  .gr-label { margin-bottom: 1px; font-size: .66rem; }
+  .gr-body .rider-stepper { height: 38px; padding: 2px; }
+  .gr-body .rider-stepper .rider-stepper-val input[type='text'] { font-size: 1.45rem; }
+  .gr-body .rider-stepper button { width: 34px; height: 34px; min-height: 0; }
+  .gr-zones { grid-auto-rows: minmax(0, 30px); gap: 3px; }
+  .gr-zones li { flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; padding: 0 4px; border-left-width: 5px; font-size: .72rem; }
+  .gr-zones :is(span, b) { padding: 0 3px; }
+  .gr-columns { gap: 8px; }
+  .gr-rows { gap: 2px; margin-top: 2px; }
+  .gr-rows li { min-height: 27px; padding: 1px 6px; border-left-width: 5px; font-size: .72rem; }
+  .gr-body .gr-heart input { height: 24px; font-size: .8rem; }
+  .gr-body button.gr-import { margin-top: 4px; min-height: 34px; }
+}

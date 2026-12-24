@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hrScale, hrZoneOf, hrZoneRanges, hrZonesBySport } from './hr-zones';
+import { hrScale, hrZoneOf, hrZoneRanges, hrZonesBySport, typedHrScale } from './hr-zones';
 
 describe('zones cardiaques', () => {
   const scale = [135, 150, 165, 178];
@@ -17,4 +17,13 @@ describe('zones cardiaques', () => {
     expect(hrZonesBySport({ bike: [150, 140], run: scale })).toEqual({ run: scale });
     expect(hrZonesBySport({})).toBeUndefined();
   });
+});
+
+describe('typedHrScale : les plafonds saisis', () => {
+  it('tout vide : aucune zone', () => expect(typedHrScale(['', ' ', '', ''])).toBeUndefined());
+  it('désordonnés ou incomplets : refusés', () => {
+    expect(typedHrScale(['150', '140', '170', '182'])).toBeNull();
+    expect(typedHrScale(['142', '', '170', '182'])).toBeNull();
+  });
+  it('complets et croissants : l’échelle', () => expect(typedHrScale([' 142 ', '156', '170', '182'])).toEqual([142, 156, 170, 182]));
 });

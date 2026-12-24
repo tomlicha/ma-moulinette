@@ -55,8 +55,18 @@ module.exports = async function schedule({ browser, url }) {
         restore: document.getElementById('ed-restore')?.hidden === false,
         archiveButton: r ? Math.round(r.height) : 0,
         overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+        chosenTile: [...document.querySelectorAll('.wo-item[data-on="true"] .lib-day')].some((t) => t.getClientRects().length > 0),
         home: [...document.querySelectorAll('[data-wo^="lib:"]')].map((e) => e.dataset.wo.slice(4)).join(','),
         homeLine: document.querySelector('[data-wo="lib:jour"] .wo-line')?.textContent ?? null,
+        // Le carré de date de chaque ligne de l'accueil, « id:ton », et s'il porte sa feuille de style (un carré, pas deux mots à la suite).
+        homeTiles: [...document.querySelectorAll('[data-wo^="lib:"]')].map((e) => {
+          const t = e.querySelector('.lib-day');
+          return t ? `${e.dataset.wo.slice(4)}:${t.classList[1]}` : `${e.dataset.wo.slice(4)}:-`;
+        }).join(','),
+        homeTileSquare: (() => {
+          const t = document.querySelector('[data-wo="lib:jour"] .lib-day');
+          return t ? getComputedStyle(t).display === 'grid' && t.offsetWidth === t.offsetHeight : false;
+        })(),
       };
     }, label);
   const s = new Steps(snapshot);
@@ -87,7 +97,19 @@ module.exports = async function schedule({ browser, url }) {
 
     await page.evaluate(() => (location.hash = '#accueil'));
     await sleep(600);
-    await s.mark('accueil', { home: 'manquee,retard,jour,bientot,amoi', homeLine: /^Aujourd’hui · / });
+    await s.mark('accueil', {
+      home: 'manquee,retard,jour,bientot,amoi', homeLine: /^30 min · /,
+      homeTiles: 'manquee:late,retard:late,jour:today,bientot:next,amoi:-', homeTileSquare: true,
+    });
+    if (phone) await click('#home-seance-card');
+    await sleep(400);
+    await capture('accueil');
+    // Choisie, la séance garde son carré de date (déplié en place sur grand écran, en tête de ligne sur téléphone).
+    await click('[data-wo="lib:jour"]');
+    await s.mark('séance du jour choisie', {
+      chosenTile: true,
+    });
+    await capture('accueil-choisie');
   } finally {
     await page.context().close();
   }

@@ -110,6 +110,10 @@ export function leftText(reason: string, name: string): string {
       return 'Ce groupe n’existe plus.';
     case 'invalid':
       return 'Cette séance n’a pas pu être créée.';
+    case 'early':
+      return 'La salle ouvre 10 minutes avant le départ.';
+    case 'cancelled':
+      return 'Ce rendez-vous est annulé.';
     case 'missed':
       return 'Départ manqué : le trainer n’était pas prêt.';
     case 'run':

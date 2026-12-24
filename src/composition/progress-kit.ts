@@ -115,8 +115,8 @@ export function createProgressKit(w: Wiring) {
 
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({
-    openRider: () => w.riderProfile.open(),
-    // « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
+    openRider: () => (w.openGarageRider?.() ? screen.hide() : w.riderProfile.open()),
+    // « Ma fiche », « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
     openCloset: (tab) => ((tab === 'outfit' ? w.openGarageWardrobe?.() : w.openGarageShowcase?.()) ? screen.hide() : closet.show(tab)),
     choose(level, pieceId) {
       take(level, pieceId);

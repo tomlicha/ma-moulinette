@@ -33,6 +33,8 @@ module.exports = async function devices({ browser, url }) {
   };
   const openGarage = async () => {
     await page.evaluate(() => (location.hash = '#appareils'));
+    // Machine chargée (CI) : l'écran peut tarder à paraître ; on attend ses affiches, puis qu'il se pose.
+    await waitFor(() => page.evaluate(() => [...document.querySelectorAll('.poster')].some((p) => p.checkVisibility())), 20_000);
     await sleep(600);
   };
 

@@ -230,6 +230,8 @@ describe('focusFrame : la caméra du vestiaire', () => {
   it('le cadrage du garage reste celui de garageCamera', () => {
     expect(frameFor('room', 1.6, SPOTS.dressing, 0.66)).toEqual(garageCamera(1.6));
     expect(frameFor('rider', 1.6, SPOTS.dressing, 0.66)).toEqual(focusFrame(1.6, 'rider', SPOTS.dressing, 0.66));
+    // La fiche : le même cadrage, sur la place où il est.
+    expect(frameFor('sheet', 1.6, SPOTS.home, 0.66)).toEqual(focusFrame(1.6, 'rider', SPOTS.home, 0.66));
   });
 });
 

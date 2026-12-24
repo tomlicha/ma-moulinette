@@ -24,7 +24,7 @@ import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
-import { drawBoard, drawPoster, drawScreen, makeCanvas, type BoardContent, type MiniScreen, type PosterContent } from './garage-textures';
+import { drawBoard, drawCalendar, drawPoster, drawScreen, makeCanvas, type BoardContent, type CalendarPage, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
 
@@ -49,6 +49,7 @@ export class GarageView {
   private readonly boardCanvas = makeCanvas(1024, 640);
   private readonly blankCanvas = makeCanvas(1024, 640);
   private readonly posterCanvas = makeCanvas(700, 980);
+  private readonly calendarCanvas = makeCanvas(256, 300);
   private readonly screenCanvas = makeCanvas(528, 320);
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
@@ -99,7 +100,7 @@ export class GarageView {
   ) {
     this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
-    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
+    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas, calendar: this.calendarCanvas });
     this.scene.add(this.room.root);
 
     // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
@@ -299,6 +300,11 @@ export class GarageView {
     this.posterPop = 0;
   }
 
+  setCalendar(page: CalendarPage): void {
+    drawCalendar(this.calendarCanvas, page);
+    this.room.calendar.texture.needsUpdate = true;
+  }
+
   setScreen(screen: MiniScreen): void {
     drawScreen(this.screenCanvas, screen);
     this.room.screen.texture.needsUpdate = true;
@@ -477,7 +483,9 @@ export class GarageView {
   /** Le cadrage du garage ; en partant (`chase` de l'image), mêlé à la poursuite de la route. */
   private placeCamera(f: GarageFrame | undefined): void {
     const aspect = this.size.w / this.size.h;
-    let c: CameraFrame = frameFor(this.focus.to, aspect, SPOTS.dressing, this.focus.freeShare);
+    // Sa fiche le cadre là où il est ; le vestiaire cadre la place devant la penderie, où il se rend.
+    const at = this.focus.to === 'sheet' && f ? f : SPOTS.dressing;
+    let c: CameraFrame = frameFor(this.focus.to, aspect, at, this.focus.freeShare);
     if (this.focus.from && this.focus.t < 1) {
       const k = this.focus.t * this.focus.t * (3 - 2 * this.focus.t);
       c = blendFrames(this.focus.from, c, k);
@@ -528,7 +536,7 @@ export class GarageView {
       this.drawn = f.board.key;
     }
     this.room.revealBoard(f.board.reveal);
-    if (f.chase > 0 || gliding) this.placeCamera(f);
+    if (f.chase > 0 || gliding || (this.focus.to === 'sheet' && f.speed > 0)) this.placeCamera(f);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -618,7 +626,7 @@ export class GarageView {
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();
     this.boards.clear();
-    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
+    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas, this.calendarCanvas]) c.width = c.height = 0;
     this.release();
   }
 }

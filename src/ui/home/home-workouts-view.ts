@@ -1,4 +1,5 @@
 import { setBlocked, type BlockReason } from '../shared/blocked';
+import { dayTileElement } from '../shared/day-tile';
 import { byId } from '../shared/dom';
 import { FILTERS, PROFILE_H, PROFILE_W, filterCards, type CategoryFilter, type WorkoutCardModel } from './home-workouts-model';
 
@@ -155,6 +156,7 @@ export class HomeWorkoutsView {
     }
     if (short) head.append(h('span', 'wo-dur', short));
     if (!c) head.prepend(this.freeIcon());
+    else if (c.mark) head.prepend(dayTileElement(c.mark));
     wrap.append(head);
     // Déplié en place (ordinateur) ; sur téléphone, le détail est à côté de la liste.
     if (on && c) wrap.append(this.detailBody(c, null));
@@ -176,7 +178,14 @@ export class HomeWorkoutsView {
   private detailBody(c: WorkoutCardModel, choose: string | null): HTMLElement {
     const box = h('div', 'wo-detail');
     const top = h('div', 'wo-detail-top');
-    top.append(h('b', 'wo-name', c.name), h('span', 'wo-dur', choose ? `${c.duration} · ${c.mode}` : c.duration));
+    const name = h('b', 'wo-name', c.name);
+    const duration = h('span', 'wo-dur', choose ? `${c.duration} · ${c.mode}` : c.duration);
+    // Déplié en place, la tête de ligne est masquée : le détail reprend sa forme, carré de date puis nom et durée.
+    if (!choose && c.mark) {
+      const txt = h('span', 'wo-item-txt');
+      txt.append(name, duration);
+      top.append(dayTileElement(c.mark), txt);
+    } else top.append(name, duration);
     box.append(top, profileSvg(c, true));
     const axis = h('div', 'wo-axis');
     axis.append(h('span', undefined, '0'), h('span', 'ftp', c.refLabel), h('span', undefined, c.duration));

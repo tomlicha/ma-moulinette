@@ -108,6 +108,36 @@ const tables = (bike: GarageBike): Tables => {
   };
 };
 
+/** Les points d'une semelle, dans le repère de son os de pied. */
+interface Sole {
+  foot: THREE.Object3D;
+  points: THREE.Vector3[];
+}
+
+/** Au-dessus de cette hauteur à la pose de liaison (m), un sommet du pied ne peut pas toucher le sol. */
+const SOLE_BELOW = 0.04;
+
+/** Le dessous des deux chaussures, lu une fois sur le maillage (à la pose de liaison, debout au sol). */
+function solesOf(avatar: THREE.Group): Sole[] {
+  const soles: Sole[] = [];
+  avatar.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const { position, skinIndex } = mesh.geometry.attributes;
+    mesh.skeleton.bones.forEach((foot, j) => {
+      if (foot.name !== 'foot_l' && foot.name !== 'foot_r') return;
+      const points: THREE.Vector3[] = [];
+      for (let i = 0; i < position!.count; i++) {
+        if (skinIndex!.getX(i) !== j) continue;
+        const v = new THREE.Vector3().fromBufferAttribute(position!, i).applyMatrix4(mesh.bindMatrix);
+        if (v.y < SOLE_BELOW) points.push(v.applyMatrix4(mesh.skeleton.boneInverses[j]!));
+      }
+      soles.push({ foot, points });
+    });
+  });
+  return soles;
+}
+
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
 const HOLD_INDEX = indexOf(HOLD_BONES);
@@ -115,6 +145,7 @@ const NECK = SKELETON.findIndex((s) => s.bone === 'neck');
 const HEAD = SKELETON.findIndex((s) => s.bone === 'head');
 const LEFT = new THREE.Vector3(1, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const FEET = [SKELETON.findIndex((s) => s.bone === 'foot_l'), SKELETON.findIndex((s) => s.bone === 'foot_r')];
 
 /**
  * Le personnage du garage : le cycliste debout (`garage.glb`), qui marche, se penche sur le vélo ou les chaussures, écrit au
@@ -127,6 +158,9 @@ export class GarageRider {
   readonly material: RegionMaterial;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
+  private soles: Sole[] = [];
+  private readonly tilt = new THREE.Quaternion();
+  private readonly euler = new THREE.Euler();
   private walkPhase = 0;
   private trotPhase = 0;
   private writePhase = 0;
@@ -195,6 +229,7 @@ export class GarageRider {
     new ChestLogo(avatar, this.material, this.material.worn);
     this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
     this.avatar = avatar;
+    this.soles = solesOf(avatar);
   }
 
   /** Ce qu'il porte sur lui. */
@@ -233,7 +268,7 @@ export class GarageRider {
     this.walkW = toward(this.walkW, stride);
     this.trotW = toward(this.trotW, trotting ? 1 : 0);
     this.w.tend = toward(this.w.tend, f.act === 'tend' ? 1 : 0);
-    // Au vestiaire : il pose et respire ; un essai ne bouge que la tête (il regarde ses pieds pour des chaussures), jamais les bras.
+    // Au vestiaire ou sa fiche ouverte : il pose et respire ; un essai ne bouge que la tête, jamais les bras.
     const posing = f.act === 'model' || f.act === 'fit';
     this.modelW = toward(this.modelW, posing ? 1 : 0);
     this.modelT = this.modelW > 0 ? this.modelT + dtS : 0;
@@ -242,7 +277,7 @@ export class GarageRider {
     this.w.write = toward(this.w.write, f.act === 'write' ? 1 : 0);
     this.w.unhook = toward(this.w.unhook, f.act === 'unhook' ? 1 : 0);
     this.w.push = toward(this.w.push, f.act === 'push' ? 1 : 0);
-    this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 ? 1 : 0);
+    this.leanW = toward(this.leanW, f.atHome && !f.busy && f.speed === 0 && !posing ? 1 : 0);
     // Les coups d'œil reprennent du début chaque fois qu'il revient s'adosser.
     this.glanceT = this.leanW > 0 ? this.glanceT + dtS : 0;
     this.group.rotation.x = -LEAN_TILT * this.leanW + TEND_TILT * this.w.tend;
@@ -382,5 +417,31 @@ export class GarageRider {
       z += (pa!.z - z) * this.mountW;
     }
     this.bones[0]!.position.set(x, y, z);
+    this.ground();
+  }
+
+  /**
+   * Les semelles sur le sol. Le corps penché pivote autour du point entre les pieds : les pieds reprennent l'inclinaison
+   * inverse pour rester à plat, puis ce qui dépasse encore sous le sol remonte le personnage (jamais il ne descend).
+   * Assis sur le vélo ou en l'enjambant, ce sont la selle et les pédales qui le portent : on n'y touche pas.
+   */
+  private ground(): void {
+    this.group.position.y = 0;
+    const onFoot = (1 - this.seatW) * (1 - this.mountW);
+    if (onFoot <= 0) return;
+    // L'inclinaison du groupe (sans son cap), à défaire sur chaque pied, dans le repère du personnage.
+    this.tilt.setFromEuler(this.euler.set(this.group.rotation.x * onFoot, 0, this.group.rotation.z * onFoot, 'YXZ')).invert();
+    for (const i of FEET) {
+      const foot = this.bones[i]!;
+      const parent = this.q[0]!.identity();
+      for (let o = foot.parent; o && o !== this.group; o = o.parent) parent.premultiply(o.quaternion);
+      const world = this.q[1]!.copy(parent).multiply(foot.quaternion).premultiply(this.tilt);
+      foot.quaternion.copy(parent.invert().multiply(world));
+    }
+    this.group.updateMatrixWorld(true);
+    const p = this.p[0]!;
+    let low = 0;
+    for (const { foot, points } of this.soles) for (const point of points) low = Math.min(low, p.copy(point).applyMatrix4(foot.matrixWorld).y);
+    this.group.position.y = -low * onFoot;
   }
 }

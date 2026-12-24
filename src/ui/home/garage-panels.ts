@@ -1,12 +1,12 @@
-/** Les panneaux que les objets du garage ouvrent : le matériel (vélo, chaussures), l'ordinateur, la penderie, la vitrine. */
-export type GaragePanel = 'gear' | 'computer' | 'wardrobe' | 'showcase';
+/** Les panneaux que les objets du garage ouvrent : le matériel (vélo, chaussures), l'ordinateur, la penderie, la vitrine, la fiche du coureur. */
+export type GaragePanel = 'gear' | 'computer' | 'wardrobe' | 'showcase' | 'rider';
 
-const IDS: Record<GaragePanel, string> = { gear: 'garage-gear', computer: 'garage-computer', wardrobe: 'garage-wardrobe', showcase: 'garage-showcase' };
+const IDS: Record<GaragePanel, string> = { gear: 'garage-gear', computer: 'garage-computer', wardrobe: 'garage-wardrobe', showcase: 'garage-showcase', rider: 'garage-rider' };
 
 /**
  * Ouvre et ferme les panneaux du garage (docs/design/accueil-garage.md) : un seul à la fois, glissé depuis un bord, la
  * scène assombrie derrière ; le voile, la croix et Échap le ferment, et le focus revient à l'objet qui l'a ouvert. Un
- * panneau `data-scrimless` (le vestiaire) laisse la scène claire : on y regarde le personnage.
+ * panneau `data-scrimless` (le vestiaire, la fiche) laisse la scène claire : on y regarde le personnage.
  */
 export class GaragePanelsView {
   private readonly panels = new Map<GaragePanel, HTMLElement>();

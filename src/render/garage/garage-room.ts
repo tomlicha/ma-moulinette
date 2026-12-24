@@ -203,6 +203,8 @@ export interface GarageRoom {
   /** Découvre le dessin du tableau : 0 rien, 1 tout. Sans repeindre : renvoyer la texture au GPU coûtait 20 ms par image. */
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
+  /** La page du calendrier, sous le tableau. */
+  calendar: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
   setShowcase(s: Showcase): void;
@@ -224,7 +226,7 @@ export interface GarageRoom {
   bikeAt: THREE.Vector3;
 }
 
-export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement }): GarageRoom {
+export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; calendar: HTMLCanvasElement }): GarageRoom {
   const root = new THREE.Group();
   const W = ROOM.halfWidth;
   const H = ROOM.height;
@@ -365,6 +367,16 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   box(bw * 0.7, 0.03, 0.07, C.metal, bx, B.min[1] - 0.02, ROOM.back + 0.05, root);
   box(0.12, 0.02, 0.02, 0x1f3a6b, bx - 0.25, B.min[1], ROOM.back + 0.06, root);
   box(0.12, 0.02, 0.02, C.accent, bx - 0.08, B.min[1], ROOM.back + 0.06, root);
+
+  // Le calendrier : un carton, sa page peinte, sa spirale et le clou qui le tient.
+  const CAL = OBJECTS.calendar;
+  const [calW, calH] = size(CAL);
+  const [calX, calY] = centerOf(CAL);
+  box(calW, calH - 0.03, 0.012, C.darker, calX, calY - 0.015, ROOM.back + 0.006, root);
+  const calendar = paintedPlane(calW - 0.02, calH - 0.05, canvases.calendar, root);
+  calendar.mesh.position.set(calX, calY - 0.015, ROOM.back + 0.014);
+  for (let i = 0; i < 6; i++) box(0.012, 0.035, 0.016, C.metal, calX - calW / 2 + 0.035 + (i * (calW - 0.07)) / 5, CAL.max[1] - 0.035, ROOM.back + 0.016, root);
+  box(0.025, 0.025, 0.02, C.accent, calX, CAL.max[1] - 0.008, ROOM.back + 0.012, root);
 
   // La grande affiche du parcours, dans son cadre d'acier.
   const P = OBJECTS.poster;
@@ -564,6 +576,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     board,
     revealBoard,
     poster,
+    calendar,
     screen,
     setConnected,
     setBikeOnStand,

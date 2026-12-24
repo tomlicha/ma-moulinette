@@ -14,6 +14,8 @@ export interface GroupWorld {
   routeGroup(leg: number, index: number): void;
   resumeGroup(id: string): void;
   startGroupNow(): void;
+  openEvent(eventId: string): void;
+  eventCancelled(eventId: string): void;
 }
 
 /** Ce qu'il faut pour rouler la séance de groupe. */
@@ -173,9 +175,20 @@ export class GroupSession extends TypedEmitter<{
     this.deps.world.joinGroup(id);
   }
 
+  /** Ouvre (ou rejoint) la salle d'attente du rendez-vous `eventId`. */
+  openEvent(eventId: string): void {
+    this.deps.world.openEvent(eventId);
+  }
+
+  /** Le rendez-vous vient d'être annulé : la salle ferme sa salle d'attente, si elle était ouverte. */
+  eventCancelled(eventId: string): void {
+    this.deps.world.eventCancelled(eventId);
+  }
+
   /** Le créateur ramène le départ à dans quelques secondes ; la salle répond à tout le groupe par le nouvel horaire. */
   startNow(): void {
-    if (this.pending && this.isLeader) this.deps.world.startGroupNow();
+    // Un rendez-vous part à l'heure annoncée : des inscrits comptent dessus.
+    if (this.pending && this.isLeader && !this.current?.eventId) this.deps.world.startGroupNow();
   }
 
   /** Quitte le groupe (à la main, ou parce qu'on ne pédale plus). */
