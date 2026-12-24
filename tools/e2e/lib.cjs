@@ -119,6 +119,15 @@ async function waitForRender(page, ms = 150_000) {
   return false;
 }
 
+/**
+ * Va à un écran de l'application, et attend qu'il soit affiché : `hashchange` arrive plus tard, et sur un poste chargé un
+ * délai fixe laisse passer un clic avant lui (l'écran Appareils relit alors la radio et efface l'explication attendue).
+ */
+async function goToView(page, view) {
+  await page.evaluate((v) => (location.hash = '#' + v), view);
+  await page.waitForFunction((v) => document.querySelector(`[data-view="${v}"]`)?.hidden === false, view, { timeout: 15_000 });
+}
+
 /** Une capture d'écran jointe aux traces : jamais une raison de faire échouer un scénario (le rendu logiciel d'un runner peut en dépasser le délai). */
 async function screenshot(page, file) {
   try {
@@ -282,4 +291,4 @@ async function openService(page, id) {
   await page.locator(`.account-menu:visible [data-act="${id}"]`).click();
 }
 
-module.exports = { openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
+module.exports = { openComputer, openAccount, openService, ROOT, sleep, loadPlaywright, startServer, openPage, newContext, watchErrors, waitForRender, goToView, screenshot, PROFILES, useProfile, activeProfile, contextFor, Steps };
