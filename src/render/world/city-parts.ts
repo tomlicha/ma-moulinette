@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gableGeometry } from './building-parts';
 import type { PartName } from './city-layout';
+import { muralGeometry } from './mural-parts';
+import { box, paint, pane } from './part-shapes';
+import { shopfront } from './storefront-parts';
 
 /**
  * La forme de chaque pièce de `city-layout.ts`. Les sommets blancs prennent la couleur de l'instance (le mur, la porte,
@@ -20,24 +23,6 @@ const RAILING = 0x3a404a;
 const HEDGE = 0x3f7a45;
 /** L'encadrement d'une porte, plus sombre que la porte. */
 const SURROUND = 0x8a8a8a;
-
-function paint(geometry: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  g.deleteAttribute('uv');
-  const c = new THREE.Color(hex);
-  const n = g.getAttribute('position').count;
-  const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return g;
-}
-
-/** Une boîte de côtés `w`, `h`, `d`, centrée en `x` et `z`, son pied en `y`. */
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex = WHITE) =>
-  paint(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), hex);
-
-/** Un rectangle tourné vers `+z`, centré en `x`, son pied en `y`. */
-const pane = (w: number, h: number, x: number, y: number, z: number, hex: number) => paint(new THREE.PlaneGeometry(w, h).translate(x, y + h / 2, z), hex);
 
 /** Deux fenêtres encadrées à meneau, sur une travée de largeur 1 (étirée à sa largeur), de 1,6 m de haut. */
 function windows(): THREE.BufferGeometry[] {
@@ -117,6 +102,13 @@ const SHAPES: Record<PartName, () => THREE.BufferGeometry[]> = {
   lawn,
   fence,
   hedge,
+  shopDepanneur: () => shopfront('depanneur'),
+  shopCafe: () => shopfront('cafe'),
+  shopResto: () => shopfront('resto'),
+  mural0: () => muralGeometry(0),
+  mural1: () => muralGeometry(1),
+  mural2: () => muralGeometry(2),
+  mural3: () => muralGeometry(3),
 };
 
 export function partGeometry(part: PartName): THREE.BufferGeometry {

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { CityBuilding } from '../../domain/course/courses/montreal-city';
+import type { CityBuilding, ShopKind } from '../../domain/course/courses/montreal-city';
 import { hash } from './building-parts';
 import { SIDEWALK_OUT_M } from './street-layout';
 import { ROAD_HALF } from './world-layout';
@@ -14,7 +14,12 @@ import { ROAD_HALF } from './world-layout';
  */
 
 export type BuildingKind = 'house' | 'plex' | 'block';
-export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'lawn' | 'fence' | 'hedge';
+export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'lawn' | 'fence' | 'hedge' | ShopPart | MuralPart;
+export type ShopPart = 'shopDepanneur' | 'shopCafe' | 'shopResto';
+const SHOP_PARTS: Record<ShopKind, ShopPart> = { depanneur: 'shopDepanneur', cafe: 'shopCafe', resto: 'shopResto' };
+/** Les dessins des murales (`city-parts.ts`). */
+export const MURALS = 4;
+export type MuralPart = 'mural0' | 'mural1' | 'mural2' | 'mural3';
 
 /**
  * Une pièce posée dans le monde. Repère d'une pièce de façade : origine au pied, sur le plan du mur, `+z` vers
@@ -39,6 +44,16 @@ export interface Site {
   baseY: number;
   /** Distance d'un point à l'axe de la route la plus proche, en m. */
   distToRoad(x: number, z: number): number;
+  dressing?: Dressing;
+}
+
+/**
+ * Ce que la ville accroche à un immeuble (`city-dressing.ts`) : les devantures des commerces, de `from` à `to` le long
+ * de leur face (depuis son milieu), et la murale qui couvre un mur.
+ */
+export interface Dressing {
+  shops?: readonly { kind: ShopKind; face: Face; from: number; to: number }[];
+  mural?: { face: Face; design: number };
 }
 
 /** Une face : 0 `+z`, 1 `+x`, 2 `-z`, 3 `-x`, dans le repère de l'immeuble. */
@@ -147,6 +162,14 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
   const seed = hash(b.x, b.z);
   const put = (part: PartName, p: { x: number; z: number }, y: number, yaw: number, sx: number, sy: number, sz: number, color: number) =>
     out.push({ part, x: p.x, y, z: p.z, yaw, sx, sy, sz, color });
+  const { shops = [], mural } = site.dressing ?? {};
+  /** Une devanture couvre-t-elle la face `face` entre `a` et `z` le long d'elle ? */
+  const shopped = (face: Face, a: number, z: number) => shops.some((s) => s.face === face && a < s.to && z > s.from);
+  for (const s of shops) {
+    const f = facade(b, s.face);
+    const at = f.at((s.from + s.to) / 2, f.depth / 2);
+    put(SHOP_PARTS[s.kind], at, site.groundAt(at.x, at.z), f.yaw, 1, 1, 1, PLAIN);
+  }
 
   // Les logements d'un plex, ou le bloc entier : chacun posé sur le sol de sa façade sur rue.
   const bays = kind === 'plex' ? bayCount(front.length) : 1;
@@ -184,7 +207,7 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
         const n = bayCount(f.length);
         for (let k = 0; k <= n; k += 2) {
           const along = -f.length / 2 + (k * f.length) / n;
-          if (face === street && Math.abs(along) < 1.5) continue;
+          if ((face === street && Math.abs(along) < 1.5) || face === mural?.face) continue;
           put('trim', f.at(along, f.depth / 2 + 0.05), ground + floorM, f.yaw, 0.7, top - ground - floorM, 0.2, CROWN);
         }
       }
@@ -196,15 +219,20 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
   const middle = front.at(0, front.depth / 2);
   const stairs = kind === 'plex' && floors >= 2 && site.distToRoad(middle.x, middle.z) >= STAIR_CLEAR_M;
   const iron = pick(IRONS, seed);
-  if (kind === 'block') {
-    door(0, grounds[0]!, ENTRANCE_SCALE, seed);
-    put('trim', front.at(0, front.depth / 2 + 0.55), grounds[0]! + 2.9, front.yaw, 4, 0.2, 1.1, AWNING);
-  }
-  else if (kind === 'house') door(0, grounds[0]!, 1, seed);
-  else {
+  if (kind !== 'plex') {
+    if (!shopped(street, -1.5, 1.5)) {
+      door(0, grounds[0]!, kind === 'block' ? ENTRANCE_SCALE : 1, seed);
+      if (kind === 'block') put('trim', front.at(0, front.depth / 2 + 0.55), grounds[0]! + 2.9, front.yaw, 4, 0.2, 1.1, AWNING);
+    }
+  } else {
     for (let i = 0; i < bays; i++) {
       const centre = -front.length / 2 + (i + 0.5) * bayM;
       const ground = grounds[i]!;
+      // Un logement devenu commerce : ni porte, ni escalier au rez-de-chaussée.
+      if (shopped(street, centre - bayM / 2, centre + bayM / 2)) {
+        if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, iron);
+        continue;
+      }
       door(centre - bayM / 4, ground, 1, hash(b.x + i, b.z));
       if (stairs) {
         put('stair', front.at(centre - bayM / 4, front.depth / 2), ground, front.yaw, 1, floorM, 1, iron);
@@ -219,6 +247,7 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
     const fence = hash(b.z, b.x * 0.37) < 0.6 ? 'fence' : 'hedge';
     for (let i = 0; i < bays; i++) {
       const centre = -front.length / 2 + (i + 0.5) * bayM;
+      if (shopped(street, centre - bayM / 2, centre + bayM / 2)) continue;
       // La place qu'il reste, aux deux coins et au milieu : la façade n'est pas toujours parallèle à la rue.
       const room = Math.min(...[-bayM / 2, 0, bayM / 2].map((u) => {
         const p = front.at(centre + u, front.depth / 2);
@@ -241,6 +270,11 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
   // logements ; les côtés d'un plex prennent le sol du logement du bout.
   for (const face of [0, 1, 2, 3] as const) {
     const f = facade(b, face);
+    if (face === mural?.face) {
+      const ground = Math.min(...grounds);
+      put(`mural${mural.design}` as MuralPart, f.at(0, f.depth / 2 + 0.03), ground + 0.8, f.yaw, f.length - 0.8, b.wallM - 1.5, 1, PLAIN);
+      continue;
+    }
     const own = face % 2 === street % 2;
     const n = own && kind === 'plex' ? bays : bayCount(f.length);
     const w = f.length / n;
@@ -251,6 +285,7 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       const ground = grounds[bay]!;
       for (let floor = 0; floor < floors; floor++) {
         // Sur la rue d'un plex, la porte prend la moitié gauche : les fenêtres se serrent à droite.
+        if (floor === 0 && shopped(face, along - w / 2, along + w / 2)) continue;
         const doored = face === street && kind === 'plex' && (floor === 0 || (floor === 1 && stairs));
         put('windows', f.at(doored ? along + w / 4 : along, f.depth / 2), ground + floor * floorM + SILL_M, f.yaw, doored ? w / 2 : w, 1, 1, PLAIN);
       }

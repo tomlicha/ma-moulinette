@@ -11,6 +11,7 @@ Le cycliste doit reconnaître Montréal, pas seulement une ville.
 | Élément | Source |
 |---|---|
 | Dépanneurs, cafés, restos (place et sorte) | OpenStreetMap (`shop=convenience`, `amenity` de restauration), à 40 m du circuit |
+| Autres dépanneurs | **inventés** au coin des rues transversales : le relevé n'en a que deux près du circuit |
 | Terrasses | règle : devant un café ou un resto, là où le trottoir laisse la place |
 | Murales | **inventées** : quatre dessins, sur des pignons aveugles visibles du circuit (OpenStreetMap n'en note que deux) |
 | Panneaux de stationnement empilés | règle, le long du trottoir |
