@@ -163,8 +163,6 @@ export interface Wiring {
   runActive: () => boolean;
   runLive: () => { frame: RunFrame; climbM: number } | undefined;
   startRun: () => Promise<void>;
-  /** Un pas de course à pied pour le son, `undefined` à l'arrêt (composition/sound-kit.ts) ; absent tant qu'il n'est pas chargé. */
-  soundRun?: (step: { distanceM: number; speedMs: number } | undefined) => void;
   stopRun: () => void;
   /** Un tapis ou un capteur de foulée répond (composition/devices.ts). */
   runDeviceConnected: () => boolean;

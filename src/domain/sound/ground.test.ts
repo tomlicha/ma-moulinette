@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORLDS } from '../course/courses/worlds';
 import { Journey } from '../sim/journey';
-import { groundAt } from './ground';
+import { cobbled, groundAt } from './ground';
 
 /** Le trajet posé sur `edgeId`, à `s` m de son départ. */
 function on(edgeId: string, s: number): Journey {
@@ -41,9 +41,9 @@ describe('groundAt', () => {
 
   it('les pavés de l’accès au vélodrome', () => {
     const site = WORLDS.velodromes[0]!;
-    expect(site.cobbled(...site.accessPoint(60))).toBe(true);
-    expect(site.cobbled(...site.accessPoint(15))).toBe(false); // la rampe
-    expect(site.cobbled(...site.accessPoint(200))).toBe(false);
+    expect(cobbled(site, ...site.accessPoint(60))).toBe(true);
+    expect(cobbled(site, ...site.accessPoint(15))).toBe(false); // la rampe
+    expect(cobbled(site, ...site.accessPoint(200))).toBe(false);
     // On y passe vraiment en roulant.
     const gate = edges.find((e) => e.def.surface === undefined && [e.from.id, e.to.id].includes(site.gateNodeId))!;
     const grounds = new Set(Array.from({ length: Math.floor(gate.lengthM) }, (_, s) => groundAt(on(gate.id, s), 0, false)));

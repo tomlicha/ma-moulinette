@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Journey } from '../../sim/journey';
 import { Ride } from '../../sim/ride';
 import { findHairpins } from '../hairpins';
-import { regionToLocal, regionToWorld, validateNetwork } from '../network';
+import { regionToLocal, regionToWorld } from '../network';
+import { validateNetwork } from '../network-check';
 import { ALPE_DATUM_M, ALPE_REGION } from './alpe-dhuez';
 import { COL_DES_ERABLES } from './col-des-erables';
 

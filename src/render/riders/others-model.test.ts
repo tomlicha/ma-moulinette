@@ -115,22 +115,17 @@ describe('heardAround', () => {
     const on = (aheadM: number, laneM: number, speedMs: number, turned = 0) => ({ slot: 3, x: 100 + f.x * aheadM, z: -40 + f.z * aheadM, heading: heading + turned, laneM, speedMs });
 
     it(`un coureur qui double passe à gauche et remonte (cap ${heading.toFixed(1)})`, () => {
-      const [r] = heardAround(self, [on(-6, -0.4, 11)], 25);
+      const [r] = heardAround(self, [on(-6, -0.4, 11)]);
       expect(r!.aheadM).toBeCloseTo(-6);
       expect(r!.leftM).toBeCloseTo(1.2);
       expect(r!.relativeMs).toBeCloseTo(2);
     });
 
     it(`un coureur d’en face est à gauche et arrive à la somme des vitesses (cap ${heading.toFixed(1)})`, () => {
-      const [r] = heardAround(self, [on(12, LANE, 8, Math.PI)], 25);
+      const [r] = heardAround(self, [on(12, LANE, 8, Math.PI)]);
       expect(r!.aheadM).toBeCloseTo(12);
       expect(r!.leftM).toBeCloseTo(3.2);
       expect(r!.relativeMs).toBeCloseTo(-17);
     });
   }
-
-  it('laisse de côté ceux qui sont trop loin', () => {
-    const self = { x: 0, z: 0, heading: 0, laneM: 0, speedMs: 9 };
-    expect(heardAround(self, [{ slot: 1, x: 26, z: 0, heading: 0, laneM: 0, speedMs: 9 }], 25)).toEqual([]);
-  });
 });

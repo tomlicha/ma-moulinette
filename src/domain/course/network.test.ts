@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from './courses/col-des-erables';
-import { Edge, MAX_GRADE_PCT, RoadNetwork, validateNetwork, type NetworkDef } from './network';
+import { Edge, RoadNetwork, type NetworkDef } from './network';
+import { MAX_GRADE_PCT, validateNetwork } from './network-check';
 
 describe('Edge', () => {
   const a = { id: 'a', name: 'A', x: 0, z: 0, altitude: 10 };

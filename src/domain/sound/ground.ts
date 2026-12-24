@@ -1,3 +1,4 @@
+import { ACCESS_M, RAMP_W, type VelodromeSite } from '../course/velodrome-track';
 import type { Journey } from '../sim/journey';
 
 /**
@@ -17,8 +18,22 @@ export function groundAt(journey: Journey, distanceM: number, winter: boolean): 
   if (surface === 'track') return 'concrete';
   if (surface === 'sky') return 'sky';
   const p = journey.pointAt(d);
-  if (world.velodromes.some((v) => v.cobbled(p.x, p.z))) return 'cobbles';
+  if (world.velodromes.some((v) => cobbled(v, p.x, p.z))) return 'cobbles';
   if (winter && (world.def.regions ?? []).some((r) => r.winter === true && r.edges.includes(edgeId))) return 'snowy';
   const country = world.landmarks.some((l) => l.kind === 'stretch' && l.character === 'country' && l.edge === edgeId && s >= l.from && s <= l.to);
   return country ? 'rough' : 'asphalt';
+}
+
+/** Où finit la rampe du vélodrome et où commencent ses pavés, en m depuis la ligne de mesure (`VelodromeSite.surface`). */
+const COBBLES_FROM_M = 24;
+
+/** Vrai sur les pavés de la route d'accès au vélodrome, après la rampe. */
+export function cobbled(site: VelodromeSite, x: number, z: number): boolean {
+  const [ax, az] = site.accessPoint(COBBLES_FROM_M);
+  const [bx, bz] = site.accessPoint(ACCESS_M);
+  const length = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+  const along = (x - ax) * ux + (z - az) * uz;
+  const across = (x - ax) * uz - (z - az) * ux;
+  return along > 0 && along <= length && Math.abs(across) < RAMP_W / 2 + 0.5;
 }

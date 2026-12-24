@@ -62,6 +62,6 @@ function composeModules(): void {
   composeWhatsNew(w); // la carte et le journal des nouveautés ; leurs repères rejoignent la synchronisation d'account
   composeUpdate(w); // la pastille « Mettre à jour » et la recherche de nouvelles versions
   composeGarage(w); // le garage 3D de l'accueil : appareils, tableau, affiche, ordinateur (chargé à part)
-  composeSound(w); // le son de la sortie et ses réglages (chargé à part)
+  void composeSound(w); // le son de la sortie et ses réglages (chargé à part)
   composeLaunch(w); // la première connexion
 }

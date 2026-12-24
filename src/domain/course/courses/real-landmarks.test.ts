@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { shoreDistance, type Landmark } from '../network';
+import type { Landmark } from '../network';
+import { shoreDistance } from '../shore';
 import { COL_DES_ERABLES } from './col-des-erables';
 
 type Site = Extract<Landmark, { kind: 'site' }>;
