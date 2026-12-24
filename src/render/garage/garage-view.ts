@@ -5,7 +5,7 @@ import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, t
 import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
-import { compileRest } from '../core/precompile';
+import { compileRest, compileUnseen } from '../core/precompile';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
@@ -139,7 +139,7 @@ export class GarageView {
     this.rideBike = new DetachedBike(bikeModel, material, onTrainer);
     this.scene.add(this.rideBike.group);
 
-    this.outside = new GarageOutside();
+    this.outside = new GarageOutside(undefined, undefined, (o) => this.compileFriend(o));
     this.outside.group.visible = true;
     this.scene.add(this.outside.group);
     this.room.setDoor(this.doorway.lift);
@@ -183,6 +183,13 @@ export class GarageView {
 
   private release: () => void = () => {};
   private friendAvatar: THREE.Group | undefined;
+  private friendRunner: THREE.Group | undefined;
+  /** Un ami court : son modèle se demande, une seule fois, quand la première image est passée (`warm`). */
+  private friendRuns = false;
+  private friendRunnerAsked = false;
+  private warmed = false;
+  /** Ce qui se préparait dehors est prêt : à redessiner, le garage ne dessine que sur demande. */
+  onChange?: () => void;
 
   /** Rendu logiciel (pas de vrai GPU) : la scène ne s'anime pas. */
   slow = false;
@@ -311,6 +318,45 @@ export class GarageView {
   /** Les amis qu'on voit dehors. */
   setFriends(friends: readonly OutsideFriend[]): void {
     this.outside.setFriends(friends);
+    this.friendRuns ||= friends.some((f) => f.sport === 'run');
+    this.loadFriendRunner();
+  }
+
+  /** Ce qui est dessiné dehors, ami par ami, pour les scénarios de bout en bout. */
+  friendsState(): ReturnType<GarageOutside['state']> {
+    return this.outside.state();
+  }
+
+  /**
+   * Le coureur à pied des amis, au premier qui court. Jamais avant la première image : il ne la retarde pas. S'il ne se
+   * charge pas, ils sont à vélo jusqu'au prochain garage.
+   */
+  private loadFriendRunner(): void {
+    if (!this.warmed || !this.friendRuns || this.friendRunnerAsked) return;
+    this.friendRunnerAsked = true;
+    void loadGarageRunnerAvatar()
+      .then((avatar) => {
+        if (this.disposed) return disposeTree(avatar);
+        this.friendRunner = avatar;
+        this.outside.setRunners(avatar);
+      })
+      .catch((e: unknown) => {
+        console.warn('garage : modèle du coureur des amis indisponible', e);
+        this.outside.setRunners(null);
+      })
+      .finally(() => this.onChange?.());
+  }
+
+  /**
+   * Les matières d'un ami (coureur à pied, écusson, combinaison) compilées avant qu'elles paraissent, puis le garage
+   * redessiné. En rendu logiciel, rien n'est compilé d'avance (`warm`).
+   */
+  private async compileFriend(object: THREE.Object3D): Promise<void> {
+    try {
+      if (!this.slow && !this.disposed) await compileUnseen(this.renderer, object, this.camera, this.scene);
+    } finally {
+      this.onChange?.();
+    }
   }
 
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
@@ -598,6 +644,8 @@ export class GarageView {
     } catch (e) {
       console.warn('garage : modèle des amis indisponible', e);
     }
+    this.warmed = true;
+    this.loadFriendRunner();
     // En rendu logiciel, compiler d'avance coûte plus qu'il ne rend : chaque matière attendra son tour d'être vue.
     if (!this.slow) await compileRest(this.renderer, this.scene, this.camera, () => !this.disposed);
   }
@@ -611,9 +659,11 @@ export class GarageView {
   /** Rend tout : géométries, matières, textures, canevas peints, modèles, et le moteur avec son contexte graphique. */
   dispose(): void {
     this.disposed = true;
+    this.outside.dispose(); // les combinaisons en cours de construction s'arrêtent
     disposeTree(this.scene);
     disposeTree(this.bikeModel);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
+    if (this.friendRunner) disposeTree(this.friendRunner);
     disposeTree(this.avatar);
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();

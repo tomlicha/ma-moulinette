@@ -14,6 +14,7 @@ import { installedItems, sportObject } from '../domain/garage/devices';
 import type { GarageItem, SpotId } from '../domain/garage/layout';
 import { showcaseLabel, showcaseOf } from '../domain/garage/showcase';
 import { scaleFor } from '../domain/workout/scale';
+import type { OutsideFriend } from '../render/garage/garage-outside';
 import type { GarageView } from '../render/garage/garage-view';
 import type { GarageShowcaseView } from '../ui/home/garage-showcase-view';
 import { posterProfile } from '../render/garage/poster-art';
@@ -107,13 +108,26 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     list: () => onlineChip.click(),
     close: () => closeDoor(),
   });
+  /** Les amis dehors, chacun sous son allure (à vélo ou à pied, ses pièces), telle que la salle la connaît. */
+  const outsideFriends = (): OutsideFriend[] =>
+    (doorState?.shown ?? []).map(({ slot, name, riding }) => ({ slot, name, riding, ...w.world.lookOf(slot) }));
+  // Une allure arrivée ou changée se voit derrière la porte, comme un changement de la porte.
+  const onLook = w.world.onLook;
+  w.world.onLook = () => {
+    onLook?.();
+    if (!doorState?.shown.length) return;
+    view?.setFriends(outsideFriends());
+    stage.redraw();
+  };
+  // Les scénarios de bout en bout lisent ce qui est dessiné derrière la porte (développement seulement).
+  if (import.meta.env.DEV) Object.defineProperty(globalThis, '__moulinetteFriends', { configurable: true, get: () => view?.friendsState() ?? [] });
   function showDoor(s: DoorState): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(s);
     spots.setLabel('door', s.open ? 'La porte du garage : fermer la liste' : 'La porte du garage : rouler avec d’autres', 'Amis');
     spots.button('door').setAttribute('aria-expanded', String(s.open));
-    view?.setFriends(s.shown);
+    view?.setFriends(outsideFriends());
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
@@ -677,7 +691,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       dress();
       rack();
       w.garageSport?.();
-      v.setFriends(doorState?.shown ?? []);
+      v.onChange = () => view === v && stage.redraw();
+      v.setFriends(outsideFriends());
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
       if (view !== v) return; // libérée entre-temps

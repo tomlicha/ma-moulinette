@@ -1,17 +1,26 @@
 import * as THREE from 'three/webgpu';
 import { VISITOR_PLACES } from '../../domain/garage/layout';
+import type { Look, LookSport } from '../../domain/progress/wardrobe/saved';
+import type { Gait } from '../../domain/run/energetics';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
-import { kitFor } from '../riders/jersey';
+import type { Prepare } from '../riders/chest-logo';
 import { Rider } from '../riders/rider';
+import { kitOfRider } from '../riders/rider-kit';
+import { JOG_SPEED_MS } from '../riders/run-pose';
+import { Runner } from '../riders/runner';
 import { tint, veilMaterial } from './garage-veil';
 
 /** Un ami à dessiner dehors. */
 export interface OutsideFriend {
   slot: number;
   riding: boolean;
+  name: string;
+  /** Son allure : à vélo ou à pied, et les pièces de la tenue de ce sport. */
+  sport: LookSport;
+  outfit: Look['outfit'];
 }
 
 /** Les amis sont tournés de trois quarts vers la porte, en rad. */
@@ -25,15 +34,42 @@ const EXIT_S = 1.6;
 const EXIT_M = 4.5;
 const TURN_S = 0.35;
 const EXIT_CADENCE_RPM = 85;
+/** La cadence d'un ami qui sort en courant, en pas par minute. */
+const EXIT_SPM = 170;
+/** Au repos, assez de temps pour que le fondu d'allure du coureur soit fini d'un coup, en s. */
+const SETTLE_S = 1;
 /** À droite de cette abscisse, un ami part à droite ; sinon à gauche (le personnage sort en x = 1,875). */
 const EXIT_SPLIT_X = 2.2;
 
-/** Ce que le dehors demande à un cycliste (`riders/rider.ts`). */
-export interface OutsideRider {
+/** Ce que le dehors demande à un corps, à vélo ou à pied. */
+interface OutsideBody {
   group: THREE.Group;
   material: { paint(kit: Kit): void };
+  dispose?(): void;
+}
+
+/** Ce que le dehors demande à un cycliste (`riders/rider.ts`). */
+export interface OutsideRider extends OutsideBody {
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
 }
+
+/** Ce que le dehors demande à un coureur à pied (`riders/runner.ts`). */
+export interface OutsideRunner extends OutsideBody {
+  animate(dtS: number, cadenceSpm: number, gait: Gait, speedMs: number): void;
+}
+
+/** Une place derrière la porte : son cycliste, son coureur à pied, et celui des deux qu'on montre. */
+interface Place {
+  root: THREE.Group;
+  rider?: OutsideRider;
+  /** Prêt à paraître : son modèle chargé et ses matières compilées. */
+  runner?: OutsideRunner;
+  friend?: OutsideFriend;
+  body?: OutsideRider | OutsideRunner;
+}
+
+/** Dehors, derrière le mur : une ombre ne tomberait sur rien, la calculer doublait leur prix. */
+const noShadow = (group: THREE.Group) => group.traverse((o) => (o.castShadow = o.receiveShadow = false));
 
 /** Le ciel et la pelouse, et le blanc chaud du calque de départ vers lequel la lumière du dehors tend. */
 const SKY = new THREE.Color(0x7fc0ec);
@@ -170,7 +206,8 @@ function haze(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
  * sur place rappelait le home trainer, et faisait dessiner le garage en continu. Au départ, ils laissent la place.
  *
  * Un cycliste par place attend, caché : le créer à l'arrivée d'un ami compilait ses matières sous les yeux du coureur
- * (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`).
+ * (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`). Le coureur à pied, lui,
+ * n'arrive qu'au premier ami qui court (`setRunners`), et ne paraît qu'une fois compilé.
  */
 export class GarageOutside {
   readonly group = new THREE.Group();
@@ -180,13 +217,22 @@ export class GarageOutside {
   private readonly haze = haze();
   /** Le décor peint (ciel, pelouse, route, montagnes), effacé quand le vrai monde est derrière la porte. */
   private readonly decor = new THREE.Group();
-  private readonly places: { root: THREE.Group; rider?: OutsideRider; slot?: number }[];
+  private readonly places: Place[];
+  /** Le coureur à pied ne s'est pas chargé : les amis à pied paraissent à vélo. */
+  private noRunner = false;
+  /** Ce qui est peint sur chaque corps : on ne repeint que si l'ami, son nom, son sport ou sa tenue change. */
+  private readonly painted = new WeakMap<OutsideBody, string>();
   private friends: readonly OutsideFriend[] = [];
   /** Où en est leur sortie, de 0 (à leur place) à `EXIT_S` (partis). */
   private exit = 0;
   private leaving = false;
 
-  constructor(private readonly makeRider: (assets: RiderAssets) => OutsideRider = (assets) => new Rider(assets)) {
+  /** `prepare` : compile un coureur ou un dessin neuf avant qu'il paraisse ; sans lui, il paraît aussitôt. */
+  constructor(
+    private readonly makeRider: (assets: RiderAssets, prepare?: Prepare) => OutsideRider = (assets, prepare) => new Rider(assets, undefined, prepare),
+    private readonly makeRunner: (avatar: THREE.Group, prepare?: Prepare) => OutsideRunner = (avatar, prepare) => new Runner(avatar, undefined, prepare),
+    private readonly prepare?: Prepare,
+  ) {
     this.sky = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: SKY }));
     this.sky.position.set(2, 6, -16);
     this.lawn = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: LAWN }));
@@ -199,7 +245,7 @@ export class GarageOutside {
       root.position.set(homeX(i), 0, (b.min[2] + b.max[2]) / 2);
       root.rotation.y = YAW;
       this.group.add(root);
-      return { root } as GarageOutside['places'][number];
+      return { root } as Place;
     });
     this.group.visible = false;
   }
@@ -212,13 +258,40 @@ export class GarageOutside {
   /** Le modèle des amis est là : leurs places reçoivent leur cycliste. */
   setRiders(assets: RiderAssets): void {
     for (const p of this.places) {
-      const rider = (p.rider = this.makeRider(assets));
+      const rider = (p.rider = this.makeRider(assets, this.prepare));
       rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
-      // Dehors, derrière le mur : leur ombre ne tombe sur rien, la calculer doublait leur prix.
-      rider.group.traverse((o) => (o.castShadow = o.receiveShadow = false));
+      noShadow(rider.group);
       p.root.add(rider.group);
     }
     this.setFriends(this.friends);
+  }
+
+  /**
+   * Le modèle du coureur à pied est là : un coureur par place, caché le temps de compiler ses matières. `null` : il ne se
+   * charge pas, les amis à pied paraissent à vélo.
+   */
+  setRunners(avatar: THREE.Group | null): void {
+    if (!avatar) {
+      this.noRunner = true;
+      this.setFriends(this.friends);
+      return;
+    }
+    const runners = this.places.map((p) => {
+      const runner = this.makeRunner(avatar, this.prepare);
+      runner.group.visible = false;
+      noShadow(runner.group);
+      p.root.add(runner.group);
+      return runner;
+    });
+    const ready = () => {
+      this.places.forEach((p, k) => (p.runner = runners[k]!));
+      this.setFriends(this.friends);
+    };
+    const prepare = this.prepare;
+    if (!prepare) return ready();
+    void Promise.all(runners.map((r) => prepare(r.group)))
+      .catch((e: unknown) => console.warn('garage : préparation du coureur impossible', e)) // il compilera à sa première image
+      .then(ready);
   }
 
   /** Le dehors vu par la porte, de son jour (0) vers le blanc chaud du calque de départ (1) ; les amis ne changent pas. */
@@ -245,8 +318,9 @@ export class GarageOutside {
       const heading = (leaving ? side : -side) * (Math.PI / 2);
       p.root.rotation.y = YAW + (heading - YAW) * Math.min(1, this.exit / TURN_S);
       p.root.visible = k < 1;
-      if (this.exit > 0) p.rider?.animate(dtS, EXIT_CADENCE_RPM, speed, false, 0);
-      else p.rider?.animate(0, 0, 0, false, this.friends[i]?.riding ? 0 : 1);
+      if (this.exit === 0) this.pose(p);
+      else if (p.runner && p.body === p.runner) p.runner.animate(dtS, EXIT_SPM, 'run', speed);
+      else p.rider?.animate(dtS, EXIT_CADENCE_RPM, speed, false, 0);
     });
   }
 
@@ -260,18 +334,59 @@ export class GarageOutside {
     return this.exit > 0;
   }
 
-  /** Qui occupe les places, dans l'ordre : en selle s'il roule, un pied à terre s'il est seulement en ligne. */
+  /** Qui occupe les places, dans l'ordre : en selle ou en foulée s'il roule, à l'arrêt s'il est seulement en ligne. */
   setFriends(friends: readonly OutsideFriend[]): void {
     this.friends = friends;
-    this.places.forEach((p, k) => {
-      const f = friends[k];
-      if (!p.rider) return;
-      p.rider.group.visible = !!f;
-      if (!f) return;
-      p.rider.animate(0, 0, 0, false, f.riding ? 0 : 1);
-      if (p.slot === f.slot) return;
-      p.slot = f.slot;
-      p.rider.material.paint(kitFor(f.slot));
-    });
+    this.places.forEach((p, k) => this.occupy(p, friends[k]));
+  }
+
+  /** Ce qu'on montre, place par place, pour les scénarios de bout en bout. */
+  state(): { slot: number; sport: LookSport; shown: 'bike' | 'run' }[] {
+    return this.places.flatMap((p) =>
+      p.friend && p.body ? [{ slot: p.friend.slot, sport: p.friend.sport, shown: p.body === p.runner ? ('run' as const) : ('bike' as const) }] : [],
+    );
+  }
+
+  /** Libère les écussons et les combinaisons, et arrête ceux qui se construisent : le garage est détruit. */
+  dispose(): void {
+    for (const p of this.places) {
+      p.rider?.dispose?.();
+      p.runner?.dispose?.();
+    }
+  }
+
+  private occupy(p: Place, friend: OutsideFriend | undefined): void {
+    if (p.friend?.slot !== friend?.slot) p.body = undefined;
+    p.friend = friend;
+    if (!friend) p.body = undefined;
+    else {
+      const running = friend.sport === 'run';
+      // Le coureur se charge encore : le même ami garde son vélo tel quel, un nouveau venu attend.
+      if (!running || p.runner || this.noRunner) {
+        p.body = running && p.runner ? p.runner : p.rider;
+        if (p.body) this.paint(p.body, friend, p.body === p.runner ? 'run' : 'bike');
+      }
+    }
+    if (p.rider) p.rider.group.visible = p.body === p.rider;
+    if (p.runner) p.runner.group.visible = p.body === p.runner;
+    // En route vers les côtés, `step` l'anime : le reposer casserait sa foulée.
+    if (this.exit === 0) this.pose(p);
+  }
+
+  /** Ses couleurs et ses pièces, avec son nom dans le dos ; `sport` : celui du corps montré (à vélo, il a un cadre). */
+  private paint(body: OutsideBody, friend: OutsideFriend, sport: LookSport): void {
+    const { slot, name, outfit } = friend;
+    const look = JSON.stringify([slot, name, sport, outfit]);
+    if (this.painted.get(body) === look) return;
+    this.painted.set(body, look);
+    body.material.paint(kitOfRider({ slot, name, sport, outfit }, true));
+  }
+
+  /** La pose fixe : en selle ou un pied à terre, en pleine foulée ou debout. */
+  private pose(p: Place): void {
+    const { friend, body, rider, runner } = p;
+    if (!friend || !body) return;
+    if (runner && body === runner) runner.animate(SETTLE_S, 0, friend.riding ? 'run' : 'stand', friend.riding ? JOG_SPEED_MS : 0);
+    else rider?.animate(0, 0, 0, false, friend.riding ? 0 : 1);
   }
 }
