@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { bendView } from '../core/road-bend';
 
 /** Où chercher un meneur qui n'est pas à l'écran. */
 export interface LeaderBeacon {
@@ -34,7 +35,7 @@ export class LeaderSight {
     this.p.set(leader.x, leader.y, leader.z).applyMatrix4(camera.matrixWorldInverse);
     const bearingDeg = (Math.atan2(this.p.x, -this.p.z) * 180) / Math.PI;
     const inFront = this.p.z < -NEAR_M;
-    this.p.applyMatrix4(camera.projectionMatrix);
+    bendView(this.p, camera).applyMatrix4(camera.projectionMatrix);
     const [maxX, maxY] = this.out ? BACK : LEAVE;
     this.out = !(drawn && inFront && Math.abs(this.p.x) <= maxX && Math.abs(this.p.y) <= maxY);
     return this.out ? { name: leader.name, distanceM: Math.hypot(leader.x - self.x, leader.z - self.z), bearingDeg } : undefined;
