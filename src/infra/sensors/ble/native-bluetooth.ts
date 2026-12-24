@@ -3,8 +3,8 @@
  *
  * Safari et les WebView iOS n'ont pas `navigator.bluetooth`. Plutôt que de dupliquer les pilotes de trainer
  * (FTMS, Wahoo, Zwift, FE-C, cardio, reconnexion), ce module expose la partie de l'API Web Bluetooth qu'ils
- * utilisent, au-dessus du plugin `@capacitor-community/bluetooth-le`. `installNativeBluetooth()` ne fait rien
- * hors de la coquille native : dans Chrome, `navigator.bluetooth` reste le vrai.
+ * utilisent, au-dessus du plugin `@capacitor-community/bluetooth-le`. Il est posé sous `navigator.bluetooth` par
+ * `install-native-bluetooth.ts`, dans la coquille native seulement : dans Chrome, `navigator.bluetooth` reste le vrai.
  *
  * - Le plugin n'a qu'un balayage et un écouteur à la fois, et oublie les appareils déjà vus à chaque nouveau balayage.
  *   Tous les usages passent donc par un balayage partagé (`SharedScan`) : chaque abonné reçoit les annonces, et un
@@ -14,7 +14,6 @@
  *   plus pauvre (un seul jeu de services ou un seul nom), ne sert que si aucun n'est fourni.
  * - `id` est l'identifiant CoreBluetooth, stable pour cette installation : `getDevices()` le retrouve sans clic.
  */
-import { Capacitor } from '@capacitor/core';
 import type { BleCharacteristicProperties, BleDevice, BleService } from '@capacitor-community/bluetooth-le';
 import { canonicalUUID } from './uuid';
 
@@ -132,7 +131,7 @@ class NativeGatt {
 
 class NativeDevice extends EventTarget {
   readonly gatt: NativeGatt;
-  constructor(private readonly io: BleBackend, private readonly scan: SharedScan, readonly id: string, readonly name: string | undefined, connectTimeoutMs?: number) {
+  constructor(io: BleBackend, private readonly scan: SharedScan, readonly id: string, readonly name: string | undefined, connectTimeoutMs?: number) {
     super();
     this.gatt = new NativeGatt(io, this, connectTimeoutMs);
   }
@@ -411,20 +410,7 @@ export function createNativeBluetooth(io: () => Promise<BleBackend>, connectTime
   return bt;
 }
 
-/**
- * À appeler avant tout accès à `navigator.bluetooth`. Hors coquille native, ou si le navigateur a déjà
- * Web Bluetooth, ne change rien. Rend `true` si le pont a été installé. `chooser` : le sélecteur d'appareil de
- * l'application (sans lui, celui du plugin).
- */
-export function installNativeBluetooth(chooser?: Chooser): boolean {
-  if (!Capacitor.isNativePlatform() || 'bluetooth' in navigator) return false;
-  const bt = createNativeBluetooth(async () => (await import('@capacitor-community/bluetooth-le')).BleClient, undefined, chooser);
-  Object.defineProperty(navigator, 'bluetooth', { value: bt, configurable: true });
-  (globalThis as Record<string, unknown>).BluetoothUUID ??= {
-    canonicalUUID,
-    getService: canonicalUUID,
-    getCharacteristic: canonicalUUID,
-    getDescriptor: canonicalUUID,
-  };
-  return true;
+/** Le pont de l'application, sur le plugin Capacitor. `chooser` : le sélecteur d'appareil de l'application. */
+export function createAppBluetooth(chooser?: Chooser): NativeBluetooth {
+  return createNativeBluetooth(async () => (await import('@capacitor-community/bluetooth-le')).BleClient, undefined, chooser);
 }

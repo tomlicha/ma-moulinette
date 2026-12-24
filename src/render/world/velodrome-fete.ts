@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { drain, type Steps } from '../../shared/util/background';
+import { type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, max, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxByFace, lumpy } from '../core/geometry-utils';
@@ -862,10 +862,5 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       if (refresh.due(screenKey(), clock)) drawScreen();
     },
   };
-}
-
-/** Les festivités d'un coup (aperçu, tests) : `buildFestivitiesSteps` les rend par étapes. */
-export function buildFestivities(ctx: FeteContext): Fete {
-  return drain(buildFestivitiesSteps(ctx));
 }
 
