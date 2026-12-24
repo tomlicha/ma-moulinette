@@ -16,39 +16,39 @@ const GLASS = 0x2a3b4e;
 const BEACON = 0xffb21f;
 const BULBS = [0xff4d40, 0xffc93c, 0x4fd66b, 0x4aa8ff, 0xf77bd0];
 
-type P = readonly [number, number, number];
-
-/** Des triangles aux sommets donnés, chacun d'une couleur ; normales à facettes. */
-function faces(list: readonly (readonly [P, P, P, number])[]): THREE.BufferGeometry[] {
-  return list.map(([a, b, c, hex]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3));
-    g.computeVertexNormals();
-    return paint(g, hex);
-  });
-}
-
-/** Un banc de neige : des tas de hauteurs inégales à la suite, la neige sale à leur pied. */
+/**
+ * Un banc de neige : un long tas bas et arrondi, à la crête inégale, gris de sel à son pied. Ses normales sont lissées,
+ * et ses deux bouts ont la même coupe : les pièces se suivent sans dents.
+ */
 export function snowbank(): THREE.BufferGeometry[] {
-  const heights = [0.12, 0.55, 0.42, 0.7, 0.36, 0.6, 0.12];
-  /** La coupe en travers à la station `i` : pied, deux bosses, pied. */
-  const at = (i: number): P[] => {
-    const z = -3 + i;
-    const h = heights[i]!;
-    const lean = i % 2 ? 0.06 : -0.06;
-    return [[-0.4, 0, z], [-0.17 + lean, h * 0.85, z], [0.1 + lean, h, z], [0.4, 0, z]];
-  };
-  const list: [P, P, P, number][] = [];
-  for (let i = 0; i + 1 < heights.length; i++) {
-    const a = at(i);
-    const b = at(i + 1);
-    for (let k = 0; k < 3; k++) {
-      // Les flancs grisés, le dessus blanc.
-      const hex = k === 1 ? SNOW : SLUSH;
-      list.push([a[k]!, b[k]!, b[k + 1]!, hex], [a[k]!, b[k + 1]!, a[k + 1]!, hex]);
+  /** La crête, tous les 0,75 m, en m. */
+  const heights = [0.3, 0.42, 0.34, 0.5, 0.4, 0.46, 0.33, 0.41, 0.3];
+  /** La coupe en travers : place en x, et part de la crête. */
+  const section = [[-0.42, 0], [-0.3, 0.62], [-0.04, 1], [0.22, 0.8], [0.4, 0]] as const;
+  const position: number[] = [];
+  const colors: number[] = [];
+  const index: number[] = [];
+  const white = new THREE.Color(SNOW);
+  const slush = new THREE.Color(SLUSH);
+  for (const [i, h] of heights.entries()) {
+    const wander = (i % 3) * 0.05 - 0.05;
+    for (const [k, [x, part]] of section.entries()) {
+      const foot = part === 0;
+      position.push(x + (foot || i === 0 || i === heights.length - 1 ? 0 : wander), part * h, -3 + i * 0.75);
+      const c = foot ? slush : white;
+      colors.push(c.r, c.g, c.b);
+      if (i === 0 || k === 0) continue;
+      const here = i * section.length + k;
+      const back = here - section.length;
+      index.push(back - 1, here - 1, here, back - 1, here, back);
     }
   }
-  return faces(list);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return [g.toNonIndexed()];
 }
 
 const wheel = (r: number, w: number, x: number, z: number) => paint(new THREE.CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2).translate(x, r, z), DARK);

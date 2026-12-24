@@ -123,7 +123,7 @@ describe('les formes de l’hiver', () => {
     expect(max.z - min.z).toBeCloseTo(6, 0);
     expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(0.45);
     expect(max.y).toBeGreaterThan(0.35);
-    expect(max.y).toBeLessThanOrEqual(0.85);
+    expect(max.y).toBeLessThanOrEqual(0.6);
     const n = streetGeometry('snowbank').getAttribute('normal');
     for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeGreaterThan(-0.1);
   });
@@ -136,5 +136,21 @@ describe('les formes de l’hiver', () => {
     const small = box('chenillette');
     expect(Math.max(-small.min.x, small.max.x)).toBeLessThanOrEqual(0.65);
     expect(small.max.y).toBeLessThanOrEqual(2.4);
+  });
+});
+
+describe('un banc de neige arrondi', () => {
+  it('a des normales lissées : la neige ne montre pas ses facettes', () => {
+    const g = streetGeometry('snowbank');
+    const at = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    // Deux triangles voisins partagent la normale de leur sommet commun.
+    const seen = new Map<string, Set<string>>();
+    for (let i = 0; i < at.count; i++) {
+      const key = `${at.getX(i).toFixed(3)},${at.getY(i).toFixed(3)},${at.getZ(i).toFixed(3)}`;
+      if (!seen.has(key)) seen.set(key, new Set());
+      seen.get(key)!.add(`${n.getX(i).toFixed(2)},${n.getY(i).toFixed(2)},${n.getZ(i).toFixed(2)}`);
+    }
+    for (const normals of seen.values()) expect(normals.size).toBe(1);
   });
 });
