@@ -63,10 +63,8 @@ class Strips {
         last = undefined;
         continue;
       }
-      // Une section à plat, à la hauteur du plus haut de ses trois points.
-      const mid = at((latA + latB) / 2);
-      const y = Math.max(surfaceY(layout, a[0], a[1]), surfaceY(layout, mid[0], mid[1]), surfaceY(layout, b[0], b[1])) + lift;
-      const section: [[number, number, number], [number, number, number], number] = [[a[0], y, a[1]], [b[0], y, b[1]], s];
+      // Chaque bord à sa hauteur : au débouché, la bande suit la pente du circuit.
+      const section: [[number, number, number], [number, number, number], number] = [[a[0], surfaceY(layout, a[0], a[1]) + lift, a[1]], [b[0], surfaceY(layout, b[0], b[1]) + lift, b[1]], s];
       if (last) this.quad([last[0], last[1], section[0], section[1]], latA, latB, last[2], s);
       last = section;
       s += STEP_M;
@@ -89,7 +87,8 @@ export function crossAsphalt(layout: WorldLayout, mouths: readonly Mouth[]): THR
     const half = arm.width / 2;
     // Depuis le bord du circuit : sa chaussée reste la sienne.
     const line = armPoints(arm, STEP_M).filter((p) => layout.nearestRoad(p.x, p.z).dist >= ROAD_HALF - 0.3);
-    strips.along(layout, line, -half, half, LIFT_M);
+    // En deux moitiés : sur un sol bombé, le milieu ne perce pas.
+    for (const [a, b] of [[-half, 0], [0, half]] as const) strips.along(layout, line, a, b, LIFT_M);
   }
   return strips.geometry();
 }
@@ -123,7 +122,7 @@ export function crosswalks(layout: WorldLayout, mouths: readonly Mouth[]): THREE
   };
   for (const m of mouths) {
     // En travers de la rue transversale, au niveau de sa chaussée.
-    for (let s = m.from + 0.4; s + 0.5 <= m.to - 0.4; s += 1) bar(m.edge, s, s + 0.5, m.side * 5.2, m.side * 7.4, LIFT_M + 0.03);
+    for (let s = m.from + 0.4; s + 0.5 <= m.to - 0.4; s += 1) bar(m.edge, s, s + 0.5, m.side * 5.2, m.side * 7.4, LIFT_M + 0.06);
     // En travers du circuit : aux feux seulement, une fois par carrefour, avant le débouché.
     if (!m.arm.signals || crossed.some((o) => o.edge === m.edge && Math.abs(o.s - m.s) < 25)) continue;
     crossed.push(m);

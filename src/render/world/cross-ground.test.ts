@@ -28,6 +28,17 @@ describe('le sol des rues transversales', () => {
     for (let i = 0; i < n.count; i += 7) expect(n.getY(i)).toBeGreaterThan(0.8);
   });
 
+  it('suit la pente du circuit au débouché : jamais au-dessus des passages piétons', () => {
+    for (const m of mouths) {
+      const e = layout.network.edges.get(m.edge)!;
+      for (const p of points(crossAsphalt(layout, [m]))) {
+        const hit = layout.nearestRoad(p.x, p.z);
+        if (hit.dist > 7.4 || layout.edges[hit.edge]!.id !== e.id) continue;
+        expect(p.y - layout.y(hit.alt, p.x, p.z), `${m.edge} ${m.s}`).toBeLessThan(0.125);
+      }
+    }
+  });
+
   it('borde ces rues de trottoirs qui ne débordent pas sur le circuit', () => {
     const all = points(crossSidewalks(layout, mouths));
     expect(all.length).toBeGreaterThan(mouths.length * 16);

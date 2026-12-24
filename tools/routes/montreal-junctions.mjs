@@ -13,7 +13,7 @@ import { resample, wait } from './measured-roads.mjs';
 
 const OUT = fileURLToPath(new URL('../../src/domain/course/courses/montreal-junctions-data.ts', import.meta.url));
 /** Longueur d'un bras, depuis l'axe du circuit, en m. */
-const REACH_M = 30;
+const REACH_M = 45;
 /** Une rue qui s'arrête à moins de cela de l'axe y débouche (l'autre chaussée d'une avenue), en m. */
 const TOUCH_M = 12;
 /** Une rue plus parallèle au circuit que cela n'est pas un débouché (sinus de l'angle). */
