@@ -133,6 +133,9 @@ module.exports = async function online({ playwright, browser, url }) {
     return screenshot(page, path.join(dir, `online-${name}.png`));
   };
   // Large : un runner sans GPU se fige plusieurs secondes ; l'attente rend la main dès que l'état est là.
+  // Un clic ne rend la main qu'une fois la page dégelée : la première image de la route, dessinée sans GPU en haute densité, la
+  // fige jusqu'à 25 s sur les runners les plus lents, davantage avec la route qui se cabre.
+  const CLICK_MS = 120_000;
   const waitFor = async (fn, ms = 30_000) => {
     const t = Date.now();
     while (Date.now() - t < ms) {
@@ -294,7 +297,7 @@ module.exports = async function online({ playwright, browser, url }) {
   // « S'échauffer » : une sortie libre sur le parcours du groupe, pas la séance choisie ; la pastille garde le décompte.
   // La vue 3D d'abord : sa construction fige la page d'un runner sans GPU, et la suite suit l'horloge réelle.
   await waitForRender(page);
-  await page.click('[data-o="warmup"]', { timeout: 30_000 });
+  await page.click('[data-o="warmup"]', { timeout: CLICK_MS });
   await waitFor(() => location.hash === '#sortie' && document.getElementById('group-pill')?.hidden === false && document.getElementById('ride-toggle')?.textContent.trim() === 'Arrêter la sortie');
   await steps.mark('échauffement : sortie libre et pastille du départ', (s) => {
     if (s.hash !== '#sortie') return `écran = ${s.hash}`;
@@ -319,7 +322,7 @@ module.exports = async function online({ playwright, browser, url }) {
   });
 
   // La pastille ouvre la salle d'attente sans quitter ni arrêter la sortie.
-  await page.click('#group-pill', { timeout: 30_000 });
+  await page.click('#group-pill', { timeout: CLICK_MS });
   await waitFor(() => document.getElementById('online-panel').open && document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length === 2 && document.querySelector('[data-o="warmup"]').hidden);
   await steps.mark('pastille touchée : la salle d’attente, sans arrêter la sortie', (s) => {
     if (!s.panelOpen || s.lobbyHidden !== false) return 'la salle d’attente n’est pas ouverte';
@@ -339,7 +342,7 @@ module.exports = async function online({ playwright, browser, url }) {
       if (n && seen.at(-1) !== n) seen.push(n);
     }).observe(document.getElementById('group-departure'), { subtree: true, childList: true, characterData: true, attributes: true });
   });
-  await page.click('[data-o="now"]', { timeout: 30_000 });
+  await page.click('[data-o="now"]', { timeout: CLICK_MS });
   await waitFor(() => window.__counts.length > 0);
   await steps.mark('« Partir maintenant » : le grand décompte', (s) => {
     const asked = heard.filter((m) => m.type === 'groupStartNow').length;
@@ -392,7 +395,7 @@ module.exports = async function online({ playwright, browser, url }) {
   await page.selectOption('[data-o="workout"]', 'lib:courte');
   await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
   await waitFor(() => document.querySelector('[data-o="now"]')?.hidden === false);
-  await page.click('[data-o="now"]', { timeout: 30_000 });
+  await page.click('[data-o="now"]', { timeout: CLICK_MS });
   await waitFor(() => document.getElementById('recap').open, 120_000);
   await waitFor(() => !document.getElementById('recap').open, 60_000);
   await sleep(500);
