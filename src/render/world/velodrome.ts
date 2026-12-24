@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { lumpy } from '../core/geometry-utils';
 import { mulberry32 } from '../core/noise';
 import { Kit, sign } from './places';
+import { athleticsBands, insideAthletics, PITCH_MAX_W } from './athletics-infield';
 import { buildFestivitiesSteps } from './velodrome-fete';
 import { drain, type Steps } from '../../shared/util/background';
 import { ACCESS_M, bermEnd, FINISH_S, GATE_A, RAMP_W, rampHeight, U_MEASURING, U_TOP, U_TRACK, VELODROME, VelodromeTrack } from '../../domain/course/velodrome-track';
@@ -41,6 +42,7 @@ const C = {
   wallCap: 0x2b3a55,
   walkway: 0xbdb8ad,
   bank: 0x6aa84a,
+  tartan: 0xc4553f,
   infield: 0x64a646,
   stripe: 0x77b852,
   brick: 0xa5553b,
@@ -346,7 +348,7 @@ export function* buildVelodromeSteps(): Steps<Velodrome> {
   const booth = new Kit();
   for (const sx of [-1.1, 1.1]) for (const sz of [-1.1, 1.1]) booth.box(0.16, 2.4, 0.16, sx, 0, sz, C.steel);
   booth.box(2.6, 2.2, 2.6, 0, 2.4, 0, C.white).box(3, 0.2, 3, 0, 4.6, 0, C.wallCap).box(2.2, 0.9, 0.1, 0, 3.3, 1.31, C.glass);
-  const boothAt = judge.at(0, 0, -APRON - 3);
+  const boothAt = judge.at(0, 0, -8.3); // en dedans de la corde de la piste d'athlétisme
   k.place(booth, boothAt.x, 0, boothAt.z, judge.yaw);
 
   yield;
@@ -368,31 +370,16 @@ export function* buildVelodromeSteps(): Steps<Velodrome> {
   k.place(terr, back.origin.x, 0, back.origin.z, back.yaw);
 
   yield;
-  // --- Pelouse de rugby ------------------------------------------------------------------------------------------
-  const inside = (x: number, z: number) => {
-    // La pelouse est convexe : on compare au bord intérieur le plus proche en angle.
-    const a = Math.atan2(z, x);
-    let best = Infinity;
-    let r = 0;
-    for (let s = 0; s < L; s += 1) {
-      const p = track.point(s, -APRON);
-      const d = Math.abs(Math.atan2(Math.sin(Math.atan2(p.z, p.x) - a), Math.cos(Math.atan2(p.z, p.x) - a)));
-      if (d < best) {
-        best = d;
-        r = Math.hypot(p.x, p.z);
-      }
-    }
-    return Math.hypot(x, z) < r - 2;
-  };
-  let pitchW = 70;
-  while (!inside(0, pitchW / 2) && pitchW > 40) pitchW -= 2;
+  // --- Pelouse de rugby, à l'intérieur de la piste d'athlétisme -----------------------------------------------
+  let pitchW = PITCH_MAX_W;
+  while (!insideAthletics(0, pitchW / 2) && pitchW > 40) pitchW -= 2;
   let pitchL = 120;
-  while (!(inside(pitchL / 2, pitchW / 2) && inside(-pitchL / 2, -pitchW / 2)) && pitchL > 60) pitchL -= 2;
+  while (!insideAthletics(pitchL / 2, pitchW / 2) && pitchL > 60) pitchL -= 2;
   const ingoal = Math.min(10, (pitchL - 94) / 2);
   const tryX = pitchL / 2 - ingoal;
   for (let i = 0; i < 12; i += 2) {
     const w = (2 * tryX) / 12;
-    flat.box(w, 0.02, pitchW + 6, -tryX + w * (i + 0.5), 0, 0, C.stripe);
+    flat.box(w, 0.02, pitchW + 1, -tryX + w * (i + 0.5), 0, 0, C.stripe);
   }
   const lineW = 0.12;
   const line = (x: number, z: number, w: number, d: number) => flat.box(w, 0.03, d, x, 0.01, z, C.white);
@@ -406,6 +393,12 @@ export function* buildVelodromeSteps(): Steps<Velodrome> {
     }
     k.box(0.15, 0.15, 5.6, sx * tryX, 3, 0, C.white);
   }
+
+  // --- Piste d'athlétisme ------------------------------------------------------------------------------------
+  const athletics = athleticsBands();
+  flat.add(ribbon(athletics.surface), C.tartan);
+  for (const line of athletics.lines) flat.add(ribbon(line), C.white);
+  flat.add(ribbon(athletics.finish), C.white);
 
   yield;
   // --- Mâts d'éclairage, aux quatre coins ---------------------------------------------------------------------
