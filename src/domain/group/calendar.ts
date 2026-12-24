@@ -42,15 +42,8 @@ export function calendarDays<E extends Dated>(events: readonly E[], sessions: re
   return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
 }
 
-/**
- * Ce que porte le calendrier au mur du garage : le jour de mon prochain rendez-vous (inscrit, non annulé) ou de ma prochaine
- * séance à faire, et s'il y a quelque chose aujourd'hui.
- */
-export function wallSummary(events: readonly Dated[], sessions: readonly PlannedSession[], now: number): { day: string | undefined; today: boolean } {
+/** Un rendez-vous où je suis inscrit, aujourd'hui et pas fini : de quoi marquer la porte du garage. */
+export function joinedToday(events: readonly Dated[], now: number): boolean {
   const today = localDay(now);
-  const day = [
-    ...events.filter((e) => e.joined && !e.cancelled && notOver(e, now)).map((e) => localDay(e.startAt)),
-    ...sessions.filter((s) => !s.done && s.day >= today).map((s) => s.day),
-  ].sort()[0];
-  return { day, today: day !== undefined && day <= today };
+  return events.some((e) => e.joined && !e.cancelled && notOver(e, now) && localDay(e.startAt) <= today);
 }

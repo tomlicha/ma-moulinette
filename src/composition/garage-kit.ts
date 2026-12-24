@@ -33,7 +33,6 @@ import { liveDoor } from '../app/door-world';
 import { composeDoorWorld } from './door-world';
 import { composeGarageRider } from './garage-rider';
 import { figureOf } from '../domain/progress/wardrobe/saved';
-import { localDay } from '../domain/workout/plan-return';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
@@ -108,18 +107,29 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const visitors = new GarageVisitorsView($('garage-visitors'), {
     pick: (slot) => door?.pick(slot),
     list: () => onlineChip.click(),
+    events: () => {
+      closeDoor();
+      w.calendar.open();
+    },
     close: () => closeDoor(),
   });
   function showDoor(s: DoorState): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(s);
-    spots.setLabel('door', s.open ? 'La porte du garage : fermer la liste' : 'La porte du garage : rouler avec d’autres', 'Amis');
+    labelDoor();
     spots.button('door').setAttribute('aria-expanded', String(s.open));
     view?.setFriends(s.shown);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
+  }
+  /** Le point et le nom de la porte : un rendez-vous du jour se voit sans l'ouvrir. */
+  function labelDoor(): void {
+    const soon = w.calendar.today();
+    const text = doorState?.open ? 'fermer la liste' : soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres';
+    spots.setDot('door', soon);
+    spots.setLabel('door', `La porte du garage : ${text}`, 'Amis');
   }
   function closeDoor(): void {
     door?.close();
@@ -173,8 +183,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     // La fiche du coureur, c'est lui : il ne bouge pas.
     if (spot !== 'rider') walkTo(spot === 'envelope' ? 'computer' : spot);
     switch (spot) {
-      case 'calendar':
-        return w.calendar.open();
       case 'poster':
         return panels.show('courses', opener);
       case 'computer':
@@ -256,6 +264,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // --- Le tableau : la séance retenue ---
   const showBoard = () => {
     const value = w.homeWorkouts.choice;
+    const notes = w.planNotes();
     const wo = w.workoutSession.workout;
     const content = wo
       ? (() => {
@@ -263,22 +272,17 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
           return { title: card.name, sub: card.phoneLine, shapes: card.shapes, frame: { w: PROFILE_W, h: PROFILE_H }, ftpY: card.ftpY };
         })()
       : null;
-    const key = wo ? value || wo.name : '';
-    view?.setBoardContent(key, content);
+    const key = [wo ? value || wo.name : '', notes.today ? 'today' : '', notes.next].filter(Boolean).join('|');
+    view?.setBoardContent(key, { session: content, ...(notes.today ? { kicker: 'Aujourd’hui' } : {}), ...(notes.next ? { next: notes.next } : {}) });
     stage.write(key);
   };
   w.tripChanged = showBoard;
 
-  // --- Le calendrier : ma prochaine séance au mur, une pastille quand c'est aujourd'hui ---
-  const showCalendar = () => {
-    const next = w.calendar.wall();
-    const today = localDay(Date.now());
-    spots.setDot('calendar', !!next?.today);
-    spots.setLabel('calendar', next?.today ? 'Le calendrier : une séance aujourd’hui' : 'Le calendrier : tes prochaines séances');
-    view?.setCalendar({ day: next?.day ?? today, marked: next?.day !== undefined });
+  // --- La porte : le point d'un rendez-vous du jour ---
+  w.calendar.onChange(() => {
+    labelDoor();
     stage.redraw();
-  };
-  w.calendar.onChange(showCalendar);
+  });
 
   // --- La vitrine : les défis, lus dans le carnet sans retarder le garage ---
   const showShowcase = () => {
@@ -740,7 +744,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       await showPoster();
       showScreen();
       showChips();
-      showCalendar();
+      labelDoor();
       dress();
       rack();
       w.garageSport?.();
@@ -824,7 +828,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   renderDevices();
   showChips();
   showBoard();
-  showCalendar();
+  labelDoor();
   sync();
 }
 

@@ -2,13 +2,14 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
 import { placeBoxes, placeFaces, type Showcase } from '../../domain/garage/showcase';
+import { boardCanvasSize } from './garage-textures';
 import { buildGarageRoom, showcaseCase } from './garage-room';
 
 const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
 const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), calendar: canvas() });
+const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
 
 /** Les maillages que la caméra peut dessiner : affichés, ainsi que tous leurs parents. */
 function drawn(root: THREE.Object3D): number {
@@ -219,5 +220,18 @@ describe('décor du garage', () => {
     const before = drawn(r.root);
     r.setConnected({ bike: true, shoes: true });
     expect(drawn(r.root)).toBe(before);
+  });
+});
+
+describe('le tableau, agrandi à la place du calendrier', () => {
+  it('descend où était le calendrier', () => {
+    expect(OBJECTS.board.min[1]).toBeLessThanOrEqual(0.72);
+  });
+
+  it('se peint au rapport de son plan : rien n’est étiré', () => {
+    const { mesh } = room().board;
+    const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+    const canvasSize = boardCanvasSize();
+    expect(canvasSize.w / canvasSize.h).toBeCloseTo(width / height, 2);
   });
 });

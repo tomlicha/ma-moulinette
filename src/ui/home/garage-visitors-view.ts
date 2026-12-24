@@ -4,6 +4,8 @@ import type { SpotRect } from './garage-spots';
 export interface VisitorsActions {
   pick(slot: number): void;
   list(): void;
+  /** « Rendez-vous » : le calendrier « À venir ». */
+  events(): void;
   close(): void;
 }
 
@@ -33,10 +35,11 @@ export class GarageVisitorsView {
   constructor(host: HTMLElement, private readonly actions: VisitorsActions) {
     this.bar.className = 'garage-door-bar';
     this.title.setAttribute('role', 'status');
+    const events = button('garage-door-events', 'Rendez-vous', () => actions.events());
     this.list = button('garage-door-list', 'Tout le monde', () => actions.list());
     const close = button('garage-door-close', '✕', () => actions.close());
     close.setAttribute('aria-label', 'Fermer');
-    this.bar.append(this.title, this.list, close);
+    this.bar.append(this.title, events, this.list, close);
     this.names.className = 'garage-visitors';
     host.append(this.names, this.bar);
     this.render({ open: false, connected: false, shown: [], more: 0 });

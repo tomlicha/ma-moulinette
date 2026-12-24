@@ -4,7 +4,7 @@ import type { Wiring } from './wiring';
 /**
  * Le calendrier des séances de groupe (docs/superpowers/specs/2026-12-23-calendrier-design.md) : le panneau « À venir », les
  * rendez-vous et la salle ouverte signalée à l'accueil, chargés à part (calendar-kit.ts : budget du lancement) une fois le
- * garage à l'écran et le compte connu. Vient avant `garage` (le mur porte le calendrier).
+ * garage à l'écran et le compte connu. Vient avant `garage` (la porte marque un rendez-vous du jour).
  */
 export function composeCalendar(w: Wiring): void {
   const listeners: (() => void)[] = [];
@@ -22,7 +22,7 @@ export function composeCalendar(w: Wiring): void {
 
   w.calendar = {
     open: () => void load().then((k) => k.open(), failed),
-    wall: () => kit?.wall(),
+    today: () => kit?.today() ?? false,
     onChange: (cb) => listeners.push(cb),
   };
   void Promise.all([w.garageGate.opened, w.accountSettled]).then(() => load().catch(failed));

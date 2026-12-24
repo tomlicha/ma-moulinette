@@ -7,7 +7,7 @@ const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
 
 describe('voiles transparents du garage', () => {
   it('se dessinent tous avec le même programme : chacun le sien allongeait le démarrage', () => {
-    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), calendar: canvas() });
+    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
     const outside = new GarageOutside();
     const shapes = new Set<string>();
     let veils = 0;
@@ -28,7 +28,7 @@ describe('voiles transparents du garage', () => {
   });
 
   it('les ombres de contact s’effacent vers leur bord, sans image', () => {
-    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), calendar: canvas() });
+    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
     const shadows = room.shadows.geometry;
     const color = shadows.getAttribute('color');
     const alphas = Array.from({ length: color.count }, (_, i) => color.getW(i));
