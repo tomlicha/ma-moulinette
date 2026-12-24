@@ -7,7 +7,7 @@
  * Aucun import de three.js : le calcul se teste seul.
  */
 import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
-import { add, aimBasis, DEFAULT_BODY, normalize, dist, dot, footPitch, offset, scale, solvePose, solveTorsoAngle, sub, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
+import { add, aimBasis, DEFAULT_BODY, HOOD_DIR, hoodWrist, normalize, dist, dot, footPitch, offset, scale, solvePose, solveTorsoAngle, sub, turnedHand, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
 
 export type Side = 'l' | 'r';
@@ -34,6 +34,20 @@ export function withArm(base: Pose, side: Side, target: V3, pole: V3, handDir?: 
 
 /** Le signe du côté : +1 à gauche (x positif), −1 à droite. */
 const sgn = (s: Side) => (s === 'l' ? 1 : -1);
+
+/** La main du bras `side` sur sa cocotte, doigts vers `dir` : celle du garage s'y tourne comme en selle (`solvePose`). */
+function onHood(pose: Pose, side: Side, fit: BikeFit, dir: V3, body: Body): Pose {
+  const shape = fit.hands ?? 'hood';
+  if (shape === 'hood') return pose;
+  const { x, y } = turnedHand(shape, sgn(side), dir);
+  const wrist = pose.joints[`wrist_${side}`];
+  const knuckle = offset(wrist, [y, body.hand]);
+  return {
+    ...pose,
+    joints: { ...pose.joints, [`knuckle_${side}`]: knuckle },
+    bases: { ...pose.bases, [`forearm_${side}`]: aimBasis(sub(wrist, pose.joints[`elbow_${side}`]), offset(v3(1, 0, 0), [x, 1])), [`hand_${side}`]: aimBasis(y, x) },
+  };
+}
 
 /**
  * Penché sur le vélo ou les chaussures pour y installer un appareil : les deux mains devant lui, vers le bas. La vue
@@ -149,7 +163,9 @@ export const ARM_BONES = ['upperarm_l', 'forearm_l', 'hand_l', 'upperarm_r', 'fo
 export const HOLD_BONES = ['spine', 'chest', 'neck', 'head', ...ARM_BONES] as const;
 
 /** Où est le poignet quand la main tient une cocotte : un peu en arrière et au-dessus du point d'appui. */
-export const gripAt = (hood: V3): V3 => offset(hood, [v3(0, 1, 0), 0.03], [v3(0, 0, 1), -0.085]);
+export const gripAt = (hood: V3): V3 => hoodWrist(hood);
+/** Vers où vont les doigts quand il tient le vélo, à côté de lui. */
+const HOLD_DIR = v3(0, -0.2, 1);
 
 /** Penché sur le vélo pour le tenir : le buste basculé vers l'avant depuis les lombaires, en rad. */
 const HOLD_BEND = 0.5;
@@ -178,8 +194,10 @@ function withBend(base: Pose, angle: number): Pose {
  */
 export function solveHoldPose(fit: BikeFit, origin: V3, body: Body = DEFAULT_BODY): Pose {
   let p = withBend(solveStandPose(body), HOLD_BEND);
-  p = withArm(p, 'l', add(origin, gripAt(fit.hoodL)), v3(0.7, -0.3, -0.6), v3(0, -0.2, 1), body);
-  return withArm(p, 'r', add(origin, gripAt(fit.hoodR)), v3(-0.7, -0.3, -0.6), v3(0, -0.2, 1), body);
+  for (const [s, hood] of [['l', fit.hoodL], ['r', fit.hoodR]] as const) {
+    p = onHood(withArm(p, s, add(origin, gripAt(hood)), v3(sgn(s) * 0.7, -0.3, -0.6), HOLD_DIR, body), s, fit, HOLD_DIR, body);
+  }
+  return p;
 }
 
 const smooth = (a: number, b: number, v: number) => {
@@ -251,8 +269,8 @@ export function solveMountPose(fit: BikeFit, k: number, body: Body = DEFAULT_BOD
   // Les mains ne quittent pas les cocottes.
   for (const [s, hood] of [['l', fit.hoodL], ['r', fit.hoodR]] as const) {
     const pole = mix(v3(sgn(s) * 0.7, -0.3, -0.6), v3(sgn(s) * 0.55, -0.15, -0.8), lean);
-    const hand = mix(normalize(sub(from.joints[`knuckle_${s}`], from.joints[`wrist_${s}`])), normalize(sub(to.joints[`knuckle_${s}`], to.joints[`wrist_${s}`])), lean);
-    pose = withArm(pose, s, add(origin, leaned(gripAt(hood), mountLean(k))), pole, hand, body);
+    const hand = mix(normalize(HOLD_DIR), HOOD_DIR, lean);
+    pose = onHood(withArm(pose, s, add(origin, leaned(gripAt(hood), mountLean(k))), pole, hand, body), s, fit, hand, body);
   }
 
   // Les chevilles se règlent dans le repère du vélo : le pied posé y reste, quoi que fasse le personnage.
@@ -333,7 +351,9 @@ const TIPTOE = 0.5;
  * gauche au sol sur la pointe. Si la selle est trop haute pour que la jambe atteigne le sol, le bassin s'abaisse d'autant
  * (de quelques cm dans la selle) ; tout le haut du corps est recalculé depuis cette assise.
  */
-export function solveStraddlePose(fit: BikeFit, body: Body = DEFAULT_BODY): Pose {
+export function solveStraddlePose(bike: BikeFit, body: Body = DEFAULT_BODY): Pose {
+  // Arrêté, il tient le cintre de base : on ne s'allonge sur les prolongateurs qu'en roulant.
+  const { aero: _aero, ...fit } = bike;
   const toe = body.foot * Math.sin(TIPTOE) + body.ankleHeight * Math.cos(TIPTOE);
   const probe = solvePose(fit, STRADDLE_CRANK, solveTorsoAngle(fit, body), body);
   const hip = probe.joints.hip_l;

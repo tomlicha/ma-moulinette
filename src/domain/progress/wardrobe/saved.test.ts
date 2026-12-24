@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PIECES, SLOTS } from './pieces';
 import { checkWardrobe, EMPTY_WARDROBE, figureOf, mergeWardrobes, withFigure } from './saved';
 
 describe('vestiaire gardé', () => {
@@ -20,6 +21,17 @@ describe('vestiaire gardé', () => {
     expect(mergeWardrobes(theirs, mine).runOutfit).toEqual({ sock: 'sock-soleil' });
     expect(mergeWardrobes({ ...theirs, runOutfit: { sock: 'sock-prairie' } }, mine).runOutfit).toEqual({ sock: 'sock-prairie' });
     expect(mergeWardrobes(theirs, theirs)).not.toHaveProperty('runOutfit');
+  });
+});
+
+describe('catalogue et forme gardée', () => {
+  it('relit une tenue avec chaque emplacement et chaque pièce : un nom refusé viderait tout le vestiaire', () => {
+    for (const piece of PIECES) {
+      const wardrobe = { choices: { 5: piece.id }, outfit: { [piece.slot]: piece.id } };
+      expect(checkWardrobe(wardrobe), `${piece.slot} : ${piece.id}`).toEqual(wardrobe);
+    }
+    const all = { choices: {}, outfit: Object.fromEntries(SLOTS.map((slot) => [slot, 'origine'])) };
+    expect(checkWardrobe(all)).toEqual(all);
   });
 });
 

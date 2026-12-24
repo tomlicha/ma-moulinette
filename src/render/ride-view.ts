@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
+import type { BikeModel } from '../domain/progress/wardrobe/bike-model';
 import { boardingLookY, cosmicVeil, rideSwell } from './world/cabins/ride-envelope';
-import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
+import { loadBike, loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
 import type { Kit } from './core/region-material';
@@ -173,6 +174,8 @@ export class RideView {
   private figure: Figure = 'bike';
   /** Le personnage du joueur (src/shared/figure.ts), cycliste et coureur à pied. */
   private character: Character;
+  /** Le vélo monté, ou en train de l'être. */
+  private bikeModel: BikeModel = 'road';
   private readonly others: OthersLayer;
   private readonly traffic = new Traffic(LANE_M);
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
@@ -612,10 +615,28 @@ export class RideView {
 
   /** Les tenues choisies au vestiaire : celle du cycliste, et celle du coureur à pied (tout de suite s'il est là, à son arrivée sinon). */
   dress(bike: Kit, run: Kit) {
-    this.rider.material.paint(bike);
+    this.rider.dress(bike);
+    this.wearBike(bike.bike ?? 'road');
     this.runKit = run;
     this.runner?.material.paint(run);
     this.pacer.invalidate();
+  }
+
+  /** Le vélo de la tenue (route, triathlon) : il se charge s'il manque ; le précédent reste monté d'ici là. */
+  private wearBike(model: BikeModel): void {
+    if (model === this.bikeModel) return;
+    const previous = this.bikeModel;
+    this.bikeModel = model;
+    loadBike(model)
+      .then((bike) => {
+        if (this.disposed || this.bikeModel !== model) return;
+        this.rider.setBike(bike);
+        this.pacer.invalidate();
+      })
+      .catch((e: unknown) => {
+        if (this.bikeModel === model) this.bikeModel = previous; // le prochain habillage réessaie
+        console.warn('rendu 3D : vélo indisponible', e);
+      });
   }
 
   setState(s: ViewState) {

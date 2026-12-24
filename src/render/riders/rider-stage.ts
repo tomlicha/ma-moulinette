@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
+import { showBikeOptions } from '../core/bike-options';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
@@ -25,6 +26,8 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
   const [{ renderer }, first] = await Promise.all([createRenderer(canvas), loadPosedFigure(sport, kit, figure)]);
   let rider = first;
   let shown = figure;
+  /** Le personnage et le vélo demandés en dernier : une copie arrivée après un autre choix est jetée. */
+  let wanted = `${figure}:${kit.bike ?? 'road'}`;
   let disposed = false;
   renderer.setClearColor(0xffffff, 0);
 
@@ -68,12 +71,46 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
   observer.observe(canvas);
   draw();
 
+  /** Met à la place un coureur neuf (autre personnage ou autre vélo), au même angle ; l'ancien reste montré d'ici là. */
+  async function swap(next: Figure, worn: Kit): Promise<void> {
+    const key = `${next}:${worn.bike ?? 'road'}`;
+    if (key === wanted) return;
+    const previous = wanted;
+    wanted = key;
+    let replacement: PosedFigure;
+    try {
+      replacement = await loadPosedFigure(sport, worn, next);
+    } catch (e) {
+      if (wanted === key) wanted = previous; // le prochain choix réessaie
+      throw e;
+    }
+    if (disposed || wanted !== key) return replacement.material.dispose();
+    // Même squelette, et deux vélos de la même longueur : le cadrage reste celui du premier.
+    replacement.group.position.x += offset.x;
+    replacement.group.position.z += offset.z;
+    pivot.remove(rider.group);
+    rider.material.dispose();
+    rider = replacement;
+    // La tenue a pu changer pendant le chargement.
+    dress(latest);
+    pivot.add(rider.group);
+    draw();
+  }
+
+  let latest = kit;
+  function dress(next: Kit) {
+    rider.material.paint(next);
+    showBikeOptions(rider.group, next);
+  }
+
   return {
     paint(next) {
-      rider.material.paint(next);
+      latest = next;
+      dress(next);
       draw();
       // L'écusson peut arriver après ce dessin : on redessine dès qu'il est chargé.
       if (next.logo) void preloadLogo(next.logo).then(draw);
+      void swap(shown, next).catch(() => {}); // le vélo d'avant reste montré
     },
     turn(degrees) {
       pivot.rotation.y = THREE.MathUtils.degToRad(degrees);
@@ -87,22 +124,12 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
       if (next === shown) return;
       const previous = shown;
       shown = next;
-      let swap: PosedFigure;
       try {
-        swap = await loadPosedFigure(sport, rider.material.worn, next);
+        await swap(next, latest);
       } catch (e) {
         if (shown === next) shown = previous; // le prochain choix réessaie
         throw e;
       }
-      if (disposed || shown !== next) return swap.material.dispose();
-      // Même squelette, même taille : le cadrage reste celui du premier personnage.
-      swap.group.position.x += offset.x;
-      swap.group.position.z += offset.z;
-      pivot.remove(rider.group);
-      rider.material.dispose();
-      rider = swap;
-      pivot.add(rider.group);
-      draw();
     },
     dispose() {
       disposed = true;
