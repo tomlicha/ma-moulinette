@@ -152,3 +152,51 @@ describe('un grand immeuble d’un seul étage', () => {
     expect(of(p, 'trim').filter((t) => t.sx <= 0.8)).toHaveLength(0);
   });
 });
+
+describe('les jardins devant les plex', () => {
+  const lawns = (p: Placement[]) => p.filter((i) => i.part === 'lawn');
+  const closes = (p: Placement[]) => p.filter((i) => i.part === 'fence' || i.part === 'hedge');
+
+  it('une pelouse et sa clôture par logement quand l’immeuble est reculé, sans toucher au trottoir', () => {
+    const p = partsOf(b(), flatSite); // façade à 14 m de l'axe
+    expect(lawns(p)).toHaveLength(3);
+    expect(closes(p)).toHaveLength(3);
+    expect(new Set(closes(p).map((i) => i.part)).size).toBe(1);
+    for (const [k, i] of lawns(p).entries()) {
+      expect(i.sz).toBeGreaterThanOrEqual(1.5);
+      expect(20 - (i.z + i.sz)).toBeGreaterThanOrEqual(7.6);
+      expect(closes(p)[k]!.z).toBeCloseTo(i.z + i.sz); // la clôture au bord de la pelouse
+      expect(closes(p)[k]!.sz).toBe(1); // son épaisseur ne s'étire pas avec le jardin
+    }
+  });
+
+  it('descend jusqu’au trottoir devant un immeuble assez près, sans dépasser 6 m', () => {
+    expect(lawns(partsOf(b(), { ...flatSite, distToRoad: (_x, z) => Math.abs(z - 18) }))[0]!.sz).toBeCloseTo(12 - 7.6 - 0.2);
+    expect(lawns(partsOf(b(), { ...flatSite, distToRoad: (_x, z) => Math.abs(z - 40) }))[0]!.sz).toBe(6);
+  });
+
+  it('s’arrête là où le terrain monte ou descend', () => {
+    const p = partsOf(b(), { ...flatSite, groundAt: (_x, z) => (z > 9 ? 1 : 0) });
+    for (const i of lawns(p)) expect(i.z + i.sz).toBeLessThanOrEqual(9 + 1e-9);
+  });
+
+  it('aucun sur la rue quand la façade est à 9 m de l’axe', () => {
+    expect(lawns(partsOf(b(), { ...flatSite, distToRoad: (_x, z) => Math.abs(z - 15) }))).toHaveLength(0);
+  });
+
+  it('un immeuble de biais ne mord jamais sur le trottoir', () => {
+    for (const angle of [0.1, 0.3, -0.25]) {
+      for (const i of lawns(partsOf(b({ angle }), flatSite))) {
+        for (const along of [-i.sx / 2, i.sx / 2]) {
+          const z = i.z + along * -Math.sin(i.yaw) + i.sz * Math.cos(i.yaw);
+          expect(20 - z).toBeGreaterThanOrEqual(7.55);
+        }
+      }
+    }
+  });
+
+  it('ni devant un grand immeuble ni devant une maison', () => {
+    expect(lawns(partsOf(b({ wallM: 20, flat: true }), flatSite))).toHaveLength(0);
+    expect(lawns(partsOf(b({ wallM: 6 }), flatSite))).toHaveLength(0);
+  });
+});
