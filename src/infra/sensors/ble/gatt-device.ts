@@ -6,6 +6,9 @@ export function webBluetoothAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
 }
 
+/** En attente d'un appareil, un essai raté noté sur tant : un capteur éteint ne doit pas remplir le journal à lui seul. */
+const IDLE_FAILURES_PER_LINE = 20;
+
 /** Copie les octets d'une valeur GATT : le `DataView` reçu peut être réutilisé par le navigateur. */
 export const bytes = (dv: DataView) => new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
 
@@ -51,12 +54,17 @@ export abstract class GattDevice extends Emitter {
   connectTimeoutMs = 20_000;
   /** Pause entre deux essais quand le navigateur ne sait pas signaler le retour de l'appareil. */
   idlePollMs = 5_000;
+  /** Après tant d'essais de ce genre (environ cinq minutes), l'appareil est sans doute rangé : la pause passe à `idleSlowPollMs`. */
+  idleFastPolls = 24;
+  idleSlowPollMs = 30_000;
 
   protected device?: BluetoothDevice;
   private userDisconnect = false;
   private reconnecting = false;
   private waiting = false;
   private stopWaiting?: () => void;
+  /** Pauses déjà faites dans l'attente en cours, sans signal possible de l'appareil. */
+  private idlePolls = 0;
   /** `watchAdvertisements()` a déjà échoué : inutile de le redemander à chaque attente. */
   private advertisementsUnavailable = false;
   /**
@@ -123,7 +131,9 @@ export abstract class GattDevice extends Emitter {
 
   /** Appareil perdu et en attente de son signal : tente tout de suite de s'y reconnecter (retour au premier plan, toucher). */
   retryNow(): void {
-    if (this.waiting) this.stopWaiting?.();
+    if (!this.waiting) return;
+    this.idlePolls = 0; // le coureur est revenu : essais de nouveau rapprochés
+    this.stopWaiting?.();
   }
 
   async disconnect(): Promise<void> {
@@ -218,9 +228,12 @@ export abstract class GattDevice extends Emitter {
     const started = performance.now();
     const quickUntil = cause === 'drop' ? started + this.reconnectTimeoutMs : started;
     let announce = true; // l'état « en attente » est à (re)publier : première attente, ou essai échoué après un signal
+    let idleFailures = 0;
+    this.idlePolls = 0;
     try {
       for (let attempt = 0; !this.userDisconnect; attempt++) {
-        if (performance.now() < quickUntil) {
+        const quick = performance.now() < quickUntil;
+        if (quick) {
           const delay = this.reconnectDelaysMs[Math.min(attempt, this.reconnectDelaysMs.length - 1)] ?? 0;
           if (delay) await new Promise((r) => setTimeout(r, delay));
           if (this.userDisconnect) break;
@@ -244,7 +257,7 @@ export abstract class GattDevice extends Emitter {
         try {
           await this.setup();
         } catch (e) {
-          this.emit('log', `${this.name} : essai ${attempt + 1} échoué (${errMsg(e)})`);
+          if (quick || idleFailures++ % IDLE_FAILURES_PER_LINE === 0) this.emit('log', `${this.name} : essai ${attempt + 1} échoué (${errMsg(e)})`);
           this.onLinkLost();
           this.device?.gatt?.disconnect(); // repart d'une session propre, et annule un essai resté pendant
           continue;
@@ -263,7 +276,7 @@ export abstract class GattDevice extends Emitter {
 
   /**
    * Attend que l'appareil émette une annonce Bluetooth (`watchAdvertisements`, disponible là où `getDevices` l'est).
-   * Sans cette API, simple pause de `idlePollMs` avant l'essai suivant (`tick`). Rend `stopped` si l'attente est
+   * Sans cette API, simple pause avant l'essai suivant (`tick`) : `idlePollMs`, puis `idleSlowPollMs`. Rend `stopped` si l'attente est
    * interrompue par une déconnexion voulue.
    */
   private async waitUntilNearby(): Promise<'seen' | 'tick' | 'stopped'> {
@@ -287,7 +300,7 @@ export abstract class GattDevice extends Emitter {
         }
       }
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, this.idlePollMs);
+        const timer = setTimeout(resolve, this.idlePolls++ < this.idleFastPolls ? this.idlePollMs : this.idleSlowPollMs);
         stop.signal.addEventListener('abort', () => (clearTimeout(timer), resolve()), { once: true });
       });
       return this.userDisconnect ? 'stopped' : 'tick';

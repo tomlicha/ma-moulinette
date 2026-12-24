@@ -729,3 +729,80 @@ describe('WebBluetoothTrainer, cardio relayé', () => {
     expect(bpm).toEqual([134]);
   });
 });
+
+describe('WebBluetoothTrainer, ce qui ne doit pas déclencher de rapport', () => {
+  /** Les niveaux donnés par le trainer à ses lignes ; `undefined` : le journal juge sur les mots. */
+  function levels(t: WebBluetoothTrainer) {
+    const seen = new Map<string, string | undefined>();
+    t.on('log', (line, level) => seen.set(line, level));
+    return seen;
+  }
+
+  it('le refus du déverrouillage Wahoo, sans effet, est une simple information', async () => {
+    const wahooCp = new FakeChar(WAHOO_CHAR, (data, self) => {
+      queueMicrotask(() => self.emit(0x01, data[0]!, 0x02));
+    });
+    install(new FakeDevice([new FakeService(uuid(0x1818), [new FakeChar(uuid(0x2a63))]), new FakeService(WAHOO_SVC, [wahooCp])]));
+    const { t } = trainer();
+    const seen = levels(t);
+    await t.connect();
+    expect(seen.get('Déverrouillage Wahoo refusé (statut 0x02) : sans effet sur les KICKR récents')).toBe('info');
+  });
+
+  it('un démarrage FTMS en échec, facultatif, est une information ; une consigne en échec reste à juger', async () => {
+    const cp = new FakeChar(uuid(0x2ad9), (data, self) => {
+      queueMicrotask(() => self.emit(0x80, data[0]!, data[0] === 0x00 ? 1 : 4));
+    });
+    const feature = new FakeChar(uuid(0x2acc), undefined, dv(0, 0, 0, 0, 0x08, 0x20, 0, 0));
+    install(new FakeDevice([new FakeService(uuid(0x1826), [feature, new FakeChar(uuid(0x2ad2)), cp])]));
+    const { t } = trainer();
+    const seen = levels(t);
+    await t.connect();
+    await expect(t.setTargetPower(200)).rejects.toThrow('échec');
+    expect(seen.get('Commande 0x7 : échec')).toBe('info');
+    expect(seen.has('Commande 0x5 : échec')).toBe(true);
+    expect(seen.get('Commande 0x5 : échec')).toBeUndefined();
+  });
+});
+
+describe('WebBluetoothTrainer, attente d’un appareil que le navigateur ne sait pas signaler', () => {
+  /** Trainer éteint après la connexion : chaque nouvel essai échoue. */
+  async function lost(setup: (t: WebBluetoothTrainer) => void) {
+    const { device } = ftmsDevice();
+    install(device);
+    const { t, logs } = trainer();
+    t.reconnectTimeoutMs = 0; // tout de suite en attente
+    t.idlePollMs = 1;
+    setup(t);
+    await t.connect();
+    let calls = 0;
+    device.gatt.connect = async () => {
+      calls++;
+      throw new Error('hors de portée');
+    };
+    device.drop();
+    return { t, logs, calls: () => calls };
+  }
+  const pause = () => new Promise((r) => setTimeout(r, 40));
+
+  it('ne note qu’un essai raté sur vingt', async () => {
+    const { t, logs, calls } = await lost((t) => (t.idleSlowPollMs = 1));
+    await vi.waitFor(() => expect(calls()).toBeGreaterThanOrEqual(45), { timeout: 3000 });
+    await t.disconnect();
+    const failed = logs.filter((l) => l.includes('échoué')).map((l) => Number(/essai (\d+)/.exec(l)![1]));
+    expect(failed.slice(0, 3)).toEqual([1, 21, 41]);
+  });
+
+  it('espace les essais après les premiers, et reprend le rythme au retour sur la page', async () => {
+    const { t, calls } = await lost((t) => {
+      t.idleFastPolls = 2;
+      t.idleSlowPollMs = 60_000;
+    });
+    await pause();
+    expect(calls()).toBe(2);
+    t.retryNow();
+    await pause();
+    expect(calls()).toBe(5); // l'essai immédiat, puis deux rapprochés
+    await t.disconnect();
+  });
+});
