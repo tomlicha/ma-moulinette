@@ -148,8 +148,8 @@ module.exports = async function update({ browser }) {
       await until(page, () => {
         const c = document.getElementById('home-update-chip');
         return !c.hidden;
-      }, undefined, 5000);
-      await until(page, () => document.getElementById('update-invite').open, undefined, 5000);
+      }, undefined, 30_000); // la page se construit encore : plus de 5 s sur un runner chargé
+      await until(page, () => document.getElementById('update-invite').open);
       await steps.mark(tag('après F5 : l’invitation s’ouvre, l’ancienne version garde la main'), (s) => {
         if (!s.inviteOpen) return 'l’invitation à mettre à jour ne s’ouvre pas';
         if (s.inviteNews[0] !== NEWS_TITLE) return `nouveautés de l’invitation : ${JSON.stringify(s.inviteNews)}`;
