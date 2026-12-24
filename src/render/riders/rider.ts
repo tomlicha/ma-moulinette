@@ -220,6 +220,11 @@ export class Rider {
     });
   }
 
+  /** L'écusson ou la combinaison se voient (état de développement, scénarios de bout en bout). */
+  get printVisible(): boolean {
+    return !!this.logo?.visible;
+  }
+
   /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
   showPrints(shown: boolean): void {
     this.prints = shown;

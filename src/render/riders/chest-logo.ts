@@ -205,6 +205,11 @@ export class ChestLogo {
     material.onPaint = (next, only) => this.apply(next, only);
   }
 
+  /** Un écusson ou une combinaison est réellement à l'écran : dessiné, compilé, et pas caché. */
+  get visible(): boolean {
+    return [...this.holders.values()].some((holder) => holder.visible && holder.children.some((o) => o.visible));
+  }
+
   /** Cache ou remontre l'écusson et la combinaison sans rien refaire (un coureur qui s'éloigne puis revient). */
   show(shown: boolean): void {
     if (shown === this.shown) return;

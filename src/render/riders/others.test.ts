@@ -303,7 +303,7 @@ describe('OthersLayer : à pied, à vélo, garé', () => {
     const body = layer.group.children[0]!;
     layer.place(0.016, [{ ...remote(1, 'm'), outfit: { jersey: 'jersey-corail' } }], self);
     expect(layer.group.children[0]).toBe(body);
-    expect(layer.state()).toEqual([{ slot: 1, sport: 'bike', prints: true, wearer: 'C1', jersey: paintsOf({ jersey: 'jersey-corail' }).jersey!.color }]);
+    expect(layer.state()).toEqual([{ slot: 1, sport: 'bike', prints: false, light: false, wearer: 'C1', jersey: paintsOf({ jersey: 'jersey-corail' }).jersey!.color }]);
   });
 
   it('range un coureur garé au bord droit de la route, après tous les autres', () => {
@@ -484,6 +484,63 @@ describe('OthersLayer : le dessin d’un porteur qui s’éloigne et revient', (
     const freed = (group: THREE.Object3D) => dispose.mock.contexts.filter((r) => (r as Rider).group === group).length;
     return { layer, full, light, dispose, freed };
   }
+
+  it('dit si le dessin est réellement à l’écran, et qui est au modèle allégé', async () => {
+    let compiled!: () => void;
+    const layer = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')), undefined, () => new Promise<void>((done) => (compiled = done)));
+    const mine = () => {
+      const { prints, light } = layer.state().find((s) => s.slot === 9)!;
+      return { prints, light };
+    };
+    close(layer);
+    expect(mine()).toEqual({ prints: false, light: false }); // près, mais pas encore compilé
+    compiled();
+    await new Promise((r) => setTimeout(r));
+    close(layer);
+    expect(mine()).toEqual({ prints: true, light: false });
+    far(layer);
+    expect(mine()).toEqual({ prints: false, light: true });
+  });
+
+  it('ne garde de côté que les trois derniers modèles habillés : les dessins plus anciens sont libérés', async () => {
+    const layer = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')));
+    /** Neuf porteurs : ceux de `ahead` à 1, 2 et 3 m, les autres au loin, derrière un coureur sans dessin à 20 m. */
+    const show = (ahead: number[]) =>
+      layer.place(
+        0.016,
+        [
+          rider(10, 20),
+          ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => ({ ...rider(slot, ahead.includes(slot) ? ahead.indexOf(slot) + 1 : 40 + slot), outfit })),
+        ],
+        self,
+      );
+    const inFront = () => [1, 2, 3].map((x) => groupAt(layer, x));
+    show([1, 2, 3]);
+    await Promise.resolve();
+    show([1, 2, 3]);
+    const first = inFront();
+    show([4, 5, 6]);
+    const second = inFront();
+    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    const freed = (group: THREE.Object3D) => dispose.mock.contexts.filter((r) => (r as Rider).group === group).length;
+    show([7, 8, 9]);
+    expect(first.map(freed)).toEqual([1, 1, 1]);
+    expect(second.map(freed)).toEqual([0, 0, 0]);
+    show([4, 5, 6]);
+    expect(inFront()).toEqual(second); // les derniers mis de côté reparaissent tels quels
+    dispose.mockRestore();
+  });
+
+  it('après un changement d’activité seul, le modèle mis de côté n’est pas recomparé à chaque image', async () => {
+    const { layer, dispose } = await parked();
+    const again = { ...outfit };
+    far(layer, { outfit: again, activity: 'workout' });
+    const stringify = vi.spyOn(JSON, 'stringify');
+    far(layer, { outfit: again, activity: 'workout' });
+    expect(stringify.mock.calls.filter((c) => c[0] === again)).toEqual([]);
+    stringify.mockRestore();
+    dispose.mockRestore();
+  });
 
   it('au modèle allégé, le modèle complet habillé est gardé de côté et reparaît tel quel', async () => {
     const { layer, full, light, dispose, freed } = await parked();
