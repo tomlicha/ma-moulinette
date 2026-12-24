@@ -31,6 +31,21 @@ Décidé avec Tom :
 - Pas de changement des séances de groupe ni du suivi.
 - Échec, même si « ça marche » : mon nom sur le dos d'un autre ; une image qui se fige à l'arrivée d'un coureur ; tous les nouveaux identiques.
 
+## Ajout du 24 décembre : tout le temps, avec l'activité
+
+Demandé et approuvé par Tom (« pas d'emoji et le reste ok ») :
+
+8. **L'activité en cours se lit** : « Sortie libre », « En séance », « En groupe », « Course » ou « À l'arrêt ». Sur la route en deuxième ligne sous le nom, au garage dans l'étiquette de l'ami, dans la liste « En ligne » à droite du nom. Jamais le titre de la séance. Pas dans l'encart des proches, trop étroit.
+9. **On reste visible tant qu'on est connecté**, arrêté ou au garage : debout au bord droit de la route, à sa dernière place, ou au départ du parcours choisi si l'on n'a pas encore roulé. Aucun emoji dans l'application.
+
+Ce que cela impose (mes choix) :
+
+- L'allure porte aussi l'activité : `idle`, `free`, `workout`, `group`, `run`.
+- La page renvoie sa position à l'arrêt toutes les 2 s, et aussi à la réception d'un instantané (les minuteries d'un onglet caché ralentissent).
+- Quand plus personne ne roule, la salle n'envoie ses instantanés que toutes les 2 s. Elle ne se met plus en veille tant que quelqu'un a la page ouverte.
+- Un coureur « à l'arrêt » ne donne pas d'aspiration, ne prend pas de voie, ne figure pas dans l'encart des proches et passe après les autres dans les 16 dessinés.
+- Un coureur à pied envoie `riding` à la salle mais ne se « rejoint » pas : ni bouton, ni suivi. Ceux qui le suivaient à vélo sont lâchés quand il se met à courir.
+
 ## Règles
 
 **Quel sport on montre.** La règle que la vue applique déjà à moi (`composition/run.ts`) : à pied dès que le garage est en course, même avant le départ, sauf pendant une sortie à vélo.

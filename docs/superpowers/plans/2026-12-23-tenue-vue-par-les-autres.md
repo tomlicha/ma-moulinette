@@ -23,6 +23,15 @@
 - Aucune fréquence cardiaque dans la salle.
 - Textes en français, au tutoiement. Commits terminés par les deux lignes d'attribution de la session.
 
+## Amendements du 24 décembre (priment sur les tâches ci-dessous)
+
+- `PROTOCOL_VERSION = 6` (la 5 est prise par les rendez-vous), pas 4.
+- `Look` vit dans `src/domain/progress/wardrobe/look.ts` : `{ sport, outfit, activity }`, `Activity = 'idle' | 'free' | 'workout' | 'group' | 'run'`, `ACTIVITY_LABEL`, `isParked(r)` (`activity === 'idle' && !riding`). Emplacements : 16 au plus, noms de 16 caractères au plus.
+- Tâche 3 : une seule boucle d'une seconde (`src/composition/presence.ts`) appelle `LookAnnouncer.check()` et `world.keepAlive()` ; pas d'appels dispersés. `WorldClient.parkedAt?: () => NetPosition | undefined` donne la place de qui n'a pas roulé.
+- Salle : instantanés toutes les 2 s quand personne ne roule ; `who` donne `activity` et `riding: false` pour un coureur à pied ; pas de suivi d'un coureur à pied.
+- Route : coureurs à l'arrêt au bord droit, hors trafic, hors aspiration, hors encart ; l'activité sous le nom.
+- Garage et liste « En ligne » : l'activité écrite ; la foulée derrière la porte suit `activity === 'run'`.
+
 ## Review Focus
 
 1. Un ami passe du vélo à la course pendant qu'il est à l'écran : un seul corps, le bon, sans fantôme (tâche 5).
