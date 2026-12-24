@@ -217,13 +217,13 @@ function bush(): THREE.BufferGeometry[] {
 
 /** Un panneau de stationnement à `y`, lisible des deux sens : « P » permis, ou « P » cerclé et barré de rouge. */
 function parkingPlate(y: number, allowed: boolean): THREE.BufferGeometry[] {
-  const parts = [box(0.32, 0.42, 0.03, 0, y, 0, BAND)];
+  const parts = [box(0.32, 0.42, 0.06, 0, y, 0, BAND)];
   for (const way of [1, -1]) {
     const turn = way === 1 ? -Math.PI / 2 : Math.PI / 2;
-    for (const g of letters('P', 0.05, 0.017, y + 0.31, 1, allowed ? BIN : TYRE)) parts.push(g.rotateY(turn));
+    for (const g of letters('P', 0.05, 0.032, y + 0.31, 1, allowed ? BIN : TYRE)) parts.push(g.rotateY(turn));
     if (allowed) continue;
-    const ring = new THREE.RingGeometry(0.11, 0.145, 8).translate(0, y + 0.21, 0.019);
-    const bar = new THREE.PlaneGeometry(0.26, 0.035).rotateZ(-Math.PI / 4).translate(0, y + 0.21, 0.02);
+    const ring = new THREE.RingGeometry(0.11, 0.145, 8).translate(0, y + 0.21, 0.034);
+    const bar = new THREE.PlaneGeometry(0.26, 0.035).rotateZ(-Math.PI / 4).translate(0, y + 0.21, 0.035);
     for (const g of [ring, bar]) parts.push(paint(way === 1 ? g : g.rotateY(Math.PI), STOP_RED));
   }
   return parts;
@@ -232,7 +232,7 @@ function parkingPlate(y: number, allowed: boolean): THREE.BufferGeometry[] {
 /** Les panneaux de stationnement de Montréal, empilés sur un même poteau, et l'affichette orange d'un jour de course. */
 function signs(): THREE.BufferGeometry[] {
   return [
-    post(0.035, 2.95, 0, 0, 0, STEEL, 6),
+    post(0.022, 2.95, 0, 0, 0, STEEL, 6),
     ...parkingPlate(2.55, false),
     ...parkingPlate(2.1, true),
     ...parkingPlate(1.65, false),

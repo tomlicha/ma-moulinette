@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { StreetPart } from './street-layout';
 import { streetGeometry, STREET_SHADOWS } from './street-parts';
@@ -91,5 +92,17 @@ describe('les signatures de la rue', () => {
 describe('la terrasse ne cache pas l’enseigne', () => {
   it('garde son parasol sous le bas de l’enseigne (2,2 m), sur une seule table', () => {
     expect(box('terrace').max.y).toBeLessThanOrEqual(2.12);
+  });
+});
+
+describe('les lettres des panneaux ne sont pas coupées par le poteau', () => {
+  it('garde le poteau derrière la face des plaques (3 cm)', () => {
+    const g = streetGeometry('signs');
+    const at = g.getAttribute('position');
+    const color = g.getAttribute('color');
+    const steel = new THREE.Color(0x9aa1ab);
+    const post = Array.from({ length: at.count }, (_, i) => i).filter((i) => Math.abs(color.getX(i) - steel.r) < 1e-3 && Math.abs(color.getY(i) - steel.g) < 1e-3);
+    expect(post.length).toBeGreaterThan(0);
+    for (const i of post) expect(Math.abs(at.getZ(i))).toBeLessThan(0.03);
   });
 });
