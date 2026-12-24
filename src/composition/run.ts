@@ -49,11 +49,14 @@ export function composeRun(w: Wiring): void {
       if (underway) w.exporter.onRun(r, measuredPowerW); // l'enregistrement part au premier pas, pas à « Démarrer la course »
       w.workoutSession.onRunMeasurement(underway ? r.speedKmh : 0); // séance de course : départ à la première foulée, pause quand la bande s'arrête
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
+      // Les autres me voient courir ; la cadence transmise est en pas par minute, lue selon le sport annoncé.
+      w.world.update({ pos: w.journey.locate(r.distanceM), speedMs: r.speedKmh / 3.6, powerW: r.powerW, cadenceRpm: r.cadenceSpm, riding: true });
     });
     s.on('stopped', (distanceM) => {
       if (w.workoutSession.running && w.workoutSession.isRun) w.workoutSession.stop('course arrêtée');
       // Le coureur reste debout à sa place.
       w.rideViews.view?.setState({ distanceM, speedKmh: 0, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: 0, gait: 'stand' });
+      w.world.update({ pos: w.journey.locate(distanceM), speedMs: 0, powerW: 0, cadenceRpm: 0, riding: false }, true);
       w.rideControls.showRideActive(false, 'run');
       w.riderInputs.lockMass(false);
       w.refreshRideBlock();

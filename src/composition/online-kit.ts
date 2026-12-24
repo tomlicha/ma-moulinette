@@ -104,7 +104,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
   /** Qui pédale déjà : ce que la salle nous montre, et nous. */
   const live = (): LobbyLive => {
     const active = w.rideSession.active;
-    const riding = new Set(w.world.riders().filter((r) => r.riding).map((r) => r.slot));
+    const riding = new Set(w.world.riders().filter((r) => r.riding && r.sport !== 'run').map((r) => r.slot));
     if (active && w.world.slot !== undefined) riding.add(w.world.slot);
     return { riding, leading: groups.isLeader, active: active || w.runActive() };
   };
