@@ -3,7 +3,7 @@ import type { NetPosition } from '../domain/course/track';
 import { WORLDS } from '../domain/course/courses/worlds';
 import { GearsView } from '../ui/ride/gears-view';
 import { Journey } from '../domain/sim/journey';
-import { CogDiagnostics } from '../app/cog-diagnostics';
+import type { CogDiagnostics } from '../app/cog-diagnostics';
 import { RideControlsView } from '../ui/ride/ride-controls-view';
 import { RideSession } from '../app/ride-session';
 import { RideViewLoader } from '../app/ride-view-loader';
@@ -207,8 +207,11 @@ export function composeRide(w: Wiring): void {
 
   gearsView.render(gearbox.state());
 
-  /** Les pannes du Cog ne lèvent aucune erreur : app/cog-diagnostics.ts les repère et les fait partir en rapport. */
-  const cog = new CogDiagnostics({
+  /**
+   * Les pannes du Cog ne lèvent aucune erreur : app/cog-diagnostics.ts les repère et les fait partir en rapport. Chargé à
+   * part (budget du lancement) ; ce qui arrive avant son chargement l'attend, dans l'ordre.
+   */
+  const cogKit = import('../app/cog-diagnostics').then(({ CogDiagnostics }) => (w.cog = new CogDiagnostics({
     gearing: () => gearbox.state(),
     conditions: () => ({
       rideActive: rideSession.active,
@@ -224,14 +227,15 @@ export function composeRide(w: Wiring): void {
       return () => clearTimeout(timer);
     },
     now: () => Date.now(),
-  });
-  w.cog = cog;
+  })));
+  const cog = (tell: (diagnostics: CogDiagnostics) => void) => void cogKit.then(tell, () => {});
+  cog(() => {}); // lot introuvable (hors ligne) : pas de diagnostic, pas d'erreur non traitée
   gearbox.on('changed', (s, why) => {
-    if (why === 'shift') cog.shifted(s.gear);
+    if (why === 'shift') cog((c) => c.shifted(s.gear));
   });
-  w.trainerCtl.on('grade', (command) => cog.gradeSent(command));
-  rideSession.on('started', () => cog.rideStarted());
-  rideSession.on('stopped', () => cog.rideStopped());
+  w.trainerCtl.on('grade', (command) => cog((c) => c.gradeSent(command)));
+  rideSession.on('started', () => cog((c) => c.rideStarted()));
+  rideSession.on('stopped', () => cog((c) => c.rideStopped()));
 
   /** Les manettes Zwift Click : app/shift-controllers.ts les tient et les retrouve, elles se règlent au garage. */
   // Le pilote de la manette est chargé à part, dès qu'un Cog est déclaré : le lancement ne le paie pas (budget).
@@ -242,7 +246,7 @@ export function composeRide(w: Wiring): void {
     ready: loadClick,
     create: () => new ZwiftClick(),
     shift: (by) => {
-      cog.clickPressed();
+      cog((c) => c.clickPressed());
       // Fenêtre du Cog ouverte : le coureur essaie sa manette.
       if (cogView.trying) cogView.flash(by);
       else gearbox.shift(by);
@@ -250,10 +254,10 @@ export function composeRide(w: Wiring): void {
     connected: () => {
       // Une manette branchée sans les vitesses virtuelles ne ferait rien : on les active.
       if (!gearbox.state().enabled) gearbox.setEnabled(true);
-      cog.clickConnected();
+      cog((c) => c.clickConnected());
     },
-    lost: () => cog.clickLost(),
-    notChosen: () => cog.clickNotChosen(),
+    lost: () => cog((c) => c.clickLost()),
+    notChosen: () => cog((c) => c.clickNotChosen()),
     log: w.log,
     memory: new ShifterRegistry(w.prefs),
     recall: recallShifters,
@@ -264,18 +268,18 @@ export function composeRide(w: Wiring): void {
     {
       declare: () => gearbox.setEnabled(true),
       remove: () => {
-        cog.clickDisconnected();
+        cog((c) => c.clickDisconnected());
         void controllers.forget();
         gearbox.setEnabled(false);
       },
       setChainring: (teeth) => gearbox.setChainring(teeth),
       addClick: () => void controllers.add(),
       disconnectClick: () => {
-        cog.clickDisconnected();
+        cog((c) => c.clickDisconnected());
         void controllers.disconnectAll();
       },
       forgetClick: () => {
-        cog.clickDisconnected();
+        cog((c) => c.clickDisconnected());
         void controllers.forget();
       },
     },
