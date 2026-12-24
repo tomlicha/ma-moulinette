@@ -14,7 +14,7 @@ export function composeRun(w: Wiring): void {
   /** La session et les capteurs de course ne se chargent qu'à la première course : le lancement du vélo ne les paie pas. */
   const load = () =>
     (loading ??= Promise.all([import('../app/run-session'), w.runSensors()]).then(([m, sensors]) => {
-      const s = new m.RunSession({ course: w.journey, reading: () => sensors.reading() });
+      const s = new m.RunSession({ course: w.journey, reading: (atMs) => sensors.reading(atMs) });
       wire(s);
       session = s;
       return s;
