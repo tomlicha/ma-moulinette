@@ -142,6 +142,20 @@ Façades détaillées (plex à escaliers, portes, balcons ; pilastres des grands
 - Portes, escaliers et balcons : à moins de 220 m seulement, recompactés dans un seul lot par sorte (`nearby-instances.ts`), sans découpage par cases.
 - Les corniches ne portent pas d'ombre : elles en coûtaient 80 000 triangles de plus par image au km 9.
 
+## Montréal : la rue vivante (24 décembre 2026)
+
+Voitures garées, mobilier, jardins. Même page d'aperçu et mêmes conditions que ci-dessus (WebGL2 **logiciel**), avec les plex → avec la rue.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,08 → 2,13 millions | 143 → 159 |
+| 6 000 m | 1,95 → 2,03 millions | 153 → 168 |
+| 9 000 m | 2,07 → 2,15 millions | 155 → 173 |
+| 11 000 m | 2,01 → 2,07 millions | 125 → 141 |
+
+- **Le temps d'image n'a pas été mesuré** : à vérifier sur un téléphone, avec les plex (`main` → rue : jusqu'à +295 000 triangles et +21 appels).
+- Pour tenir le budget : voitures et mobilier à moins de 170 m, ombres aux seules voitures.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.

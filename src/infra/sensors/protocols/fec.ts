@@ -184,7 +184,3 @@ export function decodeFecPage(p: Uint8Array): Partial<Measurement> {
   }
 }
 
-/** Toutes les mesures d'une notification FE-C. */
-export function decodeFec(b: Uint8Array): Partial<Measurement> {
-  return fecPages(b).reduce<Partial<Measurement>>((m, p) => ({ ...m, ...decodeFecPage(p) }), {});
-}

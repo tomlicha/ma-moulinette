@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
 import { onBridge } from './bridges';
+import { cityStreetStretches, inStreet } from './city-streets';
 import { gradeSign } from './grade-sign';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
@@ -103,6 +104,8 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
         .filter((w) => w.to > w.from),
     );
   }
+  // Les rues de Montréal ont leur bordure et leurs voitures garées : ni parapet, ni borne sur la chaussée.
+  const streets = cityStreetStretches(layout);
   const walled = (id: string, s: number, side: number) => walls.get(id)!.some((w) => w.side === side && s >= w.from - 2 && s <= w.to + 2);
 
   // Piquets blancs à bande sombre, des deux côtés.
@@ -138,7 +141,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       if (!walled(e.id, s, 1)) put(posts, e, s, POST_LAT_M);
       if (!walled(e.id, s, -1)) put(posts, e, s, -POST_LAT_M);
     }
-    for (let s = STONE_EVERY_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += STONE_EVERY_M) put(stones, e, s + 12, -(ROAD_HALF + 2.1));
+    for (let s = STONE_EVERY_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += STONE_EVERY_M) put(stones, e, s + 12, -(inStreet(streets, e.id, s + 12) ? STREET_POLE_LAT_M : ROAD_HALF + 2.1));
   }
   group.add(posts, stones);
 
@@ -156,6 +159,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     for (const w of walls.get(e.id)!) {
       for (let s = w.from; s <= w.to; s += WALL_STEP_M) {
         if (++laid % STEPS_PER_SLICE === 0) yield;
+        if (inStreet(streets, e.id, s)) continue;
         const p = e.pointAt(s);
         const h = e.headingAt(s);
         const side = sideOf(h);
@@ -250,6 +254,8 @@ const DISTANCE_SIGN_EVERY_M = 5000;
 /** En ville : un poteau électrique à droite tous les 40 m, un lampadaire à gauche, décalé de 20 m. */
 const POLE_EVERY_M = 40;
 const POLE_LAT_M = 5.3;
+/** Dans les rues de Montréal, poteaux, lampadaires et bornes passent au bord du trottoir, derrière les voitures. */
+const STREET_POLE_LAT_M = 6.1;
 
 const FURNITURE = {
   rail: 0xb8bec6,
@@ -398,9 +404,11 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
       lampSpots.length,
       true,
     );
-    for (const { e, s } of poleSpots) at(woodPole, e, s, -POLE_LAT_M);
+    const streets = cityStreetStretches(layout);
+    const lat = (e: Edge, s: number) => (inStreet(streets, e.id, s) ? STREET_POLE_LAT_M : POLE_LAT_M);
+    for (const { e, s } of poleSpots) at(woodPole, e, s, -lat(e, s));
     // Le bras du lampadaire (vers -x, à droite de la route) part au-dessus de la chaussée.
-    for (const { e, s } of lampSpots) at(lamp, e, s, POLE_LAT_M);
+    for (const { e, s } of lampSpots) at(lamp, e, s, lat(e, s));
     group.add(woodPole, lamp);
   }
   return group;

@@ -139,7 +139,8 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
 
   // Forêts en bosquets, loin des routes, des pastilles, de l'eau et de la ville.
   const onRoutes = Object.values(routes).flat();
-  const pins = Object.values(MAP_SPOTS).map((s): Point => [X(s.pin[0]), Y(s.pin[1])]);
+  // Les pastilles des seuls parcours montrés : à vélo, rien ne s'écarte pour le stade.
+  const pins = Object.keys(routes).map((id): Point => [X(MAP_SPOTS[id]!.pin[0]), Y(MAP_SPOTS[id]!.pin[1])]);
   const onRoad = (x: number, y: number, r: number) => onRoutes.some((p) => (p[0] - x) ** 2 + (p[1] - y + 8 * u) ** 2 < (r * u) ** 2);
   const free = (x: number, y: number) => {
     const fx = x / W;

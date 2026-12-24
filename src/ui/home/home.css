@@ -300,7 +300,6 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 /* Le placard : une ligne par appareil, « Ajouter » ou « Installé ». */
 :where(:root:not([data-home=classic])) .garage-locker-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
-:where(:root:not([data-home=classic])) .locker-sport { margin: 6px 0 0; }
 :where(:root:not([data-home=classic])) .locker-row { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 16px; background: #F8F3EB; }
 :where(:root:not([data-home=classic])) .locker-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 :where(:root:not([data-home=classic])) .locker-row-txt b { font-size: 1.05rem; }

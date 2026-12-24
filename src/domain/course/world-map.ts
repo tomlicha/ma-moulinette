@@ -24,6 +24,8 @@ export const MAP_SPOTS: Record<string, MapSpot> = {
   'alpe-dhuez': { center: [0.15, 0.525], size: [0.16, 0.27], pin: [0.092, 0.268], color: '#7048E8', stepM: 70 },
   tremblant: { center: [0.85, 0.3], size: [0.17, 0.31], pin: [0.705, 0.185], color: '#0B7285', stepM: 350 },
   montreal: { center: [0.63, 0.765], size: [0.115, 0.22], pin: [0.522, 0.835], color: '#C2255C', stepM: 40 },
+  // La piste d'athlétisme, au centre du vélodrome : montrée à pied seulement.
+  stade: { center: [0.605, 0.535], size: [0.024, 0.022], pin: [0.545, 0.645], color: '#E8590C', stepM: 10 },
 };
 
 export interface MapFrame {
