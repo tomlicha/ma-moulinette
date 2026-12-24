@@ -42,9 +42,14 @@ async function dropReport(browser, url, steps) {
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   const sent = [];
+  const reasons = [];
   await page.route('**/api/**', (r) => {
     const request = r.request();
-    if (request.url().includes('/api/logs/ingest')) sent.push(...(JSON.parse(request.postData() ?? '{}').entries ?? []).map((e) => e.msg));
+    if (request.url().includes('/api/logs/ingest')) {
+      const report = JSON.parse(request.postData() ?? '{}');
+      reasons.push(report.reason);
+      sent.push(...(report.entries ?? []).map((e) => e.msg));
+    }
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) });
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
@@ -68,6 +73,14 @@ async function dropReport(browser, url, steps) {
   while (!line() && Date.now() < end) await sleep(500);
   if (!line()) steps.fail(`la coupure du trainer n’est pas arrivée au serveur ${received()}`);
   else if (!/180 W .*90 tr\/min .*page visible/.test(line())) steps.fail(`ligne de coupure incomplète : ${line()}`);
+
+  // Bluefy ne sait pas reconnecter au lancement : le serveur ne l'apprend qu'une fois par appareil, pas à chaque page.
+  for (let i = 0; i < 2; i++) {
+    await page.reload({ waitUntil: 'load', timeout: 30_000 });
+    await sleep(2000);
+  }
+  const launches = reasons.filter((r) => r === 'launch-unavailable').length;
+  if (launches !== 1) steps.fail(`« reconnexion non proposée » envoyée ${launches} fois au lieu d'une (rapports : ${reasons.join(', ')})`);
   await context.close();
   return line();
 }
