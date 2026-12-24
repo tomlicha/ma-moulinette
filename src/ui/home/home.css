@@ -228,15 +228,9 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 :where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-spot-tag { transition: none; } }
-/* La porte ouverte : le bandeau entre la marque et la fiche, les noms des amis au-dessus d'eux. */
-:where(:root:not([data-home=classic])) .garage-door-bar { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(440px, 100% - 440px); min-width: 280px; padding: 4px 4px 4px 16px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
-:where(:root:not([data-home=classic])) .garage-door-bar[hidden], :where(:root:not([data-home=classic])) .garage-visitors[hidden] { display: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar p { flex: 1; margin: 0; font: 600 .85rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); }
-:where(:root:not([data-home=classic])) .garage-door-bar button { min-height: 44px; margin: 0; padding: 0 14px; border-radius: 999px; font: 600 .85rem Barlow, system-ui, sans-serif; white-space: nowrap; }
-:where(:root:not([data-home=classic])) .garage-door-bar button[hidden] { display: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar .garage-door-close { min-width: 44px; padding: 0; background: #f4ede3; color: var(--fg); box-shadow: none; }
+/* Les noms des amis au-dessus d'eux, derrière la porte. */
+:where(:root:not([data-home=classic])) .garage-visitors[hidden] { display: none; }
 :where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar { pointer-events: auto; }
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }

@@ -12,7 +12,7 @@ import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calenda
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
 import { byId as $ } from '../ui/shared/dom';
-import type { Wiring } from './wiring';
+import type { FriendsAtDoor, Wiring } from './wiring';
 
 /** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
 const TICK_MS = 15_000;
@@ -20,6 +20,8 @@ const TICK_MS = 15_000;
 export interface CalendarKit {
   /** Ouvre « À venir », la liste relue. */
   open(): void;
+  /** La porte du garage : « Avec les amis », tant qu'elle est ouverte. */
+  openWithFriends(f: FriendsAtDoor): void;
   /** Un rendez-vous où je suis inscrit, aujourd'hui. */
   today(): boolean;
 }
@@ -62,7 +64,37 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       });
     },
     create: (form) => void create(form),
+    join: (slot) => friends?.join(slot),
+    everyone: () => friends?.everyone(),
+    closed: () => {
+      // L'évènement arrive après coup : un panneau déjà rouvert ne compte pas.
+      if (!panel.isOpen) leaveFriends()?.closed();
+    },
   });
+
+  // --- « Avec les amis », ouvert par la porte du garage ---
+  let friends: FriendsAtDoor | undefined;
+  let unwatch: (() => void) | undefined;
+
+  function leaveFriends(): FriendsAtDoor | undefined {
+    const left = friends;
+    unwatch?.();
+    unwatch = friends = undefined;
+    return left;
+  }
+
+  function openWithFriends(f: FriendsAtDoor): void {
+    if (!f.state().open) return; // refermée pendant le chargement
+    leaveFriends();
+    friends = f;
+    unwatch = f.onChange(() => {
+      if (f.state().open) return render();
+      leaveFriends();
+      panel.close();
+    });
+    if (panel.isOpen) render();
+    else open();
+  }
 
   async function create(form: Parameters<CalendarActions['create']>[0]): Promise<void> {
     const startAt = parseStart(form.date, form.time);
@@ -175,8 +207,10 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   function render(): void {
     if (!panel.isOpen) return;
     const now = Date.now();
+    const door = friends?.state();
     panel.render({
-      days: calendarDays(book.events, sessions(), now),
+      friends: door && { connected: door.connected, list: door.friends, notice: door.notice },
+      days: calendarDays(book.events, door ? [] : sessions(), now),
       now,
       today: localDay(now),
       courseName,
@@ -211,5 +245,5 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   document.addEventListener('visibilitychange', back);
   void book.load();
 
-  return { open, today: () => joinedToday(book.events, Date.now()) };
+  return { open, openWithFriends, today: () => joinedToday(book.events, Date.now()) };
 }

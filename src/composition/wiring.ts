@@ -1,5 +1,5 @@
 import type { AutoStart } from '../app/auto-start';
-import type { DoorOnline } from '../app/garage-door';
+import type { DoorOnline, DoorState } from '../app/garage-door';
 import type { DepartureStage } from '../app/garage-departure';
 import type { Departure } from './departure';
 import type { ChaseStart } from '../render/core/ride-feel';
@@ -53,6 +53,17 @@ import type { setupRiderProfile } from '../ui/devices/rider-profile';
 import type { setupRouter } from '../ui/shared/router';
 import type { setupTelemetry } from '../infra/telemetry/wiring';
 
+/** La porte du garage vue par le panneau « Avec les amis » (composition/garage-kit.ts la tient, calendar-kit.ts l'affiche). */
+export interface FriendsAtDoor {
+  state(): DoorState;
+  onChange(cb: () => void): () => void;
+  join(slot: number): void;
+  /** « Tous les coureurs » : le panneau « Rouler avec d'autres ». */
+  everyone(): void;
+  /** Le panneau s'est fermé : la porte aussi. */
+  closed(): void;
+}
+
 /**
  * Ce que les modules de composition se passent : chacun crée ses objets, les range ici, et lit ceux des autres.
  * L'objet est rempli module après module (voir index.ts) ; un module ne lit tout de suite que ce que les modules
@@ -63,8 +74,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
-  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir ; ai-je un rendez-vous aujourd'hui. */
-  calendar: { open(): void; today(): boolean; onChange(cb: () => void): void };
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; un rendez-vous aujourd'hui ? */
+  calendar: { open(): void; openWithFriends(f: FriendsAtDoor): void; today(): boolean; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */

@@ -51,6 +51,19 @@
 .cal-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 14px; text-decoration: underline; }
 .cal-plan { align-self: flex-start; }
 
+/* « Avec les amis » : les tuiles des amis en ligne (au-delà de la largeur, la rangée défile) et le pied, toujours là. */
+.cal-mates { display: flex; flex-direction: column; gap: 10px; }
+.cal-friends { display: flex; gap: 10px; margin: 0; padding: 2px; overflow-x: auto; list-style: none; }
+.cal-friends:empty { display: none; }
+.cal-friend { flex: 0 0 148px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: #FBF7F0; }
+.cal-friend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.cal-friend-state { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 14px; }
+.cal-friend-state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.cal-friend[data-riding='true'] .cal-friend-state::before { background: var(--accent); }
+.cal-friend .cal-btn { margin-top: 4px; padding: 0 10px; }
+.cal-mates .cal-kicker { margin-top: 6px; }
+.cal-foot { flex: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 28px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+
 .cal-form { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .cal-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .cal-row > * { flex: 1 1 160px; }
@@ -92,6 +105,8 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   .cal-close { border: 0; background: transparent; }
   .cal-scroll { padding: 8px max(48px, env(safe-area-inset-right)) 20px 24px; gap: 10px; }
   .cal-item { padding: 6px 0; }
+  .cal-friend { padding: 6px 10px; gap: 2px; }
+  .cal-foot { padding: 8px max(48px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 24px; }
   .cal-day + .cal-day { margin-top: 10px; }
   .cal-room { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
   html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }

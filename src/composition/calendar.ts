@@ -22,6 +22,14 @@ export function composeCalendar(w: Wiring): void {
 
   w.calendar = {
     open: () => void load().then((k) => k.open(), failed),
+    openWithFriends: (f) =>
+      void load().then(
+        (k) => k.openWithFriends(f),
+        (e: unknown) => {
+          failed(e);
+          f.closed(); // la porte ne reste pas ouverte sur rien
+        },
+      ),
     today: () => kit?.today() ?? false,
     onChange: (cb) => listeners.push(cb),
   };

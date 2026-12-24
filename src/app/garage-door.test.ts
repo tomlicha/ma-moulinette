@@ -68,7 +68,7 @@ function setup(block?: string) {
 describe('GarageDoor', () => {
   it('ouverte, elle demande qui est en ligne, puis redemande tant qu’elle l’est', () => {
     const s = setup();
-    s.door.toggle();
+    s.door.open();
     expect(s.asked()).toBe(1);
     s.tick();
     expect(s.asked()).toBe(2);
@@ -81,7 +81,7 @@ describe('GarageDoor', () => {
     const s = setup();
     s.answer([lea]);
     expect(s.states.at(-1)).toMatchObject({ open: false, shown: [lea] });
-    s.door.toggle();
+    s.door.open();
     expect(s.states.at(-1)!.shown).toEqual([lea]);
     s.answer([]);
     expect(s.states.at(-1)!.shown).toEqual([]);
@@ -92,29 +92,47 @@ describe('GarageDoor', () => {
     s.door.look();
     expect(s.asked()).toBe(1);
     expect(s.waiting()).toBe(false);
-    expect(s.door.open).toBe(false);
+    expect(s.door.isOpen).toBe(false);
   });
 
   it('toucher un ami qui roule le fait rejoindre ; la porte se referme', () => {
     const s = setup();
     s.answer([lea]);
-    s.door.toggle();
-    s.door.pick(4);
+    s.door.open();
+    s.door.join(4);
     expect(s.joined).toEqual([4]);
-    expect(s.door.open).toBe(false);
+    expect(s.door.isOpen).toBe(false);
+  });
+
+  it('publie tous les amis en ligne, au-delà des trois visibles, ceux qui roulent d’abord', () => {
+    const s = setup();
+    const friends = [1, 2, 3, 4, 5].map((slot) => ({ ...lea, slot, name: `ami${slot}`, riding: slot === 5 }));
+    s.answer([...friends, { ...lea, slot: 9, friend: false }]);
+    expect(s.states.at(-1)!.friends.map((f) => f.slot)).toEqual([5, 1, 2, 3, 4]);
+    expect(s.states.at(-1)!.shown).toHaveLength(3);
+  });
+
+  it('rejoindre une place que plus personne n’occupe ne fait rien', () => {
+    const s = setup();
+    s.answer([lea]);
+    s.door.open();
+    s.door.join(99);
+    expect(s.joined).toEqual([]);
+    expect(s.door.isOpen).toBe(true);
+    expect(s.states.at(-1)!.notice).toBeUndefined();
   });
 
   it('sinon elle dit pourquoi on ne peut pas', () => {
     const blocked = setup('Connecte ton home trainer.');
     blocked.answer([lea]);
-    blocked.door.toggle();
-    blocked.door.pick(4);
+    blocked.door.open();
+    blocked.door.join(4);
     expect(blocked.joined).toEqual([]);
     expect(blocked.states.at(-1)!.notice).toBe('Connecte ton home trainer.');
     const idle = setup();
     idle.answer([{ ...lea, riding: false }]);
-    idle.door.toggle();
-    idle.door.pick(4);
+    idle.door.open();
+    idle.door.join(4);
     expect(idle.joined).toEqual([]);
     expect(idle.states.at(-1)!.notice).toBe('Léa ne roule pas pour le moment.');
   });
@@ -135,9 +153,9 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
   it('il ne se rejoint plus', () => {
     const s = setup();
     s.answer([lea]);
-    s.door.toggle();
+    s.door.open();
     s.roster(4);
-    s.door.pick(4);
+    s.door.join(4);
     expect(s.joined).toEqual([]);
   });
 
@@ -162,10 +180,10 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
   it('garage quitté : plus de demande, et la liste se ferme', () => {
     const s = setup();
     s.door.look();
-    s.door.toggle();
+    s.door.open();
     s.roster();
     s.door.away();
-    expect(s.door.open).toBe(false);
+    expect(s.door.isOpen).toBe(false);
     expect(s.waiting()).toBe(false);
     s.roster();
     expect(s.waiting()).toBe(false);
@@ -174,7 +192,7 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
   it('fermer la liste, garage à l’écran, n’arrête pas de redemander', () => {
     const s = setup();
     s.door.look();
-    s.door.toggle();
+    s.door.open();
     s.door.close();
     s.roster();
     expect(s.delays()).toEqual([DOOR_ROSTER_MS]);

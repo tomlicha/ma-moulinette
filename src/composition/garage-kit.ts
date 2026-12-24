@@ -35,7 +35,7 @@ import { composeDoorWorld } from './door-world';
 import { composeWorldMap } from './world-map';
 import { composeGarageRider } from './garage-rider';
 import { figureOf } from '../domain/progress/wardrobe/saved';
-import type { Wiring } from './wiring';
+import type { FriendsAtDoor, Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 /** La première image n'est jamais attendue plus longtemps. */
@@ -102,30 +102,36 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     placeComputer();
   };
 
-  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre la liste ---
+  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre « Avec les amis » ---
   let doorState: DoorState | undefined;
+  const doorListeners = new Set<() => void>();
   const door = w.garageOnline
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
     : undefined;
-  const visitors = new GarageVisitorsView($('garage-visitors'), {
-    pick: (slot) => door?.pick(slot),
-    list: () => onlineChip.click(),
-    events: () => {
-      closeDoor();
-      w.calendar.open();
+  const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, { open: () => openDoor() });
+  const friendsAtDoor: FriendsAtDoor = {
+    state: () => door!.state,
+    onChange: (cb) => {
+      doorListeners.add(cb);
+      return () => doorListeners.delete(cb);
     },
-    close: () => closeDoor(),
-  });
+    join: (slot) => door?.join(slot),
+    everyone: () => {
+      closeDoor();
+      onlineChip.click();
+    },
+    closed: () => closeDoor(),
+  };
   function showDoor(s: DoorState): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(withActivity(s));
-    labelDoor();
     spots.button('door').setAttribute('aria-expanded', String(s.open));
     if (view) seeFriends(view, s);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
+    doorListeners.forEach((cb) => cb());
   }
   /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée : qui est parti n'est plus dehors. */
   function withActivity(s: DoorState): DoorState {
@@ -153,17 +159,20 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   /** Le point et le nom de la porte : un rendez-vous du jour se voit sans l'ouvrir. */
   function labelDoor(): void {
     const soon = w.calendar.today();
-    const text = doorState?.open ? 'fermer la liste' : soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres';
     spots.setDot('door', soon);
-    spots.setLabel('door', `La porte du garage : ${text}`, 'Amis');
+    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`, 'Amis');
+  }
+  function openDoor(): void {
+    // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
+    if (!door || w.departure.phase !== 'idle') return;
+    door.open();
+    stage.visit('door');
+    w.calendar.openWithFriends(friendsAtDoor);
   }
   function closeDoor(): void {
     door?.close();
     spots.button('door').focus({ preventScroll: true });
   }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && door?.open && !document.querySelector('dialog[open], .garage-panel[data-open]')) closeDoor();
-  });
 
   // --- Les objets touchés ---
   // Le personnage va voir l'objet et y reste tant que ce qu'il a ouvert l'est.
@@ -201,11 +210,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
       return;
     }
-    if (spot === 'door') {
-      door?.toggle();
-      if (door?.open) stage.visit('door');
-      return;
-    }
+    if (spot === 'door') return openDoor();
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.

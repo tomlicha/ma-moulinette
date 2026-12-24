@@ -20,7 +20,7 @@ export interface NameWish {
 
 export interface NameOptions {
   width: number;
-  /** Le haut d'un nom ne monte pas plus haut : le bandeau est là. */
+  /** Le haut d'un nom ne monte pas plus haut : l'en-tête de l'accueil est là. */
   minTop: number;
   /** L'étiquette « Moi », que les noms évitent tant qu'ils ont la place au-dessus. */
   me?: Rect;
@@ -58,7 +58,7 @@ function lay(wishes: readonly (NameWish | null)[], o: NameOptions, me: Rect | un
       const nudged = { ...r, x };
       if (x - wanted.x <= NUDGE_PX && !hits(nudged).length) r = nudged;
     }
-    // Sinon par-dessus, tant qu'on reste sous le bandeau ; en dernier, par-dessous.
+    // Sinon par-dessus, tant qu'on reste sous l'en-tête ; en dernier, par-dessous.
     for (let h = hits(r); h.length; h = hits(r)) {
       const y = Math.min(...h.map((t) => t.y)) - w.h - gap;
       if (y < o.minTop) {

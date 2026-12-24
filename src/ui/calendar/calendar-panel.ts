@@ -1,4 +1,5 @@
 import './calendar.css';
+import type { Visitor } from '../../domain/garage/visitors';
 import type { CalendarDay, PlannedSession } from '../../domain/group/calendar';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import type { EventVisibility } from '../../shared/protocol/events';
@@ -6,9 +7,10 @@ import { ICON_CLOSE } from '../whatsnew/whats-new-art';
 import { dayLabel, eventActions, ridersText, timeText, type EventAction } from './calendar-model';
 
 /**
- * « À venir » : le calendrier ouvert depuis le mur du garage (ou sa pastille, en ancien menu). Jour par jour, mes séances
- * prévues puis les rendez-vous de groupe, et de quoi en programmer un. Il affiche et signale des intentions : `app/events-book.ts`
- * et `composition/calendar-kit.ts` décident.
+ * Le panneau du calendrier. « À venir » (la pastille « Calendrier ») : jour par jour, mes séances prévues puis les rendez-vous
+ * de groupe, et de quoi en programmer un. « Avec les amis » (la porte du garage) : mes amis en ligne, les rendez-vous sans mes
+ * séances, et « Tous les coureurs ». Il affiche et signale des intentions : `app/events-book.ts`, `app/garage-door.ts` et
+ * `composition/calendar-kit.ts` décident.
  */
 
 export interface CalendarActions {
@@ -21,6 +23,12 @@ export interface CalendarActions {
   /** « + Programmer » : le formulaire s'ouvre, ses listes à jour. */
   plan(): void;
   create(form: { date: string; time: string; workoutValue: string; courseId: string; visibility: EventVisibility }): void;
+  /** « Rejoindre », sur la tuile d'un ami. */
+  join(slot: number): void;
+  /** « Tous les coureurs ». */
+  everyone(): void;
+  /** Le panneau s'est fermé (croix, voile, Échap). */
+  closed(): void;
 }
 
 export interface CalendarView {
@@ -33,6 +41,8 @@ export interface CalendarView {
   note: string;
   /** Un compte avec un nom validé : on peut programmer. */
   canPlan: boolean;
+  /** Présent : le panneau est « Avec les amis ». */
+  friends?: { connected: boolean; list: readonly Visitor[]; notice?: string | undefined } | undefined;
 }
 
 export interface PlanForm {
@@ -58,6 +68,12 @@ const TEMPLATE = `
   </header>
   <div class="cal-scroll" data-c="scroll">
     <p class="cal-notice" data-c="notice" role="status" hidden></p>
+    <section class="cal-mates" data-c="mates" hidden>
+      <p class="cal-empty" data-c="mates-empty" hidden></p>
+      <ul class="cal-friends" data-c="friends" aria-label="Mes amis en ligne"></ul>
+      <p class="cal-notice" data-c="refusal" role="status" hidden></p>
+      <h3 class="cal-kicker">Prochains rendez-vous</h3>
+    </section>
     <p class="cal-note" data-c="note" hidden></p>
     <div data-c="days"></div>
     <p class="cal-empty" data-c="empty">Rien de prévu pour l’instant.</p>
@@ -76,6 +92,9 @@ const TEMPLATE = `
       <button class="cal-btn" type="submit" data-c="submit">Programmer</button>
     </form>
   </div>
+  <footer class="cal-foot" data-c="foot" hidden>
+    <button class="cal-btn cal-btn-quiet" type="button" data-c="everyone">Tous les coureurs</button>
+  </footer>
 </aside>`;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
@@ -104,8 +123,12 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   const workout = c<HTMLSelectElement>('workout');
   const course = c<HTMLSelectElement>('course');
   const visibility = c<HTMLSelectElement>('visibility');
+  const foot = c('foot');
+  const friends = c<HTMLUListElement>('friends');
   /** Ce que la liste montre : on ne la refait que si cela change, pour ne pas perdre le focus. */
   let shown = '';
+  /** De même pour les tuiles des amis, redemandés toutes les quelques secondes. */
+  let mates = '';
   /** Le rendez-vous dont on demande de confirmer l'annulation. */
   let confirming: string | undefined;
   let last: CalendarView | undefined;
@@ -160,9 +183,46 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     return row;
   }
 
+  function friendTile(v: Visitor): HTMLElement {
+    const tile = el('li', 'cal-friend');
+    tile.dataset.slot = String(v.slot);
+    tile.dataset.riding = String(v.riding);
+    tile.append(el('b', 'cal-friend-name', v.name), el('span', 'cal-friend-state', v.riding ? 'en sortie' : 'en ligne'));
+    if (v.riding) {
+      const join = button('cal-btn', 'Rejoindre', () => actions.join(v.slot));
+      join.setAttribute('aria-label', `Rejoindre ${v.name}`);
+      tile.append(join);
+    }
+    return tile;
+  }
+
+  /** « Avec les amis » : le titre, les tuiles et le pied ; « À venir » sinon. */
+  function refreshMates(with_: CalendarView['friends']): void {
+    c('mates').hidden = foot.hidden = !with_;
+    dialog.querySelector('#cal-title')!.textContent = with_ ? 'Avec les amis' : 'À venir';
+    // « Programmer » : dans la liste d'« À venir », toujours visible au pied d'« Avec les amis ».
+    planBtn.textContent = with_ ? '+ Programmer une séance à plusieurs' : '+ Programmer une séance de groupe';
+    if (with_ && planBtn.parentElement !== foot) foot.prepend(planBtn);
+    if (!with_ && planBtn.parentElement === foot) form.before(planBtn);
+    if (!with_) return;
+    const empty = c('mates-empty');
+    empty.textContent = !with_.connected ? 'Relie ton compte à l’ordinateur pour voir tes amis' : with_.list.length ? '' : 'Aucun ami en ligne';
+    empty.hidden = !empty.textContent;
+    const refusal = c('refusal');
+    refusal.textContent = with_.notice ?? '';
+    refusal.hidden = !with_.notice;
+    const key = JSON.stringify(with_.list.map((v) => [v.slot, v.name, v.riding]));
+    if (key === mates) return;
+    mates = key;
+    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-slot]')?.dataset.slot;
+    friends.replaceChildren(...with_.list.map(friendTile));
+    if (focused) friends.querySelector<HTMLElement>(`[data-slot="${CSS.escape(focused)}"] button`)?.focus();
+  }
+
   function refresh(): void {
     const view = last;
     if (!view) return;
+    refreshMates(view.friends);
     const note = c('note');
     note.textContent = view.note;
     note.hidden = !view.note;
@@ -199,6 +259,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   }
 
   c('close').addEventListener('click', () => dialog.close());
+  c('everyone').addEventListener('click', () => actions.everyone());
   // Toucher à côté du panneau (sur le voile) le ferme.
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
@@ -206,6 +267,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   dialog.addEventListener('close', () => {
     confirming = undefined;
     form.hidden = true;
+    actions.closed();
   });
   planBtn.addEventListener('click', () => actions.plan());
   form.addEventListener('submit', (e) => {
