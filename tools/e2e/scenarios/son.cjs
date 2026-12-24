@@ -26,6 +26,9 @@ module.exports = async function son({ browser, url }) {
       tyre: (s.frame?.ride.tyre ?? 0) > 0,
       air: (s.frame?.ride.air ?? 0) > 0,
       voices: s.frame ? s.frame.passers.filter(Boolean).length : 0,
+      city: s.frame?.places.city.level ?? 0,
+      birds: s.frame?.places.birds.level ?? 0,
+      ready: s.places,
     };
   });
   const menu = () => page.evaluate(() => ({
@@ -48,6 +51,12 @@ module.exports = async function son({ browser, url }) {
   await until((s) => s.loaded);
   // Un vrai geste : les clics par script n'en sont pas un pour le navigateur, et le son attend le premier.
   await page.keyboard.press('Shift');
+  // Montréal : on part en pleine ville, été comme hiver (les vignettes, ou les flèches ‹ › sur téléphone couché).
+  await page.evaluate(() => {
+    const thumb = document.querySelector('.course-thumb[data-course="montreal"]');
+    if (thumb?.getClientRects().length) return thumb.click();
+    for (let i = document.querySelectorAll('.course-thumb').length; i > 0 && thumb?.getAttribute('aria-checked') !== 'true'; i--) document.getElementById('home-course-next')?.click();
+  });
   await click('connect-sim');
   const t0 = Date.now();
   while (Date.now() - t0 < 8000 && (await page.evaluate(() => document.getElementById('state')?.textContent?.trim())) !== 'Connecté') await sleep(100);
@@ -59,9 +68,14 @@ module.exports = async function son({ browser, url }) {
   seen = await until((s) => s.tyre && s.air && (!chromium || s.state === 'running'));
   await steps.mark('en roulant : le pneu et l’air', (s) => (s.tyre && s.air && (!chromium || s.state === 'running') ? undefined : JSON.stringify(s)));
 
-  // La vue 3D place les coureurs : elle se construit d'abord (WebKit est lent à la première vue, voir monde.cjs).
+  // La vue 3D dit où l'on est et place les coureurs : elle se construit d'abord (WebKit est lent à la première vue, voir monde.cjs).
+  // L'enregistrement se télécharge en arrivant en ville ; le WebKit de la CI ne sait pas forcément décoder un MP3.
+  const inCity = (s) => s.city > 0.5 && (!chromium || s.ready?.includes('city'));
+  seen = await until(inCity, 480_000);
+  await steps.mark('en ville : sa rumeur, sans oiseaux', (s) => (inCity(s) && s.birds < 0.5 && (!chromium || s.ready.length === 1) ? undefined : JSON.stringify(s)));
+
   await set('virtual', '8');
-  seen = await until((s) => s.voices > 0, 480_000);
+  seen = await until((s) => s.voices > 0, 60_000);
   await steps.mark('un peloton : trois voix, pas une de plus', { voices: 3 });
   await set('virtual', '0');
   seen = await until((s) => s.voices === 0);

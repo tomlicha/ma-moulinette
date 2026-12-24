@@ -77,7 +77,7 @@ export class RideVoices {
   }
 
   /** Va vers cette image sonore, en douceur, à partir de `at` (l'instant présent par défaut). */
-  apply(frame: SoundFrame, at = this.ctx.currentTime): void {
+  apply(frame: Pick<SoundFrame, 'ride' | 'passers'>, at = this.ctx.currentTime): void {
     this.applyRide(frame.ride, at);
     this.passers.forEach((p, i) => this.applyPasser(p, frame.passers[i], at));
   }

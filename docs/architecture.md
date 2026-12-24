@@ -48,13 +48,13 @@ src/
 │  ├─ group/          règles du suivi (écart, aide, décrochage) et point de groupe (allure commune d'une séance de groupe)
 │  ├─ whatsnew/       catalogue des nouveautés et sélection de ce qu'on présente
 │  ├─ garage/         le garage de l’accueil : plan de la pièce, metteur en scène des gestes du personnage (docs/design/accueil-garage.md)
-│  ├─ sound/          ce qu'on entend en roulant : sol, niveaux, coureurs proches
+│  ├─ sound/          ce qu'on entend en roulant : sol, niveaux, coureurs proches, lieux
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
 │  ├─ offline/        le service worker vu de l'application (AppUpdater) : version en attente, activation, purge
 │  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
-│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pneu, de l'air et des coureurs
+│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pneu, de l'air, des coureurs et des lieux
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
 │  ├─ sync/           synchronisation avec le compte
