@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
 import { onBridge } from './bridges';
-import { cityStreetStretches, inStreet } from './city-streets';
+import { cityStreetStretches, inStreet } from './street-stretches';
 import { gradeSign } from './grade-sign';
 import { sign } from './places';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';

@@ -4,6 +4,7 @@ import type { Steps } from '../../shared/util/background';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
 import { STREET_SHADOWS, streetGeometry } from './street-parts';
 import { streetItems, type StreetPart, type StreetPlacement } from './street-layout';
+import { cityStreetStretches } from './street-stretches';
 import type { WinterMask } from './winter';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
 
@@ -12,38 +13,12 @@ import { ROAD_HALF, type WorldLayout } from './world-layout';
  * maillage instancié par sorte d'objet, dessiné autour du cycliste. Le sol de la rue est dans `world.ts`.
  */
 
-/** Rien à moins de cette distance du bout d'une route (les carrefours), en m. */
-const JUNCTION_CLEAR_M = 22;
 /** Aucun objet dont le milieu est plus près que cela d'un axe, le sien ou celui d'une autre route, en m. */
 const AXIS_CLEAR_M = 4.4;
 /** Aucun coin d'un objet plus près que cela d'un axe : au creux d'un virage, ses bouts mordraient sur la chaussée. */
 const CORNER_CLEAR_M = ROAD_HALF + 0.1;
 /** Maille de la grille des immeubles, en m. */
 const CELL_M = 64;
-
-/** Un tronçon de rue : la route `edge` de `from` à `to`. */
-export interface StreetStretch {
-  edge: string;
-  from: number;
-  to: number;
-}
-
-/** Les tronçons de ville des routes d'une ville (`RealRegion.city`), sans les abords des carrefours. */
-export function cityStreetStretches(layout: WorldLayout): StreetStretch[] {
-  const city = new Set(layout.regions.flatMap((r) => r.def.city?.edges ?? []));
-  return layout.network.landmarks.flatMap((l) => {
-    if (l.kind !== 'stretch' || l.character !== 'town' || !city.has(l.edge)) return [];
-    const length = layout.network.edges.get(l.edge)!.lengthM;
-    const from = Math.max(l.from, JUNCTION_CLEAR_M);
-    const to = Math.min(l.to, length - JUNCTION_CLEAR_M);
-    return to > from ? [{ edge: l.edge, from, to }] : [];
-  });
-}
-
-/** La route `edge`, de `s0` à `s1`, est-elle tout entière dans une de ces rues ? */
-export function inStreet(stretches: readonly StreetStretch[], edge: string, s0: number, s1 = s0): boolean {
-  return stretches.some((t) => t.edge === edge && s0 >= t.from && s1 <= t.to);
-}
 
 /** Un point est-il à plus de `r` de toutes les emprises ? Les immeubles sont rangés par case. */
 function outsideBuildings(buildings: readonly CityBuilding[]): (x: number, z: number, r: number) => boolean {

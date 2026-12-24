@@ -4,7 +4,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { buildCityStreets, cityStreetStretches, inStreet } from './city-streets';
+import { buildCityStreets } from './city-streets';
 import { WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -25,17 +25,6 @@ function placed(mesh: THREE.InstancedMesh) {
 }
 
 describe('les rues de Montréal', () => {
-  it('ne concernent que les tronçons de ville de Montréal, loin des carrefours', () => {
-    const stretches = cityStreetStretches(layout);
-    expect(stretches.length).toBeGreaterThan(3);
-    for (const t of stretches) {
-      expect(t.edge).toMatch(/^montreal-/);
-      expect(t.edge).not.toBe('montreal-camillien');
-      expect(t.from).toBeGreaterThanOrEqual(22);
-      expect(t.to).toBeLessThanOrEqual(layout.network.edges.get(t.edge)!.lengthM - 22);
-    }
-  });
-
   it('se garnissent d’un maillage instancié par sorte, dessiné de près', () => {
     expect(meshes.length).toBeLessThanOrEqual(10);
     for (const m of meshes) {
@@ -70,17 +59,5 @@ describe('les rues de Montréal', () => {
         expect(inside, `${mesh.name} dans un immeuble en ${centre.x.toFixed(0)}, ${centre.z.toFixed(0)}`).toBe(false);
       }
     }
-  });
-});
-
-describe('savoir si un bout de route est une rue', () => {
-  const stretches = [{ edge: 'a', from: 100, to: 200 }];
-
-  it('seulement sur sa route, et entièrement dans un tronçon', () => {
-    expect(inStreet(stretches, 'a', 100, 104)).toBe(true);
-    expect(inStreet(stretches, 'a', 150)).toBe(true);
-    expect(inStreet(stretches, 'a', 98, 102)).toBe(false);
-    expect(inStreet(stretches, 'a', 201)).toBe(false);
-    expect(inStreet(stretches, 'b', 150)).toBe(false);
   });
 });
