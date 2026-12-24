@@ -26,7 +26,7 @@ import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
-import { drawBoard, drawCalendar, drawPoster, drawScreen, makeCanvas, type BoardContent, type CalendarPage, type MiniScreen, type PosterContent } from './garage-textures';
+import { boardCanvasSize, drawBoard, drawPoster, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
 
 export type { ScreenRect };
 
@@ -48,10 +48,9 @@ const FOCUS_S = 1;
 export class GarageView {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(36, 16 / 10, 0.1, 60);
-  private readonly boardCanvas = makeCanvas(1024, 640);
-  private readonly blankCanvas = makeCanvas(1024, 640);
+  private readonly boardCanvas = makeCanvas(boardCanvasSize().w, boardCanvasSize().h);
+  private readonly blankCanvas = makeCanvas(boardCanvasSize().w, boardCanvasSize().h);
   private readonly posterCanvas = makeCanvas(700, 980);
-  private readonly calendarCanvas = makeCanvas(256, 300);
   private readonly screenCanvas = makeCanvas(528, 320);
   private readonly room: GarageRoom;
   /** Le cycliste, et le coureur à pied (chargé à la première course) : un seul se montre, selon le sport. */
@@ -75,7 +74,7 @@ export class GarageView {
   private readonly bikes: Map<BikeModel, THREE.Group>;
   private wantedBike: BikeModel = 'road';
   private bikeLoad: Promise<void> = Promise.resolve();
-  private readonly boards = new Map<string, BoardContent | null>();
+  private readonly boards = new Map<string, BoardPage>();
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
   private lastFrame: GarageFrame | undefined;
@@ -107,7 +106,7 @@ export class GarageView {
   ) {
     this.scene.background = this.sky;
     drawBoard(this.blankCanvas, null, 0);
-    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas, calendar: this.calendarCanvas });
+    this.room = buildGarageRoom({ board: this.boardCanvas, blankBoard: this.blankCanvas, poster: this.posterCanvas, screen: this.screenCanvas });
     this.scene.add(this.room.root);
 
     // Lumière : le jour de la rue (de face, en hauteur), la lampe chaude au-dessus de l’affiche, un fond doux.
@@ -343,8 +342,8 @@ export class GarageView {
   }
 
   /** Ce que désigne une clé du tableau (`null` : sortie libre). */
-  setBoardContent(key: string, content: BoardContent | null): void {
-    this.boards.set(key, content);
+  setBoardContent(key: string, page: BoardPage): void {
+    this.boards.set(key, page);
     if (this.drawn === key) this.drawn = '\0'; // à repeindre
   }
 
@@ -352,11 +351,6 @@ export class GarageView {
     await drawPoster(this.posterCanvas, content);
     this.room.poster.texture.needsUpdate = true;
     this.posterPop = 0;
-  }
-
-  setCalendar(page: CalendarPage): void {
-    drawCalendar(this.calendarCanvas, page);
-    this.room.calendar.texture.needsUpdate = true;
   }
 
   setScreen(screen: MiniScreen): void {
@@ -682,7 +676,7 @@ export class GarageView {
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();
     this.boards.clear();
-    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas, this.calendarCanvas]) c.width = c.height = 0;
+    for (const c of [this.boardCanvas, this.blankCanvas, this.posterCanvas, this.screenCanvas]) c.width = c.height = 0;
     this.release();
   }
 }

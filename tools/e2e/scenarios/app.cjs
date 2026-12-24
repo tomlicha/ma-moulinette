@@ -252,6 +252,12 @@ module.exports = async function app({ browser, url }) {
   await steps.mark('2e sortie arrêtée', { ride: RIDE_START });
   await closeRecap();
 
+  // Sur un poste lent, la vue 3D peut finir de se construire après les gestes : attendre qu'elle se soit annoncée (ou qu'elle
+  // ait renoncé) avant de lire le journal. Le délai dépassé, la vérification ci-dessous le signale.
+  await page
+    .waitForFunction(() => /rendu 3D : (WebGPU|WebGL2) · qualité |rendu 3D indisponible/.test(document.getElementById('log')?.textContent ?? ''), null, { timeout: 120_000 })
+    .catch(() => {});
+
   // Le journal : heures retirées ; ce qui doit y être, et ce qui ne doit pas y être.
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
   const log = raw

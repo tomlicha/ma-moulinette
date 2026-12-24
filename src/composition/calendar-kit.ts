@@ -1,6 +1,6 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
 import { EventsBook } from '../app/events-book';
-import { calendarDays, wallSummary, type PlannedSession } from '../domain/group/calendar';
+import { calendarDays, joinedToday, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
 import { plannedDay } from '../domain/workout/schedule';
@@ -20,8 +20,8 @@ const TICK_MS = 15_000;
 export interface CalendarKit {
   /** Ouvre « À venir », la liste relue. */
   open(): void;
-  /** Ce que porte le calendrier au mur du garage. */
-  wall(): { day: string | undefined; today: boolean };
+  /** Un rendez-vous où je suis inscrit, aujourd'hui. */
+  today(): boolean;
 }
 
 export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
@@ -41,7 +41,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       if (w.workoutSession.running) return panel.notice('Une séance est déjà en cours.');
       panel.close();
       w.devicesView.chooseSport(s.sport === 'run' ? 'run' : 'bike');
-      w.chooseWorkout(`lib:${s.id}`);
+      w.pickWorkout(`lib:${s.id}`);
       w.autoStart.armChoice();
       // Le « Rouler » de l'accueil, avec ses vérifications : s'il manque un appareil, il le dit.
       $('home-ride').click();
@@ -153,7 +153,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
-  // La pastille « Calendrier » de l'ancien menu ; au garage, c'est le calendrier au mur (calendar.css la cache).
+  // La pastille « Calendrier » de l'ancien menu ; au garage, c'est le bouton « Rendez-vous » de la porte (calendar.css la cache, sauf sans 3D).
   const chip = setupCalendarChip($('home-devices-chip'));
   chip.addEventListener('click', open);
 
@@ -211,5 +211,5 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   document.addEventListener('visibilitychange', back);
   void book.load();
 
-  return { open, wall: () => wallSummary(book.events, sessions(), Date.now()) };
+  return { open, today: () => joinedToday(book.events, Date.now()) };
 }

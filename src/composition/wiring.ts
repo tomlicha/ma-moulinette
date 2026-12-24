@@ -63,10 +63,15 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
-  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, et ce que porte celui du mur. */
-  calendar: { open(): void; wall(): { day: string | undefined; today: boolean } | undefined; onChange(cb: () => void): void };
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir ; ai-je un rendez-vous aujourd'hui. */
+  calendar: { open(): void; today(): boolean; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
+  /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */
+  pickWorkout: (value: string) => void;
+  /** La séance choisie est-elle celle du jour, et « puis mar. 29 : Seuil ». */
+  planNotes: () => { today?: boolean; next?: string | undefined };
+  todayChoice: { forget(value: string): void };
   chooseWorkout: (value: string) => void;
   /** La surveillance du Zwift Cog, jointe aux rapports. */
   cog: CogDiagnostics;

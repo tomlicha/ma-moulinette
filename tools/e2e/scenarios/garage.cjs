@@ -162,6 +162,12 @@ module.exports = async function garage({ browser, url }) {
         hash: location.hash,
         visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
         visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-door-bar')].filter(vis).every((b) => inScreen(b)),
+        // Aucun nom sur un autre, ni sur « Moi ».
+        visitorsClear: (() => {
+          const boxes = [...document.querySelectorAll('.garage-visitor, [data-spot="rider"] .garage-spot-tag')].filter(vis).map((e) => e.getBoundingClientRect());
+          return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5));
+        })(),
+        doorEvents: vis(document.querySelector('.garage-door-events')) && inScreen(document.querySelector('.garage-door-events')),
         // La vitrine des défis : le compte au titre, la place choisie, et ses places posées dans l'écran.
         showcaseTitle: document.getElementById('garage-showcase-title').textContent,
         showcaseCard: document.querySelector('#garage-showcase-body .gs-name')?.textContent ?? '',
@@ -479,12 +485,16 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La porte, levée : la toucher nomme les amis dehors (factices en développement), leurs noms tiennent dans l'écran ;
-  // un ami qui roule se rejoint ; Échap ferme la liste et rend le focus à la porte.
+  // La porte, levée : la toucher nomme les amis dehors (factices en développement), leurs noms tiennent dans l'écran sans se
+  // recouvrir ; « Rendez-vous » mène au calendrier ; un ami qui roule se rejoint ; Échap ferme la liste et rend le focus à la porte.
   await tap('door');
   await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
   await sleep(800);
-  await steps.mark('porte ouverte', (s) => (s.visitors === 'LéaRejoindre,MarcRejoindre,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
+  await steps.mark('porte ouverte', (s) =>
+    s.visitors === 'Léa▸,Marc▸,Zoé' && s.visitorsFit && s.visitorsClear && s.doorEvents
+      ? undefined
+      : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}, « Rendez-vous » : ${s.doorEvents}`,
+  );
   await page.keyboard.press('Escape');
   await sleep(400);
   await steps.mark('liste fermée', { visitors: '', focus: 'door' });

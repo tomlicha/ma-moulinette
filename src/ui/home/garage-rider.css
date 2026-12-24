@@ -2,6 +2,8 @@
 :where(:root:not([data-home=classic])) .garage-rider { --panel-w: clamp(380px, 34vw, 480px); }
 /* Celle du coureur, longue, se pose à droite de sa tête : au-dessus, elle couvrirait « Séances » sur un téléphone. */
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'] .garage-spot-tag { left: calc(100% - 6px); bottom: auto; top: 4px; translate: none; }
+/* Les noms des amis ont besoin de la place : « Moi » descend sous la tête. */
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'][data-tag-low] .garage-spot-tag { top: max(38px, 22%); }
 /* La fiche ouverte, la barre « Rouler » et les étiquettes des objets se taisent. */
 :where(:root:not([data-home=classic])) .home[data-rider-sheet] :is(.home-trip, .garage-spots) { visibility: hidden; }
 .gr-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }

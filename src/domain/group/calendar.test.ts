@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDays, wallSummary, type PlannedSession } from './calendar';
+import { calendarDays, joinedToday, type PlannedSession } from './calendar';
 
 /** Un instant à l'heure locale du coureur (le calendrier se range par jour local). */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m).getTime();
@@ -30,18 +30,19 @@ describe('calendrier : jours à partir d’aujourd’hui', () => {
   });
 });
 
-describe('calendrier au mur du garage', () => {
+describe('rendez-vous du jour (le point sur la porte du garage)', () => {
   const now = at(23, 12);
 
-  it('porte la date de mon prochain rendez-vous inscrit ou de ma prochaine séance, le plus proche des deux', () => {
-    const events = [event('pas-moi', at(23, 18)), event('moi', at(26, 10), { joined: true })];
-    expect(wallSummary(events, [session('s', '2026-12-28')], now)).toEqual({ day: '2026-12-26', today: false });
-    expect(wallSummary(events, [session('s', '2026-12-24')], now)).toEqual({ day: '2026-12-24', today: false });
+  it('vrai pour un rendez-vous où je suis inscrit, ce jour', () => {
+    expect(joinedToday([event('moi', at(23, 18), { joined: true })], now)).toBe(true);
   });
 
-  it('ignore ce qui est fait ou annulé, et marque aujourd’hui', () => {
-    const events = [event('annule', at(23, 18), { joined: true, cancelled: true })];
-    expect(wallSummary(events, [session('faite', '2026-12-23', true)], now)).toEqual({ day: undefined, today: false });
-    expect(wallSummary([], [session('s', '2026-12-23')], now)).toEqual({ day: '2026-12-23', today: true });
+  it.each([
+    ['sans inscription', event('x', at(23, 18))],
+    ['annulé', event('x', at(23, 18), { joined: true, cancelled: true })],
+    ['demain', event('x', at(24, 18), { joined: true })],
+    ['fini', event('x', at(23, 8), { joined: true })],
+  ])('faux %s', (_, e) => {
+    expect(joinedToday([e], now)).toBe(false);
   });
 });

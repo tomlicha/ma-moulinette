@@ -75,15 +75,14 @@ body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.
 /* Ni par-dessus un panneau du garage ouvert (l'écran de l'ordinateur, la penderie…). */
 body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none; }
 
-/* La pastille « Calendrier » : ancien menu seulement ; le signe seul là où l'en-tête est plein. */
+/* La pastille « Calendrier » : ancien menu, et garage sans 3D (ailleurs, la porte mène aux rendez-vous) ; le signe seul là
+   où l'en-tête est plein. */
 :where(:root:not([data-home=classic])) .home .chip-calendar { display: none; }
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] .chip-calendar { display: inline-flex; }
 @media (max-width: 1300px), (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   :root:where([data-home=classic]) .home .chip-calendar { width: 48px; padding: 0; justify-content: center; }
   :root:where([data-home=classic]) .home .calendar-label { display: none; }
 }
-
-/* Au garage, l'étiquette du calendrier se lit dessous : au-dessus, elle couvrirait le tableau. */
-:where(:root:not([data-home=classic])) .garage-spot[data-spot='calendar'] .garage-spot-tag { bottom: auto; top: calc(100% + 4px); }
 
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {

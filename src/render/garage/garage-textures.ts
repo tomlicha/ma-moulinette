@@ -4,6 +4,7 @@
  * Le contenu arrive déjà calculé (textes, formes du profil) : rien ici ne connaît une séance.
  */
 
+import { OBJECTS } from '../../domain/garage/layout';
 import { posterPalette, type PosterPalette } from './poster-art';
 
 /** La séance au tableau : le profil vient de `profileShapes` (chemins SVG dans un cadre `w` × `h`). */
@@ -14,6 +15,22 @@ export interface BoardContent {
   frame: { w: number; h: number };
   /** Hauteur de la ligne de FTP dans ce cadre (0 en haut), si elle existe. */
   ftpY?: number;
+}
+
+/** Le tableau en entier : la séance (`null` : sortie libre) et ce qu'il dit de l'agenda. */
+export interface BoardPage {
+  session: BoardContent | null;
+  /** Au-dessus du titre : « Aujourd’hui ». */
+  kicker?: string;
+  /** En bas : « puis mar. 29 : Seuil ». */
+  next?: string;
+}
+
+/** La taille du canevas du tableau, au rapport de son plan (son cadre de 3 cm en moins). */
+export function boardCanvasSize(): { w: number; h: number } {
+  const { min, max } = OBJECTS.board;
+  const w = 1024;
+  return { w, h: Math.round((w * (max[1] - min[1] - 0.06)) / (max[0] - min[0] - 0.06)) };
 }
 
 export interface PosterContent {
@@ -45,8 +62,11 @@ export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-/** Le tableau : fond blanc un peu sali, titre et sous-titre au feutre, profil par zones ; `reveal` (0 à 1) trace de gauche à droite. */
-export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, reveal: number): void {
+/**
+ * Le tableau : fond blanc un peu sali, titre et sous-titre au feutre, profil par zones ; `reveal` (0 à 1) trace de gauche à
+ * droite. Les tailles suivent la largeur : la hauteur dépend de la place au mur.
+ */
+export function drawBoard(c: HTMLCanvasElement, page: BoardPage | null, reveal: number): void {
   const g = c.getContext('2d')!;
   const { width: W, height: H } = c;
   g.fillStyle = '#fbfbf7';
@@ -63,26 +83,29 @@ export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, re
   g.rect(0, 0, W * Math.max(0, Math.min(1, reveal)), H);
   g.clip();
   const pad = W * 0.06;
-  if (!content) {
-    g.fillStyle = INK;
-    g.font = `600 ${Math.round(H * 0.2)}px ${HAND}`;
-    g.textBaseline = 'middle';
-    fitText(g, 'Sortie libre', pad, H * 0.4, W - 2 * pad);
-    g.font = `600 ${Math.round(H * 0.09)}px ${HAND}`;
-    g.fillStyle = '#4a5a78';
-    // Sur deux lignes, et resserrées au besoin : la police « feutre » change d'un système à l'autre.
-    fitText(g, 'pas de consigne,', pad, H * 0.62, W - 2 * pad);
-    fitText(g, 'la pente fait le reste', pad, H * 0.75, W - 2 * pad);
-  } else {
-    g.fillStyle = INK;
+  const room = W - 2 * pad;
+  const write = (text: string, y: number, size: number, color: string) => {
+    g.fillStyle = color;
+    g.font = `600 ${Math.round(W * size)}px ${HAND}`;
     g.textBaseline = 'alphabetic';
-    g.font = `600 ${Math.round(H * 0.13)}px ${HAND}`;
-    fitText(g, content.title, pad, H * 0.2, W - 2 * pad);
-    g.font = `600 ${Math.round(H * 0.08)}px ${HAND}`;
-    g.fillStyle = '#4a5a78';
-    fitText(g, content.sub, pad, H * 0.33, W - 2 * pad);
-    // Le profil, dans le bas du tableau.
-    const box = { x: pad, y: H * 0.42, w: W - 2 * pad, h: H * 0.48 };
+    fitText(g, text, pad, y, room);
+  };
+  const content = page?.session;
+  // Le tableau se lit de loin, sur un téléphone : grands caractères. « Aujourd’hui » pousse le reste vers le bas.
+  const top = page?.kicker ? W * 0.12 : 0;
+  if (page?.kicker) write(page.kicker, W * 0.135, 0.1, '#c2410c');
+  const bottom = H - (page?.next ? W * 0.18 : W * 0.06);
+  if (!content) {
+    write('Sortie libre', top + W * 0.22, 0.145, INK);
+    // Sur deux lignes, et resserrées au besoin : la police « feutre » change d'un système à l'autre.
+    write('pas de consigne,', top + W * 0.39, 0.09, '#4a5a78');
+    write('la pente fait le reste', top + W * 0.52, 0.09, '#4a5a78');
+  } else {
+    write(content.title, top + W * 0.16, 0.125, INK);
+    write(content.sub, top + W * 0.27, 0.08, '#4a5a78');
+    // Le profil, dans le bas du tableau, jamais plus haut que la moitié de sa largeur.
+    const h = Math.min(bottom - top - W * 0.33, W * 0.55);
+    const box = { x: pad, y: bottom - h, w: room, h };
     g.save();
     g.translate(box.x, box.y);
     g.scale(box.w / content.frame.w, box.h / content.frame.h);
@@ -99,70 +122,27 @@ export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, re
       const y = box.y + (content.ftpY / content.frame.h) * box.h;
       g.setLineDash([W * 0.012, W * 0.01]);
       g.strokeStyle = '#c2410c';
-      g.lineWidth = Math.max(2, H * 0.006);
+      g.lineWidth = Math.max(2, W * 0.004);
       g.beginPath();
       g.moveTo(box.x, y);
       g.lineTo(box.x + box.w, y);
       g.stroke();
       g.setLineDash([]);
       g.fillStyle = '#c2410c';
-      g.font = `600 ${Math.round(H * 0.055)}px ${HAND}`;
+      g.font = `600 ${Math.round(W * 0.05)}px ${HAND}`;
       g.textAlign = 'right';
-      g.fillText('FTP', box.x + box.w, y - H * 0.015);
+      g.fillText('FTP', box.x + box.w, y - W * 0.01);
       g.textAlign = 'left';
     }
     g.strokeStyle = INK;
-    g.lineWidth = Math.max(3, H * 0.008);
+    g.lineWidth = Math.max(3, W * 0.005);
     g.beginPath();
     g.moveTo(box.x, box.y + box.h);
     g.lineTo(box.x + box.w, box.y + box.h);
     g.stroke();
   }
+  if (page?.next) write(page.next, H - W * 0.06, 0.09, INK);
   g.restore();
-}
-
-/** Ce que montre le calendrier du mur : le jour de ma prochaine séance, ou rien (la grille du mois). */
-export interface CalendarPage {
-  /** Le jour montré, « AAAA-MM-JJ » : la prochaine séance, sinon aujourd'hui. */
-  day: string;
-  /** Il y a une séance à ce jour ; sans, la page montre le mois. */
-  marked: boolean;
-}
-
-/** La page du calendrier : bandeau du mois, puis le jour en grand, ou la grille du mois quand rien n'est prévu. */
-export function drawCalendar(c: HTMLCanvasElement, page: CalendarPage): void {
-  const g = c.getContext('2d')!;
-  const { width: W, height: H } = c;
-  const date = new Date(`${page.day}T12:00:00`);
-  g.fillStyle = '#fdfcf8';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#c2410c';
-  g.fillRect(0, 0, W, H * 0.24);
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#fff';
-  g.font = `700 ${Math.round(H * 0.15)}px ${SANS}`;
-  g.fillText(date.toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase(), W / 2, H * 0.13, W * 0.9);
-  g.fillStyle = '#14171a';
-  if (page.marked) {
-    g.font = `700 ${Math.round(H * 0.52)}px ${SANS}`;
-    g.fillText(String(date.getDate()), W / 2, H * 0.55, W * 0.9);
-    g.fillStyle = '#4f5865';
-    g.font = `600 ${Math.round(H * 0.11)}px ${SANS}`;
-    g.fillText(date.toLocaleDateString('fr-FR', { weekday: 'long' }), W / 2, H * 0.86, W * 0.9);
-  } else {
-    const first = (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7; // lundi en tête
-    const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-    const cell = (W * 0.88) / 7;
-    for (let k = 0; k < days; k++) {
-      const n = first + k;
-      const x = W * 0.06 + (n % 7) * cell;
-      const y = H * 0.31 + Math.floor(n / 7) * H * 0.11;
-      g.fillStyle = k + 1 === date.getDate() ? '#c2410c' : '#c9c2b4';
-      g.fillRect(x + cell * 0.14, y, cell * 0.72, H * 0.07);
-    }
-  }
-  g.textAlign = 'left';
 }
 
 /** Écrit `text`, resserré horizontalement s'il dépasse `maxW`. */

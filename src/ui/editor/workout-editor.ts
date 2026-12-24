@@ -53,8 +53,11 @@ export interface EditorOptions {
   onLibraryChange: () => void;
   /** Séance choisie dans l'application (`lib:<id>` ou `sample:<id>`, vide si aucune) : celle que l'écran ouvre en premier. */
   currentChoice: () => string;
-  /** L'utilisateur a ouvert cette séance dans l'éditeur : elle devient la séance choisie de l'application. */
-  onFocus: (key: string) => void;
+  /**
+   * Cette séance est ouverte dans l'éditeur : elle devient la séance choisie de l'application. `byHand` : le coureur l'a
+   * désignée (clic, enregistrement), l'écran ne l'a pas ouverte de lui-même.
+   */
+  onFocus: (key: string, byHand: boolean) => void;
   /** Rouler cette séance : va sur la sortie et la démarre. */
   onRide: (key: string) => void;
   /** Pourquoi on ne peut pas rouler maintenant (pas de trainer, séance déjà en cours), sinon `undefined`. */
@@ -128,7 +131,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     renderShelf();
   });
   session.on('changed', () => render());
-  session.on('focused', (key) => o.onFocus(key));
+  session.on('focused', (key) => o.onFocus(key, false));
 
   const open = (d: Draft, unsaved = false) => session.open(d, unsaved);
   const updateSelected = (f: (b: EditorBlock) => EditorBlock) => session.updateSelected(f);
@@ -140,7 +143,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
   function pick(key: string) {
     setPanel();
     if (key === keyOf()) return;
-    if (session.openKey(key)) o.onFocus(key);
+    if (session.openKey(key)) o.onFocus(key, true);
   }
 
   function remove(w: SavedWorkout) {
@@ -180,7 +183,7 @@ export function setupWorkoutEditor(o: EditorOptions) {
     renderLibrary();
     o.onLibraryChange();
     render();
-    o.onFocus(`lib:${saved.id}`);
+    o.onFocus(`lib:${saved.id}`, true);
     return saved.id;
   }
 
