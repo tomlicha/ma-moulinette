@@ -1,13 +1,13 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
 import { EventsBook } from '../app/events-book';
-import { calendarDays, joinedToday, type PlannedSession } from '../domain/group/calendar';
+import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
 import { plannedDay } from '../domain/workout/schedule';
 import { changeEvents, fetchEvents } from '../infra/net/events';
 import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
-import type { EventAction } from '../ui/calendar/calendar-model';
-import { defaultStart, failureText, parseStart, roomOpen, startError } from '../ui/calendar/calendar-model';
+import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
+import { defaultStart, failureText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
 import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
@@ -24,6 +24,10 @@ export interface CalendarKit {
   openWithFriends(f: FriendsAtDoor): void;
   /** Un rendez-vous où je suis inscrit, aujourd'hui. */
   today(): boolean;
+  /** Ce que l'enseigne de la porte annonce. */
+  sign(): DoorSign | undefined;
+  /** Entrer dans la salle d'un rendez-vous (ou dire pourquoi pas). */
+  enter(id: string): void;
 }
 
 export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
@@ -235,6 +239,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   setInterval(() => {
     render();
     showPill();
+    changed(); // l'enseigne et le point de la porte suivent l'heure aussi
   }, TICK_MS);
   // L'accueil revient (ou l'onglet) : la liste se relit, d'autres ont pu s'inscrire ou annuler.
   const home = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
@@ -245,5 +250,11 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   document.addEventListener('visibilitychange', back);
   void book.load();
 
-  return { open, openWithFriends, today: () => joinedToday(book.events, Date.now()) };
+  function sign(): DoorSign | undefined {
+    const now = Date.now();
+    const next = signEvent(book.events, now);
+    return next && signContent(next.event, next.open, now);
+  }
+
+  return { open, openWithFriends, sign, enter, today: () => joinedToday(book.events, Date.now()) };
 }

@@ -77,15 +77,15 @@ describe('la saisie d’un rendez-vous', () => {
 describe('les mots de l’enseigne', () => {
   const named = (over: Partial<GroupEvent> = {}) => event({ workout: { name: 'Sweet spot' } as GroupEvent['workout'], riders: ['Léa Martin', 'tom'], ...over });
 
-  it('dit le jour, l’heure et la séance', () => {
+  it('sépare le jour, l’heure et la séance', () => {
     const now = at(12);
-    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, title: 'Demain · 18:30 Sweet spot', riders: ['LM', 'T'] });
-    expect(signContent(named(), false, now).title).toBe('Aujourd’hui · 18:30 Sweet spot');
-    expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).title).toBe('Sam. 26 · 18:30 Sweet spot');
+    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'] });
+    expect(signContent(named(), false, now).when).toBe('Aujourd’hui');
+    expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).when).toBe('Sam. 26');
   });
 
-  it('salle ouverte : elle invite à rejoindre', () => {
-    expect(signContent(named(), true, at(18, 25))).toMatchObject({ open: true, title: 'Salle ouverte · Rejoindre' });
+  it('salle ouverte : elle le dit', () => {
+    expect(signContent(named(), true, at(18, 25))).toMatchObject({ open: true, when: 'Ouverte', time: '18:30', name: 'Sweet spot' });
   });
 
   it('montre les initiales de quatre inscrits, puis le reste', () => {

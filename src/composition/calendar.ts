@@ -31,6 +31,8 @@ export function composeCalendar(w: Wiring): void {
         },
       ),
     today: () => kit?.today() ?? false,
+    sign: () => kit?.sign(),
+    enter: (id) => void load().then((k) => k.enter(id), failed),
     onChange: (cb) => listeners.push(cb),
   };
   void Promise.all([w.garageGate.opened, w.accountSettled]).then(() => load().catch(failed));

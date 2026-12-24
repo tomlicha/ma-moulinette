@@ -96,9 +96,11 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
   const placeAll = (v: GarageView) => {
-    spots.place(v.rects());
+    const rects = v.rects();
+    spots.place(rects);
     spots.setTagLow('rider', false); // mesurée à sa place habituelle
-    spots.setTagLow('rider', visitors.place(v.visitorRects(), spots.tagRect('rider')));
+    spots.setTagLow('rider', visitors.place(v.visitorRects(), rects.door, spots.tagRect('rider')));
+    spots.setBusy('door', !!w.calendar.sign() || !!doorState?.shown.length);
     placeComputer();
   };
 
@@ -108,7 +110,14 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const door = w.garageOnline
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
     : undefined;
-  const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, { open: () => openDoor() });
+  const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
+    open: () => openDoor(),
+    sign: (s) => {
+      openDoor();
+      // Salle ouverte : la toucher entre ; un refus se lit dans le panneau qui vient de s'ouvrir.
+      if (s.open) w.calendar.enter(s.id);
+    },
+  });
   const friendsAtDoor: FriendsAtDoor = {
     state: () => door!.state,
     onChange: (cb) => {
@@ -311,9 +320,14 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   };
   w.tripChanged = showBoard;
 
-  // --- La porte : le point d'un rendez-vous du jour ---
+  // --- La porte : le point d'un rendez-vous du jour, l'enseigne du prochain ---
+  const showSign = () => {
+    visitors.setSign(w.calendar.sign());
+    if (view) placeAll(view);
+  };
   w.calendar.onChange(() => {
     labelDoor();
+    showSign();
     stage.redraw();
   });
 
@@ -779,6 +793,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       showScreen();
       showChips();
       labelDoor();
+      showSign();
       dress();
       rack();
       w.garageSport?.();

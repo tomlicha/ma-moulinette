@@ -24,6 +24,8 @@ export interface NameOptions {
   minTop: number;
   /** L'étiquette « Moi », que les noms évitent tant qu'ils ont la place au-dessus. */
   me?: Rect;
+  /** Ce qu'aucun nom ne recouvre : l'enseigne. */
+  avoid?: readonly Rect[];
   gap?: number;
 }
 
@@ -35,14 +37,15 @@ export const shortName = (name: string): string => name.trim().split(/\s+/)[0] ?
 export function placeNames(wishes: readonly (NameWish | null)[], o: NameOptions): { places: (Rect | null)[]; meLow: boolean } {
   const high = lay(wishes, o, o.me);
   if (!o.me || !high.sank) return { places: high.places, meLow: false };
-  // Pas la place au-dessus : « Moi » descend, les noms reprennent la hauteur.
-  return { places: lay(wishes, o, undefined).places, meLow: true };
+  // Pas la place au-dessus : « Moi » descend, les noms reprennent la hauteur. Si cela ne libère rien (l'enseigne), il reste.
+  const freed = lay(wishes, o, undefined);
+  return freed.sank ? { places: high.places, meLow: false } : { places: freed.places, meLow: true };
 }
 
 /** `sank` : un nom a dû descendre sous sa place. */
 function lay(wishes: readonly (NameWish | null)[], o: NameOptions, me: Rect | undefined): { places: (Rect | null)[]; sank: boolean } {
   const gap = o.gap ?? 4;
-  const taken: Rect[] = me ? [me] : [];
+  const taken: Rect[] = [...(o.avoid ?? []), ...(me ? [me] : [])];
   const places: (Rect | null)[] = wishes.map(() => null);
   let sank = false;
   const hits = (r: Rect) => taken.filter((t) => r.x < t.x + t.w + gap && t.x < r.x + r.w + gap && r.y < t.y + t.h && t.y < r.y + r.h);

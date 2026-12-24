@@ -51,7 +51,11 @@ export function roomOpen(events: readonly GroupEvent[], now: number): { id: stri
 export interface DoorSign {
   id: string;
   open: boolean;
-  title: string;
+  /** « Demain », « Sam. 26 », ou « Ouverte ». */
+  when: string;
+  time: string;
+  /** La séance. */
+  name: string;
   /** Les initiales des inscrits, les premiers. */
   riders: string[];
 }
@@ -69,7 +73,7 @@ export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign
   const short = label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
   const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
   if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
-  return { id: e.id, open, title: open ? 'Salle ouverte · Rejoindre' : `${short} · ${timeText(e.startAt)} ${e.workout.name}`, riders };
+  return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders };
 }
 
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */

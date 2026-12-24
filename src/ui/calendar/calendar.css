@@ -20,8 +20,10 @@
 .cal-panel { width: min(560px, 100%); height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--card); box-shadow: -18px 0 48px rgb(20 23 26 / .25); animation: cal-in .22s ease-out; }
 @keyframes cal-in { from { transform: translateX(32px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cal-panel { animation: none; } }
-.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 28px 12px; border-bottom: 1px solid var(--line); }
-.cal-title { margin: 0; font: 700 38px/1 var(--cal-num); }
+.cal-head { display: flex; align-items: center; gap: 12px; padding: 24px 28px 12px; border-bottom: 1px solid var(--line); }
+.cal-title { flex: 1; min-width: 0; margin: 0; font: 700 38px/1 var(--cal-num); }
+.cal-back { flex: none; width: 44px; height: 44px; margin-left: -10px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--fg); }
+.cal-back svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .cal-close { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--btn-line); background: var(--raised); color: var(--fg); }
 .cal-close svg { width: 20px; height: 20px; }
 .cal-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 28px 28px; display: flex; flex-direction: column; gap: 14px; }
@@ -88,6 +90,9 @@ body:not(:has(section[data-view='accueil']:not([hidden]))) .cal-room, body:has(.
 /* Ni par-dessus un panneau du garage ouvert (l'écran de l'ordinateur, la penderie…). */
 body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none; }
 
+/* Au garage en 3D, l'enseigne de la porte dit la salle ouverte. */
+:where(:root:not([data-home=classic])) body:has([data-view='accueil'] .home[data-garage='ready']) .cal-room { display: none; }
+
 /* La pastille « Calendrier » : ancien menu, et garage sans 3D (ailleurs, la porte mène aux rendez-vous) ; le signe seul là
    où l'en-tête est plein. */
 :where(:root:not([data-home=classic])) .home .chip-calendar { display: none; }
@@ -105,8 +110,17 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   .cal-close { border: 0; background: transparent; }
   .cal-scroll { padding: 8px max(48px, env(safe-area-inset-right)) 20px 24px; gap: 10px; }
   .cal-item { padding: 6px 0; }
-  .cal-friend { padding: 6px 10px; gap: 2px; }
-  .cal-foot { padding: 8px max(48px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 24px; }
+  .cal-head { padding-top: 4px; padding-bottom: 4px; }
+  .cal-form { gap: 6px; padding-top: 0; }
+  .cal-form .cal-field { gap: 2px; }
+  .cal-form .cal-hint { font-size: 13px; line-height: 1.25; }
+  .cal-friend { flex-basis: 148px; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 8px; }
+  .cal-friend-state { font-size: 13px; }
+  .cal-friend .cal-btn { flex: 1 0 100%; margin-top: 0; }
+  .cal-mates { gap: 6px; }
+  .cal-mates .cal-kicker { margin-top: 2px; }
+  .cal-foot { flex-wrap: nowrap; gap: 8px; padding: 6px max(48px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 24px; }
+  .cal-foot .cal-btn { flex: 1 1 auto; padding: 0 10px; font-size: 14px; }
   .cal-day + .cal-day { margin-top: 10px; }
   .cal-room { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
   html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }

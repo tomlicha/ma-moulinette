@@ -8,7 +8,7 @@ import { dayLabel, eventActions, ridersText, timeText, type EventAction } from '
 
 /**
  * Le panneau du calendrier. « À venir » (la pastille « Calendrier ») : jour par jour, mes séances prévues puis les rendez-vous
- * de groupe, et de quoi en programmer un. « Avec les amis » (la porte du garage) : mes amis en ligne, les rendez-vous sans mes
+ * de groupe, et de quoi en programmer un. La programmation a son propre écran dans le panneau. « Avec les amis » (la porte du garage) : mes amis en ligne, les rendez-vous sans mes
  * séances, et « Tous les coureurs ». Il affiche et signale des intentions : `app/events-book.ts`, `app/garage-door.ts` et
  * `composition/calendar-kit.ts` décident.
  */
@@ -63,7 +63,8 @@ const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle',
 const TEMPLATE = `
 <aside class="cal-panel">
   <header class="cal-head">
-    <h2 id="cal-title" class="cal-title">À venir</h2>
+    <button class="cal-back" type="button" data-c="back" aria-label="Retour" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <h2 id="cal-title" class="cal-title" data-c="title">À venir</h2>
     <button class="cal-close" type="button" data-c="close" aria-label="Fermer">${ICON_CLOSE}</button>
   </header>
   <div class="cal-scroll" data-c="scroll">
@@ -78,14 +79,15 @@ const TEMPLATE = `
     <div data-c="days"></div>
     <p class="cal-empty" data-c="empty">Rien de prévu pour l’instant.</p>
     <button class="cal-btn cal-btn-quiet cal-plan" type="button" data-c="plan">+ Programmer une séance de groupe</button>
-    <form class="cal-form" data-c="form" aria-labelledby="cal-form-title" hidden novalidate>
-      <h3 id="cal-form-title" class="cal-kicker">Programmer une séance de groupe</h3>
+    <form class="cal-form" data-c="form" aria-labelledby="cal-title" hidden novalidate>
       <div class="cal-row">
         <label class="cal-field"><span>Jour</span><input type="date" data-c="date" required /></label>
         <label class="cal-field"><span>Heure</span><input type="time" data-c="time" required /></label>
       </div>
-      <label class="cal-field"><span>Séance</span><select data-c="workout"></select></label>
-      <label class="cal-field"><span>Parcours</span><select data-c="course"></select></label>
+      <div class="cal-row">
+        <label class="cal-field"><span>Séance</span><select data-c="workout"></select></label>
+        <label class="cal-field"><span>Parcours</span><select data-c="course"></select></label>
+      </div>
       <label class="cal-field"><span>Visible par</span><select data-c="visibility"><option value="all">Tout le monde</option><option value="friends">Mes amis</option></select></label>
       <p class="cal-hint">La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).</p>
       <p class="cal-error" data-c="error" role="alert" hidden></p>
@@ -196,14 +198,8 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     return tile;
   }
 
-  /** « Avec les amis » : le titre, les tuiles et le pied ; « À venir » sinon. */
+  /** Les amis en ligne d'« Avec les amis » : le mot quand il n'y en a pas, les tuiles, le refus. */
   function refreshMates(with_: CalendarView['friends']): void {
-    c('mates').hidden = foot.hidden = !with_;
-    dialog.querySelector('#cal-title')!.textContent = with_ ? 'Avec les amis' : 'À venir';
-    // « Programmer » : dans la liste d'« À venir », toujours visible au pied d'« Avec les amis ».
-    planBtn.textContent = with_ ? '+ Programmer une séance à plusieurs' : '+ Programmer une séance de groupe';
-    if (with_ && planBtn.parentElement !== foot) foot.prepend(planBtn);
-    if (!with_ && planBtn.parentElement === foot) form.before(planBtn);
     if (!with_) return;
     const empty = c('mates-empty');
     empty.textContent = !with_.connected ? 'Relie ton compte à l’ordinateur pour voir tes amis' : with_.list.length ? '' : 'Aucun ami en ligne';
@@ -219,16 +215,38 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     if (focused) friends.querySelector<HTMLElement>(`[data-slot="${CSS.escape(focused)}"] button`)?.focus();
   }
 
+  /** Quel écran : la programmation seule, ou la liste (avec les amis et le pied, ou sans). */
+  function screen(view: CalendarView): void {
+    const planning = !form.hidden;
+    const withFriends = !!view.friends;
+    c('title').textContent = planning ? 'Programmer une séance' : withFriends ? 'Avec les amis' : 'À venir';
+    c('back').hidden = !planning;
+    c('mates').hidden = planning || !withFriends;
+    foot.hidden = planning || !withFriends;
+    const note = c('note');
+    note.textContent = view.note;
+    note.hidden = planning || !view.note;
+    c('days').hidden = planning;
+    c('empty').hidden = planning || view.days.length > 0;
+    // « Programmer » : dans la liste d'« À venir », toujours visible au pied d'« Avec les amis ».
+    planBtn.textContent = withFriends ? '+ Programmer une séance à plusieurs' : '+ Programmer une séance de groupe';
+    if (withFriends && planBtn.parentElement !== foot) foot.prepend(planBtn);
+    if (!withFriends && planBtn.parentElement === foot) form.before(planBtn);
+    planBtn.hidden = planning || !view.canPlan;
+  }
+
+  /** La programmation se referme : la liste revient. */
+  function closeForm(): void {
+    form.hidden = true;
+    refresh();
+  }
+
   function refresh(): void {
     const view = last;
     if (!view) return;
     refreshMates(view.friends);
-    const note = c('note');
-    note.textContent = view.note;
-    note.hidden = !view.note;
-    planBtn.hidden = !view.canPlan || !form.hidden;
     if (!view.canPlan) form.hidden = true;
-    c('empty').hidden = view.days.length > 0;
+    screen(view);
     // Les gestes dépendent de l'heure : la clé les porte, pas l'instant.
     const key = JSON.stringify([view.days, view.today, confirming, view.days.map((d) => d.events.map((e) => eventActions(e, view.now)))]);
     if (key === shown) return;
@@ -260,6 +278,13 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
 
   c('close').addEventListener('click', () => dialog.close());
   c('everyone').addEventListener('click', () => actions.everyone());
+  c('back').addEventListener('click', () => closeForm());
+  // Échap sur l'écran de programmation revient à la liste, sans fermer le panneau.
+  dialog.addEventListener('cancel', (e) => {
+    if (form.hidden) return;
+    e.preventDefault();
+    closeForm();
+  });
   // Toucher à côté du panneau (sur le voile) le ferme.
   dialog.addEventListener('click', (e) => {
     if (e.target === dialog) dialog.close();
@@ -302,15 +327,16 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
       time.value = p.time;
       showError('');
       form.hidden = false;
-      planBtn.hidden = true;
-      form.scrollIntoView({ block: 'nearest' });
+      refresh();
+      c('notice').hidden = true;
+      c('scroll').scrollTop = 0;
       date.focus();
     },
     formError: showError,
     /** Le rendez-vous est pris : le formulaire se referme. */
     formDone(): void {
-      form.hidden = true;
-      planBtn.hidden = false;
+      closeForm();
+      planBtn.focus();
     },
     /** Un message passager en haut. Vide : rien. */
     notice(text: string): void {
