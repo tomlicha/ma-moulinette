@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { Kit } from '../core/region-material';
 import { kitOfRider } from '../riders/rider-kit';
@@ -225,5 +225,34 @@ describe('le vélo de triathlon d’un ami', () => {
     expect(mounted.at(-1)).toBe('tri');
     outside.setFriends([{ slot: 2, name: 'Marc', riding: true }]);
     expect(mounted.at(-1)).toBe('route');
+  });
+});
+
+describe('les dessins des amis, derrière la porte', () => {
+  const body = () => ({
+    group: new THREE.Group().add(Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearWheel })) as THREE.Group,
+    material: { paint: () => {} },
+    animate: () => {},
+    dispose: vi.fn(),
+  });
+
+  it('leurs coureurs reçoivent la préparation : l’écusson ou la combinaison ne figent pas le garage', () => {
+    const prepare = () => Promise.resolve();
+    const given: unknown[] = [];
+    const make = (_: unknown, p: unknown) => (given.push(p), body());
+    const outside = new GarageOutside(make, make, prepare);
+    outside.setRiders({} as never);
+    outside.setRunners({} as never);
+    expect(given).toEqual(Array(6).fill(prepare));
+  });
+
+  it('jeté avec le garage, il libère chacun : une combinaison en construction s’arrête là', () => {
+    const made: ReturnType<typeof body>[] = [];
+    const make = () => (made.push(body()), made.at(-1)!);
+    const outside = new GarageOutside(make, make);
+    outside.setRiders({} as never);
+    outside.setRunners({} as never);
+    outside.dispose();
+    expect(made.map((m) => m.dispose.mock.calls.length)).toEqual(Array(6).fill(1));
   });
 });

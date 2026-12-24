@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Gait } from '../../domain/run/energetics';
-import { ChestLogo } from './chest-logo';
+import { ChestLogo, decalSteps, type Prepare } from './chest-logo';
+import { drain, type Steps } from '../../shared/util/background';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
@@ -33,14 +34,32 @@ interface Tables {
 /** Les tables ne dépendent que de l'avatar : calculées une fois, partagées par tous les coureurs. */
 const tables = new WeakMap<THREE.Object3D, Tables>();
 
-function buildTables(): Tables {
+function* tableSteps(): Steps<Tables> {
   const poses = (shape: GaitShape) => Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape));
   const run = (v: number): RunTable => {
     const list = poses(runShapeAt(v));
     const shifts = list.flatMap((p) => SHOULDERS.flatMap((s) => Object.values(shoulderShift(p, s))));
     return { ...poseTable(list), shoulders: new Float32Array(shifts) };
   };
-  return { run: RUN_SPEEDS.map(run), walk: poseTable(poses(WALK_SHAPE)), stand: poseTable([solveStandPose()]) };
+  const runs: RunTable[] = [];
+  for (const v of RUN_SPEEDS) {
+    runs.push(run(v));
+    yield;
+  }
+  const walk = poseTable(poses(WALK_SHAPE));
+  yield;
+  const stand = poseTable([solveStandPose()]);
+  yield;
+  return { run: runs, walk, stand };
+}
+
+/**
+ * Ce que le premier coureur d'un modèle calcule d'un bloc (le dessin de son écusson, ses tables de poses), par étapes : à
+ * dérouler au fil des images (`overFrames`) avant de le créer, là où une vue est déjà à l'écran.
+ */
+export function* runnerSteps(source: THREE.Group): Steps {
+  yield* decalSteps(source);
+  if (!tables.has(source)) tables.set(source, yield* tableSteps());
 }
 
 /**
@@ -57,6 +76,8 @@ export class Runner {
   private shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[] = [];
   private avatar = new THREE.Group();
   private logo?: ChestLogo;
+  /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
+  private prints = true;
   /** Projette une ombre (`castShadows`). */
   private casting = true;
   private readonly tables: Tables;
@@ -73,19 +94,24 @@ export class Runner {
   private readonly pa = new THREE.Vector3();
   private readonly pb = new THREE.Vector3();
 
-  constructor(source: THREE.Group, kit?: Kit) {
+  /** `prepare` : l'écusson ou la combinaison attendent d'être compilés pour paraître (un autre coureur, en pleine sortie). */
+  constructor(
+    source: THREE.Group,
+    kit?: Kit,
+    private readonly prepare?: Prepare,
+  ) {
     this.material = new RegionMaterial(kit);
     this.attach(source);
     let t = tables.get(source);
-    if (!t) tables.set(source, (t = buildTables()));
+    if (!t) tables.set(source, (t = drain(tableSteps())));
     this.tables = t;
     this.pose();
   }
 
   /** Prend un autre personnage (modèle du même squelette), sur place : même groupe, même tenue, même foulée. */
   setAvatar(source: THREE.Group): void {
-    this.group.remove(this.avatar);
     this.logo?.dispose();
+    this.group.remove(this.avatar);
     this.attach(source);
     this.pose();
   }
@@ -108,7 +134,8 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    this.logo = new ChestLogo(avatar, this.material, this.material.worn);
+    this.logo = new ChestLogo(avatar, this.material, this.material.worn, this.prepare);
+    this.logo.show(this.prints);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };
@@ -118,12 +145,26 @@ export class Runner {
     this.avatar = avatar;
   }
 
+  /** Reprend la foulée de `other` là où elle en est : le même coureur, passé d'un modèle à un autre, ne saute pas. */
+  resume(other: Runner): void {
+    this.phase = other.phase;
+    this.runW = other.runW;
+    this.standW = other.standW;
+    this.runSpeed = other.runSpeed;
+  }
+
+  /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
+  showPrints(shown: boolean): void {
+    this.prints = shown;
+    this.logo?.show(shown);
+  }
+
   /** Donne ou retire son ombre portée. */
   castShadows(on: boolean): void {
     this.casting = on;
     this.avatar.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) mesh.castShadow = on;
+      if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
     });
   }
 
