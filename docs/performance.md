@@ -196,6 +196,20 @@ Mêmes conditions (WebGL2 **logiciel**), avec `hiver=1`, avant → avec l'hiver.
 - Dans le budget fixé (+40 000 triangles, +12 appels). Hors saison, rien ne change. **Le temps d'image n'a pas été mesuré.**
 - Ombres aux seules déneigeuses ; ni les bancs de neige ni les guirlandes n'en portent.
 
+## Montréal : le jour de course (24 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec l'hiver dans les rues → avec le jour de course. Distances comptées depuis le départ.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 0 m (départ) | 2,095 → 2,122 millions | 154 → 161 |
+| 500 m | 2,153 → 2,180 millions | 169 → 172 |
+| 6 000 m (loin) | 2,048 → 2,048 millions | 181 → 181 |
+| 12 400 m | 2,118 → 2,142 millions | 170 → 178 |
+| 12 500 m | 2,109 → 2,121 millions | 173 → 172 |
+
+- Dans le budget fixé (+80 000 triangles, +16 appels près de la ligne ; rien au-delà de 450 m). En hiver avec Noël, le même point descend (2,546 → 2,445 millions) : rues et décor sont retirés de la zone. **Le temps d'image n'a pas été mesuré**, et le public s'anime à chaque image.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.
