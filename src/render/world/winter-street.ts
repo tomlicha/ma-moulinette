@@ -44,8 +44,8 @@ export function winterItems(
     for (let k = 0; k < slots; k++) {
       const s = street.from + (k + 0.5) * SLOT_M;
       const at = k + shift;
-      if (at % 47 === 11) put('plow', s, PLOW_LAT_M, PARKING_LIFT_M);
-      if (at % 61 === 36) put('chenillette', s, CHENILLETTE_LAT_M, SIDEWALK_LIFT_M);
+      if (at % 97 === 11) put('plow', s, PLOW_LAT_M, PARKING_LIFT_M);
+      if (at % 113 === 36) put('chenillette', s, CHENILLETTE_LAT_M, SIDEWALK_LIFT_M);
       put('snowbank', s, BANK_LAT_M, PARKING_LIFT_M);
     }
   }
