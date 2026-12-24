@@ -1,3 +1,4 @@
+import { roomWindow } from '../../shared/protocol/events';
 import { localDay } from '../workout/plan-return';
 
 /** Une séance prévue du coureur, telle que le calendrier la montre : sans heure, à son jour (« AAAA-MM-JJ »). */
@@ -46,4 +47,15 @@ export function calendarDays<E extends Dated>(events: readonly E[], sessions: re
 export function joinedToday(events: readonly Dated[], now: number): boolean {
   const today = localDay(now);
   return events.some((e) => e.joined && !e.cancelled && notOver(e, now) && localDay(e.startAt) <= today);
+}
+
+/**
+ * Le rendez-vous que l'enseigne de la porte annonce : parmi ceux où je suis inscrit ou créés par un ami, la salle ouverte d'un
+ * des miens d'abord (`open`), sinon le plus proche.
+ */
+export function signEvent<E extends Dated & { friend: boolean }>(events: readonly E[], now: number): { event: E; open: boolean } | undefined {
+  const mine = events.filter((e) => !e.cancelled && notOver(e, now) && (e.joined || e.friend)).sort((a, b) => a.startAt - b.startAt);
+  const open = mine.find((e) => e.joined && roomWindow(e, now) === 'open');
+  const event = open ?? mine[0];
+  return event && { event, open: !!open };
 }

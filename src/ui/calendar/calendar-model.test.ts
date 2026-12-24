@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, startError, timeText } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -71,5 +71,27 @@ describe('la saisie d’un rendez-vous', () => {
   it('propose le prochain quart d’heure, une heure plus tard', () => {
     expect(defaultStart(at(12, 7))).toEqual({ date: '2026-12-23', time: '13:15' });
     expect(defaultStart(at(23, 30))).toEqual({ date: '2026-12-24', time: '00:30' });
+  });
+});
+
+describe('les mots de l’enseigne', () => {
+  const named = (over: Partial<GroupEvent> = {}) => event({ workout: { name: 'Sweet spot' } as GroupEvent['workout'], riders: ['Léa Martin', 'tom'], ...over });
+
+  it('dit le jour, l’heure et la séance', () => {
+    const now = at(12);
+    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, title: 'Demain · 18:30 Sweet spot', riders: ['LM', 'T'] });
+    expect(signContent(named(), false, now).title).toBe('Aujourd’hui · 18:30 Sweet spot');
+    expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).title).toBe('Sam. 26 · 18:30 Sweet spot');
+  });
+
+  it('salle ouverte : elle invite à rejoindre', () => {
+    expect(signContent(named(), true, at(18, 25))).toMatchObject({ open: true, title: 'Salle ouverte · Rejoindre' });
+  });
+
+  it('montre les initiales de quatre inscrits, puis le reste', () => {
+    expect(initials('Léa Martin')).toBe('LM');
+    expect(initials('tom')).toBe('T');
+    expect(initials('  ')).toBe('?');
+    expect(signContent(named({ riders: ['A', 'B', 'C', 'D', 'E', 'F'] }), false, at(12)).riders).toEqual(['A', 'B', 'C', 'D', '+2']);
   });
 });

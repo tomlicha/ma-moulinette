@@ -1,4 +1,5 @@
 import { localDay } from '../../domain/workout/plan-return';
+import { weekDate } from '../../domain/workout/today-choice';
 import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
@@ -44,6 +45,31 @@ export function eventActions(e: GroupEvent, now: number): EventAction[] {
 export function roomOpen(events: readonly GroupEvent[], now: number): { id: string; text: string } | undefined {
   const e = events.find((x) => x.joined && !x.cancelled && roomWindow(x, now) === 'open');
   return e && { id: e.id, text: `Salle ouverte · ${timeText(e.startAt)}` };
+}
+
+/** Ce que l'enseigne de la porte écrit ; `open` : sa salle est ouverte, la toucher y entre. */
+export interface DoorSign {
+  id: string;
+  open: boolean;
+  title: string;
+  /** Les initiales des inscrits, les premiers. */
+  riders: string[];
+}
+
+/** Initiales montrées sur l'enseigne ; au-delà, « +2 ». */
+const SIGN_RIDERS = 4;
+
+export const initials = (name: string): string =>
+  name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? '').join('').toUpperCase() || '?';
+
+export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign {
+  const day = localDay(e.startAt);
+  const label = dayLabel(day, localDay(now));
+  // Au-delà de demain, la date courte : l'enseigne est étroite.
+  const short = label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
+  const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
+  if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
+  return { id: e.id, open, title: open ? 'Salle ouverte · Rejoindre' : `${short} · ${timeText(e.startAt)} ${e.workout.name}`, riders };
 }
 
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */
