@@ -7,6 +7,7 @@ import { buildCityBuildings } from './city-buildings';
 import { alleySpots, cityMouths, inCrossStreet } from './cross-streets';
 import { buildCityStreets } from './city-streets';
 import { cityStreetStretches } from './street-stretches';
+import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -76,5 +77,34 @@ describe('les rues de Montréal', () => {
         expect(inside, `${mesh.name} dans un immeuble en ${centre.x.toFixed(0)}, ${centre.z.toFixed(0)}`).toBe(false);
       }
     }
+  });
+});
+
+describe('les rues en hiver', () => {
+  const winter = WinterMask.of(layout, true);
+  const stretches = cityStreetStretches(layout);
+  const mouths = cityMouths(layout, stretches);
+  const snowed = drain(buildCityStreets(layout, footprints, winter, [], mouths));
+  const mesh = (part: string) => snowed.getObjectByName(`street-${part}`) as THREE.InstancedMesh;
+
+  it('reçoivent bancs de neige, déneigeuses et chenillettes, rien de tout cela hors saison', () => {
+    expect(mesh('snowbank').count).toBeGreaterThan(400);
+    expect(mesh('plow').count).toBeGreaterThan(0);
+    expect(mesh('chenillette').count).toBeGreaterThan(0);
+    for (const part of ['snowbank', 'plow', 'chenillette']) expect(group.getObjectByName(`street-${part}`), part).toBeUndefined();
+  });
+
+  it('dégagent les débouchés : aucun banc de neige en travers d’un passage piéton', () => {
+    for (const { centre } of placed(mesh('snowbank'))) expect(inCrossStreet(mouths, centre.x, centre.z, 2.5), `${centre.x} ${centre.z}`).toBe(false);
+  });
+
+  it('ne garent aucune voiture dans une déneigeuse', () => {
+    const plows = placed(mesh('plow'));
+    const cars = ['sedan', 'hatch', 'suv'].flatMap((p) => placed(mesh(p)));
+    for (const { centre } of plows) for (const c of cars) expect(c.centre.distanceTo(centre)).toBeGreaterThan(4.5);
+  });
+
+  it('ne laissent pas la neige ternir les engins', () => {
+    for (const part of ['plow', 'chenillette']) expect((mesh(part).material as THREE.Material).userData.snow, part).toBeUndefined();
   });
 });
