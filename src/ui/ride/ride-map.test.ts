@@ -52,6 +52,11 @@ describe('mapSvg', () => {
     expect(svg).not.toContain(riderColor(2));
     expect(svg).toContain(riderColor(5));
   });
+  it('cerne de sombre chaque point : un maillot blanc reste visible sur la carte claire', () => {
+    const white = { ahead: [{ ...nearby.ahead[0]!, jerseyColor: 0xffffff }], behind: [] };
+    const svg = mapSvg(buildScene(j, 30, white), net, 177, 206);
+    expect(svg).toMatch(/r="5\.1" fill="none" stroke="#14171A" stroke-opacity="\.4"\/><circle [^>]*fill="#ffffff"/);
+  });
   it('n’écrit aucun nom de route hors carrefour', () => {
     expect(mapSvg(buildScene(j, 30, nearby), net, 177, 206)).not.toContain('Le Col');
   });

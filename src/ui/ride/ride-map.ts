@@ -135,6 +135,8 @@ export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, c
   for (const r of scene.riders) {
     const [x, y] = P(r);
     const c = clampToFrame(x, y, f);
+    // Cerne sombre autour du liseré blanc : sans lui, un maillot blanc ou crème se perd sur une route de la carte claire.
+    s += `<circle cx="${f1(c.x)}" cy="${f1(c.y)}" r="${f1(dot + 1.1)}" fill="none" stroke="#14171A" stroke-opacity=".4"/>`;
     s += `<circle cx="${f1(c.x)}" cy="${f1(c.y)}" r="${dot}" fill="${riderColor(r.slot, r.jerseyColor)}" fill-opacity="${c.out ? 0.7 : 1}" stroke="#fff" stroke-width="1.2"/>`;
   }
 
