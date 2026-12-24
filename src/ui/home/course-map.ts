@@ -5,6 +5,8 @@ import { courseSummary } from './course-selection';
 export interface CourseMap {
   /** Met la carte à jour pour le parcours retenu. */
   show(course: CourseDef): void;
+  /** Ouvre la grande carte sur ce parcours, sans changer le parcours retenu. */
+  open(course: CourseDef): void;
 }
 
 interface Elements {
@@ -55,8 +57,7 @@ export function planText(height: number): { namePx: number; minPx: number } {
 export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
   let current: CourseDef | undefined;
 
-  const openFull = () => {
-    if (!current) return;
+  const openFull = (current: CourseDef) => {
     const world = network.worldOf(current.id);
     el.title.textContent = world.name;
     // Une vraie route crédite ses sources (tracé, relief), comme leurs licences le demandent.
@@ -85,7 +86,7 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
     el.profile.innerHTML = renderCourseProfile(network, current.id, width, short ? 1 : 1.1, short ? 48 : 80).svg;
   };
 
-  el.thumb.addEventListener('click', openFull);
+  el.thumb.addEventListener('click', () => current && openFull(current));
   el.close.addEventListener('click', () => el.dialog.close());
   // Un clic sur le fond (hors de la carte) ferme, comme Échap.
   el.dialog.addEventListener('click', (e) => {
@@ -98,7 +99,8 @@ export function setupCourseMap(network: RoadNetwork, el: Elements): CourseMap {
       el.thumb.innerHTML = renderNetworkMap(network, { layout: 'plan', selected: course.id, labels: 'none', stepM: 60 }).svg;
       el.thumb.setAttribute('aria-label', `Agrandir la carte : ${course.name}`);
       // Si la grande carte est ouverte, elle suit.
-      if (el.dialog.open) openFull();
+      if (el.dialog.open) openFull(course);
     },
+    open: openFull,
   };
 }

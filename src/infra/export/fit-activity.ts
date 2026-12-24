@@ -13,6 +13,9 @@ const num = (name: string): number => {
 /** Le SDK type chaque message par son interface ; on passe par le type de base `Mesg` pour des champs en camelCase du profil. */
 const write = (enc: Encoder, name: string, fields: object) => void enc.onMesg(num(name), fields as Mesg);
 
+/** Le FIT compte les angles en semicercles : 2³¹ pour 180°. */
+const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
+
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(x)));
 
 interface Summary {
@@ -192,6 +195,10 @@ export function encodeActivity(rec: Recording): Uint8Array {
     if (s.speedMs !== undefined) r.enhancedSpeed = Math.max(0, s.speedMs);
     if (s.distanceM !== undefined) r.distance = Math.max(0, s.distanceM);
     if (s.altitudeM !== undefined) r.enhancedAltitude = s.altitudeM;
+    if (s.latitudeDeg !== undefined && s.longitudeDeg !== undefined) {
+      r.positionLat = semicircles(s.latitudeDeg);
+      r.positionLong = semicircles(s.longitudeDeg);
+    }
     write(enc, 'RECORD', r);
   }
   write(enc, 'EVENT', { timestamp: end, event: 'timer', eventType: 'stopAll' });
