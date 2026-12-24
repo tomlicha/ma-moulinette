@@ -65,8 +65,8 @@ describe('les formes des objets de la rue', () => {
     for (const part of PARTS) expect(streetGeometry(part).getAttribute('position').count / 3, part).toBeLessThan(part === 'bixi' ? 800 : 400);
   });
 
-  it('laissent les ombres aux seules voitures', () => {
-    expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'suv']);
+  it('laissent les ombres aux voitures et à la déneigeuse', () => {
+    expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'plow', 'sedan', 'suv']);
   });
 });
 
@@ -104,5 +104,37 @@ describe('les lettres des panneaux ne sont pas coupées par le poteau', () => {
     const post = Array.from({ length: at.count }, (_, i) => i).filter((i) => Math.abs(color.getX(i) - steel.r) < 1e-3 && Math.abs(color.getY(i) - steel.g) < 1e-3);
     expect(post.length).toBeGreaterThan(0);
     for (const i of post) expect(Math.abs(at.getZ(i))).toBeLessThan(0.03);
+  });
+});
+
+describe('les formes de l’hiver', () => {
+  const WINTER: StreetPart[] = ['snowbank', 'plow', 'chenillette'];
+
+  it('ont le pied au sol, des couleurs par sommet et restent légères', () => {
+    for (const part of WINTER) {
+      expect(box(part).min.y, part).toBeGreaterThanOrEqual(-0.05);
+      expect(streetGeometry(part).getAttribute('color').count, part).toBe(streetGeometry(part).getAttribute('position').count);
+      expect(streetGeometry(part).getAttribute('position').count / 3, part).toBeLessThan(part === 'snowbank' ? 90 : 400);
+    }
+  });
+
+  it('un banc de neige : bas, étroit, long comme une place, ses faces tournées vers le ciel', () => {
+    const { min, max } = box('snowbank');
+    expect(max.z - min.z).toBeCloseTo(6, 0);
+    expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(0.45);
+    expect(max.y).toBeGreaterThan(0.35);
+    expect(max.y).toBeLessThanOrEqual(0.85);
+    const n = streetGeometry('snowbank').getAttribute('normal');
+    for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeGreaterThan(-0.1);
+  });
+
+  it('une déneigeuse plus grande qu’une voiture, dans sa bande, une chenillette qui tient sur le trottoir', () => {
+    const plow = box('plow');
+    expect(Math.max(-plow.min.x, plow.max.x)).toBeLessThanOrEqual(1.15);
+    expect(plow.max.z - plow.min.z).toBeGreaterThan(5);
+    expect(plow.max.y).toBeGreaterThan(2.4);
+    const small = box('chenillette');
+    expect(Math.max(-small.min.x, small.max.x)).toBeLessThanOrEqual(0.65);
+    expect(small.max.y).toBeLessThanOrEqual(2.4);
   });
 });

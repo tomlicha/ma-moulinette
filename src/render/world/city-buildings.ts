@@ -35,7 +35,7 @@ const CORNER_LAT_M = 9;
 /** Les pièces qui portent une ombre. Pas les corniches : redessinées dans les ombres, elles coûtaient 80 000 triangles. */
 const CASTS: ReadonlySet<PartName> = new Set<PartName>(['wall', 'gable', 'stair']);
 /** Part de leur propre couleur que rendent les peintures et les vitrines : à l'ombre, elles restaient éteintes. */
-const GLOW: Partial<Record<PartName, number>> = { mural0: 0.4, mural1: 0.4, mural2: 0.4, mural3: 0.4, shopDepanneur: 0.2, shopCafe: 0.2, shopResto: 0.2 };
+const GLOW: Partial<Record<PartName, number>> = { mural0: 0.4, mural1: 0.4, mural2: 0.4, mural3: 0.4, shopDepanneur: 0.2, shopCafe: 0.2, shopResto: 0.2, lights: 0.9 };
 
 /**
  * Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble.
@@ -81,7 +81,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
       const p = corner(b, u, v);
       return [layout.groundY(p.x, p.z), coarse.heightAt(p.x, p.z)];
     });
-    const site = { groundAt: (x: number, z: number) => layout.groundY(x, z), baseY: Math.min(...low) - FOOTING_M, distToRoad, dressing: dressing.get(b) };
+    const site = { groundAt: (x: number, z: number) => layout.groundY(x, z), baseY: Math.min(...low) - FOOTING_M, distToRoad, dressing: dressing.get(b), snowy: (winter?.at(b.x, b.z) ?? 0) > 0.5 };
     for (const p of partsOf(b, site)) {
       let same = parts.get(p.part);
       if (!same) parts.set(p.part, (same = []));
@@ -94,7 +94,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
   for (const [part, placed] of parts) {
     yield;
     const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 });
-    if (winter) coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, en hiver
+    if (winter && part !== 'lights') coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, pas les ampoules
     const glow = GLOW[part];
     if (glow) material.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
     const mesh = new THREE.InstancedMesh(partGeometry(part), material, placed.length);
