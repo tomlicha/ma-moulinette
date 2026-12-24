@@ -19,7 +19,9 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
  * qu'hors sortie (changer de parcours en route ferait repartir du village).
  */
 export class CourseSelection {
-  private current: CourseDef;
+  /** Le choix de la personne, gardé même quand le sport du moment ne le propose pas. */
+  private wanted: CourseDef;
+  private sport: 'bike' | 'run' = 'bike';
 
   constructor(
     private readonly network: RoadNetwork,
@@ -32,18 +34,30 @@ export class CourseSelection {
     } catch {
       /* stockage bloqué : on prend le parcours par défaut */
     }
-    this.current = network.course(saved ?? undefined)!;
+    this.wanted = network.course(saved ?? undefined)!;
+  }
+
+  /** Les parcours proposés à ce sport. */
+  get courses(): CourseDef[] {
+    return this.network.courses.filter((c) => !c.sport || c.sport === this.sport);
   }
 
   get selected(): CourseDef {
-    return this.current;
+    return this.courses.includes(this.wanted) ? this.wanted : this.courses[0]!;
+  }
+
+  /** Change de sport. Vrai si le parcours retenu change avec lui. */
+  setSport(sport: 'bike' | 'run'): boolean {
+    const before = this.selected;
+    this.sport = sport;
+    return this.selected !== before;
   }
 
   /** Retient le parcours `id`. Faux s'il est inconnu ou déjà retenu. */
   select(id: string): boolean {
-    const next = this.network.courses.find((c) => c.id === id);
-    if (!next || next === this.current) return false;
-    this.current = next;
+    const next = this.courses.find((c) => c.id === id);
+    if (!next || next === this.selected) return false;
+    this.wanted = next;
     try {
       this.store.setItem(this.storeKey, next.id);
     } catch {

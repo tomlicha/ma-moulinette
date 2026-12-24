@@ -53,7 +53,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       const now = Date.now();
       panel.showForm({
         workouts: [...mine, ...samples],
-        courses: w.journey.network.courses,
+        courses: w.journey.network.courses.filter((c) => !c.sport),
         workoutValue: w.homeWorkouts.choice,
         courseId: w.home.selectedCourseId(),
         ...defaultStart(now),
