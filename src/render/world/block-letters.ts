@@ -6,6 +6,7 @@ const LETTERS: Record<string, string> = {
   D: '110101101101110',
   E: '111100110100111',
   F: '111100110100100',
+  I: '111010010010111',
   N: '110101101101101',
   O: '111101101101111',
   P: '111101111100100',
@@ -13,6 +14,7 @@ const LETTERS: Record<string, string> = {
   S: '111100111001111',
   T: '111010010010010',
   U: '101101101101111',
+  V: '101101101101010',
 };
 /** Accents : leurs cases au-dessus de la lettre (rangées -2 et -1). */
 const ACCENTS: Record<string, readonly (readonly [number, number])[]> = {
