@@ -167,6 +167,10 @@ const SCENARIOS = {
     'src/domain/season/winter.ts', 'src/render/world/{winter,snow-cover,snowfall,terrain,decor,world,ground-wear,city-buildings,real-buildings,real-sites,real-mountains,ski-area}.ts',
     'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
   ],
+  son: [
+    'src/domain/sound/**', 'src/app/{soundscape,sound-settings}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
+    'src/render/riders/others-model.ts', 'src/render/ride-view.ts',
+  ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
   update: [
@@ -208,7 +212,7 @@ const SCENARIOS = {
 for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scenarios/${name}.cjs`);
 
 /** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
-const THREE_D = ['app', 'gpu', 'monde', 'cabines', 'pente'];
+const THREE_D = ['app', 'gpu', 'monde', 'cabines', 'son', 'pente'];
 const LONG = ['recap'];
 /**
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements

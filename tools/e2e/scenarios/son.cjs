@@ -1,0 +1,106 @@
+'use strict';
+// Le son de la sortie (docs/superpowers/specs/2026-12-24-environnement-sonore-design.md), avec le trainer simulé : ce qui
+// sonne se lit par `__moulinetteSound` (en développement seulement). Le son lui-même ne s'écoute pas ici : tools/audio/preview.cjs
+// le rend en WAV. L'appareil est celui du profil demandé (lib.cjs).
+const path = require('node:path');
+const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
+
+module.exports = async function son({ browser, url }) {
+  const { page, errors } = await openPage(browser, {}, url);
+  await sleep(1500);
+  const chromium = browser.browserType().name() === 'chromium';
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const set = (id, value) => page.evaluate(([id, value]) => {
+    const el = document.getElementById(id);
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, [id, value]);
+  const read = () => page.evaluate(() => {
+    const s = globalThis.__moulinetteSound?.();
+    if (!s) return { loaded: false };
+    return {
+      loaded: true,
+      state: s.state,
+      sounding: !!s.frame,
+      tyre: (s.frame?.ride.tyre ?? 0) > 0,
+      air: (s.frame?.ride.air ?? 0) > 0,
+      voices: s.frame ? s.frame.passers.filter(Boolean).length : 0,
+    };
+  });
+  const menu = () => page.evaluate(() => ({
+    on: document.getElementById('sound-toggle').checked,
+    volume: document.getElementById('sound-out').textContent,
+    locked: document.getElementById('sound-volume').disabled,
+  }));
+  /** Attend `ok` sur ce qui sonne ; rend le relevé qui a mis fin à l'attente. */
+  const until = async (ok, ms = 20_000) => {
+    const t = Date.now();
+    for (;;) {
+      const s = await read();
+      if (ok(s) || Date.now() - t > ms) return s;
+      await sleep(150);
+    }
+  };
+  let seen = {};
+  const steps = new Steps(async (label) => ({ label, ...seen, ...(await menu()) }));
+
+  await until((s) => s.loaded);
+  // Un vrai geste : les clics par script n'en sont pas un pour le navigateur, et le son attend le premier.
+  await page.keyboard.press('Shift');
+  await click('connect-sim');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 8000 && (await page.evaluate(() => document.getElementById('state')?.textContent?.trim())) !== 'Connecté') await sleep(100);
+  seen = await read();
+  await steps.mark('avant de rouler : silence, réglages de départ', { sounding: false, on: true, volume: '60 %', locked: false });
+
+  await click('ride-toggle');
+  await go('#sortie');
+  seen = await until((s) => s.tyre && s.air && (!chromium || s.state === 'running'));
+  await steps.mark('en roulant : le pneu et l’air', (s) => (s.tyre && s.air && (!chromium || s.state === 'running') ? undefined : JSON.stringify(s)));
+
+  // La vue 3D place les coureurs : elle se construit d'abord (WebKit est lent à la première vue, voir monde.cjs).
+  await set('virtual', '8');
+  seen = await until((s) => s.voices > 0, 480_000);
+  await steps.mark('un peloton : trois voix, pas une de plus', { voices: 3 });
+  await set('virtual', '0');
+  seen = await until((s) => s.voices === 0);
+  await steps.mark('le peloton parti, ses voix aussi', { voices: 0, tyre: true });
+
+  await click('ride-menu-open');
+  await page.evaluate(() => document.getElementById('sound-toggle').scrollIntoView({ block: 'center' }));
+  const box = await page.evaluate(() => ['sound-toggle', 'sound-volume'].map((id) => {
+    const r = document.getElementById(id).closest('label').getBoundingClientRect();
+    return { h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth };
+  }));
+  await screenshot(page, path.join(ROOT, '.e2e', `son-${activeProfile()?.name ?? 'defaut'}.png`));
+  await set('sound-volume', '30');
+  await click('sound-toggle');
+  seen = await until((s) => !s.sounding);
+  await steps.mark('coupé dans le menu', { sounding: false, on: false, volume: '30 %', locked: true });
+  await click('sound-toggle');
+  seen = await until((s) => s.tyre);
+  await steps.mark('rallumé', { sounding: true, on: true, locked: false });
+  await click('ride-menu-close');
+
+  await go('#accueil');
+  seen = await until((s) => !s.sounding);
+  await steps.mark('écran quitté, sortie toujours en cours : silence', { sounding: false });
+  await go('#sortie');
+  seen = await until((s) => s.sounding);
+  await steps.mark('de retour sur la sortie', { sounding: true });
+  await click('ride-toggle');
+  seen = await until((s) => !s.sounding);
+  await steps.mark('sortie arrêtée : silence', { sounding: false });
+
+  await page.reload();
+  await sleep(1500);
+  await until((s) => s.loaded);
+  seen = await read();
+  await steps.mark('réglages gardés', { on: true, volume: '30 %', sounding: false });
+
+  const failures = [...steps.failures];
+  if (box.some((b) => b.h < 44 || !b.inside)) failures.push(`réglages du son : ${JSON.stringify(box)}`);
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, box, steps: steps.list }, failures };
+};

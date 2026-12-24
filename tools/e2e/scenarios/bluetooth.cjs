@@ -5,7 +5,7 @@
 // runner n'a pas de radio, et les réglages du système ne s'ouvrent que sur un vrai appareil (le lien est seulement relevé).
 // Captures `.e2e/bluetooth-<profil>-*.png`.
 const path = require('node:path');
-const { ROOT, newContext, sleep, screenshot, activeProfile, watchErrors, Steps } = require('../lib.cjs');
+const { ROOT, newContext, sleep, screenshot, activeProfile, watchErrors, goToView, Steps } = require('../lib.cjs');
 const { fakeBluefy } = require('./bluefy.cjs');
 
 function fakeRadio() {
@@ -105,7 +105,7 @@ module.exports = async function bluetooth({ browser, url }) {
   });
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   await sleep(1500);
-  await page.evaluate(() => (location.hash = '#appareils'));
+  await goToView(page, 'appareils');
   await sleep(600);
 
   const profile = activeProfile()?.name ?? 'desktop';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATHLETICS, ATHLETICS_STRAIGHT_M, athleticsPoint } from './athletics-track';
 import { WORLDS } from './courses/worlds';
 import { COL_DES_ERABLES } from './courses/col-des-erables';
-import { validateNetwork } from './network';
+import { validateNetwork } from './network-check';
 
 describe('la piste d’athlétisme', () => {
   it('a la forme officielle : 400 m à la corde, 4 couloirs, virages de 36,5 m', () => {
