@@ -37,11 +37,11 @@ const pane = (w: number, h: number, x: number, y: number, z: number, hex: number
 
 /** Deux fenêtres encadrées à meneau, sur une travée de largeur 1 (étirée à sa largeur), de 1,6 m de haut. */
 function windows(): THREE.BufferGeometry[] {
-  return [-0.25, 0.25].flatMap((x) => [pane(0.25, 1.6, x, 0, 0.06, FRAME), pane(0.22, 1.44, x, 0.08, 0.075, GLASS), pane(0.012, 1.44, x, 0.08, 0.09, FRAME)]);
+  return [-0.25, 0.25].flatMap((x) => [pane(0.25, 1.6, x, 0, 0.06, FRAME), pane(0.22, 1.44, x, 0.08, 0.09, GLASS), pane(0.012, 1.44, x, 0.08, 0.12, FRAME)]);
 }
 
 function door(): THREE.BufferGeometry[] {
-  return [box(1.3, 2.45, 0.05, 0, 0, 0.025, SURROUND), box(1.05, 2.3, 0.1, 0, 0, 0.05), pane(0.7, 0.4, 0, 1.75, 0.11, GLASS)];
+  return [box(1.3, 2.45, 0.05, 0, 0, 0.025, SURROUND), box(1.05, 2.3, 0.1, 0, 0, 0.05), pane(0.7, 0.4, 0, 1.75, 0.13, GLASS)];
 }
 
 /** Marches de la volée, hauteurs en étages (1 : le palier). La volée descend du palier vers `+x`. */

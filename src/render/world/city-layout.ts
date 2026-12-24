@@ -153,7 +153,8 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
     const top = ground + b.wallM;
     const r = hash(b.x + i * 7.3, b.z);
     // Le soubassement de pierre tient lieu de bas de mur : le mur part de son dessus.
-    const stoneM = kind === 'plex' ? BASE_M : kind === 'block' ? floorM : 0;
+    // Un grand immeuble a tout un rez-de-chaussée de pierre ; d'un seul étage, il garde sa brique sur un soubassement.
+    const stoneM = kind === 'house' ? 0 : kind === 'block' && floors > 1 ? floorM : BASE_M;
     const foot = stoneM ? ground + stoneM : site.baseY;
     put('wall', front.at(along, 0), foot, front.yaw, bayM, top - foot, front.depth, brick(b, r));
     if (stoneM) put('trim', front.at(along, 0), site.baseY, front.yaw, bayM, foot - site.baseY, front.depth, STONE);
@@ -169,6 +170,7 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       put('trim', front.at(along, front.depth / 2 + 0.05), top - 0.45, front.yaw, bayM, 0.2, 0.25, MOULDING);
     } else {
       put('trim', front.at(0, 0), top - 0.15, front.yaw, front.length + 0.8, 0.65, front.depth + 0.8, CROWN);
+      if (floors === 1) continue;
       put('trim', front.at(0, 0), ground + floorM - 0.15, front.yaw, front.length + 0.3, 0.3, front.depth + 0.3, CROWN);
       // Des pilastres une travée sur deux, entre les fenêtres : une longue façade n'est plus une paroi unie.
       for (const face of [0, 1, 2, 3] as const) {

@@ -23,7 +23,7 @@ describe('les pièces des façades', () => {
   });
 
   it('dépassent peu du mur', () => {
-    expect(box('windows').max.z).toBeLessThanOrEqual(0.1);
+    expect(box('windows').max.z).toBeLessThanOrEqual(0.15);
     expect(box('door').max.z).toBeLessThanOrEqual(0.15);
     expect(box('stair').max.z).toBeLessThanOrEqual(1.2);
     expect(box('stair').min.z).toBeGreaterThanOrEqual(0);
@@ -43,5 +43,24 @@ describe('les pièces des façades', () => {
 
   it('ne dessinent de près que portes, escaliers et balcons', () => {
     expect([...DETAIL_PARTS].sort()).toEqual(['balcony', 'door', 'stair']);
+  });
+});
+
+describe('les couches d’une fenêtre et d’une porte', () => {
+  const depths = (p: PartName) => {
+    const at = partGeometry(p).getAttribute('position');
+    return [...new Set(Array.from({ length: at.count }, (_, i) => Math.round(at.getZ(i) * 1000) / 1000))].sort((a, b) => a - b);
+  };
+
+  // Au loin, la profondeur ne départage plus deux faces à 1,5 cm : le verre et son cadre clignoteraient.
+  it('écartent d’au moins 3 cm le cadre, le verre et le meneau', () => {
+    const z = depths('windows');
+    expect(z).toHaveLength(3);
+    for (let i = 1; i < z.length; i++) expect(z[i]! - z[i - 1]!).toBeGreaterThanOrEqual(0.029);
+  });
+
+  it('écartent d’au moins 3 cm la vitre d’une porte de son panneau', () => {
+    const z = depths('door');
+    expect(z[z.length - 1]! - z[z.length - 2]!).toBeGreaterThanOrEqual(0.029);
   });
 });

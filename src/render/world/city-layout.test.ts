@@ -143,3 +143,12 @@ describe('les longs pavillons', () => {
     expect(of(partsOf(long, flatSite), 'trim').some((t) => Math.abs(t.y - (floorM - 0.15)) < 0.01 && t.sx > 71)).toBe(true);
   });
 });
+
+describe('un grand immeuble d’un seul étage', () => {
+  it('garde un mur de brique, sans pilastre ni bandeau écrasés', () => {
+    const p = partsOf(b({ w: 40, d: 30, wallM: 4, flat: true }), flatSite);
+    expect(of(p, 'wall')[0]!.sy).toBeGreaterThan(3);
+    for (const piece of p) expect(piece.sy, piece.part).toBeGreaterThan(0.1);
+    expect(of(p, 'trim').filter((t) => t.sx <= 0.8)).toHaveLength(0);
+  });
+});
