@@ -362,6 +362,17 @@ export class Decor {
     this.group.add(this.contacts);
   }
 
+  /**
+   * Les disques qui touchent le morceau (ses abords débordent d'un quart) : les tranchées de roc en ajoutent des milliers,
+   * qu'un essai de semis ne peut pas tous parcourir.
+   */
+  private clearingsOf(i: number, j: number) {
+    const x = (i + 0.5) * CHUNK_M;
+    const z = (j + 0.5) * CHUNK_M;
+    const reach = 0.75 * CHUNK_M;
+    return this.clearings.filter((c) => Math.abs(c.x - x) < reach + c.r && Math.abs(c.z - z) < reach + c.r);
+  }
+
   private generate(i: number, j: number): ChunkDecor {
     const { layout, opts, dummy, color, scratch, normal } = this;
     const rand = mulberry32(Math.imul(i + 7919, 73856093) ^ Math.imul(j + 104729, 19349663));
@@ -369,6 +380,7 @@ export class Decor {
     const z0 = j * CHUNK_M;
     const out: ChunkDecor = { i, j, verged: true, cx: x0 + CHUNK_M / 2, cz: z0 + CHUNK_M / 2, fir: emptyBatch(), leaf: emptyBatch(), rock: emptyBatch(), tuft: emptyBatch(), flower: emptyBatch(), pebble: emptyBatch(), contact: [], bushes: [] };
     const near = layout.nearestRoad(out.cx, out.cz, scratch).dist < 160;
+    const clearings = this.clearingsOf(i, j);
 
     for (let t = opts.treeAttempts; t > 0; t--) {
       const x = x0 + rand() * CHUNK_M;
@@ -393,7 +405,7 @@ export class Decor {
       // Pente du sol : elle couche l'ombre de contact, et un versant trop raide reste nu.
       normal.set(y - layout.groundY(x + 1, z), 1, y - layout.groundY(x, z + 1)).normalize();
       if (normal.y < treeMinNormalY(wild)) continue;
-      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+      if (clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
 
       // Le pied sur le sol dessiné, même en maille grossière ; au bord d'un lac, jamais là où elle passe sous l'eau.
       const foot = this.coarse.standY(x, z, y);
@@ -443,7 +455,7 @@ export class Decor {
       if (layout.waterAt(x, z, this.water).sd < -3) continue; // des rochers sur la grève, pas au large
       const urbanRock = layout.hasCity ? layout.urbanAt(scratch) : 0;
       if (urbanRock > 0 && rand() < urbanRock) continue; // pas de rochers en ville (un tirage de plus seulement là)
-      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+      if (clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
       const density = (dist === Infinity ? 0.25 : 0.3 + 0.7 * Math.exp(-dist / 60)) * (1 + 1.5 * smoothstep(200, 320, alt));
       if (rand() > Math.min(1, density)) continue;
       const group = 1 + Math.floor(rand() * 3);
@@ -479,6 +491,7 @@ export class Decor {
     const rand = mulberry32(Math.imul(chunk.i + 4241, 83492791) ^ Math.imul(chunk.j + 7853, 2654435761));
     const x0 = chunk.i * CHUNK_M;
     const z0 = chunk.j * CHUNK_M;
+    const clearings = this.clearingsOf(chunk.i, chunk.j);
     for (let t = opts.tuftAttempts; t > 0; t--) {
       if (t % TUFTS_PER_STEP === 0) yield;
       const x = x0 + rand() * CHUNK_M;
@@ -488,7 +501,7 @@ export class Decor {
       if (layout.waterAt(x, z, this.water).sd < 2) continue;
       const urbanTuft = layout.hasCity ? layout.urbanAt(scratch) : 0;
       if (urbanTuft > 0 && rand() < urbanTuft) continue; // ni herbes hautes ni fleurs sur un trottoir
-      if (this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
+      if (clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r)) continue;
       if (this.winter && rand() < this.winter.at(x, z)) continue; // sous la neige
       const autumn = layout.autumnAt(scratch);
       const size = 0.4 + rand() * 0.45;
@@ -517,7 +530,8 @@ export class Decor {
    */
   private verge(chunk: ChunkDecor): boolean {
     if (this.verging?.chunk !== chunk) {
-      const blocked = (x: number, z: number) => this.clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
+      const clearings = this.clearingsOf(chunk.i, chunk.j);
+      const blocked = (x: number, z: number) => clearings.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.r * c.r);
       const tufts = this.tuftSteps(chunk);
       const verges = () => strewVergesSteps(this.layout, this.spans, chunk.i, chunk.j, { density: this.opts.vergeDensity, blocked });
       this.verging = { chunk, steps: (function* () {
