@@ -108,6 +108,29 @@ function geometryOf(network: RoadNetwork, course: CourseDef, index: number): Cou
   };
 }
 
+export interface CourseOutline {
+  /** La boucle en plan, dans l'ordre et le sens de marche (le retour d'un aller-retour compris). */
+  points: { x: number; z: number }[];
+  lengthM: number;
+  climbM: number;
+  maxGradePct: number;
+}
+
+/** Le tracé d'un parcours et ses chiffres : ce que la carte des parcours dessine et annonce. */
+export function courseOutline(all: RoadNetwork, courseId: string, stepM = 40): CourseOutline {
+  const network = all.worldOf(courseId);
+  const course = network.course(courseId)!;
+  const g = geometryOf(network, course, network.courses.indexOf(course));
+  const points: CourseOutline['points'] = [];
+  for (const { edge, forward } of g.legs) {
+    const samples = edge.sample(stepM);
+    if (!forward) samples.reverse();
+    // Le premier point d'une route est le dernier de la précédente : une fois suffit.
+    for (const { x, z } of points.length ? samples.slice(1) : samples) points.push({ x, z });
+  }
+  return { points, lengthM: g.lengthM, climbM: g.climbM, maxGradePct: g.maxGradePct };
+}
+
 /** Profil d'altitude d'une boucle : distance cumulée, altitude, et où chaque route commence. */
 function profileOf(g: CourseGeometry, landmarks: readonly Landmark[] = []) {
   const pts: { d: number; alt: number }[] = [];

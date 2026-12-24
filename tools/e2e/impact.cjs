@@ -49,7 +49,7 @@ const SCENARIOS = {
   ],
   resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,shadow-relief,sun-shadow,quality}.ts', 'src/render/ride-view.ts'],
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
-  recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
+  recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export,ride-carry-on}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
     'src/app/{account-session,account-removal,rider-settings-sync,settings-store}.ts', 'src/ui/account/**', 'src/infra/net/{account,account-removal}.ts', 'src/infra/sync/**',
     'src/composition/{account,account-data,rider,garage-kit}.ts', 'src/infra/export/strava/**', 'src/ui/home/garage-*',
@@ -73,7 +73,7 @@ const SCENARIOS = {
     'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
     'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
   ],
-  finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
+  finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts', 'src/app/ride-carry-on.ts', 'src/ui/recap/**'],
   group: [
     'src/app/{group-session,group-departure,warm-up,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
@@ -86,7 +86,8 @@ const SCENARIOS = {
   ],
   online: [
     'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride,recap}.ts',
+    'src/app/ride-carry-on.ts', 'src/ui/recap/{recap,carry-on-text}.ts',
   ],
   passing: [
     'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',
@@ -151,6 +152,10 @@ const SCENARIOS = {
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
   gate: ['src/composition/browser-gate.ts', 'src/infra/sensors/ble/bluetooth-support.ts', 'src/infra/native/**', 'src/ui/devices/**'],
+  carte: [
+    'src/domain/course/**', 'src/app/{world-map-session,garage-stage}.ts', 'src/ui/home/world-map/**', 'src/ui/home/{course-*,home-course-art,home-view,garage-panels}.ts',
+    'src/composition/{world-map,garage-kit}.ts',
+  ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,cross-*,junction-items}.ts'],

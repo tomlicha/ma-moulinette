@@ -43,6 +43,36 @@ function setup(reducedMotion = false, idleWakeMs: number | undefined = undefined
 const owned = (o: Partial<Record<GarageItem, boolean>> = {}) => ({ trainer: false, hr: false, footpod: false, treadmill: false, ...o });
 
 describe('GarageStage', () => {
+  describe('couverte par un écran (la carte des parcours)', () => {
+    it('ne demande plus d’image, et reprend d’elle-même une fois découverte', async () => {
+      const { stage, screen, shown, play, idle } = setup();
+      stage.attach(screen);
+      stage.setActive(true);
+      stage.redraw();
+      stage.setCovered(true);
+      expect(idle()).toBe(true);
+      stage.redraw();
+      await play(1);
+      expect(shown.frames).toHaveLength(0);
+      stage.setCovered(false);
+      await play(1);
+      expect(shown.frames.length).toBeGreaterThan(0);
+    });
+
+    it('ne ramène pas le personnage au mur, à l’inverse d’un accueil caché', async () => {
+      const { stage, screen, play } = setup();
+      stage.attach(screen);
+      stage.setActive(true);
+      stage.visit('board');
+      await play(1.5);
+      expect(stage.frame!.atHome).toBe(false);
+      stage.setCovered(true);
+      stage.setCovered(false);
+      await play(0.05);
+      expect(stage.frame!.atHome).toBe(false);
+    });
+  });
+
   it('rien n’est dessiné tant que l’accueil est caché', async () => {
     const { stage, screen, shown, play } = setup();
     stage.attach(screen);
