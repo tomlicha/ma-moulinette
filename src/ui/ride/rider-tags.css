@@ -1,4 +1,0 @@
-/* La deuxième ligne d'une étiquette : ce que fait le coureur. Dans sa feuille, chargée au premier coureur qui le dit (budget du lancement). */
-.rider-tag.doing { flex-wrap: wrap; justify-content: center; row-gap: 0; border-radius: 12px; }
-.rider-tag-doing { flex-basis: 100%; text-align: center; font-size: .72rem; font-weight: 500; color: #E3EAF3; }
-.rider-tag-doing:empty { display: none; }

@@ -10,7 +10,7 @@ import type { Workout } from '../../domain/workout/model';
 import { parseServerMessage, type ClientGroupMessage, type JoinableBy, type ServerGroupMessage } from './group-protocol';
 import { networkSignature, PROTOCOL_VERSION, StateCodec } from './protocol';
 import { isFigure, type Figure } from '../../shared/figure';
-import { checkLook, DEFAULT_LOOK, type Activity, type Look, type LookSport } from '../../domain/progress/wardrobe/look';
+import { DEFAULT_LOOK, type Activity, type Look, type LookSport } from '../../domain/progress/wardrobe/look';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../../shared/protocol/close-codes';
 
 export const WORLD_PATH = '/api/world/ws';
@@ -92,6 +92,12 @@ export interface WorldClientOptions {
   now?: () => number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
+}
+
+/** L'allure d'un autre coureur telle que la salle la dit : elle l'a déjà contrôlée (`checkLook`, server/room.ts). */
+function heardLook(raw: unknown): Look | undefined {
+  const { sport, outfit, activity } = (raw ?? {}) as Partial<Look>;
+  return sport && outfit && activity ? { sport, outfit, activity } : undefined;
 }
 
 /** Ce que le navigateur sait d'une connexion qui vient de tomber : de quoi dire qui l'a coupée (1006 : réseau ou plateforme, 4xxx : la salle). */
@@ -423,7 +429,7 @@ export class WorldClient {
       for (const m of msg.members ?? []) {
         this.names.set(m.slot, m.name);
         if (m.figure === 'f') this.women.add(m.slot);
-        const look = checkLook(m.look);
+        const look = heardLook(m.look);
         if (look) this.looks.set(m.slot, look);
       }
       this.attempt = 0;
@@ -436,7 +442,7 @@ export class WorldClient {
       if (this.look !== DEFAULT_LOOK) this.sendGroup({ type: 'look', ...this.look });
       this.onLook?.();
     } else if (msg.type === 'look' && typeof msg.slot === 'number') {
-      const look = checkLook(msg);
+      const look = heardLook(msg);
       if (!look) return;
       this.looks.set(msg.slot, look);
       this.onLook?.();
