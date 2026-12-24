@@ -101,7 +101,8 @@ describe('les rues en hiver', () => {
   it('ne garent aucune voiture dans une déneigeuse', () => {
     const plows = placed(mesh('plow'));
     const cars = ['sedan', 'hatch', 'suv'].flatMap((p) => placed(mesh(p)));
-    for (const { centre } of plows) for (const c of cars) expect(c.centre.distanceTo(centre)).toBeGreaterThan(4.5);
+    // Trois mètres de camion et plus de deux de voiture.
+    for (const { centre } of plows) for (const c of cars) expect(c.centre.distanceTo(centre)).toBeGreaterThan(5.4);
   });
 
   it('ne laissent pas la neige ternir les engins', () => {
