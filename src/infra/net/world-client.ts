@@ -97,7 +97,7 @@ export interface WorldClientOptions {
 /** L'allure d'un autre coureur telle que la salle la dit : elle l'a déjà contrôlée (`checkLook`, server/room.ts). */
 function heardLook(raw: unknown): Look | undefined {
   const { sport, outfit, activity } = (raw ?? {}) as Partial<Look>;
-  return sport && outfit && activity ? { sport, outfit, activity } : undefined;
+  return (sport === 'bike' || sport === 'run') && outfit && activity ? { sport, outfit, activity } : undefined;
 }
 
 /** Ce que le navigateur sait d'une connexion qui vient de tomber : de quoi dire qui l'a coupée (1006 : réseau ou plateforme, 4xxx : la salle). */
