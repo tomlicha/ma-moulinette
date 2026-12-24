@@ -1,7 +1,8 @@
 import { hash } from './building-parts';
 import { SHIRTS, type Person } from './crowd';
+import { junctionArms, junctionOutline, type Pt } from './junction-shape';
 import { PARKING_LIFT_M, placeOnStreet, SIDEWALK_LIFT_M, type Street } from './street-layout';
-import type { WorldLayout } from './world-layout';
+import { ROAD_HALF, type WorldLayout } from './world-layout';
 
 /**
  * Le jour de course à l'arrivée du circuit de Montréal, avenue du Parc : des places seules. La ligne est sous l'arche
@@ -68,6 +69,18 @@ function streetOf(layout: WorldLayout, zone: Zone): Street {
 /** Les zones dont la route existe dans ce monde. */
 const zonesOf = (layout: WorldLayout) => RACE_ZONES.filter((z) => layout.network.edges.has(z.edge));
 
+/** Le revêtement du carrefour du nœud déborde les deux chaussées au coude : rien ne s'y pose. */
+function pavedAtNode(layout: WorldLayout): (p: Pt) => boolean {
+  const node = layout.network.nodes.get('montreal-arrivee');
+  if (!node) return () => false;
+  const outline = junctionOutline(junctionArms(layout.network, node), () => ROAD_HALF + 0.3);
+  return (p) =>
+    outline.reduce((inside, a, i) => {
+      const b = outline[(i + 1) % outline.length]!;
+      return a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) / (b.z - a.z)) * (b.x - a.x) ? !inside : inside;
+    }, false);
+}
+
 /** Distance à la ligne le long du parcours, en m. */
 const fromLine = (zone: Zone, s: number) => (zone.edge === FINISH_LINE.edge ? Math.abs(s - FINISH_LINE.s) : FINISH_LINE.s + s);
 /** Rien que des barrières et du public à cette distance de la ligne : les poteaux de l'arche sont là, en m. */
@@ -78,10 +91,11 @@ const density = (d: number) => (d < 60 ? 0.9 : d < 100 ? 0.7 : 0.45 - (Math.min(
 
 export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
   const plan: RaceDayPlan = { barriers: [], banners: [], people: [], flags: [], tents: [] };
-  /** La place à `lat` de l'axe ; rien si une autre chaussée passe plus près (le coude, et les deux routes du nœud). */
+  const paved = pavedAtNode(layout);
+  /** La place à `lat` de l'axe ; rien sur le carrefour, ni si une autre chaussée passe plus près. */
   const at = (street: Street, s: number, side: number, lat: number, lift: number): Spot | undefined => {
     const p = placeOnStreet(street, 'barrier', s, side, lat, lift, 0);
-    if (layout.nearestRoad(p.x, p.z).dist < lat - 0.15) return undefined;
+    if (paved(p) || layout.nearestRoad(p.x, p.z).dist < lat - 0.15) return undefined;
     return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
   };
   /** Au nœud, les deux routes se rejoignent : on ne pose pas deux objets l'un dans l'autre. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import { junctionArms, junctionOutline } from './junction-shape';
 import { FINISH_LINE, RACE_ZONES, raceClearings, raceDayPlan } from './race-day-layout';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -29,6 +30,18 @@ describe('le jour de course à Montréal : les places', () => {
 
   it('ne plante rien dans les poteaux de l’arche', () => {
     for (const f of plan.flags) expect(fromLine(f)).toBeGreaterThan(4.8);
+  });
+
+  it('ne pose personne sur le revêtement du carrefour, plus large que les routes au coude', () => {
+    const node = layout.network.nodes.get('montreal-arrivee')!;
+    const outline = junctionOutline(junctionArms(layout.network, node), () => ROAD_HALF);
+    /** Le point est-il dans le contour ? (lancer de rayon) */
+    const paved = (p: { x: number; z: number }) =>
+      outline.reduce((inside, a, i) => {
+        const b = outline[(i + 1) % outline.length]!;
+        return a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) / (b.z - a.z)) * (b.x - a.x) ? !inside : inside;
+      }, false);
+    for (const p of [...plan.barriers, ...plan.people, ...plan.flags, ...plan.tents]) expect(paved(p), `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false);
   });
 
   it('laisse la chaussée libre : les barrières la bordent, le public reste derrière elles', () => {
