@@ -1,6 +1,7 @@
 'use strict';
 // Porte d'arrivée (docs/design/hud.md) : une séance très courte menée au bout avec le trainer simulé. La guirlande est sur
-// la route avant la fin, et le récapitulatif attend qu'on soit passé dessous avant de s'ouvrir. Le dessin et la portée de
+// la route avant la fin, et le récapitulatif attend qu'on soit passé dessous avant de s'ouvrir. Le trainer simulé pédale toujours :
+// le récapitulatif annonce que la sortie continue, se ferme seul et le redit sur la route (docs/design/recap.md). Le dessin et la portée de
 // vue sont couverts par src/render/world/interval-gate.test.ts. En route, la barre du palier en cours a la couleur de sa zone. Captures `.e2e/finish-<profil>-*.png`.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile } = require('../lib.cjs');
@@ -36,6 +37,16 @@ module.exports = async function finish({ browser, url }) {
     await sleep(300);
     await click('#wo-start');
     await sleep(500);
+    // La page note elle-même ce qu'elle annonce : un runner sans GPU se fige plus longtemps que le décompte.
+    await page.evaluate(() => {
+      const seen = (window.__carry = { recap: [], road: [] });
+      new MutationObserver(() => {
+        const carry = document.querySelector('#recap [data-r="carry"]');
+        if (carry && !carry.hidden) seen.recap.push(carry.textContent);
+        const road = document.querySelector('#follow .rf-notice');
+        if (road && !road.hidden) seen.road.push(road.textContent);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
     await page.evaluate(() => (location.hash = '#sortie'));
     // La barre du palier en cours porte la couleur de sa zone, celle de la pastille.
     const t0 = await waitFor('la zone du palier au HUD', () => page.evaluate(() => Boolean(document.querySelector('#hud [data-h="woZone"]')?.dataset.z)), 30_000);
@@ -54,6 +65,18 @@ module.exports = async function finish({ browser, url }) {
     const openMs = await waitFor('récapitulatif', recapOpen, 15_000);
     steps.push('récapitulatif ouvert');
     if (openMs - endMs < 2500) failures.push(`récapitulatif ouvert ${openMs - endMs} ms après la fin`);
+    await capture('continue');
+
+    await waitFor('récapitulatif refermé par le pédalage', async () => !(await recapOpen()), 60_000);
+    await sleep(500);
+    const seen = await page.evaluate(() => window.__carry);
+    if (!seen.recap.some((t) => /Tu pédales encore\s: la sortie continue \(\d s\)/.test(t))) failures.push(`annonce au récapitulatif : ${seen.recap.at(-1) ?? 'aucune'}`);
+    else steps.push('annoncé au récapitulatif');
+    if (!seen.road.includes('La sortie continue')) failures.push(`annonce sur la route : ${seen.road.at(-1) ?? 'aucune'}`);
+    else steps.push('annoncé sur la route');
+    const ride = await page.evaluate(() => document.getElementById('ride-toggle')?.textContent.trim());
+    if (ride !== 'Arrêter la sortie') failures.push(`la sortie ne continue pas : ${ride}`);
+    await capture('reparti');
   } finally {
     await page.context().close();
   }

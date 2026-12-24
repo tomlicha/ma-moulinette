@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { drain, type Steps } from '../../shared/util/background';
+import { type Steps } from '../../shared/util/background';
 import { attribute, cos, float, fract, instancedBufferAttribute, max, mod, positionGeometry, positionLocal, sin, smoothstep, time, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxByFace, lumpy } from '../core/geometry-utils';
@@ -382,7 +382,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   // --- Portique d'arrivée, cloche du dernier tour --------------------------------------------------------------------
   const topF = track.height(ctx.finishS, U_TOP);
   const gantry = new Kit();
-  const zIn = -ctx.apron + 0.4;
+  const zIn = -0.9; // sur la bordure, hors des couloirs d'athlétisme
   const zOut = U_TOP + 0.75;
   gantry.box(0.5, 6.6, 0.5, 0, 0, zIn, 0x1d1f24).box(0.5, 6.6 - topF, 0.5, 0, topF + 0.2, zOut, 0x1d1f24);
   gantry.box(0.6, 1.1, zOut - zIn + 0.5, 0, 5.8, (zIn + zOut) / 2, 0xd8262f);
@@ -400,7 +400,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
     group.add(banner);
   }
   // Tableau des tours et sa cloche, côté pelouse, juste avant la ligne.
-  const bellAt = finish.at(-3, 0, -ctx.apron + 0.6);
+  const bellAt = finish.at(-3, 0, -0.9);
   k.box(0.14, 2.95, 0.14, bellAt.x, 0, bellAt.z, 0x1d1f24);
   // Tableau des tours : le nombre de tours bouclés par le joueur, lisible des deux côtés (`setLaps`).
   let laps = 0;
@@ -479,7 +479,7 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
   }
   // Photographes et officiels sur la bordure, après la ligne.
   for (let i = 0; i < 26; i++) {
-    const p = finish.at(4 + rand() * 18, 0, -ctx.apron - 1 - rand() * 4);
+    const p = finish.at(4 + rand() * 18, 0, -0.5 - rand() * 0.9);
     person(p.x, 0, p.z, finish.yaw + Math.PI, 0.15, rand() < 0.5 ? 0x1a1a1a : 0xf08a3c);
   }
   {
@@ -862,10 +862,5 @@ export function* buildFestivitiesSteps(ctx: FeteContext): Steps<Fete> {
       if (refresh.due(screenKey(), clock)) drawScreen();
     },
   };
-}
-
-/** Les festivités d'un coup (aperçu, tests) : `buildFestivitiesSteps` les rend par étapes. */
-export function buildFestivities(ctx: FeteContext): Fete {
-  return drain(buildFestivitiesSteps(ctx));
 }
 

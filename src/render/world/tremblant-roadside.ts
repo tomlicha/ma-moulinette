@@ -34,11 +34,52 @@ const TRAIL_HALF_M = 1.8;
 const TRAIL_LIFT_M = 0.25;
 /** Panneaux : distance à l'axe, en m. */
 const SIGN_LAT_M = ROAD_HALF + 2.2;
+/** Les blocs des tranchées de roc : centre au sol, hauteur de la paroi, lacet et dévers. */
+function tremblantCuts(layout: WorldLayout) {
+  const cuts: { x: number; z: number; height: number; yaw: number; tilt: number }[] = [];
+  const fast = layout.network.landmarks.filter((l) => l.kind === 'stretch' && l.character === 'highway' && l.edge.startsWith('tremblant'));
+  for (const l of fast) {
+    if (l.kind !== 'stretch') continue;
+    const e = layout.network.edges.get(l.edge)!;
+    for (let s = l.from + CUT_STEP_M; s < l.to - CUT_STEP_M; s += CUT_STEP_M) {
+      const p = e.pointAt(s);
+      const hd = e.headingAt(s);
+      const side = sideOf(hd);
+      const road = e.altitudeAt(s);
+      for (const sgn of [1, -1]) {
+        const above = layout.farAlt(p.x + side.x * sgn * CUT_PROBE_M, p.z + side.z * sgn * CUT_PROBE_M) - road;
+        if (above < CUT_MIN_M) continue;
+        cuts.push({
+          x: p.x + side.x * sgn * CUT_LAT_M,
+          z: p.z + side.z * sgn * CUT_LAT_M,
+          height: Math.min(9, above),
+          yaw: Math.PI / 2 - hd + Math.sin(s * 1.7),
+          tilt: 0.3 * Math.sin(s),
+        });
+      }
+    }
+  }
+  return cuts;
+}
+
+/** Les disques où rien n'est planté, pour que sapins et feuillus ne percent pas le roc : trois par bloc, sur sa longueur. */
+export function tremblantCutClearings(layout: WorldLayout): { x: number; z: number; r: number }[] {
+  if (!layout.network.edges.has('tremblant-station')) return [];
+  const along = CUT_HALF_LENGTH_M * 0.65;
+  return tremblantCuts(layout).flatMap((c) =>
+    [-along, 0, along].map((d) => ({ x: c.x + Math.sin(c.yaw) * d, z: c.z + Math.cos(c.yaw) * d, r: CUT_HALF_WIDTH_M + CUT_TREE_MARGIN_M })),
+  );
+}
+
 /** Tranchée de roc : relief mesuré à `CUT_PROBE_M` de l'axe plus haut que la chaussée de `CUT_MIN_M`. */
 const CUT_PROBE_M = 18;
 const CUT_MIN_M = 4;
 const CUT_STEP_M = 9;
 const CUT_LAT_M = ROAD_HALF + 7.5;
+const CUT_HALF_WIDTH_M = 2.2;
+const CUT_HALF_LENGTH_M = CUT_STEP_M * 0.7;
+/** Place laissée autour d'un bloc pour la couronne d'un arbre. */
+const CUT_TREE_MARGIN_M = 2;
 
 const COLORS = {
   tower: 0x9aa0a6,
@@ -258,30 +299,15 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
   yield;
 
   // Tranchées de roc le long de la voie rapide : là où le relief mesuré, à côté, domine la chaussée.
-  const rock = lot(new THREE.DodecahedronGeometry(1, 0), COLORS.rock, 4000);
-  const fast = layout.network.landmarks.filter((l) => l.kind === 'stretch' && l.character === 'highway' && l.edge.startsWith('tremblant'));
-  for (const l of fast) {
-    if (l.kind !== 'stretch') continue;
-    const e = layout.network.edges.get(l.edge)!;
-    for (let s = l.from + CUT_STEP_M; s < l.to - CUT_STEP_M; s += CUT_STEP_M) {
-      const p = e.pointAt(s);
-      const hd = e.headingAt(s);
-      const side = sideOf(hd);
-      const road = e.altitudeAt(s);
-      for (const sgn of [1, -1]) {
-        const above = layout.farAlt(p.x + side.x * sgn * CUT_PROBE_M, p.z + side.z * sgn * CUT_PROBE_M) - road;
-        if (above < CUT_MIN_M || rock.count >= 4000) continue;
-        const x = p.x + side.x * sgn * CUT_LAT_M;
-        const z = p.z + side.z * sgn * CUT_LAT_M;
-        const hgt = Math.min(9, above);
-        dummy.position.set(x, layout.groundY(x, z) + hgt * 0.3, z);
-        dummy.rotation.set(0.3 * Math.sin(s), Math.PI / 2 - hd + Math.sin(s * 1.7), 0);
-        dummy.scale.set(2.2, hgt * 0.75, CUT_STEP_M * 0.7);
-        put(rock);
-      }
-    }
-    yield;
+  const cuts = tremblantCuts(layout);
+  const rock = lot(new THREE.DodecahedronGeometry(1, 0), COLORS.rock, cuts.length);
+  for (const c of cuts) {
+    dummy.position.set(c.x, layout.groundY(c.x, c.z) + c.height * 0.3, c.z);
+    dummy.rotation.set(c.tilt, c.yaw, 0);
+    dummy.scale.set(CUT_HALF_WIDTH_M, c.height * 0.75, CUT_HALF_LENGTH_M);
+    put(rock);
   }
+  yield;
   dummy.scale.set(1, 1, 1);
   if (rock.count) group.add(rock);
 

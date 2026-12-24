@@ -34,7 +34,6 @@ export class GarageJourneyView {
   private readonly unavailable: HTMLElement;
   private readonly foot: HTMLElement;
   private readonly mention: HTMLElement;
-  private journey: Journey | undefined;
 
   constructor(
     root: HTMLElement,
@@ -101,7 +100,6 @@ export class GarageJourneyView {
   }
 
   render(journey: Journey): void {
-    this.journey = journey;
     const { account } = journey;
     this.panel.dataset.account = account;
 

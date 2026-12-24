@@ -88,7 +88,7 @@ Ordre des rues : relevé sur le tracé public du circuit (cyclingstage.com, `gra
 **Écarts assumés** :
 
 - **Une chaussée par route** : au pied de la côte, la voie Camillien-Houde (vers le haut) et le boulevard du Mont-Royal (au retour) sont deux chaussées côte à côte sur 50 m ; le carrefour du réseau est là où elles se séparent (le script le trouve : le dernier point de la côte à moins de 12 m du retour). Le retour vers la ligne refait l'aller à l'envers (à 16 m au plus de la vraie chaussée).
-- **La ville, en partie** : le relief est celui du sol nu (LiDAR) ; les immeubles et le sol de ville sont posés par-dessus (voir « La ville » ci-dessous). Pas encore de carrefours, de voitures ni de mobilier.
+- **La ville, en partie** : le relief est celui du sol nu (LiDAR) ; les immeubles et le sol de ville sont posés par-dessus (voir « La ville » ci-dessous). Des voitures garées et du mobilier depuis le 24 décembre ; pas encore de carrefours.
 
 ### Placement
 
@@ -112,7 +112,8 @@ Conception : [2026-12-17-montreal-ville-design.md](../superpowers/specs/2026-12-
 
 - **Où** : les tronçons `'town'` des routes de `RealRegion.city` (tout le circuit et la liaison) ; la forêt reste sur la côte Camillien-Houde, en tronçon `'park'` du pied au sommet (même là où OpenStreetMap note un trottoir), et la ville se fond sur 200 m à ses deux bouts. `WorldLayout.urbanAt` donne la part de ville, pleine jusqu'à 90 m de la route, nulle à 160 m.
 - **Décor** : plus de bosquets, de rochers ni d'herbes hautes ; quelques arbres de rue entre 10,5 et 17,5 m de l'axe (`urbanTreeChance`) ; le sol prend une teinte de trottoir.
-- **Immeubles** : `tools/routes/montreal-buildings.mjs` → `montreal-buildings-data.ts` (chargé avec la vue 3D), à moins de 80 m d'une route, hors de la forêt ; `montreal-city.ts` les pose et fabrique les rangées de la liaison inventée ; `city-buildings.ts` les dessine (murs, une bande de fenêtres par étage, corniche ou toit à deux pans, quatre maillages instanciés). Aucun immeuble à moins de 6,5 m de la route **du réseau** : le tracé lissé s'écarte du vrai de 10 à 20 m dans les lacets de la Polytechnique.
+- **Immeubles** : `tools/routes/montreal-buildings.mjs` → `montreal-buildings-data.ts` (chargé avec la vue 3D), à moins de 80 m d'une route, hors de la forêt ; `montreal-city.ts` les pose et fabrique les rangées de la liaison inventée. Depuis le 24 décembre ([conception](../superpowers/specs/2026-12-24-montreal-immeubles-design.md)) : `city-layout.ts` décide des pièces de chacun (plex coupé en logements de 6 à 9 m avec soubassement, corniche, portes, escalier extérieur et balcon ; grand immeuble à pilastres et entrée sous auvent ; pignon pour les seules maisons basses), `city-parts.ts` leur donne leur forme, `city-buildings.ts` les pose (un maillage instancié par sorte de pièce) ; portes, escaliers, balcons et jardins ne se dessinent qu'à moins de 220 m (`nearby-instances.ts`). Aucun immeuble à moins de 6,5 m de la route **du réseau** : le tracé lissé s'écarte du vrai de 10 à 20 m dans les lacets de la Polytechnique.
+- **La rue** ([conception](../superpowers/specs/2026-12-24-montreal-rue-design.md), 24 décembre) : sur les tronçons de ville, depuis l'axe, chaussée (3,5 m), stationnement (5,6 m), bordure, trottoir (7,6 m), puis les jardins des plex reculés. `street-layout.ts` décide des objets, `street-parts.ts` leur donne leur forme, `city-streets.ts` les pose (à moins de 170 m du cycliste). Poteaux et lampadaires passent à 6,1 m ; ni parapet ni borne sur la chaussée dans ces rues.
 - **À savoir** : l'avenue du Parc a peu d'immeubles (une vingtaine) parce que ses abords sont réellement des parcs.
 
 ## Comment c'est construit

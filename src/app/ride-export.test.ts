@@ -4,9 +4,11 @@ import type { StravaStatus } from '../infra/export/strava/client';
 import type { StravaPort } from '../infra/export/strava/port';
 import type { Measurement } from '../infra/sensors/types';
 import type { IntervalsStatus, IntervalsUploaded } from '../infra/net/intervals';
+import { geoAt } from '../domain/course/geo';
 import { IDLE_END_S, RESUME_S, RideExport, type ExportPlatform, type FitEncoder, type PlatformPort } from './ride-export';
 
 const T0 = 1_700_000_000_000;
+const HERE = { x: 0, z: 0 };
 
 function setup(initial: StravaStatus | Error = { configured: false, connected: false }, over: { native?: boolean } = {}) {
   const handlers: ((m: Measurement) => void)[] = [];
@@ -167,11 +169,22 @@ describe('RideExport', () => {
 
     it('note les valeurs de la sortie et de la séance dans l\'enregistrement', async () => {
       const { exporter, pedal } = await started();
-      exporter.onRide({ speedKmh: 36, distanceM: 120, altitudeM: 55 } as never);
+      exporter.onRide({ speedKmh: 36, distanceM: 120, altitudeM: 55 } as never, HERE);
       exporter.onWorkoutState(180, 2);
       pedal(2);
       const rec = exporter.current()!;
       expect(rec.samples.at(-1)).toMatchObject({ speedMs: 10, distanceM: 120, altitudeM: 55, targetW: 180, stepIndex: 2 });
+    });
+
+    it('place chaque seconde sur la Terre, d’après la place du trajet, à vélo comme à pied', async () => {
+      const { exporter, pedal } = await started();
+      exporter.onRide({ speedKmh: 36, distanceM: 120, altitudeM: 55 } as never, { x: 1000, z: -1000 });
+      pedal(1);
+      expect(exporter.current()!.samples.at(-1)).toMatchObject(geoAt(1000, -1000));
+      exporter.setSport('run');
+      exporter.onRun({ speedKmh: 10, distanceM: 130, altitudeM: 55, cadenceSpm: 170, energyKcal: 1 } as never, { x: 2000, z: 500 });
+      pedal(1);
+      expect(exporter.current()!.samples.at(-1)).toMatchObject(geoAt(2000, 500));
     });
   });
 
@@ -366,7 +379,7 @@ describe('RideExport', () => {
         expect(strava.send.mock.calls[0]![1]).not.toHaveProperty('sport');
         exporter.setSport('run');
         for (let i = 0; i < 4; i++) {
-          exporter.onRun({ speedKmh: 10, distanceM: i * 3, altitudeM: 0, cadenceSpm: 170, energyKcal: i } as never);
+          exporter.onRun({ speedKmh: 10, distanceM: i * 3, altitudeM: 0, cadenceSpm: 170, energyKcal: i } as never, HERE);
           pedal(1);
         }
         await exporter.sendToStrava();
@@ -376,7 +389,7 @@ describe('RideExport', () => {
       it('joint la route roulée et le lien du site, même si une autre route est choisie avant l\'envoi', async () => {
         const { exporter, road, pedal, strava } = await started({ configured: true, connected: true });
         pedal(4);
-        exporter.onRide({ speedKmh: 30, distanceM: 100, altitudeM: 10 } as never);
+        exporter.onRide({ speedKmh: 30, distanceM: 100, altitudeM: 10 } as never, HERE);
         road.current = { name: 'Rive du lac', emoji: '🌊' };
         await exporter.sendToStrava();
         expect(strava.send.mock.calls[0]![1].description).toBe('🍁 Col des Érables\nhttps://ma-moulinette-ride.moulinette-ride.workers.dev');
@@ -792,9 +805,9 @@ describe('RideExport : la distance à reprendre', () => {
 
   it('sortie arrêtée et pas encore partie : la dernière distance, même après des secondes sans distance', async () => {
     const { exporter, pedal } = await started();
-    exporter.onRide(at(3000));
+    exporter.onRide(at(3000), HERE);
     pedal(2);
-    exporter.onRide(at(3200));
+    exporter.onRide(at(3200), HERE);
     pedal(2);
     expect(exporter.carriedM()).toBe(3200);
     exporter.onRideStopped();
@@ -805,7 +818,7 @@ describe('RideExport : la distance à reprendre', () => {
 
   it('sortie téléchargée : la suivante est une autre activité, elle repart de 0', async () => {
     const { exporter, pedal } = await started();
-    exporter.onRide(at(3200));
+    exporter.onRide(at(3200), HERE);
     pedal(5);
     exporter.onRideStopped();
     await exporter.downloadFit();
@@ -829,7 +842,7 @@ describe('RideExport : course à pied', () => {
     const fromHub = hub.on.mock.calls[0]![1] as (m: Measurement) => void;
     exporter.setSport('run');
     for (let i = 0; i < 10; i++) {
-      exporter.onRun(runSnapshot(i));
+      exporter.onRun(runSnapshot(i), HERE);
       fromHub({ t: Date.now(), powerW: 180, cadenceRpm: 85, heartRateBpm: 150 });
       vi.advanceTimersByTime(1000);
     }
@@ -846,7 +859,7 @@ describe('RideExport : course à pied', () => {
     const { exporter } = await started();
     exporter.setSport('run');
     for (let i = 0; i < 5; i++) {
-      exporter.onRun(runSnapshot(i), 262);
+      exporter.onRun(runSnapshot(i), HERE, 262);
       vi.advanceTimersByTime(1000);
     }
     expect(exporter.current()!.samples.at(-1)!.powerW).toBe(262);
@@ -857,7 +870,7 @@ describe('RideExport : course à pied', () => {
     exporter.onTrainerState('disconnected');
     exporter.setSport('run');
     for (let i = 0; i < 5; i++) {
-      exporter.onRun(runSnapshot(i));
+      exporter.onRun(runSnapshot(i), HERE);
       vi.advanceTimersByTime(1000);
     }
     expect(exporter.status().paused).toBe(false);
@@ -871,7 +884,7 @@ describe('RideExport : course à pied', () => {
     const { exporter, strava, encoder } = await started({ configured: true, connected: true });
     exporter.setSport('run');
     for (let i = 0; i < 8; i++) {
-      exporter.onRun(runSnapshot(i));
+      exporter.onRun(runSnapshot(i), HERE);
       vi.advanceTimersByTime(1000);
     }
     exporter.onRideStopped();
@@ -884,11 +897,11 @@ describe('RideExport : course à pied', () => {
   it('trajet déplacé : la sortie enregistrée marque le premier échantillon pris avec la nouvelle position', async () => {
     const { exporter, pedal } = await started();
     const snapshot = (distanceM: number, altitudeM: number) => ({ speedKmh: 36, distanceM, altitudeM }) as never;
-    exporter.onRide(snapshot(0, 100));
+    exporter.onRide(snapshot(0, 100), HERE);
     pedal(1);
     exporter.onRelocated();
     pedal(1); // le capteur parle avant le premier pas du nouveau trajet
-    exporter.onRide(snapshot(10, 400));
+    exporter.onRide(snapshot(10, 400), HERE);
     pedal(2);
     const samples = exporter.current()!.samples;
     expect(samples.map((s) => s.altitudeM)).toEqual([100, undefined, 400, 400]);

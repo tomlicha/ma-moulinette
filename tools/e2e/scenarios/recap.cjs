@@ -1,7 +1,7 @@
 'use strict';
 // Récapitulatif de fin de sortie et envoi à Strava, par l'aperçu `?recap=…` du serveur de dev (envoi simulé : rien ne part) :
 // compte à rebours, envoi automatique, suspension par un geste (passer, FIT, nom), « Continuer » et Échap qui annulent
-// l'envoi, compte à rebours retenu tant qu'on pédale, plusieurs destinations lisibles dans le bouton, suite d'une sortie déjà envoyée, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
+// l'envoi, compte à rebours retenu tant qu'on pédale, fermeture annoncée si l'on pédale encore, plusieurs destinations lisibles dans le bouton, suite d'une sortie déjà envoyée, Strava à connecter, envoi refusé puis réessayé, pas de relais Strava.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const KEYS = ['status', 'send', 'view', 'nameRow', 'skip', 'finish', 'count'];
@@ -43,6 +43,8 @@ module.exports = async function recap({ browser, url }) {
               return !!b && !!t && b.scrollWidth <= b.clientWidth && t.scrollWidth <= t.clientWidth;
             })(),
             waiting: r('waitLong') ? !r('waitLong').hidden : null,
+            // « Tu pédales encore » : ce qu'il dit, vide s'il est effacé.
+            carry: r('carry') && !r('carry').hidden ? r('carry').textContent : '',
             // Le lien « Garmin » est affiché, entier dans la fenêtre de l'appareil et sans chevaucher « FIT ».
             garminInView: (() => {
               const g = r('garmin')?.getBoundingClientRect();
@@ -143,10 +145,21 @@ module.exports = async function recap({ browser, url }) {
     await s.mark('rien n’est parti', { state: 'manual' });
   });
 
-  // Le cycliste pédale encore : le compte à rebours reste à son début.
-  await scene('pedale', async ({ s, tick }) => {
-    await tick(4000);
-    await s.mark('on pédale : envoi retenu', { state: 'countdown', draining: false, secs: '30', waiting: true });
+  // Le cycliste pédale encore : le compte à rebours reste à son début, puis le bilan se ferme sans rien envoyer.
+  await scene('pedale', async ({ page, s }) => {
+    await s.mark('on pédale : envoi retenu, fermeture annoncée', {
+      state: 'countdown', draining: false, secs: '30', waiting: true, carry: (t) => /Tu pédales encore\s: la sortie continue \(\d s\)/.test(t),
+    });
+    for (let i = 0; i < 600 && (await page.evaluate(() => [...document.querySelectorAll('dialog.recap')].at(-1).open)); i++) await sleep(100);
+    await s.mark('fermé par le pédalage, rien n’est parti', { open: false, state: 'manual' });
+  });
+
+  // Après une séance de groupe, le message le dit ; toucher le bilan le garde ouvert.
+  await scene('groupe-pedale', async ({ page, s, tick }) => {
+    await s.mark('groupe : annoncé', { open: true, carry: (t) => /séance de groupe est finie/.test(t) });
+    await page.evaluate(() => [...document.querySelectorAll('dialog.recap')].at(-1).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    await tick(7000);
+    await s.mark('touché : il reste', { open: true, carry: '' });
   });
 
   // La suite d'une sortie déjà envoyée : pas d'envoi automatique, le bouton le dit.
@@ -159,7 +172,9 @@ module.exports = async function recap({ browser, url }) {
   await scene('carnets', async ({ s }) => {
     await s.mark('trois destinations, compte à rebours', { state: 'countdown', ...three });
   });
-  await scene('carnets-pedale', async ({ s, tick }) => {
+  await scene('carnets-pedale', async ({ page, s, tick }) => {
+    // Touché : le bilan reste ouvert, on lit ses boutons.
+    await page.evaluate(() => [...document.querySelectorAll('dialog.recap')].at(-1).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
     await tick(2000);
     await s.mark('trois destinations, envoi à l’arrêt', { state: 'countdown', waiting: true, ...three });
   });

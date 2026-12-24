@@ -128,6 +128,34 @@ Lot 1 (immeubles, sol de trottoir, bosquets retirés). Banc de la sortie, Intel 
 - La ville coûte **5 appels de dessin** (2 en vue, 3 en ombres), quatre maillages instanciés (murs, fenêtres, dalles, pignons). Moins d'arbres : elle allège la scène.
 - **Ne pas la confier à `NearField`** : découpée par cases de 250 m, ses 4 lots devenaient une quinzaine d'appels de plus, pour peu de triangles. Au loin, `GroundedInstances` retire déjà ce qui n'a pas de sol dessiné.
 
+## Montréal : les plex (24 décembre 2026)
+
+Façades détaillées (plex à escaliers, portes, balcons ; pilastres des grands immeubles). Page d'aperçu (`shot=ride&course=montreal`), 1280 × 720, WebGL2 **logiciel** (conteneur sans carte graphique), `main` → avec les plex.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,00 → 2,08 millions | 143 → 143 |
+| 9 000 m | 1,86 → 2,07 millions | 152 → 155 |
+| 11 000 m | 1,92 → 2,01 millions | 125 → 125 |
+
+- **Le temps d'image n'a pas été mesuré** : il faut une carte graphique (banc de la sortie) ou un téléphone. La ville ajoute jusqu'à 215 000 triangles : à vérifier.
+- Portes, escaliers et balcons : à moins de 220 m seulement, recompactés dans un seul lot par sorte (`nearby-instances.ts`), sans découpage par cases.
+- Les corniches ne portent pas d'ombre : elles en coûtaient 80 000 triangles de plus par image au km 9.
+
+## Montréal : la rue vivante (24 décembre 2026)
+
+Voitures garées, mobilier, jardins. Même page d'aperçu et mêmes conditions que ci-dessus (WebGL2 **logiciel**), avec les plex → avec la rue.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,08 → 2,13 millions | 143 → 159 |
+| 6 000 m | 1,95 → 2,03 millions | 153 → 168 |
+| 9 000 m | 2,07 → 2,15 millions | 155 → 173 |
+| 11 000 m | 2,01 → 2,07 millions | 125 → 141 |
+
+- **Le temps d'image n'a pas été mesuré** : à vérifier sur un téléphone, avec les plex (`main` → rue : jusqu'à +295 000 triangles et +21 appels).
+- Pour tenir le budget : voitures et mobilier à moins de 170 m, ombres aux seules voitures.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.

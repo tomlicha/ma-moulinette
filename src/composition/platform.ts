@@ -9,7 +9,7 @@ import { browserStore } from '../infra/storage/key-value-store';
 import { chooseQuality } from '../render/core/quality';
 import { winterOn } from '../domain/season/winter';
 import { createKeepAwake } from '../ui/shared/keep-awake';
-import { installNativeBluetooth } from '../infra/sensors/ble/native-bluetooth';
+import { installNativeBluetooth } from '../infra/sensors/ble/install-native-bluetooth';
 import { migrateLegacyKeys } from '../infra/storage/legacy-storage';
 import { openDeviceChooser } from '../ui/devices/device-chooser';
 import { setupBlockedHints } from '../ui/shared/blocked';
@@ -83,7 +83,7 @@ export function composePlatform(w: Wiring): void {
     native: isNativeShell() ? Moulinette : undefined,
     wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof createKeepAwake>[0]['wakeLock'] }).wakeLock,
     document,
-    log: (m) => log(m),
+    log,
   });
 
   void keepAwake.set(true);

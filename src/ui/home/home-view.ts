@@ -9,7 +9,7 @@ import type { CourseDef, RoadNetwork } from '../../domain/course/network';
 import { renderCourseSparkline } from '../../domain/course/network-map';
 import { setBlocked, type BlockReason } from '../shared/blocked';
 import { byId } from '../shared/dom';
-import { setupCourseMap } from './course-map';
+import { setupCourseMap, type CourseMap } from './course-map';
 import { setupCoursePicker, type CoursePicker } from './course-picker';
 import { courseKicker, courseSummary } from './course-selection';
 import { COURSE_SCENE } from './home-course-art';
@@ -35,6 +35,7 @@ export interface HomeViewActions {
  */
 export class HomeView {
   private readonly picker: CoursePicker;
+  private readonly map: CourseMap;
   private readonly rideBtn = byId<HTMLButtonElement>('home-ride');
   private workoutLine = '';
 
@@ -49,7 +50,7 @@ export class HomeView {
     const scenes = network.courses.map((c) => HOME_SCENES.find((s) => s.name === COURSE_SCENE[c.id]) ?? HOME_SCENES[0]!);
     const background = setupHomeBackground(byId('home-scenes'), undefined, undefined, scenes, Infinity);
     // La grande carte du monde : ouverte par « Voir la carte du monde » (la touche cachée `course-map` porte la miniature). Créée avant le choix, qui l'appelle d'emblée.
-    const map = setupCourseMap(network, {
+    const map = (this.map = setupCourseMap(network, {
       thumb: byId<HTMLButtonElement>('course-map'),
       dialog: byId<HTMLDialogElement>('map-dialog'),
       title: byId('map-title'),
@@ -57,7 +58,7 @@ export class HomeView {
       plan: byId('map-plan'),
       profile: byId('map-profile'),
       close: byId<HTMLButtonElement>('map-close'),
-    });
+    }));
     byId('home-map-link').addEventListener('click', () => byId('course-map').click());
     this.picker = setupCoursePicker({
       root: byId('course-thumbs'),
@@ -89,6 +90,16 @@ export class HomeView {
     return this.picker.selected();
   }
 
+  /** Retient un parcours, comme un toucher sur sa vignette (la carte des parcours). */
+  chooseCourse(id: string): void {
+    this.picker.choose(id);
+  }
+
+  /** La carte détaillée (carrefours, altitudes, kilomètres) d'un parcours, sans le choisir. */
+  openCourseDetail(id: string): void {
+    this.map.open(this.network.course(id)!);
+  }
+
   /** « avec Sweet spot 2×20 · 50 min en ERG » : ce qu'on roulera, sous le parcours dans « Ta sortie ». */
   setWorkoutLine(text: string): void {
     this.workoutLine = text;
@@ -100,14 +111,14 @@ export class HomeView {
    * ligne de séance est celle du sport (les séances proposées sont celles du garage).
    */
   setSport(sport: 'bike' | 'run'): void {
-    this.sport = sport;
+    this.picker.setSport(sport);
+    this.showRank(this.network.course(this.picker.selected())!); // le total change avec le sport
     const run = sport === 'run';
     byId('home-ride-label').textContent = run ? 'Courir' : 'Rouler';
     byId('home-trip-kicker').textContent = run ? 'Ta course' : 'Ta sortie';
     byId('home-trip-workout').textContent = this.tripLine();
   }
 
-  private sport: 'bike' | 'run' = 'bike';
 
   private tripLine(): string {
     return this.workoutLine;
@@ -118,12 +129,17 @@ export class HomeView {
     setBlocked(this.rideBtn, reason);
   }
 
+  private showRank(course: CourseDef): void {
+    const list = this.picker?.courses() ?? this.network.courses.filter((c) => !c.sport);
+    byId('home-course-rank').textContent = `Parcours ${list.indexOf(course) + 1} / ${list.length}`;
+  }
+
   private showCourse(course: CourseDef): void {
     const summary = courseSummary(this.network.courseStats(course));
     byId('home-trip-course').textContent = `${course.name} · ${summary}`;
     byId('home-trip-workout').textContent = this.tripLine();
     // Appelée dès la création du sélecteur (premier choix) : `this.picker` n'existe pas encore, on compte sans lui.
-    byId('home-course-rank').textContent = `Parcours ${this.network.courses.indexOf(course) + 1} / ${this.network.courses.length}`;
+    this.showRank(course);
     byId('home-course-summary').textContent = summary;
     byId('home-course-spark').innerHTML = renderCourseSparkline(this.network, course.id).svg; // dessin issu de nos propres données
   }
