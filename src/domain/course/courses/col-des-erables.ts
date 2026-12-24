@@ -1,5 +1,6 @@
 import { RoadNetwork, type NetworkDef } from '../network';
 import { ALPE_COURSE, ALPE_EDGES, ALPE_LANDMARKS, ALPE_NODES, ALPE_REGION } from './alpe-dhuez';
+import { athleticsRoads } from '../athletics-track';
 import { U_TOP, VelodromeSite, type VelodromeDef } from '../velodrome-track';
 import { ARC_EN_CIEL_COURSE, ARC_EN_CIEL_EDGES, ARC_EN_CIEL_NODES } from './arc-en-ciel';
 import { TREMBLANT_COURSE, TREMBLANT_EDGES, TREMBLANT_LANDMARKS, TREMBLANT_NODES, TREMBLANT_REGION, TREMBLANT_WATER } from './tremblant';
@@ -13,6 +14,7 @@ import { MONTREAL_COURSE, MONTREAL_EDGES, MONTREAL_LANDMARKS, MONTREAL_NODES, MO
 const VELODROME_DEF: VelodromeDef = { id: 'velodrome', name: 'Vélodrome', x: 2950, z: 60, yaw: 0, altitude: 15 };
 const velodrome = new VelodromeSite(VELODROME_DEF);
 const velodromeRoads = velodrome.roads();
+const stadeRoads = athleticsRoads(velodrome);
 
 /**
  * Le monde des Érables : ≈ 28,8 km de routes, six carrefours, pentes jusqu'à 10 %. x vers l'est, z vers le sud (en m).
@@ -71,6 +73,15 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     TREMBLANT_COURSE,
     // Le vrai circuit du Grand Prix Cycliste de Montréal, au sud de La Rive (son propre fichier).
     MONTREAL_COURSE,
+    {
+      // La piste d'athlétisme au centre du vélodrome (`athletics-track.ts`), à courir.
+      id: 'stade',
+      name: 'Stade',
+      emoji: '🏃',
+      sport: 'run',
+      description: 'La piste d’athlétisme au cœur du vélodrome de Roubaix : 400 m le tour.',
+      guide: stadeRoads.edges.map((e) => e.id),
+    },
   ],
   landmarks: [
     { kind: 'arch', edge: 'vallee', s: 12, text: 'LES ÉRABLES' },
@@ -171,6 +182,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     ...ALPE_NODES,
     ...TREMBLANT_NODES,
     ...MONTREAL_NODES,
+    ...stadeRoads.nodes,
   ],
   velodromes: [VELODROME_DEF],
   edges: [
@@ -267,6 +279,7 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     // En fin de liste : le protocole désigne une route par son rang (voir `worlds.ts`).
     ...TREMBLANT_EDGES,
     ...MONTREAL_EDGES,
+    ...stadeRoads.edges,
   ],
 };
 

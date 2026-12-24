@@ -189,6 +189,10 @@ const SCENARIOS = {
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
     'src/ui/ride/{hud,hud-model,hud-presenter}.ts', 'src/ui/devices/**', 'src/ui/home/home-view.ts',
   ],
+  stade: [
+    'src/domain/course/athletics-track.ts', 'src/render/world/{athletics-infield,velodrome}.ts', 'src/render/ride-view.ts',
+    'src/ui/home/{course-picker,course-selection,home-view,home-course-art,home-scenes}.ts',
+  ],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.

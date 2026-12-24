@@ -427,7 +427,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
   // ascenseur n'a pas de tracé en plan : il est dessiné par son icône, à son pied.
   // Hors du cadre (une vraie route d'un autre parcours), rien n'est dessiné : la carte reste légère.
   const shown = [...network.edges.values()].filter((e) => inFrame(e, b, PAD / scale));
-  const edges = shown.filter((e) => e.def.surface !== 'track' && !e.isLift);
+  const edges = shown.filter((e) => e.def.surface !== 'track' && e.def.surface !== 'athletics' && !e.isLift);
   const lifts = shown.filter((e) => e.isLift);
   const shownIds = new Set(shown.map((e) => e.id));
   const cables = lifts.filter((e) => e.def.lift!.cable);
@@ -488,6 +488,7 @@ export function renderNetworkMap(all: RoadNetwork, opts: MapOptions = {}): Netwo
           continue;
         }
         drawn.add(e);
+        if (e.def.surface === 'athletics') continue; // au cœur de l'icône du vélodrome
         for (let s = 450; s < e.lengthM - 150; s += 700) {
           const key = `${e.id}:${Math.round(s / 700)}`;
           if (seenArrows.has(key)) continue;
