@@ -15,9 +15,12 @@ module.exports = async function gpu({ browser, url }) {
         .map((l) => l.replace(/^\d\d:\d\d:\d\d\s+/, ''))
         .filter((l) => l.startsWith('rendu 3D')),
     );
-  // Sans GPU, une construction dépasse 20 s sous WebKit, davantage sur un runner (voir `waitForRender`) : délai large.
-  // Mesure du 2 décembre 2026 : ~100 s par reconstruction sous WebKit en local, 150 s dépassés sur le runner (ipad) : 300 s.
-  async function waitFor(pred, ms = 300_000) {
+  // Sans GPU, la vue se dessine par le processeur : sous WebKit sur un runner, chaque construction dure des minutes, et deux
+  // fois plus d'une machine à l'autre. Mesures du 24 décembre 2026 (ipad) : de 464 à 1179 s pour les quatre constructions
+  // d'un scénario réussi, soit jusqu'à ~300 s chacune ; la limite d'alors (300 s) a été dépassée sur `main`. D'où la marge,
+  // et la durée de chaque construction écrite au journal, pour voir venir le prochain dépassement.
+  const BUILD_MS = 600_000;
+  async function waitFor(pred, ms = BUILD_MS) {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {
       if (pred(await renderLines())) return true;
@@ -40,27 +43,32 @@ module.exports = async function gpu({ browser, url }) {
   const built = (n) => (lines) => lines.filter((l) => l.startsWith('rendu 3D : WebGL2')).length >= n;
   // La `n`ième vue est prête : construite et sa première image dessinée (l'écran de chargement s'efface). Couper le contexte
   // avant, en pleine construction, ne dit rien de la reprise.
-  async function ready(n, ms = 300_000) {
+  async function ready(n) {
     const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      if (built(n)(await renderLines()) && (await overlay()).hidden) return true;
+    while (Date.now() - t0 < BUILD_MS) {
+      if (built(n)(await renderLines()) && (await overlay()).hidden) {
+        console.log(`    gpu : vue n° ${n} prête en ${Math.round((Date.now() - t0) / 1000)} s`);
+        return true;
+      }
       await sleep(200);
     }
     return false;
   }
+  // Ce que l'écran de chargement montrait quand on a renoncé : une construction qui avance n'est pas une construction bloquée.
+  const stuckAt = () => page.evaluate(() => document.getElementById('ride-loading')?.textContent.replace(/\s+/g, ' ').trim() || 'écran de chargement vide');
 
   // La construction se presse quand l'écran Sortie s'ouvre.
   await page.evaluate(() => (location.hash = '#sortie'));
   const steps = { overlays: [] };
   // Sans première vue, rien à couper : on s'arrête là plutôt que d'enchaîner des attentes vouées à l'échec.
-  if (!(await ready(1))) return { trace: { errors, log: await renderLines() }, failures: ['la vue 3D ne s’est pas construite'] };
+  if (!(await ready(1))) return { trace: { errors, log: await renderLines() }, failures: [`la vue 3D ne s’est pas construite en ${BUILD_MS / 1000} s (${await stuckAt()})`] };
   await sleep(1000);
   steps.overlays.push(await overlay());
   for (let loss = 1; loss <= 3; loss++) {
     if (!(await lose())) failures.push(`perte ${loss} : pas de contexte WebGL2 à couper`);
     if (!(await ready(loss + 1))) {
-      // Les reprises suivantes en dépendent : on ne rejoue pas trois fois la même attente de 5 minutes.
-      failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite`);
+      // Les reprises suivantes en dépendent : on ne rejoue pas trois fois la même attente.
+      failures.push(`reprise ${loss} : la vue 3D ne s’est pas reconstruite en ${BUILD_MS / 1000} s (${await stuckAt()})`);
       return { trace: { errors, steps, log: await renderLines() }, failures };
     }
     await sleep(1000);
