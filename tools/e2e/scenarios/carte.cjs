@@ -9,7 +9,8 @@ const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../
 
 module.exports = async function carte({ browser, url }) {
   const summer = `${url}${url.includes('?') ? '&' : '?'}hiver=0`;
-  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer);
+  let { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer);
+  let runErrors;
   page.setDefaultTimeout(30_000);
   await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
   await sleep(800);
@@ -171,8 +172,31 @@ module.exports = async function carte({ browser, url }) {
   await sleep(200);
   await steps.mark('ancien menu, plan détaillé', { open: false, detail: /Alpe d’Huez/ });
   await page.keyboard.press('Escape');
+  await onFoot();
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   return { trace: { errors, steps: steps.list, log: [] }, failures };
+
+  /** À pied, sur une page neuve : le stade s'ajoute au cœur du vélodrome, et se choisit sur la carte. */
+  async function onFoot() {
+    await page.context().close();
+    ({ page, errors: runErrors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, summer));
+    page.setDefaultTimeout(30_000);
+    await page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
+    await page.evaluate(() => (location.hash = '#appareils'));
+    await sleep(500);
+    await page.evaluate(() => document.querySelector('#garage-sport [data-sport="run"]').click());
+    await page.evaluate(() => (location.hash = '#accueil'));
+    await sleep(800);
+    await openMap();
+    await pin('stade');
+    await sleep(300);
+    await steps.mark('à pied, le stade', { pins: 8, pressed: 'stade', card: 'Stade', overlaps: '', outside: '', small: '' });
+    await screenshot(page, path.join(ROOT, '.e2e', `carte-${profile}-stade.png`));
+    await page.locator('#world-map .wm-go').click();
+    await sleep(400);
+    await steps.mark('stade choisi', { open: false, homeTitle: 'Stade', modal: 0 });
+    errors.push(...runErrors);
+  }
 };

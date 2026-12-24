@@ -2,7 +2,7 @@ import type { WorldMapIntents, WorldMapScreen } from '../../../app/world-map-ses
 import type { RoadNetwork } from '../../../domain/course/network';
 import { courseOutline, renderCourseSparkline, type CourseOutline } from '../../../domain/course/network-map';
 import { MAP_SPOTS, mapFrame, projectRoute, type MapFrame } from '../../../domain/course/world-map';
-import { courseKicker } from '../course-selection';
+import { courseKicker, coursesFor } from '../course-selection';
 import { courseArt } from '../home-course-art';
 import { courseCard } from './card-model';
 import { drawDecor, type Routes } from './draw-decor';
@@ -120,12 +120,13 @@ export class WorldMapView implements WorldMapScreen {
     stage.toggleAttribute('data-phone', frame.phone);
 
     this.outlines ??= Object.fromEntries(this.deps.network.courses.map((c) => [c.id, courseOutline(this.deps.network, c.id, MAP_SPOTS[c.id]!.stepM)]));
-    this.routes = Object.fromEntries(Object.entries(this.outlines).map(([id, o]) => [id, projectRoute(o.points, MAP_SPOTS[id]!, frame)]));
+    const courses = coursesFor(this.deps.network, this.deps.sport());
+    this.routes = Object.fromEntries(courses.map((c) => [c.id, projectRoute(this.outlines![c.id]!.points, MAP_SPOTS[c.id]!, frame)]));
 
     const decor = this.el('.wm-decor');
     Object.assign(decor.style, { left: `${-frame.bleed.x}px`, top: `${-frame.bleed.y}px` });
     decor.innerHTML = drawDecor(frame, this.routes, { winter: this.deps.winter });
-    this.el('.wm-pins').replaceChildren(...this.deps.network.courses.map((c) => this.pin(c.id, frame)));
+    this.el('.wm-pins').replaceChildren(...courses.map((c) => this.pin(c.id, frame)));
     this.showHighlight();
   }
 

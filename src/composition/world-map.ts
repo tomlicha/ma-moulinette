@@ -1,5 +1,6 @@
 import { WorldMapSession } from '../app/world-map-session';
 import { WORLDS } from '../domain/course/courses/worlds';
+import { coursesFor } from '../ui/home/course-selection';
 import { byId as $ } from '../ui/shared/dom';
 import { WorldMapView } from '../ui/home/world-map/world-map-view';
 import type { Wiring } from './wiring';
@@ -16,7 +17,7 @@ export function composeWorldMap(w: Wiring, covered: (on: boolean) => void): { op
     reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
   const session = new WorldMapSession(view, {
-    ids: WORLDS.courses.map((c) => c.id),
+    ids: () => coursesFor(WORLDS, w.devicesView.sport).map((c) => c.id),
     selected: () => w.home.selectedCourseId(),
     canOpen: () => w.departure.phase === 'idle',
     choose: (id) => w.home.chooseCourse(id),
