@@ -66,6 +66,14 @@ describe('le rendez-vous de l’enseigne', () => {
     expect(signEvent(events, now)).toMatchObject({ event: { id: 'moi' }, open: true });
   });
 
+  it('un rendez-vous d’ami déjà parti ne cache pas le prochain', () => {
+    const gone = dated('parti', at(23, 11), { friend: true, durationS: 7200 });
+    expect(signEvent([gone, dated('moi', at(23, 12, 30), { joined: true })], now)).toMatchObject({ event: { id: 'moi' } });
+    expect(signEvent([gone, dated('ami', at(24, 9), { friend: true })], now)).toMatchObject({ event: { id: 'ami' } });
+    // Rien d'autre à annoncer : il reste sur l'enseigne tant qu'il dure.
+    expect(signEvent([gone], now)).toMatchObject({ event: { id: 'parti' }, open: false });
+  });
+
   it('la salle ouverte d’un ami sans moi reste un rendez-vous ordinaire', () => {
     expect(signEvent([dated('ami', at(23, 12, 5), { friend: true })], now)).toMatchObject({ event: { id: 'ami' }, open: false });
   });

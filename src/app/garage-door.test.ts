@@ -112,12 +112,22 @@ describe('GarageDoor', () => {
     expect([s.waiting(), s.delay()]).toEqual([true, DOOR_REST_MS]);
   });
 
-  it('garage caché : plus de minuterie, et la porte se ferme', () => {
+  it('garage caché : plus de minuterie, mais la porte reste ouverte, et redemande au retour', () => {
     const s = setup();
     s.door.setVisible(true);
     s.door.open();
+    s.door.setVisible(false); // un autre onglet, une autre application : ce qu'on remplissait ne se perd pas
+    expect([s.waiting(), s.door.isOpen, s.states.at(-1)!.open]).toEqual([false, true, true]);
+    const asked = s.asked();
+    s.door.setVisible(true);
+    expect([s.asked(), s.delay(), s.door.isOpen]).toEqual([asked + 1, DOOR_REFRESH_MS, true]);
+  });
+
+  it('garage caché porte fermée : plus aucune demande', () => {
+    const s = setup();
+    s.door.setVisible(true);
     s.door.setVisible(false);
-    expect([s.waiting(), s.door.isOpen, s.states.at(-1)!.open]).toEqual([false, false, false]);
+    expect(s.waiting()).toBe(false);
   });
 
   it('toucher un ami qui roule le fait rejoindre ; la porte se referme', () => {
@@ -202,13 +212,12 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
     expect(s.asked()).toBe(before + 2);
   });
 
-  it('garage quitté : plus de demande, et la liste se ferme', () => {
+  it('garage caché : plus aucune demande, même à une arrivée', () => {
     const s = setup();
     s.door.setVisible(true);
     s.door.open();
     s.roster();
     s.door.setVisible(false);
-    expect(s.door.isOpen).toBe(false);
     expect(s.waiting()).toBe(false);
     s.roster();
     expect(s.waiting()).toBe(false);

@@ -51,7 +51,8 @@ export const DOOR_ROSTER_MS = 1200;
  */
 export class GarageDoor {
   private opened = false;
-  private visible = false;
+  /** `undefined` tant que personne n'a dit si le garage est à l'écran. */
+  private visible: boolean | undefined;
   private notice: string | undefined;
   private timer: unknown;
   private rosterTimer: unknown;
@@ -80,12 +81,14 @@ export class GarageDoor {
     return this.last.shown.filter((r) => this.online.here(r.slot));
   }
 
-  /** Le garage est à l'écran (ou ne l'est plus) : à l'écran, les amis dehors se redemandent ; caché, la porte se ferme. */
+  /**
+   * Le garage est à l'écran (ou ne l'est plus) : à l'écran, les amis dehors se redemandent ; caché, plus rien ne se demande
+   * mais la porte reste comme elle était (un onglet quitté ne perd pas ce qu'on remplissait). Quitter l'accueil la ferme.
+   */
   setVisible(on: boolean): void {
     if (on === this.visible) return;
     this.visible = on;
     if (!on) {
-      this.close();
       if (this.rosterTimer !== undefined) this.clock.clearTimer(this.rosterTimer);
       this.rosterTimer = undefined;
       return this.arm();
@@ -131,7 +134,7 @@ export class GarageDoor {
   private arm(): void {
     if (this.timer !== undefined) this.clock.clearTimer(this.timer);
     this.timer = undefined;
-    const ms = this.opened ? DOOR_REFRESH_MS : this.visible ? DOOR_REST_MS : 0;
+    const ms = this.visible === false ? 0 : this.opened ? DOOR_REFRESH_MS : this.visible ? DOOR_REST_MS : 0;
     if (ms) this.timer = this.clock.setTimer(() => this.ask(), ms);
   }
 

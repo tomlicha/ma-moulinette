@@ -850,8 +850,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
   const sync = () => {
-    // Au garage, les noms dehors se redemandent de temps en temps ; ailleurs, la porte se ferme.
+    // Au garage, les noms dehors se redemandent de temps en temps ; ailleurs ou onglet caché, plus rien ne se demande.
     door?.setVisible(active());
+    // Accueil quitté : la porte se ferme, son panneau avec. Un onglet caché ne ferme rien.
+    if (style.classic || section.hidden) door?.close();
     if (!active()) {
       dressing.close();
       showcase.close();

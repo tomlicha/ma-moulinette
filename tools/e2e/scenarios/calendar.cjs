@@ -37,6 +37,7 @@ module.exports = async function calendar({ browser, url }) {
 
   const errors = [];
   const heard = [];
+  let down = false; // le serveur des rendez-vous ne répond plus
   const fakeServer = (signedIn) => async (r) => {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     const json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -45,6 +46,7 @@ module.exports = async function calendar({ browser, url }) {
     if (name !== 'events') return json({}, 404);
     // Sans session, l'adresse refuse : la console du navigateur le note, ce n'est pas une erreur de l'application.
     if (!signedIn) return json({ error: 'unauthorized' }, 401);
+    if (down) return json({}, 503);
     if (r.request().method() === 'POST') {
       const body = JSON.parse(r.request().postData() || '{}');
       posts.push(body);
@@ -256,6 +258,28 @@ module.exports = async function calendar({ browser, url }) {
     return fits(s);
   });
   await shot(page, '2-formulaire');
+  // Un autre onglet, puis le retour : le formulaire et ce qu'on y a mis sont toujours là.
+  await page.fill('#calendar-panel [data-c="time"]', '07:07');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await sleep(500);
+  const kept = await page.inputValue('#calendar-panel [data-c="time"]');
+  if (kept !== '07:07') steps.fail(`onglet caché : heure saisie = ${kept}`);
+  await steps.mark('onglet caché puis revenu : le formulaire est toujours là', { open: true, formOpen: true, title: 'Programmer une séance' });
+  // Le serveur ne répond plus : le formulaire reste, et dit pourquoi rien n'est parti.
+  await page.fill('#calendar-panel [data-c="date"]', day);
+  await page.fill('#calendar-panel [data-c="time"]', '19:00');
+  down = true;
+  await tap('#calendar-panel [data-c="submit"]');
+  await waitFor(page, () => /joindre le serveur/.test(document.querySelector('#calendar-panel [data-c="error"]').textContent));
+  await steps.mark('réseau coupé : le formulaire reste, avec l’échec', (s) => (s.formOpen && /joindre le serveur/.test(s.formError ?? '') ? undefined : `formulaire = ${s.formOpen}, erreur = ${s.formError}`));
+  down = false;
   await page.fill('#calendar-panel [data-c="date"]', day);
   await page.fill('#calendar-panel [data-c="time"]', '19:00');
   await page.selectOption('#calendar-panel [data-c="course"]', 'col');

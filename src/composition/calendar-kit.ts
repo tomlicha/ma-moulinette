@@ -219,7 +219,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       today: localDay(now),
       courseName,
       note: book.status === 'signed-out' ? 'Connecte-toi avec Strava pour programmer des séances de groupe et voir celles des autres.' : book.status === 'name' ? failureText('name') : '',
-      canPlan: book.status === 'ok',
+      canPlan: book.canPlan,
     });
   }
 
