@@ -179,7 +179,8 @@ async function bluefy({ playwright, browser, url }) {
   if (dim[0] !== false) steps.fail(`écran : Bluefy n’a pas été prié de le garder allumé (${JSON.stringify(dim)})`);
 
   // La recherche refusée par un simple code : une phrase et un guide, pas « 2 ».
-  await page.evaluate(() => ((location.hash = '#appareils'), (window.__bluefy.refuse = 2)));
+  await page.evaluate(() => (window.__bluefy.refuse = 2));
+  await lib.goToView(page, 'appareils');
   await sleep(300);
   await click('connect-ble');
   await waitFor(() => page.evaluate(() => !!document.querySelector('#bt-alert[open]')));
