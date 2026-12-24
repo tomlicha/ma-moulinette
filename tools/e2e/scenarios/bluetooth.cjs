@@ -154,11 +154,14 @@ module.exports = async function bluetooth({ browser, url }) {
   await page.evaluate(() => window.__radio.set(false));
   await sleep(300);
   await steps.mark('radio de nouveau coupée', { shown: true });
-  await page.evaluate(() => (location.hash = '#accueil'));
-  await sleep(300);
+  // La modale suit l'écran un tour après l'ancre, qui tarde sur une machine chargée : on attend son état, puis on le juge.
+  const goTo = async (hash, open) => {
+    await page.evaluate((hash) => (location.hash = hash), hash);
+    await page.waitForFunction((open) => document.getElementById('bt-alert').open === open, open, { timeout: 30_000 }).catch(() => {});
+  };
+  await goTo('#accueil', false);
   await steps.mark('parti à l’accueil : la modale se ferme', { shown: false });
-  await page.evaluate(() => (location.hash = '#appareils'));
-  await sleep(300);
+  await goTo('#appareils', true);
   await steps.mark('revenu : elle se rouvre', { shown: true });
   await page.evaluate(() => window.__radio.set(true));
   await sleep(300);
