@@ -165,6 +165,19 @@ Voitures garées, mobilier, jardins. Même page d'aperçu et mêmes conditions q
 - **Le temps d'image n'a pas été mesuré** : à vérifier sur un téléphone, avec les plex (`main` → rue : jusqu'à +295 000 triangles et +21 appels).
 - Pour tenir le budget : voitures et mobilier à moins de 170 m, ombres aux seules voitures.
 
+## Montréal : carrefours et ruelles (24 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec la rue → avec les carrefours.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,13 → 2,15 millions | 159 → 164 |
+| 6 000 m | 2,03 → 2,04 millions | 168 → 173 |
+| 9 000 m | 2,15 → 2,11 millions | 173 → 178 |
+| 11 000 m | 2,07 → 2,09 millions | 141 → 147 |
+
+- Dans le budget fixé (+40 000 triangles, +12 appels). **Le temps d'image n'a pas été mesuré.**
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.

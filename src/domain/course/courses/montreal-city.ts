@@ -1,6 +1,7 @@
 import { regionToWorld } from '../network';
 import { BUILDING_FIELDS, MONTREAL_BUILDINGS } from './montreal-buildings-data';
 import { MONTREAL_REGION } from './montreal';
+import { MONTREAL_JUNCTIONS } from './montreal-junctions-data';
 
 /**
  * La ville de Montréal : les immeubles relevés dans OpenStreetMap (`montreal-buildings-data.ts`), posés dans le monde,
@@ -32,6 +33,28 @@ export function measuredBuildings(): CityBuilding[] {
     const a = (b[i + 4]! * Math.PI) / 180;
     const [ux, uz] = regionToWorld(MONTREAL_REGION, b[i]! + Math.cos(a), b[i + 1]! + Math.sin(a));
     out.push({ x, z, w: b[i + 2]!, d: b[i + 3]!, angle: Math.atan2(uz - z, ux - x), wallM: b[i + 5]!, wall: b[i + 6]!, flat: b[i + 7] === 1 });
+  }
+  return out;
+}
+
+/** Une rue qui débouche sur le circuit : largeur de sa chaussée, feu, arrêt, et sa ligne, de l'axe du circuit vers l'extérieur. */
+export interface CrossStreet {
+  width: number;
+  signals: boolean;
+  stop: boolean;
+  pts: Pt[];
+}
+
+/** Les rues transversales relevées (`montreal-junctions-data.ts`), dans le monde. */
+export function crossStreets(): CrossStreet[] {
+  const d = MONTREAL_JUNCTIONS;
+  const out: CrossStreet[] = [];
+  for (let i = 0; i + 4 <= d.length; i += 4 + 2 * d[i + 3]!) {
+    const pts = Array.from({ length: d[i + 3]! }, (_, k) => {
+      const [x, z] = regionToWorld(MONTREAL_REGION, d[i + 4 + 2 * k]!, d[i + 5 + 2 * k]!);
+      return { x, z };
+    });
+    out.push({ width: d[i]!, signals: d[i + 1] === 1, stop: d[i + 2] === 1, pts });
   }
   return out;
 }

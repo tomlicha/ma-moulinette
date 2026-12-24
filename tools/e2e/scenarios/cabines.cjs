@@ -52,8 +52,7 @@ module.exports = async function cabines({ browser, url }) {
   await until((s) => Number(s.cosmos) >= 0.9, 420_000);
   await steps.mark('dans l’ascenseur, en pleine galaxie', { cosmos: (c) => Number(c) >= 0.9, hud: /Gare céleste dans/ });
   await shot(page, 'ascenseur');
-  // Le voile se lit « 0.0 » un peu avant l'arrivée (moins d'une seconde) : on attend aussi que le bandeau de l'ascenseur
-  // soit parti, plutôt qu'un délai fixe qu'une image lente dépasse.
+  // Le ciel revient un peu avant la fin du trajet : sur une machine lente, on attend aussi que le bandeau s'efface.
   await until((s) => s.cosmos === '0.0' && !/Gare céleste dans/.test(s.hud), 120_000);
   await sleep(1000);
   await steps.mark('arrivé à la Gare céleste, le ciel du parcours revenu', { cosmos: '0.0', hud: (h) => !/Gare céleste dans/.test(h) });
