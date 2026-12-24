@@ -25,7 +25,7 @@ const WHO = {
  * Les tracés des parcours, celui mis en avant illuminé avec son départ et son personnage, les zones à toucher et la tige
  * de chaque pastille. Redessiné à chaque mise en avant, sans toucher au décor.
  */
-export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string, sport: 'bike' | 'run'): string {
+export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string, sport: 'bike' | 'run', still = false): string {
   const { width: W, height: H, unit: u } = frame;
   const line = (d: string, w: number, color: string, extra = '', child = '') =>
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${n(w * u)}" stroke-linejoin="round" stroke-linecap="round" ${extra}>${child}</path>`;
@@ -52,8 +52,10 @@ export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string,
     else out.push(line(d, on ? 14 : 9, '#fff'), line(d, on ? 9 : 5, on ? ON : spot.color));
     out.push('</g>');
     // Des tirets qui avancent ; pas sur les lacets de l'Alpe, où ils brouillent le tracé.
-    if (on && id !== 'alpe-dhuez')
-      out.push(line(d, 1.8, '#fff', `stroke-dasharray="${n(2 * u)} ${n(10 * u)}"`, `<animate attributeName="stroke-dashoffset" from="0" to="${-n(12 * u)}" dur="0.8s" repeatCount="indefinite"/>`));
+    if (on && id !== 'alpe-dhuez') {
+      const run = still ? '' : `<animate attributeName="stroke-dashoffset" from="0" to="${-n(12 * u)}" dur="0.8s" repeatCount="indefinite"/>`;
+      out.push(line(d, 1.8, '#fff', `stroke-dasharray="${n(2 * u)} ${n(10 * u)}"`, run));
+    }
     out.push(`<path class="wm-hit" data-id="${id}" d="${d}"/>`);
   }
 
@@ -62,7 +64,12 @@ export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string,
     const route = routes[highlighted]!;
     const [x, y] = route[0]!;
     out.push(`<g transform="translate(${n(x)} ${n(y)}) scale(${n(u)})">${FLAG}</g>`);
-    out.push(`<g><animateMotion dur="${highlighted === 'tremblant' ? 34 : 20}s" repeatCount="indefinite" path="${pathOf(route)}"/><g transform="translate(0 ${-n(4 * u)}) scale(${n(u * 1.15)})" filter="url(#wm-sh)"><circle r="15" fill="#fff"/>${WHO[sport]}</g></g>`);
+    // Sans animations, il n'a pas de trajet à suivre : on le pose plus loin sur le tracé, à l'écart du drapeau.
+    const [px, py] = route[Math.floor(route.length * 0.3)]!;
+    const place = still
+      ? `<g class="wm-who" transform="translate(${n(px)} ${n(py)})">`
+      : `<g class="wm-who"><animateMotion dur="${highlighted === 'tremblant' ? 34 : 20}s" repeatCount="indefinite" path="${pathOf(route)}"/>`;
+    out.push(`${place}<g transform="translate(0 ${-n(4 * u)}) scale(${n(u * 1.15)})" filter="url(#wm-sh)"><circle r="15" fill="#fff"/>${WHO[sport]}</g></g>`);
   }
 
   // La tige de chaque pastille jusqu'à son tracé.

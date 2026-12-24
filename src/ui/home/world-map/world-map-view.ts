@@ -15,7 +15,8 @@ interface Deps {
   winter: boolean;
   /** À vélo ou à pied : qui parcourt le tracé. */
   sport(): 'bike' | 'run';
-  reducedMotion: boolean;
+  /** « Moins d'animations » : relu à chaque dessin. */
+  reducedMotion(): boolean;
 }
 
 const SHELL = `
@@ -109,7 +110,10 @@ export class WorldMapView implements WorldMapScreen {
   /** Tout le dessin, à la taille de la fenêtre. */
   private layout(): void {
     const area = this.el('.wm-area');
-    const frame = mapFrame(area.clientWidth || window.innerWidth, area.clientHeight || window.innerHeight);
+    // Les bandes de l'encoche, en marge intérieure de la zone (world-map.css).
+    const { paddingLeft, paddingRight } = getComputedStyle(area);
+    const inset = { left: parseFloat(paddingLeft) || 0, right: parseFloat(paddingRight) || 0 };
+    const frame = mapFrame(area.clientWidth || window.innerWidth, area.clientHeight || window.innerHeight, inset);
     this.frame = frame;
     const stage = this.el('.wm-stage');
     Object.assign(stage.style, { width: `${frame.width}px`, height: `${frame.height}px`, left: `${frame.left}px`, top: `${frame.top}px`, transform: `scale(${frame.scale})` });
@@ -118,8 +122,9 @@ export class WorldMapView implements WorldMapScreen {
     this.outlines ??= Object.fromEntries(this.deps.network.courses.map((c) => [c.id, courseOutline(this.deps.network, c.id, MAP_SPOTS[c.id]!.stepM)]));
     this.routes = Object.fromEntries(Object.entries(this.outlines).map(([id, o]) => [id, projectRoute(o.points, MAP_SPOTS[id]!, frame)]));
 
-    this.el('.wm-decor').innerHTML = drawDecor(frame, this.routes, { winter: this.deps.winter });
-    this.still('.wm-decor');
+    const decor = this.el('.wm-decor');
+    Object.assign(decor.style, { left: `${-frame.bleed.x}px`, top: `${-frame.bleed.y}px` });
+    decor.innerHTML = drawDecor(frame, this.routes, { winter: this.deps.winter });
     this.el('.wm-pins').replaceChildren(...this.deps.network.courses.map((c) => this.pin(c.id, frame)));
     this.showHighlight();
   }
@@ -148,8 +153,7 @@ export class WorldMapView implements WorldMapScreen {
     const { network, winter } = this.deps;
     const course = network.course(id)!;
 
-    this.el('.wm-routes').innerHTML = drawRoutes(frame, this.routes, id, this.deps.sport());
-    this.still('.wm-routes');
+    this.el('.wm-routes').innerHTML = drawRoutes(frame, this.routes, id, this.deps.sport(), this.deps.reducedMotion());
     for (const b of this.dialog.querySelectorAll<HTMLElement>('.wm-pin')) b.setAttribute('aria-pressed', String(b.dataset.id === id));
     this.el('.wm-kicker').textContent = courseKicker(course, network.worldOf(id).def, winter);
 
@@ -166,10 +170,5 @@ export class WorldMapView implements WorldMapScreen {
       '<small class="wm-credit"></small></div>';
     this.el('.wm-card h3').textContent = card.name;
     this.el('.wm-credit').textContent = card.credit ?? '';
-  }
-
-  /** « Moins d'animations » : le dessin reste, sans bouger. */
-  private still(layer: string): void {
-    if (this.deps.reducedMotion) this.el(layer).querySelector('svg')?.pauseAnimations();
   }
 }

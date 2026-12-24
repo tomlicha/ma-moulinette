@@ -19,7 +19,9 @@ const snowyAt = (fx: number, fy: number) => (fx > 0.72 && fy < 0.62) || ((fx - 0
  * que du cadre, des tracés (pour ne rien planter dessus) et de la saison : le choix d'un parcours ne le redessine pas.
  */
 export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter: boolean }): string {
-  const { width: W, height: H, unit: u } = frame;
+  const { width: W, height: H, unit: u, bleed } = frame;
+  // La toile : le cadre et ses marges (encoche, fenêtre très large ou très carrée).
+  const [VW, VH] = [W + 2 * bleed.x, H + 2 * bleed.y];
   const rnd = seeded();
   const X = (f: number) => f * W;
   const Y = (f: number) => f * H;
@@ -50,7 +52,7 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
     <linearGradient id="wm-land" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFD98F"/><stop offset="1" stop-color="#97C16B"/></linearGradient>
     <linearGradient id="wm-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${n(Y(0.35))}"><stop offset="0" stop-color="#14163F"/><stop offset=".65" stop-color="#2C2F72"/><stop offset="1" stop-color="#6A5AAE"/></linearGradient>
     <linearGradient id="wm-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5FB4DE"/><stop offset="1" stop-color="#8FD0EC"/></linearGradient>
-    </defs><rect width="${W}" height="${H}" fill="url(#wm-land)"/>`);
+    </defs><rect x="${-bleed.x}" y="${-bleed.y}" width="${VW}" height="${VH}" fill="url(#wm-land)"/>`);
 
   // Sols : les champs, puis les régions (alpage, automne, Laurentides, ville).
   for (let i = 0; i < 34; i++) area(rnd(), rnd(), 0.03 + rnd() * 0.05, 0.04 + rnd() * 0.07, ['#AFD07C', '#C9DF97', '#A3C873', '#D3DC8E'][Math.floor(rnd() * 4)]!, 0.7, 10, 0.45);
@@ -64,7 +66,7 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
   area(0.645, 0.8, 0.1, 0.15, winter ? '#EEF3F7' : '#D9D3C2', 0.95, 16, 0.25);
 
   // Eau : la rivière et les lacs, avec leur berge.
-  const river = `M-20 ${n(Y(0.93))} C ${n(X(0.18))} ${n(Y(0.87))}, ${n(X(0.3))} ${n(Y(0.99))}, ${n(X(0.5))} ${n(Y(0.945))} S ${n(X(0.66))} ${n(Y(0.9))}, ${n(X(0.74))} ${n(Y(0.945))} S ${n(X(0.92))} ${n(Y(0.88))}, ${n(W + 20)} ${n(Y(0.72))}`;
+  const river = `M${-bleed.x - 20} ${n(Y(0.93))} L -20 ${n(Y(0.93))} C ${n(X(0.18))} ${n(Y(0.87))}, ${n(X(0.3))} ${n(Y(0.99))}, ${n(X(0.5))} ${n(Y(0.945))} S ${n(X(0.66))} ${n(Y(0.9))}, ${n(X(0.74))} ${n(Y(0.945))} S ${n(X(0.92))} ${n(Y(0.88))}, ${n(W + 20)} ${n(Y(0.72))} L ${W + bleed.x + 20} ${n(Y(0.72))}`;
   out.push(`<path d="${river}" fill="none" stroke="#E9DDA8" stroke-width="${n(27 * u)}"/><path d="${river}" fill="none" stroke="#72C0E4" stroke-width="${n(19 * u)}"/><path d="${river}" fill="none" stroke="#B9E4F6" stroke-width="${n(3 * u)}" stroke-dasharray="${n(18 * u)} ${n(46 * u)}" stroke-linecap="round"/>`);
   const lake = (fx: number, fy: number, rx: number, ry: number) => {
     const d = blob(fx, fy, rx, ry, 12, 0.22);
@@ -147,12 +149,11 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
     if (((fx - 0.345) / 0.08) ** 2 + ((fy - 0.785) / 0.12) ** 2 < 1 || ((fx - 0.955) / 0.065) ** 2 + ((fy - 0.44) / 0.085) ** 2 < 1) return false;
     if (((fx - 0.645) / 0.11) ** 2 + ((fy - 0.8) / 0.16) ** 2 < 1) return false;
     if (Math.abs(fy - 0.93) < 0.05 && fx < 0.8) return false;
+    if (fx > 1 && Math.abs(fy - 0.72) < 0.06) return false;
     return !sprites.some((s) => Math.abs(s.x - x) < 34 * u && Math.abs(s.y - 14 * u - y) < 34 * u);
   };
   const autumn = () => AUTUMN[Math.floor(rnd() * AUTUMN.length)]!;
-  for (let g = 0; g < 150; g++) {
-    const gx = rnd() * W;
-    const gy = rnd() * H;
+  const grove = (gx: number, gy: number) => {
     const count = 3 + Math.floor(rnd() * 10);
     const inMaples = gx / W > 0.27 && gx / W < 0.66 && gy / H > 0.33 && gy / H < 0.72;
     const conifer = !inMaples && (gx / W < 0.3 || gx / W > 0.72 ? rnd() < 0.85 : rnd() < 0.25);
@@ -164,7 +165,8 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
       const tree = inMaples ? leaf(autumn(), snow) : conifer ? pine(CONIFER, snow) : leaf(BROADLEAF, snow);
       add(x, y, tree, u * (0.75 + rnd() * 0.45));
     }
-  }
+  };
+  for (let g = 0; g < 150; g++) grove(rnd() * W, rnd() * H);
   // Les érables, serrés autour du Col.
   for (const [fx, fy] of [[0.4, 0.42], [0.53, 0.41], [0.39, 0.66], [0.52, 0.665], [0.57, 0.42], [0.3, 0.655], [0.555, 0.595], [0.455, 0.44], [0.44, 0.61], [0.5, 0.56]] as const)
     for (let i = 0; i < 7; i++) {
@@ -173,9 +175,19 @@ export function drawDecor(frame: MapFrame, routes: Routes, { winter }: { winter:
       if (onRoad(x, y, 20) || inSky(x, y, 14 * u)) continue;
       add(x, y, leaf(autumn()), u * (0.7 + rnd() * 0.45));
     }
+  // Les marges, boisées à la même densité : tirées après le reste, elles ne déplacent rien dans le cadre.
+  const groves = (area: number) => Math.round((150 * area) / (W * H));
+  for (let g = groves(bleed.x * VH); g > 0; g--) {
+    grove(-rnd() * bleed.x, rnd() * VH - bleed.y);
+    grove(W + rnd() * bleed.x, rnd() * VH - bleed.y);
+  }
+  for (let g = groves(bleed.y * W); g > 0; g--) {
+    grove(rnd() * W, -rnd() * bleed.y);
+    grove(rnd() * W, H + rnd() * bleed.y);
+  }
   sprites.sort((a, b) => a.y - b.y);
   out.push(...sprites.map((s) => s.svg));
   out.push(`<g transform="translate(${n(liftAt[0])} ${n(liftAt[1])}) scale(${n(1.15 * u)})">${liftIcon(1)}</g>`);
 
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out.join('')}</svg>`;
+  return `<svg width="${VW}" height="${VH}" viewBox="${-bleed.x} ${-bleed.y} ${VW} ${VH}" aria-hidden="true">${out.join('')}</svg>`;
 }

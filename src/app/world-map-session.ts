@@ -25,6 +25,8 @@ interface Deps {
   detail(id: string): void;
   /** La carte recouvre la scène du garage : inutile de la dessiner. */
   covered(on: boolean): void;
+  /** Ferme la carte détaillée, si elle est ouverte par-dessus. */
+  closeDetail(): void;
 }
 
 /**
@@ -69,6 +71,7 @@ export class WorldMapSession implements WorldMapIntents {
     if (this.highlighted === undefined) return;
     // Avant de fermer : la fermeture de la fenêtre redemande `dismiss`.
     this.highlighted = undefined;
+    this.deps.closeDetail();
     this.screen.close();
     this.deps.covered(false);
   }

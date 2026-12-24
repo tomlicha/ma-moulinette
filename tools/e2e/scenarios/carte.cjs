@@ -1,8 +1,9 @@
 'use strict';
 // La carte des parcours (docs/design/accueil-garage.md) : l'affiche du garage ouvre le monde illustré plein cadre. Tout y
 // tient (pastilles sans recouvrement, cibles de 44 px, aucun défilement) ; regarder un parcours ne le choisit pas ; « Plan
-// détaillé » ; « Choisir ce parcours » ; la croix, Échap et le focus rendu à l'affiche ; le clavier ; l'appareil tourné ;
-// un changement d'écran carte ouverte. L'appareil est celui du profil demandé (lib.cjs).
+// détaillé » ; « Choisir ce parcours » ; la croix, Échap et le focus rendu à l'affiche ; le clavier ; « moins
+// d'animations » ; une encoche (simulée) ; l'appareil tourné ; un changement d'écran carte ouverte ; l'ancien menu, dont la
+// carte détaillée ne se ferme pas toute seule. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
 const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
 
@@ -96,10 +97,53 @@ module.exports = async function carte({ browser, url }) {
   await sleep(400);
   await steps.mark('Échap', { open: false, homeTitle: 'Alpe d’Huez', focus: 'poster' });
 
+  // « Moins d'animations » : rien ne bouge, et le personnage est posé sur le tracé, pas resté dans un coin.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openMap();
+  const still = await page.evaluate(() => {
+    const map = document.getElementById('world-map');
+    const who = map.querySelector('.wm-who').getBoundingClientRect();
+    return { animations: map.querySelectorAll('.wm-routes :is(animate, animateMotion)').length, inside: who.left > 20 && who.top > 20 };
+  });
+  if (still.animations || !still.inside) steps.failures.push(`moins d’animations : ${JSON.stringify(still)}`);
+  await page.locator('#world-map .wm-close').click();
+  await sleep(300);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Une encoche (les pilotes n'en ont pas : on la simule sur les tailles de téléphone) : le monde va jusqu'aux bords, ce
+  // qu'on touche reste dedans.
+  if (page.viewportSize().height < 520) {
+    const notch = 47;
+    await page.evaluate((px) => {
+      const map = document.getElementById('world-map');
+      map.style.setProperty('--wm-safe-left', `${px}px`);
+      map.style.setProperty('--wm-safe-right', `${px}px`);
+    }, notch);
+    await openMap();
+    await steps.mark('encoche', { overlaps: '', outside: '', small: '' });
+    const bleed = await page.evaluate((px) => {
+      const map = document.getElementById('world-map');
+      const decor = map.querySelector('.wm-decor svg').getBoundingClientRect();
+      const hidden = [...map.querySelectorAll('.wm-pin, .wm-card, .wm-title, .wm-close')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.left < px - 1 || r.right > innerWidth - px + 1;
+      });
+      return { edgeToEdge: decor.left <= 0.5 && decor.right >= innerWidth - 0.5, underNotch: hidden.map((e) => e.dataset.id ?? e.className).join(' ') };
+    }, notch);
+    if (!bleed.edgeToEdge || bleed.underNotch) steps.failures.push(`encoche : ${JSON.stringify(bleed)}`);
+    await screenshot(page, path.join(ROOT, '.e2e', `carte-${profile}-encoche.png`));
+    await page.locator('#world-map .wm-close').click();
+    await sleep(300);
+    await page.evaluate(() => document.getElementById('world-map').removeAttribute('style'));
+  }
+
   // Appareil tourné, carte ouverte (tactile) : on invite à tourner, la croix reste ; au retour, la carte est recadrée.
   if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
     const size = page.viewportSize();
     await openMap();
+    // Sur Android, le toucher a mis la page en plein écran : le navigateur piloté refuse alors de redimensionner la fenêtre.
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await sleep(300);
     await page.setViewportSize({ width: size.height, height: size.width });
     await sleep(600);
     await steps.mark('en portrait', { open: true, turn: true, pins: 0, small: '', noScroll: true });
@@ -115,6 +159,18 @@ module.exports = async function carte({ browser, url }) {
   await page.evaluate(() => (location.hash = '#appareils'));
   await sleep(600);
   await steps.mark('écran changé', { open: false, svgs: 0, modal: 0 });
+
+  // L'ancien menu : sa carte détaillée reste ouverte quand on revient à l'onglet.
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await sleep(600);
+  await page.locator('#home-style-chip').click();
+  await sleep(600);
+  await page.evaluate(() => document.getElementById('course-map').click());
+  await sleep(400);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(200);
+  await steps.mark('ancien menu, plan détaillé', { open: false, detail: /Alpe d’Huez/ });
+  await page.keyboard.press('Escape');
 
   const failures = [...steps.failures];
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

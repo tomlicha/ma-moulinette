@@ -10,6 +10,7 @@ function setup(canOpen = true) {
     choose: vi.fn(),
     detail: vi.fn(),
     covered: vi.fn(),
+    closeDetail: vi.fn(),
   };
   return { session: new WorldMapSession(screen, deps), screen, deps };
 }
@@ -67,6 +68,15 @@ describe('WorldMapSession', () => {
     expect(deps.choose).not.toHaveBeenCalled();
     expect(screen.close).toHaveBeenCalledTimes(1);
     expect(deps.covered.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('fermer emporte le plan détaillé, seulement si la carte était ouverte (celui de l’ancien menu reste)', () => {
+    const { session, deps } = setup();
+    session.dismiss();
+    expect(deps.closeDetail).not.toHaveBeenCalled();
+    session.open(null);
+    session.dismiss();
+    expect(deps.closeDetail).toHaveBeenCalledTimes(1);
   });
 
   it('le détail porte sur le parcours mis en avant, sans fermer', () => {

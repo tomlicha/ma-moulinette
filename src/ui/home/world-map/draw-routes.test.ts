@@ -21,6 +21,15 @@ describe('drawRoutes', () => {
     expect(drawRoutes(frame, routes, 'velodrome', 'bike')).not.toContain('<animateMotion');
   });
 
+  it('sans animations, rien ne bouge et le personnage est posé sur le tracé, loin du départ', () => {
+    const svg = drawRoutes(frame, routes, 'col', 'bike', true);
+    expect(svg).not.toContain('<animate');
+    const [, x, y] = /<g class="wm-who" transform="translate\(([-\d.]+) ([-\d.]+)\)/.exec(svg)!.map(Number);
+    const gap = (p: [number, number]) => Math.hypot(p[0] - x!, p[1] - y!);
+    expect(Math.min(...routes.col!.map(gap))).toBeLessThan(1);
+    expect(gap(routes.col![0]!)).toBeGreaterThan(20);
+  });
+
   it.each(WORLDS.courses.map((c) => c.id))('%s se dessine sans valeur cassée', (id) => {
     expect(drawRoutes(frame, routes, id, 'bike')).not.toMatch(/NaN|undefined/);
   });

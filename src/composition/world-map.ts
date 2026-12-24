@@ -13,7 +13,7 @@ export function composeWorldMap(w: Wiring, covered: (on: boolean) => void): { op
     network: WORLDS,
     winter: w.winter,
     sport: () => w.devicesView.sport,
-    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
   const session = new WorldMapSession(view, {
     ids: WORLDS.courses.map((c) => c.id),
@@ -22,15 +22,15 @@ export function composeWorldMap(w: Wiring, covered: (on: boolean) => void): { op
     choose: (id) => w.home.chooseCourse(id),
     detail: (id) => w.home.openCourseDetail(id),
     covered,
+    // La carte détaillée, ouverte par-dessus, part avec elle : sans cela la page resterait bloquée derrière.
+    closeDetail: () => {
+      const detail = $<HTMLDialogElement>('map-dialog');
+      if (detail.open) detail.close();
+    },
   });
   view.bind(session);
   return {
     open: (opener) => session.open(opener),
-    dismiss: () => {
-      // La carte détaillée, ouverte par-dessus, part avec elle : sans cela la page resterait bloquée derrière.
-      const detail = $<HTMLDialogElement>('map-dialog');
-      if (detail.open) detail.close();
-      session.dismiss();
-    },
+    dismiss: () => session.dismiss(),
   };
 }

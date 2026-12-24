@@ -42,8 +42,8 @@ describe('places sur la carte', () => {
 
 describe('mapFrame', () => {
   it('le cadre suit la fenêtre', () => {
-    expect(mapFrame(1280, 800)).toEqual({ width: 1280, height: 800, phone: false, unit: 1, scale: 1, left: 0, top: 0 });
-    expect(mapFrame(844, 390)).toEqual({ width: 844, height: 390, phone: true, unit: 0.66, scale: 1, left: 0, top: 0 });
+    expect(mapFrame(1280, 800)).toEqual({ width: 1280, height: 800, phone: false, unit: 1, scale: 1, left: 0, top: 0, bleed: { x: 0, y: 0 } });
+    expect(mapFrame(844, 390)).toEqual({ width: 844, height: 390, phone: true, unit: 0.66, scale: 1, left: 0, top: 0, bleed: { x: 0, y: 0 } });
   });
 
   it('sur une fenêtre plus carrée (tablette), le monde grandit en hauteur : pas de bandes en haut et en bas', () => {
@@ -53,6 +53,23 @@ describe('mapFrame', () => {
     expect(f.top).toBeCloseTo(0, 0);
     // Très carrée : la hauteur s'arrête, des marges restent plutôt qu'un dessin étiré.
     expect(mapFrame(900, 900).height).toBe(920);
+  });
+});
+
+describe('mapFrame avec une encoche', () => {
+  const f = mapFrame(844, 390, { left: 47, right: 47 });
+
+  it('les pastilles restent entre les marges, le dessin va jusqu’aux bords de la fenêtre', () => {
+    expect(f.left).toBeGreaterThanOrEqual(47);
+    expect(f.left + f.width * f.scale).toBeLessThanOrEqual(844 - 47 + 0.01);
+    expect(f.bleed.x * f.scale).toBeGreaterThanOrEqual(f.left);
+    expect((f.width + f.bleed.x) * f.scale + f.left).toBeGreaterThanOrEqual(844);
+  });
+
+  it('les pastilles ne se chevauchent pas', () => {
+    const boxes = Object.values(MAP_SPOTS).map((s) => pinBox(s, f));
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1)) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
   });
 });
 

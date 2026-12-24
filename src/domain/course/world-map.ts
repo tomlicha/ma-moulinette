@@ -38,12 +38,16 @@ export interface MapFrame {
   scale: number;
   left: number;
   top: number;
+  /** Ce que le décor dessine au-delà du cadre, en unités de la carte, pour atteindre les bords de la fenêtre. */
+  bleed: { x: number; y: number };
 }
 
 const PHONE_MAX_H = 520;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function mapFrame(viewportW: number, viewportH: number): MapFrame {
+/** `inset` : les bandes latérales d'une encoche ; le cadre (pastilles, fiche) tient entre elles, le décor les couvre. */
+export function mapFrame(windowW: number, viewportH: number, inset = { left: 0, right: 0 }): MapFrame {
+  const viewportW = windowW - inset.left - inset.right;
   const phone = viewportH < PHONE_MAX_H;
   const base = phone ? 390 : 800;
   const width = Math.round(clamp((base * viewportW) / viewportH, phone ? 760 : 1200, phone ? 900 : 1500));
@@ -51,7 +55,11 @@ export function mapFrame(viewportW: number, viewportH: number): MapFrame {
   const height = Math.round(clamp((width * viewportH) / viewportW, base, base * 1.15));
   const unit = phone ? 0.66 : Math.min(width / 1280, height / 800);
   const scale = Math.min(viewportW / width, viewportH / height);
-  return { width, height, phone, unit, scale, left: (viewportW - width * scale) / 2, top: (viewportH - height * scale) / 2 };
+  const left = inset.left + (viewportW - width * scale) / 2;
+  const top = (viewportH - height * scale) / 2;
+  // Un centième de tolérance : les erreurs d'arrondi ne font pas une marge.
+  const beyond = (px: number) => Math.max(0, Math.ceil(px / scale - 0.01));
+  return { width, height, phone, unit, scale, left, top, bleed: { x: beyond(Math.max(left, windowW - left - width * scale)), y: beyond(top) } };
 }
 
 /** Le tracé ajusté à sa zone, proportions gardées, nord en haut (z croît vers le sud, comme y). */

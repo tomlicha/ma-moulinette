@@ -1,10 +1,12 @@
 /* La carte des parcours plein cadre (world-map-view.ts). Les tailles sont en unités du dessin, que la scène met à
    l'échelle de la fenêtre ; `[data-phone]` : la disposition resserrée d'un téléphone couché. */
-.world-map { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #A9CC78; color: #14171A; font-family: Barlow, system-ui, sans-serif; }
+.world-map { --wm-safe-left: env(safe-area-inset-left, 0px); --wm-safe-right: env(safe-area-inset-right, 0px); width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #A9CC78; color: #14171A; font-family: Barlow, system-ui, sans-serif; }
 .world-map:not([open]) { display: none; }
-.wm-area { position: absolute; top: 0; bottom: 0; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); overflow: hidden; }
-.wm-stage { position: absolute; transform-origin: 0 0; overflow: hidden; }
-.wm-decor, .wm-routes, .wm-pins { position: absolute; inset: 0; }
+/* La zone couvre la fenêtre ; ses marges intérieures disent les bandes de l'encoche, que seul le décor occupe. */
+.wm-area { position: absolute; inset: 0; box-sizing: border-box; padding: 0 var(--wm-safe-right) 0 var(--wm-safe-left); overflow: hidden; }
+.wm-stage { position: absolute; transform-origin: 0 0; }
+.wm-routes, .wm-pins { position: absolute; inset: 0; }
+.wm-decor { position: absolute; }
 .wm-decor svg, .wm-routes svg { display: block; }
 .wm-routes, .wm-pins { pointer-events: none; }
 .wm-routes .wm-hit { fill: none; stroke: transparent; stroke-width: 22px; pointer-events: stroke; cursor: pointer; }
@@ -40,7 +42,7 @@
 .wm-title small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #B8470B; }
 .wm-title h2 { margin: 0; font: 700 26px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; }
 
-.world-map button.wm-close { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #FFFCF5; color: #14171A; box-shadow: 0 3px 0 #C9B48A, 0 6px 14px rgb(0 0 0 / .25); }
+.world-map button.wm-close { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, var(--wm-safe-right)); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; background: #FFFCF5; color: #14171A; box-shadow: 0 3px 0 #C9B48A, 0 6px 14px rgb(0 0 0 / .25); }
 .wm-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 
 .wm-stage[data-phone] .wm-med { width: 44px; height: 44px; border-width: 3px; }
@@ -55,8 +57,9 @@
 .wm-stage[data-phone] .wm-chips span { padding: 3px 2px; font-size: 9.5px; }
 .wm-stage[data-phone] .wm-chips b { font-size: 15px; }
 .wm-stage[data-phone] .wm-actions { gap: 6px; margin-top: 5px; }
-.world-map .wm-stage[data-phone] button.wm-go { min-height: 44px; font-size: 14px; }
-.world-map .wm-stage[data-phone] button.wm-plan { width: 58px; min-height: 44px; font-size: 11px; }
+/* 46 et non 44 : avec une encoche, la scène est réduite d'un centième ou deux. */
+.world-map .wm-stage[data-phone] button.wm-go { min-height: 46px; font-size: 14px; }
+.world-map .wm-stage[data-phone] button.wm-plan { width: 58px; min-height: 46px; font-size: 11px; }
 .wm-stage[data-phone] .wm-credit { margin-top: 6px; font-size: 8px; }
 .wm-stage[data-phone] .wm-title { left: 8px; top: 8px; padding: 5px 12px; }
 .wm-stage[data-phone] .wm-title small { font-size: 9px; }
