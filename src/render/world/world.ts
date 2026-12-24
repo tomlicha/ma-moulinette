@@ -42,7 +42,7 @@ import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
 import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 import { WinterMask } from './winter';
-import { buildTremblantRoadside } from './tremblant-roadside';
+import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
@@ -789,7 +789,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const cityStreets = yield* buildCityStreets(layout, (cityBuildings.userData.footprints ?? []) as CityBuilding[], winter, festive);
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;

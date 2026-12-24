@@ -127,6 +127,16 @@ module.exports = async function lastride({ browser, url }) {
   if (!(server.saved?.timerS >= 120) || fit.subarray(8, 12).toString() !== '.FIT') {
     steps.fail(`envoi : ${server.saved?.timerS} s, en-tête « ${fit.subarray(8, 12)} »`);
   }
+  // La trace GPS : chaque seconde en plein océan, à quelques kilomètres du garage (34°05′ N, 30°15′ O).
+  const { Decoder, Stream } = await import('@garmin/fitsdk');
+  const records = fit.length ? (new Decoder(Stream.fromByteArray(Array.from(fit))).read().messages.recordMesgs ?? []) : [];
+  const near = (semicircles, deg) => Math.abs((semicircles * 180) / 2 ** 31 - deg) < 0.1;
+  // Les premières secondes pédalées avant que la sortie ne s'affiche n'ont pas de place : quelques-unes au plus.
+  const placed = records.filter((r) => r.positionLat !== undefined);
+  const astray = placed.filter((r) => !near(r.positionLat, 34 + 5 / 60) || !near(r.positionLong, -30.25)).length;
+  if (!placed.length || records.length - placed.length > 5 || astray) {
+    steps.fail(`trace GPS : ${placed.length} point(s) placés sur ${records.length}, dont ${astray} loin du garage`);
+  }
 
   await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await goTo('#accueil');
