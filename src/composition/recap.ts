@@ -90,6 +90,7 @@ export function composeRecap(w: Wiring): void {
     log: w.log,
     changed: (id, archived) => {
       // Rangée : elle n'est plus la séance choisie, l'accueil revient à la sortie libre.
+      if (archived) w.todayChoice.forget(`lib:${id}`); // faite : elle n'est plus le choix du jour
       if (archived && w.homeWorkouts.choice === `lib:${id}`) w.chooseWorkout('');
       w.refreshWorkoutChoices();
       w.editor.libraryChanged();

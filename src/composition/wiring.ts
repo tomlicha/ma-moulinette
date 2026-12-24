@@ -43,6 +43,7 @@ import type { HomeWorkoutsView } from '../ui/home/home-workouts-view';
 import type { WorkoutControlsView } from '../ui/ride/workout-controls-view';
 import type { WorkoutLibrary } from '../domain/workout/library';
 import type { WorkoutSession } from '../app/workout-session';
+import type { TodayChoice } from '../app/today-choice';
 import type { RemoteRiderView, WorldClient } from '../infra/net/world-client';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import type { Quality } from '../render/core/quality';
@@ -67,6 +68,11 @@ export interface Wiring {
   calendar: { open(): void; wall(): { day: string | undefined; today: boolean } | undefined; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
+  /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */
+  pickWorkout: (value: string) => void;
+  /** La séance choisie est-elle celle du jour, et « puis mar. 29 : Seuil ». */
+  planNotes: () => { today: boolean; next: string | undefined };
+  todayChoice: Pick<TodayChoice, 'forget'>;
   chooseWorkout: (value: string) => void;
   /** La surveillance du Zwift Cog, jointe aux rapports. */
   cog: CogDiagnostics;

@@ -41,7 +41,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
       if (w.workoutSession.running) return panel.notice('Une séance est déjà en cours.');
       panel.close();
       w.devicesView.chooseSport(s.sport === 'run' ? 'run' : 'bike');
-      w.chooseWorkout(`lib:${s.id}`);
+      w.pickWorkout(`lib:${s.id}`);
       w.autoStart.armChoice();
       // Le « Rouler » de l'accueil, avec ses vérifications : s'il manque un appareil, il le dit.
       $('home-ride').click();
