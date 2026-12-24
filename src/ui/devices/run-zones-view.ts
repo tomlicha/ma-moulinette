@@ -3,6 +3,7 @@ import { formatPace, parsePace } from '../../domain/run/pace';
 import { paceRangeText, paceZoneRanges } from '../../domain/run/pace-zones';
 import { THRESHOLD_PACE_LIMITS } from '../../domain/run/runner-params';
 import { clampValue } from '../../domain/sim/rider-limits';
+import './run-zones.css';
 
 /** Pas du réglage de l'allure au seuil, en secondes par kilomètre. */
 const PACE_STEP_S = 5;

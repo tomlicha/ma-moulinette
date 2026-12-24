@@ -1,5 +1,6 @@
 import { boundedFactor, calibrationFromPaces, NO_CALIBRATION } from '../../domain/run/calibration';
 import { formatPace, parsePace } from '../../domain/run/pace';
+import './footpod-calibration.css';
 
 const written = (f: number) => f.toFixed(3).replace('.', ',');
 

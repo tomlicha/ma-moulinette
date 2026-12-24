@@ -1,4 +1,5 @@
 import type { RecapCalibration } from './recap';
+import './recap-calibration.css';
 
 /** Ce que la feuille d'étalonnage demande à l'écran qui la porte. */
 export interface CalibrationSheetDeps {
