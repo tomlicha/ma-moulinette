@@ -52,3 +52,45 @@ describe('les volumes d’un immeuble de Montréal', () => {
     expect(partsOf(b(), flatSite)).toEqual(partsOf(b(), flatSite));
   });
 });
+
+describe('les détails sur rue', () => {
+  it('un plex de trois étages : deux portes, un escalier et un balcon par logement', () => {
+    const p = partsOf(b(), flatSite);
+    expect(of(p, 'door')).toHaveLength(6);
+    expect(of(p, 'stair')).toHaveLength(3);
+    expect(of(p, 'balcony')).toHaveLength(3);
+  });
+
+  it('un seul étage : ni escalier ni porte à l’étage', () => {
+    const p = partsOf(b({ wallM: 3.5, flat: true }), flatSite);
+    expect(of(p, 'stair')).toHaveLength(0);
+    expect(of(p, 'door')).toHaveLength(3);
+    expect(of(p, 'door').every((d) => d.y < 0.3)).toBe(true);
+  });
+
+  it('pas d’escalier quand la façade touche presque la route', () => {
+    // La façade +z est à z = 6 ; la route à z = 13 : 7 m.
+    const p = partsOf(b(), { ...flatSite, distToRoad: (_x, z) => Math.abs(z - 13) });
+    expect(of(p, 'stair')).toHaveLength(0);
+    expect(of(p, 'door')).toHaveLength(3);
+  });
+
+  it('pose les escaliers au sol de leur logement', () => {
+    const site = { ...flatSite, groundAt: (x: number) => x * 0.1, baseY: -2 };
+    const stairs = of(partsOf(b(), site), 'stair');
+    expect(stairs).toHaveLength(3);
+    for (const s of stairs) expect(Math.abs(s.y - site.groundAt(s.x))).toBeLessThan(0.3);
+  });
+
+  it('donne à un grand immeuble une entrée sur la rue', () => {
+    const doors = of(partsOf(b({ w: 40, d: 30, wallM: 20, flat: true }), flatSite), 'door');
+    expect(doors).toHaveLength(1);
+    expect(doors[0]!.z).toBeGreaterThan(14.9);
+  });
+
+  it('met les portes sur la façade qui regarde la route', () => {
+    const p = partsOf(b(), { ...flatSite, distToRoad: (x) => Math.abs(x + 30) });
+    expect(of(p, 'door').length).toBeGreaterThan(0);
+    for (const d of of(p, 'door')) expect(d.x).toBeLessThan(-10.9);
+  });
+});

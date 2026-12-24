@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { hash } from './building-parts';
+import { ROAD_HALF } from './world-layout';
 
 /**
  * De quoi est fait chaque immeuble de Montréal : des règles seules, sans rien dessiner. Une emprise relevée donne une
@@ -50,6 +51,12 @@ const BAY_M = 7.5;
 const STOREY_M = 3.1;
 /** Appui des fenêtres au-dessus du plancher, en m. */
 const SILL_M = 0.9;
+/** Aucun escalier sur une façade à moins de cette distance de l'axe de la route : il déborde d'un bon mètre, en m. */
+export const STAIR_CLEAR_M = ROAD_HALF + 4.5;
+/** Largeur d'une porte unité, et l'agrandissement de l'entrée d'un grand immeuble. */
+const ENTRANCE_SCALE = 1.5;
+/** Étage à partir duquel le dernier a un balcon. */
+const BALCONY_FLOORS = 3;
 
 /** Couleurs relevées, dans l'ordre des codes du fichier de données : brique rouge, pierre grise, béton, brique jaune. */
 const SURVEYED = [0xb8664d, 0xb9b6ae, 0xc8c8c4, 0xd9b873];
@@ -63,6 +70,8 @@ const SLAB = 0x6d7177;
 const STONE = 0x9a968c;
 /** Fenêtres : la couleur d'instance ne change rien, les teintes sont portées par les sommets. */
 const PLAIN = 0xffffff;
+const DOORS = [0x7a2e2a, 0x2f5d50, 0x3c4a63, 0xe8e2d4, 0x5a4632];
+const IRON = 0x2b2f36;
 
 export function kindOf(b: CityBuilding): BuildingKind {
   if (!b.flat && b.wallM <= HOUSE_MAX_M) return 'house';
@@ -150,6 +159,25 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
     }
   }
 
+  // Sur la rue : les portes, et l'escalier extérieur d'un plex, qui mène au logement du premier étage.
+  const door = (along: number, y: number, scale: number, r: number) => put('door', front.at(along, front.depth / 2), y, front.yaw, scale, scale > 1 ? 1.2 : 1, 1, pick(DOORS, r));
+  const middle = front.at(0, front.depth / 2);
+  const stairs = kind === 'plex' && floors >= 2 && site.distToRoad(middle.x, middle.z) >= STAIR_CLEAR_M;
+  if (kind === 'block') door(0, grounds[0]!, ENTRANCE_SCALE, seed);
+  else if (kind === 'house') door(0, grounds[0]!, 1, seed);
+  else {
+    for (let i = 0; i < bays; i++) {
+      const centre = -front.length / 2 + (i + 0.5) * bayM;
+      const ground = grounds[i]!;
+      door(centre - bayM / 4, ground, 1, hash(b.x + i, b.z));
+      if (stairs) {
+        put('stair', front.at(centre - bayM / 4, front.depth / 2), ground, front.yaw, 1, floorM, 1, IRON);
+        door(centre - bayM / 4, ground + floorM, 1, hash(b.z + i, b.x));
+      }
+      if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, IRON);
+    }
+  }
+
   // Les fenêtres : une paire par travée, par étage et par face. Les travées de la rue et de l'arrière suivent les
   // logements ; les côtés d'un plex prennent le sol du logement du bout.
   for (const face of [0, 1, 2, 3] as const) {
@@ -162,7 +190,11 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       // L'arrière court à rebours de la rue ; le côté `street + 1` touche le dernier logement.
       const bay = kind !== 'plex' ? 0 : own ? (face === street ? i : bays - 1 - i) : face === (street + 1) % 4 ? bays - 1 : 0;
       const ground = grounds[bay]!;
-      for (let floor = 0; floor < floors; floor++) put('windows', f.at(along, f.depth / 2), ground + floor * floorM + SILL_M, f.yaw, w, 1, 1, PLAIN);
+      for (let floor = 0; floor < floors; floor++) {
+        // Sur la rue d'un plex, la porte prend la moitié gauche : les fenêtres se serrent à droite.
+        const doored = face === street && kind === 'plex' && (floor === 0 || (floor === 1 && stairs));
+        put('windows', f.at(doored ? along + w / 4 : along, f.depth / 2), ground + floor * floorM + SILL_M, f.yaw, doored ? w / 2 : w, 1, 1, PLAIN);
+      }
     }
   }
   return out;
