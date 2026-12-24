@@ -49,8 +49,8 @@ class Strips {
     else this.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
   }
 
-  /** Une bande le long d'une suite de points, entre les écarts `latA` et `latB` de sa ligne, à `lift` au-dessus du sol. */
-  along(layout: WorldLayout, line: readonly Point[], latA: number, latB: number, lift: number, keep: (x: number, z: number) => boolean = () => true) {
+  /** Une bande le long d'une suite de points, entre les écarts `latA` et `latB` de sa ligne, à `lift` (bord `latB` : `liftB`) au-dessus du sol. */
+  along(layout: WorldLayout, line: readonly Point[], latA: number, latB: number, lift: number, keep: (x: number, z: number) => boolean = () => true, liftB = lift) {
     let last: [[number, number, number], [number, number, number], number] | undefined;
     let s = 0;
     for (const [i, p] of line.entries()) {
@@ -64,7 +64,7 @@ class Strips {
         continue;
       }
       // Chaque bord à sa hauteur : au débouché, la bande suit la pente du circuit.
-      const section: [[number, number, number], [number, number, number], number] = [[a[0], surfaceY(layout, a[0], a[1]) + lift, a[1]], [b[0], surfaceY(layout, b[0], b[1]) + lift, b[1]], s];
+      const section: [[number, number, number], [number, number, number], number] = [[a[0], surfaceY(layout, a[0], a[1]) + lift, a[1]], [b[0], surfaceY(layout, b[0], b[1]) + liftB, b[1]], s];
       if (last) this.quad([last[0], last[1], section[0], section[1]], latA, latB, last[2], s);
       last = section;
       s += STEP_M;
@@ -100,7 +100,9 @@ export function crossSidewalks(layout: WorldLayout, mouths: readonly Mouth[]): T
   for (const { arm } of mouths) {
     const line = armPoints(arm, STEP_M);
     const half = arm.width / 2;
-    for (const [a, b] of [[half, half + WALK_M], [-half - WALK_M, -half]] as const) strips.along(layout, line, a, b, SIDEWALK_LIFT_M, beyond);
+    // Le bord côté rue descend jusqu'à la chaussée : pas de jour sous le trottoir.
+    strips.along(layout, line, half, half + WALK_M, LIFT_M, beyond, SIDEWALK_LIFT_M);
+    strips.along(layout, line, -half - WALK_M, -half, SIDEWALK_LIFT_M, beyond, LIFT_M);
   }
   return strips.geometry();
 }

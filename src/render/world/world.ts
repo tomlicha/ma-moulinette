@@ -182,16 +182,17 @@ type Keep = (e: Edge, i: number, s0: number, s1: number) => boolean;
  * Bande de largeur variable le long de chaque route, de `latA` à `latB` (positif = à gauche), en pas de `stepM`.
  * Un seul maillage pour toutes les routes : quelques appels de dessin pour tout le réseau.
  */
-function* ribbonSteps(
+export function* ribbonSteps(
   layout: WorldLayout,
   latA: number,
   latB: number,
-  lift: number,
+  lift: number | ((lat: number) => number),
   stepM: number,
   keep: Keep = () => true,
   span: (e: Edge) => { from: number; to: number } | { from: number; to: number }[] = (e) => ({ from: 0, to: e.lengthM }),
 ): Steps<THREE.BufferGeometry> {
   const parts: THREE.BufferGeometry[] = [];
+  const liftAt = typeof lift === 'number' ? () => lift : lift;
   for (const [e, { from, to }] of layout.edges.flatMap((e) => [span(e)].flat().map((part) => [e, part] as const))) {
     yield;
     const n = Math.max(1, Math.round((to - from) / stepM));
@@ -211,8 +212,8 @@ function* ribbonSteps(
       for (const s of [s0, s1]) {
         const p = e.pointAt(s);
         const side = sideOf(e.headingAt(s));
-        const y = layout.y(e.altitudeAt(s), p.x, p.z) + lift;
-        pos.push(p.x + side.x * latA, y, p.z + side.z * latA, p.x + side.x * latB, y, p.z + side.z * latB);
+        const y = layout.y(e.altitudeAt(s), p.x, p.z);
+        pos.push(p.x + side.x * latA, y + liftAt(latA), p.z + side.z * latA, p.x + side.x * latB, y + liftAt(latB), p.z + side.z * latB);
       }
       road.push(...roadCoords(latA, latB, s0, s1, layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined));
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
@@ -272,14 +273,16 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask, mouths: readonly Mo
   const besideStreets: Spans = () => (e) => openSpans(between(e).from, between(e).to, streets.filter((t) => t.edge === e.id)).map(([from, to]) => ({ from, to }));
   const all: Keep = () => true;
   const sidewalkMat = plainMat(SIDEWALK);
-  const shoulders: { mat: THREE.Material; lift: number; in?: number; out: number; keep: Keep; spans?: Spans }[] = [
+  const shoulders: { mat: THREE.Material; lift: number | ((lat: number) => number); in?: number; out: number; keep: Keep; spans?: Spans }[] = [
     { mat: sandMat, lift: 0.025, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === undefined },
     { mat: asphaltMat, lift: 0.03, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => ['highway', 'ramp'].includes(character(e, s0, s1) ?? '') },
     { mat: sidewalkMat, lift: SIDEWALK_LIFT_M, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'town', spans: besideStreets },
     { mat: asphaltMat, lift: 0.03, out: PARKING_OUT_M, keep: all, spans: street },
-    { mat: plainMat(CURB), lift: 0.2, in: PARKING_OUT_M, out: CURB_OUT_M, keep: all, spans: street },
+    // La bordure monte depuis la chaussée de la bande : sans quoi le sol se voit sous elle.
+    { mat: plainMat(CURB), lift: (lat) => (Math.abs(lat) > PARKING_OUT_M ? 0.2 : 0.03), in: PARKING_OUT_M, out: CURB_OUT_M, keep: all, spans: street },
     { mat: sidewalkMat, lift: SIDEWALK_LIFT_M, in: CURB_OUT_M, out: SIDEWALK_OUT_M, keep: all, spans: street },
-    { mat: asphaltMat, lift: 0.025, out: SIDEWALK_OUT_M, keep: all, spans: apron },
+    // À la hauteur de la bande de stationnement, qu'il prolonge : une marche laisserait voir le sol entre les deux.
+    { mat: asphaltMat, lift: 0.03, out: SIDEWALK_OUT_M, keep: all, spans: apron },
     { mat: gravelMat, lift: 0.025, out: SHOULDER_OUT_M - 0.8, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'country' },
     { mat: earthMat, lift: 0.025, out: SHOULDER_OUT_M - 1.2, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'park' },
   ];

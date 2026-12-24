@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
+import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks, surfaceY } from './cross-ground';
 import { cityMouths, inCrossStreet } from './cross-streets';
 import { cityStreetStretches } from './street-stretches';
 import { WorldLayout } from './world-layout';
@@ -37,6 +37,14 @@ describe('le sol des rues transversales', () => {
         expect(p.y - layout.y(hit.alt, p.x, p.z), `${m.edge} ${m.s}`).toBeLessThan(0.125);
       }
     }
+  });
+
+  it('pose le bord intérieur des trottoirs sur la chaussée, sans jour dessous', () => {
+    const m = mouths[0]!;
+    const all = points(crossSidewalks(layout, [m]));
+    const lift = (p: { x: number; y: number; z: number }) => p.y - surfaceY(layout, p.x, p.z);
+    expect(Math.min(...all.map(lift))).toBeCloseTo(0.07, 3);
+    expect(Math.max(...all.map(lift))).toBeCloseTo(0.16, 3);
   });
 
   it('borde ces rues de trottoirs qui ne débordent pas sur le circuit', () => {
