@@ -2,7 +2,8 @@
 // Rouler avec d'autres, côté accueil (docs/design/groupe.md) : sur iPhone 13 en paysage plein écran, compte connecté, salle
 // simulée. La pastille « En ligne », le panneau (coureurs, recherche, groupes), les amis et leur invitation, rejoindre un
 // coureur en sortie, créer une séance de groupe, la salle d'attente, s'échauffer, la pastille du départ, « Partir
-// maintenant », la bascule, la séance verrouillée (ni pause ni palier), quitter le groupe.
+// maintenant », la bascule, la séance verrouillée (ni pause ni palier), quitter le groupe ; puis une séance de groupe courte
+// menée au bout : on continue en solo, et le bilan puis la route le disent.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
@@ -116,6 +117,8 @@ module.exports = async function online({ playwright, browser, url }) {
       if (msg.type === 'groupStartNow') send({ type: 'groupTime', id: 'g1', t0: Date.now() + 10_000 });
     });
   });
+  const step = { type: 'steady', durationS: 30, power: 0.6 };
+  await page.evaluate((library) => localStorage.setItem('mamoulinette.workouts', JSON.stringify(library)), [{ id: 'courte', name: 'courte', updatedAt: 1, blocks: [step] }]);
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
 
@@ -366,6 +369,37 @@ module.exports = async function online({ playwright, browser, url }) {
   });
 
   await click('ride-toggle');
+  await waitFor(() => document.getElementById('recap').open);
+  await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
+  await waitFor(() => location.hash !== '#sortie');
+
+  // Une séance de groupe menée au bout, sans cesser de pédaler : on en sort, la sortie continue en solo et c'est dit.
+  await page.evaluate(() => {
+    const seen = (window.__carry = { recap: [], road: [] });
+    new MutationObserver(() => {
+      const carry = document.querySelector('#recap [data-r="carry"]');
+      if (carry && !carry.hidden) seen.recap.push(carry.textContent);
+      const road = document.querySelector('#follow .rf-notice');
+      if (road && !road.hidden) seen.road.push(road.textContent);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  await click('home-online-chip');
+  await waitFor(() => !document.querySelector('[data-o="create"]')?.disabled);
+  await page.selectOption('[data-o="workout"]', 'lib:courte');
+  await page.evaluate(() => document.querySelector('[data-o="create"]')?.click());
+  await waitFor(() => document.querySelector('[data-o="now"]')?.hidden === false);
+  await page.click('[data-o="now"]', { timeout: 30_000 });
+  await waitFor(() => document.getElementById('recap').open, 120_000);
+  await waitFor(() => !document.getElementById('recap').open, 60_000);
+  await sleep(500);
+  const seen = await page.evaluate(() => window.__carry);
+  await steps.mark('séance de groupe finie : on continue en solo', (s) => {
+    const solo = /séance de groupe est finie\s: tu continues en solo/;
+    if (!seen.recap.some((t) => solo.test(t))) return `annonce au récapitulatif : ${seen.recap.at(-1) ?? 'aucune'}`;
+    if (!seen.road.some((t) => solo.test(t))) return `annonce sur la route : ${seen.road.at(-1) ?? 'aucune'}`;
+    if (s.recapOpen || s.rideLabel !== 'Arrêter la sortie') return `récapitulatif ouvert = ${s.recapOpen}, bouton = ${s.rideLabel}`;
+  });
+  await shot('7-groupe-fini');
   clearInterval(timer);
   const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
   if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);

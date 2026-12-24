@@ -62,6 +62,14 @@ module.exports = async function planreturn({ browser, url }) {
   });
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
   await page.reload();
+  // Le trainer simulé pédale toujours : sans un geste, le bilan d'une séance menée au bout se refermerait (scénario `finish`).
+  // Ici on le lit : on le touche dès qu'il s'ouvre, comme un cycliste qui veut s'en servir.
+  await page.evaluate(() => {
+    const dialog = document.getElementById('recap');
+    new MutationObserver(() => {
+      if (dialog.open) dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  });
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
   const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
