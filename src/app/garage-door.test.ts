@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { VISITOR_PLACES } from '../domain/garage/layout';
 import type { Visitor } from '../domain/garage/visitors';
 import { WorldClient } from '../infra/net/world-client';
 import { DOOR_ROSTER_MS, GarageDoor, type DoorState } from './garage-door';
@@ -9,7 +10,8 @@ const lea: Visitor = { slot: 4, name: 'Léa', friend: true, riding: true, open: 
 function setup(block?: string) {
   let riders: Visitor[] = [];
   let changed: () => void = () => {};
-  let roster: () => void = () => {};
+  let roster: (left: boolean) => void = () => {};
+  let panel = false;
   const gone = new Set<number>();
   const timers = new Map<number, { cb: () => void; ms: number }>();
   let ids = 0;
@@ -24,6 +26,7 @@ function setup(block?: string) {
       onChange: (cb) => (changed = cb),
       here: (slot) => !gone.has(slot),
       onRoster: (cb) => (roster = cb),
+      panelOpen: () => panel,
       blockReason: () => block,
       join: (slot) => joined.push(slot),
     },
@@ -55,8 +58,10 @@ function setup(block?: string) {
     /** Des coureurs partent (la salle ne les connaît plus) ou, sans numéro, quelqu'un arrive. */
     roster: (...left: number[]) => {
       for (const slot of left) gone.add(slot);
-      roster();
+      roster(left.length > 0);
     },
+    /** Le panneau « En ligne » s'ouvre ou se ferme. */
+    panel: (open: boolean) => (panel = open),
   };
 }
 
@@ -139,6 +144,7 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
   it('garage à l’écran : une arrivée ou un départ redemande qui est là, une seule fois pour toute une rafale', () => {
     const s = setup();
     s.door.look();
+    s.answer([lea]);
     const before = s.asked();
     s.roster();
     s.roster(4);
@@ -174,6 +180,42 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
     expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
   });
 
+  it('panneau « En ligne » ouvert : rien n’est demandé, pour ne pas écraser sa recherche ; fermé, la porte rattrape', () => {
+    const s = setup();
+    s.door.look();
+    const before = s.asked();
+    s.panel(true);
+    s.roster();
+    s.tick();
+    s.tick();
+    expect(s.asked()).toBe(before);
+    s.panel(false);
+    s.tick(); // la salle ignorerait une demande à moins d'une seconde de la dernière du panneau : encore un tour
+    expect(s.asked()).toBe(before);
+    s.tick();
+    expect(s.asked()).toBe(before + 1);
+    expect(s.waiting()).toBe(false);
+  });
+
+  it('un départ qui ne concerne pas la porte ne redemande rien ; une arrivée, si', () => {
+    const s = setup();
+    s.door.look();
+    s.answer([lea, { ...marc, friend: false }]);
+    s.roster(5);
+    expect(s.waiting()).toBe(false);
+    s.roster();
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+  });
+
+  it('des amis attendent faute de place : tout départ redemande qui est là', () => {
+    const s = setup();
+    s.door.look();
+    s.answer(Array.from({ length: VISITOR_PLACES.length + 1 }, (_, k) => ({ ...lea, slot: 10 + k })));
+    expect(s.states.at(-1)!.more).toBe(1);
+    s.roster(99);
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+  });
+
   it('un ami à pied qui quitte la salle n’est pas redessiné en cycliste, puis revient à son retour', () => {
     let socket!: { onmessage: ((ev: MessageEvent) => unknown) | null };
     const world = new WorldClient(COL_DES_ERABLES, {
@@ -188,9 +230,9 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
     const hear = (msg: object) => socket.onmessage!({ data: JSON.stringify(msg) } as MessageEvent);
     let riders: Visitor[] = [lea];
     let answered = () => {};
-    let roster = () => {};
+    let roster: (left: boolean) => void = () => {};
     let ask: (() => void) | undefined;
-    world.onRoster = () => roster();
+    world.onRoster = (event) => roster(event === 'leave');
     const door = new GarageDoor(
       {
         connected: () => world.status === 'online',
@@ -199,6 +241,7 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
         onChange: (cb) => (answered = cb),
         here: (slot) => world.has(slot),
         onRoster: (cb) => (roster = cb),
+        panelOpen: () => false,
         blockReason: () => undefined,
         join: () => {},
       },

@@ -8,8 +8,10 @@ export interface DoorOnline {
   onChange(cb: () => void): void;
   /** La salle connaît encore ce coureur. */
   here(slot: number): boolean;
-  /** Un coureur arrive ou part, ou je rentre dans la salle. */
-  onRoster(cb: () => void): void;
+  /** Un coureur arrive ou part (`left`), ou je rentre dans la salle. */
+  onRoster(cb: (left: boolean) => void): void;
+  /** Le panneau « En ligne » est ouvert : la liste partagée suit sa recherche. */
+  panelOpen(): boolean;
   /** Pourquoi on ne peut rejoindre personne maintenant ; `undefined` : on peut. */
   blockReason(): string | undefined;
   join(slot: number, name: string): void;
@@ -40,7 +42,8 @@ export const DOOR_ROSTER_MS = 1200;
 /**
  * La porte du garage (docs/design/accueil-garage.md) : elle publie les amis qu'on voit dehors ; sa liste ouverte, elle
  * redemande qui est là, et un ami touché se rejoint (ou dit pourquoi pas). La liste de la salle date de sa dernière
- * réponse : qui est parti depuis n'est plus dehors, et une arrivée ou un départ, garage à l'écran, la redemande.
+ * réponse : qui est parti depuis n'est plus dehors, et une arrivée, ou un départ qui la concerne, garage à l'écran et
+ * panneau « En ligne » fermé, la redemande.
  */
 export class GarageDoor {
   private opened = false;
@@ -50,6 +53,8 @@ export class GarageDoor {
   /** Le garage est à l'écran (`look` puis `away`). */
   private watching = false;
   private shown: readonly Visitor[] = [];
+  /** Amis qui attendent une place dehors. */
+  private more = 0;
 
   constructor(
     private readonly online: DoorOnline,
@@ -57,7 +62,7 @@ export class GarageDoor {
     private readonly show: (state: DoorState) => void,
   ) {
     online.onChange(() => this.publish());
-    online.onRoster(() => this.roster());
+    online.onRoster((left) => this.roster(left));
   }
 
   get open(): boolean {
@@ -118,11 +123,23 @@ export class GarageDoor {
     this.timer = this.clock.setTimer(() => this.ask(), DOOR_REFRESH_MS);
   }
 
-  private roster(): void {
+  private roster(left: boolean): void {
+    // Un départ ne compte que s'il est de ceux qu'on montre, ou s'il peut libérer une place à un ami qui attend.
+    const concerned = !left || this.more > 0 || this.shown.some((r) => !this.online.here(r.slot));
     this.publish();
-    if (!this.watching || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
+    if (!concerned || !this.watching || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
+    this.askLater(false);
+  }
+
+  /**
+   * Panneau « En ligne » ouvert, une demande sans filtre écraserait sa recherche : on repasse. Une fois fermé, encore un
+   * tour (`held`), car la salle ignorerait une demande à moins d'une seconde de la dernière du panneau.
+   */
+  private askLater(held: boolean): void {
     this.rosterTimer = this.clock.setTimer(() => {
       this.rosterTimer = undefined;
+      const busy = this.online.panelOpen();
+      if (busy || held) return this.askLater(busy);
       this.online.refresh();
     }, DOOR_ROSTER_MS);
   }
@@ -135,6 +152,7 @@ export class GarageDoor {
     const connected = this.online.connected();
     const { shown, more } = pickVisitors(connected ? this.present() : []);
     this.shown = shown;
+    this.more = more;
     this.show({ open: this.opened, connected, shown, more, notice: this.notice });
   }
 }

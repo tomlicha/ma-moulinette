@@ -32,18 +32,18 @@ export function composeOnline(w: Wiring): void {
     world: w.world,
   });
   // Arrivées, départs, et mon retour dans la salle : la porte du garage en tient compte.
-  const rosterListeners: (() => void)[] = [];
-  const rosterChanged = () => rosterListeners.forEach((cb) => cb());
+  const rosterListeners: ((left: boolean) => void)[] = [];
+  const rosterChanged = (left: boolean) => rosterListeners.forEach((cb) => cb(left));
   const previousOnRoster = w.world.onRoster;
   w.world.onRoster = (event, name) => {
     previousOnRoster?.(event, name);
-    rosterChanged();
+    rosterChanged(event === 'leave');
   };
   const previousOnStatus = w.world.onStatus;
   w.world.onStatus = (s) => {
     previousOnStatus?.(s);
     if (s === 'online') {
-      rosterChanged();
+      rosterChanged(false);
       void friends.load();
       if (groups.worldBack()) w.log('séance de groupe : place reprise');
     } else {
@@ -91,6 +91,7 @@ export function composeOnline(w: Wiring): void {
     },
     here: (slot) => w.world.has(slot),
     onRoster: (cb) => rosterListeners.push(cb),
+    panelOpen: () => $<HTMLDialogElement>('online-panel').open,
     blockReason: riderBlock,
     // Depuis la porte : le personnage ne va vers la porte qu'une fois l'ami d'accord (composition/departure-kit.ts).
     join: (slot, name) => w.departure.askFriend(slot, name),
