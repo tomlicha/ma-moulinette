@@ -5,6 +5,8 @@ import { CourseSelection, courseSummary } from './course-selection';
 export interface CoursePicker {
   /** Identifiant du parcours retenu. */
   selected(): string;
+  /** Retient le parcours `id` (inconnu ou déjà retenu : rien). */
+  choose(id: string): void;
   /** Passe au parcours suivant (`1`) ou précédent (`-1`), en rebouclant. */
   step(delta: 1 | -1): void;
 }
@@ -69,6 +71,7 @@ export function setupCoursePicker({ root, network, store, storeKey, onSelect }: 
   onSelect(selection.selected);
   return {
     selected: () => selection.selected.id,
+    choose,
     step(delta) {
       const count = network.courses.length;
       choose(network.courses[(network.courses.indexOf(selection.selected) + delta + count) % count]!.id);

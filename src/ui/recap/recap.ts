@@ -5,6 +5,8 @@ import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
 import './recap.css';
 import { COUNTDOWN_S, RecapSender, type SendState } from '../../app/recap-sender';
+import { RideCarryOn } from '../../app/ride-carry-on';
+import { carryOnText } from './carry-on-text';
 import type { StravaOutcome, StravaReadiness } from '../../app/ride-export';
 import type { ArchiveState } from '../../app/plan-progress';
 import type { PlanReturnState } from '../../app/plan-return';
@@ -42,6 +44,8 @@ export interface RecapContent {
   followUp?: boolean;
   /** La sortie roule encore : « Continuer à rouler » ; sinon « Reprendre la sortie ». */
   rideRunning: boolean;
+  /** La séance qui finit était celle d'un groupe : on en sort, chacun continue seul. */
+  afterGroup?: boolean;
 }
 
 /** Ce que rend l'étalonnage de fin de course : la course corrigée et le coefficient retenu, ou ce qui l'empêche. */
@@ -60,6 +64,8 @@ export interface RecapActions {
   calibrate(distanceKm: number): Promise<RecapCalibration>;
   /** « Terminer » : arrêter la sortie et revenir à l'accueil. */
   onFinish(): void;
+  /** Le récapitulatif s'est fermé parce qu'on pédale : à dire sur la route. */
+  onCarriedOn(message: string): void;
   /** Rien ne doit partir tout seul pour l'instant : voir `RecapSender`. */
   held?(): boolean;
   /** Envoyer (ou renvoyer) la sortie à la plateforme de la séance planifiée. */
@@ -146,6 +152,7 @@ const TEMPLATE = `
     <figcaption class="rc-axis"><span>0:00</span><span class="rc-legend" data-r="legend"></span><span data-r="end"></span></figcaption>
     <div class="rc-zbar" data-r="zbar" aria-hidden="true"></div>
     <p class="rc-zlegend" data-r="zlegend"></p>
+    <p class="rc-carry" data-r="carry" hidden><span data-r="carryText" role="status"></span> <span data-r="carrySecs" aria-hidden="true"></span></p>
   </figure>
 
   <div class="rc-grid">
@@ -343,6 +350,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
 
   /** Ferme la boîte ; `settle` règle d'abord le sort d'un envoi programmé. */
   function leave(settle: () => void, then: () => void) {
+    carry.stop();
     settle();
     if (dialog.open) dialog.close();
     then();
@@ -369,6 +377,26 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     archBtn.dataset.kind = s.kind;
     archBtn.textContent = s.kind === 'archived' ? '✓ Archivée · Annuler' : s.kind === 'offer' ? 'Archiver quand même' : '';
   }
+
+  // Qui pédale encore continue sa sortie : annoncé, puis le récapitulatif se ferme comme par « Continuer ».
+  const carry = new RideCarryOn({ pedaling: () => actions.pedaling() });
+  const carryKind = () => (content?.afterGroup ? 'group' : content && isRunSummary(content.summary) ? 'run' : 'bike');
+  carry.on('countdown', (left) => {
+    el('carry').hidden = left === undefined;
+    if (left === undefined) return;
+    // Le texte ne change pas d'une seconde à l'autre : seul le chiffre, muet pour le lecteur d'écran, est réécrit.
+    const { soon } = carryOnText(carryKind());
+    if (el('carryText').textContent !== soon) set('carryText', soon);
+    set('carrySecs', `(${left} s)`);
+  });
+  // Se servir du récapitulatif (nom, étalonnage, bouton) le garde ouvert.
+  for (const gesture of ['pointerdown', 'keydown']) dialog.addEventListener(gesture, () => carry.hold());
+  const dismissByPedaling = () => {
+    if (!dialog.open) return;
+    carryOn();
+    actions.onCarriedOn(carryOnText(carryKind()).done);
+  };
+  carry.on('carried', dismissByPedaling);
 
   // « Continuer » et Échap annulent l'envoi programmé : la sortie continue et partira entière. « Terminer » l'envoie.
   const carryOn = () => leave(() => sender.hold(), actions.onContinue);
@@ -649,6 +677,11 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
       const readiness: StravaReadiness = c.strava === 'none' && c.platforms?.length ? 'ready' : c.strava;
       sender.begin(readiness, c.defaultName, c.followUp);
       if (!dialog.open) dialog.showModal();
+      // Le décompte n'a de sens que si la sortie roule encore : un arrêt demandé n'est pas défait par le pédalage qui suit.
+      if (c.rideRunning) {
+        void import('./recap-carry.css');
+        carry.watch();
+      } else carry.stop();
       // Le focus va à l'action principale (Entrée envoie tout de suite), pas au champ du nom, qui suspendrait l'envoi.
       (readiness === 'none' || c.followUp ? el<HTMLButtonElement>('continue') : sendBtn).focus();
     },
@@ -672,9 +705,7 @@ export function setupRecap(dialog: HTMLDialogElement, actions: RecapActions) {
     withdraw() {
       if (dialog.open) leave(() => sender.hold(), () => {});
     },
-    /** Le cycliste est reparti (arrêt puis quelques secondes de pédalage) : comme « Continuer ». */
-    dismissByPedaling() {
-      if (dialog.open) carryOn();
-    },
+    /** Le cycliste est reparti (arrêt puis quelques secondes de pédalage) : comme « Continuer », et on le lui dit. */
+    dismissByPedaling,
   };
 }
