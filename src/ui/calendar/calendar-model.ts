@@ -1,0 +1,95 @@
+import { localDay } from '../../domain/workout/plan-return';
+import type { EventsFailure } from '../../infra/net/events';
+import type { GroupEvent } from '../../infra/net/events-protocol';
+import { MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
+
+/** Les mots et les choix du calendrier (docs/superpowers/specs/2026-12-23-calendrier-design.md), sans DOM. */
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Le jour « AAAA-MM-JJ » à midi : le changement d'heure ne le fait pas glisser. */
+const noonOf = (day: string) => new Date(`${day}T12:00:00`);
+
+export function dayLabel(day: string, today: string): string {
+  if (day === today) return 'Aujourd’hui';
+  const tomorrow = noonOf(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (day === localDay(tomorrow.getTime())) return 'Demain';
+  return capital(noonOf(day).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+}
+
+export function timeText(ms: number): string {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export const ridersText = (riders: readonly string[]): string => `${riders.length} inscrit${riders.length > 1 ? 's' : ''}`;
+
+/** `enter` : rejoindre la salle ; `join` : « J'y serai » ; `leave` : « Je n'y serai plus » ; `cancel` : annuler le sien. */
+export type EventAction = 'enter' | 'join' | 'leave' | 'cancel';
+
+/** Ce qu'on peut faire d'un rendez-vous maintenant, le geste principal d'abord. */
+export function eventActions(e: GroupEvent, now: number): EventAction[] {
+  const window = roomWindow(e, now);
+  if (e.cancelled || window === 'over') return [];
+  const actions: EventAction[] = [];
+  if (window === 'open') actions.push('enter');
+  else if (!e.joined) actions.push('join');
+  else if (!e.mine) actions.push('leave');
+  if (e.mine && now < e.startAt) actions.push('cancel');
+  return actions;
+}
+
+/** Le rendez-vous où l'on est inscrit et dont la salle est ouverte, pour l'accueil. */
+export function roomOpen(events: readonly GroupEvent[], now: number): { id: string; text: string } | undefined {
+  const e = events.find((x) => x.joined && !x.cancelled && roomWindow(x, now) === 'open');
+  return e && { id: e.id, text: `Salle ouverte · ${timeText(e.startAt)}` };
+}
+
+/** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */
+export function parseStart(date: string, time: string): number | undefined {
+  if (!date || !time) return undefined;
+  const ms = new Date(`${date}T${time}`).getTime();
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+export function startError(startAt: number | undefined, now: number): string | undefined {
+  if (startAt === undefined) return 'Choisis une date et une heure.';
+  if (startAt < now + MIN_AHEAD_MS) return 'Choisis une heure au moins 30 minutes à l’avance.';
+  if (startAt > now + MAX_AHEAD_MS) return 'Pas plus de 60 jours à l’avance.';
+  return undefined;
+}
+
+/** Ce que le formulaire propose : dans une heure environ, au quart d'heure. */
+export function defaultStart(now: number): { date: string; time: string } {
+  const quarter = 15 * 60_000;
+  const ms = Math.ceil((now + 3600_000) / quarter) * quarter;
+  return { date: localDay(ms), time: timeText(ms) };
+}
+
+export function failureText(reason: EventsFailure): string {
+  switch (reason) {
+    case 'signed-out':
+      return 'Connecte-toi avec Strava pour les séances de groupe.';
+    case 'name':
+      return 'Choisis d’abord le nom que les autres verront.';
+    case 'too_many':
+      return `Tu as déjà ${MAX_UPCOMING} rendez-vous à venir.`;
+    case 'full':
+      return `C’est complet : ${MAX_REGISTERED} inscrits.`;
+    case 'cancelled':
+      return 'Ce rendez-vous est annulé.';
+    case 'over':
+      return 'Ce rendez-vous est terminé.';
+    case 'started':
+      return 'Il a déjà commencé.';
+    case 'unknown_event':
+      return 'Ce rendez-vous n’existe plus.';
+    case 'invalid_event':
+      return 'Ce rendez-vous n’a pas pu être programmé : vérifie l’heure et la séance.';
+    case 'creator':
+      return 'C’est ton rendez-vous : annule-le plutôt.';
+    default:
+      return 'Impossible de joindre le serveur : réessaie dans un instant.';
+  }
+}

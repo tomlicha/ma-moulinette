@@ -47,7 +47,7 @@ const SCENARIOS = {
     'src/infra/sensors/**', 'src/infra/export/**', 'src/render/**', 'src/ui/ride/**', 'src/ui/recap/**',
     'src/composition/{ride,trainer,hud,workout,recap,rider}.ts',
   ],
-  resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,shadow-relief,quality}.ts', 'src/render/ride-view.ts'],
+  resolution: ['src/render/core/{resolution-governor,resolution-memory,frame-cadence,shadow-relief,sun-shadow,quality}.ts', 'src/render/ride-view.ts'],
   gpu: ['src/render/**', 'src/app/ride-view-loader.ts', 'src/ui/ride/ride-loading-view.ts', 'src/composition/ride.ts'],
   recap: ['src/ui/recap/**', 'src/app/{recap-sender,ride-export}.ts', 'src/infra/export/**', 'src/composition/recap.ts', 'src/infra/net/activity-upload.ts'],
   account: [
@@ -57,7 +57,7 @@ const SCENARIOS = {
   garage: [
     'src/domain/garage/**', 'src/app/{garage-stage,garage-departure,view-prepared,first-stride}.ts', 'src/render/garage/**', 'src/render/riders/{garage-pose,rider-pose,run-pose,rider}.ts',
     'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
-    'src/composition/{garage,garage-kit,departure,departure-kit,account,devices,workout,wardrobe}.ts', 'src/app/device-manager.ts', 'tools/assets/{avatar,build}.ts',
+    'src/composition/{garage,garage-kit,garage-rider,departure,departure-kit,account,devices,workout,wardrobe,rider}.ts', 'src/app/{device-manager,garage-rider-sheet}.ts', 'tools/assets/{avatar,build}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
@@ -69,27 +69,32 @@ const SCENARIOS = {
     'src/ui/home/home-workouts-*.ts',
   ],
   schedule: [
-    'src/ui/editor/{library-view,planned-rows,plan-badge,workout-editor,lazy-editor}.ts', 'src/ui/editor/seances.css',
+    'src/ui/editor/{library-view,planned-rows,plan-badge,workout-editor,lazy-editor}.ts', 'src/ui/editor/seances.css', 'src/ui/shared/day-tile.*',
     'src/domain/workout/{schedule,schedule-labels,library}.ts', 'src/app/{plan-progress,editor-session,workout-catalog}.ts',
     'src/ui/home/home-workouts-*.ts', 'src/composition/{workout,recap}.ts',
   ],
   finish: ['src/domain/workout/gate.ts', 'src/ui/ride/hud.css', 'src/render/world/{interval-gate,finish-garland}.ts', 'src/composition/{workout,recap}.ts'],
   group: [
-    'src/app/{group-session,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+    'src/app/{group-session,group-departure,warm-up,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
     'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
   ],
+  calendar: [
+    'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,garage-kit,group,online-kit}.ts', 'src/app/{events-book,group-session}.ts',
+    'src/domain/group/{calendar,ics}.ts', 'src/infra/net/{events,events-protocol,world-client,group-protocol,protocol}.ts',
+    'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
+  ],
   online: [
-    'src/app/{group-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**',
-    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online}.ts',
+    'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
+    'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
   ],
   passing: [
-    'src/domain/sim/passing.ts', 'src/render/{ride-view.ts,riders/{traffic,others,others-model}.ts}',
+    'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',
     'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
   ],
   route: [
-    'src/app/group-session.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/group.ts',
+    'src/app/{group-session,group-departure}.ts', 'src/domain/group/**', 'src/domain/course/{network,network-map,route,hairpins,road-features,track}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/ride-map*.ts', 'src/composition/{group,online-kit,group-ride-kit}.ts',
   ],
   integrations: [
     'src/ui/account/{final-surge,trainingpeaks}-dialog.ts', 'src/ui/account/integration-events.ts', 'src/app/{final-surge,trainingpeaks,provider}-*.ts',
@@ -123,7 +128,7 @@ const SCENARIOS = {
   progress: [
     'src/domain/progress/**', 'src/ui/progress/**', 'src/ui/recap/**', 'src/composition/{progress,progress-kit,recap,rider,ride-log,ride-log-kit,wardrobe,devices}.ts',
     'src/app/{wardrobe-keeper,challenge-watch,ride-keeper}.ts', 'src/ui/ride/hud.{ts,css}', 'src/render/riders/{rider-stage,rider-portrait,rider-portrait-render}.ts', 'src/render/core/region-material.ts',
-    'src/ui/home/home.css', 'src/ui/account/account-chip.ts',
+    'src/ui/home/home.css', 'src/ui/account/account-chip.ts', 'src/composition/garage-rider.ts', 'src/app/garage-rider-sheet.ts',
   ],
   levelup: [
     'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
@@ -157,6 +162,7 @@ const SCENARIOS = {
   runzones: [
     'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
     'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
+    'src/app/garage-rider-sheet.ts', 'src/composition/{garage-rider,garage-kit,progress-kit}.ts', 'src/ui/home/garage-rider*',
   ],
   runcalib: [
     'src/ui/recap/**', 'src/app/{run-calibrator,settings-store,ride-export}.ts', 'src/domain/run/calibration.ts', 'src/infra/export/recorder.ts',
@@ -191,8 +197,10 @@ const LONG = ['recap'];
  * Depuis le 23 décembre 2026 aussi : `bluetooth` (10 s de puissance nulle puis des envois attendus à l'heure ; sur mac, 325 s
  * et un échec contre 129 s les jours où il passe) et les vues de Montréal, la ville la plus lourde à construire (`montreal`,
  * `hiver` : sur iPad à 3, pas prête au bout de 150 s).
+ * `online` : son invitation s'efface au bout de 20 s et le grand décompte du départ dure 10 s d'horloge réelle, écran Sortie
+ * ouvert ; une page figée par les voisins les laisse passer sans les voir.
  */
-const ALONE = ['route', 'group', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

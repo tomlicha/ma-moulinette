@@ -18,6 +18,7 @@ export function composeRideLog(w: Wiring): void {
   w.rideLogSettled = () => kit.then((k) => k?.flush());
   w.rideSession.on('started', (massKg) => use((k) => k.open(massKg)));
   w.rideSession.on('tick', (frame) => use((k) => k.tick(frame)));
+  w.rideSession.on('relocated', () => use((k) => k.relocated()));
   w.rideSession.on('paused', () => use((k) => k.flush()));
   w.rideSession.on('stopped', () => use((k) => k.close()));
   w.workoutSession.on('started', () => use((k) => k.workoutStarted()));

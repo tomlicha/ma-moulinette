@@ -25,10 +25,20 @@ describe('HeartRateZones', () => {
   it('les zones de course saisies à la main laissent celles du vélo', async () => {
     const zones = new HeartRateZones({ store: memory(), fetch: async () => ({ ok: true, zones: { bike: [130], run: [140] } }), log: () => {}, now: () => 0 });
     await zones.import('intervals');
-    zones.setRun([150, 165]);
+    zones.set('run', [150, 165]);
     expect(zones.current()).toEqual({ source: 'manual', bike: [130], run: [150, 165] });
-    zones.setRun(undefined);
+    zones.set('run', undefined);
     expect(zones.current()).toEqual({ source: 'manual', bike: [130] });
+  });
+
+  it('les zones de vélo saisies à la main laissent celles de course', async () => {
+    const zones = new HeartRateZones({ store: memory(), fetch: async () => ({ ok: true, zones: { bike: [130], run: [140] } }), log: () => {}, now: () => 0 });
+    await zones.import('intervals');
+    zones.set('bike', [125, 150]);
+    expect(zones.current()).toEqual({ source: 'manual', bike: [125, 150], run: [140] });
+    expect(zones.label(130, 'bike')).toBe('Z2');
+    zones.set('bike', undefined);
+    expect(zones.current()).toEqual({ source: 'manual', run: [140] });
   });
 
   it('un import raté n’efface pas les zones en place', async () => {
@@ -96,7 +106,7 @@ describe('zones venues de Strava : jamais plus de 7 jours sans être relues', ()
     const r = rider();
     const zones = r.start();
     await zones.import('strava');
-    zones.setRun([140, 160]);
+    zones.set('run', [140, 160]);
     r.clock.t += 2 * DAY;
     r.platform.answer = { ok: true, zones: { bike: [126, 156], run: [126, 156] } };
     await zones.refresh();

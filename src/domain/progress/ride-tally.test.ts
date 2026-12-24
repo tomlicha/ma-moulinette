@@ -53,6 +53,22 @@ describe('compte d’une sortie', () => {
     expect(t.entry(START)).toMatchObject({ climbM: 11, distanceM: 110 });
   });
 
+  it('trajet déplacé : pas de dénivelé ajouté, les routes du nouveau trajet comptent', () => {
+    const t = tally();
+    ride(t, 0, 10, { roads: () => ['>a'] });
+    t.relocated();
+    ride(t, 10, 10, { altitudeM: 400, roads: () => ['>b'] });
+    expect(t.entry(0)).toMatchObject({ climbM: 0, distanceM: 190, roads: ['>a', '>b'] });
+  });
+
+  it('après le déplacement, la montée du nouveau trajet compte', () => {
+    const t = tally();
+    ride(t, 0, 5);
+    t.relocated();
+    ride(t, 5, 5, (i) => ({ altitudeM: 400 + i }));
+    expect(t.entry(START)).toMatchObject({ climbM: 4 });
+  });
+
   it('garde les meilleurs efforts d’un seul tenant', () => {
     const t = tally();
     ride(t, 0, 40, { powerW: 300 });

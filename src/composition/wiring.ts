@@ -36,6 +36,7 @@ import type { SettingsStore } from '../app/settings-store';
 import type { SyncJournal } from '../infra/sync/journal';
 import type { SyncSource } from '../infra/sync/client';
 import type { TrainerController } from '../app/trainer-controller';
+import type { WorkoutCatalog } from '../app/workout-catalog';
 import type { WebBluetoothTrainer } from '../infra/sensors/ble/web-bluetooth';
 import type { Workout } from '../domain/workout/model';
 import type { HomeWorkoutsView } from '../ui/home/home-workouts-view';
@@ -62,6 +63,10 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, et ce que porte celui du mur. */
+  calendar: { open(): void; wall(): { day: string | undefined; today: boolean } | undefined; onChange(cb: () => void): void };
+  /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
+  catalog: WorkoutCatalog;
   chooseWorkout: (value: string) => void;
   /** La surveillance du Zwift Cog, jointe aux rapports. */
   cog: CogDiagnostics;
@@ -122,6 +127,8 @@ export interface Wiring {
   openGarageWardrobe?: () => boolean;
   /** La vitrine des défis du garage, sur le défi `id` s'il est donné ; faux sans garage (l'écran des défis prend le relais). */
   openGarageShowcase?: (id?: string) => boolean;
+  /** La fiche du coureur au garage ; faux sans garage (la fenêtre « Mon coureur » prend le relais). */
+  openGarageRider?: () => boolean;
   /** Les défis du carnet et leur écran ; absents tant que la progression n'est pas chargée. */
   challenges?: { states(): import('../domain/progress/challenges/challenges').ChallengeState[]; open(): void };
   /** La sortie en cours vient de s'écrire au carnet : un défi réussi s'annonce (composition/progress.ts). */
@@ -145,6 +152,10 @@ export interface Wiring {
   refreshWorkoutButtons: () => void;
   refreshWorkoutChoices: () => void;
   relief: number | undefined;
+  /** Le parcours d'une sortie qui démarre : celui choisi sur l'accueil, ou celui du groupe qu'on attend (composition/ride.ts). */
+  rideCourseId(): string;
+  /** La distance enregistrée qu'une sortie qui démarre doit continuer : en attendant un groupe seulement, 0 sinon. */
+  carriedRecordedM(): number;
   renderDevices: () => void;
   /** Ce qui empêche de démarrer, selon le sport : trainer à vélo, tapis ou capteur de foulée en course (composition/trainer.ts). */
   refreshRideBlock: () => void;
@@ -186,6 +197,10 @@ export interface Wiring {
   leaderSlot: () => number | undefined;
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
+  /** Masse, FTP, allure ou sport ont pu changer : l'étiquette du coureur au garage et sa fiche suivent. */
+  riderChanged: () => void;
+  /** La roulette des valeurs, au tactile (une seule pour la page). */
+  wheel: ReturnType<typeof import('../ui/shared/wheel-picker').setupWheel>;
   riderTags: RiderTags;
   router: ReturnType<typeof setupRouter>;
   setState: (s: ConnectionState, detail?: string) => void;

@@ -153,7 +153,50 @@ describe('RideRecorder, fin de séance', () => {
   });
 });
 
+describe('RideRecorder, trajet déplacé', () => {
+  const at = (rec: RideRecorder, s: number, values: SampleValues) => {
+    rec.update(values, T0 + s * 1000);
+    return rec.tick(T0 + s * 1000)!;
+  };
+
+  it('marque le premier échantillon pris avec la position d’après, et lui seul', () => {
+    const rec = new RideRecorder();
+    at(rec, 0, { powerW: 200, distanceM: 0, altitudeM: 100 });
+    rec.relocated();
+    expect(at(rec, 1, { powerW: 200, distanceM: 10, altitudeM: 400 }).relocated).toBe(true);
+    expect(at(rec, 2, { powerW: 200, distanceM: 20, altitudeM: 401 }).relocated).toBeUndefined();
+  });
+
+  it('un échantillon pris avant la position suivante n’emporte ni la marque ni l’ancienne altitude', () => {
+    const rec = new RideRecorder();
+    at(rec, 0, { powerW: 200, distanceM: 0, altitudeM: 100 });
+    rec.relocated();
+    const between = at(rec, 1, { powerW: 200 }); // la mesure du capteur arrive, pas encore la position
+    expect(between.altitudeM).toBeUndefined();
+    expect(between.relocated).toBeUndefined();
+    expect(at(rec, 2, { distanceM: 10, altitudeM: 400 })).toMatchObject({ altitudeM: 400, relocated: true });
+  });
+
+  it('la remise à zéro oublie la marque', () => {
+    const rec = new RideRecorder();
+    at(rec, 0, { powerW: 200, altitudeM: 100 });
+    rec.relocated();
+    rec.finish(T0 + 1000);
+    expect(at(rec, 2, { powerW: 200, altitudeM: 100 }).relocated).toBeUndefined();
+  });
+});
+
 describe('FIT Activity', () => {
+  it('ne compte pas le saut d’altitude d’un trajet déplacé, ni dans la session ni dans les tours', () => {
+    const rec = record(10, (i) => ({ powerW: 100, distanceM: i * 10, altitudeM: 100 + i, stepIndex: 0 }));
+    rec.relocated(); // le déplacement tombe sur un changement de tour
+    record(10, (i) => ({ powerW: 100, distanceM: i * 10, altitudeM: 400 + i, stepIndex: 1 }), rec, 10);
+    const m = decode(encodeActivity(rec.finish(T0 + 20_000)!));
+    expect(m.sessionMesgs![0]!.totalAscent).toBe(18); // 9 m avant, 9 m après, pas les 300 m du saut
+    expect(m.lapMesgs!.map((l) => l.totalAscent)).toEqual([9, 9]);
+    expect(m.sessionMesgs![0]!.totalDistance).toBeCloseTo(190, 1);
+  });
+
   it('produit un fichier valide qui se relit identique', () => {
     const rec = record(60, (i) => ({
       powerW: 200 + (i % 10),

@@ -127,6 +127,17 @@ describe('OthersLayer : personnage des autres', () => {
   });
 });
 
+describe('OthersLayer : en changeant de ligne', () => {
+  it('oriente et penche celui qui déboîte, et lui seul', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    const self = new THREE.Vector3(0, 0, 0);
+    layer.place(0.016, [remote(1, 'm'), remote(2, 'm')], self, undefined, undefined, (slot) => (slot === 1 ? 1.1 : 0));
+    const front = (i: number) => new THREE.Vector3(0, 0, 1).applyQuaternion(layer.group.children[i]!.quaternion);
+    expect(front(0).z).toBeLessThan(-0.1); // cap vers +x : la gauche est −z
+    expect(front(1).z).toBeCloseTo(0);
+  });
+});
+
 const rider = (slot: number, x: number, figure: Figure = 'm'): RemoteRiderView => ({ ...remote(slot, figure), point: { x, y: 0, z: 0, heading: 0, edgeId: 'e' } });
 
 describe('OthersLayer : le détail selon la distance', () => {
@@ -183,5 +194,42 @@ describe('OthersLayer : le meneur', () => {
     expect(placed).toHaveLength(16);
     expect(layer.headOf(17, new THREE.Vector3())!.x).toBeCloseTo(51);
     expect(layer.headOf(16, new THREE.Vector3())).toBeUndefined(); // lui a cédé sa place
+  });
+});
+
+describe('OthersLayer.setShadows', () => {
+  /** Modèle avec un maillage sur le vélo et un autre, sans ombre, comme le vélo allégé. */
+  function meshedAssets(): RiderAssets {
+    const assets = riderAssets('m');
+    assets.bike.add(Object.assign(new THREE.Mesh(), { name: 'cadre' }));
+    const spokes = Object.assign(new THREE.Mesh(), { name: 'rayons' });
+    spokes.userData.noShadow = true;
+    assets.bike.add(spokes);
+    assets.avatar.add(Object.assign(new THREE.Mesh(), { name: 'corps' }));
+    return assets;
+  }
+  const casting = (others: OthersLayer) => {
+    const names: string[] = [];
+    others.group.traverse((o) => (o as THREE.Mesh).isMesh && o.castShadow && names.push(o.name));
+    return names.sort();
+  };
+  const make = () => new OthersLayer(meshedAssets(), flat, -1.6, undefined, () => Promise.reject(new Error('pas de modèle allégé')));
+
+  it('retire l’ombre des coureurs déjà là, et la rend sans la donner à ce qui n’en a pas', () => {
+    const others = make();
+    others.place(0.1, [remote(1, 'm')], new THREE.Vector3());
+    expect(casting(others)).toEqual(['cadre', 'corps']);
+    others.setShadows(false);
+    expect(casting(others)).toEqual([]);
+    others.setShadows(true);
+    expect(casting(others)).toEqual(['cadre', 'corps']);
+  });
+
+  it('ne donne pas d’ombre aux coureurs arrivés ensuite', () => {
+    const others = make();
+    others.setShadows(false);
+    others.place(0.1, [remote(1, 'm'), remote(2, 'm')], new THREE.Vector3());
+    expect(others.count).toBe(2);
+    expect(casting(others)).toEqual([]);
   });
 });

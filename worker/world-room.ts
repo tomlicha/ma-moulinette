@@ -5,8 +5,11 @@
  * Le Worker (`worker/app.ts`) a déjà vérifié la session et la version : il passe le coureur dans les en-têtes.
  */
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
+import { createRoomEvents } from '../src/server/events.ts';
 import type { GroupSnapshot, GroupStore } from '../src/server/groups.ts';
 import { Room, TICK_MS, type Connection, type FriendListStore, type Member } from '../src/server/room.ts';
+import type { D1Database } from './d1-store.ts';
+import { createD1EventStore } from './event-store.ts';
 
 /** Ce que ce module utilise des WebSocket de Cloudflare : de quoi le tester sans leurs types. */
 export interface CfWebSocket {
@@ -28,6 +31,7 @@ export interface DurableObjectStateLike {
   acceptWebSocket(ws: CfWebSocket): void;
   getWebSockets(): CfWebSocket[];
   storage: DurableObjectStorageLike;
+  waitUntil?(work: Promise<unknown>): void;
   /** Rien d'autre ne s'exécute dans l'objet tant que ceci n'est pas fini : de quoi relire le stockage avant le premier message. */
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>;
 }
@@ -54,7 +58,10 @@ export class WorldRoom {
   private readonly room: Room;
   private timer: ReturnType<typeof setInterval> | undefined;
 
-  constructor(private readonly ctx: DurableObjectStateLike) {
+  constructor(
+    private readonly ctx: DurableObjectStateLike,
+    env?: { DB?: D1Database },
+  ) {
     // Les groupes sont rangés à chaque changement : sans cela, un redémarrage de l'objet les oublierait alors que les coureurs
     // restent connectés. Les écritures ne sont pas attendues (le stockage les regroupe) ; une écriture ratée n'arrête personne.
     const ignore = () => undefined;
@@ -74,7 +81,9 @@ export class WorldRoom {
       save: (userId, ids) => void ctx.storage.put(FRIENDS_PREFIX + userId, ids).catch(ignore),
       remove: (userId) => void ctx.storage.delete(FRIENDS_PREFIX + userId).catch(ignore),
     };
-    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore });
+    // Les rendez-vous du calendrier se lisent dans la même base que les comptes.
+    const events = env?.DB && createRoomEvents(createD1EventStore(env.DB));
+    this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events, defer: (work) => ctx.waitUntil?.(work) });
     for (const ws of ctx.getWebSockets()) {
       const m = ws.deserializeAttachment() as Member | null;
       if (m) this.room.restore(m, connectionOf(ws));

@@ -1,16 +1,25 @@
 /**
- * Retrait des ombres sur un appareil à la peine. La résolution dynamique ne soulage que la puce graphique ; un appareil dont
- * le processeur limite reste lent au plancher (relevé du 18 décembre 2026 : 4 cœurs, 20 images par seconde à densité 0,5
- * comme à 1). Sans ombres, le décor n'est dessiné qu'une fois : un quart de calcul en moins environ. Module sans three.js.
+ * Ombres d'un appareil à la peine, en deux paliers. La résolution dynamique ne soulage que la puce graphique ; un appareil
+ * dont le processeur limite reste lent au plancher (relevé du 18 décembre 2026 : 4 cœurs, 20 images par seconde à densité
+ * 0,5 comme à 1). Module sans three.js.
  *
- * À la peine : au plancher de résolution, plus d'un quart des images d'une minute entière au-delà de 40 ms. La minute évite
- * qu'un départ saccadé suffise. L'appareil s'en souvient une semaine puis réessaie les ombres (une batterie faible ou un
- * autre programme ont pu peser). Pas d'aller-retour pendant une sortie.
+ * - `reduced` : les autres coureurs ne projettent plus d'ombre et la carte d'ombre est divisée par deux
+ *   (`sun-shadow.ts`). Après quinze secondes dont plus d'un quart des images au-delà de 40 ms, quelle que soit la
+ *   résolution : en groupe, chaque coureur est redessiné dans les ombres.
+ * - `off` : plus d'ombres, le décor n'est dessiné qu'une fois (un quart de calcul en moins environ). Ensuite, au plancher
+ *   de résolution, plus d'un quart des images d'une minute entière au-delà de 40 ms. L'appareil s'en souvient une semaine
+ *   puis réessaie les ombres (une batterie faible ou un autre programme ont pu peser).
+ *
+ * Pas d'aller-retour pendant une sortie. L'allègement n'est pas retenu d'un lancement à l'autre : un groupe n'est pas là à
+ * chaque fois.
  */
+
+export type ShadowLevel = 'full' | 'reduced' | 'off';
 
 export const SHADOW_MEMORY_KEY = 'mm.shadows';
 
-const WINDOW_MS = 60_000;
+const REDUCE_WINDOW_MS = 15_000;
+const DROP_WINDOW_MS = 60_000;
 const SLOW_MS = 40;
 const SLOW_SHARE = 0.25;
 /** Un trou plus long (onglet masqué, page figée) n'est pas une image lente. */
@@ -28,7 +37,7 @@ const defaultStore = (): Store | undefined => {
 };
 
 export class ShadowRelief {
-  private dropped: boolean;
+  private current: ShadowLevel;
   private elapsed = 0;
   private frames = 0;
   private slow = 0;
@@ -38,29 +47,39 @@ export class ShadowRelief {
   constructor(opts: { store?: Store; now?: () => number } = {}) {
     this.store = opts.store ?? defaultStore();
     this.now = opts.now ?? Date.now;
-    this.dropped = this.remembered();
+    this.current = this.remembered() ? 'off' : 'full';
+  }
+
+  get level(): ShadowLevel {
+    return this.current;
   }
 
   /** Les ombres sont retirées. */
   get off(): boolean {
-    return this.dropped;
+    return this.current === 'off';
   }
 
-  /** Une image de `dtMs`, `atFloor` si baisser la résolution ne peut plus aider (plancher, ou processeur en cause). Vrai à l'image où les ombres sont retirées. */
-  frame(dtMs: number, atFloor: boolean): boolean {
-    if (this.dropped) return false;
-    if (!atFloor || dtMs > GAP_MS) {
+  /**
+   * Une image de `dtMs` ; `atFloor` si baisser la résolution ne peut plus aider (plancher, ou processeur en cause),
+   * `launching` tant que le décor se prépare. Renvoie le nouveau palier à l'image où il change, sinon `undefined`.
+   */
+  frame(dtMs: number, atFloor: boolean, launching = false): ShadowLevel | undefined {
+    if (this.off) return undefined;
+    const reducing = this.current === 'full';
+    if (launching || dtMs > GAP_MS || (!reducing && !atFloor)) {
       this.restart();
-      return false;
+      return undefined;
     }
     this.elapsed += dtMs;
     this.frames++;
     if (dtMs > SLOW_MS) this.slow++;
-    if (this.elapsed < WINDOW_MS) return false;
-    this.dropped = this.slow > this.frames * SLOW_SHARE;
+    if (this.elapsed < (reducing ? REDUCE_WINDOW_MS : DROP_WINDOW_MS)) return undefined;
+    const struggling = this.slow > this.frames * SLOW_SHARE;
     this.restart();
-    if (this.dropped) this.remember();
-    return this.dropped;
+    if (!struggling) return undefined;
+    this.current = reducing ? 'reduced' : 'off';
+    if (this.current === 'off') this.remember();
+    return this.current;
   }
 
   private restart(): void {

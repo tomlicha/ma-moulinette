@@ -1,12 +1,15 @@
 import './online.css';
+import type { Workout } from '../../domain/workout/model';
 import type { GroupMember, GroupState, GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
-import { START_DELAYS, countdownText, durationText, groupLine, riderStatus, ridersTitle } from './online-model';
+import { FINAL_COUNT_MS, START_DELAYS, countdownText, createPick, durationText, groupLine, joinBlock, riderStatus, ridersTitle, type JoinBlocks } from './online-model';
 
 /**
- * « Rouler avec d'autres » (docs/design/groupe.md) : un panneau qui glisse depuis la droite, ouvert depuis l'accueil. Les
+ * « Rouler avec d'autres » (docs/design/groupe.md) : un panneau qui glisse depuis la droite, ouvert depuis l'accueil ou, en
+ * attendant un départ, depuis la sortie (la pastille, departure-pill.ts) sans l'arrêter. Les
  * coureurs en ligne (avec recherche) et leur bouton **Rejoindre**, les séances de groupe ouvertes, de quoi **créer** la sienne
- * (la séance et le parcours choisis sur l'accueil), et, une fois dans un groupe, la salle d'attente avec le décompte.
+ * (séance, parcours et délai ; les listes partent du choix de l'accueil), et, une fois dans un groupe, la salle d'attente : décompte, profil de la
+ * séance, qui pédale déjà, s'échauffer, et partir maintenant pour le meneur.
  * Il affiche et signale des intentions ; ce que la salle en fait est dans `GroupSession` et `FollowSession`.
  */
 
@@ -18,18 +21,37 @@ export interface OnlineActions {
   joinGroup(id: string): void;
   /** Ajouter (`on`) ou retirer un coureur de mes amis : `uid` est son compte. */
   toggleFriend(uid: string, name: string, on: boolean): void;
-  /** Créer une séance de groupe qui démarre dans `startInS` secondes. */
-  createGroup(startInS: number): void;
+  /** Créer une séance de groupe qui démarre dans `startInS` secondes, avec la séance et le parcours pris dans le panneau. */
+  createGroup(startInS: number, workoutValue: string, courseId: string): void;
   leaveGroup(): void;
+  /** Rouler sur le parcours du groupe en attendant le départ. */
+  warmUp(): void;
+  /** Le meneur n'attend pas l'heure prévue. */
+  startNow(): void;
   /** Le panneau se ferme : plus besoin de rafraîchir la liste. */
   onClose(): void;
 }
 
-/** Ce que la création d'une séance de groupe va prendre : la séance et le parcours choisis sur l'accueil. */
+/** Ce que la création d'une séance de groupe propose, et le choix de l'accueil, qui préremplit les listes. */
 export interface CreatePlan {
-  workoutName?: string;
-  courseName: string;
+  workouts: { value: string; label: string }[];
+  courses: { id: string; name: string }[];
+  /** La séance choisie sur l'accueil, vide en sortie libre. */
+  workoutValue: string;
+  courseId: string;
 }
+
+/** Ce qui bouge pendant l'attente. */
+export interface LobbyLive {
+  /** Les membres qui pédalent déjà, par numéro dans la salle. */
+  riding: ReadonlySet<number>;
+  /** Je mène le groupe. */
+  leading: boolean;
+  /** Je roule déjà : plus rien à lancer pour s'échauffer. */
+  active: boolean;
+}
+
+const STILL: LobbyLive = { riding: new Set(), leading: false, active: false };
 
 // Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
 const TEMPLATE = `
@@ -43,13 +65,22 @@ const TEMPLATE = `
     <p class="op-notice" data-o="notice" role="status" hidden></p>
 
     <section class="op-lobby" data-o="lobby" aria-labelledby="op-lobby-title" hidden>
-      <p class="op-kicker">Salle d’attente</p>
-      <h3 id="op-lobby-title" class="op-name" data-o="lobby-name"></h3>
-      <p class="op-sub" data-o="lobby-sub"></p>
-      <p class="op-sub" data-o="lobby-leader"></p>
-      <p class="op-count" data-o="lobby-count" aria-live="polite"></p>
+      <div class="op-lobby-head">
+        <div class="op-lobby-id">
+          <p class="op-kicker">Salle d’attente</p>
+          <h3 id="op-lobby-title" class="op-name" data-o="lobby-name"></h3>
+          <p class="op-sub" data-o="lobby-sub"></p>
+        </div>
+        <p class="op-count" data-o="lobby-count" role="timer"><span data-o="count-label"></span> <b data-o="count-value"></b></p>
+      </div>
+      <div class="op-profile" data-o="lobby-profile"></div>
+      <div class="op-lobby-go">
+        <button class="op-btn" type="button" data-o="warmup" data-needs-trainer>S’échauffer</button>
+        <button class="op-btn op-btn-quiet" type="button" data-o="now">Partir maintenant</button>
+      </div>
       <ul class="op-list" data-o="lobby-members" aria-label="Coureurs du groupe"></ul>
-      <button class="op-btn op-btn-quiet" type="button" data-o="leave">Quitter le groupe</button>
+      <p class="op-sub op-lobby-rule" data-o="lobby-leader"></p>
+      <button class="op-btn op-btn-quiet op-lobby-leave" type="button" data-o="leave">Quitter le groupe</button>
     </section>
 
     <div data-o="browse">
@@ -57,6 +88,7 @@ const TEMPLATE = `
 
       <section aria-labelledby="op-riders-title">
         <h3 id="op-riders-title" class="op-kicker" data-o="riders-title">En ligne</h3>
+        <p class="op-empty" data-o="riders-block" hidden></p>
         <ul class="op-list" data-o="riders"></ul>
         <p class="op-empty" data-o="riders-empty">Personne d’autre en ligne pour l’instant.</p>
       </section>
@@ -69,7 +101,10 @@ const TEMPLATE = `
 
       <section aria-labelledby="op-create-title" class="op-create">
         <h3 id="op-create-title" class="op-kicker">Créer une séance de groupe</h3>
-        <p class="op-sub" data-o="plan"></p>
+        <div class="op-create-row">
+          <label class="op-select op-choice"><span class="op-sr">Séance</span><select data-o="workout"></select></label>
+          <label class="op-select op-choice"><span class="op-sr">Parcours</span><select data-o="course"></select></label>
+        </div>
         <div class="op-create-row">
           <label class="op-select"><span class="op-sr">Départ</span><select data-o="delay"></select></label>
           <button class="op-btn" type="button" data-o="create">Créer</button>
@@ -95,7 +130,7 @@ const TYPING_MS = 300;
 export function setupOnlinePanel(
   dialog: HTMLDialogElement,
   actions: OnlineActions,
-  env: { serverNow: () => number; courseName: (id: string) => string },
+  env: { serverNow: () => number; courseName: (id: string) => string; profile: (workout: Workout) => SVGElement },
 ) {
   dialog.className = 'op';
   dialog.setAttribute('aria-labelledby', 'op-title');
@@ -107,13 +142,21 @@ export function setupOnlinePanel(
   const createBtn = o<HTMLButtonElement>('create');
   for (const d of START_DELAYS) delay.append(Object.assign(el('option'), { value: String(d.s), textContent: d.label }));
   delay.value = String(START_DELAYS[1]!.s);
+  const workoutSel = o<HTMLSelectElement>('workout');
+  const courseSel = o<HTMLSelectElement>('course');
+  /** Ce qu'on a pris dans les listes : tant qu'on n'y a pas touché, elles suivent l'accueil. */
+  let pickedWorkout: string | undefined;
+  let pickedCourse: string | undefined;
 
   let timer: ReturnType<typeof setInterval> | undefined;
   let typing: ReturnType<typeof setTimeout> | undefined;
   let tick: ReturnType<typeof setInterval> | undefined;
-  let block: string | undefined;
-  let plan: CreatePlan = { courseName: '' };
+  let blocks: JoinBlocks = {};
   let group: GroupState | undefined;
+  let live = STILL;
+  /** Ce que montrent le profil et la liste des membres : on ne les refait que s'ils changent. */
+  let shownProfile = '';
+  let shownMembers = '';
   let lastGroups: readonly GroupSummary[] = [];
 
   const search = () => actions.search(q.value.trim());
@@ -131,17 +174,35 @@ export function setupOnlinePanel(
 
   function renderBlock() {
     const b = o('block');
-    b.hidden = !block;
-    b.textContent = block ?? '';
+    b.hidden = !blocks.group;
+    b.textContent = blocks.group ?? '';
+    // Une sortie en cours n'empêche que de rejoindre un coureur : la raison se lit au-dessus de leur liste.
+    const r = o('riders-block');
+    r.hidden = !blocks.rider || blocks.rider === blocks.group;
+    r.textContent = blocks.rider ?? '';
     renderControls();
   }
 
-  /** Les boutons qui demandent un trainer (rejoindre, créer) : désactivés avec la raison dite en haut. */
+  /** Les options ne sont refaites que si elles changent : une liste ouverte ne doit pas se refermer à chaque rafraîchissement. */
+  function fill(select: HTMLSelectElement, options: { value: string; label: string }[], picked: string | undefined, home: string) {
+    const key = JSON.stringify(options);
+    if (select.dataset.key !== key) {
+      select.dataset.key = key;
+      select.replaceChildren(...options.map((x) => Object.assign(el('option'), { value: x.value, textContent: x.label })));
+    }
+    const value = createPick(
+      options.map((x) => x.value),
+      picked,
+      home,
+    );
+    if (select.value !== value) select.value = value;
+  }
+
+  /** Les boutons qui demandent un trainer (rejoindre un coureur, créer, s'échauffer) : désactivés avec la raison dite en haut. */
   function renderControls() {
-    const noWorkout = !plan.workoutName;
-    createBtn.disabled = !!block || noWorkout;
-    for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-needs-trainer]')) b.disabled = !!block;
-    o('plan').textContent = noWorkout ? 'Choisis d’abord une séance sur l’accueil.' : `${plan.workoutName} · ${plan.courseName}`;
+    createBtn.disabled = !!blocks.group || !workoutSel.value;
+    for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-needs-trainer]')) b.disabled = !!blocks.group;
+    for (const b of dialog.querySelectorAll<HTMLButtonElement>('[data-joins-rider]')) b.disabled = !!blocks.rider;
   }
 
   function renderLobby() {
@@ -150,19 +211,48 @@ export function setupOnlinePanel(
     o('browse').hidden = inGroup;
     if (!group) return;
     o('lobby-name').textContent = group.name;
-    o('lobby-sub').textContent = `${group.workout.name} · ${env.courseName(group.courseId)}`;
     const g = group;
+    const totalS = g.workout.steps.reduce((t, s) => t + s.durationS, 0);
+    o('lobby-sub').textContent = `${g.workout.name} · ${durationText(totalS)} · ${env.courseName(g.courseId)}`;
+    renderProfile(g);
+    renderMembers(g);
     const leader = g.members.find((m) => m.slot === g.leader)?.name;
-    o('lobby-leader').textContent = leader ? `${leader} choisit la route à chaque carrefour ; les autres suivent. Le groupe roule à l’allure de son créateur.` : '';
-    const members = o('lobby-members');
-    members.replaceChildren(...group.members.map((m: GroupMember) => el('li', 'op-row', m.name)));
+    const who = live.leading ? 'Tu choisis' : leader ? `${leader} choisit` : '';
+    o('lobby-leader').textContent = who ? `${who} la route à chaque carrefour ; les autres suivent. Le groupe roule à l’allure de son créateur.` : '';
+    o('warmup').hidden = live.active;
     renderCountdown();
+  }
+
+  function renderProfile(g: GroupState) {
+    if (g.id === shownProfile) return;
+    shownProfile = g.id;
+    o('lobby-profile').replaceChildren(env.profile(g.workout));
+  }
+
+  function renderMembers(g: GroupState) {
+    const rows = g.members.map((m: GroupMember) => ({ name: m.name, riding: live.riding.has(m.slot) }));
+    const key = JSON.stringify([g.id, rows]);
+    if (key === shownMembers) return;
+    shownMembers = key;
+    o('lobby-members').replaceChildren(
+      ...rows.map((r) => {
+        const row = el('li', 'op-row');
+        const dot = el('i', `op-dot${r.riding ? ' op-riding' : ''}`);
+        dot.setAttribute('aria-hidden', 'true');
+        row.append(dot, el('span', 'op-who', r.name));
+        if (r.riding) row.append(el('span', 'op-state op-pedals', 'pédale'));
+        return row;
+      }),
+    );
   }
 
   function renderCountdown() {
     if (!group) return;
     const wait = group.t0 - env.serverNow();
-    o('lobby-count').textContent = wait > 0 ? `Départ dans ${countdownText(wait)}` : 'C’est parti…';
+    o('count-label').textContent = wait > 0 ? 'Départ dans' : '';
+    o('count-value').textContent = wait > 0 ? countdownText(wait) : 'C’est parti…';
+    o('lobby-count').toggleAttribute('data-final', wait > 0 && wait <= FINAL_COUNT_MS);
+    o('now').hidden = !live.leading || wait <= FINAL_COUNT_MS || group.eventId !== undefined;
   }
 
   o('close').addEventListener('click', close);
@@ -178,8 +268,12 @@ export function setupOnlinePanel(
     clearTimeout(typing);
     typing = setTimeout(search, TYPING_MS);
   });
-  createBtn.addEventListener('click', () => actions.createGroup(Number(delay.value)));
+  createBtn.addEventListener('click', () => actions.createGroup(Number(delay.value), workoutSel.value, courseSel.value));
+  workoutSel.addEventListener('change', () => (pickedWorkout = workoutSel.value));
+  courseSel.addEventListener('change', () => (pickedCourse = courseSel.value));
   o('leave').addEventListener('click', () => actions.leaveGroup());
+  o('warmup').addEventListener('click', () => actions.warmUp());
+  o('now').addEventListener('click', () => actions.startNow());
 
   return {
     open(): void {
@@ -199,14 +293,20 @@ export function setupOnlinePanel(
       return dialog.open;
     },
 
-    /** Pourquoi on ne peut ni rejoindre ni créer (pas de trainer, sortie en cours) ; `undefined` : on peut. */
-    setBlock(reason: string | undefined): void {
-      block = reason;
+    /** Pourquoi on ne peut pas rejoindre ou créer (pas de trainer, sortie en cours). */
+    setBlock(b: JoinBlocks): void {
+      blocks = b;
       renderBlock();
     },
 
     setPlan(p: CreatePlan): void {
-      plan = p;
+      fill(workoutSel, p.workouts, pickedWorkout, p.workoutValue);
+      fill(
+        courseSel,
+        p.courses.map((c) => ({ value: c.id, label: c.name })),
+        pickedCourse,
+        p.courseId,
+      );
       renderControls();
     },
 
@@ -218,8 +318,9 @@ export function setupOnlinePanel(
     },
 
     /** Le groupe où l'on est (salle d'attente), ou `undefined`. */
-    setGroup(g: GroupState | undefined): void {
+    setGroup(g: GroupState | undefined, now: LobbyLive = STILL): void {
       group = g;
+      live = now;
       renderLobby();
     },
 
@@ -253,7 +354,7 @@ export function setupOnlinePanel(
         if (r.riding && r.open) {
           const join = el('button', 'op-btn', 'Rejoindre');
           join.type = 'button';
-          join.dataset.needsTrainer = '';
+          join.dataset.joinsRider = '';
           join.setAttribute('aria-label', `Rejoindre ${r.name}`);
           join.addEventListener('click', () => actions.joinRider(r.slot, r.name));
           row.append(join);
@@ -272,9 +373,10 @@ export function setupOnlinePanel(
         text.append(el('b', 'op-who', g.name), el('span', 'op-state', groupLine(g, env.serverNow(), env.courseName(g.courseId))));
         const join = el('button', 'op-btn', 'Rejoindre');
         join.type = 'button';
-        join.dataset.needsTrainer = '';
         join.setAttribute('aria-label', `Rejoindre ${g.name}, ${durationText(g.durationS)}`);
-        join.disabled = !!block;
+        const reason = joinBlock(g, env.serverNow(), blocks);
+        join.disabled = !!reason;
+        if (reason) join.title = reason;
         join.addEventListener('click', () => actions.joinGroup(g.id));
         row.append(text, join);
         return row;

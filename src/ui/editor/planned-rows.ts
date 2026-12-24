@@ -1,6 +1,7 @@
 import type { SavedWorkout, WorkoutSource } from '../../domain/workout/library';
 import { addDays, plannedDay, UPCOMING_DAYS, type Agenda, type ArchivedWorkout } from '../../domain/workout/schedule';
-import { dateDay, dayTile, monthTitle, shortDay } from '../../domain/workout/schedule-labels';
+import { dateDay, monthTitle, shortDay } from '../../domain/workout/schedule-labels';
+import { dayTileElement } from '../shared/day-tile';
 import { el } from './dom';
 
 /** Ce qu'une ligne de séance planifiée montre en plus : la pastille de date et, au besoin, une ligne d'état. */
@@ -13,13 +14,6 @@ export type ArchiveFilter = 'all' | 'done' | 'missed';
 
 /** Dessine une ligne de la bibliothèque (library-view.ts) : `meta` complète la durée, `extra` porte la date. */
 export type PlannedRow = (w: SavedWorkout, meta: 'planned' | 'archived', extra: RowExtra) => HTMLElement;
-
-function tile(day: string, tone: 'today' | 'next' | 'late' | 'done' | 'missed'): HTMLElement {
-  const t = dayTile(day);
-  const box = el('span', { className: `lib-day ${tone}` }, el('span', { textContent: t.weekday }), el('b', { textContent: t.date }));
-  box.setAttribute('aria-label', shortDay(day));
-  return box;
-}
 
 const heading = (title: string, aside = '', cls = '') => el('h3', { className: `lib-grp ${cls}`.trim() }, el('span', { textContent: title }), el('span', { textContent: aside }));
 
@@ -35,7 +29,7 @@ export function plannedGroups(a: Agenda, today: string, row: PlannedRow): HTMLEl
   const rows = (list: SavedWorkout[], tone: 'today' | 'next' | 'late') =>
     list.map((w) => {
       const sub = stoppedLine(w);
-      return row(w, 'planned', { tile: tile(plannedDay(w)!, tone), ...(sub ? { sub } : {}) });
+      return row(w, 'planned', { tile: dayTileElement({ day: plannedDay(w)!, tone }), ...(sub ? { sub } : {}) });
     });
   return [
     ...(a.late.length ? group(heading('En retard', String(a.late.length), 'late'), rows(a.late, 'late')) : []),
@@ -57,7 +51,7 @@ export function archiveGroups(list: ArchivedWorkout[], filter: ArchiveFilter, ro
     group(heading(monthTitle(items[0]!.day), String(items.length)), items.map((x) => {
       const moved = x.kind === 'done' && x.plannedOn && x.plannedOn !== x.day ? ` · prévue ${shortDay(x.plannedOn)}` : '';
       const sub = el('small', { className: `lib-state ${x.kind}`, textContent: x.kind === 'done' ? `✓ Faite${moved}` : 'Manquée' });
-      return row(x.workout, 'archived', { tile: tile(x.day, x.kind), sub });
+      return row(x.workout, 'archived', { tile: dayTileElement({ day: x.day, tone: x.kind }), sub });
     })));
 }
 

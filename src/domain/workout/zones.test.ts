@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { zoneOf } from './profile';
-import { zoneRangesW } from './zones';
+import { powerRangeText, zoneRangesW } from './zones';
 
 describe('zoneRangesW', () => {
   it('donne six zones continues, de la récupération à l’anaérobie', () => {
@@ -26,5 +26,11 @@ describe('zoneRangesW', () => {
       if (r.fromW !== undefined) expect(zoneOf(r.fromW / ftp)).toBe(r.id);
       if (r.toW !== undefined) expect(zoneOf(r.toW / ftp)).toBe(r.id);
     }
+  });
+});
+
+describe('powerRangeText', () => {
+  it('écrit les bornes de chaque zone', () => {
+    expect(zoneRangesW(200).map(powerRangeText)).toEqual(['≤ 111 W', '112–151 W', '152–181 W', '182–211 W', '212–241 W', '≥ 242 W']);
   });
 });

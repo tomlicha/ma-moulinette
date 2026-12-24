@@ -1,7 +1,7 @@
 import { blocksToWorkout } from '../domain/workout/blocks';
 import type { SavedWorkout, WorkoutLibrary } from '../domain/workout/library';
 import { localDay } from '../domain/workout/plan-return';
-import { agenda, listed, scheduleOf } from '../domain/workout/schedule';
+import { agenda, dayMark, listed, scheduleOf, type DayMark } from '../domain/workout/schedule';
 import { capital, shortDay } from '../domain/workout/schedule-labels';
 import type { Sport, Workout } from '../domain/workout/model';
 import { parseWorkout } from '../domain/workout/runner';
@@ -13,6 +13,8 @@ export interface WorkoutChoice {
   label: string;
   /** Séance planifiée : « Aujourd’hui », « Sam. 5 déc. », « En retard · mar. 1er déc. ». */
   when?: string;
+  /** Séance planifiée : la pastille de date de sa ligne. */
+  mark?: DayMark;
 }
 
 export interface WorkoutCatalogDeps {
@@ -52,7 +54,8 @@ export class WorkoutCatalog {
     return {
       mine: mine.map((w) => {
         const when = whenOf(w, today);
-        return { value: `lib:${w.id}`, label: w.name, ...(when ? { when } : {}) };
+        const mark = dayMark(w, today);
+        return { value: `lib:${w.id}`, label: w.name, ...(when ? { when } : {}), ...(mark ? { mark } : {}) };
       }),
       samples: samples.map((s) => ({ value: `sample:${s.id}`, label: parseWorkout(s.fileName, s.text).name })),
     };

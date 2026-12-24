@@ -75,3 +75,7 @@ export function zoneReading(z: ZoneTimes, fmt: (s: number) => string): string {
   if (z.z3 > 0) return 'Pas de temps au seuil ni au-dessus : séance d’endurance active.';
   return 'Uniquement de l’endurance et de la récupération : séance facile.';
 }
+
+/** Une zone de puissance écrite : « ≤ 111 W », « 112–151 W », « ≥ 242 W ». */
+export const powerRangeText = (z: ZoneRange): string =>
+  z.fromW === undefined ? `≤ ${z.toW} W` : z.toW === undefined ? `≥ ${z.fromW} W` : `${z.fromW}–${z.toW} W`;

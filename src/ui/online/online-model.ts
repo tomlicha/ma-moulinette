@@ -22,6 +22,11 @@ export function durationText(s: number): string {
   return min >= 60 ? `${Math.floor(min / 60)} h ${pad(min % 60)}` : `${min} min`;
 }
 
+/** Ce qu'une liste de la création montre : ce qu'on y a pris, sinon le choix de l'accueil, sinon la première. */
+export function createPick(values: readonly string[], picked: string | undefined, home: string): string {
+  return [picked, home].find((v): v is string => v !== undefined && values.includes(v)) ?? values[0] ?? '';
+}
+
 const people = (n: number) => `${n} coureur${n > 1 ? 's' : ''}`;
 
 /** La ligne d'un groupe dans la liste : séance, parcours, durée, départ, nombre de coureurs. */
@@ -30,6 +35,36 @@ export function groupLine(g: GroupSummary, serverNowMs: number, courseName: stri
   const when = wait > 0 ? `départ dans ${countdownText(wait)}` : `en cours depuis ${durationText(-wait / 1000)}`;
   return `${g.workoutName} · ${courseName} · ${durationText(g.durationS)} · ${when} · ${people(g.count)}`;
 }
+
+/** La pastille d'attente : « Départ 3:05 · 3 coureurs ». Toujours en minutes et secondes, pour que sa largeur ne saute pas. */
+export function pillText(waitMs: number, count: number): string {
+  const s = Math.max(0, Math.ceil(waitMs / 1000));
+  return `Départ ${Math.floor(s / 60)}:${pad(s % 60)} · ${people(count)}`;
+}
+
+/** Les dernières secondes, montrées en grand ; « Partir maintenant » n'a plus d'effet. */
+export const FINAL_COUNT_MS = 10_000;
+
+/** Le grand décompte, de 10 à 1 ; `undefined` avant et après. */
+export const finalCount = (waitMs: number): number | undefined => (waitMs > 0 && waitMs <= FINAL_COUNT_MS ? Math.ceil(waitMs / 1000) : undefined);
+
+export const inviteText = (name: string): string => `${name} ouvre une séance`;
+
+/** Une invitation n'interrompt ni une séance ni un groupe. */
+export const inviteAllowed = (s: { inGroup: boolean; workoutRunning: boolean }): boolean => !s.inGroup && !s.workoutRunning;
+
+/** Pourquoi on ne peut pas rejoindre, selon qui l'on rejoint ; absent : on peut. */
+export interface JoinBlocks {
+  /** Un coureur en sortie. */
+  rider?: string;
+  /** Un groupe pas encore parti, ou en créer un. */
+  group?: string;
+  /** Un groupe déjà parti. */
+  started?: string;
+}
+
+/** Ce qui empêche de rejoindre ce groupe maintenant : avant son départ, une sortie libre en cours ne gêne pas. */
+export const joinBlock = (g: Pick<GroupSummary, 't0'>, serverNowMs: number, b: JoinBlocks): string | undefined => b.group ?? (g.t0 <= serverNowMs ? b.started : undefined);
 
 /** Ce que dit la ligne d'un coureur de la liste « En ligne ». */
 export const riderStatus = (r: Pick<OnlineRider, 'riding' | 'open'>): string => (r.riding ? (r.open ? 'en sortie' : 'en sortie · amis seulement') : 'en ligne');
@@ -75,11 +110,23 @@ export function leftText(reason: string, name: string): string {
       return 'Ce groupe n’existe plus.';
     case 'invalid':
       return 'Cette séance n’a pas pu être créée.';
+    case 'early':
+      return 'La salle ouvre 10 minutes avant le départ.';
+    case 'cancelled':
+      return 'Ce rendez-vous est annulé.';
     case 'missed':
       return 'Départ manqué : le trainer n’était pas prêt.';
-    case 'busy':
-      return 'Départ manqué : une sortie était déjà en cours.';
+    case 'run':
+      return 'Départ manqué : une course à pied était en cours.';
     default:
       return '';
   }
 }
+
+/**
+ * Où dire en plus qu'on n'est plus dans le groupe, pour qu'on ne le perde pas sans le savoir : la Sortie et le panneau ouvert
+ * le montrent déjà. Ailleurs, on ouvre le panneau ; une sortie ou une séance en cours (`busy`) n'est pas interrompue : un
+ * message par-dessus l'écran.
+ */
+export const leftNoticePlace = (s: { text: string; onRideScreen: boolean; panelOpen: boolean; busy: boolean }): 'panel' | 'toast' | undefined =>
+  !s.text || s.onRideScreen || s.panelOpen ? undefined : s.busy ? 'toast' : 'panel';

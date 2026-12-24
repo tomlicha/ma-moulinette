@@ -1,11 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { centerOf, DESK, OBJECTS, ROOM, SCREEN_FACE } from '../../domain/garage/layout';
+import { centerOf, DESK, OBJECTS, SCREEN_FACE } from '../../domain/garage/layout';
 import { box, cylinder, paintedPlane, roundedSlab, solid } from './garage-parts';
 
 /**
  * Le coin bureau du garage (docs/design/ordinateur.md) : le plateau sur ses deux tréteaux d'acier, le caisson à tiroirs,
- * l'écran sur son pied, le clavier, la souris, la tasse, l'enveloppe des nouveautés, le tabouret, le tapis, et
- * la roue de secours au mur.
+ * l'écran sur son pied, le clavier, la souris, la tasse, l'enveloppe des nouveautés, le tabouret et le tapis.
  */
 const C = {
   top: 0xb98d5a,
@@ -26,10 +25,9 @@ const C = {
   rug: 0x9b7d58,
   rugEdge: 0x7d6143,
   tyre: 0x1e2430,
-  rim: 0xb9c2cc,
 };
 
-/** Une tige d'un point à l'autre (pieds du tabouret, rayons). */
+/** Une tige d'un point à l'autre (pieds du tabouret, pied de l'écran). */
 function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, color: number, parent: THREE.Object3D): void {
   const d = b.clone().sub(a);
   const m = cylinder(r, d.length(), color, parent, 6);
@@ -127,20 +125,6 @@ export function buildDesk(root: THREE.Object3D, screenCanvas: HTMLCanvasElement)
   cylinder(0.14, 0.035, C.orange, root, 14).position.set(tx, 0.486, tz);
   for (const [ax, az] of [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const) rod(v(tx + ax * 0.07, 0.44, tz + az * 0.07), v(tx + ax * 0.12, 0.01, tz + az * 0.12), 0.015, C.steel, root);
   solid(new THREE.TorusGeometry(0.135, 0.008, 5, 16), C.alu, root).rotateX(Math.PI / 2).position.set(tx, 0.18, tz);
-
-  // La roue de secours, pendue au mur de droite.
-  const wheel = new THREE.Group();
-  wheel.position.set(ROOM.halfWidth - 0.04, 1.6, -1.05);
-  wheel.rotation.y = -Math.PI / 2;
-  root.add(wheel);
-  solid(new THREE.TorusGeometry(0.33, 0.028, 6, 28), C.tyre, wheel);
-  solid(new THREE.TorusGeometry(0.296, 0.012, 4, 28), C.rim, wheel);
-  cylinder(0.03, 0.06, C.alu, wheel, 8).rotateX(Math.PI / 2);
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    rod(v(0, 0, 0), v(Math.cos(a) * 0.29, Math.sin(a) * 0.29, 0), 0.004, C.rim, wheel);
-  }
-  box(0.03, 0.06, 0.05, C.steel, 0, 0.35, -0.01, wheel);
 
   return { screen, newsDot, rugSpot: [mx, mz] as const };
 }

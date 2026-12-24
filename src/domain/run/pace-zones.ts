@@ -1,4 +1,4 @@
-import { speedFromPace } from './pace';
+import { formatPace, speedFromPace } from './pace';
 
 /**
  * Zones d'allure, rapportées à la vitesse au seuil comme les zones de puissance le sont à la FTP. On compare des
@@ -50,4 +50,11 @@ export function paceZoneRanges(thresholdPaceSPerKm: number): PaceZoneRange[] {
       ...(next ? { fastestSPerKm: Math.floor(thresholdPaceSPerKm / next.from) } : {}),
     };
   });
+}
+
+/** Une zone d'allure écrite : « plus lent que 6:24 », « 6:24 – 5:40 », « 4:32 et plus vite ». */
+export function paceRangeText(z: PaceZoneRange): string {
+  if (z.slowestSPerKm === undefined) return `plus lent que ${formatPace(z.fastestSPerKm!)}`;
+  if (z.fastestSPerKm === undefined) return `${formatPace(z.slowestSPerKm)} et plus vite`;
+  return `${formatPace(z.slowestSPerKm)} – ${formatPace(z.fastestSPerKm)}`;
 }

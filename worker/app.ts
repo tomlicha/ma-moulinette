@@ -13,6 +13,8 @@
 import { networkSignature, PROTOCOL_VERSION } from '../src/infra/net/protocol.ts';
 import { createAccounts } from '../src/server/accounts.ts';
 import { createFriends } from '../src/server/friends.ts';
+import { createEvents } from '../src/server/events.ts';
+import { createD1EventStore } from './event-store.ts';
 import { createSync } from '../src/server/sync.ts';
 import { createRides } from '../src/server/rides.ts';
 import { createD1RideStore } from './ride-store.ts';
@@ -182,6 +184,9 @@ export default {
 
     const friends = await createFriends(accounts, createD1FriendStore(env.DB))(req);
     if (friends) return friends;
+
+    const events = await createEvents(accounts, createD1EventStore(env.DB))(req);
+    if (events) return events;
 
     return (await createUserStrava(accounts, strava)(req)) ?? new Response('not found', { status: 404 });
   },
