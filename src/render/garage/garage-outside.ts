@@ -1,14 +1,16 @@
 import * as THREE from 'three/webgpu';
 import { VISITOR_PLACES } from '../../domain/garage/layout';
+import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
 import type { Look, LookSport } from '../../domain/progress/wardrobe/saved';
 import type { Gait } from '../../domain/run/energetics';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
+import { bikeShown, unveilBikeOptions } from '../core/bike-options';
 import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
 import type { Prepare } from '../riders/chest-logo';
 import { Rider } from '../riders/rider';
-import { kitOfRider } from '../riders/rider-kit';
+import { bikeOfRider, kitOfRider } from '../riders/rider-kit';
 import { JOG_SPEED_MS } from '../riders/run-pose';
 import { Runner } from '../riders/runner';
 import { tint, veilMaterial } from './garage-veil';
@@ -50,6 +52,8 @@ interface OutsideBody {
 
 /** Ce que le dehors demande à un cycliste (`riders/rider.ts`). */
 export interface OutsideRider extends OutsideBody {
+  /** La tenue et, avec elle, les options du vélo. */
+  dress(kit: Kit): void;
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
 }
 
@@ -58,11 +62,12 @@ export interface OutsideRunner extends OutsideBody {
   animate(dtS: number, cadenceSpm: number, gait: Gait, speedMs: number): void;
 }
 
-/** Une place derrière la porte : son cycliste, son coureur à pied, et celui des deux qu'on montre. */
+/** Une place derrière la porte : son cycliste (un par vélo), son coureur à pied, et celui qu'on montre. */
 interface Place {
   root: THREE.Group;
   rider?: OutsideRider;
-  /** Prêt à paraître : son modèle chargé et ses matières compilées. */
+  /** Prêts à paraître : leur modèle chargé et leurs matières compilées. */
+  tri?: OutsideRider;
   runner?: OutsideRunner;
   friend?: OutsideFriend;
   body?: OutsideRider | OutsideRunner;
@@ -207,7 +212,8 @@ function haze(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
  *
  * Un cycliste par place attend, caché : le créer à l'arrivée d'un ami compilait ses matières sous les yeux du coureur
  * (0,25 à 1,7 s figées). Son modèle arrive après la première image du garage (`setRiders`). Le coureur à pied, lui,
- * n'arrive qu'au premier ami qui court (`setRunners`), et ne paraît qu'une fois compilé.
+ * n'arrive qu'au premier ami qui court (`setRunners`), le vélo de triathlon qu'au premier qui le monte (`setTriBike`) ;
+ * ni l'un ni l'autre ne paraît avant d'être compilé.
  */
 export class GarageOutside {
   readonly group = new THREE.Group();
@@ -218,11 +224,15 @@ export class GarageOutside {
   /** Le décor peint (ciel, pelouse, route, montagnes), effacé quand le vrai monde est derrière la porte. */
   private readonly decor = new THREE.Group();
   private readonly places: Place[];
-  /** Les coureurs à pied créés, ceux encore en compilation compris : `dispose` doit les libérer aussi. */
-  private readonly runners: OutsideRunner[] = [];
+  /** Les corps créés, ceux encore en compilation compris : `dispose` doit les libérer aussi. */
+  private readonly bodies: OutsideBody[] = [];
   private disposed = false;
   /** Le coureur à pied ne s'est pas chargé : les amis à pied paraissent à vélo. */
   private noRunner = false;
+  /** Le vélo de triathlon ne s'est pas chargé : ses porteurs restent sur celui de route. */
+  private noTri = false;
+  /** Les modèles des amis, une fois donnés. */
+  private assets?: RiderAssets;
   /** Ce qui est peint sur chaque corps : on ne repeint que si l'ami, son nom, son sport ou sa tenue change. */
   private readonly painted = new WeakMap<OutsideBody, string>();
   private friends: readonly OutsideFriend[] = [];
@@ -260,13 +270,40 @@ export class GarageOutside {
 
   /** Le modèle des amis est là : leurs places reçoivent leur cycliste. */
   setRiders(assets: RiderAssets): void {
-    for (const p of this.places) {
-      const rider = (p.rider = this.makeRider(assets, this.prepare));
-      rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
-      noShadow(rider.group);
-      p.root.add(rider.group);
-    }
+    this.assets = assets;
+    for (const p of this.places) p.rider = this.seat(p, assets);
     this.setFriends(this.friends);
+  }
+
+  /** Un cycliste à la place `p` : vélo entier, sans ombre. */
+  private seat(p: Place, assets: RiderAssets): OutsideRider {
+    const rider = this.makeRider(assets, this.prepare);
+    this.bodies.push(rider);
+    rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
+    noShadow(rider.group);
+    p.root.add(rider.group);
+    return rider;
+  }
+
+  /**
+   * Le vélo de triathlon est là : un cycliste de plus par place, caché le temps de compiler ses matières. `null` : il ne se
+   * charge pas, ses porteurs restent sur le vélo de route.
+   */
+  setTriBike(bike: THREE.Group | null): void {
+    if (this.disposed) return;
+    if (!bike || !this.assets) {
+      this.noTri = true;
+      this.setFriends(this.friends);
+      return;
+    }
+    const avatar = this.assets.avatar;
+    const riders = this.places.map((p) => {
+      const rider = this.seat(p, { bike, avatar });
+      unveilBikeOptions(rider.group); // leurs programmes aussi se préparent ; la tenue retrie avant de le montrer
+      rider.group.visible = false;
+      return rider;
+    });
+    this.whenCompiled(riders, () => this.places.forEach((p, k) => (p.tri = riders[k]!)));
   }
 
   /**
@@ -282,21 +319,26 @@ export class GarageOutside {
     }
     const runners = this.places.map((p) => {
       const runner = this.makeRunner(avatar, this.prepare);
-      this.runners.push(runner);
+      this.bodies.push(runner);
       runner.group.visible = false;
       noShadow(runner.group);
       p.root.add(runner.group);
       return runner;
     });
+    this.whenCompiled(runners, () => this.places.forEach((p, k) => (p.runner = runners[k]!)));
+  }
+
+  /** Des corps neufs, cachés : `install` ne les donne aux places qu'une fois leurs matières compilées. */
+  private whenCompiled(bodies: readonly OutsideBody[], install: () => void): void {
     const ready = () => {
       if (this.disposed) return; // détruit pendant la compilation : rien à peindre
-      this.places.forEach((p, k) => (p.runner = runners[k]!));
+      install();
       this.setFriends(this.friends);
     };
     const prepare = this.prepare;
     if (!prepare) return ready();
-    void Promise.all(runners.map((r) => prepare(r.group)))
-      .catch((e: unknown) => console.warn('garage : préparation du coureur impossible', e)) // il compilera à sa première image
+    void Promise.all(bodies.map((b) => prepare(b.group)))
+      .catch((e: unknown) => console.warn('garage : préparation d’un ami impossible', e)) // il compilera à sa première image
       .then(ready);
   }
 
@@ -326,7 +368,7 @@ export class GarageOutside {
       p.root.visible = k < 1;
       if (this.exit === 0) this.pose(p);
       else if (p.runner && p.body === p.runner) p.runner.animate(dtS, EXIT_SPM, 'run', speed);
-      else p.rider?.animate(dtS, EXIT_CADENCE_RPM, speed, false, 0);
+      else this.bikeRider(p)?.animate(dtS, EXIT_CADENCE_RPM, speed, false, 0);
     });
   }
 
@@ -348,17 +390,18 @@ export class GarageOutside {
   }
 
   /** Ce qu'on montre, place par place, pour les scénarios de bout en bout. */
-  state(): { slot: number; sport: LookSport; shown: 'bike' | 'run' }[] {
+  state(): { slot: number; sport: LookSport; shown: 'bike' | 'run'; bike?: BikeModel; options?: string[] }[] {
     return this.places.flatMap((p) =>
-      p.friend && p.body ? [{ slot: p.friend.slot, sport: p.friend.sport, shown: p.body === p.runner ? ('run' as const) : ('bike' as const) }] : [],
+      p.friend && p.body
+        ? [{ slot: p.friend.slot, sport: p.friend.sport, shown: p.body === p.runner ? ('run' as const) : ('bike' as const), ...bikeShown(p.body.group) }]
+        : [],
     );
   }
 
   /** Libère les écussons et les combinaisons, et arrête ceux qui se construisent : le garage est détruit. */
   dispose(): void {
     this.disposed = true;
-    for (const p of this.places) p.rider?.dispose?.();
-    for (const runner of this.runners) runner.dispose?.();
+    for (const body of this.bodies) body.dispose?.();
   }
 
   private occupy(p: Place, friend: OutsideFriend | undefined): void {
@@ -367,14 +410,16 @@ export class GarageOutside {
     if (!friend) p.body = undefined;
     else {
       const running = friend.sport === 'run';
-      // Le coureur se charge encore : le même ami garde son vélo tel quel, un nouveau venu attend.
-      if (!running || p.runner || this.noRunner) {
-        p.body = running && p.runner ? p.runner : p.rider;
+      const onTri = bikeOfRider(friend) === 'tri';
+      // Le coureur ou le vélo de triathlon se charge encore : le même ami reste tel quel, un nouveau venu attend.
+      if (running ? p.runner || this.noRunner : !onTri || p.tri || this.noTri) {
+        p.body = running && p.runner ? p.runner : onTri && p.tri ? p.tri : p.rider;
         if (p.body) this.paint(p.body, friend, p.body === p.runner ? 'run' : 'bike');
+      } else if (!running && p.body && p.body === p.rider) {
+        this.paint(p.body, friend, 'bike'); // sur le vélo de route en attendant : sa nouvelle tenue s'y peint
       }
     }
-    if (p.rider) p.rider.group.visible = p.body === p.rider;
-    if (p.runner) p.runner.group.visible = p.body === p.runner;
+    for (const body of [p.rider, p.tri, p.runner]) if (body) body.group.visible = p.body === body;
     // En route vers les côtés, `step` l'anime : le reposer casserait sa foulée.
     if (this.exit === 0) this.pose(p);
   }
@@ -385,14 +430,22 @@ export class GarageOutside {
     const look = JSON.stringify([slot, name, sport, outfit]);
     if (this.painted.get(body) === look) return;
     this.painted.set(body, look);
-    body.material.paint(kitOfRider({ slot, name, sport, outfit }, true));
+    const kit = kitOfRider({ slot, name, sport, outfit }, true);
+    // À vélo, la tenue porte aussi les roues et les bidons.
+    if ('dress' in body) (body as OutsideRider).dress(kit);
+    else body.material.paint(kit);
+  }
+
+  /** Le cycliste montré à cette place : sur le vélo de triathlon ou sur celui de route. */
+  private bikeRider(p: Place): OutsideRider | undefined {
+    return p.tri && p.body === p.tri ? p.tri : p.rider;
   }
 
   /** La pose fixe : en selle ou un pied à terre, en pleine foulée ou debout. */
   private pose(p: Place): void {
-    const { friend, body, rider, runner } = p;
+    const { friend, body, runner } = p;
     if (!friend || !body) return;
     if (runner && body === runner) runner.animate(SETTLE_S, 0, friend.riding ? 'run' : 'stand', friend.riding ? JOG_SPEED_MS : 0);
-    else rider?.animate(0, 0, 0, false, friend.riding ? 0 : 1);
+    else this.bikeRider(p)?.animate(0, 0, 0, false, friend.riding ? 0 : 1);
   }
 }

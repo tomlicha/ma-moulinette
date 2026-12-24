@@ -192,7 +192,8 @@ const SCENARIOS = {
   tenue: [
     'src/app/{look-announcer,run-session}.ts', 'src/domain/progress/wardrobe/{saved,wardrobe,pieces}.ts',
     'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/composition/{wardrobe,run,ride,garage-kit,account}.ts',
-    'src/render/riders/{others,others-model,rider,runner,rider-kit,chest-logo,suit-print}.ts', 'src/render/core/{over-frames,region-material}.ts',
+    'src/render/riders/{others,others-model,rider,runner,rider-kit,chest-logo,suit-print,light-assets}.ts',
+    'src/render/core/{assets,bike-options,over-frames,region-material}.ts', 'src/domain/progress/wardrobe/bike-model.ts', 'src/assets/bike-tri.glb',
     'src/render/garage/{garage-outside,garage-view}.ts', 'src/render/ride-view.ts', 'src/ui/ride/{near-riders,ride-map,ride-map-scene}.ts',
   ],
 };
@@ -212,8 +213,10 @@ const LONG = ['recap'];
  * `hiver` : sur iPad à 3, pas prête au bout de 150 s).
  * `online` : son invitation s'efface au bout de 20 s et le grand décompte du départ dure 10 s d'horloge réelle, écran Sortie
  * ouvert ; une page figée par les voisins les laisse passer sans les voir.
+ * `tenue` : sans carte graphique, le garage, la route, le coureur à pied et le vélo de triathlon d'un ami mettent chacun
+ * longtemps à paraître, et sa course attend des états servis à l'horloge réelle.
  */
-const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'tenue'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {

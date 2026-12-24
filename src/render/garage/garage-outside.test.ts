@@ -19,6 +19,7 @@ function body() {
     calls: 0,
     disposed: false,
     material: { paint: (k: Kit) => void made.kits.push(k) },
+    dress: (k: Kit) => void made.kits.push(k),
     animate: (...args: unknown[]) => {
       made.posed = args;
       made.calls++;
@@ -30,14 +31,17 @@ function body() {
 
 function fake(prepare?: Prepare) {
   const made: (OutsideRider & ReturnType<typeof body>)[] = [];
+  /** Les cyclistes sur le vélo de triathlon, à part. */
+  const tris: (OutsideRider & ReturnType<typeof body>)[] = [];
   const runners: (OutsideRunner & ReturnType<typeof body>)[] = [];
   const outside = new GarageOutside(
-    () => {
+    (assets) => {
       const rider = body();
       const rear = new THREE.Object3D();
       rear.name = BIKE_NODE.rearWheel;
+      rear.visible = false;
       rider.group.add(rear);
-      made.push(rider);
+      (assets.bike?.name === 'tri' ? tris : made).push(rider);
       return rider;
     },
     () => {
@@ -47,7 +51,7 @@ function fake(prepare?: Prepare) {
     },
     prepare,
   );
-  return { outside, made, runners };
+  return { outside, made, tris, runners };
 }
 const shown = (made: { group: THREE.Group }[]) => made.map((r) => r.group.visible);
 /** Un ami à vélo sur la route, sauf mention contraire. */
@@ -330,5 +334,100 @@ describe('les amis à pied', () => {
     const { outside, made, runners } = ready();
     outside.dispose();
     expect([...made, ...runners].every((r) => r.disposed)).toBe(true);
+  });
+});
+
+describe('les amis sur le vélo de triathlon', () => {
+  const tri = () => Object.assign(new THREE.Group(), { name: 'tri' });
+  const TRI = { outfit: { bike: 'velo-triathlon', wheel: 'roue-pleine' } };
+  const ready = (prepare?: Prepare) => {
+    const f = fake(prepare);
+    f.outside.setRiders({} as never);
+    return f;
+  };
+  const tick = () => new Promise((done) => setTimeout(done, 0));
+
+  it('sans vélo de triathlon demandé, aucun cycliste de plus', () => {
+    const { outside, tris } = ready();
+    outside.setFriends([ami(1), aPied(2)]);
+    expect(tris).toEqual([]);
+  });
+
+  it('le temps de le charger, l’ami déjà là garde la route avec sa nouvelle tenue, un nouveau venu attend', () => {
+    const { outside, made, tris } = ready();
+    outside.setFriends([ami(1)]);
+    outside.setFriends([ami(1, true, TRI), ami(2, true, TRI)]);
+    expect(shown(made)).toEqual([true, false, false]);
+    expect(made[0]!.kits.at(-1)).toEqual(kitOfRider(ami(1, true, TRI), true));
+    outside.setTriBike(tri());
+    expect(shown(made)).toEqual([false, false, false]);
+    expect(shown(tris)).toEqual([true, true, false]);
+    expect(tris[0]!.kits).toEqual([kitOfRider(ami(1, true, TRI), true)]);
+  });
+
+  it('il a son vélo entier, sans ombre, et prend la pose de la route comme à l’arrêt', () => {
+    const { outside, tris } = ready();
+    outside.setFriends([ami(1, true, TRI), ami(2, false, TRI)]);
+    outside.setTriBike(tri());
+    expect(tris.every((r) => r.group.getObjectByName(BIKE_NODE.rearWheel)!.visible)).toBe(true);
+    outside.group.traverse((o) => expect(o.castShadow).toBe(false));
+    expect(tris[0]!.posed).toEqual([0, 0, 0, false, 0]);
+    expect(tris[1]!.posed).toEqual([0, 0, 0, false, 1]);
+  });
+
+  it('il ne paraît qu’une fois compilé, et le vélo de route reste d’ici là', async () => {
+    const waiting: (() => void)[] = [];
+    const { outside, made, tris } = ready(() => new Promise<void>((done) => waiting.push(done)));
+    outside.setFriends([ami(1)]);
+    outside.setFriends([ami(1, true, TRI)]);
+    outside.setTriBike(tri());
+    expect(waiting).toHaveLength(3);
+    expect(shown(made)).toEqual([true, false, false]);
+    expect(shown(tris)).toEqual([false, false, false]);
+    waiting.forEach((done) => done());
+    await tick();
+    expect(shown(made)).toEqual([false, false, false]);
+    expect(shown(tris)).toEqual([true, false, false]);
+  });
+
+  it('en revenant à la route il retrouve son cycliste ; à pied, il n’a pas de vélo', () => {
+    const { outside, made, tris, runners } = ready();
+    outside.setRunners(new THREE.Group());
+    outside.setTriBike(tri());
+    outside.setFriends([ami(1, true, TRI)]);
+    outside.setFriends([ami(1)]);
+    expect([shown(made)[0], shown(tris)[0]]).toEqual([true, false]);
+    outside.setFriends([aPied(1, true, TRI)]);
+    expect([shown(made)[0], shown(tris)[0], shown(runners)[0]]).toEqual([false, false, true]);
+  });
+
+  it('au départ, il sort en pédalant puis reprend sa place', () => {
+    const { outside, tris } = ready();
+    outside.setTriBike(tri());
+    outside.setFriends([ami(1, true, TRI)]);
+    for (let k = 0; k < 60; k++) outside.step(true, 1 / 60);
+    expect(tris[0]!.posed[1]).toBeGreaterThan(0);
+    for (let k = 0; k < 180; k++) outside.step(false, 1 / 60);
+    expect(tris[0]!.posed).toEqual([expect.any(Number), 0, 0, false, 0]);
+  });
+
+  it('s’il ne se charge pas, ils restent sur le vélo de route', () => {
+    const { outside, made } = ready();
+    outside.setFriends([ami(1, true, TRI)]);
+    expect(shown(made)).toEqual([false, false, false]);
+    outside.setTriBike(null);
+    expect(shown(made)).toEqual([true, false, false]);
+  });
+
+  it('libéré avec le garage, même détruit pendant la compilation', async () => {
+    const waiting: (() => void)[] = [];
+    const { outside, made, tris } = ready(() => new Promise<void>((done) => waiting.push(done)));
+    outside.setFriends([ami(1, true, TRI)]);
+    outside.setTriBike(tri());
+    outside.dispose();
+    expect([...made, ...tris].map((r) => r.disposed)).toEqual(Array(6).fill(true));
+    waiting.forEach((done) => done());
+    await tick();
+    expect(tris.flatMap((r) => r.kits)).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 'use strict';
-// Ce que les autres voient (docs/design/salle.md) : compte connecté, salle simulée avec deux amis, Lucie à vélo en maillot
-// corail et Marc à pied en maillot soleil. Derrière la porte du garage, l'un est à vélo et l'autre à pied ; en sortie, ils
-// sont dessinés dans leur sport, avec leur maillot (sur la route et sur leur pastille) et leur nom. Lucie passe à la course :
-// un seul corps, le nouveau. Puis mon garage passe en course, avec le tapis simulé : la page l'annonce à la salle (`look`)
+// Ce que les autres voient (docs/design/salle.md) : compte connecté, salle simulée avec deux amis, Lucie sur son vélo de
+// triathlon à roue pleine en maillot corail et Marc à pied en maillot soleil. Derrière la porte du garage, l'une est à vélo
+// et l'autre à pied ; en sortie, ils sont dessinés dans leur sport, avec leur maillot (sur la route et sur leur pastille),
+// leur nom et leur vélo. Lucie revient au vélo de route, puis passe à la course : un seul corps, le nouveau. Puis mon garage passe en course, avec le tapis simulé : la page l'annonce à la salle (`look`)
 // et envoie sa position pendant la course. Captures dans `.e2e/tenue-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +17,7 @@ const AZUR = 0x2f9bff;
 const RGB = (color) => `rgb(${color >> 16}, ${(color >> 8) & 0xff}, ${color & 0xff})`;
 /** Les amis : leur place dans la salle, leur allure et où ils attendent, devant le départ. */
 const RIDERS = [
-  { slot: 2, name: 'Lucie', uid: 'u-lucie', aheadM: 8, look: { sport: 'bike', outfit: { jersey: 'jersey-corail' } } },
+  { slot: 2, name: 'Lucie', uid: 'u-lucie', aheadM: 8, look: { sport: 'bike', outfit: { jersey: 'jersey-corail', bike: 'velo-triathlon', wheel: 'roue-pleine' } } },
   { slot: 3, name: 'Marc', uid: 'u-marc', aheadM: 14, look: { sport: 'run', outfit: { jersey: 'jersey-soleil' } } },
 ];
 /** Sans carte graphique, le garage, la route et le coureur à pied mettent longtemps à paraître (iPad surtout). */
@@ -108,8 +108,8 @@ module.exports = async function tenue({ browser, url }) {
       garage: document.querySelector('.home')?.dataset.garage ?? null,
       // Derrière la porte : qui est dessiné, à vélo ou à pied.
       door: [...(globalThis.__moulinetteFriends ?? [])].sort((a, b) => a.slot - b.slot),
-      // Sur la route : sport, couleur du maillot et nom au dos.
-      road: [...(globalThis.__moulinetteOthers?.() ?? [])].sort((a, b) => a.slot - b.slot).map(({ slot, sport, jersey, wearer }) => ({ slot, sport, jersey, wearer })),
+      // Sur la route : sport, couleur du maillot, nom au dos, et à vélo le modèle et ses options.
+      road: [...(globalThis.__moulinetteOthers?.() ?? [])].sort((a, b) => a.slot - b.slot).map(({ slot, sport, jersey, wearer, bike, options }) => ({ slot, sport, jersey, wearer, bike, options })),
       // La pastille de chaque coureur de l'encart.
       dots: Object.fromEntries(
         [...document.querySelectorAll('#near .rn-row:not(.rn-me)')].map((r) => [r.querySelector('.rn-name').textContent, r.querySelector('.rn-dot').style.backgroundColor]).sort((a, b) => a[0].localeCompare(b[0])),
@@ -126,8 +126,8 @@ module.exports = async function tenue({ browser, url }) {
   // 1. La porte du garage : mes deux amis, chacun dans son sport.
   if (!(await waitFor(async () => (await read()).garage === 'ready', SLOW_MS))) steps.fail(`garage : ${(await read()).garage}`);
   await click('[data-spot="door"]');
-  await expect('derrière la porte : une à vélo, un à pied', {
-    door: [{ slot: 2, sport: 'bike', shown: 'bike' }, { slot: 3, sport: 'run', shown: 'run' }],
+  await expect('derrière la porte : une sur son vélo de triathlon, un à pied', {
+    door: [{ slot: 2, sport: 'bike', shown: 'bike', bike: 'tri', options: ['rear_disc'] }, { slot: 3, sport: 'run', shown: 'run' }],
   });
   await shot('porte');
   await page.keyboard.press('Escape');
@@ -135,16 +135,23 @@ module.exports = async function tenue({ browser, url }) {
   // 2. En sortie (sans rouler : ils sont devant moi au départ).
   await go('#sortie');
   if (!(await waitForRender(page))) steps.fail('la vue 3D n’est pas prête');
-  await expect('sur la route : leur sport, leur maillot, leur nom', {
-    road: [{ slot: 2, sport: 'bike', jersey: CORAIL, wearer: 'Lucie' }, { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' }],
+  const marc = { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' };
+  await expect('sur la route : leur sport, leur maillot, leur nom, son vélo de triathlon', {
+    road: [{ slot: 2, sport: 'bike', jersey: CORAIL, wearer: 'Lucie', bike: 'tri', options: ['rear_disc'] }, marc],
     dots: { Lucie: RGB(CORAIL), Marc: RGB(SOLEIL) },
   });
   await shot('route');
 
+  // Lucie reprend son vélo de route, sans recharger.
+  socket.send(JSON.stringify({ type: 'look', slot: 2, sport: 'bike', outfit: { jersey: 'jersey-corail' } }));
+  await expect('Lucie reprend le vélo de route', {
+    road: [{ slot: 2, sport: 'bike', jersey: CORAIL, wearer: 'Lucie', bike: 'road', options: [] }, marc],
+  });
+
   // Lucie passe à la course et change de maillot : toujours deux coureurs, elle à pied, sans recharger.
   socket.send(JSON.stringify({ type: 'look', slot: 2, sport: 'run', outfit: { jersey: 'jersey-azur' } }));
   await expect('Lucie passe à la course : un seul corps, à pied', {
-    road: [{ slot: 2, sport: 'run', jersey: AZUR, wearer: 'Lucie' }, { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' }],
+    road: [{ slot: 2, sport: 'run', jersey: AZUR, wearer: 'Lucie' }, marc],
     dots: { Lucie: RGB(AZUR), Marc: RGB(SOLEIL) },
   });
 

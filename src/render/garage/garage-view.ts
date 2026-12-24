@@ -18,6 +18,7 @@ import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
 import { mountLean } from '../riders/garage-pose';
 import { readBikeFit } from '../riders/rider';
+import { bikeOfRider } from '../riders/rider-kit';
 import { runnerSteps } from '../riders/runner';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
@@ -75,6 +76,7 @@ export class GarageView {
   private rideBike!: DetachedBike;
   /** Les modèles de vélo chargés (celui de route dès le départ), celui de la tenue, et son chargement. */
   private readonly bikes: Map<BikeModel, THREE.Group>;
+  private readonly bikeLoads = new Map<BikeModel, Promise<THREE.Group>>();
   private wantedBike: BikeModel = 'road';
   private bikeLoad: Promise<void> = Promise.resolve();
   private readonly boards = new Map<string, BoardContent | null>();
@@ -182,6 +184,24 @@ export class GarageView {
     this.bikeFit = { fit: readBikeFit(model), onTrainer: v3(left, 0, ahead) };
   }
 
+  /** Le vélo `model` de ce garage, pour moi comme pour mes amis : chargé une seule fois, détruit avec lui. */
+  private garageBike(model: BikeModel): Promise<THREE.Group> {
+    const known = this.bikes.get(model);
+    if (known) return Promise.resolve(known);
+    let load = this.bikeLoads.get(model);
+    if (!load) {
+      load = loadGarageBike(model)
+        .then((source) => {
+          if (this.disposed) disposeTree(source);
+          else this.bikes.set(model, source);
+          return source;
+        })
+        .finally(() => this.bikeLoads.delete(model));
+      this.bikeLoads.set(model, load);
+    }
+    return load;
+  }
+
   /**
    * Le vélo de la tenue et ses options : le modèle se charge s'il manque, le précédent reste montré d'ici là. Résout quand
    * il est en place (à redessiner).
@@ -204,12 +224,8 @@ export class GarageView {
       mount(known);
       return (this.bikeLoad = Promise.resolve());
     }
-    return (this.bikeLoad = loadGarageBike(model)
-      .then((source) => {
-        if (this.disposed) return disposeTree(source);
-        this.bikes.set(model, source);
-        mount(source);
-      })
+    return (this.bikeLoad = this.garageBike(model)
+      .then(mount)
       .catch((e: unknown) => {
         if (this.wantedBike === model) this.wantedBike = previous; // le prochain habillage réessaie
         console.warn('garage : vélo indisponible', e);
@@ -244,6 +260,9 @@ export class GarageView {
   /** Un ami court : son modèle se demande, une seule fois, quand la première image est passée (`warm`). */
   private friendRuns = false;
   private friendRunnerAsked = false;
+  /** Un ami monte le vélo de triathlon : il se demande de la même façon. */
+  private friendRidesTri = false;
+  private friendTriAsked = false;
   private warmed = false;
   /** Ce qui se préparait dehors est prêt : à redessiner, le garage ne dessine que sur demande. */
   onChange?: () => void;
@@ -381,7 +400,9 @@ export class GarageView {
   setFriends(friends: readonly OutsideFriend[]): void {
     this.outside.setFriends(friends);
     this.friendRuns ||= friends.some((f) => f.sport === 'run');
+    this.friendRidesTri ||= friends.some((f) => bikeOfRider(f) === 'tri');
     this.loadFriendRunner();
+    this.loadFriendTriBike();
   }
 
   /** Ce qui est dessiné dehors, ami par ami, pour les scénarios de bout en bout. */
@@ -412,7 +433,25 @@ export class GarageView {
   }
 
   /**
-   * Les matières d'un ami (coureur à pied, écusson, combinaison) compilées avant qu'elles paraissent, puis le garage
+   * Le vélo de triathlon des amis, au premier qui le monte. Jamais avant la première image : il ne la retarde pas. S'il
+   * ne se charge pas, ils restent sur le vélo de route jusqu'au prochain garage.
+   */
+  private loadFriendTriBike(): void {
+    if (!this.warmed || !this.friendRidesTri || this.friendTriAsked) return;
+    this.friendTriAsked = true;
+    void this.garageBike('tri')
+      .then((bike) => {
+        if (!this.disposed) this.outside.setTriBike(bike);
+      })
+      .catch((e: unknown) => {
+        console.warn('garage : vélo de triathlon des amis indisponible', e);
+        this.outside.setTriBike(null);
+      })
+      .finally(() => this.onChange?.());
+  }
+
+  /**
+   * Les matières d'un ami (coureur à pied, vélo de triathlon, écusson, combinaison) compilées avant qu'elles paraissent, puis le garage
    * redessiné. En rendu logiciel, rien n'est compilé d'avance (`warm`).
    */
   private async compileFriend(object: THREE.Object3D): Promise<void> {
@@ -714,6 +753,7 @@ export class GarageView {
     }
     this.warmed = true;
     this.loadFriendRunner();
+    this.loadFriendTriBike();
     // En rendu logiciel, compiler d'avance coûte plus qu'il ne rend : chaque matière attendra son tour d'être vue.
     if (!this.slow) await compileRest(this.renderer, this.scene, this.camera, () => !this.disposed);
   }

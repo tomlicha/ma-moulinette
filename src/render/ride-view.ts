@@ -8,7 +8,8 @@ import { loadBike, loadRiderAssets, loadRunnerAvatar, type RiderAssets } from '.
 import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
 import type { Kit } from './core/region-material';
-import { Runner } from './riders/runner';
+import { Runner, runnerSteps } from './riders/runner';
+import { overFrames } from './core/over-frames';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
 import { inFormation } from './riders/group-formation';
@@ -122,6 +123,16 @@ const wrapPi = (a: number) => {
   return x - Math.PI;
 };
 
+/**
+ * L'avatar du coureur à pied, son écusson et ses poses calculés une étape par image : d'un bloc, le premier coureur
+ * figeait la sortie.
+ */
+async function loadRunnerInSteps(figure: Character): Promise<THREE.Group> {
+  const avatar = await loadRunnerAvatar(figure);
+  await overFrames(runnerSteps(avatar));
+  return avatar;
+}
+
 const percentile = (sorted: number[], p: number) =>
   sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]! : 0;
 
@@ -229,7 +240,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, (o) => this.prepare(o), loadRunnerAvatar);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, (o) => this.prepare(o), loadRunnerInSteps, { load: () => loadBike('tri') });
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -560,7 +571,7 @@ export class RideView {
     if (figure === 'run' && !this.runner && !this.runnerLoading) {
       this.runnerLoading = true;
       const character = this.character;
-      loadRunnerAvatar(character)
+      loadRunnerInSteps(character)
         .then((avatar) => {
           if (this.disposed) return;
           this.runner = new Runner(avatar, this.runKit);

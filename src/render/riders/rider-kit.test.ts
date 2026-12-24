@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Look, LookSport } from '../../domain/progress/wardrobe/saved';
 import { kitFor } from './jersey';
-import { kitOfRider } from './rider-kit';
+import { bikeOfRider, kitOfRider } from './rider-kit';
 
 const rider = (outfit: Look['outfit'] = {}, sport: LookSport = 'bike') => ({ slot: 3, name: 'Léa', sport, outfit });
 
@@ -37,5 +37,13 @@ describe('kitOfRider : la tenue d’un autre coureur', () => {
 
   it('une pièce inconnue laisse la couleur de la salle', () => {
     expect(kitOfRider(rider({ jersey: 'maillot-de-demain', cape: 'cape-rouge' }), true)).toEqual({ ...kitFor(3), wearer: 'Léa' });
+  });
+});
+
+describe('bikeOfRider : le vélo qu’il monte', () => {
+  it('le triathlon s’il est dans sa tenue de vélo, sinon celui de route ; à pied, pas de vélo à charger', () => {
+    expect(bikeOfRider(rider({ bike: 'velo-triathlon' }))).toBe('tri');
+    expect(bikeOfRider(rider())).toBe('road');
+    expect(bikeOfRider(rider({ bike: 'velo-triathlon' }, 'run'))).toBe('road');
   });
 });

@@ -731,3 +731,171 @@ describe('OthersLayer.setShadows', () => {
     expect(casting(others)).toEqual([]);
   });
 });
+
+/** Le vélo de triathlon réduit à ses nœuds : les appuis des prolongateurs, ses options et un maillage de cadre. */
+function triBike(marker = 'cadre-tri'): THREE.Group {
+  const bike = riderAssets('').bike;
+  const node = (name: string, at: [number, number, number] = [0, 0, 0]) => {
+    const o = new THREE.Object3D();
+    o.name = name;
+    o.position.set(...at);
+    bike.add(o);
+  };
+  node(BIKE_NODE.padL, [0.108, 0.915, 0.4]);
+  node(BIKE_NODE.padR, [-0.108, 0.915, 0.4]);
+  node(BIKE_NODE.gripL, [0.031, 1.022, 0.763]);
+  node(BIKE_NODE.gripR, [-0.031, 1.022, 0.763]);
+  for (const name of [BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc, BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) node(name);
+  bike.add(Object.assign(new THREE.Mesh(), { name: marker }));
+  return bike;
+}
+
+describe('OthersLayer : le vélo de triathlon des autres', () => {
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
+  const self = new THREE.Vector3();
+  const flush = () => new Promise((r) => setTimeout(r));
+  const TRI = { bike: 'velo-triathlon', wheel: 'roue-pleine' };
+  const onTri = (slot: number, x = 3, more: Partial<RemoteRiderView> = {}): RemoteRiderView => ({ ...rider(slot, x), outfit: TRI, ...more });
+  const runnerModel = () => Promise.resolve(riderAssets('à pied').avatar);
+  type Lighten = (bike: THREE.Group) => Promise<THREE.Group>;
+  const never: Lighten = () => new Promise(() => {});
+  const withTri = (load: () => Promise<THREE.Group> = () => Promise.resolve(triBike()), prepare?: (o: THREE.Object3D) => Promise<unknown>, lighten = never) =>
+    new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => new Promise(() => {}), prepare, runnerModel, { load, lighten });
+  /** Le vélo et les options qu'on voit, coureur par coureur. */
+  const bikes = (l: OthersLayer) => l.state().map((s) => [s.bike, ...(s.options ?? [])].join(' '));
+  /** La couche, l'ami déjà dessiné sur le vélo de triathlon. */
+  async function riding(l = withTri(), more: Partial<RemoteRiderView> = {}) {
+    l.place(0.016, [onTri(1, 3, more)], self);
+    await flush();
+    l.place(0.016, [onTri(1, 3, more)], self);
+    return l;
+  }
+
+  it('aucun ami sur ce vélo : il n’est jamais chargé, pas même pour un coureur à pied qui l’a au vestiaire', () => {
+    const load = vi.fn(() => Promise.resolve(triBike()));
+    const l = withTri(load);
+    for (let i = 0; i < 3; i++) l.place(0.016, [rider(1, 3), onTri(2, 6, { sport: 'run' }), onTri(3, 500)], self);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('un arrivant attend son vélo, puis roule dessus avec ses options et son nom', async () => {
+    const load = vi.fn(() => Promise.resolve(triBike()));
+    const l = withTri(load);
+    expect(l.place(0.016, [onTri(1)], self)).toEqual([]);
+    expect(l.place(0.016, [onTri(1)], self)).toEqual([]);
+    await flush();
+    expect(l.place(0.016, [onTri(1)], self)).toHaveLength(1);
+    expect(bikes(l)).toEqual([`tri ${BIKE_NODE.rearDisc}`]);
+    expect(l.state()[0]!.wearer).toBe('C1');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('en changeant de vélo, il garde le sien le temps que l’autre soit chargé et compilé, puis revient à la route', async () => {
+    let compiled!: () => void;
+    const prepare = vi.fn(() => new Promise<void>((r) => (compiled = r)));
+    const load = vi.fn(() => Promise.resolve(triBike()));
+    const l = withTri(load, prepare);
+    l.place(0.016, [rider(1, 3)], self);
+    const group = l.group.children[0]!;
+    l.place(0.016, [onTri(1)], self);
+    await flush();
+    l.place(0.016, [onTri(1)], self);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(bikes(l)).toEqual(['road']); // pas encore compilé
+    compiled();
+    await flush();
+    l.place(0.016, [onTri(1)], self);
+    expect(l.group.children).toEqual([group]);
+    expect(bikes(l)).toEqual([`tri ${BIKE_NODE.rearDisc}`]);
+    expect(has(group, BIKE_NODE.padL)).toBe(true);
+    l.place(0.016, [{ ...onTri(1), outfit: { bike: 'velo-triathlon', frontwheel: 'roue-batons', frontbottle: 'bidon-avant' } }], self);
+    expect(bikes(l)).toEqual([`tri ${BIKE_NODE.frontBatons} ${BIKE_NODE.frontBottle}`]); // les options suivent
+    l.place(0.016, [rider(1, 3)], self);
+    expect(l.group.children).toEqual([group]);
+    expect(bikes(l)).toEqual(['road']);
+    expect(has(group, BIKE_NODE.padL)).toBe(false); // l'autre est retiré, pas empilé
+    l.place(0.016, [onTri(1)], self);
+    expect(bikes(l)).toEqual([`tri ${BIKE_NODE.rearDisc}`]); // déjà là : aussitôt
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it('en échec : sur le vélo de route, et le chargement n’est pas relancé à chaque image', async () => {
+    spies.push(vi.spyOn(console, 'warn').mockImplementation(() => {}));
+    const load = vi.fn(() => Promise.reject(new Error('hors ligne')));
+    const l = await riding(withTri(load));
+    for (let i = 0; i < 3; i++) l.place(0.016, [onTri(1)], self);
+    await flush();
+    l.place(0.016, [onTri(1)], self);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(bikes(l)).toEqual(['road']);
+  });
+
+  it('un modèle incomplet vaut un échec', async () => {
+    spies.push(vi.spyOn(console, 'warn').mockImplementation(() => {}));
+    const l = await riding(withTri(() => Promise.resolve(new THREE.Group())));
+    expect(bikes(l)).toEqual(['road']);
+  });
+
+  it('un coureur à pied qui remonte sur ce vélo reste à pied tant que le vélo n’est pas là', async () => {
+    const l = withTri(() => new Promise(() => {}));
+    l.place(0.016, [onTri(1, 3, { sport: 'run' })], self);
+    await flush();
+    l.place(0.016, [onTri(1, 3, { sport: 'run' })], self);
+    l.place(0.016, [onTri(1)], self);
+    expect(l.state().map((s) => s.sport)).toEqual(['run']);
+    expect(l.group.children).toHaveLength(1);
+  });
+
+  it('au loin : le vélo de triathlon allégé, compilé avant de paraître, avec ses options', async () => {
+    const compiled: THREE.Object3D[] = [];
+    const prepare = vi.fn((o: THREE.Object3D) => {
+      compiled.push(o);
+      return Promise.resolve();
+    });
+    const lighten = vi.fn(() => Promise.resolve(triBike('cadre-léger')));
+    const l = new OthersLayer(riderAssets('complet'), flat, -1.6, undefined, () => Promise.resolve(riderAssets('léger')), prepare, undefined, {
+      load: () => Promise.resolve(triBike()),
+      lighten,
+    });
+    const riders = [rider(1, 3), rider(2, 6), rider(3, 9), rider(4, 12), onTri(9, 30)];
+    for (let i = 0; i < 6; i++) {
+      l.place(0.016, riders, self);
+      await flush();
+    }
+    const far = l.group.children.find((g) => g.position.x > 20)!;
+    expect(has(far, 'cadre-léger')).toBe(true);
+    expect(has(far, 'cadre-tri')).toBe(false);
+    expect(has(far, 'léger')).toBe(true);
+    expect(bikes(l).at(-1)).toBe(`tri ${BIKE_NODE.rearDisc}`);
+    expect(lighten).toHaveBeenCalledTimes(1);
+    expect(compiled.filter((o) => has(o, 'cadre-tri'))).toHaveLength(1);
+    expect(compiled.filter((o) => has(o, 'cadre-léger'))).toHaveLength(1);
+  });
+
+  it('sans ombres sur un appareil à la peine, vélo changé compris ; et la couche jetée libère tout', async () => {
+    const l = withTri();
+    l.setShadows(false);
+    l.place(0.016, [rider(1, 3)], self);
+    l.place(0.016, [onTri(1)], self);
+    await flush();
+    l.place(0.016, [onTri(1)], self);
+    let casting = 0;
+    l.group.traverse((o) => void (o.castShadow && casting++));
+    expect(casting).toBe(0);
+    const dispose = vi.spyOn(Rider.prototype, 'dispose');
+    spies.push(dispose);
+    l.dispose();
+    expect(dispose).toHaveBeenCalledTimes(2); // le coureur, et celui qui a servi à compiler
+  });
+
+  it('la couche jetée pendant le chargement ne prépare rien', async () => {
+    const prepare = vi.fn(() => Promise.resolve());
+    const l = withTri(undefined, prepare);
+    l.place(0.016, [onTri(1)], self);
+    l.dispose();
+    await flush();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+});

@@ -61,6 +61,7 @@ Protocole 4 (une page plus ancienne est invitée à recharger). Spec : [tenue vu
 - **Quel sport** : à pied dès que le garage est en course, même avant le départ, sauf pendant une sortie à vélo (`app/look-announcer.ts`).
 - **Les courses à pied** envoient leur position comme une sortie à vélo ; la cadence transmise est alors en pas par minute. Pas de fréquence cardiaque.
 - **Dessin** : la couleur de la salle, puis les pièces par-dessus ; le nom au dos est celui du porteur. Jusqu'à 16 coureurs : écussons et combinaisons sur les trois plus proches ; un coureur à pied dont le modèle ne se charge pas paraît à vélo.
+- **Vélo de triathlon** (route et porte du garage) : un ami qui le porte est dessiné dessus, avec ses roues et ses bidons. Le modèle n'est chargé qu'au premier ami qui le monte, et compilé avant de paraître ; d'ici là il reste comme il était. S'il ne se charge pas, ses porteurs sont sur le vélo de route. Au loin, une version allégée garde les roues et les bidons choisis (4 à 6 dessins par vélo, contre 2 pour le vélo de route).
 - Scénario `tenue` (`tools/e2e/`).
 
 ## Aspiration (17 novembre 2026)

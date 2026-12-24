@@ -3,6 +3,7 @@
  * (la vue et les deux ombres) : un peloton de 16 faisait tomber la vue à 22 images par seconde (Intel UHD 630). La
  * version légère n'en relie qu'une petite partie (mêmes positions, zones de couleur et os), et dessine le vélo en moins de
  * pièces : cadre et roues d'un bloc (une roue qui tourne ne se voit pas de loin), sans les corps de pédales ni son ombre.
+ * Le vélo de triathlon garde à part ce qui change avec la tenue (rayons ou bâtons, roue pleine, bidons).
  */
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -54,8 +55,8 @@ function lightenModel(model: THREE.Group): THREE.Group {
 /** Ce que la matière des coureurs lit : les autres attributs ne servent pas. */
 const USED = ['position', 'normal', '_region', '_ao', '_paint'];
 
-/** La géométrie d'une pièce, dans le repère du vélo, en nombres pleins (les modèles sont quantifiés). */
-function baked(mesh: THREE.Mesh): THREE.BufferGeometry {
+/** La géométrie d'une pièce, dans le repère de `root`, en nombres pleins (les modèles sont quantifiés). */
+function baked(mesh: THREE.Mesh, root: THREE.Object3D): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   for (const name of USED) {
     const from = mesh.geometry.getAttribute(name);
@@ -65,29 +66,41 @@ function baked(mesh: THREE.Mesh): THREE.BufferGeometry {
     g.setAttribute(name, new THREE.BufferAttribute(to, from.itemSize));
   }
   g.setIndex(mesh.geometry.index!.clone());
-  mesh.updateMatrix();
-  return g.applyMatrix4(mesh.matrix);
+  const matrix = new THREE.Matrix4();
+  for (let o: THREE.Object3D = mesh; o !== root; o = o.parent!) {
+    o.updateMatrix();
+    matrix.premultiply(o.matrix);
+  }
+  return g.applyMatrix4(matrix);
 }
 
-/** Cadre et roues en une seule pièce ; les roues restent comme repères (leur hauteur est leur rayon). */
+/** Ce qui change avec la tenue, sous les roues du vélo de triathlon : jamais fondu avec le reste. */
+const CHANGING = new Set<string>([BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc]);
+
+/**
+ * Cadre et roues en une seule pièce ; les roues restent comme repères (leur hauteur est leur rayon). Sur le vélo de
+ * triathlon, une roue est un groupe : son pneu est fondu, ce qui change avec la tenue reste sous elle.
+ */
 function mergeStill(bike: THREE.Group): void {
-  const find = (name: string) => bike.getObjectByName(name) as THREE.Mesh | undefined;
-  const frame = find('frame');
-  const wheels = [find(BIKE_NODE.frontWheel), find(BIKE_NODE.rearWheel)];
-  if (!frame?.isMesh || wheels.some((w) => !w?.isMesh)) return;
-  const merged = mergeGeometries([frame, ...(wheels as THREE.Mesh[])].map(baked));
+  const frame = bike.getObjectByName('frame') as THREE.Mesh | undefined;
+  const wheels = [BIKE_NODE.frontWheel, BIKE_NODE.rearWheel].map((name) => bike.getObjectByName(name) as THREE.Mesh | undefined);
+  if (!frame?.isMesh || wheels.some((w) => !w)) return;
+  const still = (wheels as THREE.Mesh[]).flatMap((w) => (w.isMesh ? [w] : (w.children.filter((c) => (c as THREE.Mesh).isMesh && !CHANGING.has(c.name)) as THREE.Mesh[])));
+  const root = frame.parent!;
+  const merged = mergeGeometries([frame, ...still].map((mesh) => baked(mesh, root)));
   if (!merged) return;
   frame.geometry = merged;
   frame.position.set(0, 0, 0);
   frame.quaternion.identity();
   frame.scale.set(1, 1, 1);
   for (const wheel of wheels as THREE.Mesh[]) {
+    if (!wheel.isMesh) continue;
     const mark = new THREE.Object3D();
     mark.name = wheel.name;
     mark.position.copy(wheel.position);
     wheel.parent!.add(mark);
-    wheel.removeFromParent();
   }
+  for (const mesh of still) mesh.removeFromParent();
 }
 
 /** Les corps de pédales, invisibles de loin ; leurs repères restent. */
@@ -101,13 +114,19 @@ function dropPedalBodies(bike: THREE.Group): void {
   }
 }
 
-/** Les mêmes modèles, légers. Les complets ne sont pas touchés. */
-export async function lightRiderAssets(full: RiderAssets): Promise<RiderAssets> {
+/** Le même vélo, léger. Le complet n'est pas touché. */
+export async function lightBikeModel(full: THREE.Group): Promise<THREE.Group> {
   await MeshoptSimplifier.ready;
-  const bike = lightenModel(full.bike.clone(true));
+  const bike = lightenModel(full.clone(true));
   dropPedalBodies(bike);
   mergeStill(bike);
   // Le corps seul porte une ombre : celle du vélo coûte autant de dessins et ne se voit pas de loin.
   bike.traverse((o) => (o.userData.noShadow = true));
+  return bike;
+}
+
+/** Les mêmes modèles, légers. Les complets ne sont pas touchés. */
+export async function lightRiderAssets(full: RiderAssets): Promise<RiderAssets> {
+  const bike = await lightBikeModel(full.bike);
   return { bike, avatar: lightenModel(cloneSkinned(full.avatar) as THREE.Group) };
 }

@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { lightRiderAssets } from './light-assets';
+import { BIKE_NODE } from '../core/asset-contract';
+import { showBikeOptions } from '../core/bike-options';
+import { lightBikeModel, lightRiderAssets } from './light-assets';
 
 /** Une sphère dense, en deux zones (haut et bas), comme un corps du modèle. */
 function body(): THREE.Mesh {
@@ -47,5 +49,47 @@ describe('lightRiderAssets', () => {
     const box = new THREE.Box3().setFromObject(bike);
     expect(box.max.z).toBeCloseTo(1.1, 1); // la roue avant est restée à l'avant
     expect(box.min.z).toBeCloseTo(-0.9, 1);
+  });
+});
+
+describe('lightBikeModel : le vélo de triathlon', () => {
+  const mesh = (name: string) => Object.assign(body(), { name });
+  /** Comme bike-tri.glb : chaque roue est un groupe, son pneu et ce qui change avec la tenue dessous. */
+  function triBike(): THREE.Group {
+    const wheel = (name: string, z: number, ...parts: string[]) => {
+      const g = new THREE.Group();
+      g.name = name;
+      g.position.set(0, 0.34, z);
+      g.add(...parts.map(mesh));
+      return g;
+    };
+    return new THREE.Group().add(
+      mesh('frame'),
+      wheel(BIKE_NODE.frontWheel, 0.6, 'wheel_front_body', BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons),
+      wheel(BIKE_NODE.rearWheel, -0.4, 'wheel_rear_body', BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc),
+      mesh(BIKE_NODE.rearBottle),
+      mesh(BIKE_NODE.frontBottle),
+    );
+  }
+
+  it('fond le cadre et les pneus en une pièce, et garde sous chaque roue ce qui change avec la tenue', async () => {
+    const full = triBike();
+    const light = await lightBikeModel(full);
+    const meshes: string[] = [];
+    light.traverse((o) => void ((o as THREE.Mesh).isMesh && meshes.push(o.name)));
+    expect(meshes.sort()).toEqual(
+      ['frame', BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc, BIKE_NODE.frontBottle, BIKE_NODE.rearBottle].sort(),
+    );
+    light.traverse((o) => expect(o.userData.noShadow).toBe(true));
+    expect(light.getObjectByName(BIKE_NODE.rearDisc)!.parent!.name).toBe(BIKE_NODE.rearWheel);
+    expect(light.getObjectByName(BIKE_NODE.frontWheel)!.position.y).toBeCloseTo(0.34);
+    // La pièce fondue va d'un pneu à l'autre.
+    const frame = new THREE.Box3().setFromObject(light.getObjectByName('frame')!);
+    expect(frame.max.z).toBeCloseTo(1.1, 1);
+    expect(frame.min.z).toBeCloseTo(-0.9, 1);
+    showBikeOptions(light, { disc: true });
+    expect(light.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(true);
+    expect(light.getObjectByName(BIKE_NODE.rearSpokes)!.visible).toBe(false);
+    expect(full.getObjectByName('wheel_front_body')).toBeDefined(); // le complet n'est pas touché
   });
 });
