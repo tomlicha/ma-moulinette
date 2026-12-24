@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { REGION } from '../core/asset-contract';
+import { preloadLogo } from './chest-logo';
 import { SKELETON } from './rider-pose';
 import { Runner, SOLE_DROP } from './runner';
 
@@ -87,5 +89,83 @@ describe('changer de personnage', () => {
     r.animate(0.2, 170, 'run', 3);
     expect(r.group.getObjectByName('thigh_l')!.quaternion.equals(thighQ)).toBe(false);
     expect(next.getObjectByName('hand_l')!.position.length()).toBe(0);
+  });
+});
+
+/** Les os en squelette et un maillage sur le buste : de quoi recevoir l'écusson. */
+function printable() {
+  const g = fakeAvatar();
+  const bones = SKELETON.map((b) => g.getObjectByName(b.bone) as THREE.Bone);
+  const chest = SKELETON.findIndex((b) => b.bone === 'chest');
+  const geometry = new THREE.BufferGeometry();
+  const set = (name: string, size: number, values: number[]) => geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
+  set('position', 3, [-0.05, 0.05, 0, 0.05, 0.05, 0, 0, 0.12, 0]);
+  set('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  set('_region', 1, [REGION.jersey, REGION.jersey, REGION.jersey]);
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([0, 1, 2].flatMap(() => [chest, 0, 0, 0]), 4));
+  set('skinWeight', 4, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  geometry.setIndex([0, 1, 2]);
+  const body = new THREE.SkinnedMesh(geometry);
+  g.add(body);
+  body.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+  return g;
+}
+
+describe('l’écusson du coureur à pied', () => {
+  beforeAll(async () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => new THREE.Texture() as THREE.Texture<HTMLImageElement>);
+    await preloadLogo('crest');
+    load.mockRestore();
+  });
+
+  /** Les maillages à squelette sous le coureur : le corps, puis l'écusson. */
+  const skinned = (r: Runner) => {
+    const found: THREE.SkinnedMesh[] = [];
+    r.group.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && found.push(o as THREE.SkinnedMesh)));
+    return found;
+  };
+  const shown = (o: THREE.Object3D) => {
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+    return true;
+  };
+
+  it('changer de personnage libère l’ancien écusson', () => {
+    const r = new Runner(printable(), { logo: 'crest' });
+    const badge = skinned(r)[1]!;
+    const freed = vi.fn();
+    (badge.material as THREE.Material).addEventListener('dispose', freed);
+    r.setAvatar(printable());
+    expect(freed).toHaveBeenCalledTimes(1);
+    expect(skinned(r)).toHaveLength(2);
+  });
+
+  it('dispose libère l’écusson et la matière, pas le modèle partagé', () => {
+    const source = printable();
+    const r = new Runner(source, { logo: 'crest' });
+    const badge = skinned(r)[1]!;
+    const freed: string[] = [];
+    (badge.material as THREE.Material).addEventListener('dispose', () => freed.push('écusson'));
+    r.material.addEventListener('dispose', () => freed.push('matière'));
+    (skinned(r)[0]!.geometry as THREE.BufferGeometry).addEventListener('dispose', () => freed.push('modèle'));
+    r.dispose();
+    expect(freed).toEqual(['écusson', 'matière']);
+    expect(skinned(r)).toHaveLength(1);
+  });
+
+  it('avec `prepare`, l’écusson attend d’être compilé ; caché, il le reste même après un changement de personnage', async () => {
+    let compiled!: () => void;
+    const prepare = vi.fn(() => new Promise<void>((done) => (compiled = done)));
+    const r = new Runner(printable(), { logo: 'crest' }, prepare);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(shown(skinned(r)[1]!)).toBe(false);
+    compiled();
+    await new Promise((done) => setTimeout(done));
+    expect(shown(skinned(r)[1]!)).toBe(true);
+    r.showPrints(false);
+    expect(shown(skinned(r)[1]!)).toBe(false);
+    r.setAvatar(printable());
+    compiled();
+    await new Promise((done) => setTimeout(done));
+    expect(shown(skinned(r)[1]!)).toBe(false);
   });
 });

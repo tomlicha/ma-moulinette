@@ -80,6 +80,8 @@ export function composeRide(w: Wiring): void {
   if (import.meta.env.DEV) (globalThis as { __moulinetteWinter?: () => unknown }).__moulinetteWinter = () => rideViews.view?.winterState();
   // Scénario tools/e2e/scenarios/monde.cjs : ce que le décor a semé autour du cycliste.
   if (import.meta.env.DEV) (globalThis as { __moulinetteDecor?: () => unknown }).__moulinetteDecor = () => rideViews.view?.decorState();
+  // Scénarios de bout en bout : les autres coureurs tels qu'ils sont dessinés (à vélo ou à pied, tenue, nom au dos).
+  if (import.meta.env.DEV) (globalThis as { __moulinetteOthers?: () => unknown }).__moulinetteOthers = () => rideViews.view?.othersState();
 
   w.syncViewWorld = () => rideViews.follow();
   rideViews.on('rebuilding', () => w.log(`rendu 3D : changement de monde (${journey.world.name})`));

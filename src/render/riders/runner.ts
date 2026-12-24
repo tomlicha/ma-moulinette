@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Gait } from '../../domain/run/energetics';
-import { ChestLogo } from './chest-logo';
+import { ChestLogo, type Prepare } from './chest-logo';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
@@ -56,6 +56,10 @@ export class Runner {
   /** Les deux bras sur le buste, et leur place dans le modèle : la course les en écarte un peu. */
   private shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[] = [];
   private avatar = new THREE.Group();
+  private chest?: ChestLogo;
+  private readonly prepare?: Prepare;
+  /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
+  private prints = true;
   private readonly tables: Tables;
   private phase = 0;
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
@@ -70,7 +74,9 @@ export class Runner {
   private readonly pa = new THREE.Vector3();
   private readonly pb = new THREE.Vector3();
 
-  constructor(source: THREE.Group, kit?: Kit) {
+  /** `prepare` : l'écusson ou la combinaison attendent d'être compilés pour paraître (un autre coureur, en pleine sortie). */
+  constructor(source: THREE.Group, kit?: Kit, prepare?: Prepare) {
+    this.prepare = prepare;
     this.material = new RegionMaterial(kit);
     this.attach(source);
     let t = tables.get(source);
@@ -81,9 +87,22 @@ export class Runner {
 
   /** Prend un autre personnage (modèle du même squelette), sur place : même groupe, même tenue, même foulée. */
   setAvatar(source: THREE.Group): void {
+    this.chest?.dispose();
     this.group.remove(this.avatar);
     this.attach(source);
     this.pose();
+  }
+
+  /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
+  showPrints(shown: boolean): void {
+    this.prints = shown;
+    this.chest?.show(shown);
+  }
+
+  /** Le coureur quitte la scène : libère ce qui est à lui (matière, écusson, combinaison), pas les modèles partagés. */
+  dispose(): void {
+    this.chest?.dispose();
+    this.material.dispose();
   }
 
   private attach(source: THREE.Group): void {
@@ -104,7 +123,8 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(avatar, this.material, this.material.worn);
+    this.chest = new ChestLogo(avatar, this.material, this.material.worn, this.prepare);
+    this.chest.show(this.prints);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };

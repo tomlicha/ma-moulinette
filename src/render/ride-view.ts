@@ -220,7 +220,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, (o) => this.prepare(o));
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, (o) => this.prepare(o), loadRunnerAvatar);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -609,6 +609,11 @@ export class RideView {
   setState(s: ViewState) {
     this.state = s;
     this.shownDistance.sync(s.distanceM, performance.now()); // la simulation tourne à 10 Hz (voir `SmoothDistance`)
+  }
+
+  /** Les autres coureurs tels qu'ils sont dessinés (scénarios de bout en bout). */
+  othersState() {
+    return this.others.state();
   }
 
   /** D'où lire les autres coureurs à dessiner (déjà lissés) : appelée à chaque image. */

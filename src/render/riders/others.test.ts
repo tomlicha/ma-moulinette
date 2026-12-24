@@ -7,6 +7,7 @@ import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { Figure } from '../../shared/figure';
 import { SKELETON } from './rider-pose';
 import { Rider } from './rider';
+import { Runner } from './runner';
 import { RegionMaterial } from '../core/region-material';
 import { kitFor } from './jersey';
 import { preloadLogo } from './chest-logo';
@@ -219,8 +220,6 @@ describe('OthersLayer : la tenue des autres', () => {
     expect(paint.mock.calls[0]![0]).toMatchObject({ jersey: { color: 0xff6b5a }, frame: kitFor(1).frame, wearer: 'C1' });
     layer.place(0.016, [{ ...dressed(1, 3, { jersey: 'jersey-corail' }), name: 'Léa' }], self);
     expect(paint.mock.calls[1]![0]).toMatchObject({ wearer: 'Léa' });
-    layer.place(0.016, [{ ...dressed(1, 3, { jersey: 'jersey-corail' }), name: 'Léa', sport: 'run' }], self);
-    expect(paint.mock.calls[2]![0].frame).toBeUndefined();
     expect(layer.group.children[0]).toBe(group);
   });
 
@@ -431,5 +430,207 @@ describe('OthersLayer : un coureur parti pendant que sa combinaison se construit
     const layer = await halfBuilt();
     layer.dispose();
     await stopped();
+  });
+});
+
+describe('OthersLayer : les coureurs à pied', () => {
+  const spies: { mockRestore(): void }[] = [];
+  afterEach(() => spies.splice(0).forEach((s) => s.mockRestore()));
+  const spyOn = <T extends object>(o: T, method: keyof T & string) => {
+    const spy = vi.spyOn(o, method as never);
+    spies.push(spy);
+    return spy as unknown as ReturnType<typeof vi.fn> & { mock: { contexts: unknown[] } };
+  };
+  const self = new THREE.Vector3();
+  /** Laisse aboutir les chargements et les préparations en attente. */
+  const flush = () => new Promise((r) => setTimeout(r));
+  const onFoot = (slot: number, x = 3, more: Partial<RemoteRiderView> = {}): RemoteRiderView => ({ ...rider(slot, x), sport: 'run', speedMs: 3, cadenceRpm: 170, ...more });
+  const runnerModel = () => Promise.resolve(riderAssets('à pied').avatar);
+  const withRunner = (loadRunner: (f: Figure) => Promise<THREE.Group> = runnerModel, prepare?: (o: THREE.Object3D) => Promise<unknown>, layout = flat) =>
+    new OthersLayer(riderAssets('homme'), layout, -1.6, undefined, () => new Promise(() => {}), prepare, loadRunner);
+  /** Ce que dessine chaque corps de la scène : un coureur à pied n'a pas de vélo. */
+  const bodies = (l: OthersLayer) => l.group.children.map((g) => (has(g, BIKE_NODE.crankset) ? 'vélo' : 'pied'));
+
+  /** La couche, le coureur à pied déjà chargé et dessiné. */
+  async function running(l = withRunner(), more: Partial<RemoteRiderView> = {}) {
+    l.place(0.016, [onFoot(1, 3, more)], self);
+    await flush();
+    l.place(0.016, [onFoot(1, 3, more)], self);
+    return l;
+  }
+
+  it('un coureur run est un Runner, sans vélo', async () => {
+    const l = await running();
+    expect(bodies(l)).toEqual(['pied']);
+    expect(has(l.group.children[0]!, 'à pied')).toBe(true);
+    expect(l.group.children).toHaveLength(1);
+    expect(l.state()).toEqual([{ slot: 1, sport: 'run', prints: true, wearer: 'C1', jersey: kitFor(1).jersey!.color }]);
+  });
+
+  it('il passe de bike à run puis revient : toujours un seul corps dans group', async () => {
+    const l = withRunner();
+    const riderGone = spyOn(Rider.prototype, 'dispose');
+    const runnerGone = spyOn(Runner.prototype, 'dispose');
+    l.place(0.016, [rider(1, 3)], self);
+    expect(bodies(l)).toEqual(['vélo']);
+    l.place(0.016, [onFoot(1)], self);
+    await flush();
+    l.place(0.016, [onFoot(1)], self);
+    expect(bodies(l)).toEqual(['pied']);
+    expect(riderGone).toHaveBeenCalledTimes(1);
+    l.place(0.016, [rider(1, 3)], self);
+    expect(bodies(l)).toEqual(['vélo']);
+    expect(runnerGone).toHaveBeenCalledTimes(1);
+    expect(l.state()[0]!.sport).toBe('bike');
+    expect(l.count).toBe(1);
+  });
+
+  it('le modèle du coureur pas encore chargé : il garde son corps d’avant, tel qu’il était', () => {
+    const l = withRunner(() => new Promise(() => {}));
+    l.place(0.016, [rider(1, 3)], self);
+    const group = l.group.children[0]!;
+    const paint = spyOn(RegionMaterial.prototype, 'paint');
+    l.place(0.016, [onFoot(1)], self);
+    expect(l.group.children).toEqual([group]);
+    expect(bodies(l)).toEqual(['vélo']);
+    expect(paint).not.toHaveBeenCalled(); // son vélo garde sa tenue de vélo
+  });
+
+  it('un arrivant à pied attend son modèle, sans passer par le vélo', async () => {
+    const l = withRunner();
+    expect(l.place(0.016, [onFoot(1)], self)).toEqual([]);
+    await flush();
+    expect(l.place(0.016, [onFoot(1)], self)).toHaveLength(1);
+    expect(bodies(l)).toEqual(['pied']);
+  });
+
+  it('en échec : dessiné à vélo, et le chargement n’est pas relancé à chaque image', async () => {
+    spyOn(console, 'warn').mockImplementation(() => {});
+    const load = vi.fn(() => Promise.reject(new Error('hors ligne')));
+    const l = withRunner(load);
+    const animate = spyOn(Rider.prototype, 'animate');
+    l.place(0.016, [onFoot(1)], self);
+    await flush();
+    for (let i = 0; i < 3; i++) l.place(0.016, [onFoot(1)], self);
+    await flush();
+    l.place(0.016, [onFoot(1)], self);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(bodies(l)).toEqual(['vélo']);
+    expect(animate.mock.calls.at(-1)![1]).toBe(85); // 170 pas par minute : une jambe fait 85 tours
+    expect((animate.mock.contexts.at(-1) as Rider).material.worn.frame).toEqual(kitFor(1).frame); // un vélo à la couleur de la salle
+  });
+
+  it('un modèle incomplet vaut un échec', async () => {
+    spyOn(console, 'warn').mockImplementation(() => {});
+    const l = await running(withRunner(() => Promise.resolve(new THREE.Group()), () => Promise.resolve()));
+    expect(bodies(l)).toEqual(['vélo']);
+  });
+
+  it('aucun coureur run : loadRunner jamais appelé', () => {
+    const load = vi.fn(runnerModel);
+    const l = withRunner(load);
+    l.place(0.016, [rider(1, 3), rider(2, 6, 'f')], self);
+    l.place(0.016, [rider(1, 3), rider(2, 6, 'f')], self);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('il ne paraît qu’une fois compilé, et la matière compilée reste tant que la couche vit', async () => {
+    let compiled!: () => void;
+    const prepare = vi.fn(() => new Promise<void>((r) => (compiled = r)));
+    const l = withRunner(runnerModel, prepare);
+    const gone = spyOn(Runner.prototype, 'dispose');
+    l.place(0.016, [rider(1, 3)], self);
+    l.place(0.016, [onFoot(1)], self);
+    await flush();
+    l.place(0.016, [onFoot(1)], self);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(bodies(l)).toEqual(['vélo']);
+    compiled();
+    await flush();
+    l.place(0.016, [onFoot(1)], self);
+    expect(bodies(l)).toEqual(['pied']);
+    l.place(0.016, [], self);
+    expect(gone).toHaveBeenCalledTimes(1); // le coureur parti, pas le modèle compilé
+    l.dispose();
+    expect(gone).toHaveBeenCalledTimes(2);
+  });
+
+  it('la couche jetée pendant le chargement ne prépare rien', async () => {
+    const prepare = vi.fn(() => Promise.resolve());
+    const l = withRunner(runnerModel, prepare);
+    l.place(0.016, [onFoot(1)], self);
+    l.dispose();
+    await flush();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('marche ou court selon sa vitesse, au rythme de sa cadence, debout à l’arrêt', async () => {
+    const animate = spyOn(Runner.prototype, 'animate');
+    const l = await running();
+    const last = () => animate.mock.calls.at(-1)!.slice(1);
+    expect(last()).toEqual([170, 'run', 3]);
+    l.place(0.016, [onFoot(1, 3, { speedMs: 1.3, cadenceRpm: 110 })], self);
+    expect(last()).toEqual([110, 'walk', 1.3]);
+    l.place(0.016, [onFoot(1, 3, { riding: false })], self);
+    expect(last()).toEqual([0, 'stand', 3]);
+  });
+
+  it('même place, même voie et même nom qu’un cycliste, mais reste debout sur un dévers', async () => {
+    const banked = { surfaceAt: () => ({ lift: 0.5, bank: 0.3 }), roadY: () => 0 } as never;
+    const up = (l: OthersLayer) => new THREE.Vector3(0, 1, 0).applyQuaternion(l.group.children[0]!.quaternion).y;
+    const bike = withRunner(runnerModel, undefined, banked);
+    const [onBike] = bike.place(0.016, [rider(1, 3)], self);
+    expect(up(bike)).toBeLessThan(0.99);
+    const foot = await running(withRunner(runnerModel, undefined, banked));
+    expect(foot.place(0.016, [onFoot(1)], self)).toEqual([onBike]);
+    expect(up(foot)).toBeCloseTo(1);
+    expect(foot.headOf(1, new THREE.Vector3())).toBeDefined(); // la couronne du meneur s'y pose
+  });
+
+  it('change de personnage sur place, une fois le modèle de l’autre chargé', async () => {
+    const l = await running(withRunner((f) => Promise.resolve(riderAssets(`à pied ${f}`).avatar)));
+    const group = l.group.children[0]!;
+    l.place(0.016, [onFoot(1, 3, { figure: 'f' })], self);
+    expect(has(group, 'à pied m')).toBe(true);
+    await flush();
+    l.place(0.016, [onFoot(1, 3, { figure: 'f' })], self);
+    expect(l.group.children).toEqual([group]);
+    expect(has(group, 'à pied f')).toBe(true);
+    expect(has(group, 'à pied m')).toBe(false);
+  });
+
+  it('seuls les plus proches montrent leur écusson ; la tenue repeint à son nom sans le recréer', async () => {
+    const l = withRunner();
+    const show = spyOn(Runner.prototype, 'showPrints');
+    const all = (more: Partial<RemoteRiderView> = {}) => [1, 2, 3, 4].map((i) => onFoot(i, i * 3, more));
+    l.place(0.016, all(), self);
+    await flush();
+    l.place(0.016, all(), self);
+    expect(show.mock.calls.map((c) => c[0])).toEqual([true, true, true, false]);
+    expect(l.state().map((s) => s.prints)).toEqual([true, true, true, false]);
+    const groups = [...l.group.children];
+    l.place(0.016, all({ outfit: { jersey: 'jersey-corail' } }), self);
+    expect(l.group.children).toEqual(groups);
+    expect(l.state().map((s) => [s.wearer, s.jersey])).toEqual([1, 2, 3, 4].map((i) => [`C${i}`, 0xff6b5a]));
+  });
+
+  it('un cycliste au modèle complet mis de côté est libéré quand il part à pied', async () => {
+    await preloadLogo('crest');
+    const l = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')), undefined, runnerModel);
+    const near = [rider(1, 3), rider(2, 6), rider(3, 9), rider(10, 20)];
+    const worn = (x: number) => ({ ...rider(9, x), outfit: { jersey: 'tenue-vert-blanc' } });
+    l.place(0.016, [...near, worn(1)], self);
+    await flush();
+    l.place(0.016, [...near, worn(1)], self);
+    l.place(0.016, [...near, worn(30)], self); // son modèle complet est mis de côté
+    const gone = spyOn(Rider.prototype, 'dispose');
+    const foot = [...near, onFoot(9, 30)];
+    l.place(0.016, foot, self);
+    expect(gone).not.toHaveBeenCalled(); // le modèle du coureur se charge : tout reste en place
+    await flush();
+    l.place(0.016, foot, self);
+    expect(gone).toHaveBeenCalledTimes(2); // le complet mis de côté et l'allégé
+    expect(l.count).toBe(5);
+    expect(bodies(l).filter((b) => b === 'pied')).toHaveLength(1);
   });
 });
