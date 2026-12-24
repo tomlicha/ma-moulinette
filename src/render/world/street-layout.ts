@@ -10,13 +10,13 @@ export const PARKING_OUT_M = 5.6;
 export const CURB_OUT_M = 5.8;
 export const SIDEWALK_OUT_M = 7.6;
 /** Milieu d'une voiture garée, et du mobilier du trottoir, depuis l'axe, en m. */
-const PARKED_LAT_M = 4.65;
+export const PARKED_LAT_M = 4.65;
 const FURNITURE_LAT_M = 6.9;
 /** Hauteur au-dessus de la route : la chaussée de la bande, et le dessus du trottoir, en m. */
-const PARKING_LIFT_M = 0.03;
+export const PARKING_LIFT_M = 0.03;
 export const SIDEWALK_LIFT_M = 0.16;
 /** Une place le long du trottoir, en m. */
-const SLOT_M = 6;
+export const SLOT_M = 6;
 /** Part des places libres de tout occupées par une voiture. */
 const PARKED = 0.52;
 
@@ -24,7 +24,9 @@ export type StreetPart = 'sedan' | 'hatch' | 'suv' | 'bixi' | 'shelter' | 'bench
   // Aux carrefours et dans les ruelles (`junction-items.ts`).
   | 'light' | 'stop' | 'barrier' | 'woodfence' | 'shed' | 'bush'
   // Les signatures de Montréal : panneaux empilés le long du trottoir, terrasses devant les cafés (`terraces.ts`).
-  | 'signs' | 'terrace';
+  | 'signs' | 'terrace'
+  // L'hiver (`winter-street.ts`).
+  | 'snowbank' | 'plow' | 'chenillette';
 
 /** Un tronçon de rue : de `from` à `to` mètres le long de sa route. `heightAt` : le dessus de la chaussée. */
 export interface Street {
@@ -51,7 +53,20 @@ const CAR_COLORS = [0xd9433b, 0x2f6fd0, 0xf2f2ee, 0x3c424c, 0xb9c0c8, 0x2f9a78, 
 /** La couleur d'instance ne change rien : les teintes sont portées par les sommets. */
 const PLAIN = 0xffffff;
 /** Demi-encombrement de chaque objet, pour la place qu'il lui faut, en m. */
-const RADIUS: Record<StreetPart, number> = { sedan: 1.1, hatch: 1.1, suv: 1.1, bixi: 2.5, shelter: 1.2, bench: 0.8, hydrant: 0.4, mailbox: 0.6, cones: 1.1, steam: 0.8, light: 0.3, stop: 0.3, barrier: 1.1, woodfence: 1.2, shed: 1.8, bush: 0.4, signs: 0.3, terrace: 1.2 };
+export const RADIUS: Record<StreetPart, number> = { sedan: 1.1, hatch: 1.1, suv: 1.1, bixi: 2.5, shelter: 1.2, bench: 0.8, hydrant: 0.4, mailbox: 0.6, cones: 1.1, steam: 0.8, light: 0.3, stop: 0.3, barrier: 1.1, woodfence: 1.2, shed: 1.8, bush: 0.4, signs: 0.3, terrace: 1.2, snowbank: 0.5, plow: 3.2, chenillette: 1.4 };
+
+/**
+ * Un objet à l'abscisse `s` du côté `side` (1 ou -1), à `lat` de l'axe et `lift` au-dessus de la chaussée, incliné comme
+ * la route ; son `+x` vers la chaussée.
+ */
+export function placeOnStreet(street: Street, part: StreetPart, s: number, side: number, lat: number, lift: number, color: number): StreetPlacement {
+  const p = street.pointAt(s);
+  const h = street.headingAt(s);
+  // À droite de la route, `+z` regarde vers l'avant ; à gauche, vers l'arrière.
+  const forward = side === -1 ? 1 : -1;
+  const rise = (street.heightAt(s + 1) - street.heightAt(s - 1)) / 2;
+  return { part, x: p.x + Math.sin(h) * lat * side, y: street.heightAt(s) + lift, z: p.z - Math.cos(h) * lat * side, yaw: Math.PI / 2 - h + (side === -1 ? 0 : Math.PI), pitch: -Math.atan(rise * forward), color };
+}
 
 /** Les objets d'un tronçon de rue. `free` : la place est-elle libre (ni immeuble, ni autre chaussée) ? */
 export function streetItems(street: Street, free: (x: number, z: number, r: number) => boolean): StreetPlacement[] {
@@ -64,15 +79,8 @@ export function streetItems(street: Street, free: (x: number, z: number, r: numb
     const shelterAt = (k: number) => at(k) % 44 === 9;
     const bixiAt = (k: number) => at(k) % 52 === 30;
     const put = (part: StreetPart, s: number, lat: number, lift: number, color: number) => {
-      const p = street.pointAt(s);
-      const h = street.headingAt(s);
-      const x = p.x + Math.sin(h) * lat * side;
-      const z = p.z - Math.cos(h) * lat * side;
-      if (!free(x, z, RADIUS[part])) return;
-      // `+x` vers la chaussée : à droite de la route, `+z` regarde vers l'avant ; à gauche, vers l'arrière.
-      const forward = side === -1 ? 1 : -1;
-      const rise = (street.heightAt(s + 1) - street.heightAt(s - 1)) / 2;
-      out.push({ part, x, y: street.heightAt(s) + lift, z, yaw: Math.PI / 2 - h + (side === -1 ? 0 : Math.PI), pitch: -Math.atan(rise * forward), color });
+      const item = placeOnStreet(street, part, s, side, lat, lift, color);
+      if (free(item.x, item.z, RADIUS[part])) out.push(item);
     };
     for (let k = 0; k < slots; k++) {
       const s = street.from + (k + 0.5) * SLOT_M;
