@@ -32,7 +32,10 @@ import { cosmicVeil } from './cabins/ride-envelope';
 import { buildRealMountainsSteps, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
+import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
+import { buildCityStreets, cityStreetStretches, inStreet } from './city-streets';
+import { CURB_OUT_M, PARKING_OUT_M, SIDEWALK_LIFT_M, SIDEWALK_OUT_M } from './street-layout';
 import { buildRealBuildings } from './real-buildings';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
@@ -163,6 +166,8 @@ const JUNCTION_CLEAR_M = JUNCTION_REACH_M;
 const SHOULDER_OUT_M = 4.5;
 /** Couleurs des bas-côtés d'une vraie route qui change d'allure : trottoir, gravier, terre de sous-bois. */
 const SIDEWALK = 0xb9b6ae;
+/** La bordure de béton des rues de Montréal. */
+const CURB = 0xd6d2c8;
 const GRAVEL = 0x9a8f7e;
 const EARTH = 0x7a6248;
 /** Rayon de la placette ronde d'un bout de route (demi-tour, pied d'ascenseur), en m. */
@@ -255,15 +260,23 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask): Steps<THREE.Group>
   const earthMat = plainMat(EARTH);
   for (const m of [sandMat, gravelMat, earthMat]) coverWithSnow(m, winter, { flat: [0, 0.3], tone: PALETTE.snowPacked, shade: PALETTE.snowPacked });
   const character = (e: Edge, s0: number, s1: number) => layout.network.characterAt(e.id, (s0 + s1) / 2);
-  const shoulders: { mat: THREE.Material; lift: number; out: number; keep: Keep }[] = [
+  // Les rues de Montréal ont leur coupe (`street-layout.ts`) : stationnement, bordure, trottoir large.
+  const streets = cityStreetStretches(layout);
+  const street: Keep = (e, _i, s0, s1) => inStreet(streets, e.id, s0, s1);
+  const sidewalkMat = plainMat(SIDEWALK);
+  const shoulders: { mat: THREE.Material; lift: number; in?: number; out: number; keep: Keep }[] = [
     { mat: sandMat, lift: 0.025, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === undefined },
     { mat: asphaltMat, lift: 0.03, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => ['highway', 'ramp'].includes(character(e, s0, s1) ?? '') },
-    { mat: plainMat(SIDEWALK), lift: 0.16, out: SHOULDER_OUT_M, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'town' },
+    { mat: sidewalkMat, lift: SIDEWALK_LIFT_M, out: SHOULDER_OUT_M, keep: (e, i, s0, s1) => character(e, s0, s1) === 'town' && !street(e, i, s0, s1) },
+    { mat: asphaltMat, lift: 0.03, out: PARKING_OUT_M, keep: street },
+    { mat: plainMat(CURB), lift: 0.2, in: PARKING_OUT_M, out: CURB_OUT_M, keep: street },
+    { mat: sidewalkMat, lift: SIDEWALK_LIFT_M, in: CURB_OUT_M, out: SIDEWALK_OUT_M, keep: street },
     { mat: gravelMat, lift: 0.025, out: SHOULDER_OUT_M - 0.8, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'country' },
     { mat: earthMat, lift: 0.025, out: SHOULDER_OUT_M - 1.2, keep: (e, _i, s0, s1) => character(e, s0, s1) === 'park' },
   ];
   for (const sh of shoulders) {
-    for (const [a, b] of [[-sh.out, -ROAD_HALF + 0.2], [ROAD_HALF - 0.2, sh.out]] as const) {
+    const inner = sh.in ?? ROAD_HALF - 0.2;
+    for (const [a, b] of [[-sh.out, -inner], [inner, sh.out]] as const) {
       const geo = yield* ribbonSteps(layout, a, b, sh.lift, 4, sh.keep, between);
       if (!geo.getAttribute('position')) continue;
       const shoulder = new THREE.Mesh(geo, sh.mat);
@@ -750,6 +763,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // immeubles, partout où le sol est dessiné.
   const lots = [...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[];
   const houses = new GroundedInstances(lots.filter((m) => !m.userData.nearby));
+  yield;
+  // Les voitures garées et le mobilier des rues : autour du cycliste seulement.
+  const cityStreets = yield* buildCityStreets(layout, (cityBuildings.userData.footprints ?? []) as CityBuilding[], winter);
+  lots.push(...(cityStreets.children as THREE.InstancedMesh[]));
   const details = new NearbyInstances(lots.filter((m) => m.userData.nearby), DETAIL_REACH_M);
   yield;
   const skyRoad = yield* buildSkyRoadSteps(layout, tones);
@@ -801,10 +818,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const near = new NearField();
   for (const g of [fence, roadside, tremblantRoadside]) yield* near.adoptSteps(g, opts.decorRadiusM); // chaque lot, rangé par cases, par tranches
   for (const g of [arches, realSites, realBuildings, bridges, skiArea]) yield* near.adoptSteps(g, opts.terrainRadiusM);
-  // La ville reste en quatre lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
+  // La ville reste en lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
   // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;
-  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, cityStreets, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
   // Les flocons, seulement s'il y a de l'hiver dans ce monde.

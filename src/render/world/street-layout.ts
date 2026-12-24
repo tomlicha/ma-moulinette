@@ -10,7 +10,7 @@ export const PARKING_OUT_M = 5.6;
 export const CURB_OUT_M = 5.8;
 export const SIDEWALK_OUT_M = 7.6;
 /** Milieu d'une voiture garée, et du mobilier du trottoir, depuis l'axe, en m. */
-const PARKED_LAT_M = 4.55;
+const PARKED_LAT_M = 4.65;
 const FURNITURE_LAT_M = 6.9;
 /** Hauteur au-dessus de la route : la chaussée de la bande, et le dessus du trottoir, en m. */
 const PARKING_LIFT_M = 0.03;
@@ -78,6 +78,7 @@ export function streetItems(street: Street, free: (x: number, z: number, r: numb
       else if (at(k) % 12 === 3) put('bench', s, FURNITURE_LAT_M, SIDEWALK_LIFT_M, PLAIN);
       else if (at(k) % 15 === 8) put('hydrant', s, PARKING_OUT_M + 0.6, SIDEWALK_LIFT_M, PLAIN);
       else if (at(k) % 34 === 21) put('mailbox', s, FURNITURE_LAT_M, SIDEWALK_LIFT_M, PLAIN);
+      // Dans un virage serré, rien sur la bande de stationnement : les bouts d'une voiture mordraient sur la chaussée.
       if (bixiAt(k)) put('bixi', s, PARKED_LAT_M, PARKING_LIFT_M, PLAIN);
       else if (stop) continue;
       else if (at(k) % 83 === 47) put('steam', s, PARKED_LAT_M, PARKING_LIFT_M, PLAIN);
