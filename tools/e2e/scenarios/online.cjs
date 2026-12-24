@@ -118,7 +118,11 @@ module.exports = async function online({ playwright, browser, url }) {
     });
   });
   const step = { type: 'steady', durationS: 30, power: 0.6 };
-  await page.evaluate((library) => localStorage.setItem('mamoulinette.workouts', JSON.stringify(library)), [{ id: 'courte', name: 'courte', updatedAt: 1, blocks: [step] }]);
+  await page.evaluate((library) => {
+    localStorage.setItem('mamoulinette.workouts', JSON.stringify(library));
+    // Avec une bibliothèque on passe pour un habitué : sans repère de lecture, la carte des nouveautés couvrirait l'écran.
+    for (const mark of ['announced', 'read']) localStorage.setItem(`mamoulinette.whatsnew.${mark}`, '9999-12-31');
+  }, [{ id: 'courte', name: 'courte', updatedAt: 1, blocks: [step] }]);
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
 
