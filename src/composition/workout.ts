@@ -1,5 +1,4 @@
 import { AutoStart } from '../app/auto-start';
-import { TodayChoice } from '../app/today-choice';
 import { BlockLibrary } from '../domain/workout/block-library';
 import { ManualControl } from '../app/manual-control';
 import { WorkoutCatalog } from '../app/workout-catalog';
@@ -14,20 +13,20 @@ import { garminStatus, sendToGarmin } from '../infra/net/garmin';
 import { intervalsStatus } from '../infra/net/intervals-status';
 import { nolioStatus } from '../infra/net/nolio-status';
 import { scaleFor } from '../domain/workout/scale';
-import { localDay } from '../domain/workout/plan-return';
-import { weekDate } from '../domain/workout/schedule-labels';
-import { planNotes } from '../domain/workout/today-choice';
 import type { Sport } from '../domain/workout/model';
 import type { BlockReason } from '../ui/shared/blocked';
 import { needRunDevice } from '../ui/ride/trainer-reasons';
+import type { createTodayKit } from './today-kit';
 import type { Wiring } from './wiring';
+
+type TodayKit = ReturnType<typeof createTodayKit>;
 
 export function composeWorkout(w: Wiring): void {
   w.refreshWorkoutButtons = refreshWorkoutButtons;
   w.refreshWorkoutChoices = refreshWorkoutChoices;
   w.chooseWorkout = chooseWorkout;
   w.pickWorkout = pickWorkout;
-  w.planNotes = planLines;
+  w.planNotes = () => todayKit?.notes() ?? {}; // ce que le tableau dit de l'agenda
   w.ftpChanged = ftpChanged;
 
   const fmtTime = (s: number) => formatDuration(Math.floor(s));
@@ -139,14 +138,13 @@ export function composeWorkout(w: Wiring): void {
     const wo = workoutSession.workout;
     const min = wo ? Math.max(1, Math.round(wo.steps.reduce((t, s) => t + s.durationS, 0) / 60)) : 0;
     const run = sport() === 'run';
-    const lead = wo && planLines().today ? 'Prévu aujourd’hui : ' : 'avec ';
-    w.home?.setWorkoutLine(wo ? `${lead}${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
+    w.home?.setWorkoutLine(wo ? `${todayKit?.lead() ?? 'avec '}${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
     w.tripChanged?.();
   }
 
   /** Les séances que l'on peut choisir (les nôtres, puis les modèles livrés), présentées pour la FTP du coureur. */
   function refreshWorkoutChoices() {
-    todayChoice.apply(sport()); // la séance du jour avant la liste, qui garde la séance choisie
+    todayKit?.apply(); // la séance du jour avant la liste, qui garde la séance choisie
     const { mine, samples } = catalog.choices(sport(), homeWorkouts.choice);
     const cards = [...mine, ...samples].flatMap((c) => {
       const wo = catalog.resolve(c.value);
@@ -179,14 +177,11 @@ export function composeWorkout(w: Wiring): void {
 
   /** Choisie par le cycliste : son choix tient jusqu'au lendemain (app/today-choice.ts). */
   function pickWorkout(value: string) {
-    if (!workoutSession.running) todayChoice.keep(sport(), value);
+    if (!workoutSession.running) {
+      if (todayKit) todayKit.keep(value);
+      else earlyPick = value;
+    }
     chooseWorkout(value);
-  }
-
-  /** Ce que le tableau et « Ta sortie » disent de l'agenda. */
-  function planLines(): { today: boolean; next: string | undefined } {
-    const notes = planNotes(library.list(), sport(), localDay(Date.now()), homeWorkouts.choice);
-    return { today: notes.today, next: notes.next && `puis ${weekDate(notes.next.day)} : ${notes.next.name}` };
   }
 
   // L'état de la séance est affiché par le HUD (palier, profil, curseur, message) ; ici, seules les portes 3D des paliers à venir.
@@ -246,18 +241,9 @@ export function composeWorkout(w: Wiring): void {
   w.catalog = catalog;
 
   /** La séance choisie d'office : le choix fait à la main ce jour, sinon la séance prévue aujourd'hui. */
-  const todayChoice = new TodayChoice({
-    store: w.prefs,
-    sessions: () => library.list(),
-    resolves: (value) => !!catalog.resolve(value),
-    today: () => localDay(Date.now()),
-    current: () => homeWorkouts.choice,
-    // Rien ne change sous les roues, ni sur l'écran Sortie, où un coup de pédale ferait partir la séance.
-    busy: () =>
-      w.rideSession.active || w.runActive() || workoutSession.running || !!w.group?.group || (w.departure !== undefined && w.departure.phase !== 'idle') || w.router?.current() === 'sortie',
-    select: chooseWorkout,
-  });
-  w.todayChoice = todayChoice;
+  let todayKit: TodayKit | undefined;
+  let earlyPick: string | undefined; // un choix fait avant que le module soit là
+  w.todayChoice = { forget: (value) => todayKit?.forget(value) };
 
   /** L'éditeur de la page Séances, chargé à la première arrivée sur l'écran (ui/editor/lazy-editor.ts). */
   const editor = lazyWorkoutEditor({
@@ -295,11 +281,13 @@ export function composeWorkout(w: Wiring): void {
     refreshWorkoutChoices();
     editor.libraryChanged();
   });
-  // De retour à l'accueil (une sortie finie, un autre écran) : la séance du jour reprend sa place.
-  const homeView = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
-  new MutationObserver(() => {
-    if (!homeView.hidden && !workoutSession.running) refreshWorkoutChoices();
-  }).observe(homeView, { attributes: true, attributeFilter: ['hidden'] });
-
   refreshWorkoutChoices();
+  void import('./today-kit').then(
+    (m) => {
+      todayKit = m.createTodayKit(w, earlyPick);
+      refreshWorkoutChoices();
+      showTripLine();
+    },
+    () => w.log('séance du jour : chargement impossible'),
+  );
 }

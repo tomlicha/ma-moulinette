@@ -1,6 +1,7 @@
 import type { SavedWorkout } from './library';
 import type { Sport } from './model';
 import { agenda } from './schedule';
+import { shortDay } from './schedule-labels';
 
 /**
  * La séance choisie quand le cycliste n'a rien dit (docs/superpowers/specs/2026-12-24-garage-tableau-porte-amis-design.md) :
@@ -41,3 +42,6 @@ export function planNotes(
     next: next ? { day: next.source!.scheduledAt!.slice(0, 10), name: next.name } : undefined,
   };
 }
+
+/** « mar. 29 », quand le mois va de soi. Ici plutôt qu'avec les autres dates : ce module est chargé à part. */
+export const weekDate = (day: string): string => shortDay(day).split(' ', 2).join(' ');

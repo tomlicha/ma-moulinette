@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedWorkout } from './library';
-import { weekDate } from './schedule-labels';
-import { defaultChoice, planNotes } from './today-choice';
+import { defaultChoice, planNotes, weekDate } from './today-choice';
 
 const TODAY = '2026-12-24';
 

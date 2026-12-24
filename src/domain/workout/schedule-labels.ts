@@ -42,9 +42,3 @@ export function monthTitle(day: string): string {
 }
 
 export { capital };
-
-/** « mar. 29 », quand le mois va de soi. */
-export function weekDate(day: string): string {
-  const p = parts(day);
-  return `${p.weekday.slice(0, 3)}. ${ordinal(p.date)}`;
-}
