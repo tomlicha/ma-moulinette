@@ -158,7 +158,7 @@ const SCENARIOS = {
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,cross-*,junction-items}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [

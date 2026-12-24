@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDING_FIELDS, MONTREAL_BUILDINGS } from './montreal-buildings-data';
-import { MONTREAL_EDGES } from './montreal';
-import { liaisonBuildings, measuredBuildings, montrealBuildings, type CityBuilding } from './montreal-city';
+import { regionToWorld } from '../network';
+import { undelta } from './alpe-dhuez-data';
+import { MONTREAL_EDGES, MONTREAL_REGION } from './montreal';
+import { MONTREAL_ROADS } from './montreal-data';
+import { crossStreets, liaisonBuildings, measuredBuildings, montrealBuildings, type CityBuilding } from './montreal-city';
 
 /** Une ligne droite de 1 100 m le long de x, un point tous les 20 m. */
 const straight = Array.from({ length: 56 }, (_, i) => ({ x: 1000 + i * 20, z: 2000 }));
@@ -86,5 +89,42 @@ describe('toute la ville', () => {
   it('réunit les immeubles relevés et ceux de la liaison', () => {
     const n = montrealBuildings(straight).length;
     expect(n).toBe(measuredBuildings().length + liaisonBuildings(straight).length);
+  });
+});
+
+describe('les rues transversales relevées', () => {
+  const streets = crossStreets();
+  // Les lignes relevées des routes de ville, tournées dans le monde.
+  const roads = (['parc', 'polytechnique', 'pagnuelo', 'parcBas'] as const).map((id) => {
+    const r = MONTREAL_ROADS[id];
+    const zs = undelta(r.z);
+    return { plan: undelta(r.x).map((x, i) => regionToWorld(MONTREAL_REGION, x, zs[i]!)) };
+  });
+  /** Distance d'un point au tracé (les segments) d'une route. */
+  const off = (plan: readonly (readonly [number, number])[], p: { x: number; z: number }) => {
+    let best = Infinity;
+    for (let i = 1; i < plan.length; i++) {
+      const [ax, az] = plan[i - 1]!;
+      const [ex, ez] = [plan[i]![0] - ax, plan[i]![1] - az];
+      const t = Math.min(1, Math.max(0, ((p.x - ax) * ex + (p.z - az) * ez) / (ex * ex + ez * ez || 1)));
+      best = Math.min(best, Math.hypot(p.x - ax - ex * t, p.z - az - ez * t));
+    }
+    return best;
+  };
+
+  it('partent du circuit et s’en éloignent', () => {
+    expect(streets.length).toBeGreaterThan(40);
+    for (const s of streets) {
+      expect([6, 7, 8, 10]).toContain(s.width);
+      expect(s.pts.length).toBeGreaterThanOrEqual(2);
+      const from = roads.filter((e) => off(e.plan, s.pts[0]!) < 1);
+      expect(from.length, `${s.pts[0]!.x}, ${s.pts[0]!.z}`).toBeGreaterThan(0);
+      expect(Math.max(...from.map((e) => off(e.plan, s.pts[s.pts.length - 1]!)))).toBeGreaterThanOrEqual(19);
+    }
+  });
+
+  it('gardent les feux et les panneaux d’arrêt du relevé', () => {
+    expect(streets.filter((s) => s.signals).length).toBeGreaterThan(10);
+    expect(streets.filter((s) => s.stop).length).toBeGreaterThan(5);
   });
 });
