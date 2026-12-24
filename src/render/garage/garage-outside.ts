@@ -218,6 +218,9 @@ export class GarageOutside {
   /** Le décor peint (ciel, pelouse, route, montagnes), effacé quand le vrai monde est derrière la porte. */
   private readonly decor = new THREE.Group();
   private readonly places: Place[];
+  /** Les coureurs à pied créés, ceux encore en compilation compris : `dispose` doit les libérer aussi. */
+  private readonly runners: OutsideRunner[] = [];
+  private disposed = false;
   /** Le coureur à pied ne s'est pas chargé : les amis à pied paraissent à vélo. */
   private noRunner = false;
   /** Ce qui est peint sur chaque corps : on ne repeint que si l'ami, son nom, son sport ou sa tenue change. */
@@ -271,6 +274,7 @@ export class GarageOutside {
    * charge pas, les amis à pied paraissent à vélo.
    */
   setRunners(avatar: THREE.Group | null): void {
+    if (this.disposed) return;
     if (!avatar) {
       this.noRunner = true;
       this.setFriends(this.friends);
@@ -278,12 +282,14 @@ export class GarageOutside {
     }
     const runners = this.places.map((p) => {
       const runner = this.makeRunner(avatar, this.prepare);
+      this.runners.push(runner);
       runner.group.visible = false;
       noShadow(runner.group);
       p.root.add(runner.group);
       return runner;
     });
     const ready = () => {
+      if (this.disposed) return; // détruit pendant la compilation : rien à peindre
       this.places.forEach((p, k) => (p.runner = runners[k]!));
       this.setFriends(this.friends);
     };
@@ -336,6 +342,7 @@ export class GarageOutside {
 
   /** Qui occupe les places, dans l'ordre : en selle ou en foulée s'il roule, à l'arrêt s'il est seulement en ligne. */
   setFriends(friends: readonly OutsideFriend[]): void {
+    if (this.disposed) return;
     this.friends = friends;
     this.places.forEach((p, k) => this.occupy(p, friends[k]));
   }
@@ -349,10 +356,9 @@ export class GarageOutside {
 
   /** Libère les écussons et les combinaisons, et arrête ceux qui se construisent : le garage est détruit. */
   dispose(): void {
-    for (const p of this.places) {
-      p.rider?.dispose?.();
-      p.runner?.dispose?.();
-    }
+    this.disposed = true;
+    for (const p of this.places) p.rider?.dispose?.();
+    for (const runner of this.runners) runner.dispose?.();
   }
 
   private occupy(p: Place, friend: OutsideFriend | undefined): void {

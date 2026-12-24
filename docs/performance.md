@@ -82,6 +82,19 @@ Ses dessins restent cachés le temps de préparer leurs programmes (`prepare` de
 - Inchangé par ce travail : un coureur qui passe au modèle allégé ou en revient lie encore 3 à 7 programmes d'un bloc pour sa propre matière (150 à 450 ms en logiciel).
 - Rien mesuré sur un appareil réel.
 
+## Un ami à pied derrière la porte (24 décembre 2026)
+
+Au premier ami qui court, `GarageOutside.setRunners` crée trois coureurs. Le premier calculait d'un bloc le décalque de l'écusson et les tables de poses de son modèle : ils se font maintenant avant, une étape par image (`runnerSteps`, `render/core/over-frames.ts`). Page temporaire sur la vraie `GarageView`, Chrome sans fenêtre, SwiftShader, WebGL2, 640 × 320, quatre chargements neufs :
+
+| Travail bloquant sur le processeur | Avant | Après |
+|---|---|---|
+| `setRunners` (les trois coureurs) | 19 à 42 ms | 4 à 5 ms |
+| Plus longue étape de préparation (le décalque) | dans `setRunners` | 13 à 22 ms |
+
+- Un coureur créé seul après le premier coûtait environ 1 ms : les créer un par image n'aurait rien gagné.
+- `garage-bench` (`PAGE=garage-bench`, `webgl=1&frames=60`, avec et sans `pied`, trois tours) **ne sépare pas** ce coût : la plus longue tâche du geste est la première image des amis, 696 à 815 ms sans `pied`, 530 à 573 ms avec (un cycliste de moins à lier d'un coup).
+- En rendu logiciel, rien n'est compilé d'avance (`slow`) : la liaison des programmes du coureur à sa première image n'est pas mesurée ici. Rien mesuré sur un appareil réel.
+
 ## Cadence régulière (13 décembre 2026)
 
 Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.

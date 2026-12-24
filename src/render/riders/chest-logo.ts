@@ -6,6 +6,7 @@ import type { Kit, RegionMaterial } from '../core/region-material';
 import type { RegionName } from '../core/asset-contract';
 import { isSuit, preloadSuit, SuitPrint, suitReady, type Slice } from './suit-print';
 import { overFrames } from '../core/over-frames';
+import type { Steps } from '../../shared/util/background';
 
 /**
  * Où s'imprime l'écusson, vu dans le repère de l'os `chest` à la pose de liaison (x vers la gauche, y le long du buste), en m.
@@ -89,6 +90,31 @@ function decal(source: THREE.SkinnedMesh): THREE.BufferGeometry {
 /** Une géométrie par modèle, partagée par tous les coureurs qui le portent. */
 const decals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
+/** Les maillages à squelette d'un personnage qui reçoivent un dessin. */
+function printable(figure: THREE.Object3D): THREE.SkinnedMesh[] {
+  const sources: THREE.SkinnedMesh[] = [];
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
+  });
+  return sources;
+}
+
+/** La géométrie de l'écusson sur ce maillage, calculée à la première demande. */
+function decalOf(source: THREE.SkinnedMesh): THREE.BufferGeometry {
+  let geometry = decals.get(source.geometry);
+  if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
+  return geometry;
+}
+
+/** Les géométries de l'écusson d'un modèle, calculées d'avance, un maillage par étape : le premier coureur les trouve prêtes. */
+export function* decalSteps(figure: THREE.Object3D): Steps {
+  for (const source of printable(figure)) {
+    decalOf(source);
+    yield;
+  }
+}
+
 /** Prépare le programme graphique d'un objet encore caché (`compileUnseen`). */
 export type Prepare = (object: THREE.Object3D) => Promise<unknown>;
 
@@ -157,11 +183,7 @@ export class ChestLogo {
     private readonly prepare?: Prepare,
     private readonly slice: Slice = inSlices,
   ) {
-    const sources: THREE.SkinnedMesh[] = [];
-    figure.traverse((o) => {
-      const mesh = o as THREE.SkinnedMesh;
-      if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
-    });
+    const sources = printable(figure);
     const holderOf = (source: THREE.SkinnedMesh) => {
       let holder = this.holders.get(source.parent!);
       if (!holder) {
@@ -172,9 +194,7 @@ export class ChestLogo {
     };
     this.suit = new SuitPrint(sources, holderOf);
     for (const source of sources) {
-      let geometry = decals.get(source.geometry);
-      if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
-      const mesh = new THREE.SkinnedMesh(geometry, this.material);
+      const mesh = new THREE.SkinnedMesh(decalOf(source), this.material);
       holderOf(source).add(mesh);
       mesh.bind(source.skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;

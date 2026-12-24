@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { REGION } from '../core/asset-contract';
 import { preloadLogo } from './chest-logo';
 import { SKELETON } from './rider-pose';
-import { Runner, SOLE_DROP } from './runner';
+import { RUN_SPEEDS } from './run-pose';
+import { Runner, runnerSteps, SOLE_DROP } from './runner';
 
 /** Un avatar réduit à ses os, nommés comme ceux de `runner.glb`. */
 function fakeAvatar() {
@@ -167,5 +168,21 @@ describe('l’écusson du coureur à pied', () => {
     compiled();
     await new Promise((done) => setTimeout(done));
     expect(shown(skinned(r)[1]!)).toBe(false);
+  });
+});
+
+describe('préparer le premier coureur par étapes', () => {
+  it('une étape par table de poses et par dessin ; le coureur fait ensuite n’a plus rien à calculer', () => {
+    const source = printable();
+    const steps = runnerSteps(source);
+    let count = 0;
+    while (!steps.next().done) count++;
+    // Les allures de course, la marche, l'arrêt, et l'écusson du seul maillage.
+    expect(count).toBe(RUN_SPEEDS.length + 3);
+    const geometry = (source.children.find((o) => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh).geometry;
+    const read = vi.spyOn(geometry, 'getAttribute');
+    const ready = new Runner(source);
+    expect(read.mock.calls.map(([name]) => name)).not.toContain('position');
+    expect(bones(ready)).toEqual(bones(new Runner(printable())));
   });
 });

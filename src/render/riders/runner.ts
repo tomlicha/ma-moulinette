@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Gait } from '../../domain/run/energetics';
-import { ChestLogo, type Prepare } from './chest-logo';
+import { ChestLogo, decalSteps, type Prepare } from './chest-logo';
+import { drain, type Steps } from '../../shared/util/background';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { SKELETON } from './rider-pose';
 import { poseTable, type PoseTable } from './rider';
@@ -33,14 +34,32 @@ interface Tables {
 /** Les tables ne dépendent que de l'avatar : calculées une fois, partagées par tous les coureurs. */
 const tables = new WeakMap<THREE.Object3D, Tables>();
 
-function buildTables(): Tables {
+function* tableSteps(): Steps<Tables> {
   const poses = (shape: GaitShape) => Array.from({ length: SAMPLES }, (_, k) => solveStridePose(k / SAMPLES, shape));
   const run = (v: number): RunTable => {
     const list = poses(runShapeAt(v));
     const shifts = list.flatMap((p) => SHOULDERS.flatMap((s) => Object.values(shoulderShift(p, s))));
     return { ...poseTable(list), shoulders: new Float32Array(shifts) };
   };
-  return { run: RUN_SPEEDS.map(run), walk: poseTable(poses(WALK_SHAPE)), stand: poseTable([solveStandPose()]) };
+  const runs: RunTable[] = [];
+  for (const v of RUN_SPEEDS) {
+    runs.push(run(v));
+    yield;
+  }
+  const walk = poseTable(poses(WALK_SHAPE));
+  yield;
+  const stand = poseTable([solveStandPose()]);
+  yield;
+  return { run: runs, walk, stand };
+}
+
+/**
+ * Ce que le premier coureur d'un modèle calcule d'un bloc (le dessin de son écusson, ses tables de poses), par étapes : à
+ * dérouler au fil des images (`overFrames`) avant de le créer, là où une vue est déjà à l'écran.
+ */
+export function* runnerSteps(source: THREE.Group): Steps {
+  yield* decalSteps(source);
+  if (!tables.has(source)) tables.set(source, yield* tableSteps());
 }
 
 /**
@@ -80,7 +99,7 @@ export class Runner {
     this.material = new RegionMaterial(kit);
     this.attach(source);
     let t = tables.get(source);
-    if (!t) tables.set(source, (t = buildTables()));
+    if (!t) tables.set(source, (t = drain(tableSteps())));
     this.tables = t;
     this.pose();
   }

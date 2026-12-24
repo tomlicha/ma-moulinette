@@ -308,6 +308,24 @@ describe('les amis à pied', () => {
     outside.group.traverse((o) => expect(o.castShadow).toBe(false));
   });
 
+  it('détruit pendant la compilation : les coureurs en attente sont libérés, et aucun n’est peint ensuite', async () => {
+    const waiting: (() => void)[] = [];
+    const { outside, made, runners } = fake(() => new Promise<void>((done) => waiting.push(done)));
+    outside.setRiders({} as never);
+    outside.setFriends([aPied(1)]);
+    outside.setRunners(new THREE.Group());
+    outside.dispose();
+    expect([...made, ...runners].map((r) => r.disposed)).toEqual(Array(6).fill(true));
+    waiting.forEach((done) => done());
+    await new Promise((done) => setTimeout(done, 0));
+    // La porte peut encore redire qui est là : plus rien ne se peint ni ne se construit.
+    outside.setFriends([aPied(1)]);
+    outside.setRunners(new THREE.Group());
+    expect(runners).toHaveLength(3);
+    expect(runners.flatMap((r) => r.kits)).toEqual([]);
+    expect(made.flatMap((r) => r.kits)).toEqual([]);
+  });
+
   it('libère ses cyclistes et ses coureurs avec le garage', () => {
     const { outside, made, runners } = ready();
     outside.dispose();

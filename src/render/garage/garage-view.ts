@@ -9,12 +9,14 @@ import { compileRest, compileUnseen } from '../core/precompile';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { releasable } from '../core/release';
+import { overFrames } from '../core/over-frames';
 import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
 import { RegionMaterial } from '../core/region-material';
 import type { ChaseStart } from '../core/ride-feel';
 import { mountLean } from '../riders/garage-pose';
 import { readBikeFit } from '../riders/rider';
+import { runnerSteps } from '../riders/runner';
 import { v3 } from '../riders/rider-pose';
 import { DetachedBike } from './garage-bike';
 import { blendFrames, chaseFrame, frameFor, garageCamera, type CameraFrame, type GarageFocus } from './garage-camera';
@@ -335,7 +337,9 @@ export class GarageView {
     if (!this.warmed || !this.friendRuns || this.friendRunnerAsked) return;
     this.friendRunnerAsked = true;
     void loadGarageRunnerAvatar()
-      .then((avatar) => {
+      .then(async (avatar) => {
+        // L'écusson et les poses du modèle, une étape par image : d'un bloc, le premier coureur figeait la page.
+        if (!this.disposed) await overFrames(runnerSteps(avatar));
         if (this.disposed) return disposeTree(avatar);
         this.friendRunner = avatar;
         this.outside.setRunners(avatar);
