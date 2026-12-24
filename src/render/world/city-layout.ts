@@ -100,7 +100,7 @@ export function bayCount(faceM: number): number {
 const floorsOf = (wallM: number) => Math.max(1, Math.floor(wallM / STOREY_MIN_M));
 
 /** La façade : sa longueur, la profondeur de l'immeuble derrière elle, et comment y placer un point. */
-function facade(b: CityBuilding, face: Face) {
+export function facade(b: CityBuilding, face: Face) {
   const length = face % 2 === 0 ? b.w : b.d;
   const depth = face % 2 === 0 ? b.d : b.w;
   const c = Math.cos(b.angle);

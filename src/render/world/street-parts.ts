@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blockText } from './block-letters';
 import type { StreetPart } from './street-layout';
 
 /**
@@ -167,25 +168,22 @@ function light(): THREE.BufferGeometry[] {
   return parts;
 }
 
-/** Les lettres d'ARRÊT, sur trois colonnes et cinq rangées. */
-const LETTERS = { A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], E: ['111', '100', '110', '100', '111'], T: ['111', '010', '010', '010', '010'] };
+/**
+ * `text` peint sur une face tournée vers ±x (`face`), à `x` de l'axe, le haut des lettres en `top`, en cases de `cell` m.
+ * Vu de sa face, il se lit de gauche à droite : vers -z devant, vers +z derrière.
+ */
+export function letters(text: string, cell: number, x: number, top: number, face: number, hex = BAND): THREE.BufferGeometry[] {
+  const { cells, width } = blockText(text);
+  return cells.map(([col, row]) => paint(new THREE.PlaneGeometry(cell, cell).rotateY((face * Math.PI) / 2).translate(face * x, top - row * cell, face * ((width - 1) / 2 - col) * cell), hex));
+}
+
 const CELL = 0.035;
 
 /** Le panneau « ARRÊT » du Québec : un octogone rouge bordé de blanc, lisible des deux côtés. */
 function stop(): THREE.BufferGeometry[] {
   const octagon = (r: number, t: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, 2.55, 0), hex);
   const parts = [post(0.05, 2.2, 0, 0, 0, STEEL, 6), octagon(0.46, 0.04, BAND), octagon(0.42, 0.06, STOP_RED)];
-  for (const face of [1, -1]) {
-    // Vu de cette face, le texte se lit de gauche à droite : vers -z devant, vers +z derrière.
-    const cell = (col: number, row: number) => parts.push(paint(new THREE.PlaneGeometry(CELL, CELL).rotateY((face * Math.PI) / 2).translate(face * 0.032, 2.65 - row * CELL, face * (9.5 - col) * CELL), BAND));
-    for (const [k, letter] of (['A', 'R', 'R', 'E', 'T'] as const).entries()) {
-      LETTERS[letter].forEach((bits, row) => [...bits].forEach((bit, col) => bit === '1' && cell(k * 4 + col + 0.5, row)));
-    }
-    // L'accent circonflexe du Ê.
-    cell(12.5, -1.2);
-    cell(13.5, -2);
-    cell(14.5, -1.2);
-  }
+  for (const face of [1, -1]) parts.push(...letters('ARRÊT', CELL, 0.032, 2.65, face));
   return parts;
 }
 
