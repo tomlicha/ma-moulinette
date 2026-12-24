@@ -234,6 +234,11 @@ const LONG = ['recap'];
  * pas prête au bout de 600 s au premier essai (24 décembre 2026).
  */
 const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress', 'tenue'];
+/**
+ * Joués seuls aussi, mais à la suite de la perte GPU : le job « seuls » durait déjà 47 à 50 min sur iPad (24 décembre 2026),
+ * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
+ */
+const AFTER_GPU = ['tenue'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -394,8 +399,8 @@ function buildMatrix(steps) {
     { part: 'rapides', names: steps.fast, only: null },
     // `gpu` (4 reconstructions de la vue, ~500 s sous WebKit sans GPU) a son job : il ne retarde pas `app`.
     // La vue 3D en rendu continu et les scénarios de l'horloge réelle : un seul à la fois, la machine pour eux.
-    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? [])], only: null },
-    { part: 'perte GPU', names: steps.threeD.filter((n) => n === 'gpu'), only: null },
+    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? []).filter((n) => !AFTER_GPU.includes(n))], only: null },
+    { part: 'perte GPU', names: [...steps.threeD.filter((n) => n === 'gpu'), ...(steps.alone ?? []).filter((n) => AFTER_GPU.includes(n))], only: null },
     { part: 'récapitulatif', names: steps.long, only: 'desktop' },
   ];
   const include = [];
@@ -409,4 +414,4 @@ function buildMatrix(steps) {
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
