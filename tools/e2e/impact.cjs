@@ -152,7 +152,7 @@ const SCENARIOS = {
     'src/ui/home/home-devices-chips.ts',
   ],
   bluetooth: [
-    'src/app/{bluetooth-status,connection-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
+    'src/app/{bluetooth-status,connection-reporter,launch-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
     'src/infra/sensors/ble/**', 'src/infra/telemetry/**', 'src/composition/bluetooth.ts', 'tools/e2e/scenarios/bluefy.cjs',
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
@@ -198,6 +198,10 @@ const SCENARIOS = {
     'src/domain/run/**', 'src/app/run-session.ts', 'src/composition/run.ts', 'src/render/riders/{runner,run-pose}.ts',
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
     'src/ui/ride/{hud,hud-model,hud-presenter}.ts', 'src/ui/devices/**', 'src/ui/home/home-view.ts',
+  ],
+  stade: [
+    'src/domain/course/athletics-track.ts', 'src/render/world/{athletics-infield,velodrome}.ts', 'src/render/ride-view.ts',
+    'src/ui/home/{course-picker,course-selection,home-view,home-course-art,home-scenes}.ts',
   ],
 };
 

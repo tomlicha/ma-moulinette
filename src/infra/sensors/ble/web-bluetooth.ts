@@ -17,6 +17,7 @@ import {
   encodeSimulation,
   encodeStart,
   encodeTargetPower,
+  OP,
   RESULT_LABEL,
   type ControlResponse,
 } from '../protocols/control-point';
@@ -502,7 +503,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
         return undefined;
       });
       if (status !== undefined && status !== WAHOO_STATUS_OK) {
-        this.emit('log', `Déverrouillage Wahoo refusé (statut ${hex(status)}) : sans effet sur les KICKR récents`);
+        this.emit('log', `Déverrouillage Wahoo refusé (statut ${hex(status)}) : sans effet sur les KICKR récents`, 'info');
       }
       this.capabilities = { targetPower: true, simulation: true };
       return true;
@@ -659,7 +660,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
         await writeChar(cp, payload);
         const r = await response;
         const label = RESULT_LABEL[r.result] ?? `code ${r.result}`;
-        this.emit('log', `Commande 0x${op.toString(16)} : ${label}`);
+        // Le démarrage est facultatif (voir `ensureControl`) : bien des trainers le refusent puis obéissent.
+        this.emit('log', `Commande 0x${op.toString(16)} : ${label}`, op === OP.start ? 'info' : undefined);
         if (!r.ok) throw new FtmsError(r.result, label);
         return r;
       } finally {

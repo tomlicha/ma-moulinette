@@ -114,7 +114,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     const home = w.homeWorkouts.choice;
     // `home` reste proposée même rangée (séance planifiée passée), quand le cycliste l'a choisie pour la refaire.
     const { mine, samples } = w.catalog.choices('ride', home);
-    return { workouts: [...mine, ...samples], courses: w.journey.network.courses, workoutValue: home, courseId: w.home.selectedCourseId() };
+    return { workouts: [...mine, ...samples], courses: w.journey.network.courses.filter((c) => !c.sport), workoutValue: home, courseId: w.home.selectedCourseId() };
   };
 
   const showList = () => panel.render(withFriends(groups.online.riders), groups.online.groups, groups.online.total);

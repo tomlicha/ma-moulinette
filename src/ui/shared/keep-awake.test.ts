@@ -176,7 +176,15 @@ describe('createKeepAwake', () => {
     const screenDim = { setScreenDimEnabled: async () => { throw new Error('non'); } };
     const k = createKeepAwake({ screenDim, document: fakeDoc(), log } as unknown as WakeEnv);
     await k.set(true);
-    expect(log).toHaveBeenCalledWith('écran allumé : refusé par Bluefy (non)');
+    expect(log).toHaveBeenCalledWith('écran allumé : refusé par Bluefy (non)', 'info');
+  });
+
+  it('un verrou refusé par le navigateur est noté sans valoir un rapport', async () => {
+    const log = vi.fn();
+    const wakeLock = { request: async () => { throw new Error('The requesting page is not visible'); } };
+    const k = createKeepAwake({ wakeLock, document: fakeDoc(), log } as unknown as WakeEnv);
+    await k.set(true);
+    expect(log).toHaveBeenCalledWith('écran allumé : refusé (The requesting page is not visible)', 'info');
   });
 
   it('sans API : ne fait rien, sans erreur', async () => {

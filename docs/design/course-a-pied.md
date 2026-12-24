@@ -102,6 +102,10 @@ Quand le garage est en mode course, le monde montre un **coureur à pied** à la
 - **« Rouler »** attend un tapis ou un capteur de foulée (« La course avance avec ton tapis ou ton capteur de foulée : connecte-le d'abord. ») ; le bouton de la sortie dit « Démarrer la course » / « Arrêter la course ».
 - **Pas encore** : course qui démarre sans toucher « Démarrer la course ».
 
+## Le stade
+
+Décidé le 24/12/2026 : une piste d'athlétisme au centre du vélodrome de Roubaix, 400 m, 4 couloirs, forme officielle (lignes droites de 84,39 m, virages de 36,5 m de rayon ; elle mord d'environ 0,8 m sur la bordure en béton). Parcours « Stade », proposé **seulement garage en course** (`CourseDef.sport`) : ni à vélo, ni dans les séances de groupe ou au calendrier, et hors des défis « boucler les parcours ». Géométrie et routes dans `domain/course/athletics-track.ts` (deux moitiés de 200 m, `surface: 'athletics'`, sans carrefour ni sortie), décor dans `render/world/athletics-infield.ts`. On court sur la ligne à 30 cm de la corde (`EdgeDef.laneM`), arrivée face à celle du vélodrome. Le terrain de rugby est à l'intérieur (66 m de large au plus). Pas d'accès à pied depuis la route, pas de chronométrage au tour. Scénario `stade` (`tools/e2e/`).
+
 ## Récapitulatif et export
 
 Arrêter la course la **fige** et ouvre son **récapitulatif**, comme une sortie à vélo (même écran, même envoi) :
