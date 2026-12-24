@@ -82,6 +82,8 @@ export function composeRide(w: Wiring): void {
   w.rideViews = rideViews;
   // Scénarios de bout en bout (tools/e2e/scenarios/hiver.cjs) : l'hiver de la vue 3D, en développement seulement.
   if (import.meta.env.DEV) (globalThis as { __moulinetteWinter?: () => unknown }).__moulinetteWinter = () => rideViews.view?.winterState();
+  // Scénario tools/e2e/scenarios/tenue.cjs : ce que portent les autres sur la route.
+  if (import.meta.env.DEV) (globalThis as { __moulinetteOthers?: () => unknown }).__moulinetteOthers = () => rideViews.view?.othersState();
   // Scénario tools/e2e/scenarios/monde.cjs : ce que le décor a semé autour du cycliste.
   if (import.meta.env.DEV) (globalThis as { __moulinetteDecor?: () => unknown }).__moulinetteDecor = () => rideViews.view?.decorState();
 
