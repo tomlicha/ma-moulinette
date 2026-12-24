@@ -33,8 +33,9 @@ export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string,
     `<defs><filter id="wm-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="${n(4 * u)}" stdDeviation="${n(3 * u)}" flood-color="#2B3A1E" flood-opacity=".38"/></filter></defs>`,
   ];
 
-  // Le parcours mis en avant en dernier : il passe au-dessus des autres.
-  const ids = Object.keys(routes).sort((a, b) => Number(a === highlighted) - Number(b === highlighted));
+  // Le parcours mis en avant en dernier : il passe au-dessus des autres. Le stade, lui, reste par-dessus le vélodrome qui l'entoure.
+  const rank = (id: string) => (id === 'stade' ? 2 : Number(id === highlighted));
+  const ids = Object.keys(routes).sort((a, b) => rank(a) - rank(b));
   for (const id of ids) {
     const spot = MAP_SPOTS[id]!;
     const on = id === highlighted;
@@ -43,6 +44,15 @@ export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string,
       const y = n(spot.center[1] * H);
       if (on) out.push(`<ellipse cx="${x}" cy="${y}" rx="${n(56 * u)}" ry="${n(38 * u)}" fill="#FFE066" opacity=".85"/>`);
       out.push(`<g class="wm-hit-icon" data-id="${id}" transform="translate(${x} ${y}) scale(${n(1.35 * u)})" filter="url(#wm-sh)">${velodromeIcon(on ? ON : spot.color, 1)}</g>`);
+      continue;
+    }
+    if (id === 'stade') {
+      // Au cœur du vélodrome, à sa vraie place : un anneau de tartan et ses couloirs, sans tracé à suivre.
+      const x = n(spot.center[0] * W);
+      const y = n(spot.center[1] * H);
+      const ring = (rx: number, ry: number, attrs: string) => `<rect x="${n(-rx * u)}" y="${n(-ry * u)}" width="${n(2 * rx * u)}" height="${n(2 * ry * u)}" rx="${n(ry * u)}" ${attrs}/>`;
+      if (on) out.push(`<ellipse cx="${x}" cy="${y}" rx="${n(34 * u)}" ry="${n(24 * u)}" fill="#FFE066" opacity=".9"/>`);
+      out.push(`<g class="wm-hit-icon" data-id="${id}" transform="translate(${x} ${y})">${ring(23, 13, `fill="${on ? ON : spot.color}" stroke="#fff" stroke-width="${n(2 * u)}"`)}${ring(18, 8.5, 'fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1"')}${ring(13, 5, 'fill="#69B34C"')}</g>`);
       continue;
     }
     const d = pathOf(routes[id]!);
@@ -59,8 +69,8 @@ export function drawRoutes(frame: MapFrame, routes: Routes, highlighted: string,
     out.push(`<path class="wm-hit" data-id="${id}" d="${d}"/>`);
   }
 
-  // Sur le parcours mis en avant : le départ et le personnage (la piste du vélodrome n'en a pas besoin).
-  if (highlighted !== 'velodrome') {
+  // Sur le parcours mis en avant : le départ et le personnage (les pistes n'en ont pas besoin).
+  if (highlighted !== 'velodrome' && highlighted !== 'stade') {
     const route = routes[highlighted]!;
     const [x, y] = route[0]!;
     out.push(`<g transform="translate(${n(x)} ${n(y)}) scale(${n(u)})">${FLAG}</g>`);
