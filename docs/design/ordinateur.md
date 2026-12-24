@@ -100,7 +100,7 @@ Ajouté à la demande de Tom, puis validé sur captures (`src/render/garage/gara
 
 ## Contraintes
 
-- Le budget du lancement est presque plein (167 Kio, `tools/ci/bundle-budget.mjs`) : le nouvel écran se charge à la demande.
+- Le budget du lancement est presque plein (168 Kio, `tools/ci/bundle-budget.mjs`) : le nouvel écran se charge à la demande.
 - Scène animée (`.claude/skills/scenes-animees`) : rien ne se dessine au repos, rien n'est créé au moment du toucher, le petit écran n'est repeint que quand un état change, pas d'animation en rendu logiciel. Mesurer avant et après (`docs/performance.md`).
 - Une Vue affiche et signale des intentions (`CLAUDE.md`) ; les états viennent de `IntegrationStatuses`, les fenêtres des évènements `mm:<service>-open`.
 - Les scénarios `account`, `garmin`, `integrations`, `intervals`, `nolio`, `garage` et `openComputer` (`tools/e2e/lib.cjs`) suivent le nouvel écran, sur les cinq profils.
