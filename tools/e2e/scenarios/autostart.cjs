@@ -3,7 +3,7 @@
 // démarre la séance choisie (et la sortie qui la porte), ou la sortie libre ; un arrêt volontaire n'est pas défait par
 // le pédalage qui continue (le trainer simulé pédale en continu). Une séance choisie pendant une sortie libre part au
 // retour sur l'écran Sortie. Une séance prévue aujourd'hui est choisie d'office à l'ouverture et part de même ; arrêtée, ni
-// le pédalage ni le retour par l'accueil ne la relancent.
+// le pédalage sur la Sortie ni l'accueil ne la relancent, mais un nouveau passage sur la Sortie, oui.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
@@ -145,15 +145,17 @@ async function plannedToday({ browser, url }) {
   await steps.mark('séance du jour démarrée au premier coup de pédale', { ride: RIDE_STOP, woStartHidden: true, sessionStarts: 1 });
 
   await click('wo-stop');
-  await sleep(1500);
+  await sleep(500);
   await click('ride-toggle');
-  await sleep(500);
-  await go('#accueil');
-  await sleep(500);
-  await steps.mark('arrêtée : l’accueil la montre toujours', { trip: /^Prévu aujourd’hui/, ride: RIDE_START });
-  await go('#sortie');
   await sleep(1500);
-  await steps.mark('de retour sur la Sortie, rien ne repart tout seul', { ride: RIDE_START, sessionStarts: 1 });
+  await steps.mark('arrêtée sur la Sortie : le pédalage ne relance rien', { ride: RIDE_START, sessionStarts: 1 });
+  await go('#accueil');
+  await sleep(1500);
+  await steps.mark('à l’accueil, elle reste choisie et rien ne part', { trip: /^Prévu aujourd’hui/, ride: RIDE_START, sessionStarts: 1 });
+  // Revenir sur la Sortie réarme le démarrage (app/auto-start.ts), pour elle comme pour une séance choisie à la main.
+  await go('#sortie');
+  await until(() => document.getElementById('wo-start')?.hidden === true);
+  await steps.mark('revenir sur la Sortie la relance au premier coup de pédale', { ride: RIDE_STOP, sessionStarts: 2 });
 
   if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
   await page.context().close();
