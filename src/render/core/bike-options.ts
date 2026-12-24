@@ -18,3 +18,11 @@ export function showBikeOptions(bike: THREE.Object3D, kit: Kit): void {
   show(BIKE_NODE.frontBottle, !!kit.frontBottle);
   show(BIKE_NODE.rearBottle, !!kit.rearBottle);
 }
+
+/** Toutes les options montrées à la fois, le temps de compiler leurs programmes : `showBikeOptions` les retrie ensuite. */
+export function unveilBikeOptions(bike: THREE.Object3D): void {
+  for (const name of [BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc, BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) {
+    const node = bike.getObjectByName(name);
+    if (node) node.visible = true;
+  }
+}
