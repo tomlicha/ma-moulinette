@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { StreetPart } from './street-layout';
 
 /**
- * La forme de chaque objet de la rue (`street-layout.ts`) : `+z` le long de la route, `+x` vers la chaussée, pied en
- * y = 0. Les sommets blancs prennent la couleur de l'instance (la carrosserie) ; les autres la nuancent ou la portent
+ * La forme de chaque objet de la rue (`street-layout.ts`, `junction-items.ts`) : `+z` sa longueur, `+x` sa face (vers
+ * la chaussée), pied en y = 0. Les sommets blancs prennent la couleur de l'instance (la carrosserie) ; les autres la nuancent ou la portent
  * seuls (leur instance est blanche).
  */
 
@@ -29,6 +29,16 @@ const POST_RED = 0xc8202c;
 const ORANGE = 0xf4791f;
 const BAND = 0xf4f2ec;
 const STEAM = 0xffffff;
+const SIGNAL = 0xf2b51d;
+const LAMP_RED = 0x5a1d1a;
+const LAMP_AMBER = 0x5a4516;
+const LAMP_GREEN = 0x3cf08a;
+const STOP_RED = 0xc62f27;
+const PLANK = 0x8a6a4a;
+const PLANK_DARK = 0x6d5139;
+const ROOF = 0x4a4f57;
+const LEAF = 0x3f8f4a;
+const BLOOM = 0xe86aa0;
 
 function paint(geometry: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -150,6 +160,63 @@ function steam(): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** Le feu jaune de Montréal : un mât, sa potence au-dessus de la chaussée, le vert allumé sur ses deux faces. */
+function light(): THREE.BufferGeometry[] {
+  const parts = [post(0.11, 5.2, 0, 0, 0, IRON), box(2.5, 0.09, 0.09, 1.25, 5.0, 0, IRON), box(0.36, 1.05, 0.34, 2.45, 3.95, 0, SIGNAL)];
+  for (const z of [-0.18, 0.18]) for (const [k, hex] of [LAMP_RED, LAMP_AMBER, LAMP_GREEN].entries()) parts.push(box(0.22, 0.22, 0.03, 2.45, 4.66 - k * 0.32, z, hex));
+  return parts;
+}
+
+/** Les lettres d'ARRÊT, sur trois colonnes et cinq rangées. */
+const LETTERS = { A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], E: ['111', '100', '110', '100', '111'], T: ['111', '010', '010', '010', '010'] };
+const CELL = 0.035;
+
+/** Le panneau « ARRÊT » du Québec : un octogone rouge bordé de blanc, lisible des deux côtés. */
+function stop(): THREE.BufferGeometry[] {
+  const octagon = (r: number, t: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, 2.55, 0), hex);
+  const parts = [post(0.05, 2.2, 0, 0, 0, STEEL, 6), octagon(0.46, 0.04, BAND), octagon(0.42, 0.06, STOP_RED)];
+  for (const face of [1, -1]) {
+    // Vu de cette face, le texte se lit de gauche à droite : vers -z devant, vers +z derrière.
+    const cell = (col: number, row: number) => parts.push(paint(new THREE.PlaneGeometry(CELL, CELL).rotateY((face * Math.PI) / 2).translate(face * 0.032, 2.65 - row * CELL, face * (9.5 - col) * CELL), BAND));
+    for (const [k, letter] of (['A', 'R', 'R', 'E', 'T'] as const).entries()) {
+      LETTERS[letter].forEach((bits, row) => [...bits].forEach((bit, col) => bit === '1' && cell(k * 4 + col + 0.5, row)));
+    }
+    // L'accent circonflexe du Ê.
+    cell(12.5, -1.2);
+    cell(13.5, -2);
+    cell(14.5, -1.2);
+  }
+  return parts;
+}
+
+/** La barrière métallique d'une course. */
+function barrier(): THREE.BufferGeometry[] {
+  const parts = [box(0.05, 0.05, 2.2, 0, 1.02, 0, STEEL), box(0.05, 0.05, 2.2, 0, 0.3, 0, STEEL)];
+  for (let k = 0; k < 9; k++) parts.push(box(0.025, 0.74, 0.025, 0, 0.3, -1.08 + k * 0.27, STEEL));
+  for (const z of [-1.0, 1.0]) parts.push(box(0.46, 0.04, 0.07, 0, 0, z, IRON), box(0.04, 0.3, 0.05, 0, 0.02, z, IRON));
+  return parts;
+}
+
+/** Deux mètres quarante de clôture de planches d'une ruelle. */
+function woodfence(): THREE.BufferGeometry[] {
+  const parts = Array.from({ length: 9 }, (_, k) => box(0.035, 1.55 + 0.1 * (k % 3 === 0 ? 1 : 0), 0.23, 0, 0, -1.07 + k * 0.265, k % 2 ? PLANK_DARK : PLANK));
+  parts.push(box(0.03, 0.08, 2.4, 0.03, 1.2, 0, PLANK_DARK));
+  return parts;
+}
+
+/** Le hangar d'une ruelle, sa porte vers la voie. */
+function shed(): THREE.BufferGeometry[] {
+  return [box(2.2, 2.3, 2.8, 0, 0, 0, PLANK_DARK), box(2.45, 0.14, 3.05, 0, 2.3, 0, ROOF), box(0.04, 1.9, 1.1, 1.11, 0, -0.4, 0x2f6b4a), box(0.04, 0.5, 0.6, 1.11, 1.25, 0.75, GLASS)];
+}
+
+/** Le bac fleuri d'une ruelle verte. */
+function bush(): THREE.BufferGeometry[] {
+  const parts = [box(0.5, 0.32, 0.9, 0, 0, 0, PLANK)];
+  for (const [r, y, z] of [[0.3, 0.55, -0.18], [0.24, 0.5, 0.25]] as const) parts.push(paint(new THREE.IcosahedronGeometry(r, 0).translate(0, y, z), LEAF));
+  for (const [y, z] of [[0.82, -0.2], [0.72, 0.28], [0.66, -0.4]] as const) parts.push(box(0.09, 0.09, 0.09, 0.08, y, z, BLOOM));
+  return parts;
+}
+
 const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   sedan: () => car({ length: 4.4, bodyM: 0.55, cabin: { length: 2.4, height: 0.5, z: -0.15, front: 0.55, back: 0.45 } }),
   hatch: () => car({ length: 3.8, bodyM: 0.55, cabin: { length: 2.3, height: 0.55, z: -0.55, front: 0.55, back: 0.12 } }),
@@ -161,6 +228,12 @@ const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   mailbox,
   cones,
   steam,
+  light,
+  stop,
+  barrier,
+  woodfence,
+  shed,
+  bush,
 };
 
 export function streetGeometry(part: StreetPart): THREE.BufferGeometry {

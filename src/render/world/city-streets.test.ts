@@ -4,7 +4,9 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { buildCityStreets, cityStreetStretches, inStreet } from './city-streets';
+import { alleySpots, cityMouths, inCrossStreet } from './cross-streets';
+import { buildCityStreets } from './city-streets';
+import { cityStreetStretches } from './street-stretches';
 import { WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
@@ -25,17 +27,6 @@ function placed(mesh: THREE.InstancedMesh) {
 }
 
 describe('les rues de Montréal', () => {
-  it('ne concernent que les tronçons de ville de Montréal, loin des carrefours', () => {
-    const stretches = cityStreetStretches(layout);
-    expect(stretches.length).toBeGreaterThan(3);
-    for (const t of stretches) {
-      expect(t.edge).toMatch(/^montreal-/);
-      expect(t.edge).not.toBe('montreal-camillien');
-      expect(t.from).toBeGreaterThanOrEqual(22);
-      expect(t.to).toBeLessThanOrEqual(layout.network.edges.get(t.edge)!.lengthM - 22);
-    }
-  });
-
   it('se garnissent d’un maillage instancié par sorte, dessiné de près', () => {
     expect(meshes.length).toBeLessThanOrEqual(10);
     for (const m of meshes) {
@@ -44,6 +35,21 @@ describe('les rues de Montréal', () => {
     }
     const cars = meshes.filter((m) => /sedan|hatch|suv/.test(m.name)).reduce((n, m) => n + m.count, 0);
     expect(cars).toBeGreaterThan(300);
+  });
+
+  it('s’interrompent aux rues transversales et aux ruelles, qui reçoivent leurs objets', () => {
+    const stretches = cityStreetStretches(layout);
+    const mouths = cityMouths(layout, stretches);
+    const alleys = alleySpots(layout, stretches, mouths, footprints);
+    const crossed = drain(buildCityStreets(layout, footprints, undefined, [], mouths, alleys));
+    for (const part of ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush']) expect((crossed.getObjectByName(`street-${part}`) as THREE.InstancedMesh)?.count, part).toBeGreaterThan(0);
+    // Aucune voiture garée à cheval sur un débouché : dans les bandes du bord, les rues sont libres.
+    for (const mesh of crossed.children as THREE.InstancedMesh[]) {
+      if (!/sedan|hatch|suv/.test(mesh.name)) continue;
+      for (const { centre } of placed(mesh)) {
+        if (layout.nearestRoad(centre.x, centre.z).dist < 6) expect(inCrossStreet(mouths, centre.x, centre.z, 2), `${centre.x} ${centre.z}`).toBe(false);
+      }
+    }
   });
 
   it('laissent la place à ce qui est déjà planté là, même au bout d’une voiture', () => {
@@ -70,17 +76,5 @@ describe('les rues de Montréal', () => {
         expect(inside, `${mesh.name} dans un immeuble en ${centre.x.toFixed(0)}, ${centre.z.toFixed(0)}`).toBe(false);
       }
     }
-  });
-});
-
-describe('savoir si un bout de route est une rue', () => {
-  const stretches = [{ edge: 'a', from: 100, to: 200 }];
-
-  it('seulement sur sa route, et entièrement dans un tronçon', () => {
-    expect(inStreet(stretches, 'a', 100, 104)).toBe(true);
-    expect(inStreet(stretches, 'a', 150)).toBe(true);
-    expect(inStreet(stretches, 'a', 98, 102)).toBe(false);
-    expect(inStreet(stretches, 'a', 201)).toBe(false);
-    expect(inStreet(stretches, 'b', 150)).toBe(false);
   });
 });
