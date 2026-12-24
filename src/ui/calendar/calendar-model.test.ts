@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -93,5 +93,18 @@ describe('les mots de l’enseigne', () => {
     expect(initials('tom')).toBe('T');
     expect(initials('  ')).toBe('?');
     expect(signContent(named({ riders: ['A', 'B', 'C', 'D', 'E', 'F'] }), false, at(12)).riders).toEqual(['A', 'B', 'C', 'D', '+2']);
+  });
+});
+
+describe('les écrans du panneau', () => {
+  it('par la porte : les amis d’abord, les rendez-vous à part, la programmation derrière eux', () => {
+    expect(panelScreen({ friends: true, listing: false, planning: false })).toEqual({ screen: 'friends', title: 'Avec les amis', back: false });
+    expect(panelScreen({ friends: true, listing: true, planning: false })).toEqual({ screen: 'list', title: 'Rendez-vous', back: true });
+    expect(panelScreen({ friends: true, listing: true, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
+  });
+
+  it('par la pastille « Calendrier » : « À venir », sans écran des amis', () => {
+    expect(panelScreen({ friends: false, listing: false, planning: false })).toEqual({ screen: 'list', title: 'À venir', back: false });
+    expect(panelScreen({ friends: false, listing: false, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
   });
 });

@@ -113,7 +113,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
     open: () => openDoor(),
     sign: (s) => {
-      openDoor();
+      openDoor(true); // l'enseigne annonce un rendez-vous : droit à eux
       // Salle ouverte : la toucher entre ; un refus se lit dans le panneau qui vient de s'ouvrir.
       if (s.open) w.calendar.enter(s.id);
     },
@@ -171,12 +171,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     spots.setDot('door', soon);
     spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`, 'Amis');
   }
-  function openDoor(): void {
+  function openDoor(rendezvous = false): void {
     // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
     if (!door || w.departure.phase !== 'idle') return;
     door.open();
     stage.visit('door');
-    w.calendar.openWithFriends(friendsAtDoor);
+    w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
   function closeDoor(): void {
     door?.close();

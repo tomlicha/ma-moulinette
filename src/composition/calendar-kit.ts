@@ -20,8 +20,8 @@ const TICK_MS = 15_000;
 export interface CalendarKit {
   /** Ouvre « À venir », la liste relue. */
   open(): void;
-  /** La porte du garage : « Avec les amis », tant qu'elle est ouverte. */
-  openWithFriends(f: FriendsAtDoor): void;
+  /** La porte du garage : « Avec les amis » tant qu'elle est ouverte ; `rendezvous` : droit à leurs rendez-vous. */
+  openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void;
   /** Un rendez-vous où je suis inscrit, aujourd'hui. */
   today(): boolean;
   /** Ce que l'enseigne de la porte annonce. */
@@ -87,10 +87,11 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     return left;
   }
 
-  function openWithFriends(f: FriendsAtDoor): void {
+  function openWithFriends(f: FriendsAtDoor, rendezvous = false): void {
     if (!f.state().open) return; // refermée pendant le chargement
     leaveFriends();
     friends = f;
+    panel.showList(rendezvous);
     unwatch = f.onChange(() => {
       if (f.state().open) return render();
       leaveFriends();

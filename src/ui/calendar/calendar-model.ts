@@ -123,3 +123,11 @@ export function failureText(reason: EventsFailure): string {
       return 'Impossible de joindre le serveur : réessaie dans un instant.';
   }
 }
+
+/** Les écrans du panneau : les amis (par la porte), les rendez-vous, la programmation. Chacun a son titre ; « Retour » remonte d'un cran. */
+export function panelScreen(at: { friends: boolean; listing: boolean; planning: boolean }): { screen: 'friends' | 'list' | 'form'; title: string; back: boolean } {
+  if (at.planning) return { screen: 'form', title: 'Programmer une séance', back: true };
+  if (!at.friends) return { screen: 'list', title: 'À venir', back: false };
+  if (at.listing) return { screen: 'list', title: 'Rendez-vous', back: true };
+  return { screen: 'friends', title: 'Avec les amis', back: false };
+}

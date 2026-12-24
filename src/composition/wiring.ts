@@ -76,7 +76,7 @@ export interface Wiring {
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
   /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */
-  calendar: { open(): void; openWithFriends(f: FriendsAtDoor): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void };
+  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */

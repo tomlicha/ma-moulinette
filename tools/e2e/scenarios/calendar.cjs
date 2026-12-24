@@ -1,7 +1,7 @@
 'use strict';
 // Le calendrier des rendez-vous (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes
 // et salle simulés : au garage, la séance du jour au tableau, l'enseigne « Salle ouverte » pendue à la porte, le panneau
-// « Avec les amis » ouvert par la porte (les rendez-vous, sans mes séances), « J'y serai » et son retrait, l'agenda (.ics),
+// « Avec les amis » ouvert par la porte, les rendez-vous sur leur écran (sans mes séances), « J'y serai » et son retrait, l'agenda (.ics),
 // programmer sur son propre écran (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée
 // sans trainer, rejointe par l'enseigne), « À venir » par la pastille de l'ancien menu, l'enseigne du prochain rendez-vous et
 // le choix de la séance gardés après un rechargement, et le visiteur sans compte.
@@ -138,6 +138,8 @@ module.exports = async function calendar({ browser, url }) {
         })(),
         title: text(q('#cal-title')),
         listShown: !!q('[data-c="days"]') && !q('[data-c="days"]').hidden,
+        // Le bouton « Rendez-vous » de l'écran des amis : son texte, ou `null` ailleurs.
+        meet: shown(q('[data-c="rendezvous"]')) ? text(q('[data-c="rendezvous"]')) : null,
         open: panel.open,
         days: [...panel.querySelectorAll('.cal-day .cal-kicker')].map(text),
         sessions: [...panel.querySelectorAll('.cal-mine')].map(text),
@@ -194,9 +196,16 @@ module.exports = async function calendar({ browser, url }) {
   await openDoor();
   await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 2);
   await sleep(400); // le panneau glisse depuis la droite
-  await steps.mark('« Avec les amis » : les deux rendez-vous, sans mes séances', (s) => {
+  await steps.mark('« Avec les amis » : les amis seuls, « Rendez-vous » au pied', (s) => {
+    if (s.title !== 'Avec les amis' || s.listShown || s.meet !== 'Rendez-vous · 2') return `titre = ${s.title}, liste = ${s.listShown}, bouton = ${s.meet}`;
+    return fits(s);
+  });
+  await shot(page, '1-amis');
+  await tap('#calendar-panel [data-c="rendezvous"]');
+  await sleep(400); // le panneau glisse depuis la droite
+  await steps.mark('« Rendez-vous » : les deux, sur leur écran, sans mes séances', (s) => {
     if (!s.open) return 'le panneau est fermé';
-    if (s.title !== 'Avec les amis' || s.days[0] !== 'Aujourd’hui' || s.sessions.length) return `titre = ${s.title}, jours = ${s.days}, séances = ${s.sessions}`;
+    if (s.title !== 'Rendez-vous' || !s.listShown || s.meet || s.days[0] !== 'Aujourd’hui' || s.sessions.length) return `titre = ${s.title}, jours = ${s.days}, séances = ${s.sessions}`;
     if (s.events['e-open']?.actions.join() !== 'enter') return `salle ouverte : ${s.events['e-open']?.actions}`;
     if (s.events['e-lea']?.actions.join() !== 'join') return `à venir : ${s.events['e-lea']?.actions}`;
     if (!/18:30.*Sweet spot.*Léa · Col des Érables · 1 inscrit/.test(s.events['e-lea'].text)) return `ligne = ${s.events['e-lea'].text}`;
@@ -233,7 +242,14 @@ module.exports = async function calendar({ browser, url }) {
   await steps.mark('programmer : son propre écran', (s) => (s.title === 'Programmer une séance' && s.formOpen && !s.listShown ? fits(s) : `titre = ${s.title}, liste = ${s.listShown}`));
   await shot(page, '2-programmer');
   await tap('#calendar-panel [data-c="back"]');
-  await steps.mark('retour : la liste revient', { title: 'Avec les amis', formOpen: false, listShown: true, open: true });
+  await steps.mark('retour : les rendez-vous reviennent', { title: 'Rendez-vous', formOpen: false, listShown: true, open: true });
+  await tap('#calendar-panel [data-c="back"]');
+  await steps.mark('retour : les amis reviennent', { title: 'Avec les amis', listShown: false, open: true });
+  await tap('#calendar-panel [data-c="rendezvous"]');
+  // Échap remonte d'un écran sans fermer le panneau.
+  await page.keyboard.press('Escape');
+  await steps.mark('Échap : les amis, le panneau reste ouvert', { title: 'Avec les amis', open: true });
+  await tap('#calendar-panel [data-c="rendezvous"]');
   await tap('#calendar-panel [data-c="plan"]');
   /** Dans trois jours à 19 h, à l'heure du navigateur. */
   const { day, at } = await page.evaluate(() => {
@@ -373,6 +389,9 @@ module.exports = async function calendar({ browser, url }) {
     await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'));
     await steps.mark('l’enseigne du prochain rendez-vous', (s) => (s.sign === 'Demain · 18:30 Sweet spot' && s.signFits ? undefined : `enseigne = ${s.sign}, dans l’écran : ${s.signFits}`));
     await shot(page, '6-enseigne');
+    await tap('.garage-sign');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+    await steps.mark('l’enseigne touchée : droit aux rendez-vous', { open: true, title: 'Rendez-vous', listShown: true });
   }
   await context.close();
 
@@ -381,6 +400,7 @@ module.exports = async function calendar({ browser, url }) {
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await waitFor(page, () => !!document.getElementById('home-calendar-chip'));
   await openDoor();
+  await tap('#calendar-panel [data-c="rendezvous"]');
   await waitFor(page, () => !!document.querySelector('#calendar-panel[open] [data-c="note"]:not([hidden])'));
   await sleep(400);
   await steps.mark('visiteur : l’invitation à se connecter, rien à programmer, pas d’enseigne', (s) => {
