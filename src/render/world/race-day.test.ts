@@ -20,7 +20,6 @@ describe('le jour de course à Montréal', () => {
     expect(named('race-flag').count).toBe(plan.flags.length);
     expect(named('race-tent').count).toBe(plan.tents.length);
     expect(named('race-banner').instanceColor).toBeTruthy();
-    expect(day.group.getObjectByName('race-arch')).toBeTruthy();
     expect(day.group.getObjectByName('race-line')).toBeTruthy();
   });
 

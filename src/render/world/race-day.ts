@@ -3,7 +3,7 @@ import { attribute } from 'three/tsl';
 import { type Steps } from '../../shared/util/background';
 import { crowdMeshes } from './crowd';
 import { FINISH_LINE, raceDayPlan, type Spot, type Tinted } from './race-day-layout';
-import { banner, finishArch, finishLine, flag, raceBarrier, tent } from './race-day-parts';
+import { banner, finishLine, flag, raceBarrier, tent } from './race-day-parts';
 import { ASPHALT_LIFT_M, type WorldLayout } from './world-layout';
 
 /**
@@ -20,15 +20,15 @@ export interface RaceDay {
   update(x: number, z: number): void;
 }
 
-/** `glow` : part de sa propre couleur rendue, pour les teintes qui doivent rester franches à l'ombre. */
+/** `glow` : part de la couleur des sommets rendue, pour le damier qui doit rester franc à l'ombre. */
 function material(glow = 0): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8 });
   if (glow) m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
   return m;
 }
 
-function instances(name: string, geometry: THREE.BufferGeometry, spots: readonly (Spot | Tinted)[], glow = 0): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geometry, material(glow), spots.length);
+function instances(name: string, geometry: THREE.BufferGeometry, spots: readonly (Spot | Tinted)[]): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material(), spots.length);
   mesh.name = name;
   const m = new THREE.Matrix4();
   const turn = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -50,9 +50,9 @@ export function* buildRaceDay(layout: WorldLayout): Steps<RaceDay> {
   yield;
   const group = new THREE.Group();
   group.name = 'jour-de-course';
-  group.add(instances('race-barrier', raceBarrier(), plan.barriers), instances('race-banner', banner(), plan.banners, 0.2));
-  group.add(instances('race-flag', flag(), plan.flags, 0.2));
-  const tents = instances('race-tent', tent(), plan.tents, 0.1);
+  group.add(instances('race-barrier', raceBarrier(), plan.barriers), instances('race-banner', banner(), plan.banners));
+  group.add(instances('race-flag', flag(), plan.flags));
+  const tents = instances('race-tent', tent(), plan.tents);
   tents.castShadow = true;
   group.add(tents);
   yield;
@@ -63,19 +63,13 @@ export function* buildRaceDay(layout: WorldLayout): Steps<RaceDay> {
   const edge = layout.network.edges.get(FINISH_LINE.edge)!;
   const p = edge.pointAt(FINISH_LINE.s);
   const y = layout.y(edge.altitudeAt(FINISH_LINE.s), p.x, p.z);
-  // `x` de l'arche et de la ligne en travers de la route.
-  const yaw = Math.PI / 2 - edge.headingAt(FINISH_LINE.s);
-  const across = (name: string, geometry: THREE.BufferGeometry, lift: number, glow: number) => {
-    const mesh = new THREE.Mesh(geometry, material(glow));
-    mesh.name = name;
-    mesh.position.set(p.x, y + lift, p.z);
-    mesh.rotation.y = yaw;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-    return mesh;
-  };
-  across('race-arch', finishArch(), 0, 0.25).castShadow = true;
-  across('race-line', finishLine(), ASPHALT_LIFT_M + 0.012, 0.15);
+  const painted = new THREE.Mesh(finishLine(), material(0.15));
+  painted.name = 'race-line';
+  painted.position.set(p.x, y + ASPHALT_LIFT_M + 0.012, p.z);
+  // Son `x` en travers de la route.
+  painted.rotation.y = Math.PI / 2 - edge.headingAt(FINISH_LINE.s);
+  painted.receiveShadow = true;
+  group.add(painted);
 
   return {
     group,

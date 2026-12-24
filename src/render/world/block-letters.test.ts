@@ -12,8 +12,8 @@ describe('les lettres carrées des enseignes', () => {
     expect(at(cells, 5, 4)).toBe(true); // le pied du T
   });
 
-  it('sait les mots des rues de Montréal et de l’arrivée', () => {
-    for (const word of ['ARRÊT', 'DÉPANNEUR', 'CAFÉ', 'RESTO', 'ARRIVÉE']) {
+  it('sait les mots des rues de Montréal', () => {
+    for (const word of ['ARRÊT', 'DÉPANNEUR', 'CAFÉ', 'RESTO']) {
       const { cells, width } = blockText(word);
       expect(width, word).toBe(word.length * 4 - 1);
       expect(cells.length, word).toBeGreaterThan(word.length * 7);

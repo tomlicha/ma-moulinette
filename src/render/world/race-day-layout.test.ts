@@ -18,6 +18,19 @@ describe('le jour de course à Montréal : les places', () => {
     }
   });
 
+  it('a sa ligne sous l’arche d’arrivée du parcours, lisible en arrivant', () => {
+    const arch = layout.network.landmarks.find((l) => l.kind === 'arch' && l.text.startsWith('ARRIVÉE'));
+    expect(arch).toMatchObject({ edge: FINISH_LINE.edge, s: FINISH_LINE.s });
+    // Le dernier tronçon arrive droit : l'arche lui fait face à moins de 30 degrés.
+    const coming = layout.network.edges.get('montreal-parc-bas')!.headingAt(30) + Math.PI;
+    const turn = layout.network.edges.get(FINISH_LINE.edge)!.headingAt(FINISH_LINE.s) - coming;
+    expect(Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)))).toBeLessThan(Math.PI / 6);
+  });
+
+  it('ne plante rien dans les poteaux de l’arche', () => {
+    for (const f of plan.flags) expect(fromLine(f)).toBeGreaterThan(4.8);
+  });
+
   it('laisse la chaussée libre : les barrières la bordent, le public reste derrière elles', () => {
     for (const b of plan.barriers) {
       expect(off(b)).toBeGreaterThan(ROAD_HALF + 0.4);

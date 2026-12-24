@@ -4,12 +4,12 @@ import { PARKING_LIFT_M, placeOnStreet, SIDEWALK_LIFT_M, type Street } from './s
 import type { WorldLayout } from './world-layout';
 
 /**
- * Le jour de course à l'arrivée du circuit de Montréal, avenue du Parc : des places seules. La route fait un coude au
- * nœud (`montreal-arrivee`) : la ligne est sur la partie droite, un peu avant lui.
+ * Le jour de course à l'arrivée du circuit de Montréal, avenue du Parc : des places seules. La ligne est sous l'arche
+ * d'arrivée du parcours, un peu après le coude que fait la route au nœud (`montreal-arrivee`).
  */
 
-export const FINISH_LINE = { edge: 'montreal-parc-bas', s: 20 } as const;
-/** La zone de la fête : 200 m avant la ligne, le coude et le début de la montée après elle. */
+export const FINISH_LINE = { edge: 'montreal-parc', s: 22 } as const;
+/** La zone de la fête : les 200 m de la dernière ligne droite, le coude, la ligne et le début de la montée. */
 export const RACE_ZONES = [
   { edge: 'montreal-parc-bas', from: 0, to: 220 },
   { edge: 'montreal-parc', from: 0, to: 90 },
@@ -70,6 +70,8 @@ const zonesOf = (layout: WorldLayout) => RACE_ZONES.filter((z) => layout.network
 
 /** Distance à la ligne le long du parcours, en m. */
 const fromLine = (zone: Zone, s: number) => (zone.edge === FINISH_LINE.edge ? Math.abs(s - FINISH_LINE.s) : FINISH_LINE.s + s);
+/** Rien que des barrières et du public à cette distance de la ligne : les poteaux de l'arche sont là, en m. */
+const POSTS_M = 5;
 
 /** La part des places du public occupées : serrée à la ligne, clairsemée au loin. */
 const density = (d: number) => (d < 60 ? 0.9 : d < 100 ? 0.7 : 0.45 - (Math.min(d, 200) - 100) * 0.002);
@@ -115,7 +117,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
         }
       }
       for (let s = zone.from + FLAG_M / 2, k = 0; s < zone.to; s += FLAG_M, k++) {
-        const f = fromLine(zone, s) < DRESSED_M ? at(street, s, side, FLAG_LAT_M, PARKING_LIFT_M) : undefined;
+        const f = fromLine(zone, s) < DRESSED_M && fromLine(zone, s) > POSTS_M ? at(street, s, side, FLAG_LAT_M, PARKING_LIFT_M) : undefined;
         if (f && apart(plan.flags, f, 4)) plan.flags.push({ ...f, color: BANNERS[(k + (side > 0 ? 0 : 1)) % BANNERS.length]! });
       }
       for (let s = zone.from + TENT_M / 2, k = 0; s < zone.to; s += TENT_M, k++) {

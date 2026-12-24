@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { banner, finishArch, finishLine, flag, raceBarrier, tent } from './race-day-parts';
+import { banner, finishLine, flag, raceBarrier, tent } from './race-day-parts';
 import { ROAD_HALF } from './world-layout';
 
 const boxOf = (g: THREE.BufferGeometry) => {
@@ -32,16 +32,6 @@ describe('les formes du jour de course', () => {
     expect(b.max.y).toBeGreaterThan(2.6);
     expect(b.max.x - b.min.x).toBeGreaterThan(2);
     expect(triangles(tent())).toBeLessThanOrEqual(80);
-  });
-
-  it('une arche qui enjambe la chaussée sans la toucher', () => {
-    const g = finishArch();
-    const at = g.getAttribute('position');
-    for (let i = 0; i < at.count; i++) if (at.getY(i) < 4) expect(Math.abs(at.getX(i))).toBeGreaterThan(ROAD_HALF + 0.8);
-    expect(boxOf(g).max.y).toBeGreaterThan(5);
-    // Des lettres des deux côtés.
-    expect(boxOf(g).min.z).toBeLessThan(-0.15);
-    expect(boxOf(g).max.z).toBeGreaterThan(0.15);
   });
 
   it('une ligne à damier sur toute la chaussée, à plat', () => {
