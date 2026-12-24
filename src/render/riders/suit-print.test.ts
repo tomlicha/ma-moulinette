@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RegionMaterial } from '../core/region-material';
+import { drain, type Steps } from '../../shared/util/background';
+import { SUIT_ART } from './suit-art';
 import { ChestLogo, preloadLogo } from './chest-logo';
 import { SuitPrint } from './suit-print';
 import { REGION } from '../core/asset-contract';
@@ -10,16 +12,20 @@ import { wearerName } from './wearer-name';
 const written: string[] = [];
 let canvases = 0;
 
+/** Les canevas créés, et les textes écrits sur chacun. */
+const made: { texts: string[] }[] = [];
+
 /** Un canevas sans navigateur : son contexte accepte tout et retient les textes. */
 function fakeCanvas() {
   canvases++;
-  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const canvas = { width: 0, height: 0, texts: [] as string[], getContext: () => ctx };
+  made.push(canvas);
   const gradient = { addColorStop: () => {} };
   const ctx: CanvasRenderingContext2D = new Proxy({} as Record<string | symbol, unknown>, {
     get: (target, key) => {
       if (key in target) return target[key];
       if (key === 'canvas') return canvas;
-      if (key === 'fillText') return (text: string) => void written.push(text);
+      if (key === 'fillText') return (text: string) => void (written.push(text), canvas.texts.push(text));
       if (key === 'measureText') return () => ({ width: 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
       if (key === 'createLinearGradient' || key === 'createRadialGradient') return () => gradient;
       return () => {};
@@ -190,6 +196,8 @@ function freed(root: THREE.Object3D) {
 }
 
 const suit = { logo: 'tri-france', wearer: 'Léa' } as const;
+/** Toutes les étapes d'un coup : pour les cas qui portent sur la compilation, pas sur les tranches. */
+const atOnce = (steps: Steps) => Promise.resolve(void drain(steps));
 
 describe('ChestLogo : la préparation avant l’affichage', () => {
   beforeAll(() => preloadLogo('tri-france'));
@@ -197,7 +205,7 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
   it('la combinaison reste cachée tant qu’elle n’est pas compilée', async () => {
     const f = figure();
     const p = preparer();
-    new ChestLogo(f, new RegionMaterial(), suit, p.prepare);
+    new ChestLogo(f, new RegionMaterial(), suit, p.prepare, atOnce);
     expect(p.prepare).toHaveBeenCalled();
     expect(prints(f).length).toBeGreaterThan(2);
     expect(visible(f)).toEqual([]);
@@ -214,7 +222,7 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
   it('cachée puis remontrée, elle n’est ni redessinée ni recompilée', async () => {
     const f = figure();
     const p = preparer();
-    const logo = new ChestLogo(f, new RegionMaterial(), suit, p.prepare);
+    const logo = new ChestLogo(f, new RegionMaterial(), suit, p.prepare, atOnce);
     await p.done();
     const [before, drawn, calls] = [prints(f), canvases, p.prepare.mock.calls.length];
     logo.show(false);
@@ -229,7 +237,7 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
   it('jetée pendant la préparation : retirée tout de suite, libérée une fois la préparation finie', async () => {
     const f = figure();
     const p = preparer();
-    const logo = new ChestLogo(f, new RegionMaterial(), suit, p.prepare);
+    const logo = new ChestLogo(f, new RegionMaterial(), suit, p.prepare, atOnce);
     const spy = freed(f);
     logo.dispose();
     expect(prints(f)).toEqual([]);
@@ -243,7 +251,7 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
     const f = figure();
     const p = preparer();
     const material = new RegionMaterial();
-    new ChestLogo(f, material, suit, p.prepare);
+    new ChestLogo(f, material, suit, p.prepare, atOnce);
     const spy = freed(f);
     material.paint({ logo: 'tri-dynamos', wearer: 'Léa' });
     expect(spy).not.toHaveBeenCalled();
@@ -259,7 +267,7 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
     const f = figure();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const prepare = vi.fn(() => Promise.reject(new Error('GPU perdu')));
-    new ChestLogo(f, new RegionMaterial(), suit, prepare);
+    new ChestLogo(f, new RegionMaterial(), suit, prepare, atOnce);
     await new Promise((r) => setTimeout(r));
     expect(visible(f).length).toBeGreaterThan(2);
     expect(prepare).toHaveBeenCalledTimes(1);
@@ -277,5 +285,193 @@ describe('ChestLogo : la préparation avant l’affichage', () => {
     await p.done();
     expect(visible(f)).toHaveLength(1);
     load.mockRestore();
+  });
+});
+
+/** Des tranches tenues à la main : `step` avance d'une étape, `finish` termine tout ce qui est en route. */
+function slicer() {
+  const jobs: { steps: Steps; end: () => void; fail: (e: unknown) => void }[] = [];
+  const slice = vi.fn((steps: Steps) => new Promise<void>((end, fail) => void jobs.push({ steps, end, fail })));
+  const tick = () => new Promise((r) => setTimeout(r));
+  /** Une étape de la construction `job` ; faux quand elle n'en a plus. */
+  const step = (job = 0) => {
+    const { steps, end, fail } = jobs[job]!;
+    try {
+      if (!steps.next().done) return true;
+      end();
+    } catch (e) {
+      fail(e);
+    }
+    return false;
+  };
+  const finish = async () => {
+    for (let i = 0; i < jobs.length; i++) while (step(i));
+    await tick();
+  };
+  return { slice, step, finish };
+}
+
+/** Les textes des dessins qui se montrent. */
+const shownTexts = (root: THREE.Object3D) => visible(root).flatMap((m) => ((m.material as THREE.MeshStandardMaterial).map?.image as { texts?: string[] } | undefined)?.texts ?? []);
+
+/** Les canevas créés depuis `from` dont aucune texture n'a été libérée. */
+function kept(from: number, disposed: { mock: { contexts: unknown[] } }) {
+  const freed = new Set(disposed.mock.contexts.map((t) => (t as THREE.Texture).image as unknown));
+  return made.slice(from).filter((c) => !freed.has(c));
+}
+
+const prepared = () => Promise.resolve();
+
+describe('ChestLogo : la combinaison d’un ami se construit par tranches', () => {
+  beforeAll(() => preloadLogo('tri-france'));
+
+  it('au plus un canevas par étape, et rien n’est posé avant la fin', async () => {
+    const f = figure();
+    const s = slicer();
+    const prepare = vi.fn(prepared);
+    new ChestLogo(f, new RegionMaterial(), suit, prepare, s.slice);
+    const badges = prints(f).length;
+    let steps = 0;
+    for (;;) {
+      const before = canvases;
+      const more = s.step();
+      expect(canvases - before).toBeLessThanOrEqual(1);
+      if (!more) break;
+      steps++;
+      if (prints(f).length > badges) break; // la dernière étape pose tout d'un coup
+      expect(visible(f)).toEqual([]);
+      expect(prepare).not.toHaveBeenCalled();
+    }
+    expect(steps).toBeGreaterThan(6); // les canevas, puis une étape par dessin posé
+    await s.finish();
+    expect(prepare).toHaveBeenCalled();
+    expect(visible(f).length).toBeGreaterThan(2);
+    expect(s.slice).toHaveBeenCalledTimes(1);
+  });
+
+  it('sans préparation (mon coureur), elle se construit d’un bloc', () => {
+    const f = figure();
+    const s = slicer();
+    new ChestLogo(f, new RegionMaterial(), suit, undefined, s.slice);
+    expect(s.slice).not.toHaveBeenCalled();
+    expect(visible(f).length).toBeGreaterThan(2);
+  });
+
+  it('jetée à mi-construction : arrêtée, rien de posé, rien de gardé', async () => {
+    const f = figure();
+    const s = slicer();
+    const prepare = vi.fn(prepared);
+    const disposed = vi.spyOn(THREE.Texture.prototype, 'dispose');
+    const from = made.length;
+    const logo = new ChestLogo(f, new RegionMaterial(), suit, prepare, s.slice);
+    for (let i = 0; i < 6; i++) s.step();
+    logo.dispose();
+    const drawn = made.length;
+    expect(s.step()).toBe(false);
+    await s.finish();
+    expect(made.length).toBe(drawn);
+    expect(drawn).toBeGreaterThan(from);
+    expect(kept(from, disposed)).toEqual([]);
+    expect(prints(f)).toEqual([]);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(open).toBe(0);
+    disposed.mockRestore();
+  });
+
+  it('combinaison changée à mi-construction : la première est abandonnée, seule la nouvelle paraît', async () => {
+    const f = figure();
+    const s = slicer();
+    const material = new RegionMaterial();
+    const disposed = vi.spyOn(THREE.Texture.prototype, 'dispose');
+    const from = made.length;
+    new ChestLogo(f, material, suit, prepared, s.slice);
+    for (let i = 0; i < 4; i++) s.step();
+    const half = made.length;
+    material.paint({ logo: 'tri-dynamos', wearer: 'Léa' });
+    expect(s.step(0)).toBe(false);
+    expect(kept(from, disposed).filter((c) => made.indexOf(c) < half)).toEqual([]);
+    disposed.mockRestore();
+    await s.finish();
+    expect(s.slice).toHaveBeenCalledTimes(2);
+    expect(shownTexts(f)).toContain('DYNAMOS');
+  });
+
+  it('porteur renommé à mi-construction : l’ancien nom ne paraît jamais', async () => {
+    const f = figure();
+    const s = slicer();
+    const material = new RegionMaterial();
+    new ChestLogo(f, material, suit, prepared, s.slice);
+    for (let i = 0; i < 4; i++) s.step(); // le dos de Léa est déjà dessiné
+    material.paint({ logo: 'tri-france', wearer: 'Max' });
+    await s.finish();
+    expect(shownTexts(f)).toContain('MAX');
+    expect(shownTexts(f)).not.toContain('LÉA');
+  });
+
+  it('combinaison retirée à mi-construction : rien ne paraît après coup', async () => {
+    const f = figure();
+    const s = slicer();
+    const material = new RegionMaterial();
+    new ChestLogo(f, material, suit, prepared, s.slice);
+    const badges = prints(f).length;
+    for (let i = 0; i < 9; i++) s.step();
+    material.paint({ wearer: 'Léa' });
+    await s.finish();
+    expect(prints(f)).toHaveLength(badges);
+    expect(visible(f)).toEqual([]);
+  });
+
+  it('les couleurs changent, pas la combinaison : sa construction continue', async () => {
+    const f = figure();
+    const s = slicer();
+    const material = new RegionMaterial();
+    new ChestLogo(f, material, suit, prepared, s.slice);
+    for (let i = 0; i < 4; i++) s.step();
+    material.paint({ ...suit, shorts: { color: 0xff0000 } });
+    await s.finish();
+    expect(s.slice).toHaveBeenCalledTimes(1);
+    expect(visible(f).length).toBeGreaterThan(2);
+  });
+
+  it('une construction qui échoue ne pose rien, libère tout et ne recommence pas sans fin', async () => {
+    const f = figure();
+    const s = slicer();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const disposed = vi.spyOn(THREE.Texture.prototype, 'dispose');
+    const sleeve = vi.spyOn(SUIT_ART['tri-france'], 'sleeve').mockImplementation(() => {
+      throw new Error('canevas perdu');
+    });
+    const from = made.length;
+    new ChestLogo(f, new RegionMaterial(), suit, prepared, s.slice);
+    const badges = prints(f).length;
+    await s.finish();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(s.slice).toHaveBeenCalledTimes(1);
+    expect(prints(f)).toHaveLength(badges);
+    // Le canevas de la manche n'a pas eu de texture : les autres sont libérées.
+    expect(kept(from, disposed)).toHaveLength(1);
+    for (const spy of [warn, disposed, sleeve]) spy.mockRestore();
+  });
+});
+
+describe('ChestLogo : plusieurs amis arrivent ensemble', () => {
+  beforeAll(() => preloadLogo('tri-france'));
+
+  it('une seule étape de construction par image, et toutes les combinaisons finissent par paraître', async () => {
+    const frames: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
+    const figures = [figure(), figure()];
+    for (const f of figures) new ChestLogo(f, new RegionMaterial(), suit, prepared);
+    let played = 0;
+    while (figures.some((f) => visible(f).length === 0)) {
+      const before = canvases;
+      for (const f of frames.splice(0)) f();
+      await new Promise((r) => setTimeout(r));
+      expect(canvases - before).toBeLessThanOrEqual(1);
+      expect(++played).toBeLessThan(200);
+    }
+    clock.mockRestore();
   });
 });

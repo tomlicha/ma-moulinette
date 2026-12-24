@@ -353,3 +353,83 @@ describe('OthersLayer : le dessin d’un porteur qui s’éloigne et revient', (
     expect(prepare).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('OthersLayer : un coureur parti pendant que sa combinaison se construit', () => {
+  const self = new THREE.Vector3();
+  /** Les images à venir, tenues à la main ; `frame` en joue une. */
+  const frames: (() => void)[] = [];
+  const frame = async () => {
+    for (const f of frames.splice(0)) f();
+    await new Promise((r) => setTimeout(r));
+  };
+  let canvases = 0;
+  beforeAll(async () => {
+    const gradient = { addColorStop: () => {} };
+    const ctx: object = new Proxy({} as Record<string | symbol, unknown>, {
+      get: (o, key) => {
+        if (key in o) return o[key];
+        if (key === 'canvas') return { width: 4, height: 4 };
+        if (key === 'measureText') return () => ({ width: 10 });
+        return () => gradient;
+      },
+    });
+    vi.stubGlobal('document', { createElement: () => (canvases++, { width: 0, height: 0, getContext: () => ctx }) });
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
+    // Chaque lecture de l'horloge coûte 10 ms : une seule étape par image.
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 10));
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload?: () => void;
+        set src(_url: string) {
+          queueMicrotask(() => this.onload?.());
+        }
+      },
+    );
+    await preloadLogo('tri-france');
+  });
+  afterAll(() => void vi.unstubAllGlobals());
+
+  const dressed = { ...rider(1, 3), outfit: { jersey: 'combinaison-france' } };
+  const bodies = (l: OthersLayer) => {
+    let n = 0;
+    l.group.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && n++));
+    return n;
+  };
+
+  /** Une couche dont le porteur arrive, sa construction commencée. */
+  async function halfBuilt() {
+    const layer = new OthersLayer(printable('homme'), flat, -1.6, undefined, undefined, () => Promise.resolve());
+    canvases = 0;
+    layer.place(0.016, [dressed], self);
+    for (let i = 0; i < 4; i++) await frame();
+    expect(canvases).toBeGreaterThan(1);
+    expect(canvases).toBeLessThan(5);
+    return layer;
+  }
+  /** Les images suivantes ne dessinent plus rien. */
+  const stopped = async () => {
+    const drawn = canvases;
+    for (let i = 0; i < 5; i++) await frame();
+    expect(canvases).toBe(drawn);
+  };
+
+  it('retiré : la construction s’arrête là, rien n’est posé', async () => {
+    const layer = await halfBuilt();
+    const figure = layer.group.children[0]!;
+    const before = bodies(layer);
+    layer.place(0.016, [], self);
+    await stopped();
+    expect(before).toBe(2); // le corps et l'écusson caché
+    let left = 0;
+    figure.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && left++));
+    expect(left).toBe(1);
+  });
+
+  it('la couche jetée : la construction s’arrête aussi', async () => {
+    const layer = await halfBuilt();
+    layer.dispose();
+    await stopped();
+  });
+});

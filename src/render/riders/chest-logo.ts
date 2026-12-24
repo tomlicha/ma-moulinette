@@ -4,7 +4,8 @@ import crestUrl from '../../assets/logos/crest.png?url';
 import { REGION } from '../core/asset-contract';
 import type { Kit, RegionMaterial } from '../core/region-material';
 import type { RegionName } from '../core/asset-contract';
-import { isSuit, preloadSuit, SuitPrint, suitReady } from './suit-print';
+import { isSuit, preloadSuit, SuitPrint, suitReady, type Slice } from './suit-print';
+import { overFrames } from '../core/over-frames';
 
 /**
  * Où s'imprime l'écusson, vu dans le repère de l'os `chest` à la pose de liaison (x vers la gauche, y le long du buste), en m.
@@ -91,6 +92,14 @@ const decals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 /** Prépare le programme graphique d'un objet encore caché (`compileUnseen`). */
 export type Prepare = (object: THREE.Object3D) => Promise<unknown>;
 
+/** Les combinaisons d'amis en attente : une seule se construit à la fois, pour n'en ajouter qu'une étape par image. */
+let queue: Promise<unknown> = Promise.resolve();
+const inSlices: Slice = (steps) => {
+  const built = queue.then(() => overFrames(steps));
+  queue = built.catch(() => {});
+  return built;
+};
+
 const URLS: Partial<Record<Logo, string>> = { crest: crestUrl };
 const loading = new Map<Logo, Promise<THREE.Texture | undefined>>();
 const ready = new Map<Logo, THREE.Texture>();
@@ -122,8 +131,8 @@ export function preloadLogo(logo: Logo): Promise<THREE.Texture | undefined> {
  * un. Non éclairé (ses vraies couleurs, de face comme de dos), une seule texture partagée ; la matière à zones, sans
  * coordonnées de texture, ne peut pas le peindre. Une combinaison de triathlon (`SuitPrint`) prend sa place quand la tenue en porte une.
  *
- * Avec `prepare`, un dessin neuf reste caché le temps que son programme soit prêt : un ami qui apparaît en pleine sortie ne
- * fige pas l'image à son premier dessin.
+ * Avec `prepare` (un ami, en pleine sortie), rien ne fige l'image : la combinaison se construit par tranches (`slice`), et
+ * un dessin neuf reste caché le temps que son programme soit prêt. Sans lui, tout est fait au retour.
  */
 export class ChestLogo {
   private readonly meshes: THREE.Mesh[] = [];
@@ -146,6 +155,7 @@ export class ChestLogo {
     material: RegionMaterial,
     kit?: Kit,
     private readonly prepare?: Prepare,
+    private readonly slice: Slice = inSlices,
   ) {
     const sources: THREE.SkinnedMesh[] = [];
     figure.traverse((o) => {
@@ -196,8 +206,13 @@ export class ChestLogo {
     const logo = kit.logo;
     if (isSuit(logo)) {
       for (const m of this.meshes) m.visible = false;
-      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer);
-      else {
+      if (suitReady()) {
+        this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer, this.prepare && this.slice);
+        // Construite par tranches : une fois posée, elle reste à préparer et à montrer.
+        void this.suit.building?.then(() => {
+          if (this.kit === kit) this.apply(kit, only);
+        });
+      } else {
         this.suit.apply(undefined);
         void preloadLogo(logo).then(() => {
           if (this.kit === kit) this.apply(kit, only);
