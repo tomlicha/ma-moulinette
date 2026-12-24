@@ -91,7 +91,7 @@ Ce que montre le mode « Avec les amis » : titre ; une tuile par ami (`.cal-fri
 - [ ] **Step 2:** `npx vitest run src/app/garage-door.test.ts` — Expected: FAIL.
 - [ ] **Step 3:** adapter `GarageDoor`.
 - [ ] **Step 4:** même commande — Expected: PASS.
-- [ ] **Step 5:** le panneau et son branchement. `garage-kit` : la porte touchée fait `door.open()`, `stage.visit('door')` et `w.calendar.openWithFriends(…)` ; `everyone` ferme le panneau puis touche la pastille « En ligne » ; la porte fermée (`state.open` faux) ferme le panneau, et le panneau fermé (croix, voile, Échap) ferme la porte et rend le focus à la porte. Retirer le bandeau (`.garage-door-bar`), ses styles et l'écoute d'Échap devenue inutile ; le nom d'ami touché ouvre le panneau.
+- [ ] **Step 5:** le panneau et son branchement. `garage-kit` : la porte touchée fait `door.open()`, `stage.visit('door')` et `w.calendar.openWithFriends(…)` ; `everyone` ferme le panneau puis touche la pastille « En ligne » ; la porte fermée (`state.open` faux) ferme le panneau, et le panneau fermé (croix, voile, Échap) ferme la porte et rend le focus à la porte. Retirer le bandeau (`.garage-door-bar`), ses styles et l'écoute d'Échap devenue inutile ; le nom d'ami touché ouvre le panneau ; le haut des noms (`minTop`) se mesure au bas de l'en-tête de l'accueil, et non plus à celui du bandeau. Un panneau qui ne se charge pas referme la porte.
 - [ ] **Step 6:** `npm run typecheck && npm run lint && npm test` — Expected: tout passe.
 - [ ] **Step 7: Commit** `feat(garage): la porte ouvre « Avec les amis »`
 
@@ -106,7 +106,7 @@ Ce que montre le mode « Avec les amis » : titre ; une tuile par ami (`.cal-fri
 - [ ] **Step 2:** `npx vitest run src/app/garage-door.test.ts` — Expected: FAIL.
 - [ ] **Step 3:** `setVisible`, branché dans `sync()` de `garage-kit`.
 - [ ] **Step 4:** même commande — Expected: PASS.
-- [ ] **Step 5:** les noms s'affichent porte fermée ; point vert en CSS pour qui ne roule pas ; `NAME_MIN_PX` remplacé par le bas de l'en-tête de l'accueil, mesuré ; noms cachés dès qu'un panneau du garage est ouvert (`panels.open`), pendant la carte et pendant un départ.
+- [ ] **Step 5:** les noms s'affichent porte fermée ; point vert en CSS pour qui ne roule pas ; noms cachés dès qu'un panneau du garage est ouvert (`panels.open`), pendant la carte et pendant un départ.
 - [ ] **Step 6:** `npm run typecheck && npm run lint && npm test` — Expected: tout passe.
 - [ ] **Step 7: Commit** `feat(garage): les amis nommés sans rien toucher`
 
