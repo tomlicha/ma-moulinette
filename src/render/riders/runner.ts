@@ -114,6 +114,14 @@ export class Runner {
     this.pose();
   }
 
+  /** Reprend la foulée de `other` là où elle en est : le même coureur, passé d'un modèle à un autre, ne saute pas. */
+  resume(other: Runner): void {
+    this.phase = other.phase;
+    this.runW = other.runW;
+    this.standW = other.standW;
+    this.runSpeed = other.runSpeed;
+  }
+
   /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
   showPrints(shown: boolean): void {
     this.prints = shown;

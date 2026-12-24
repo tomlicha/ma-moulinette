@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { BIKE_NODE } from '../core/asset-contract';
+import { BIKE_NODE, REGION } from '../core/asset-contract';
 import { showBikeOptions } from '../core/bike-options';
-import { lightBikeModel, lightRiderAssets } from './light-assets';
+import { lightBikeModel, lightRiderAssets, lightRunnerModel } from './light-assets';
 
 /** Une sphère dense, en deux zones (haut et bas), comme un corps du modèle. */
 function body(): THREE.Mesh {
@@ -49,6 +49,41 @@ describe('lightRiderAssets', () => {
     const box = new THREE.Box3().setFromObject(bike);
     expect(box.max.z).toBeCloseTo(1.1, 1); // la roue avant est restée à l'avant
     expect(box.min.z).toBeCloseTo(-0.9, 1);
+  });
+});
+
+describe('lightRunnerModel : le coureur à pied', () => {
+  /** Triangles de la géométrie dont le premier sommet est de la zone `zone`. */
+  const inZone = (g: THREE.BufferGeometry, zone: number) => {
+    let n = 0;
+    for (let t = 0; t < g.index!.count; t += 3) if (g.getAttribute('_region').getX(g.index!.getX(t)) === zone) n++;
+    return n;
+  };
+  /** Une sphère dense dont le haut est la casquette. */
+  function capped(): THREE.Group {
+    const mesh = body();
+    const region = mesh.geometry.getAttribute('_region') as THREE.BufferAttribute;
+    for (let i = 0; i < region.count; i++) if (region.getX(i) === 1) region.setX(i, REGION.helmet);
+    return new THREE.Group().add(mesh);
+  }
+
+  it('rend un coureur bien plus léger, sur les mêmes sommets, sans toucher au complet', async () => {
+    const full = new THREE.Group().add(body());
+    const before = meshOf(full).geometry.index!.count;
+    const light = await lightRunnerModel(full);
+    expect(light).not.toBe(full);
+    expect(meshOf(light).geometry.index!.count).toBeLessThan(before * 0.3);
+    expect(meshOf(light).geometry.getAttribute('position')).toBe(meshOf(full).geometry.getAttribute('position'));
+    expect(meshOf(full).geometry.index!.count).toBe(before);
+  });
+
+  it('garde la casquette entière : allégée, les cheveux passaient au travers', async () => {
+    const full = capped();
+    const light = await lightRunnerModel(full);
+    const [was, is] = [meshOf(full).geometry, meshOf(light).geometry];
+    // Ses triangles d'un seul tenant (hors du raccord, où un sommet de casquette touche l'autre zone) sont tous là.
+    expect(inZone(is, REGION.helmet)).toBeGreaterThan(inZone(was, REGION.helmet) * 0.97);
+    expect(inZone(is, 2)).toBeLessThan(inZone(was, 2) * 0.3);
   });
 });
 

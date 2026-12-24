@@ -3,8 +3,9 @@ import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { bikeShown, unveilBikeOptions } from '../core/bike-options';
 import { Rider } from './rider';
-import { Runner } from './runner';
-import { lightBikeModel, lightRiderAssets } from './light-assets';
+import { Runner, runnerSteps } from './runner';
+import { lightBikeModel, lightRiderAssets, lightRunnerModel } from './light-assets';
+import { overFrames } from '../core/over-frames';
 import type { Prepare } from './chest-logo';
 import { bikeOfRider, kitOfRider } from './rider-kit';
 import { declutter, laneOf } from './others-model';
@@ -122,6 +123,9 @@ export class OthersLayer {
   /** Le modèle du coureur à pied de chaque personnage, une fois chargé et compilé ; `null` s'il ne se charge pas. */
   private readonly runners = new Map<Figure, THREE.Group | null>();
   private readonly loadingRunners = new Set<Figure>();
+  /** Le coureur à pied allégé de chaque personnage, prêt à paraître ; `null` s'il n'a pas pu être fait. */
+  private readonly lightRunners = new Map<Figure, THREE.Group | null>();
+  private readonly lighteningRunners = new Set<Figure>();
   /** Le vélo de triathlon, une fois chargé et compilé ; `null` s'il ne se charge pas. Le léger suit, au premier besoin. */
   private tri: THREE.Group | null | undefined;
   private lightTri: THREE.Group | undefined;
@@ -138,6 +142,7 @@ export class OthersLayer {
    * `prepare` : compile un dessin ou un coureur à pied neuf avant qu'il paraisse ; sans lui, il paraît aussitôt.
    * `loadRunner` : charge le modèle du coureur à pied au premier coureur à pied ; sans lui, tous sont à vélo.
    * `triBike` : le vélo de triathlon de ceux qui le portent ; sans lui, tous sont sur le vélo de route.
+   * `lightenRunner` : fait le modèle allégé du coureur à pied, au premier qu'on voit au-delà des plus proches.
    */
   constructor(
     assets: RiderAssets,
@@ -148,6 +153,7 @@ export class OthersLayer {
     private readonly prepare?: Prepare,
     private readonly loadRunner?: (figure: Figure) => Promise<THREE.Group>,
     private readonly triBike?: TriBikeSource,
+    private readonly lightenRunner: (full: THREE.Group) => Promise<THREE.Group> = lightRunnerModel,
   ) {
     this.models.set('m', assets);
   }
@@ -191,7 +197,11 @@ export class OthersLayer {
     if (model !== undefined || this.loadingRunners.has(figure)) return model;
     this.loadingRunners.add(figure);
     void this.loadRunner(figure)
-      .then((loaded) => this.rehearse(figure, loaded))
+      .then(async (loaded) => {
+        if (this.disposed) return;
+        await this.rehearseRunner(loaded);
+        this.runners.set(figure, loaded);
+      })
       .catch((e: unknown) => {
         console.warn('rendu 3D : modèle du coureur indisponible', e);
         this.runners.set(figure, null);
@@ -200,17 +210,34 @@ export class OthersLayer {
   }
 
   /**
-   * Avant qu'un premier coureur à pied paraisse : ses poses se calculent et son programme se compile hors de la boucle
-   * d'images, sur un coureur jamais montré, gardé avec la couche.
+   * Avant qu'un premier coureur à pied d'un modèle paraisse : ses poses se calculent et son programme se compile hors de
+   * la boucle d'images, sur un coureur jamais montré, gardé avec la couche.
    */
-  private async rehearse(figure: Figure, model: THREE.Group): Promise<void> {
-    if (this.disposed) return;
-    if (this.prepare) {
-      const sample = new Runner(model);
-      this.rehearsed.push(sample);
-      await this.prepare(sample.group).catch((e: unknown) => console.warn('rendu 3D : préparation du coureur impossible', e)); // il compilera à sa première image
-    }
-    this.runners.set(figure, model);
+  private async rehearseRunner(model: THREE.Group): Promise<void> {
+    if (this.disposed || !this.prepare) return;
+    const sample = new Runner(model);
+    this.rehearsed.push(sample);
+    await this.prepare(sample.group).catch((e: unknown) => console.warn('rendu 3D : préparation du coureur impossible', e)); // il compilera à sa première image
+  }
+
+  /**
+   * Le coureur à pied allégé de `figure`, fait quand on en voit un au-delà des plus proches ; en attendant, ou s'il
+   * échoue, ses coureurs sont complets. Ses poses et son écusson se calculent une étape par image, puis il se compile.
+   */
+  private prepareLightRunner(figure: Figure, full: THREE.Group): void {
+    if (this.lighteningRunners.has(figure)) return;
+    this.lighteningRunners.add(figure);
+    void this.lightenRunner(full)
+      .then(async (light) => {
+        if (this.disposed) return;
+        await overFrames(runnerSteps(light));
+        await this.rehearseRunner(light);
+        this.lightRunners.set(figure, light);
+      })
+      .catch((e: unknown) => {
+        console.warn('rendu 3D : coureur allégé indisponible', e);
+        this.lightRunners.set(figure, null);
+      });
   }
 
   /**
@@ -256,7 +283,7 @@ export class OthersLayer {
         await this.rehearseBike(light);
         this.lightTri = light;
       })
-      .catch(() => {});
+      .catch((e: unknown) => console.warn('rendu 3D : vélo de triathlon allégé indisponible', e));
   }
 
   /** Les modèles de `figure` sur le vélo `bike`, complets ou légers (`light`) ; `undefined` tant qu'ils ne sont pas prêts. */
@@ -332,15 +359,14 @@ export class OthersLayer {
       if (!drawn) continue;
       const { allure, figure, bike } = drawn;
       const running = allure.sport === 'run';
+      const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
       if (!running) {
         this.prepareLight(figure, this.models.get(figure)!);
         if (bike === 'tri') this.prepareLightTri(this.tri!);
-      }
-      const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
-      // Pas de modèle allégé à pied.
-      const light = !running && !close && !!this.assetsOf(figure, bike, true);
+      } else if (!close) this.prepareLightRunner(figure, this.runners.get(figure)!);
+      const light = !close && !!(running ? this.lightRunners.get(figure) : this.assetsOf(figure, bike, true));
       const assets = running ? undefined : this.assetsOf(figure, bike, light)!;
-      const model = running ? this.runners.get(figure)! : assets!.avatar;
+      const model = assets ? assets.avatar : (light ? this.lightRunners : this.runners).get(figure)!;
       const look = JSON.stringify([allure.sport, allure.outfit, allure.name]);
       // Le modèle mis de côté ne vaut que pour ce personnage et cette allure.
       if (s?.parked && (s.figure !== figure || s.parked.look !== look)) {
@@ -364,7 +390,9 @@ export class OthersLayer {
           dressed = { body, look, printed: close };
         }
         dressed.body.castShadows(this.shadows);
-        if (dressed.body instanceof Rider && previous?.body instanceof Rider) dressed.body.setCrank(previous.body.crankAngle); // le pédalage continue
+        // Le pédalage ou la foulée continuent d'un modèle à l'autre.
+        if (dressed.body instanceof Rider && previous?.body instanceof Rider) dressed.body.setCrank(previous.body.crankAngle);
+        if (dressed.body instanceof Runner && previous?.body instanceof Runner) dressed.body.resume(previous.body);
         s = { ...dressed, parked, allure, figure, bike, gait: previous?.gait ?? 'stand', heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
         this.shown.set(r.slot, s);
         this.group.add(s.body.group);

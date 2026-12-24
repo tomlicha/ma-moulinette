@@ -474,7 +474,7 @@ describe('OthersLayer : les coureurs à pied', () => {
   const onFoot = (slot: number, x = 3, more: Partial<RemoteRiderView> = {}): RemoteRiderView => ({ ...rider(slot, x), sport: 'run', speedMs: 3, cadenceRpm: 170, ...more });
   const runnerModel = () => Promise.resolve(riderAssets('à pied').avatar);
   const withRunner = (loadRunner: (f: Figure) => Promise<THREE.Group> = runnerModel, prepare?: (o: THREE.Object3D) => Promise<unknown>, layout = flat) =>
-    new OthersLayer(riderAssets('homme'), layout, -1.6, undefined, () => new Promise(() => {}), prepare, loadRunner);
+    new OthersLayer(riderAssets('homme'), layout, -1.6, undefined, () => new Promise(() => {}), prepare, loadRunner, undefined, () => new Promise(() => {}));
   /** Ce que dessine chaque corps de la scène : un coureur à pied n'a pas de vélo. */
   const bodies = (l: OthersLayer) => l.group.children.map((g) => (has(g, BIKE_NODE.crankset) ? 'vélo' : 'pied'));
 
@@ -676,7 +676,7 @@ describe('OthersLayer : les coureurs à pied', () => {
 
   it('un cycliste au modèle complet mis de côté est libéré quand il part à pied', async () => {
     await preloadLogo('crest');
-    const l = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')), undefined, runnerModel);
+    const l = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')), undefined, runnerModel, undefined, () => new Promise(() => {}));
     const near = [rider(1, 3), rider(2, 6), rider(3, 9), rider(10, 20)];
     const worn = (x: number) => ({ ...rider(9, x), outfit: { jersey: 'tenue-vert-blanc' } });
     l.place(0.016, [...near, worn(1)], self);
@@ -692,6 +692,190 @@ describe('OthersLayer : les coureurs à pied', () => {
     expect(gone).toHaveBeenCalledTimes(2); // le complet mis de côté et l'allégé
     expect(l.count).toBe(5);
     expect(bodies(l).filter((b) => b === 'pied')).toHaveLength(1);
+  });
+});
+
+describe('OthersLayer : les coureurs à pied lointains', () => {
+  const self = new THREE.Vector3();
+  const spies: { mockRestore(): void }[] = [];
+  /** Les images à venir, tenues à la main : la préparation d'un modèle allégé s'étale sur elles. */
+  const frames: (() => void)[] = [];
+  beforeAll(() => void vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f)));
+  afterAll(() => void vi.unstubAllGlobals());
+  afterEach(() => {
+    spies.splice(0).forEach((s) => s.mockRestore());
+    frames.length = 0;
+  });
+  const flush = () => new Promise((r) => setTimeout(r));
+  /** Joue les images jusqu'à la fin de tout ce qui attend. */
+  const settle = async () => {
+    for (let i = 0; i < 100; i++) {
+      await flush();
+      if (!frames.length) return;
+      for (const f of frames.splice(0)) f();
+    }
+    throw new Error('la préparation ne finit pas');
+  };
+
+  const onFoot = (slot: number, x = slot * 3, more: Partial<RemoteRiderView> = {}): RemoteRiderView => ({ ...rider(slot, x), sport: 'run', speedMs: 3, cadenceRpm: 170, ...more });
+  const runners = (n: number) => Array.from({ length: n }, (_, i) => onFoot(i + 1));
+  const full = (f: Figure) => Promise.resolve(printable(`complet ${f}`).avatar);
+  const lighter = (model: THREE.Group) => Promise.resolve(printable(model.getObjectByName('complet f') ? 'léger f' : 'léger m').avatar);
+  function setup(lighten: (full: THREE.Group) => Promise<THREE.Group> = lighter, prepare?: (o: THREE.Object3D) => Promise<unknown>) {
+    const lightened = vi.fn(lighten);
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => new Promise(() => {}), prepare, full, undefined, lightened);
+    return { layer, lightened };
+  }
+  /** Le modèle de chaque coureur dessiné, du plus proche au plus loin. */
+  const details = (l: OthersLayer) =>
+    [...l.group.children]
+      .sort((a, b) => a.position.x - b.position.x)
+      .map((g) => (g.getObjectByName('léger m') || g.getObjectByName('léger f') ? 'léger' : 'complet'));
+  /** Place, laisse tout se préparer, replace. */
+  const shown = async (l: OthersLayer, riders: RemoteRiderView[]) => {
+    l.place(0.016, riders, self); // le modèle du coureur se charge
+    await settle();
+    l.place(0.016, riders, self); // il paraît ; au-delà des plus proches, l'allégé se prépare
+    await settle();
+    l.place(0.016, riders, self);
+  };
+  const thigh = (l: OthersLayer, x: number) => l.group.children.find((g) => Math.abs(g.position.x - x) < 0.5)!.getObjectByName('thigh_l')!.quaternion.clone();
+
+  beforeAll(async () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => new THREE.Texture() as THREE.Texture<HTMLImageElement>);
+    await preloadLogo('crest');
+    load.mockRestore();
+  });
+
+  it('au-delà des trois plus proches, il prend le modèle allégé, comme un cycliste', async () => {
+    const { layer, lightened } = setup();
+    await shown(layer, runners(16));
+    expect(details(layer)).toEqual([...Array(3).fill('complet'), ...Array(13).fill('léger')]);
+    expect(lightened).toHaveBeenCalledTimes(1); // un seul calcul pour tous
+    expect(layer.state().map((s) => s.sport)).toEqual(Array(16).fill('run'));
+    // Le dernier passe devant : il redevient complet, et celui qu'il repousse au 4e rang le reste.
+    layer.place(0.016, [...runners(15), onFoot(16, 1)], self);
+    expect(details(layer).slice(0, 5)).toEqual(['complet', 'complet', 'complet', 'complet', 'léger']);
+  });
+
+  it('il n’est calculé que s’il y a un coureur au-delà des plus proches', async () => {
+    const { layer, lightened } = setup();
+    await shown(layer, runners(3));
+    expect(lightened).not.toHaveBeenCalled();
+    await shown(layer, runners(4));
+    expect(lightened).toHaveBeenCalledTimes(1);
+  });
+
+  it('ses poses se calculent au fil des images et il se compile avant de paraître ; d’ici là, le corps complet reste', async () => {
+    let compiled: (() => void) | undefined;
+    const prepare = vi.fn((o: THREE.Object3D) => (o.getObjectByName('léger m') ? new Promise<void>((r) => (compiled = r)) : Promise.resolve()));
+    const { layer } = setup(lighter, prepare);
+    layer.place(0.016, runners(5), self);
+    await settle();
+    layer.place(0.016, runners(5), self);
+    await flush(); // le modèle allégé est calculé, pas ses poses
+    expect(frames.length).toBeGreaterThan(0);
+    expect(compiled).toBeUndefined();
+    layer.place(0.016, runners(5), self);
+    expect(details(layer)).toEqual(Array(5).fill('complet'));
+    await settle();
+    layer.place(0.016, runners(5), self);
+    expect(details(layer)).toEqual(Array(5).fill('complet')); // pas encore compilé
+    compiled!();
+    await settle();
+    layer.place(0.016, runners(5), self);
+    expect(details(layer)).toEqual(['complet', 'complet', 'complet', 'léger', 'léger']);
+  });
+
+  it('en échec : ils restent complets, c’est dit, et le calcul n’est pas relancé à chaque image', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    spies.push(warn);
+    const { layer, lightened } = setup(() => Promise.reject(new Error('trop gros')));
+    await shown(layer, runners(5));
+    for (let i = 0; i < 3; i++) layer.place(0.016, runners(5), self);
+    await settle();
+    expect(details(layer)).toEqual(Array(5).fill('complet'));
+    expect(lightened).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('sa foulée continue d’un modèle à l’autre', async () => {
+    const steady = setup(() => new Promise(() => {}));
+    const swapping = setup();
+    const riders = runners(5);
+    for (const { layer } of [steady, swapping]) {
+      layer.place(0.016, riders, self);
+      await settle();
+      for (let i = 0; i < 20; i++) layer.place(0.05, riders, self);
+      await settle(); // l'allégé de l'un est prêt
+      layer.place(0.05, riders, self);
+    }
+    expect(details(swapping.layer)[4]).toBe('léger');
+    expect(thigh(swapping.layer, 15).angleTo(thigh(steady.layer, 15))).toBeLessThan(1e-3);
+  });
+
+  it('chaque personnage a le sien ; en changeant, il reste complet le temps de le préparer', async () => {
+    const { layer, lightened } = setup();
+    await shown(layer, runners(4));
+    const changed = [...runners(3), onFoot(4, 12, { figure: 'f' })];
+    layer.place(0.016, changed, self); // le complet de l'autre se charge
+    await settle();
+    layer.place(0.016, changed, self);
+    await settle();
+    layer.place(0.016, changed, self);
+    const far = layer.group.children.find((g) => g.position.x > 11)!;
+    expect(has(far, 'léger f')).toBe(true);
+    expect(has(far, 'léger m')).toBe(false);
+    expect(lightened).toHaveBeenCalledTimes(2);
+  });
+
+  it('il est libéré en partant ou avec la couche ; le complet habillé est gardé de côté et reparaît', async () => {
+    const gone = vi.spyOn(Runner.prototype, 'dispose');
+    spies.push(gone);
+    const { layer } = setup();
+    const outfit = { jersey: 'tenue-vert-blanc' };
+    const near = runners(3);
+    const worn = (x: number) => onFoot(9, x, { outfit });
+    await shown(layer, [...near, worn(1), onFoot(10, 20)]);
+    const dressed = layer.group.children.find((g) => Math.abs(g.position.x - 1) < 0.5)!;
+    gone.mockClear();
+    layer.place(0.016, [...near, worn(30), onFoot(10, 20)], self);
+    expect(details(layer).at(-1)).toBe('léger');
+    expect(gone.mock.contexts).not.toContain(dressed);
+    layer.place(0.016, [...near, worn(1), onFoot(10, 20)], self);
+    expect(layer.group.children).toContain(dressed);
+    expect(gone).toHaveBeenCalledTimes(2); // son allégé, et le complet de celui qu'il repousse au loin
+    layer.place(0.016, [...near, worn(30), onFoot(10, 20)], self);
+    gone.mockClear();
+    layer.place(0.016, near, self);
+    expect(gone).toHaveBeenCalledTimes(3); // l'allégé, le complet gardé, et l'autre
+    gone.mockClear();
+    layer.dispose();
+    expect(gone).toHaveBeenCalledTimes(3);
+  });
+
+  it('sans ombres sur un appareil à la peine, les allégés n’en ont pas non plus', async () => {
+    const { layer } = setup();
+    layer.setShadows(false);
+    await shown(layer, runners(5));
+    let casting = 0;
+    layer.group.traverse((o) => void ((o as THREE.Mesh).isMesh && o.castShadow && casting++));
+    expect(casting).toBe(0);
+  });
+
+  it('la couche jetée pendant le calcul ne prépare rien', async () => {
+    const prepare = vi.fn(() => Promise.resolve());
+    let done!: (g: THREE.Group) => void;
+    const { layer } = setup(() => new Promise((r) => (done = r)), prepare);
+    layer.place(0.016, runners(5), self);
+    await settle();
+    layer.place(0.016, runners(5), self);
+    layer.dispose();
+    prepare.mockClear();
+    done(printable('léger m').avatar);
+    await flush();
+    expect(frames).toHaveLength(0);
+    expect(prepare).not.toHaveBeenCalled();
   });
 });
 
@@ -872,6 +1056,21 @@ describe('OthersLayer : le vélo de triathlon des autres', () => {
     expect(lighten).toHaveBeenCalledTimes(1);
     expect(compiled.filter((o) => has(o, 'cadre-tri'))).toHaveLength(1);
     expect(compiled.filter((o) => has(o, 'cadre-léger'))).toHaveLength(1);
+  });
+
+  it('si le vélo allégé ne se fait pas : ses porteurs restent complets, et c’est dit, une fois', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    spies.push(warn);
+    const lighten = vi.fn(() => Promise.reject(new Error('trop gros')));
+    const l = withTri(undefined, undefined, lighten);
+    const riders = [rider(1, 3), rider(2, 6), rider(3, 9), onTri(9, 30)];
+    for (let i = 0; i < 6; i++) {
+      l.place(0.016, riders, self);
+      await flush();
+    }
+    expect(bikes(l).at(-1)).toBe(`tri ${BIKE_NODE.rearDisc}`);
+    expect(lighten).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('sans ombres sur un appareil à la peine, vélo changé compris ; et la couche jetée libère tout', async () => {
