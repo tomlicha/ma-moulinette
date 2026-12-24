@@ -3,7 +3,7 @@ import type { CatalogEntry } from '../entries';
 export default {
   kind: 'new',
   icon: 'home',
-  title: 'Un calendrier au garage',
-  text: 'Accroché au mur, il porte le jour de ta prochaine sortie prévue ; touche-le pour voir jour par jour tes séances et les rendez-vous de groupe.',
+  title: 'Tes rendez-vous à la porte',
+  text: 'Touche la porte du garage, puis « Rendez-vous » : tu y vois jour par jour tes séances prévues et les sorties de groupe.',
   target: { view: 'accueil', label: 'Ouvrir l’accueil' },
 } satisfies CatalogEntry;

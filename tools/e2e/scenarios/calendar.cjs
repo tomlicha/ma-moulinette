@@ -1,8 +1,9 @@
 'use strict';
 // Le calendrier « À venir » (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes et
-// salle simulés : le calendrier au mur du garage et son point, la pastille « Salle ouverte », le panneau (ma séance du jour et
-// les rendez-vous), « J'y serai » et son retrait, l'agenda (.ics), programmer (heure refusée, puis acceptée), annuler le sien
-// en deux touches, la salle d'attente (bloquée sans trainer), la pastille de l'ancien menu, et le visiteur sans compte.
+// salle simulés : au garage, la séance du jour au tableau et le point sur la porte, la pastille « Salle ouverte », le panneau
+// ouvert par « Rendez-vous » (ma séance du jour et les rendez-vous), « J'y serai » et son retrait, l'agenda (.ics),
+// programmer (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée sans trainer), la
+// pastille de l'ancien menu, le choix de la séance du jour gardé après un rechargement, et le visiteur sans compte.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
@@ -51,14 +52,17 @@ module.exports = async function calendar({ browser, url }) {
     return json({ events });
   };
 
-  /** Une page neuve, avec une séance prévue aujourd'hui dans la bibliothèque. */
+  /** Une page neuve, avec une séance prévue aujourd'hui dans la bibliothèque, une autre dans trois jours. */
   const open = async (signedIn) => {
     const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
     await context.addInitScript(() => {
-      const d = new Date();
-      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const workout = { id: 'w1', name: 'Endurance 1 h', blocks: [{ type: 'steady', durationS: 3600, power: 0.65 }], source: { provider: 'nolio', externalId: 'x', scheduledAt: day }, updatedAt: Date.now() };
-      if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
+      const dayIn = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() + n);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      const planned = (id, name, n, power) => ({ id, name, blocks: [{ type: 'steady', durationS: 3600, power }], source: { provider: 'nolio', externalId: id, scheduledAt: dayIn(n) }, updatedAt: Date.now() });
+      if (!localStorage.getItem('mamoulinette.workouts')) localStorage.setItem('mamoulinette.workouts', JSON.stringify([planned('w1', 'Endurance 1 h', 0, 0.65), planned('w2', 'Seuil', 3, 0.98)]));
     });
     const page = await context.newPage();
     page.setDefaultTimeout(10_000);
@@ -110,7 +114,7 @@ module.exports = async function calendar({ browser, url }) {
       const q = (sel) => panel.querySelector(sel);
       const rect = (n) => n.getBoundingClientRect();
       const shown = (n) => !!n && rect(n).width > 0 && getComputedStyle(n).visibility !== 'hidden';
-      const spot = document.querySelector('[data-spot="calendar"]');
+      const spot = document.querySelector('[data-spot="door"]');
       const pill = document.querySelector('.cal-room');
       const side = q('.cal-panel');
       return {
@@ -118,6 +122,9 @@ module.exports = async function calendar({ browser, url }) {
         garage: document.querySelector('[data-view="accueil"] .home')?.dataset.garage ?? null,
         dot: spot?.hasAttribute('data-dot') ?? null,
         spotLabel: spot?.getAttribute('aria-label') ?? null,
+        wallCalendar: !!document.querySelector('[data-spot="calendar"]'),
+        trip: text(document.getElementById('home-trip-workout')),
+        board: globalThis.__moulinetteGarage?.frame?.board?.key ?? null,
         pill: shown(pill) ? text(pill) : null,
         open: panel.open,
         days: [...panel.querySelectorAll('.cal-day .cal-kicker')].map(text),
@@ -149,19 +156,30 @@ module.exports = async function calendar({ browser, url }) {
   const tap = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
   const rowAction = (id, action) => tap(`#calendar-panel [data-event="${id}"] [data-action="${action}"]`);
   const rowText = (id, re) => waitFor(page, `${re}.test(document.querySelector('#calendar-panel [data-event="${id}"]')?.textContent ?? '')`);
+  /** « À venir » par la porte du garage : la toucher, puis « Rendez-vous ». */
+  const openUpcoming = async () => {
+    await tap('[data-spot="door"]');
+    await waitFor(page, () => !!document.querySelector('.garage-door-events')?.getBoundingClientRect().width);
+    await tap('.garage-door-events');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+  };
 
-  // --- L'accueil : le calendrier au mur et la salle ouverte ---
+  // --- L'accueil : la séance du jour au tableau, le point sur la porte, la salle ouverte ---
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
-  await waitFor(page, () => !!document.querySelector('.cal-room:not([hidden])') && !!document.querySelector('[data-spot="calendar"]')?.hasAttribute('data-dot'));
-  await steps.mark('garage : un point sur le calendrier, la salle ouverte signalée', (s) => {
-    if (!s.dot || !/aujourd’hui/.test(s.spotLabel ?? '')) return `calendrier = ${s.dot} ${s.spotLabel}`;
+  await waitFor(page, () => !!document.querySelector('.cal-room:not([hidden])') && !!document.querySelector('[data-spot="door"]')?.hasAttribute('data-dot'));
+  await waitFor(page, () => /puis/.test(globalThis.__moulinetteGarage?.frame?.board?.key ?? 'puis'));
+  await steps.mark('garage : la séance du jour prête, un point sur la porte, la salle ouverte signalée', (s) => {
+    if (s.wallCalendar) return 'le calendrier est encore au mur';
+    if (!/^Prévu aujourd’hui : Endurance 1 h · 60 min en ERG$/.test(s.trip ?? '')) return `ta sortie = ${s.trip}`;
+    if (s.garage === 'ready' && !/^lib:w1\|today\|puis \S+ \d+(er)? : Seuil$/.test(s.board ?? '')) return `tableau = ${s.board}`;
+    if (!s.dot || !/aujourd’hui/.test(s.spotLabel ?? '')) return `porte = ${s.dot} ${s.spotLabel}`;
     if (!/^Salle ouverte · \d\d:\d\d$/.test(s.pill ?? '')) return `pastille = ${s.pill}`;
     if (s.open) return 'le panneau est déjà ouvert';
   });
   await shot(page, '0-garage');
 
   // --- Le panneau ---
-  await tap('[data-spot="calendar"]');
+  await openUpcoming();
   await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 2);
   await sleep(400); // le panneau glisse depuis la droite
   await steps.mark('« À venir » : ma séance du jour et les deux rendez-vous', (s) => {
@@ -297,11 +315,22 @@ module.exports = async function calendar({ browser, url }) {
   await steps.mark('ancien menu : la pastille ouvre « À venir »', (s) => (s.open ? fits(s) : 'le panneau est fermé'));
   await context.close();
 
+  // --- Le choix fait à la main tient après un rechargement ---
+  ({ context, page } = await open(true));
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await waitFor(page, () => /^Prévu/.test(document.getElementById('home-trip-workout').textContent));
+  await tap('[data-wo=""]');
+  await page.reload({ waitUntil: 'load' });
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await sleep(800);
+  await steps.mark('sortie libre choisie : elle tient après un rechargement', (s) => (/^sortie libre/.test(s.trip ?? '') ? undefined : `ta sortie = ${s.trip}`));
+  await context.close();
+
   // --- Sans compte : mes séances seules, et comment voir le reste ---
   ({ context, page } = await open(false));
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await waitFor(page, () => !!document.getElementById('home-calendar-chip'));
-  await tap('[data-spot="calendar"]');
+  await openUpcoming();
   await waitFor(page, () => !!document.querySelector('#calendar-panel[open] [data-c="note"]:not([hidden])'));
   await sleep(400);
   await steps.mark('visiteur : ma séance, l’invitation à se connecter, rien à programmer', (s) => {
