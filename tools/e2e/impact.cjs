@@ -147,7 +147,7 @@ const SCENARIOS = {
     'src/ui/home/home-devices-chips.ts',
   ],
   bluetooth: [
-    'src/app/{bluetooth-status,connection-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
+    'src/app/{bluetooth-status,connection-reporter,launch-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
     'src/infra/sensors/ble/**', 'src/infra/telemetry/**', 'src/composition/bluetooth.ts', 'tools/e2e/scenarios/bluefy.cjs',
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],

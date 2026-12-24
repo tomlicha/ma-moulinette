@@ -83,7 +83,7 @@ export function composePlatform(w: Wiring): void {
     native: isNativeShell() ? Moulinette : undefined,
     wakeLock: (navigator as Navigator & { wakeLock?: Parameters<typeof createKeepAwake>[0]['wakeLock'] }).wakeLock,
     document,
-    log: (m) => log(m),
+    log,
   });
 
   void keepAwake.set(true);

@@ -103,12 +103,15 @@ export class ZwiftClick extends GattDevice {
     if (frame.down && !before.down) this.onShift?.(-1);
   }
 
-  /** Un type de message qu'on ne sait pas lire : un rapport, une fois par type, pour compléter le décodage. */
+  /**
+   * Un type de message qu'on ne sait pas lire, noté une fois par type pour compléter le décodage. Ce n'est pas une panne :
+   * il part avec le rapport de la manette, envoyé après chaque connexion (`CogDiagnostics`).
+   */
   private noteUnknown(b: Uint8Array) {
     const type = b[0];
     if (type === undefined || type === CLICK_MESSAGE.idle || this.unknown.has(type)) return;
     this.unknown.add(type);
-    this.emit('log', `${this.name} : message inconnu, type 0x${type.toString(16).padStart(2, '0')} (${hex(b.subarray(0, 24))})`, 'error');
+    this.emit('log', `${this.name} : message inconnu, type 0x${type.toString(16).padStart(2, '0')} (${hex(b.subarray(0, 24))})`, 'info');
   }
 
   private logOnce(b: Uint8Array) {
