@@ -69,8 +69,15 @@ function serve(root, state) {
   });
 }
 
+/**
+ * Le temps laissé à la page pour démarrer ou réagir. Sans carte graphique, le garage 3D la fige longtemps à chaque lancement :
+ * sur un runner iPad occupé à 98 %, ni la pastille ni l'invitation n'étaient là au bout de 50 s. L'attente rend la main dès que
+ * la condition est vraie.
+ */
+const PAGE_MS = 120_000;
+
 /** Attend qu'une condition évaluée dans la page devienne vraie (sans lever d'erreur si la page se recharge entre deux essais). */
-async function until(page, fn, arg, ms = 20_000) {
+async function until(page, fn, arg, ms = PAGE_MS) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     try {
@@ -148,7 +155,7 @@ module.exports = async function update({ browser }) {
       await until(page, () => {
         const c = document.getElementById('home-update-chip');
         return !c.hidden;
-      }, undefined, 30_000); // la page se construit encore : plus de 5 s sur un runner chargé
+      });
       await until(page, () => document.getElementById('update-invite').open);
       await steps.mark(tag('après F5 : l’invitation s’ouvre, l’ancienne version garde la main'), (s) => {
         if (!s.inviteOpen) return 'l’invitation à mettre à jour ne s’ouvre pas';
@@ -202,7 +209,7 @@ module.exports = async function update({ browser }) {
       if (mode === 'repli') {
         // Un nouveau lancement la remontre : le changement part cette fois de son gros bouton.
         await page.reload({ waitUntil: 'load' });
-        await until(page, () => document.getElementById('update-invite').open, undefined, 10_000);
+        await until(page, () => document.getElementById('update-invite').open);
         await steps.mark(tag('au lancement suivant : l’invitation revient'), { inviteOpen: true });
         // Le service worker en attente ne répond plus à la demande d'activation : seule la purge peut aboutir.
         await page.evaluate(async () => {
@@ -216,11 +223,11 @@ module.exports = async function update({ browser }) {
       state.assetRequests = 0;
       const t0 = Date.now();
       await page.locator(mode === 'repli' ? '#update-invite [data-u="go"]' : '#home-update-chip').click({ force: mode === 'repli' });
-      const reloaded = await until(page, () => window.__avantMiseAJour === undefined && document.readyState === 'complete', undefined, 30_000);
+      const reloaded = await until(page, () => window.__avantMiseAJour === undefined && document.readyState === 'complete');
       const took = Date.now() - t0;
       if (!reloaded) steps.fail(tag('la page ne se recharge pas après le toucher'));
       // La page rechargée doit être contrôlée par la seconde version : son cache est le seul qui reste.
-      await until(page, async () => (await caches.keys()).filter((k) => k.startsWith('ma-moulinette-app-')).length === 1 && !!navigator.serviceWorker.controller, undefined, 30_000);
+      await until(page, async () => (await caches.keys()).filter((k) => k.startsWith('ma-moulinette-app-')).length === 1 && !!navigator.serviceWorker.controller);
       const after = await steps.mark(tag('après le toucher : seconde version seule'), (s) => {
         if (!s.controlled) return 'la page n’est pas contrôlée';
         if (s.caches.length !== 1 || s.caches[0] === v1Cache || !s.caches[0].endsWith('essai-v2')) return `caches : ${s.caches}`;
