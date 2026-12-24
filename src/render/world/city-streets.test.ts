@@ -91,6 +91,8 @@ describe('les rues en hiver', () => {
     expect(mesh('snowbank').count).toBeGreaterThan(400);
     expect(mesh('plow').count).toBeGreaterThan(12);
     expect(mesh('chenillette').count).toBeGreaterThan(0);
+    // Une chenillette se voit moins souvent qu'une déneigeuse.
+    expect(mesh('chenillette').count).toBeLessThan(mesh('plow').count);
     for (const part of ['snowbank', 'plow', 'chenillette']) expect(group.getObjectByName(`street-${part}`), part).toBeUndefined();
   });
 

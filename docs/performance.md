@@ -182,6 +182,20 @@ Mêmes conditions (WebGL2 **logiciel**), avec les carrefours → avec les signat
 
 - Dans le budget fixé (+40 000 triangles, +12 appels). **Le temps d'image n'a pas été mesuré.**
 
+## Montréal : l'hiver dans les rues (24 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec `hiver=1`, avant → avec l'hiver.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,153 → 2,163 millions | 168 → 171 |
+| 6 000 m | 2,048 → 2,056 millions | 181 → 186 |
+| 9 000 m | 2,116 → 2,136 millions | 185 → 192 |
+| 11 000 m | 2,095 → 2,109 millions | 150 → 157 |
+
+- Dans le budget fixé (+40 000 triangles, +12 appels). Hors saison, rien ne change. **Le temps d'image n'a pas été mesuré.**
+- Ombres aux seules déneigeuses ; ni les bancs de neige ni les guirlandes n'en portent.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.
