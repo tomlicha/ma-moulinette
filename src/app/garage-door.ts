@@ -34,6 +34,8 @@ export interface DoorClock {
 
 /** Tant que la porte est ouverte, on redemande qui est là. */
 export const DOOR_REFRESH_MS = 5000;
+/** Au garage, porte fermée : les noms dehors restent à peu près justes. */
+export const DOOR_REST_MS = 30_000;
 
 /**
  * Après une arrivée ou un départ, la porte redemande qui est là, ce délai après : la salle n'en traite qu'une demande par
@@ -49,11 +51,10 @@ export const DOOR_ROSTER_MS = 1200;
  */
 export class GarageDoor {
   private opened = false;
+  private visible = false;
   private notice: string | undefined;
   private timer: unknown;
   private rosterTimer: unknown;
-  /** Le garage est à l'écran (`look` puis `away`). */
-  private watching = false;
   private last: DoorState = { open: false, connected: false, friends: [], shown: [], more: 0 };
 
   constructor(
@@ -79,19 +80,18 @@ export class GarageDoor {
     return this.last.shown.filter((r) => this.online.here(r.slot));
   }
 
-  /** Un coup d'œil dehors : une seule demande, sans minuterie (les amis visibles dès l'accueil). */
-  look(): void {
-    this.watching = true;
-    this.online.refresh();
+  /** Le garage est à l'écran (ou ne l'est plus) : à l'écran, les amis dehors se redemandent ; caché, la porte se ferme. */
+  setVisible(on: boolean): void {
+    if (on === this.visible) return;
+    this.visible = on;
+    if (!on) {
+      this.close();
+      if (this.rosterTimer !== undefined) this.clock.clearTimer(this.rosterTimer);
+      this.rosterTimer = undefined;
+      return this.arm();
+    }
+    this.ask();
     this.publish();
-  }
-
-  /** Le garage quitte l'écran : la liste se ferme, plus rien n'est demandé. */
-  away(): void {
-    this.watching = false;
-    if (this.rosterTimer !== undefined) this.clock.clearTimer(this.rosterTimer);
-    this.rosterTimer = undefined;
-    this.close();
   }
 
   open(): void {
@@ -105,8 +105,7 @@ export class GarageDoor {
   close(): void {
     if (!this.opened) return;
     this.opened = false;
-    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
-    this.timer = undefined;
+    this.arm();
     this.publish();
   }
 
@@ -125,14 +124,22 @@ export class GarageDoor {
 
   private ask(): void {
     this.online.refresh();
-    this.timer = this.clock.setTimer(() => this.ask(), DOOR_REFRESH_MS);
+    this.arm();
+  }
+
+  /** La prochaine demande : vite porte ouverte, de temps en temps au garage, jamais ailleurs. */
+  private arm(): void {
+    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
+    this.timer = undefined;
+    const ms = this.opened ? DOOR_REFRESH_MS : this.visible ? DOOR_REST_MS : 0;
+    if (ms) this.timer = this.clock.setTimer(() => this.ask(), ms);
   }
 
   private roster(left: boolean): void {
     // Un départ ne compte que s'il est de ceux qu'on montre, ou s'il peut libérer une place à un ami qui attend.
     const concerned = !left || this.last.more > 0 || this.last.shown.some((r) => !this.online.here(r.slot));
     this.publish();
-    if (!concerned || !this.watching || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
+    if (!concerned || !this.visible || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
     this.askLater(false);
   }
 

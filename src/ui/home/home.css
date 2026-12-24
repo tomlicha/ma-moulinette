@@ -228,12 +228,14 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 :where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-spot-tag { transition: none; } }
-/* Les noms des amis au-dessus d'eux, derrière la porte. */
-:where(:root:not([data-home=classic])) .garage-visitors[hidden] { display: none; }
+/* Les noms des amis au-dessus d'eux, derrière la porte : cachés tant qu'on est ailleurs qu'au garage lui-même (chargement,
+   panneau ouvert, départ). */
+:where(:root:not([data-home=classic])) .home:not([data-garage='ready']) .garage-visitors-host, :where(:root:not([data-home=classic])) body:has(:is(.garage-panel, .home-seances)[data-open], .home [data-departing]) .garage-visitors-host { visibility: hidden; }
 :where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }
+:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='false']::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #51CF66; vertical-align: middle; }
 :where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 4px; font-size: .72rem; opacity: .85; }
 :where(:root:not([data-home=classic])) button.garage-visitor small.garage-visitor-doing { display: block; margin: 0; font-weight: 500; }
 :where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }

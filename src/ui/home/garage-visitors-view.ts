@@ -13,7 +13,6 @@ export interface VisitorsActions {
  */
 export class GarageVisitorsView {
   private readonly names = document.createElement('div');
-  private state: DoorState | undefined;
 
   /** `header` : l'en-tête de l'accueil, au-dessus duquel aucun nom ne monte. */
   constructor(host: HTMLElement, private readonly header: HTMLElement, private readonly actions: VisitorsActions) {
@@ -23,8 +22,6 @@ export class GarageVisitorsView {
   }
 
   render(s: DoorState): void {
-    this.state = s;
-    this.names.hidden = !s.open;
     this.names.replaceChildren(
       ...s.shown.map((v) => {
         // Le prénom seul, et « ▸ » s'il roule : trois noms tiennent côte à côte sur un téléphone.
@@ -61,7 +58,6 @@ export class GarageVisitorsView {
    * l'étiquette « Moi » (`me`) doit descendre pour leur laisser la place.
    */
   place(rects: readonly (SpotRect | null)[], me?: Rect): boolean {
-    if (!this.state?.open) return false;
     const buttons = [...this.names.children] as HTMLElement[];
     const wishes = buttons.map((b, k) => {
       const r = rects[k];
@@ -70,6 +66,7 @@ export class GarageVisitorsView {
       // En quinconce : la place du milieu, plus loin, garde son nom plus haut.
       return { cx: r.x + r.w / 2, bottom: r.y - (k % 2 ? 22 : 0), w: b.offsetWidth, h: b.offsetHeight };
     });
+    if (!buttons.length) return false;
     const minTop = this.header.getBoundingClientRect().bottom - this.names.getBoundingClientRect().top;
     const { places, meLow } = placeNames(wishes, { width: this.names.clientWidth, minTop, ...(me ? { me } : {}) });
     places.forEach((p, k) => {

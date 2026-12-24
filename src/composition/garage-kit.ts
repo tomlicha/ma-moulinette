@@ -834,13 +834,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
-  /** Le garage est affiché : à chaque fois qu'il le redevient, un coup d'œil dehors. */
-  let looking = false;
   const sync = () => {
-    if (active() && !looking) door?.look();
-    looking = active();
+    // Au garage, les noms dehors se redemandent de temps en temps ; ailleurs, la porte se ferme.
+    door?.setVisible(active());
     if (!active()) {
-      door?.away();
       dressing.close();
       showcase.close();
       sheet.close();
