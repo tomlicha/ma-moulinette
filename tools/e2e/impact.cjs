@@ -164,7 +164,7 @@ const SCENARIOS = {
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [
@@ -204,6 +204,7 @@ const SCENARIOS = {
     'src/domain/course/athletics-track.ts', 'src/render/world/{athletics-infield,velodrome}.ts', 'src/render/ride-view.ts',
     'src/ui/home/{course-picker,course-selection,home-view,home-course-art,home-scenes}.ts',
   ],
+  coquille: ['src/infra/sensors/ble/{install-native-bluetooth,native-bluetooth,uuid}.ts', 'src/infra/native/**', 'src/ui/devices/device-chooser.*'],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.

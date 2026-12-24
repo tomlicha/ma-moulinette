@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WORLDS } from '../../../domain/course/courses/worlds';
 import { drawRoutes } from './draw-routes';
-import { frame, routes } from './routes.fixture';
+import { frame, routes, runRoutes } from './routes.fixture';
 
 describe('drawRoutes', () => {
   it('une zone à toucher par parcours, un seul personnage, sur le parcours mis en avant', () => {
@@ -30,7 +30,16 @@ describe('drawRoutes', () => {
     expect(gap(routes.col![0]!)).toBeGreaterThan(20);
   });
 
+  it('à pied, le stade au cœur du vélodrome, toujours par-dessus lui, sans personnage quand on le regarde', () => {
+    for (const on of ['velodrome', 'stade']) {
+      const svg = drawRoutes(frame, runRoutes, on, 'run');
+      expect(svg.match(/data-id="/g)).toHaveLength(8);
+      expect(svg.indexOf('data-id="stade"')).toBeGreaterThan(svg.indexOf('data-id="velodrome"'));
+    }
+    expect(drawRoutes(frame, runRoutes, 'stade', 'run')).not.toContain('<animateMotion');
+  });
+
   it.each(WORLDS.courses.map((c) => c.id))('%s se dessine sans valeur cassée', (id) => {
-    expect(drawRoutes(frame, routes, id, 'bike')).not.toMatch(/NaN|undefined/);
+    expect(drawRoutes(frame, runRoutes, id, 'run')).not.toMatch(/NaN|undefined/);
   });
 });
