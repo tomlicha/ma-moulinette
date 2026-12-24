@@ -2,7 +2,8 @@
 // Ce que les autres voient (docs/design/salle.md, « Tenue et activité ») : compte connecté, salle simulée. Deux amis, Léa à
 // vélo en maillot corail et Marc à pied, et Zoé arrêtée. Derrière la porte du garage : leur forme et leur activité ; sur la
 // route : leur tenue à leur nom, Marc à pied, l'activité sous les noms, Zoé rangée sans place dans l'encart ; la page, elle,
-// reste visible à l'arrêt et annonce son sport et son activité. Captures dans `.e2e/tenue-<profil>-*.png`.
+// reste visible à l'arrêt et annonce son sport et son activité. Entre les deux, Marc quitte la salle (il n'est plus dehors,
+// ni redessiné à vélo) puis revient, liste de la porte fermée. Captures dans `.e2e/tenue-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
@@ -54,14 +55,18 @@ module.exports = async function tenue({ playwright, browser, url }) {
   let running = 0;
   const t0 = Date.now();
   let timer;
+  // Qui est parti de la salle (Marc, un moment), et de quoi le dire à la page.
+  const gone = new Set();
+  let say;
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
-    const send = (m) => ws.send(JSON.stringify(m));
+    const send = (say = (m) => ws.send(JSON.stringify(m)));
     send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: 'Tom L.' }, ...RIDERS.map(({ slot }) => ({ slot, name: NAMES[slot], look: LOOKS[slot] }))] });
     timer = setInterval(() => {
-      const buf = Buffer.alloc(2 + RIDERS.length * 20);
+      const present = RIDERS.filter((r) => !gone.has(r.slot));
+      const buf = Buffer.alloc(2 + present.length * 20);
       buf[0] = 0x81;
-      buf[1] = RIDERS.length;
-      RIDERS.forEach((r, i) => {
+      buf[1] = present.length;
+      present.forEach((r, i) => {
         const at = 2 + i * 20;
         buf.writeUInt16LE(r.slot, at);
         buf[at + 2] = (start.forward ? 1 : 0) | (r.riding ? 8 : 0);
@@ -90,7 +95,7 @@ module.exports = async function tenue({ playwright, browser, url }) {
       if (msg.type === 'who') {
         send({
           type: 'who',
-          riders: [2, 3].map((slot) => ({ slot, name: NAMES[slot], uid: slot === 2 ? 'u-lea' : 'u-marc', open: true, friend: false, riding: slot === 2, activity: LOOKS[slot].activity })),
+          riders: [2, 3].filter((slot) => !gone.has(slot)).map((slot) => ({ slot, name: NAMES[slot], uid: slot === 2 ? 'u-lea' : 'u-marc', open: true, friend: false, riding: slot === 2, activity: LOOKS[slot].activity })),
           groups: [],
           total: 2,
         });
@@ -156,6 +161,19 @@ module.exports = async function tenue({ playwright, browser, url }) {
   });
   await shot('porte');
   await page.keyboard.press('Escape');
+
+  // Marc quitte la salle, liste fermée : il n'est plus dehors. À son retour, la page redemande d'elle-même qui est là.
+  const behind = () => page.evaluate(() => JSON.stringify(globalThis.__moulinetteFriends?.() ?? []));
+  const asked = () => heard.filter((m) => m.type === 'who').length;
+  gone.add(3);
+  say({ type: 'leave', slot: 3 });
+  if (!(await waitFor(async () => (await behind()) === '[{"slot":2,"shown":"bike"}]'))) steps.fail(`Marc parti, dehors : ${await behind()}`);
+  const before3 = asked();
+  gone.delete(3);
+  say({ type: 'join', slot: 3, name: NAMES[3] });
+  say({ type: 'look', slot: 3, ...LOOKS[3] });
+  if (!(await waitFor(async () => asked() > before3, 30_000))) steps.fail('au retour de Marc, la page ne redemande pas qui est là');
+  if (!(await waitFor(async () => (await behind()) === '[{"slot":2,"shown":"bike"},{"slot":3,"shown":"run"}]'))) steps.fail(`Marc revenu, dehors : ${await behind()}`);
 
   // Sur la route, sans rouler : chacun dans sa tenue, à son nom.
   await page.evaluate(() => (location.hash = '#sortie'));
