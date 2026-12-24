@@ -18,6 +18,7 @@ interface Row {
   ftp_w: number;
   mass_kg: number;
   cancelled_at: number | null;
+  friend: number;
 }
 
 /** Ce qui regarde `?1` : les siens, ceux de tout le monde et ceux de qui l'a ajouté en ami ; un annulé, seulement s'il y est inscrit. */
@@ -29,7 +30,9 @@ const VISIBLE = `
 const CURRENT = `e.start_at + e.duration_s * 1000 >= ?2 AND (e.cancelled_at IS NULL OR e.start_at >= ?2)`;
 
 const SELECT = `SELECT e.id, e.creator_id, u.display_name AS creator_name, e.workout, e.course_id, e.start_at, e.duration_s,
-  e.visibility, e.ftp_w, e.mass_kg, e.cancelled_at FROM events e JOIN users u ON u.id = e.creator_id`;
+  e.visibility, e.ftp_w, e.mass_kg, e.cancelled_at,
+  EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ?1 AND f.friend_id = e.creator_id) AS friend
+  FROM events e JOIN users u ON u.id = e.creator_id`;
 
 /** Rendez-vous en D1 (migration 0023). */
 export function createD1EventStore(db: D1Database): EventStore {
@@ -55,6 +58,7 @@ export function createD1EventStore(db: D1Database): EventStore {
       ftpW: r.ftp_w,
       massKg: r.mass_kg,
       cancelled: r.cancelled_at !== null,
+      friend: !!r.friend,
       riders: riders.filter((x) => x.event_id === r.id).map(({ id, name }) => ({ id, name })),
     }));
   }
