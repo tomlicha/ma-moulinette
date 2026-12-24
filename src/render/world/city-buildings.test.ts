@@ -22,7 +22,7 @@ function footprint(mesh: THREE.InstancedMesh, i: number): THREE.Vector3[] {
 
 describe('les immeubles de Montréal', () => {
   it('se dessinent en un maillage instancié par sorte de pièce', () => {
-    expect(group.children.length).toBeLessThanOrEqual(9);
+    expect(group.children.length).toBeLessThanOrEqual(10);
     for (const m of group.children) expect(m).toBeInstanceOf(THREE.InstancedMesh);
     for (const part of ['wall', 'trim', 'windows', 'door', 'stair', 'balcony']) expect(lot(part), part).toBeDefined();
     expect(new Set(group.children.map((c) => c.name)).size).toBe(group.children.length);
@@ -44,7 +44,7 @@ describe('les immeubles de Montréal', () => {
   });
 
   it('marquent les détails à ne dessiner que de près', () => {
-    for (const m of group.children) expect(m.userData.nearby, m.name).toBe(['city-door', 'city-stair', 'city-balcony', 'city-fence', 'city-hedge'].includes(m.name));
+    for (const m of group.children) expect(m.userData.nearby, m.name).toBe(['city-door', 'city-stair', 'city-balcony', 'city-lawn', 'city-fence', 'city-hedge'].includes(m.name));
   });
 
   it('gardent le budget de triangles : moins de 500 000 pour toute la ville hors détails', () => {
@@ -67,7 +67,7 @@ describe('les immeubles de Montréal', () => {
 
 describe('les jardins de la ville', () => {
   it('restent au-delà du trottoir', () => {
-    for (const part of ['fence', 'hedge']) {
+    for (const part of ['lawn', 'fence', 'hedge']) {
       const mesh = lot(part);
       expect(mesh.count, part).toBeGreaterThan(20);
       for (let i = 0; i < mesh.count; i++) {

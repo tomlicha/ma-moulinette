@@ -12,7 +12,8 @@ import type { StreetPart } from './street-layout';
 export const STREET_SHADOWS: ReadonlySet<StreetPart> = new Set<StreetPart>(['sedan', 'hatch', 'suv', 'shelter', 'steam']);
 
 const WHITE = 0xffffff;
-const GLASS = 0x34465c;
+/** Très sombre : la couleur de la caisse (l'instance) teinte aussi le verre, qui doit rester du verre. */
+const GLASS = 0x1b232e;
 const TYRE = 0x20242c;
 const LIGHT = 0xfdf3c4;
 const TAIL = 0xc0342b;
@@ -68,6 +69,9 @@ function car({ length, bodyM, cabin: c }: CarShape): THREE.BufferGeometry[] {
   const floor = 0.32;
   const top = floor + bodyM;
   const parts = [box(1.72, bodyM, length, 0, floor, 0), cabin(1.62, c.height, c.length, top, c.z, c.front, c.back, GLASS)];
+  // Les pare-chocs sombres, et le montant du milieu qui sépare les deux vitres de chaque côté.
+  for (const z of [-length / 2, length / 2]) parts.push(box(1.76, 0.2, 0.16, 0, floor - 0.02, z, TYRE));
+  parts.push(box(1.56, c.height, 0.12, 0, top, c.z + (c.back - c.front) / 2));
   // Le toit, à la couleur de la caisse.
   parts.push(box(1.47, 0.09, c.length - c.front - c.back + 0.06, 0, top + c.height, c.z + (c.back - c.front) / 2));
   for (const x of [-0.82, 0.82]) {

@@ -9,7 +9,7 @@ import type { PartName } from './city-layout';
  */
 
 /** Ce qui ne se lit que de près : dessiné autour du cycliste seulement (`NearbyInstances`). */
-export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony', 'fence', 'hedge']);
+export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony', 'lawn', 'fence', 'hedge']);
 
 const WHITE = 0xffffff;
 const FRAME = 0xe9e4da;
@@ -92,19 +92,17 @@ const GATE: readonly (readonly [number, number])[] = [[-0.5, -0.34], [-0.16, 0.5
 /** La pelouse (largeur 1, profondeur 1 depuis la façade) et l'allée de la porte. Son dessous cache le creux du sol. */
 const lawn = () => [box(1, 0.44, 1, 0, -0.4, 0.5, LAWN), box(0.16, 0.02, 1, -0.25, 0.04, 0.5, PATH)];
 
+/** La clôture de fer au bord de la pelouse : largeur 1, épaisseur en mètres (elle ne s'étire pas avec le jardin). */
 function fence(): THREE.BufferGeometry[] {
-  const parts = lawn();
-  for (const [from, to] of GATE) {
-    for (const y of [0.3, 0.75]) parts.push(box(to - from, 0.05, 0.015, (from + to) / 2, y, 0.985, RAILING));
+  return GATE.flatMap(([from, to]) => {
+    const parts = [0.3, 0.75].map((y) => box(to - from, 0.05, 0.04, (from + to) / 2, y, -0.02, RAILING));
     const n = Math.max(2, Math.round((to - from) / 0.075) + 1);
-    for (let k = 0; k < n; k++) parts.push(box(0.008, 0.9, 0.02, from + 0.004 + (k * (to - from - 0.008)) / (n - 1), 0, 0.985, RAILING));
-  }
-  return parts;
+    for (let k = 0; k < n; k++) parts.push(box(0.008, 0.9, 0.04, from + 0.004 + (k * (to - from - 0.008)) / (n - 1), 0, -0.02, RAILING));
+    return parts;
+  });
 }
 
-function hedge(): THREE.BufferGeometry[] {
-  return [...lawn(), ...GATE.map(([from, to]) => box(to - from, 0.7, 0.09, (from + to) / 2, 0, 0.95, HEDGE))];
-}
+const hedge = () => GATE.map(([from, to]) => box(to - from, 0.7, 0.4, (from + to) / 2, 0, -0.2, HEDGE));
 
 const unitBox = () => [box(1, 1, 1, 0, 0, 0)];
 
@@ -116,6 +114,7 @@ const SHAPES: Record<PartName, () => THREE.BufferGeometry[]> = {
   door,
   stair,
   balcony,
+  lawn,
   fence,
   hedge,
 };

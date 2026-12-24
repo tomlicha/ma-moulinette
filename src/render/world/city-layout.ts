@@ -14,7 +14,7 @@ import { ROAD_HALF } from './world-layout';
  */
 
 export type BuildingKind = 'house' | 'plex' | 'block';
-export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'fence' | 'hedge';
+export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'lawn' | 'fence' | 'hedge';
 
 /**
  * Une pièce posée dans le monde. Repère d'une pièce de façade : origine au pied, sur le plan du mur, `+z` vers
@@ -61,7 +61,9 @@ export const STAIR_CLEAR_M = ROAD_HALF + 4.5;
 const ENTRANCE_SCALE = 1.5;
 /** Un jardin devant un plex : sa profondeur, au moins (la clôture passe devant l'escalier) et au plus, en m. */
 const GARDEN_MIN_M = 1.5;
-const GARDEN_MAX_M = 3.5;
+const GARDEN_MAX_M = 6;
+/** Écart de hauteur toléré sous une pelouse, posée à plat depuis la façade, en m. */
+const GARDEN_STEP_M = 0.3;
 /** Étage à partir duquel le dernier a un balcon. */
 const BALCONY_FLOORS = 3;
 
@@ -222,8 +224,16 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
         const p = front.at(centre + u, front.depth / 2);
         return site.distToRoad(p.x, p.z) - SIDEWALK_OUT_M - 0.2;
       }));
-      const deep = Math.min(GARDEN_MAX_M, room);
-      if (deep >= GARDEN_MIN_M) put(fence, front.at(centre, front.depth / 2), grounds[i]!, front.yaw, bayM, 1, deep, PLAIN);
+      let deep = Math.min(GARDEN_MAX_M, room);
+      // La pelouse est plate : elle s'arrête là où le terrain s'en écarte.
+      const level = (d: number) => {
+        const p = front.at(centre, front.depth / 2 + d);
+        return Math.abs(site.groundAt(p.x, p.z) - grounds[i]!) <= GARDEN_STEP_M;
+      };
+      for (let d = 0.5; d <= deep; d += 0.5) if (!level(d)) deep = d - 0.5;
+      if (deep < GARDEN_MIN_M) continue;
+      put('lawn', front.at(centre, front.depth / 2), grounds[i]!, front.yaw, bayM, 1, deep, PLAIN);
+      put(fence, front.at(centre, front.depth / 2 + deep), grounds[i]!, front.yaw, bayM, 1, 1, PLAIN);
     }
   }
 
