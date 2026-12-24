@@ -3,7 +3,7 @@
 // sonne se lit par `__moulinetteSound` (en développement seulement). Le son lui-même ne s'écoute pas ici : tools/audio/preview.cjs
 // le rend en WAV. L'appareil est celui du profil demandé (lib.cjs).
 const path = require('node:path');
-const { ROOT, openPage, sleep, Steps, screenshot, activeProfile } = require('../lib.cjs');
+const { ROOT, openPage, sleep, Steps, screenshot, activeProfile, waitForRender } = require('../lib.cjs');
 
 module.exports = async function son({ browser, url }) {
   const { page, errors } = await openPage(browser, {}, url);
@@ -57,6 +57,9 @@ module.exports = async function son({ browser, url }) {
     if (thumb?.getClientRects().length) return thumb.click();
     for (let i = document.querySelectorAll('.course-thumb').length; i > 0 && thumb?.getAttribute('aria-checked') !== 'true'; i--) document.getElementById('home-course-next')?.click();
   });
+  // La vue 3D dit où l'on est et place les coureurs. Construite avant de partir : le parcours quitte la ville au bout de 700 m,
+  // et sur un runner lent (WebKit) on y arrivait en forêt.
+  const built = await waitForRender(page, 420_000);
   await click('connect-sim');
   const t0 = Date.now();
   while (Date.now() - t0 < 8000 && (await page.evaluate(() => document.getElementById('state')?.textContent?.trim())) !== 'Connecté') await sleep(100);
@@ -68,10 +71,9 @@ module.exports = async function son({ browser, url }) {
   seen = await until((s) => s.tyre && s.air && (!chromium || s.state === 'running'));
   await steps.mark('en roulant : le pneu et l’air', (s) => (s.tyre && s.air && (!chromium || s.state === 'running') ? undefined : JSON.stringify(s)));
 
-  // La vue 3D dit où l'on est et place les coureurs : elle se construit d'abord (WebKit est lent à la première vue, voir monde.cjs).
   // L'enregistrement se télécharge en arrivant en ville ; le WebKit de la CI ne sait pas forcément décoder un MP3.
   const inCity = (s) => s.city > 0.5 && (!chromium || s.ready?.includes('city'));
-  seen = await until(inCity, 480_000);
+  seen = await until(inCity, 120_000);
   await steps.mark('en ville : sa rumeur, sans oiseaux', (s) => (inCity(s) && s.birds < 0.5 && (!chromium || s.ready.length === 1) ? undefined : JSON.stringify(s)));
 
   await set('virtual', '8');
@@ -114,6 +116,7 @@ module.exports = async function son({ browser, url }) {
   await steps.mark('réglages gardés', { on: true, volume: '30 %', sounding: false });
 
   const failures = [...steps.failures];
+  if (!built) failures.push('la vue 3D ne s’est pas construite');
   if (box.some((b) => b.h < 44 || !b.inside)) failures.push(`réglages du son : ${JSON.stringify(box)}`);
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
   return { trace: { errors, box, steps: steps.list }, failures };
