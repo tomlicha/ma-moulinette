@@ -69,8 +69,8 @@ function outsideBuildings(buildings: readonly CityBuilding[]): (x: number, z: nu
     });
 }
 
-/** Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés. */
-export function* buildCityStreets(layout: WorldLayout, buildings: readonly CityBuilding[], winter?: WinterMask): Steps<THREE.Group> {
+/** Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés ; `taken` : ce qui y est déjà planté (le décor de Noël). */
+export function* buildCityStreets(layout: WorldLayout, buildings: readonly CityBuilding[], winter?: WinterMask, taken: readonly { x: number; z: number; r: number }[] = []): Steps<THREE.Group> {
   const group = new THREE.Group();
   const clear = outsideBuildings(buildings);
   const free = (x: number, z: number, r: number) => clear(x, z, r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M;
@@ -108,8 +108,16 @@ export function* buildCityStreets(layout: WorldLayout, buildings: readonly CityB
       dummy.rotation.set(p.pitch, p.yaw, 0);
       dummy.updateMatrix();
     };
+    const local = new THREE.Matrix4();
     const placed = items.filter((p) => {
       stand(p);
+      local.copy(dummy.matrix).invert();
+      const occupied = taken.some((t) => {
+        if ((t.x - p.x) ** 2 + (t.z - p.z) ** 2 > 36) return false;
+        corner.set(t.x, p.y, t.z).applyMatrix4(local);
+        return corner.x > min.x - t.r && corner.x < max.x + t.r && corner.z > min.z - t.r && corner.z < max.z + t.r;
+      });
+      if (occupied) return false;
       return [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]].every(([x, z]) => {
         corner.set(x!, 0, z!).applyMatrix4(dummy.matrix);
         return layout.nearestRoad(corner.x, corner.z).dist >= CORNER_CLEAR_M;

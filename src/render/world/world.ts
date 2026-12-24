@@ -766,9 +766,6 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const lots = [...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[];
   const houses = new GroundedInstances(lots.filter((m) => !m.userData.nearby));
   yield;
-  // Les voitures garées et le mobilier des rues : autour du cycliste seulement.
-  const cityStreets = yield* buildCityStreets(layout, (cityBuildings.userData.footprints ?? []) as CityBuilding[], winter);
-  const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   const details = new NearbyInstances(lots.filter((m) => m.userData.nearby), DETAIL_REACH_M);
   yield;
   const skyRoad = yield* buildSkyRoadSteps(layout, tones);
@@ -780,6 +777,18 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
+  // Les voitures garées et le mobilier des rues, autour du cycliste seulement : ils laissent la place au décor de Noël.
+  const festive = xmas
+    ? [
+        ...xmas.canes.map((t) => ({ x: t.x, z: t.z, r: 0.4 })),
+        ...xmas.snowmen.map((t) => ({ x: t.x, z: t.z, r: 1 })),
+        ...xmas.gifts.map((t) => ({ x: t.x, z: t.z, r: 0.8 })),
+        ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
+      ]
+    : [];
+  const cityStreets = yield* buildCityStreets(layout, (cityBuildings.userData.footprints ?? []) as CityBuilding[], winter, festive);
+  const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
+  yield;
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
   yield;
   const road = yield* buildRoad(layout, winter);

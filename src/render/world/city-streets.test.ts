@@ -46,6 +46,18 @@ describe('les rues de Montréal', () => {
     expect(cars).toBeGreaterThan(300);
   });
 
+  it('laissent la place à ce qui est déjà planté là, même au bout d’une voiture', () => {
+    const sedans = (g: THREE.Group) => g.children.find((m) => m.name === 'street-sedan') as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    sedans(group).getMatrixAt(5, m);
+    const centre = new THREE.Vector3().setFromMatrixPosition(m);
+    // Un poteau planté à 2 m du milieu, dans la longueur de la voiture.
+    const pole = new THREE.Vector3(0, 0, 2).applyMatrix4(m);
+    const after = sedans(drain(buildCityStreets(layout, footprints, undefined, [{ x: pole.x, z: pole.z, r: 0.2 }])));
+    expect(after.count).toBe(sedans(group).count - 1);
+    for (const { centre: c } of placed(after)) expect(Math.hypot(c.x - centre.x, c.z - centre.z)).toBeGreaterThan(1);
+  });
+
   it('ne posent rien sur une chaussée, ni dans un immeuble', () => {
     for (const mesh of meshes) {
       for (const { corners, centre } of placed(mesh)) {

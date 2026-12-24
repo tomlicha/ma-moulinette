@@ -78,7 +78,7 @@ export function streetItems(street: Street, free: (x: number, z: number, r: numb
       else if (at(k) % 12 === 3) put('bench', s, FURNITURE_LAT_M, SIDEWALK_LIFT_M, PLAIN);
       else if (at(k) % 15 === 8) put('hydrant', s, PARKING_OUT_M + 0.6, SIDEWALK_LIFT_M, PLAIN);
       else if (at(k) % 34 === 21) put('mailbox', s, FURNITURE_LAT_M, SIDEWALK_LIFT_M, PLAIN);
-      // Dans un virage serré, rien sur la bande de stationnement : les bouts d'une voiture mordraient sur la chaussée.
+      // La bande de stationnement : rien devant un abribus ni une station.
       if (bixiAt(k)) put('bixi', s, PARKED_LAT_M, PARKING_LIFT_M, PLAIN);
       else if (stop) continue;
       else if (at(k) % 83 === 47) put('steam', s, PARKED_LAT_M, PARKING_LIFT_M, PLAIN);
