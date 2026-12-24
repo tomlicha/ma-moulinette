@@ -1,4 +1,5 @@
 import type { CityBuilding, Shop } from '../../domain/course/courses/montreal-city';
+import type { Steps } from '../../shared/util/background';
 import { facade, kindOf, MURALS, streetFace, type Dressing, type Face, type Site } from './city-layout';
 import { storefronts, type Storefront } from './storefronts';
 
@@ -19,6 +20,8 @@ const RATIO_MAX = 2;
 const OPEN_M = 6;
 /** Un pignon à cette distance d'un débouché se voit de loin, en m. */
 const MOUTH_M = 22;
+/** Immeubles examinés entre deux pauses. */
+const PER_SLICE = 30;
 
 function inside(b: CityBuilding, x: number, z: number): boolean {
   const c = Math.cos(b.angle);
@@ -38,9 +41,10 @@ interface Wall {
 }
 
 /** Les pignons qui peuvent porter une murale. */
-function walls(buildings: readonly CityBuilding[], distToRoad: Site['distToRoad'], corners: readonly { x: number; z: number }[]): Wall[] {
+function* walls(buildings: readonly CityBuilding[], distToRoad: Site['distToRoad'], corners: readonly { x: number; z: number }[]): Steps<Wall[]> {
   const out: Wall[] = [];
-  for (const b of buildings) {
+  for (const [k, b] of buildings.entries()) {
+    if (k % PER_SLICE === 0) yield;
     if (b.wallM < WALL_MIN_M || kindOf(b) === 'house') continue;
     const street = streetFace(b, distToRoad);
     const near = buildings.filter((o) => o !== b && Math.hypot(o.x - b.x, o.z - b.z) < Math.hypot(b.w, b.d) / 2 + Math.hypot(o.w, o.d) / 2 + OPEN_M);
@@ -63,12 +67,12 @@ function walls(buildings: readonly CityBuilding[], distToRoad: Site['distToRoad'
   return out.sort((a, b) => a.rank - b.rank);
 }
 
-export function dressCity(
+export function* dressCity(
   buildings: readonly CityBuilding[],
   distToRoad: Site['distToRoad'],
   shops: readonly Shop[],
   corners: readonly { x: number; z: number }[],
-): { storefronts: Storefront[]; dressing: Map<CityBuilding, Dressing> } {
+): Steps<{ storefronts: Storefront[]; dressing: Map<CityBuilding, Dressing> }> {
   const fronts = storefronts(buildings, distToRoad, shops, corners);
   const dressing = new Map<CityBuilding, Dressing>();
   for (const { building, kind, face, from, to } of fronts) {
@@ -76,7 +80,7 @@ export function dressCity(
     dressing.set(building, { ...d, shops: [...(d.shops ?? []), { kind, face, from, to }] });
   }
   const painted: Wall[] = [];
-  for (const w of walls(buildings, distToRoad, corners)) {
+  for (const w of yield* walls(buildings, distToRoad, corners)) {
     if (dressing.get(w.b)?.mural || painted.some((p) => Math.hypot(p.x - w.x, p.z - w.z) < MURAL_EVERY_M)) continue;
     if (dressing.get(w.b)?.shops?.some((s) => s.face === w.face)) continue;
     dressing.set(w.b, { ...dressing.get(w.b), mural: { face: w.face, design: painted.length % MURALS } });

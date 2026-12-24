@@ -70,7 +70,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     const across = sideOf(e.headingAt(m.s));
     return { x: p.x + across.x * m.side * CORNER_LAT_M, z: p.z + across.z * m.side * CORNER_LAT_M };
   });
-  const { storefronts, dressing } = dressCity(list, distToRoad, shops(), corners);
+  const { storefronts, dressing } = yield* dressCity(list, distToRoad, shops(), corners);
   yield;
   const coarse = new CoarseGround(layout);
   const parts = new Map<PartName, Placement[]>();
