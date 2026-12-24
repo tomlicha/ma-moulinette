@@ -1,4 +1,5 @@
 import { LookAnnouncer } from '../app/look-announcer';
+import { StayVisible } from '../infra/net/stay-visible';
 import { WORLDS } from '../domain/course/courses/worlds';
 import type { NetPosition } from '../domain/course/track';
 import { Journey } from '../domain/sim/journey';
@@ -21,11 +22,12 @@ export function startPresence(w: Wiring): void {
 
   /** Tant qu'on n'a pas roulé : le départ du parcours choisi à l'accueil. */
   let start: { course: string; pos: NetPosition } | undefined;
-  w.world.parkedAt = () => {
+  const visible = new StayVisible(w.world, () => {
     const course = w.home.selectedCourseId();
     if (start?.course !== course) start = { course, pos: new Journey(WORLDS, course).locate(0) };
     return start.pos;
-  };
+  });
+  w.world.onHeard = () => visible.check();
 
   /** La couleur de leur maillot, pour les points de la carte ; le catalogue se charge au premier autre coureur. */
   let paints: typeof import('../domain/progress/wardrobe/wardrobe').paintsOf | undefined;
@@ -38,7 +40,7 @@ export function startPresence(w: Wiring): void {
 
   const tick = () => {
     announcer.check();
-    w.world.keepAlive();
+    visible.check();
   };
   tick();
   setInterval(tick, EVERY_MS);

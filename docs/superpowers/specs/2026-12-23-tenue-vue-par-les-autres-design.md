@@ -41,8 +41,8 @@ Demandé et approuvé par Tom (« pas d'emoji et le reste ok ») :
 Ce que cela impose (mes choix) :
 
 - L'allure porte aussi l'activité : `idle`, `free`, `workout`, `group`, `run`.
-- La page renvoie sa position à l'arrêt toutes les 2 s, et aussi à la réception d'un instantané (les minuteries d'un onglet caché ralentissent).
-- Quand plus personne ne roule, la salle n'envoie ses instantanés que toutes les 2 s. Elle ne se met plus en veille tant que quelqu'un a la page ouverte.
+- La page dit sa position à l'arrêt une fois, puis seulement quand elle change ; la salle la garde avec la connexion et la donne à qui arrive.
+- Quand plus personne ne roule, la salle n'envoie rien à intervalle et peut s'endormir (décision du 24 décembre 2026, pour le coût). Un « ping » toutes les 30 s, auquel Cloudflare répond sans la réveiller, sert à retirer les connexions mortes (muettes depuis 5 min).
 - Un coureur « à l'arrêt » ne donne pas d'aspiration, ne prend pas de voie, ne figure pas dans l'encart des proches et passe après les autres dans les 16 dessinés.
 - Un coureur à pied envoie `riding` à la salle mais ne se « rejoint » pas : ni bouton, ni suivi. Ceux qui le suivaient à vélo sont lâchés quand il se met à courir.
 

@@ -91,7 +91,7 @@ const SCENARIOS = {
   tenue: [
     'src/domain/progress/wardrobe/look.ts', 'src/app/look-announcer.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
     'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
+    'src/infra/net/{world-client,stay-visible,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
   ],
   passing: [
     'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',

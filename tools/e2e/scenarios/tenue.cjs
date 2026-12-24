@@ -50,6 +50,7 @@ module.exports = async function tenue({ playwright, browser, url }) {
   ];
   const heard = [];
   let positions = 0;
+  let pings = 0;
   let running = 0;
   const t0 = Date.now();
   let timer;
@@ -82,6 +83,7 @@ module.exports = async function tenue({ playwright, browser, url }) {
         if (raw[1] & 8 && raw[18] > 100) running++;
         return;
       }
+      if (raw === 'ping') return void pings++;
       const msg = JSON.parse(raw);
       heard.push(msg);
       if (msg.type === 'time') send({ type: 'time', c: msg.c, s: Date.now() });
@@ -133,10 +135,13 @@ module.exports = async function tenue({ playwright, browser, url }) {
     }, label),
   );
 
-  // La page reste visible à l'arrêt, sur l'accueil : elle annonce sa place sans rouler.
+  // La page est visible à l'arrêt, sur l'accueil : elle dit sa place une fois, puis seulement un signe de vie, pour que la
+  // salle puisse s'endormir.
+  if (!(await waitFor(async () => positions >= 1 && pings >= 1, 30_000))) steps.fail(`à l'arrêt : ${positions} place, ${pings} signe de vie`);
   await sleep(3000);
   const before = positions;
-  if (!(await waitFor(async () => positions >= before + 2, 15_000))) steps.fail(`à l'arrêt, la page ne dit plus où elle est (${positions - before} envoi)`);
+  await sleep(6000);
+  if (positions !== before) steps.fail(`à l'arrêt, la page redit sa place sans qu'elle change (${positions - before} envois en 6 s)`);
 
   // Derrière la porte : Léa à vélo, Marc à pied, et ce que chacun fait.
   await inPage(() => document.querySelector('.home').dataset.garage !== undefined && document.querySelector('.home').dataset.garage !== 'loading', 150_000);

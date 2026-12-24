@@ -11,9 +11,13 @@
  *   { type: 'figure', slot, figure }                        un coureur a changé de personnage
  *   { type: 'look', slot, sport, outfit, activity }         un coureur a changé de sport, de tenue ou d'activité
  *   { type: 'leave', slot }                                  un coureur part
+ *
+ * Quand personne ne roule, rien ne part à intervalle : une place à l'arrêt est dite une fois (à tous, puis à chaque
+ * arrivant) et gardée avec la connexion, pour que l'objet puisse s'endormir.
  */
-import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../shared/protocol/close-codes';
+import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT, CLOSE_SILENT } from '../shared/protocol/close-codes';
 import type { RoadNetwork } from '../domain/course/network';
+import type { NetPosition } from '../domain/course/track';
 import { INTEREST_K, INTEREST_RANGE_M, MSG_SNAPSHOT, SNAPSHOT_MAX, StateCodec, STATE_BYTES } from '../infra/net/protocol';
 import { parseClientMessage, type ClientGroupMessage, type FollowEndReason, type GroupMember, type JoinableBy, type OnlineRider, type ServerGroupMessage } from '../infra/net/group-protocol';
 import { FollowBook } from './follow-book';
@@ -25,9 +29,11 @@ import type { Look } from '../domain/progress/wardrobe/look';
 
 /** Cadence des instantanés, en ms. */
 export const TICK_MS = 250;
-/** Quand plus personne ne roule, les places ne bougent pas : un instantané de temps en temps suffit à les montrer. */
-export const PARKED_TICK_MS = 2000;
-/** Un état plus vieux n'est plus relayé, en ms : le coureur ne donne plus de nouvelles. */
+/** Une connexion sans signe de vie depuis ce temps est retirée, en ms : large, un onglet caché ralentit ses minuteries. */
+export const SILENT_MS = 5 * 60_000;
+/** Écart entre deux recherches des connexions muettes pendant qu'on roule, en ms. */
+const SWEEP_MS = 10_000;
+/** Un état en route plus vieux n'est plus relayé, en ms : le coureur ne donne plus de nouvelles. */
 export const STATE_TTL_MS = 10_000;
 /** Écart minimal entre deux états acceptés d'un même coureur, en ms : au-delà de 10 Hz, le surplus est ignoré. */
 const MIN_INTERVAL_MS = 90;
@@ -89,6 +95,8 @@ export interface FriendListStore {
 export interface Connection {
   send(data: string | ArrayBuffer): void;
   close(code: number, reason: string): void;
+  /** Le dernier signe de vie vu par l'hôte sans réveiller la salle, en ms ; `undefined` s'il n'en sait rien. */
+  heardAt?(): number | undefined;
   /** Garde le coureur avec la connexion, pour le retrouver au réveil de la salle (voir `Room.restore`). */
   save?(member: Member): void;
 }
@@ -103,6 +111,8 @@ export interface Member {
   figure?: Figure;
   /** Son allure (sport, tenue, activité) ; absente tant qu'il ne l'a pas dite. */
   look?: Look;
+  /** Les 18 octets de son état à l'arrêt ; absents tant qu'il roule ou n'a rien dit. */
+  parked?: Uint8Array;
 }
 
 interface Live extends Member {
@@ -115,6 +125,8 @@ interface Live extends Member {
   lookDirty?: boolean;
   /** Le dernier état accepté roulait. */
   riding?: boolean;
+  /** Arrêt ou départ à dire au prochain instantané, même à ceux qui sont hors de portée. */
+  announce?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
   /** Une salle de rendez-vous est en cours de lecture pour lui : on n'en lit pas deux à la fois. */
@@ -145,7 +157,7 @@ export class Room {
   private nextSlot = 1;
   /** Messages rejetés (mal formés ou invraisemblables) : à surveiller. */
   rejected = 0;
-  private snapshotAt = -Infinity;
+  private sweptAt = -Infinity;
   private readonly interestK: number;
   private readonly rangeM: number;
   private readonly follows = new FollowBook();
@@ -176,10 +188,10 @@ export class Room {
     return this.members.size;
   }
 
-  /** Vrai si un coureur a envoyé un état récemment : tant que c'est le cas, il faut des instantanés. */
+  /** Vrai si un coureur roule : tant que c'est le cas, il faut des instantanés. */
   get active(): boolean {
     const t = this.now();
-    for (const m of this.members.values()) if (m.body && t - m.at < STATE_TTL_MS) return true;
+    for (const m of this.members.values()) if (m.riding && t - m.at < STATE_TTL_MS) return true;
     return false;
   }
 
@@ -194,17 +206,28 @@ export class Room {
         m.conn.close(CLOSE_REPLACED, 'connecté ailleurs');
       }
     }
+    this.sweep();
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
     const members = [...this.members.values()].map(({ slot, name, figure, look }) => ({ slot, name, ...(figure === 'f' && { figure }), ...(look && { look }) }));
     deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
+    // Ceux qui sont à l'arrêt ne reviendront pas dans les instantanés : leur place, une fois, à l'arrivant.
+    const parked = [...this.members.values()].filter((m) => m.body && !m.riding);
+    for (let i = 0; i < parked.length; i += SNAPSHOT_MAX) deliver(conn, this.encode(parked.slice(i, i + SNAPSHOT_MAX)));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
   }
 
   /** Reprend un coureur déjà connecté, sans rien annoncer : réveil du Durable Object après une mise en veille. */
   restore(member: Member, conn: Connection): void {
-    this.members.set(member.slot, { ...member, conn, joinable: member.joinable ?? 'all', at: 0, x: 0, z: 0 });
+    const live: Live = { ...member, conn, joinable: member.joinable ?? 'all', at: 0, x: 0, z: 0 };
+    const state = member.parked && this.codec.decodeBody(member.parked);
+    if (state && this.network.edges.has(state.pos.edgeId)) {
+      live.body = member.parked;
+      live.riding = false;
+      this.place(live, state.pos);
+    }
+    this.members.set(member.slot, live);
     this.nextSlot = Math.max(this.nextSlot, member.slot + 1);
   }
 
@@ -247,8 +270,9 @@ export class Room {
     if (!m) return;
     if (typeof data === 'string') return this.receiveText(m, data);
     const t = this.now();
-    if (m.body && t - m.at < MIN_INTERVAL_MS) return;
     const state = this.codec.decodeState(data);
+    // Le surplus est ignoré, sauf l'arrêt : il n'est dit qu'une fois.
+    if (m.body && t - m.at < MIN_INTERVAL_MS && !(m.riding && state?.riding === false)) return;
     const edge = state && this.network.edges.get(state.pos.edgeId);
     if (!state || !edge || state.speedMs > MAX_SPEED_MS || state.pos.s > edge.lengthM + 1) {
       this.rejected++;
@@ -256,9 +280,19 @@ export class Room {
     }
     m.body = new Uint8Array(StateCodec.bodyOf(data)); // copie : le tampon reçu peut être réutilisé
     m.at = t;
-    if (m.riding && !state.riding) this.snapshotAt = -Infinity; // un arrêt se voit tout de suite
+    const was = m.riding;
     m.riding = state.riding;
-    const p = edge.pointAt(state.pos.s);
+    this.place(m, state.pos);
+    if (!state.riding || was === false) {
+      m.announce = true;
+      this.save(m);
+    }
+  }
+
+  /** Où le coureur se trouve pour l'index spatial. */
+  private place(m: Live, pos: NetPosition): void {
+    const edge = this.network.edges.get(pos.edgeId)!;
+    const p = edge.pointAt(pos.s);
     // Chaque monde a ses coordonnées : on les écarte d'un monde à l'autre, pour que la gestion d'intérêt ne prenne pas
     // pour voisins deux coureurs de mondes différents.
     m.x = p.x + WORLD_SPACING_M * Math.max(0, this.network.worlds.indexOf(this.network.worldOfEdge(edge.id) ?? this.network));
@@ -364,7 +398,15 @@ export class Room {
 
   /** Garde ce que le coureur a réglé avec sa connexion, pour le retrouver au réveil de la salle. */
   private save(m: Live): void {
-    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }), ...(m.look && { look: m.look }) });
+    m.conn.save?.({
+      slot: m.slot,
+      userId: m.userId,
+      name: m.name,
+      joinable: m.joinable,
+      ...(m.figure && { figure: m.figure }),
+      ...(m.look && { look: m.look }),
+      ...(m.body && !m.riding && { parked: m.body }),
+    });
   }
 
   /** Le coureur `f` veut rejoindre et suivre `targetSlot` : accepté s'il roule et si son réglage le permet. */
@@ -387,6 +429,7 @@ export class Room {
     const t = this.now();
     if (m.lastWhoAt !== undefined && t - m.lastWhoAt < MIN_WHO_INTERVAL_MS) return;
     m.lastWhoAt = t;
+    this.sweep();
     const q = fold(query.trim());
     const mine = this.friendsOf.get(m.userId);
     const found: OnlineRider[] = [];
@@ -508,12 +551,29 @@ export class Room {
     }
     this.expireGroups();
     const t = this.now();
-    const fresh = [...this.members.values()].filter((m) => m.body && t - m.at < STATE_TTL_MS);
-    if (fresh.length === 0) return;
-    if (!fresh.some((m) => m.riding) && t - this.snapshotAt < PARKED_TICK_MS) return;
-    this.snapshotAt = t;
-    if (fresh.length <= this.interestK + 1) return this.tickAll(fresh);
+    if (t - this.sweptAt >= SWEEP_MS) this.sweep();
+    const fresh = [...this.members.values()].filter((m) => m.body && (!m.riding || t - m.at < STATE_TTL_MS));
+    const riding = fresh.some((m) => m.riding);
+    const crowded = fresh.length > this.interestK + 1;
+    const said = fresh.filter((m) => m.announce);
+    for (const m of said) m.announce = false;
+    // Une petite salle en mouvement le dit déjà à tous avec son instantané.
+    if (said.length && (crowded || !riding)) this.tickAll(said);
+    if (!riding) return;
+    if (!crowded) return this.tickAll(fresh);
     this.tickInterest(fresh);
+  }
+
+  /** Retire les connexions muettes (page disparue sans fermer) : sans envoi régulier, rien d'autre ne les révélerait. */
+  private sweep(): void {
+    const t = this.now();
+    this.sweptAt = t;
+    for (const m of [...this.members.values()]) {
+      const heard = m.conn.heardAt?.();
+      if (heard === undefined || t - Math.max(heard, m.at) < SILENT_MS) continue;
+      this.leave(m.slot, true);
+      m.conn.close(CLOSE_SILENT, 'sans nouvelles');
+    }
   }
 
   private tickAll(fresh: Live[]): void {

@@ -55,11 +55,13 @@ Les messages de la liste « En ligne » et des groupes ([groupe](groupe.md)) ne 
 
 ## Tenue et activité (24 décembre 2026)
 
-Chaque page dit à la salle son allure (`look` : sport, tenue, activité) à la connexion puis à chaque changement ; la salle la garde par coureur, la diffuse au tick suivant et la redit à qui arrive (`welcome`). La salle ne vérifie pas les pièces : elle borne seulement le message (16 emplacements, 1 500 caractères).
+Chaque page dit à la salle son allure (`look` : sport, tenue, activité) à la connexion puis à chaque changement ; la salle la garde par coureur, la diffuse au tick suivant et la redit à qui arrive (`welcome`). La salle ne vérifie pas les pièces : elle borne seulement le message (32 emplacements, 1 500 caractères).
 
-- **Toujours visible.** La page redit sa place toutes les 2 s à l'arrêt (celle du départ du parcours choisi tant qu'elle n'a pas roulé). Un coureur arrêté (`idle`, pas en sortie) est rangé au bord droit de la route : ni aspiration, ni file pour doubler, ni encart, et après tous les autres parmi les 16 dessinés.
+- **Toujours visible.** La page dit sa place à l'arrêt une fois, puis quand elle change (celle du départ du parcours choisi tant qu'elle n'a pas roulé) ; la salle la garde avec la connexion, l'envoie à tous puis à chaque arrivant. Un coureur arrêté (`idle`, pas en sortie) est rangé au bord droit de la route : ni aspiration, ni file pour doubler, ni encart, et après tous les autres parmi les 16 dessinés.
 - **Course à pied.** Le coureur à pied envoie sa position comme un cycliste (cadence en pas par minute). Il ne donne pas d'aspiration et ne se suit pas : ceux qui le suivaient sont libérés.
-- **Coût.** Tant que personne ne roule, la salle envoie un instantané toutes les 2 s (au lieu de rien), et chaque page connectée envoie un état toutes les 2 s : **le Durable Object ne s'endort plus tant qu'une page est ouverte**, ce qui se paie en durée active. Non mesuré sur Cloudflare.
+- **Coût.** Tant que personne ne roule, rien ne part à intervalle : **le Durable Object peut s'endormir**, comme avant. Il se réveille pour un message (arrêt, tenue, liste « En ligne »), et rien d'autre ne tourne ensuite.
+- **Connexions mortes.** Sans envoi régulier, une page disparue sans fermer (téléphone verrouillé, capot rabattu) laisserait un coureur fantôme. Chaque page envoie « ping » toutes les 30 s ; Cloudflare y répond sans réveiller l'objet (`setWebSocketAutoResponse`, pas de durée facturée) et retient l'heure. La salle, quand elle est réveillée, retire les connexions muettes depuis 5 min (`SILENT_MS`, large : un onglet caché ralentit ses minuteries). Un fantôme peut donc rester tant que personne n'arrive, n'ouvre la liste ni ne roule.
+- Non mesuré sur Cloudflare : ni la mise en veille réelle, ni la réponse automatique (l'environnement local n'y répond pas comme la plateforme).
 
 ## Aspiration (17 novembre 2026)
 

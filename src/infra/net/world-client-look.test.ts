@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { DEFAULT_LOOK, type Look } from '../../domain/progress/wardrobe/look';
 import { MSG_SNAPSHOT, StateCodec, STATE_BYTES } from './protocol';
-import { IDLE_SEND_EVERY_MS, WorldClient } from './world-client';
+import { WorldClient } from './world-client';
 
 const codec = new StateCodec(COL_DES_ERABLES);
 const edge0 = [...COL_DES_ERABLES.edges.keys()][0]!;
@@ -24,8 +24,8 @@ class ScriptedSocket {
   hear(msg: object) {
     this.onmessage?.({ data: JSON.stringify(msg) } as MessageEvent);
   }
-  snapshot(slot: number) {
-    const body = StateCodec.bodyOf(codec.encodeState({ pos, tMs: 0, speedMs: 5, powerW: 100, cadenceRpm: 80, riding: true }));
+  snapshot(slot: number, riding = true) {
+    const body = StateCodec.bodyOf(codec.encodeState({ pos, tMs: 0, speedMs: riding ? 5 : 0, powerW: 100, cadenceRpm: 80, riding }));
     const buf = new Uint8Array(2 + 2 + STATE_BYTES - 1);
     buf[0] = MSG_SNAPSHOT;
     buf[1] = 1;
@@ -34,7 +34,7 @@ class ScriptedSocket {
     this.onmessage?.({ data: buf.buffer } as MessageEvent);
   }
   looks() {
-    return this.sent.filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d)).filter((m) => m.type === 'look');
+    return this.sent.filter((d): d is string => typeof d === 'string' && d !== 'ping').map((d) => JSON.parse(d)).filter((m) => m.type === 'look');
   }
   states() {
     return this.sent.filter((d): d is ArrayBuffer => typeof d !== 'string').map((d) => codec.decodeState(d)!);
@@ -96,31 +96,15 @@ describe('WorldClient : l’allure des autres', () => {
   });
 });
 
-describe('WorldClient : rester visible à l’arrêt', () => {
-  it('avant toute sortie, envoie la place qu’on lui donne, toutes les 2 s', () => {
+describe('WorldClient : ceux qui sont à l’arrêt', () => {
+  it('garde un coureur arrêté dont la salle ne dit plus rien, oublie celui qui roulait', () => {
     const { client, welcome, socket, advance } = setup();
-    client.parkedAt = () => pos;
-    welcome();
-    expect(socket().states()).toHaveLength(1);
-    expect(socket().states()[0]).toMatchObject({ riding: false, speedMs: 0 });
-    client.keepAlive();
-    expect(socket().states()).toHaveLength(1);
-    advance(IDLE_SEND_EVERY_MS);
-    client.keepAlive();
-    expect(socket().states()).toHaveLength(2);
-  });
-
-  it('après une sortie, reste à la dernière place, immobile', () => {
-    const { client, welcome, socket, advance } = setup();
-    client.parkedAt = () => pos;
-    welcome();
-    advance(IDLE_SEND_EVERY_MS);
-    client.update({ pos: { ...pos, s: 90 }, speedMs: 8, powerW: 200, cadenceRpm: 90, riding: true });
-    client.keepAlive();
-    expect(socket().states()).toHaveLength(2);
-    advance(IDLE_SEND_EVERY_MS);
-    socket().hear({ type: 'join', slot: 3, name: 'Zoé' });
-    expect(socket().states()).toHaveLength(3);
-    expect(socket().states()[2]).toMatchObject({ riding: false, speedMs: 0, powerW: 0, pos: { s: 90 } });
+    welcome([{ slot: 2, name: 'Léa' }, { slot: 3, name: 'Marc' }]);
+    socket().snapshot(2, false);
+    socket().snapshot(3);
+    advance(60_000);
+    expect(client.riders().map((r) => r.name)).toEqual(['Léa']);
+    socket().hear({ type: 'leave', slot: 2 });
+    expect(client.riders()).toEqual([]);
   });
 });

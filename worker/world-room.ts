@@ -2,12 +2,14 @@
  * Salle temps réel en Durable Object : un objet par monde, qui branche les WebSocket sur `Room` (src/server/room.ts).
  * API d'hibernation : quand plus personne ne roule, l'objet peut être mis en veille sans couper les connexions ;
  * chaque WebSocket garde son coureur en pièce jointe, pour reconstruire la salle au réveil.
+ * La page envoie un signe de vie auquel Cloudflare répond sans réveiller l'objet ; son heure dit quelles connexions sont mortes.
  * Le Worker (`worker/app.ts`) a déjà vérifié la session et la version : il passe le coureur dans les en-têtes.
  */
 import { WORLDS } from '../src/domain/course/courses/worlds.ts';
 import { createRoomEvents } from '../src/server/events.ts';
 import type { GroupSnapshot, GroupStore } from '../src/server/groups.ts';
 import { Room, TICK_MS, type Connection, type FriendListStore, type Member } from '../src/server/room.ts';
+import { PING, PONG } from '../src/shared/protocol/ping.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1EventStore } from './event-store.ts';
 
@@ -30,6 +32,8 @@ export interface DurableObjectStorageLike {
 export interface DurableObjectStateLike {
   acceptWebSocket(ws: CfWebSocket): void;
   getWebSockets(): CfWebSocket[];
+  setWebSocketAutoResponse?(pair: unknown): void;
+  getWebSocketAutoResponseTimestamp?(ws: CfWebSocket): Date | null;
   storage: DurableObjectStorageLike;
   waitUntil?(work: Promise<unknown>): void;
   /** Rien d'autre ne s'exécute dans l'objet tant que ceci n'est pas fini : de quoi relire le stockage avant le premier message. */
@@ -42,8 +46,10 @@ export const GROUP_NEXT_KEY = 'groups:next';
 export const FRIENDS_PREFIX = 'friends:';
 
 declare const WebSocketPair: { new (): { 0: CfWebSocket; 1: CfWebSocket } };
+declare const WebSocketRequestResponsePair: { new (request: string, response: string): unknown };
 
-const connectionOf = (ws: CfWebSocket): Connection => ({
+const connectionOf = (ctx: DurableObjectStateLike, ws: CfWebSocket): Connection => ({
+  heardAt: () => ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime(),
   send: (data) => ws.send(data),
   // La salle ne ferme qu'un coureur remplacé (même compte ailleurs). La fermeture peut traîner (appareil endormi) et la
   // connexion rester dans `getWebSockets()` : sans sa pièce jointe, un réveil ne le fait pas revenir en double.
@@ -86,8 +92,9 @@ export class WorldRoom {
     this.room = new Room(WORLDS, undefined, { groupStore: store, friendStore, events, defer: (work) => ctx.waitUntil?.(work) });
     for (const ws of ctx.getWebSockets()) {
       const m = ws.deserializeAttachment() as Member | null;
-      if (m) this.room.restore(m, connectionOf(ws));
+      if (m) this.room.restore(m, connectionOf(ctx, ws));
     }
+    if (typeof WebSocketRequestResponsePair !== 'undefined') ctx.setWebSocketAutoResponse?.(new WebSocketRequestResponsePair(PING, PONG));
     // Les groupes, relus avant tout message : l'objet est bloqué jusque-là.
     void ctx.blockConcurrencyWhile(async () => {
       const stored = await ctx.storage.list<GroupSnapshot>({ prefix: GROUP_PREFIX });
@@ -108,7 +115,7 @@ export class WorldRoom {
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    const slot = this.room.join({ id: userId, name }, connectionOf(server));
+    const slot = this.room.join({ id: userId, name }, connectionOf(this.ctx, server));
     server.serializeAttachment({ slot, userId, name } satisfies Member);
     return new Response(null, { status: 101, webSocket: client } as ResponseInit);
   }
@@ -138,7 +145,7 @@ export class WorldRoom {
     if (m) this.room.leave(m.slot, keepPlace);
   }
 
-  /** Instantanés tant que quelqu'un roule ; sans minuterie en cours, l'objet peut se mettre en veille. */
+  /** Instantanés tant que quelqu'un roule ; sinon un seul coup, pour dire ce qui a changé, puis l'objet peut s'endormir. */
   private ensureTicking() {
     if (this.timer) return;
     this.timer = setInterval(() => {

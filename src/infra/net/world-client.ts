@@ -12,13 +12,14 @@ import { networkSignature, PROTOCOL_VERSION, StateCodec } from './protocol';
 import { isFigure, type Figure } from '../../shared/figure';
 import { DEFAULT_LOOK, type Activity, type Look, type LookSport } from '../../domain/progress/wardrobe/look';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../../shared/protocol/close-codes';
+import { PING } from '../../shared/protocol/ping';
 
 export const WORLD_PATH = '/api/world/ws';
 /** Cadence d'envoi pendant la sortie, en ms. */
 export const SEND_EVERY_MS = 250;
-/** Hors sortie, un état « arrêté » de temps en temps suffit à rester visible, en ms. */
+/** À l'arrêt, au plus un état par ce temps, en ms ; la salle garde la place : on ne la redit que si elle change. */
 export const IDLE_SEND_EVERY_MS = 2000;
-/** Un coureur absent des instantanés depuis ce temps disparaît, en ms. */
+/** Un coureur qui roulait, absent des instantanés depuis ce temps, disparaît, en ms ; à l'arrêt, il reste jusqu'à son départ. */
 const FORGET_MS = 5000;
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000];
 
@@ -124,8 +125,8 @@ export class WorldClient {
   onLook?: () => void;
   /** La couleur du maillot d'une tenue ; posée par la composition, qui charge le catalogue à part. */
   jerseyColorOf?: (outfit: Look['outfit']) => number | undefined;
-  /** Où se tenir tant qu'on n'a pas roulé. */
-  parkedAt?: () => NetPosition | undefined;
+  /** Un message de la salle vient d'arriver. */
+  onHeard?: () => void;
 
   private readonly codec: StateCodec;
   private readonly remotes = new Map<number, Remote>();
@@ -135,15 +136,18 @@ export class WorldClient {
   private figure: Figure = 'm';
   private readonly looks = new Map<number, Look>();
   private look: Look = DEFAULT_LOOK;
-  /** La dernière place envoyée, ou à envoyer : on y reste à l'arrêt. */
-  private lastPos: NetPosition | undefined;
+  /** La dernière place envoyée, ou à envoyer : on y reste à l'arrêt (voir `StayVisible`). */
+  lastPos: NetPosition | undefined;
+  /** La place que la salle me sait à l'arrêt ; absente tant que je roule ou que je n'ai rien dit sur cette connexion. */
+  parkedSent: NetPosition | undefined;
+  /** Quand mon dernier état est parti ; jamais sur une connexion neuve. */
+  sentAt = -Infinity;
   private socket: SocketLike | undefined;
   private selfSlot: number | undefined;
   private status_: WorldStatus = 'offline';
   private attempt = 0;
   private retryTimer: unknown;
   private wanted = false;
-  private lastSent = -Infinity;
   private onlineAt: number | undefined;
   private lastMessageAt: number | undefined;
   private lastClose: WorldCloseInfo | undefined;
@@ -310,22 +314,15 @@ export class WorldClient {
     if (this.status_ !== 'online' || !this.socket) return;
     const t = this.now();
     const every = state.riding ? SEND_EVERY_MS : IDLE_SEND_EVERY_MS;
-    if (!force && t - this.lastSent < every) return;
-    this.lastSent = t;
+    if (!force && t - this.sentAt < every) return;
+    this.sentAt = t;
+    this.parkedSent = state.riding ? undefined : state.pos;
     this.socket.send(this.codec.encodeState({ ...state, tMs: Math.round(t) }));
   }
 
-  /**
-   * Rester visible tant qu'on est connecté : sans état envoyé depuis `IDLE_SEND_EVERY_MS`, renvoie la dernière place, à
-   * l'arrêt. À appeler régulièrement ; l'arrivée d'un instantané le fait aussi (un onglet caché ralentit ses minuteries).
-   */
-  keepAlive(): void {
-    if (this.status_ !== 'online' || this.now() - this.lastSent < IDLE_SEND_EVERY_MS) return;
-    const pos = this.lastPos ?? this.parkedAt?.();
-    if (!pos) return;
-    const moved = this.lastPos;
-    this.update({ pos, speedMs: 0, powerW: 0, cadenceRpm: 0, riding: false }, true);
-    this.lastPos = moved; // une place d'attente ne devient pas la sienne : le parcours choisi peut encore changer
+  /** Signe de vie : l'hébergeur y répond sans réveiller la salle. */
+  signOfLife(): void {
+    if (this.status_ === 'online') this.socket?.send(PING);
   }
 
   /** La dernière position reçue du coureur `slot` (pour repartir derrière lui), `undefined` s'il est inconnu ou oublié. */
@@ -337,7 +334,7 @@ export class WorldClient {
   riders(nowMs = this.now()): RemoteRiderView[] {
     const out: RemoteRiderView[] = [];
     for (const r of this.remotes.values()) {
-      if (nowMs - r.seenAt > FORGET_MS) {
+      if (r.riding && nowMs - r.seenAt > FORGET_MS) {
         this.remotes.delete(r.slot);
         continue;
       }
@@ -382,7 +379,7 @@ export class WorldClient {
     this.lastMessageAt = this.now();
     if (typeof data === 'string') this.onText(data);
     else this.onSnapshot(data);
-    this.keepAlive();
+    this.onHeard?.();
   }
 
   private onSnapshot(data: ArrayBuffer) {
@@ -407,7 +404,8 @@ export class WorldClient {
       r.pos = state.pos;
       const obs = r.track.observe(state.pos);
       if (!obs) continue;
-      if (obs.reset) r.interp.reset();
+      // Replacé, ou reparti après un long arrêt (page endormie) : l'ancien écart d'horloge n'a plus de sens non plus.
+      if (obs.reset || (state.riding && !r.riding)) r.interp = new Interpolator();
       r.interp.push(t, { t: state.tMs, d: obs.d, speedMs: state.riding ? state.speedMs : 0, cadenceRpm: state.cadenceRpm });
       r.powerW = state.powerW;
       r.riding = state.riding;
@@ -433,7 +431,8 @@ export class WorldClient {
         if (look) this.looks.set(m.slot, look);
       }
       this.attempt = 0;
-      this.lastSent = -Infinity;
+      this.sentAt = -Infinity;
+      this.parkedSent = undefined;
       this.onlineAt = this.now();
       this.setStatus('online');
       if (this.joinable !== 'all') this.sendGroup({ type: 'joinable', who: this.joinable });

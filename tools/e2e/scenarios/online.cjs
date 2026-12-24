@@ -82,7 +82,7 @@ module.exports = async function online({ playwright, browser, url }) {
     }, 250);
     ws.onClose(() => clearInterval(timer));
     ws.onMessage((raw) => {
-      if (typeof raw !== 'string') return;
+      if (typeof raw !== 'string' || raw === 'ping') return;
       const msg = JSON.parse(raw);
       heard.push(msg);
       const send = (m) => ws.send(JSON.stringify(m));
