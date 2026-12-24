@@ -341,6 +341,11 @@ export class GarageView {
     return Promise.all([prints, this.friendRunner]);
   }
 
+  /** Les amis montrés dehors (scénarios de bout en bout). */
+  friendsState() {
+    return this.outside.state();
+  }
+
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
   /** Les maillots pendus dans la penderie : une couleur par cintre. */
   setRack(colors: readonly number[]): void {

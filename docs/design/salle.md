@@ -53,6 +53,14 @@ Les messages de la liste « En ligne » et des groupes ([groupe](groupe.md)) ne 
 - Le choix de route d'un créateur et l'arrivée d'un membre coûtent quelques centièmes de milliseconde : rien à craindre à 30 membres.
 - Comme pour le tick, **ce tableau ne dit rien de la capacité réelle d'un Durable Object** (messages entrants, écritures de stockage à chaque changement de groupe, hibernation) : à mesurer avec de vrais clients sur un aperçu de branche.
 
+## Tenue et activité (24 décembre 2026)
+
+Chaque page dit à la salle son allure (`look` : sport, tenue, activité) à la connexion puis à chaque changement ; la salle la garde par coureur, la diffuse au tick suivant et la redit à qui arrive (`welcome`). La salle ne vérifie pas les pièces : elle borne seulement le message (16 emplacements, 1 500 caractères).
+
+- **Toujours visible.** La page redit sa place toutes les 2 s à l'arrêt (celle du départ du parcours choisi tant qu'elle n'a pas roulé). Un coureur arrêté (`idle`, pas en sortie) est rangé au bord droit de la route : ni aspiration, ni file pour doubler, ni encart, et après tous les autres parmi les 16 dessinés.
+- **Course à pied.** Le coureur à pied envoie sa position comme un cycliste (cadence en pas par minute). Il ne donne pas d'aspiration et ne se suit pas : ceux qui le suivaient sont libérés.
+- **Coût.** Tant que personne ne roule, la salle envoie un instantané toutes les 2 s (au lieu de rien), et chaque page connectée envoie un état toutes les 2 s : **le Durable Object ne s'endort plus tant qu'une page est ouverte**, ce qui se paie en durée active. Non mesuré sur Cloudflare.
+
 ## Aspiration (17 novembre 2026)
 
 Derrière un autre coureur, on économise une part de la **traînée de l'air** (le roulement et la gravité ne changent pas). Calcul du côté de chaque client avec les coureurs qu'il reçoit : le serveur ne simule rien.

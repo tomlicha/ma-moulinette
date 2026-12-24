@@ -171,6 +171,7 @@ describe('les amis à pied et leur tenue', () => {
     outside.setRunners({} as never);
     expect(feet[0]!.group.visible).toBe(true);
     expect(bikes[0]!.group.visible).toBe(false);
+    expect(outside.state()).toEqual([{ slot: 1, shown: 'run' }]);
     expect(feet[0]!.posed[2]).toBe('run');
     outside.setFriends([{ ...lea, running: false }]);
     expect(feet[0]!.posed[2]).toBe('stand');

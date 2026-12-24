@@ -47,6 +47,7 @@ export class RiderTags {
       if (it.dist.textContent !== m) it.dist.textContent = m;
       if (it.doing.textContent !== (t.doing ?? '')) it.doing.textContent = t.doing ?? '';
       it.el.classList.toggle('doing', !!t.doing);
+      if (t.doing) void import('./rider-tags.css');
       it.el.classList.toggle('far', !t.leader && t.distanceM > FAR_M);
       it.el.classList.toggle('leader', !!t.leader);
       const y = t.leader ? belowPanel(t.x, t.y, this.powerPanel()) : t.y;

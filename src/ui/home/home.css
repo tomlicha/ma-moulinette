@@ -238,7 +238,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-door-bar .garage-door-close { min-width: 44px; padding: 0; background: #f4ede3; color: var(--fg); box-shadow: none; }
 :where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
 :where(:root:not([data-home=classic])) .garage-door-bar { pointer-events: auto; }
-:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
+/* Porte ouverte, les noms des amis prennent la place : l'étiquette de la porte et la mienne s'effacent. */
+:where(:root:not([data-home=classic])) :is(.garage-spot[data-spot='door'][aria-expanded='true'], [data-spot='door'][aria-expanded='true'] ~ [data-spot='rider']) .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }
 :where(:root:not([data-home=classic])) button.garage-visitor small { display: block; font-size: .72rem; font-weight: 500; opacity: .85; }

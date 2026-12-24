@@ -473,7 +473,7 @@ module.exports = async function garage({ browser, url }) {
   await tap('door');
   await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
   await sleep(800);
-  await steps.mark('porte ouverte', (s) => (s.visitors === 'LéaRejoindre,MarcRejoindre,Zoé' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
+  await steps.mark('porte ouverte', (s) => (s.visitors === 'LéaSortie libre · Rejoindre,MarcEn séance · Rejoindre,ZoéÀ l’arrêt' && s.visitorsFit ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}`));
   await page.keyboard.press('Escape');
   await sleep(400);
   await steps.mark('liste fermée', { visitors: '', focus: 'door' });

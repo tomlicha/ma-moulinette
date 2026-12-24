@@ -338,6 +338,14 @@ export class GarageOutside {
     this.prints = Promise.all(prints);
   }
 
+  /** Qui se voit à chaque place, et sous quelle forme (scénarios de bout en bout). */
+  state(): { slot: number; shown: LookSport }[] {
+    return this.places.flatMap((p, k) => {
+      const f = this.friends[k];
+      return f && p.rider ? [{ slot: f.slot, shown: p.runner?.group.visible ? ('run' as const) : ('bike' as const) }] : [];
+    });
+  }
+
   /** La pose au repos de celui qui occupe la place. */
   private pose(p: Place, f: OutsideFriend | undefined): void {
     p.rider?.animate(0, 0, 0, false, f?.riding ? 0 : 1);

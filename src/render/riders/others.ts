@@ -33,8 +33,8 @@ const HEADING_RATE = 5;
 const NEAR_TAG_M = 0.5;
 /** Hauteur du nom au-dessus de la route, en m. */
 const TAG_HEIGHT_M = 2;
-/** Un coureur garé se tient à cela du bord de la chaussée, et les garés d'un même endroit s'égrènent le long de la route, en m. */
-const VERGE_IN_M = 0.35;
+/** Un coureur garé se tient sur l'accotement, à cela de la chaussée, et les garés d'un même endroit s'égrènent le long de la route, en m. */
+const VERGE_OUT_M = 0.45;
 const VERGE_STEP_M = 1.4;
 /** Taille d'un coureur à pied, en m : elle décide de la vitesse où il passe de la marche à la course. */
 const HEIGHT_M = 1.75;
@@ -254,7 +254,7 @@ export class OthersLayer {
       const parked = isParked(r);
       const side = sideOf(s.heading);
       const forward = forwardOf(s.heading);
-      const lane = parked ? Math.sign(this.laneM) * (ROAD_HALF - VERGE_IN_M) : (lanes?.get(r.slot) ?? laneOf(r.slot, this.laneM));
+      const lane = parked ? Math.sign(this.laneM) * (ROAD_HALF + VERGE_OUT_M) : (lanes?.get(r.slot) ?? laneOf(r.slot, this.laneM));
       const along = parked ? ((r.slot % 5) - 2) * VERGE_STEP_M : 0;
       const x = r.point.x + side.x * lane + forward.x * along;
       const z = r.point.z + side.z * lane + forward.z * along;

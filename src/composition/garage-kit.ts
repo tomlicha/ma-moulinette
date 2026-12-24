@@ -133,9 +133,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       return { slot: f.slot, riding: f.riding, name: f.name, sport, outfit, running: f.activity === 'run' };
     });
     void v.setFriends(friends).then(() => view === v && stage.redraw());
-    if (import.meta.env.DEV) {
-      (globalThis as { __moulinetteFriends?: () => unknown }).__moulinetteFriends = () => friends.map(({ slot, sport, running, outfit }) => ({ slot, sport, running, outfit }));
-    }
+    // Scénario tools/e2e/scenarios/tenue.cjs : qui se voit derrière la porte, à vélo ou à pied.
+    if (import.meta.env.DEV) (globalThis as { __moulinetteFriends?: () => unknown }).__moulinetteFriends = () => view?.friendsState();
   }
   w.world.onLook = () => {
     if (!doorState) return;
