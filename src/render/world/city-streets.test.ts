@@ -89,7 +89,7 @@ describe('les rues en hiver', () => {
 
   it('reçoivent bancs de neige, déneigeuses et chenillettes, rien de tout cela hors saison', () => {
     expect(mesh('snowbank').count).toBeGreaterThan(400);
-    expect(mesh('plow').count).toBeGreaterThan(0);
+    expect(mesh('plow').count).toBeGreaterThan(12);
     expect(mesh('chenillette').count).toBeGreaterThan(0);
     for (const part of ['snowbank', 'plow', 'chenillette']) expect(group.getObjectByName(`street-${part}`), part).toBeUndefined();
   });

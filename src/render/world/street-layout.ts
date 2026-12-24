@@ -10,7 +10,7 @@ export const PARKING_OUT_M = 5.6;
 export const CURB_OUT_M = 5.8;
 export const SIDEWALK_OUT_M = 7.6;
 /** Milieu d'une voiture garée, et du mobilier du trottoir, depuis l'axe, en m. */
-export const PARKED_LAT_M = 4.65;
+const PARKED_LAT_M = 4.65;
 const FURNITURE_LAT_M = 6.9;
 /** Hauteur au-dessus de la route : la chaussée de la bande, et le dessus du trottoir, en m. */
 export const PARKING_LIFT_M = 0.03;

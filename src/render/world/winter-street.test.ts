@@ -30,6 +30,12 @@ describe('la rue en hiver', () => {
     for (const i of open.filter((p) => p.part === 'snowbank')) expect(Math.abs(i.x - 1000)).toBeGreaterThan(4);
   });
 
+  it('ne demande à un engin que sa largeur : il passe au ras des façades', () => {
+    const tight = winterItems(street, (_x, _z, r) => r <= 1.2);
+    expect(tight.filter((i) => i.part === 'plow')).toHaveLength(of('plow').length);
+    expect(tight.filter((i) => i.part === 'chenillette')).toHaveLength(of('chenillette').length);
+  });
+
   it('ne pose rien hors de la neige', () => {
     expect(winterItems(street, () => true, () => 0)).toEqual([]);
   });
