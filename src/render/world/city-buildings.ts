@@ -27,7 +27,7 @@ const OVERLAP = 0.6;
 /** Immeubles examinés, puis détaillés, entre deux pauses : la tranche reste sous 5 ms. */
 const CANDIDATES_PER_SLICE = 40;
 const BUILDINGS_PER_SLICE = 20;
-/** Les pièces qui portent une ombre : le reste est plat contre un mur ou trop petit (celle des corniches crénelait au pied des murs). */
+/** Les pièces qui portent une ombre. Pas les corniches : redessinées dans les ombres, elles coûtaient 80 000 triangles. */
 const CASTS: ReadonlySet<PartName> = new Set<PartName>(['wall', 'gable', 'stair']);
 
 /** Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble. */
