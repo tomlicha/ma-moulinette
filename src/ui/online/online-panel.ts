@@ -340,7 +340,7 @@ export function setupOnlinePanel(
     o('riders').replaceChildren(
       ...riders.map((r) => {
         const row = el('li', 'op-row');
-        const dot = el('i', `op-dot${r.riding ? ' op-riding' : ''}`);
+        const dot = el('i', `op-dot${r.riding || r.activity === 'run' ? ' op-riding' : ''}`);
         dot.setAttribute('aria-hidden', 'true');
         const name = el('span', 'op-who', r.name);
         row.append(dot, name, el('span', 'op-state', riderStatus(r)));

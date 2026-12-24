@@ -23,6 +23,7 @@ import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
+import { Runner } from '../riders/runner';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
 import { drawBoard, drawCalendar, drawPoster, drawScreen, makeCanvas, type BoardContent, type CalendarPage, type MiniScreen, type PosterContent } from './garage-textures';
 
@@ -79,6 +80,8 @@ export class GarageView {
   /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
   private glow = 0;
   private readonly outside: GarageOutside;
+  private friendRunner?: Promise<void>;
+  private friendRunnerSource?: THREE.Group;
   /** Le rideau de la porte, levé au repos. */
   private readonly doorway = new Doorway();
   private posterPop = 1;
@@ -314,9 +317,28 @@ export class GarageView {
     this.room.newsDot.visible = on;
   }
 
-  /** Les amis qu'on voit dehors. */
-  setFriends(friends: readonly OutsideFriend[]): void {
+  /**
+   * Les amis qu'on voit dehors. Se tient quand ce qui se charge à part est là (modèle à pied, combinaisons), à redessiner.
+   * Le modèle à pied ne se charge qu'au premier ami à pied, et ses matières se compilent avant qu'il paraisse.
+   */
+  setFriends(friends: readonly OutsideFriend[]): Promise<unknown> {
     this.outside.setFriends(friends);
+    const prints = this.outside.prints;
+    if (!friends.some((f) => f.sport === 'run')) return prints;
+    this.friendRunner ??= loadGarageRunnerAvatar()
+      .then(async (avatar) => {
+        if (this.disposed) return disposeTree(avatar);
+        this.friendRunnerSource = avatar;
+        const sample = new Runner(avatar);
+        await this.renderer.compileAsync(sample.group, this.camera, this.scene).catch(() => {});
+        sample.dispose();
+        if (!this.disposed) this.outside.setRunners(avatar);
+      })
+      .catch((e: unknown) => {
+        this.friendRunner = undefined; // le prochain ami à pied réessaie
+        console.warn('garage : modèle du coureur des amis indisponible', e);
+      });
+    return Promise.all([prints, this.friendRunner]);
   }
 
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
@@ -622,6 +644,7 @@ export class GarageView {
     disposeTree(this.scene);
     disposeTree(this.bikeModel);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
+    if (this.friendRunnerSource) disposeTree(this.friendRunnerSource);
     disposeTree(this.avatar);
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();

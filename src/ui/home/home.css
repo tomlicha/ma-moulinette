@@ -241,7 +241,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }
-:where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 8px; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; opacity: .85; }
+:where(:root:not([data-home=classic])) button.garage-visitor small { display: block; font-size: .72rem; font-weight: 500; opacity: .85; }
 /* Sans 3D : les objets deviennent une rangée de boutons au milieu de l'écran. */
 :where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spots { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; padding: 80px 24px 110px; box-sizing: border-box; height: 100%; }
 :where(:root:not([data-home=classic])) .home[data-garage='failed'] button.garage-spot:not([hidden]) { position: static; display: inline-flex !important; align-items: center; width: auto !important; height: 48px !important; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }

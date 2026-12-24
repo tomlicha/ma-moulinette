@@ -1,4 +1,5 @@
 import type { DoorState } from '../../app/garage-door';
+import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import type { SpotRect } from './garage-spots';
 
 export interface VisitorsActions {
@@ -53,12 +54,14 @@ export class GarageVisitorsView {
       ...s.shown.map((v) => {
         const b = button('garage-visitor', v.name, () => this.actions.pick(v.slot));
         b.dataset.riding = String(v.riding);
-        if (v.riding) {
-          const join = document.createElement('small');
-          join.textContent = 'Rejoindre';
-          b.append(join);
+        const doing = v.activity && ACTIVITY_LABEL[v.activity];
+        const line = [doing, v.riding ? 'Rejoindre' : undefined].filter(Boolean).join(' · ');
+        if (line) {
+          const small = document.createElement('small');
+          small.textContent = line;
+          b.append(small);
         }
-        b.setAttribute('aria-label', v.riding ? `${v.name}, en sortie : rejoindre` : `${v.name}, en ligne`);
+        b.setAttribute('aria-label', v.riding ? `${v.name}, ${doing?.toLowerCase() ?? 'en sortie'} : rejoindre` : `${v.name}, ${doing?.toLowerCase() ?? 'en ligne'}`);
         b.style.display = 'none';
         return b;
       }),
