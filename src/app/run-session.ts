@@ -28,8 +28,8 @@ export interface RunFrame {
 
 export interface RunSessionDeps {
   course: RunCourse;
-  /** Les capteurs de course, lus à chaque pas (`RunSensors.reading`). */
-  reading: () => RunInput & { powerW?: number; steps?: boolean };
+  /** Les capteurs de course, lus à chaque pas (`RunSensors.reading`) ; `atMs` : l'heure à laquelle leur fraîcheur se juge. */
+  reading: (atMs: number) => RunInput & { powerW?: number; steps?: boolean };
   clock?: () => number;
 }
 
@@ -104,7 +104,10 @@ export class RunSession extends TypedEmitter<{
     const run = this.run;
     if (!run) return;
     const now = this.clock();
-    const reading = this.deps.reading();
+    // La fraîcheur des mesures se juge à l'heure où ce pas était dû. Après une page figée (vue 3D lourde, onglet
+    // suspendu), le pas est servi avant les mesures en attente : jugé à l'heure qu'il est, le capteur passait pour muet et
+    // le coureur freinait d'un coup. Un capteur qui se tait vraiment est vu au pas suivant.
+    const reading = this.deps.reading(Math.min(now, this.lastTickMs + TICK_MS));
     const dtS = (now - this.lastTickMs) / 1000;
     const snapshot = run.advance(dtS, reading);
     this.lastTickMs = now;

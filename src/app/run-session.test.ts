@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RunSensors } from '../infra/sensors/run-sensors';
+import { Emitter } from '../infra/sensors/emitter';
+import type { Measurement } from '../infra/sensors/types';
 import { RunSession, type RunCourse, type RunFrame } from './run-session';
 
 function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: number; powerW?: number; steps?: boolean } = { speedMs: 3 }) {
@@ -22,6 +25,34 @@ function setup(reading: { speedMs: number; cadenceSpm?: number; inclinePct?: num
     }
   };
   return { session, frames, courses, input, run };
+}
+
+/** La session branchée sur les vrais capteurs de course, comme dans `composition/run.ts` : un tapis et une horloge. */
+function setupWithTreadmill() {
+  let now = 0;
+  const course: RunCourse = { name: 'plat', gradeAt: () => 0, altitudeAt: () => 0, setCourse: () => {} };
+  const sensors = new RunSensors(() => now);
+  const mill = new (class extends Emitter {
+    send(speedKmh: number) {
+      const m: Measurement = { t: now, speedKmh };
+      this.emit('measurement', m);
+    }
+  })();
+  sensors.attachTreadmill(mill);
+  const session = new RunSession({ course, reading: (atMs) => sensors.reading(atMs), clock: () => now });
+  const speeds: number[] = [];
+  session.on('tick', (f) => speeds.push(f.snapshot.speedKmh));
+  /** La page tourne : la bande parle tous les quarts de seconde, la course avance tous les dixièmes. */
+  const run = (s: number, kmh: number) => {
+    for (let i = 1; i <= s * 20; i++) {
+      now += 50;
+      if (i % 5 === 0) mill.send(kmh);
+      if (i % 2 === 0) session.tick();
+    }
+  };
+  /** La page reste figée `s` secondes : ni mesure ni pas. */
+  const freeze = (s: number) => (now += s * 1000);
+  return { session, mill, speeds, run, freeze };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -144,5 +175,32 @@ describe('RunSession', () => {
     session.stop();
     vi.advanceTimersByTime(1000);
     expect(frames).toHaveLength(10);
+  });
+
+  it('une page figée ne fait pas freiner le coureur : son silence n’est pas celui du tapis', () => {
+    const { session, mill, speeds, run, freeze } = setupWithTreadmill();
+    session.start('plat');
+    run(10, 16);
+    speeds.length = 0;
+    freeze(8);
+    // Au réveil, le pas de la course, plus fréquent que la mesure, est servi le premier.
+    session.tick();
+    mill.send(9);
+    expect(speeds[0]).toBeCloseTo(16, 5);
+    run(1, 9);
+    expect(session.frame!.snapshot.speedKmh).toBeCloseTo(9, 5);
+    session.stop();
+  });
+
+  it('un tapis muet arrête le coureur, même quand la page ne sert la course qu’une fois par minute', () => {
+    const { session, run, freeze } = setupWithTreadmill();
+    session.start('plat');
+    run(10, 16);
+    for (let i = 0; i < 3; i++) {
+      freeze(60);
+      session.tick();
+    }
+    expect(session.frame!.snapshot.speedKmh).toBe(0);
+    session.stop();
   });
 });
