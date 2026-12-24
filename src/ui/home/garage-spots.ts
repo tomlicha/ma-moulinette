@@ -54,7 +54,7 @@ export class GarageSpotsView {
   private readonly buttons = new Map<GarageSpot, HTMLButtonElement>();
   private readonly placed = new Map<GarageSpot, string>();
 
-  constructor(host: HTMLElement, onPick: (spot: GarageSpot) => void) {
+  constructor(private readonly host: HTMLElement, onPick: (spot: GarageSpot) => void) {
     for (const [id, spec] of Object.entries(SPOTS) as [GarageSpot, SpotSpec][]) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -92,6 +92,19 @@ export class GarageSpotsView {
       this.placed.set(id, key);
       Object.assign(b.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: `${Math.round(w)}px`, height: `${Math.round(h)}px` });
     }
+  }
+
+  /** La place de l'étiquette d'un objet à l'écran, depuis le coin de la scène ; rien si elle ne se voit pas. */
+  tagRect(spot: GarageSpot): SpotRect | undefined {
+    const t = this.buttons.get(spot)!.querySelector('.garage-spot-tag')!.getBoundingClientRect();
+    if (!t.width) return undefined;
+    const o = this.host.getBoundingClientRect();
+    return { x: t.left - o.left, y: t.top - o.top, w: t.width, h: t.height };
+  }
+
+  /** L'étiquette posée plus bas (« Moi », sous la tête, quand les noms des amis ont besoin de la place). */
+  setTagLow(spot: GarageSpot, on: boolean): void {
+    this.buttons.get(spot)!.toggleAttribute('data-tag-low', on);
   }
 
   /** Étiquette montrée en permanence (`on`), ou seulement au survol comme le prévoit l'objet. */

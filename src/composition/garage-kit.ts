@@ -95,7 +95,8 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
 
   const placeAll = (v: GarageView) => {
     spots.place(v.rects());
-    visitors.place(v.visitorRects());
+    spots.setTagLow('rider', false); // mesurée à sa place habituelle
+    spots.setTagLow('rider', visitors.place(v.visitorRects(), spots.tagRect('rider')));
     placeComputer();
   };
 
