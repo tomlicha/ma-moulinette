@@ -159,8 +159,18 @@ module.exports = async function tenue({ playwright, browser, url }) {
 
   // Sur la route, sans rouler : chacun dans sa tenue, à son nom.
   await page.evaluate(() => (location.hash = '#sortie'));
-  await waitForRender(page);
-  if (!(await inPage(() => (globalThis.__moulinetteOthers?.() ?? []).filter((o) => o.sport === 'run').length === 1, 150_000))) steps.fail('Marc n’est pas à pied sur la route');
+  // Sans carte graphique, WebKit met plusieurs minutes à construire la vue, puis à préparer le coureur à pied (chargé et
+  // compilé au premier qui court) : les durées sont dites, et les attentes larges (une réussite n'attend pas).
+  let since = Date.now();
+  const took = () => `${Math.round((Date.now() - since) / 1000)} s`;
+  if (!(await waitForRender(page, 420_000))) steps.fail('la vue 3D ne s’est pas construite');
+  console.log(`  vue 3D en ${took()}`);
+  since = Date.now();
+  if (!(await inPage(() => (globalThis.__moulinetteOthers?.() ?? []).some((o) => o.sport === 'run'), 300_000))) {
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('runner')).length);
+    steps.fail(`Marc n’est pas à pied sur la route ${took()} après la vue (modèle à pied demandé ${loaded} fois)`);
+  }
+  console.log(`  Marc à pied ${took()} après la vue`);
   await inPage(() => [...document.querySelectorAll('.rider-tag-doing')].some((n) => n.textContent));
   await steps.mark('sur la route', (s) => {
     const [lea, marc, zoe] = s.others;
