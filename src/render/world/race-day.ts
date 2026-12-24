@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute } from 'three/tsl';
 import { type Steps } from '../../shared/util/background';
 import { crowdMeshes } from './crowd';
-import { FINISH_LINE, raceDayPlan, type Spot, type Tinted } from './race-day-layout';
+import { FINISH_LINE, raceDaySteps, type Spot, type Tinted } from './race-day-layout';
 import { banner, finishLine, flag, raceBarrier, tent } from './race-day-parts';
 import { ASPHALT_LIFT_M, type WorldLayout } from './world-layout';
 
@@ -46,7 +46,7 @@ function instances(name: string, geometry: THREE.BufferGeometry, spots: readonly
 }
 
 export function* buildRaceDay(layout: WorldLayout): Steps<RaceDay> {
-  const plan = raceDayPlan(layout);
+  const plan = yield* raceDaySteps(layout);
   yield;
   const group = new THREE.Group();
   group.name = 'jour-de-course';

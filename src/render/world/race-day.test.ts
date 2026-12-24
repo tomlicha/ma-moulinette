@@ -32,6 +32,13 @@ describe('le jour de course à Montréal', () => {
     expect(triangles).toBeLessThan(80_000);
   });
 
+  it('se construit par petites tranches : la route reste fluide au chargement', () => {
+    const steps = buildRaceDay(layout);
+    let pauses = 0;
+    while (!steps.next().done) pauses++;
+    expect(pauses).toBeGreaterThan(15);
+  });
+
   it('pose la ligne sur la chaussée', () => {
     const at = day.group.getObjectByName('race-line')!;
     expect(Math.hypot(at.position.x - line.x, at.position.z - line.z)).toBeLessThan(0.1);

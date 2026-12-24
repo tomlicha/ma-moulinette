@@ -1,3 +1,4 @@
+import { drain, type Steps } from '../../shared/util/background';
 import { hash } from './building-parts';
 import { SHIRTS, type Person } from './crowd';
 import { junctionArms, junctionOutline, type Pt } from './junction-shape';
@@ -28,6 +29,8 @@ const TENT_M = 9;
 /** Banderoles, oriflammes et tentes à moins de cette distance de la ligne, en m. */
 const DRESSED_M = 100;
 const TENTS_M = 70;
+/** Places cherchées entre deux pauses : chacune cherche la route la plus proche. */
+const PER_SLICE = 60;
 /** Les couleurs des banderoles et des tentes. */
 const BANNERS = [0x1f3a8a, 0xd8262f, 0xf5f5f5, 0xf6d32a];
 const CANOPIES = [0xf5f5f5, 0x24419a, 0xd8262f];
@@ -89,7 +92,10 @@ const POSTS_M = 5;
 /** La part des places du public occupées : serrée à la ligne, clairsemée au loin. */
 const density = (d: number) => (d < 60 ? 0.9 : d < 100 ? 0.7 : 0.45 - (Math.min(d, 200) - 100) * 0.002);
 
-export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
+export const raceDayPlan = (layout: WorldLayout): RaceDayPlan => drain(raceDaySteps(layout));
+
+/** `raceDayPlan` par étapes : des centaines de places à essayer. */
+export function* raceDaySteps(layout: WorldLayout): Steps<RaceDayPlan> {
   const plan: RaceDayPlan = { barriers: [], banners: [], people: [], flags: [], tents: [] };
   const paved = pavedAtNode(layout);
   /** La place à `lat` de l'axe ; rien sur le carrefour, ni si une autre chaussée passe plus près. */
@@ -104,6 +110,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
     const street = streetOf(layout, zone);
     for (const side of [1, -1]) {
       for (let s = zone.from + BARRIER_M / 2, k = 0; s < zone.to; s += BARRIER_M, k++) {
+        if (k % PER_SLICE === 0) yield;
         const b = at(street, s, side, BARRIER_LAT_M, PARKING_LIFT_M);
         if (!b || !apart(plan.barriers, b, 1.7)) continue;
         plan.barriers.push(b);
@@ -112,6 +119,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
       for (const [rank, lat] of RANK_LATS_M.entries()) {
         const lift = lat > 5.6 ? SIDEWALK_LIFT_M : PARKING_LIFT_M;
         for (let s = zone.from + PERSON_M / 2, k = 0; s < zone.to; s += PERSON_M, k++) {
+          if (k % PER_SLICE === 0) yield;
           const r = (salt: number) => hash(k * 1.37 + salt, side * 3.1 + rank * 11.3 + zone.to);
           // Le second rang, plus clairsemé.
           if (r(0) > density(fromLine(zone, s)) * (rank ? 0.6 : 1)) continue;

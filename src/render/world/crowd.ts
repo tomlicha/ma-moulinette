@@ -15,14 +15,14 @@ const asFloat = (n: unknown) => n as ReturnType<typeof float>;
 export const SHIRTS = [0xf6d32a, 0xf6d32a, 0x1a1a1a, 0xd8262f, 0xf5f5f5, 0x24419a, 0xf08a3c, 0x3a9b5c, 0x4cc9f0, 0xe85d9c, 0x8a5cc4, 0x7a7f88];
 const SKINS = [0xf1c7a5, 0xe0ac86, 0xc68a62, 0x9a6544, 0x6b4430, 0xf5d0b5];
 /** Forme colorée d'un facteur constant (multiplié par la couleur de l'instance). */
-export function tinted(geo: THREE.BufferGeometry, k: number): THREE.BufferGeometry {
+function tinted(geo: THREE.BufferGeometry, k: number): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo;
   for (const name of Object.keys(g.attributes)) if (name !== 'position') g.deleteAttribute(name);
   g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.getAttribute('position').count * 3).fill(k), 3));
   return g;
 }
 
-export function fused(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+function fused(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(parts)!;
   g.computeVertexNormals();
   return g;
