@@ -6,6 +6,11 @@ export function courseKicker(course: CourseDef, world: Pick<NetworkDef, 'tagline
   return `Monde · ${(winter ? course.winterTagline : undefined) ?? course.tagline ?? world.tagline ?? world.name}`;
 }
 
+/** Les parcours proposés à ce sport : le stade ne se court qu'à pied. */
+export function coursesFor(network: Pick<RoadNetwork, 'courses'>, sport: 'bike' | 'run'): CourseDef[] {
+  return network.courses.filter((c) => !c.sport || c.sport === sport);
+}
+
 /** « 16,0 km · +370 m » : la longueur de la boucle et ce qu'elle monte. Un parcours plat n'affiche pas de montée. */
 export function courseSummary(stats: { lengthM: number; climbM: number }): string {
   const km = `${fmt1(stats.lengthM / 1000)} km`;
@@ -39,7 +44,7 @@ export class CourseSelection {
 
   /** Les parcours proposés à ce sport. */
   get courses(): CourseDef[] {
-    return this.network.courses.filter((c) => !c.sport || c.sport === this.sport);
+    return coursesFor(this.network, this.sport);
   }
 
   get selected(): CourseDef {

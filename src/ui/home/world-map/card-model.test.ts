@@ -30,6 +30,10 @@ describe('courseCard', () => {
     expect(courseCard(course('rive'), { lengthM: 9200, climbM: 3, maxGradePct: 0.4 }).profile).toBe(true);
   });
 
+  it('le stade aussi : son tour, sans profil', () => {
+    expect(courseCard(course('stade'), { lengthM: 400.2, climbM: 0, maxGradePct: 0 })).toMatchObject({ pinLine: 'piste de 400 m', profile: false });
+  });
+
   it('garde les crédits d’une vraie route', () => {
     expect(courseCard(course('montreal'), { lengthM: 12600, climbM: 260, maxGradePct: 8 }).credit).toBe(course('montreal').credit);
     expect(courseCard(course('col'), { lengthM: 16000, climbM: 372, maxGradePct: 9 }).credit).toBeUndefined();

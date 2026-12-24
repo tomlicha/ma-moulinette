@@ -40,8 +40,6 @@ export function zoneRangesW(ftpW: number): ZoneRange[] {
   });
 }
 
-export const zoneName = (z: Zone) => (z === 'free' ? 'Libre' : ZONES.find((x) => x.id === z)!.name);
-
 export type ZoneTimes = Record<Zone, number>;
 
 /** Secondes passées dans chaque zone d'après la consigne, échantillonnée à la seconde ; un palier libre compte à part. */
