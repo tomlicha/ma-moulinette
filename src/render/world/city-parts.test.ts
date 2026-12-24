@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PartName } from './city-layout';
 import { DETAIL_PARTS, partGeometry } from './city-parts';
 
-const ALL: PartName[] = ['wall', 'trim', 'windows', 'gable', 'door', 'stair', 'balcony'];
+const ALL: PartName[] = ['wall', 'trim', 'windows', 'gable', 'door', 'stair', 'balcony', 'lawn', 'fence', 'hedge'];
 const tris = (p: PartName) => partGeometry(p).getAttribute('position').count / 3;
 const box = (p: PartName) => {
   const g = partGeometry(p);
@@ -41,8 +41,8 @@ describe('les pièces des façades', () => {
     expect(min.x).toBeGreaterThanOrEqual(-0.75);
   });
 
-  it('ne dessinent de près que portes, escaliers et balcons', () => {
-    expect([...DETAIL_PARTS].sort()).toEqual(['balcony', 'door', 'stair']);
+  it('ne dessinent de près que portes, escaliers, balcons et jardins', () => {
+    expect([...DETAIL_PARTS].sort()).toEqual(['balcony', 'door', 'fence', 'hedge', 'lawn', 'stair']);
   });
 });
 
@@ -62,5 +62,16 @@ describe('les couches d’une fenêtre et d’une porte', () => {
   it('écartent d’au moins 3 cm la vitre d’une porte de son panneau', () => {
     const z = depths('door');
     expect(z[z.length - 1]! - z[z.length - 2]!).toBeGreaterThanOrEqual(0.029);
+  });
+});
+
+describe('les jardins', () => {
+  it('ne se dessinent que de près, et leur clôture laisse passer devant la porte', () => {
+    for (const part of ['lawn', 'fence', 'hedge'] as const) expect(DETAIL_PARTS.has(part), part).toBe(true);
+    for (const part of ['fence', 'hedge'] as const) {
+      const at = partGeometry(part).getAttribute('position');
+      for (let i = 0; i < at.count; i++) expect(at.getX(i) <= -0.34 + 1e-6 || at.getX(i) >= -0.16 - 1e-6, `${part} x=${at.getX(i)}`).toBe(true);
+      expect(at.count / 3).toBeLessThan(300);
+    }
   });
 });

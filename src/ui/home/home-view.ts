@@ -111,7 +111,6 @@ export class HomeView {
    * ligne de séance est celle du sport (les séances proposées sont celles du garage).
    */
   setSport(sport: 'bike' | 'run'): void {
-    this.sport = sport;
     this.picker.setSport(sport);
     this.showRank(this.network.course(this.picker.selected())!); // le total change avec le sport
     const run = sport === 'run';
@@ -120,7 +119,6 @@ export class HomeView {
     byId('home-trip-workout').textContent = this.tripLine();
   }
 
-  private sport: 'bike' | 'run' = 'bike';
 
   private tripLine(): string {
     return this.workoutLine;

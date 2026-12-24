@@ -4,7 +4,7 @@ import { WorldMapSession } from './world-map-session';
 function setup(canOpen = true) {
   const screen = { open: vi.fn(), highlight: vi.fn(), close: vi.fn() };
   const deps = {
-    ids: ['col', 'rive', 'montreal'],
+    ids: vi.fn(() => ['col', 'rive', 'montreal']),
     selected: vi.fn(() => 'col'),
     canOpen: vi.fn(() => canOpen),
     choose: vi.fn(),
@@ -21,6 +21,14 @@ describe('WorldMapSession', () => {
     session.open(null);
     expect(screen.open).toHaveBeenCalledWith('col', null);
     expect(deps.covered).toHaveBeenCalledWith(true);
+  });
+
+  it('les parcours de la carte sont relus à chaque ouverture : le sport a pu changer', () => {
+    const { session, screen, deps } = setup();
+    deps.ids.mockReturnValue(['col', 'stade']);
+    deps.selected.mockReturnValue('stade');
+    session.open(null);
+    expect(screen.open).toHaveBeenCalledWith('stade', null);
   });
 
   it('pendant un départ, ne s’ouvre pas', () => {

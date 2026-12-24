@@ -14,8 +14,8 @@ export interface WorldMapIntents {
 }
 
 interface Deps {
-  /** Les parcours de la carte. */
-  ids: readonly string[];
+  /** Les parcours de la carte : ceux du sport du moment. */
+  ids(): readonly string[];
   /** Le parcours retenu. */
   selected(): string;
   /** Faux pendant un départ vers la route : on ne change pas de parcours en partant. */
@@ -45,13 +45,14 @@ export class WorldMapSession implements WorldMapIntents {
   open(opener: HTMLElement | null): void {
     if (this.highlighted !== undefined || !this.deps.canOpen()) return;
     const saved = this.deps.selected();
-    this.highlighted = this.deps.ids.includes(saved) ? saved : this.deps.ids[0]!;
+    const ids = this.deps.ids();
+    this.highlighted = ids.includes(saved) ? saved : ids[0]!;
     this.deps.covered(true);
     this.screen.open(this.highlighted, opener);
   }
 
   highlight(id: string): void {
-    if (this.highlighted === undefined || id === this.highlighted || !this.deps.ids.includes(id)) return;
+    if (this.highlighted === undefined || id === this.highlighted || !this.deps.ids().includes(id)) return;
     this.highlighted = id;
     this.screen.highlight(id);
   }

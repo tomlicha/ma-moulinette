@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import type { StreetPart } from './street-layout';
+import { streetGeometry, STREET_SHADOWS } from './street-parts';
+
+const PARKING: StreetPart[] = ['sedan', 'hatch', 'suv', 'bixi', 'cones', 'steam'];
+const PARTS: StreetPart[] = [...PARKING, 'shelter', 'bench', 'hydrant', 'mailbox'];
+const box = (part: StreetPart) => {
+  const g = streetGeometry(part);
+  g.computeBoundingBox();
+  return g.boundingBox!;
+};
+
+describe('les formes des objets de la rue', () => {
+  it('ont le pied au sol et des couleurs par sommet', () => {
+    for (const part of PARTS) {
+      expect(box(part).min.y, part).toBeGreaterThanOrEqual(-0.05);
+      expect(streetGeometry(part).getAttribute('color').count, part).toBe(streetGeometry(part).getAttribute('position').count);
+    }
+  });
+
+  it('tiennent dans leur bande, de la chaussée au mur', () => {
+    for (const part of PARTS) {
+      const { min, max } = box(part);
+      const half = PARKING.includes(part) ? 1.05 : part === 'shelter' ? 0.75 : 0.55;
+      expect(Math.max(-min.x, max.x), part).toBeLessThanOrEqual(half);
+    }
+  });
+
+  it('donnent des voitures plus longues que larges, plus courtes qu’une place', () => {
+    for (const part of ['sedan', 'hatch', 'suv'] as const) {
+      const { min, max } = box(part);
+      expect(max.z - min.z).toBeGreaterThan(3.5);
+      expect(max.z - min.z).toBeLessThanOrEqual(4.8);
+    }
+  });
+
+  it('restent légères', () => {
+    for (const part of PARTS) expect(streetGeometry(part).getAttribute('position').count / 3, part).toBeLessThan(part === 'bixi' ? 800 : 400);
+  });
+
+  it('laissent les ombres aux seules voitures', () => {
+    expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'suv']);
+  });
+});

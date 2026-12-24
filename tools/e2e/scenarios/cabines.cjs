@@ -47,7 +47,11 @@ module.exports = async function cabines({ browser, url }) {
   const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
   const autoStartBy = Date.now() + 20_000;
   while (Date.now() < autoStartBy && !(await rideOn())) await sleep(500);
-  if (!(await rideOn())) await click('ride-toggle');
+  // Regard et clic d'un seul tenant : sinon le départ automatique peut passer entre les deux, et le clic arrêterait la sortie.
+  await page.evaluate(() => {
+    const toggle = document.getElementById('ride-toggle');
+    if (toggle?.textContent?.trim() !== 'Arrêter la sortie') toggle?.click();
+  });
   // Le pied de l'ascenseur est à 480 m, à quelque 25 km/h.
   await until((s) => Number(s.cosmos) >= 0.9, 420_000);
   await steps.mark('dans l’ascenseur, en pleine galaxie', { cosmos: (c) => Number(c) >= 0.9, hud: /Gare céleste dans/ });

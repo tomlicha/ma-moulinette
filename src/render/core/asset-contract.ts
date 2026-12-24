@@ -112,7 +112,6 @@ export const REGION = {
 } as const;
 
 export type RegionName = keyof typeof REGION;
-export const REGION_COUNT = 35;
 
 /**
  * Les trois paires de lunettes sont toutes dans le modèle, chacune sur ses deux zones : la matière replie les sommets
