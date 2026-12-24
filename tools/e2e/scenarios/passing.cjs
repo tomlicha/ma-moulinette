@@ -77,8 +77,15 @@ module.exports = async function passing({ playwright, browser, url }) {
   // Le départ automatique (premier coup de pédale du trainer simulé) lance la sortie ; sur une machine lente il peut
   // tarder. Le bouton dit si elle tourne : on ne le touche que si elle ne tourne pas, sinon le clic l'arrêterait.
   const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
-  if (!(await waitFor(rideOn, 20_000))) await click('ride-toggle');
-  await waitFor(() => room.riding);
+  // Voir et toucher dans le même appel : sur une page figée par le rendu, le départ automatique peut passer entre les deux,
+  // et le clic arrêterait la sortie qu'il vient de lancer.
+  const startIfStopped = () => page.evaluate(() => {
+    const button = document.getElementById('ride-toggle');
+    if (button && button.textContent?.trim() !== 'Arrêter la sortie') button.click();
+  });
+  if (!(await waitFor(rideOn, 20_000))) await startIfStopped();
+  // La salle ne le sait qu'aux états reçus, qui tardent autant que les images : on attend longtemps, et on le dit.
+  const started = await waitFor(() => room.riding, 240_000);
   // La page relève elle-même la place du joueur, à chaque image où elle change : un dépassement ne dure que quelques
   // secondes, et un saut ne se voit que d'une image à l'autre.
   // La place est écrite à la première image de la sortie, qui tarde sur une machine lente.
@@ -94,6 +101,7 @@ module.exports = async function passing({ playwright, browser, url }) {
     return { now: lanes.at(-1) ?? null, max: Math.max(...lanes), jump: Math.round(jump * 10) / 10 };
   });
   const steps = new Steps(async (label) => ({ label, riding: room.riding, ...(await read()) }));
+  if (!started) steps.fail('la sortie n’a pas démarré au bout de 4 min');
   /** Pose les coureurs de `phase`, attend le déport puis le rabattement. */
   const overtake = async (phase) => {
     await page.evaluate(() => (window.__lanes = [window.__lanes.at(-1) ?? -1.6]));
