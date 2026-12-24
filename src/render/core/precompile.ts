@@ -133,8 +133,9 @@ export interface Compiler {
 
 /**
  * Compile le programme d'un objet même masqué ou hors du champ. `compileAsync` ne relève que ce qui se voit : l'objet et
- * ses parents le sont le temps de l'appel. Il dresse sa liste avant de rendre la main (three.js r186), tout est donc
- * remis en place avant la prochaine image.
+ * ses parents le sont le temps de l'appel. Il teste chaque maillage contre la caméra, jamais un groupe pour ses enfants :
+ * tout ce qui pend sous l'objet (un coureur préparé à l'origine, loin de la caméra) est mis dans le champ de même. Il
+ * dresse sa liste avant de rendre la main (three.js r186), tout est donc remis en place avant la prochaine image.
  */
 export function compileUnseen(renderer: Compiler, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
   const hidden: THREE.Object3D[] = [];
@@ -142,12 +143,15 @@ export function compileUnseen(renderer: Compiler, object: THREE.Object3D, camera
     if (!o.visible) hidden.push(o);
     o.visible = true;
   }
-  const culled = object.frustumCulled;
-  object.frustumCulled = false;
+  const culled: THREE.Object3D[] = [];
+  object.traverse((o) => {
+    if (o.frustumCulled) culled.push(o);
+    o.frustumCulled = false;
+  });
   try {
     return renderer.compileAsync(object, camera, scene);
   } finally {
-    object.frustumCulled = culled;
+    for (const o of culled) o.frustumCulled = true;
     for (const o of hidden) o.visible = false;
   }
 }
