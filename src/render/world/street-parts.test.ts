@@ -10,6 +10,32 @@ const box = (part: StreetPart) => {
   return g.boundingBox!;
 };
 
+const CROSSING: StreetPart[] = ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush'];
+
+describe('les formes des objets des carrefours et des ruelles', () => {
+  it('ont le pied au sol, des couleurs par sommet et restent légères', () => {
+    for (const part of CROSSING) {
+      expect(box(part).min.y, part).toBeGreaterThanOrEqual(-0.05);
+      const at = streetGeometry(part).getAttribute('position').count;
+      expect(streetGeometry(part).getAttribute('color').count, part).toBe(at);
+      expect(at / 3, part).toBeLessThan(400);
+    }
+  });
+
+  it('tendent le feu au-dessus de la chaussée, assez haut pour passer dessous', () => {
+    expect(box('light').max.x).toBeGreaterThan(2);
+    const at = streetGeometry('light').getAttribute('position');
+    for (let i = 0; i < at.count; i++) if (at.getX(i) > 0.6) expect(at.getY(i)).toBeGreaterThanOrEqual(3.5);
+  });
+
+  it('font une barrière basse, plus longue que large', () => {
+    const { min, max } = box('barrier');
+    expect(max.y).toBeLessThanOrEqual(1.2);
+    expect(max.z - min.z).toBeGreaterThanOrEqual(2);
+    expect(max.x - min.x).toBeLessThan(0.6);
+  });
+});
+
 describe('les formes des objets de la rue', () => {
   it('ont le pied au sol et des couleurs par sommet', () => {
     for (const part of PARTS) {
