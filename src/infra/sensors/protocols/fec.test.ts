@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decodeFec,
+  decodeFecPage,
   decodeFecCommandStatus,
   decodeFecTrainerStatus,
   fecPages,
@@ -39,6 +39,9 @@ describe('FE-C over BLE, encodage', () => {
     expect([...m.slice(4, 12)]).toEqual([0x37, 0x20, 0x1c, 0xff, 0x00, 0x0a, 70, 0x00]);
   });
 });
+
+/** Toutes les mesures d'une notification FE-C, pages cumulées. */
+const decodeFec = (b: Uint8Array) => fecPages(b).reduce((m, p) => ({ ...m, ...decodeFecPage(p) }), {} as ReturnType<typeof decodeFecPage>);
 
 describe('FE-C over BLE, décodage', () => {
   it('lit puissance et cadence (page 25)', () => {

@@ -24,9 +24,6 @@ const URLS: Record<Figure, { avatar: string; runner: string; garage: string }> =
   f: { avatar: avatarFUrl, runner: runnerFUrl, garage: garageFUrl },
 };
 
-/** L'adresse du personnage du garage, pour le précharger avant three.js (garage-preload.ts). */
-export const garageModelUrl = (figure: Figure) => URLS[figure].garage;
-
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 /** Modèles partagés par tous les coureurs ; chaque coureur en clone la scène. */
