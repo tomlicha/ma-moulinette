@@ -22,6 +22,7 @@ const PALETTES: Record<string, PosterPalette> = {
   tremblant: { theme: 'day', sky: ['#c2410c', '#f59e0b', '#fde7b0'], ridges: ['#8a4a22', '#b45309', '#5c2d0e'] },
   montreal: { theme: 'day', sky: ['#1d4ed8', '#38bdf8', '#fef3c7'], ridges: ['#64748b', '#be123c', '#1e293b'] },
   'arc-en-ciel': { theme: 'night', sky: ['#0b1030', '#2a1f66', '#7a3fa8'], ridges: ['#ff5d8f', '#2ec4b6', '#1b1b4a'] },
+  stade: { theme: 'indoor', sky: ['#1f4e8c', '#3f7fc0', '#b9dcf2'], ridges: ['#c4553f', '#d9745c', '#4f8f3e'] },
   velodrome: { theme: 'indoor', sky: ['#222a3a', '#3a465c', '#6b7a94'], ridges: ['#c08a52', '#2f6fb0', '#14263d'] },
 };
 const UNKNOWN: PosterPalette = { theme: 'day', sky: ['#2563a8', '#7cc0e8', '#fbe9c0'], ridges: ['#7c8a5a', '#4f7a3a', '#2f4f2a'] };

@@ -1,3 +1,5 @@
+import type { LogFn } from '../../shared/util/log';
+
 /**
  * Écran allumé tant qu'on est sur l'application (tous les écrans, sur ordinateur comme sur tablette ou téléphone) : on ne
  * touche pas l'écran pendant une séance ERG, et la mise en veille de l'appareil suspendrait la page (enregistrement,
@@ -16,7 +18,7 @@ export interface WakeEnv {
   document: Pick<Document, 'visibilityState' | 'addEventListener'>;
   /** Bluefy seulement : son réglage d'assombrissement de l'écran. */
   screenDim?: { setScreenDimEnabled(enabled: boolean): unknown };
-  log?: (msg: string) => void;
+  log?: LogFn;
 }
 
 export function createKeepAwake(env: WakeEnv) {
@@ -31,7 +33,7 @@ export function createKeepAwake(env: WakeEnv) {
     try {
       await env.screenDim?.setScreenDimEnabled(!on);
     } catch (e) {
-      env.log?.(`écran allumé : refusé par Bluefy (${e instanceof Error ? e.message : e})`);
+      env.log?.(`écran allumé : refusé par Bluefy (${e instanceof Error ? e.message : e})`, 'info');
     }
   };
 
@@ -51,7 +53,7 @@ export function createKeepAwake(env: WakeEnv) {
       })
       .catch((e: unknown) => {
         // Avec l'appel de Bluefy, le refus du verrou est attendu : il ne dit pas que l'écran va s'éteindre.
-        if (!env.screenDim) env.log?.(`écran allumé : refusé (${e instanceof Error ? e.message : e})`);
+        if (!env.screenDim) env.log?.(`écran allumé : refusé (${e instanceof Error ? e.message : e})`, 'info');
       })
       .finally(() => (pending = undefined));
     await pending;

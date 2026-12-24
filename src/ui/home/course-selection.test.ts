@@ -71,3 +71,24 @@ describe('courseKicker', () => {
     expect(kicker('col', true)).toBe('Monde · Automne');
   });
 });
+
+describe('CourseSelection et le sport', () => {
+  it('ne propose le stade qu’en course à pied', () => {
+    const s = new CourseSelection(WORLDS, memory(), 'c');
+    expect(s.courses.map((c) => c.id)).not.toContain('stade');
+    expect(s.select('stade')).toBe(false);
+    s.setSport('run');
+    expect(s.courses.map((c) => c.id)).toContain('stade');
+  });
+
+  it('garde le stade choisi tant que le sport du garage n’est pas connu, et au retour à la course', () => {
+    const store = memory({ c: 'stade' });
+    const s = new CourseSelection(WORLDS, store, 'c');
+    expect(s.selected.id).toBe('col'); // à vélo, jamais sur le stade
+    expect(s.setSport('run')).toBe(true);
+    expect(s.selected.id).toBe('stade');
+    expect(s.setSport('bike')).toBe(true);
+    expect(s.selected.id).toBe('col');
+    expect(store.getItem('c')).toBe('stade');
+  });
+});

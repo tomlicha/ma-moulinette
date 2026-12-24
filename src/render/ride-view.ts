@@ -456,10 +456,10 @@ export class RideView {
     const pt = this.journey.pointAt(distanceM);
     // Au départ : le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
     if (!distanceM) {
-      this.setLane(LANE_M);
-      this.cameraLane = LANE_M;
+      this.setLane(this.laneOf(pt.edgeId));
+      this.cameraLane = this.laneOf(pt.edgeId);
     }
-    const a = anchorAt(pt, LANE_M, 0);
+    const a = anchorAt(pt, this.laneOf(pt.edgeId), 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
 
@@ -753,6 +753,11 @@ export class RideView {
     poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : steer);
   }
 
+  /** Le couloir habituel sur la route `edgeId` : celui qu'elle impose, sinon à droite de l'axe. */
+  private laneOf(edgeId: string): number {
+    return this.layout.network.edges.get(edgeId)?.def.laneM ?? LANE_M;
+  }
+
   /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
   private setLane(lane: number) {
     this.lane = lane;
@@ -786,7 +791,7 @@ export class RideView {
     this.fwd.set(f.x, 0, f.z);
     const back = CHASE_BACK_M + (cabin?.backM ?? 0) * k;
     // Elle ne suit le coureur qui change de ligne qu'avec retard et à moitié (`chaseLane`).
-    this.cameraLane = chaseLane(this.cameraLane, this.lane, LANE_M, dtS);
+    this.cameraLane = chaseLane(this.cameraLane, this.lane, this.laneOf(this.journey.pointAt(this.dist).edgeId), dtS);
     const side = sideOf(this.heading);
     const cx = this.p.x + side.x * (this.cameraLane - this.lane);
     const cz = this.p.z + side.z * (this.cameraLane - this.lane);
@@ -898,7 +903,8 @@ export class RideView {
     this.shownDistance.step(now, dt, lift ? lift.lengthM / lift.durationS : speedMs);
     const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
-    this.setLane(lanes.self);
+    // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.
+    this.setLane(lanes.self + this.laneOf(this.journey.pointAt(this.dist).edgeId) - LANE_M);
     this.place(this.dist, dt);
     if (this.figure === 'run' && this.runner) {
       this.runner.animate(dt, this.state.stepCadenceSpm ?? 0, this.state.gait ?? 'stand', speedMs);

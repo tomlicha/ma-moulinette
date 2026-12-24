@@ -8,7 +8,8 @@ export interface CourseLoop {
 }
 
 export function courseLoops(network: RoadNetwork): CourseLoop[] {
-  return network.courses.map((c) => ({
+  // Un parcours réservé à la course (le stade) n'est pas une boucle à boucler : un cycliste ne peut pas le faire.
+  return network.courses.filter((c) => !c.sport).map((c) => ({
     id: c.id,
     name: c.name,
     roads: network.courseLegs(c).map((leg) => `${leg.forward ? '>' : '<'}${leg.edge.id}`),

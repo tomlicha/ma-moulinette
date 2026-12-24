@@ -1,3 +1,6 @@
+// Un fichier à part (`no-inline`) : ce dessin ne pèse pas sur le JS du lancement, le navigateur le charge à l’affichage.
+import stadeScene from '../../assets/scene-stade.svg?url&no-inline';
+
 /**
  * Fonds de l'écran d'accueil : des scènes dessinées dans la direction graphique du jeu, qui se relaient toutes les minutes.
  * Référence : docs/design/accueil-appareils.md. Les `id` internes de chaque dessin sont uniques (ils partagent le même document).
@@ -271,6 +274,11 @@ export const HOME_SCENES: HomeScene[] = [
 <g transform="translate(290 78)"><ellipse cx="0" cy="0" rx="12" ry="5" fill="#E9ECEF"/><rect x="-22" y="-8" width="44" height="2" fill="#555"/><path d="M10 0 L30 -3" stroke="#E9ECEF" stroke-width="3"/><rect x="-1" y="-8" width="2" height="4" fill="#555"/></g>
 <g><rect x="448" y="120" width="4" height="4" fill="#F2C230"/><rect x="458" y="132" width="3" height="3" fill="#E4572E"/><rect x="432" y="128" width="3" height="3" fill="#fff"/><rect x="470" y="116" width="3" height="3" fill="#3F95DB"/><rect x="426" y="144" width="3" height="3" fill="#35B7A3"/></g>
 `,
+  },
+  {
+    name: 'Stade',
+    description: 'La piste d’athlétisme du vélodrome · 400 m le tour, à courir.',
+    svg: `<image href="${stadeScene}" width="800" height="420"/>`,
   },
 ];
 
