@@ -1,4 +1,5 @@
 import { HR_SOURCE_NAME, hrZoneRanges, type HrOrigin, type HrSource, type HrZones } from '../../domain/hr/hr-zones';
+import './hr-zones.css';
 
 export interface HrZonesIntents {
   import(source: HrSource): void;

@@ -277,29 +277,3 @@
   .rc-status-text span { font-size: 13px; }
   .rc-actions:is([data-state='error'], [data-state='none']) .rc-status-text span { white-space: nowrap; }
 }
-
-/* Étalonnage de fin de course : une feuille posée sur la carte, hors de la grille du « Bilan » couché. */
-.rc-calib {
-  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px 36px;
-  border-radius: inherit; background: var(--rc-page); overflow: auto;
-}
-.rc-calib[hidden] { display: none; }
-.rc-calib h3 { margin: 0; font: 700 28px/1.1 'Barlow Condensed', Barlow, system-ui, sans-serif; }
-.rc-calib-help { margin: 0; max-width: 56ch; font-size: 16px; color: var(--rc-muted); }
-.rc-calib-row { display: flex; align-items: center; gap: 10px; }
-.rc-calib-row label { flex: none; font-size: 15px; font-weight: 600; color: var(--rc-muted); }
-.rc-calib-row input {
-  width: 9ch; height: 52px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--rc-input-line); background: var(--rc-input-bg);
-  color: var(--rc-fg); font: 700 24px Barlow, system-ui, sans-serif; text-align: right;
-}
-.rc-calib-unit { font-size: 18px; font-weight: 600; color: var(--rc-muted); }
-.rc-calib-msg { margin: 0; min-height: 1.3em; font-size: 15px; font-weight: 600; color: var(--rc-err); }
-.rc-calib-actions { display: flex; align-items: center; gap: 16px; }
-.rc-calib-actions .rc-ghost { height: 52px; font-size: 17px; }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  .rc-calib { padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); gap: 8px; }
-  .rc-calib h3 { font-size: 22px; }
-  .rc-calib-help { font-size: 13px; }
-  .rc-calib-row input { height: 44px; font-size: 20px; }
-  .rc-calib-actions .rc-ghost { height: 44px; font-size: 15px; }
-}

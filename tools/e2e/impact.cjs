@@ -161,7 +161,7 @@ const SCENARIOS = {
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts', 'src/ui/whatsnew/{news-card-body.ts,whats-new-art.ts,whatsnew.css}',
   ],
   runzones: [
-    'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
+    'src/ui/devices/run-zones{-view.ts,.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
     'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
     'src/app/garage-rider-sheet.ts', 'src/composition/{garage-rider,garage-kit,progress-kit}.ts', 'src/ui/home/garage-rider*',
   ],
@@ -170,7 +170,7 @@ const SCENARIOS = {
     'src/infra/sensors/run-sensors.ts', 'src/composition/{recap,run-garage}.ts',
   ],
   hrzones: [
-    'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/{hr-zones-view.ts,garage.css}',
+    'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/hr-zones{-view.ts,.css}',
     'src/infra/net/hr-zones.ts', 'src/infra/export/strava/zones.ts', 'src/infra/integrations/intervals/hr-zones.ts', 'src/ui/ride/{hud,hud-presenter}.ts',
   ],
   cabines: [
