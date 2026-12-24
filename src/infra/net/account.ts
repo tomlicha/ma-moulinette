@@ -6,6 +6,7 @@
 import type { DeviceAccount } from '../../shared/protocol/account-removal';
 import type { User } from '../../shared/protocol/user';
 import { CSRF_HEADER } from '../../shared/protocol/csrf';
+import { AUTH_SCHEME } from '../native/shell';
 
 export type { User } from '../../shared/protocol/user';
 
@@ -93,7 +94,7 @@ export type SystemAuth = (o: { url: string; callbackScheme: string }) => Promise
 export async function nativeStravaLogin(auth: SystemAuth, origin = location.origin, f: Fetch = fetch): Promise<boolean> {
   let back: string;
   try {
-    ({ url: back } = await auth({ url: `${origin}${AUTH}login?native=1`, callbackScheme: 'moulinette' }));
+    ({ url: back } = await auth({ url: `${origin}${AUTH}login?native=1`, callbackScheme: AUTH_SCHEME }));
   } catch {
     return false; // fermée par le coureur
   }

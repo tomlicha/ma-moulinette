@@ -50,8 +50,6 @@ export interface Workout {
 
 export class WorkoutParseError extends Error {}
 
-export const isRun = (w: Pick<Workout, 'sport'> | undefined) => w?.sport === 'run';
-
 export const totalDurationS = (w: Workout) => w.steps.reduce((s, x) => s + x.durationS, 0);
 
 /**

@@ -9,11 +9,15 @@ import type { PartName } from './city-layout';
  */
 
 /** Ce qui ne se lit que de près : dessiné autour du cycliste seulement (`NearbyInstances`). */
-export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony']);
+export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony', 'lawn', 'fence', 'hedge']);
 
 const WHITE = 0xffffff;
 const FRAME = 0xe9e4da;
 const GLASS = 0x3d5a75;
+const LAWN = 0x6f9a4a;
+const PATH = 0xbdb7ab;
+const RAILING = 0x3a404a;
+const HEDGE = 0x3f7a45;
 /** L'encadrement d'une porte, plus sombre que la porte. */
 const SURROUND = 0x8a8a8a;
 
@@ -82,6 +86,24 @@ function balcony(): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** La porte est au quart gauche du logement : la clôture s'ouvre devant elle. */
+const GATE: readonly (readonly [number, number])[] = [[-0.5, -0.34], [-0.16, 0.5]];
+
+/** La pelouse (largeur 1, profondeur 1 depuis la façade) et l'allée de la porte. Son dessous cache le creux du sol. */
+const lawn = () => [box(1, 0.44, 1, 0, -0.4, 0.5, LAWN), box(0.16, 0.02, 1, -0.25, 0.04, 0.5, PATH)];
+
+/** La clôture de fer au bord de la pelouse : largeur 1, épaisseur en mètres (elle ne s'étire pas avec le jardin). */
+function fence(): THREE.BufferGeometry[] {
+  return GATE.flatMap(([from, to]) => {
+    const parts = [0.3, 0.75].map((y) => box(to - from, 0.05, 0.04, (from + to) / 2, y, -0.02, RAILING));
+    const n = Math.max(2, Math.round((to - from) / 0.11) + 1);
+    for (let k = 0; k < n; k++) parts.push(box(0.008, 0.9, 0.04, from + 0.004 + (k * (to - from - 0.008)) / (n - 1), 0, -0.02, RAILING));
+    return parts;
+  });
+}
+
+const hedge = () => GATE.map(([from, to]) => box(to - from, 0.7, 0.4, (from + to) / 2, 0, -0.2, HEDGE));
+
 const unitBox = () => [box(1, 1, 1, 0, 0, 0)];
 
 const SHAPES: Record<PartName, () => THREE.BufferGeometry[]> = {
@@ -92,6 +114,9 @@ const SHAPES: Record<PartName, () => THREE.BufferGeometry[]> = {
   door,
   stair,
   balcony,
+  lawn,
+  fence,
+  hedge,
 };
 
 export function partGeometry(part: PartName): THREE.BufferGeometry {

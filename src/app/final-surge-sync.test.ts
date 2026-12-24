@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { finalSurgeSyncWindow, synchronizeFinalSurge } from './final-surge-sync';
+import { synchronizeFinalSurge } from './final-surge-sync';
+import { providerSyncWindow } from './provider-sync';
 
 describe('Final Surge automatic synchronization', () => {
   it('uses a rolling 14-calendar-day window including today', () => {
-    expect(finalSurgeSyncWindow(new Date(2026, 10, 20, 16))).toEqual({
+    expect(providerSyncWindow(new Date(2026, 10, 20, 16))).toEqual({
       startDate: '2026-11-20',
       endDate: '2026-12-03',
     });

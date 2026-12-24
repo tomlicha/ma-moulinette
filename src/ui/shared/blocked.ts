@@ -36,8 +36,6 @@ export function setBlocked(el: HTMLButtonElement, reason?: string | BlockReason)
   if (owner === el) fill(r); // raison changée pendant l'affichage
 }
 
-export const blockedReason = (el: HTMLElement) => reasons.get(el)?.text;
-
 function fill(r: BlockReason) {
   tipText.textContent = r.text;
   tipAction.hidden = !r.action;
