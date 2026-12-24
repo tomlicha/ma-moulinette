@@ -93,5 +93,6 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     group.add(mesh);
   }
   group.userData.buildings = list.length;
+  group.userData.footprints = list; // les rues s'en servent : rien ne se pose dans un immeuble
   return group;
 }

@@ -14,11 +14,15 @@ export interface CourseCard {
   profile: boolean;
 }
 
-/** Ce que la carte des parcours dit d'un parcours. La piste du vélodrome s'annonce par son tour. */
+/** Les pistes : elles s'annoncent par leur tour, sans profil. */
+const TRACKS = new Set(['velodrome', 'stade']);
+
+/** Ce que la carte des parcours dit d'un parcours. Les pistes (vélodrome, stade) s'annoncent par leur tour. */
 export function courseCard(course: CourseDef, stats: { lengthM: number; climbM: number; maxGradePct: number }): CourseCard {
-  const base = { name: course.name, credit: course.credit, profile: course.id !== 'velodrome' };
+  const track = TRACKS.has(course.id);
+  const base = { name: course.name, credit: course.credit, profile: !track };
   const flat = { value: 'plat', label: 'relief' };
-  if (course.id === 'velodrome') {
+  if (track) {
     const lap = `${Math.round(stats.lengthM / 10) * 10} m`;
     return { ...base, chips: [{ value: lap, label: 'le tour' }, flat], pinLine: `piste de ${lap}` };
   }
