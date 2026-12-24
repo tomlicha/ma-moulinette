@@ -365,6 +365,72 @@ describe('OthersLayer : le vélo choisi', () => {
     expect(asked).toBe(1);
     expect(onTri(layer)).toEqual([false]);
   });
+
+  describe('compilé avant de paraître', () => {
+    const flush = () => new Promise((r) => setTimeout(r));
+    /** Des préparations en attente : chacune retient ce qu'on lui a donné à compiler. */
+    const slow = () => {
+      const waiting: { object: THREE.Object3D; done: () => void }[] = [];
+      const prepare = (object: THREE.Object3D) => new Promise<void>((done) => waiting.push({ object, done }));
+      return { waiting, prepare };
+    };
+
+    it('le vélo de route reste tant que celui de triathlon n’est pas compilé, options comprises ; l’essai reste', async () => {
+      const { waiting, prepare } = slow();
+      const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => new Promise(() => {}), undefined, prepare, () => Promise.resolve(triBike()));
+      const gone = vi.spyOn(Rider.prototype, 'dispose');
+      layer.place(0.016, [tri(1)], self);
+      await flush();
+      layer.place(0.016, [tri(1)], self);
+      expect(onTri(layer)).toEqual([false]);
+      expect(waiting).toHaveLength(1);
+      expect(waiting[0]!.object.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(true);
+      waiting[0]!.done();
+      await flush();
+      layer.place(0.016, [tri(1)], self);
+      expect(onTri(layer)).toEqual([true]);
+      expect(gone).not.toHaveBeenCalled(); // libéré, le moteur oublierait son programme
+      layer.dispose();
+      expect(gone).toHaveBeenCalledTimes(2);
+      gone.mockRestore();
+    });
+
+    it('au loin, le porteur reste complet tant que le vélo allégé n’est pas compilé', async () => {
+      const { waiting, prepare } = slow();
+      const light = async (full: RiderAssets) => {
+        const bike = full.bike.clone(true);
+        bike.add(Object.assign(new THREE.Object3D(), { name: 'allégé' }));
+        return { bike, avatar: full.avatar };
+      };
+      const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, light, undefined, prepare, () => Promise.resolve(triBike()));
+      const riders = [1, 2, 3, 4].map((slot) => ({ ...tri(slot), point: { ...tri(slot).point, x: 10 * slot } }));
+      const farIsLight = () => {
+        layer.place(0.016, riders, self);
+        return layer.group.children.filter((g) => has(g, 'contre-la-montre') && has(g, 'allégé')).length;
+      };
+      farIsLight();
+      await flush();
+      waiting[0]!.done(); // le complet
+      await flush();
+      farIsLight(); // le complet monté : son allégé se calcule, puis se compile
+      await flush();
+      expect(farIsLight()).toBe(0);
+      expect(waiting).toHaveLength(2);
+      waiting[1]!.done();
+      await flush();
+      expect(farIsLight()).toBe(1);
+      layer.dispose();
+    });
+
+    it('la couche jetée pendant le chargement ne prépare rien', async () => {
+      const { waiting, prepare } = slow();
+      const layer = new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => new Promise(() => {}), undefined, prepare, () => Promise.resolve(triBike()));
+      layer.place(0.016, [tri(1)], self);
+      layer.dispose();
+      await flush();
+      expect(waiting).toHaveLength(0);
+    });
+  });
 });
 
 /** Les mêmes modèles, avec un maillage à squelette sur le buste : de quoi recevoir l'écusson. */

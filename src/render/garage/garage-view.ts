@@ -27,7 +27,7 @@ import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
-import { Runner, runnerSteps } from '../riders/runner';
+import { runnerSteps } from '../riders/runner';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
 import { drawBoard, drawCalendar, drawPoster, drawScreen, makeCanvas, type BoardContent, type CalendarPage, type MiniScreen, type PosterContent } from './garage-textures';
 
@@ -93,8 +93,6 @@ export class GarageView {
   private friendTri?: Promise<void>;
   private friendTriSource?: THREE.Group;
   private friendRunnerSource?: THREE.Group;
-  /** Le coureur d'ami compilé d'avance, jamais montré : libéré, le moteur oublierait son programme avec sa matière. */
-  private friendRunnerSample?: Runner;
   /** Un dessin d'ami est prêt à paraître : la scène est à redessiner. */
   onChange?: () => void;
   /** Le rideau de la porte, levé au repos. */
@@ -394,10 +392,7 @@ export class GarageView {
         this.friendRunnerSource = avatar;
         // L'écusson et les poses du modèle, une étape par image : d'un bloc, le premier coureur figeait la page.
         await overFrames(runnerSteps(avatar));
-        if (this.disposed) return;
-        const sample = (this.friendRunnerSample = new Runner(avatar));
-        await this.prepareFriend(sample.group).catch(() => {});
-        if (!this.disposed) this.outside.setRunners(avatar);
+        if (!this.disposed) await this.outside.setRunners(avatar);
       })
       .catch((e: unknown) => {
         this.friendRunner = undefined; // le prochain ami à pied réessaie
@@ -412,7 +407,7 @@ export class GarageView {
       .then((bike) => {
         if (this.disposed) return disposeTree(bike);
         this.friendTriSource = bike;
-        this.outside.setTriBike(bike);
+        return this.outside.setTriBike(bike);
       })
       .catch((e: unknown) => {
         this.friendTri = undefined; // le prochain habillage réessaie
@@ -737,7 +732,6 @@ export class GarageView {
   dispose(): void {
     this.disposed = true;
     this.outside.dispose(); // les combinaisons en cours de construction s'arrêtent
-    this.friendRunnerSample?.dispose();
     disposeTree(this.scene);
     for (const model of this.bikes.values()) disposeTree(model);
     if (this.friendAvatar) disposeTree(this.friendAvatar);

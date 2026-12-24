@@ -168,7 +168,7 @@ describe('les amis à pied et leur tenue', () => {
   it('un ami à pied paraît sans vélo, en foulée s’il court, debout sinon', () => {
     const { outside, bikes, feet } = both();
     outside.setFriends([lea]);
-    outside.setRunners({} as never);
+    void outside.setRunners({} as never);
     expect(feet[0]!.group.visible).toBe(true);
     expect(bikes[0]!.group.visible).toBe(false);
     expect(outside.state()).toEqual([{ slot: 1, shown: 'run' }]);
@@ -188,7 +188,7 @@ describe('les amis à pied et leur tenue', () => {
 
   it('au départ il sort en courant', () => {
     const { outside, feet } = both();
-    outside.setRunners({} as never);
+    void outside.setRunners({} as never);
     outside.setFriends([{ ...lea, running: false }]);
     outside.step(true, 0.5);
     expect(feet[0]!.posed[2]).toBe('run');
@@ -221,7 +221,7 @@ describe('le vélo de triathlon d’un ami', () => {
     const lea = { slot: 1, name: 'Léa', riding: true, outfit: { bike: 'velo-triathlon' } };
     outside.setFriends([lea]);
     expect(mounted.at(-1)).toBe('route');
-    outside.setTriBike(tri);
+    void outside.setTriBike(tri);
     expect(mounted.at(-1)).toBe('tri');
     outside.setFriends([{ slot: 2, name: 'Marc', riding: true }]);
     expect(mounted.at(-1)).toBe('route');
@@ -236,14 +236,14 @@ describe('les dessins des amis, derrière la porte', () => {
     dispose: vi.fn(),
   });
 
-  it('leurs coureurs reçoivent la préparation : l’écusson ou la combinaison ne figent pas le garage', () => {
+  it('leurs coureurs reçoivent la préparation : l’écusson ou la combinaison ne figent pas le garage', async () => {
     const prepare = () => Promise.resolve();
     const given: unknown[] = [];
     const make = (_: unknown, p: unknown) => (given.push(p), body());
     const outside = new GarageOutside(make, make, prepare);
     outside.setRiders({} as never);
-    outside.setRunners({} as never);
-    expect(given).toEqual(Array(6).fill(prepare));
+    await outside.setRunners({} as never);
+    expect(given.filter(Boolean)).toEqual(Array(6).fill(prepare)); // l'essai compilé d'avance, sans tenue, n'en a pas besoin
   });
 
   it('jeté avec le garage, il libère chacun : une combinaison en construction s’arrête là', () => {
@@ -251,8 +251,84 @@ describe('les dessins des amis, derrière la porte', () => {
     const make = () => (made.push(body()), made.at(-1)!);
     const outside = new GarageOutside(make, make);
     outside.setRiders({} as never);
-    outside.setRunners({} as never);
+    void outside.setRunners({} as never);
     outside.dispose();
     expect(made.map((m) => m.dispose.mock.calls.length)).toEqual(Array(6).fill(1));
+  });
+});
+
+describe('compilés avant de paraître, derrière la porte', () => {
+  const flush = () => new Promise((r) => setTimeout(r));
+  const lea = { slot: 1, name: 'Léa', riding: true, outfit: { bike: 'velo-triathlon' } };
+  /** Un dehors aux préparations retenues ; `bodies` : chaque corps créé, avec le vélo qu'il a monté. */
+  function slow() {
+    const bodies: { group: THREE.Group; mesh: THREE.Mesh; disc: THREE.Object3D; mounted: unknown[]; dispose: ReturnType<typeof vi.fn> }[] = [];
+    const waiting: (() => void)[] = [];
+    const make = () => {
+      const mesh = new THREE.Mesh();
+      mesh.receiveShadow = true;
+      const rear = Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearWheel, visible: false });
+      const disc = Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearDisc, visible: false });
+      const body = { group: new THREE.Group().add(mesh, rear, disc) as THREE.Group, mesh, disc, mounted: [] as unknown[], dispose: vi.fn() };
+      bodies.push(body);
+      return { ...body, material: { paint: () => {} }, setBike: (b: THREE.Group) => void body.mounted.push(b.name || 'route'), animate: () => {} };
+    };
+    const outside = new GarageOutside(make, make, () => new Promise<void>((done) => waiting.push(done)));
+    const tri = Object.assign(new THREE.Group(), { name: 'tri' });
+    return { outside, bodies, waiting, tri };
+  }
+
+  it('le vélo de route reste tant que celui de triathlon n’est pas compilé, options comprises, sans ombre comme les amis', async () => {
+    const { outside, bodies, waiting, tri } = slow();
+    outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
+    outside.setFriends([lea]);
+    void outside.setTriBike(tri);
+    const sample = bodies[3]!;
+    expect(waiting).toHaveLength(1);
+    expect([sample.disc.visible, sample.mesh.receiveShadow, sample.group.parent]).toEqual([true, false, null]);
+    expect(bodies[0]!.mounted.at(-1)).toBe('route');
+    waiting[0]!();
+    await flush();
+    expect(bodies[0]!.mounted.at(-1)).toBe('tri');
+    expect(sample.dispose).not.toHaveBeenCalled(); // libéré, le moteur oublierait son programme
+    outside.dispose();
+    expect(sample.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('arrivé avant le modèle des amis, le vélo de triathlon se compile avec lui', async () => {
+    const { outside, bodies, waiting, tri } = slow();
+    outside.setFriends([lea]);
+    void outside.setTriBike(tri);
+    expect(waiting).toHaveLength(0);
+    outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
+    expect(waiting).toHaveLength(1);
+    expect(bodies[0]!.mounted.at(-1)).toBe('route');
+    waiting[0]!();
+    await flush();
+    expect(bodies[0]!.mounted.at(-1)).toBe('tri');
+  });
+
+  it('les coureurs à pied ne paraissent qu’une fois leur programme compilé, sans ombre comme eux', async () => {
+    const { outside, bodies, waiting } = slow();
+    void outside.setRunners(new THREE.Group());
+    expect(bodies).toHaveLength(1);
+    expect([bodies[0]!.mesh.receiveShadow, bodies[0]!.group.parent]).toEqual([false, null]);
+    waiting[0]!();
+    await flush();
+    expect(bodies).toHaveLength(4);
+  });
+
+  it('détruit pendant la compilation : rien n’est monté ensuite', async () => {
+    const { outside, bodies, waiting, tri } = slow();
+    outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never);
+    outside.setFriends([lea]);
+    void outside.setTriBike(tri);
+    void outside.setRunners(new THREE.Group());
+    outside.dispose();
+    waiting.forEach((done) => done());
+    await flush();
+    expect(bodies[0]!.mounted).not.toContain('tri');
+    expect(bodies).toHaveLength(5); // trois cyclistes et deux essais, aucun coureur de plus
+    expect(bodies.map((b) => b.dispose.mock.calls.length)).toEqual(Array(5).fill(1));
   });
 });

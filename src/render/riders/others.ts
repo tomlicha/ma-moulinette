@@ -4,6 +4,7 @@ import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
 import { lightRiderAssets, lightRunnerModel } from './light-assets';
 import { overFrames } from '../core/over-frames';
+import { unveilBikeOptions } from '../core/bike-options';
 import type { Prepare } from './chest-logo';
 import { kitOfRider } from './rider-kit';
 import { Runner, runnerSteps } from './runner';
@@ -125,10 +126,10 @@ export class OthersLayer {
   private readonly lightRunners = new Map<Figure, THREE.Group | null>();
   private readonly lighteningRunners = new Set<Figure>();
   /** Un coureur par modèle compilé, jamais montré : libéré, le moteur oublierait son programme avec sa matière. */
-  private readonly rehearsed: Runner[] = [];
+  private readonly rehearsed: (Rider | Runner)[] = [];
   private disposed = false;
   private readonly triModels = new Map<string, RiderAssets>();
-  /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi ; `null` : indisponible. */
+  /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi puis compilé ; `null` : indisponible. */
   private triBike?: THREE.Group | null;
   private loadingTri = false;
 
@@ -175,10 +176,12 @@ export class OthersLayer {
   private prepareLight(key: string, full: RiderAssets): void {
     if (this.lightening.has(key)) return;
     this.lightening.add(key);
-    void this.lighten(full).then(
-      (light) => this.lightModels.set(key, light),
-      () => {},
-    );
+    void this.lighten(full)
+      .then(async (light) => {
+        if (full.bike === this.triBike) await this.rehearseBike(light); // fondu d'un bloc, il a ses propres programmes
+        this.lightModels.set(key, light);
+      })
+      .catch(() => {});
   }
 
   /** Le vélo que monte ce coureur : celui de triathlon s'il l'a choisi et qu'il est là, la route en attendant. */
@@ -188,10 +191,28 @@ export class OthersLayer {
     if (this.triBike === undefined && !this.loadingTri && this.loadBike) {
       this.loadingTri = true;
       this.loadBike('tri')
-        .then((bike) => (this.triBike = bike))
-        .catch(() => (this.triBike = null));
+        .then(async (bike) => {
+          await this.rehearseBike({ bike, avatar: this.models.get('m')!.avatar });
+          this.triBike = bike;
+        })
+        .catch((e: unknown) => {
+          console.warn('rendu 3D : vélo de triathlon indisponible', e);
+          this.triBike = null;
+        });
     }
     return 'road';
+  }
+
+  /**
+   * Avant qu'un vélo de triathlon paraisse : monté sur un coureur jamais montré, toutes options dehors, ses poses se
+   * calculent et ses programmes se compilent hors de la boucle d'images. Un modèle incomplet échoue ici.
+   */
+  private async rehearseBike(assets: RiderAssets): Promise<void> {
+    if (this.disposed || !this.prepare) return;
+    const sample = new Rider(assets);
+    this.rehearsed.push(sample);
+    unveilBikeOptions(sample.group);
+    await this.prepare(sample.group).catch((e: unknown) => console.warn('rendu 3D : préparation du vélo impossible', e)); // il compilera à sa première image
   }
 
   /** Les modèles complets de ce personnage avec ce vélo ; `undefined` tant qu'il n'est pas là. */
