@@ -2,7 +2,8 @@
 // Démarrage au premier coup de pédale : sur l'écran Sortie, tant que rien n'a été lancé à la main, la première puissance
 // démarre la séance choisie (et la sortie qui la porte), ou la sortie libre ; un arrêt volontaire n'est pas défait par
 // le pédalage qui continue (le trainer simulé pédale en continu). Une séance choisie pendant une sortie libre part au
-// retour sur l'écran Sortie.
+// retour sur l'écran Sortie. Une séance prévue aujourd'hui est choisie d'office à l'ouverture et part de même ; arrêtée, ni
+// le pédalage ni le retour par l'accueil ne la relancent.
 const { openPage, sleep, Steps } = require('../lib.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
@@ -98,5 +99,63 @@ module.exports = async function autostart({ browser, url }) {
   if (count(/^séance démarrée : /) !== 2) steps.fail(`journal : « séance démarrée » ${count(/^séance démarrée : /)} fois, attendu 2`);
   if (errors.length) steps.fail(`erreurs de la page : ${errors.join(' | ')}`);
 
-  return { trace: { errors, steps: steps.list, log }, failures: steps.failures };
+  const planned = await plannedToday({ browser, url });
+  return { trace: { errors, steps: [...steps.list, ...planned.steps], log }, failures: [...steps.failures, ...planned.failures] };
 };
+
+/** Une page neuve avec une séance prévue aujourd'hui dans la bibliothèque : personne ne la choisit. */
+async function plannedToday({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  await page.evaluate(() => {
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const workout = { id: 'jour', name: 'Prévue du jour', blocks: [{ type: 'steady', durationS: 1800, power: 0.65 }], source: { provider: 'nolio', externalId: 'jour', scheduledAt: day }, updatedAt: Date.now() };
+    localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
+  });
+  await page.reload({ waitUntil: 'load' });
+
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
+      return {
+        label,
+        trip: t('home-trip-workout'),
+        state: t('state'),
+        ride: t('ride-toggle'),
+        woStartHidden: document.getElementById('wo-start')?.hidden ?? null,
+        woName: t('wo-name'),
+        sessionStarts: (t('log') ?? '').split('premier coup de pédale : démarrage de la séance').length - 1,
+      };
+    }, label),
+  );
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const until = async (fn, ms = 15_000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms && !(await page.evaluate(fn))) await sleep(200);
+  };
+
+  await until(() => /^Prévu/.test(document.getElementById('home-trip-workout')?.textContent ?? ''));
+  await steps.mark('séance du jour prête à l’ouverture', { trip: /^Prévu aujourd’hui : Prévue du jour · 30 min/, woName: /Prévue du jour/ });
+
+  await click('connect-sim');
+  await until(() => document.getElementById('state')?.textContent?.trim() === 'Connecté');
+  await go('#sortie');
+  await until(() => document.getElementById('wo-start')?.hidden === true);
+  await steps.mark('séance du jour démarrée au premier coup de pédale', { ride: RIDE_STOP, woStartHidden: true, sessionStarts: 1 });
+
+  await click('wo-stop');
+  await sleep(1500);
+  await click('ride-toggle');
+  await sleep(500);
+  await go('#accueil');
+  await sleep(500);
+  await steps.mark('arrêtée : l’accueil la montre toujours', { trip: /^Prévu aujourd’hui/, ride: RIDE_START });
+  await go('#sortie');
+  await sleep(1500);
+  await steps.mark('de retour sur la Sortie, rien ne repart tout seul', { ride: RIDE_START, sessionStarts: 1 });
+
+  if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { steps: steps.list, failures: steps.failures };
+}

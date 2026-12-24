@@ -203,7 +203,6 @@ export interface GarageRoom {
   /** Découvre le dessin du tableau : 0 rien, 1 tout. Sans repeindre : renvoyer la texture au GPU coûtait 20 ms par image. */
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
-  /** La page du calendrier, sous le tableau. */
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
   setShowcase(s: Showcase): void;
