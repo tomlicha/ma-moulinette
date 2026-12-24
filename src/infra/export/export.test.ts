@@ -395,3 +395,31 @@ describe('course à pied', () => {
     expect(session.avgCadence).toBe(90);
   });
 });
+
+describe('trace GPS', () => {
+  const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
+  const here = { latitudeDeg: 34.0833, longitudeDeg: -30.25 };
+
+  it('écrit la position de chaque échantillon dans le FIT', () => {
+    const rec = record(3, (i) => ({ powerW: 200, latitudeDeg: here.latitudeDeg + i * 0.0001, longitudeDeg: here.longitudeDeg }));
+    const records = decode(encodeActivity(rec.finish(T0 + 3000)!)).recordMesgs!;
+    expect(records.map((r) => r.positionLat)).toEqual([0, 1, 2].map((i) => semicircles(here.latitudeDeg + i * 0.0001)));
+    expect(records.map((r) => r.positionLong)).toEqual([0, 1, 2].map(() => semicircles(here.longitudeDeg)));
+  });
+
+  it('sans position connue, n’en invente pas', () => {
+    const rec = record(2, () => ({ powerW: 200 }));
+    const [first] = decode(encodeActivity(rec.finish(T0 + 2000)!)).recordMesgs!;
+    expect(first!.positionLat).toBeUndefined();
+    expect(first!.positionLong).toBeUndefined();
+  });
+
+  it('après un trajet déplacé, ne répète pas l’ancienne position', () => {
+    const rec = record(1, () => ({ powerW: 200, ...here }));
+    rec.relocated();
+    rec.update({ powerW: 200 }, T0 + 1000);
+    const between = rec.tick(T0 + 1000)!;
+    expect(between.latitudeDeg).toBeUndefined();
+    expect(between.longitudeDeg).toBeUndefined();
+  });
+});
