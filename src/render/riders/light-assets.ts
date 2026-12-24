@@ -1,8 +1,8 @@
 /**
- * Les modèles allégés des coureurs qu'on voit de loin, à vélo ou à pied. Un cycliste complet pèse 100 000 triangles, dessinés trois fois
- * (la vue et les deux ombres) : un peloton de 16 faisait tomber la vue à 22 images par seconde (Intel UHD 630). La
- * version légère n'en relie qu'une petite partie (mêmes positions, zones de couleur et os), et dessine le vélo en moins de
- * pièces : cadre et roues d'un bloc (une roue qui tourne ne se voit pas de loin), sans les corps de pédales ni son ombre.
+ * Les modèles allégés des coureurs qu'on voit de loin, à vélo ou à pied. Un cycliste complet pèse 100 000 triangles,
+ * dessinés trois fois (la vue et les deux ombres) : un peloton de 16 faisait tomber la vue à 22 images par seconde
+ * (Intel UHD 630). La version légère n'en relie qu'une petite partie (mêmes positions, zones de couleur et os), et dessine
+ * le vélo en moins de pièces : cadre et roues d'un bloc (une roue qui tourne ne se voit pas de loin), sans les corps de pédales ni son ombre.
  * Le vélo de triathlon garde à part ce qui change avec la tenue (rayons ou bâtons, roue pleine, bidons).
  */
 import * as THREE from 'three/webgpu';

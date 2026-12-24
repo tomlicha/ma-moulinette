@@ -105,7 +105,7 @@ Un coureur pèse 62 900 triangles (`runner.glb`), dessinés à chaque passe (vue
 | Les 16 (hommes) | 1 006 688 | 352 151 |
 
 - **20 % des triangles, casquette verrouillée.** Aux réglages du cycliste (15 %), les cheveux passent au travers de la casquette ; une erreur permise de 0,005 ou un poids de zone de 4 n'y changent rien (mêmes 9 400 triangles). Casquette verrouillée à 15 %, il n'en reste pas assez au corps : le col et la nuque se découpent.
-- L'allègement bloque le processeur 51 à 82 ms (Chrome sans fenêtre, SwiftShader), une fois par sexe et par session, comme celui des cyclistes. Les poses du modèle allégé se calculent ensuite une étape par image, et il est compilé avant de paraître.
+- L'allègement bloque le processeur 51 à 82 ms (Chrome sans fenêtre, SwiftShader), une fois par sexe et par vue de la route, comme celui des cyclistes. Les poses du modèle allégé se calculent ensuite une étape par image, et il est compilé avant de paraître.
 - Jugé sur captures côte à côte (complet et allégé : de près, en poursuite, tête, pieds). **Ni cadence ni temps d'image mesurés**, rien sur un appareil réel.
 - Budget du lancement : la fusion avec `main` le dépassait (167,5 Kio pour 167). Les roulettes de chiffres se chargent à la demande (`ui/shared/lazy-wheel.ts`) : 166,8 Kio.
 
