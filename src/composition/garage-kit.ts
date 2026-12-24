@@ -114,7 +114,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   });
   /** Les amis dehors, chacun sous son allure (à vélo ou à pied, ses pièces), telle que la salle la connaît. */
   const outsideFriends = (): OutsideFriend[] =>
-    (doorState?.shown ?? []).map(({ slot, name, riding }) => ({ slot, name, riding, ...w.world.lookOf(slot) }));
+    (door?.outside() ?? []).map(({ slot, name, riding }) => ({ slot, name, riding, ...w.world.lookOf(slot) }));
   // Une allure arrivée ou changée se voit derrière la porte, comme un changement de la porte.
   const onLook = w.world.onLook;
   w.world.onLook = () => {
@@ -820,7 +820,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (active() && !looking) door?.look();
     looking = active();
     if (!active()) {
-      door?.close();
+      door?.away();
       dressing.close();
       showcase.close();
       sheet.close();
