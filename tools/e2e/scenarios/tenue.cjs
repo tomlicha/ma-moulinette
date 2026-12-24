@@ -1,0 +1,183 @@
+'use strict';
+// Ce que les autres voient (docs/design/salle.md) : compte connecté, salle simulée avec deux amis, Lucie à vélo en maillot
+// corail et Marc à pied en maillot soleil. Derrière la porte du garage, l'un est à vélo et l'autre à pied ; en sortie, ils
+// sont dessinés dans leur sport, avec leur maillot (sur la route et sur leur pastille) et leur nom. Lucie passe à la course :
+// un seul corps, le nouveau. Puis mon garage passe en course, avec le tapis simulé : la page l'annonce à la salle (`look`)
+// et envoie sa position pendant la course. Captures dans `.e2e/tenue-<profil>-*.png`.
+const fs = require('node:fs');
+const path = require('node:path');
+const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
+
+const USER = { id: 'u1', displayName: 'Tom L.', nameConfirmed: true };
+const METHODS = { strava: true, dev: false };
+const FRIENDS = [{ id: 'u-lucie', name: 'Lucie' }, { id: 'u-marc', name: 'Marc' }];
+const CORAIL = 0xff6b5a;
+const SOLEIL = 0xffc93c;
+const AZUR = 0x2f9bff;
+const RGB = (color) => `rgb(${color >> 16}, ${(color >> 8) & 0xff}, ${color & 0xff})`;
+/** Les amis : leur place dans la salle, leur allure et où ils attendent, devant le départ. */
+const RIDERS = [
+  { slot: 2, name: 'Lucie', uid: 'u-lucie', aheadM: 8, look: { sport: 'bike', outfit: { jersey: 'jersey-corail' } } },
+  { slot: 3, name: 'Marc', uid: 'u-marc', aheadM: 14, look: { sport: 'run', outfit: { jersey: 'jersey-soleil' } } },
+];
+/** Sans carte graphique, le garage, la route et le coureur à pied mettent longtemps à paraître (iPad surtout). */
+const SLOW_MS = 150_000;
+
+module.exports = async function tenue({ browser, url }) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  // La route et le garage se dessinent au processeur : un geste peut attendre longtemps que la page réponde.
+  page.setDefaultTimeout(60_000);
+  const errors = [];
+  watchErrors(page, errors);
+  await page.route('**/api/**', (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    const body = name === 'me' ? { user: USER, methods: METHODS } : name === 'friends' ? { friends: FRIENDS } : {};
+    return r.fulfill({ status: name === 'me' || name === 'friends' ? 200 : 404, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+
+  // La place du départ : là où la page me pose tant que je n'ai pas roulé.
+  await page.goto(url, { waitUntil: 'load' });
+  const start = await page.evaluate(async () => {
+    const { WORLDS } = await import('/src/domain/course/courses/worlds.ts');
+    const { COL_DES_ERABLES } = await import('/src/domain/course/courses/col-des-erables.ts');
+    const { Journey } = await import('/src/domain/sim/journey.ts');
+    const at = new Journey(COL_DES_ERABLES).locate(0);
+    return { edgeRank: [...WORLDS.edges.keys()].indexOf(at.edgeId), forward: at.forward, lengthM: WORLDS.edges.get(at.edgeId).lengthM };
+  });
+
+  // La salle simulée : les deux amis, arrêtés devant le départ ; elle note ce que la page lui dit (texte et états binaires).
+  const heard = [];
+  const states = [];
+  let socket;
+  await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
+    socket = ws;
+    ws.send(JSON.stringify({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }, ...RIDERS.map(({ slot, name, look }) => ({ slot, name, look }))] }));
+    const timer = setInterval(() => {
+      // Un instantané (protocol.ts) : 2 octets, puis 20 par coureur.
+      const buf = Buffer.alloc(2 + RIDERS.length * 20);
+      buf[0] = 0x81;
+      buf[1] = RIDERS.length;
+      RIDERS.forEach(({ slot, aheadM }, k) => {
+        const at = 2 + k * 20;
+        buf.writeUInt16LE(slot, at);
+        buf[at + 2] = (start.forward ? 1 : 0) | 8; // en sortie
+        buf.writeUInt16LE(start.edgeRank, at + 3);
+        buf.writeUInt16LE(0xffff, at + 5);
+        buf.writeUInt32LE(Math.round((start.forward ? aheadM : start.lengthM - aheadM) * 100), at + 7);
+        buf.writeUInt32LE(Date.now() >>> 0, at + 11);
+      });
+      ws.send(buf);
+    }, 250);
+    ws.onClose(() => clearInterval(timer));
+    ws.onMessage((raw) => {
+      if (typeof raw !== 'string') {
+        // Mon état (19 octets) : drapeaux, vitesse en cm/s, cadence.
+        if (raw.length === 19 && raw[0] === 0x01) states.push({ riding: !!(raw[1] & 8), speedMs: raw.readUInt16LE(14) / 100, cadence: raw[18] });
+        return;
+      }
+      const msg = JSON.parse(raw);
+      heard.push(msg);
+      if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));
+      if (msg.type === 'who') {
+        const riders = RIDERS.map(({ slot, name, uid }) => ({ slot, name, uid, riding: true, friend: true, open: true }));
+        ws.send(JSON.stringify({ type: 'who', riders, groups: [], total: riders.length }));
+      }
+    });
+  });
+  await page.reload({ waitUntil: 'load' });
+
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => {
+    const dir = path.join(ROOT, '.e2e');
+    fs.mkdirSync(dir, { recursive: true });
+    return screenshot(page, path.join(dir, `tenue-${profile}-${name}.png`));
+  };
+  const click = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
+  const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
+  const waitFor = async (fn, ms = 15_000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await fn()) return true;
+      await sleep(250);
+    }
+    return false;
+  };
+  const read = () =>
+    page.evaluate(() => ({
+      garage: document.querySelector('.home')?.dataset.garage ?? null,
+      // Derrière la porte : qui est dessiné, à vélo ou à pied.
+      door: [...(globalThis.__moulinetteFriends ?? [])].sort((a, b) => a.slot - b.slot),
+      // Sur la route : sport, couleur du maillot et nom au dos.
+      road: [...(globalThis.__moulinetteOthers?.() ?? [])].sort((a, b) => a.slot - b.slot).map(({ slot, sport, jersey, wearer }) => ({ slot, sport, jersey, wearer })),
+      // La pastille de chaque coureur de l'encart.
+      dots: Object.fromEntries(
+        [...document.querySelectorAll('#near .rn-row:not(.rn-me)')].map((r) => [r.querySelector('.rn-name').textContent, r.querySelector('.rn-dot').style.backgroundColor]).sort((a, b) => a[0].localeCompare(b[0])),
+      ),
+    }));
+  const steps = new Steps(async (label) => ({ label, ...(await read()) }));
+  /** Attend que la page montre `want` (ou le temps imparti), puis le relève comme une étape. */
+  const expect = async (label, want, ms = SLOW_MS) => {
+    const same = (s) => Object.entries(want).every(([key, value]) => JSON.stringify(s[key]) === JSON.stringify(value));
+    await waitFor(async () => same(await read()), ms);
+    await steps.mark(label, (s) => (same(s) ? undefined : Object.entries(want).map(([key, value]) => `${key} = ${JSON.stringify(s[key])}, attendu ${JSON.stringify(value)}`).join(' ; ')));
+  };
+
+  // 1. La porte du garage : mes deux amis, chacun dans son sport.
+  if (!(await waitFor(async () => (await read()).garage === 'ready', SLOW_MS))) steps.fail(`garage : ${(await read()).garage}`);
+  await click('[data-spot="door"]');
+  await expect('derrière la porte : une à vélo, un à pied', {
+    door: [{ slot: 2, sport: 'bike', shown: 'bike' }, { slot: 3, sport: 'run', shown: 'run' }],
+  });
+  await shot('porte');
+  await page.keyboard.press('Escape');
+
+  // 2. En sortie (sans rouler : ils sont devant moi au départ).
+  await go('#sortie');
+  if (!(await waitForRender(page))) steps.fail('la vue 3D n’est pas prête');
+  await expect('sur la route : leur sport, leur maillot, leur nom', {
+    road: [{ slot: 2, sport: 'bike', jersey: CORAIL, wearer: 'Lucie' }, { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' }],
+    dots: { Lucie: RGB(CORAIL), Marc: RGB(SOLEIL) },
+  });
+  await shot('route');
+
+  // Lucie passe à la course et change de maillot : toujours deux coureurs, elle à pied, sans recharger.
+  socket.send(JSON.stringify({ type: 'look', slot: 2, sport: 'run', outfit: { jersey: 'jersey-azur' } }));
+  await expect('Lucie passe à la course : un seul corps, à pied', {
+    road: [{ slot: 2, sport: 'run', jersey: AZUR, wearer: 'Lucie' }, { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' }],
+    dots: { Lucie: RGB(AZUR), Marc: RGB(SOLEIL) },
+  });
+
+  // 3. Mon garage passe en course : la page l'annonce, avant même le départ.
+  const lastLook = () => heard.filter((m) => m.type === 'look').at(-1);
+  await go('#appareils');
+  await sleep(500);
+  await click('#garage-sport [data-sport="run"]');
+  if (!(await waitFor(() => lastLook()?.sport === 'run', 30_000))) steps.fail(`garage en course : la salle a reçu ${JSON.stringify(lastLook())}`);
+  await click('#connect-treadmill-sim');
+  await waitFor(() => page.evaluate(() => document.getElementById('state-treadmill')?.textContent?.trim() === 'Connecté'), 30_000);
+  await page.evaluate(() => {
+    const belt = document.getElementById('belt');
+    belt.value = '10';
+    belt.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // 4. La course : ma position part à la salle, avec la cadence de mes pas.
+  await go('#sortie');
+  await sleep(500);
+  const toggle = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() ?? null);
+  await waitFor(async () => /course/.test((await toggle()) ?? ''), 30_000);
+  const before = states.length;
+  if ((await toggle()) === 'Démarrer la course') await click('#ride-toggle');
+  const running = () => states.slice(before).filter((s) => s.riding && s.speedMs > 1 && s.cadence >= 100);
+  // La bande accélère d'environ 1 km/h par seconde, et la page sert la course de loin en loin : délai large.
+  if (!(await waitFor(() => running().length >= 3, SLOW_MS))) steps.fail(`course : états reçus ${JSON.stringify(states.slice(before).slice(-3))} (${states.length - before})`);
+  if (lastLook()?.sport !== 'run') steps.fail(`pendant la course : allure ${JSON.stringify(lastLook())}`);
+  await shot('course');
+  if ((await toggle()) === 'Arrêter la course') await click('#ride-toggle');
+
+  const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
+  if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);
+  await context.close();
+  return { trace: { steps: steps.list, heard: heard.map((m) => m.type), states: states.length }, failures: steps.failures };
+};

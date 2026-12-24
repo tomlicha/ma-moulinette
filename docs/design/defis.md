@@ -9,7 +9,7 @@ Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points 
 | 1 | Calcul des défis, catalogue des pièces, règles du vestiaire | fait |
 | 2 | Écrans (vestiaire, défis, découverte en fin de sortie), points des défis, tenue sur le coureur et son portrait, choix gardés avec le compte | fait |
 | 2 bis | Bandeau pendant la sortie quand un défi tombe | fait |
-| 3 | Tenue vue par les autres (nouvelle version du protocole) | à faire |
+| 3 | Tenue vue par les autres, à vélo ou à pied (protocole 4) | fait |
 | 4 | Les défis qui demandent une mesure de plus | à faire |
 
 ## Décisions
@@ -29,7 +29,7 @@ Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points 
 - **Découverte** : par-dessus le récapitulatif, un défi après l'autre ; « Le porter » ou « Voir ma sortie ». La maquette montrait le coureur : une grande pastille le remplace, pour ne pas monter un second moteur 3D au moment du récapitulatif.
 - **Bandeau en route** (A) : pastille dorée sous le bloc central, « Défi découvert », le nom et les points, 6 s, sans rien à toucher ; plusieurs défis passent un à un. Place et empilement : [hud.md](hud.md). Il part à l'écriture de la sortie au carnet (toutes les 30 s, et à la fin d'une séance) : jusqu'à **30 s après** le moment exact. π, jugé sur la sortie arrêtée, n'a que l'écran de fin ; un défi réussi dans les dernières secondes aussi.
 - La tenue habille le coureur de la sortie et son portrait (accueil, Appareils). Elle suit le compte (réglage `wardrobe`) : les choix de deux appareils s'additionnent.
-- **Les autres coureurs ne la voient pas encore** (morceau 3).
+- **Les autres coureurs la voient** (morceau 3, 24 décembre 2026, [spec](../superpowers/specs/2026-12-23-tenue-vue-par-les-autres-design.md)) : sur la route et derrière la porte du garage, à mon nom, à vélo ou à pied. Les couleurs se voient sur tous ; les écussons et les combinaisons sur les trois plus proches. Un emplacement sans pièce garde la couleur de la salle (maillot, et cadre à vélo), que suivent aussi la pastille de la liste et le point de la carte. Ce que la salle transmet : [salle.md](salle.md#ce-que-les-autres-voient-24-décembre-2026).
 - **Une tenue par sport** (11 décembre 2026, [spec](../superpowers/specs/2026-12-11-tenue-course-design.md)) : en mode « Course à pied » du garage, le personnage du garage, le coureur de la route, le portrait et le miroir prennent la tenue de course, gardée à part (`runOutfit`) de celle du vélo. Six emplacements (maillot, short, casquette, verres, chaussures, chaussettes) ; les pièces sont communes, le casque peint la casquette. Une pièce d'un emplacement que la course n'a pas (cadre, gants…) se porte dans la tenue du vélo. Une tenue de course vide laisse le coureur à ses couleurs d'origine.
 
 ## Défis

@@ -100,7 +100,8 @@ Quand le garage est en mode course, le monde montre un **coureur à pied** à la
 - **Le coureur** (`src/render/riders/runner.ts`, `run-pose.ts`) : son propre modèle, `runner.glb` (`npm run assets -- runner`), le corps du cycliste avec une **casquette** à la place du casque (les lunettes restent), des **chaussures de course** (`tools/assets/running-shoe.ts` : tige aux chaussures du vestiaire, sinon au maillot, mousse épaisse et lacets blancs, semelle d'usure et bande sombres ; les mêmes au paillasson du garage) et les mains nues, lié au squelette debout, bras écartés en A (liés le long du corps, ils restaient soudés au bassin). Chargé à la première course ; même squelette que le cycliste. Ses poses de course, de marche et d'arrêt se calculent par cinématique inverse, comme le pédalage : pied posé à la phase 0, deux pas par cycle, talon haut derrière en courant, bras opposés aux jambes, bassin qui oscille. La phase avance avec la cadence ; l'allure passe en fondu de l'arrêt à la marche et à la course.
 - **Le HUD** : « Allure » en min/km à la place de la puissance, cadence en pas par minute, zone d'allure (Z1 à Z6) et « % du seuil » ; le repère de la barre de zones tombe dans la couleur de sa zone d'allure. Le point « Home trainer » devient « Tapis ».
 - **« Rouler »** attend un tapis ou un capteur de foulée (« La course avance avec ton tapis ou ton capteur de foulée : connecte-le d'abord. ») ; le bouton de la sortie dit « Démarrer la course » / « Arrêter la course ».
-- **Pas encore** : coureurs à pied dans la salle (les autres ne voient pas le coureur), course qui démarre sans toucher « Démarrer la course ».
+- **Dans la salle** (24 décembre 2026) : la course envoie sa position comme une sortie, avec la cadence en pas par minute, et la page annonce son allure (`run` et la tenue de course). Les autres me voient courir sur la route et derrière la porte de leur garage ; un coureur à pied ne donne aucune aspiration ([salle.md](salle.md#ce-que-les-autres-voient-24-décembre-2026)).
+- **Pas encore** : course qui démarre sans toucher « Démarrer la course ».
 
 ## Récapitulatif et export
 
@@ -134,7 +135,6 @@ Scénario `run` (`tools/e2e/`) : l'écran Séances en course (modèles de course
 
 1. **Étalonnage sur une distance** (piste), en plus des deux allures, et accord du coureur pour que le tapis suive le relief, sur l'affiche du tapis.
 2. **Réglages** : taille et allure au seuil sur la fiche du coureur, synchronisées avec le compte comme la FTP.
-4. **Coureurs dans la salle** : publier la position du coureur à pied et dessiner les autres coureurs à pied.
 5. **Tapis qui suit le relief** : consigne d'inclinaison FTMS (Set Target Inclination), désactivée par défaut et soumise à confirmation.
 6. **Tapis piloté par la séance** (piste C des maquettes) : la consigne de vitesse FTMS suit les paliers, avec l'accord du coureur à chaque séance et une vitesse maximale ; désactivé par défaut.
 7. **Séances de course vers Garmin et intervals.icu** (allures et distances).

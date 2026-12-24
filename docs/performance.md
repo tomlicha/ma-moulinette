@@ -75,8 +75,8 @@ Ses dessins restent cachés le temps de préparer leurs programmes (`prepare` de
 | Dynamos (19 étapes) | 268 à 274 ms | 40 et 62 ms | 38, 34 · 51, 47 ms | 3,5 à 4 s |
 | France (13 étapes) | 175 à 189 ms | 51 et 46 ms | 32, 22 · 41, 13 ms | 1,8 à 2 s |
 
-- Valeurs isolées : 40 à 62 ms pour les deux ou trois plus grosses étapes, encore au-dessus d'une image à 30 par seconde (33 ms) sur ce banc logiciel.
-- Le délai d'apparition vient des images de ce banc (environ 350 ms chacune, une étape par image).
+- La plus longue tranche de chaque tour (40 à 62 ms) reste au-dessus d'une image à 30 par seconde (33 ms) sur ce banc logiciel ; les suivantes vont jusqu'à 51 ms.
+- Le délai d'apparition vient des images de ce banc : une tranche par image (17 pour Dynamos, 9 à 10 pour France), soit environ 200 à 235 ms par image.
 - `Background` (priorité basse) ne convient pas ici : sous des images toutes en retard, une seule étape s'est faite en plus d'une minute, et la combinaison n'arrivait jamais.
 - **Non expliqué** : à la première apparition, une tâche longue de 525 à 990 ms reste, avant comme après (285 à 420 ms au repos). Le rendu y prend 5 à 10 ms et aucun appel graphique relevé ne dépasse 14 ms ; ce Chrome n'a pas la compilation parallèle (`KHR_parallel_shader_compile`).
 - Inchangé par ce travail : un coureur qui passe au modèle allégé ou en revient lie encore 3 à 7 programmes d'un bloc pour sa propre matière (150 à 450 ms en logiciel).

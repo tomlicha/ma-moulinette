@@ -53,6 +53,16 @@ Les messages de la liste « En ligne » et des groupes ([groupe](groupe.md)) ne 
 - Le choix de route d'un créateur et l'arrivée d'un membre coûtent quelques centièmes de milliseconde : rien à craindre à 30 membres.
 - Comme pour le tick, **ce tableau ne dit rien de la capacité réelle d'un Durable Object** (messages entrants, écritures de stockage à chaque changement de groupe, hibernation) : à mesurer avec de vrais clients sur un aperçu de branche.
 
+## Ce que les autres voient (24 décembre 2026)
+
+Protocole 4 (une page plus ancienne est invitée à recharger). Spec : [tenue vue par les autres](../superpowers/specs/2026-12-23-tenue-vue-par-les-autres-design.md).
+
+- **L'allure** : un message texte `look` (le sport, `bike` ou `run`, et les pièces de la tenue de ce sport, par identifiants). La page l'envoie à la connexion et à chaque changement ; la salle en vérifie la forme (`checkLook`, 16 emplacements au plus), la garde avec le coureur (dans la pièce jointe de sa WebSocket, 2 Ko), la met dans `welcome` et l'annonce aux autres au tick suivant, la dernière seulement. Elle ne vérifie pas qu'une pièce a été gagnée. Une pièce inconnue est ignorée.
+- **Quel sport** : à pied dès que le garage est en course, même avant le départ, sauf pendant une sortie à vélo (`app/look-announcer.ts`).
+- **Les courses à pied** envoient leur position comme une sortie à vélo ; la cadence transmise est alors en pas par minute. Pas de fréquence cardiaque.
+- **Dessin** : la couleur de la salle, puis les pièces par-dessus ; le nom au dos est celui du porteur. Jusqu'à 16 coureurs : écussons et combinaisons sur les trois plus proches ; un coureur à pied dont le modèle ne se charge pas paraît à vélo.
+- Scénario `tenue` (`tools/e2e/`).
+
 ## Aspiration (17 novembre 2026)
 
 Derrière un autre coureur, on économise une part de la **traînée de l'air** (le roulement et la gravité ne changent pas). Calcul du côté de chaque client avec les coureurs qu'il reçoit : le serveur ne simule rien.
@@ -69,7 +79,7 @@ Derrière un autre coureur, on économise une part de la **traînée de l'air** 
 
 Les ordres de grandeur viennent de la littérature (soufflerie et simulation de peloton : environ 30 à 40 % de traînée en moins pour le deuxième coureur à une roue, de l'ordre de 10 % vers 10 m). **Ce ne sont pas des mesures de notre part : à régler à l'usage.**
 
-Qui compte comme meneur ([`draft.ts`](../../src/domain/sim/draft.ts)) : un coureur dont la sortie est en cours, plus rapide que 2 m/s, **devant** à moins de 25 m, dans la même file (écart latéral d'au plus 2,5 m), allant dans le même sens (écart de cap d'au plus 30°). Seule la meilleure aspiration compte : pas de bonus de file, pas de vent.
+Qui compte comme meneur ([`draft.ts`](../../src/domain/sim/draft.ts)) : un cycliste (un coureur à pied n'en donne pas) dont la sortie est en cours, plus rapide que 2 m/s, **devant** à moins de 25 m, dans la même file (écart latéral d'au plus 2,5 m), allant dans le même sens (écart de cap d'au plus 30°). Seule la meilleure aspiration compte : pas de bonus de file, pas de vent.
 
 Effets :
 

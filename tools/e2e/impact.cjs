@@ -176,6 +176,12 @@ const SCENARIOS = {
     'src/infra/sensors/{footpod,treadmill,simulated-treadmill,run-kit,run-sensors}.ts', 'src/infra/sensors/protocols/{running,walkingpad}.ts',
     'src/ui/ride/{hud,hud-model,hud-presenter}.ts', 'src/ui/devices/**', 'src/ui/home/home-view.ts',
   ],
+  tenue: [
+    'src/app/{look-announcer,run-session}.ts', 'src/domain/progress/wardrobe/{saved,wardrobe,pieces}.ts',
+    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/composition/{wardrobe,run,ride,garage-kit,account}.ts',
+    'src/render/riders/{others,others-model,rider,runner,rider-kit,chest-logo,suit-print}.ts', 'src/render/core/{over-frames,region-material}.ts',
+    'src/render/garage/{garage-outside,garage-view}.ts', 'src/render/ride-view.ts', 'src/ui/ride/{near-riders,ride-map,ride-map-scene}.ts',
+  ],
 };
 
 // Chaque scénario est aussi réveillé par son propre fichier.
