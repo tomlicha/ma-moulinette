@@ -192,19 +192,24 @@ module.exports = async function garage({ browser, url }) {
   });
   if (twice.length) steps.fail(`modèle téléchargé deux fois : ${twice.join(', ')}`);
 
-  // L'affiche : les parcours ; on en choisit un autre, puis Échap rend le focus à l'affiche.
-  await tap('poster');
-  await panelSettled('home-courses');
-  const first = await steps.mark('affiche ouverte', { open: 'home-courses', panelFits: true, focus: /home-courses-close/ });
-  await page.locator('.course-thumb').nth(1).click();
-  await sleep(300);
-  await steps.mark('autre parcours', (s) => (s.homeTitle && s.homeTitle !== first.homeTitle ? undefined : 'le titre n’a pas changé'));
+  // L'affiche : la carte des parcours (scénario `carte`) ; on en choisit un autre, le focus revient à l'affiche.
+  const openMap = async () => {
+    await tap('poster');
+    await waitFor(() => !!document.querySelector('#world-map[open] .wm-go'));
+  };
+  await openMap();
+  const first = await steps.mark('affiche ouverte', { dialog: 'world-map', open: '' });
+  await page.locator('#world-map .wm-pin[aria-pressed="false"]').first().click();
+  await page.locator('#world-map .wm-go').click();
+  await sleep(400);
+  await steps.mark('autre parcours', (s) => (s.homeTitle && s.homeTitle !== first.homeTitle && s.dialog === '' && s.focus === 'poster' ? undefined : `titre ${s.homeTitle}, fenêtre « ${s.dialog} », focus ${s.focus}`));
+  await openMap();
   await page.keyboard.press('Escape');
   await sleep(400);
-  await steps.mark('affiche fermée', { open: '', focus: 'poster' });
-  // Il était allé voir l'affiche : le panneau fermé, il retourne s'adosser au mur.
+  await steps.mark('affiche fermée', { dialog: '', focus: 'poster' });
+  // La carte se regarde sans quitter le mur : le personnage n'a pas bougé.
   await waitFor(() => globalThis.__moulinetteGarage?.frame?.atHome && !globalThis.__moulinetteGarage.frame.busy, undefined, 30_000);
-  await steps.mark('retour au mur', { atHome: true, busy: false });
+  await steps.mark('resté au mur', { atHome: true, busy: false });
   await page.locator('.course-thumb').first().evaluate((b) => b.click()); // le parcours d'origine
 
   // Les flèches de l'affiche changent de parcours sans ouvrir le panneau.

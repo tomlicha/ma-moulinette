@@ -9,7 +9,7 @@ Spécification de l'accueil en garage, proposée le 4 décembre 2026, livrée de
 L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une scène 3D où son personnage attend. Tout ce qu'il règle avant de rouler se voit dans la scène :
 
 - **Le matériel** se lit sur les objets : le vélo et les chaussures sont toujours là, leur pastille verte dit que le home trainer ou le tapis est connecté (grise : à brancher) ; la ceinture cardio se voit sur son affiche mais pas sur le personnage (elle est sous le maillot), le capteur de foulée se clipse sur sa chaussure.
-- **Le parcours** choisi est une **grande affiche** au mur, façon affiche rétro : son relief en paysage, son nom, ses chiffres, et deux flèches ‹ › pour en changer.
+- **Le parcours** choisi est une **grande affiche** au mur, façon affiche rétro : son relief en paysage, son nom, ses chiffres, et deux flèches ‹ › pour en changer ; la toucher ouvre la **carte des parcours**.
 - **La séance** choisie, le personnage **l'écrit au tableau** : le nom, la durée, puis le profil par zones et la ligne de FTP, tracés au feutre. Une séance prévue aujourd'hui est choisie d'office (« Aujourd’hui » en tête du tableau, « Prévu aujourd’hui » sur « Ta sortie ») ; un choix fait à la main l'emporte jusqu'au lendemain. En bas, la suivante des sept prochains jours : « puis mar. 29 : Seuil » ([spec](../superpowers/specs/2026-12-24-garage-tableau-porte-amis-design.md)).
 - **Les connexions** (Strava, intervals.icu, Nolio, TrainingPeaks, Final Surge, Garmin Connect) sont sur **l'ordinateur** du bureau. De loin, son écran montre le trajet en miniature (un trait vert par service relié) ; au toucher, la caméra s'en approche et on voit d'où viennent les séances, où repartent les sorties, et on relie d'un geste ([ordinateur.md](ordinateur.md)).
 
@@ -39,6 +39,7 @@ L'accueil n'est plus une page de cartes : c'est **le garage du coureur**, une sc
 | 2026-12-23 | **La fiche du coureur est au garage** : toucher le personnage fait venir la caméra à lui et ouvre « Ma fiche » à droite, sans voile (vélo : masse, FTP, puissance et cardio ; course : allure au seuil et cardio ; sans « Enregistrer »). Au repos, une étiquette à côté de sa tête résume (« Moi · 200 W · 2,50 W/kg », « Moi · 5:00 /km »). Les fenêtres « Mon coureur » et « Zones de course » restent en ancien menu et sans scène. | La fiche était à trois clics. Variante A (panneau à côté de lui) choisie par Tom sur maquettes. [Spec](../superpowers/specs/2026-12-23-fiche-au-garage-design.md). |
 | 2026-12-13 | **Interrupteur « Vélo / Course » au-dessus de « Rouler »** (icônes seules et petit sur téléphone), caché au départ et en sortie ; **un appareil qui se connecte choisit son sport** (home trainer : vélo ; tapis ou capteur de foulée : course), sauf en sortie. Le dernier connecté l'emporte ; ensuite le choix du coureur reste. | Toucher le vélo ou les chaussures ne se devinait pas et demandait un appareil branché. |
 | 2026-12-23 | **L'ordinateur montre « le trajet »** : la caméra s'approche de son écran élargi, au lieu d'ouvrir un panneau ([ordinateur.md](ordinateur.md)). | Tom ne trouvait pas les connexions intuitives. |
+| 2026-12-23 | **L'affiche ouvre la carte des parcours**, un monde illustré plein cadre, à la place du panneau « Ton parcours » ; le personnage ne marche plus jusqu'à elle. | Demande de Tom : la carte et la liste en un seul écran. [Spec](../superpowers/specs/2026-12-23-carte-parcours-design.md). |
 | 2026-12-23 | **Le coin bureau redessiné** : tréteaux, caisson à tiroirs, écran sur pied, clavier, tasse, tabouret, tapis, roue au mur. | Demande de Tom : « les améliorer ». |
 | 2026-12-23 | **Plus de roue de secours au mur** au-dessus du bureau. | Demande de Tom : « retire ça ». |
 
@@ -49,7 +50,7 @@ Vu de face, de gauche à droite (la caméra regarde le mur du fond, un peu en pl
 | Objet | Où | Ce qu'il montre | Toucher l'objet |
 |---|---|---|---|
 | **Penderie** « Tenue » | contre le mur de gauche | casque et bidon dessus | ouvre le **vestiaire** : il reste devant la penderie, face à la caméra qui vient à lui, panneau « Ma tenue » à droite (voir plus bas) |
-| **Affiche** | mur du fond, à gauche | le parcours retenu, en grand | ouvre « Ton parcours » ; **‹ ›** passent au parcours précédent ou suivant sans rien ouvrir |
+| **Affiche** | mur du fond, à gauche | le parcours retenu, en grand | ouvre la **carte des parcours** ([parcours.md](parcours.md)) ; **‹ ›** passent au parcours précédent ou suivant sans rien ouvrir |
 | **Vitrine des défis** | au-dessus du tableau, de sa largeur | une place par défi (deux rangées de 11) : coupe dorée (légendaire), argentée (rare), médaille (ordinaire) une fois réussi, énigme « ? » sous verre sinon ; le bandeau s'éclaire avec le nombre de réussis | s'ouvre dans le garage : la caméra monte vers elle, ses places se touchent, les flèches passent de l'une à l'autre, le panneau dit le défi choisi (spec [vestiaire-garage](../superpowers/specs/2026-12-15-vestiaire-garage-design.md)) |
 | **Tableau blanc** | mur du fond, au milieu, sous la vitrine et grand | la séance du jour ou choisie, écrite au feutre, ou « Sortie libre » ; la prochaine prévue en bas | ouvre « Ta séance » |
 | **Banc, chaussures** | au premier plan à gauche | les chaussures de course sur le paillasson (le modèle du coureur à pied, `shoes.glb`, aux couleurs de la tenue) ; pastille verte : tapis connecté | ouvre « Matériel course » : tapis, capteur de foulée, ceinture ; « Ajouter » ou « Installé » |
@@ -62,7 +63,7 @@ Derrière la porte, le départ du parcours choisi, en direct : le rideau reste b
 
 Par-dessus la scène, seulement : la marque en haut à gauche et, en bas au centre, **« Rouler »** avec la ligne « Ta sortie » (parcours, séance). Les objets portent une étiquette discrète (« Tableau · séance ») : au survol sur ordinateur, toujours visible au premier lancement sur téléphone.
 
-Les panneaux s'ouvrent **du côté opposé à l'objet** (penderie, vélo, chaussures et tableau : à droite ; affiche : à gauche), pour qu'on voie l'objet changer pendant qu'on choisit. L'ordinateur, lui, n'ouvre pas de panneau : la caméra s'approche de son écran. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
+Les panneaux s'ouvrent **du côté opposé à l'objet** (penderie, vélo, chaussures et tableau : à droite), pour qu'on voie l'objet changer pendant qu'on choisit. L'ordinateur, lui, n'ouvre pas de panneau : la caméra s'approche de son écran. Sur iPhone, le panneau est bord à bord (pas de carte flottante, pas de coins arrondis), avec les marges de l'encoche.
 
 ## Les gestes du personnage
 

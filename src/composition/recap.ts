@@ -46,6 +46,7 @@ export function composeRecap(w: Wiring): void {
       // La course existe : l'étalonnage a réussi sur elle.
       return out.ok ? { ok: true, factor: out.factor, summary: summarizeRun(exporter.current()!, { thresholdPaceSPerKm: w.settings.runPace() }) } : out;
     },
+    onCarriedOn: (message) => w.followNotice(message),
     onFinish: () => {
       w.stopRide();
       w.stopRun();
@@ -104,7 +105,10 @@ export function composeRecap(w: Wiring): void {
 
   // D'où vient la séance qui démarre : une séance de la bibliothèque importée d'une plateforme garde sa source. Une séance
   // de groupe (horloge du groupe) n'est pas celle du cycliste, même si son choix de l'accueil en est une.
+  /** La séance en cours suit l'horloge d'un groupe : à sa fin, on en sort, et le récapitulatif le dit. */
+  let groupRide = false;
   w.workoutSession.on('started', () => {
+    groupRide = w.workoutSession.synced;
     const choice = w.homeWorkouts.choice;
     const own = !w.workoutSession.synced && choice.startsWith('lib:');
     planReturn.track(own ? w.library.get(choice.slice(4))?.source : undefined);
@@ -158,6 +162,7 @@ export function composeRecap(w: Wiring): void {
       platforms: LOG_PLATFORMS.filter((id) => exporter.platform(id) === 'ready'),
       rideRunning: run ? w.runActive() : w.rideSession.active,
       followUp: exporter.followUp(),
+      afterGroup: !!done && groupRide,
     });
     // Les points de la sortie arrivent un instant après : le carnet doit d'abord l'avoir écrite.
     if (!run) w.progressRecap(rec.startMs, rec.endMs);

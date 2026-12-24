@@ -14,16 +14,17 @@ export const COURSE_SCENE: Record<string, string> = {
 /**
  * La scène SVG qui illustre un parcours, par son identifiant.
  * Les vignettes et le fond cohabitent dans le même document : leurs identifiants SVG doivent être distincts.
+ * `prefix` : ce qui sépare les identifiants d'un autre lieu qui montre la même scène (la carte des parcours).
  */
-export function courseArt(courseId: string): string {
+export function courseArt(courseId: string, prefix = 'course-thumb-'): string {
   const name = COURSE_SCENE[courseId];
   const svg = (HOME_SCENES.find((s) => s.name === name) ?? HOME_SCENES[0]!).svg;
-  const prefix = 'course-thumb-' + courseId + '-';
+  const scope = prefix + courseId + '-';
   const ids = new Map<string, string>();
 
   // Renomme les déclarations d'identifiants, puis toutes leurs références internes.
   const withPrefixedIds = svg.replace(/\bid=(["'])([^"']+)\1/g, (_match, quote: string, id: string) => {
-    const prefixed = prefix + id;
+    const prefixed = scope + id;
     ids.set(id, prefixed);
     return 'id=' + quote + prefixed + quote;
   });
