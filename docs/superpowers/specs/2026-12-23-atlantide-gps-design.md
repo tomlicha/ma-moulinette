@@ -1,6 +1,6 @@
 # Le garage sur l'Atlantide : la trace GPS dans le fichier d'activité
 
-24 décembre 2026. Taille : petit changement. Validé par Tom.
+23 décembre 2026. Taille : petit changement. Validé par Tom.
 
 ## Intention
 
