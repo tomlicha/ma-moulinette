@@ -38,7 +38,7 @@ import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
 import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 import { WinterMask } from './winter';
-import { buildTremblantRoadside } from './tremblant-roadside';
+import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
@@ -753,7 +753,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;
