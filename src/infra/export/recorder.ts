@@ -12,6 +12,9 @@ export interface Sample {
   speedMs?: number;
   distanceM?: number;
   altitudeM?: number;
+  /** Position sur la Terre (domain/course/geo.ts) ; absente sans sortie ni course à l'écran. */
+  latitudeDeg?: number;
+  longitudeDeg?: number;
   /** Séance : consigne du moment, en W. Sert au récapitulatif ; non encodée dans le FIT. */
   targetW?: number;
   /** Séance : rang du palier en cours dans la séance. Sert au récapitulatif et découpe le FIT en tours. */
@@ -47,7 +50,7 @@ export type RecorderState = 'idle' | 'recording' | 'paused';
 /** Au-delà de ce délai sans nouvelle valeur, un champ est jugé périmé et omis de l'échantillon. */
 const STALE_MS = 3000;
 
-const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'cadenceSpm', 'energyKcal', 'speedMs', 'distanceM', 'altitudeM', 'targetW', 'stepIndex'] as const;
+const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'cadenceSpm', 'energyKcal', 'speedMs', 'distanceM', 'altitudeM', 'latitudeDeg', 'longitudeDeg', 'targetW', 'stepIndex'] as const;
 
 /** Le sportif bouge : une puissance, un coup de pédale ou un pas. */
 const moving = (s: Sample) => (s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0;
@@ -85,9 +88,11 @@ export class RideRecorder {
     }
   }
 
-  /** Le trajet vient d'être déplacé : l'ancienne altitude ne vaut plus, le premier échantillon à porter la nouvelle est marqué. */
+  /** Le trajet vient d'être déplacé : l'ancienne place ne vaut plus, le premier échantillon à porter la nouvelle altitude est marqué. */
   relocated() {
     delete this.latest.altitudeM;
+    delete this.latest.latitudeDeg;
+    delete this.latest.longitudeDeg;
     this.relocationPending = true;
   }
 

@@ -123,6 +123,7 @@ const SCENARIOS = {
   ],
   lastride: [
     'src/app/{last-ride-backup,last-ride-sync,ride-export}.ts', 'src/infra/net/last-ride.ts', 'src/infra/export/**', 'src/domain/progress/last-ride.ts',
+    'src/domain/course/geo.ts',
     'src/ui/home/{last-ride*,home.css}', 'src/composition/{last-ride,last-ride-kit,account,recap}.ts',
   ],
   progress: [
