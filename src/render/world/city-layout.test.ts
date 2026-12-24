@@ -32,7 +32,7 @@ describe('les volumes d’un immeuble de Montréal', () => {
     const p = partsOf(b(), flatSite);
     expect(of(p, 'wall')).toHaveLength(3);
     expect(of(p, 'gable')).toHaveLength(0);
-    expect(of(p, 'trim')).toHaveLength(6); // un toit et une corniche par logement
+    expect(of(p, 'trim')).toHaveLength(12); // par logement : soubassement, toit, corniche et sa moulure
     expect(of(p, 'windows').length).toBeGreaterThanOrEqual(3 * 3 * 2); // devant et derrière, à chaque étage
   });
 
@@ -92,5 +92,54 @@ describe('les détails sur rue', () => {
     const p = partsOf(b(), { ...flatSite, distToRoad: (x) => Math.abs(x + 30) });
     expect(of(p, 'door').length).toBeGreaterThan(0);
     for (const d of of(p, 'door')) expect(d.x).toBeLessThan(-10.9);
+  });
+});
+
+describe('le relief des façades', () => {
+  it('garde le haut des fenêtres sous la corniche, quelle que soit la hauteur', () => {
+    for (const wallM of [3, 5, 7.5, 8.5, 9.5, 10.5, 12.5, 20]) {
+      const p = partsOf(b({ wallM, flat: true }), flatSite);
+      for (const w of of(p, 'windows')) expect(w.y + 1.6 * w.sy, `${wallM} m`).toBeLessThanOrEqual(wallM - 0.5);
+    }
+  });
+
+  it('peint les escaliers : noirs pour les uns, blancs pour les autres', () => {
+    const colours = new Set(Array.from({ length: 30 }, (_, i) => of(partsOf(b({ x: i * 40 }), flatSite), 'stair')[0]!.color));
+    expect(colours.size).toBe(2);
+  });
+
+  it('abrite l’entrée d’un grand immeuble sous un auvent', () => {
+    const p = partsOf(b({ w: 40, d: 30, wallM: 20, flat: true }), flatSite);
+    expect(of(p, 'trim').some((t) => t.z > 15.3 && t.y > 2.7 && t.sx <= 4)).toBe(true);
+  });
+});
+
+describe('le soubassement de pierre', () => {
+  it('remplace le bas du mur au lieu de le doubler (ni rebord crénelé ni faces confondues)', () => {
+    for (const [o, stone] of [[{}, 0.55], [{ w: 40, d: 30, wallM: 20, flat: true }, 20 / 6]] as const) {
+      const p = partsOf(b(o), flatSite);
+      for (const w of of(p, 'wall')) expect(w.y).toBeCloseTo(stone);
+      const base = of(p, 'trim').filter((t) => t.y === flatSite.baseY);
+      expect(base.length).toBeGreaterThan(0);
+      for (const t of base) expect([t.y + t.sy, t.sz]).toEqual([expect.closeTo(stone), o && 'd' in o ? 30 : 12]);
+    }
+  });
+});
+
+describe('les longs pavillons', () => {
+  const long = b({ w: 71, d: 20, wallM: 16, flat: true });
+  const pilasters = () => of(partsOf(long, flatSite), 'trim').filter((t) => t.sx <= 0.8 && t.sy > 8);
+
+  it('sont rythmés de pilastres sur chaque face', () => {
+    expect(pilasters().length).toBeGreaterThanOrEqual(14);
+  });
+
+  it('n’en posent aucun devant l’entrée', () => {
+    for (const t of pilasters().filter((p) => p.z > 9)) expect(Math.abs(t.x)).toBeGreaterThan(1.2);
+  });
+
+  it('ont un bandeau clair au-dessus du rez-de-chaussée', () => {
+    const floorM = 16 / 5;
+    expect(of(partsOf(long, flatSite), 'trim').some((t) => Math.abs(t.y - (floorM - 0.15)) < 0.01 && t.sx > 71)).toBe(true);
   });
 });

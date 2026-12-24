@@ -46,11 +46,14 @@ export type Face = 0 | 1 | 2 | 3;
 const HOUSE_MAX_M = 7;
 const PLEX_MAX_M = 10.5;
 const PLEX_MAX_AREA_M2 = 600;
-/** Largeur visée d'un logement, hauteur visée d'un étage, en m. */
+/** Largeur visée d'un logement, en m. */
 const BAY_M = 7.5;
-const STOREY_M = 3.1;
+/** Un étage ne fait jamais moins que ceci : ses fenêtres tiennent sous la corniche, en m. */
+const STOREY_MIN_M = 2.9;
 /** Appui des fenêtres au-dessus du plancher, en m. */
-const SILL_M = 0.9;
+const SILL_M = 0.8;
+/** Soubassement de pierre d'un plex, en m. */
+const BASE_M = 0.55;
 /** Aucun escalier sur une façade à moins de cette distance de l'axe de la route : il déborde d'un bon mètre, en m. */
 export const STAIR_CLEAR_M = ROAD_HALF + 4.5;
 /** Largeur d'une porte unité, et l'agrandissement de l'entrée d'un grand immeuble. */
@@ -59,19 +62,24 @@ const ENTRANCE_SCALE = 1.5;
 const BALCONY_FLOORS = 3;
 
 /** Couleurs relevées, dans l'ordre des codes du fichier de données : brique rouge, pierre grise, béton, brique jaune. */
-const SURVEYED = [0xb8664d, 0xb9b6ae, 0xc8c8c4, 0xd9b873];
-const BRICKS = [0xb8664d, 0xa8553f, 0x9c4a3c, 0xc57b55, 0xd9b873, 0xb9b6ae];
+const SURVEYED = [0xc57457, 0xc2beb5, 0xd0d0cc, 0xe0c07c];
+const BRICKS = [0xcd7a5f, 0xbd6b55, 0xd9956c, 0xe3c585, 0xcac6bc, 0xb2634e];
 /** La brique jaune des pavillons de l'université : les très grands immeubles sans couleur relevée. */
-const PAVILION = 0xd9b873;
+const PAVILION = 0xe0c07c;
 const PAVILION_AREA_M2 = 1500;
-const CORNICES = [0x2f5d50, 0x7a2e2a, 0xf1e9d8, 0x3c4a63, 0x5a4632];
+const CORNICES = [0xeae2cc, 0x5e9a80, 0xc4594a, 0x7a93bd, 0xdcc897];
+const MOULDING = 0xf2ead6;
 const ROOFS = [0x4d5560, 0x7a4a3a, 0x8b9096];
 const SLAB = 0x6d7177;
 const STONE = 0x9a968c;
 /** Fenêtres : la couleur d'instance ne change rien, les teintes sont portées par les sommets. */
 const PLAIN = 0xffffff;
-const DOORS = [0x7a2e2a, 0x2f5d50, 0x3c4a63, 0xe8e2d4, 0x5a4632];
-const IRON = 0x2b2f36;
+const DOORS = [0xd0493d, 0x3f9a76, 0x4a76c0, 0xf2eddf, 0xe0a93a];
+/** Fer des escaliers et des balcons : noir ou peint en blanc, qui se lit sur la brique à l'ombre. */
+const IRONS = [0x454c57, 0xeae6da];
+const AWNING = 0x454c57;
+/** Le couronnement de pierre d'un grand immeuble. */
+const CROWN = 0xd8d2c4;
 
 export function kindOf(b: CityBuilding): BuildingKind {
   if (!b.flat && b.wallM <= HOUSE_MAX_M) return 'house';
@@ -83,7 +91,7 @@ export function bayCount(faceM: number): number {
   return Math.max(1, Math.round(faceM / BAY_M));
 }
 
-const floorsOf = (wallM: number) => Math.max(1, Math.round(wallM / STOREY_M));
+const floorsOf = (wallM: number) => Math.max(1, Math.floor(wallM / STOREY_MIN_M));
 
 /** La façade : sa longueur, la profondeur de l'immeuble derrière elle, et comment y placer un point. */
 function facade(b: CityBuilding, face: Face) {
@@ -144,7 +152,11 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
     grounds.push(ground);
     const top = ground + b.wallM;
     const r = hash(b.x + i * 7.3, b.z);
-    put('wall', front.at(along, 0), site.baseY, front.yaw, bayM, top - site.baseY, front.depth, brick(b, r));
+    // Le soubassement de pierre tient lieu de bas de mur : le mur part de son dessus.
+    const stoneM = kind === 'plex' ? BASE_M : kind === 'block' ? floorM : 0;
+    const foot = stoneM ? ground + stoneM : site.baseY;
+    put('wall', front.at(along, 0), foot, front.yaw, bayM, top - foot, front.depth, brick(b, r));
+    if (stoneM) put('trim', front.at(along, 0), site.baseY, front.yaw, bayM, foot - site.baseY, front.depth, STONE);
     if (kind === 'house') {
       // Le faîte le long du grand côté.
       const alongW = b.w >= b.d;
@@ -152,10 +164,22 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       put('gable', { x: b.x, z: b.z }, top, -b.angle + (alongW ? 0 : Math.PI / 2), (alongW ? b.w : b.d) + 0.8, Math.min(4, Math.max(1.4, span * 0.4)), span + 0.8, pick(ROOFS, hash(b.z, b.x * 1.7)));
     } else if (kind === 'plex') {
       put('trim', front.at(along, 0), top, front.yaw, bayM, 0.25, front.depth, SLAB);
-      put('trim', front.at(along, front.depth / 2 + 0.1), top - 0.3, front.yaw, bayM, 0.55, 0.5, pick(CORNICES, hash(b.z + i * 3.1, b.x)));
+      // La corniche en saillie et, dessous, sa moulure claire.
+      put('trim', front.at(along, front.depth / 2 + 0.15), top - 0.25, front.yaw, bayM, 0.65, 0.65, pick(CORNICES, hash(b.z + i * 3.1, b.x)));
+      put('trim', front.at(along, front.depth / 2 + 0.05), top - 0.45, front.yaw, bayM, 0.2, 0.25, MOULDING);
     } else {
-      put('trim', front.at(0, 0), top, front.yaw, front.length + 0.8, 0.5, front.depth + 0.8, SLAB);
-      put('trim', front.at(0, 0), site.baseY, front.yaw, front.length + 0.08, ground + floorM - site.baseY, front.depth + 0.08, STONE);
+      put('trim', front.at(0, 0), top - 0.15, front.yaw, front.length + 0.8, 0.65, front.depth + 0.8, CROWN);
+      put('trim', front.at(0, 0), ground + floorM - 0.15, front.yaw, front.length + 0.3, 0.3, front.depth + 0.3, CROWN);
+      // Des pilastres une travée sur deux, entre les fenêtres : une longue façade n'est plus une paroi unie.
+      for (const face of [0, 1, 2, 3] as const) {
+        const f = facade(b, face);
+        const n = bayCount(f.length);
+        for (let k = 0; k <= n; k += 2) {
+          const along = -f.length / 2 + (k * f.length) / n;
+          if (face === street && Math.abs(along) < 1.5) continue;
+          put('trim', f.at(along, f.depth / 2 + 0.05), ground + floorM, f.yaw, 0.7, top - ground - floorM, 0.2, CROWN);
+        }
+      }
     }
   }
 
@@ -163,7 +187,11 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
   const door = (along: number, y: number, scale: number, r: number) => put('door', front.at(along, front.depth / 2), y, front.yaw, scale, scale > 1 ? 1.2 : 1, 1, pick(DOORS, r));
   const middle = front.at(0, front.depth / 2);
   const stairs = kind === 'plex' && floors >= 2 && site.distToRoad(middle.x, middle.z) >= STAIR_CLEAR_M;
-  if (kind === 'block') door(0, grounds[0]!, ENTRANCE_SCALE, seed);
+  const iron = pick(IRONS, seed);
+  if (kind === 'block') {
+    door(0, grounds[0]!, ENTRANCE_SCALE, seed);
+    put('trim', front.at(0, front.depth / 2 + 0.55), grounds[0]! + 2.9, front.yaw, 4, 0.2, 1.1, AWNING);
+  }
   else if (kind === 'house') door(0, grounds[0]!, 1, seed);
   else {
     for (let i = 0; i < bays; i++) {
@@ -171,10 +199,10 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       const ground = grounds[i]!;
       door(centre - bayM / 4, ground, 1, hash(b.x + i, b.z));
       if (stairs) {
-        put('stair', front.at(centre - bayM / 4, front.depth / 2), ground, front.yaw, 1, floorM, 1, IRON);
+        put('stair', front.at(centre - bayM / 4, front.depth / 2), ground, front.yaw, 1, floorM, 1, iron);
         door(centre - bayM / 4, ground + floorM, 1, hash(b.z + i, b.x));
       }
-      if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, IRON);
+      if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, iron);
     }
   }
 
