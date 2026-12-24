@@ -195,28 +195,41 @@ module.exports = async function progress({ browser, url }) {
     }, label),
   );
   /** Le bandeau d'un défi pendant la sortie : entier à l'écran, sans recouvrir le reste du HUD ni les commandes. */
-  const banner = new Steps((label) =>
-    page.evaluate((label) => {
-      const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-      const el = document.querySelector('#hud .hud-challenge');
-      if (!shown(el)) return { label, banner: '', inView: null, over: '', cut: '' };
-      const r = el.getBoundingClientRect();
-      const over = ['#hud .hud-center', '#hud .hud-left', '#hud .hud-bottom', '#hud .hud-message', '#hud .hud-junction', '#ride-menu-open', '#near'].filter((selector) => {
-        const other = document.querySelector(selector);
-        if (!shown(other)) return false;
-        const o = other.getBoundingClientRect();
-        return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1;
-      });
-      const title = el.querySelector('[data-hc="title"]');
-      return {
-        label,
-        banner: `${title.textContent} ${el.querySelector('[data-hc="points"]').textContent}`,
-        inView: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
-        over: over.join(' '),
-        cut: title.scrollWidth > title.clientWidth + 1 ? title.textContent : '',
+  const installBannerMeasure = () =>
+    page.evaluate(() => {
+      window.__measureBanner = () => {
+        const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+        const el = document.querySelector('#hud .hud-challenge');
+        if (!shown(el)) return { banner: '', inView: null, over: '', cut: '' };
+        const r = el.getBoundingClientRect();
+        const over = ['#hud .hud-center', '#hud .hud-left', '#hud .hud-bottom', '#hud .hud-message', '#hud .hud-junction', '#ride-menu-open', '#near'].filter((selector) => {
+          const other = document.querySelector(selector);
+          if (!shown(other)) return false;
+          const o = other.getBoundingClientRect();
+          return o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1;
+        });
+        const title = el.querySelector('[data-hc="title"]');
+        return {
+          banner: `${title.textContent} ${el.querySelector('[data-hc="points"]').textContent}`,
+          inView: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
+          over: over.join(' '),
+          cut: title.scrollWidth > title.clientWidth + 1 ? title.textContent : '',
+        };
       };
-    }, label),
-  );
+    });
+  /** Relève le bandeau dans la page, 600 ms après son apparition : il ne reste que 6 s, qu'un aller-retour du test peut dépasser sur un poste chargé. */
+  const watchBanner = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('#hud .hud-challenge');
+      const observer = new MutationObserver(() => {
+        if (el.hidden) return;
+        observer.disconnect();
+        setTimeout(() => (window.__bannerSeen = window.__measureBanner()), 600);
+      });
+      observer.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  let bannerSeen = null;
+  const banner = new Steps(async (label) => ({ label, ...(bannerSeen ?? (await page.evaluate(() => window.__measureBanner()))) }));
   const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `progress-${name}-${profile}.png`));
 
   // L'accueil : le niveau sur la pastille du coureur (la progression se charge à part).
@@ -475,15 +488,18 @@ module.exports = async function progress({ browser, url }) {
   }
 
   // Une sortie : écrite au carnet au bout de 30 s comptées, ses points au récapitulatif.
+  await installBannerMeasure();
+  await watchBanner();
   await click('connect-sim');
   await until(() => page.evaluate(() => document.getElementById('state')?.textContent?.trim() === 'Connecté'), 10_000);
   await page.evaluate(() => (location.hash = '#sortie'));
   const ride = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim());
   await until(async () => (await ride()) === RIDE_STOP, 10_000);
   // Au premier enregistrement en route, le mont Royal est passé : le bandeau l'annonce sous le bloc central.
-  await page.waitForSelector('#hud .hud-challenge:not([hidden])', { timeout: 180_000 });
-  await sleep(600);
+  await page.waitForFunction(() => window.__bannerSeen, null, { timeout: 180_000 });
+  bannerSeen = await page.evaluate(() => window.__bannerSeen);
   await banner.mark('bandeau du défi en route', { banner: 'Mont Royal +50', inView: true, over: '', cut: '' });
+  bannerSeen = null;
   await capture('bandeau');
   await until(() => page.evaluate(() => document.querySelector('#hud .hud-challenge').hidden), 15_000);
   await banner.mark('le bandeau s’efface seul', { banner: '' });
