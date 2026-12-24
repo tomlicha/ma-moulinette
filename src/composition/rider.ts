@@ -1,6 +1,6 @@
 import { RiderInputs } from '../ui/ride/rider-inputs';
 import { setupRiderProfile } from '../ui/devices/rider-profile';
-import { setupWheel } from '../ui/shared/wheel-picker';
+import { lazyWheel } from '../ui/shared/lazy-wheel';
 import { byId as $ } from '../ui/shared/dom';
 import type { Wiring } from './wiring';
 
@@ -28,7 +28,7 @@ export function composeRider(w: Wiring): void {
   });
 
   w.riderChanged = () => {}; // le garage, chargé à part, y branche l'étiquette et sa fiche (garage-rider.ts)
-  w.wheel = setupWheel($<HTMLDialogElement>('wheel-dialog'));
+  w.wheel = lazyWheel($<HTMLDialogElement>('wheel-dialog'), w.log); // hors du lancement (budget)
 
   /** La fiche du coureur (masse, FTP, zones) s'ouvre depuis l'écran Progression, et la pastille du coureur la résume. */
   const riderProfile = setupRiderProfile({
