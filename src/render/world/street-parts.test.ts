@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { StreetPart } from './street-layout';
 import { streetGeometry, STREET_SHADOWS } from './street-parts';
@@ -10,7 +11,7 @@ const box = (part: StreetPart) => {
   return g.boundingBox!;
 };
 
-const CROSSING: StreetPart[] = ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush'];
+const CROSSING: StreetPart[] = ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush', 'terrace', 'signs'];
 
 describe('les formes des objets des carrefours et des ruelles', () => {
   it('ont le pied au sol, des couleurs par sommet et restent légères', () => {
@@ -66,5 +67,42 @@ describe('les formes des objets de la rue', () => {
 
   it('laissent les ombres aux seules voitures', () => {
     expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'suv']);
+  });
+});
+
+describe('les signatures de la rue', () => {
+  it('une terrasse : un plancher, des tables sous un parasol, qui tient entre le trottoir et la façade', () => {
+    const { min, max } = box('terrace');
+    expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(0.81);
+    expect(max.z - min.z).toBeLessThanOrEqual(3.6);
+    expect(max.y).toBeGreaterThan(2);
+  });
+
+  it('des panneaux empilés sur un poteau, à lire de l’avant comme de l’arrière', () => {
+    const { min, max } = box('signs');
+    expect(max.y).toBeGreaterThan(2.6);
+    expect(max.x - min.x).toBeLessThanOrEqual(0.5);
+    expect(max.z - min.z).toBeLessThanOrEqual(0.2);
+    const n = streetGeometry('signs').getAttribute('normal');
+    const faces = new Set(Array.from({ length: n.count }, (_, i) => Math.round(n.getZ(i))));
+    expect(faces.has(1) && faces.has(-1)).toBe(true);
+  });
+});
+
+describe('la terrasse ne cache pas l’enseigne', () => {
+  it('garde son parasol sous le bas de l’enseigne (2,2 m), sur une seule table', () => {
+    expect(box('terrace').max.y).toBeLessThanOrEqual(2.12);
+  });
+});
+
+describe('les lettres des panneaux ne sont pas coupées par le poteau', () => {
+  it('garde le poteau derrière la face des plaques (3 cm)', () => {
+    const g = streetGeometry('signs');
+    const at = g.getAttribute('position');
+    const color = g.getAttribute('color');
+    const steel = new THREE.Color(0x9aa1ab);
+    const post = Array.from({ length: at.count }, (_, i) => i).filter((i) => Math.abs(color.getX(i) - steel.r) < 1e-3 && Math.abs(color.getY(i) - steel.g) < 1e-3);
+    expect(post.length).toBeGreaterThan(0);
+    for (const i of post) expect(Math.abs(at.getZ(i))).toBeLessThan(0.03);
   });
 });

@@ -1,12 +1,15 @@
 import * as THREE from 'three/webgpu';
-import { montrealBuildings, type CityBuilding } from '../../domain/course/courses/montreal-city';
+import { attribute } from 'three/tsl';
+import { montrealBuildings, shops, type CityBuilding } from '../../domain/course/courses/montreal-city';
 import type { Steps } from '../../shared/util/background';
 import { partsOf, type PartName, type Placement } from './city-layout';
+import { dressCity } from './city-dressing';
 import { DETAIL_PARTS, partGeometry } from './city-parts';
 import { CoarseGround } from './coarse-ground';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { Mouth } from './cross-streets';
 import type { WinterMask } from './winter';
-import { ROAD_HALF, type WorldLayout } from './world-layout';
+import { ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
 /**
  * Les immeubles du circuit de Montréal : ceux d'OpenStreetMap (tools/routes/montreal-buildings.mjs) à leur vraie place et
@@ -27,11 +30,18 @@ const OVERLAP = 0.6;
 /** Immeubles examinés, puis détaillés, entre deux pauses : la tranche reste sous 5 ms. */
 const CANDIDATES_PER_SLICE = 40;
 const BUILDINGS_PER_SLICE = 20;
+/** Le coin d'une rue transversale, depuis l'axe du circuit, en m. */
+const CORNER_LAT_M = 9;
 /** Les pièces qui portent une ombre. Pas les corniches : redessinées dans les ombres, elles coûtaient 80 000 triangles. */
 const CASTS: ReadonlySet<PartName> = new Set<PartName>(['wall', 'gable', 'stair']);
+/** Part de leur propre couleur que rendent les peintures et les vitrines : à l'ombre, elles restaient éteintes. */
+const GLOW: Partial<Record<PartName, number>> = { mural0: 0.4, mural1: 0.4, mural2: 0.4, mural3: 0.4, shopDepanneur: 0.2, shopCafe: 0.2, shopResto: 0.2 };
 
-/** Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble. */
-export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask): Steps<THREE.Group> {
+/**
+ * Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble.
+ * `mouths` : les rues transversales, dont les coins prennent les dépanneurs et les murales.
+ */
+export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number; z: number; r: number }[], winter?: WinterMask, mouths: readonly Mouth[] = []): Steps<THREE.Group> {
   const group = new THREE.Group();
   if (!layout.network.edges.has('montreal-parc')) return group;
   const liaison = layout.network.edges.get('montreal-liaison')?.sample(10) ?? [];
@@ -53,6 +63,15 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     const r = Math.hypot(b.w, b.d) / 2;
     if (!taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * OVERLAP) && offRoad(b)) list.push(b);
   }
+  yield;
+  const corners = mouths.map((m) => {
+    const e = layout.network.edges.get(m.edge)!;
+    const p = e.pointAt(m.s);
+    const across = sideOf(e.headingAt(m.s));
+    return { x: p.x + across.x * m.side * CORNER_LAT_M, z: p.z + across.z * m.side * CORNER_LAT_M };
+  });
+  const { storefronts, dressing } = yield* dressCity(list, distToRoad, shops(), corners);
+  yield;
   const coarse = new CoarseGround(layout);
   const parts = new Map<PartName, Placement[]>();
   for (const [k, b] of list.entries()) {
@@ -62,7 +81,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
       const p = corner(b, u, v);
       return [layout.groundY(p.x, p.z), coarse.heightAt(p.x, p.z)];
     });
-    const site = { groundAt: (x: number, z: number) => layout.groundY(x, z), baseY: Math.min(...low) - FOOTING_M, distToRoad };
+    const site = { groundAt: (x: number, z: number) => layout.groundY(x, z), baseY: Math.min(...low) - FOOTING_M, distToRoad, dressing: dressing.get(b) };
     for (const p of partsOf(b, site)) {
       let same = parts.get(p.part);
       if (!same) parts.set(p.part, (same = []));
@@ -76,6 +95,8 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     yield;
     const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 });
     if (winter) coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, en hiver
+    const glow = GLOW[part];
+    if (glow) material.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
     const mesh = new THREE.InstancedMesh(partGeometry(part), material, placed.length);
     mesh.name = `city-${part}`;
     mesh.userData.nearby = DETAIL_PARTS.has(part);
@@ -94,5 +115,6 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
   }
   group.userData.buildings = list.length;
   group.userData.footprints = list; // les rues s'en servent : rien ne se pose dans un immeuble
+  group.userData.storefronts = storefronts; // et les terrasses se posent devant
   return group;
 }

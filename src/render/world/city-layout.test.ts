@@ -200,3 +200,44 @@ describe('les jardins devant les plex', () => {
     expect(lawns(partsOf(b({ wallM: 6 }), flatSite))).toHaveLength(0);
   });
 });
+
+describe('les devantures et les murales changent la façade', () => {
+  const near = { ...flatSite, distToRoad: (_x: number, z: number) => Math.abs(z - 16) };
+  /** Sur la façade sur rue (z = 6), entre x = from et x = to. */
+  const front = (list: Placement[], from: number, to: number) => list.filter((p) => p.z > 5.8 && p.x > from && p.x < to);
+
+  it('une devanture : ni porte, ni escalier, ni jardin, ni fenêtre au rez-de-chaussée devant elle', () => {
+    const bare = partsOf(b(), near);
+    const shop = partsOf(b(), { ...near, dressing: { shops: [{ kind: 'cafe', face: 0, from: -11, to: -6 }] } });
+    for (const part of ['door', 'stair', 'lawn'] as const) {
+      expect(of(front(bare, -11, -4), part).length, part).toBeGreaterThan(0);
+      expect(of(front(shop, -11, -4), part), part).toEqual([]);
+    }
+    const low = (list: Placement[]) => of(front(list, -11, -4), 'windows').filter((w) => w.y < 2.8);
+    expect(low(bare).length).toBeGreaterThan(0);
+    expect(low(shop)).toEqual([]);
+    // Les autres logements gardent les leurs, et les étages leurs fenêtres.
+    expect(of(front(shop, 4, 11), 'door').length).toBeGreaterThan(0);
+    expect(of(front(shop, -11, -4), 'windows').filter((w) => w.y > 2.8).length).toBeGreaterThan(0);
+    const [sign, ...more] = of(shop, 'shopCafe');
+    expect(more).toEqual([]);
+    expect(sign).toMatchObject({ x: -8.5, y: 0, z: 6 });
+  });
+
+  it('une murale : son mur est sans fenêtres ni pilastres, et porte la peinture, juste devant lui', () => {
+    const tall = b({ wallM: 16, flat: true });
+    const bare = partsOf(tall, flatSite);
+    const painted = partsOf(tall, { ...flatSite, dressing: { mural: { face: 1, design: 2 } } });
+    const side = (list: Placement[], part: PartName) => of(list, part).filter((p) => p.x > 10.9);
+    expect(side(bare, 'windows').length).toBeGreaterThan(0);
+    expect(side(painted, 'windows')).toEqual([]);
+    expect(of(painted, 'trim').filter((p) => p.sx < 1 && p.x > 11.01)).toEqual([]);
+    const [m] = of(painted, 'mural2');
+    // Devant le bandeau du rez-de-chaussée, qui sinon la barrerait.
+    expect(m!.x).toBeGreaterThan(11.16);
+    expect(m!.x).toBeLessThan(11.3);
+    expect(m!.sx).toBeGreaterThan(8);
+    expect(m!.sy).toBeGreaterThan(8);
+    expect(m!.sy).toBeLessThan(16);
+  });
+});

@@ -75,3 +75,40 @@ describe('les jardins', () => {
     }
   });
 });
+
+describe('les devantures et les murales', () => {
+  const SHOPS: PartName[] = ['shopDepanneur', 'shopCafe', 'shopResto'];
+  const PAINTED: PartName[] = ['mural0', 'mural1', 'mural2', 'mural3'];
+
+  it('restent légères et colorées', () => {
+    for (const p of [...SHOPS, ...PAINTED]) {
+      expect(tris(p), p).toBeLessThanOrEqual(500);
+      expect(partGeometry(p).getAttribute('color'), p).toBeDefined();
+    }
+  });
+
+  it('une devanture tient sous l’étage, large de 4,6 m, et dépasse peu du mur', () => {
+    for (const p of SHOPS) {
+      expect(box(p).max.y, p).toBeLessThanOrEqual(2.95);
+      expect(box(p).max.x - box(p).min.x, p).toBeLessThanOrEqual(4.6);
+      expect(box(p).min.z, p).toBeGreaterThanOrEqual(0);
+      expect(box(p).max.z, p).toBeLessThanOrEqual(0.9);
+      // Rien dans le passage en dessous de la tête : l'auvent est haut.
+      expect(box(p).min.y, p).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('une murale remplit un carré de côté 1, à plat sur le mur', () => {
+    for (const p of PAINTED) {
+      const b = box(p);
+      expect([b.min.x, b.max.x, b.min.y, b.max.y].map((v) => Math.round(v * 100) / 100 + 0), p).toEqual([-0.5, 0.5, 0, 1]);
+      expect(b.min.z, p).toBeGreaterThanOrEqual(0);
+      expect(b.max.z, p).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it('les quatre murales diffèrent', () => {
+    const colors = PAINTED.map((p) => Array.from(partGeometry(p).getAttribute('color').array.slice(0, 3)).join());
+    expect(new Set(colors).size).toBe(4);
+  });
+});

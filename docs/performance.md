@@ -169,6 +169,19 @@ Mêmes conditions (WebGL2 **logiciel**), avec la rue → avec les carrefours.
 
 - Dans le budget fixé (+40 000 triangles, +12 appels). **Le temps d'image n'a pas été mesuré.**
 
+## Montréal : les signatures (24 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec les carrefours → avec les signatures.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 500 m | 2,150 → 2,153 millions | 164 → 169 |
+| 6 000 m | 2,043 → 2,048 millions | 173 → 181 |
+| 9 000 m | 2,113 → 2,116 millions | 178 → 185 |
+| 11 000 m | 2,092 → 2,095 millions | 147 → 152 |
+
+- Dans le budget fixé (+40 000 triangles, +12 appels). **Le temps d'image n'a pas été mesuré.**
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.

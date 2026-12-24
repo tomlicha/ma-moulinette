@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blockText } from './block-letters';
 import type { StreetPart } from './street-layout';
 
 /**
@@ -167,25 +168,22 @@ function light(): THREE.BufferGeometry[] {
   return parts;
 }
 
-/** Les lettres d'ARRÊT, sur trois colonnes et cinq rangées. */
-const LETTERS = { A: ['010', '101', '111', '101', '101'], R: ['110', '101', '110', '101', '101'], E: ['111', '100', '110', '100', '111'], T: ['111', '010', '010', '010', '010'] };
+/**
+ * `text` peint sur une face tournée vers ±x (`face`), à `x` de l'axe, le haut des lettres en `top`, en cases de `cell` m.
+ * Vu de sa face, il se lit de gauche à droite : vers -z devant, vers +z derrière.
+ */
+export function letters(text: string, cell: number, x: number, top: number, face: number, hex = BAND): THREE.BufferGeometry[] {
+  const { cells, width } = blockText(text);
+  return cells.map(([col, row]) => paint(new THREE.PlaneGeometry(cell, cell).rotateY((face * Math.PI) / 2).translate(face * x, top - row * cell, face * ((width - 1) / 2 - col) * cell), hex));
+}
+
 const CELL = 0.035;
 
 /** Le panneau « ARRÊT » du Québec : un octogone rouge bordé de blanc, lisible des deux côtés. */
 function stop(): THREE.BufferGeometry[] {
   const octagon = (r: number, t: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, 2.55, 0), hex);
   const parts = [post(0.05, 2.2, 0, 0, 0, STEEL, 6), octagon(0.46, 0.04, BAND), octagon(0.42, 0.06, STOP_RED)];
-  for (const face of [1, -1]) {
-    // Vu de cette face, le texte se lit de gauche à droite : vers -z devant, vers +z derrière.
-    const cell = (col: number, row: number) => parts.push(paint(new THREE.PlaneGeometry(CELL, CELL).rotateY((face * Math.PI) / 2).translate(face * 0.032, 2.65 - row * CELL, face * (9.5 - col) * CELL), BAND));
-    for (const [k, letter] of (['A', 'R', 'R', 'E', 'T'] as const).entries()) {
-      LETTERS[letter].forEach((bits, row) => [...bits].forEach((bit, col) => bit === '1' && cell(k * 4 + col + 0.5, row)));
-    }
-    // L'accent circonflexe du Ê.
-    cell(12.5, -1.2);
-    cell(13.5, -2);
-    cell(14.5, -1.2);
-  }
+  for (const face of [1, -1]) parts.push(...letters('ARRÊT', CELL, 0.032, 2.65, face));
   return parts;
 }
 
@@ -217,6 +215,48 @@ function bush(): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** Un panneau de stationnement à `y`, lisible des deux sens : « P » permis, ou « P » cerclé et barré de rouge. */
+function parkingPlate(y: number, allowed: boolean): THREE.BufferGeometry[] {
+  const parts = [box(0.32, 0.42, 0.06, 0, y, 0, BAND)];
+  for (const way of [1, -1]) {
+    const turn = way === 1 ? -Math.PI / 2 : Math.PI / 2;
+    for (const g of letters('P', 0.05, 0.032, y + 0.31, 1, allowed ? BIN : TYRE)) parts.push(g.rotateY(turn));
+    if (allowed) continue;
+    const ring = new THREE.RingGeometry(0.11, 0.145, 8).translate(0, y + 0.21, 0.034);
+    const bar = new THREE.PlaneGeometry(0.26, 0.035).rotateZ(-Math.PI / 4).translate(0, y + 0.21, 0.035);
+    for (const g of [ring, bar]) parts.push(paint(way === 1 ? g : g.rotateY(Math.PI), STOP_RED));
+  }
+  return parts;
+}
+
+/** Les panneaux de stationnement de Montréal, empilés sur un même poteau, et l'affichette orange d'un jour de course. */
+function signs(): THREE.BufferGeometry[] {
+  return [
+    post(0.022, 2.95, 0, 0, 0, STEEL, 6),
+    ...parkingPlate(2.55, false),
+    ...parkingPlate(2.1, true),
+    ...parkingPlate(1.65, false),
+    box(0.3, 0.26, 0.09, 0, 1.3, 0, ORANGE),
+  ];
+}
+
+/** Une terrasse : un plancher de bois, deux tables et leurs chaises, un parasol rayé et un bac à chaque bout. */
+function terrace(): THREE.BufferGeometry[] {
+  const parts = [box(1.5, 0.06, 3.3, 0, -0.03, 0, PLANK)];
+  for (const z of [-0.8, 0.8]) {
+    parts.push(post(0.035, 0.7, 0, 0.03, z, IRON, 6), post(0.34, 0.04, 0, 0.73, z, BAND, 8));
+    for (const way of [1, -1]) {
+      const at = z + way * 0.52;
+      parts.push(box(0.36, 0.06, 0.36, 0, 0.42, at, STOP_RED), box(0.36, 0.42, 0.05, 0, 0.48, at + way * 0.17, STOP_RED), box(0.08, 0.4, 0.08, 0, 0.03, at, IRON));
+    }
+  }
+  // Le parasol d'une seule table, bas : l'enseigne et la porte restent visibles. Huit pans, un sur deux clair.
+  parts.push(post(0.035, 1.95, 0, 0.03, 0.8, IRON, 6));
+  for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(0.75, 0.3, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(0, 1.95, 0.8), k % 2 ? BAND : STOP_RED));
+  for (const z of [-1.55, 1.55]) parts.push(box(1.1, 0.34, 0.2, 0, 0.03, z, PLANK_DARK), box(0.95, 0.24, 0.16, 0, 0.37, z, LEAF));
+  return parts;
+}
+
 const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   sedan: () => car({ length: 4.4, bodyM: 0.55, cabin: { length: 2.4, height: 0.5, z: -0.15, front: 0.55, back: 0.45 } }),
   hatch: () => car({ length: 3.8, bodyM: 0.55, cabin: { length: 2.3, height: 0.55, z: -0.55, front: 0.55, back: 0.12 } }),
@@ -234,6 +274,8 @@ const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   woodfence,
   shed,
   bush,
+  signs,
+  terrace,
 };
 
 export function streetGeometry(part: StreetPart): THREE.BufferGeometry {
