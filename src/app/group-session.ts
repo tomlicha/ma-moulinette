@@ -13,6 +13,9 @@ export interface GroupWorld {
   leaveGroup(): void;
   routeGroup(leg: number, index: number): void;
   resumeGroup(id: string): void;
+  startGroupNow(): void;
+  openEvent(eventId: string): void;
+  eventCancelled(eventId: string): void;
 }
 
 /** Ce qu'il faut pour rouler la séance de groupe. */
@@ -23,6 +26,14 @@ export interface GroupPlan {
   courseId: string;
   /** Le coureur dont le groupe prend l'allure : le créateur. */
   ref: GroupRef;
+}
+
+/** La séance qu'un ami vient d'ouvrir ; `name` : son nom, `t0` : le départ, à l'heure du serveur. */
+export interface GroupInvite {
+  id: string;
+  name: string;
+  workoutName: string;
+  t0: number;
 }
 
 /** Qui est en ligne et quels groupes existent, d'après la dernière réponse de la salle. */
@@ -47,10 +58,13 @@ const SYNC_GIVE_UP_MS = 2000;
  */
 export const RESUME_WAIT_MS = 9.5 * 60_000;
 
-/** Pourquoi on n'est plus dans le groupe. `missed` et `busy` : le départ est venu sans que le trainer soit prêt, ou en pleine sortie. */
-export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'busy' | 'offline' | GroupClosedReason;
+/**
+ * Pourquoi on n'est plus dans le groupe. `missed` et `run` : le départ est venu sans que le trainer soit prêt, ou pendant une
+ * course à pied.
+ */
+export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'run' | 'offline' | GroupClosedReason;
 /** Quitter pour ces raisons-là vient de nous : la salle doit le savoir. Les autres, c'est elle qui l'a dit (ou la connexion est perdue). */
-const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'busy'];
+const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'run'];
 
 export interface GroupSessionDeps {
   world: GroupWorld;
@@ -69,8 +83,8 @@ export interface GroupSessionDeps {
  * estimé avec la mesure d'aller-retour la plus courte. Elle ne lance ni la sortie ni la séance : elle dit `go` au départ
  * (ou tout de suite si l'on arrive en retard) et la composition fait le reste.
  *
- * Événements : `changed` (le groupe, ses membres), `go` (c'est l'heure de rouler), `left` (on n'est plus dans le groupe,
- * et pourquoi), `online` (la liste des coureurs en ligne a changé).
+ * Événements : `changed` (le groupe, ses membres, son heure de départ), `go` (c'est l'heure de rouler), `left` (on n'est plus
+ * dans le groupe, et pourquoi), `online` (la liste des coureurs en ligne a changé), `invite` (un ami ouvre une séance).
  */
 export class GroupSession extends TypedEmitter<{
   changed: [group: GroupState | undefined];
@@ -81,6 +95,8 @@ export class GroupSession extends TypedEmitter<{
   /** La salle a renvoyé l'état du groupe pour un recalage (`resync`) : rejouer la sortie avec tous les choix de route. */
   resync: [plan: GroupPlan];
   online: [directory: OnlineDirectory];
+  /** Une fois par groupe, et jamais quand on est déjà dans un groupe. */
+  invite: [invite: GroupInvite];
 }> {
   private current?: GroupState;
   /** Un recalage est demandé : le prochain état du groupe lance le rejeu. */
@@ -98,6 +114,8 @@ export class GroupSession extends TypedEmitter<{
   /** Connexion perdue en groupe : le groupe est gardé jusqu'à l'échéance de ce minuteur (`RESUME_WAIT_MS`). */
   private waitTimer: unknown;
   private directory: OnlineDirectory = { riders: [], groups: [], total: 0 };
+  /** Les groupes dont l'invitation a déjà été annoncée. */
+  private readonly invited = new Set<string>();
   private readonly now: () => number;
   private readonly setTimer: (fn: () => void, ms: number) => unknown;
   private readonly clearTimer: (t: unknown) => void;
@@ -117,6 +135,11 @@ export class GroupSession extends TypedEmitter<{
   /** La séance de groupe a démarré chez nous : on roule avec elle. */
   get running(): boolean {
     return this.current !== undefined && this.started;
+  }
+
+  /** Dans un groupe, pas encore parti : on attend le départ. */
+  get pending(): boolean {
+    return this.current !== undefined && !this.started;
   }
 
   get online(): OnlineDirectory {
@@ -150,6 +173,22 @@ export class GroupSession extends TypedEmitter<{
 
   join(id: string): void {
     this.deps.world.joinGroup(id);
+  }
+
+  /** Ouvre (ou rejoint) la salle d'attente du rendez-vous `eventId`. */
+  openEvent(eventId: string): void {
+    this.deps.world.openEvent(eventId);
+  }
+
+  /** Le rendez-vous vient d'être annulé : la salle ferme sa salle d'attente, si elle était ouverte. */
+  eventCancelled(eventId: string): void {
+    this.deps.world.eventCancelled(eventId);
+  }
+
+  /** Le créateur ramène le départ à dans quelques secondes ; la salle répond à tout le groupe par le nouvel horaire. */
+  startNow(): void {
+    // Un rendez-vous part à l'heure annoncée : des inscrits comptent dessus.
+    if (this.pending && this.isLeader && !this.current?.eventId) this.deps.world.startGroupNow();
   }
 
   /** Quitte le groupe (à la main, ou parce qu'on ne pédale plus). */
@@ -215,6 +254,18 @@ export class GroupSession extends TypedEmitter<{
         if (!this.current) return;
         this.routeChoices.set(msg.leg, msg.index);
         this.emit('routes');
+        return;
+      case 'groupTime':
+        if (this.current?.id !== msg.id) return;
+        this.current = { ...this.current, t0: msg.t0 };
+        this.emit('changed', this.current);
+        // Sans horloge commune ni départ programmé, rien à reprogrammer : la première mesure (ou le repli) le fera.
+        if (this.synced || this.goTimer !== undefined) this.schedule();
+        return;
+      case 'groupInvite':
+        if (this.current || this.invited.has(msg.id)) return;
+        this.invited.add(msg.id);
+        this.emit('invite', { id: msg.id, name: msg.name, workoutName: msg.workoutName, t0: msg.t0 });
         return;
       case 'groupClosed':
         if (this.current?.id === msg.id) this.leave(msg.reason);

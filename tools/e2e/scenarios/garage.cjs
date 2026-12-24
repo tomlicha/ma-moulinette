@@ -126,6 +126,25 @@ module.exports = async function garage({ browser, url }) {
         figure: JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{}').figure ?? 'm',
         slotOn: document.querySelector('#garage-wardrobe .gw-slot[aria-pressed="true"]')?.dataset.slot ?? '',
         tiles: [...document.querySelectorAll('#garage-wardrobe .gw-piece')].map((b) => b.dataset.piece).join(','),
+        // La fiche du coureur : son étiquette au repos, qui ne couvre aucune autre ; le panneau, sans défilement.
+        riderTag: spot('rider')?.querySelector('.garage-spot-tag')?.textContent ?? '',
+        tagClear: (() => {
+          const own = spot('rider')?.querySelector('.garage-spot-tag');
+          if (!own || !vis(own)) return true;
+          const a = own.getBoundingClientRect();
+          const others = [...document.querySelectorAll('.garage-spot:not([data-spot="rider"]) .garage-spot-tag')].filter((t) => vis(t) && getComputedStyle(t).opacity !== '0');
+          return inScreen(own) && others.every((t) => { const b = t.getBoundingClientRect(); return a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1; });
+        })(),
+        riderFits: (() => {
+          if (!open.includes('garage-rider')) return true;
+          const body = document.getElementById('garage-rider-body');
+          const bottom = document.getElementById('garage-rider').getBoundingClientRect().bottom;
+          // Jusqu'à sept zones cardiaques, leur colonne ne défile pas.
+          const hearts = [...body.querySelectorAll('.gr-heart')].filter(vis).every((l) => l.children.length > 7 || l.scrollHeight <= l.clientHeight + 1);
+          return hearts && body.scrollHeight <= body.clientHeight + 1 && [...body.querySelectorAll('button, input, li')].filter(vis).every((e) => inScreen(e) && e.getBoundingClientRect().bottom <= bottom + 1);
+        })(),
+        riderFtp: document.querySelector('#garage-rider [data-r="ftp"]')?.value ?? '',
+        riderPace: document.querySelector('#garage-rider [data-r="pace"]')?.value ?? '',
         bikeLabel: spot('bike')?.getAttribute('aria-label') ?? null,
         homeSport: document.querySelector('#home-sport [aria-pressed="true"]')?.dataset.sport ?? null,
         rideLabel: document.getElementById('home-ride-label').textContent.trim(),
@@ -414,12 +433,41 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(400);
 
-  // Le personnage ouvre la fiche du coureur ; l'enveloppe, le journal des nouveautés.
+  // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au repos, son étiquette la résume.
+  await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
+  await waitFor(() => !globalThis.__moulinetteGarage?.frame || (globalThis.__moulinetteGarage.frame.atHome && !globalThis.__moulinetteGarage.frame.busy), undefined, 30_000);
   await tap('rider');
-  await waitFor(() => !!document.querySelector('dialog[open]'));
-  await steps.mark('fiche du coureur', { dialog: /rider-dialog/ });
-  await page.keyboard.press('Escape');
-  await sleep(300);
+  const sheetInGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  console.log(`  fiche du coureur : ${sheetInGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
+  if (sheetInGarage) {
+    await panelSettled('garage-rider');
+    await steps.mark('fiche au garage', { open: 'garage-rider', panelFits: true, riderFits: true, scrim: false, ride: false, catcher: true, dialog: '', riderFtp: '200', atHome: true, busy: false }); // sa fiche ne le déplace pas
+    await screenshot(page, path.join(ROOT, '.e2e', `garage-fiche-velo-${activeProfile()?.name ?? 'desktop'}.png`));
+    await page.locator('#garage-rider [data-step="ftp"][data-dir="1"]').click();
+    await steps.mark('FTP plus un watt, enregistrée', { riderFtp: '201', riderTag: /201 W/ });
+    await page.locator('#garage-rider [data-step="ftp"][data-dir="-1"]').click();
+    // Au tactile, la FTP se choisit sur la roulette.
+    if (activeProfile()?.touch) {
+      await page.locator('#garage-rider [data-r="ftp"]').click();
+      await waitFor(() => !!document.getElementById('wheel-dialog')?.open);
+      await steps.mark('roulette de la FTP', { dialog: /wheel-dialog/ });
+      await page.keyboard.press('Escape');
+      await sleep(300);
+      await steps.mark('roulette fermée, la fiche reste', { dialog: '', open: 'garage-rider' });
+    }
+    await page.locator('#garage-rider [data-sport="run"]').click();
+    await steps.mark('onglet Course : le garage change de sport', { homeSport: 'run', riderPace: '5:00', riderTag: 'Moi · 5:00 /km', riderFits: true });
+    await screenshot(page, path.join(ROOT, '.e2e', `garage-fiche-course-${activeProfile()?.name ?? 'desktop'}.png`));
+    await page.locator('#garage-rider [data-sport="bike"]').click();
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    await steps.mark('fiche fermée', { open: '', focus: 'rider', ride: true, homeSport: 'bike', catcher: false });
+  } else {
+    await waitFor(() => !!document.querySelector('dialog[open]'));
+    await steps.mark('fiche du coureur', { dialog: /rider-dialog/ });
+    await page.keyboard.press('Escape');
+    await sleep(300);
+  }
   await tap('envelope');
   await waitFor(() => !!document.querySelector('dialog[open]'));
   await steps.mark('nouveautés', { dialog: /whatsnew/ });

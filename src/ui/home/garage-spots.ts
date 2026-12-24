@@ -23,6 +23,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   wardrobe: { label: 'La penderie : ta tenue', tag: 'Penderie', always: true },
   board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
   showcase: { label: 'La vitrine : tes défis', tag: 'Vitrine', always: true },
+  calendar: { label: 'Le calendrier : tes prochaines séances', tag: 'Calendrier', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
@@ -31,7 +32,7 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
   shoes: { label: 'Les chaussures de course', tag: 'Course' },
   bike: { label: 'Le vélo', tag: 'Vélo' },
-  rider: { label: 'Ma fiche de coureur', tag: 'Toi' },
+  rider: { label: 'Ma fiche de coureur', tag: 'Moi', always: true },
 };
 
 /** Taille minimale d'une cible tactile, en px. */

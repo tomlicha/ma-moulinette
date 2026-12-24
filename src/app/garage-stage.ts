@@ -143,6 +143,17 @@ export class GarageStage implements DepartureStage {
     this.wake();
   }
 
+  /** Sa fiche : il reste où il est et se redresse, jusqu'à `unpose`. */
+  pose(): void {
+    this.director.pose();
+    this.wake();
+  }
+
+  unpose(): void {
+    this.director.unpose();
+    this.wake();
+  }
+
   /** Au vestiaire, le geste d'une pièce essayée ; aucun sans animation. */
   fit(gesture: FitGesture): void {
     if (this.still) return;

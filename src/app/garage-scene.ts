@@ -55,7 +55,8 @@ export class GarageScene<V extends { dispose(): void }> {
       if (generation !== this.generation) return;
       this.broken = true;
       this.wanted = false;
-      this.current?.dispose();
+      // Déjà branchée, elle se débranche d'abord : sinon l'écran de l'ordinateur ou le vestiaire attendraient sa caméra.
+      if (this.current) this.drop(this.current);
       this.current = undefined;
       this.deps.failed(e);
     }

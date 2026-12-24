@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BENCH, centerOf, DESK, OBJECTS, ROOM, type Box } from '../../domain/garage/layout';
+import { buildDesk } from './garage-desk';
+import { box, cylinder, forgetMaterials, mat, paintedPlane } from './garage-parts';
 import { showcasePiece } from './showcase-pieces';
 import { placeBoxes, placeFaces, SHOWCASE_COLS, SHOWCASE_FRAME, type Showcase } from '../../domain/garage/showcase';
 import { mergeStatic } from '../core/merge-static';
@@ -58,42 +60,6 @@ const OFF = 0x9aa3ae;
 const COURSE = 0.25;
 const BLOCK = 0.5;
 const JOINT = 0.008;
-
-/** Une matière par couleur, le temps de construire la pièce : rien ne survit à la scène. */
-const materials = new Map<number, THREE.MeshStandardMaterial>();
-const mat = (color: number) => {
-  let m = materials.get(color);
-  if (!m) materials.set(color, (m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true })));
-  return m;
-};
-
-function box(w: number, h: number, d: number, color: number, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
-  m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-function cylinder(r: number, h: number, color: number, parent: THREE.Object3D, seg = 12): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat(color));
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-/** Un plan peint (tableau, affiche, écran) : sa texture vient d'un canevas que la vue redessine. */
-function paintedPlane(w: number, h: number, canvas: HTMLCanvasElement, parent: THREE.Object3D): { mesh: THREE.Mesh; texture: THREE.CanvasTexture } {
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }));
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return { mesh, texture };
-}
 
 const size = (b: Box) => [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]] as const;
 
@@ -237,6 +203,8 @@ export interface GarageRoom {
   /** Découvre le dessin du tableau : 0 rien, 1 tout. Sans repeindre : renvoyer la texture au GPU coûtait 20 ms par image. */
   revealBoard(reveal: number): void;
   poster: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
+  /** La page du calendrier, sous le tableau. */
+  calendar: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   screen: { mesh: THREE.Mesh; texture: THREE.CanvasTexture };
   /** Pose dans la vitrine une coupe, une médaille ou une forme voilée par défi, à la place des précédentes ; sa lumière suit `glow`. */
   setShowcase(s: Showcase): void;
@@ -258,7 +226,7 @@ export interface GarageRoom {
   bikeAt: THREE.Vector3;
 }
 
-export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement }): GarageRoom {
+export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard: HTMLCanvasElement; poster: HTMLCanvasElement; screen: HTMLCanvasElement; calendar: HTMLCanvasElement }): GarageRoom {
   const root = new THREE.Group();
   const W = ROOM.halfWidth;
   const H = ROOM.height;
@@ -400,6 +368,16 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   box(0.12, 0.02, 0.02, 0x1f3a6b, bx - 0.25, B.min[1], ROOM.back + 0.06, root);
   box(0.12, 0.02, 0.02, C.accent, bx - 0.08, B.min[1], ROOM.back + 0.06, root);
 
+  // Le calendrier : un carton, sa page peinte, sa spirale et le clou qui le tient.
+  const CAL = OBJECTS.calendar;
+  const [calW, calH] = size(CAL);
+  const [calX, calY] = centerOf(CAL);
+  box(calW, calH - 0.03, 0.012, C.darker, calX, calY - 0.015, ROOM.back + 0.006, root);
+  const calendar = paintedPlane(calW - 0.02, calH - 0.05, canvases.calendar, root);
+  calendar.mesh.position.set(calX, calY - 0.015, ROOM.back + 0.014);
+  for (let i = 0; i < 6; i++) box(0.012, 0.035, 0.016, C.metal, calX - calW / 2 + 0.035 + (i * (calW - 0.07)) / 5, CAL.max[1] - 0.035, ROOM.back + 0.016, root);
+  box(0.025, 0.025, 0.02, C.accent, calX, CAL.max[1] - 0.008, ROOM.back + 0.012, root);
+
   // La grande affiche du parcours, dans son cadre d'acier.
   const P = OBJECTS.poster;
   const [pw, ph] = size(P);
@@ -451,27 +429,8 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     root.add(leaf);
   }
 
-  // Le bureau, l'écran, le clavier, l'enveloppe.
-  const [dw2, dh, dd] = size(DESK);
-  const [dx, , dz] = centerOf(DESK);
-  box(dw2, 0.04, dd, C.wood, dx, dh - 0.02, dz, root);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.05, dh - 0.04, 0.05, C.woodDark, dx + sx * (dw2 / 2 - 0.05), (dh - 0.04) / 2, dz + sz * (dd / 2 - 0.05), root);
-  const S = OBJECTS.computer;
-  const [sw, sh] = size(S);
-  const [sx, sy, sz] = centerOf(S);
-  box(sw, sh, 0.035, C.darker, sx, sy, sz, root);
-  const screen = paintedPlane(sw - 0.04, sh - 0.04, canvases.screen, root);
-  screen.mesh.position.set(sx, sy, sz + 0.019);
-  box(0.05, sy - sh / 2 - dh, 0.04, C.darker, sx, (dh + sy - sh / 2) / 2, sz - 0.01, root);
-  box(0.22, 0.012, 0.14, C.darker, sx, dh + 0.006, sz, root);
-  box(0.36, 0.015, 0.12, C.dark, sx + 0.12, dh + 0.008, sz + 0.22, root);
-  const E = OBJECTS.envelope;
-  const [ex, , ez] = centerOf(E);
-  const env = box(E.max[0] - E.min[0], 0.012, E.max[2] - E.min[2], 0xfffdf8, ex, dh + 0.006, ez, root);
-  env.rotation.y = 0.25;
-  const newsDot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: C.accent }));
-  newsDot.position.set(E.max[0] - 0.02, dh + 0.04, E.min[2] + 0.02);
-  root.add(newsDot);
+  // Le coin bureau : le plateau, l'écran, le clavier, l'enveloppe… (garage-desk.ts).
+  const { screen, newsDot } = buildDesk(root, canvases.screen);
   // Le casque et le bidon, rangés sur le placard.
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(C.accent));
   helmet.position.set(lx, lh, lz + 0.12);
@@ -557,7 +516,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
       }
     }
     const { places, shelves } = placesOf(sc);
-    materials.clear();
+    forgetMaterials();
     showcaseHost.add(places, shelves);
     shown = { places, shelves, total: sc.total };
     (strip.material as THREE.MeshBasicMaterial).color.lerpColors(SHOWCASE_DIM, SHOWCASE_LIT, 0.25 + 0.75 * sc.glow);
@@ -596,7 +555,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
       [kx, kz, kw + 0.3, 0.55],
       [sx0, sz0, 1.1, 0.6],
       [plantX, plantZ, 0.45, 0.4],
-      [centerOf(DESK)[0], centerOf(DESK)[2], 1.1, 0.9],
+      [centerOf(DESK)[0], centerOf(DESK)[2], 1.2, 0.9],
     ],
     root,
   );
@@ -605,7 +564,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
   for (const part of [...doors, ...slats, shell, roof]) mergeStatic(part);
   mergeStatic(root, [shell, roof, ...doors, ...slats, ...hangers.map((h) => h.group), bikeDot, shoeDot, newsDot, skyShield, front, strip, glowPlate, showcaseHost]);
 
-  materials.clear();
+  forgetMaterials();
 
   return {
     root,
@@ -617,6 +576,7 @@ export function buildGarageRoom(canvases: { board: HTMLCanvasElement; blankBoard
     board,
     revealBoard,
     poster,
+    calendar,
     screen,
     setConnected,
     setBikeOnStand,

@@ -463,6 +463,27 @@ describe('GarageDirector : le vestiaire', () => {
     expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, act: 'idle', atHome: true, busy: false });
   });
 
+  it('pose : sa fiche ouverte, il se redresse là où il est, sans marcher', () => {
+    const d = new GarageDirector();
+    d.pose();
+    const { frames, last } = run(d, 2);
+    expect(frames.every((f) => f.speed === 0 && f.x === SPOTS.home.x && f.z === SPOTS.home.z)).toBe(true);
+    expect(last).toMatchObject({ act: 'model', yaw: 0, busy: false });
+    d.unpose();
+    expect(run(d, 1).last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, act: 'idle', atHome: true });
+  });
+
+  it('pose pendant qu’il rentre : il finit son chemin, puis pose', () => {
+    const d = new GarageDirector();
+    d.dress();
+    run(d, 10);
+    d.leave();
+    d.pose();
+    const { frames, last } = run(d, 10);
+    expect(frames.some((f) => f.speed > 0 && f.act === 'idle')).toBe(true);
+    expect(last).toMatchObject({ x: SPOTS.home.x, z: SPOTS.home.z, yaw: 0, act: 'model' });
+  });
+
   it('dress(true) le pose devant la penderie sans trajet', () => {
     const d = new GarageDirector();
     d.dress(true);

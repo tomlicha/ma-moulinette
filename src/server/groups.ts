@@ -5,6 +5,8 @@ import { readWireWorkout } from '../domain/workout/wire';
 /** Un groupe ne peut pas démarrer plus tôt que cela, ni plus tard : de quoi se réunir, sans réserver la salle pour la journée. */
 export const MIN_START_IN_S = 30;
 export const MAX_START_IN_S = 30 * 60;
+/** Délai du départ quand le créateur choisit « Partir maintenant », en s. */
+export const START_NOW_IN_S = 10;
 /** Coureurs dans un même groupe. */
 export const MAX_MEMBERS = 30;
 /** Groupes ouverts en même temps dans la salle. */
@@ -32,7 +34,25 @@ interface Group {
   members: Map<number, string>;
   /** Les choix du créateur aux carrefours : rang de la route → numéro de l'option. */
   routes: Map<number, number>;
+  /** Le rendez-vous du calendrier dont c'est la salle d'attente : l'heure ne s'avance pas. */
+  eventId?: string;
+  /** Rendez-vous « amis » : les seuls comptes qui le voient et y entrent. */
+  allowed?: string[];
 }
+
+/** Ce qu'il faut d'un rendez-vous pour ouvrir son groupe. */
+export interface EventGroup {
+  id: string;
+  name: string;
+  workout: Workout;
+  courseId: string;
+  t0: number;
+  ftpW: number;
+  massKg: number;
+  allowed?: string[];
+}
+
+const admits = (g: Group, userId: string | undefined) => !g.allowed || (userId !== undefined && g.allowed.includes(userId));
 
 /** Choix mémorisés au plus par groupe : un trajet de séance ne compte pas autant de carrefours. */
 const MAX_ROUTES = 2000;
@@ -53,6 +73,8 @@ export interface GroupSnapshot {
   routes: [number, number][];
   /** Les membres dont la connexion est tombée : `[numéro, compte, fin du délai de grâce]`. */
   away?: [number, string, number][];
+  eventId?: string;
+  allowed?: string[];
 }
 
 /**
@@ -98,13 +120,51 @@ export class Groups {
       routes: new Map(),
     };
     this.groups.set(id, group);
-    return this.join(leader, id, nowMs);
+    return this.join(leader, id);
+  }
+
+  /**
+   * La salle d'attente du rendez-vous `event` : la rejoint, ou l'ouvre (à l'identique si elle s'est vidée). Le premier arrivé
+   * mène ; le créateur (`isCreator`) reprend la main s'il arrive avant le départ.
+   */
+  openEvent(who: GroupMember, event: EventGroup, isCreator: boolean, nowMs: number): Joined {
+    let group = [...this.groups.values()].find((g) => g.eventId === event.id);
+    if (!group) {
+      if (this.groups.size >= MAX_GROUPS) return { ok: false, reason: 'full' };
+      const id = `g${this.next++}`;
+      group = {
+        id,
+        name: `Séance de ${event.name}`,
+        workout: event.workout,
+        courseId: event.courseId,
+        t0: event.t0,
+        durationS: totalDurationS(event.workout),
+        ftpW: event.ftpW,
+        massKg: event.massKg,
+        members: new Map(),
+        routes: new Map(),
+        eventId: event.id,
+      };
+      this.groups.set(id, group);
+    }
+    group.allowed = event.allowed;
+    const joined = this.join(who, group.id);
+    if (!joined.ok || !isCreator || nowMs >= group.t0) return joined;
+    group.members = new Map([[who.slot, who.name], ...[...group.members].filter(([slot]) => slot !== who.slot)]);
+    this.saved(group);
+    return { ...joined, group: this.state(group) };
+  }
+
+  /** Ferme la salle d'un rendez-vous annulé ; rend ses membres, à prévenir. */
+  closeEvent(eventId: string): { id: string; members: number[] } | undefined {
+    const g = [...this.groups.values()].find((x) => x.eventId === eventId);
+    return g && this.close(g);
   }
 
   /** `who` rejoint le groupe `id` ; il quitte celui où il était. */
-  join(who: GroupMember, id: string, _nowMs?: number): Joined {
+  join(who: GroupMember, id: string): Joined {
     const group = this.groups.get(id);
-    if (!group) return { ok: false, reason: 'unknown' };
+    if (!group || !admits(group, who.uid)) return { ok: false, reason: 'unknown' };
     if (group.members.size >= MAX_MEMBERS && !group.members.has(who.slot)) return { ok: false, reason: 'full' };
     const before = this.of.get(who.slot);
     if (before !== undefined && before !== id) this.leave(who.slot);
@@ -197,6 +257,15 @@ export class Groups {
     return g.id;
   }
 
+  /** « Partir maintenant » : le créateur seul ramène le départ à `START_NOW_IN_S` secondes ; sans effet s'il en reste moins. */
+  startNow(slot: number, nowMs: number): { id: string; t0: number } | undefined {
+    const g = this.groups.get(this.of.get(slot) ?? '');
+    if (!g || g.eventId !== undefined || this.leader(g) !== slot || g.t0 - nowMs <= START_NOW_IN_S * 1000) return undefined;
+    g.t0 = nowMs + START_NOW_IN_S * 1000;
+    this.saved(g);
+    return { id: g.id, t0: g.t0 };
+  }
+
   groupOf(slot: number): string | undefined {
     return this.of.get(slot);
   }
@@ -207,8 +276,9 @@ export class Groups {
   }
 
   /** Les groupes ouverts, les plus proches du départ d'abord. */
-  summaries(): GroupSummary[] {
+  summaries(userId?: string): GroupSummary[] {
     return [...this.groups.values()]
+      .filter((g) => admits(g, userId))
       .sort((a, b) => a.t0 - b.t0)
       .map((g) => ({ id: g.id, name: g.name, workoutName: g.workout.name, courseId: g.courseId, t0: g.t0, durationS: g.durationS, count: g.members.size }));
   }
@@ -218,16 +288,20 @@ export class Groups {
     const closed: { id: string; members: number[] }[] = [];
     for (const g of [...this.groups.values()]) {
       if (nowMs <= g.t0 + g.durationS * 1000 + GRACE_MS) continue;
-      const members = [...g.members.keys()];
-      for (const slot of members) {
-        this.of.delete(slot);
-        this.away.delete(slot);
-      }
-      this.groups.delete(g.id);
-      this.store?.remove(g.id, this.next);
-      closed.push({ id: g.id, members });
+      closed.push(this.close(g));
     }
     return closed;
+  }
+
+  private close(g: Group): { id: string; members: number[] } {
+    const members = [...g.members.keys()];
+    for (const slot of members) {
+      this.of.delete(slot);
+      this.away.delete(slot);
+    }
+    this.groups.delete(g.id);
+    this.store?.remove(g.id, this.next);
+    return { id: g.id, members };
   }
 
   /**
@@ -256,6 +330,8 @@ export class Groups {
         massKg: s.massKg,
         members: new Map(members),
         routes: new Map(Array.isArray(s.routes) ? s.routes : []),
+        ...(typeof s.eventId === 'string' && { eventId: s.eventId }),
+        ...(Array.isArray(s.allowed) && { allowed: s.allowed }),
       };
       this.groups.set(group.id, group);
       for (const [slot] of members) {
@@ -271,7 +347,7 @@ export class Groups {
 
   private saved(g: Group): void {
     this.store?.save(
-      { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes], away: this.awayOf(g) },
+      { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, durationS: g.durationS, ftpW: g.ftpW, massKg: g.massKg, members: [...g.members], routes: [...g.routes], away: this.awayOf(g), ...(g.eventId !== undefined && { eventId: g.eventId }), ...(g.allowed && { allowed: g.allowed }) },
       this.next,
     );
   }
@@ -281,6 +357,6 @@ export class Groups {
   }
 
   private state(g: Group): GroupState {
-    return { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, members: this.members(g), ftpW: g.ftpW, massKg: g.massKg, leader: this.leader(g)!, routes: [...g.routes] };
+    return { id: g.id, name: g.name, workout: g.workout, courseId: g.courseId, t0: g.t0, members: this.members(g), ftpW: g.ftpW, massKg: g.massKg, leader: this.leader(g)!, routes: [...g.routes], ...(g.eventId !== undefined && { eventId: g.eventId }) };
   }
 }

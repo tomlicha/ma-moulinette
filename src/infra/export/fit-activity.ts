@@ -1,4 +1,5 @@
 import { Encoder, Profile, type Mesg } from '@garmin/fitsdk';
+import { recordedClimbM } from '../../domain/sim/climb-counter';
 import type { Pause, Recording, Sample } from './recorder';
 
 /** Numéros de message du profil FIT ; le typage du SDK est un `Record<string, number>`. */
@@ -52,9 +53,6 @@ function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
   const distances = defined(samples.map((s) => s.distanceM));
   const alts = defined(samples.map((s) => s.altitudeM));
 
-  let ascent = 0;
-  for (let i = 1; i < alts.length; i++) ascent += Math.max(0, alts[i]! - alts[i - 1]!);
-
   const totalDistance = distances.length ? Math.max(...distances) - Math.min(...distances) : undefined;
   return {
     avgPower: power?.avg,
@@ -67,7 +65,7 @@ function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
     avgSpeed: totalDistance !== undefined && timerS > 0 ? totalDistance / timerS : speed?.avg,
     maxSpeed: speed?.max,
     totalDistance,
-    totalAscent: alts.length ? ascent : undefined,
+    totalAscent: alts.length ? recordedClimbM(samples) : undefined,
     totalWork: power ? defined(samples.map((s) => s.powerW)).reduce((a, b) => a + b, 0) : undefined, // 1 échantillon = 1 s
     totalCalories: run ? Math.max(0, ...defined(samples.map((s) => s.energyKcal))) : undefined,
   };

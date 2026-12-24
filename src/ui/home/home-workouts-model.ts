@@ -2,6 +2,7 @@ import { digestWorkout, type WorkoutCategory } from '../../domain/workout/summar
 import type { Workout } from '../../domain/workout/model';
 import { profilePeakW, profileShapes, type ProfileShape } from '../../domain/workout/profile';
 import { rideScale, type IntensityScale } from '../../domain/workout/scale';
+import type { DayMark } from '../../domain/workout/schedule';
 
 export const PROFILE_W = 1000;
 export const PROFILE_H = 120;
@@ -20,6 +21,8 @@ export interface WorkoutCardModel {
   /** `lib:<id>`, `sample:<id>` ; vide pour la sortie libre. */
   value: string;
   name: string;
+  /** La pastille de date de sa ligne, pour une séance planifiée. */
+  mark?: DayMark;
   category: WorkoutCategory | undefined;
   /** « 50 min » */
   duration: string;
@@ -85,9 +88,9 @@ export function workoutCard(value: string, w: Workout, scale: number | Intensity
   };
 }
 
-/** Une séance planifiée dit sa date en tête de sa ligne. */
-export function datedCard(card: WorkoutCardModel, when: string | undefined): WorkoutCardModel {
-  return when ? { ...card, line: `${when} · ${card.line}`, phoneLine: `${when} · ${card.phoneLine}` } : card;
+/** Une séance planifiée porte sa pastille de date dans la liste ; la carte du téléphone, sans pastille, l'écrit en tête. */
+export function datedCard(card: WorkoutCardModel, when: string | undefined, mark: DayMark | undefined): WorkoutCardModel {
+  return { ...card, ...(mark ? { mark } : {}), ...(when ? { phoneLine: `${when} · ${card.phoneLine}` } : {}) };
 }
 
 /** Les cartes qui passent le filtre. */

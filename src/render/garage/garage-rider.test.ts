@@ -165,6 +165,14 @@ describe('le personnage au vestiaire', () => {
     expect(r.idleWakeMs).toBeUndefined();
   });
 
+  it('au repos contre le mur, il se redresse quand il pose', () => {
+    const r = rider();
+    play(r, 2, () => frame({ atHome: true, exitDoor: false }));
+    expect(r.group.rotation.x).toBeLessThan(-0.01);
+    play(r, 2, () => frame({ act: 'model', atHome: true, exitDoor: false }));
+    expect(r.group.rotation.x).toBeCloseTo(0, 5);
+  });
+
   it('un geste d’essai ne bouge pas les bras', () => {
     const r = rider();
     play(r, 1, () => frame({ act: 'model', atHome: false, exitDoor: false }));

@@ -49,7 +49,6 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 
 .home-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .home-brand { display: flex; align-items: center; height: 48px; padding: 0 20px 0 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); backdrop-filter: blur(14px) saturate(1.2); color: var(--fg); font: 700 1.7rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .02em; }
-.home-nav a:focus-visible, a.home-radar:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 
 .home-kicker { font-size: .875rem; font-weight: 700; color: var(--kicker, #B8470B); letter-spacing: .08em; text-transform: uppercase; }
 
@@ -360,15 +359,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .gw-offer .gw-name { white-space: normal; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .gw-switch::before { transition: none; } }
 
-/* L'ordinateur : le compte ; son menu se déplie sur place, sous la pastille. */
-:where(:root:not([data-home=classic])) .garage-computer-account { min-height: 0; overflow-y: auto; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account { margin: 0; flex-direction: column; align-items: stretch; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-out { padding: 14px; border-radius: 16px; background: #F8F3EB; border: 0; box-shadow: none; backdrop-filter: none; align-items: flex-start; gap: 12px; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-pitch { display: flex; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-legal { position: static; background: none; padding: 0; white-space: normal; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-chip { width: 100%; box-shadow: none; background: #F8F3EB; border: 0; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-status { display: flex; }
-:where(:root:not([data-home=classic])) .garage-computer-account .account-menu { position: static; width: auto; min-width: 0; max-height: none !important; overflow: visible !important; margin-top: 6px; padding: 4px 0 0; box-shadow: none; background: none; }
+/* Devant l'ordinateur, la caméra s'approche de son écran (garage-journey.css) : le reste de l'accueil s'efface. */
+:where(:root:not([data-home=classic])) .home[data-computer] :is(.home-top, .home-trip, .garage-spots, .garage-visitors-host) { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
 
 /* Le tableau : les séances, une colonne, la choisie dépliée. */
 :where(:root:not([data-home=classic])) .home-seances { --panel-w: 480px; gap: 10px; }
@@ -441,11 +433,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .home-kicker { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .garage-panel-hint { font-size: .9rem; }
   /* Le placard tient sans défiler : l'explication cède sa place aux quatre appareils. */
-  :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint, :where(:root:not([data-home=classic])) #garage-computer .garage-panel-hint { display: none; }
-  /* L'ordinateur : le menu du compte sur deux colonnes, pour qu'il tienne sans défiler. */
-  :where(:root:not([data-home=classic])) #garage-computer { --panel-w: 640px; }
-  :where(:root:not([data-home=classic])) .garage-computer-account .account-menu:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
-  :where(:root:not([data-home=classic])) .garage-computer-account .account-note { grid-column: 1 / -1; }
+  :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint { display: none; }
   :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
   /* Le vestiaire : la moitié gauche reste au personnage. */
@@ -678,7 +666,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 }
 
 /* L'ancien menu n'a rien du garage : ni scène, ni objets, ni ses panneaux. */
-:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
+:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
 :root:where([data-home=classic]) .home .garage-computer-account { display: contents; }
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */
@@ -794,7 +782,9 @@ body:has(.ride-underlay) [data-view="accueil"] { position: relative; z-index: 1;
 .home[data-leaving] > :not(.home-world), .home[data-leaving] .home-world > :not(.garage-canvas) { opacity: 0; transition: opacity 300ms ease; pointer-events: none; }
 
 /* La pastille « Dernière sortie » (ui/home/last-ride-view.ts). Ici et non dans sa feuille, chargée à part : sa règle
-   `[hidden]` doit valoir dès le lancement. Sur l'accueil seulement, et l'icône seule là où la place manque. */
+   `[hidden]` doit valoir dès le lancement. Dans l'ancien menu seulement (au garage, elle est dans l'ordinateur), et
+   l'icône seule là où la place manque. */
+:root:not([data-home=classic]) .chip-lastride { display: none !important; }
 .chip-lastride { gap: 8px; padding: 0 16px 0 12px; }
 .chip-lastride[hidden], [data-view="seances"] .chip-lastride { display: none !important; }
 .lastride-ico svg { display: block; width: 22px; height: 22px; color: var(--accent); }

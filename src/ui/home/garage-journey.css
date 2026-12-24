@@ -1,0 +1,147 @@
+/*
+ * L'écran de l'ordinateur du garage, « le trajet » (docs/design/ordinateur.md). Le panneau `#garage-computer` couvre toute
+ * la page, sans voile : seul son écran se voit ; toucher autour le ferme.
+ */
+:where(:root:not([data-home=classic])) #garage-computer { inset: 0; width: auto; display: flex; align-items: center; justify-content: center; padding: 0; gap: 0; border-radius: 0; background: none; box-shadow: none; opacity: 0; transition: opacity .2s ease, visibility 0s .2s; }
+:where(:root:not([data-home=classic])) #garage-computer[data-open] { opacity: 1; visibility: visible; transition: opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) #garage-computer { transition: none; } }
+
+/* L'écran n'apparaît qu'une fois la caméra arrivée ; avant, il n'est ni vu ni touché (la croix garde le focus). */
+#garage-computer .journey-screen { transition: opacity .2s ease; }
+#garage-computer:not([data-arrived]) .journey-screen { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #garage-computer .journey-screen { transition: none; } }
+
+#garage-computer .journey-screen { width: min(1000px, 100vw - 32px); height: min(606px, 100vh - 32px); overflow: hidden; overflow: clip; border-radius: 10px; background: #FBF7F0; color: var(--fg); box-shadow: 0 18px 48px rgb(0 0 0 / .35); }
+/* `clip` : posé sur la dalle, la boîte d'avant la réduction dépasse ; `hidden` la laisserait défiler sous le focus. */
+#garage-computer .journey-fit { display: flex; flex-direction: column; width: 100%; height: 100%; }
+/* Posé sur la dalle vue de près (`--screen-*`, composition/garage-kit.ts) : la taille logique, mise à l'échelle. */
+#garage-computer[data-placed] .journey-screen { position: fixed; left: var(--screen-x); top: var(--screen-y); width: var(--screen-w); height: var(--screen-h); }
+#garage-computer[data-placed] .journey-fit { width: 1000px; height: 606px; transform: scale(var(--screen-scale)); transform-origin: 0 0; }
+/* La dalle trop petite (téléphone, petite fenêtre) : en plein. */
+#garage-computer[data-flat] .journey-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+
+/* La barre : le titre, le coureur et l'état de la route, la croix. */
+#garage-computer .journey-bar { flex: none; align-items: center; gap: 12px; height: 66px; padding: 0 18px 0 26px; background: #fff; border-bottom: 1px solid #ECE3D5; }
+#garage-computer .journey-bar h2 { flex: 1; min-width: 0; margin: 0; font-size: 30px; white-space: nowrap; }
+#garage-computer button.garage-panel-close { width: 50px; height: 50px; }
+#garage-computer .journey-rider { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 5px 14px 5px 5px; border-radius: 999px; background: #F4EDE3; font: 600 14px Barlow, system-ui, sans-serif; white-space: nowrap; }
+#garage-computer .journey-rider[hidden] { display: none; }
+#garage-computer .journey-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+#garage-computer .journey-name { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; }
+#garage-computer .journey-dot-road { width: 8px; height: 8px; border-radius: 50%; background: #9AA1AA; }
+#garage-computer .journey-dot-road[data-tone='ok'] { background: #1F8A43; }
+#garage-computer .journey-dot-road[data-tone='busy'] { background: #D6336C; }
+#garage-computer .journey-road { color: var(--muted); font-weight: 500; }
+
+/* Deux colonnes de cartes, le milieu pour la roue et les traits. */
+#garage-journey-body { --journey-mid: 50%; position: relative; flex: 1; min-height: 0; }
+#garage-journey { display: grid; grid-template-columns: minmax(0, 334px) minmax(96px, 1fr) minmax(0, 334px); grid-template-rows: minmax(0, 1fr) auto; height: 100%; box-sizing: border-box; padding: 16px 26px 4px; }
+#garage-journey .journey-col { display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; min-height: 0; grid-row: 1; }
+#garage-journey .journey-col[data-side='from'] { grid-column: 1; }
+#garage-journey .journey-col[data-side='to'] { grid-column: 3; }
+#garage-journey .journey-head { flex: none; margin: 0 0 -2px; font: 700 13px Barlow, system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+#garage-journey button.journey-card { flex: 0 1 96px; position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 18px; background: #F2EBDF; box-shadow: none; color: var(--fg); font-family: Barlow, system-ui, sans-serif; text-align: left; cursor: pointer; }
+#garage-journey button.journey-card[hidden] { display: none; }
+#garage-journey button.journey-card[data-state='on'] { background: #fff; box-shadow: 0 0 0 2px #1F8A43, 0 8px 18px rgb(80 50 20 / .12); }
+#garage-journey button.journey-card:disabled { cursor: default; opacity: 1; }
+#garage-journey button.journey-card:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+#garage-journey .journey-tile { flex: none; display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; max-height: calc(100% - 8px); border-radius: 14px; background: #fff; }
+#garage-journey [data-state='on'] .journey-tile { background: #F7F3EC; }
+#garage-journey .journey-tile .icu-logo { width: 40px; height: 40px; border-radius: 10px; font-size: 16px; }
+#garage-journey .journey-tile .tp-logo { width: 50px; height: 38px; background-position: center; }
+#garage-journey .journey-tile .nolio-logo { width: 40px; height: 40px; }
+#garage-journey .journey-wordmark { width: 48px; max-height: 40px; object-fit: contain; }
+#garage-journey .journey-square { width: 40px; height: 40px; border-radius: 9px; }
+#garage-journey .journey-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+#garage-journey .journey-text b { font-size: 17px; }
+#garage-journey .journey-text small { font-size: 13.5px; font-weight: 500; color: var(--muted); }
+#garage-journey .journey-text b, #garage-journey .journey-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#garage-journey [data-state='locked'] :is(.journey-tile, .journey-text) { opacity: .62; filter: grayscale(1); }
+#garage-journey .journey-mark { flex: none; }
+#garage-journey [data-state='off'] .journey-mark { display: flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); font-size: 14px; font-weight: 700; }
+#garage-journey [data-state='locked'] .journey-mark { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+#garage-journey [data-state='on'] .journey-mark { width: 24px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%231f8a43'/%3E%3Cpath d='M5.5 10.4l3 3 6-6.4' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* Les traits, sous les cartes et la roue. */
+#garage-journey .journey-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#garage-journey .journey-link { fill: none; stroke: #1F8A43; stroke-width: 3.5; stroke-linecap: round; }
+#garage-journey .journey-arrow { fill: #1F8A43; stroke: #1F8A43; stroke-width: 2; stroke-linejoin: round; }
+#garage-journey .journey-dot { fill: #1F8A43; }
+
+/* Le milieu, posé à mi-hauteur des cartes. */
+#garage-journey .journey-hub { position: absolute; left: 50%; top: var(--journey-mid); display: grid; place-items: center; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%; background: #fff; box-shadow: 0 10px 28px rgb(80 50 20 / .16); }
+#garage-journey .journey-hub svg { width: 62%; height: 62%; }
+#garage-journey .journey-caption { position: absolute; left: 50%; top: calc(var(--journey-mid) + 82px); width: 220px; margin: 0 0 0 -110px; text-align: center; font: 700 19px/1.2 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+#garage-journey .journey-caption small { display: block; margin-top: 2px; font: 500 13px/1.25 Barlow, system-ui, sans-serif; color: var(--muted); }
+#garage-journey .journey-start { position: absolute; left: 50%; bottom: calc(100% - var(--journey-mid) + 8px); display: flex; flex-direction: column; align-items: center; gap: 8px; width: 260px; margin-left: -130px; text-align: center; font: 700 21px/1.1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; pointer-events: none; }
+#garage-journey .journey-start svg { width: 66px; height: 66px; }
+#garage-journey .journey-note { position: absolute; left: 24px; right: 24px; top: 45%; margin: 0; text-align: center; font-size: 17px; color: var(--muted); }
+#garage-journey :is(.journey-hub, .journey-caption, .journey-start, .journey-note)[hidden] { display: none; }
+
+/* Le pied : changer de nom, mes données, la mention Strava. */
+#garage-journey .journey-foot { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; gap: 22px; min-height: 50px; font: 600 13.5px Barlow, system-ui, sans-serif; color: var(--muted); }
+#garage-journey .journey-foot[hidden] { display: none; }
+#garage-journey .journey-foot button { min-height: 50px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+#garage-journey .journey-foot button[hidden] { display: none; }
+#garage-journey .journey-foot span { margin-left: auto; font-weight: 500; white-space: nowrap; }
+#garage-journey .journey-foot button { white-space: nowrap; }
+/* La dernière sortie : une ligne parmi les autres ; sa date s'abrège si la place manque. */
+#garage-journey .journey-foot [data-journey='ride'] { overflow: hidden; text-overflow: ellipsis; }
+#garage-journey .journey-foot .journey-ride-when { margin: 0; }
+#garage-computer #garage-journey-body > [data-journey='ride'] { display: none; }
+
+/* Le compte posé sur l'ordinateur ne se voit que sans compte : le bouton Strava, au centre. Connecté, ses lignes restent la
+   source du trajet, cachées. Tout est limité à `#garage-computer` : l'ancien menu déplace le compte dans l'en-tête. */
+#garage-computer #garage-computer-account { display: none; }
+#garage-computer[data-account='out'] #garage-computer-account { position: absolute; left: 50%; top: var(--journey-mid); display: block; width: 260px; margin-left: -130px; }
+#garage-computer .account { flex-direction: column; align-items: center; gap: 4px; margin: 0; text-align: center; }
+#garage-computer .account-out { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; }
+#garage-computer .strava-connect { order: 1; display: grid; place-items: center; min-height: 50px; }
+#garage-computer .account-dev { order: 2; min-height: 50px; }
+#garage-computer .account-pitch { order: 3; display: flex; }
+#garage-computer .account-pitch b { display: none; }
+#garage-computer .account-pitch span { font-size: 13px; }
+/* La ligne légale : le texte, puis les deux liens côte à côte, chacun une cible de 44 px. */
+#garage-computer .account-legal { order: 4; position: static; max-width: 230px; padding: 0; background: none; text-align: center; white-space: normal; }
+/* Les deux liens sur leur propre ligne, côte à côte ; 50 px : encore 44 à l'écran quand la dalle est réduite à 0,9. */
+#garage-computer .account-legal-links { display: flex; justify-content: center; align-items: center; column-gap: 4px; }
+#garage-computer .account-legal a { display: inline-flex; align-items: center; justify-content: center; height: 50px; margin: 0; padding: 0; }
+
+/* Fenêtre étroite ou basse (ordinateur réduit) : la roue se resserre. */
+@media (max-width: 900px), (max-height: 560px) {
+  #garage-journey-body #garage-journey .journey-hub { width: 78px; height: 78px; margin: -39px 0 0 -39px; }
+  #garage-journey-body #garage-journey .journey-caption { display: none; }
+}
+
+/* Téléphone couché : bord à bord, hors des zones sûres, tout sur la hauteur. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  #garage-computer .journey-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+  #garage-computer .journey-bar { height: 52px; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); }
+  #garage-computer .journey-bar h2 { font-size: 24px; }
+  #garage-computer button.garage-panel-close { width: 44px; height: 44px; }
+  #garage-computer .journey-road { display: none; }
+  #garage-journey { grid-template-columns: minmax(0, 300px) minmax(96px, 1fr) minmax(0, 300px); padding: 8px max(24px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  #garage-computer[data-account='out'] #garage-journey { grid-template-columns: minmax(0, 300px) minmax(210px, 1fr) minmax(0, 300px); }
+  #garage-journey .journey-col { gap: 8px; }
+  #garage-journey .journey-head { margin: 0; font-size: 11.5px; }
+  #garage-journey button.journey-card { flex-basis: 58px; gap: 10px; padding: 0 10px; border-radius: 14px; }
+  #garage-journey .journey-tile { width: 44px; height: 44px; border-radius: 11px; }
+  #garage-journey .journey-tile .icu-logo { width: 34px; height: 34px; font-size: 14px; }
+  #garage-journey .journey-tile .tp-logo { width: 40px; height: 30px; }
+  #garage-journey :is(.journey-tile .nolio-logo, .journey-square) { width: 34px; height: 34px; }
+  #garage-journey .journey-wordmark { width: 40px; max-height: 32px; }
+  #garage-journey .journey-text b { font-size: 15px; }
+  #garage-journey .journey-text small { font-size: 12px; }
+  #garage-journey [data-state='off'] .journey-mark { height: 30px; padding: 0 12px; }
+  #garage-journey .journey-foot { min-height: 44px; font-size: 12.5px; }
+  #garage-journey .journey-foot button { min-height: 44px; }
+  #garage-journey .journey-start { width: 210px; margin-left: -105px; gap: 4px; bottom: calc(100% - var(--journey-mid) + 2px); font-size: 17px; }
+  #garage-journey .journey-start svg { width: 40px; height: 40px; }
+  #garage-computer[data-account='out'] #garage-computer-account { width: 210px; margin-left: -105px; }
+  #garage-computer .strava-connect { min-height: 44px; }
+  #garage-computer .strava-connect img { width: 198px; height: 40px; }
+  #garage-computer .account-dev { min-height: 44px; font-size: 12px; white-space: nowrap; } /* sur une ligne : sinon les liens légaux sortent d'un iPhone */
+  #garage-computer .account-legal a { height: 44px; }
+  #garage-computer .account-pitch span, #garage-computer .account-legal { font-size: 11px; }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedWorkout } from './library';
-import { addDays, agenda, firstToOpen, isArchived, listed, scheduleOf, type PlanProgress } from './schedule';
+import { addDays, agenda, dayMark, firstToOpen, isArchived, listed, scheduleOf, type PlanProgress } from './schedule';
 import { dayTile, longDay, monthTitle, shortDay } from './schedule-labels';
 
 const TODAY = '2026-12-03';
@@ -50,5 +50,24 @@ describe('agenda des séances planifiées', () => {
     expect(longDay('2026-12-01')).toBe('mardi 1er décembre');
     expect(shortDay(TODAY)).toBe('jeu. 3 déc.');
     expect(monthTitle(TODAY)).toBe('Décembre 2026');
+  });
+});
+
+describe('dayMark : la pastille de date d’une séance', () => {
+  const mark = (day: string, progress?: PlanProgress) => dayMark(w('a', day, progress), TODAY);
+
+  it('dit le jour prévu et son ton : du jour, à venir, en retard', () => {
+    expect(mark('2026-12-03')).toEqual({ day: '2026-12-03', tone: 'today' });
+    expect(mark('2026-12-06')).toEqual({ day: '2026-12-06', tone: 'next' });
+    expect(mark('2026-12-01')).toEqual({ day: '2026-12-01', tone: 'late' });
+  });
+
+  it('une séance faite porte le jour où elle l’a été ; une manquée, le jour prévu', () => {
+    expect(mark('2026-12-01', { doneOn: '2026-12-02' })).toEqual({ day: '2026-12-02', tone: 'done' });
+    expect(mark('2026-11-01')).toEqual({ day: '2026-11-01', tone: 'missed' });
+  });
+
+  it('une séance sans date n’en a pas', () => {
+    expect(dayMark(w('a'), TODAY)).toBeUndefined();
   });
 });

@@ -541,7 +541,7 @@
               <button id="home-online-chip" class="home-chip chip-online" type="button" aria-haspopup="dialog" aria-label="Rouler avec d’autres" hidden>
                 <span class="online-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.4c2.3 0 4 1.7 4 4.1"/></svg></span><span class="online-label">En ligne</span><span class="online-count"></span>
               </button>
-              <!-- La dernière sortie sauvegardée avec le compte (ui/home/last-ride-view.ts) : cachée tant qu'il n'y en a pas. -->
+              <!-- La dernière sortie, pour l'ancien menu seulement (au garage, elle est dans l'ordinateur) : cachée tant qu'il n'y en a pas. -->
               <button id="home-lastride-chip" class="home-chip chip-lastride" type="button" aria-haspopup="dialog" aria-label="Dernière sortie" hidden>
                 <span class="lastride-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5M12 8v4l3 2"/></svg></span><span class="lastride-label">Dernière sortie</span>
               </button>
@@ -632,6 +632,14 @@
             </header>
             <div id="garage-wardrobe-body" class="gw-body"></div>
           </aside>
+          <!-- La fiche du coureur : la caméra vient à lui, masse, FTP et zones à côté (ui/home/garage-rider-view.ts). -->
+          <aside id="garage-rider" class="garage-panel garage-rider" data-side="right" data-scrimless aria-labelledby="garage-rider-title">
+            <header class="garage-panel-head">
+              <div><span id="garage-rider-kicker" class="home-kicker">Cycliste</span><h2 id="garage-rider-title">Ma fiche</h2></div>
+              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <div id="garage-rider-body" class="gr-body"></div>
+          </aside>
           <!-- La vitrine des défis : la caméra monte vers elle, la scène reste claire (ui/home/garage-showcase-view.ts). -->
           <aside id="garage-showcase" class="garage-panel" data-side="right" data-scrimless aria-labelledby="garage-showcase-title">
             <header class="garage-panel-head">
@@ -640,14 +648,24 @@
             </header>
             <div id="garage-showcase-body" class="gs-body"></div>
           </aside>
-          <!-- L'ordinateur : le compte et les services reliés (Strava, intervals.icu, Garmin, TrainingPeaks…). -->
-          <aside id="garage-computer" class="garage-panel" data-side="left" aria-labelledby="garage-computer-title">
-            <header class="garage-panel-head">
-              <div><span class="home-kicker">L’ordinateur</span><h2 id="garage-computer-title">Tes connexions</h2></div>
-              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-            </header>
-            <p class="garage-panel-hint">Ton compte, et ce que le garage envoie et reçoit : tes sorties vers Strava, tes séances planifiées.</p>
-            <div id="garage-computer-account" class="garage-computer-account"></div>
+          <!-- L'ordinateur : le trajet des données, d'où viennent les séances et où elles repartent (ui/home/garage-journey-view.ts).
+               Le compte y est posé : ses lignes sont la source du trajet (docs/design/ordinateur.md). -->
+          <aside id="garage-computer" class="garage-panel garage-screen" data-scrimless aria-labelledby="garage-computer-title">
+            <div class="journey-screen">
+              <div class="journey-fit">
+                <header class="garage-panel-head journey-bar">
+                  <h2 id="garage-computer-title">Où vont tes données</h2>
+                  <span id="garage-journey-rider" class="journey-rider" hidden></span>
+                  <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </header>
+                <div id="garage-journey-body" class="journey-body">
+                  <div id="garage-journey" class="journey"></div>
+                  <div id="garage-computer-account" class="garage-computer-account"></div>
+                  <!-- La dernière sortie, discrète : rangée dans le pied du trajet, cachée tant qu'il n'y en a pas (ui/home/last-ride-view.ts). -->
+                  <button id="garage-lastride" type="button" data-journey="ride" aria-haspopup="dialog" hidden>Dernière sortie<span class="journey-ride-when"></span></button>
+                </div>
+              </div>
+            </div>
           </aside>
 
           <button id="home-seance-card" class="home-seance-card" type="button" aria-controls="home-seances" aria-expanded="false">
@@ -695,8 +713,6 @@
           <!-- Nouveautés depuis la dernière visite : la carte (N1) et le journal (N3), remplis par ui/whatsnew/ (docs/design/nouveautes.md). -->
           <dialog id="whatsnew-card"></dialog>
           <dialog id="whatsnew-journal"></dialog>
-          <!-- Rouler avec d'autres : coureurs en ligne, séances de groupe, salle d'attente (ui/online/, docs/design/groupe.md). -->
-          <dialog id="online-panel"></dialog>
           <!-- La dernière sortie, à télécharger ou à renvoyer (ui/home/last-ride-view.ts). -->
           <dialog id="lastride-dialog"></dialog>
         </div>
@@ -1079,6 +1095,13 @@
           </div>
         </dialog>
     </main>
+    <!-- Rouler avec d'autres : coureurs en ligne, séances de groupe, salle d'attente (ui/online/, docs/design/groupe.md). Hors des
+         écrans : il s'ouvre aussi pendant la sortie. Dessous : la pastille du départ, le décompte et l'invitation (departure-pill.ts). -->
+    <dialog id="online-panel"></dialog>
+    <div id="group-departure"></div>
+    <!-- Le calendrier des séances de groupe et « Salle ouverte » : remplis par composition/calendar-kit.ts, chargé à la demande. -->
+    <dialog id="calendar-panel"></dialog>
+    <div id="calendar-room"></div>
     <!-- La lumière du dehors, au-dessus des deux scènes : l'écran Sortie prend le relais dessous (ui/home/departure-view.ts). -->
     <div id="departure-white" class="departure-white" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>

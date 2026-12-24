@@ -8,7 +8,7 @@ const KINDS = ['gold', 'silver', 'medal', 'hidden'] as const;
 const case22: Showcase = { places: Array.from({ length: 22 }, (_, i) => ({ id: `d${i}`, kind: KINDS[i % 4]! })), done: 17, total: 22, glow: 17 / 22 };
 
 const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
+const room = () => buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), calendar: canvas() });
 
 /** Les maillages que la caméra peut dessiner : affichés, ainsi que tous leurs parents. */
 function drawn(root: THREE.Object3D): number {

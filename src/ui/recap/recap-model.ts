@@ -3,6 +3,7 @@ import type { Workout } from '../../domain/workout/model';
 import { effortsOf } from '../../domain/workout/efforts';
 import { normalizedPower, trainingLoad } from '../../domain/sim/power-metrics';
 import { zoneOf } from '../../domain/workout/profile';
+import { recordedClimbM } from '../../domain/sim/climb-counter';
 import { PACE_ZONES, paceZoneOf, type PaceZone } from '../../domain/run/pace-zones';
 
 export { effortsOf, isEffort } from '../../domain/workout/efforts';
@@ -83,9 +84,6 @@ export function summarize(rec: Recording, opts: { ftpW: number; workout?: Workou
   const dist = defined(samples, 'distanceM');
   const alts = defined(samples, 'altitudeM');
 
-  let climb = 0;
-  for (let i = 1; i < alts.length; i++) climb += Math.max(0, alts[i]! - alts[i - 1]!);
-
   const zones = Object.fromEntries(POWER_ZONES.map((z) => [z, 0])) as Record<PowerZone, number>;
   for (const p of measured) zones[zoneOf(p / ftpW)]++;
 
@@ -102,7 +100,7 @@ export function summarize(rec: Recording, opts: { ftpW: number; workout?: Workou
   return {
     durationS: Math.round(rec.timerS),
     ...(distanceM !== undefined ? { distanceKm: distanceM / 1000 } : {}),
-    ...(alts.length ? { climbM: Math.round(climb) } : {}),
+    ...(alts.length ? { climbM: Math.round(recordedClimbM(samples)) } : {}),
     ...(distanceM !== undefined && rec.timerS > 0 ? { avgSpeedKmh: (distanceM / rec.timerS) * 3.6 } : {}),
     ...(measured.length ? { avgPowerW: Math.round(avg(power)!), workKj: Math.round(power.reduce((a, b) => a + b, 0) / 1000) } : {}),
     ...(np !== undefined && intensity !== undefined
@@ -169,9 +167,6 @@ export function summarizeRun(rec: Recording, opts: { thresholdPaceSPerKm: number
   const moving = samples.filter((s) => (s.speedMs ?? 0) >= RUN_STILL_MS);
   const cadence = moving.map((s) => s.cadenceSpm).filter((c): c is number => c !== undefined && c > 0);
   const kcal = defined(samples, 'energyKcal');
-
-  let climb = 0;
-  for (let i = 1; i < alts.length; i++) climb += Math.max(0, alts[i]! - alts[i - 1]!);
   const distanceM = dist.length ? Math.max(...dist) - Math.min(...dist) : undefined;
   const zones = Object.fromEntries(PACE_ZONE_IDS.map((z) => [z, 0])) as Record<PaceZone, number>;
   for (const s of moving) zones[paceZoneOf(s.speedMs!, opts.thresholdPaceSPerKm)]++;
@@ -190,7 +185,7 @@ export function summarizeRun(rec: Recording, opts: { thresholdPaceSPerKm: number
     sport: 'run',
     durationS: Math.round(rec.timerS),
     ...(distanceM !== undefined ? { distanceKm: distanceM / 1000 } : {}),
-    ...(alts.length ? { climbM: Math.round(climb) } : {}),
+    ...(alts.length ? { climbM: Math.round(recordedClimbM(samples)) } : {}),
     ...(distanceM !== undefined && movingS > 0 ? { avgSpeedKmh: (distanceM / movingS) * 3.6 } : {}),
     ...(distanceM !== undefined && distanceM > 10 ? { avgPaceSPerKm: (movingS / distanceM) * 1000 } : {}),
     ...(cadence.length ? { avgCadenceSpm: Math.round(avg(cadence)!), steps: Math.round(cadence.reduce((a, b) => a + b, 0) / 60) } : {}),

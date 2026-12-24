@@ -1,0 +1,181 @@
+/**
+ * Les rendez-vous de groupe (`/api/events`, docs/superpowers/specs/2026-12-23-calendrier-design.md) : une séance programmée à
+ * une heure dite, à laquelle on s'inscrit. La salle en direct les relit pour ouvrir leur salle d'attente (`createRoomEvents`).
+ *
+ *   GET  /api/events                 → { events } : ceux que je vois, à venir ou en cours
+ *   POST /api/events { create: { workout, courseId, startAt, visibility, ftpW, massKg } }
+ *   POST /api/events { join: id } · { leave: id } · { cancel: id }   → { events }
+ *
+ * « Visible par mes amis » : le créateur et ceux qu'il a ajoutés. Un rendez-vous annulé reste montré « Annulé » à ses inscrits
+ * jusqu'à son heure. La FTP et la masse du créateur ne sortent jamais dans la liste.
+ */
+import type { Workout } from '../domain/workout/model';
+import { totalDurationS } from '../domain/workout/model';
+import { readWireWorkout } from '../domain/workout/wire';
+import { GROUP_FTP_RANGE_W, GROUP_MASS_RANGE_KG, MAX_COURSE_ID_CHARS, MAX_CREATE_CHARS } from '../infra/net/group-protocol';
+import type { GroupEvent } from '../infra/net/events-protocol';
+import { EVENTS_PATH, isEventId, isVisibility, MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow, type EventVisibility } from '../shared/protocol/events';
+import type { User } from '../shared/protocol/user';
+
+/** Un rendez-vous tel qu'il est rangé, avec le nom de son créateur et de ses inscrits (ceux qui ont validé leur nom). */
+export interface StoredEvent {
+  id: string;
+  creatorId: string;
+  creatorName: string;
+  workout: Workout;
+  courseId: string;
+  startAt: number;
+  durationS: number;
+  visibility: EventVisibility;
+  ftpW: number;
+  massKg: number;
+  cancelled: boolean;
+  riders: { id: string; name: string }[];
+}
+
+export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders'>;
+
+export interface EventStore {
+  /** Ce que `userId` voit, à venir ou en cours, le plus proche d'abord. */
+  listFor(userId: string, now: number): Promise<StoredEvent[]>;
+  /** Le rendez-vous `id`, même passé, s'il regarde `userId` ; `undefined` sinon. */
+  find(id: string, userId: string): Promise<StoredEvent | undefined>;
+  /** Rendez-vous non annulés de ce créateur qui n'ont pas commencé. */
+  countUpcoming(creatorId: string, now: number): Promise<number>;
+  /** Range le rendez-vous et inscrit son créateur. */
+  create(e: NewEvent, now: number): Promise<void>;
+  /** Inscrit `userId` s'il reste de la place (`max` inscrits) ; `false` sinon. Sans effet s'il l'est déjà. */
+  join(id: string, userId: string, max: number, now: number): Promise<boolean>;
+  leave(id: string, userId: string): Promise<void>;
+  cancel(id: string, now: number): Promise<void>;
+  /** Le créateur et ceux qu'il a ajoutés en amis : qui entre à un rendez-vous « amis ». */
+  allowedFor(creatorId: string): Promise<string[]>;
+}
+
+interface Accounts {
+  userOf(req: Request): Promise<User | undefined>;
+  mutating(req: Request): boolean;
+}
+
+/** Une heure choisie à la minute peut arriver un peu après la limite : on ne la refuse pas pour cela. */
+const SLACK_MS = 60_000;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+const wire = (e: StoredEvent, userId: string): GroupEvent => ({
+  id: e.id,
+  name: e.creatorName,
+  mine: e.creatorId === userId,
+  workout: e.workout,
+  courseId: e.courseId,
+  startAt: e.startAt,
+  durationS: e.durationS,
+  visibility: e.visibility,
+  cancelled: e.cancelled,
+  joined: e.riders.some((r) => r.id === userId),
+  riders: e.riders.map((r) => r.name),
+});
+
+const inRange = (v: unknown, [min, max]: readonly [number, number]): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+function readNew(v: unknown, now: number): Omit<NewEvent, 'id' | 'creatorId'> | undefined {
+  const x = v as Record<string, unknown>;
+  const workout = readWireWorkout(x?.workout);
+  // La lecture du réseau ne garde pas le sport : on le juge sur ce qui est arrivé.
+  if (!workout || ((x.workout as { sport?: unknown }).sport ?? 'ride') !== 'ride') return undefined;
+  const { courseId, startAt, visibility, ftpW, massKg } = x;
+  if (typeof courseId !== 'string' || !/^[\w-]+$/.test(courseId) || courseId.length > MAX_COURSE_ID_CHARS) return undefined;
+  if (typeof startAt !== 'number' || !(startAt >= now + MIN_AHEAD_MS - SLACK_MS && startAt <= now + MAX_AHEAD_MS)) return undefined;
+  if (!isVisibility(visibility) || !inRange(ftpW, GROUP_FTP_RANGE_W) || !inRange(massKg, GROUP_MASS_RANGE_KG)) return undefined;
+  return { workout, courseId, startAt: Math.round(startAt), durationS: totalDurationS(workout), visibility, ftpW, massKg };
+}
+
+export function createEvents(accounts: Accounts, store: EventStore, now: () => number = () => Date.now(), newId: () => string = () => crypto.randomUUID()) {
+  async function act(user: User, body: Record<string, unknown>): Promise<Response | undefined> {
+    const t = now();
+    if (body.create !== undefined) {
+      const fields = readNew(body.create, t);
+      if (!fields) return json({ error: 'invalid_event' }, 400);
+      if ((await store.countUpcoming(user.id, t)) >= MAX_UPCOMING) return json({ error: 'too_many' }, 409);
+      await store.create({ ...fields, id: newId(), creatorId: user.id }, t);
+      return undefined;
+    }
+    const id = body.join ?? body.leave ?? body.cancel;
+    if (!isEventId(id)) return json({ error: 'invalid_request' }, 400);
+    const e = await store.find(id, user.id);
+    if (!e) return json({ error: 'unknown_event' }, 404);
+    if (body.join !== undefined) {
+      if (e.cancelled) return json({ error: 'cancelled' }, 409);
+      if (roomWindow(e, t) === 'over') return json({ error: 'over' }, 409);
+      if (!(await store.join(id, user.id, MAX_REGISTERED, t))) return json({ error: 'full' }, 409);
+    } else if (body.leave !== undefined) {
+      if (e.creatorId === user.id) return json({ error: 'creator' }, 409);
+      await store.leave(id, user.id);
+    } else {
+      // Annuler n'appartient qu'au créateur : aux autres, on ne dit pas plus qu'à propos d'un rendez-vous inconnu.
+      if (e.creatorId !== user.id) return json({ error: 'unknown_event' }, 404);
+      // Commencé, il ne s'annule plus : des inscrits roulent.
+      if (t >= e.startAt) return json({ error: 'started' }, 409);
+      await store.cancel(id, t);
+    }
+    return undefined;
+  }
+
+  return async function handle(req: Request): Promise<Response | undefined> {
+    if (new URL(req.url).pathname !== EVENTS_PATH) return undefined;
+    if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+    if (req.method === 'POST' && !accounts.mutating(req)) return json({ error: 'forbidden' }, 403);
+    const user = await accounts.userOf(req);
+    if (!user) return json({ error: 'not_signed_in' }, 401);
+    if (!user.nameConfirmed) return json({ error: 'name_pending' }, 403);
+
+    if (req.method === 'POST') {
+      const text = await req.text();
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse(text.length > MAX_CREATE_CHARS ? '' : text) as Record<string, unknown>;
+      } catch {
+        return json({ error: 'invalid_json' }, 400);
+      }
+      const refused = await act(user, body ?? {});
+      if (refused) return refused;
+    }
+    return json({ events: (await store.listFor(user.id, now())).map((e) => wire(e, user.id)) });
+  };
+}
+
+/** Ce que la salle lit d'un rendez-vous pour ouvrir son groupe : la séance, l'heure et l'allure viennent de la base, jamais du client. */
+export interface RoomEvent {
+  id: string;
+  /** Le nom du créateur. */
+  name: string;
+  creatorId: string;
+  workout: Workout;
+  courseId: string;
+  t0: number;
+  ftpW: number;
+  massKg: number;
+  /** Rendez-vous « amis » : les seuls comptes admis. Absent : tout le monde. */
+  allowed?: string[];
+}
+
+export type RoomEventResult = { ok: true; event: RoomEvent } | { ok: false; reason: 'unknown' | 'cancelled' | 'early' | 'over' };
+
+export type ReadRoomEvent = (eventId: string, userId: string) => Promise<RoomEventResult>;
+
+export function createRoomEvents(store: EventStore, now: () => number = () => Date.now()): ReadRoomEvent {
+  return async (eventId, userId) => {
+    const t = now();
+    const e = await store.find(eventId, userId);
+    if (!e) return { ok: false, reason: 'unknown' };
+    if (e.cancelled) return { ok: false, reason: 'cancelled' };
+    const window = roomWindow(e, t);
+    if (window !== 'open') return { ok: false, reason: window };
+    const allowed = e.visibility === 'friends' ? await store.allowedFor(e.creatorId) : undefined;
+    return {
+      ok: true,
+      event: { id: e.id, name: e.creatorName, creatorId: e.creatorId, workout: e.workout, courseId: e.courseId, t0: e.startAt, ftpW: e.ftpW, massKg: e.massKg, ...(allowed && { allowed }) },
+    };
+  };
+}

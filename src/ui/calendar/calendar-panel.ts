@@ -1,0 +1,261 @@
+import './calendar.css';
+import type { CalendarDay, PlannedSession } from '../../domain/group/calendar';
+import type { GroupEvent } from '../../infra/net/events-protocol';
+import type { EventVisibility } from '../../shared/protocol/events';
+import { ICON_CLOSE } from '../whatsnew/whats-new-art';
+import { dayLabel, eventActions, ridersText, timeText, type EventAction } from './calendar-model';
+
+/**
+ * « À venir » : le calendrier ouvert depuis le mur du garage (ou sa pastille, en ancien menu). Jour par jour, mes séances
+ * prévues puis les rendez-vous de groupe, et de quoi en programmer un. Il affiche et signale des intentions : `app/events-book.ts`
+ * et `composition/calendar-kit.ts` décident.
+ */
+
+export interface CalendarActions {
+  /** « Rouler » sur ma séance prévue. */
+  ride(session: PlannedSession): void;
+  /** Un bouton d'un rendez-vous. */
+  event(action: EventAction, id: string): void;
+  /** « Ajouter à mon agenda ». */
+  ics(id: string): void;
+  /** « + Programmer » : le formulaire s'ouvre, ses listes à jour. */
+  plan(): void;
+  create(form: { date: string; time: string; workoutValue: string; courseId: string; visibility: EventVisibility }): void;
+}
+
+export interface CalendarView {
+  days: readonly CalendarDay<GroupEvent>[];
+  now: number;
+  /** Aujourd'hui, « AAAA-MM-JJ ». */
+  today: string;
+  courseName: (id: string) => string;
+  /** Pourquoi les rendez-vous ne sont pas là (compte, nom) ; vide sinon. */
+  note: string;
+  /** Un compte avec un nom validé : on peut programmer. */
+  canPlan: boolean;
+}
+
+export interface PlanForm {
+  workouts: { value: string; label: string }[];
+  courses: { id: string; name: string }[];
+  workoutValue: string;
+  courseId: string;
+  date: string;
+  time: string;
+  /** Les bornes du champ date. */
+  min: string;
+  max: string;
+}
+
+const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler' };
+
+// Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
+const TEMPLATE = `
+<aside class="cal-panel">
+  <header class="cal-head">
+    <h2 id="cal-title" class="cal-title">À venir</h2>
+    <button class="cal-close" type="button" data-c="close" aria-label="Fermer">${ICON_CLOSE}</button>
+  </header>
+  <div class="cal-scroll" data-c="scroll">
+    <p class="cal-notice" data-c="notice" role="status" hidden></p>
+    <p class="cal-note" data-c="note" hidden></p>
+    <div data-c="days"></div>
+    <p class="cal-empty" data-c="empty">Rien de prévu pour l’instant.</p>
+    <button class="cal-btn cal-btn-quiet cal-plan" type="button" data-c="plan">+ Programmer une séance de groupe</button>
+    <form class="cal-form" data-c="form" aria-labelledby="cal-form-title" hidden novalidate>
+      <h3 id="cal-form-title" class="cal-kicker">Programmer une séance de groupe</h3>
+      <div class="cal-row">
+        <label class="cal-field"><span>Jour</span><input type="date" data-c="date" required /></label>
+        <label class="cal-field"><span>Heure</span><input type="time" data-c="time" required /></label>
+      </div>
+      <label class="cal-field"><span>Séance</span><select data-c="workout"></select></label>
+      <label class="cal-field"><span>Parcours</span><select data-c="course"></select></label>
+      <label class="cal-field"><span>Visible par</span><select data-c="visibility"><option value="all">Tout le monde</option><option value="friends">Mes amis</option></select></label>
+      <p class="cal-hint">La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).</p>
+      <p class="cal-error" data-c="error" role="alert" hidden></p>
+      <button class="cal-btn" type="submit" data-c="submit">Programmer</button>
+    </form>
+  </div>
+</aside>`;
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+const button = (cls: string, text: string, click: () => void) => {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', click);
+  return b;
+};
+
+export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarActions) {
+  dialog.className = 'cal';
+  dialog.setAttribute('aria-labelledby', 'cal-title');
+  dialog.innerHTML = TEMPLATE;
+  const c = <T extends HTMLElement = HTMLElement>(key: string) => dialog.querySelector<T>(`[data-c="${key}"]`)!;
+  const form = c<HTMLFormElement>('form');
+  const planBtn = c<HTMLButtonElement>('plan');
+  const date = c<HTMLInputElement>('date');
+  const time = c<HTMLInputElement>('time');
+  const workout = c<HTMLSelectElement>('workout');
+  const course = c<HTMLSelectElement>('course');
+  const visibility = c<HTMLSelectElement>('visibility');
+  /** Ce que la liste montre : on ne la refait que si cela change, pour ne pas perdre le focus. */
+  let shown = '';
+  /** Le rendez-vous dont on demande de confirmer l'annulation. */
+  let confirming: string | undefined;
+  let last: CalendarView | undefined;
+
+  function eventRow(e: GroupEvent, view: CalendarView): HTMLElement {
+    const row = el('li', 'cal-item');
+    row.dataset.event = e.id;
+    const txt = el('div', 'cal-txt');
+    const head = el('p', 'cal-what');
+    head.append(el('b', 'cal-time', timeText(e.startAt)), el('span', undefined, e.workout.name));
+    const sub = [e.mine ? 'Ta séance de groupe' : e.name, view.courseName(e.courseId), ridersText(e.riders), ...(e.visibility === 'friends' ? ['entre amis'] : [])];
+    txt.append(head, el('p', 'cal-sub', sub.join(' · ')));
+    if (e.riders.length > 1) txt.append(el('p', 'cal-sub cal-riders', e.riders.join(', ')));
+    if (e.cancelled) txt.append(el('p', 'cal-tag cal-cancelled', 'Annulé'));
+    else if (e.joined) txt.append(el('p', 'cal-tag', '✓ Tu y es'));
+    row.append(txt);
+
+    const buttons = el('div', 'cal-actions');
+    for (const action of eventActions(e, view.now)) {
+      const asking = action === 'cancel' && confirming === e.id;
+      const primary = action === 'enter' || action === 'join';
+      const b = button(`cal-btn${primary ? '' : ' cal-btn-quiet'}`, asking ? 'Confirmer l’annulation' : ACTION_LABEL[action], () => {
+        // Annuler prévient les inscrits : on le demande deux fois.
+        if (action === 'cancel' && confirming !== e.id) {
+          confirming = e.id;
+          return refresh();
+        }
+        confirming = undefined;
+        actions.event(action, e.id);
+      });
+      b.dataset.action = action;
+      buttons.append(b);
+    }
+    if (!e.cancelled) buttons.append(button('cal-link', 'Ajouter à mon agenda', () => actions.ics(e.id)));
+    row.append(buttons);
+    return row;
+  }
+
+  function sessionRow(s: PlannedSession): HTMLElement {
+    const row = el('li', 'cal-item cal-mine');
+    const txt = el('div', 'cal-txt');
+    const head = el('p', 'cal-what');
+    head.append(el('span', 'cal-badge', s.sport === 'run' ? 'Course' : 'Vélo'), el('span', undefined, s.name));
+    txt.append(head, el('p', 'cal-sub', s.done ? 'Ta séance · faite' : 'Ta séance'));
+    row.append(txt);
+    if (!s.done) {
+      const buttons = el('div', 'cal-actions');
+      buttons.append(button('cal-btn', 'Rouler', () => actions.ride(s)));
+      if (s.sport === 'run') buttons.querySelector('button')!.textContent = 'Courir';
+      row.append(buttons);
+    }
+    return row;
+  }
+
+  function refresh(): void {
+    const view = last;
+    if (!view) return;
+    const note = c('note');
+    note.textContent = view.note;
+    note.hidden = !view.note;
+    planBtn.hidden = !view.canPlan || !form.hidden;
+    if (!view.canPlan) form.hidden = true;
+    c('empty').hidden = view.days.length > 0;
+    // Les gestes dépendent de l'heure : la clé les porte, pas l'instant.
+    const key = JSON.stringify([view.days, view.today, confirming, view.days.map((d) => d.events.map((e) => eventActions(e, view.now)))]);
+    if (key === shown) return;
+    shown = key;
+    const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-event]')?.dataset.event;
+    c('days').replaceChildren(
+      ...view.days.map((day) => {
+        const section = el('section', 'cal-day');
+        section.dataset.day = day.day;
+        const list = el('ul', 'cal-list');
+        list.append(...day.sessions.map(sessionRow), ...day.events.map((e) => eventRow(e, view)));
+        section.append(el('h3', 'cal-kicker', dayLabel(day.day, view.today)), list);
+        return section;
+      }),
+    );
+    if (focused) dialog.querySelector<HTMLElement>(`[data-event="${CSS.escape(focused)}"] button`)?.focus();
+  }
+
+  const fill = (select: HTMLSelectElement, options: { value: string; label: string }[], value: string) => {
+    select.replaceChildren(...options.map((o) => Object.assign(el('option'), { value: o.value, textContent: o.label })));
+    if (options.some((o) => o.value === value)) select.value = value;
+  };
+
+  function showError(text: string): void {
+    const e = c('error');
+    e.textContent = text;
+    e.hidden = !text;
+  }
+
+  c('close').addEventListener('click', () => dialog.close());
+  // Toucher à côté du panneau (sur le voile) le ferme.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    confirming = undefined;
+    form.hidden = true;
+  });
+  planBtn.addEventListener('click', () => actions.plan());
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    showError('');
+    actions.create({ date: date.value, time: time.value, workoutValue: workout.value, courseId: course.value, visibility: visibility.value as EventVisibility });
+  });
+
+  return {
+    open(): void {
+      if (!dialog.open) dialog.showModal();
+    },
+    close(): void {
+      if (dialog.open) dialog.close();
+    },
+    get isOpen(): boolean {
+      return dialog.open;
+    },
+    render(view: CalendarView): void {
+      last = view;
+      refresh();
+    },
+    /** Ouvre le formulaire, prérempli. */
+    showForm(p: PlanForm): void {
+      fill(workout, p.workouts, p.workoutValue);
+      fill(
+        course,
+        p.courses.map((x) => ({ value: x.id, label: x.name })),
+        p.courseId,
+      );
+      Object.assign(date, { value: p.date, min: p.min, max: p.max });
+      time.value = p.time;
+      showError('');
+      form.hidden = false;
+      planBtn.hidden = true;
+      form.scrollIntoView({ block: 'nearest' });
+      date.focus();
+    },
+    formError: showError,
+    /** Le rendez-vous est pris : le formulaire se referme. */
+    formDone(): void {
+      form.hidden = true;
+      planBtn.hidden = false;
+    },
+    /** Un message passager en haut. Vide : rien. */
+    notice(text: string): void {
+      const n = c('notice');
+      n.textContent = text;
+      n.hidden = !text;
+      if (text) c('scroll').scrollTop = 0;
+    },
+  };
+}

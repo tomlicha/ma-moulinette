@@ -27,11 +27,10 @@ export interface PosterContent {
 /** Les centres des flèches ‹ ›, en pixels du canevas de l'affiche (700 × 980) ; leurs boutons : `posterPrev`, `posterNext`. */
 export const POSTER_PILLS = { prev: { x: 105, y: 325 }, next: { x: 595, y: 325 } } as const;
 
-/** Une ligne de l'écran de l'ordinateur : un service et s'il est relié. */
-export interface ScreenLine {
-  name: string;
-  color: string;
-  on: boolean;
+/** L'écran de l'ordinateur en miniature : une pastille par service, à gauche d'où ça vient, à droite où ça repart. */
+export interface MiniScreen {
+  from: { color: string; on: boolean }[];
+  to: { color: string; on: boolean }[];
 }
 
 const ZONE: Record<string, string> = { z1: '#a7b4c2', z2: '#4c8fd6', z3: '#2fa36b', z4: '#e6b422', z5: '#f07c1f', z6: '#d6362f', free: '#c9ced6' };
@@ -120,6 +119,50 @@ export function drawBoard(c: HTMLCanvasElement, content: BoardContent | null, re
     g.stroke();
   }
   g.restore();
+}
+
+/** Ce que montre le calendrier du mur : le jour de ma prochaine séance, ou rien (la grille du mois). */
+export interface CalendarPage {
+  /** Le jour montré, « AAAA-MM-JJ » : la prochaine séance, sinon aujourd'hui. */
+  day: string;
+  /** Il y a une séance à ce jour ; sans, la page montre le mois. */
+  marked: boolean;
+}
+
+/** La page du calendrier : bandeau du mois, puis le jour en grand, ou la grille du mois quand rien n'est prévu. */
+export function drawCalendar(c: HTMLCanvasElement, page: CalendarPage): void {
+  const g = c.getContext('2d')!;
+  const { width: W, height: H } = c;
+  const date = new Date(`${page.day}T12:00:00`);
+  g.fillStyle = '#fdfcf8';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#c2410c';
+  g.fillRect(0, 0, W, H * 0.24);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  g.font = `700 ${Math.round(H * 0.15)}px ${SANS}`;
+  g.fillText(date.toLocaleDateString('fr-FR', { month: 'long' }).toUpperCase(), W / 2, H * 0.13, W * 0.9);
+  g.fillStyle = '#14171a';
+  if (page.marked) {
+    g.font = `700 ${Math.round(H * 0.52)}px ${SANS}`;
+    g.fillText(String(date.getDate()), W / 2, H * 0.55, W * 0.9);
+    g.fillStyle = '#4f5865';
+    g.font = `600 ${Math.round(H * 0.11)}px ${SANS}`;
+    g.fillText(date.toLocaleDateString('fr-FR', { weekday: 'long' }), W / 2, H * 0.86, W * 0.9);
+  } else {
+    const first = (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7; // lundi en tête
+    const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    const cell = (W * 0.88) / 7;
+    for (let k = 0; k < days; k++) {
+      const n = first + k;
+      const x = W * 0.06 + (n % 7) * cell;
+      const y = H * 0.31 + Math.floor(n / 7) * H * 0.11;
+      g.fillStyle = k + 1 === date.getDate() ? '#c2410c' : '#c9c2b4';
+      g.fillRect(x + cell * 0.14, y, cell * 0.72, H * 0.07);
+    }
+  }
+  g.textAlign = 'left';
 }
 
 /** Écrit `text`, resserré horizontalement s'il dépasse `maxW`. */
@@ -268,35 +311,61 @@ export async function drawPoster(c: HTMLCanvasElement, p: PosterContent): Promis
   g.textAlign = 'left';
 }
 
-/** L'écran de l'ordinateur : une ligne par service, une coche verte quand il est relié. */
-export function drawScreen(c: HTMLCanvasElement, title: string, lines: ScreenLine[]): void {
+/** Le trajet vu de loin (ui/home/garage-journey-view.ts) : des pastilles, un trait vert pour ce qui est relié. Aucun texte. */
+export function drawScreen(c: HTMLCanvasElement, screen: MiniScreen): void {
   const g = c.getContext('2d')!;
   const { width: W, height: H } = c;
-  g.fillStyle = '#f7f3ec';
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = '#1e2430';
-  g.font = `700 ${Math.round(H * 0.11)}px ${SANS}`;
-  g.textBaseline = 'middle';
-  fitText(g, title, W * 0.06, H * 0.12, W * 0.88);
-  const rowH = (H * 0.8) / Math.max(4, lines.length);
-  lines.forEach((l, i) => {
-    const y = H * 0.27 + rowH * (i + 0.5);
-    g.fillStyle = l.color;
+  const box = (x: number, y: number, w: number, h: number, r: number, color: string) => {
+    g.fillStyle = color;
     g.beginPath();
-    g.arc(W * 0.09, y, rowH * 0.22, 0, Math.PI * 2);
+    g.roundRect(x, y, w, h, r);
     g.fill();
-    g.fillStyle = l.on ? '#1e2430' : '#8a8f99';
-    g.font = `600 ${Math.round(rowH * 0.5)}px ${SANS}`;
-    fitText(g, l.name, W * 0.17, y, W * 0.6);
-    if (l.on) {
-      g.strokeStyle = '#2f7a3e';
-      g.lineWidth = rowH * 0.12;
-      g.lineCap = 'round';
-      g.beginPath();
-      g.moveTo(W * 0.83, y);
-      g.lineTo(W * 0.86, y + rowH * 0.18);
-      g.lineTo(W * 0.92, y - rowH * 0.2);
-      g.stroke();
-    }
-  });
+  };
+  const disc = (x: number, y: number, r: number, color: string) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  box(0, 0, W, H, 0, '#fbf7f0');
+  box(0, 0, W, H * 0.13, 0, '#ffffff');
+  box(W * 0.05, H * 0.045, W * 0.34, H * 0.045, H * 0.02, '#1e2430');
+
+  const rowH = H * 0.195;
+  const pillW = W * 0.29;
+  const cx = W / 2;
+  const cy = H * 0.57;
+  const hub = H * 0.13;
+  for (const [services, x, edge, end] of [
+    [screen.from, W * 0.05, W * 0.05 + pillW, cx - hub],
+    [screen.to, W * 0.95 - pillW, W * 0.95 - pillW, cx + hub],
+  ] as const) {
+    services.forEach((service, i) => {
+      const y = H * 0.18 + i * rowH;
+      const mid = y + rowH * 0.42;
+      if (service.on) {
+        const bend = (edge + end) / 2;
+        g.strokeStyle = '#1f8a43';
+        g.lineWidth = H * 0.018;
+        g.beginPath();
+        g.moveTo(edge, mid);
+        g.bezierCurveTo(bend, mid, bend, cy, end, cy);
+        g.stroke();
+        box(x - 3, y - 3, pillW + 6, rowH * 0.84 + 6, H * 0.045, '#1f8a43');
+      }
+      box(x, y, pillW, rowH * 0.84, H * 0.04, service.on ? '#ffffff' : '#f0e8da');
+      g.globalAlpha = service.on ? 1 : 0.4;
+      disc(x + rowH * 0.45, mid, rowH * 0.24, service.color);
+      box(x + rowH * 0.85, mid - H * 0.016, pillW * 0.45, H * 0.032, H * 0.016, '#1e2430');
+      g.globalAlpha = 1;
+    });
+  }
+  // La roue au milieu.
+  disc(cx, cy, hub, '#ffffff');
+  g.strokeStyle = '#c2410c';
+  g.lineWidth = H * 0.028;
+  g.beginPath();
+  g.arc(cx, cy, hub * 0.55, 0, Math.PI * 2);
+  g.stroke();
+  disc(cx, cy, hub * 0.14, '#14171a');
 }
