@@ -49,6 +49,8 @@ export class GarageStage implements DepartureStage {
   private readonly fetching = new Set<GarageItem>();
   private boardSet = false;
   private active = false;
+  /** Un écran recouvre la scène (la carte des parcours) : on ne la dessine pas. */
+  private covered = false;
   private frameId: number | undefined;
   private lastMs: number | undefined;
   private lastFrame: GarageFrame | undefined;
@@ -88,6 +90,13 @@ export class GarageStage implements DepartureStage {
     this.active = active;
     if (active) this.wake();
     else this.sleep();
+  }
+
+  /** Un écran recouvre la scène, ou la découvre : rien n'est dessiné dessous, et le garage reste comme il était. */
+  setCovered(covered: boolean): void {
+    this.covered = covered;
+    if (covered) this.stopFrames();
+    else this.wake();
   }
 
   /** Les appareils que le coureur possède (connectés ou connus). */
@@ -223,7 +232,7 @@ export class GarageStage implements DepartureStage {
 
   /** Une demande (ou l'accueil qui s'affiche) : on reprend à la prochaine image, sans compter le temps de repos. */
   private wake(): void {
-    if (!this.active || !this.screen || this.frameId !== undefined) return;
+    if (!this.active || this.covered || !this.screen || this.frameId !== undefined) return;
     this.clearTimer();
     this.resting = false;
     this.lastMs = undefined;
@@ -235,10 +244,15 @@ export class GarageStage implements DepartureStage {
     this.timer = undefined;
   }
 
-  private sleep(): void {
+  /** Plus d'image en attente ni de réveil prévu. */
+  private stopFrames(): void {
     this.clearTimer();
     if (this.frameId !== undefined) this.deps.cancelFrame(this.frameId);
     this.frameId = undefined;
+  }
+
+  private sleep(): void {
+    this.stopFrames();
     // Partir n'attend pas une scène cachée ; au retour, le garage est rangé.
     this.release();
     this.director.backHome();

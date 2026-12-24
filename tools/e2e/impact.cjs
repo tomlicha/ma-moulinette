@@ -152,6 +152,10 @@ const SCENARIOS = {
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
   gate: ['src/composition/browser-gate.ts', 'src/infra/sensors/ble/bluetooth-support.ts', 'src/infra/native/**', 'src/ui/devices/**'],
+  carte: [
+    'src/domain/course/**', 'src/app/{world-map-session,garage-stage}.ts', 'src/ui/home/world-map/**', 'src/ui/home/{course-*,home-course-art,home-view,garage-panels}.ts',
+    'src/composition/{world-map,garage-kit}.ts',
+  ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances}.ts'],
