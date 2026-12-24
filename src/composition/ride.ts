@@ -124,7 +124,8 @@ export function composeRide(w: Wiring): void {
   });
 
   rideSession.on('tick', ({ snapshot: s, recordedM, powerW, cadenceRpm }) => {
-    w.exporter.onRide({ ...s, distanceM: recordedM });
+    // La distance enregistrée peut compter des sorties précédentes : la place, elle, se lit à la distance du trajet.
+    w.exporter.onRide({ ...s, distanceM: recordedM }, journey.pointAt(s.distanceM));
     rideViews.view?.setState({ distanceM: s.distanceM, speedKmh: s.speedKmh, cadenceRpm, powerW, ftpW: w.readFtp() });
     w.world.update({ pos: journey.locate(s.distanceM), speedMs: s.speedKmh / 3.6, powerW, cadenceRpm, riding: true });
   });
