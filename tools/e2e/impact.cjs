@@ -90,8 +90,9 @@ const SCENARIOS = {
     'src/app/ride-carry-on.ts', 'src/ui/recap/{recap,carry-on-text}.ts',
   ],
   tenue: [
-    'src/domain/progress/wardrobe/look.ts', 'src/app/look-announcer.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
-    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/domain/progress/wardrobe/look.ts', 'src/app/{look-announcer,garage-door}.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
+    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print,light-assets}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/render/core/{precompile,over-frames}.ts', 'src/render/ride-view.ts',
     'src/infra/net/{world-client,stay-visible,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
   ],
   passing: [
