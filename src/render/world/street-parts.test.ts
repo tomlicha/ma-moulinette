@@ -10,7 +10,7 @@ const box = (part: StreetPart) => {
   return g.boundingBox!;
 };
 
-const CROSSING: StreetPart[] = ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush'];
+const CROSSING: StreetPart[] = ['light', 'stop', 'barrier', 'woodfence', 'shed', 'bush', 'terrace', 'signs'];
 
 describe('les formes des objets des carrefours et des ruelles', () => {
   it('ont le pied au sol, des couleurs par sommet et restent légères', () => {
@@ -66,5 +66,24 @@ describe('les formes des objets de la rue', () => {
 
   it('laissent les ombres aux seules voitures', () => {
     expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'suv']);
+  });
+});
+
+describe('les signatures de la rue', () => {
+  it('une terrasse : un plancher, des tables sous un parasol, qui tient entre le trottoir et la façade', () => {
+    const { min, max } = box('terrace');
+    expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(0.81);
+    expect(max.z - min.z).toBeLessThanOrEqual(3.6);
+    expect(max.y).toBeGreaterThan(2);
+  });
+
+  it('des panneaux empilés sur un poteau, à lire de l’avant comme de l’arrière', () => {
+    const { min, max } = box('signs');
+    expect(max.y).toBeGreaterThan(2.6);
+    expect(max.x - min.x).toBeLessThanOrEqual(0.5);
+    expect(max.z - min.z).toBeLessThanOrEqual(0.2);
+    const n = streetGeometry('signs').getAttribute('normal');
+    const faces = new Set(Array.from({ length: n.count }, (_, i) => Math.round(n.getZ(i))));
+    expect(faces.has(1) && faces.has(-1)).toBe(true);
   });
 });

@@ -22,7 +22,7 @@ Les enseignes disent « DÉPANNEUR », « CAFÉ » ou « RESTO » : jamais le no
 
 - Devanture au rez-de-chaussée de l'immeuble le plus proche du commerce : vitrine, auvent de couleur, enseigne lisible.
 - Terrasse (tables, chaises, parasol) sur le trottoir ; aucune en hiver, comme à Montréal.
-- Murales sur des murs sans fenêtres, à 120 m au moins l'une de l'autre.
+- Murales sur des murs sans fenêtres, à 250 m au moins l'une de l'autre.
 - Panneaux : un poteau, plusieurs plaques (P vert, P barré rouge, carton orange du jour de course).
 - Coût : au plus +40 000 triangles et +12 appels de dessin sur `shot=ride&course=montreal`.
 

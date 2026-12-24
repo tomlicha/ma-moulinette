@@ -4,9 +4,11 @@ import type { Steps } from '../../shared/util/background';
 import { inAlley, inCrossStreet, outsideBuildings, type Alley, type Mouth } from './cross-streets';
 import { alleyItems, junctionItems } from './junction-items';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import type { Storefront } from './storefronts';
 import { STREET_SHADOWS, streetGeometry } from './street-parts';
 import { streetItems, type StreetPart, type StreetPlacement } from './street-layout';
 import { cityStreetStretches } from './street-stretches';
+import { terraceItems } from './terraces';
 import type { WinterMask } from './winter';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
 
@@ -22,7 +24,8 @@ const CORNER_CLEAR_M = ROAD_HALF + 0.1;
 
 /**
  * Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés ; `taken` : ce qui
- * y est déjà planté (le décor de Noël) ; `mouths`, `alleys` : les rues transversales et les ruelles.
+ * y est déjà planté (le décor de Noël) ; `mouths`, `alleys` : les rues transversales et les ruelles ; `storefronts` : les
+ * devantures, devant lesquelles se posent les terrasses.
  */
 export function* buildCityStreets(
   layout: WorldLayout,
@@ -31,11 +34,15 @@ export function* buildCityStreets(
   taken: readonly { x: number; z: number; r: number }[] = [],
   mouths: readonly Mouth[] = [],
   alleys: readonly Alley[] = [],
+  storefronts: readonly Storefront[] = [],
 ): Steps<THREE.Group> {
   const group = new THREE.Group();
   const clear = outsideBuildings(buildings);
   // Ni devant le débouché d'une rue (et à quelques mètres de lui), ni en travers d'une ruelle.
-  const free = (x: number, z: number, r: number) => clear(x, z, r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
+  const open = (x: number, z: number, r: number) => clear(x, z, r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
+  // Les terrasses d'abord : le mobilier de la rue leur laisse la place.
+  const terraces = terraceItems(layout, storefronts, (x, z) => clear(x, z, 0.3) && !inCrossStreet(mouths, x, z, 1.8) && !inAlley(layout, alleys, x, z, 1.8), (x, z) => winter?.at(x, z) ?? 0);
+  const free = (x: number, z: number, r: number) => open(x, z, r) && !terraces.some((t) => Math.hypot(t.x - x, t.z - z) < r + 1.4);
   const parts = new Map<StreetPart, StreetPlacement[]>();
   for (const { edge, from, to } of cityStreetStretches(layout)) {
     yield;
@@ -58,7 +65,7 @@ export function* buildCityStreets(
   }
   yield;
   const crossing = new Map<StreetPart, StreetPlacement[]>();
-  for (const item of [...junctionItems(layout, mouths), ...alleyItems(layout, alleys, clear)]) {
+  for (const item of [...junctionItems(layout, mouths), ...alleyItems(layout, alleys, clear), ...terraces]) {
     let same = crossing.get(item.part);
     if (!same) crossing.set(item.part, (same = []));
     same.push(item);

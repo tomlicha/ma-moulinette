@@ -28,7 +28,7 @@ function placed(mesh: THREE.InstancedMesh) {
 
 describe('les rues de Montréal', () => {
   it('se garnissent d’un maillage instancié par sorte, dessiné de près', () => {
-    expect(meshes.length).toBeLessThanOrEqual(10);
+    expect(meshes.length).toBeLessThanOrEqual(12);
     for (const m of meshes) {
       expect(m.name).toMatch(/^street-/);
       expect(m.userData.nearby).toBe(true);

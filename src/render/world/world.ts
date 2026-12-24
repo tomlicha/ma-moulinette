@@ -35,6 +35,7 @@ import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
 import { buildCityStreets } from './city-streets';
+import type { Storefront } from './storefronts';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
 import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpots, cityMouths, crossClearings, inCrossStreet, openSpans, type Alley, type Mouth } from './cross-streets';
 import { cityStreetStretches } from './street-stretches';
@@ -792,7 +793,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const mouths = stretches.length ? cityMouths(layout, stretches) : [];
   places.clearings.push(...crossClearings(layout, mouths));
   // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
-  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter);
+  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter, mouths);
   const footprints = (cityBuildings.userData.footprints ?? []) as CityBuilding[];
   // Les ruelles, entre les immeubles ; on n'y fait rien pousser.
   const alleys = alleySpots(layout, stretches, mouths, footprints);
@@ -835,7 +836,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
       ]
     : [];
-  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys);
+  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[]);
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);

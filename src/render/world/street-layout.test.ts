@@ -9,7 +9,7 @@ const cars = of('sedan', 'hatch', 'suv');
 
 describe('les objets de la rue', () => {
   it('sont de toutes les sortes sur 2 km, des deux côtés', () => {
-    for (const part of ['sedan', 'hatch', 'suv', 'bixi', 'shelter', 'bench', 'hydrant', 'mailbox', 'cones', 'steam'] as const) expect(of(part).length, part).toBeGreaterThan(0);
+    for (const part of ['sedan', 'hatch', 'suv', 'bixi', 'shelter', 'bench', 'hydrant', 'mailbox', 'cones', 'steam', 'signs'] as const) expect(of(part).length, part).toBeGreaterThan(0);
     for (const side of [-1, 1]) expect(cars.filter((c) => Math.sign(c.z) === side).length).toBeGreaterThan(100);
   });
 
@@ -18,7 +18,7 @@ describe('les objets de la rue', () => {
       expect(Math.abs(i.z)).toBeGreaterThan(3.5 + 0.9);
       expect(Math.abs(i.z)).toBeLessThan(PARKING_OUT_M);
     }
-    for (const i of of('shelter', 'bench', 'hydrant', 'mailbox')) {
+    for (const i of of('shelter', 'bench', 'hydrant', 'mailbox', 'signs')) {
       expect(Math.abs(i.z)).toBeGreaterThan(PARKING_OUT_M);
       expect(Math.abs(i.z)).toBeLessThan(SIDEWALK_OUT_M);
     }

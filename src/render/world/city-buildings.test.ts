@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
+import { cityMouths, crossClearings } from './cross-streets';
 import { SIDEWALK_OUT_M } from './street-layout';
+import { cityStreetStretches } from './street-stretches';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
 const clearings: { x: number; z: number; r: number }[] = [];
 const group = drain(buildCityBuildings(layout, clearings));
+const mouths = cityMouths(layout, cityStreetStretches(layout));
+const dressed = drain(buildCityBuildings(layout, crossClearings(layout, mouths), undefined, mouths));
 const lot = (part: string) => group.getObjectByName(`city-${part}`) as THREE.InstancedMesh;
 
 /** Les quatre coins de l'emprise au sol d'une instance, dans le monde. */
@@ -22,7 +26,7 @@ function footprint(mesh: THREE.InstancedMesh, i: number): THREE.Vector3[] {
 
 describe('les immeubles de Montréal', () => {
   it('se dessinent en un maillage instancié par sorte de pièce', () => {
-    expect(group.children.length).toBeLessThanOrEqual(10);
+    expect(group.children.length).toBeLessThanOrEqual(17); // dix pièces, trois devantures, quatre murales
     for (const m of group.children) expect(m).toBeInstanceOf(THREE.InstancedMesh);
     for (const part of ['wall', 'trim', 'windows', 'door', 'stair', 'balcony']) expect(lot(part), part).toBeDefined();
     expect(new Set(group.children.map((c) => c.name)).size).toBe(group.children.length);
@@ -41,6 +45,17 @@ describe('les immeubles de Montréal', () => {
         for (const c of footprint(mesh, i)) expect(layout.nearestRoad(c.x, c.z).dist, `${part} ${i} en ${c.x.toFixed(0)}, ${c.z.toFixed(0)}`).toBeGreaterThan(clear);
       }
     }
+  });
+
+  it('portent des devantures et des murales', () => {
+    const lot = (part: string) => dressed.getObjectByName(`city-${part}`) as THREE.InstancedMesh;
+    for (const part of ['shopDepanneur', 'shopCafe', 'shopResto', 'mural0', 'mural1', 'mural2', 'mural3']) expect(lot(part), part).toBeDefined();
+    const fronts = dressed.userData.storefronts as { kind: string }[];
+    expect(fronts.filter((f) => f.kind === 'depanneur').length).toBeGreaterThanOrEqual(4);
+    expect(lot('shopDepanneur').count + lot('shopCafe').count + lot('shopResto').count).toBe(fronts.length);
+    const painted = [0, 1, 2, 3].reduce((n, k) => n + lot(`mural${k}`).count, 0);
+    expect(painted).toBeGreaterThanOrEqual(8);
+    expect(painted).toBeLessThanOrEqual(40);
   });
 
   it('marquent les détails à ne dessiner que de près', () => {

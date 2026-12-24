@@ -215,6 +215,48 @@ function bush(): THREE.BufferGeometry[] {
   return parts;
 }
 
+/** Un panneau de stationnement à `y`, lisible des deux sens : « P » permis, ou « P » cerclé et barré de rouge. */
+function parkingPlate(y: number, allowed: boolean): THREE.BufferGeometry[] {
+  const parts = [box(0.32, 0.42, 0.03, 0, y, 0, BAND)];
+  for (const way of [1, -1]) {
+    const turn = way === 1 ? -Math.PI / 2 : Math.PI / 2;
+    for (const g of letters('P', 0.05, 0.017, y + 0.31, 1, allowed ? BIN : TYRE)) parts.push(g.rotateY(turn));
+    if (allowed) continue;
+    const ring = new THREE.RingGeometry(0.11, 0.145, 8).translate(0, y + 0.21, 0.019);
+    const bar = new THREE.PlaneGeometry(0.26, 0.035).rotateZ(-Math.PI / 4).translate(0, y + 0.21, 0.02);
+    for (const g of [ring, bar]) parts.push(paint(way === 1 ? g : g.rotateY(Math.PI), STOP_RED));
+  }
+  return parts;
+}
+
+/** Les panneaux de stationnement de Montréal, empilés sur un même poteau, et l'affichette orange d'un jour de course. */
+function signs(): THREE.BufferGeometry[] {
+  return [
+    post(0.035, 2.95, 0, 0, 0, STEEL, 6),
+    ...parkingPlate(2.55, false),
+    ...parkingPlate(2.1, true),
+    ...parkingPlate(1.65, false),
+    box(0.3, 0.26, 0.09, 0, 1.3, 0, ORANGE),
+  ];
+}
+
+/** Une terrasse : un plancher de bois, deux tables et leurs chaises, un parasol rayé et un bac à chaque bout. */
+function terrace(): THREE.BufferGeometry[] {
+  const parts = [box(1.5, 0.06, 3.3, 0, -0.03, 0, PLANK)];
+  for (const z of [-0.8, 0.8]) {
+    parts.push(post(0.035, 0.7, 0, 0.03, z, IRON, 6), post(0.34, 0.04, 0, 0.73, z, BAND, 8));
+    for (const way of [1, -1]) {
+      const at = z + way * 0.52;
+      parts.push(box(0.36, 0.06, 0.36, 0, 0.42, at, STOP_RED), box(0.36, 0.42, 0.05, 0, 0.48, at + way * 0.17, STOP_RED), box(0.08, 0.4, 0.08, 0, 0.03, at, IRON));
+    }
+  }
+  parts.push(post(0.04, 2.25, 0, 0.03, 0, IRON, 6));
+  // Le parasol : huit pans, un sur deux clair.
+  for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(0.8, 0.38, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(0, 2.33, 0), k % 2 ? BAND : STOP_RED));
+  for (const z of [-1.55, 1.55]) parts.push(box(1.1, 0.34, 0.2, 0, 0.03, z, PLANK_DARK), box(0.95, 0.24, 0.16, 0, 0.37, z, LEAF));
+  return parts;
+}
+
 const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   sedan: () => car({ length: 4.4, bodyM: 0.55, cabin: { length: 2.4, height: 0.5, z: -0.15, front: 0.55, back: 0.45 } }),
   hatch: () => car({ length: 3.8, bodyM: 0.55, cabin: { length: 2.3, height: 0.55, z: -0.55, front: 0.55, back: 0.12 } }),
@@ -232,6 +274,8 @@ const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   woodfence,
   shed,
   bush,
+  signs,
+  terrace,
 };
 
 export function streetGeometry(part: StreetPart): THREE.BufferGeometry {
