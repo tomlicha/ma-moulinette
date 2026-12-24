@@ -35,6 +35,8 @@ export function precacheManifest(bundle: Record<string, string | Uint8Array>, pu
     if (name.endsWith('.map')) continue;
     // Polices .woff : seulement pour les navigateurs sans woff2 (aucun de ceux que l'application accepte).
     if (name.endsWith('.woff')) continue;
+    // Les sons des lieux (≈ 1 Mo) : chargés là où l'on roule, gardés un an par le navigateur. Hors ligne, un lieu jamais entendu reste muet.
+    if (name.endsWith('.mp3')) continue;
     hash.update(name);
     if (name === 'index.html') hash.update(bundle[name]!);
     else urls.push(`/${name}`);

@@ -44,6 +44,15 @@ describe('Soundscape', () => {
     expect(last!.passers.filter(Boolean)).toHaveLength(1);
   });
 
+  it('ajoute l’endroit que la vue montre, et l’oublie dans le silence', () => {
+    scape.surroundings({ trees: 1, city: 0, water: 0, waterPan: 0, winter: 0, night: false });
+    scape.step(riding);
+    expect(last!.places.birds.level).toBe(1);
+    scape.silence();
+    scape.step(riding);
+    expect(last!.places.birds.level).toBe(0);
+  });
+
   it('à l’arrêt, on entend encore un coureur qui passe', () => {
     scape.traffic([passer]);
     scape.step({ ...riding, speedMs: 0 });

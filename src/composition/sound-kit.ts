@@ -1,6 +1,8 @@
 import { SoundSettings } from '../app/sound-settings';
 import { Soundscape } from '../app/soundscape';
 import { groundAt } from '../domain/sound/ground';
+import { fetchPlace } from '../infra/audio/place-recordings';
+import { PlaceVoices } from '../infra/audio/place-voices';
 import { RideVoices } from '../infra/audio/ride-voices';
 import { openAudioContext, WebAudioOutput } from '../infra/audio/web-audio-output';
 import type { RideView } from '../render/ride-view';
@@ -9,7 +11,21 @@ import type { Wiring } from './wiring';
 
 export function wireSound(w: Wiring): void {
   const settings = new SoundSettings(w.prefs);
-  const output = new WebAudioOutput({ open: openAudioContext, voices: (ctx, out) => new RideVoices(ctx, out), log: w.log });
+  let places: PlaceVoices | undefined;
+  const output = new WebAudioOutput({
+    open: openAudioContext,
+    voices: (ctx, out) => {
+      const ride = new RideVoices(ctx, out);
+      const land = (places = new PlaceVoices(ctx, out, fetchPlace, w.log));
+      return {
+        apply: (frame) => {
+          ride.apply(frame);
+          land.apply(frame.places);
+        },
+      };
+    },
+    log: w.log,
+  });
   const scape = new Soundscape(output, settings, () => w.router.current() === 'sortie' && document.visibilityState === 'visible');
 
   setupSoundView(settings, { toggled: (on) => scape.setOn(on), volume: (v) => scape.setVolume(v) });
@@ -43,10 +59,11 @@ export function wireSound(w: Wiring): void {
 
   const listen = (v: RideView) => {
     v.onTraffic = (riders) => scape.traffic(riders);
+    v.onSurroundings = (around) => scape.surroundings(around);
   };
   if (w.rideViews.view) listen(w.rideViews.view);
   w.rideViews.on('ready', listen);
 
   // Scénario tools/e2e/scenarios/son.cjs : ce qui sonne (`undefined` : silence), en développement seulement.
-  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing });
+  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing, places: places?.ready ?? [] });
 }

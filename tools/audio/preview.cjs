@@ -2,12 +2,13 @@
 // Le son de la route sans rouler : rend hors ligne une sortie type (docs/superpowers/specs/2026-12-24-environnement-sonore-design.md)
 // avec le vrai code de l'application, l'écrit en WAV et mesure chaque passage au volume par défaut. L'oreille juge, les
 // chiffres gardent les proportions d'un réglage à l'autre.
-//   npx vite --port 5199 &   puis   node tools/audio/preview.cjs [sortie.wav] [http://localhost:5199/]
+//   npx vite --port 5199 &   puis   node tools/audio/preview.cjs [sortie.wav] [http://localhost:5199/] [route|lieux]
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const out = process.argv[2] ?? '.e2e/son.wav';
 const url = process.argv[3] ?? 'http://localhost:5199/';
+const what = process.argv[4] ?? 'route';
 
 (async () => {
   const browser = await chromium.launch();
@@ -16,7 +17,7 @@ const url = process.argv[3] ?? 'http://localhost:5199/';
     // Une page vide de la même origine : seuls les modules du son se chargent.
     await page.route('**/ecoute', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
     await page.goto(new URL('ecoute', url).href);
-    const { base64, report } = await page.evaluate(render);
+    const { base64, report } = await page.evaluate(render, what);
     fs.mkdirSync(require('node:path').dirname(out), { recursive: true });
     fs.writeFileSync(out, Buffer.from(base64, 'base64'));
     console.table(report);
@@ -27,15 +28,18 @@ const url = process.argv[3] ?? 'http://localhost:5199/';
 })();
 
 /** Joué dans la page. */
-async function render() {
+async function render(what) {
   const { RideVoices } = await import('/src/infra/audio/ride-voices.ts');
   const { createLimiter } = await import('/src/infra/audio/limiter.ts');
   const { rideMix } = await import('/src/domain/sound/ride-mix.ts');
+  const { PlaceVoices } = await import('/src/infra/audio/place-voices.ts');
+  const { fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
+  const { PLACES, placeMix } = await import('/src/domain/sound/places.ts');
   const { Passers } = await import('/src/domain/sound/passers.ts');
   const { DEFAULT_VOLUME } = await import('/src/app/sound-settings.ts');
   const RATE = 44100;
-  // [nom, durée (s), vitesse à la fin (km/h), sol, abri, coureurs : { de, à (m), gauche (m), relatif (m/s) }]
-  const parts = [
+  // [nom, durée (s), vitesse à la fin (km/h), sol, abri, coureurs : { de, à (m), gauche (m), relatif (m/s) }, alentours]
+  const road = [
     ['élan jusqu’à 30 km/h', 8, 30, 'asphalt', 0],
     ['30 km/h, seul', 6, 30, 'asphalt', 0],
     ['un coureur double', 14, 30, 'asphalt', 0, [{ from: -17, left: 1.2, rel: 2.4 }]],
@@ -50,6 +54,18 @@ async function render() {
     ['dans une roue à 40', 7, 40, 'asphalt', 0.35, [{ from: 1.8, left: 0, rel: 0 }]],
     ['arrêt', 6, 0, 'asphalt', 0],
   ];
+  const field = { trees: 0, city: 0, water: 0, waterPan: 0, winter: 0, night: false };
+  const forest = { ...field, trees: 1 };
+  // Moins d'une minute : un lieu quitté depuis plus longtemps rend sa mémoire (`PlaceVoices`).
+  const places = [
+    ['dans les prés', 5, 30, 'asphalt', 0, [], field],
+    ['forêt, arrêté', 9, 0, 'asphalt', 0, [], forest],
+    ['forêt, 30 km/h', 9, 30, 'asphalt', 0, [], forest],
+    ['lac à gauche', 10, 30, 'asphalt', 0, [], { ...field, water: 0.8, waterPan: -0.6 }],
+    ['ville', 11, 30, 'asphalt', 0, [], { ...field, city: 1 }],
+    ['forêt sous la neige', 10, 25, 'snowy', 0, [], { ...forest, winter: 1 }],
+  ];
+  const parts = what === 'lieux' ? places : road;
   const total = parts.reduce((a, p) => a + p[1], 0) + 1;
   const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const master = ctx.createGain();
@@ -58,11 +74,13 @@ async function render() {
   master.connect(limiter.input);
   limiter.output.connect(ctx.destination);
   const voices = new RideVoices(ctx, master);
+  const land = new PlaceVoices(ctx, master, fetchPlace, console.log);
+  if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
   const spans = [];
   let t = 0;
   let kmh = 0;
-  for (const [name, dur, to, ground, draft, riders = []] of parts) {
+  for (const [name, dur, to, ground, draft, riders = [], around] of parts) {
     const from = kmh;
     for (let i = 0; i < Math.round(dur * 10); i++) {
       const u = i / 10;
@@ -70,6 +88,7 @@ async function render() {
       const speedMs = kmh / 3.6;
       const heard = riders.map((r, k) => ({ slot: k + spans.length * 10, aheadM: r.from + r.rel * u, leftM: r.left, speedMs: Math.abs(speedMs + r.rel), relativeMs: r.rel }));
       voices.apply({ ride: rideMix({ speedMs, draft, ground }), passers: passers.update(heard) }, t + u);
+      land.apply(placeMix(around, ground), t + u);
     }
     kmh = to;
     spans.push([name, t, t + dur]);

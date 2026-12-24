@@ -386,7 +386,8 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.closet-screen [data-c="turnLeft"]');
   await page.keyboard.press('ArrowLeft');
   await closet.mark('flèche à gauche puis clavier', { turn: '315' });
-  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox();
+  // Le coureur se redessine à chaque quart de tour : sans GPU, la page peut rester figée plus que les 5 s du délai ordinaire.
+  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox({ timeout: 60_000 });
   const at = { x: mirror.x + mirror.width / 2, y: mirror.y + mirror.height / 3 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();

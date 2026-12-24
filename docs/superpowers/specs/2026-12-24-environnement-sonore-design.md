@@ -22,10 +22,21 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 | **1** | Le pneu | Monte et s'éclaircit avec la vitesse. Change selon le sol : asphalte, route de campagne plus granuleuse, béton de la piste, pavés, route déneigée (plus mate), Route arc-en-ciel (lisse). Muet à l'arrêt, en cabine et à pied |
 | **1** | L'air | Croît avec le carré de la vitesse, s'adoucit dans une roue (aspiration), respire en rafales lentes |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
-| 2 | Les lieux | Ville, forêt, sommet, eau, neige, vélodrome, Route arc-en-ciel et cabines. Enregistrements libres de droits, chargés à la demande, en fondu. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
+| **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
+| plus tard | Sommet, vélodrome, Route arc-en-ciel et cabines | Muets pour l'instant |
 | 3 | Le garage | Porte, pas, vélo décroché, le dehors qui entre |
 
 Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même jour couvre l'étape 1.
+
+## Les lieux (étape 2)
+
+**On entend ce qu'on voit** : la vue 3D lit la carte qui sème les arbres, les immeubles, les lacs et la neige (`SurroundingsProbe`), deux fois par seconde.
+
+- **Forêt** : des oiseaux le jour, le vent dans les arbres derrière eux. La nuit et sous la neige, seulement le vent.
+- **Ville** (Montréal) : la rumeur d'un quartier. Les villages de l'Alpe et de Mont-Tremblant n'en ont pas.
+- **Eau** : des vaguelettes à moins de 140 m d'une rive, de son côté. Un lac gelé se tait.
+- En cabine, sur la Route arc-en-ciel et sur la piste du vélodrome : rien.
+- Quatre enregistrements CC0 (≈ 1 Mo en tout, `src/assets/sounds/`), chacun téléchargé la première fois qu'on arrive dans son lieu. Ils ne sont pas dans la réserve hors ligne de l'application : sans réseau, un lieu jamais entendu reste muet. Un lieu quitté depuis une minute rend sa mémoire.
 
 ## Règles
 

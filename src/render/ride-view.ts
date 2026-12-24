@@ -20,12 +20,15 @@ import { chaseLane } from './core/chase-lane';
 import { bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
 import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
 import type { HeardRider } from '../domain/sound/passers';
+import type { Surroundings } from '../domain/sound/places';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
+import { SurroundingsProbe } from './world/surroundings';
+import { WinterMask } from './world/winter';
 import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
 import { upcomingGates } from '../domain/workout/gate';
 import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
@@ -98,6 +101,8 @@ export interface RenderStats {
 const NEARBY_EVERY_MS = 250;
 /** Place des coureurs pour le son, en ms : au rythme de la sortie. */
 const TRAFFIC_EVERY_MS = 100;
+/** Ce qui entoure le joueur, pour le son, en ms : le pays change lentement. */
+const SURROUNDINGS_EVERY_MS = 500;
 const FRAME_WINDOW = 240;
 const STATS_EVERY_MS = 500;
 /** Lancement de la sortie : le décor se prépare encore, une baisse de netteté n'est pas retenue (voir `graceMs`). */
@@ -165,6 +170,10 @@ export class RideView {
   /** Les autres coureurs, là où l'image les montre, dix fois par seconde. */
   onTraffic?: (riders: HeardRider[]) => void;
   private lastTraffic = 0;
+  /** Ce qui entoure le joueur (forêt, ville, eau), pour le son, deux fois par seconde. */
+  onSurroundings?: (around: Surroundings) => void;
+  private lastSurroundings = 0;
+  private probe?: SurroundingsProbe;
   private lost?: GpuLoss;
   /** Reste du relief et du décor, complété en tâche de fond après la première image ; arrêté avec la vue. */
   private readonly fill = new Background();
@@ -948,6 +957,12 @@ export class RideView {
       const me = this.journey.pointAt(this.dist);
       const around = riders.map((r) => ({ slot: r.slot, x: r.point.x, z: r.point.z, heading: r.point.heading, laneM: lanes.others.get(r.slot) ?? LANE_M, speedMs: r.riding ? r.speedMs : 0 }));
       this.onTraffic(heardAround({ x: me.x, z: me.z, heading: me.heading, laneM: lanes.self, speedMs }, around));
+    }
+    if (this.onSurroundings && now - this.lastSurroundings >= SURROUNDINGS_EVERY_MS) {
+      this.lastSurroundings = now;
+      const me = this.journey.pointAt(this.dist);
+      this.probe ??= new SurroundingsProbe(this.layout, WinterMask.of(this.layout, this.drawn_.winter));
+      this.onSurroundings(this.probe.at(me.x, me.z, me.y, me.heading, this.mood === 'night'));
     }
     // L'ambiance suit le parcours, qui peut changer sur l'accueil pendant que la vue tourne.
     const mood = this.journey.course?.ambiance ?? 'day';
