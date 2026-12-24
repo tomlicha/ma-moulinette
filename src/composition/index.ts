@@ -1,6 +1,7 @@
 import { composeAccount } from './account';
 import { composeBluetooth } from './bluetooth';
 import { composeBrowserGate } from './browser-gate';
+import { composeCalendar } from './calendar';
 import { composeDeparture } from './departure';
 import { composeDevices } from './devices';
 import { composeGarage } from './garage';
@@ -55,6 +56,7 @@ function composeModules(): void {
   composeGroup(w); // suivre un coureur, être suivi : bandeau, bouton de l'encart, réglage « me rejoindre »
   composeOnline(w); // la pastille « En ligne », le panneau, la séance de groupe
   composeDeparture(w); // « Rouler » : du garage à la route, le calque blanc, la ligne d'attente
+  composeCalendar(w); // le calendrier des séances de groupe (chargé à part)
   composeWardrobe(w); // la tenue choisie, sur le coureur et son portrait ; sa source rejoint la synchronisation d'account
   composeWhatsNew(w); // la carte et le journal des nouveautés ; leurs repères rejoignent la synchronisation d'account
   composeUpdate(w); // la pastille « Mettre à jour » et la recherche de nouvelles versions

@@ -127,6 +127,7 @@ module.exports = async function progress({ browser, url }) {
           ? clipped([...screen.querySelectorAll('.cb-level, .cb-next, .cb-summit, .cb-dock, .cb-panel, .cb-reward')].filter(shown)).join(' | ')
           : null,
         riderOpen: document.getElementById('rider-dialog')?.open ?? false,
+        riderPanel: document.getElementById('garage-rider')?.hasAttribute('data-open') ?? false,
         recap: !!recap,
         points: shown(column) ? q('[data-p="points"]').textContent : null,
         gains: shown(column) ? q('[data-p="gains"]').children.length : null,
@@ -258,15 +259,27 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="next"]');
   await press('dialog.progress-screen [data-p="rewardClose"]');
   await steps.mark('pièces refermées', { screen: true, panel: '' });
+  await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
+  const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   await press('dialog.progress-screen [data-p="rider"]');
-  await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
-  await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
-  await page.evaluate(() => document.getElementById('rider-dialog')?.close());
+  console.log(`  « Ma fiche » : ${inGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
+  if (inGarage) {
+    // Au garage, « Ma fiche » ferme la Progression et ouvre le panneau du coureur.
+    await until(() => page.evaluate(() => document.getElementById('garage-rider')?.hasAttribute('data-open') === true), 20_000);
+    await steps.mark('fiche du coureur au garage', { riderPanel: true, riderOpen: false, screen: false });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    await steps.mark('Échap ferme la fiche', { riderPanel: false });
+    await click('home-rider-open');
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+  } else {
+    await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
+    await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
+    await page.evaluate(() => document.getElementById('rider-dialog')?.close());
+  }
   // Le vestiaire au garage (garage prêt) : « Vestiaire » ferme la Progression et ouvre le panneau du garage ; un niveau
   // attend : une offre s'essaie sans rien enregistrer, « Plus tard » la retire, « Je la prends » la garde. « Défis » ouvre
   // de même la vitrine du garage. L'ancien écran se teste ensuite en ancien menu : il reste le secours.
-  await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
-  const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   const dressing = (label, want) =>
     page
       .evaluate(() => {
@@ -352,7 +365,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 17, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
   await press('dialog.closet-screen [data-c="turnRight"]');
@@ -442,7 +455,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant le vélo', { open: false });
   await pickSport('bike');
   await openOutfit();
-  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 12, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 17, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');

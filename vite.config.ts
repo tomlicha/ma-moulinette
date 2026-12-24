@@ -26,7 +26,7 @@ function riderPortraitKey(): string {
     .map((f) => f.replaceAll('\\', '/'))
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
     .sort();
-  for (const f of ['src/assets/avatar.glb', 'src/assets/bike.glb', ...render.map((f) => `src/render/${f}`), 'node_modules/three/package.json']) {
+  for (const f of ['src/assets/avatar.glb', 'src/assets/bike.glb', 'src/assets/bike-tri.glb', ...render.map((f) => `src/render/${f}`), 'node_modules/three/package.json']) {
     hash.update(f).update(readFileSync(f));
   }
   return hash.digest('hex').slice(0, 16);

@@ -29,15 +29,24 @@ const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   tape: '<path d="M8 14 L28 14 Q42 16 40 28 Q38 40 24 38" fill="none" stroke-width="8"/>',
   saddle: '<path d="M4 20 Q14 15 24 19 L45 22 Q44 27 32 27 L22 30 Q8 32 4 20 Z"/>',
   tyre: '<circle cx="24" cy="24" r="17" fill="none" stroke-width="7"/>',
+  // Un vélo de contre-la-montre : cadre profilé, prolongateurs devant.
+  bike: '<path d="M11 33 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M37 33 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 M11 33 L17 19 L32 18 L23 33 Z M32 18 L37 33 M17 19 L16 14 L21 14 M32 18 L32 13 L44 9" fill="none" stroke-width="2.6"/>',
+  frontwheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="14" fill="#f8f3eb" stroke="none"/><path d="M24 24 L24 9 M24 24 L11 31.5 M24 24 L37 31.5" fill="none" stroke="#14171a" stroke-width="5"/><circle cx="24" cy="24" r="3" fill="#14171a"/>',
+  wheel: '<circle cx="24" cy="24" r="19"/><circle cx="24" cy="24" r="3" fill="#14171a"/><path d="M24 8 A16 16 0 0 1 40 24 M24 40 A16 16 0 0 1 8 24" fill="none" stroke="#14171a" stroke-width="3"/>',
+  frontbottle: '<path d="M9 20 Q9 17 12 17 L31 17 L35 20 L39 20 L39 28 L35 28 L31 31 L12 31 Q9 31 9 28 Z M16 31 L18 40 M28 31 L26 40"/><path d="M19 17 L19 31" fill="none"/>',
+  rearbottle: '<path d="M13 34 Q10 31 13 28 L27 14 L33 14 L36 11 L40 15 L37 18 L37 24 L23 38 Q20 41 17 38 Z"/><path d="M20 21 L30 31 M26 36 L30 43" fill="none"/>',
 };
 
 /** Les pièces dessinées au trait : le trait prend leur couleur, pas un contour sombre. */
-const STROKED: readonly Slot[] = ['frame', 'tape', 'tyre'];
+const STROKED: readonly Slot[] = ['bike', 'frame', 'tape', 'tyre'];
 
-/** La couleur d'une pièce ; une paire de lunettes n'en a pas à elle (le verre est l'emplacement « Verres ») : crème. */
+/**
+ * La couleur d'une pièce ; une paire de lunettes n'en a pas à elle (le verre est l'emplacement « Verres ») : crème. Le
+ * vélo et ses options n'en ont pas non plus : le turquoise de la maison.
+ */
 export function pieceColour(piece: Piece): string {
   const paint = Object.values(piece.paint)[0];
-  return paint ? hex(paint.color) : '#f1e6d2';
+  return paint ? hex(paint.color) : piece.slot === 'glasses' ? '#f1e6d2' : '#5be3c9';
 }
 
 function shapeOf(piece: Piece, colour: string): string {
@@ -46,8 +55,17 @@ function shapeOf(piece: Piece, colour: string): string {
   return SHAPE[piece.slot];
 }
 
+const svg = (slot: Slot, colour: string, body: string) => {
+  const edge = STROKED.includes(slot) ? colour : '#14171a';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="${colour}" stroke="${edge}" stroke-width="${slot === 'shoe' ? 0.8 : 1.5}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+};
+
 export function pieceArt(piece: Piece): string {
   const colour = pieceColour(piece);
-  const edge = STROKED.includes(piece.slot) ? colour : '#14171a';
-  return `<svg viewBox="0 0 48 48" fill="${colour}" stroke="${edge}" stroke-width="${piece.slot === 'shoe' ? 0.8 : 1.5}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shapeOf(piece, colour)}</svg>`;
+  return svg(piece.slot, colour, shapeOf(piece, colour));
+}
+
+/** La forme d'un emplacement sans pièce, à la couleur donnée (l'origine d'une pastille), lisible seule en image. */
+export function slotArt(slot: Exclude<Slot, 'shoe' | 'glasses'>, colour: string): string {
+  return svg(slot, colour, SHAPE[slot]);
 }

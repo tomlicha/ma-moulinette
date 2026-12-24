@@ -1,13 +1,12 @@
-import { hrScale, type HrScale } from '../../domain/hr/hr-zones';
+import { DEFAULT_HR_CEILINGS, HR_SCALE_ERROR, typedHrScale, type HrScale } from '../../domain/hr/hr-zones';
 import { formatPace, parsePace } from '../../domain/run/pace';
-import { paceZoneRanges } from '../../domain/run/pace-zones';
+import { paceRangeText, paceZoneRanges } from '../../domain/run/pace-zones';
 import { THRESHOLD_PACE_LIMITS } from '../../domain/run/runner-params';
 import { clampValue } from '../../domain/sim/rider-limits';
+import './run-zones.css';
 
 /** Pas du réglage de l'allure au seuil, en secondes par kilomètre. */
 const PACE_STEP_S = 5;
-/** Cinq zones cardiaques quand le coureur n'en a pas encore. */
-const DEFAULT_CEILINGS = 4;
 
 export interface RunZonesValues {
   thresholdPaceSPerKm: number;
@@ -68,17 +67,12 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
 
   const ceilings = () => [...dialog.querySelectorAll<HTMLInputElement>('[data-r="heart"] input')];
 
-  /** Les zones cardiaques saisies : `undefined` si tout est vide, `null` si la saisie ne fait pas une échelle. */
-  function typedHeart(): HrScale | undefined | null {
-    const raw = ceilings().map((i) => i.value.trim());
-    if (raw.every((v) => !v)) return undefined;
-    return hrScale(raw.map(Number)) ?? null;
-  }
+  const typedHeart = () => typedHrScale(ceilings().map((i) => i.value));
 
   function check() {
     const bad = typedHeart() === null;
     save.disabled = bad;
-    q('error').textContent = bad ? 'Zones cardiaques : remplis chaque plafond, de plus en plus haut (30 à 250 bpm).' : '';
+    q('error').textContent = bad ? HR_SCALE_ERROR : '';
     // Chaque zone commence au battement qui suit le plafond de la précédente.
     const inputs = ceilings();
     dialog.querySelectorAll<HTMLElement>('[data-r="heart"] [data-from]').forEach((el, i) => {
@@ -92,10 +86,7 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
     q('paceZones').replaceChildren(
       ...paceZoneRanges(threshold).map((z) => {
         const li = document.createElement('li');
-        const range = z.slowestSPerKm === undefined
-          ? `plus lent que ${formatPace(z.fastestSPerKm!)}`
-          : z.fastestSPerKm === undefined ? `${formatPace(z.slowestSPerKm)} et plus vite` : `${formatPace(z.slowestSPerKm)} – ${formatPace(z.fastestSPerKm)}`;
-        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${range}</b>`;
+        li.innerHTML = `<i class="${z.id}"></i><span>${z.id.toUpperCase()} · ${z.name}</span><b>${paceRangeText(z)}</b>`;
         return li;
       }),
     );
@@ -107,7 +98,7 @@ export function createRunZonesScreen(intents: RunZonesIntents): RunZonesScreen {
   }
 
   function showHeart(scale: HrScale | undefined) {
-    const count = scale?.length ?? DEFAULT_CEILINGS;
+    const count = scale?.length ?? DEFAULT_HR_CEILINGS;
     q('heart').replaceChildren(
       ...Array.from({ length: count + 1 }, (_, i) => {
         const li = document.createElement('li');

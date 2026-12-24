@@ -1,4 +1,5 @@
 import { Encoder, Profile, type Mesg } from '@garmin/fitsdk';
+import { recordedClimbM } from '../../domain/sim/climb-counter';
 import type { Pause, Recording, Sample } from './recorder';
 
 /** Numéros de message du profil FIT ; le typage du SDK est un `Record<string, number>`. */
@@ -11,6 +12,9 @@ const num = (name: string): number => {
 
 /** Le SDK type chaque message par son interface ; on passe par le type de base `Mesg` pour des champs en camelCase du profil. */
 const write = (enc: Encoder, name: string, fields: object) => void enc.onMesg(num(name), fields as Mesg);
+
+/** Le FIT compte les angles en semicercles : 2³¹ pour 180°. */
+const semicircles = (deg: number) => Math.round((deg * 2 ** 31) / 180);
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(x)));
 
@@ -52,9 +56,6 @@ function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
   const distances = defined(samples.map((s) => s.distanceM));
   const alts = defined(samples.map((s) => s.altitudeM));
 
-  let ascent = 0;
-  for (let i = 1; i < alts.length; i++) ascent += Math.max(0, alts[i]! - alts[i - 1]!);
-
   const totalDistance = distances.length ? Math.max(...distances) - Math.min(...distances) : undefined;
   return {
     avgPower: power?.avg,
@@ -67,7 +68,7 @@ function summarize(samples: Sample[], timerS: number, run: boolean): Summary {
     avgSpeed: totalDistance !== undefined && timerS > 0 ? totalDistance / timerS : speed?.avg,
     maxSpeed: speed?.max,
     totalDistance,
-    totalAscent: alts.length ? ascent : undefined,
+    totalAscent: alts.length ? recordedClimbM(samples) : undefined,
     totalWork: power ? defined(samples.map((s) => s.powerW)).reduce((a, b) => a + b, 0) : undefined, // 1 échantillon = 1 s
     totalCalories: run ? Math.max(0, ...defined(samples.map((s) => s.energyKcal))) : undefined,
   };
@@ -194,6 +195,10 @@ export function encodeActivity(rec: Recording): Uint8Array {
     if (s.speedMs !== undefined) r.enhancedSpeed = Math.max(0, s.speedMs);
     if (s.distanceM !== undefined) r.distance = Math.max(0, s.distanceM);
     if (s.altitudeM !== undefined) r.enhancedAltitude = s.altitudeM;
+    if (s.latitudeDeg !== undefined && s.longitudeDeg !== undefined) {
+      r.positionLat = semicircles(s.latitudeDeg);
+      r.positionLong = semicircles(s.longitudeDeg);
+    }
     write(enc, 'RECORD', r);
   }
   write(enc, 'EVENT', { timestamp: end, event: 'timer', eventType: 'stopAll' });

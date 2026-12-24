@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIKE_FIT, bakeBikeAo, cassette, crankset, frame, pedal, wheel } from './bike.ts';
+import { sectionRadius } from './bike-monocoque.ts';
 import { MeshBuilder } from './mesh.ts';
 
 const built = await frame();
@@ -168,5 +169,18 @@ describe('vélo : cotes d’un vrai vélo de route', () => {
   it('reste léger : le cycliste est dessiné trois fois par image (docs/performance.md)', () => {
     const meshes = [built, wheel(false), wheel(true), crankset(), pedal(1), pedal(-1)];
     expect(meshes.reduce((n, m) => n + m.triangleCount, 0)).toBeLessThan(43_000);
+  });
+});
+
+describe('la section des tubes du cadre', () => {
+  it('ne gonfle jamais plus large que ses flancs : une section profonde ne se pince pas en son milieu (deux tubes)', () => {
+    for (const n of [2, 2.3, 3.2])
+      for (let k = 0; k <= 360; k++) {
+        const th = (k * Math.PI) / 180;
+        const r = sectionRadius(th, 0.05, 0.06, 0.02, n);
+        expect(Math.abs(r * Math.sin(th))).toBeLessThanOrEqual(0.02 + 1e-9);
+        expect(r * Math.cos(th)).toBeLessThanOrEqual(0.05 + 1e-9);
+      }
+    expect(sectionRadius(Math.PI / 2, 0.05, 0.06, 0.02, 3.2)).toBeCloseTo(0.02);
   });
 });

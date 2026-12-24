@@ -50,7 +50,7 @@ describe('l’ouverture de la porte à l’écran', () => {
   // Ce qui autorise à ne dessiner la route que là : partout ailleurs, la pièce est opaque.
   it.each(SCREENS)('%s : hors de l’ouverture, chaque rayon de la caméra rencontre la pièce', (_, w, h) => {
     const canvas = () => ({ width: 8, height: 8 }) as HTMLCanvasElement;
-    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas() });
+    const room = buildGarageRoom({ board: canvas(), blankBoard: canvas(), poster: canvas(), screen: canvas(), calendar: canvas() });
     room.skyShield.visible = true;
     room.setDoor(1); // la porte levée sur la route
     room.root.updateMatrixWorld(true);

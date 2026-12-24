@@ -136,6 +136,17 @@ describe('carte fichiers → scénarios e2e', () => {
     });
   });
 
+  it('online suit l’horloge réelle (invitation de 20 s, décompte de 10 s) : joué seul', () => {
+    expect(splitSteps(['boot', 'online'])).toMatchObject({ fast: ['boot'], alone: ['online'] });
+  });
+
+  it('le départ d’un groupe (bascule, échauffement, lot chargé à la demande) réveille ses scénarios', () => {
+    for (const f of ['src/app/group-departure.ts', 'src/composition/online-kit.ts', 'src/composition/group-ride-kit.ts']) {
+      expect(selectScenarios([f]).names, f).toEqual(expect.arrayContaining(['group', 'online', 'route']));
+    }
+    expect(selectScenarios(['src/app/warm-up.ts']).names).toEqual(['group', 'online']);
+  });
+
   it('matrice de CI : les scénarios rapides se jouent à plusieurs, les autres étapes un seul à la fois', () => {
     const { include } = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] });
     for (const j of include) expect(j.workers).toBe(j.part === 'rapides' ? RAPIDES_WORKERS : 1);

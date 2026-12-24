@@ -89,7 +89,7 @@ export function composeDoorWorld(w: Wiring, g: DoorGarage): DoorWorld {
     worldReady: () => whenPrepared(w.rideViews),
     place: () => {
       if (riding()) return;
-      w.journey.setCourse(w.home.selectedCourseId());
+      w.journey.setCourse(w.rideCourseId()); // en attendant un groupe, le sien : pas le monde de l'accueil puis un autre
       w.syncViewWorld();
     },
     setDoor: (s) => {

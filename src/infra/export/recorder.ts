@@ -12,13 +12,18 @@ export interface Sample {
   speedMs?: number;
   distanceM?: number;
   altitudeM?: number;
+  /** Position sur la Terre (domain/course/geo.ts) ; absente sans sortie ni course à l'écran. */
+  latitudeDeg?: number;
+  longitudeDeg?: number;
   /** Séance : consigne du moment, en W. Sert au récapitulatif ; non encodée dans le FIT. */
   targetW?: number;
   /** Séance : rang du palier en cours dans la séance. Sert au récapitulatif et découpe le FIT en tours. */
   stepIndex?: number;
+  /** Premier échantillon après un trajet déplacé : l'écart d'altitude avec le précédent n'est pas du dénivelé. Non encodé dans le FIT. */
+  relocated?: boolean;
 }
 
-export type SampleValues = Partial<Omit<Sample, 't'>>;
+export type SampleValues = Partial<Omit<Sample, 't' | 'relocated'>>;
 
 export interface Pause {
   fromMs: number;
@@ -45,7 +50,7 @@ export type RecorderState = 'idle' | 'recording' | 'paused';
 /** Au-delà de ce délai sans nouvelle valeur, un champ est jugé périmé et omis de l'échantillon. */
 const STALE_MS = 3000;
 
-const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'cadenceSpm', 'energyKcal', 'speedMs', 'distanceM', 'altitudeM', 'targetW', 'stepIndex'] as const;
+const FIELDS = ['powerW', 'cadenceRpm', 'heartRateBpm', 'cadenceSpm', 'energyKcal', 'speedMs', 'distanceM', 'altitudeM', 'latitudeDeg', 'longitudeDeg', 'targetW', 'stepIndex'] as const;
 
 /** Le sportif bouge : une puissance, un coup de pédale ou un pas. */
 const moving = (s: Sample) => (s.powerW ?? 0) > 0 || (s.cadenceRpm ?? 0) > 0 || (s.cadenceSpm ?? 0) > 0;
@@ -62,6 +67,8 @@ export class RideRecorder {
   private samples: Sample[] = [];
   private pauses: Pause[] = [];
   private pausedAt?: number;
+  /** Trajet déplacé, pas encore noté : la marque attend un échantillon qui porte la nouvelle altitude. */
+  private relocationPending = false;
 
   constructor(private readonly staleMs = STALE_MS) {}
 
@@ -79,6 +86,14 @@ export class RideRecorder {
       const v = values[k];
       if (v !== undefined && Number.isFinite(v)) this.latest[k] = { v, at: nowMs };
     }
+  }
+
+  /** Le trajet vient d'être déplacé : l'ancienne place ne vaut plus, le premier échantillon à porter la nouvelle altitude est marqué. */
+  relocated() {
+    delete this.latest.altitudeM;
+    delete this.latest.latitudeDeg;
+    delete this.latest.longitudeDeg;
+    this.relocationPending = true;
   }
 
   /** Le sportif bouge-t-il en ce moment ? D'après les dernières valeurs fraîches, enregistrement en pause compris. */
@@ -108,6 +123,10 @@ export class RideRecorder {
     // Rien à enregistrer avant le premier coup de pédale (même déclencheur que la séance, app/auto-start.ts) :
     // rejoindre la sortie ou recevoir une mesure à 0 W ne lance pas l'enregistrement.
     if (!last && !(fresh && moving(sample))) return undefined;
+    if (this.relocationPending && sample.altitudeM !== undefined) {
+      sample.relocated = true;
+      this.relocationPending = false;
+    }
     this.samples.push(sample);
     return sample;
   }
@@ -178,5 +197,6 @@ export class RideRecorder {
     this.pauses = [];
     this.pausedAt = undefined;
     this.latest = {};
+    this.relocationPending = false;
   }
 }

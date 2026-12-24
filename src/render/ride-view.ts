@@ -2,8 +2,9 @@ import * as THREE from 'three/webgpu';
 import type { Journey } from '../domain/sim/journey';
 import { createRenderer, gpuLabel, type Backend } from './core/renderer';
 import { ambianceFor, type Mood } from './core/ambiance';
+import type { BikeModel } from '../domain/progress/wardrobe/bike-model';
 import { boardingLookY, cosmicVeil, rideSwell } from './world/cabins/ride-envelope';
-import { loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
+import { loadBike, loadRiderAssets, loadRunnerAvatar, type RiderAssets } from './core/assets';
 import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
 import type { Kit } from './core/region-material';
@@ -14,6 +15,8 @@ import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
+import { poseOnRoad, steerOf } from './riders/road-pose';
+import { chaseLane } from './core/chase-lane';
 import { nearby, type NearbyRiders } from './riders/others-model';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
@@ -32,7 +35,7 @@ import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './co
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
-import { ShadowRelief } from './core/shadow-relief';
+import { ShadowRelief, type ShadowLevel } from './core/shadow-relief';
 import { loadResolutionMemory, saveResolutionMemory } from './core/resolution-memory';
 import type { WorldAnchor } from '../domain/garage/portal';
 import { anchorAt, type DepartureFrame } from './ride-departure';
@@ -135,6 +138,8 @@ export class RideView {
   private readonly relief?: ShadowRelief;
   /** Les ombres viennent d'être retirées. */
   onShadowsOff?: () => void;
+  /** Les ombres sont allégées (premier palier). */
+  onShadowsReduced?: () => void;
   /** La vue vient de passer à 30 images par seconde régulières. */
   onHalved?: () => void;
   private halved = false;
@@ -166,10 +171,14 @@ export class RideView {
   private figure: Figure = 'bike';
   /** Le personnage du joueur (src/shared/figure.ts), cycliste et coureur à pied. */
   private character: Character;
+  /** Le vélo monté, ou en train de l'être. */
+  private bikeModel: BikeModel = 'road';
   private readonly others: OthersLayer;
   private readonly traffic = new Traffic(LANE_M);
   /** Écart à l'axe du joueur, en m : `LANE_M`, plus à gauche le temps d'un dépassement. */
   private lane = LANE_M;
+  /** Écart à l'axe autour duquel la caméra de poursuite se place : il suit `lane` de loin. */
+  private cameraLane = LANE_M;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
   private leaderSource: () => number | undefined = () => undefined;
   private readonly leader = new LeaderMarker();
@@ -235,7 +244,7 @@ export class RideView {
       });
       renderer.setPixelRatio(this.governor.ratio); // part de la densité qui a tenu, si l'appareil la connaît
       this.relief = new ShadowRelief();
-      if (this.relief.off) world.setShadows(false); // appris lors d'une sortie précédente : avant toute préparation
+      if (this.relief.off) this.applyShadows('off'); // appris lors d'une sortie précédente : avant toute préparation
     }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -440,7 +449,10 @@ export class RideView {
   departureAnchor(distanceM = 0): WorldAnchor {
     const pt = this.journey.pointAt(distanceM);
     // Au départ : le couloir de départ, pas celui où la sortie d'avant s'est arrêtée (un dépassement) : la vue le garde jusqu'au passage.
-    if (!distanceM) this.setLane(LANE_M);
+    if (!distanceM) {
+      this.setLane(LANE_M);
+      this.cameraLane = LANE_M;
+    }
     const a = anchorAt(pt, LANE_M, 0);
     return { ...a, y: this.layout.roadY(pt.edgeId, pt.y, pt.x, pt.z) + this.layout.surfaceAt(a.x, a.z, this.surf).lift };
   }
@@ -473,7 +485,8 @@ export class RideView {
     else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
-    this.others.place(dt, riders, this.p, lanes.others);
+    this.traffic.holdSelf();
+    this.others.place(dt, riders, this.p, lanes.others, undefined, (slot) => this.traffic.driftOf(slot));
     this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
     const mood = this.journey.course?.ambiance ?? 'day';
     if (mood !== this.mood) {
@@ -600,10 +613,28 @@ export class RideView {
 
   /** Les tenues choisies au vestiaire : celle du cycliste, et celle du coureur à pied (tout de suite s'il est là, à son arrivée sinon). */
   dress(bike: Kit, run: Kit) {
-    this.rider.material.paint(bike);
+    this.rider.dress(bike);
+    this.wearBike(bike.bike ?? 'road');
     this.runKit = run;
     this.runner?.material.paint(run);
     this.pacer.invalidate();
+  }
+
+  /** Le vélo de la tenue (route, triathlon) : il se charge s'il manque ; le précédent reste monté d'ici là. */
+  private wearBike(model: BikeModel): void {
+    if (model === this.bikeModel) return;
+    const previous = this.bikeModel;
+    this.bikeModel = model;
+    loadBike(model)
+      .then((bike) => {
+        if (this.disposed || this.bikeModel !== model) return;
+        this.rider.setBike(bike);
+        this.pacer.invalidate();
+      })
+      .catch((e: unknown) => {
+        if (this.bikeModel === model) this.bikeModel = previous; // le prochain habillage réessaie
+        console.warn('rendu 3D : vélo indisponible', e);
+      });
   }
 
   setState(s: ViewState) {
@@ -705,7 +736,6 @@ export class RideView {
     } else {
       this.heading += wrapPi(pt.heading - this.heading) * (1 - Math.exp(-dtS * HEADING_RATE));
     }
-    const f = forwardOf(this.heading);
     const side = sideOf(this.heading);
     const x = pt.x + side.x * this.lane;
     const z = pt.z + side.z * this.lane;
@@ -721,10 +751,10 @@ export class RideView {
     const group = running ? this.runner!.group : this.rider.group;
     // La chaussée est posée 4 cm au-dessus de la route (`world.ts`) : les pneus comme les semelles reposent dessus.
     const above = ASPHALT_LIFT_M;
-    group.position.set(this.p.x, this.p.y + above, this.p.z);
-    group.lookAt(this.p.x + f.x * 2, this.p.y + above + rise, this.p.z + f.z * 2);
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));
-    if (this.bank) group.rotateZ(-this.bank);
+    const steer = steerOf(this.traffic.selfDrift, this.state.speedKmh / 3.6);
+    // À pied, on s'oriente sans se pencher.
+    poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : steer);
   }
 
   /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
@@ -759,7 +789,12 @@ export class RideView {
     const f = forwardOf(this.heading + orbit);
     this.fwd.set(f.x, 0, f.z);
     const back = CHASE_BACK_M + (cabin?.backM ?? 0) * k;
-    this.camTarget.set(this.p.x - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, this.p.z - this.fwd.z * back);
+    // Elle ne suit le coureur qui change de ligne qu'avec retard et à moitié (`chaseLane`).
+    this.cameraLane = chaseLane(this.cameraLane, this.lane, LANE_M, dtS);
+    const side = sideOf(this.heading);
+    const cx = this.p.x + side.x * (this.cameraLane - this.lane);
+    const cz = this.p.z + side.z * (this.cameraLane - this.lane);
+    this.camTarget.set(cx - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, cz - this.fwd.z * back);
     if (!this.cameraReady) {
       this.camera.position.copy(this.camTarget);
       this.cameraReady = true;
@@ -779,9 +814,9 @@ export class RideView {
       aheadY = boardingLookY(this.roadAheadY(this.journey.pointAt(next.startM - 0.5)), boardY, next.startM - this.dist, LOOK_AHEAD_M);
     } else aheadY = this.roadAheadY(lookPt);
     this.look.set(
-      this.p.x + this.fwd.x * LOOK_AHEAD_M,
+      cx + this.fwd.x * LOOK_AHEAD_M,
       lookHeight(this.p.y, aheadY),
-      this.p.z + this.fwd.z * LOOK_AHEAD_M,
+      cz + this.fwd.z * LOOK_AHEAD_M,
     );
     this.camera.lookAt(this.look);
 
@@ -822,6 +857,11 @@ export class RideView {
     return this.relief?.off ?? false;
   }
 
+  private applyShadows(level: ShadowLevel) {
+    this.world.setShadows(level);
+    this.others.setShadows(level === 'full');
+  }
+
   private frame(now: number) {
     if (!this.active || this.lost || this.disposed) {
       this.raf = 0;
@@ -845,11 +885,15 @@ export class RideView {
       this.pacer.invalidate();
       this.onResolution?.(pixelRatio);
     }
-    if (this.cadence.halved && this.governor && this.relief?.frame(dtMs, this.governor.limited)) {
-      this.world.setShadows(false);
-      this.governor.startAt(this.governor.ratio); // les durées d'avec les ombres ne disent plus rien : le processeur est à rejuger
+    const shadows = this.cadence.halved && this.governor ? this.relief?.frame(dtMs, this.governor.limited, this.governor.launching) : undefined;
+    if (shadows && this.governor) {
+      this.applyShadows(shadows);
       this.pacer.invalidate();
-      this.onShadowsOff?.();
+      if (shadows === 'reduced') this.onShadowsReduced?.();
+      else {
+        this.governor.startAt(this.governor.ratio); // les durées d'avec les ombres ne disent plus rien : le processeur est à rejuger
+        this.onShadowsOff?.();
+      }
     }
 
     const speedMs = this.state.speedKmh / 3.6;
@@ -873,7 +917,7 @@ export class RideView {
     }
     this.gates.update(dt, this.dist);
     const leaderSlot = this.leaderSource();
-    const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot);
+    const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot, (slot) => this.traffic.driftOf(slot));
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
       this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z, jerseyColor: r.jerseyColor }))));

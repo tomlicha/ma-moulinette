@@ -1,0 +1,78 @@
+/*
+ * Le départ du groupe, hors du panneau : la pastille, le grand décompte, l'invitation (departure-pill.ts). Posés sur l'accueil
+ * comme ses pastilles, et sur la sortie comme le verre de ses boutons (ui/ride/sortie.css). Chargé à la demande.
+ */
+#group-departure {
+  --gd-num: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+}
+/* L'accueil reste clair la nuit, le verre de la sortie suit l'appareil. */
+#group-departure, body:has(section[data-view='accueil']:not([hidden])) #group-departure {
+  --gd-glass: rgb(255 251 246 / .86); --gd-glass-strong: rgb(255 251 246 / .96); --gd-fg: #14171A; --gd-edge: rgb(90 60 30 / .18);
+  --gd-shadow: 0 8px 24px rgb(80 50 20 / .22); --gd-accent: #C2410C; --gd-on-accent: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  #group-departure {
+    --gd-glass: rgb(24 30 40 / .78); --gd-glass-strong: rgb(24 30 40 / .92); --gd-fg: #fff; --gd-edge: rgb(255 255 255 / .14);
+    --gd-shadow: 0 8px 28px rgb(5 10 20 / .35); --gd-accent: #5BE3C9; --gd-on-accent: #0B1422;
+  }
+}
+#group-departure > * { position: fixed; z-index: 50; box-sizing: border-box; font-family: Barlow, system-ui, sans-serif; }
+
+/* L'accueil : le coin libre en bas à gauche, à hauteur de « Rouler ». */
+.gd-pill {
+  left: max(20px, env(safe-area-inset-left)); bottom: max(32px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
+  height: 48px; padding: 0 18px; border: 1px solid var(--gd-edge); border-radius: 999px; background: var(--gd-glass-strong); color: var(--gd-fg);
+  box-shadow: var(--gd-shadow); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.gd-pill:focus-visible, .gd-invite button:focus-visible { outline: 3px solid var(--gd-fg); outline-offset: 2px; }
+.gd-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gd-accent); animation: gd-beat 1s ease-in-out infinite; }
+@keyframes gd-beat { 50% { opacity: .35; } }
+/* L'ancien menu n'a pas ce coin libre : dans le ciel de la carte du parcours. */
+html[data-home='classic'] body:has(section[data-view='accueil']:not([hidden])) .gd-pill { left: 52px; bottom: auto; top: 102px; }
+/* Les écrans Appareils et Séances ne la montrent pas. */
+body:has(section:is([data-view='appareils'], [data-view='seances']):not([hidden])) .gd-pill { display: none; }
+
+/* La sortie : à la place de la pastille « En ligne », qui dira « Séance de groupe » après le départ. */
+body:has(section[data-view='sortie']:not([hidden])) .gd-pill {
+  left: auto; bottom: auto; top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 52px);
+  height: 44px; padding: 0 14px; gap: 8px; border-radius: 14px; background: var(--gd-glass); font-size: .875rem;
+}
+body:has(:is(.gd-pill, .gd-count):not([hidden])) .ride-crowd { visibility: hidden; }
+
+/* Les dix dernières secondes : on les lit du vélo, sans qu'elles prennent un toucher. */
+.gd-count {
+  left: 50%; top: 50%; translate: -50% -50%; width: 240px; height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 1px solid var(--gd-edge); border-radius: 50%; background: var(--gd-glass-strong); color: var(--gd-fg); box-shadow: var(--gd-shadow); pointer-events: none;
+}
+.gd-count span { font: 700 18px/1 var(--gd-num); letter-spacing: .12em; text-transform: uppercase; }
+.gd-count b { font: 700 150px/.95 var(--gd-num); color: var(--gd-accent); font-variant-numeric: tabular-nums; }
+
+/* L'invitation : au centre, au-dessus de ce qui est en bas de chaque écran. */
+.gd-invite {
+  left: 50%; bottom: calc(26% + env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100vw - 48px); display: flex; align-items: center; gap: 14px;
+  padding: 6px 6px 6px 20px; border: 1px solid var(--gd-edge); border-radius: 29px; background: var(--gd-glass-strong); color: var(--gd-fg);
+  box-shadow: var(--gd-shadow); animation: gd-rise .25s ease-out;
+}
+@keyframes gd-rise { from { transform: translateY(16px); opacity: 0; } }
+/* Un long nom passe à la ligne : la fin de la phrase dit de quoi il s'agit. */
+.gd-invite p { margin: 0; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; font-size: 1rem; line-height: 1.25; font-weight: 700; }
+.gd-invite button { flex: none; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--gd-accent); color: var(--gd-on-accent); font-size: 1rem; }
+/* « Pédale pour partir » occupe cette place. */
+body:has(section[data-view='sortie']:not([hidden]) .ride-start-prompt:not([hidden])) .gd-invite { bottom: calc(26% + 56px + env(safe-area-inset-bottom)); }
+
+@media (prefers-reduced-motion: reduce) { .gd-dot, .gd-invite { animation: none; } }
+
+/* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .gd-pill { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
+  /* Au-dessus de la carte « Séance ». */
+  html[data-home='classic'] body:has(section[data-view='accueil']:not([hidden])) .gd-pill { left: 12px; top: auto; bottom: 102px; }
+  body:has(section[data-view='sortie']:not([hidden])) .gd-pill { top: 6px; right: 52px; height: 40px; } /* 6 px du bord, comme toute la colonne (sortie.css) */
+  /* Le décompte : entre l'encart de puissance et le bandeau du bas ; sur l'accueil, lui et l'invitation au-dessus du choix vélo ou course. */
+  .gd-count { top: 56%; width: 190px; height: 190px; }
+  body:has(section[data-view='accueil']:not([hidden])) .gd-count { top: 44%; }
+  body:has(section[data-view='accueil']:not([hidden])) .gd-invite { bottom: 33%; }
+  .gd-invite { max-width: 480px; } /* à gauche de l'encart de la carte */
+  .gd-count span { font-size: 15px; }
+  .gd-count b { font-size: 118px; }
+}

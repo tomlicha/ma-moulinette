@@ -412,9 +412,9 @@ describe('allure annoncée', () => {
     expect(c.texts()[0].members[0]).toEqual({ slot: 4, name: 'Léa', look: kept });
   });
 
-  it('Member sérialisé avec 16 emplacements de 48 caractères tient sous 2048 octets', () => {
+  it('Member sérialisé avec l’allure la plus lourde acceptée tient sous 2048 octets', () => {
     // La pièce jointe d’une connexion Cloudflare est limitée à 2048 octets : tout ce que `Member` porte, au plus long.
-    const long = (i: number) => String(i).padStart(48, 'x');
+    const long = (i: number) => String(i).padStart(32, 'x');
     const worn: Look = { sport: 'bike', outfit: Object.fromEntries(Array.from({ length: MAX_LOOK_SLOTS }, (_, i) => [long(i), long(i)])) };
     expect(checkLook(worn)).toEqual(worn);
     const member: Member = { slot: 0xfffe, userId: 'u'.repeat(40), name: '🚴'.repeat(32), joinable: 'friends', figure: 'f', look: worn };

@@ -156,6 +156,26 @@ describe('poses du départ', () => {
   });
 });
 
+describe('la main du garage sur la cocotte', () => {
+  const fit: BikeFit = { ...FIT, hands: 'relaxed' };
+
+  it('à la fin de l’enjambement, elle est tournée comme en selle : pas d’à-coup au passage', () => {
+    const mounted = solveMountPose(fit, 1);
+    const seated = solveStraddlePose(fit);
+    for (const s of ['l', 'r'] as const)
+      for (const axis of ['x', 'y'] as const) expect(dist(mounted.bases[`hand_${s}`][axis], seated.bases[`hand_${s}`][axis])).toBeLessThan(0.01);
+  });
+});
+
+describe('pied à terre sur un vélo à prolongateurs', () => {
+  const aero = { padL: v3(0.11, 0.99, 0.5), padR: v3(-0.11, 0.99, 0.5), gripL: v3(0.05, 1.03, 0.82), gripR: v3(-0.05, 1.03, 0.82) };
+
+  it('il tient le cintre de base, pas les prolongateurs', () => {
+    const p = solveStraddlePose({ ...FIT, aero });
+    for (const [s, hood] of [['l', FIT.hoodL], ['r', FIT.hoodR]] as const) expect(dist(p.joints[`wrist_${s}`], hood)).toBeLessThan(0.15);
+  });
+});
+
 describe('gestes de vie en attendant', () => {
   it('rien pendant les premières secondes, puis un regard dehors, puis la main au casque, et recommence', () => {
     expect(waitLifeAt(1)).toEqual({ look: 0, helmet: 0, moving: false });

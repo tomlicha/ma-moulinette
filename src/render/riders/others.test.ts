@@ -62,7 +62,8 @@ afterAll(() => void vi.restoreAllMocks());
 /** Un vélo et un avatar réduits à leurs nœuds ; `marker` distingue un modèle de l'autre. */
 function riderAssets(marker: string): RiderAssets {
   const bike = new THREE.Group();
-  const at: Record<keyof typeof BIKE_NODE, [number, number, number]> = {
+  // Le vélo de route : sans les appuis des prolongateurs.
+  const at: Partial<Record<keyof typeof BIKE_NODE, [number, number, number]>> = {
     frontWheel: [0, 0.34, 0.6],
     rearWheel: [0, 0.34, -0.4],
     crankset: [0, 0.27, 0],
@@ -72,10 +73,10 @@ function riderAssets(marker: string): RiderAssets {
     hoodL: [0.205, 0.892, 0.588],
     hoodR: [-0.205, 0.892, 0.588],
   };
-  for (const [key, name] of Object.entries(BIKE_NODE)) {
+  for (const [key, position] of Object.entries(at)) {
     const o = new THREE.Object3D();
-    o.name = name;
-    o.position.set(...at[key as keyof typeof BIKE_NODE]);
+    o.name = BIKE_NODE[key as keyof typeof BIKE_NODE];
+    o.position.set(...position);
     bike.add(o);
   }
   const avatar = new THREE.Group();
@@ -133,6 +134,17 @@ describe('OthersLayer : personnage des autres', () => {
     await Promise.resolve();
     expect(layer.place(0.016, [remote(1, 'f')], self)).toHaveLength(1);
     expect(has(layer.group.children[0]!, 'homme')).toBe(true);
+  });
+});
+
+describe('OthersLayer : en changeant de ligne', () => {
+  it('oriente et penche celui qui déboîte, et lui seul', () => {
+    const layer = new OthersLayer(riderAssets('homme'), flat, -1.6);
+    const self = new THREE.Vector3(0, 0, 0);
+    layer.place(0.016, [remote(1, 'm'), remote(2, 'm')], self, undefined, undefined, (slot) => (slot === 1 ? 1.1 : 0));
+    const front = (i: number) => new THREE.Vector3(0, 0, 1).applyQuaternion(layer.group.children[i]!.quaternion);
+    expect(front(0).z).toBeLessThan(-0.1); // cap vers +x : la gauche est −z
+    expect(front(1).z).toBeCloseTo(0);
   });
 });
 
@@ -321,6 +333,21 @@ describe('OthersLayer : le dessin d’un porteur qui s’éloigne et revient', (
     expect(paint).not.toHaveBeenCalled();
     expect(layer.group.children).toHaveLength(5);
     paint.mockRestore();
+    dispose.mockRestore();
+  });
+
+  it('l’écusson ne porte pas d’ombre, et le modèle mis de côté revient avec les ombres du moment', async () => {
+    const { layer, full, dispose } = await parked();
+    const casting = () => {
+      const skinned: boolean[] = [];
+      full.traverse((o) => void ((o as THREE.SkinnedMesh).isSkinnedMesh && skinned.push(o.castShadow)));
+      return skinned.sort();
+    };
+    expect(casting()).toEqual([false, true]); // le corps, pas son dessin
+    layer.setShadows(false);
+    close(layer);
+    expect(groupAt(layer, 1)).toBe(full);
+    expect(casting()).toEqual([false, false]);
     dispose.mockRestore();
   });
 
@@ -614,6 +641,39 @@ describe('OthersLayer : les coureurs à pied', () => {
     expect(l.state().map((s) => [s.wearer, s.jersey])).toEqual([1, 2, 3, 4].map((i) => [`C${i}`, 0xff6b5a]));
   });
 
+  /** Ce qui porte une ombre : les maillages d'un coureur, écusson compris. */
+  const casting = (l: OthersLayer) => {
+    let n = 0;
+    l.group.traverse((o) => void ((o as THREE.Mesh).isMesh && o.castShadow && n++));
+    return n;
+  };
+  const meshedRunner = () => {
+    const avatar = riderAssets('à pied').avatar;
+    avatar.add(new THREE.Mesh());
+    return Promise.resolve(avatar);
+  };
+
+  it('setShadows vaut aussi pour les coureurs à pied, déjà là ou arrivés ensuite', async () => {
+    const l = await running(withRunner(meshedRunner));
+    expect(casting(l)).toBe(1);
+    l.setShadows(false);
+    expect(casting(l)).toBe(0);
+    l.place(0.016, [onFoot(1), onFoot(2, 6)], self);
+    expect(l.count).toBe(2);
+    expect(casting(l)).toBe(0);
+    l.setShadows(true);
+    expect(casting(l)).toBe(2);
+  });
+
+  it('en doublant, s’oriente comme un cycliste mais ne se penche pas', async () => {
+    const drift = () => 1.1;
+    const l = await running();
+    l.place(0.016, [onFoot(1)], self, undefined, undefined, drift);
+    const q = l.group.children[0]!.quaternion;
+    expect(new THREE.Vector3(0, 0, 1).applyQuaternion(q).z).toBeLessThan(-0.1); // cap vers +x : la gauche est −z
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(q).y).toBeCloseTo(1);
+  });
+
   it('un cycliste au modèle complet mis de côté est libéré quand il part à pied', async () => {
     await preloadLogo('crest');
     const l = new OthersLayer(printable('complet'), flat, -1.6, undefined, () => Promise.resolve(printable('léger')), undefined, runnerModel);
@@ -632,5 +692,42 @@ describe('OthersLayer : les coureurs à pied', () => {
     expect(gone).toHaveBeenCalledTimes(2); // le complet mis de côté et l'allégé
     expect(l.count).toBe(5);
     expect(bodies(l).filter((b) => b === 'pied')).toHaveLength(1);
+  });
+});
+
+describe('OthersLayer.setShadows', () => {
+  /** Modèle avec un maillage sur le vélo et un autre, sans ombre, comme le vélo allégé. */
+  function meshedAssets(): RiderAssets {
+    const assets = riderAssets('m');
+    assets.bike.add(Object.assign(new THREE.Mesh(), { name: 'cadre' }));
+    const spokes = Object.assign(new THREE.Mesh(), { name: 'rayons' });
+    spokes.userData.noShadow = true;
+    assets.bike.add(spokes);
+    assets.avatar.add(Object.assign(new THREE.Mesh(), { name: 'corps' }));
+    return assets;
+  }
+  const casting = (others: OthersLayer) => {
+    const names: string[] = [];
+    others.group.traverse((o) => (o as THREE.Mesh).isMesh && o.castShadow && names.push(o.name));
+    return names.sort();
+  };
+  const make = () => new OthersLayer(meshedAssets(), flat, -1.6, undefined, () => Promise.reject(new Error('pas de modèle allégé')));
+
+  it('retire l’ombre des coureurs déjà là, et la rend sans la donner à ce qui n’en a pas', () => {
+    const others = make();
+    others.place(0.1, [remote(1, 'm')], new THREE.Vector3());
+    expect(casting(others)).toEqual(['cadre', 'corps']);
+    others.setShadows(false);
+    expect(casting(others)).toEqual([]);
+    others.setShadows(true);
+    expect(casting(others)).toEqual(['cadre', 'corps']);
+  });
+
+  it('ne donne pas d’ombre aux coureurs arrivés ensuite', () => {
+    const others = make();
+    others.setShadows(false);
+    others.place(0.1, [remote(1, 'm'), remote(2, 'm')], new THREE.Vector3());
+    expect(others.count).toBe(2);
+    expect(casting(others)).toEqual([]);
   });
 });

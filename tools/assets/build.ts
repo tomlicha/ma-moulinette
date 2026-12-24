@@ -1,12 +1,13 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, avatar, runner, garage, shoes).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
 import { buildBike } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { shoePair } from './running-shoe.ts';
+import { buildTriBike } from './tri-bike.ts';
 
 const OUT = new URL('../../src/assets/', import.meta.url);
 await mkdir(OUT, { recursive: true });
@@ -20,6 +21,13 @@ if (wanted('bike')) {
   const bike = await buildBike(path('bike.glb'));
   const bikeTris = Object.values(bike.parts).reduce((a, b) => a + b, 0);
   console.log(`bike.glb    ${kb(bike.bytes)}  ${bikeTris} triangles`, bike.parts);
+}
+
+// Le vélo de triathlon, au choix au vestiaire : chargé seulement quand on le porte.
+if (wanted('bike-tri')) {
+  const tri = await buildTriBike(path('bike-tri.glb'));
+  const triTris = Object.values(tri.parts).reduce((a, b) => a + b, 0);
+  console.log(`bike-tri.glb ${kb(tri.bytes)}  ${triTris} triangles`, tri.parts);
 }
 
 if (wanted('avatar')) {

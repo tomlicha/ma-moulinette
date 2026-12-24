@@ -198,6 +198,7 @@ export class ChestLogo {
       holderOf(source).add(mesh);
       mesh.bind(source.skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
+      mesh.userData.noShadow = true; // le corps porte déjà l'ombre, et son programme d'ombre n'est pas préparé
       this.meshes.push(mesh);
     }
     this.apply(kit ?? {});

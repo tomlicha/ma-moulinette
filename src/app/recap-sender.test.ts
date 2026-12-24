@@ -237,3 +237,38 @@ describe('RecapSender : fermeture', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+describe('RecapSender : retenu (une séance de groupe est attendue)', () => {
+  function held(initially: boolean) {
+    const state = { held: initially };
+    const send = vi.fn(async () => OK);
+    const sender = new RecapSender({ send, name: () => 'x', held: () => state.held });
+    const states: SendState[] = [];
+    sender.on('state', (s) => states.push(s));
+    return { sender, send, states, state };
+  }
+
+  it('rien ne part tout seul, ni au bout du délai ni à la fermeture ; à la main, oui', async () => {
+    const { sender, send } = held(true);
+    sender.begin('ready', 'x');
+    expect(sender.state).toBe('manual');
+    await vi.advanceTimersByTimeAsync(COUNTDOWN_S * 2000);
+    sender.release();
+    sender.dismiss();
+    expect(send).not.toHaveBeenCalled();
+    await sender.send();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('retenu pendant le décompte : il s’arrête, et ne repart pas quand l’attente finit', async () => {
+    const { sender, send, states, state } = held(false);
+    sender.begin('ready', 'x');
+    await vi.advanceTimersByTimeAsync(3000);
+    state.held = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    state.held = false;
+    await vi.advanceTimersByTimeAsync(COUNTDOWN_S * 2000);
+    expect(states).toEqual(['countdown', 'manual']);
+    expect(send).not.toHaveBeenCalled();
+  });
+});

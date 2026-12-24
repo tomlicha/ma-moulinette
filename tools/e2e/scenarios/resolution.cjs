@@ -1,7 +1,8 @@
 'use strict';
 // Résolution dynamique : après un passage lent, la vue de la route retrouve sa netteté quand les images arrivent de nouveau
-// à l'heure, à 30 par seconde. Un appareil qui reste lent au plancher perd les ombres, et s'en souvient au rechargement. L'horloge des images est truquée (`requestAnimationFrame` avance d'un pas choisi) : un
-// runner sans GPU n'a aucune cadence stable,.
+// à l'heure, à 30 par seconde. En peloton (8 coureurs virtuels), un appareil lent allège d'abord les ombres ; resté lent au
+// plancher, il les perd, et s'en souvient au rechargement. L'horloge des images est truquée (`requestAnimationFrame` avance
+// d'un pas choisi) : un runner sans GPU n'a aucune cadence stable.
 const { openPage, sleep } = require('../lib.cjs');
 
 /** Fait avancer l'horloge des images de `window.__frameStep` ms à chaque rafraîchissement, une fois posé. */
@@ -50,13 +51,25 @@ module.exports = async function resolution({ browser, url }) {
   await sleep(1000);
   const start = await ratio();
 
+  // Un peloton autour de soi (réglage des comptes de développement, offert par le serveur de dev).
+  await page.evaluate(() => {
+    const e = document.getElementById('virtual');
+    e.value = '8';
+    e.dispatchEvent(new Event('input'));
+  });
+
   // 20 images par seconde : la vue passe à 30 régulières, puis baisse la résolution.
   await page.evaluate(() => (window.__frameStep = 50));
   if (!(await waitFor(async () => (await ratio()) < start, 120_000))) failures.push(`images lentes : la densité est restée à ${await ratio()}`);
   const low = await ratio();
 
-  // Toujours lente : la résolution finit au plancher, puis au bout d'une minute d'images les ombres sont retirées.
-  const dropped = () => page.evaluate(() => (document.getElementById('log')?.textContent ?? '').includes('ombres : retirées'));
+  // Toujours lente : les ombres s'allègent d'abord ; la résolution finit au plancher, puis au bout d'une minute d'images elles
+  // sont retirées. Des images de 100 ms : deux fois moins à dessiner pour le même temps d'horloge.
+  const logged = (text) => page.evaluate((t) => (document.getElementById('log')?.textContent ?? '').includes(t), text);
+  const dropped = () => logged('ombres : retirées');
+  await page.evaluate(() => (window.__frameStep = 100));
+  if (!(await waitFor(() => logged('ombres : allégées'), 300_000))) failures.push('images lentes en peloton : les ombres sont restées entières');
+  else if (await dropped()) failures.push('les ombres ont été retirées sans passer par le premier palier');
   if (!(await waitFor(dropped, 300_000))) failures.push('images lentes au plancher : les ombres sont restées');
 
   // Chaque image à l'heure à 30 par seconde : la netteté revient, sans saut de plusieurs minutes.

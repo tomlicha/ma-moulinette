@@ -29,8 +29,12 @@ export interface Look {
 
 /** L'allure d'un coureur qui n'a rien annoncé : à vélo, sans pièce. */
 export const DEFAULT_LOOK: Look = { sport: 'bike', outfit: {} };
-/** Borne d'une allure : avec elle, la pièce jointe d'une connexion de la salle tient sous ses 2048 octets. */
-export const MAX_LOOK_SLOTS = 16;
+/**
+ * Bornes d'une allure, emplacements et longueur des noms : avec elles, la pièce jointe d'une connexion de la salle tient sous
+ * ses 2048 octets. Une tenue pleine doit passer, sinon les autres ne verraient rien (`saved.test.ts`).
+ */
+export const MAX_LOOK_SLOTS = 24;
+const LOOK_ID = /^[a-z0-9-]{1,32}$/;
 
 const ID = /^[a-z0-9-]{1,48}$/;
 const MAX_LEVEL = 500;
@@ -39,10 +43,10 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
 
 /** Une tenue bien formée (emplacement et pièce reconnaissables, pas plus de `max`), ou `undefined`. */
-function checkOutfit(raw: unknown, max = MAX_SLOTS): Wardrobe['outfit'] | undefined {
+function checkOutfit(raw: unknown, max = MAX_SLOTS, id = ID): Wardrobe['outfit'] | undefined {
   if (!isObject(raw)) return undefined;
   const slots = Object.entries(raw);
-  return slots.length <= max && slots.every(([slot, id]) => isId(slot) && isId(id)) ? (raw as Wardrobe['outfit']) : undefined;
+  return slots.length <= max && slots.every(([slot, piece]) => id.test(slot) && typeof piece === 'string' && id.test(piece)) ? (raw as Wardrobe['outfit']) : undefined;
 }
 
 export function checkWardrobe(raw: unknown): Wardrobe | undefined {
@@ -64,7 +68,7 @@ export function checkWardrobe(raw: unknown): Wardrobe | undefined {
 /** Une allure bien formée, sans rien d'autre que ses deux champs, ou `undefined`. */
 export function checkLook(raw: unknown): Look | undefined {
   if (!isObject(raw) || (raw.sport !== 'bike' && raw.sport !== 'run')) return undefined;
-  const outfit = checkOutfit(raw.outfit, MAX_LOOK_SLOTS);
+  const outfit = checkOutfit(raw.outfit, MAX_LOOK_SLOTS, LOOK_ID);
   return outfit && { sport: raw.sport, outfit };
 }
 

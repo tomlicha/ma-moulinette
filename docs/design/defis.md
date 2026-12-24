@@ -9,7 +9,7 @@ Référence du lot 2 de la progression ([motivation.md](motivation.md) ; points 
 | 1 | Calcul des défis, catalogue des pièces, règles du vestiaire | fait |
 | 2 | Écrans (vestiaire, défis, découverte en fin de sortie), points des défis, tenue sur le coureur et son portrait, choix gardés avec le compte | fait |
 | 2 bis | Bandeau pendant la sortie quand un défi tombe | fait |
-| 3 | Tenue vue par les autres, à vélo ou à pied (protocole 4) | fait |
+| 3 | Tenue vue par les autres, à vélo ou à pied (protocole 6) | fait |
 | 4 | Les défis qui demandent une mesure de plus | à faire |
 
 ## Décisions
@@ -80,6 +80,7 @@ Ils ne compteront qu'à partir du jour où leur champ entrera au carnet.
 ## Vestiaire
 
 - **Couleurs et finitions** seulement dans ce lot : maillot, cuissard, casque, verres, chaussures, chaussettes, gants, cadre, guidoline, selle, pneus.
+- **Le vélo de triathlon** (23 décembre 2026) est la première pièce qui change une forme : emplacement « Modèle » (vélo de route ou de triathlon), proposé parmi les pièces d’origine. Il arrive sur les roues à rayons du vélo de route. Quatre options ne se montent que sur lui et se gagnent aux paliers de niveau : roue avant à bâtons, roue arrière pleine, bidon de prolongateurs, bidon de selle. En porter une monte le vélo de triathlon ; revenir au vélo de route les retire. Les autres cyclistes (multijoueur, amis) restent montrés sur le vélo de route.
 - À chaque niveau à partir du 2, **une pièce au choix parmi trois** ; aux niveaux 5, 10, 15…, trois pièces plus rares (métal, mat, tricolore). Les deux qu'on laisse sont reproposées plus tard.
 - Les niveaux atteints sans avoir choisi attendent : rien ne se perd.
 - Chaque défi donne une pièce introuvable autrement.

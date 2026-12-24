@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PIECES, SLOTS } from '../../domain/progress/wardrobe/pieces';
 import { checkLook } from '../../domain/progress/wardrobe/saved';
 import { MAX_FRIENDS } from '../../shared/protocol/friends';
 import { parseClientMessage, parseServerMessage } from './group-protocol';
@@ -61,18 +62,18 @@ describe('message « figure »', () => {
 
 describe('message « look »', () => {
   const look = (outfit: Record<string, string>, sport = 'bike') => JSON.stringify({ type: 'look', sport, outfit });
-  const worn = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'frame', 'tape', 'saddle', 'tyre'];
+  const longest = (slot: string) => PIECES.filter((p) => p.slot === slot).map((p) => p.id).sort((a, b) => b.length - a.length)[0]!;
 
-  it('accepte une allure de 12 emplacements, plus longue qu’un petit ordre', () => {
-    const outfit = Object.fromEntries(worn.map((slot) => [slot, `${slot}-framboise`]));
+  it('accepte une allure pleine, plus longue qu’un petit ordre', () => {
+    const outfit = Object.fromEntries(SLOTS.map((slot) => [slot, longest(slot)]));
     const text = look(outfit);
     expect(text.length).toBeGreaterThan(256);
     expect(parseClientMessage(text)).toEqual({ type: 'look', sport: 'bike', outfit });
   });
 
   it('refuse au-delà de 1000 caractères', () => {
-    // 16 emplacements au plus long : une allure que `checkLook` accepte, refusée pour sa seule longueur.
-    const outfit = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [String(i).padStart(48, 's'), 'x'.repeat(48)]));
+    // 24 emplacements au plus long : une allure que `checkLook` accepte, refusée pour sa seule longueur.
+    const outfit = Object.fromEntries(Array.from({ length: 24 }, (_, i) => [String(i).padStart(32, 's'), 'x'.repeat(32)]));
     expect(checkLook({ sport: 'bike', outfit })).toBeDefined();
     const fits = look(Object.fromEntries(Object.entries(outfit).slice(0, 8)));
     expect(fits.length).toBeLessThanOrEqual(1000);
@@ -85,5 +86,25 @@ describe('message « look »', () => {
     expect(parseClientMessage(look({}, 'ski'))).toBeUndefined();
     expect(parseClientMessage(look({ jersey: 'Pas Un Id' }))).toBeUndefined();
     expect(parseClientMessage('{"type":"look","sport":"run"}')).toBeUndefined();
+  });
+});
+
+describe('lancement de groupe', () => {
+  it('lit « groupStartNow » du client', () => {
+    expect(parseClientMessage('{"type":"groupStartNow"}')).toEqual({ type: 'groupStartNow' });
+  });
+
+  it('relit le nouvel horaire et l’invitation', () => {
+    const time = { type: 'groupTime', id: 'g1', t0: 5000 } as const;
+    const invite = { type: 'groupInvite', id: 'g1', name: 'Léa', workoutName: 'Sweet spot', t0: 5000 } as const;
+    expect(parseServerMessage({ ...time })).toEqual(time);
+    expect(parseServerMessage({ ...invite })).toEqual(invite);
+  });
+
+  it.each([
+    ['groupTime sans heure', { type: 'groupTime', id: 'g1', t0: 'bientôt' }],
+    ['groupInvite sans nom', { type: 'groupInvite', id: 'g1', workoutName: 'x', t0: 1 }],
+  ])('refuse : %s', (_l, m) => {
+    expect(parseServerMessage(m)).toBeUndefined();
   });
 });

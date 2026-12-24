@@ -19,10 +19,15 @@ const GESTURE: Record<Slot, FitGesture | null> = {
   shoe: 'feet',
   sock: 'feet',
   glove: 'hands',
+  bike: null,
   frame: null,
   tape: null,
   saddle: null,
   tyre: null,
+  frontwheel: null,
+  wheel: null,
+  frontbottle: null,
+  rearbottle: null,
 };
 
 export const fitGestureOf = (slot: Slot): FitGesture | null => GESTURE[slot];

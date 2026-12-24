@@ -28,6 +28,8 @@ export function composeRecap(w: Wiring): void {
   const recap = setupRecap($<HTMLDialogElement>('recap'), {
     send: (name) => exporter.sendEverywhere(name),
     pedaling: () => exporter.pedaling(),
+    // En attendant un groupe, l'échauffement n'est pas fini : envoyé maintenant, la séance ferait une seconde activité.
+    held: () => w.group?.pending === true,
     downloadFit: () => void exporter.downloadFit(),
     exportGarmin: () => void garminExport.run(),
     // Après un arrêt de la sortie, « Reprendre la sortie » la relance ; après une séance, elle n'a jamais cessé.

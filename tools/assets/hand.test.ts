@@ -41,19 +41,21 @@ describe('main sur la cocotte', async () => {
   });
 
   it('la main tient la cocotte sans y entrer', () => {
-    // Pas un point de la main à plus de 2 mm dans la cocotte, mais la peau la touche.
-    expect(Math.min(...depth)).toBeGreaterThan(-0.002);
-    expect(depth.filter((d) => d < 0.001).length).toBeGreaterThan(50);
+    // Serrée : la pulpe s'écrase un peu (moins de 3 mm), sans traverser, et la peau touche.
+    expect(Math.min(...depth)).toBeGreaterThan(-0.003);
+    expect(depth.filter((d) => d < 0.001).length).toBeGreaterThan(30);
   });
 
   it('chaque doigt et le pouce viennent au contact, au lieu de flotter', () => {
     // Le bout d'un doigt est le centre de sa pulpe : à moins d'un rayon et demi de la cocotte, il la touche.
-    for (const t of hand.tips) expect(hood(t)).toBeLessThan(0.012);
+    for (const t of hand.tips) expect(hood(t)).toBeLessThan(0.014);
     expect(hood(hand.thumbTip)).toBeLessThan(0.014);
   });
 
-  it('les doigts tiennent le flanc extérieur, le pouce le flanc intérieur', () => {
-    for (const t of hand.tips) expect(t.x).toBeGreaterThan(HOOD_X);
+  it('la main enserre la cocotte : les jointures dehors, les doigts repassés dessous, le pouce côté intérieur', () => {
+    expect(hand.knuckles.x).toBeGreaterThan(HOOD_X + 0.02);
+    // Les trois derniers doigts finissent sous la cocotte, revenus vers l'intérieur : une main refermée.
+    for (const t of hand.tips.slice(1)) expect(t.x).toBeLessThan(HOOD_X);
     expect(hand.thumbTip.x).toBeLessThan(HOOD_X);
   });
 
@@ -71,7 +73,7 @@ describe('main sur la cocotte', async () => {
     }
   });
 
-  it('reste légère : moins de 3 200 triangles par main', () => {
+  it('reste légère : moins de 3 500 triangles par main', () => {
     expect(b.triangleCount).toBeLessThan(3500);
   });
 });
@@ -104,7 +106,7 @@ describe('main au repos (coureur à pied)', async () => {
     expect(hand.joints[0]![0]!.distanceTo(hand.joints[3]![0]!) + 0.019).toBeGreaterThan(0.07);
   });
 
-  it('reste légère : moins de 3 200 triangles par main', () => {
+  it('reste légère : moins de 3 500 triangles par main', () => {
     expect(b.triangleCount).toBeLessThan(3500);
     expect(b.triangleCount).toBeGreaterThan(1000);
   });

@@ -7,7 +7,8 @@ import { lightRiderAssets } from './light-assets';
 import type { Prepare } from './chest-logo';
 import { kitOfRider } from './rider-kit';
 import { declutter, laneOf } from './others-model';
-import { forwardOf, sideOf, type WorldLayout } from '../world/world-layout';
+import { sideOf, type WorldLayout } from '../world/world-layout';
+import { poseOnRoad, steerOf } from './road-pose';
 import type { Surface } from '../../domain/course/velodrome-track';
 import type { LookSport } from '../../domain/progress/wardrobe/saved';
 import type { Gait } from '../../domain/run/energetics';
@@ -112,6 +113,8 @@ export class OthersLayer {
   /** Un coureur à pied par modèle compilé, jamais montré : libéré, le moteur oublierait son programme avec sa matière. */
   private readonly rehearsed: Runner[] = [];
   private disposed = false;
+  /** Les autres coureurs projettent une ombre (`setShadows`). */
+  private shadows = true;
 
   /**
    * `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine.
@@ -210,8 +213,24 @@ export class OthersLayer {
     return this.shown.size;
   }
 
-  /** Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés. */
-  place(dtS: number, riders: readonly RemoteRiderView[], self: THREE.Vector3, lanes?: ReadonlyMap<number, number>, keepSlot?: number): PlacedRider[] {
+  /** Retire (ou rend) l'ombre des autres coureurs, présents et à venir : sur un appareil à la peine, en groupe. */
+  setShadows(on: boolean): void {
+    this.shadows = on;
+    for (const s of this.shown.values()) s.body.castShadows(on); // celui mis de côté le saura en revenant
+  }
+
+  /**
+   * Pose les coureurs de `riders` autour du joueur en `self` ; renvoie les plus proches, ceux qui sont dessinés.
+   * `lanes` : leur place en travers ; `driftOf` : la vitesse à laquelle ils en changent, en m/s.
+   */
+  place(
+    dtS: number,
+    riders: readonly RemoteRiderView[],
+    self: THREE.Vector3,
+    lanes?: ReadonlyMap<number, number>,
+    keepSlot?: number,
+    driftOf?: (slot: number) => number,
+  ): PlacedRider[] {
     const near: { r: RemoteRiderView; dist: number }[] = [];
     for (const r of riders) {
       const dist = Math.hypot(r.point.x - self.x, r.point.z - self.z);
@@ -263,6 +282,7 @@ export class OthersLayer {
           const body = running ? new Runner(model, kit, this.prepare) : new Rider(light ? this.lightModels.get(figure)! : full!, kit, this.prepare);
           dressed = { body, look, printed: close };
         }
+        dressed.body.castShadows(this.shadows);
         if (dressed.body instanceof Rider && previous?.body instanceof Rider) dressed.body.setCrank(previous.body.crankAngle); // le pédalage continue
         s = { ...dressed, parked, allure, figure, gait: previous?.gait ?? 'stand', heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close };
         this.shown.set(r.slot, s);
@@ -283,7 +303,6 @@ export class OthersLayer {
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;
 
-      const f = forwardOf(s.heading);
       const side = sideOf(s.heading);
       const lane = lanes?.get(r.slot) ?? laneOf(r.slot, this.laneM);
       const x = r.point.x + side.x * lane;
@@ -294,15 +313,14 @@ export class OthersLayer {
       const y = ground + surf.lift;
       const rise = this.layout.roadY(r.point.edgeId, r.point.y + (2 * r.gradePct) / 100, r.point.x, r.point.z) - ground; // montée sur 2 m, relief exagéré compris
       const body = s.body;
-      body.group.position.set(x, y + 0.04, z);
-      body.group.lookAt(x + f.x * 2, y + 0.04 + rise, z + f.z * 2);
+      const onFoot = body instanceof Runner;
+      // Un coureur à pied reste debout : en doublant il s'oriente sans se pencher, et le dévers ne l'incline pas.
+      const steer = steerOf(driftOf?.(r.slot) ?? 0, r.speedMs);
+      poseOnRoad(body.group, { x, y: y + 0.04, z }, s.heading, rise, onFoot ? 0 : surf.bank, onFoot ? { ...steer, leanRad: 0 } : steer);
       s.gait = r.riding ? nextGait(s.gait, r.speedMs, RUNNER_HEIGHT_M) : 'stand';
       const cadence = r.riding ? r.cadenceRpm : 0;
       if (body instanceof Runner) body.animate(dtS, cadence, s.gait, r.speedMs);
-      else {
-        if (surf.bank) body.group.rotateZ(-surf.bank); // un coureur à pied, lui, reste debout
-        body.animate(dtS, r.sport === 'run' ? cadence / 2 : cadence, r.speedMs); // ses pas par minute : deux par tour de pédale
-      }
+      else body.animate(dtS, r.sport === 'run' ? cadence / 2 : cadence, r.speedMs); // ses pas par minute : deux par tour de pédale
       placed.push({ slot: r.slot, name: r.name, x, y, z, distanceM: dist });
     }
     return placed;

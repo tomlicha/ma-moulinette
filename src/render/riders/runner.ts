@@ -79,6 +79,8 @@ export class Runner {
   private readonly prepare?: Prepare;
   /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
   private prints = true;
+  /** Projette une ombre (`castShadows`). */
+  private casting = true;
   private readonly tables: Tables;
   private phase = 0;
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
@@ -118,6 +120,15 @@ export class Runner {
     this.chest?.show(shown);
   }
 
+  /** Donne ou retire son ombre portée. */
+  castShadows(on: boolean): void {
+    this.casting = on;
+    this.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
+    });
+  }
+
   /** Le coureur quitte la scène : libère ce qui est à lui (matière, écusson, combinaison), pas les modèles partagés. */
   dispose(): void {
     this.chest?.dispose();
@@ -130,7 +141,7 @@ export class Runner {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.material = this.material;
-      mesh.castShadow = true;
+      mesh.castShadow = this.casting;
       mesh.receiveShadow = true;
       // Bras et jambes balancent loin de la pose de liaison : la boîte d'origine ne les contient pas toujours.
       mesh.frustumCulled = false;

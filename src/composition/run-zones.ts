@@ -1,4 +1,5 @@
 import { createRunZonesScreen, type RunZonesScreen } from '../ui/devices/run-zones-view';
+import { saveRunPace } from './rider';
 import type { Wiring } from './wiring';
 
 let screen: RunZonesScreen | undefined;
@@ -8,11 +9,8 @@ export async function openRunZones(w: Wiring): Promise<void> {
   const heart = await w.heartRate();
   screen ??= createRunZonesScreen({
     save: (values, heartChanged) => {
-      w.settings.save('run-pace', values.thresholdPaceSPerKm);
-      w.syncJournal.record('setting', 'run-pace', values.thresholdPaceSPerKm);
-      // Séances de course (allures, durées estimées) et éditeur se redessinent, comme après un changement de FTP.
-      w.ftpChanged();
-      if (heartChanged) heart.zones.setRun(values.heart);
+      saveRunPace(w, values.thresholdPaceSPerKm);
+      if (heartChanged) heart.zones.set('run', values.heart);
       w.log('zones de course enregistrées');
     },
     importHeart: (done) => heart.open(() => done(heart.zones.current()?.run)),

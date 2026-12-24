@@ -25,7 +25,7 @@ const settle = async () => {
 
 const OPENING = { x: 100, y: 50, w: 300, h: 200 };
 
-function setup(over: { slow?: boolean } = {}) {
+function setup(over: { slow?: boolean; rideCourseId?: string } = {}) {
   const drawn: number[] = [];
   const clips: unknown[] = [];
   const frameHooks = new Set<() => void>();
@@ -57,6 +57,7 @@ function setup(over: { slow?: boolean } = {}) {
     runActive: () => false,
     runLive: () => undefined,
     home: { selectedCourseId: () => 'boucle' },
+    rideCourseId: () => over.rideCourseId ?? 'boucle',
     journey: { setCourse },
     syncViewWorld: () => {},
     router: { go: vi.fn() },
@@ -118,6 +119,13 @@ describe('la porte branchée sur la route', () => {
     expect(t.drawn.length).toBe(1);
     run(3000);
     expect(t.drawn.length).toBe(1);
+  });
+
+  it('un groupe attendu sur un autre parcours : la porte ouvre sur le sien, sans charger d’abord celui de l’accueil', async () => {
+    const t = setup({ rideCourseId: 'col' });
+    t.door.setVisible(true);
+    await settle();
+    expect(t.setCourse.mock.calls).toEqual([['col']]);
   });
 
   it('il marche dans le garage : rien n’est redessiné derrière la porte', async () => {

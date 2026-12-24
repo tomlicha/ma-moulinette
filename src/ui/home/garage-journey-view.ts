@@ -33,6 +33,7 @@ export class GarageJourneyView {
   private readonly start: HTMLElement;
   private readonly unavailable: HTMLElement;
   private readonly foot: HTMLElement;
+  private readonly mention: HTMLElement;
   private journey: Journey | undefined;
 
   constructor(
@@ -88,6 +89,10 @@ export class GarageJourneyView {
       'journey-foot',
       '<button type="button" data-journey="name">Changer de nom</button><button type="button" data-journey="data">Mes données</button><span>Compatible with Strava</span>',
     );
+    this.mention = this.foot.querySelector('span')!;
+    // La dernière sortie, écrite dans la page : ui/home/last-ride-view.ts la montre et l'écoute.
+    const ride = this.body.querySelector('[data-journey="ride"]');
+    if (ride) this.mention.before(ride);
     this.foot.querySelector('[data-journey="name"]')!.addEventListener('click', () => on.rename());
     this.foot.querySelector('[data-journey="data"]')!.addEventListener('click', () => on.data());
 
@@ -109,8 +114,9 @@ export class GarageJourneyView {
     this.hub.hidden = this.caption.hidden = account !== 'in';
     this.start.hidden = account !== 'out';
     this.unavailable.hidden = account !== 'unavailable';
-    this.foot.hidden = account === 'unavailable';
-    for (const b of this.foot.querySelectorAll('button')) b.hidden = account !== 'in';
+    // Le pied reste sans les comptes : la dernière sortie, gardée sur l'appareil, doit rester à portée.
+    this.mention.hidden = account === 'unavailable';
+    for (const b of this.foot.querySelectorAll<HTMLButtonElement>('[data-journey="name"], [data-journey="data"]')) b.hidden = account !== 'in';
     this.caption.querySelector('small')!.textContent = caption(journey);
     this.showRider(journey);
     this.layoutLinks();

@@ -1,6 +1,8 @@
 ﻿import { GroundedInstances } from './grounded-instances';
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { keepNearShadowSharp, setSunShadowLevel } from '../core/sun-shadow';
+import type { ShadowLevel } from '../core/shadow-relief';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type Node from 'three/src/nodes/core/Node.js';
 import { attribute, cameraPosition, color, dot, exp, float, floor, fract, mix, normalWorld, normalize, positionLocal, positionWorld, pow, sin, smoothstep as tslSmoothstep, time, transformNormalToView, vec3 } from 'three/tsl';
@@ -36,7 +38,7 @@ import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
 import { Snowfall, SNOWFLAKES, snowIntensity } from './snowfall';
 import { WinterMask } from './winter';
-import { buildTremblantRoadside } from './tremblant-roadside';
+import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
@@ -77,11 +79,8 @@ export interface World {
   update(dtS: number, rider?: { x: number; y: number; z: number }): void;
   /** Tours de piste bouclés par le joueur : le vélodrome les affiche (tableau, écran géant) et sonne la cloche. */
   setVelodromeLaps(n: number): void;
-  /**
-   * Retire les ombres du soleil (appareil à la peine, `ShadowRelief`) : plus de passe d'ombre, et leur intensité à zéro,
-   * sans recompiler aucun matériau (`shadowMap.enabled` ou `castShadow` les referaient tous, une image figée).
-   */
-  setShadows(on: boolean): void;
+  /** Allège ou retire les ombres du soleil (appareil à la peine, `ShadowRelief`), sans recompiler aucun matériau. */
+  setShadows(level: ShadowLevel): void;
   /**
    * La vitesse du cycliste fait courir la lumière sur la Route arc-en-ciel ; `cabin` place la cabine (ascenseur ou
    * téléphérique) pendant qu'il y est, et fait tomber la nuit étoilée du trajet.
@@ -754,7 +753,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots], winter);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);
   yield;
   const road = yield* buildRoad(layout, winter);
   yield;
@@ -809,9 +808,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   sun.position.copy(DAY.sunDirection);
   sun.castShadow = true;
   sun.shadow.mapSize.set(opts.shadowMapSize, opts.shadowMapSize);
-  // Ombres portées sur 80 m seulement : la première cascade s'arrête vers 22 m, ce qui garde l'ombre du cycliste
-  // (au centre de l'écran) nette. Plus loin, les arbres tiennent au sol par leur ombre de contact (`decor.ts`).
+  // Ombres portées sur 80 m seulement. Plus loin, les arbres tiennent au sol par leur ombre de contact (`decor.ts`).
   sun.shadow.camera.far = SHADOW_RANGE_M;
+  keepNearShadowSharp(sun.shadow);
   const fill = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiIntensity);
 
   const sky = buildSky(tones);
@@ -920,10 +919,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       cableCar.update(0, undefined, rider);
     },
     setVelodromeLaps: (n) => places.setVelodromeLaps(n),
-    setShadows(on) {
-      sun.shadow.autoUpdate = on;
-      sun.shadow.intensity = on ? 1 : 0;
-    },
+    setShadows: (level) => setSunShadowLevel(sun.shadow, level, opts.shadowMapSize),
     setRide(speedMs, cabin) {
       rideSpeed = speedMs;
       // En cabine, la nuit tombe puis le jour revient : la lumière, la brume et les nuages suivent le ciel.

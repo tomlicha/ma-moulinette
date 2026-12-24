@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // Importés par leur adresse : Vite les publie sous un nom à empreinte (assets/bike-<hash>.glb), mis en cache sans limite.
 import bikeUrl from '../../assets/bike.glb?url';
+import triBikeUrl from '../../assets/bike-tri.glb?url';
 import avatarUrl from '../../assets/avatar.glb?url';
 import runnerUrl from '../../assets/runner.glb?url';
 import shoesUrl from '../../assets/shoes.glb?url';
@@ -12,6 +13,10 @@ import avatarFUrl from '../../assets/avatar-f.glb?url';
 import runnerFUrl from '../../assets/runner-f.glb?url';
 import garageFUrl from '../../assets/garage-f.glb?url';
 import type { Figure } from '../../shared/figure';
+import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
+import { showBikeOptions } from './bike-options';
+
+const BIKE_URLS: Record<BikeModel, string> = { road: bikeUrl, tri: triBikeUrl };
 
 /** Les trois modèles de chaque personnage : à vélo, en course, debout au garage. */
 const URLS: Record<Figure, { avatar: string; runner: string; garage: string }> = {
@@ -35,8 +40,29 @@ async function load(url: string): Promise<THREE.Group> {
   return gltf.scene as unknown as THREE.Group;
 }
 
-let bikeCache: Promise<THREE.Group> | undefined;
+/** Un vélo tel qu'on le monte sans rien choisir : les options du modèle restent cachées (`showBikeOptions`). */
+async function loadBikeModel(model: BikeModel): Promise<THREE.Group> {
+  const bike = await load(BIKE_URLS[model]);
+  showBikeOptions(bike, {});
+  return bike;
+}
+
+const bikeCache = new Map<BikeModel, Promise<THREE.Group>>();
 const riderCache = new Map<Figure, Promise<RiderAssets>>();
+
+/**
+ * Le vélo du modèle `model`, partagé par tous (les tables de pose sont indexées par lui). Celui de triathlon n'est
+ * chargé que lorsqu'on le porte. Un échec n'est pas gardé : l'appel suivant réessaie.
+ */
+export function loadBike(model: BikeModel = 'road'): Promise<THREE.Group> {
+  let p = bikeCache.get(model);
+  if (!p) {
+    p = loadBikeModel(model);
+    bikeCache.set(model, p);
+    p.catch(() => bikeCache.delete(model));
+  }
+  return p;
+}
 
 /**
  * Le vélo et le cycliste du personnage `figure`. Les deux personnages partagent le même vélo (même objet) : les tables
@@ -45,11 +71,7 @@ const riderCache = new Map<Figure, Promise<RiderAssets>>();
 export function loadRiderAssets(figure: Figure = 'm'): Promise<RiderAssets> {
   let p = riderCache.get(figure);
   if (!p) {
-    bikeCache ??= load(bikeUrl).catch((e: unknown) => {
-      bikeCache = undefined;
-      throw e;
-    });
-    p = Promise.all([bikeCache, load(URLS[figure].avatar)]).then(([bike, avatar]) => ({ bike, avatar }));
+    p = Promise.all([loadBike(), load(URLS[figure].avatar)]).then(([bike, avatar]) => ({ bike, avatar }));
     riderCache.set(figure, p);
     p.catch(() => riderCache.delete(figure));
   }
@@ -78,8 +100,13 @@ export function loadRunnerAvatar(figure: Figure = 'm'): Promise<THREE.Group> {
  * de celle-ci.
  */
 export async function loadGarageAssets(figure: Figure = 'm'): Promise<{ avatar: THREE.Group; bike: THREE.Group; shoes: THREE.Group }> {
-  const [avatar, bike, shoes] = await Promise.all([load(URLS[figure].garage), load(bikeUrl), load(shoesUrl)]);
+  const [avatar, bike, shoes] = await Promise.all([load(URLS[figure].garage), loadBikeModel('road'), load(shoesUrl)]);
   return { avatar, bike, shoes };
+}
+
+/** Le vélo `model` à soi, pour le garage qui le détruit avec lui : sans toucher à celui de la sortie (`loadBike`). */
+export function loadGarageBike(model: BikeModel): Promise<THREE.Group> {
+  return loadBikeModel(model);
 }
 
 /**

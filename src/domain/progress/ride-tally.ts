@@ -10,7 +10,7 @@ export interface TallySecond {
   powerW: number;
   cadenceRpm: number;
   speedKmh: number;
-  /** Distance et altitude pédalées depuis le départ de la sortie, en m. */
+  /** Distance enregistrée (elle ne recule pas quand le trajet est déplacé) et altitude pédalée, en m. */
   distanceM: number;
   altitudeM: number;
   /** En séance de groupe ou en suivi. */
@@ -70,6 +70,8 @@ export class RideTally {
   private last: { t: number; distanceM: number; altitudeM: number } | undefined;
   private readonly roads: string[] = [];
   private roadsSeen = 0;
+  /** Trajet déplacé depuis la dernière seconde comptée. */
+  private moved = false;
   private readonly tracks: Track[] = [];
   private current: Track | undefined;
   private target: { targetW: number | undefined; stepIndex: number } | undefined;
@@ -83,13 +85,20 @@ export class RideTally {
     return this.pedalingS;
   }
 
+  /** Le trajet est déplacé (départ d'un groupe) : son saut d'altitude n'est pas une montée, ses routes sont nouvelles. */
+  relocated(): void {
+    this.moved = true;
+    this.roadsSeen = 0;
+  }
+
   add(s: TallySecond): void {
     const last = this.last;
     if (last && s.t <= last.t) return;
     const dt = last ? s.t - last.t : 1;
     const step = s.distanceM - (last?.distanceM ?? 0);
     const jumped = step < 0 || step > MAX_SPEED_MS * dt + 5;
-    const climb = !jumped && last ? Math.max(0, s.altitudeM - last.altitudeM) : 0;
+    const climb = !jumped && !this.moved && last ? Math.max(0, s.altitudeM - last.altitudeM) : 0;
+    this.moved = false;
     this.last = { t: s.t, distanceM: s.distanceM, altitudeM: s.altitudeM };
     const roads = s.roads();
     // Après un saut, les routes franchies d'un coup ne sont pas les siennes ; un trajet rejoué ne les recompte pas.

@@ -231,6 +231,21 @@ export class WorldClient {
     this.sendGroup({ type: 'groupResume', id });
   }
 
+  /** Ouvre (ou rejoint) la salle d'attente d'un rendez-vous ; réponse : `groupState`, ou `groupClosed` avec la raison. */
+  openEvent(eventId: string): void {
+    this.sendGroup({ type: 'groupOpen', eventId });
+  }
+
+  /** Le rendez-vous vient d'être annulé : la salle le vérifie et ferme son groupe. */
+  eventCancelled(eventId: string): void {
+    this.sendGroup({ type: 'eventCancelled', eventId });
+  }
+
+  /** Le créateur du groupe ramène le départ à dans dix secondes. La réponse est `groupTime`, à tout le groupe. */
+  startGroupNow(): void {
+    this.sendGroup({ type: 'groupStartNow' });
+  }
+
   /** Le créateur du groupe choisit l'option `index` au carrefour qui précède la route `leg` du trajet. */
   routeGroup(leg: number, index: number): void {
     this.sendGroup({ type: 'groupRoute', leg, index });

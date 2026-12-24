@@ -1,3 +1,4 @@
+import { geoAt } from '../domain/course/geo';
 import { activityDescription, type RiddenRoute } from '../domain/course/activity-description';
 import type { SavedRide } from '../domain/progress/last-ride';
 import type { RideSnapshot } from '../domain/sim/ride';
@@ -303,9 +304,9 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
 
   /**
    * À chaque pas de la course : vitesse, distance, altitude, pas par minute et énergie. La puissance n'est notée que si
-   * un capteur la mesure (Stryd) : une estimation n'a pas sa place dans un fichier d'activité.
+   * un capteur la mesure (Stryd) : une estimation n'a pas sa place dans un fichier d'activité. `at` : sa place dans le monde.
    */
-  onRun(s: RunSnapshot, measuredPowerW?: number): void {
+  onRun(s: RunSnapshot, at: { x: number; z: number }, measuredPowerW?: number): void {
     const { name, emoji } = this.deps.route();
     this.ridden = { name, emoji };
     this.recorder.update(
@@ -315,17 +316,23 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
         altitudeM: s.altitudeM,
         cadenceSpm: s.cadenceSpm,
         energyKcal: s.energyKcal,
+        ...geoAt(at.x, at.z),
         ...(measuredPowerW !== undefined ? { powerW: measuredPowerW } : {}),
       },
       this.clock(),
     );
   }
 
-  /** À appeler à chaque snapshot de la sortie virtuelle. */
-  onRide(s: RideSnapshot): void {
+  /** À appeler à chaque snapshot de la sortie virtuelle, avec la place du cycliste dans le monde (`Journey.pointAt`). */
+  onRide(s: RideSnapshot, at: { x: number; z: number }): void {
     const { name, emoji } = this.deps.route();
     this.ridden = { name, emoji };
-    this.recorder.update({ speedMs: s.speedKmh / 3.6, distanceM: s.distanceM, altitudeM: s.altitudeM }, this.clock());
+    this.recorder.update({ speedMs: s.speedKmh / 3.6, distanceM: s.distanceM, altitudeM: s.altitudeM, ...geoAt(at.x, at.z) }, this.clock());
+  }
+
+  /** Le trajet vient d'être déplacé (départ d'un groupe) : le saut d'altitude ne compte pas comme une montée. */
+  onRelocated(): void {
+    this.recorder.relocated();
   }
 
   /** À appeler à chaque changement d'état du trainer : l'enregistrement se met en pause hors connexion. */
@@ -411,6 +418,11 @@ export class RideExport extends TypedEmitter<{ changed: []; resumed: []; idle: [
 
   private route(): RiddenRoute {
     return this.ridden ?? this.deps.route();
+  }
+
+  /** Distance de la sortie que la suivante prolongera, en m ; 0 sans elle (rien d'enregistré, ou déjà envoyée ou téléchargée). */
+  carriedM(): number {
+    return this.current()?.samples.reduce((m, s) => s.distanceM ?? m, 0) ?? 0;
   }
 
   /** Où en est Strava pour cet appareil (voir `StravaReadiness`). */

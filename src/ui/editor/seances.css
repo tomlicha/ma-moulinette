@@ -223,13 +223,6 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
 .lib-grp.today { color: var(--kicker); }
 .lib-item.dated { grid-template-columns: 46px minmax(0, 1fr) 54px; padding-left: 6px; }
 .lib-item.dated .lib-mini { width: 54px; height: 28px; }
-.lib-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; height: 46px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8CFC2; background: #FFFFFF; color: var(--fg); }
-.lib-day span { font-size: 10px; font-weight: 700; letter-spacing: .08em; }
-.lib-day b { font: 700 1.45rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
-.lib-day.today { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.lib-day.late { background: #FCE7F0; border-color: #E7A3C2; color: #9D1C56; }
-.lib-day.done { background: #E3F2E6; border-color: #B5D9BD; color: #1F6B31; }
-.lib-day.missed { background: #EEEBE6; color: var(--muted); }
 .lib-text small.lib-state { font-weight: 600; }
 .lib-state.done { color: #1F6B31; }
 .lib-state.stopped { color: #9A3412; }
@@ -428,8 +421,6 @@ kbd { font: inherit; font-size: .75rem; border: 1px solid var(--ctl-line); borde
   .lib-groups .lib-list { grid-template-columns: 1fr; }
   .lib-item.dated { grid-template-columns: 38px minmax(0, 1fr) 58px; gap: 9px; padding: 4px 32px 4px 4px; }
   .lib-item.dated .lib-mini { width: 58px; height: 24px; }
-  .lib-day { width: 38px; height: 38px; }
-  .lib-day b { font-size: 1.2rem; }
   .lib-back { width: 36px; height: 36px; }
   .lib-filters .chip { height: 34px; }
   /* Tiroir bas : l'archive partage la ligne de l'import. */

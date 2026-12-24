@@ -46,7 +46,7 @@ export function composeRun(w: Wiring): void {
       w.log(`course virtuelle démarrée (${runner.massKg} kg)`);
     });
     s.on('tick', ({ snapshot: r, measuredPowerW, underway }) => {
-      if (underway) w.exporter.onRun(r, measuredPowerW); // l'enregistrement part au premier pas, pas à « Démarrer la course »
+      if (underway) w.exporter.onRun(r, w.journey.pointAt(r.distanceM), measuredPowerW); // l'enregistrement part au premier pas, pas à « Démarrer la course »
       w.workoutSession.onRunMeasurement(underway ? r.speedKmh : 0); // séance de course : départ à la première foulée, pause quand la bande s'arrête
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
       // La salle aussi, comme pour une sortie : la cadence est celle des pas. Elle limite elle-même les envois.

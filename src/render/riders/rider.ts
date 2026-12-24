@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
+import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
@@ -23,8 +24,8 @@ export interface PoseTable {
 
 /** Par vélo : les deux personnages ont le même, leurs poses aussi. */
 const tables = new WeakMap<THREE.Group, PoseTable>();
-const standingTables = new WeakMap<RiderAssets, PoseTable>();
-const straddleTables = new WeakMap<RiderAssets, PoseTable>();
+const standingTables = new WeakMap<THREE.Group, PoseTable>();
+const straddleTables = new WeakMap<THREE.Group, PoseTable>();
 
 /** Inclinaison latérale du vélo à chaque coup de pédale en danseuse, en radians. */
 const STAND_LEAN = (4 * Math.PI) / 180;
@@ -42,7 +43,11 @@ function nodePos(root: THREE.Object3D, name: string): THREE.Vector3 {
 export function readBikeFit(bike: THREE.Object3D): BikeFit {
   const bb = nodePos(bike, BIKE_NODE.crankset);
   const pedal = nodePos(bike, BIKE_NODE.pedalL);
+  const aero = bike.getObjectByName(BIKE_NODE.padL)
+    ? { padL: nodePos(bike, BIKE_NODE.padL), padR: nodePos(bike, BIKE_NODE.padR), gripL: nodePos(bike, BIKE_NODE.gripL), gripR: nodePos(bike, BIKE_NODE.gripR) }
+    : undefined;
   return {
+    ...(aero ? { aero } : {}),
     saddle: nodePos(bike, BIKE_NODE.saddle),
     hoodL: nodePos(bike, BIKE_NODE.hoodL),
     hoodR: nodePos(bike, BIKE_NODE.hoodR),
@@ -101,51 +106,75 @@ export class Rider {
   /** Part de pied à terre, 0 sur les pédales à 1 posé (au départ du parcours). */
   private grounded = 0;
   private straddleTable: PoseTable | null = null;
-  private readonly assets: RiderAssets;
-  private readonly frontWheel: THREE.Object3D;
-  private readonly rearWheel: THREE.Object3D;
-  private readonly crankset: THREE.Object3D;
-  private readonly pedalL: THREE.Object3D;
-  private readonly pedalR: THREE.Object3D;
+  /** Le modèle du vélo monté, et sa copie sur ce coureur : les tables de pose se rangent sous le modèle. */
+  private model!: THREE.Group;
+  private bike = new THREE.Group();
+  private frontWheel!: THREE.Object3D;
+  private rearWheel!: THREE.Object3D;
+  private crankset!: THREE.Object3D;
+  private pedalL!: THREE.Object3D;
+  private pedalR!: THREE.Object3D;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
   private chest?: ChestLogo;
   private readonly prepare?: Prepare;
   /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
   private prints = true;
-  private readonly table: PoseTable;
-  private readonly wheelRadius: number;
+  /** Projette une ombre (`castShadows`). */
+  private casting = true;
+  private table!: PoseTable;
+  private wheelRadius = 1;
   private readonly qa = new THREE.Quaternion();
   private readonly qb = new THREE.Quaternion();
   private readonly qc = new THREE.Quaternion();
 
   /** `prepare` : l'écusson ou la combinaison attendent d'être compilés pour paraître (un autre coureur, en pleine sortie). */
   constructor(assets: RiderAssets, kit?: Kit, prepare?: Prepare) {
-    this.assets = assets;
     this.prepare = prepare;
-    const bike = assets.bike.clone(true);
     this.material = new RegionMaterial(kit);
-    this.wear(bike);
-    this.rig.add(bike);
     this.group.add(this.rig);
+    this.mount(assets.bike);
+    this.attach(assets.avatar);
+    this.pose();
+  }
 
-    const find = (root: THREE.Object3D, name: string) => {
-      const o = root.getObjectByName(name);
+  /** Change de vélo (route, triathlon) sur place : même groupe, même tenue, même angle de pédalier. */
+  setBike(model: THREE.Group): void {
+    if (model === this.model) return;
+    this.rig.remove(this.bike);
+    this.mount(model);
+    this.pose();
+  }
+
+  /** La tenue et, avec elle, les options du vélo. */
+  dress(kit: Kit): void {
+    this.material.paint(kit);
+    showBikeOptions(this.bike, kit);
+  }
+
+  private mount(model: THREE.Group): void {
+    const bike = model.clone(true);
+    this.wear(bike);
+    showBikeOptions(bike, this.material.worn);
+    this.rig.add(bike);
+    const find = (name: string) => {
+      const o = bike.getObjectByName(name);
       if (!o) throw new Error(`modèle incomplet : ${name} absent`);
       return o;
     };
-    this.frontWheel = find(bike, BIKE_NODE.frontWheel);
-    this.rearWheel = find(bike, BIKE_NODE.rearWheel);
-    this.crankset = find(bike, BIKE_NODE.crankset);
-    this.pedalL = find(bike, BIKE_NODE.pedalL);
-    this.pedalR = find(bike, BIKE_NODE.pedalR);
-    this.attach(assets.avatar);
+    this.frontWheel = find(BIKE_NODE.frontWheel);
+    this.rearWheel = find(BIKE_NODE.rearWheel);
+    this.crankset = find(BIKE_NODE.crankset);
+    this.pedalL = find(BIKE_NODE.pedalL);
+    this.pedalR = find(BIKE_NODE.pedalR);
     this.wheelRadius = this.frontWheel.position.y;
+    this.model = model;
+    this.bike = bike;
 
-    let table = tables.get(assets.bike);
-    if (!table) tables.set(assets.bike, (table = buildTable(readBikeFit(assets.bike), SEATED)));
+    let table = tables.get(model);
+    if (!table) tables.set(model, (table = buildTable(readBikeFit(model), SEATED)));
     this.table = table;
-    this.pose();
+    this.standTable = this.straddleTable = null;
   }
 
   /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
@@ -187,8 +216,17 @@ export class Rider {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.material = this.material;
-      mesh.castShadow = !mesh.userData.noShadow;
+      mesh.castShadow = this.casting && !mesh.userData.noShadow;
       mesh.receiveShadow = true;
+    });
+  }
+
+  /** Donne ou retire son ombre portée au vélo et au cycliste. */
+  castShadows(on: boolean): void {
+    this.casting = on;
+    this.rig.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
     });
   }
 
@@ -198,16 +236,16 @@ export class Rider {
     // Le pied qui se pose arrête le pédalage et amène la manivelle à sa place.
     this.crank = grounded > 0 ? groundedCrank(this.crank, grounded) : (this.crank + (cadenceRpm / 60) * TAU * dtS) % TAU;
     if (grounded > 0 && !this.straddleTable) {
-      let t = straddleTables.get(this.assets);
-      if (!t) straddleTables.set(this.assets, (t = poseTable([solveStraddlePose(readBikeFit(this.assets.bike))])));
+      let t = straddleTables.get(this.model);
+      if (!t) straddleTables.set(this.model, (t = poseTable([solveStraddlePose(readBikeFit(this.model))])));
       this.straddleTable = t;
     }
     // Assis, le vélo reste droit. En danseuse, il penche à l'opposé de la jambe qui pousse, au rythme du pédalage.
     const want = standing ? 1 : 0;
     this.stand += Math.sign(want - this.stand) * Math.min(Math.abs(want - this.stand), dtS * STAND_RATE);
     if (this.stand > 0 && !this.standTable) {
-      let t = standingTables.get(this.assets);
-      if (!t) standingTables.set(this.assets, (t = buildTable(readBikeFit(this.assets.bike), STANDING)));
+      let t = standingTables.get(this.model);
+      if (!t) standingTables.set(this.model, (t = buildTable(readBikeFit(this.model), STANDING)));
       this.standTable = t;
     }
     this.rig.rotation.z = -STAND_LEAN * this.stand * Math.sin(this.crank);

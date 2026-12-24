@@ -44,7 +44,7 @@ Captures d'un prototype jetable : le vrai garage 3D, avec l'écran élargi et le
 - **En haut** : « Où vont tes données », la pastille du nom (avec l'état de la route : point vert, « en ligne ») et la croix.
 - **Cartes** : logo dans une tuile, nom, ce qu'il apporte. Reliée : blanche, bord vert, coche. Pas reliée : en retrait, bouton « Relier » en contour.
 - **Au centre** : la roue de la Moulinette et le nombre de services reliés (« Relie ton carnet d'entraînement » si aucun carnet ne l'est). Une pointe verte dit le sens.
-- **En bas** : « Changer de nom », « Mes données », « Compatible with Strava » ; sans compte, la ligne légale actuelle reste sous le bouton Strava (précisé au plan).
+- **En bas** : « Changer de nom », « Mes données », « Dernière sortie · date, durée » s’il y en a une de sauvegardée (même sans les comptes), « Compatible with Strava » ; sans compte, la ligne légale actuelle reste sous le bouton Strava (précisé au plan).
 - **Sans compte** : au centre, « Commence par Strava » et le bouton officiel.
 - Pendant le zoom, les boutons et étiquettes du garage s'effacent, et la pastille des nouveautés posée sur le bureau est masquée.
 

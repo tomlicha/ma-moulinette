@@ -294,6 +294,7 @@ export class SuitPrint {
             const mesh = new THREE.SkinnedMesh(geometry, material);
             mesh.bind(source.skeleton, new THREE.Matrix4());
             mesh.frustumCulled = false;
+            mesh.userData.noShadow = true; // comme l'écusson : le corps porte déjà l'ombre
             mesh.renderOrder = (layer.over ? 200 : 100) + order;
             meshes.push({ mesh, source, leg: layer.key.startsWith('leg') });
           }
