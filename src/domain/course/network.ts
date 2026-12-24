@@ -45,8 +45,11 @@ export interface EdgeDef {
    * `sky` : route suspendue dans le ciel (la Route arc-en-ciel), qui ne porte pas le sol : elle peut passer au-dessus
    * d'une autre route, pourvu qu'elle en reste à `MIN_CLEARANCE_M` de hauteur.
    * `lift` : un ascenseur, de `from` (en bas) à `to` (en haut), au même endroit ; voir `lift`.
+   * `athletics` : la piste d'athlétisme, dessinée par le vélodrome qui l'entoure.
    */
-  surface?: 'track' | 'sky' | 'lift';
+  surface?: 'track' | 'athletics' | 'sky' | 'lift';
+  /** Écart du coureur à l'axe de cette route, en m, à la place du couloir habituel (la piste d'athlétisme : 0). */
+  laneM?: number;
   /**
    * Ascenseur (`surface: 'lift'`) : la cabine met `durationS` secondes, quoi que fasse le cycliste, à parcourir
    * `lengthM` mètres de trajet (une longueur symbolique, sur la plateforme). La hauteur gagnée n'est pas pédalée : le
@@ -146,6 +149,8 @@ export interface CourseDef {
   emoji?: string;
   /** Lumière du parcours : plein jour par défaut, coucher de soleil ou nuit étoilée. */
   ambiance?: 'day' | 'sunset' | 'night';
+  /** Parcours réservé à un sport (le stade, à la course à pied) ; sans rien, il se fait à vélo comme à pied. */
+  sport?: 'run';
   /**
    * Routes de la boucle, dans l'ordre. Chacune se parcourt dans son sens de définition (départ → arrivée), ou en sens
    * inverse si son identifiant est précédé de `-` (voir `guideSteps`), et finit au nœud où commence la suivante ; la

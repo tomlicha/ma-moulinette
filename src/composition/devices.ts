@@ -1,4 +1,5 @@
 import { DeviceManager } from '../app/device-manager';
+import { LaunchReporter } from '../app/launch-reporter';
 import { WardrobeKeeper } from '../app/wardrobe-keeper';
 import { DeviceRegistry } from '../infra/sensors/device-registry';
 import { DevicesView } from '../ui/devices/devices-view';
@@ -167,12 +168,8 @@ export function composeDevices(w: Wiring): void {
 
   // L'issue de la reconnexion au lancement part en base même sans erreur : les utilisateurs n'envoient rien eux-mêmes.
   // Cas sans suite (API absente, autorisation perdue, échec) : tout de suite. Sinon, une fois les appareils reconnectés, ou après 45 s.
-  let launchReported = false;
-  const reportLaunch = (why: string) => {
-    if (launchReported) return;
-    launchReported = true;
-    w.telemetry.flush(why);
-  };
+  const launch = new LaunchReporter(w.prefs, (why) => w.telemetry.flush(why));
+  const reportLaunch = (why: string) => launch.report(why);
   devices.on('recall', (status) => {
     if (status.kind === 'unavailable' || status.kind === 'failed' || status.kind === 'permissions-lost') reportLaunch(`launch-${status.kind}`);
     if (status.kind === 'reconnecting') setTimeout(() => reportLaunch('launch-timeout'), 45_000);

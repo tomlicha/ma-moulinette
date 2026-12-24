@@ -387,7 +387,8 @@ export class WorldLayout {
     this.regions = (network.def.regions ?? []).map((def) => ({ def, terrain: realTerrainOf(def.id) ?? [] }));
     this.regionEdges = new Set(this.regions.flatMap((r) => r.def.edges));
     const all = [...network.edges.values()];
-    this.edges = all.filter((e) => e.def.surface !== 'sky' && !e.isLift);
+    // La piste d'athlétisme ne porte pas le sol : elle est dans l'emprise aplanie du vélodrome, qui la dessine.
+    this.edges = all.filter((e) => e.def.surface !== 'sky' && e.def.surface !== 'athletics' && !e.isLift);
     this.inRegion = this.edges.map((e) => this.regionEdges.has(e.id));
     this.skyEdges = all.filter((e) => e.def.surface === 'sky');
     this.lifts = all.filter((e) => e.isLift);

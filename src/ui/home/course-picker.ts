@@ -9,6 +9,10 @@ export interface CoursePicker {
   choose(id: string): void;
   /** Passe au parcours suivant (`1`) ou précédent (`-1`), en rebouclant. */
   step(delta: 1 | -1): void;
+  /** Vélo ou course à pied : les vignettes et le choix suivent les parcours de ce sport. */
+  setSport(sport: 'bike' | 'run'): void;
+  /** Les parcours proposés en ce moment. */
+  courses(): CourseDef[];
 }
 
 interface Options {
@@ -25,6 +29,7 @@ interface Options {
 /** « 0,5 km le tour » pour la piste, « 20,5 km · de nuit » pour le ciel : ce que dit la vignette sous le nom. */
 function thumbLine(network: RoadNetwork, c: CourseDef): string {
   const stats = network.courseStats(c);
+  if (c.id === 'stade') return `${Math.round(stats.lengthM)} m le tour`;
   if (c.id === 'velodrome') return `${(stats.lengthM / 1000).toFixed(1).replace('.', ',')} km le tour`;
   return courseSummary(stats);
 }
@@ -62,6 +67,7 @@ export function setupCoursePicker({ root, network, store, storeKey, onSelect }: 
   function render() {
     buttons.forEach((b) => {
       const on = b.dataset.course === selection.selected.id;
+      b.hidden = !selection.courses.some((c) => c.id === b.dataset.course);
       b.setAttribute('aria-checked', String(on));
       b.classList.toggle('on', on);
     });
@@ -73,8 +79,14 @@ export function setupCoursePicker({ root, network, store, storeKey, onSelect }: 
     selected: () => selection.selected.id,
     choose,
     step(delta) {
-      const count = network.courses.length;
-      choose(network.courses[(network.courses.indexOf(selection.selected) + delta + count) % count]!.id);
+      const list = selection.courses;
+      choose(list[(list.indexOf(selection.selected) + delta + list.length) % list.length]!.id);
     },
+    setSport(sport) {
+      const changed = selection.setSport(sport);
+      render();
+      if (changed) onSelect(selection.selected);
+    },
+    courses: () => selection.courses,
   };
 }

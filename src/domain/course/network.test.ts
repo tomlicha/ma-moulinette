@@ -145,8 +145,8 @@ describe('validateNetwork', () => {
 describe('parcours du monde des Érables', () => {
   const [col, rive] = COL_DES_ERABLES.courses;
 
-  it('propose sept parcours, le Col en premier', () => {
-    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez', 'tremblant', 'montreal']);
+  it('propose huit parcours, le Col en premier', () => {
+    expect(COL_DES_ERABLES.courses.map((c) => c.id)).toEqual(['col', 'rive', 'velodrome', 'arc-en-ciel', 'alpe-dhuez', 'tremblant', 'montreal', 'stade']);
     expect(COL_DES_ERABLES.course()).toBe(col);
     expect(COL_DES_ERABLES.course('rive')).toBe(rive);
     expect(COL_DES_ERABLES.course('inconnu')).toBe(col); // repli sur le premier

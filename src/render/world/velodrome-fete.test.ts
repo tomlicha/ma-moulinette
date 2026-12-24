@@ -44,5 +44,8 @@ describe('le vélodrome et ses festivités', () => {
 });
 
 const PAUSES_BEFORE = 111;
-/** Relevé avant la découpe de la fête : un maillage par ligne, sommets puis matrices des instances. */
-const EXPECTED = ["24:b3fca7c5","24:b7855f65","24:d1ea7695","30:a889f56d:521875ae","24:883dde45","24:883dde45","24:5913ba4d","156:7413eb75","24:7663f485","4:eac577b1:a1d644d3","60:ffbc6921:6c928b91","24:1df76775","24:1df76775","24:1df76775","408:a48d6d99","72:fa8fd315","55098:9ab00b91","72:56a4848d:63434fbc","108:0b4c1389:958b7b5b","24:f052dac5:4b99047a","24960:60e3a082","693:fe493e36","16320:c1301575","264:321b215d","31092:89058e60","57564:79e8bdc8"];
+/**
+ * Relevé avant la découpe de la fête : un maillage par ligne, sommets puis matrices des instances. Relevé de nouveau
+ * avec la piste d'athlétisme au centre (pelouse, cabine, cloche, portique, photographes).
+ */
+const EXPECTED = ["24:b3fca7c5","24:b7855f65","24:d1ea7695","30:a889f56d:521875ae","24:883dde45","24:883dde45","24:5913ba4d","156:7413eb75","24:7663f485","4:eac577b1:a1d644d3","60:ffbc6921:6c928b91","24:1df76775","24:1df76775","24:1df76775","408:a48d6d99","72:fa8fd315","55098:f507c961","72:56a4848d:bffe7048","108:0b4c1389:811ce890","24:f052dac5:2e4c8745","24960:60e3a082","693:fe493e36","16320:c1301575","264:321b215d","31092:1f466c80","86370:ca48fec8"];

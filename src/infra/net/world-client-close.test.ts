@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { CLOSE_REPLACED } from '../../shared/protocol/close-codes';
 import { StateCodec } from './protocol';
-import { WorldClient, type WorldCloseInfo } from './world-client';
+import { closeLine, WorldClient, type WorldCloseInfo } from './world-client';
 
 class ScriptedSocket {
   binaryType: BinaryType = 'arraybuffer';
@@ -90,5 +90,24 @@ describe('WorldClient.positionOf', () => {
     expect(client.positionOf(7)).toMatchObject({ edgeId: edge, forward: true });
     expect(client.positionOf(7)!.s).toBeCloseTo(55, 0);
     expect(client.positionOf(8)).toBeUndefined();
+  });
+});
+
+describe('closeLine : la ligne de journal d’une fermeture', () => {
+  const lost: WorldCloseInfo = { code: 1006, reason: '', onlineS: 179, silentS: 12, retryInS: 1 };
+
+  it('coupure page visible : une erreur, qui fait partir le rapport', () => {
+    expect(closeLine(lost, 'visible')).toEqual(['multijoueur : connexion perdue (code 1006 -, en ligne 179 s, muette 12 s, page visible)', 'error']);
+  });
+
+  it('coupure page masquée (veille, autre onglet) : attendue, simple information', () => {
+    expect(closeLine(lost, 'hidden')[1]).toBe('info');
+  });
+
+  it('fermeture voulue par la salle : simple information, même page visible', () => {
+    expect(closeLine({ code: 4001, reason: 'remplacé', onlineS: undefined, silentS: undefined, retryInS: undefined }, 'visible')).toEqual([
+      'multijoueur : fermée par la salle (code 4001 remplacé, en ligne - s, muette - s, page visible)',
+      'info',
+    ]);
   });
 });

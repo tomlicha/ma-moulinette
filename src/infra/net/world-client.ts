@@ -10,6 +10,7 @@ import type { Workout } from '../../domain/workout/model';
 import { parseServerMessage, type ClientGroupMessage, type JoinableBy, type ServerGroupMessage } from './group-protocol';
 import { networkSignature, PROTOCOL_VERSION, StateCodec } from './protocol';
 import { isFigure, type Figure } from '../../shared/figure';
+import type { LogLevel } from '../../shared/util/log';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../../shared/protocol/close-codes';
 
 export const WORLD_PATH = '/api/world/ws';
@@ -97,6 +98,17 @@ export interface WorldCloseInfo {
   silentS: number | undefined;
   /** Délai avant le nouvel essai, en s ; `undefined` si le client n'en refera pas. */
   retryInS: number | undefined;
+}
+
+/**
+ * La ligne de journal d'une fermeture et son niveau. Seule une coupure subie page visible est une panne : page masquée,
+ * le navigateur ou la veille de l'appareil coupent les connexions, et une fermeture voulue par la salle n'en est pas une.
+ */
+export function closeLine(i: WorldCloseInfo, visibility: DocumentVisibilityState): [msg: string, level: LogLevel] {
+  const lost = i.retryInS !== undefined;
+  const what = lost ? 'connexion perdue' : 'fermée par la salle';
+  const msg = `multijoueur : ${what} (code ${i.code} ${i.reason || '-'}, en ligne ${i.onlineS ?? '-'} s, muette ${i.silentS ?? '-'} s, page ${visibility})`;
+  return [msg, lost && visibility === 'visible' ? 'error' : 'info'];
 }
 
 export class WorldClient {
