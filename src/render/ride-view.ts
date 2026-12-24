@@ -8,7 +8,7 @@ import { loadBike, loadRiderAssets, loadRunnerAvatar, type RiderAssets } from '.
 import type { Figure as Character } from '../shared/figure';
 import { Rider } from './riders/rider';
 import type { Kit } from './core/region-material';
-import { Runner } from './riders/runner';
+import { Runner, runnerSteps } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
 import { isParked } from '../domain/progress/wardrobe/look';
@@ -32,7 +32,8 @@ import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
-import { boundsSteps, compileNearbyLots, compileRest } from './core/precompile';
+import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
+import { overFrames } from './core/over-frames';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
 import { ResolutionGovernor } from './core/resolution-governor';
@@ -122,6 +123,13 @@ const wrapPi = (a: number) => {
   if (x < 0) x += 2 * Math.PI;
   return x - Math.PI;
 };
+
+/** Le modèle à pied d'un autre coureur : son écusson et ses poses se calculent une étape par image, la vue à l'écran. */
+async function loadRunnerInSteps(figure: Character): Promise<THREE.Group> {
+  const avatar = await loadRunnerAvatar(figure);
+  await overFrames(runnerSteps(avatar));
+  return avatar;
+}
 
 const percentile = (sorted: number[], p: number) =>
   sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]! : 0;
@@ -230,7 +238,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerAvatar, (o) => this.renderer.compileAsync(o, this.camera, this.scene), loadBike);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerInSteps, (o) => this.prepare(o), loadBike);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -535,6 +543,11 @@ export class RideView {
     if (this.governor) this.governor.startAt(1);
     else this.renderer.setPixelRatio(was.ratio);
     this.pacer.invalidate(); // la route se redessine tout de suite
+  }
+
+  /** Compile un autre coureur, ou son écusson, avant qu'il paraisse (`compileUnseen` : même caché ou hors du champ). */
+  private prepare(object: THREE.Object3D): Promise<unknown> {
+    return this.disposed || this.lost ? Promise.resolve() : compileUnseen(this.renderer, object, this.camera, this.scene);
   }
 
   /** Le monde complet, les programmes de ce qu'on n'a pas encore vu : plus rien à compiler en route (`compileRest`). */

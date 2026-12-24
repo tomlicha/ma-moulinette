@@ -7,7 +7,7 @@ import type { Kit } from '../core/region-material';
 import type { LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
-import { preloadLogo } from '../riders/chest-logo';
+import { preloadLogo, type Prepare } from '../riders/chest-logo';
 import { kitOfRider } from '../riders/rider-kit';
 import { Runner } from '../riders/runner';
 import { Rider } from '../riders/rider';
@@ -54,6 +54,7 @@ export interface OutsideRider {
   /** Change de vélo (route, triathlon). */
   setBike?(bike: THREE.Group): void;
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
+  dispose?(): void;
 }
 
 /** Ce que le dehors demande à un coureur à pied (`riders/runner.ts`). */
@@ -61,6 +62,7 @@ export interface OutsideRunner {
   group: THREE.Group;
   material: { paint(kit: Kit): void };
   animate(dtS: number, cadenceSpm: number, gait: 'stand' | 'walk' | 'run', speedMs: number): void;
+  dispose?(): void;
 }
 
 /** Ce qui occupe une place : son cycliste, et son coureur à pied quand son modèle est là. */
@@ -226,9 +228,11 @@ export class GarageOutside {
   private exit = 0;
   private leaving = false;
 
+  /** `prepare` : compile l'écusson ou la combinaison d'un ami avant qu'ils paraissent ; sans lui, tout est fait d'un bloc. */
   constructor(
-    private readonly makeRider: (assets: RiderAssets) => OutsideRider = (assets) => new Rider(assets),
-    private readonly makeRunner: (avatar: THREE.Group) => OutsideRunner = (avatar) => new Runner(avatar),
+    private readonly makeRider: (assets: RiderAssets, prepare?: Prepare) => OutsideRider = (assets, prepare) => new Rider(assets, undefined, prepare),
+    private readonly makeRunner: (avatar: THREE.Group, prepare?: Prepare) => OutsideRunner = (avatar, prepare) => new Runner(avatar, undefined, prepare),
+    private readonly prepare?: Prepare,
   ) {
     this.sky = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: SKY }));
     this.sky.position.set(2, 6, -16);
@@ -256,7 +260,7 @@ export class GarageOutside {
   setRiders(assets: RiderAssets): void {
     this.roadBike = assets.bike;
     for (const p of this.places) {
-      const rider = (p.rider = this.makeRider(assets));
+      const rider = (p.rider = this.makeRider(assets, this.prepare));
       rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
       noShadow(rider.group);
       p.root.add(rider.group);
@@ -273,11 +277,19 @@ export class GarageOutside {
   /** Le modèle à pied est là (chargé au premier ami qui court) : ses places reçoivent leur coureur. */
   setRunners(avatar: THREE.Group): void {
     for (const p of this.places) {
-      const runner = (p.runner = this.makeRunner(avatar));
+      const runner = (p.runner = this.makeRunner(avatar, this.prepare));
       noShadow(runner.group);
       p.root.add(runner.group);
     }
     this.setFriends(this.friends);
+  }
+
+  /** Libère les coureurs et leurs dessins, et arrête les combinaisons en construction : le garage est détruit. */
+  dispose(): void {
+    for (const p of this.places) {
+      p.rider?.dispose?.();
+      p.runner?.dispose?.();
+    }
   }
 
   /** Le dehors vu par la porte, de son jour (0) vers le blanc chaud du calque de départ (1) ; les amis ne changent pas. */

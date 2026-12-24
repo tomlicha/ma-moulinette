@@ -754,6 +754,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     attach: async (v) => {
       view = v;
       live = liveDoor(v.slow, forced);
+      v.onChange = () => view === v && stage.redraw(); // le dessin d'un ami vient de paraître
       w.doorWorld = live ? doorWorld : undefined; // sans lui, le départ attend le monde et passe par le blanc
       if (live) v.shutDoor(); // le monde n'est pas encore montré
       const resize = () => {

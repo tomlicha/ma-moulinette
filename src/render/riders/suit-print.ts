@@ -4,7 +4,11 @@ import { DEFAULT_FINISH, REGION } from '../core/asset-contract';
 import { aroundSleeve, aroundTrunk, buildDecal, onThighSide, onTrunkSide, type DecalTarget, type Projection, type Bounds } from './decal-geometry';
 import { isSuit, SIZES, SUIT_ART, type SuitLogo } from './suit-art';
 import logoUrl from '../../assets/logos/my-triathlon.png?url';
+import { drain, type Steps } from '../../shared/util/background';
 import { wearerName } from './wearer-name';
+
+/** Déroule les étapes d'une construction en laissant passer des images entre elles. */
+export type Slice = (steps: Steps) => Promise<unknown>;
 
 type Drawn = CanvasImageSource & { width: number; height: number };
 
@@ -92,30 +96,81 @@ export class SuitPrint {
   private back?: HTMLCanvasElement;
   private backTexture?: THREE.CanvasTexture;
   private readonly sources: THREE.SkinnedMesh[];
+  private readonly parentOf: (source: THREE.SkinnedMesh) => THREE.Object3D;
   private unsubscribe?: () => void;
   /** Le nom d'un autre coureur ; absent : le mien, suivi. */
   private wearer?: string;
+  private legs = true;
+  /** La construction par tranches en route : rien n'en est posé sur le personnage. */
+  private job?: { suit: SuitLogo; steps: Steps; done: Promise<void> };
 
-  constructor(sources: THREE.SkinnedMesh[]) {
+  /** `parentOf` : où poser les dessins d'un maillage (à côté de lui par défaut). */
+  constructor(sources: THREE.SkinnedMesh[], parentOf: (source: THREE.SkinnedMesh) => THREE.Object3D = (s) => s.parent!) {
     this.sources = sources;
+    this.parentOf = parentOf;
   }
 
   /**
    * Montre la combinaison de ce pays, ou la retire (`undefined`). Les dessins ne se préparent que lorsqu'on la porte.
    * `legs` : le cuissard est dessiné (la photo du seul maillot ne montre pas le recouvrement de ses côtés).
+   * `slice` : une combinaison à construire l'est par tranches (`building`), et rien n'en paraît avant la fin. Sans
+   * `slice`, tout est fait au retour.
    */
-  apply(suit: SuitLogo | undefined, legs = true, wearer?: string): void {
+  apply(suit: SuitLogo | undefined, legs = true, wearer?: string, slice?: Slice): void {
     const renamed = wearer !== this.wearer;
     this.wearer = wearer;
-    if (suit !== this.shown || (renamed && suit)) {
+    this.legs = legs;
+    // Une construction en route pour une autre combinaison ou un autre nom est abandonnée.
+    if (this.job && (renamed || this.job.suit !== suit)) this.cancel();
+    if (this.job) return;
+    if (suit !== this.shown) {
       this.dispose();
-      this.shown = suit;
-      if (suit && typeof document !== 'undefined') {
-        this.build();
-        if (wearer === undefined) this.unsubscribe = wearerName.subscribe(() => this.drawBack());
+      if (!suit || typeof document === 'undefined') this.shown = suit;
+      else if (slice) this.start(suit, slice);
+      else {
+        this.shown = suit; // même en échec : une repeinte ne recommence pas
+        drain(this.build(suit));
       }
+    } else if (renamed) {
+      this.drawBack();
+      this.follow();
     }
     for (const m of this.legMeshes) m.visible = legs;
+  }
+
+  /** La construction par tranches en route : résolue quand la combinaison est posée ou abandonnée. */
+  get building(): Promise<void> | undefined {
+    return this.job?.done;
+  }
+
+  private start(suit: SuitLogo, slice: Slice): void {
+    const job = { suit, steps: this.build(suit), done: Promise.resolve() };
+    this.job = job;
+    job.done = slice(job.steps).then(
+      () => {
+        if (this.job === job) this.job = undefined;
+      },
+      (e: unknown) => {
+        if (this.job !== job) return;
+        this.job = undefined;
+        this.shown = suit; // ce porteur reste sans dessin : recommencer échouerait de même
+        console.warn('rendu 3D : combinaison impossible à dessiner', e);
+      },
+    );
+  }
+
+  /** Arrête la construction en route : ce qui était fait est libéré. */
+  private cancel(): void {
+    const job = this.job;
+    this.job = undefined;
+    job?.steps.return();
+  }
+
+  /** Suit mon nom quand c'est moi qui porte la combinaison, et elle seulement. */
+  private follow(): void {
+    this.unsubscribe?.();
+    const mine = this.wearer === undefined && this.backTexture;
+    this.unsubscribe = mine ? wearerName.subscribe(() => this.drawBack()) : undefined;
   }
 
   private drawBack(): void {
@@ -125,115 +180,146 @@ export class SuitPrint {
     this.backTexture.needsUpdate = true;
   }
 
-  private build(): void {
-    const art = SUIT_ART[this.shown!];
+  /**
+   * Prépare la combinaison à l'écart, un canevas ou un dessin posé par étape, et ne la met sur le personnage qu'à la
+   * dernière. Abandonnée en route (`return`) ou en échec, elle libère ce qui était fait.
+   */
+  private *build(suit: SuitLogo): Steps {
+    const art = SUIT_ART[suit];
     const size = (k: keyof typeof SIZES) => art.sizes?.[k] ?? SIZES[k];
-    const around = canvasOf(size('around'));
-    art.around(around.getContext('2d')!);
-    const front = canvasOf(size('front'));
-    art.front(front.getContext('2d')!, logoImage);
-    this.back = canvasOf(size('back'));
-    const sleeve = canvasOf(size('sleeve'));
-    art.sleeve(sleeve.getContext('2d')!);
-    const sleeveTexture = textureOf(sleeve, true);
-    this.backTexture = textureOf(this.back, false);
-    this.drawBack();
-
-    const trunk = (key: string, texture: THREE.CanvasTexture, projection: Layer['projection'], over = false): Layer => ({ key, target: over ? TRUNK_TARGET : TRUNK_BLENDED, projection, texture, over });
-    const arm = (side: 'l' | 'r'): Layer => ({
-      key: `sleeve-${side}`,
-      target: { frame: `upperarm_${side}`, carriers: new Set([`upperarm_${side}`]), regions: SLEEVE, feather: BLEND },
-      projection: (source) => aroundSleeve(towardChest(source, `upperarm_${side}`)),
-      texture: sleeveTexture,
-    });
-    // Le liseré clair sur le côté du cuissard est de la zone du maillot : la couleur du cuissard le recouvre.
-    const cover = canvasOf({ width: 4, height: 4 });
-    const ctx = cover.getContext('2d')!;
-    ctx.fillStyle = art.legCover;
-    ctx.fillRect(0, 0, 4, 4);
-    const leg = (side: 'l' | 'r'): Layer => ({
-      key: `leg-${side}`,
-      target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.jersey]), soft: true },
-      projection: () => () => () => [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5]],
-      texture: textureOf(cover, false),
-      flat: true,
-    });
-    // Un dessin sur le côté extérieur de la cuisse (le nom du club), par-dessus le recouvrement du cuissard.
-    let thighTexture: THREE.CanvasTexture | undefined;
-    if (art.thigh) {
-      const thigh = canvasOf(size('thigh'));
-      art.thigh(thigh.getContext('2d')!);
-      thighTexture = textureOf(thigh, false);
-    }
-    const thighText = (side: 'l' | 'r'): Layer => ({
-      key: `leg-text-${side}`,
-      target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.shorts, REGION.jersey]) },
-      projection: () => onThighSide(side === 'l' ? 1 : -1),
-      texture: thighTexture!,
-      over: true,
-    });
-    // Le revers de jambe, imprimé sur toute la bande qui fait le tour de la cuisse.
-    let cuffTexture: THREE.CanvasTexture | undefined;
-    if (art.cuff) {
-      const cuff = canvasOf(size('cuff'));
-      art.cuff(cuff.getContext('2d')!);
-      cuffTexture = textureOf(cuff, true);
-    }
-    const cuff = (side: 'l' | 'r'): Layer => ({
-      key: `leg-cuff-${side}`,
-      target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.shortsBand]) },
-      projection: () => aroundSleeve(new THREE.Vector3(side === 'l' ? -1 : 1, 0, 0)),
-      texture: cuffTexture!,
-    });
-    // Les dessins posés sur un fond imprimé (nom, fermeture éclair) passent devant lui.
-    const layers: Layer[] = [
-      trunk('around', textureOf(around, true), () => aroundTrunk),
-      trunk('front', textureOf(front, false), () => onTrunkSide(1), true),
-      trunk('back', this.backTexture, () => onTrunkSide(-1, BACK_REACH), true),
-      arm('l'),
-      arm('r'),
-      leg('l'),
-      leg('r'),
-      ...(thighTexture ? [thighText('l'), thighText('r')] : []),
-      ...(cuffTexture ? [cuff('l'), cuff('r')] : []),
-    ];
-    layers.forEach((layer, order) => {
-      const faded = layer.target.feather !== undefined || layer.target.soft === true;
-      const material = new THREE.MeshStandardNodeMaterial({
-        map: layer.texture,
-        // Une impression sublimée garde ses couleurs vives à l'ombre : la texture brille un peu d'elle-même.
-        ...(art.emissive && !layer.flat ? { emissive: 0xffffff, emissiveMap: layer.texture, emissiveIntensity: art.emissive } : {}),
-        roughness: DEFAULT_FINISH.shorts.roughness,
-        metalness: 0,
-        // Fondu, bords de lettres lissés : les couches se mêlent au lieu de se découper ; elles ne s'écrivent pas dans la
-        // profondeur et passent dans l'ordre (les fonds, puis les dessins posés dessus).
-        transparent: true,
-        alphaTest: 0.01,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      });
-      if (faded) material.opacityNode = attribute('fade', 'float');
-      this.materials.push(material);
-      for (const source of this.sources) {
-        let byLayer = geometries.get(source.geometry);
-        if (!byLayer) geometries.set(source.geometry, (byLayer = new Map()));
-        let geometry = byLayer.get(layer.key);
-        if (geometry === undefined) byLayer.set(layer.key, (geometry = buildDecal(source, layer.target, layer.projection(source, layer.target)) ?? null));
-        if (!geometry) continue;
-        const mesh = new THREE.SkinnedMesh(geometry, material);
-        source.parent!.add(mesh);
-        mesh.bind(source.skeleton, new THREE.Matrix4());
-        mesh.frustumCulled = false;
-        mesh.renderOrder = (layer.over ? 200 : 100) + order;
-        this.meshes.push(mesh);
-        if (layer.key.startsWith('leg')) this.legMeshes.push(mesh);
+    const textures: THREE.CanvasTexture[] = [];
+    const materials: THREE.MeshStandardNodeMaterial[] = [];
+    const meshes: { mesh: THREE.SkinnedMesh; source: THREE.SkinnedMesh; leg: boolean }[] = [];
+    let posed = false;
+    const print = (dims: { width: number; height: number }, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false) => {
+      const canvas = canvasOf(dims);
+      draw(canvas.getContext('2d')!);
+      const texture = textureOf(canvas, repeat);
+      textures.push(texture);
+      return { canvas, texture };
+    };
+    try {
+      const around = print(size('around'), (ctx) => art.around(ctx), true).texture;
+      yield;
+      const front = print(size('front'), (ctx) => art.front(ctx, logoImage)).texture;
+      yield;
+      const back = print(size('back'), (ctx) => art.back(ctx, logoImage, this.wearer ?? wearerName.get()));
+      yield;
+      const sleeveTexture = print(size('sleeve'), (ctx) => art.sleeve(ctx), true).texture;
+      yield;
+      // Le liseré clair sur le côté du cuissard est de la zone du maillot : la couleur du cuissard le recouvre.
+      const cover = print({ width: 4, height: 4 }, (ctx) => {
+        ctx.fillStyle = art.legCover;
+        ctx.fillRect(0, 0, 4, 4);
+      }).texture;
+      yield;
+      // Un dessin sur le côté extérieur de la cuisse (le nom du club), par-dessus le recouvrement du cuissard.
+      let thighTexture: THREE.CanvasTexture | undefined;
+      if (art.thigh) {
+        thighTexture = print(size('thigh'), (ctx) => art.thigh!(ctx)).texture;
+        yield;
       }
-    });
+      // Le revers de jambe, imprimé sur toute la bande qui fait le tour de la cuisse.
+      let cuffTexture: THREE.CanvasTexture | undefined;
+      if (art.cuff) {
+        cuffTexture = print(size('cuff'), (ctx) => art.cuff!(ctx), true).texture;
+        yield;
+      }
+
+      const trunk = (key: string, texture: THREE.CanvasTexture, projection: Layer['projection'], over = false): Layer => ({ key, target: over ? TRUNK_TARGET : TRUNK_BLENDED, projection, texture, over });
+      const arm = (side: 'l' | 'r'): Layer => ({
+        key: `sleeve-${side}`,
+        target: { frame: `upperarm_${side}`, carriers: new Set([`upperarm_${side}`]), regions: SLEEVE, feather: BLEND },
+        projection: (source) => aroundSleeve(towardChest(source, `upperarm_${side}`)),
+        texture: sleeveTexture,
+      });
+      const leg = (side: 'l' | 'r'): Layer => ({
+        key: `leg-${side}`,
+        target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.jersey]), soft: true },
+        projection: () => () => () => [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5]],
+        texture: cover,
+        flat: true,
+      });
+      const thighText = (side: 'l' | 'r'): Layer => ({
+        key: `leg-text-${side}`,
+        target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.shorts, REGION.jersey]) },
+        projection: () => onThighSide(side === 'l' ? 1 : -1),
+        texture: thighTexture!,
+        over: true,
+      });
+      const cuff = (side: 'l' | 'r'): Layer => ({
+        key: `leg-cuff-${side}`,
+        target: { frame: `thigh_${side}`, carriers: new Set([`thigh_${side}`]), regions: new Set([REGION.shortsBand]) },
+        projection: () => aroundSleeve(new THREE.Vector3(side === 'l' ? -1 : 1, 0, 0)),
+        texture: cuffTexture!,
+      });
+      // Les dessins posés sur un fond imprimé (nom, fermeture éclair) passent devant lui.
+      const layers: Layer[] = [
+        trunk('around', around, () => aroundTrunk),
+        trunk('front', front, () => onTrunkSide(1), true),
+        trunk('back', back.texture, () => onTrunkSide(-1, BACK_REACH), true),
+        arm('l'),
+        arm('r'),
+        leg('l'),
+        leg('r'),
+        ...(thighTexture ? [thighText('l'), thighText('r')] : []),
+        ...(cuffTexture ? [cuff('l'), cuff('r')] : []),
+      ];
+      for (const [order, layer] of layers.entries()) {
+        const faded = layer.target.feather !== undefined || layer.target.soft === true;
+        const material = new THREE.MeshStandardNodeMaterial({
+          map: layer.texture,
+          // Une impression sublimée garde ses couleurs vives à l'ombre : la texture brille un peu d'elle-même.
+          ...(art.emissive && !layer.flat ? { emissive: 0xffffff, emissiveMap: layer.texture, emissiveIntensity: art.emissive } : {}),
+          roughness: DEFAULT_FINISH.shorts.roughness,
+          metalness: 0,
+          // Fondu, bords de lettres lissés : les couches se mêlent au lieu de se découper ; elles ne s'écrivent pas dans la
+          // profondeur et passent dans l'ordre (les fonds, puis les dessins posés dessus).
+          transparent: true,
+          alphaTest: 0.01,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        });
+        if (faded) material.opacityNode = attribute('fade', 'float');
+        materials.push(material);
+        for (const source of this.sources) {
+          let byLayer = geometries.get(source.geometry);
+          if (!byLayer) geometries.set(source.geometry, (byLayer = new Map()));
+          let geometry = byLayer.get(layer.key);
+          if (geometry === undefined) byLayer.set(layer.key, (geometry = buildDecal(source, layer.target, layer.projection(source, layer.target)) ?? null));
+          if (geometry) {
+            const mesh = new THREE.SkinnedMesh(geometry, material);
+            mesh.bind(source.skeleton, new THREE.Matrix4());
+            mesh.frustumCulled = false;
+            mesh.userData.noShadow = true; // comme l'écusson : le corps porte déjà l'ombre
+            mesh.renderOrder = (layer.over ? 200 : 100) + order;
+            meshes.push({ mesh, source, leg: layer.key.startsWith('leg') });
+          }
+          yield;
+        }
+      }
+
+      for (const { mesh, source, leg: onLeg } of meshes) {
+        this.parentOf(source).add(mesh);
+        this.meshes.push(mesh);
+        if (onLeg) this.legMeshes.push(mesh);
+      }
+      this.materials.push(...materials);
+      this.back = back.canvas;
+      this.backTexture = back.texture;
+      this.shown = suit;
+      posed = true;
+      for (const m of this.legMeshes) m.visible = this.legs;
+      this.follow();
+    } finally {
+      if (!posed) for (const made of [...textures, ...materials]) made.dispose();
+    }
   }
 
-  /** Retire les dessins du personnage, libère leurs textures et cesse de suivre mon nom. */
+  /** Retire les dessins du personnage, libère leurs textures, cesse de suivre mon nom et arrête la construction en route. */
   dispose(): void {
+    this.cancel();
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.shown = undefined;

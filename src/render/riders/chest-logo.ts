@@ -4,7 +4,9 @@ import crestUrl from '../../assets/logos/crest.png?url';
 import { REGION } from '../core/asset-contract';
 import type { Kit, RegionMaterial } from '../core/region-material';
 import type { RegionName } from '../core/asset-contract';
-import { isSuit, preloadSuit, SuitPrint, suitReady } from './suit-print';
+import { isSuit, preloadSuit, SuitPrint, suitReady, type Slice } from './suit-print';
+import { overFrames } from '../core/over-frames';
+import type { Steps } from '../../shared/util/background';
 
 /**
  * Où s'imprime l'écusson, vu dans le repère de l'os `chest` à la pose de liaison (x vers la gauche, y le long du buste), en m.
@@ -88,6 +90,42 @@ function decal(source: THREE.SkinnedMesh): THREE.BufferGeometry {
 /** Une géométrie par modèle, partagée par tous les coureurs qui le portent. */
 const decals = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
+/** Les maillages à squelette d'un personnage qui reçoivent un dessin. */
+function printable(figure: THREE.Object3D): THREE.SkinnedMesh[] {
+  const sources: THREE.SkinnedMesh[] = [];
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
+  });
+  return sources;
+}
+
+/** La géométrie de l'écusson sur ce maillage, calculée à la première demande. */
+function decalOf(source: THREE.SkinnedMesh): THREE.BufferGeometry {
+  let geometry = decals.get(source.geometry);
+  if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
+  return geometry;
+}
+
+/** Les géométries de l'écusson d'un modèle, calculées d'avance, un maillage par étape : le premier coureur les trouve prêtes. */
+export function* decalSteps(figure: THREE.Object3D): Steps {
+  for (const source of printable(figure)) {
+    decalOf(source);
+    yield;
+  }
+}
+
+/** Prépare le programme graphique d'un objet encore caché (`compileUnseen`). */
+export type Prepare = (object: THREE.Object3D) => Promise<unknown>;
+
+/** Les combinaisons d'amis en attente : une seule se construit à la fois, pour n'en ajouter qu'une étape par image. */
+let queue: Promise<unknown> = Promise.resolve();
+const inSlices: Slice = (steps) => {
+  const built = queue.then(() => overFrames(steps));
+  queue = built.catch(() => {});
+  return built;
+};
+
 const URLS: Partial<Record<Logo, string>> = { crest: crestUrl };
 const loading = new Map<Logo, Promise<THREE.Texture | undefined>>();
 const ready = new Map<Logo, THREE.Texture>();
@@ -118,45 +156,87 @@ export function preloadLogo(logo: Logo): Promise<THREE.Texture | undefined> {
  * L'écusson du maillot, imprimé sur le personnage et porté par son squelette, visible seulement quand la tenue en porte
  * un. Non éclairé (ses vraies couleurs, de face comme de dos), une seule texture partagée ; la matière à zones, sans
  * coordonnées de texture, ne peut pas le peindre. Une combinaison de triathlon (`SuitPrint`) prend sa place quand la tenue en porte une.
+ *
+ * Avec `prepare` (un ami, en pleine sortie), rien ne fige l'image : la combinaison se construit par tranches (`slice`), et
+ * un dessin neuf reste caché le temps que son programme soit prêt. Sans lui, tout est fait au retour.
  */
 export class ChestLogo {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 });
   private readonly suit: SuitPrint;
-  private wanted?: Logo;
+  /** Écusson et combinaison sont posés sous ces groupes (un par parent du corps) : on les cache d'un coup, sans toucher à ce que chaque dessin montre. */
+  private readonly holders = new Map<THREE.Object3D, THREE.Group>();
+  /** Les matières déjà préparées : les mêmes dessins ne se recompilent pas. */
+  private readonly prepared = new WeakSet<THREE.Material>();
+  private preparing = false;
+  /** La dernière tenue demandée : un chargement qui aboutit après une autre repeinte ne la remplace pas. */
+  private kit: Kit = {};
+  private only?: readonly RegionName[];
+  private shown = true;
+  private disposed = false;
 
   /** `figure` : le personnage (son maillage à squelette reçoit l'écusson). */
-  constructor(figure: THREE.Object3D, material: RegionMaterial, kit?: Kit) {
-    const sources: THREE.SkinnedMesh[] = [];
-    figure.traverse((o) => {
-      const mesh = o as THREE.SkinnedMesh;
-      if (mesh.isSkinnedMesh && mesh.geometry.getAttribute('_region')) sources.push(mesh);
-    });
-    this.suit = new SuitPrint(sources);
+  constructor(
+    figure: THREE.Object3D,
+    material: RegionMaterial,
+    kit?: Kit,
+    private readonly prepare?: Prepare,
+    private readonly slice: Slice = inSlices,
+  ) {
+    const sources = printable(figure);
+    const holderOf = (source: THREE.SkinnedMesh) => {
+      let holder = this.holders.get(source.parent!);
+      if (!holder) {
+        this.holders.set(source.parent!, (holder = new THREE.Group()));
+        source.parent!.add(holder);
+      }
+      return holder;
+    };
+    this.suit = new SuitPrint(sources, holderOf);
     for (const source of sources) {
-      let geometry = decals.get(source.geometry);
-      if (!geometry) decals.set(source.geometry, (geometry = decal(source)));
-      const mesh = new THREE.SkinnedMesh(geometry, this.material);
-      source.parent!.add(mesh);
+      const mesh = new THREE.SkinnedMesh(decalOf(source), this.material);
+      holderOf(source).add(mesh);
       mesh.bind(source.skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
+      mesh.userData.noShadow = true; // le corps porte déjà l'ombre, et son programme d'ombre n'est pas préparé
       this.meshes.push(mesh);
     }
     this.apply(kit ?? {});
     material.onPaint = (next, only) => this.apply(next, only);
   }
 
+  /** Cache ou remontre l'écusson et la combinaison sans rien refaire (un coureur qui s'éloigne puis revient). */
+  show(shown: boolean): void {
+    if (shown === this.shown) return;
+    this.shown = shown;
+    this.reveal();
+  }
+
   /** Montre l'écusson ou la combinaison de la tenue, dès que leurs dessins sont chargés ; cachés sans logo ou en attendant. */
   private apply(kit: Kit, only?: readonly RegionName[]): void {
+    if (this.disposed) return;
+    this.kit = kit;
+    this.only = only;
+    // Rien n'est retiré tant qu'une préparation lit les dessins : la dernière tenue est posée quand elle finit.
+    if (this.preparing) return;
+    this.draw(kit, only);
+    this.reveal();
+  }
+
+  private draw(kit: Kit, only?: readonly RegionName[]): void {
     const logo = kit.logo;
-    this.wanted = logo;
     if (isSuit(logo)) {
       for (const m of this.meshes) m.visible = false;
-      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer);
-      else {
+      if (suitReady()) {
+        this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer, this.prepare && this.slice);
+        // Construite par tranches : une fois posée, elle reste à préparer et à montrer.
+        void this.suit.building?.then(() => {
+          if (this.kit === kit) this.apply(kit, only);
+        });
+      } else {
         this.suit.apply(undefined);
         void preloadLogo(logo).then(() => {
-          if (this.wanted === logo) this.apply(kit, only);
+          if (this.kit === kit) this.apply(kit, only);
         });
       }
       return;
@@ -174,17 +254,56 @@ export class ChestLogo {
       }
       return;
     }
-    void preloadLogo(logo).then(() => {
-      if (this.wanted === logo) this.apply(kit);
+    void preloadLogo(logo).then((loaded) => {
+      // Sans dessin (fichier introuvable), on n'insiste pas : redemander tournerait sans fin.
+      if (loaded && this.kit === kit) this.apply(kit, only);
     });
   }
 
-  /** Retire l'écusson ou la combinaison et libère ce qui est à ce personnage (les dessins partagés restent). */
+  /** Montre les dessins, ou les garde cachés et les prépare d'abord s'il y en a de neufs. */
+  private reveal(): void {
+    if (this.preparing || this.disposed) return;
+    const fresh: THREE.Material[] = [];
+    if (this.prepare) {
+      for (const holder of this.holders.values()) {
+        for (const o of holder.children) {
+          const material = (o as THREE.Mesh).material as THREE.Material;
+          if (o.visible && !this.prepared.has(material)) fresh.push(material);
+        }
+      }
+    }
+    for (const holder of this.holders.values()) holder.visible = this.shown && !fresh.length;
+    if (fresh.length) void this.prepareThenReveal(fresh);
+  }
+
+  private async prepareThenReveal(fresh: readonly THREE.Material[]): Promise<void> {
+    this.preparing = true;
+    try {
+      await Promise.all([...this.holders.values()].map((holder) => this.prepare!(holder)));
+    } catch (e) {
+      console.warn('rendu 3D : préparation du dessin impossible', e); // il compilera à sa première image
+    }
+    for (const material of fresh) this.prepared.add(material);
+    this.preparing = false;
+    if (this.disposed) this.free();
+    else this.apply(this.kit, this.only);
+  }
+
+  /**
+   * Retire l'écusson et la combinaison du personnage et libère ce qui est à lui : sa matière, les textures de la
+   * combinaison, l'abonnement au nom. La géométrie et le dessin de l'écusson, partagés entre coureurs, restent. Pendant
+   * une préparation, ils sont retirés tout de suite mais libérés à sa fin : elle renverrait sinon les textures à la puce.
+   */
   dispose(): void {
-    this.wanted = undefined;
-    this.suit.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const holder of this.holders.values()) holder.removeFromParent();
+    if (!this.preparing) this.free();
+  }
+
+  private free(): void {
+    this.suit.apply(undefined);
     for (const m of this.meshes) m.removeFromParent();
-    this.meshes.length = 0;
     this.material.dispose();
   }
 }

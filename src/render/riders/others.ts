@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
-import { lightRiderAssets } from './light-assets';
+import { lightRiderAssets, lightRunnerModel } from './light-assets';
+import { overFrames } from '../core/over-frames';
+import type { Prepare } from './chest-logo';
 import { kitOfRider } from './rider-kit';
-import { kitFor } from './jersey';
-import { Runner } from './runner';
+import { Runner, runnerSteps } from './runner';
 import { ACTIVITY_LABEL, isParked, type Activity, type LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
 import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
@@ -73,8 +74,16 @@ export interface PlacedRider {
   activity?: Activity;
 }
 
-interface Shown {
+/** Le coureur 3D d'un autre, et ce qui est peint sur lui : on ne repeint que si cela change. */
+interface Dressed {
   body: Rider | Runner;
+  /** `prints` : peint avec son écusson ou sa combinaison ; sinon ils restent à faire quand il se rapproche. */
+  worn: { outfit: Wardrobe['outfit']; name: string; prints: boolean };
+}
+
+interface Shown extends Dressed {
+  /** Le modèle complet, habillé d'un dessin, mis de côté le temps qu'il est au modèle allégé : à son retour, rien à refaire. */
+  parked?: Dressed;
   sport: LookSport;
   figure: Figure;
   heading: number;
@@ -84,10 +93,12 @@ interface Shown {
   close: boolean;
   /** Le vélo monté. */
   bike: BikeModel;
-  /** Ce qui est peint sur lui : on ne repeint que si cela change. */
-  worn?: { outfit: Wardrobe['outfit']; name: string; prints: boolean };
   gait: Parameters<Runner['animate']>[2];
 }
+
+/** La même allure. La salle redit la tenue dans un objet neuf à chaque changement d'activité : le contenu fait foi. */
+const sameLook = (worn: Dressed['worn'], r: RemoteRiderView) =>
+  worn.name === r.name && (worn.outfit === r.outfit || JSON.stringify(worn.outfit) === JSON.stringify(r.outfit));
 
 /**
  * Les autres coureurs dans la scène : un `Rider` (à vélo) ou un `Runner` (à pied) par coureur proche, créé à l'arrivée, retiré au départ ou quand il
@@ -110,6 +121,12 @@ export class OthersLayer {
   /** Les modèles des coureurs à pied ; `null` : indisponible, ses coureurs sont dessinés à vélo. */
   private readonly runners = new Map<Figure, THREE.Group | null>();
   private readonly loadingRunners = new Set<Figure>();
+  /** Le coureur à pied allégé de chaque personnage, prêt à paraître ; `null` s'il n'a pas pu être fait. */
+  private readonly lightRunners = new Map<Figure, THREE.Group | null>();
+  private readonly lighteningRunners = new Set<Figure>();
+  /** Un coureur par modèle compilé, jamais montré : libéré, le moteur oublierait son programme avec sa matière. */
+  private readonly rehearsed: Runner[] = [];
+  private disposed = false;
   private readonly triModels = new Map<string, RiderAssets>();
   /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi ; `null` : indisponible. */
   private triBike?: THREE.Group | null;
@@ -117,8 +134,9 @@ export class OthersLayer {
 
   /**
    * `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine.
-   * `loadRunner` : de même pour les coureurs à pied, au premier qui court ; `prepare` compile ses matières avant qu'il
-   * paraisse, pour que l'image ne se fige pas.
+   * `loadRunner` : de même pour les coureurs à pied, au premier qui court ; `prepare` compile un coureur à pied ou un
+   * dessin neuf avant qu'il paraisse, pour que l'image ne se fige pas.
+   * `lightenRunner` : fait le modèle allégé du coureur à pied, au premier qu'on voit au-delà des plus proches.
    */
   constructor(
     assets: RiderAssets,
@@ -127,8 +145,9 @@ export class OthersLayer {
     private readonly loadAssets?: (figure: Figure) => Promise<RiderAssets>,
     private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
     private readonly loadRunner?: (figure: Figure) => Promise<THREE.Group>,
-    private readonly prepare?: (o: THREE.Object3D) => Promise<unknown>,
+    private readonly prepare?: Prepare,
     private readonly loadBike?: (model: BikeModel) => Promise<THREE.Group>,
+    private readonly lightenRunner: (full: THREE.Group) => Promise<THREE.Group> = lightRunnerModel,
   ) {
     this.models.set('m', assets);
   }
@@ -193,15 +212,43 @@ export class OthersLayer {
     this.loadingRunners.add(figure);
     this.loadRunner(figure)
       .then(async (avatar) => {
-        if (this.prepare) {
-          const sample = new Runner(avatar);
-          await this.prepare(sample.group).catch(() => {});
-          sample.dispose();
-        }
+        if (this.disposed) return;
+        await this.rehearseRunner(avatar);
         this.runners.set(figure, avatar);
       })
       .catch(() => this.runners.set(figure, null));
     return undefined;
+  }
+
+  /**
+   * Avant qu'un premier coureur à pied d'un modèle paraisse : ses poses se calculent et son programme se compile hors de
+   * la boucle d'images, sur un coureur jamais montré, gardé avec la couche.
+   */
+  private async rehearseRunner(model: THREE.Group): Promise<void> {
+    if (this.disposed || !this.prepare) return;
+    const sample = new Runner(model);
+    this.rehearsed.push(sample);
+    await this.prepare(sample.group).catch((e: unknown) => console.warn('rendu 3D : préparation du coureur impossible', e)); // il compilera à sa première image
+  }
+
+  /**
+   * Le coureur à pied allégé de `figure`, fait quand on en voit un au-delà des plus proches ; en attendant, ou s'il
+   * échoue, ses coureurs sont complets. Ses poses et son écusson se calculent une étape par image, puis il se compile.
+   */
+  private prepareLightRunner(figure: Figure, full: THREE.Group): void {
+    if (this.lighteningRunners.has(figure)) return;
+    this.lighteningRunners.add(figure);
+    void this.lightenRunner(full)
+      .then(async (light) => {
+        if (this.disposed) return;
+        await overFrames(runnerSteps(light));
+        await this.rehearseRunner(light);
+        this.lightRunners.set(figure, light);
+      })
+      .catch((e: unknown) => {
+        console.warn('rendu 3D : coureur allégé indisponible', e);
+        this.lightRunners.set(figure, null);
+      });
   }
 
   /** Nombre de coureurs actuellement dans la scène. */
@@ -258,35 +305,58 @@ export class OthersLayer {
       const figure = (sport === 'run' ? onFoot : full) ? r.figure : s?.figure;
       if (!figure) continue;
       const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
+      if (sport === 'run' && !close) this.prepareLightRunner(figure, this.runners.get(figure)!);
+      const lightRunner = sport === 'run' && !close ? this.lightRunners.get(figure) : undefined;
       const lightModel = sport === 'bike' && !close ? this.lightModels.get(`${figure}/${bike}`) : undefined;
-      const light = !!lightModel;
+      const light = !!(lightModel ?? lightRunner);
       const model = sport === 'bike' ? (lightModel ?? this.assetsOf(figure, bike)!) : undefined;
-      const previous = s && (s.sport !== sport || s.light !== light) ? s : undefined;
-      if (previous) {
-        this.remove(r.slot, previous);
-        s = undefined;
+      const avatar = model ? model.avatar : (lightRunner ?? this.runners.get(figure)!);
+      const kit = () => kitOfRider({ slot: r.slot, name: r.name, sport, outfit: r.outfit }, close);
+      // Le modèle mis de côté ne vaut que pour ce sport, ce personnage et cette allure.
+      if (s?.parked && (s.sport !== sport || s.figure !== figure || !sameLook(s.parked.worn, r))) {
+        s.parked.body.dispose();
+        s.parked = undefined;
       }
-      if (!s) {
-        const body = model ? new Rider(model, kitFor(r.slot)) : new Runner(this.runners.get(figure)!);
+      const previous = s && (s.sport !== sport || s.light !== light) ? s : undefined;
+      if (!s || previous) {
+        // Au retour au modèle complet, celui qu'on a mis de côté ; en s'éloignant, on met de côté celui qui porte un dessin.
+        let dressed = previous?.parked;
+        let parked: Dressed | undefined;
+        if (previous) {
+          this.group.remove(previous.body.group);
+          const aside = light && previous.sport === sport && previous.figure === figure && !!previous.body.material.worn.logo && sameLook(previous.worn, r);
+          if (aside) parked = { body: previous.body, worn: previous.worn };
+          else previous.body.dispose();
+        }
+        dressed ??= {
+          body: model ? new Rider(model, kit(), this.prepare) : new Runner(avatar, kit(), this.prepare),
+          worn: { outfit: r.outfit, name: r.name, prints: close },
+        };
+        const { body } = dressed;
         body.castShadows(this.shadows);
-        s = { body, sport, figure, bike, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
-        if (body instanceof Rider && previous?.body instanceof Rider) body.setCrank(previous.body.crankAngle); // le pédalage continue
+        // Le pédalage ou la foulée continuent d'un modèle à l'autre.
+        if (body instanceof Rider && previous?.body instanceof Rider) body.setCrank(previous.body.crankAngle);
+        if (body instanceof Runner && previous?.body instanceof Runner) body.resume(previous.body);
+        s = { ...dressed, parked, sport, figure, bike, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
         this.shown.set(r.slot, s);
         this.group.add(body.group);
-      } else {
-        // Il a changé de personnage ou de vélo : le nouveau modèle remplace l'ancien sur place.
-        if (s.figure !== figure) s.body.setAvatar(model ? model.avatar : this.runners.get(figure)!);
-        if (s.bike !== bike && model) (s.body as Rider).setBike(model.bike);
+      } else if (s.figure !== figure) {
+        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
+        s.body.setAvatar(avatar);
         s.figure = figure;
-        s.bike = bike;
       }
+      // L'autre vélo se monte sur place (rien à faire si c'est déjà lui).
+      if (s.body instanceof Rider) s.body.setBike(model!.bike);
+      s.bike = bike;
       s.close = close;
-      if (s.worn?.outfit !== r.outfit || s.worn.name !== r.name || s.worn.prints !== close) {
+      // Loin, l'écusson et la combinaison sont cachés, pas retirés : les refaire à chaque retour figerait l'image.
+      if (sameLook(s.worn, r) && (s.worn.prints || !close)) s.worn.outfit = r.outfit;
+      else {
         s.worn = { outfit: r.outfit, name: r.name, prints: close };
-        const kit = kitOfRider({ slot: r.slot, name: r.name, sport, outfit: r.outfit }, close);
-        if (s.body instanceof Rider) s.body.dress(kit);
-        else s.body.material.paint(kit);
+        if (s.body instanceof Rider) s.body.dress(kit());
+        else s.body.material.paint(kit());
       }
+      s.body.showPrints(close);
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;
 
@@ -329,9 +399,14 @@ export class OthersLayer {
     });
   }
 
+  private release(s: Shown): void {
+    s.body.dispose();
+    s.parked?.body.dispose();
+  }
+
   private remove(slot: number, s: Shown): void {
     this.group.remove(s.body.group);
-    s.body.dispose();
+    this.release(s);
     this.shown.delete(slot);
   }
 
@@ -365,7 +440,9 @@ export class OthersLayer {
   }
 
   dispose() {
-    for (const s of this.shown.values()) s.body.dispose();
+    this.disposed = true;
+    for (const s of this.shown.values()) this.release(s);
+    for (const sample of this.rehearsed.splice(0)) sample.dispose();
     this.shown.clear();
     this.group.clear();
   }
