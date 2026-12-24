@@ -1,3 +1,4 @@
+import './garage-door.css';
 import type { DoorState } from '../../app/garage-door';
 import type { DoorSign } from '../calendar/calendar-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';

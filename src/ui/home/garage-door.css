@@ -1,0 +1,52 @@
+/*
+ * La porte du garage : l'enseigne du prochain rendez-vous et le nom des amis (ui/home/garage-visitors-view.ts). Chargée avec
+ * le garage, pour ne pas peser au lancement ; la mise en page de l'accueil reste dans home.css.
+ */
+/* Les noms des amis au-dessus d'eux, derrière la porte : cachés tant qu'on est ailleurs qu'au garage lui-même (chargement,
+   panneau ouvert, départ). */
+:where(:root:not([data-home=classic])) .home:not([data-garage='ready']) .garage-visitors-host, :where(:root:not([data-home=classic])) body:has(:is(.garage-panel, .home-seances)[data-open], .home [data-departing]) .garage-visitors-host { visibility: hidden; }
+:where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
+:where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
+:where(:root:not([data-home=classic])) .garage-visitor-pill { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; min-height: 28px; padding: 0 10px; border-radius: 14px; background: rgb(20 23 26 / .82); }
+:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] .garage-visitor-pill { background: var(--accent); }
+:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='false'] .garage-visitor-pill::before { content: ''; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #51CF66; }
+:where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 4px; font-size: .72rem; opacity: .85; }
+:where(:root:not([data-home=classic])) button.garage-visitor small.garage-visitor-doing { flex-basis: 100%; margin: 0 0 3px; line-height: 1; font-weight: 500; text-align: center; }
+/* La porte dit déjà ce qu'elle est : son étiquette « Amis » s'efface devant l'enseigne et les noms. */
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][data-busy] .garage-spot-tag { opacity: 0; }
+/* L'enseigne du prochain rendez-vous : une plaque sombre pendue au rideau par deux cordons, le jour sur un carton. */
+:where(:root:not([data-home=classic])) button.garage-sign { position: absolute; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: 270px; min-height: 48px; margin: 0; padding: 4px 14px 4px 4px; border: 2px solid #F4E9D8; border-radius: 14px; background: #20242B; color: #fff; font: 700 .9rem/1.2 Barlow, system-ui, sans-serif; text-align: left; pointer-events: auto; box-shadow: 0 8px 18px rgb(20 23 26 / .38); }
+:where(:root:not([data-home=classic])) button.garage-sign[hidden] { display: none; }
+:where(:root:not([data-home=classic])) button.garage-sign::before, :where(:root:not([data-home=classic])) button.garage-sign::after { content: ''; position: absolute; bottom: 100%; left: 24px; width: 2px; height: 12px; background: #20242B; }
+:where(:root:not([data-home=classic])) button.garage-sign::after { left: auto; right: 24px; }
+:where(:root:not([data-home=classic])) .garage-sign-date { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; align-self: stretch; padding: 2px 6px; border-radius: 9px; background: #FFF7EC; color: #14171A; font-family: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+:where(:root:not([data-home=classic])) .garage-sign-date small { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+:where(:root:not([data-home=classic])) .garage-sign-date b { font-size: 1.25rem; line-height: 1; }
+:where(:root:not([data-home=classic])) .garage-sign-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+:where(:root:not([data-home=classic])) .garage-sign-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(:root:not([data-home=classic])) .garage-sign-riders { display: flex; }
+/* Les inscrits, en jetons qui se chevauchent, chacun sa couleur. */
+:where(:root:not([data-home=classic])) .garage-sign-riders span { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 3px; box-sizing: border-box; border: 1.5px solid #20242B; border-radius: 999px; background: #C2410C; color: #fff; font-size: .58rem; }
+:where(:root:not([data-home=classic])) .garage-sign-riders span + span { margin-left: -4px; }
+:where(:root:not([data-home=classic])) .garage-sign-riders span:nth-child(3n+2) { background: #0B7285; }
+:where(:root:not([data-home=classic])) .garage-sign-riders span:nth-child(3n+3) { background: #5F3DC4; }
+/* L'enseigne dit le rendez-vous : le point de la porte et son étiquette se taisent. */
+:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][data-busy]::after { display: none; }
+/* Grand écran : la porte est large, l'enseigne aussi. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  :where(:root:not([data-home=classic])) button.garage-sign { min-height: 60px; max-width: 340px; gap: 12px; padding: 5px 18px 5px 5px; font-size: 1.05rem; }
+  :where(:root:not([data-home=classic])) .garage-sign-date { min-width: 70px; }
+  :where(:root:not([data-home=classic])) .garage-sign-date small { font-size: .76rem; }
+  :where(:root:not([data-home=classic])) .garage-sign-date b { font-size: 1.55rem; }
+  :where(:root:not([data-home=classic])) .garage-sign-riders span { min-width: 23px; height: 23px; font-size: .66rem; }
+}
+/* Salle ouverte : toute l'enseigne passe à l'orange. */
+:where(:root:not([data-home=classic])) button.garage-sign[data-open='true'] { background: var(--accent); }
+:where(:root:not([data-home=classic])) button.garage-sign[data-open='true'] .garage-sign-riders span { border-color: var(--accent); background: #20242B; }
+:where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :where(:root:not([data-home=classic])) button.garage-sign { max-width: 250px; min-height: 44px; }
+}
