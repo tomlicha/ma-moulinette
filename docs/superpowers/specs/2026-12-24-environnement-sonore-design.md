@@ -13,7 +13,7 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 - **Ce qui apporte une information passe devant** : un coureur qui arrive, le sol qui change. Un bruit constant s'efface.
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
-- **On l'entend vraiment sous une musique** (un morceau du commerce tourne autour de −14 LUFS). Premier réglage, à −28 LUFS en roulant : inaudible (Tom, 24 décembre). Au volume par défaut, on vise maintenant −18 LUFS environ à 30 km/h, et un passage de coureur au niveau de la musique ou un peu au-dessus. Un limiteur empêche toute saturation à plein volume.
+- **Discret** : au volume par défaut, environ −28 LUFS à 30 km/h et −19 au passage d'un coureur, pour une musique autour de −14. Tom a comparé avec une version 10 dB plus forte et l'a trouvée trop forte (24 décembre). Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
 
 ## Les sons
 

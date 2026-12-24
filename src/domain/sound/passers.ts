@@ -27,7 +27,7 @@ export const VOICES = 3;
 /** Au-delà, on n'entend plus un vélo, en m. */
 export const HEARING_M = 25;
 /** Distance où son niveau est tombé de moitié, en m. */
-const HALF_M = 7;
+const HALF_M = 5;
 /** Part de son niveau que garde un coureur qui reste à la même place, et écart de vitesse où il l'a en entier, en m/s. */
 const STEADY = 0.2;
 const CLEAR_MS = 1.5;
