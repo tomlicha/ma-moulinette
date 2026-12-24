@@ -31,10 +31,19 @@ export function composeOnline(w: Wiring): void {
     api: { list: () => fetchFriends(), add: (id) => changeFriend({ add: id }), remove: (id) => changeFriend({ remove: id }) },
     world: w.world,
   });
+  // Arrivées, départs, et mon retour dans la salle : la porte du garage en tient compte.
+  const rosterListeners: ((left: boolean) => void)[] = [];
+  const rosterChanged = (left: boolean) => rosterListeners.forEach((cb) => cb(left));
+  const previousOnRoster = w.world.onRoster;
+  w.world.onRoster = (event, name) => {
+    previousOnRoster?.(event, name);
+    rosterChanged(event === 'leave');
+  };
   const previousOnStatus = w.world.onStatus;
   w.world.onStatus = (s) => {
     previousOnStatus?.(s);
     if (s === 'online') {
+      rosterChanged(false);
       void friends.load();
       if (groups.worldBack()) w.log('séance de groupe : place reprise');
     } else {
@@ -80,6 +89,9 @@ export function composeOnline(w: Wiring): void {
       groups.on('online', cb);
       friends.on('changed', cb);
     },
+    here: (slot) => w.world.has(slot),
+    onRoster: (cb) => rosterListeners.push(cb),
+    panelOpen: () => $<HTMLDialogElement>('online-panel').open,
     blockReason: riderBlock,
     // Depuis la porte : le personnage ne va vers la porte qu'une fois l'ami d'accord (composition/departure-kit.ts).
     join: (slot, name) => w.departure.askFriend(slot, name),
@@ -93,6 +105,7 @@ export function composeOnline(w: Wiring): void {
       ...real,
       connected: () => true,
       riders: () => (real.connected() ? real.riders() : demo),
+      here: (slot) => !real.connected() || real.here(slot),
       join: (slot, name) => (real.connected() ? real.join(slot, name) : w.log(`garage : ami factice « ${name} », rien à rejoindre`)),
     };
   }
