@@ -1,4 +1,5 @@
 ﻿import { GroundedInstances } from './grounded-instances';
+import { NearbyInstances } from './nearby-instances';
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { keepNearShadowSharp, setSunShadowLevel } from '../core/sun-shadow';
@@ -716,6 +717,9 @@ function buildSky(tones: Tones): THREE.Mesh {
   return m;
 }
 
+/** Jusqu'où se dessinent les portes, escaliers et balcons de la ville, en m. */
+const DETAIL_REACH_M = 220;
+
 export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): World {
   return drain(buildWorldSteps(layout, scene, opts, assets, womanAssets));
 }
@@ -742,7 +746,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const realBuildings = yield* buildRealBuildings(layout, places.clearings, winter);
   // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
   const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter);
-  const houses = new GroundedInstances([...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[]);
+  // Les portes, escaliers et balcons de la ville ne se dessinent qu'autour du cycliste ; le reste des maisons et des
+  // immeubles, partout où le sol est dessiné.
+  const lots = [...realBuildings.children, ...cityBuildings.children] as THREE.InstancedMesh[];
+  const houses = new GroundedInstances(lots.filter((m) => !m.userData.nearby));
+  const details = new NearbyInstances(lots.filter((m) => m.userData.nearby), DETAIL_REACH_M);
   yield;
   const skyRoad = yield* buildSkyRoadSteps(layout, tones);
   yield;
@@ -875,6 +883,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     },
     prime(x, z) {
       near.update(x, z);
+      details.update(x, z);
       terrain.prime(x, z);
       houses.update(terrain);
       decor.prime(x, z);
@@ -884,6 +893,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       // Avant la précompilation des shaders : sinon elle prépare le décor de Noël de tout le réseau.
       christmas?.update(x, z);
       near.update(x, z);
+      details.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
       houses.update(terrain);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
@@ -900,6 +910,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     update(dtS, rider) {
       if (rider) lastRider = { x: rider.x, z: rider.z };
       if (rider) near.update(rider.x, rider.z);
+      if (rider) details.update(rider.x, rider.z);
       if (rider && !filling) {
         terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);
