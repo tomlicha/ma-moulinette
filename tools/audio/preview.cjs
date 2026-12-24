@@ -29,6 +29,7 @@ const url = process.argv[3] ?? 'http://localhost:5199/';
 /** Joué dans la page. */
 async function render() {
   const { RideVoices } = await import('/src/infra/audio/ride-voices.ts');
+  const { createLimiter } = await import('/src/infra/audio/limiter.ts');
   const { rideMix } = await import('/src/domain/sound/ride-mix.ts');
   const { Passers } = await import('/src/domain/sound/passers.ts');
   const { DEFAULT_VOLUME } = await import('/src/app/sound-settings.ts');
@@ -53,7 +54,9 @@ async function render() {
   const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
   const master = ctx.createGain();
   master.gain.value = DEFAULT_VOLUME ** 2;
-  master.connect(ctx.destination);
+  const limiter = createLimiter(ctx);
+  master.connect(limiter.input);
+  limiter.output.connect(ctx.destination);
   const voices = new RideVoices(ctx, master);
   const passers = new Passers();
   const spans = [];

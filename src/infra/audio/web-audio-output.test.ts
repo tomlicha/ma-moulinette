@@ -20,6 +20,7 @@ function fakeContext() {
     suspend: vi.fn(async () => void (c.state = 'suspended')),
     close: vi.fn(async () => {}),
     createGain: () => ({ gain: { value: 1, setTargetAtTime: (v: number) => void targets.push(v) }, connect: () => {} }),
+    createWaveShaper: () => ({ curve: null, connect: () => {} }),
   };
   return c;
 }

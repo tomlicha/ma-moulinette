@@ -1,4 +1,5 @@
 import type { SoundFrame } from '../../domain/sound/sound-frame';
+import { createLimiter } from './limiter';
 
 /** Les voix, quel que soit leur graphe (`RideVoices`). */
 export interface Voices {
@@ -86,7 +87,9 @@ export class WebAudioOutput {
       const ctx = this.deps.open();
       this.master = ctx.createGain();
       this.master.gain.value = 0;
-      this.master.connect(ctx.destination);
+      const limiter = createLimiter(ctx);
+      this.master.connect(limiter.input);
+      limiter.output.connect(ctx.destination);
       this.ctx = ctx;
     } catch (e) {
       this.giveUp(e);
