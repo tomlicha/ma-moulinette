@@ -37,8 +37,10 @@ export function winterItems(
         if (!free(p.x, p.z, half)) return;
       }
       // Un banc sur deux est retourné : la même forme ne se répète pas à l'œil.
-      if (part === 'snowbank' && hash(s, side * 7.1) < 0.5) item.yaw += Math.PI;
-      if (part === 'snowbank' && hash(s, side * 7.1) < 0.5) item.pitch = -item.pitch;
+      if (part === 'snowbank' && hash(s, side * 7.1) < 0.5) {
+        item.yaw += Math.PI;
+        item.pitch = -item.pitch;
+      }
       out.push(item);
     };
     for (let k = 0; k < slots; k++) {
