@@ -7,7 +7,7 @@
  * Avatar (`avatar.glb`) : un maillage à squelette posé en position de pédalage. Chaque os a son axe +Y le long
  * de l'os, vers l'articulation suivante, et son axe +X vers la gauche du cycliste (os « roll » nul).
  *
- * Vélo (`bike.glb`) : nœuds nommés pour les pièces mobiles et les points d'appui du cycliste.
+ * Vélos (`bike.glb`, `bike-tri.glb`) : nœuds nommés pour les pièces mobiles et les points d'appui du cycliste.
  *
  * Couleurs : chaque sommet porte un attribut `_REGION` (entier stocké en flottant) qui désigne une zone du
  * tableau ci-dessous ; le moteur y applique la palette du coureur (maillot, vélo…). `COLOR_0` contient la palette
@@ -43,6 +43,16 @@ export const BONE = {
 export const BIKE_NODE = {
   frontWheel: 'wheel_front',
   rearWheel: 'wheel_rear',
+  /**
+   * Vélo de triathlon : devant, la jante à rayons ou celle à bâtons ; derrière, à rayons ou pleine ; les bidons derrière
+   * la selle et entre les prolongateurs.
+   */
+  frontSpokes: 'front_spokes',
+  frontBatons: 'front_batons',
+  rearSpokes: 'rear_spokes',
+  rearDisc: 'rear_disc',
+  rearBottle: 'rear_bottle',
+  frontBottle: 'front_bottle',
   /** Pédalier : tourne autour de l'axe X à la cadence ; porte les deux pédales. */
   crankset: 'crankset',
   pedalL: 'pedal_l',
@@ -51,6 +61,14 @@ export const BIKE_NODE = {
   saddle: 'anchor_saddle',
   hoodL: 'anchor_hood_l',
   hoodR: 'anchor_hood_r',
+  /**
+   * Prolongateurs (vélo de triathlon, facultatifs) : dessus des coussinets où posent les coudes, et poignées au bout.
+   * Présents, le cycliste assis roule couché dessus ; ses autres gestes gardent les cocottes.
+   */
+  padL: 'anchor_pad_l',
+  padR: 'anchor_pad_r',
+  gripL: 'anchor_grip_l',
+  gripR: 'anchor_grip_r',
 } as const;
 
 export const REGION = {

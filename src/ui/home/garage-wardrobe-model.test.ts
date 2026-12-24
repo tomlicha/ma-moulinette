@@ -82,13 +82,19 @@ describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
     expect(choice.offers![0]!.paints).toMatchObject(offer[0]!.paint);
   });
 
-  it('à vélo, deux sous-menus : Tenue (les vêtements) et Vélo (cadre, guidoline, selle, roue), selon l’emplacement regardé', () => {
+  it('la photo d’une roue ou d’un bidon la montre montée sur le vélo de triathlon, même si on roule sur le vélo de route', () => {
+    const offer = PIECES.filter((p) => ['roue-batons', 'roue-pleine', 'bidon-avant'].includes(p.id));
+    const p = wardrobePanel(state({ mode: 'choice', content: content({ pending: { count: 1, level: 5, offer } }) }));
+    expect(p.offers!.map((o) => o.paints)).toMatchObject([{ bike: 'tri', batons: true }, { bike: 'tri', disc: true }, { bike: 'tri', frontBottle: true }]);
+  });
+
+  it('à vélo, deux sous-menus : Tenue (les vêtements) et Vélo (modèle, cadre, guidoline, selle, roues, bidons), selon l’emplacement regardé', () => {
     const p = wardrobePanel(state());
-    expect(p.groups!.map((g) => [g.label, g.pressed, g.first])).toEqual([['Tenue', true, 'jersey'], ['Vélo', false, 'frame']]);
+    expect(p.groups!.map((g) => [g.label, g.pressed, g.first])).toEqual([['Tenue', true, 'jersey'], ['Vélo', false, 'bike']]);
     expect(p.slots.map((x) => x.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove']);
     const bike = wardrobePanel(state({ slot: 'saddle' }));
     expect(bike.groups!.map((g) => g.pressed)).toEqual([false, true]);
-    expect(bike.slots.map((x) => x.slot)).toEqual(['frame', 'tape', 'saddle', 'tyre']);
+    expect(bike.slots.map((x) => x.slot)).toEqual(['bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle']);
   });
 
   it('en course à pied, pas de sous-menu : il n’y a que la tenue', () => {

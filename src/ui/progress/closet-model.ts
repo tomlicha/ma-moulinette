@@ -1,7 +1,7 @@
 import type { ChallengeState } from '../../domain/progress/challenges/challenges';
 import { CHALLENGE_POINTS } from '../../domain/progress/challenges/model';
 import { GLASSES_NAME, type Glasses } from '../../domain/progress/wardrobe/glasses';
-import { glassesArt } from './piece-art';
+import { glassesArt, pieceArt, slotArt } from './piece-art';
 import { pieceById, slotsOf, type Paint, type Piece, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { number } from './progress-text';
 export { figureChoices } from '../shared/figure-choices';
@@ -21,18 +21,26 @@ const SLOT_LABEL: Record<Slot, string> = {
   tape: 'Guidoline',
   saddle: 'Selle',
   tyre: 'Pneus',
+  bike: 'Modèle',
+  frontwheel: 'Roue avant',
+  wheel: 'Roue arrière',
+  frontbottle: 'Bidon avant',
+  rearbottle: 'Bidon de selle',
 };
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const finish = (p: Paint) => ((p.metalness ?? 0) > 0.5 ? `linear-gradient(135deg, #fff 0%, ${hex(p.color)} 45%, #fff 58%, ${hex(p.color)} 100%)` : hex(p.color));
 
 /** La pastille d'une paire de lunettes : le dessin de son modèle sur fond crème. */
-const glassesSwatch = (model: Glasses) => `url("data:image/svg+xml,${encodeURIComponent(glassesArt(model))}") center / 82% no-repeat, #f1e6d2`;
+const glassesSwatch = (model: Glasses) => artSwatch(glassesArt(model));
+/** Un dessin sur fond crème, pour une pièce qu'une couleur ne suffit pas à dire. */
+const artSwatch = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / 82% no-repeat, #f1e6d2`;
 
-/** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs ; le dessin des lunettes. */
+/** La pastille d'une pièce : sa couleur, un reflet pour un métal, ses bandes quand elle en peint plusieurs ; le dessin d'une forme. */
 export function swatchOf(piece: Piece): string {
-  if (piece.shape) return glassesSwatch(piece.shape.glasses);
+  if (piece.shape?.glasses) return glassesSwatch(piece.shape.glasses);
   const paints = Object.values(piece.paint);
+  if (!paints.length) return artSwatch(pieceArt(piece));
   if (paints.length === 1) return finish(paints[0]!);
   const share = 100 / paints.length;
   return `linear-gradient(135deg, ${paints.map((p, i) => `${hex(p.color)} ${Math.round(i * share)}% ${Math.round((i + 1) * share)}%`).join(', ')})`;
@@ -52,10 +60,16 @@ export const ORIGIN_SWATCH: Record<Slot, string> = {
   tape: '#16181d',
   saddle: '#16181d',
   tyre: '#141518',
+  bike: artSwatch(slotArt('frame', '#5be3c9')),
+  frontwheel: artSwatch(slotArt('tyre', '#8b9099')),
+  wheel: artSwatch(slotArt('tyre', '#8b9099')),
+  frontbottle: artSwatch(slotArt('frontbottle', '#c9ced6')),
+  rearbottle: artSwatch(slotArt('rearbottle', '#c9ced6')),
 };
 
-/** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran. */
-export const originLabel = (slot: Slot): string => (slot === 'glove' ? 'Mains nues' : slot === 'glasses' ? GLASSES_NAME.shield : 'Origine');
+/** Le nom de l'origine d'un emplacement : sans gants, on roule mains nues ; les lunettes d'origine sont un grand écran ; sans choix, on roule sur le vélo de route. */
+export const originLabel = (slot: Slot): string => ORIGIN_NAME[slot] ?? 'Origine';
+const ORIGIN_NAME: Partial<Record<Slot, string>> = { glove: 'Mains nues', glasses: GLASSES_NAME.shield, bike: 'Vélo de route', frontwheel: 'À rayons', wheel: 'À rayons', frontbottle: 'Sans bidon', rearbottle: 'Sans bidon' };
 
 /** Le nom d'un emplacement : le casque est une casquette en course à pied. */
 export const slotLabel = (slot: Slot, sport: WardrobeSport): string => (slot === 'helmet' && sport === 'run' ? 'Casquette' : SLOT_LABEL[slot]);
