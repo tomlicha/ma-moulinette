@@ -152,3 +152,37 @@ describe('un grand immeuble d’un seul étage', () => {
     expect(of(p, 'trim').filter((t) => t.sx <= 0.8)).toHaveLength(0);
   });
 });
+
+describe('les jardins devant les plex', () => {
+  const gardens = (p: Placement[]) => p.filter((i) => i.part === 'fence' || i.part === 'hedge');
+
+  it('un par logement quand l’immeuble est reculé, sans toucher au trottoir', () => {
+    const g = gardens(partsOf(b(), flatSite)); // façade à 14 m de l'axe
+    expect(g).toHaveLength(3);
+    expect(new Set(g.map((i) => i.part)).size).toBe(1);
+    for (const i of g) {
+      expect(i.sz).toBeGreaterThanOrEqual(1.5);
+      expect(20 - (i.z + i.sz)).toBeGreaterThanOrEqual(7.6);
+    }
+  });
+
+  it('aucun sur la rue quand la façade est à 9 m de l’axe', () => {
+    expect(gardens(partsOf(b(), { ...flatSite, distToRoad: (_x, z) => Math.abs(z - 15) }))).toHaveLength(0);
+  });
+
+  it('un immeuble de biais ne mord jamais sur le trottoir', () => {
+    for (const angle of [0.1, 0.3, -0.25]) {
+      for (const i of gardens(partsOf(b({ angle }), flatSite))) {
+        for (const along of [-i.sx / 2, i.sx / 2]) {
+          const z = i.z + along * -Math.sin(i.yaw) + i.sz * Math.cos(i.yaw);
+          expect(20 - z).toBeGreaterThanOrEqual(7.55);
+        }
+      }
+    }
+  });
+
+  it('ni devant un grand immeuble ni devant une maison', () => {
+    expect(gardens(partsOf(b({ wallM: 20, flat: true }), flatSite))).toHaveLength(0);
+    expect(gardens(partsOf(b({ wallM: 6 }), flatSite))).toHaveLength(0);
+  });
+});

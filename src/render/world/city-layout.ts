@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { hash } from './building-parts';
+import { SIDEWALK_OUT_M } from './street-layout';
 import { ROAD_HALF } from './world-layout';
 
 /**
@@ -13,7 +14,7 @@ import { ROAD_HALF } from './world-layout';
  */
 
 export type BuildingKind = 'house' | 'plex' | 'block';
-export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony';
+export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'fence' | 'hedge';
 
 /**
  * Une pièce posée dans le monde. Repère d'une pièce de façade : origine au pied, sur le plan du mur, `+z` vers
@@ -58,6 +59,9 @@ const BASE_M = 0.55;
 export const STAIR_CLEAR_M = ROAD_HALF + 4.5;
 /** Largeur d'une porte unité, et l'agrandissement de l'entrée d'un grand immeuble. */
 const ENTRANCE_SCALE = 1.5;
+/** Un jardin devant un plex : sa profondeur, au moins (la clôture passe devant l'escalier) et au plus, en m. */
+const GARDEN_MIN_M = 1.5;
+const GARDEN_MAX_M = 3.5;
 /** Étage à partir duquel le dernier a un balcon. */
 const BALCONY_FLOORS = 3;
 
@@ -205,6 +209,21 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
         door(centre - bayM / 4, ground + floorM, 1, hash(b.z + i, b.x));
       }
       if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, iron);
+    }
+  }
+
+  // Devant un plex reculé, un jardin par logement, clos d'une clôture ou d'une haie ; il s'arrête avant le trottoir.
+  if (kind === 'plex') {
+    const fence = hash(b.z, b.x * 0.37) < 0.6 ? 'fence' : 'hedge';
+    for (let i = 0; i < bays; i++) {
+      const centre = -front.length / 2 + (i + 0.5) * bayM;
+      // La place qu'il reste, aux deux coins et au milieu : la façade n'est pas toujours parallèle à la rue.
+      const room = Math.min(...[-bayM / 2, 0, bayM / 2].map((u) => {
+        const p = front.at(centre + u, front.depth / 2);
+        return site.distToRoad(p.x, p.z) - SIDEWALK_OUT_M - 0.2;
+      }));
+      const deep = Math.min(GARDEN_MAX_M, room);
+      if (deep >= GARDEN_MIN_M) put(fence, front.at(centre, front.depth / 2), grounds[i]!, front.yaw, bayM, 1, deep, PLAIN);
     }
   }
 
