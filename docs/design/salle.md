@@ -55,13 +55,14 @@ Les messages de la liste « En ligne » et des groupes ([groupe](groupe.md)) ne 
 
 ## Ce que les autres voient (24 décembre 2026)
 
-Protocole 4 (une page plus ancienne est invitée à recharger). Spec : [tenue vue par les autres](../superpowers/specs/2026-12-23-tenue-vue-par-les-autres-design.md).
+Protocole 6 (une page plus ancienne est invitée à recharger). Spec : [tenue vue par les autres](../superpowers/specs/2026-12-23-tenue-vue-par-les-autres-design.md).
 
 - **L'allure** : un message texte `look` (le sport, `bike` ou `run`, et les pièces de la tenue de ce sport, par identifiants). La page l'envoie à la connexion et à chaque changement ; la salle en vérifie la forme (`checkLook`, 24 emplacements au plus, noms de 32 caractères), la garde avec le coureur (dans la pièce jointe de sa WebSocket, 2 Ko), la met dans `welcome` et l'annonce aux autres au tick suivant, la dernière seulement. Elle ne vérifie pas qu'une pièce a été gagnée. Une pièce inconnue est ignorée.
 - **Quel sport** : à pied dès que le garage est en course, même avant le départ, sauf pendant une sortie à vélo (`app/look-announcer.ts`).
 - **Les courses à pied** envoient leur position comme une sortie à vélo ; la cadence transmise est alors en pas par minute. Pas de fréquence cardiaque.
-- **Dessin** : la couleur de la salle, puis les pièces par-dessus ; le nom au dos est celui du porteur. Jusqu'à 16 coureurs : écussons et combinaisons sur les trois plus proches ; un coureur à pied dont le modèle ne se charge pas paraît à vélo.
+- **Dessin** : la couleur de la salle, puis les pièces par-dessus ; le nom au dos est celui du porteur. Jusqu'à 16 coureurs : écussons et combinaisons sur les trois plus proches, les autres en modèle allégé, à vélo comme à pied ; un coureur à pied dont le modèle ne se charge pas paraît à vélo.
 - **Vélo de triathlon** (route et porte du garage) : un ami qui le porte est dessiné dessus, avec ses roues et ses bidons. Le modèle n'est chargé qu'au premier ami qui le monte, et compilé avant de paraître ; d'ici là il reste comme il était. S'il ne se charge pas, ses porteurs sont sur le vélo de route. Au loin, une version allégée garde les roues et les bidons choisis (4 à 6 dessins par vélo, contre 2 pour le vélo de route).
+- **Porte du garage** : la liste « En ligne » date de la dernière réponse de la salle. Qui est parti depuis n'est plus dehors ; à chaque arrivée ou départ, garage à l'écran, la page redemande `who`, 1,2 s après (la salle n'en traite qu'une par seconde).
 - Scénario `tenue` (`tools/e2e/`).
 
 ## Aspiration (17 novembre 2026)

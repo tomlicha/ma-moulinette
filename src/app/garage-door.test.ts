@@ -179,7 +179,11 @@ describe('GarageDoor : arrivées et départs dans la salle', () => {
     const world = new WorldClient(COL_DES_ERABLES, {
       url: 'ws://test',
       now: () => 0,
-      createSocket: () => (socket = { binaryType: 'arraybuffer', readyState: 1, onopen: null, onclose: null, onmessage: null, onerror: null, send: () => {}, close: () => {} }) as never,
+      createSocket: () => {
+        const made = { binaryType: 'arraybuffer' as BinaryType, readyState: 1, onopen: null, onclose: null, onmessage: null, onerror: null, send: () => {}, close: () => {} };
+        socket = made;
+        return made;
+      },
     });
     const hear = (msg: object) => socket.onmessage!({ data: JSON.stringify(msg) } as MessageEvent);
     let riders: Visitor[] = [lea];

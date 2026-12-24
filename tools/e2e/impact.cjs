@@ -195,9 +195,9 @@ const SCENARIOS = {
     'src/ui/ride/{hud,hud-model,hud-presenter}.ts', 'src/ui/devices/**', 'src/ui/home/home-view.ts',
   ],
   tenue: [
-    'src/app/{look-announcer,run-session}.ts', 'src/domain/progress/wardrobe/{saved,wardrobe,pieces}.ts',
-    'src/infra/net/{world-client,group-protocol,protocol}.ts', 'src/composition/{wardrobe,run,ride,garage-kit,account}.ts',
-    'src/render/riders/{others,others-model,rider,runner,rider-kit,chest-logo,suit-print,light-assets}.ts',
+    'src/app/{look-announcer,run-session,garage-door,jersey-colors}.ts', 'src/domain/progress/wardrobe/{saved,wardrobe,pieces}.ts', 'src/domain/garage/visitors.ts',
+    'src/infra/net/{world-client,group-protocol,protocol,interpolation}.ts', 'src/composition/{wardrobe,run,ride,garage-kit,account,online}.ts',
+    'src/render/riders/{others,others-model,rider,runner,rider-kit,chest-logo,suit-print,light-assets,jersey,run-pose}.ts',
     'src/render/core/{assets,bike-options,over-frames,region-material}.ts', 'src/domain/progress/wardrobe/bike-model.ts', 'src/assets/bike-tri.glb',
     'src/render/garage/{garage-outside,garage-view}.ts', 'src/render/ride-view.ts', 'src/ui/ride/{near-riders,ride-map,ride-map-scene}.ts',
   ],

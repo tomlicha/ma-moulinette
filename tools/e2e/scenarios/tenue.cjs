@@ -1,9 +1,12 @@
 'use strict';
 // Ce que les autres voient (docs/design/salle.md) : compte connecté, salle simulée avec deux amis, Lucie sur son vélo de
 // triathlon à roue pleine en maillot corail et Marc à pied en maillot soleil. Derrière la porte du garage, l'une est à vélo
-// et l'autre à pied ; en sortie, ils sont dessinés dans leur sport, avec leur maillot (sur la route et sur leur pastille),
-// leur nom et leur vélo. Lucie revient au vélo de route, puis passe à la course : un seul corps, le nouveau. Puis mon garage passe en course, avec le tapis simulé : la page l'annonce à la salle (`look`)
-// et envoie sa position pendant la course. Captures dans `.e2e/tenue-<profil>-*.png`.
+// et l'autre à pied. Marc quitte la salle : il n'est plus dehors (et pas redessiné à vélo) ; il revient sous un autre numéro
+// et reparaît à pied, liste de la porte fermée. En sortie, ils sont dessinés dans leur sport, avec leur maillot (sur la
+// route et sur leur pastille), leur nom et leur vélo. Lucie revient au vélo de route, puis passe à la course : toujours
+// deux coureurs, elle à pied. Puis mon garage passe en course, avec le tapis simulé : la page l'annonce à la salle
+// (`look`) et envoie sa position pendant la course. Captures dans `.e2e/tenue-<profil>-*.png`.
+// Sans scène 3D (garage « failed »), rien n'est dessiné derrière la porte : ces étapes-là sont sautées, et c'est dit.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
@@ -47,18 +50,20 @@ module.exports = async function tenue({ browser, url }) {
   });
 
   // La salle simulée : les deux amis, arrêtés devant le départ ; elle note ce que la page lui dit (texte et états binaires).
+  // Qui est dans la salle en ce moment : un ami peut la quitter puis y revenir sous un autre numéro.
+  let present = RIDERS.map((r) => ({ ...r }));
   const heard = [];
   const states = [];
   let socket;
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
     socket = ws;
-    ws.send(JSON.stringify({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }, ...RIDERS.map(({ slot, name, look }) => ({ slot, name, look }))] }));
+    ws.send(JSON.stringify({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }, ...present.map(({ slot, name, look }) => ({ slot, name, look }))] }));
     const timer = setInterval(() => {
       // Un instantané (protocol.ts) : 2 octets, puis 20 par coureur.
-      const buf = Buffer.alloc(2 + RIDERS.length * 20);
+      const buf = Buffer.alloc(2 + present.length * 20);
       buf[0] = 0x81;
-      buf[1] = RIDERS.length;
-      RIDERS.forEach(({ slot, aheadM }, k) => {
+      buf[1] = present.length;
+      present.forEach(({ slot, aheadM }, k) => {
         const at = 2 + k * 20;
         buf.writeUInt16LE(slot, at);
         buf[at + 2] = (start.forward ? 1 : 0) | 8; // en sortie
@@ -80,7 +85,7 @@ module.exports = async function tenue({ browser, url }) {
       heard.push(msg);
       if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));
       if (msg.type === 'who') {
-        const riders = RIDERS.map(({ slot, name, uid }) => ({ slot, name, uid, riding: true, friend: true, open: true }));
+        const riders = present.map(({ slot, name, uid }) => ({ slot, name, uid, riding: true, friend: true, open: true }));
         ws.send(JSON.stringify({ type: 'who', riders, groups: [], total: riders.length }));
       }
     });
@@ -93,6 +98,8 @@ module.exports = async function tenue({ browser, url }) {
     fs.mkdirSync(dir, { recursive: true });
     return screenshot(page, path.join(dir, `tenue-${profile}-${name}.png`));
   };
+  /** Combien de fois la page a demandé qui est là. */
+  const asked = () => heard.filter((m) => m.type === 'who').length;
   const click = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
   const go = (hash) => page.evaluate((h) => (location.hash = h), hash);
   const waitFor = async (fn, ms = 15_000) => {
@@ -124,18 +131,34 @@ module.exports = async function tenue({ browser, url }) {
   };
 
   // 1. La porte du garage : mes deux amis, chacun dans son sport.
-  if (!(await waitFor(async () => (await read()).garage === 'ready', SLOW_MS))) steps.fail(`garage : ${(await read()).garage}`);
+  if (!(await waitFor(async () => /^(ready|failed)$/.test((await read()).garage ?? ''), SLOW_MS))) steps.fail(`garage : ${(await read()).garage}`);
+  const scene = (await read()).garage !== 'failed';
+  if (!scene) console.log('  garage sans scène : personne n’est dessiné derrière la porte, ces étapes sont sautées');
+  const lucieDehors = { slot: 2, sport: 'bike', shown: 'bike', bike: 'tri', options: ['rear_disc'] };
   await click('[data-spot="door"]');
-  await expect('derrière la porte : une sur son vélo de triathlon, un à pied', {
-    door: [{ slot: 2, sport: 'bike', shown: 'bike', bike: 'tri', options: ['rear_disc'] }, { slot: 3, sport: 'run', shown: 'run' }],
-  });
-  await shot('porte');
+  if (scene) {
+    await expect('derrière la porte : une sur son vélo de triathlon, un à pied', { door: [lucieDehors, { slot: 3, sport: 'run', shown: 'run' }] });
+    await shot('porte');
+  }
   await page.keyboard.press('Escape');
+  if (!(await waitFor(() => asked() > 0, SLOW_MS))) steps.fail('au garage, la page ne demande pas qui est là');
+
+  // Marc quitte la salle, liste fermée, puis revient sous un autre numéro : la page redemande d'elle-même qui est là.
+  const gone = present.find((r) => r.slot === 3);
+  present = present.filter((r) => r !== gone);
+  socket.send(JSON.stringify({ type: 'leave', slot: gone.slot }));
+  if (scene) await expect('Marc parti : il n’est plus dehors, ni à pied ni à vélo', { door: [lucieDehors] });
+  const before = asked();
+  present.push({ ...gone, slot: 4 });
+  socket.send(JSON.stringify({ type: 'join', slot: 4, name: gone.name }));
+  socket.send(JSON.stringify({ type: 'look', slot: 4, ...gone.look }));
+  if (!(await waitFor(() => asked() > before, 30_000))) steps.fail('au retour de Marc, la page ne redemande pas qui est là');
+  if (scene) await expect('Marc revenu : de nouveau dehors, à pied', { door: [lucieDehors, { slot: 4, sport: 'run', shown: 'run' }] });
 
   // 2. En sortie (sans rouler : ils sont devant moi au départ).
   await go('#sortie');
   if (!(await waitForRender(page))) steps.fail('la vue 3D n’est pas prête');
-  const marc = { slot: 3, sport: 'run', jersey: SOLEIL, wearer: 'Marc' };
+  const marc = { slot: 4, sport: 'run', jersey: SOLEIL, wearer: 'Marc' };
   await expect('sur la route : leur sport, leur maillot, leur nom, son vélo de triathlon', {
     road: [{ slot: 2, sport: 'bike', jersey: CORAIL, wearer: 'Lucie', bike: 'tri', options: ['rear_disc'] }, marc],
     dots: { Lucie: RGB(CORAIL), Marc: RGB(SOLEIL) },
@@ -150,7 +173,7 @@ module.exports = async function tenue({ browser, url }) {
 
   // Lucie passe à la course et change de maillot : toujours deux coureurs, elle à pied, sans recharger.
   socket.send(JSON.stringify({ type: 'look', slot: 2, sport: 'run', outfit: { jersey: 'jersey-azur' } }));
-  await expect('Lucie passe à la course : un seul corps, à pied', {
+  await expect('Lucie passe à la course : à pied, toujours deux coureurs', {
     road: [{ slot: 2, sport: 'run', jersey: AZUR, wearer: 'Lucie' }, marc],
     dots: { Lucie: RGB(AZUR), Marc: RGB(SOLEIL) },
   });
@@ -174,11 +197,11 @@ module.exports = async function tenue({ browser, url }) {
   await sleep(500);
   const toggle = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() ?? null);
   await waitFor(async () => /course/.test((await toggle()) ?? ''), 30_000);
-  const before = states.length;
+  const sent = states.length;
   if ((await toggle()) === 'Démarrer la course') await click('#ride-toggle');
-  const running = () => states.slice(before).filter((s) => s.riding && s.speedMs > 1 && s.cadence >= 100);
+  const running = () => states.slice(sent).filter((s) => s.riding && s.speedMs > 1 && s.cadence >= 100);
   // La bande accélère d'environ 1 km/h par seconde, et la page sert la course de loin en loin : délai large.
-  if (!(await waitFor(() => running().length >= 3, SLOW_MS))) steps.fail(`course : états reçus ${JSON.stringify(states.slice(before).slice(-3))} (${states.length - before})`);
+  if (!(await waitFor(() => running().length >= 3, SLOW_MS))) steps.fail(`course : états reçus ${JSON.stringify(states.slice(sent).slice(-3))} (${states.length - sent})`);
   if (lastLook()?.sport !== 'run') steps.fail(`pendant la course : allure ${JSON.stringify(lastLook())}`);
   await shot('course');
   if ((await toggle()) === 'Arrêter la course') await click('#ride-toggle');

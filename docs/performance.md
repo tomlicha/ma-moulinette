@@ -95,6 +95,20 @@ Au premier ami qui court, `GarageOutside.setRunners` crée trois coureurs. Le pr
 - `garage-bench` (`PAGE=garage-bench`, `webgl=1&frames=60`, avec et sans `pied`, trois tours) **ne sépare pas** ce coût : la plus longue tâche du geste est la première image des amis, 696 à 815 ms sans `pied`, 530 à 573 ms avec (un cycliste de moins à lier d'un coup).
 - En rendu logiciel, rien n'est compilé d'avance (`slow`) : la liaison des programmes du coureur à sa première image n'est pas mesurée ici. Rien mesuré sur un appareil réel.
 
+## Les coureurs à pied lointains (24 décembre 2026)
+
+Un coureur pèse 62 900 triangles (`runner.glb`), dessinés à chaque passe (vue et ombres), même dans le dos de la caméra (`frustumCulled = false`). Au-delà des 3 plus proches, les coureurs prennent maintenant un modèle allégé, comme les cyclistes (`lightRunnerModel`, `render/riders/light-assets.ts`) :
+
+| 16 coureurs, par passe | Avant | Après |
+|---|---|---|
+| Un coureur (homme / femme) | 62 918 / 63 080 | 12 569 / 12 610 |
+| Les 16 (hommes) | 1 006 688 | 352 151 |
+
+- **20 % des triangles, casquette verrouillée.** Aux réglages du cycliste (15 %), les cheveux passent au travers de la casquette ; une erreur permise de 0,005 ou un poids de zone de 4 n'y changent rien (mêmes 9 400 triangles). Casquette verrouillée à 15 %, il n'en reste pas assez au corps : le col et la nuque se découpent.
+- L'allègement bloque le processeur 51 à 82 ms (Chrome sans fenêtre, SwiftShader), une fois par sexe et par session, comme celui des cyclistes. Les poses du modèle allégé se calculent ensuite une étape par image, et il est compilé avant de paraître.
+- Jugé sur captures côte à côte (complet et allégé : de près, en poursuite, tête, pieds). **Ni cadence ni temps d'image mesurés**, rien sur un appareil réel.
+- Budget du lancement : la fusion avec `main` le dépassait (167,5 Kio pour 167). Les roulettes de chiffres se chargent à la demande (`ui/shared/lazy-wheel.ts`) : 166,8 Kio.
+
 ## Cadence régulière (13 décembre 2026)
 
 Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.

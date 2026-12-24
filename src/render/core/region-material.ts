@@ -4,7 +4,6 @@ import type { Logo, Shape } from '../../domain/progress/wardrobe/pieces';
 import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /**
-/**
  * Les couleurs d'une tenue, zone par zone, et les formes portées : le modèle de lunettes (absent : le grand écran), le
  * vélo (absent : celui de route) et ses options. `wearer` : le nom à imprimer dans le dos d'une combinaison quand le
  * porteur n'est pas moi ; absent, c'est le mien (`wearerName`), suivi.
