@@ -174,6 +174,7 @@ export class RideView {
   onSurroundings?: (around: Surroundings) => void;
   private lastSurroundings = 0;
   private probe?: SurroundingsProbe;
+  private heardAt?: { x: number; z: number; around: Surroundings };
   private lost?: GpuLoss;
   /** Reste du relief et du décor, complété en tâche de fond après la première image ; arrêté avec la vue. */
   private readonly fill = new Background();
@@ -450,6 +451,18 @@ export class RideView {
     this.headingReady = false;
     this.bendRiseM = 0;
     this.grounded = this.groundTarget;
+  }
+
+  /** Ce qui entoure ce point du trajet, pour le son : ici en roulant, au départ derrière la porte du garage. */
+  surroundingsAt(distanceM: number): Surroundings {
+    const at = this.journey.pointAt(distanceM);
+    const night = (this.journey.course?.ambiance ?? 'day') === 'night';
+    // Le garage le demande à chaque image, pour un départ qui ne bouge pas.
+    if (this.heardAt?.x === at.x && this.heardAt.z === at.z && this.heardAt.around.night === night) return this.heardAt.around;
+    this.probe ??= new SurroundingsProbe(this.layout, WinterMask.of(this.layout, this.drawn_.winter));
+    const around = this.probe.at(at.x, at.z, at.y, at.heading, night);
+    this.heardAt = { x: at.x, z: at.z, around };
+    return around;
   }
 
   /** Le cycliste attend au départ, pied à terre : la part posée, et celle qu'elle rejoint. */
@@ -960,9 +973,7 @@ export class RideView {
     }
     if (this.onSurroundings && now - this.lastSurroundings >= SURROUNDINGS_EVERY_MS) {
       this.lastSurroundings = now;
-      const me = this.journey.pointAt(this.dist);
-      this.probe ??= new SurroundingsProbe(this.layout, WinterMask.of(this.layout, this.drawn_.winter));
-      this.onSurroundings(this.probe.at(me.x, me.z, me.y, me.heading, this.mood === 'night'));
+      this.onSurroundings(this.surroundingsAt(this.dist));
     }
     // L'ambiance suit le parcours, qui peut changer sur l'accueil pendant que la vue tourne.
     const mood = this.journey.course?.ambiance ?? 'day';

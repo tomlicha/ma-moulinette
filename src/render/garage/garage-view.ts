@@ -268,6 +268,11 @@ export class GarageView {
     return this.doorway.down;
   }
 
+  /** Ce qui s'entend de la dernière image : la porte (part levée), ce qui est derrière (le vrai monde ou le décor peint), un pas posé. */
+  get heard(): { lift: number; world: boolean; footfall: number } {
+    return { lift: this.doorway.lift, world: this.doorway.see, footfall: this.riderHidden ? 0 : this.active.footfall };
+  }
+
   /** Le rideau et ce qu'il découvre : la route (canevas transparent) ou le décor peint ; les amis dans les deux cas. */
   private showDoor(): void {
     const see = this.doorway.see;

@@ -24,7 +24,7 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
 | plus tard | Sommet, vélodrome, Route arc-en-ciel et cabines | Muets pour l'instant |
-| 3 | Le garage | Porte, pas, vélo décroché, le dehors qui entre |
+| **3** | Le garage | Voir « Le garage » plus bas. Porte, pas, vélo décroché, le dehors qui entre |
 
 Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même jour couvre l'étape 1.
 
@@ -38,9 +38,22 @@ Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même 
 - En cabine, sur la Route arc-en-ciel et sur la piste du vélodrome : rien.
 - Quatre enregistrements CC0 (≈ 1 Mo en tout, `src/assets/sounds/`), chacun téléchargé la première fois qu'on arrive dans son lieu. Ils ne sont pas dans la réserve hors ligne de l'application : sans réseau, un lieu jamais entendu reste muet. Un lieu quitté depuis une minute rend sa mémoire.
 
+## Le garage (étape 3)
+
+**Un bruit y répond toujours à un mouvement qu'on voit**, image par image :
+
+- **La porte** : le rideau grince tant qu'il bouge, cogne au sol, s'arrête plus doucement en haut.
+- **Les pas** : un par pied posé, de son côté de la pièce, plus légers quand il piétine. Quatre enregistrements qui ne se suivent jamais deux fois.
+- **Le vélo décroché** de son support, au départ.
+- **Le dehors** entre avec la porte : les lieux de l'étape 2, ceux du départ du parcours choisi, à moitié de leur niveau. Ils prennent toute leur place quand il sort, et restent jusqu'à ce que la sortie sonne à son tour. Sans la vraie route derrière la porte (décor peint), pas de dehors.
+- **Au calme, le silence revient** : 12 s sans mouvement, et le dehors s'efface. L'accueil peut rester ouvert longtemps ; un bruit constant n'y apprend rien.
+- Au volume par défaut : un pas vers −32 dB, le rideau −28, le choc au sol −23.
+- **Un interrupteur au garage** (le haut-parleur de l'en-tête), le même que celui du menu de la sortie : on coupe un son là où il se fait. L'ancien menu, muet, ne l'a pas.
+- Un seul fichier CC0 de 42 Ko, téléchargé au premier bruit. Mouvements réduits ou appareil qui peine : rien ne marche, donc aucun pas ; la porte s'ouvre d'un coup.
+
 ## Règles
 
-- **On n'entend que la sortie** : l'écran Sortie ouvert, la page visible, une sortie ou une course en cours. Une pause, un arrêt ou un changement d'écran fond le son en moins d'une seconde.
+- **On n'entend que le garage et la sortie**. En sortie : l'écran Sortie ouvert, la page visible, une sortie ou une course en cours. Une pause, un arrêt ou un changement d'écran fond le son en moins d'une seconde.
 - **Réglages** dans le menu de la sortie, section « Son » : un interrupteur et un volume (60 % au départ), gardés sur l'appareil.
 - **Le son ne casse jamais la sortie** : sans Web Audio, ou s'il échoue, on roule sans son.
 - **Le premier geste débloque le son** (règle des navigateurs). Avant lui, silence, sans message.
