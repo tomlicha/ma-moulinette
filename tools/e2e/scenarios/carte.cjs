@@ -150,6 +150,12 @@ module.exports = async function carte({ browser, url }) {
     await steps.mark('en portrait', { open: true, turn: true, pins: 0, small: '', noScroll: true });
     await page.setViewportSize(size);
     await sleep(600);
+    // La carte se redessine à l'image suivante, qui peut tarder sous WebKit : on attend qu'elle remplisse de nouveau la
+    // fenêtre. Au bout du délai, l'étape dit ce qui dépasse.
+    await page.waitForFunction(() => {
+      const r = document.querySelector('#world-map .wm-stage').getBoundingClientRect();
+      return Math.abs(r.width - innerWidth) < 2 || Math.abs(r.height - innerHeight) < 2;
+    }, null, { timeout: 10_000 }).catch(() => {});
     await steps.mark('retour en paysage', { turn: false, pins: 7, overlaps: '', outside: '' });
     await page.locator('#world-map .wm-close').click();
     await sleep(300);
