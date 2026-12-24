@@ -2,6 +2,7 @@ import { regionToWorld } from '../network';
 import { BUILDING_FIELDS, MONTREAL_BUILDINGS } from './montreal-buildings-data';
 import { MONTREAL_REGION } from './montreal';
 import { MONTREAL_JUNCTIONS } from './montreal-junctions-data';
+import { MONTREAL_SHOPS } from './montreal-shops-data';
 
 /**
  * La ville de Montréal : les immeubles relevés dans OpenStreetMap (`montreal-buildings-data.ts`), posés dans le monde,
@@ -35,6 +36,24 @@ export function measuredBuildings(): CityBuilding[] {
     out.push({ x, z, w: b[i + 2]!, d: b[i + 3]!, angle: Math.atan2(uz - z, ux - x), wallM: b[i + 5]!, wall: b[i + 6]!, flat: b[i + 7] === 1 });
   }
   return out;
+}
+
+export type ShopKind = 'depanneur' | 'cafe' | 'resto';
+const SHOP_KINDS: readonly ShopKind[] = ['depanneur', 'cafe', 'resto'];
+
+/** Un commerce relevé : sa place dans le monde et sa sorte. */
+export interface Shop {
+  x: number;
+  z: number;
+  kind: ShopKind;
+}
+
+/** Les commerces relevés (`montreal-shops-data.ts`), dans le monde. */
+export function shops(): Shop[] {
+  return MONTREAL_SHOPS.map(([px, pz, kind]) => {
+    const [x, z] = regionToWorld(MONTREAL_REGION, px, pz);
+    return { x, z, kind: SHOP_KINDS[kind]! };
+  });
 }
 
 /** Une rue qui débouche sur le circuit : largeur de sa chaussée, feu, arrêt, et sa ligne, de l'axe du circuit vers l'extérieur. */

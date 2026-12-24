@@ -4,7 +4,8 @@ import { regionToWorld } from '../network';
 import { undelta } from './alpe-dhuez-data';
 import { MONTREAL_EDGES, MONTREAL_REGION } from './montreal';
 import { MONTREAL_ROADS } from './montreal-data';
-import { crossStreets, liaisonBuildings, measuredBuildings, montrealBuildings, type CityBuilding } from './montreal-city';
+import { crossStreets, liaisonBuildings, measuredBuildings, montrealBuildings, shops, type CityBuilding } from './montreal-city';
+import { MONTREAL_SHOPS } from './montreal-shops-data';
 
 /** Une ligne droite de 1 100 m le long de x, un point tous les 20 m. */
 const straight = Array.from({ length: 56 }, (_, i) => ({ x: 1000 + i * 20, z: 2000 }));
@@ -126,5 +127,21 @@ describe('les rues transversales relevées', () => {
   it('gardent les feux et les panneaux d’arrêt du relevé', () => {
     expect(streets.filter((s) => s.signals).length).toBeGreaterThan(10);
     expect(streets.filter((s) => s.stop).length).toBeGreaterThan(5);
+  });
+});
+
+describe('les commerces relevés', () => {
+  const all = shops();
+
+  it('en donne un par commerce des données, avec sa sorte', () => {
+    expect(all).toHaveLength(MONTREAL_SHOPS.length);
+    expect(new Set(all.map((s) => s.kind))).toEqual(new Set(['depanneur', 'cafe', 'resto']));
+  });
+
+  it('les pose au bord du circuit, tournés comme lui', () => {
+    for (const s of all) {
+      const near = Math.min(...MONTREAL_EDGES.flatMap((e) => e.plan!.map(([x, z]) => Math.hypot(x - s.x, z - s.z))));
+      expect(near, `${s.x} ${s.z}`).toBeLessThan(90);
+    }
   });
 });
