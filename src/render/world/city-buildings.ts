@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { attribute } from 'three/tsl';
 import { montrealBuildings, shops, type CityBuilding } from '../../domain/course/courses/montreal-city';
 import type { Steps } from '../../shared/util/background';
 import { partsOf, type PartName, type Placement } from './city-layout';
@@ -33,6 +34,8 @@ const BUILDINGS_PER_SLICE = 20;
 const CORNER_LAT_M = 9;
 /** Les pièces qui portent une ombre. Pas les corniches : redessinées dans les ombres, elles coûtaient 80 000 triangles. */
 const CASTS: ReadonlySet<PartName> = new Set<PartName>(['wall', 'gable', 'stair']);
+/** Part de leur propre couleur que rendent les peintures et les vitrines : à l'ombre, elles restaient éteintes. */
+const GLOW: Partial<Record<PartName, number>> = { mural0: 0.4, mural1: 0.4, mural2: 0.4, mural3: 0.4, shopDepanneur: 0.2, shopCafe: 0.2, shopResto: 0.2 };
 
 /**
  * Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble.
@@ -92,6 +95,8 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
     yield;
     const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 });
     if (winter) coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, en hiver
+    const glow = GLOW[part];
+    if (glow) material.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
     const mesh = new THREE.InstancedMesh(partGeometry(part), material, placed.length);
     mesh.name = `city-${part}`;
     mesh.userData.nearby = DETAIL_PARTS.has(part);

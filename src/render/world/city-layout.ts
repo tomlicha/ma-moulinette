@@ -272,7 +272,8 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
     const f = facade(b, face);
     if (face === mural?.face) {
       const ground = Math.min(...grounds);
-      put(`mural${mural.design}` as MuralPart, f.at(0, f.depth / 2 + 0.03), ground + 0.8, f.yaw, f.length - 0.8, b.wallM - 1.5, 1, PLAIN);
+      // Devant le bandeau de pierre d'un grand immeuble, qui sinon la barrerait.
+      put(`mural${mural.design}` as MuralPart, f.at(0, f.depth / 2 + (kind === 'block' ? 0.17 : 0.03)), ground + 0.8, f.yaw, f.length - 0.8, b.wallM - 1.5, 1, PLAIN);
       continue;
     }
     const own = face % 2 === street % 2;

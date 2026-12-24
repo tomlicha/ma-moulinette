@@ -250,9 +250,9 @@ function terrace(): THREE.BufferGeometry[] {
       parts.push(box(0.36, 0.06, 0.36, 0, 0.42, at, STOP_RED), box(0.36, 0.42, 0.05, 0, 0.48, at + way * 0.17, STOP_RED), box(0.08, 0.4, 0.08, 0, 0.03, at, IRON));
     }
   }
-  parts.push(post(0.04, 2.25, 0, 0.03, 0, IRON, 6));
-  // Le parasol : huit pans, un sur deux clair.
-  for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(0.8, 0.38, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(0, 2.33, 0), k % 2 ? BAND : STOP_RED));
+  // Le parasol d'une seule table, bas : l'enseigne et la porte restent visibles. Huit pans, un sur deux clair.
+  parts.push(post(0.035, 1.95, 0, 0.03, 0.8, IRON, 6));
+  for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(0.75, 0.3, 1, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(0, 1.95, 0.8), k % 2 ? BAND : STOP_RED));
   for (const z of [-1.55, 1.55]) parts.push(box(1.1, 0.34, 0.2, 0, 0.03, z, PLANK_DARK), box(0.95, 0.24, 0.16, 0, 0.37, z, LEAF));
   return parts;
 }

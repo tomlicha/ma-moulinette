@@ -58,6 +58,13 @@ describe('les immeubles de Montréal', () => {
     expect(painted).toBeLessThanOrEqual(40);
   });
 
+  it('gardent les murales et les devantures lisibles à l’ombre', () => {
+    const material = (part: string) => (dressed.getObjectByName(`city-${part}`) as THREE.InstancedMesh).material as THREE.MeshStandardNodeMaterial;
+    expect(material('mural0').emissiveNode).toBeTruthy();
+    expect(material('shopCafe').emissiveNode).toBeTruthy();
+    expect(material('wall').emissiveNode).toBeFalsy();
+  });
+
   it('marquent les détails à ne dessiner que de près', () => {
     for (const m of group.children) expect(m.userData.nearby, m.name).toBe(['city-door', 'city-stair', 'city-balcony', 'city-lawn', 'city-fence', 'city-hedge'].includes(m.name));
   });

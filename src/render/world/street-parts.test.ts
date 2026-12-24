@@ -87,3 +87,9 @@ describe('les signatures de la rue', () => {
     expect(faces.has(1) && faces.has(-1)).toBe(true);
   });
 });
+
+describe('la terrasse ne cache pas l’enseigne', () => {
+  it('garde son parasol sous le bas de l’enseigne (2,2 m), sur une seule table', () => {
+    expect(box('terrace').max.y).toBeLessThanOrEqual(2.12);
+  });
+});

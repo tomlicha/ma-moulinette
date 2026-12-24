@@ -233,7 +233,9 @@ describe('les devantures et les murales changent la façade', () => {
     expect(side(painted, 'windows')).toEqual([]);
     expect(of(painted, 'trim').filter((p) => p.sx < 1 && p.x > 11.01)).toEqual([]);
     const [m] = of(painted, 'mural2');
-    expect(m!.x).toBeCloseTo(11.3, 0);
+    // Devant le bandeau du rez-de-chaussée, qui sinon la barrerait.
+    expect(m!.x).toBeGreaterThan(11.16);
+    expect(m!.x).toBeLessThan(11.3);
     expect(m!.sx).toBeGreaterThan(8);
     expect(m!.sy).toBeGreaterThan(8);
     expect(m!.sy).toBeLessThan(16);
