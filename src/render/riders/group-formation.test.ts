@@ -5,7 +5,7 @@ import { inFormation, setVirtualRiders } from './group-formation';
 const me = 1000;
 const pointAt = (d: number) => ({ x: d, y: 0, z: 0, heading: 0, edgeId: 'e' });
 const rider = (slot: number, d: number, groupRank?: number): RemoteRiderView => ({
-  slot, name: `n${slot}`, d, point: pointAt(d), gradePct: 0, speedMs: 3, cadenceRpm: 80, powerW: 100, riding: true, figure: 'm',
+  slot, name: `n${slot}`, d, point: pointAt(d), gradePct: 0, speedMs: 3, cadenceRpm: 80, powerW: 100, riding: true, figure: 'm', sport: 'bike', outfit: {}, activity: 'free',
   ...(groupRank === undefined ? {} : { groupRank }),
 });
 

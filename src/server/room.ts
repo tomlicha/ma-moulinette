@@ -5,10 +5,11 @@
  * que brancher les WebSocket dessus.
  *
  * Messages texte (JSON), serveur → client :
- *   { type: 'welcome', slot, members: [{ slot, name, figure? }] }   à la connexion ; `slot` est le numéro du nouveau venu ;
+ *   { type: 'welcome', slot, members: [{ slot, name, figure?, look? }] }   à la connexion ; `slot` est le numéro du nouveau venu ;
  *                                                           `figure: 'f'` pour un personnage féminin, absent sinon
  *   { type: 'join', slot, name }                            un coureur arrive
  *   { type: 'figure', slot, figure }                        un coureur a changé de personnage
+ *   { type: 'look', slot, sport, outfit, activity }         un coureur a changé de sport, de tenue ou d'activité
  *   { type: 'leave', slot }                                  un coureur part
  */
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../shared/protocol/close-codes';
@@ -20,9 +21,12 @@ import { MAX_FRIENDS } from '../shared/protocol/friends';
 import { AWAY_GRACE_MS, Groups, type GroupSnapshot, type GroupStore } from './groups';
 import type { ReadRoomEvent, RoomEventResult } from './events';
 import type { Figure } from '../shared/figure';
+import type { Look } from '../domain/progress/wardrobe/look';
 
 /** Cadence des instantanés, en ms. */
 export const TICK_MS = 250;
+/** Quand plus personne ne roule, les places ne bougent pas : un instantané de temps en temps suffit à les montrer. */
+export const PARKED_TICK_MS = 2000;
 /** Un état plus vieux n'est plus relayé, en ms : le coureur ne donne plus de nouvelles. */
 export const STATE_TTL_MS = 10_000;
 /** Écart minimal entre deux états acceptés d'un même coureur, en ms : au-delà de 10 Hz, le surplus est ignoré. */
@@ -97,6 +101,8 @@ export interface Member {
   joinable?: JoinableBy;
   /** Son personnage ; absent : celui d'origine (`m`). */
   figure?: Figure;
+  /** Son allure (sport, tenue, activité) ; absente tant qu'il ne l'a pas dite. */
+  look?: Look;
 }
 
 interface Live extends Member {
@@ -105,6 +111,10 @@ interface Live extends Member {
   joinable: JoinableBy;
   /** Son personnage a changé depuis le dernier instantané : à annoncer au prochain (`tick`), une fois. */
   figureDirty?: boolean;
+  /** De même pour son allure. */
+  lookDirty?: boolean;
+  /** Le dernier état accepté roulait. */
+  riding?: boolean;
   /** Dernière demande « qui est en ligne », en ms : on n'en traite pas plus d'une par `MIN_WHO_INTERVAL_MS`. */
   lastWhoAt?: number;
   /** Une salle de rendez-vous est en cours de lecture pour lui : on n'en lit pas deux à la fois. */
@@ -135,6 +145,7 @@ export class Room {
   private nextSlot = 1;
   /** Messages rejetés (mal formés ou invraisemblables) : à surveiller. */
   rejected = 0;
+  private snapshotAt = -Infinity;
   private readonly interestK: number;
   private readonly rangeM: number;
   private readonly follows = new FollowBook();
@@ -185,7 +196,7 @@ export class Room {
     }
     const slot = this.freeSlot();
     this.members.set(slot, { slot, userId: user.id, name: user.name, conn, joinable: 'all', at: 0, x: 0, z: 0 });
-    const members = [...this.members.values()].map(({ slot, name, figure }) => ({ slot, name, ...(figure === 'f' && { figure }) }));
+    const members = [...this.members.values()].map(({ slot, name, figure, look }) => ({ slot, name, ...(figure === 'f' && { figure }), ...(look && { look }) }));
     deliver(conn, JSON.stringify({ type: 'welcome', slot, members }));
     this.broadcast(JSON.stringify({ type: 'join', slot, name: user.name }), slot);
     return slot;
@@ -245,6 +256,8 @@ export class Room {
     }
     m.body = new Uint8Array(StateCodec.bodyOf(data)); // copie : le tampon reçu peut être réutilisé
     m.at = t;
+    if (m.riding && !state.riding) this.snapshotAt = -Infinity; // un arrêt se voit tout de suite
+    m.riding = state.riding;
     const p = edge.pointAt(state.pos.s);
     // Chaque monde a ses coordonnées : on les écarte d'un monde à l'autre, pour que la gestion d'intérêt ne prenne pas
     // pour voisins deux coureurs de mondes différents.
@@ -273,6 +286,22 @@ export class Room {
         // Annoncé au prochain instantané : une rafale de changements ne fait partir qu'un message, le dernier.
         m.figureDirty = true;
         return;
+      case 'look': {
+        const { type: _, ...look } = msg;
+        if (JSON.stringify(look) === JSON.stringify(m.look)) return;
+        m.look = look;
+        this.save(m);
+        m.lookDirty = true;
+        // Un coureur à pied ne se suit pas à vélo.
+        if (look.sport === 'run') {
+          for (const f of this.follows.followersOf(m.slot)) {
+            this.follows.unfollow(f);
+            this.tell(f, { type: 'followEnd', reason: 'unavailable' });
+            this.tell(m.slot, { type: 'unfollowedBy', slot: f });
+          }
+        }
+        return;
+      }
       case 'follow':
         return this.startFollow(m, msg.slot);
       case 'unfollow': {
@@ -335,7 +364,7 @@ export class Room {
 
   /** Garde ce que le coureur a réglé avec sa connexion, pour le retrouver au réveil de la salle. */
   private save(m: Live): void {
-    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }) });
+    m.conn.save?.({ slot: m.slot, userId: m.userId, name: m.name, joinable: m.joinable, ...(m.figure && { figure: m.figure }), ...(m.look && { look: m.look }) });
   }
 
   /** Le coureur `f` veut rejoindre et suivre `targetSlot` : accepté s'il roule et si son réglage le permet. */
@@ -343,7 +372,7 @@ export class Room {
     const target = this.members.get(targetSlot);
     const state = target?.body ? this.codec.decodeBody(target.body) : undefined;
     const fresh = target !== undefined && this.now() - target.at < STATE_TTL_MS;
-    if (!target || target === f || !state || !state.riding || !fresh) return this.refuseFollow(f, 'unavailable');
+    if (!target || target === f || !state || !state.riding || target.look?.sport === 'run' || !fresh) return this.refuseFollow(f, 'unavailable');
     if (target.joinable === 'none' || (target.joinable === 'friends' && !this.areFriends(f.userId, target.userId))) {
       return this.refuseFollow(f, 'denied');
     }
@@ -365,7 +394,8 @@ export class Room {
       if (o === m || o.joinable === 'none' || (q && !fold(o.name).includes(q))) continue;
       const state = o.body && t - o.at < STATE_TTL_MS ? this.codec.decodeBody(o.body) : undefined;
       const open = o.joinable === 'all' || (o.joinable === 'friends' && this.areFriends(m.userId, o.userId));
-      found.push({ slot: o.slot, name: o.name, riding: !!state?.riding, uid: o.userId, friend: mine?.has(o.userId) ?? false, open });
+      const riding = !!state?.riding && o.look?.sport !== 'run'; // « en sortie » : de quoi le rejoindre à vélo
+      found.push({ slot: o.slot, name: o.name, riding, uid: o.userId, friend: mine?.has(o.userId) ?? false, open, ...(o.look && { activity: o.look.activity }) });
     }
     // Mes amis d'abord, puis ceux qui roulent, puis par nom.
     found.sort((a, b) => Number(b.friend) - Number(a.friend) || Number(b.riding) - Number(a.riding) || a.name.localeCompare(b.name, 'fr'));
@@ -471,10 +501,17 @@ export class Room {
       m.figureDirty = false;
       this.broadcast(JSON.stringify({ type: 'figure', slot: m.slot, figure: m.figure ?? 'm' }), m.slot);
     }
+    for (const m of this.members.values()) {
+      if (!m.lookDirty) continue;
+      m.lookDirty = false;
+      this.broadcast(JSON.stringify({ type: 'look', slot: m.slot, ...m.look }), m.slot);
+    }
     this.expireGroups();
     const t = this.now();
     const fresh = [...this.members.values()].filter((m) => m.body && t - m.at < STATE_TTL_MS);
     if (fresh.length === 0) return;
+    if (!fresh.some((m) => m.riding) && t - this.snapshotAt < PARKED_TICK_MS) return;
+    this.snapshotAt = t;
     if (fresh.length <= this.interestK + 1) return this.tickAll(fresh);
     this.tickInterest(fresh);
   }

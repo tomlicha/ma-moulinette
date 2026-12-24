@@ -9,6 +9,7 @@
  *   { type: 'refuse', slot }        le coureur suivi ne veut plus de ce suiveur
  *   { type: 'who', q? }             qui est en ligne (filtré par nom) et quels groupes existent
  *   { type: 'figure', figure }    le personnage porté, 'm' ou 'f' (envoyé à la connexion s'il est 'f', et à chaque changement)
+ *   { type: 'look', sport, outfit, activity }  mon allure : sport, pièces portées, activité (voir `wardrobe/look.ts`)
  *   { type: 'friends', ids }        mes amis (identifiants de compte) : la salle s'en sert pour les montrer en tête et pour « mes amis peuvent me rejoindre »
  *   { type: 'time', c }             heure du client, pour régler l'horloge commune
  *   { type: 'groupCreate', workout, courseId, startInS, ftpW, massKg }   crée une séance de groupe qui démarre dans `startInS`
@@ -41,6 +42,7 @@ import { isAccountId, MAX_FRIENDS } from '../../shared/protocol/friends';
 import { readWireWorkout } from '../../domain/workout/wire';
 import { isFigure, type Figure } from '../../shared/figure';
 import { isEventId } from '../../shared/protocol/events';
+import { ACTIVITIES, checkLook, type Activity, type Look } from '../../domain/progress/wardrobe/look';
 
 export type JoinableBy = 'none' | 'friends' | 'all';
 export const JOINABLE_VALUES: readonly JoinableBy[] = ['none', 'friends', 'all'];
@@ -63,6 +65,8 @@ export interface OnlineRider {
   friend: boolean;
   /** Son réglage « Qui peut me rejoindre » me laisse le rejoindre (tout le monde, ou ses amis dont je suis). */
   open: boolean;
+  /** Ce qu'il fait ; absent tant qu'il ne l'a pas dit. */
+  activity?: Activity;
 }
 
 export interface GroupMember {
@@ -115,6 +119,7 @@ export type ClientGroupMessage =
   | { type: 'who'; q: string }
   | { type: 'friends'; ids: string[] }
   | { type: 'figure'; figure: Figure }
+  | ({ type: 'look' } & Look)
   | { type: 'time'; c: number }
   | { type: 'groupCreate'; workout: Workout; courseId: string; startInS: number; ftpW: number; massKg: number }
   | { type: 'groupJoin'; id: string }
@@ -141,6 +146,8 @@ export type ServerGroupMessage =
 
 /** Taille maximale d'un petit ordre du client : tout le reste est rejeté. */
 const MAX_TEXT_CHARS = 256;
+/** Taille maximale d'une allure : seize emplacements aux noms les plus longs. */
+const MAX_LOOK_CHARS = 1500;
 /** Taille maximale de la liste d'amis envoyée à la salle : `MAX_FRIENDS` identifiants de 40 caractères au plus. */
 const MAX_FRIENDS_CHARS = 5000;
 /** Taille maximale de la création d'un groupe, qui porte une séance entière. */
@@ -170,7 +177,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
     return undefined;
   }
   if (!m || typeof m !== 'object' || Array.isArray(m)) return undefined;
-  if (m.type === 'friends' ? text.length > MAX_FRIENDS_CHARS : m.type !== 'groupCreate' && text.length > MAX_TEXT_CHARS) return undefined;
+  const max = m.type === 'friends' ? MAX_FRIENDS_CHARS : m.type === 'look' ? MAX_LOOK_CHARS : m.type === 'groupCreate' ? MAX_CREATE_CHARS : MAX_TEXT_CHARS;
+  if (text.length > max) return undefined;
   switch (m.type) {
     case 'joinable':
       return JOINABLE_VALUES.includes(m.who as JoinableBy) ? { type: 'joinable', who: m.who as JoinableBy } : undefined;
@@ -188,6 +196,10 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return isFiniteNumber(m.c) ? { type: 'time', c: m.c } : undefined;
     case 'figure':
       return isFigure(m.figure) ? { type: 'figure', figure: m.figure } : undefined;
+    case 'look': {
+      const look = checkLook(m);
+      return look && { type: 'look', ...look };
+    }
     case 'friends': {
       if (!Array.isArray(m.ids) || m.ids.length > MAX_FRIENDS || !m.ids.every(isAccountId)) return undefined;
       return { type: 'friends', ids: [...new Set(m.ids as string[])] };
@@ -273,7 +285,8 @@ export function parseServerMessage(m: Record<string, unknown>): ServerGroupMessa
       for (const r of m.riders as Record<string, unknown>[]) {
         if (!r || !isSlot(r.slot) || typeof r.name !== 'string' || typeof r.riding !== 'boolean') return undefined;
         if (!isAccountId(r.uid) || typeof r.friend !== 'boolean' || typeof r.open !== 'boolean') return undefined;
-        riders.push({ slot: r.slot, name: r.name, riding: r.riding, uid: r.uid, friend: r.friend, open: r.open });
+        const activity = ACTIVITIES.find((a) => a === r.activity);
+        riders.push({ slot: r.slot, name: r.name, riding: r.riding, uid: r.uid, friend: r.friend, open: r.open, ...(activity && { activity }) });
       }
       const groups: GroupSummary[] = [];
       for (const g of m.groups as Record<string, unknown>[]) {

@@ -77,7 +77,7 @@ function riderAssets(marker: string): RiderAssets {
 
 const flat = { surfaceAt: (_x: number, _z: number, s: unknown) => s, roadY: (_e: string, y: number) => y } as never;
 const remote = (slot: number, figure: Figure): RemoteRiderView => ({
-  slot, name: `C${slot}`, d: 0, point: { x: 10, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure,
+  slot, name: `C${slot}`, d: 0, point: { x: 10, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure, sport: 'bike', outfit: {}, activity: 'free',
 });
 const has = (root: THREE.Object3D, name: string) => !!root.getObjectByName(name);
 

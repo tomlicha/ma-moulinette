@@ -10,6 +10,7 @@ import type { Workout } from '../../domain/workout/model';
 import { parseServerMessage, type ClientGroupMessage, type JoinableBy, type ServerGroupMessage } from './group-protocol';
 import { networkSignature, PROTOCOL_VERSION, StateCodec } from './protocol';
 import { isFigure, type Figure } from '../../shared/figure';
+import { checkLook, DEFAULT_LOOK, type Activity, type Look, type LookSport } from '../../domain/progress/wardrobe/look';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT } from '../../shared/protocol/close-codes';
 
 export const WORLD_PATH = '/api/world/ws';
@@ -56,6 +57,12 @@ export interface RemoteRiderView {
   sideM?: number;
   /** Son personnage (homme, femme). */
   figure: Figure;
+  /** À vélo ou à pied, sa tenue de ce sport, et ce qu'il fait. */
+  sport: LookSport;
+  outfit: Look['outfit'];
+  activity: Activity;
+  /** La couleur du maillot qu'il a choisi ; absente : celle de sa place. */
+  jerseyColor?: number;
 }
 
 interface Remote {
@@ -107,6 +114,12 @@ export class WorldClient {
   onRoster?: (event: 'join' | 'leave', name: string) => void;
   /** Ce que le serveur dit du suivi : accepté, fini, quelqu'un me suit ou ne me suit plus. */
   onGroup?: (msg: ServerGroupMessage) => void;
+  /** L'allure de quelqu'un est arrivée, a changé, ou il est parti. */
+  onLook?: () => void;
+  /** La couleur du maillot d'une tenue ; posée par la composition, qui charge le catalogue à part. */
+  jerseyColorOf?: (outfit: Look['outfit']) => number | undefined;
+  /** Où se tenir tant qu'on n'a pas roulé. */
+  parkedAt?: () => NetPosition | undefined;
 
   private readonly codec: StateCodec;
   private readonly remotes = new Map<number, Remote>();
@@ -114,6 +127,10 @@ export class WorldClient {
   /** Les coureurs au personnage féminin ; les autres ont celui d'origine. */
   private readonly women = new Set<number>();
   private figure: Figure = 'm';
+  private readonly looks = new Map<number, Look>();
+  private look: Look = DEFAULT_LOOK;
+  /** La dernière place envoyée, ou à envoyer : on y reste à l'arrêt. */
+  private lastPos: NetPosition | undefined;
   private socket: SocketLike | undefined;
   private selfSlot: number | undefined;
   private status_: WorldStatus = 'offline';
@@ -156,6 +173,18 @@ export class WorldClient {
     if (figure === this.figure) return;
     this.figure = figure;
     this.sendGroup({ type: 'figure', figure });
+  }
+
+  /** Mon allure : retenue, renvoyée à chaque connexion. */
+  setLook(look: Look): void {
+    if (JSON.stringify(look) === JSON.stringify(this.look)) return;
+    this.look = look;
+    this.sendGroup({ type: 'look', ...look });
+  }
+
+  /** L'allure du coureur `slot`. */
+  lookOf(slot: number): Look {
+    return this.looks.get(slot) ?? DEFAULT_LOOK;
   }
 
   /** Mes amis (identifiants de compte) : la salle les montre en tête et laisse entrer ceux de « mes amis ». Retenus, renvoyés à chaque connexion. */
@@ -271,12 +300,26 @@ export class WorldClient {
    * (`IDLE_SEND_EVERY_MS` à l'arrêt). `force` envoie tout de suite (arrêt de la sortie).
    */
   update(state: LocalState, force = false): void {
+    this.lastPos = state.pos;
     if (this.status_ !== 'online' || !this.socket) return;
     const t = this.now();
     const every = state.riding ? SEND_EVERY_MS : IDLE_SEND_EVERY_MS;
     if (!force && t - this.lastSent < every) return;
     this.lastSent = t;
     this.socket.send(this.codec.encodeState({ ...state, tMs: Math.round(t) }));
+  }
+
+  /**
+   * Rester visible tant qu'on est connecté : sans état envoyé depuis `IDLE_SEND_EVERY_MS`, renvoie la dernière place, à
+   * l'arrêt. À appeler régulièrement ; l'arrivée d'un instantané le fait aussi (un onglet caché ralentit ses minuteries).
+   */
+  keepAlive(): void {
+    if (this.status_ !== 'online' || this.now() - this.lastSent < IDLE_SEND_EVERY_MS) return;
+    const pos = this.lastPos ?? this.parkedAt?.();
+    if (!pos) return;
+    const moved = this.lastPos;
+    this.update({ pos, speedMs: 0, powerW: 0, cadenceRpm: 0, riding: false }, true);
+    this.lastPos = moved; // une place d'attente ne devient pas la sienne : le parcours choisi peut encore changer
   }
 
   /** La dernière position reçue du coureur `slot` (pour repartir derrière lui), `undefined` s'il est inconnu ou oublié. */
@@ -294,7 +337,11 @@ export class WorldClient {
       }
       const s = r.interp.at(nowMs);
       if (!s || r.track.empty) continue;
+      const look = this.lookOf(r.slot);
+      const jerseyColor = this.jerseyColorOf?.(look.outfit);
       out.push({
+        ...look,
+        ...(jerseyColor !== undefined && { jerseyColor }),
         slot: r.slot,
         name: r.name,
         d: s.d,
@@ -327,7 +374,12 @@ export class WorldClient {
 
   private onMessage(data: string | ArrayBuffer) {
     this.lastMessageAt = this.now();
-    if (typeof data === 'string') return this.onText(data);
+    if (typeof data === 'string') this.onText(data);
+    else this.onSnapshot(data);
+    this.keepAlive();
+  }
+
+  private onSnapshot(data: ArrayBuffer) {
     const entries = this.codec.decodeSnapshot(data);
     if (!entries) return;
     const t = this.now();
@@ -358,7 +410,7 @@ export class WorldClient {
   }
 
   private onText(text: string) {
-    let msg: { type?: string; slot?: number; name?: string; figure?: unknown; members?: { slot: number; name: string; figure?: unknown }[] };
+    let msg: { type?: string; slot?: number; name?: string; figure?: unknown; members?: { slot: number; name: string; figure?: unknown; look?: unknown }[] };
     try {
       msg = JSON.parse(text);
     } catch {
@@ -371,6 +423,8 @@ export class WorldClient {
       for (const m of msg.members ?? []) {
         this.names.set(m.slot, m.name);
         if (m.figure === 'f') this.women.add(m.slot);
+        const look = checkLook(m.look);
+        if (look) this.looks.set(m.slot, look);
       }
       this.attempt = 0;
       this.lastSent = -Infinity;
@@ -379,6 +433,13 @@ export class WorldClient {
       if (this.joinable !== 'all') this.sendGroup({ type: 'joinable', who: this.joinable });
       if (this.friends.length) this.sendGroup({ type: 'friends', ids: [...this.friends] });
       if (this.figure !== 'm') this.sendGroup({ type: 'figure', figure: this.figure });
+      if (this.look !== DEFAULT_LOOK) this.sendGroup({ type: 'look', ...this.look });
+      this.onLook?.();
+    } else if (msg.type === 'look' && typeof msg.slot === 'number') {
+      const look = checkLook(msg);
+      if (!look) return;
+      this.looks.set(msg.slot, look);
+      this.onLook?.();
     } else if (msg.type === 'figure' && typeof msg.slot === 'number' && isFigure(msg.figure)) {
       if (msg.figure === 'f') this.women.add(msg.slot);
       else this.women.delete(msg.slot);
@@ -391,7 +452,9 @@ export class WorldClient {
       const name = this.names.get(msg.slot);
       this.names.delete(msg.slot);
       this.women.delete(msg.slot);
+      this.looks.delete(msg.slot);
       this.remotes.delete(msg.slot);
+      this.onLook?.();
       if (name) this.onRoster?.('leave', name);
     } else {
       const group = parseServerMessage(msg as Record<string, unknown>);
@@ -422,6 +485,7 @@ export class WorldClient {
     this.remotes.clear();
     this.names.clear();
     this.women.clear();
+    this.looks.clear();
     this.selfSlot = undefined;
   }
 

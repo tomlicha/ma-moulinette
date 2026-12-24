@@ -37,6 +37,9 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
     powerW: 0,
     riding: speedMs > 0.3,
     figure: i % 3 === 1 ? 'f' : 'm', // un tiers de femmes : le peloton les montre aussi
+    sport: 'bike',
+    outfit: {},
+    activity: 'group',
   }));
 }
 
