@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Edge, Landmark } from '../../domain/course/network';
 import { bends, ramps } from '../../domain/course/road-features';
 import { onBridge } from './bridges';
+import { cityMouths, inMouth } from './cross-streets';
 import { cityStreetStretches, inStreet } from './street-stretches';
 import { gradeSign } from './grade-sign';
 import { sign } from './places';
@@ -106,6 +107,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
   }
   // Les rues de Montréal ont leur bordure et leurs voitures garées : ni parapet, ni borne sur la chaussée.
   const streets = cityStreetStretches(layout);
+  const mouths = cityMouths(layout, streets);
   const walled = (id: string, s: number, side: number) => walls.get(id)!.some((w) => w.side === side && s >= w.from - 2 && s <= w.to + 2);
 
   // Piquets blancs à bande sombre, des deux côtés.
@@ -141,7 +143,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
       if (!walled(e.id, s, 1)) put(posts, e, s, POST_LAT_M);
       if (!walled(e.id, s, -1)) put(posts, e, s, -POST_LAT_M);
     }
-    for (let s = STONE_EVERY_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += STONE_EVERY_M) put(stones, e, s + 12, -(inStreet(streets, e.id, s + 12) ? STREET_POLE_LAT_M : ROAD_HALF + 2.1));
+    for (let s = STONE_EVERY_M; s <= e.lengthM - JUNCTION_CLEAR_M; s += STONE_EVERY_M) if (!inMouth(mouths, e.id, -1, s + 12, 1)) put(stones, e, s + 12, -(inStreet(streets, e.id, s + 12) ? STREET_POLE_LAT_M : ROAD_HALF + 2.1));
   }
   group.add(posts, stones);
 
@@ -383,8 +385,11 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
 
   // En ville : poteaux de bois à droite, lampadaires à gauche.
   const towns = stretches.filter((l) => l.character === 'town');
-  const poleSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M).map((s) => ({ e: edgeOf(l.edge), s })));
-  const lampSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M, POLE_EVERY_M / 2).map((s) => ({ e: edgeOf(l.edge), s })));
+  const streets = cityStreetStretches(layout);
+  // Aucun poteau ni lampadaire au milieu d'une rue transversale (le poteau à droite, le lampadaire à gauche).
+  const mouths = cityMouths(layout, streets);
+  const poleSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, -1, s, 1));
+  const lampSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M, POLE_EVERY_M / 2).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, 1, s, 1));
   if (poleSpots.length || lampSpots.length) {
     yield;
     const woodPole = lot(
@@ -404,7 +409,6 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
       lampSpots.length,
       true,
     );
-    const streets = cityStreetStretches(layout);
     const lat = (e: Edge, s: number) => (inStreet(streets, e.id, s) ? STREET_POLE_LAT_M : POLE_LAT_M);
     for (const { e, s } of poleSpots) at(woodPole, e, s, -lat(e, s));
     // Le bras du lampadaire (vers -x, à droite de la route) part au-dessus de la chaussée.

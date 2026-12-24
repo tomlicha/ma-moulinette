@@ -81,6 +81,19 @@ export function inCrossStreet(mouths: readonly Mouth[], x: number, z: number, ma
   });
 }
 
+/** (x, z) est-il dans la voie d'une ruelle, élargie de `margin` ? */
+export function inAlley(layout: WorldLayout, alleys: readonly Alley[], x: number, z: number, margin: number): boolean {
+  return alleys.some((a) => {
+    const e = layout.network.edges.get(a.edge)!;
+    const p = e.pointAt(a.s);
+    if ((x - p.x) ** 2 + (z - p.z) ** 2 > (ALLEY_REACH_M + 6) ** 2) return false;
+    const across = sideOf(e.headingAt(a.s));
+    const out = (x - p.x) * across.x * a.side + (z - p.z) * across.z * a.side;
+    const off = Math.abs((x - p.x) * across.z - (z - p.z) * across.x);
+    return out > 0 && out < ALLEY_REACH_M + margin && off < ALLEY_HALF_M + margin;
+  });
+}
+
 /** Les points d'une rue transversale tous les `step` mètres, depuis le circuit. */
 export function armPoints(arm: CrossStreet, step: number): { x: number; z: number; heading: number; d: number }[] {
   const out: { x: number; z: number; heading: number; d: number }[] = [];

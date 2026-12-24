@@ -36,7 +36,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
 import { buildCityStreets } from './city-streets';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
-import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpots, cityMouths, crossClearings, openSpans, type Alley, type Mouth } from './cross-streets';
+import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpots, cityMouths, crossClearings, inCrossStreet, openSpans, type Alley, type Mouth } from './cross-streets';
 import { cityStreetStretches } from './street-stretches';
 import { CURB_OUT_M, PARKING_OUT_M, SIDEWALK_LIFT_M, SIDEWALK_OUT_M } from './street-layout';
 import { buildRealBuildings } from './real-buildings';
@@ -814,6 +814,14 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
   const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
+  if (xmas && mouths.length) {
+    // Aucun décor de Noël au milieu d'une rue transversale.
+    const open = (t: { x: number; z: number }) => !inCrossStreet(mouths, t.x, t.z, 0.5);
+    xmas.canes = xmas.canes.filter(open);
+    xmas.snowmen = xmas.snowmen.filter(open);
+    xmas.gifts = xmas.gifts.filter(open);
+    xmas.garlands = xmas.garlands.filter((g) => open(g.a) && open(g.b));
+  }
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
   // Les voitures garées et le mobilier des rues, autour du cycliste seulement : ils laissent la place au décor de Noël.
   const festive = xmas
@@ -824,7 +832,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
       ]
     : [];
-  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive);
+  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys);
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);

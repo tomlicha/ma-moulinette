@@ -23,7 +23,7 @@ const WALK_M = 1.8;
 type Point = { x: number; z: number; heading: number };
 
 /** Hauteur d'une bande en (x, z) : celle du circuit près de lui, celle du sol plus loin, jamais sous le sol. */
-function surfaceY(layout: WorldLayout, x: number, z: number): number {
+export function surfaceY(layout: WorldLayout, x: number, z: number): number {
   const hit = layout.nearestRoad(x, z);
   const ground = layout.groundY(x, z);
   if (hit.dist >= FAR_M) return ground;
