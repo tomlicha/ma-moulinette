@@ -65,6 +65,9 @@ function streetOf(layout: WorldLayout, zone: Zone): Street {
   };
 }
 
+/** Les zones dont la route existe dans ce monde. */
+const zonesOf = (layout: WorldLayout) => RACE_ZONES.filter((z) => layout.network.edges.has(z.edge));
+
 /** Distance à la ligne le long du parcours, en m. */
 const fromLine = (zone: Zone, s: number) => (zone.edge === FINISH_LINE.edge ? Math.abs(s - FINISH_LINE.s) : FINISH_LINE.s + s);
 
@@ -81,7 +84,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
   };
   /** Au nœud, les deux routes se rejoignent : on ne pose pas deux objets l'un dans l'autre. */
   const apart = (list: readonly { x: number; z: number }[], p: Spot, m: number) => !list.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < m);
-  for (const zone of RACE_ZONES) {
+  for (const zone of zonesOf(layout)) {
     const street = streetOf(layout, zone);
     for (const side of [1, -1]) {
       for (let s = zone.from + BARRIER_M / 2, k = 0; s < zone.to; s += BARRIER_M, k++) {
@@ -126,7 +129,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
 
 /** La place que prend la fête : des cercles de rayon `r` le long de la zone, où rien d'autre ne se pose. */
 export function raceClearings(layout: WorldLayout, r: number): { x: number; z: number; r: number }[] {
-  return RACE_ZONES.flatMap((zone) => {
+  return zonesOf(layout).flatMap((zone) => {
     const e = layout.network.edges.get(zone.edge)!;
     const steps = Math.ceil((zone.to - zone.from) / 6);
     return Array.from({ length: steps + 1 }, (_, k) => {
