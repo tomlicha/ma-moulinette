@@ -176,6 +176,12 @@ module.exports = async function run({ browser, url }) {
     pctLab: '% du seuil',
     dot: 'Tapis',
   });
+  // Le son (son.cjs le suit à vélo) : en courant, l'air sans le pneu.
+  const sound = () => page.evaluate(() => {
+    const ride = globalThis.__moulinetteSound?.()?.frame?.ride;
+    return ride ? (ride.air > 0 && ride.tyre === 0 ? 'air' : JSON.stringify(ride)) : 'silence';
+  });
+  if (!(await waitFor(async () => (await sound()) === 'air', 20_000))) steps.fail(`son de la course : ${await sound()}`);
   await shot('course');
 
   // Le menu de la sortie : le curseur du tapis simulé suit la vitesse réglée et y mène la bande.
@@ -223,6 +229,7 @@ module.exports = async function run({ browser, url }) {
     recapBars: (n) => n > 0,
     recapContinue: 'Reprendre la course',
   });
+  if (!(await waitFor(async () => (await sound()) === 'silence', 20_000))) steps.fail(`course arrêtée, le son continue : ${await sound()}`);
   await shot('recap');
   // Envoi à Strava, en course à pied ; puis « Terminer » (retour à l'accueil).
   await page.evaluate(() => document.querySelector('#recap [data-r="send"]')?.click());

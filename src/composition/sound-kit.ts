@@ -25,14 +25,14 @@ export function wireSound(w: Wiring): void {
   );
   w.rideSession.on('paused', () => scape.silence());
   w.rideSession.on('stopped', () => scape.silence());
-  // La course à pied, au rythme de la vue qui la montre : rien à brancher au lancement.
+  // La course à pied se relit dix fois par seconde : sa session n'existe qu'à la première course, et le lancement ne porte rien pour le son.
   let running = false;
-  const stepRun = () => {
+  setInterval(() => {
     const run = w.runLive()?.frame.snapshot;
     if (run) scape.step({ speedMs: run.speedKmh / 3.6, draft: 0, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
     else if (running) scape.silence();
     running = !!run;
-  };
+  }, 100);
 
   // Écran quitté ou page cachée : sans attendre le pas suivant, que le navigateur espace en arrière-plan.
   const leave = () => {
@@ -42,10 +42,7 @@ export function wireSound(w: Wiring): void {
   document.addEventListener('visibilitychange', leave);
 
   const listen = (v: RideView) => {
-    v.onTraffic = (riders) => {
-      scape.traffic(riders);
-      stepRun();
-    };
+    v.onTraffic = (riders) => scape.traffic(riders);
   };
   if (w.rideViews.view) listen(w.rideViews.view);
   w.rideViews.on('ready', listen);
