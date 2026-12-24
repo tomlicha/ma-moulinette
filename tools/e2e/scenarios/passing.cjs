@@ -77,7 +77,13 @@ module.exports = async function passing({ playwright, browser, url }) {
   // Le départ automatique (premier coup de pédale du trainer simulé) lance la sortie ; sur une machine lente il peut
   // tarder. Le bouton dit si elle tourne : on ne le touche que si elle ne tourne pas, sinon le clic l'arrêterait.
   const rideOn = () => page.evaluate(() => document.getElementById('ride-toggle')?.textContent?.trim() === 'Arrêter la sortie');
-  if (!(await waitFor(rideOn, 20_000))) await click('ride-toggle');
+  // Le dernier regard et le clic se font d'un seul tenant : sur une page figée, le départ automatique passerait entre les deux.
+  if (!(await waitFor(rideOn, 20_000))) {
+    await page.evaluate(() => {
+      const toggle = document.getElementById('ride-toggle');
+      if (toggle?.textContent?.trim() !== 'Arrêter la sortie') toggle?.click();
+    });
+  }
   await waitFor(() => room.riding);
   // La page relève elle-même la place du joueur, à chaque image où elle change : un dépassement ne dure que quelques
   // secondes, et un saut ne se voit que d'une image à l'autre.
