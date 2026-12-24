@@ -116,19 +116,19 @@ export class TrainerController extends TypedEmitter<{
 
   /** Consigne de puissance, sans journal ni changement d'état (la séance renvoie la sienne toutes les secondes). */
   setTargetPower(watts: number): Promise<void> {
-    return this.deps.hub.setTargetPower(watts);
+    return this.deps.grade.holdWhile(this.deps.hub.setTargetPower(watts));
   }
 
   /** Engage l'ERG à `watts`. */
   async engageErg(watts: number): Promise<boolean> {
-    const sent = await this.send(`ERG ${watts} W`, () => this.deps.hub.setTargetPower(watts));
+    const sent = await this.send(`ERG ${watts} W`, () => this.setTargetPower(watts));
     if (sent) this.setErgActive(true);
     return sent;
   }
 
   /** Change la cible de l'ERG déjà engagé. */
   retargetErg(watts: number): Promise<boolean> {
-    return this.send(`ERG ${watts} W`, () => this.deps.hub.setTargetPower(watts));
+    return this.send(`ERG ${watts} W`, () => this.setTargetPower(watts));
   }
 
   /** Pente imposée à la main : elle remplace l'ERG. */

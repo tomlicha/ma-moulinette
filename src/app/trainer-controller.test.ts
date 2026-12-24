@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_RIDER } from '../domain/sim/physics';
 import type { SensorHub } from '../infra/sensors/hub';
 import type { ConnectionState, SensorEvents, SimulationParams, TrainerAdapter, TrainerCapabilities } from '../infra/sensors/types';
 import { GradeController } from './grade-controller';
@@ -21,6 +22,17 @@ class FakeAdapter implements TrainerAdapter {
     for (const fn of this.handlers.state ?? []) fn(s, detail);
   }
 }
+
+const RIDING = {
+  courseGradePct: 5,
+  speedMs: 6,
+  cadenceRpm: 80,
+  rider: DEFAULT_RIDER,
+  gearing: { enabled: false, gear: 12, virtualRatio: 2.4, realRatio: 2.43 },
+  ftpW: 163,
+  trainerAppliesGears: false,
+  canSimulate: true,
+};
 
 function setup(caps?: TrainerCapabilities) {
   const hub = {
@@ -122,6 +134,31 @@ describe('TrainerController', () => {
     await expect(ctl.engageErg(180)).resolves.toBe(false);
     expect(ctl.ergActive).toBe(false);
     expect(events).toEqual([true, false]);
+  });
+
+  // Vu sur un Elite Suito après une reconnexion : la pente du parcours, demandée pendant que la consigne ERG attendait
+  // encore l'accusé du trainer, partait derrière elle et le sortait de l'ERG jusqu'au palier suivant.
+  it.each([
+    ['la consigne de la séance', (ctl: TrainerController) => ctl.setTargetPower(163).then(() => ctl.setErgActive(true))],
+    ['le bouton ERG', (ctl: TrainerController) => ctl.engageErg(163)],
+  ])('aucune pente du parcours ne part derrière %s pas encore acquittée', async (_name, engage) => {
+    const { hub, grade, ctl } = setup();
+    let acknowledge!: () => void;
+    hub.setTargetPower.mockImplementationOnce(() => new Promise<void>((resolve) => (acknowledge = resolve)));
+    const step = (nowMs: number) => grade.update({ ...RIDING, nowMs });
+    const sent = engage(ctl);
+    expect(step(0)).toBeUndefined();
+    acknowledge();
+    await sent;
+    expect(ctl.ergActive).toBe(true);
+    expect(step(5000)).toBeUndefined();
+  });
+
+  it('une consigne ERG refusée rend la main à la pente du parcours', async () => {
+    const { hub, grade, ctl } = setup();
+    hub.setTargetPower.mockRejectedValueOnce(new Error('non'));
+    await expect(ctl.setTargetPower(163)).rejects.toThrow('non');
+    expect(grade.update({ ...RIDING, nowMs: 0 })).toMatchObject({ gradePct: 5 });
   });
 
   it('une pente imposée à la main remplace l\'ERG', async () => {

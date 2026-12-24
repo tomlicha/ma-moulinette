@@ -85,6 +85,53 @@ async function dropReport(browser, url, steps) {
   return line();
 }
 
+/**
+ * En séance, coupure puis reconnexion d'un trainer lent à accuser réception : la dernière consigne écrite doit être la
+ * puissance (0x05) et non la pente du parcours (0x11), qui le sortirait de l'ERG jusqu'au palier suivant.
+ */
+async function ergAfterReconnect(browser, url, steps) {
+  const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await context.addInitScript(fakeBluefy);
+  // Un palier à puissance constante prévu aujourd'hui : choisi d'office, et rien ne renvoie sa consigne avant la fin.
+  await context.addInitScript(() => {
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const workout = { id: 'palier', name: 'Un seul palier', blocks: [{ type: 'steady', durationS: 1800, power: 0.65 }], source: { provider: 'nolio', externalId: 'palier', scheduledAt: day }, updatedAt: Date.now() };
+    localStorage.setItem('mamoulinette.workouts', JSON.stringify([workout]));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.route('**/api/**', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: { strava: true, dev: false } }) }),
+  );
+  await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
+  await sleep(1500);
+  await page.evaluate(() => document.getElementById('connect-ble').click());
+  await sleep(1000);
+  await page.evaluate(() => (location.hash = '#sortie'));
+
+  /** Les consignes écrites depuis la `from`-ième écriture : puissance (0x05) ou pente (0x11). */
+  const orders = (from) => page.evaluate((from) => window.__bluefy.writes.slice(from).map((b) => b[0]).filter((op) => op === 0x05 || op === 0x11), from);
+  const until = async (from, op) => {
+    const end = Date.now() + 30_000;
+    while (!(await orders(from)).includes(op) && Date.now() < end) await sleep(200);
+    return (await orders(from)).includes(op);
+  };
+  if (!(await until(0, 0x05))) steps.fail('séance : aucune consigne ERG écrite avant la coupure');
+
+  const from = await page.evaluate(() => {
+    window.__bluefy.ackMs = 600;
+    window.__bluefy.drop();
+    return window.__bluefy.writes.length;
+  });
+  if (!(await until(from, 0x05))) steps.fail('séance : aucune consigne ERG écrite après la reconnexion');
+  await sleep(6000); // le temps que tout ce qui attendait son tour soit écrit
+  const after = await orders(from);
+  if (after.at(-1) !== 0x05) steps.fail(`après la reconnexion, le trainer finit hors de l'ERG (consignes : ${after.map((op) => (op === 0x05 ? 'ERG' : 'pente')).join(', ')})`);
+  await context.close();
+  return { after };
+}
+
 module.exports = async function bluetooth({ browser, url }) {
   const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
   await context.addInitScript(fakeRadio);
@@ -195,6 +242,7 @@ module.exports = async function bluetooth({ browser, url }) {
   if (!received('globally disabled')) steps.fail(`la connexion refusée n'est pas arrivée au serveur (rapports : ${reports.join(', ') || 'aucun'})`);
 
   const drop = await dropReport(browser, url, steps);
+  await ergAfterReconnect(browser, url, steps);
 
   const failures = [...steps.failures];
   // Le refus de connexion est voulu : seules les autres erreurs de la page comptent.
