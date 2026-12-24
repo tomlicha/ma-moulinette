@@ -331,4 +331,18 @@ describe('compilés avant de paraître, derrière la porte', () => {
     expect(bodies).toHaveLength(5); // trois cyclistes et deux essais, aucun coureur de plus
     expect(bodies.map((b) => b.dispose.mock.calls.length)).toEqual(Array(5).fill(1));
   });
+
+  it('un vélo de triathlon arrivé tôt et impossible à monter : les amis gardent la route, et c’est dit à qui l’a demandé', async () => {
+    const body = () => ({ group: new THREE.Group().add(Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearWheel })) as THREE.Group, material: { paint: () => {} }, animate: () => {} });
+    const make = (assets: { bike: THREE.Object3D }) => {
+      if (assets.bike.name === 'tri') throw new Error('modèle incomplet');
+      return body();
+    };
+    const outside = new GarageOutside(make, body, () => Promise.resolve());
+    outside.setFriends([lea]);
+    const failed = expect(outside.setTriBike(Object.assign(new THREE.Group(), { name: 'tri' }))).rejects.toThrow('modèle incomplet');
+    expect(() => outside.setRiders({ bike: new THREE.Group(), avatar: new THREE.Group() } as never)).not.toThrow();
+    await failed;
+    expect(outside.state()).toEqual([{ slot: 1, shown: 'bike' }]);
+  });
 });

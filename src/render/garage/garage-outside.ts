@@ -228,7 +228,7 @@ export class GarageOutside {
   private readonly rehearsed: (OutsideRider | OutsideRunner)[] = [];
   /** Le modèle des amis, une fois donné, et le vélo de triathlon arrivé avant lui. */
   private avatar?: THREE.Group;
-  private waitingTri?: THREE.Group;
+  private waitingTri?: () => void;
   private disposed = false;
   private friends: readonly OutsideFriend[] = [];
   /** Où en est leur sortie, de 0 (à leur place) à `EXIT_S` (partis). */
@@ -274,16 +274,15 @@ export class GarageOutside {
       p.root.add(rider.group);
     }
     this.setFriends(this.friends);
-    if (this.waitingTri) void this.setTriBike(this.waitingTri);
+    this.waitingTri?.();
+    this.waitingTri = undefined;
   }
 
   /** Le vélo de triathlon est là (chargé au premier ami qui l'a choisi) : ses porteurs le montent une fois compilé. */
   setTriBike(bike: THREE.Group): Promise<void> {
     const avatar = this.avatar;
-    if (this.prepare && !avatar) {
-      this.waitingTri = bike; // il se compile avec le modèle des amis (`setRiders`)
-      return Promise.resolve();
-    }
+    // Il se compile avec le modèle des amis (`setRiders`) : la réponse, échec compris, attend jusque-là.
+    if (this.prepare && !avatar) return new Promise((done, failed) => (this.waitingTri = () => void this.setTriBike(bike).then(done, failed)));
     const sample = () => {
       const rider = this.makeRider({ bike, avatar: avatar! });
       unveilBikeOptions(rider.group);
@@ -315,16 +314,13 @@ export class GarageOutside {
    * Compile un corps d'essai, sans ombre comme les amis (le programme en dépend), puis `install`. Sans préparation, ou
    * détruit entre-temps : tout de suite, ou pas du tout.
    */
-  private compiled(makeSample: () => OutsideRider | OutsideRunner, install: () => void): Promise<void> {
-    if (!this.prepare) return Promise.resolve(install());
-    const sample = makeSample();
+  private async compiled(makeSample: () => OutsideRider | OutsideRunner, install: () => void): Promise<void> {
+    if (!this.prepare) return install();
+    const sample = makeSample(); // un modèle incomplet échoue ici : la promesse le dit, l'appelant réessaie
     this.rehearsed.push(sample);
     noShadow(sample.group);
-    return this.prepare(sample.group)
-      .catch((e: unknown) => console.warn('garage : préparation d’un ami impossible', e)) // il compilera à sa première image
-      .then(() => {
-        if (!this.disposed) install();
-      });
+    await this.prepare(sample.group).catch((e: unknown) => console.warn('garage : préparation d’un ami impossible', e)); // il compilera à sa première image
+    if (!this.disposed) install();
   }
 
   /** Libère les coureurs et leurs dessins, et arrête les combinaisons en construction : le garage est détruit. */

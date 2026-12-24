@@ -153,6 +153,15 @@ describe('l’écusson du coureur à pied', () => {
     expect(skinned(r)).toHaveLength(1);
   });
 
+  it('dit si son dessin est à l’écran : pas sans écusson, ni caché', () => {
+    const r = new Runner(printable());
+    expect(r.printVisible).toBe(false);
+    r.material.paint({ logo: 'crest' });
+    expect(r.printVisible).toBe(true);
+    r.showPrints(false);
+    expect(r.printVisible).toBe(false);
+  });
+
   it('avec `prepare`, l’écusson attend d’être compilé ; caché, il le reste même après un changement de personnage', async () => {
     let compiled!: () => void;
     const prepare = vi.fn(() => new Promise<void>((done) => (compiled = done)));

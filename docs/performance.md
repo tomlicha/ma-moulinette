@@ -57,12 +57,13 @@ Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenê
 
 **Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
 
-## Les autres coureurs : rien d'un bloc (24 décembre 2026)
+## Les autres coureurs : préparés au fil des images (24 décembre 2026)
 
 - **Écussons et combinaisons** d'un autre coureur : une tranche par image (`render/core/over-frames.ts`), compilés, puis montrés ; le joueur garde les siens tout de suite. De même les poses et l'écusson d'un modèle à pied. La construction s'arrête si le porteur part, change de tenue ou si la vue est jetée.
 - **Compiler d'avance** : `compileAsync` écarte chaque maillage hors du champ, pas seulement la racine (`compileUnseen` les y met tous). Et l'échantillon compilé se garde tant que la vue vit : sa matière jetée, le moteur libère le programme. Le vélo de triathlon se compile de même, toutes options dehors. L'ombre reçue (`receiveShadow`) entre dans la clé du programme : au garage, l'échantillon se compile sans, comme les amis.
-- **De près à loin et retour** : le corps complet qui porte un dessin est mis de côté, pas détruit.
+- **De près à loin et retour** : le corps complet qui porte un dessin est mis de côté, pas détruit ; les 3 derniers seulement, pour borner les textures.
 - **Coureurs à pied lointains** : modèle allégé à 20 %, casquette verrouillée (62 918 → 12 569 triangles par passe, femme 63 080 → 12 610 ; mesuré sur `runner.glb` sous Node).
+- **Encore d'un bloc** : la simplification du modèle à pied allégé est un seul appel synchrone, 55 à 87 ms sous Node dans un conteneur, une fois par personnage et par vue de la route ; la découper reste à faire.
 - **Ni temps d'image ni durée des gels mesurés ici** (conteneur sans carte graphique), rien sur un appareil réel.
 
 ## Cadence régulière (13 décembre 2026)

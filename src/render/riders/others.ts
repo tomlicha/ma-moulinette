@@ -28,6 +28,8 @@ export const MAX_SHOWN = 16;
 const FULL_DETAIL = 3;
 /** Un coureur complet le reste jusqu'à ce rang : deux voisins à la même distance n'échangent pas leur modèle sans cesse. */
 const KEEP_DETAIL = FULL_DETAIL + 1;
+/** Modèles complets habillés gardés de côté au plus, chacun avec ses textures : les derniers mis de côté. */
+const MAX_PARKED = 3;
 /** Les noms disparaissent au-delà de cette distance, en m : plus loin, ils s'empilent sans rien dire. */
 export const TAG_WITHIN_M = 140;
 /** Raideur du suivi du cap, en 1/s (comme le joueur local). */
@@ -84,7 +86,7 @@ interface Dressed {
 
 interface Shown extends Dressed {
   /** Le modèle complet, habillé d'un dessin, mis de côté le temps qu'il est au modèle allégé : à son retour, rien à refaire. */
-  parked?: Dressed;
+  parked?: Dressed & { since: number };
   sport: LookSport;
   figure: Figure;
   heading: number;
@@ -128,6 +130,8 @@ export class OthersLayer {
   /** Un coureur par modèle compilé, jamais montré : libéré, le moteur oublierait son programme avec sa matière. */
   private readonly rehearsed: (Rider | Runner)[] = [];
   private disposed = false;
+  /** Compte les mises de côté : la plus petite valeur est la plus ancienne. */
+  private parkings = 0;
   private readonly triModels = new Map<string, RiderAssets>();
   /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi puis compilé ; `null` : indisponible. */
   private triBike?: THREE.Group | null;
@@ -334,19 +338,21 @@ export class OthersLayer {
       const avatar = model ? model.avatar : (lightRunner ?? this.runners.get(figure)!);
       const kit = () => kitOfRider({ slot: r.slot, name: r.name, sport, outfit: r.outfit }, close);
       // Le modèle mis de côté ne vaut que pour ce sport, ce personnage et cette allure.
-      if (s?.parked && (s.sport !== sport || s.figure !== figure || !sameLook(s.parked.worn, r))) {
-        s.parked.body.dispose();
-        s.parked = undefined;
+      if (s?.parked) {
+        if (s.sport !== sport || s.figure !== figure || !sameLook(s.parked.worn, r)) {
+          s.parked.body.dispose();
+          s.parked = undefined;
+        } else s.parked.worn.outfit = r.outfit; // le même contenu : la prochaine image n'a plus rien à comparer
       }
       const previous = s && (s.sport !== sport || s.light !== light) ? s : undefined;
       if (!s || previous) {
         // Au retour au modèle complet, celui qu'on a mis de côté ; en s'éloignant, on met de côté celui qui porte un dessin.
-        let dressed = previous?.parked;
-        let parked: Dressed | undefined;
+        let dressed: Dressed | undefined = previous?.parked;
+        let parked: Shown['parked'];
         if (previous) {
           this.group.remove(previous.body.group);
           const aside = light && previous.sport === sport && previous.figure === figure && !!previous.body.material.worn.logo && sameLook(previous.worn, r);
-          if (aside) parked = { body: previous.body, worn: previous.worn };
+          if (aside) parked = { body: previous.body, worn: previous.worn, since: ++this.parkings };
           else previous.body.dispose();
         }
         dressed ??= {
@@ -361,6 +367,7 @@ export class OthersLayer {
         s = { ...dressed, parked, sport, figure, bike, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
         this.shown.set(r.slot, s);
         this.group.add(body.group);
+        if (parked) this.trimParked();
       } else if (s.figure !== figure) {
         // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
         s.body.setAvatar(avatar);
@@ -413,11 +420,20 @@ export class OthersLayer {
   }
 
   /** Ce que porte chaque coureur dessiné (scénarios de bout en bout). */
-  state(): { slot: number; sport: LookSport; prints: boolean; wearer: string; jersey?: number }[] {
+  state(): { slot: number; sport: LookSport; prints: boolean; light: boolean; wearer: string; jersey?: number }[] {
     return [...this.shown].map(([slot, s]) => {
       const { wearer, jersey } = s.body.material.worn;
-      return { slot, sport: s.sport, prints: s.close, wearer: wearer ?? '', ...(jersey?.color !== undefined && { jersey: jersey.color as number }) };
+      return { slot, sport: s.sport, prints: s.body.printVisible, light: s.light, wearer: wearer ?? '', ...(jersey?.color !== undefined && { jersey: jersey.color as number }) };
     });
+  }
+
+  /** Libère les modèles mis de côté les plus anciens, au-delà de `MAX_PARKED`. */
+  private trimParked(): void {
+    const held = [...this.shown.values()].filter((s) => s.parked).sort((a, b) => a.parked!.since - b.parked!.since);
+    for (const s of held.slice(0, -MAX_PARKED)) {
+      s.parked!.body.dispose();
+      s.parked = undefined;
+    }
   }
 
   private release(s: Shown): void {
