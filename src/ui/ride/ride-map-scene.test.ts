@@ -50,6 +50,11 @@ describe('buildScene', () => {
     const s = buildScene(j, 30, { ahead: [{ slot: 4, name: 'A', gapM: 50, x: 5, z: 6 }], behind: [{ slot: 9, name: 'B', gapM: -20, x: 7, z: 8 }] });
     expect(s.riders).toEqual([{ x: 5, z: 6, slot: 4 }, { x: 7, z: 8, slot: 9 }]);
   });
+  it('transmet la couleur du maillot de chaque coureur', () => {
+    const j = new Journey(COL_DES_ERABLES);
+    const s = buildScene(j, 30, { ahead: [{ slot: 4, name: 'A', gapM: 50, x: 5, z: 6, jerseyColor: 0xff6b5a }], behind: [{ slot: 9, name: 'B', gapM: -20, x: 7, z: 8 }] });
+    expect(s.riders.map((r) => r.jerseyColor)).toEqual([0xff6b5a, undefined]);
+  });
   it('la route devant suit le choix fait au carrefour', () => {
     const j = new Journey(COL_DES_ERABLES);
     const d = MOULIN_M - 200;

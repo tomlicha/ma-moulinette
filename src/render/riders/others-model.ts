@@ -59,6 +59,8 @@ export interface Nearby {
   /** Position dans le monde, en m : pour le placer sur la carte de l'encart. */
   x: number;
   z: number;
+  /** La couleur de son maillot, s'il en a choisi un. */
+  jerseyColor?: number;
 }
 
 export interface NearbyRiders {
@@ -76,7 +78,7 @@ export interface NearbyRiders {
  */
 export function nearby(
   self: { x: number; z: number; heading: number },
-  riders: readonly { slot: number; name: string; x: number; z: number }[],
+  riders: readonly { slot: number; name: string; x: number; z: number; jerseyColor?: number }[],
   ahead = AHEAD_SHOWN,
   behind = BEHIND_SHOWN,
   rangeM = NEARBY_RANGE_M,
@@ -90,8 +92,9 @@ export function nearby(
     const dz = r.z - self.z;
     const dist = Math.hypot(dx, dz);
     if (dist > rangeM) continue;
-    if (dx * fx + dz * fz >= 0) front.push({ slot: r.slot, name: r.name, gapM: dist, x: r.x, z: r.z });
-    else back.push({ slot: r.slot, name: r.name, gapM: -dist, x: r.x, z: r.z });
+    const seen = { slot: r.slot, name: r.name, x: r.x, z: r.z, jerseyColor: r.jerseyColor };
+    if (dx * fx + dz * fz >= 0) front.push({ ...seen, gapM: dist });
+    else back.push({ ...seen, gapM: -dist });
   }
   front.sort((a, b) => a.gapM - b.gapM);
   back.sort((a, b) => b.gapM - a.gapM);

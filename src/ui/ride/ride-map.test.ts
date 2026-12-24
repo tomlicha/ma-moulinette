@@ -12,6 +12,18 @@ const nearby = {
   behind: [{ slot: 5, name: 'Paul D.', gapM: -265, x: -400, z: 50 }],
 };
 
+describe('riderColor', () => {
+  it('prend la couleur du maillot choisi, en #rrggbb', () => {
+    expect(riderColor(2, 0xff6b5a)).toBe('#ff6b5a');
+    expect(riderColor(2, 0x0000ff)).toBe('#0000ff');
+    expect(riderColor(2, 0)).toBe('#000000');
+  });
+  it('sans maillot choisi, garde la teinte de la place', () => {
+    expect(riderColor(2)).toBe('hsl(85 70% 52%)');
+    expect(riderColor(2, undefined)).toBe('hsl(85 70% 52%)');
+  });
+});
+
 describe('mapNetwork', () => {
   it('prend toutes les routes et tous les lacs du réseau', () => {
     expect(net.roads).toHaveLength([...COL_DES_ERABLES.edges.values()].filter((e) => !e.isLift).length);
@@ -31,6 +43,13 @@ describe('mapSvg', () => {
   it('dessine un point par coureur, du plus proche au plus éloigné', () => {
     const svg = mapSvg(buildScene(j, 30, nearby), net, 177, 206);
     expect(svg).toContain(riderColor(2));
+    expect(svg).toContain(riderColor(5));
+  });
+  it('peint le point d’un coureur à la couleur de son maillot', () => {
+    const dressed = { ahead: [{ ...nearby.ahead[0]!, jerseyColor: 0xff6b5a }], behind: nearby.behind };
+    const svg = mapSvg(buildScene(j, 30, dressed), net, 177, 206);
+    expect(svg).toContain('fill="#ff6b5a"');
+    expect(svg).not.toContain(riderColor(2));
     expect(svg).toContain(riderColor(5));
   });
   it('n’écrit aucun nom de route hors carrefour', () => {

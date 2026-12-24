@@ -85,6 +85,12 @@ describe('nearby', () => {
     expect(n.behind[0]!.gapM).toBe(-40);
   });
 
+  it('transmet la couleur du maillot choisi, devant comme derrière', () => {
+    const n = nearby(self, [{ ...at(1, 50), jerseyColor: 0xff6b5a }, { ...at(2, -30), jerseyColor: 0 }, at(3, 10)]);
+    expect(n.ahead.map((r) => r.jerseyColor)).toEqual([0xff6b5a, undefined]);
+    expect(n.behind[0]!.jerseyColor).toBe(0);
+  });
+
   it('ignore les coureurs hors de portée', () => {
     expect(nearby(self, [at(1, 5000), at(2, -5000)])).toEqual({ ahead: [], behind: [] });
   });

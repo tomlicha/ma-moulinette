@@ -7,9 +7,6 @@ const CATCH_UP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6
 /** Rafraîchissement de l'encart, en ms : les écarts bougent doucement, inutile de toucher au DOM à chaque image. */
 const EVERY_MS = 250;
 
-/** Couleur du point d'un coureur : celle de son maillot dans la vue 3D, et celle de son point sur la carte. */
-const dotColor = riderColor;
-
 /** « Aspiration 22 % » à partir de 3 % d'air épargné ; rien en dessous (une aspiration trop faible ne se sent pas). */
 export function draftText(draft: number): string {
   const pct = Math.round(draft * 100);
@@ -18,6 +15,9 @@ export function draftText(draft: number): string {
 
 interface Row {
   el: HTMLElement;
+  /** Pastille et sa couleur posée : celle du point du coureur sur la carte. */
+  dot: HTMLElement;
+  color?: string;
   name: HTMLElement;
   gap: HTMLElement;
   /** « Suivre » : absent sur la ligne du joueur. */
@@ -69,6 +69,7 @@ export class NearRiders {
         return;
       }
       if (row.name.textContent !== l.name) row.name.textContent = l.name;
+      this.paintDot(row, l);
       this.markFollowed(row);
       const g = formatGap(l.gapM);
       if (row.gap.textContent !== g) row.gap.textContent = g;
@@ -86,6 +87,14 @@ export class NearRiders {
   setFollowEnabled(on: boolean): void {
     this.followEnabled = on;
     for (const r of this.rows) this.markFollowed(r);
+  }
+
+  /** La tenue d'un coureur peut arriver, ou changer, après sa ligne : la pastille suit sans reconstruire la liste. */
+  private paintDot(row: Row, l: Nearby): void {
+    const color = riderColor(l.slot, l.jerseyColor);
+    if (row.color === color) return; // le style relu est normalisé par le navigateur : on compare à ce qu'on a posé
+    row.color = color;
+    row.dot.style.background = color;
   }
 
   private markFollowed(row: Row): void {
@@ -117,10 +126,9 @@ export class NearRiders {
       if (l === 'me') {
         name.textContent = 'Toi';
         el.append(dot, name, gap);
-        this.rows.push({ el, name, gap });
+        this.rows.push({ el, dot, name, gap });
         return el;
       }
-      dot.style.background = dotColor(l.slot);
       const follow = document.createElement('button');
       follow.type = 'button';
       follow.className = 'rn-follow';
@@ -132,7 +140,7 @@ export class NearRiders {
         this.onFollow?.(l.slot, name.textContent ?? l.name);
       });
       el.append(dot, name, gap, follow);
-      const row: Row = { el, name, gap, follow, slot: l.slot };
+      const row: Row = { el, dot, name, gap, follow, slot: l.slot };
       this.rows.push(row);
       this.markFollowed(row);
       return el;
