@@ -136,6 +136,10 @@ describe('carte fichiers → scénarios e2e', () => {
     });
   });
 
+  it('progress attend 30 s de sortie comptées (le bandeau du défi) : joué seul, sinon il dépasse 3 min à 3 par processeur', () => {
+    expect(splitSteps(['boot', 'progress'])).toMatchObject({ fast: ['boot'], alone: ['progress'] });
+  });
+
   it('online suit l’horloge réelle (invitation de 20 s, décompte de 10 s) : joué seul', () => {
     expect(splitSteps(['boot', 'online'])).toMatchObject({ fast: ['boot'], alone: ['online'] });
   });
@@ -156,6 +160,15 @@ describe('carte fichiers → scénarios e2e', () => {
   it('durations.json : ne nomme que des scénarios qui existent (un scénario sans durée part avec 60 s)', () => {
     const durations = JSON.parse(readFileSync(new URL('./durations.json', import.meta.url), 'utf8'));
     for (const name of Object.keys(durations)) expect(files).toContain(name);
+  });
+
+  it('la CI fait la file par appareil et par étape, sans jamais dépasser les machines du compte', () => {
+    const workflow = readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    expect(workflow).toContain('    concurrency:\n      group: e2e-file-${{ matrix.profile }}-${{ matrix.part }}\n      queue: max\n');
+    const slots = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] }).include.map((j) => `${j.profile}-${j.part}`);
+    expect(new Set(slots).size).toBe(slots.length);
+    // 20 jobs à la fois avec le plan gratuit de GitHub : il en reste pour `select`, les types et tests (CI) et les migrations.
+    expect(slots.length).toBeLessThanOrEqual(16);
   });
 
   it('matrice de CI : une étape sans scénario n’a pas de job', () => {

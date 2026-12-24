@@ -10,6 +10,11 @@
 # Les scénarios de l'horloge réelle ou d'une vue lourde (liste ALONE d'impact.cjs) se jouent SEULS, avec la vue 3D (job « seuls »).
 # Dans un job « rapides », 3 scénarios tournent à la fois (`--workers`, impact.cjs RAPIDES_WORKERS) contre le même serveur de dev : le runner
 #   a 4 cœurs et la 3D se dessine par le processeur ; à 3 il est occupé à plus de 90 %, à 5 les gestes dépassent leurs délais.
+# File d'attente : le premier arrivé est le premier servi. Sans elle, les jobs de toutes les pull requests se disputent les
+# 20 machines du compte sans ordre : une exécution ancienne attendait encore quand les suivantes tournaient, et toutes
+# finissaient tard. Chaque couple appareil + étape ne tourne qu'une fois à la fois, toutes branches confondues, et les autres
+# attendent leur tour dans l'ordre d'arrivée (16 couples au plus : il reste des machines pour `select`, CI et les migrations).
+# Une nouvelle poussée annule toujours l'exécution précédente de sa branche ; la nouvelle repart en bout de file.
 # Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
 
@@ -59,7 +64,12 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
-    timeout-minutes: 60
+    timeout-minutes: 60 # compté à partir du démarrage, pas de l'attente dans la file
+    # `queue: max` : jusqu'à 100 jobs en attente par groupe, au lieu d'un seul (les autres seraient annulés).
+    # Jamais avec `cancel-in-progress: true`, que GitHub refuse.
+    concurrency:
+      group: e2e-file-${{ matrix.profile }}-${{ matrix.part }}
+      queue: max
     env:
       PLAYWRIGHT_VERSION: 1.65.2
     strategy:

@@ -217,8 +217,10 @@ const LONG = ['recap'];
  * `hiver` : sur iPad à 3, pas prête au bout de 150 s).
  * `online` : son invitation s'efface au bout de 20 s et le grand décompte du départ dure 10 s d'horloge réelle, écran Sortie
  * ouvert ; une page figée par les voisins les laisse passer sans les voir.
+ * `progress` : son bandeau de défi vient après 30 s de sortie comptées, qui avancent au rythme des images ; sur mac à 3,
+ * processeur à 99 %, plus de 3 min deux fois de suite (24 décembre 2026, 831 s).
  */
-const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
