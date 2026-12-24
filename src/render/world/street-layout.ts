@@ -18,7 +18,7 @@ export const SIDEWALK_LIFT_M = 0.16;
 /** Une place le long du trottoir, en m. */
 const SLOT_M = 6;
 /** Part des places libres de tout occupées par une voiture. */
-const PARKED = 0.64;
+const PARKED = 0.52;
 
 export type StreetPart = 'sedan' | 'hatch' | 'suv' | 'bixi' | 'shelter' | 'bench' | 'hydrant' | 'mailbox' | 'cones' | 'steam';
 

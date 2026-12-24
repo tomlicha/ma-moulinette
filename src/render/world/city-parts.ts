@@ -96,7 +96,7 @@ const lawn = () => [box(1, 0.44, 1, 0, -0.4, 0.5, LAWN), box(0.16, 0.02, 1, -0.2
 function fence(): THREE.BufferGeometry[] {
   return GATE.flatMap(([from, to]) => {
     const parts = [0.3, 0.75].map((y) => box(to - from, 0.05, 0.04, (from + to) / 2, y, -0.02, RAILING));
-    const n = Math.max(2, Math.round((to - from) / 0.075) + 1);
+    const n = Math.max(2, Math.round((to - from) / 0.11) + 1);
     for (let k = 0; k < n; k++) parts.push(box(0.008, 0.9, 0.04, from + 0.004 + (k * (to - from - 0.008)) / (n - 1), 0, -0.02, RAILING));
     return parts;
   });

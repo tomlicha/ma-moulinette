@@ -38,7 +38,7 @@ describe('les formes des objets de la rue', () => {
     for (const part of PARTS) expect(streetGeometry(part).getAttribute('position').count / 3, part).toBeLessThan(part === 'bixi' ? 800 : 400);
   });
 
-  it('laissent les ombres aux seuls gros objets', () => {
-    expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'shelter', 'steam', 'suv']);
+  it('laissent les ombres aux seules voitures', () => {
+    expect([...STREET_SHADOWS].sort()).toEqual(['hatch', 'sedan', 'suv']);
   });
 });

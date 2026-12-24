@@ -732,6 +732,8 @@ function buildSky(tones: Tones): THREE.Mesh {
 
 /** Jusqu'où se dessinent les portes, escaliers et balcons de la ville, en m. */
 const DETAIL_REACH_M = 220;
+/** Et les voitures garées et le mobilier des rues : moins loin, ils sont nombreux. */
+const STREET_REACH_M = 170;
 
 export function buildWorld(layout: WorldLayout, scene: THREE.Scene, opts: WorldOptions = WORLD_HIGH, assets?: RiderAssets, womanAssets = assets): World {
   return drain(buildWorldSteps(layout, scene, opts, assets, womanAssets));
@@ -766,7 +768,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // Les voitures garées et le mobilier des rues : autour du cycliste seulement.
   const cityStreets = yield* buildCityStreets(layout, (cityBuildings.userData.footprints ?? []) as CityBuilding[], winter);
-  lots.push(...(cityStreets.children as THREE.InstancedMesh[]));
+  const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   const details = new NearbyInstances(lots.filter((m) => m.userData.nearby), DETAIL_REACH_M);
   yield;
   const skyRoad = yield* buildSkyRoadSteps(layout, tones);
@@ -901,6 +903,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     prime(x, z) {
       near.update(x, z);
       details.update(x, z);
+      parked.update(x, z);
       terrain.prime(x, z);
       houses.update(terrain);
       decor.prime(x, z);
@@ -911,6 +914,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       christmas?.update(x, z);
       near.update(x, z);
       details.update(x, z);
+      parked.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
       houses.update(terrain);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
@@ -928,6 +932,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       if (rider) lastRider = { x: rider.x, z: rider.z };
       if (rider) near.update(rider.x, rider.z);
       if (rider) details.update(rider.x, rider.z);
+      if (rider) parked.update(rider.x, rider.z);
       if (rider && !filling) {
         terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);

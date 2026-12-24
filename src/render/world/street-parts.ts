@@ -8,8 +8,8 @@ import type { StreetPart } from './street-layout';
  * seuls (leur instance est blanche).
  */
 
-/** Ce qui porte une ombre : le gros seulement. */
-export const STREET_SHADOWS: ReadonlySet<StreetPart> = new Set<StreetPart>(['sedan', 'hatch', 'suv', 'shelter', 'steam']);
+/** Ce qui porte une ombre : les voitures seules, qu'elle pose au sol ; chaque autre sorte serait un dessin de plus. */
+export const STREET_SHADOWS: ReadonlySet<StreetPart> = new Set<StreetPart>(['sedan', 'hatch', 'suv']);
 
 const WHITE = 0xffffff;
 /** Très sombre : la couleur de la caisse (l'instance) teinte aussi le verre, qui doit rester du verre. */
@@ -28,7 +28,7 @@ const HYDRANT = 0xd23a2e;
 const POST_RED = 0xc8202c;
 const ORANGE = 0xf4791f;
 const BAND = 0xf4f2ec;
-const STEAM = 0xeef0f2;
+const STEAM = 0xffffff;
 
 function paint(geometry: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -73,9 +73,13 @@ function car({ length, bodyM, cabin: c }: CarShape): THREE.BufferGeometry[] {
   for (const z of [-length / 2, length / 2]) parts.push(box(1.76, 0.2, 0.16, 0, floor - 0.02, z, TYRE));
   parts.push(box(1.56, c.height, 0.12, 0, top, c.z + (c.back - c.front) / 2));
   // Le toit, à la couleur de la caisse.
-  parts.push(box(1.47, 0.09, c.length - c.front - c.back + 0.06, 0, top + c.height, c.z + (c.back - c.front) / 2));
+  parts.push(box(1.44, 0.06, c.length - c.front - c.back - 0.02, 0, top + c.height, c.z + (c.back - c.front) / 2));
   for (const x of [-0.82, 0.82]) {
-    for (const z of [-length / 2 + 0.75, length / 2 - 0.75]) parts.push(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateZ(Math.PI / 2).translate(x, 0.34, z), TYRE));
+    for (const z of [-length / 2 + 0.75, length / 2 - 0.75]) {
+      parts.push(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8).rotateZ(Math.PI / 2).translate(x, 0.34, z), TYRE));
+      // L'enjoliveur, à peine en avant du pneu.
+      parts.push(paint(new THREE.CircleGeometry(0.17, 8).rotateY((Math.sign(x) * Math.PI) / 2).translate(x + Math.sign(x) * 0.122, 0.34, z), STEEL));
+    }
   }
   for (const x of [-0.6, 0.6]) {
     parts.push(box(0.34, 0.14, 0.04, x, top - 0.22, length / 2, LIGHT), box(0.34, 0.14, 0.04, x, top - 0.22, -length / 2, TAIL));
@@ -138,11 +142,11 @@ function cones(): THREE.BufferGeometry[] {
   ]);
 }
 
-/** La cheminée de vapeur des rues de Montréal, rayée orange et blanc, et ses trois bouffées. */
+/** La cheminée de vapeur des rues de Montréal, rayée orange et blanc, et ses bouffées. */
 function steam(): THREE.BufferGeometry[] {
   const parts = [box(0.8, 0.08, 0.8, 0, 0, 0, IRON)];
   for (let k = 0; k < 5; k++) parts.push(post(0.24, 0.42, 0, 0.08 + k * 0.42, 0, k % 2 ? BAND : ORANGE));
-  for (const [r, y, z] of [[0.3, 2.45, 0.05], [0.45, 3.0, 0.35], [0.6, 3.7, 0.8]] as const) parts.push(paint(new THREE.IcosahedronGeometry(r, 0).translate(0, y, z), STEAM));
+  for (const [r, y, z] of [[0.2, 2.3, 0], [0.26, 2.58, 0.12], [0.34, 2.9, 0.22], [0.3, 3.15, 0.55], [0.38, 3.45, 0.7]] as const) parts.push(paint(new THREE.IcosahedronGeometry(r, 0).translate(0, y, z), STEAM));
   return parts;
 }
 
