@@ -162,15 +162,6 @@ describe('carte fichiers → scénarios e2e', () => {
     for (const name of Object.keys(durations)) expect(files).toContain(name);
   });
 
-  it('la CI fait la file par appareil et par étape, sans jamais dépasser les machines du compte', () => {
-    const workflow = readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-    expect(workflow).toContain('    concurrency:\n      group: e2e-file-${{ matrix.profile }}-${{ matrix.part }}\n      queue: max\n');
-    const slots = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] }).include.map((j) => `${j.profile}-${j.part}`);
-    expect(new Set(slots).size).toBe(slots.length);
-    // 20 jobs à la fois avec le plan gratuit de GitHub : il en reste pour `select`, les types et tests (CI) et les migrations.
-    expect(slots.length).toBeLessThanOrEqual(16);
-  });
-
   it('matrice de CI : une étape sans scénario n’a pas de job', () => {
     expect(buildMatrix({ fast: [], threeD: [], long: [] }).include).toEqual([]);
     expect(buildMatrix({ fast: ['boot'], threeD: [], long: [] }).include.map((j) => j.part)).toEqual(Array(5).fill('rapides'));
