@@ -136,6 +136,10 @@ describe('carte fichiers → scénarios e2e', () => {
     });
   });
 
+  it('progress attend 30 s de sortie comptées (le bandeau du défi) : joué seul, sinon il dépasse 3 min à 3 par processeur', () => {
+    expect(splitSteps(['boot', 'progress'])).toMatchObject({ fast: ['boot'], alone: ['progress'] });
+  });
+
   it('online suit l’horloge réelle (invitation de 20 s, décompte de 10 s) : joué seul', () => {
     expect(splitSteps(['boot', 'online'])).toMatchObject({ fast: ['boot'], alone: ['online'] });
   });
