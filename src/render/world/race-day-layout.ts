@@ -76,7 +76,7 @@ export function raceDayPlan(layout: WorldLayout): RaceDayPlan {
   /** La place à `lat` de l'axe ; rien si une autre chaussée passe plus près (le coude, et les deux routes du nœud). */
   const at = (street: Street, s: number, side: number, lat: number, lift: number): Spot | undefined => {
     const p = placeOnStreet(street, 'barrier', s, side, lat, lift, 0);
-    if (layout.nearestRoad(p.x, p.z).dist < lat - 0.25) return undefined;
+    if (layout.nearestRoad(p.x, p.z).dist < lat - 0.15) return undefined;
     return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch };
   };
   /** Au nœud, les deux routes se rejoignent : on ne pose pas deux objets l'un dans l'autre. */
