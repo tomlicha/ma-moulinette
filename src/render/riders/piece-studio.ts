@@ -3,6 +3,7 @@ import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { REGION } from '../core/asset-contract';
 import { finishesOf, shownOf, type Kit } from '../core/region-material';
+import { showBikeOptions } from '../core/bike-options';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { preloadLogo } from './chest-logo';
@@ -21,7 +22,8 @@ export class PieceStudio {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 20);
   private readonly copy = document.createElement('canvas');
-  private readonly posed = new Map<WardrobeSport, Promise<PosedFigure>>();
+  /** Un personnage par sport et par vélo, chargé à la première photo qui le demande. */
+  private readonly posed = new Map<string, Promise<PosedFigure>>();
   private queue: Promise<unknown> = Promise.resolve();
   private sock?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   /** Libéré : les photos encore en file échouent au lieu de rendre sur un moteur détruit. */
@@ -63,10 +65,11 @@ export class PieceStudio {
     return shot;
   }
 
-  private figureFor(sport: WardrobeSport): Promise<PosedFigure> {
-    let posed = this.posed.get(sport);
+  private figureFor(sport: WardrobeSport, bike: Kit['bike']): Promise<PosedFigure> {
+    const key = sport === 'run' ? sport : `${sport}:${bike ?? 'road'}`;
+    let posed = this.posed.get(key);
     if (!posed) {
-      posed = loadPosedFigure(sport, undefined, this.figure).then(async (p) => {
+      posed = loadPosedFigure(sport, { bike }, this.figure).then(async (p) => {
         // Vue de près et seule, une pièce montre son envers (l'intérieur du maillot par l'encolure).
         p.material.side = THREE.DoubleSide;
         this.scene.add(p.group);
@@ -75,8 +78,8 @@ export class PieceStudio {
         await this.renderer.compileAsync(this.scene, this.camera);
         return p;
       });
-      posed.catch(() => this.posed.delete(sport));
-      this.posed.set(sport, posed);
+      posed.catch(() => this.posed.delete(key));
+      this.posed.set(key, posed);
     }
     return posed;
   }
@@ -109,9 +112,10 @@ export class PieceStudio {
 
   /** La pièce sur le vrai personnage, seules ses faces gardées. */
   private async onFigure(framing: Framing, kit: Kit): Promise<THREE.Sphere> {
-    const posed = await this.figureFor(framing.figure);
+    const posed = await this.figureFor(framing.figure, kit.bike);
     if (kit.logo) await preloadLogo(kit.logo);
     posed.material.paint(kit, framing.regions);
+    showBikeOptions(posed.group, kit);
     this.solo(posed.group);
     return isolate(posed, shownOf(kit, framing.regions), framing);
   }
@@ -164,7 +168,10 @@ const cuts = new WeakMap<PosedFigure, Map<string, Cut>>();
 export function isolate(posed: PosedFigure, shown: readonly number[], framing: Framing): THREE.Sphere {
   let byKey = cuts.get(posed);
   if (!byKey) cuts.set(posed, (byKey = new Map()));
-  const key = JSON.stringify([framing.regions, framing.bones ?? null, framing.under ?? null, framing.within ?? null, shown]);
+  // Les nœuds cachés (une option du vélo qu'on ne porte pas) comptent : la découpe les écarte.
+  const hidden: string[] = [];
+  posed.group.traverse((o) => void (o.visible || hidden.push(o.name)));
+  const key = JSON.stringify([framing.regions, framing.bones ?? null, framing.under ?? null, framing.within ?? null, shown, hidden]);
   let cut = byKey.get(key);
   if (!cut) byKey.set(key, (cut = cutOut(posed, shown, framing)));
   for (const [mesh, geometry] of cut.parts) {
@@ -189,7 +196,8 @@ function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing):
     const region = source.getAttribute('_region');
     const position = source.getAttribute('position');
     if (!region || !position) return;
-    const inside = !under || isUnder(mesh, under);
+    // Un nœud demandé que le modèle n'a pas (un bidon, sur le vélo de route) : rien à garder, pas le modèle entier.
+    const inside = (!framing.under || (!!under && isUnder(mesh, under))) && isVisible(mesh);
     const skinned = (mesh as THREE.SkinnedMesh).isSkinnedMesh ? (mesh as THREE.SkinnedMesh) : undefined;
     const bones = framing.bones && new Set(framing.bones);
     const skinIndex = source.getAttribute('skinIndex');
@@ -223,6 +231,12 @@ function cutOut(posed: PosedFigure, shown: readonly number[], framing: Framing):
   });
   const { center, radius } = sphereOf(points);
   return { parts, sphere: new THREE.Sphere(new THREE.Vector3(...center), radius) };
+}
+
+/** Ni le nœud ni un de ses parents n'est caché. */
+function isVisible(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
 }
 
 function isUnder(o: THREE.Object3D, ancestor: THREE.Object3D): boolean {

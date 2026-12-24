@@ -102,3 +102,19 @@ describe('sphereOf : la sphère des sommets gardés', () => {
     expect(() => sphereOf([])).toThrow();
   });
 });
+
+describe('le vélo et ses options', () => {
+  it('chaque roue et chaque bidon se photographient seuls, d’après leur nœud du modèle', () => {
+    expect(framingOf('frontwheel', 'bike').under).toBe('wheel_front');
+    expect(framingOf('wheel', 'bike').under).toBe('wheel_rear');
+    expect(framingOf('frontbottle', 'bike').under).toBe('front_bottle');
+    expect(framingOf('rearbottle', 'run')).toMatchObject({ figure: 'bike', under: 'rear_bottle' });
+  });
+
+  it('le modèle de vélo et ses options changent la photo d’une pièce du vélo, pas celle d’un maillot', () => {
+    const kit = { bike: 'tri' as const, batons: true, disc: true, frontBottle: true, rearBottle: true };
+    expect(pieceKit(kit, framingOf('wheel', 'bike'))).toEqual(kit);
+    expect(pieceKit(kit, framingOf('jersey', 'bike'))).toEqual({});
+  });
+});
+

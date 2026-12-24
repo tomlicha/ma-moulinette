@@ -6,6 +6,7 @@ import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
 import type { LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
+import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 import { preloadLogo } from '../riders/chest-logo';
 import { kitOfRider } from '../riders/rider-kit';
 import { Runner } from '../riders/runner';
@@ -48,6 +49,10 @@ const EXIT_SPLIT_X = 2.2;
 export interface OutsideRider {
   group: THREE.Group;
   material: { paint(kit: Kit): void };
+  /** La tenue et, avec elle, les options du vélo ; sans elle, on peint. */
+  dress?(kit: Kit): void;
+  /** Change de vélo (route, triathlon). */
+  setBike?(bike: THREE.Group): void;
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
 }
 
@@ -249,12 +254,19 @@ export class GarageOutside {
 
   /** Le modèle des amis est là : leurs places reçoivent leur cycliste. */
   setRiders(assets: RiderAssets): void {
+    this.roadBike = assets.bike;
     for (const p of this.places) {
       const rider = (p.rider = this.makeRider(assets));
       rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
       noShadow(rider.group);
       p.root.add(rider.group);
     }
+    this.setFriends(this.friends);
+  }
+
+  /** Le vélo de triathlon est là (chargé au premier ami qui l'a choisi). */
+  setTriBike(bike: THREE.Group): void {
+    this.triBike = bike;
     this.setFriends(this.friends);
   }
 
@@ -309,6 +321,9 @@ export class GarageOutside {
     return this.exit > 0;
   }
 
+  private roadBike?: THREE.Group;
+  private triBike?: THREE.Group;
+
   /** Se tient quand les écussons et combinaisons des amis montrés sont chargés (le dehors est alors à redessiner). */
   prints: Promise<unknown> = Promise.resolve();
 
@@ -326,11 +341,19 @@ export class GarageOutside {
       if (!f || !body) return;
       const sport = body === p.runner ? 'run' : 'bike';
       const outfit = f.outfit ?? BARE;
-      const worn = JSON.stringify([f.slot, f.name, outfit]);
+      const kitBike = sport === 'bike' && paintsOf(outfit).bike === 'tri' && this.triBike ? this.triBike : this.roadBike;
+      const worn = JSON.stringify([f.slot, f.name, outfit, kitBike === this.triBike]);
       if (p.painted.get(body) !== worn) {
         p.painted.set(body, worn);
         const kit = kitOfRider({ slot: f.slot, name: f.name ?? '', sport, outfit }, true);
-        body.material.paint(kit);
+        const rider = body === p.rider ? p.rider : undefined;
+        if (rider?.dress) rider.dress(kit);
+        else body.material.paint(kit);
+        if (rider && kitBike && rider.setBike) {
+          rider.setBike(kitBike);
+          rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
+          noShadow(rider.group);
+        }
         if (kit.logo) prints.push(preloadLogo(kit.logo));
       }
       this.pose(p, f);

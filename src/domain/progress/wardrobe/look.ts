@@ -20,7 +20,7 @@ export interface Look {
 export const DEFAULT_LOOK: Look = { sport: 'bike', outfit: {}, activity: 'idle' };
 
 /** Bornes : la salle garde l'allure dans la pièce jointe de la connexion (2 Ko). */
-export const MAX_LOOK_SLOTS = 16;
+export const MAX_LOOK_SLOTS = 32;
 const SLOT = /^[a-z0-9-]{1,16}$/;
 const PIECE = /^[a-z0-9-]{1,48}$/;
 

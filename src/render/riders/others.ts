@@ -8,6 +8,7 @@ import { kitFor } from './jersey';
 import { Runner } from './runner';
 import { ACTIVITY_LABEL, isParked, type Activity, type LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
+import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
 import { nextGait } from '../../domain/run/stride';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from '../world/world-layout';
@@ -36,6 +37,8 @@ const TAG_HEIGHT_M = 2;
 /** Un coureur garé se tient sur l'accotement, à cela de la chaussée, et les garés d'un même endroit s'égrènent le long de la route, en m. */
 const VERGE_OUT_M = 0.45;
 const VERGE_STEP_M = 1.4;
+/** La pièce du vestiaire qui est le vélo de triathlon : lue sans le catalogue, chargé à part. */
+const TRI_PIECE = 'velo-triathlon';
 /** Taille d'un coureur à pied, en m : elle décide de la vitesse où il passe de la marche à la course. */
 const HEIGHT_M = 1.75;
 
@@ -79,6 +82,8 @@ interface Shown {
   light: boolean;
   /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
   close: boolean;
+  /** Le vélo monté. */
+  bike: BikeModel;
   /** Ce qui est peint sur lui : on ne repeint que si cela change. */
   worn?: { outfit: Wardrobe['outfit']; name: string; prints: boolean };
   gait: Parameters<Runner['animate']>[2];
@@ -98,13 +103,17 @@ export class OthersLayer {
   private readonly models = new Map<Figure, RiderAssets>();
   private readonly loading = new Set<Figure>();
   /** Les modèles allégés de chaque personnage, une fois calculés. */
-  private readonly lightModels = new Map<Figure, RiderAssets>();
-  private readonly lightening = new Set<Figure>();
+  private readonly lightModels = new Map<string, RiderAssets>();
+  private readonly lightening = new Set<string>();
   /** Les autres coureurs projettent une ombre (`setShadows`). */
   private shadows = true;
   /** Les modèles des coureurs à pied ; `null` : indisponible, ses coureurs sont dessinés à vélo. */
   private readonly runners = new Map<Figure, THREE.Group | null>();
   private readonly loadingRunners = new Set<Figure>();
+  private readonly triModels = new Map<string, RiderAssets>();
+  /** Le vélo de triathlon, chargé au premier coureur qui l'a choisi ; `null` : indisponible. */
+  private triBike?: THREE.Group | null;
+  private loadingTri = false;
 
   /**
    * `loadAssets` : charge le modèle d'un autre personnage à la première coureuse ; sans lui, tous ont celui d'origine.
@@ -119,6 +128,7 @@ export class OthersLayer {
     private readonly lighten: (full: RiderAssets) => Promise<RiderAssets> = lightRiderAssets,
     private readonly loadRunner?: (figure: Figure) => Promise<THREE.Group>,
     private readonly prepare?: (o: THREE.Object3D) => Promise<unknown>,
+    private readonly loadBike?: (model: BikeModel) => Promise<THREE.Group>,
   ) {
     this.models.set('m', assets);
   }
@@ -140,16 +150,39 @@ export class OthersLayer {
   }
 
   /**
-   * Le modèle allégé de `figure`, calculé à sa première rencontre (rouler seul ne coûte rien) ; en attendant, ou s'il
+   * Le modèle allégé d'un personnage et de son vélo (`key`), calculé à sa première rencontre (rouler seul ne coûte rien) ; en attendant, ou s'il
    * échoue, ses coureurs sont complets.
    */
-  private prepareLight(figure: Figure, full: RiderAssets): void {
-    if (this.lightening.has(figure)) return;
-    this.lightening.add(figure);
+  private prepareLight(key: string, full: RiderAssets): void {
+    if (this.lightening.has(key)) return;
+    this.lightening.add(key);
     void this.lighten(full).then(
-      (light) => this.lightModels.set(figure, light),
+      (light) => this.lightModels.set(key, light),
       () => {},
     );
+  }
+
+  /** Le vélo que monte ce coureur : celui de triathlon s'il l'a choisi et qu'il est là, la route en attendant. */
+  private bikeOf(outfit: Wardrobe['outfit']): BikeModel {
+    if (outfit.bike !== TRI_PIECE) return 'road';
+    if (this.triBike) return 'tri';
+    if (this.triBike === undefined && !this.loadingTri && this.loadBike) {
+      this.loadingTri = true;
+      this.loadBike('tri')
+        .then((bike) => (this.triBike = bike))
+        .catch(() => (this.triBike = null));
+    }
+    return 'road';
+  }
+
+  /** Les modèles complets de ce personnage avec ce vélo ; `undefined` tant qu'il n'est pas là. */
+  private assetsOf(figure: Figure, bike: BikeModel): RiderAssets | undefined {
+    const assets = this.models.get(figure);
+    if (bike === 'road' || !assets) return assets;
+    const key = `${figure}/tri` as const;
+    let tri = this.triModels.get(key);
+    if (!tri) this.triModels.set(key, (tri = { bike: this.triBike!, avatar: assets.avatar }));
+    return tri;
   }
 
   /** Le modèle à pied de `figure` ; `undefined` le temps de le charger, `null` s'il est indisponible. */
@@ -218,14 +251,16 @@ export class OthersLayer {
       const onFoot = r.sport === 'run' ? this.runnerOf(r.figure) : null;
       const sport: LookSport | undefined = onFoot ? 'run' : onFoot === null ? 'bike' : s?.sport;
       if (!sport) continue;
-      const full = sport === 'bike' ? this.modelOf(r.figure) : undefined;
-      if (full) this.prepareLight(r.figure, full);
+      const bike: BikeModel = sport === 'bike' ? this.bikeOf(r.outfit) : 'road';
+      const full = sport === 'bike' && this.modelOf(r.figure) ? this.assetsOf(r.figure, bike) : undefined;
+      if (full) this.prepareLight(`${r.figure}/${bike}`, full);
       // Un nouveau personnage ne paraît qu'une fois son modèle chargé ; d'ici là, le coureur garde l'ancien, ou attend.
       const figure = (sport === 'run' ? onFoot : full) ? r.figure : s?.figure;
       if (!figure) continue;
       const close: boolean = rank < FULL_DETAIL || (!!s?.close && rank < KEEP_DETAIL);
-      const light = sport === 'bike' && !close && this.lightModels.has(figure);
-      const model = sport === 'bike' ? (light ? this.lightModels.get(figure) : this.models.get(figure))! : undefined;
+      const lightModel = sport === 'bike' && !close ? this.lightModels.get(`${figure}/${bike}`) : undefined;
+      const light = !!lightModel;
+      const model = sport === 'bike' ? (lightModel ?? this.assetsOf(figure, bike)!) : undefined;
       const previous = s && (s.sport !== sport || s.light !== light) ? s : undefined;
       if (previous) {
         this.remove(r.slot, previous);
@@ -234,19 +269,23 @@ export class OthersLayer {
       if (!s) {
         const body = model ? new Rider(model, kitFor(r.slot)) : new Runner(this.runners.get(figure)!);
         body.castShadows(this.shadows);
-        s = { body, sport, figure, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
+        s = { body, sport, figure, bike, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
         if (body instanceof Rider && previous?.body instanceof Rider) body.setCrank(previous.body.crankAngle); // le pédalage continue
         this.shown.set(r.slot, s);
         this.group.add(body.group);
-      } else if (s.figure !== figure) {
-        // Il a changé de personnage : le nouveau modèle remplace l'ancien sur place.
-        s.body.setAvatar(model ? model.avatar : this.runners.get(figure)!);
+      } else {
+        // Il a changé de personnage ou de vélo : le nouveau modèle remplace l'ancien sur place.
+        if (s.figure !== figure) s.body.setAvatar(model ? model.avatar : this.runners.get(figure)!);
+        if (s.bike !== bike && model) (s.body as Rider).setBike(model.bike);
         s.figure = figure;
+        s.bike = bike;
       }
       s.close = close;
       if (s.worn?.outfit !== r.outfit || s.worn.name !== r.name || s.worn.prints !== close) {
         s.worn = { outfit: r.outfit, name: r.name, prints: close };
-        s.body.material.paint(kitOfRider({ slot: r.slot, name: r.name, sport, outfit: r.outfit }, close));
+        const kit = kitOfRider({ slot: r.slot, name: r.name, sport, outfit: r.outfit }, close);
+        if (s.body instanceof Rider) s.body.dress(kit);
+        else s.body.material.paint(kit);
       }
       s.heading = s.ready ? s.heading + wrapPi(r.point.heading - s.heading) * (1 - Math.exp(-dtS * HEADING_RATE)) : r.point.heading;
       s.ready = true;

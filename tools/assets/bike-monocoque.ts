@@ -7,7 +7,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { keys, MeshBuilder } from './mesh.ts';
 import { BAR_CENTER, BB, forwardPerp, FRONT_AXLE, HEAD_BOTTOM, HEAD_TOP, REAR_AXLE, SEAT_CLUSTER, SEAT_DIR, STEER_FWD, STEER_UP, STEM_BASE, TIRE_HALF, TIRE_R } from './bike-geometry.ts';
-import { Body, ovalRadius, polygonize, simplify, smax, smin, splitRegions, Tube } from './sdf.ts';
+import { Body, polygonize, simplify, smax, smin, splitRegions, Tube } from './sdf.ts';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const Y = V(0, 1, 0);
@@ -30,6 +30,16 @@ interface Shell {
   region?: (t: number, theta: number) => number;
 }
 
+/**
+ * Rayon d'une superellipse dans la direction `theta`. `ovalRadius` (sdf.ts) prend l'angle paramétrique pour l'angle réel :
+ * sur une section bien plus profonde que large, chaque flanc gonflait puis se pinçait au milieu, et la rainure coupait le
+ * tube en deux.
+ */
+export function sectionRadius(theta: number, front: number, back: number, half: number, n: number): number {
+  const c = Math.cos(theta);
+  return (Math.abs(c / (c >= 0 ? front : back)) ** n + Math.abs(Math.sin(theta) / half) ** n) ** (-1 / n);
+}
+
 /** Un tube profilé du cadre, prêt à être fondu avec les autres. */
 function tube(o: Shell): Tube {
   const length = o.points.slice(1).reduce((s, p, i) => s + p.distanceTo(o.points[i]!), 0);
@@ -40,7 +50,7 @@ function tube(o: Shell): Tube {
     front: o.front,
     radius: (s, th) => {
       const u = t(s);
-      const r = ovalRadius(th, o.ahead(u), o.behind(u), o.half(u), o.half(u), o.round ?? 2.3);
+      const r = sectionRadius(th, o.ahead(u), o.behind(u), o.half(u), o.round ?? 2.3);
       const c = Math.cos(th);
       return o.kamm && c < 0 ? Math.min(r, (o.behind(u) * 0.82) / -c) : r;
     },
@@ -106,18 +116,23 @@ export async function monocoque(b: MeshBuilder): Promise<void> {
     round: 2.8,
   });
 
-  // Tube diagonal : élancé, profilé côté triangle, échancré côté roue, évasé jusqu'au boîtier ; le nom sur ses flancs.
+  // Tube diagonal : un seul volume, des flancs tendus et une épaisseur qui grossit d'un trait jusqu'au boîtier ; le nom
+  // sur ses flancs. La section est centrée sur son axe : décentrée, la lumière y traçait une ligne sur toute la longueur et
+  // l'on croyait voir deux tubes.
   const dtA = HEAD_BOTTOM.clone().add(V(0, 0.03, -0.016));
   const dtB = BB.clone().add(V(0, 0.012, 0.012));
+  const under = forwardPerp(dtB.clone().sub(dtA).normalize());
   const onSides = (th: number) => Math.abs(Math.cos(th)) < Math.sin(0.42);
   const letters = Array.from({ length: 6 }, (_, k) => 0.33 + k * 0.054);
+  // Le dessus file droit ; le dessous s'évase vers le bout d'une seule courbe, qui rejoint le boîtier sans décroché.
+  const depth = (t: number) => 0.0335 + 0.0135 * t;
   const down = tube({
-    points: [dtA, dtB],
-    front: forwardPerp(dtB.clone().sub(dtA).normalize()),
-    ahead: keys([[0, 0.025], [0.3, 0.0245], [1, 0.0365]]),
-    behind: keys([[0, 0.059], [0.22, 0.05], [0.7, 0.049], [1, 0.067]]),
-    half: keys([[0, 0.02], [0.3, 0.025], [0.75, 0.03], [1, 0.0405]]),
-    kamm: true,
+    points: [dtA.clone().addScaledVector(under, -0.008), dtB.clone().addScaledVector(under, -0.008)],
+    front: under,
+    ahead: (t) => 0.0345 + 0.0235 * t ** 3,
+    behind: depth,
+    half: keys([[0, 0.021], [0.3, 0.025], [0.75, 0.03], [1, 0.0405]]),
+    round: 3.2,
     region: (t, th) => (onSides(th) && letters.some((a) => t > a && t < a + 0.038) ? REGION.decal : REGION.frame),
   });
 

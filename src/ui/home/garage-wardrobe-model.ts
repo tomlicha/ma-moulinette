@@ -5,7 +5,7 @@ import type { Figure } from '../../shared/figure';
 import { figureChoices } from '../shared/figure-choices';
 import { choicesLabel, originLabel, slotCounts, slotLabel } from '../progress/closet-model';
 import { tileArt } from '../progress/piece-tile-art';
-import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
+import { outfitWith, paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 
 export interface WardrobePanel {
   title: string;
@@ -54,12 +54,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
     const p = c.outfit[x] === undefined ? undefined : pieceById(c.outfit[x]);
     return p?.slot === x ? p : undefined;
   };
-  const dressed = (x: Slot, id: string | undefined): Paints => {
-    const outfit = { ...c.outfit };
-    if (id === undefined) delete outfit[x];
-    else outfit[x] = id;
-    return paintsOf(outfit);
-  };
+  const dressed = (x: Slot, id: string | undefined): Paints => paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
   return {
     title: choosing ? `Niveau ${c.pending!.level}` : 'Ma tenue',
     level: `Niveau ${c.level.level}`,

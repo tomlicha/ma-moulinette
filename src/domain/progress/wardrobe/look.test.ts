@@ -1,3 +1,4 @@
+import { SLOTS } from './pieces';
 import { describe, expect, it } from 'vitest';
 import { checkLook, isParked, myLook } from './look';
 import type { Wardrobe } from './saved';
@@ -13,7 +14,7 @@ describe('checkLook', () => {
   it.each([
     ['sport inconnu', { ...ok, sport: 'swim' }],
     ['activité inconnue', { ...ok, activity: 'sleep' }],
-    ['17 emplacements', { ...ok, outfit: Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`s${i}`, 'a'])) }],
+    ['trop d’emplacements', { ...ok, outfit: Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`s${i}`, 'a'])) }],
     ['emplacement trop long', { ...ok, outfit: { ['a'.repeat(17)]: 'a' } }],
     ['pièce hors format', { ...ok, outfit: { jersey: 'Maillot <b>' } }],
     ['pièce trop longue', { ...ok, outfit: { jersey: 'a'.repeat(49) } }],
@@ -35,5 +36,12 @@ describe('isParked', () => {
     expect(isParked({ activity: 'idle', riding: false })).toBe(true);
     expect(isParked({ activity: 'idle', riding: true })).toBe(false);
     expect(isParked({ activity: 'free', riding: false })).toBe(false);
+  });
+});
+
+describe('les emplacements', () => {
+  it('une tenue qui remplit tous les emplacements du vestiaire passe', () => {
+    const outfit = Object.fromEntries(SLOTS.map((s) => [s, 'piece']));
+    expect(checkLook({ sport: 'bike', outfit, activity: 'free' })?.outfit).toEqual(outfit);
   });
 });

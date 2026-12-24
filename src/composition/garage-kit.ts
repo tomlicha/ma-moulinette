@@ -430,7 +430,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const v = view;
     void import('../domain/progress/wardrobe/wardrobe').then((m) => {
       const { bike, run } = m.kitsOf(w.wardrobe.current());
-      v.dress(bike, run);
+      void v.dress(bike, run).then(() => stage.redraw());
     });
   };
   w.wardrobe.on('changed', dress);
@@ -504,7 +504,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
         stage.redraw();
       },
       dressTrial: (kits) => {
-        view?.dressTrial(kits);
+        void view?.dressTrial(kits).then(() => stage.redraw());
         stage.redraw();
       },
     },

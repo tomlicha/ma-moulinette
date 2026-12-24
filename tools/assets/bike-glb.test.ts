@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { BIKE_NODE } from '../../src/render/core/asset-contract.ts';
 import { BIKE_FIT } from './bike.ts';
 
-async function nodes() {
+async function nodes(file = 'bike') {
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-  const doc = await io.read(new URL('../../src/assets/bike.glb', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
+  const doc = await io.read(new URL(`../../src/assets/${file}.glb`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
   return new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
 }
 
@@ -23,5 +23,22 @@ describe('bike.glb', () => {
       expect(z).toBeCloseTo(0, 4);
       expect(n.getScale()).toEqual([1, 1, 1]);
     }
+  });
+});
+
+describe('bike-tri.glb', () => {
+  it('les options sont des nœuds à part, que le jeu montre ou cache : roues (rayons, bâtons, pleine) et bidons', async () => {
+    const all = await nodes('bike-tri');
+    const children = (name: string) => all.get(name)!.listChildren().map((n) => n.getName());
+    expect(children(BIKE_NODE.frontWheel)).toEqual([`${BIKE_NODE.frontWheel}_body`, BIKE_NODE.frontSpokes, BIKE_NODE.frontBatons]);
+    expect(children(BIKE_NODE.rearWheel)).toEqual([`${BIKE_NODE.rearWheel}_body`, BIKE_NODE.rearSpokes, BIKE_NODE.rearDisc]);
+    for (const name of [BIKE_NODE.frontBottle, BIKE_NODE.rearBottle]) expect(all.has(name), name).toBe(true);
+  });
+
+  it('porte les appuis des prolongateurs, et les mêmes pédales que le vélo de route', async () => {
+    const all = await nodes('bike-tri');
+    for (const name of [BIKE_NODE.padL, BIKE_NODE.padR, BIKE_NODE.gripL, BIKE_NODE.gripR, BIKE_NODE.saddle]) expect(all.has(name), name).toBe(true);
+    const road = await nodes();
+    for (const name of [BIKE_NODE.pedalL, BIKE_NODE.pedalR]) expect(all.get(name)!.getTranslation()).toEqual(road.get(name)!.getTranslation());
   });
 });

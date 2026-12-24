@@ -49,7 +49,6 @@ main:has([data-view='accueil']:not([hidden])) { max-width: none; padding: 0; }
 
 .home-top { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .home-brand { display: flex; align-items: center; height: 48px; padding: 0 20px 0 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); backdrop-filter: blur(14px) saturate(1.2); color: var(--fg); font: 700 1.7rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: .02em; }
-.home-nav a:focus-visible, a.home-radar:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 
 .home-kicker { font-size: .875rem; font-weight: 700; color: var(--kicker, #B8470B); letter-spacing: .08em; text-transform: uppercase; }
 
@@ -443,11 +442,13 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   /* Tout tient sur 390 px : icônes d'emplacement plus basses, cases qui se partagent la hauteur restante. */
   :where(:root:not([data-home=classic])) .gw-body { gap: 5px; }
   :where(:root:not([data-home=classic])) .gw-switch button { min-height: 30px; padding: 0 10px; font-size: .85rem; }
-  :where(:root:not([data-home=classic])) .gw-slots { gap: 4px; }
+  /* Les emplacements sur une rangée, tant qu'ils y gardent 36 px : la hauteur va aux pièces. */
+  :where(:root:not([data-home=classic])) .gw-slots { grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); }
   :where(:root:not([data-home=classic])) button.gw-slot { aspect-ratio: auto; height: 36px; padding: 3px; border-radius: 9px; }
   :where(:root:not([data-home=classic])) .gw-slot-head b { font-size: 1.05rem; }
   :where(:root:not([data-home=classic])) .gw-slot-head span { font-size: .8rem; }
-  :where(:root:not([data-home=classic])) .gw-grid { grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  /* Rangées à la demande : trois pièces au plus en font une seule, haute (deux vélos s'y voient). */
+  :where(:root:not([data-home=classic])) .gw-grid { grid-auto-rows: minmax(0, 1fr); grid-template-rows: none; gap: 4px; }
   :where(:root:not([data-home=classic])) button.gw-tile { padding: 4px 4px 3px; border-radius: 12px; }
   :where(:root:not([data-home=classic])) .gw-name { font-size: .75rem; }
   :where(:root:not([data-home=classic])) .gw-check { width: 16px; height: 16px; top: 4px; right: 4px; }

@@ -365,7 +365,7 @@ module.exports = async function progress({ browser, url }) {
   await press('dialog.progress-screen [data-p="outfit"]');
   await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
   await sleep(1500);
-  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 12, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
+  await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 17, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
   // Le coureur tourne : aux flèches à l'écran, au clavier, et en glissant le pointeur enfoncé (le doigt réel se vérifie sur l'appareil).
   await press('dialog.closet-screen [data-c="turnRight"]');
@@ -455,7 +455,7 @@ module.exports = async function progress({ browser, url }) {
   await closet.mark('retour avant le vélo', { open: false });
   await pickSport('bike');
   await openOutfit();
-  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 12, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
+  await closet.mark('tenue du vélo retrouvée', { open: true, view: 'outfit', slots: 17, slotTitle: 'Maillot', worn: 'jersey-corail', runWorn: 'jersey-corail', outside: '' });
 
   // Le mur des défis : tous cachés, aucun défi réussi par ces sorties.
   await press('dialog.closet-screen [data-c="tabChallenges"]');

@@ -139,6 +139,12 @@ const SCENARIOS = {
     'src/domain/progress/**', 'src/ui/progress/{level-bar,level-party,party-queue,fireworks-model}*', 'src/app/{level-watch,ride-keeper}.ts',
     'src/composition/{progress,progress-kit,ride-log,ride-log-kit}.ts', 'src/ui/ride/{hud.ts,hud.css,sortie.css}',
   ],
+  tribike: [
+    'src/domain/progress/wardrobe/**', 'src/ui/home/garage-wardrobe-*.ts', 'src/ui/progress/{closet-model,piece-art,piece-tile-art}.ts', 'src/app/garage-dressing.ts',
+    'src/render/core/{assets,bike-options,region-material}.ts', 'src/render/riders/{rider,piece-framing,piece-studio,piece-shots,posed-figure,rider-stage}.ts',
+    'src/render/garage/{garage-view,garage-bike,garage-rider}.ts', 'src/render/ride-view.ts', 'src/composition/{garage-kit,wardrobe}.ts', 'src/assets/bike-tri.glb',
+    'tools/assets/{tri-bike,bike}.ts',
+  ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',
     'src/ui/home/home-devices-chips.ts',
@@ -165,7 +171,7 @@ const SCENARIOS = {
     'tools/news/**', 'src/infra/net/news-feed.ts', 'src/domain/whatsnew/incoming.ts', 'src/ui/whatsnew/{news-card-body.ts,whats-new-art.ts,whatsnew.css}',
   ],
   runzones: [
-    'src/ui/devices/{run-zones-view.ts,garage.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
+    'src/ui/devices/run-zones{-view.ts,.css}', 'src/composition/{run-zones,rider,heart-rate}.ts', 'src/app/{settings-store,heart-rate-zones}.ts',
     'src/domain/run/{pace,pace-zones,runner-params}.ts', 'src/domain/hr/**', 'src/ui/devices/rider-profile.ts',
     'src/app/garage-rider-sheet.ts', 'src/composition/{garage-rider,garage-kit,progress-kit}.ts', 'src/ui/home/garage-rider*',
   ],
@@ -174,7 +180,7 @@ const SCENARIOS = {
     'src/infra/sensors/run-sensors.ts', 'src/composition/{recap,run-garage}.ts',
   ],
   hrzones: [
-    'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/{hr-zones-view.ts,garage.css}',
+    'src/domain/hr/**', 'src/app/heart-rate-zones.ts', 'src/composition/{heart-rate,devices}.ts', 'src/ui/devices/hr-zones{-view.ts,.css}',
     'src/infra/net/hr-zones.ts', 'src/infra/export/strava/zones.ts', 'src/infra/integrations/intervals/hr-zones.ts', 'src/ui/ride/{hud,hud-presenter}.ts',
   ],
   cabines: [

@@ -311,20 +311,20 @@ const RELAXED: HandPose = {
 };
 
 /**
- * Sur la cocotte (photographie de référence : main droite d'une cycliste sur sa cocotte) : la main la tient comme on
- * serre une main, le dos tourné vers le dehors (0,7 rad) et un peu dévié vers l'extérieur ; les doigts descendent sur
- * le flanc extérieur, l'index jusqu'au bec et à la lame, le pouce tient le flanc intérieur. Ce sont des flexions
- * visées : le poignet, chaque articulation et le pouce sont ensuite réglés au contact (`closeOn`).
+ * Sur la cocotte (photographie de référence : main droite d'une cycliste sur sa cocotte) : la main la serre, paume
+ * posée derrière le bec, le dos tourné vers le dehors (1,05 rad) et dévié vers l'extérieur ; les quatre doigts
+ * descendent sur le flanc extérieur et passent dessous, le pouce tient le flanc intérieur. Ce sont des flexions visées :
+ * le poignet, chaque articulation et le pouce sont ensuite réglés au contact (`closeOn`).
  */
 const HOOD: HandPose = {
-  dev: 0.25,
+  dev: 0.3,
   flex: 0,
-  roll: 0.7,
+  roll: 1.05,
   fingers: [
-    { splay: -0.05, flex: [1.0, 1.0, 0.5] },
-    { splay: -0.01, flex: [1.05, 1.05, 0.5] },
-    { splay: 0.04, flex: [1.1, 1.1, 0.55] },
-    { splay: 0.1, flex: [1.15, 1.15, 0.6] },
+    { splay: -0.05, flex: [1.1, 1.35, 0.85] },
+    { splay: -0.01, flex: [1.15, 1.35, 0.85] },
+    { splay: 0.04, flex: [1.2, 1.35, 0.85] },
+    { splay: 0.1, flex: [1.25, 1.35, 0.85] },
   ],
   thumb: { dir: [0.65, -0.7, -0.3], flex: [0.3, 0.3] },
 };

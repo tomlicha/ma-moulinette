@@ -2,12 +2,15 @@ import * as THREE from 'three/webgpu';
 import type { GarageFrame } from '../../domain/garage/director';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { cornersOf, OBJECTS, SPOTS, VISITOR_PLACES, type Box, type GarageItem, type GarageObject, SCREEN_FACE } from '../../domain/garage/layout';
-import { loadGarageAssets, loadGarageAvatar, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
+import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
+import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAvatar, loadGarageRunnerAvatar } from '../core/assets';
+import { showBikeOptions } from '../core/bike-options';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
+import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
@@ -64,11 +67,16 @@ export class GarageView {
   private sport: WardrobeSport = 'bike';
   private worn = { footpod: false };
   private runKit: Kit | undefined;
-  private readonly bikeFit: GarageBike;
-  private readonly bike: THREE.Object3D;
+  /** Les appuis du vélo monté, que le personnage lit. */
+  private bikeFit!: GarageBike;
+  private bike!: THREE.Object3D;
   private readonly shoes: GarageShoes;
   /** Le vélo en route (poussé, monté) : prêt et caché dès la construction. */
-  private readonly rideBike: DetachedBike;
+  private rideBike!: DetachedBike;
+  /** Les modèles de vélo chargés (celui de route dès le départ), celui de la tenue, et son chargement. */
+  private readonly bikes: Map<BikeModel, THREE.Group>;
+  private wantedBike: BikeModel = 'road';
+  private bikeLoad: Promise<void> = Promise.resolve();
   private readonly boards = new Map<string, BoardContent | null>();
   /** La séance peinte sur la texture du tableau. */
   private drawn = '\0';
@@ -81,6 +89,8 @@ export class GarageView {
   private glow = 0;
   private readonly outside: GarageOutside;
   private friendRunner?: Promise<void>;
+  private friendTri?: Promise<void>;
+  private friendTriSource?: THREE.Group;
   private friendRunnerSource?: THREE.Group;
   /** Le rideau de la porte, levé au repos. */
   private readonly doorway = new Doorway();
@@ -123,41 +133,18 @@ export class GarageView {
     this.shoes = new GarageShoes(shoesModel);
     this.scene.add(this.shoes.mesh);
 
-    // Le vélo au repos sur son support, entier, roue avant vers +x.
-    const material = new RegionMaterial();
-    this.bike = bikeModel.clone(true);
-    this.bike.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = material;
-      mesh.castShadow = true;
-    });
-    const rear = this.bike.getObjectByName(BIKE_NODE.rearWheel);
-    const axle = rear ? rear.position.clone() : new THREE.Vector3(0, 0.34, -0.41);
-    if (rear) rear.visible = true;
-    const onTrainer = { x: this.room.bikeAt.x - axle.z, z: this.room.bikeAt.z, yaw: Math.PI / 2 };
-    this.bike.rotation.y = onTrainer.yaw;
-    this.bike.position.set(onTrainer.x, 0, onTrainer.z);
-    this.scene.add(this.bike);
-    // Le même vélo, en route : il part de là où était celui du support.
-    this.rideBike = new DetachedBike(bikeModel, material, onTrainer);
-    this.scene.add(this.rideBike.group);
+    // Le vélo au repos sur son support, entier, roue avant vers +x, et le même en route.
+    this.bikeMaterial = new RegionMaterial();
+    this.bikes = new Map([['road', bikeModel]]);
+    this.mountBike(bikeModel);
 
     this.outside = new GarageOutside();
     this.outside.group.visible = true;
     this.scene.add(this.outside.group);
     this.room.setDoor(this.doorway.lift);
 
-    // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
-    const bikeSpot = SPOTS.grab;
-    const dx = onTrainer.x - bikeSpot.x;
-    const dz = onTrainer.z - bikeSpot.z;
-    const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);
-    const left = dx * Math.cos(bikeSpot.yaw) - dz * Math.sin(bikeSpot.yaw);
-    this.bikeFit = { fit: readBikeFit(bikeModel), onTrainer: v3(left, 0, ahead) };
     this.rider = new GarageRider(avatar, this.bikeFit);
     this.scene.add(this.rider.group);
-    this.bikeMaterial = material;
 
     this.room.revealBoard(0);
     // L'affiche attend son dessin (la police se charge) : papier crème en attendant, jamais un carré noir.
@@ -169,6 +156,76 @@ export class GarageView {
   }
 
   private readonly bikeMaterial: RegionMaterial;
+
+  /** Met le vélo `model` au garage à la place du précédent : sur le trainer, en route, et les appuis que le personnage lit. */
+  private mountBike(model: THREE.Group): void {
+    if (this.bike) this.scene.remove(this.bike, this.rideBike.group);
+    const bike = model.clone(true);
+    bike.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = this.bikeMaterial;
+      mesh.castShadow = true;
+    });
+    const rear = bike.getObjectByName(BIKE_NODE.rearWheel);
+    const axle = rear ? rear.position.clone() : new THREE.Vector3(0, 0.34, -0.41);
+    if (rear) rear.visible = true;
+    const onTrainer = { x: this.room.bikeAt.x - axle.z, z: this.room.bikeAt.z, yaw: Math.PI / 2 };
+    bike.rotation.y = onTrainer.yaw;
+    bike.position.set(onTrainer.x, 0, onTrainer.z);
+    this.bike = bike;
+    this.rideBike = new DetachedBike(model, this.bikeMaterial, onTrainer);
+    this.scene.add(bike, this.rideBike.group);
+
+    // Où est le pied du vélo, vu du personnage à la place où il le décroche (`left` : sa gauche, `ahead` : devant lui).
+    const bikeSpot = SPOTS.grab;
+    const dx = onTrainer.x - bikeSpot.x;
+    const dz = onTrainer.z - bikeSpot.z;
+    const ahead = dx * Math.sin(bikeSpot.yaw) + dz * Math.cos(bikeSpot.yaw);
+    const left = dx * Math.cos(bikeSpot.yaw) - dz * Math.sin(bikeSpot.yaw);
+    this.bikeFit = { fit: readBikeFit(model), onTrainer: v3(left, 0, ahead) };
+  }
+
+  /**
+   * Le vélo de la tenue et ses options : le modèle se charge s'il manque, le précédent reste montré d'ici là. Résout quand
+   * il est en place (à redessiner).
+   */
+  private wearBike(kit: Kit): Promise<void> {
+    const model = kit.bike ?? 'road';
+    this.showOptions();
+    if (model === this.wantedBike) return this.bikeLoad;
+    const previous = this.wantedBike;
+    this.wantedBike = model;
+    const mount = (source: THREE.Group) => {
+      if (this.disposed || this.wantedBike !== model) return;
+      this.mountBike(source);
+      this.showOptions();
+      this.rider.setBike(this.bikeFit);
+      this.runnerRider?.setBike(this.bikeFit);
+    };
+    const known = this.bikes.get(model);
+    if (known) {
+      mount(known);
+      return (this.bikeLoad = Promise.resolve());
+    }
+    return (this.bikeLoad = loadGarageBike(model)
+      .then((source) => {
+        if (this.disposed) return disposeTree(source);
+        this.bikes.set(model, source);
+        mount(source);
+      })
+      .catch((e: unknown) => {
+        if (this.wantedBike === model) this.wantedBike = previous; // le prochain habillage réessaie
+        console.warn('garage : vélo indisponible', e);
+      }));
+  }
+
+  /** La roue pleine et les bidons de la tenue montrée, sur les deux vélos du garage. */
+  private showOptions(): void {
+    const kit = (this.trial ?? this.kits)?.bike ?? {};
+    showBikeOptions(this.bike, kit);
+    showBikeOptions(this.rideBike.group, kit);
+  }
 
   /** Crée la vue sur `canvas` : moteur de rendu, modèles (personnage `character`, vélo). */
   static async create(canvas: HTMLCanvasElement, character: Character = 'm'): Promise<GarageView> {
@@ -324,7 +381,8 @@ export class GarageView {
   setFriends(friends: readonly OutsideFriend[]): Promise<unknown> {
     this.outside.setFriends(friends);
     const prints = this.outside.prints;
-    if (!friends.some((f) => f.sport === 'run')) return prints;
+    const bikes = friends.some((f) => f.sport !== 'run' && paintsOf(f.outfit ?? {}).bike === 'tri') ? this.loadFriendTri() : undefined;
+    if (!friends.some((f) => f.sport === 'run')) return Promise.all([prints, bikes]);
     this.friendRunner ??= loadGarageRunnerAvatar()
       .then(async (avatar) => {
         if (this.disposed) return disposeTree(avatar);
@@ -338,7 +396,21 @@ export class GarageView {
         this.friendRunner = undefined; // le prochain ami à pied réessaie
         console.warn('garage : modèle du coureur des amis indisponible', e);
       });
-    return Promise.all([prints, this.friendRunner]);
+    return Promise.all([prints, bikes, this.friendRunner]);
+  }
+
+  /** Le vélo de triathlon des amis : une copie à eux, chargée au premier qui l'a choisi, détruite avec le garage. */
+  private loadFriendTri(): Promise<void> {
+    return (this.friendTri ??= loadGarageBike('tri')
+      .then((bike) => {
+        if (this.disposed) return disposeTree(bike);
+        this.friendTriSource = bike;
+        this.outside.setTriBike(bike);
+      })
+      .catch((e: unknown) => {
+        this.friendTri = undefined; // le prochain habillage réessaie
+        console.warn('garage : vélo des amis indisponible', e);
+      }));
   }
 
   /** Les amis montrés dehors (scénarios de bout en bout). */
@@ -352,10 +424,11 @@ export class GarageView {
     this.room.setRack(colors);
   }
 
-  dress(bike: Kit, run: Kit): void {
+  /** Habille le personnage et son vélo. Résout quand le vélo de la tenue est en place (à redessiner). */
+  dress(bike: Kit, run: Kit): Promise<void> {
     this.kits = { bike, run };
-    if (this.trial) return; // l'essai reste montré ; la tenue revient à sa fin
-    this.paintKits(bike, run);
+    if (this.trial) return Promise.resolve(); // l'essai reste montré ; la tenue revient à sa fin
+    return this.paintKits(bike, run);
   }
 
   /** La tenue gardée, que l'essai recouvre. */
@@ -363,18 +436,19 @@ export class GarageView {
   private trial: { bike: Kit; run: Kit } | undefined;
 
   /** Au vestiaire, une pièce essayée : peinte par-dessus la tenue ; `undefined` remet la tenue gardée. */
-  dressTrial(kits: { bike: Kit; run: Kit } | undefined): void {
+  dressTrial(kits: { bike: Kit; run: Kit } | undefined): Promise<void> {
     this.trial = kits;
     const k = kits ?? this.kits;
-    if (k) this.paintKits(k.bike, k.run);
+    return k ? this.paintKits(k.bike, k.run) : Promise.resolve();
   }
 
-  private paintKits(bike: Kit, run: Kit): void {
+  private paintKits(bike: Kit, run: Kit): Promise<void> {
     this.rider.dress(bike);
     this.bikeMaterial.paint(bike);
     this.runKit = run;
     this.runnerRider?.dress(run);
     this.shoes.paint(run);
+    return this.wearBike(bike);
   }
 
   /**
@@ -647,9 +721,10 @@ export class GarageView {
   dispose(): void {
     this.disposed = true;
     disposeTree(this.scene);
-    disposeTree(this.bikeModel);
+    for (const model of this.bikes.values()) disposeTree(model);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
     if (this.friendRunnerSource) disposeTree(this.friendRunnerSource);
+    if (this.friendTriSource) disposeTree(this.friendTriSource);
     disposeTree(this.avatar);
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();

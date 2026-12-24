@@ -54,7 +54,8 @@ describe('OthersLayer.tags', () => {
 /** Un vélo et un avatar réduits à leurs nœuds ; `marker` distingue un modèle de l'autre. */
 function riderAssets(marker: string): RiderAssets {
   const bike = new THREE.Group();
-  const at: Record<keyof typeof BIKE_NODE, [number, number, number]> = {
+  // Le vélo de route : sans les appuis des prolongateurs.
+  const at: Partial<Record<keyof typeof BIKE_NODE, [number, number, number]>> = {
     frontWheel: [0, 0.34, 0.6],
     rearWheel: [0, 0.34, -0.4],
     crankset: [0, 0.27, 0],
@@ -64,10 +65,10 @@ function riderAssets(marker: string): RiderAssets {
     hoodL: [0.205, 0.892, 0.588],
     hoodR: [-0.205, 0.892, 0.588],
   };
-  for (const [key, name] of Object.entries(BIKE_NODE)) {
+  for (const [key, position] of Object.entries(at)) {
     const o = new THREE.Object3D();
-    o.name = name;
-    o.position.set(...at[key as keyof typeof BIKE_NODE]);
+    o.name = BIKE_NODE[key as keyof typeof BIKE_NODE];
+    o.position.set(...position);
     bike.add(o);
   }
   const avatar = new THREE.Group();
@@ -315,5 +316,49 @@ describe('OthersLayer : à pied, à vélo, garé', () => {
     const layer = make(() => Promise.resolve(runnerModel()));
     const tags = layer.tags([{ ...at(1, 20), activity: 'workout' }], camera(), 1000, 500);
     expect(tags[0]!.doing).toBe('En séance');
+  });
+});
+
+describe('OthersLayer : le vélo choisi', () => {
+  const self = new THREE.Vector3();
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+  const triBike = () => {
+    const { bike } = riderAssets('vélo');
+    bike.add(Object.assign(new THREE.Object3D(), { name: 'contre-la-montre' }), Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearDisc }));
+    return bike;
+  };
+  const tri = (slot: number, outfit: Record<string, string> = {}): RemoteRiderView => ({ ...remote(slot, 'm'), outfit: { bike: 'velo-triathlon', ...outfit } });
+  const make = (loadBike: () => Promise<THREE.Group>) =>
+    new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => Promise.reject(new Error('complet seulement')), undefined, undefined, loadBike);
+  const onTri = (l: OthersLayer) => l.group.children.map((g) => has(g, 'contre-la-montre'));
+
+  it('monte son vélo de triathlon et ses options une fois chargé, sans recréer le coureur', async () => {
+    const layer = make(() => Promise.resolve(triBike()));
+    layer.place(0.016, [tri(1, { wheel: 'roue-pleine' })], self);
+    expect(onTri(layer)).toEqual([false]); // en attendant, le vélo de route
+    const body = layer.group.children[0]!;
+    await settle();
+    layer.place(0.016, [tri(1, { wheel: 'roue-pleine' })], self);
+    expect(onTri(layer)).toEqual([true]);
+    expect(layer.group.children[0]).toBe(body);
+    expect(body.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(true);
+    layer.place(0.016, [tri(1)], self);
+    expect(body.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(false);
+    layer.place(0.016, [remote(1, 'm')], self);
+    expect(onTri(layer)).toEqual([false]);
+  });
+
+  it('ne charge ce vélo que si quelqu’un le porte, et une seule fois même s’il manque', async () => {
+    let asked = 0;
+    const layer = make(() => (asked++, Promise.reject(new Error('hors ligne'))));
+    layer.place(0.016, [remote(1, 'm')], self);
+    expect(asked).toBe(0);
+    layer.place(0.016, [tri(1)], self);
+    await settle();
+    layer.place(0.016, [tri(1)], self);
+    expect(asked).toBe(1);
+    expect(onTri(layer)).toEqual([false]);
   });
 });

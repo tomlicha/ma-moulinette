@@ -205,3 +205,25 @@ describe('les amis à pied et leur tenue', () => {
     expect(bikes[0]!.kits[1]!.wearer).toBe('Marc');
   });
 });
+
+describe('le vélo de triathlon d’un ami', () => {
+  it('monte le sien quand le modèle est là, et le rend à la place suivante', () => {
+    const mounted: unknown[] = [];
+    const road = new THREE.Group();
+    const tri = new THREE.Group();
+    const outside = new GarageOutside(() => ({
+      group: new THREE.Group().add(Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearWheel })) as THREE.Group,
+      material: { paint: () => {} },
+      setBike: (bike: THREE.Group) => void mounted.push(bike === tri ? 'tri' : 'route'),
+      animate: () => {},
+    }));
+    outside.setRiders({ bike: road } as never);
+    const lea = { slot: 1, name: 'Léa', riding: true, outfit: { bike: 'velo-triathlon' } };
+    outside.setFriends([lea]);
+    expect(mounted.at(-1)).toBe('route');
+    outside.setTriBike(tri);
+    expect(mounted.at(-1)).toBe('tri');
+    outside.setFriends([{ slot: 2, name: 'Marc', riding: true }]);
+    expect(mounted.at(-1)).toBe('route');
+  });
+});

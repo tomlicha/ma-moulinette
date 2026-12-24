@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
-import { loadRiderAssets, loadRunnerAvatar } from '../core/assets';
+import { loadBike, loadRiderAssets, loadRunnerAvatar } from '../core/assets';
 import type { Kit, RegionMaterial } from '../core/region-material';
 import { preloadLogo } from './chest-logo';
 import { Rider } from './rider';
@@ -21,7 +21,8 @@ export async function loadPosedFigure(sport: WardrobeSport, kit?: Kit, figure: F
   // Un dessin unique : l'écusson doit être chargé avant le premier dessin.
   if (kit?.logo) await preloadLogo(kit.logo);
   if (sport === 'run') return new Runner(await loadRunnerAvatar(figure), kit); // debout dès sa construction
-  const rider = new Rider(await loadRiderAssets(figure), kit);
+  const [assets, bike] = await Promise.all([loadRiderAssets(figure), loadBike(kit?.bike)]);
+  const rider = new Rider({ ...assets, bike }, kit);
   rider.setCrank(CRANK);
   return rider;
 }
