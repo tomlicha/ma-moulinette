@@ -217,6 +217,10 @@ html[data-notch='left'] .ride { --edge-r: 12px; }
 }
 .rider-tag-dist { color: #E3EAF3; font-weight: 500; font-variant-numeric: tabular-nums; }
 .rider-tag.far { opacity: .6; }
+/* La deuxième ligne d'une étiquette : ce que fait le coureur. */
+.rider-tag.doing { flex-wrap: wrap; justify-content: center; row-gap: 0; border-radius: 12px; }
+.rider-tag-doing { flex-basis: 100%; text-align: center; font-size: .72rem; font-weight: 500; color: #E3EAF3; }
+.rider-tag-doing:empty { display: none; }
 /* Pastille de la salle, à gauche du bouton du menu : dit tout de suite si les autres nous voient. */
 .ride-crowd {
   position: absolute; z-index: 3; top: var(--edge-t); right: calc(var(--edge-r) + 52px); height: 44px; box-sizing: border-box;

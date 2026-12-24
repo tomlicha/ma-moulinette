@@ -47,7 +47,8 @@ const CHEVRON_PX = 34;
 const WIDE_MIN_W = 170;
 
 /** Couleur du maillot d'un coureur, la même que sa pastille dans la liste (`near-riders.ts`). */
-export const riderColor = (slot: number) => `hsl(${Math.round(hueOf(slot) * 360)} 70% 52%)`;
+export const riderColor = (slot: number, jerseyColor?: number) =>
+  jerseyColor === undefined ? `hsl(${Math.round(hueOf(slot) * 360)} 70% 52%)` : `#${jerseyColor.toString(16).padStart(6, '0')}`;
 
 /** Le réseau, calculé une fois : routes et lacs en points du monde. */
 export interface MapNetwork {
@@ -134,7 +135,7 @@ export function mapSvg(scene: MapScene, net: MapNetwork, w: number, h: number, c
   for (const r of scene.riders) {
     const [x, y] = P(r);
     const c = clampToFrame(x, y, f);
-    s += `<circle cx="${f1(c.x)}" cy="${f1(c.y)}" r="${dot}" fill="${riderColor(r.slot)}" fill-opacity="${c.out ? 0.7 : 1}" stroke="#fff" stroke-width="1.2"/>`;
+    s += `<circle cx="${f1(c.x)}" cy="${f1(c.y)}" r="${dot}" fill="${riderColor(r.slot, r.jerseyColor)}" fill-opacity="${c.out ? 0.7 : 1}" stroke="#fff" stroke-width="1.2"/>`;
   }
 
   // Le coureur : point d'accent cerclé de blanc, halo, et flèche vers le haut (le sens de marche).

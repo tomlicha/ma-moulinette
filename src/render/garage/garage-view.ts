@@ -10,6 +10,7 @@ import type { ScreenRect } from '../core/canvas-clip';
 import { compileRest } from '../core/precompile';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
+import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
 import { BIKE_NODE } from '../core/asset-contract';
@@ -25,6 +26,7 @@ import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
+import { Runner } from '../riders/runner';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
 import { boardCanvasSize, drawBoard, drawPoster, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
 
@@ -85,6 +87,10 @@ export class GarageView {
   /** Part de lumière du dehors (0 : le jour, 1 : le blanc chaud du départ). */
   private glow = 0;
   private readonly outside: GarageOutside;
+  private friendRunner?: Promise<void>;
+  private friendTri?: Promise<void>;
+  private friendTriSource?: THREE.Group;
+  private friendRunnerSource?: THREE.Group;
   /** Le rideau de la porte, levé au repos. */
   private readonly doorway = new Doorway();
   private posterPop = 1;
@@ -362,9 +368,48 @@ export class GarageView {
     this.room.newsDot.visible = on;
   }
 
-  /** Les amis qu'on voit dehors. */
-  setFriends(friends: readonly OutsideFriend[]): void {
+  /**
+   * Les amis qu'on voit dehors. Se tient quand ce qui se charge à part est là (modèle à pied, combinaisons), à redessiner.
+   * Le modèle à pied ne se charge qu'au premier ami à pied, et ses matières se compilent avant qu'il paraisse.
+   */
+  setFriends(friends: readonly OutsideFriend[]): Promise<unknown> {
     this.outside.setFriends(friends);
+    const prints = this.outside.prints;
+    const bikes = friends.some((f) => f.sport !== 'run' && paintsOf(f.outfit ?? {}).bike === 'tri') ? this.loadFriendTri() : undefined;
+    if (!friends.some((f) => f.sport === 'run')) return Promise.all([prints, bikes]);
+    this.friendRunner ??= loadGarageRunnerAvatar()
+      .then(async (avatar) => {
+        if (this.disposed) return disposeTree(avatar);
+        this.friendRunnerSource = avatar;
+        const sample = new Runner(avatar);
+        await this.renderer.compileAsync(sample.group, this.camera, this.scene).catch(() => {});
+        sample.dispose();
+        if (!this.disposed) this.outside.setRunners(avatar);
+      })
+      .catch((e: unknown) => {
+        this.friendRunner = undefined; // le prochain ami à pied réessaie
+        console.warn('garage : modèle du coureur des amis indisponible', e);
+      });
+    return Promise.all([prints, bikes, this.friendRunner]);
+  }
+
+  /** Le vélo de triathlon des amis : une copie à eux, chargée au premier qui l'a choisi, détruite avec le garage. */
+  private loadFriendTri(): Promise<void> {
+    return (this.friendTri ??= loadGarageBike('tri')
+      .then((bike) => {
+        if (this.disposed) return disposeTree(bike);
+        this.friendTriSource = bike;
+        this.outside.setTriBike(bike);
+      })
+      .catch((e: unknown) => {
+        this.friendTri = undefined; // le prochain habillage réessaie
+        console.warn('garage : vélo des amis indisponible', e);
+      }));
+  }
+
+  /** Les amis montrés dehors (scénarios de bout en bout). */
+  friendsState() {
+    return this.outside.state();
   }
 
   /** La tenue du vélo habille le cycliste et son vélo ; celle de la course, le coureur à pied et les chaussures du paillasson. */
@@ -672,6 +717,8 @@ export class GarageView {
     disposeTree(this.scene);
     for (const model of this.bikes.values()) disposeTree(model);
     if (this.friendAvatar) disposeTree(this.friendAvatar);
+    if (this.friendRunnerSource) disposeTree(this.friendRunnerSource);
+    if (this.friendTriSource) disposeTree(this.friendTriSource);
     disposeTree(this.avatar);
     if (this.runnerSource) disposeTree(this.runnerSource);
     this.scene.clear();

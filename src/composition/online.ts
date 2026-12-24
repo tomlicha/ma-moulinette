@@ -87,7 +87,8 @@ export function composeOnline(w: Wiring): void {
   // En développement, sans salle, des amis factices : la porte s'essaie (et ses scénarios) sans serveur de comptes.
   if (import.meta.env.DEV) {
     const real = w.garageOnline;
-    const demo = ['Léa', 'Marc', 'Zoé'].map((name, k) => ({ slot: 9001 + k, name, friend: true, riding: k < 2, open: true }));
+    const doing = ['free', 'workout', 'idle'] as const;
+    const demo = ['Léa', 'Marc', 'Zoé'].map((name, k) => ({ slot: 9001 + k, name, friend: true, riding: k < 2, open: true, activity: doing[k]! }));
     w.garageOnline = {
       ...real,
       connected: () => true,
