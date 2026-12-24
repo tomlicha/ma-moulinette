@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Journey } from '../../sim/journey';
-import { regionToLocal, regionToWorld, validateNetwork } from '../network';
+import { regionToLocal, regionToWorld } from '../network';
+import { validateNetwork } from '../network-check';
 import { COL_DES_ERABLES } from './col-des-erables';
 import { MONTREAL_COURSE, MONTREAL_DATUM_M, MONTREAL_REGION } from './montreal';
 

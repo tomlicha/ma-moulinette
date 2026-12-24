@@ -25,9 +25,13 @@ export function wireSound(w: Wiring): void {
   );
   w.rideSession.on('paused', () => scape.silence());
   w.rideSession.on('stopped', () => scape.silence());
-  w.soundRun = (r) => {
-    if (r) scape.step({ speedMs: r.speedMs, draft: 0, ground: groundAt(w.journey, r.distanceM, w.winter), onFoot: true });
-    else scape.silence();
+  // La course à pied, au rythme de la vue qui la montre : rien à brancher au lancement.
+  let running = false;
+  const stepRun = () => {
+    const run = w.runLive()?.frame.snapshot;
+    if (run) scape.step({ speedMs: run.speedKmh / 3.6, draft: 0, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
+    else if (running) scape.silence();
+    running = !!run;
   };
 
   // Écran quitté ou page cachée : sans attendre le pas suivant, que le navigateur espace en arrière-plan.
@@ -37,7 +41,12 @@ export function wireSound(w: Wiring): void {
   addEventListener('hashchange', leave);
   document.addEventListener('visibilitychange', leave);
 
-  const listen = (v: RideView) => (v.onTraffic = (riders) => scape.traffic(riders));
+  const listen = (v: RideView) => {
+    v.onTraffic = (riders) => {
+      scape.traffic(riders);
+      stepRun();
+    };
+  };
   if (w.rideViews.view) listen(w.rideViews.view);
   w.rideViews.on('ready', listen);
 

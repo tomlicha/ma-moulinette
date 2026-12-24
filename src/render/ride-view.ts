@@ -18,7 +18,7 @@ import { Traffic } from './riders/traffic';
 import { poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
 import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
-import { HEARING_M, type HeardRider } from '../domain/sound/passers';
+import type { HeardRider } from '../domain/sound/passers';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
@@ -159,7 +159,7 @@ export class RideView {
   /** Coureurs proches devant et derrière le joueur, quatre fois par seconde. */
   onNearby?: (n: NearbyRiders) => void;
   private lastNearby = 0;
-  /** Les coureurs assez près pour être entendus, là où l'image les montre, dix fois par seconde. */
+  /** Les autres coureurs, là où l'image les montre, dix fois par seconde. */
   onTraffic?: (riders: HeardRider[]) => void;
   private lastTraffic = 0;
   private lost?: GpuLoss;
@@ -922,7 +922,7 @@ export class RideView {
       this.lastTraffic = now;
       const me = this.journey.pointAt(this.dist);
       const around = riders.map((r) => ({ slot: r.slot, x: r.point.x, z: r.point.z, heading: r.point.heading, laneM: lanes.others.get(r.slot) ?? LANE_M, speedMs: r.riding ? r.speedMs : 0 }));
-      this.onTraffic(heardAround({ x: me.x, z: me.z, heading: me.heading, laneM: lanes.self, speedMs }, around, HEARING_M));
+      this.onTraffic(heardAround({ x: me.x, z: me.z, heading: me.heading, laneM: lanes.self, speedMs }, around));
     }
     // L'ambiance suit le parcours, qui peut changer sur l'accueil pendant que la vue tourne.
     const mood = this.journey.course?.ambiance ?? 'day';

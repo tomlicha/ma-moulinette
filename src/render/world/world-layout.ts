@@ -1,5 +1,6 @@
 import { layeredHeightAt, type Heightmap } from '../../domain/course/heightmap';
-import { regionToLocal, shoreDistance, type Edge, type Fade, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
+import { shoreDistance } from '../../domain/course/shore';
+import { regionToLocal, type Edge, type Fade, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
 import type { Surface, VelodromeSite } from '../../domain/course/velodrome-track';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';

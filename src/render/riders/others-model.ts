@@ -109,10 +109,10 @@ export interface OnRoad {
 }
 
 /**
- * Les coureurs à moins de `rangeM`, vus du joueur comme l'image les montre : devant ou derrière, à gauche ou à droite, et
- * la vitesse à laquelle ils avancent par rapport à lui. Le son s'en sert (domain/sound/passers.ts).
+ * Les coureurs, vus du joueur comme l'image les montre : devant ou derrière, à gauche ou à droite, et la vitesse à laquelle
+ * ils avancent par rapport à lui. Le son s'en sert, et laisse de côté les trop lointains (domain/sound/passers.ts).
  */
-export function heardAround(self: OnRoad, riders: readonly (OnRoad & { slot: number })[], rangeM: number): HeardRider[] {
+export function heardAround(self: OnRoad, riders: readonly (OnRoad & { slot: number })[]): HeardRider[] {
   const fx = Math.cos(self.heading);
   const fz = Math.sin(self.heading);
   // Le cap croît vers la droite : la gauche de qui regarde (cos, sin) est (sin, −cos).
@@ -123,7 +123,6 @@ export function heardAround(self: OnRoad, riders: readonly (OnRoad & { slot: num
     const at = place(r);
     const dx = at.x - me.x;
     const dz = at.z - me.z;
-    if (!(Math.hypot(dx, dz) <= rangeM)) continue;
     out.push({
       slot: r.slot,
       aheadM: dx * fx + dz * fz,

@@ -50,9 +50,7 @@ export function composeRun(w: Wiring): void {
       w.workoutSession.onRunMeasurement(underway ? r.speedKmh : 0); // séance de course : départ à la première foulée, pause quand la bande s'arrête
       w.rideViews.view?.setState({ distanceM: r.distanceM, speedKmh: r.speedKmh, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: r.cadenceSpm, gait: r.gait });
     });
-    s.on('tick', ({ snapshot: r }) => w.soundRun?.({ distanceM: r.distanceM, speedMs: r.speedKmh / 3.6 }));
     s.on('stopped', (distanceM) => {
-      w.soundRun?.(undefined);
       if (w.workoutSession.running && w.workoutSession.isRun) w.workoutSession.stop('course arrêtée');
       // Le coureur reste debout à sa place.
       w.rideViews.view?.setState({ distanceM, speedKmh: 0, cadenceRpm: 0, powerW: 0, ftpW: 0, stepCadenceSpm: 0, gait: 'stand' });
