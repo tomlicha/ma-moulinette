@@ -1,4 +1,5 @@
 /** Logique pure des autres coureurs (sans Three.js), pour la tester : voie, et noms qui ne se recouvrent pas. */
+import type { HeardRider } from '../../domain/sound/passers';
 
 /** Voie du coureur : proche de celle du joueur sans la recouvrir, étalée selon sa place pour que deux autres ne se confondent pas. */
 export function laneOf(slot: number, baseM: number): number {
@@ -96,6 +97,42 @@ export function nearby(
   front.sort((a, b) => a.gapM - b.gapM);
   back.sort((a, b) => b.gapM - a.gapM);
   return { ahead: front.slice(0, ahead).reverse(), behind: back.slice(0, behind) };
+}
+
+/** Un coureur sur la route : sa place sur l'axe, son cap, son écart à l'axe (positif à sa gauche) et sa vitesse. */
+export interface OnRoad {
+  x: number;
+  z: number;
+  heading: number;
+  laneM: number;
+  speedMs: number;
+}
+
+/**
+ * Les coureurs à moins de `rangeM`, vus du joueur comme l'image les montre : devant ou derrière, à gauche ou à droite, et
+ * la vitesse à laquelle ils avancent par rapport à lui. Le son s'en sert (domain/sound/passers.ts).
+ */
+export function heardAround(self: OnRoad, riders: readonly (OnRoad & { slot: number })[], rangeM: number): HeardRider[] {
+  const fx = Math.cos(self.heading);
+  const fz = Math.sin(self.heading);
+  // Le cap croît vers la droite : la gauche de qui regarde (cos, sin) est (sin, −cos).
+  const place = (r: OnRoad) => ({ x: r.x + Math.sin(r.heading) * r.laneM, z: r.z - Math.cos(r.heading) * r.laneM });
+  const me = place(self);
+  const out: HeardRider[] = [];
+  for (const r of riders) {
+    const at = place(r);
+    const dx = at.x - me.x;
+    const dz = at.z - me.z;
+    if (!(Math.hypot(dx, dz) <= rangeM)) continue;
+    out.push({
+      slot: r.slot,
+      aheadM: dx * fx + dz * fz,
+      leftM: dx * fz - dz * fx,
+      speedMs: r.speedMs,
+      relativeMs: r.speedMs * Math.cos(r.heading - self.heading) - self.speedMs,
+    });
+  }
+  return out;
 }
 
 /** Écart lisible et stable : par 5 m sous 1 km (pas de chiffres qui clignotent), puis en km. */

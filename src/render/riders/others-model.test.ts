@@ -37,7 +37,7 @@ describe('declutter', () => {
   });
 });
 
-import { AHEAD_SHOWN, BEHIND_SHOWN, formatGap, hueOf, nearby } from './others-model';
+import { AHEAD_SHOWN, BEHIND_SHOWN, formatGap, heardAround, hueOf, nearby } from './others-model';
 
 describe('hueOf', () => {
   it('donne des teintes différentes aux places voisines', () => {
@@ -103,5 +103,34 @@ describe('formatGap', () => {
     expect(formatGap(-2500)).toBe('−2,5 km');
     expect(formatGap(-1)).toBe('0 m');
     expect(formatGap(2)).toBe('0 m');
+  });
+});
+
+describe('heardAround', () => {
+  const LANE = -1.6; // sa voie, à droite de l'axe
+  // Quel que soit le cap, la gauche et l'avant restent ceux du joueur.
+  for (const heading of [0, 1.1, Math.PI / 2, -2.4]) {
+    const f = { x: Math.cos(heading), z: Math.sin(heading) };
+    const self = { x: 100, z: -40, heading, laneM: LANE, speedMs: 9 };
+    const on = (aheadM: number, laneM: number, speedMs: number, turned = 0) => ({ slot: 3, x: 100 + f.x * aheadM, z: -40 + f.z * aheadM, heading: heading + turned, laneM, speedMs });
+
+    it(`un coureur qui double passe à gauche et remonte (cap ${heading.toFixed(1)})`, () => {
+      const [r] = heardAround(self, [on(-6, -0.4, 11)], 25);
+      expect(r!.aheadM).toBeCloseTo(-6);
+      expect(r!.leftM).toBeCloseTo(1.2);
+      expect(r!.relativeMs).toBeCloseTo(2);
+    });
+
+    it(`un coureur d’en face est à gauche et arrive à la somme des vitesses (cap ${heading.toFixed(1)})`, () => {
+      const [r] = heardAround(self, [on(12, LANE, 8, Math.PI)], 25);
+      expect(r!.aheadM).toBeCloseTo(12);
+      expect(r!.leftM).toBeCloseTo(3.2);
+      expect(r!.relativeMs).toBeCloseTo(-17);
+    });
+  }
+
+  it('laisse de côté ceux qui sont trop loin', () => {
+    const self = { x: 0, z: 0, heading: 0, laneM: 0, speedMs: 9 };
+    expect(heardAround(self, [{ slot: 1, x: 26, z: 0, heading: 0, laneM: 0, speedMs: 9 }], 25)).toEqual([]);
   });
 });

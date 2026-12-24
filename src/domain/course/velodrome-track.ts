@@ -208,6 +208,8 @@ export const GATE_S = VELODROME.lapM / 2 + GATE_A;
 /** Largeur de la rampe et longueur de la route d'accès dessinée par le vélodrome (pavés compris), en m. */
 export const RAMP_W = 7;
 export const ACCESS_M = 110;
+/** Où finit la rampe et où commencent les pavés, en m depuis la ligne de mesure. */
+const COBBLES_FROM_M = 24;
 /** Hauteur du talus extérieur : il part du haut du mur et rejoint le sol à 25 %. */
 export const bermEnd = (top: number) => 9.5 + (top + 0.2) / 0.25;
 
@@ -327,7 +329,7 @@ export class VelodromeSite {
     const { a, b } = this.inBack(lx, lz);
     if (Math.abs(a - GATE_A) < RAMP_W / 2 + 0.5 && b >= U_TOP - 0.3 && b <= ACCESS_M) {
       // Rampe, puis route pavée : les pavés bombés relèvent un peu le coureur.
-      out.lift = b > 24 ? 0.11 : rampHeight(this.track, Math.max(b, U_TOP));
+      out.lift = b > COBBLES_FROM_M ? 0.11 : rampHeight(this.track, Math.max(b, U_TOP));
       return out;
     }
     const { s, u } = this.track.locate(lx, lz);
@@ -336,6 +338,12 @@ export class VelodromeSite {
       out.bank = this.track.bank(s);
     }
     return out;
+  }
+
+  /** Vrai sur les pavés de la route d'accès, après la rampe. */
+  cobbled(x: number, z: number): boolean {
+    const { a, b } = this.inBack(...this.toLocal(x, z));
+    return Math.abs(a - GATE_A) < RAMP_W / 2 + 0.5 && b > COBBLES_FROM_M && b <= ACCESS_M;
   }
 
   /** Vrai si le vélodrome dessine lui-même le sol et la chaussée en (x, z) : la piste, son talus, la route d'accès. */

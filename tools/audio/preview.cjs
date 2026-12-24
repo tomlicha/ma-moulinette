@@ -1,0 +1,112 @@
+'use strict';
+// Le son de la route sans rouler : rend hors ligne une sortie type (docs/superpowers/specs/2026-12-24-environnement-sonore-design.md)
+// avec le vrai code de l'application, l'écrit en WAV et mesure chaque passage au volume par défaut. L'oreille juge, les
+// chiffres gardent les proportions d'un réglage à l'autre.
+//   npx vite --port 5199 &   puis   node tools/audio/preview.cjs [sortie.wav] [http://localhost:5199/]
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+
+const out = process.argv[2] ?? '.e2e/son.wav';
+const url = process.argv[3] ?? 'http://localhost:5199/';
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    // Une page vide de la même origine : seuls les modules du son se chargent.
+    await page.route('**/ecoute', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+    await page.goto(new URL('ecoute', url).href);
+    const { base64, report } = await page.evaluate(render);
+    fs.mkdirSync(require('node:path').dirname(out), { recursive: true });
+    fs.writeFileSync(out, Buffer.from(base64, 'base64'));
+    console.table(report);
+    console.log(out);
+  } finally {
+    await browser.close();
+  }
+})();
+
+/** Joué dans la page. */
+async function render() {
+  const { RideVoices } = await import('/src/infra/audio/ride-voices.ts');
+  const { rideMix } = await import('/src/domain/sound/ride-mix.ts');
+  const { Passers } = await import('/src/domain/sound/passers.ts');
+  const { DEFAULT_VOLUME } = await import('/src/app/sound-settings.ts');
+  const RATE = 44100;
+  // [nom, durée (s), vitesse à la fin (km/h), sol, abri, coureurs : { de, à (m), gauche (m), relatif (m/s) }]
+  const parts = [
+    ['élan jusqu’à 30 km/h', 8, 30, 'asphalt', 0],
+    ['30 km/h, seul', 6, 30, 'asphalt', 0],
+    ['un coureur double', 14, 30, 'asphalt', 0, [{ from: -17, left: 1.2, rel: 2.4 }]],
+    ['à côté d’un coureur', 5, 30, 'asphalt', 0, [{ from: 1, left: 1, rel: 0 }]],
+    ['on en double un autre', 12, 30, 'asphalt', 0, [{ from: 17, left: -1.2, rel: -2.8 }]],
+    ['route de campagne', 6, 30, 'rough', 0],
+    ['pavés', 6, 28, 'cobbles', 0],
+    ['piste en béton', 5, 40, 'concrete', 0],
+    ['route déneigée', 5, 30, 'snowy', 0],
+    ['descente à 65 km/h', 9, 65, 'asphalt', 0],
+    ['quelqu’un en face', 5, 65, 'asphalt', 0, [{ from: 60, left: 3.2, rel: -25 }]],
+    ['dans une roue à 40', 7, 40, 'asphalt', 0.35, [{ from: 1.8, left: 0, rel: 0 }]],
+    ['arrêt', 6, 0, 'asphalt', 0],
+  ];
+  const total = parts.reduce((a, p) => a + p[1], 0) + 1;
+  const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
+  const master = ctx.createGain();
+  master.gain.value = DEFAULT_VOLUME ** 2;
+  master.connect(ctx.destination);
+  const voices = new RideVoices(ctx, master);
+  const passers = new Passers();
+  const spans = [];
+  let t = 0;
+  let kmh = 0;
+  for (const [name, dur, to, ground, draft, riders = []] of parts) {
+    const from = kmh;
+    for (let i = 0; i < Math.round(dur * 10); i++) {
+      const u = i / 10;
+      kmh = from + (to - from) * Math.min(1, u / (dur * 0.7));
+      const speedMs = kmh / 3.6;
+      const heard = riders.map((r, k) => ({ slot: k + spans.length * 10, aheadM: r.from + r.rel * u, leftM: r.left, speedMs: Math.abs(speedMs + r.rel), relativeMs: r.rel }));
+      voices.apply({ ride: rideMix({ speedMs, draft, ground }), passers: passers.update(heard) }, t + u);
+    }
+    kmh = to;
+    spans.push([name, t, t + dur]);
+    t += dur;
+  }
+  const audio = await ctx.startRendering();
+  const [L, R] = [audio.getChannelData(0), audio.getChannelData(1)];
+  const db = (v) => (v > 0 ? Math.round(200 * Math.log10(v)) / 10 : -Infinity);
+  /** Fenêtres de 100 ms : le passage le plus fort dit ce qu'un coureur ajoute. */
+  const report = spans.map(([name, a, b]) => {
+    let peak = 0;
+    let loudest = { rms: 0, at: 0, side: 0 };
+    let sum = 0;
+    let n = 0;
+    const w = RATE / 10;
+    for (let s = Math.floor(a * RATE); s + w <= b * RATE; s += w) {
+      let [l, r] = [0, 0];
+      for (let i = s; i < s + w; i++) {
+        l += L[i] ** 2;
+        r += R[i] ** 2;
+        peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+      }
+      const rms = Math.sqrt((l + r) / 2 / w);
+      if (rms > loudest.rms) loudest = { rms, at: s / RATE, side: 10 * Math.log10(r / l) };
+      sum += l + r;
+      n += 2 * w;
+    }
+    return { passage: name, 'début (s)': a, 'moyen (dB)': db(Math.sqrt(sum / n)), 'plus fort (dB)': db(loudest.rms), 'à (s)': Math.round(loudest.at * 10) / 10, 'droite − gauche (dB)': Math.round(loudest.side * 10) / 10, crête: Math.round(peak * 100) / 100 };
+  });
+  // WAV 16 bits stéréo.
+  const v = new DataView(new ArrayBuffer(44 + L.length * 4));
+  const text = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); v.setUint32(4, 36 + L.length * 4, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 4, true);
+  v.setUint16(32, 4, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, L.length * 4, true);
+  for (let i = 0; i < L.length; i++) {
+    v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+    v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+  }
+  const blob = new Blob([v.buffer]);
+  const dataUrl = await new Promise((res) => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(blob); });
+  return { base64: dataUrl.split(',')[1], report };
+}
