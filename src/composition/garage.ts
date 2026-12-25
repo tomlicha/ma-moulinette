@@ -37,22 +37,17 @@ function load(w: Wiring, style: HomeStyle): void {
   void import('./trip-bar').then((m) => {
     m.composeTripBar(w, () => style.classic, (slot, from) => {
       const ask = ++asks;
-      void open.then((o) => ask === asks && o(slot, from));
+      void open.then((o) => ask === asks && (o ?? m.openWithoutGarage(w))(slot, from));
     });
     w.refreshRideBlock();
   });
-  const open: Promise<OpenSlot> = import('./garage-kit')
+  const open: Promise<OpenSlot | undefined> = import('./garage-kit')
     .then((m) => m.composeGarageKit(w, style))
-    .catch((e: unknown): OpenSlot => {
+    .catch((e: unknown) => {
       w.garageGate.open();
       w.log(`garage : chargement impossible (${e instanceof Error ? e.message : String(e)})`);
       document.querySelector<HTMLElement>('[data-view="accueil"] .home')?.setAttribute('data-garage', 'failed');
       document.getElementById('garage-loading')?.setAttribute('hidden', '');
-      // Sans lui : les séances ont leur panneau, les appareils leur écran, les parcours défilent.
-      return (slot, from) => {
-        if (slot === 'device') w.router.go('appareils');
-        else if (slot === 'workout') w.homeWorkouts.open(from);
-        else document.getElementById('home-course-next')?.click();
-      };
+      return undefined; // les cases s'ouvrent sans lui (trip-bar.ts)
     });
 }
