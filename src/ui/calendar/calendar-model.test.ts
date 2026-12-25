@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText, signLabel } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -89,6 +89,14 @@ describe('les mots de l’enseigne', () => {
     expect(signContent(named({ invitedBy: 'Léa' }), false, at(12)).from).toBe('Léa');
     expect(signContent(named({ invitedBy: 'Léa', joined: true }), false, at(12))).not.toHaveProperty('from');
     expect(signContent(named(), false, at(12))).not.toHaveProperty('from');
+  });
+
+  it('se lit d’une phrase, qui invite en tête', () => {
+    const now = at(12);
+    const tomorrow = { startAt: at(18, 30, 24) };
+    expect(signLabel(signContent(named({ ...tomorrow, invitedBy: 'Léa' }), false, now))).toBe('Léa t’invite · Demain · 18:30 Sweet spot');
+    expect(signLabel(signContent(named(tomorrow), false, now))).toBe('Demain · 18:30 Sweet spot');
+    expect(signLabel(signContent(named(), true, at(18, 25)))).toBe('Salle ouverte · Rejoindre : Sweet spot');
   });
 
   it('les refus d’une invitation se disent', () => {

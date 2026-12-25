@@ -80,6 +80,10 @@ export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign
   return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
 }
 
+/** L'enseigne lue d'une traite (son nom accessible). */
+export const signLabel = (s: DoorSign): string =>
+  s.open ? `Salle ouverte · Rejoindre : ${s.name}` : `${s.from === undefined ? '' : `${s.from} t’invite · `}${s.when} · ${s.time} ${s.name}`;
+
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */
 export function parseStart(date: string, time: string): number | undefined {
   if (!date || !time) return undefined;

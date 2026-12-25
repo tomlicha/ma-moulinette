@@ -34,6 +34,29 @@ const NUDGE_PX = 48;
 
 export const shortName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 
+/** L'enseigne pend juste sous le haut de la porte ; au plus près des bords de l'écran. */
+const SIGN_DROP_PX = 6;
+const SIGN_MARGIN_PX = 8;
+
+export interface SignOptions {
+  width: number;
+  /** Le haut du plus haut des noms voulus : l'enseigne pend au-dessus. */
+  namesTop: number;
+  /** Les pastilles en haut à droite : leur bord gauche et leur bas. */
+  chips?: { left: number; bottom: number };
+}
+
+/**
+ * L'enseigne au milieu du haut de la porte, remontée s'il le faut au-dessus des noms, jusque dans l'en-tête dont le milieu
+ * est libre : à la hauteur des pastilles, elle s'écarte d'elles. Toujours dans l'écran.
+ */
+export function placeSignBox(door: Rect, size: { w: number; h: number }, o: SignOptions): Rect {
+  const y = Math.max(SIGN_MARGIN_PX, Math.min(door.y + SIGN_DROP_PX, o.namesTop - size.h - 4));
+  const right = o.chips && y < o.chips.bottom ? o.chips.left : o.width;
+  const x = Math.max(SIGN_MARGIN_PX, Math.min(door.x + door.w / 2 - size.w / 2, right - size.w - SIGN_MARGIN_PX));
+  return { x, y, ...size };
+}
+
 export function placeNames(wishes: readonly (NameWish | null)[], o: NameOptions): { places: (Rect | null)[]; meLow: boolean } {
   const high = lay(wishes, o, o.me);
   if (!o.me || !high.sank) return { places: high.places, meLow: false };

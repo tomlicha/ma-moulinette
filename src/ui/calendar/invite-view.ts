@@ -19,9 +19,10 @@ export function renderInvites(host: HTMLElement, rows: readonly InviteRow[], sen
       item.dataset.invite = row.id;
       item.tabIndex = -1;
       const text = el('div', 'cal-txt');
+      // Le jour et l'heure, puis la séance sur ses propres lignes : un long nom ne les écrase pas.
       const what = el('p', 'cal-what');
-      what.append(el('b', 'cal-time', row.when), el('span', 'cal-invite-name', row.name));
-      text.append(what, el('p', 'cal-sub', row.course));
+      what.append(el('b', 'cal-time', row.when));
+      text.append(what, el('p', 'cal-invite-name', row.name), el('p', 'cal-sub', row.course));
       const button = el('button', `cal-btn${row.disabled ? ' cal-btn-quiet' : ''}`, row.label);
       button.type = 'button';
       button.disabled = row.disabled;

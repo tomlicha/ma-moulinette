@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeNames, shortName, type NameWish, type Rect } from './name-places';
+import { placeNames, placeSignBox, shortName, type NameWish, type Rect } from './name-places';
 
 const WIDTHS = [1280, 915, 844, 1194];
 
@@ -86,5 +86,28 @@ describe('shortName', () => {
     expect(shortName('Léa R.')).toBe('Léa');
     expect(shortName('  Marc ')).toBe('Marc');
     expect(shortName('Zoé')).toBe('Zoé');
+  });
+});
+
+describe('l’enseigne', () => {
+  // iPhone 13 : la porte sous les pastilles de l'en-tête, qui commencent à 652 px et finissent à 60 px.
+  const door = { x: 416, y: 7, w: 270, h: 240 };
+  const o = { width: 844, namesTop: 84, chips: { left: 652, bottom: 60 } };
+
+  it('s’écarte des pastilles de l’en-tête quand elle est à leur hauteur', () => {
+    const r = placeSignBox(door, { w: 250, h: 51 }, o);
+    expect(r.x + r.w).toBeLessThanOrEqual(652 - 8);
+    expect(r).toMatchObject({ y: 13, w: 250, h: 51 });
+  });
+
+  it('reste au milieu de la porte quand elle pend sous elles, ou sans elles', () => {
+    const low = { ...door, y: 102 };
+    expect(placeSignBox(low, { w: 250, h: 51 }, { ...o, namesTop: 200 })).toEqual({ x: 426, y: 108, w: 250, h: 51 });
+    expect(placeSignBox(door, { w: 160, h: 51 }, { width: 844, namesTop: 84 }).x).toBe(471);
+  });
+
+  it('remonte au-dessus des noms, et reste dans l’écran', () => {
+    expect(placeSignBox({ ...door, y: 60 }, { w: 200, h: 51 }, { width: 844, namesTop: 100 }).y).toBe(45);
+    expect(placeSignBox({ x: 800, y: -30, w: 80, h: 40 }, { w: 200, h: 51 }, { width: 844, namesTop: 500 })).toMatchObject({ x: 636, y: 8 });
   });
 });

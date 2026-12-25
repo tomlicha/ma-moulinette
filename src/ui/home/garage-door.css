@@ -28,6 +28,11 @@
 :where(:root:not([data-home=classic])) .garage-sign-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 :where(:root:not([data-home=classic])) .garage-sign-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(:root:not([data-home=classic])) .garage-sign-riders { display: flex; }
+:where(:root:not([data-home=classic])) .garage-sign-riders[hidden] { display: none; }
+/* « Léa t’invite » : à la place des inscrits, sur une ligne ; sur l'orange d'une salle ouverte il n'y en a pas. */
+:where(:root:not([data-home=classic])) .garage-sign-from { display: flex; gap: .3em; max-width: 100%; white-space: nowrap; font-size: .8em; line-height: 19px; color: #FFB38A; }
+:where(:root:not([data-home=classic])) .garage-sign-from[hidden] { display: none; }
+:where(:root:not([data-home=classic])) .garage-sign-inviter { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Les inscrits, en jetons qui se chevauchent, chacun sa couleur. */
 :where(:root:not([data-home=classic])) .garage-sign-riders span { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 3px; box-sizing: border-box; border: 1.5px solid #20242B; border-radius: 999px; background: #C2410C; color: #fff; font-size: .58rem; }
 :where(:root:not([data-home=classic])) .garage-sign-riders span + span { margin-left: -4px; }

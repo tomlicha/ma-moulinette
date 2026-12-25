@@ -1,8 +1,8 @@
 import './garage-door.css';
 import type { DoorState } from '../../app/garage-door';
-import type { DoorSign } from '../calendar/calendar-model';
+import { signLabel, type DoorSign } from '../calendar/calendar-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
-import { placeNames, shortName, type Rect } from '../../domain/garage/name-places';
+import { placeNames, placeSignBox, shortName, type Rect } from '../../domain/garage/name-places';
 import type { SpotRect } from './garage-spots';
 
 export interface VisitorsActions {
@@ -11,10 +11,6 @@ export interface VisitorsActions {
   /** L'enseigne touchée. */
   sign(s: DoorSign): void;
 }
-
-/** L'enseigne pend juste sous le haut de la porte ; au plus près des bords de l'écran. */
-const SIGN_DROP_PX = 6;
-const SIGN_MARGIN_PX = 8;
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -29,6 +25,8 @@ export class GarageVisitorsView {
   private readonly time = document.createElement('b');
   private readonly what = document.createElement('span');
   private readonly riders = document.createElement('span');
+  private readonly from = document.createElement('span');
+  private readonly inviter = document.createElement('span');
   private content: DoorSign | undefined;
 
   /** `header` : l'en-tête de l'accueil, au-dessus duquel aucun nom ne monte. */
@@ -44,7 +42,11 @@ export class GarageVisitorsView {
     body.className = 'garage-sign-body';
     this.what.className = 'garage-sign-title';
     this.riders.className = 'garage-sign-riders';
-    body.append(this.what, this.riders);
+    this.from.className = 'garage-sign-from';
+    this.inviter.className = 'garage-sign-inviter';
+    // Un nom trop long se coupe ; « t’invite » reste entier.
+    this.from.append(this.inviter, Object.assign(document.createElement('span'), { textContent: 't’invite' }));
+    body.append(this.what, this.riders, this.from);
     this.board.append(date, body);
     this.board.addEventListener('click', () => this.content && this.actions.sign(this.content));
     host.append(this.board, this.names);
@@ -97,10 +99,14 @@ export class GarageVisitorsView {
     this.when.textContent = s.when;
     this.time.textContent = s.time;
     this.what.textContent = s.open ? 'Rejoindre ▸' : s.name;
-    this.board.setAttribute('aria-label', s.open ? `Salle ouverte · Rejoindre : ${s.name}` : `${s.when} · ${s.time} ${s.name}`);
+    this.board.setAttribute('aria-label', signLabel(s));
     this.riders.replaceChildren(
       ...s.riders.map((text) => Object.assign(document.createElement('span'), { textContent: text })),
     );
+    // Une invitation sans réponse : qui invite prend la place des inscrits.
+    this.inviter.textContent = s.from ?? '';
+    this.from.hidden = s.from === undefined;
+    this.riders.hidden = s.from !== undefined;
   }
 
   /**
@@ -130,10 +136,7 @@ export class GarageVisitorsView {
     return meLow || underSign;
   }
 
-  /**
-   * L'enseigne au milieu du haut de la porte, remontée s'il le faut au-dessus des noms (`namesTop`), jusque dans l'en-tête
-   * dont le milieu est libre ; gardée dans l'écran. Rend sa place, pour que les noms l'évitent.
-   */
+  /** Pose l'enseigne (domain/garage/name-places.ts) et rend sa place, pour que les noms l'évitent. */
   private placeSign(door: SpotRect | null, width: number, namesTop: number): Rect | undefined {
     if (!this.content) return undefined;
     this.board.style.display = door ? '' : 'none';
@@ -141,9 +144,17 @@ export class GarageVisitorsView {
     const w = this.board.offsetWidth;
     const h = this.board.offsetHeight;
     if (!w) return undefined; // cachée (chargement, panneau ouvert)
-    const x = Math.max(SIGN_MARGIN_PX, Math.min(door.x + door.w / 2 - w / 2, width - w - SIGN_MARGIN_PX));
-    const y = Math.max(SIGN_MARGIN_PX, Math.min(door.y + SIGN_DROP_PX, namesTop - h - 4));
-    Object.assign(this.board.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px` });
-    return { x, y, w, h };
+    const chips = this.chips(width);
+    const place = placeSignBox(door, { w, h }, { width, namesTop, ...(chips && { chips }) });
+    Object.assign(this.board.style, { left: `${Math.round(place.x)}px`, top: `${Math.round(place.y)}px` });
+    return place;
+  }
+
+  /** Les pastilles de la moitié droite de l'en-tête, dans le repère des noms. */
+  private chips(width: number): { left: number; bottom: number } | undefined {
+    const origin = this.names.getBoundingClientRect();
+    const boxes = [...this.header.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.left + r.width / 2 > origin.left + width / 2);
+    if (!boxes.length) return undefined;
+    return { left: Math.min(...boxes.map((r) => r.left)) - origin.left, bottom: Math.max(...boxes.map((r) => r.bottom)) - origin.top };
   }
 }
