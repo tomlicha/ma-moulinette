@@ -36,6 +36,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
 import { buildCityStreets } from './city-streets';
 import { buildRaceDay } from './race-day';
+import { buildTremblantLife } from './tremblant-life';
 import { FINISH_LINE, raceClearings } from './race-day-layout';
 import type { Storefront } from './storefronts';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
@@ -790,6 +791,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
   const realSites = yield* buildRealSites(layout, places.clearings, winter);
+  // Les lieux seuls : la rue de Mont-Tremblant s'en écarte, mais se tient contre les maisons.
+  const landmarkSpots = [...places.clearings];
   // Les maisons et les commerces de Mont-Tremblant (OpenStreetMap), hors de l'emprise des lieux.
   const realBuildings = yield* buildRealBuildings(layout, places.clearings, winter);
   // Les rues transversales de Montréal : rien ne s'y bâtit ni n'y pousse.
@@ -855,7 +858,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const raceDay = layout.network.edges.has(FINISH_LINE.edge) ? yield* buildRaceDay(layout) : undefined;
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...raced, ...tremblantCutClearings(layout)], winter);
+  // Les villages et les bords de route de Mont-Tremblant : ils laissent la place aux lieux et au décor de Noël.
+  const tremblantLife = yield* buildTremblantLife(layout, winter, [...landmarkSpots, ...festive, ...treeSpots]);
+  const village = new NearbyInstances(tremblantLife.children as THREE.InstancedMesh[], DETAIL_REACH_M);
+  yield;
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...raced, ...tremblantCutClearings(layout), ...(tremblantLife.userData.clearings as { x: number; z: number; r: number }[])], winter);
   yield;
   const road = yield* buildRoad(layout, winter, mouths, alleys);
   yield;
@@ -898,7 +905,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // La ville reste en lots entiers, hors du mobilier proche : découpée par cases, ses appels de dessin se
   // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;
-  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, cityStreets, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
+  group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, cityStreets, roadside, bridges, skiArea, tremblantRoadside, tremblantLife, skyRoad.group, cableCar.group);
   if (raceDay) group.add(raceDay.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
@@ -980,6 +987,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       near.update(x, z);
       details.update(x, z);
       parked.update(x, z);
+      village.update(x, z);
       terrain.prime(x, z);
       houses.update(terrain);
       decor.prime(x, z);
@@ -993,6 +1001,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       near.update(x, z);
       details.update(x, z);
       parked.update(x, z);
+      village.update(x, z);
       yield* terrain.primeSteps(x, z, nearOnly ? NEAR_TERRAIN_M : Infinity);
       houses.update(terrain);
       yield* decor.primeSteps(x, z, nearOnly ? NEAR_DECOR_M : Infinity);
@@ -1011,6 +1020,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       if (rider) near.update(rider.x, rider.z);
       if (rider) details.update(rider.x, rider.z);
       if (rider) parked.update(rider.x, rider.z);
+      if (rider) village.update(rider.x, rider.z);
       if (rider && !filling) {
         terrain.advance(rider.x, rider.z, STREAM_SLICE_MS);
         decor.update(rider.x, rider.z);

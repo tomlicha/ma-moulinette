@@ -17,7 +17,7 @@ describe('bord des routes de Mont-Tremblant', () => {
     expect(TREMBLANT_SPEEDS.some((v) => v.road === 'route117' && v.kmh === 90)).toBe(true);
   });
 
-  it('dresse pylônes et conducteurs, boîtes aux lettres, cônes et ravitaillements aux demi-tours', () => {
+  it('dresse pylônes et conducteurs, cônes et ravitaillements aux demi-tours', () => {
     const group = drain(buildTremblantRoadside(layout));
     const lots = group.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
     const [towers, , wires] = lots;

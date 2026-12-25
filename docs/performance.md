@@ -57,6 +57,15 @@ Banc de la sortie avec `riders=N`, Intel UHD 630, WebGPU, `VSYNC=1`, vraie fenê
 
 **Vitesse de la route.** La vue se recalait sur la position publiée toutes les 100 ms telle quelle : la vitesse ondulait de ±15 % dix fois par seconde. Elle vise désormais cette position prolongée du temps écoulé (`render/core/smooth-distance.ts`).
 
+## Les autres coureurs : préparés au fil des images (24 décembre 2026)
+
+- **Écussons et combinaisons** d'un autre coureur : une tranche par image (`render/core/over-frames.ts`), compilés, puis montrés ; le joueur garde les siens tout de suite. De même les poses et l'écusson d'un modèle à pied. La construction s'arrête si le porteur part, change de tenue ou si la vue est jetée.
+- **Compiler d'avance** : `compileAsync` écarte chaque maillage hors du champ, pas seulement la racine (`compileUnseen` les y met tous). Et l'échantillon compilé se garde tant que la vue vit : sa matière jetée, le moteur libère le programme. Le vélo de triathlon se compile de même, toutes options dehors. L'ombre reçue (`receiveShadow`) entre dans la clé du programme : au garage, l'échantillon se compile sans, comme les amis.
+- **De près à loin et retour** : le corps complet qui porte un dessin est mis de côté, pas détruit ; les 3 derniers seulement, pour borner les textures.
+- **Coureurs à pied lointains** : modèle allégé à 20 %, casquette verrouillée (62 918 → 12 569 triangles par passe, femme 63 080 → 12 610 ; mesuré sur `runner.glb` sous Node).
+- **Encore d'un bloc** : la simplification du modèle à pied allégé est un seul appel synchrone, 55 à 87 ms sous Node dans un conteneur, une fois par personnage et par vue de la route ; la découper reste à faire.
+- **Ni temps d'image ni durée des gels mesurés ici** (conteneur sans carte graphique), rien sur un appareil réel.
+
 ## Cadence régulière (13 décembre 2026)
 
 Ce que le coureur appelle des à-coups est d'abord **l'irrégularité** : des images à 17, 33 et 50 ms mêlées, même à 45 par seconde. Sur l'Intel UHD 630, 60 réguliers sont hors d'atteinte (à moitié moins de pixels, 95e centile à 34 ms, seul). La vue passe donc à **30 réguliers** quand plus de 8 % des images arrivent en retard pour 60 (`render/core/frame-cadence.ts`), et la résolution ne baisse plus que si même 30 ne tient pas. Une machine qui tient 60 n'est pas touchée.
@@ -209,6 +218,21 @@ Mêmes conditions (WebGL2 **logiciel**), avec l'hiver dans les rues → avec le 
 | 12 500 m | 2,109 → 2,121 millions | 173 → 172 |
 
 - Dans le budget fixé (+80 000 triangles, +16 appels près de la ligne ; rien au-delà de 450 m). En hiver avec Noël, le même point descend (2,546 → 2,445 millions) : rues et décor sont retirés de la zone. **Le temps d'image n'a pas été mesuré**, et le public s'anime à chaque image.
+
+## Mont-Tremblant : la rue vivante (25 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avant → après. Distances comptées depuis le départ.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 60 m (station) | 1,924 → 1,936 millions | 180 → 183 |
+| 1 100 m (bas de la montée Ryan) | 1,793 → 1,802 millions | 133 → 136 |
+| 3 000 m (montée Ryan) | 2,242 → 2,242 millions | 190 → 188 |
+| 59 100 m (rue de Saint-Jovite) | 1,884 → 1,894 millions | 163 → 166 |
+| 75 000 m (chemin Duplessis) | 2,245 → 2,245 millions | 106 → 106 |
+| 60 m, l'hiver | 1,912 → 1,919 millions | 178 → 180 |
+
+- Dans le budget fixé (+60 000 triangles, +10 appels). Six maillages au plus, dessinés à moins de 220 m, sans ombre portée. Le placement prend environ 0,12 s à la construction de la vue, par petites tranches (11 ms au plus, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
 
 ## Sol moins uni (18 décembre 2026)
 

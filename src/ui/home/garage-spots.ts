@@ -107,6 +107,11 @@ export class GarageSpotsView {
     this.buttons.get(spot)!.toggleAttribute('data-tag-low', on);
   }
 
+  /** Autre chose s'affiche sur l'objet (l'enseigne, les noms) : son étiquette s'efface. */
+  setBusy(spot: GarageSpot, on: boolean): void {
+    this.buttons.get(spot)!.toggleAttribute('data-busy', on);
+  }
+
   /** Étiquette montrée en permanence (`on`), ou seulement au survol comme le prévoit l'objet. */
   setPinned(spot: GarageSpot, on: boolean): void {
     const b = this.buttons.get(spot)!;

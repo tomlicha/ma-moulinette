@@ -7,7 +7,7 @@ const event = { id: 'ev1', name: 'Léa', mine: false, workout: { name: 'x', step
 describe('/api/events vu de la page', () => {
   it('lit la liste, et ignore un rendez-vous illisible plutôt que de tout perdre', async () => {
     const r = await fetchEvents(reply(200, { events: [event, { id: 'ev2' }] }));
-    expect(r).toMatchObject({ ok: true, events: [{ id: 'ev1', riders: ['Léa'] }] });
+    expect(r).toMatchObject({ ok: true, events: [{ id: 'ev1', riders: ['Léa'], friend: false }] });
     expect(r.ok && r.events).toHaveLength(1);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { BIKE_NODE } from './asset-contract';
-import { showBikeOptions } from './bike-options';
+import { showBikeOptions, unveilBikeOptions } from './bike-options';
 
 const bike = () => {
   const root = new THREE.Group();
@@ -35,5 +35,12 @@ describe('les options du vélo de triathlon', () => {
 
   it('un vélo sans ces nœuds (le vélo de route) n’en souffre pas', () => {
     expect(() => showBikeOptions(new THREE.Group(), { disc: true })).not.toThrow();
+  });
+
+  it('dévoile toutes les options, le temps de compiler leurs programmes', () => {
+    const b = bike();
+    showBikeOptions(b, {});
+    unveilBikeOptions(b);
+    expect(shown(b)).toHaveLength(6);
   });
 });

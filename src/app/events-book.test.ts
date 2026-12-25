@@ -42,6 +42,32 @@ describe('mes rendez-vous', () => {
     expect(book.status).toBe('unavailable');
   });
 
+  it('réseau coupé après une liste lue : on peut encore programmer', async () => {
+    const { api, book } = setup();
+    await book.load();
+    expect(book.canPlan).toBe(true);
+    api.list.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    api.change.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    await book.change({ join: 'ev1' });
+    expect(book.canPlan).toBe(true);
+  });
+
+  it('jamais lue, sans compte ou sans nom : rien à programmer', async () => {
+    const { api, book } = setup({ ok: false, reason: 'unavailable' });
+    await book.load();
+    expect(book.canPlan).toBe(false);
+    for (const reason of ['signed-out', 'name'] as const) {
+      api.list.mockResolvedValue(ok(event()));
+      await book.load();
+      api.list.mockResolvedValue({ ok: false, reason });
+      await book.load();
+      expect(book.canPlan).toBe(false);
+      api.list.mockResolvedValue({ ok: false, reason: 'unavailable' });
+      await book.load();
+      expect(book.canPlan).toBe(false);
+    }
+  });
+
   it('s’inscrire prend la liste rendue ; un refus la relit et dit pourquoi', async () => {
     const { api, book } = setup(ok(event({ joined: true })));
     expect(await book.change({ join: 'ev1' })).toEqual({ ok: true });

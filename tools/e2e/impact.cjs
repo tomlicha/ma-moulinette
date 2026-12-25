@@ -60,6 +60,7 @@ const SCENARIOS = {
     'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
     'src/composition/{garage,garage-kit,garage-rider,departure,departure-kit,account,devices,workout,wardrobe,rider}.ts', 'src/app/{device-manager,garage-rider-sheet}.ts', 'tools/assets/{avatar,build}.ts',
     'src/app/today-choice.ts', 'src/composition/today-kit.ts', 'src/domain/workout/{today-choice,schedule,schedule-labels}.ts',
+    'src/app/garage-door.ts', 'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,online}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
@@ -86,6 +87,7 @@ const SCENARIOS = {
     'src/domain/group/{calendar,ics}.ts', 'src/infra/net/{events,events-protocol,world-client,group-protocol,protocol}.ts',
     'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
     'src/app/today-choice.ts', 'src/domain/workout/today-choice.ts', 'src/composition/{workout,today-kit,recap}.ts',
+    'src/app/garage-door.ts', 'src/ui/home/{garage-visitors-view.ts,garage-door.css}', 'src/composition/online.ts',
   ],
   online: [
     'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
@@ -93,8 +95,9 @@ const SCENARIOS = {
     'src/app/ride-carry-on.ts', 'src/ui/recap/{recap,carry-on-text}.ts',
   ],
   tenue: [
-    'src/domain/progress/wardrobe/look.ts', 'src/app/look-announcer.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
-    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/domain/progress/wardrobe/look.ts', 'src/app/{look-announcer,garage-door}.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
+    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print,light-assets}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/render/core/{precompile,over-frames,bike-options}.ts', 'src/render/ride-view.ts',
     'src/infra/net/{world-client,stay-visible,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
   ],
   passing: [
@@ -166,7 +169,7 @@ const SCENARIOS = {
     'src/composition/{world-map,garage-kit}.ts',
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
+  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{tremblant-*,nearby-instances,street-parts,part-shapes}.ts'],
   montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
@@ -241,6 +244,11 @@ const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'b
  * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
  */
 const AFTER_GPU = ['tenue'];
+/**
+ * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
+ * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
+ */
+const HEAVY = ['resolution', 'levelup', 'cabines'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -410,10 +418,14 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      const job = (part, list, dir) => include.push({ ...p, part, scenarios: list.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${dir}` });
+      const heavy = part === 'seuls' && p.engine === 'webkit' ? names.filter((n) => HEAVY.includes(n)) : [];
+      const rest = names.filter((n) => !heavy.includes(n));
+      if (rest.length) job(part, rest, { rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]);
+      if (heavy.length) job('seuls lourds', heavy, '3d-lourds');
     }
   }
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, HEAVY, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };

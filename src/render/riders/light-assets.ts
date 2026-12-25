@@ -1,5 +1,5 @@
 /**
- * Les modèles allégés des coureurs qu'on voit de loin. Un cycliste complet pèse 100 000 triangles, dessinés trois fois
+ * Les modèles allégés des coureurs qu'on voit de loin, à vélo ou à pied. Un cycliste complet pèse 100 000 triangles, dessinés trois fois
  * (la vue et les deux ombres) : un peloton de 16 faisait tomber la vue à 22 images par seconde (Intel UHD 630). La
  * version légère n'en relie qu'une petite partie (mêmes positions, zones de couleur et os), et dessine le vélo en moins de
  * pièces : cadre et roues d'un bloc (une roue qui tourne ne se voit pas de loin), sans les corps de pédales ni son ombre.
@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import { BIKE_NODE } from '../core/asset-contract';
+import { BIKE_NODE, REGION } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 
 /** Part des triangles visée. */
@@ -18,8 +18,13 @@ const MAX_ERROR = 0.02;
 /** Poids de la zone de couleur : fort, pour que maillot, peau et cuissard gardent leurs frontières. */
 const REGION_WEIGHT = 1;
 const NORMAL_WEIGHT = 0.5;
+/** Ce qui est gardé d'un coureur à pied : sa casquette, entière, prend 5 000 triangles, le reste a besoin des autres. */
+const RUNNER_KEEP = 0.2;
+/** Les zones de la casquette : allégée, les cheveux passaient au travers. */
+const CAP = new Set<number>([REGION.helmet, REGION.helmetAlt]);
 
-function lighten(full: THREE.BufferGeometry): THREE.BufferGeometry {
+/** `keep` : part des triangles visée ; les sommets des zones `whole` restent tels quels. */
+function lighten(full: THREE.BufferGeometry, keep = KEEP, whole?: ReadonlySet<number>): THREE.BufferGeometry {
   const { index } = full;
   if (!index) return full;
   const position = full.getAttribute('position');
@@ -27,15 +32,17 @@ function lighten(full: THREE.BufferGeometry): THREE.BufferGeometry {
   const region = full.getAttribute('_region');
   const positions = new Float32Array(position.count * 3);
   const attributes = new Float32Array(position.count * 4);
+  const locked = whole && new Uint8Array(position.count);
   for (let i = 0; i < position.count; i++) {
+    if (locked && whole.has(Math.round(region?.getX(i) ?? 0))) locked[i] = 1;
     positions.set([position.getX(i), position.getY(i), position.getZ(i)], i * 3);
     attributes.set([normal?.getX(i) ?? 0, normal?.getY(i) ?? 0, normal?.getZ(i) ?? 0, region?.getX(i) ?? 0], i * 4);
   }
   const indices = Uint32Array.from({ length: index.count }, (_, i) => index.getX(i));
-  const target = Math.floor((index.count * KEEP) / 3) * 3;
+  const target = Math.floor((index.count * keep) / 3) * 3;
   const weights = [NORMAL_WEIGHT, NORMAL_WEIGHT, NORMAL_WEIGHT, REGION_WEIGHT];
   // `Prune` : les petits morceaux détachés (rayons, câbles) disparaissent au lieu de bloquer l'allègement.
-  const [kept] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, attributes, 4, weights, null, target, MAX_ERROR, ['Prune']);
+  const [kept] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, attributes, 4, weights, locked ?? null, target, MAX_ERROR, ['Prune']);
 
   const light = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(full.attributes)) light.setAttribute(name, attribute);
@@ -43,10 +50,10 @@ function lighten(full: THREE.BufferGeometry): THREE.BufferGeometry {
   return light;
 }
 
-function lightenModel(model: THREE.Group): THREE.Group {
+function lightenModel(model: THREE.Group, keep?: number, whole?: ReadonlySet<number>): THREE.Group {
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh) mesh.geometry = lighten(mesh.geometry);
+    if (mesh.isMesh) mesh.geometry = lighten(mesh.geometry, keep, whole);
   });
   return model;
 }
@@ -99,6 +106,12 @@ function dropPedalBodies(bike: THREE.Group): void {
     });
     for (const body of bodies) body.removeFromParent();
   }
+}
+
+/** Le même coureur à pied, léger. Le complet n'est pas touché. */
+export async function lightRunnerModel(full: THREE.Group): Promise<THREE.Group> {
+  await MeshoptSimplifier.ready;
+  return lightenModel(cloneSkinned(full) as THREE.Group, RUNNER_KEEP, CAP);
 }
 
 /** Les mêmes modèles, légers. Les complets ne sont pas touchés. */

@@ -1,9 +1,10 @@
 'use strict';
-// Le calendrier « À venir » (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes et
-// salle simulés : au garage, la séance du jour au tableau et le point sur la porte, la pastille « Salle ouverte », le panneau
-// ouvert par « Rendez-vous » (ma séance du jour et les rendez-vous), « J'y serai » et son retrait, l'agenda (.ics),
-// programmer (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée sans trainer), la
-// pastille de l'ancien menu, le choix de la séance du jour gardé après un rechargement, et le visiteur sans compte.
+// Le calendrier des rendez-vous (docs/superpowers/specs/2026-12-23-calendrier-design.md), compte connecté, serveur de comptes
+// et salle simulés : au garage, la séance du jour au tableau, l'enseigne « Salle ouverte » pendue à la porte, le panneau
+// « Avec les amis » ouvert par la porte, les rendez-vous sur leur écran (sans mes séances), « J'y serai » et son retrait, l'agenda (.ics),
+// programmer sur son propre écran (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée
+// sans trainer, rejointe par l'enseigne), « À venir » par la pastille de l'ancien menu, l'enseigne du prochain rendez-vous et
+// le choix de la séance gardés après un rechargement, et le visiteur sans compte.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
@@ -20,10 +21,10 @@ module.exports = async function calendar({ browser, url }) {
     return d.getTime();
   };
   // Les rendez-vous du faux serveur (src/server/events.ts) : l'un a sa salle ouverte, l'autre attend une inscription.
-  const base = { mine: false, joined: false, cancelled: false, courseId: 'col', durationS: 3000, visibility: 'all', workout: WORKOUT };
+  const base = { friend: false, mine: false, joined: false, cancelled: false, courseId: 'col', durationS: 3000, visibility: 'all', workout: WORKOUT };
   const events = [
     { ...base, id: 'e-open', name: 'Léa', joined: true, startAt: Date.now() + 5 * 60_000, riders: ['Léa', 'Tom L.'] },
-    { ...base, id: 'e-lea', name: 'Léa', startAt: inDays(2, 18, 30), riders: ['Léa'] },
+    { ...base, id: 'e-lea', name: 'Léa', friend: true, startAt: inDays(2, 18, 30), riders: ['Léa'] },
   ];
   const posts = [];
   const apply = (body) => {
@@ -36,6 +37,7 @@ module.exports = async function calendar({ browser, url }) {
 
   const errors = [];
   const heard = [];
+  let down = false; // le serveur des rendez-vous ne répond plus
   const fakeServer = (signedIn) => async (r) => {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     const json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -44,6 +46,7 @@ module.exports = async function calendar({ browser, url }) {
     if (name !== 'events') return json({}, 404);
     // Sans session, l'adresse refuse : la console du navigateur le note, ce n'est pas une erreur de l'application.
     if (!signedIn) return json({ error: 'unauthorized' }, 401);
+    if (down) return json({}, 503);
     if (r.request().method() === 'POST') {
       const body = JSON.parse(r.request().postData() || '{}');
       posts.push(body);
@@ -126,6 +129,17 @@ module.exports = async function calendar({ browser, url }) {
         trip: text(document.getElementById('home-trip-workout')),
         board: globalThis.__moulinetteGarage?.frame?.board?.key ?? null,
         pill: shown(pill) ? text(pill) : null,
+        sign: shown(document.querySelector('.garage-sign')) ? document.querySelector('.garage-sign').getAttribute('aria-label') : null,
+        signFits: (() => {
+          const s = document.querySelector('.garage-sign');
+          if (!shown(s)) return true;
+          const r = rect(s);
+          return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        })(),
+        title: text(q('#cal-title')),
+        listShown: !!q('[data-c="days"]') && !q('[data-c="days"]').hidden,
+        // Le bouton « Rendez-vous » de l'écran des amis : son texte, ou `null` ailleurs.
+        meet: shown(q('[data-c="rendezvous"]')) ? text(q('[data-c="rendezvous"]')) : null,
         open: panel.open,
         days: [...panel.querySelectorAll('.cal-day .cal-kicker')].map(text),
         sessions: [...panel.querySelectorAll('.cal-mine')].map(text),
@@ -156,11 +170,9 @@ module.exports = async function calendar({ browser, url }) {
   const tap = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
   const rowAction = (id, action) => tap(`#calendar-panel [data-event="${id}"] [data-action="${action}"]`);
   const rowText = (id, re) => waitFor(page, `${re}.test(document.querySelector('#calendar-panel [data-event="${id}"]')?.textContent ?? '')`);
-  /** « À venir » par la porte du garage : la toucher, puis « Rendez-vous ». */
-  const openUpcoming = async () => {
+  /** « Avec les amis », par la porte du garage. */
+  const openDoor = async () => {
     await tap('[data-spot="door"]');
-    await waitFor(page, () => !!document.querySelector('.garage-door-events')?.getBoundingClientRect().width);
-    await tap('.garage-door-events');
     await waitFor(page, () => !!document.getElementById('calendar-panel').open);
   };
 
@@ -168,23 +180,32 @@ module.exports = async function calendar({ browser, url }) {
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await waitFor(page, () => !!document.querySelector('.cal-room:not([hidden])') && !!document.querySelector('[data-spot="door"]')?.hasAttribute('data-dot'));
   await waitFor(page, () => /puis/.test(globalThis.__moulinetteGarage?.frame?.board?.key ?? 'puis'));
-  await steps.mark('garage : la séance du jour prête, un point sur la porte, la salle ouverte signalée', (s) => {
+  const ready = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  await steps.mark('garage : la séance du jour prête, la salle ouverte sur l’enseigne', (s) => {
     if (s.wallCalendar) return 'le calendrier est encore au mur';
     if (!/^Prévu aujourd’hui : Endurance 1 h · 60 min en ERG$/.test(s.trip ?? '')) return `ta sortie = ${s.trip}`;
     if (s.garage === 'ready' && !/^lib:w1\|today\|puis \S+ \d+(er)? : Seuil$/.test(s.board ?? '')) return `tableau = ${s.board}`;
     if (!s.dot || !/aujourd’hui/.test(s.spotLabel ?? '')) return `porte = ${s.dot} ${s.spotLabel}`;
-    if (!/^Salle ouverte · \d\d:\d\d$/.test(s.pill ?? '')) return `pastille = ${s.pill}`;
+    if (ready && (s.sign !== 'Salle ouverte · Rejoindre : Sweet spot' || !s.signFits || s.pill)) return `enseigne = ${s.sign}, dans l’écran : ${s.signFits}, pastille = ${s.pill}`;
+    if (!ready && !/^Salle ouverte · \d\d:\d\d$/.test(s.pill ?? '')) return `pastille = ${s.pill}`;
     if (s.open) return 'le panneau est déjà ouvert';
   });
   await shot(page, '0-garage');
 
   // --- Le panneau ---
-  await openUpcoming();
+  await openDoor();
   await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 2);
   await sleep(400); // le panneau glisse depuis la droite
-  await steps.mark('« À venir » : ma séance du jour et les deux rendez-vous', (s) => {
+  await steps.mark('« Avec les amis » : les amis seuls, « Rendez-vous » au pied', (s) => {
+    if (s.title !== 'Avec les amis' || s.listShown || s.meet !== 'Rendez-vous · 2') return `titre = ${s.title}, liste = ${s.listShown}, bouton = ${s.meet}`;
+    return fits(s);
+  });
+  await shot(page, '1-amis');
+  await tap('#calendar-panel [data-c="rendezvous"]');
+  await sleep(400); // le panneau glisse depuis la droite
+  await steps.mark('« Rendez-vous » : les deux, sur leur écran, sans mes séances', (s) => {
     if (!s.open) return 'le panneau est fermé';
-    if (s.days[0] !== 'Aujourd’hui' || !/Endurance 1 h.*Rouler/.test(s.sessions[0] ?? '')) return `jours = ${s.days}, séances = ${s.sessions}`;
+    if (s.title !== 'Rendez-vous' || !s.listShown || s.meet || s.days[0] !== 'Aujourd’hui' || s.sessions.length) return `titre = ${s.title}, jours = ${s.days}, séances = ${s.sessions}`;
     if (s.events['e-open']?.actions.join() !== 'enter') return `salle ouverte : ${s.events['e-open']?.actions}`;
     if (s.events['e-lea']?.actions.join() !== 'join') return `à venir : ${s.events['e-lea']?.actions}`;
     if (!/18:30.*Sweet spot.*Léa · Col des Érables · 1 inscrit/.test(s.events['e-lea'].text)) return `ligne = ${s.events['e-lea'].text}`;
@@ -218,6 +239,18 @@ module.exports = async function calendar({ browser, url }) {
   // --- Programmer ---
   await tap('#calendar-panel [data-c="plan"]');
   await waitFor(page, () => !document.querySelector('#calendar-panel [data-c="form"]').hidden);
+  await steps.mark('programmer : son propre écran', (s) => (s.title === 'Programmer une séance' && s.formOpen && !s.listShown ? fits(s) : `titre = ${s.title}, liste = ${s.listShown}`));
+  await shot(page, '2-programmer');
+  await tap('#calendar-panel [data-c="back"]');
+  await steps.mark('retour : les rendez-vous reviennent', { title: 'Rendez-vous', formOpen: false, listShown: true, open: true });
+  await tap('#calendar-panel [data-c="back"]');
+  await steps.mark('retour : les amis reviennent', { title: 'Avec les amis', listShown: false, open: true });
+  await tap('#calendar-panel [data-c="rendezvous"]');
+  // Échap remonte d'un écran sans fermer le panneau.
+  await page.keyboard.press('Escape');
+  await steps.mark('Échap : les amis, le panneau reste ouvert', { title: 'Avec les amis', open: true });
+  await tap('#calendar-panel [data-c="rendezvous"]');
+  await tap('#calendar-panel [data-c="plan"]');
   /** Dans trois jours à 19 h, à l'heure du navigateur. */
   const { day, at } = await page.evaluate(() => {
     const d = new Date();
@@ -241,6 +274,28 @@ module.exports = async function calendar({ browser, url }) {
     return fits(s);
   });
   await shot(page, '2-formulaire');
+  // Un autre onglet, puis le retour : le formulaire et ce qu'on y a mis sont toujours là.
+  await page.fill('#calendar-panel [data-c="time"]', '07:07');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.visibilityState;
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await sleep(500);
+  const kept = await page.inputValue('#calendar-panel [data-c="time"]');
+  if (kept !== '07:07') steps.fail(`onglet caché : heure saisie = ${kept}`);
+  await steps.mark('onglet caché puis revenu : le formulaire est toujours là', { open: true, formOpen: true, title: 'Programmer une séance' });
+  // Le serveur ne répond plus : le formulaire reste, et dit pourquoi rien n'est parti.
+  await page.fill('#calendar-panel [data-c="date"]', day);
+  await page.fill('#calendar-panel [data-c="time"]', '19:00');
+  down = true;
+  await tap('#calendar-panel [data-c="submit"]');
+  await waitFor(page, () => /joindre le serveur/.test(document.querySelector('#calendar-panel [data-c="error"]').textContent));
+  await steps.mark('réseau coupé : le formulaire reste, avec l’échec', (s) => (s.formOpen && /joindre le serveur/.test(s.formError ?? '') ? undefined : `formulaire = ${s.formOpen}, erreur = ${s.formError}`));
+  down = false;
   await page.fill('#calendar-panel [data-c="date"]', day);
   await page.fill('#calendar-panel [data-c="time"]', '19:00');
   await page.selectOption('#calendar-panel [data-c="course"]', 'col');
@@ -280,9 +335,9 @@ module.exports = async function calendar({ browser, url }) {
   await tap('#calendar-panel [data-c="close"]');
   await tap('#connect-sim');
   await waitFor(page, () => document.getElementById('state')?.textContent === 'Connecté');
-  await tap('.cal-room');
+  await tap(ready ? '.garage-sign' : '.cal-room');
   await waitFor(page, () => document.querySelector('[data-o="lobby"]')?.hidden === false && document.getElementById('online-panel')?.open);
-  await steps.mark('pastille « Salle ouverte » : la salle d’attente du rendez-vous', (s) => {
+  await steps.mark('l’enseigne « Salle ouverte » : la salle d’attente du rendez-vous', (s) => {
     if (!s.lobby) return 'la salle d’attente n’est pas ouverte';
     if (s.startNowHidden !== true) return '« Partir maintenant » est proposé pour un rendez-vous';
     if (s.open) return 'le calendrier est resté ouvert';
@@ -312,10 +367,16 @@ module.exports = async function calendar({ browser, url }) {
   await tap('#home-calendar-chip');
   await waitFor(page, () => document.querySelectorAll('#calendar-panel [data-event]').length === 3);
   await sleep(400);
-  await steps.mark('ancien menu : la pastille ouvre « À venir »', (s) => (s.open ? fits(s) : 'le panneau est fermé'));
+  await steps.mark('ancien menu : la pastille ouvre « À venir », mes séances comprises', (s) => {
+    if (!s.open) return 'le panneau est fermé';
+    if (s.title !== 'À venir' || !/Endurance 1 h.*Rouler/.test(s.sessions[0] ?? '')) return `titre = ${s.title}, séances = ${s.sessions}`;
+    return fits(s);
+  });
   await context.close();
 
   // --- Le choix fait à la main tient après un rechargement ---
+  // Plus de salle ouverte : l'enseigne annonce le rendez-vous de demain.
+  events.splice(0, events.length, { ...base, id: 'e-lea', name: 'Léa', friend: true, startAt: inDays(1, 18, 30), riders: ['Léa'] });
   ({ context, page } = await open(true));
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await waitFor(page, () => /^Prévu/.test(document.getElementById('home-trip-workout').textContent));
@@ -324,19 +385,28 @@ module.exports = async function calendar({ browser, url }) {
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await sleep(800);
   await steps.mark('sortie libre choisie : elle tient après un rechargement', (s) => (/^sortie libre/.test(s.trip ?? '') ? undefined : `ta sortie = ${s.trip}`));
+  if (ready) {
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'));
+    await steps.mark('l’enseigne du prochain rendez-vous', (s) => (s.sign === 'Demain · 18:30 Sweet spot' && s.signFits ? undefined : `enseigne = ${s.sign}, dans l’écran : ${s.signFits}`));
+    await shot(page, '6-enseigne');
+    await tap('.garage-sign');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+    await steps.mark('l’enseigne touchée : droit aux rendez-vous', { open: true, title: 'Rendez-vous', listShown: true });
+  }
   await context.close();
 
   // --- Sans compte : mes séances seules, et comment voir le reste ---
   ({ context, page } = await open(false));
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await waitFor(page, () => !!document.getElementById('home-calendar-chip'));
-  await openUpcoming();
+  await openDoor();
+  await tap('#calendar-panel [data-c="rendezvous"]');
   await waitFor(page, () => !!document.querySelector('#calendar-panel[open] [data-c="note"]:not([hidden])'));
   await sleep(400);
-  await steps.mark('visiteur : ma séance, l’invitation à se connecter, rien à programmer', (s) => {
+  await steps.mark('visiteur : l’invitation à se connecter, rien à programmer, pas d’enseigne', (s) => {
     if (!/Connecte-toi avec Strava/.test(s.note ?? '')) return `note = ${s.note}`;
     if (s.canPlan !== false) return '« Programmer » est proposé';
-    if (Object.keys(s.events).length || !/Endurance 1 h/.test(s.sessions[0] ?? '')) return `rendez-vous = ${Object.keys(s.events)}, séances = ${s.sessions}`;
+    if (Object.keys(s.events).length || s.sessions.length || s.sign) return `rendez-vous = ${Object.keys(s.events)}, séances = ${s.sessions}, enseigne = ${s.sign}`;
     if (s.pill) return `pastille = ${s.pill}`;
     return fits(s);
   });

@@ -43,13 +43,16 @@ Le calendrier accroché disparaît. Le tableau gagne la place libérée en haute
 
 - Le **nom de chaque ami** dehors (trois au plus), toujours affiché : « Léa ▸ » en orange s'il roule, « Zoé » avec un point vert sinon. Plus de bandeau.
 - Les noms **ne se chevauchent jamais**, ni entre eux, ni avec l'étiquette « Moi », ni avec l'enseigne : prénom seul, coupé par « … » au-delà d'environ 70 px, en quinconce au besoin. « Moi » descend sous la tête si la place manque.
-- Une **enseigne** pendue au rideau : le prochain rendez-vous où je suis inscrit ou invité, ou créé par un ami (« Demain · 18:30 Sweet spot », les initiales des inscrits). Salle ouverte : orange, « Salle ouverte · Rejoindre » ; la toucher entre, et la pastille actuelle ne s'affiche plus au garage. Rien à annoncer : pas d'enseigne.
+- Une **enseigne** pendue au rideau (plaque sombre, le jour et l'heure sur un carton, la séance et les inscrits à côté) : le prochain rendez-vous où je suis inscrit ou invité, ou créé par un ami (« Demain · 18:30 Sweet spot », les initiales des inscrits). Salle ouverte : orange, « Salle ouverte · Rejoindre » ; la toucher entre, et la pastille actuelle ne s'affiche plus au garage. Rien à annoncer : pas d'enseigne.
 
-**Porte, nom ou enseigne touchés** : le panneau **« Avec les amis »**, à droite.
+**Porte ou nom touchés** : le panneau **« Avec les amis »**, à droite. **Enseigne touchée** : droit à l'écran « Rendez-vous ».
+
+« Avec les amis » ne montre que les amis en ligne (demande de Tom : la liste des rendez-vous n'est pas avec eux) :
 
 1. Une tuile par ami en ligne : « en sortie · Rejoindre » ou « en ligne · Inviter ». Les raisons de refus actuelles s'affichent sur place. Au-delà de trois, la rangée défile.
-2. « Prochains rendez-vous » : la liste actuelle du calendrier, sans mes séances, avec les mêmes gestes (J'y serai, Je n'y serai plus, Annuler, Rejoindre la salle, agenda).
-3. En bas, toujours visibles : « + Programmer une séance à plusieurs » (le formulaire actuel) et « Tous les coureurs » (le panneau « Rouler avec d'autres » actuel).
+2. En bas, toujours visibles : « Rendez-vous » (avec leur nombre) et « Tous les coureurs » (le panneau « Rouler avec d'autres » actuel).
+
+**« Rendez-vous »**, son propre écran dans le panneau, avec un retour : la liste actuelle du calendrier, sans mes séances, avec les mêmes gestes (J'y serai, Je n'y serai plus, Annuler, Rejoindre la salle, agenda) et, au pied, « + Programmer une séance à plusieurs » (les champs actuels, encore sur leur écran : demande de Tom). « Retour » et Échap remontent d'un écran.
 
 Toucher le nom d'un ami ouvre le panneau, il ne le rejoint pas directement : un toucher de travers ne doit pas lancer une sortie.
 

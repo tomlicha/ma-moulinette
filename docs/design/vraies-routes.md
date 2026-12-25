@@ -212,11 +212,19 @@ Le terrain se dessine en trois finesses : 4 m près du cycliste, 16 m plus loin 
 - **Limites de vitesse** : la `maxspeed` de la voie sous le tracé ; à chaque changement (tenu plus de 150 m), le panneau blanc « VITESSE MAXIMUM » dans chaque sens (la nouvelle limite devant, l'ancienne pour qui revient).
 - **Arrêts et feux** sur le parcours (`highway=stop`, `traffic_signals` à moins de 10 m du tracé) : panneau rouge « ARRÊT » ou feu, dans chaque sens.
 - **La chaussée d'en face de la 117** (les voies `trunk` à plus de 12 m de la nôtre) : 30 km d'asphalte à deux voies et ses lignes de rive, à côté de la voie où l'on roule.
-- **Boîtes aux lettres** au bout des 28 entrées de terrain (`service`, `track`) de la montée Ryan, de la 117 et du chemin Duplessis.
+- **Boîtes aux lettres** au bout des 28 entrées de terrain (`service`, `track`) de la montée Ryan, de la 117 et du chemin Duplessis (posées par la rue vivante, plus bas).
 - **Tranchées de roc** de la voie rapide : là où le relief mesuré, à 18 m de l'axe, domine la chaussée de plus de 4 m, des blocs de roche grise au bord (sans donnée nouvelle ; peu nombreux, le relief MRDEM à 100 m lisse les tranchées).
 - **Le jour de course** : 24 cônes autour de chacune des trois placettes de demi-tour, et une table de ravitaillement de chaque côté, 45 m avant. Leur place n'est pas relevée : les vrais ravitaillements de l'épreuve ne sont pas dans OSM.
 
 Coût : la montée Ryan, déjà la plus chargée (874 appels de dessin, mesurés avant ces ajouts), en compte environ 1 100 avec les panneaux (un maillage chacun, pour son texte). À voir sur téléphone.
+
+### La rue vivante de Mont-Tremblant
+
+Demande de Tom (25 décembre 2026). Spec : [2026-12-25-tremblant-la-rue-design.md](../superpowers/specs/2026-12-25-tremblant-la-rue-design.md). Placement calculé d'après les tronçons, les bâtiments et les lacs ; **les objets sont inventés**, seules les boîtes des entrées relevées gardent leur vraie place.
+
+- **Au village** (`tremblant-village.ts`, tronçons `town`) : bacs à fleurs au bord du trottoir (un petit sapin l'hiver), terrasses devant les bâtiments proches et au départ de la station (rentrées l'hiver), supports à vélos (à skis et planches l'hiver).
+- **Sur les routes** (`tremblant-countryside.ts`, ni voie rapide ni bretelle pour les boîtes et le bois) : une boîte aux lettres à chaque entrée relevée et devant les maisons en retrait, des cordes de bois sous leur toit, des canots retournés là où un lac borde la route.
+- `tremblant-spots.ts` refuse une place dans un bâtiment, un lac, un lieu, un décor de Noël, sur une chaussée ou sur un objet déjà posé. `tremblant-life.ts` fait un maillage instancié par sorte, dessiné à moins de 220 m, sans ombre portée ; le décor ne plante rien autour de ce qui sort du trottoir.
 
 ### Données : `tools/routes/landmarks.mjs`
 
