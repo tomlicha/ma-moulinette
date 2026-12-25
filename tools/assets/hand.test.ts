@@ -35,6 +35,13 @@ describe('main sur la cocotte', async () => {
   const hood = hoodDistance(1);
   const depth = points(b).map((p) => hood(p));
 
+  it('le poignet reste dans le prolongement de l’avant-bras, à peine cassé', () => {
+    const wrist = v(pose.joints.wrist_l);
+    const forearmDir = wrist.clone().sub(v(pose.joints.elbow_l));
+    const bend = (forearmDir.angleTo(hand.knuckles.clone().sub(wrist)) * 180) / Math.PI;
+    expect(bend).toBeLessThan(40);
+  });
+
   it('quatre doigts bien séparés', () => {
     expect(hand.tips).toHaveLength(4);
     for (let i = 1; i < 4; i++) expect(hand.tips[i]!.distanceTo(hand.tips[i - 1]!)).toBeGreaterThanOrEqual(0.012);
