@@ -125,7 +125,9 @@ async function ergAfterReconnect(browser, url, steps) {
     return window.__bluefy.writes.length;
   });
   if (!(await until(from, 0x05))) steps.fail('séance : aucune consigne ERG écrite après la reconnexion');
-  await sleep(6000); // le temps que tout ce qui attendait son tour soit écrit
+  // Le temps que tout ce qui attendait son tour soit écrit : la page se fige pendant que la vue 3D se construit (sans GPU).
+  await sleep(6000);
+  if ((await orders(from)).at(-1) !== 0x05) await sleep(15_000);
   const after = await orders(from);
   if (after.at(-1) !== 0x05) steps.fail(`après la reconnexion, le trainer finit hors de l'ERG (consignes : ${after.map((op) => (op === 0x05 ? 'ERG' : 'pente')).join(', ')})`);
   await context.close();

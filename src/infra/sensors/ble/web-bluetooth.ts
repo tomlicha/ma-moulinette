@@ -157,7 +157,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   protected readonly fallbackName = 'Trainer inconnu';
 
   private controlPoint?: BluetoothRemoteGATTCharacteristic;
-  private pending?: { op: number; resolve: (r: ControlResponse) => void };
+  private pending?: { op: number; resolve: (r: ControlResponse) => void; reject: (e: Error) => void };
   private queue: Promise<unknown> = Promise.resolve();
   private lastCrank?: CyclingPowerFrame['crank'];
   private lastCrankEventAt = 0;
@@ -176,6 +176,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   private simKey?: string;
   /** Dernière consigne ERG ou SIM, rejouée après une reconnexion. */
   private lastCommand?: () => Promise<void>;
+  /** Une consigne a été demandée depuis cette connexion : elle remplace celle qu'on rejouerait. */
+  private commanded = false;
 
   /**
    * Écritures BLE refusées par la pile (commande précédente pas terminée, sur les KICKR notamment) : nouvel essai,
@@ -230,6 +232,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   }
 
   protected override async afterReconnect() {
+    if (this.commanded) return; // rejouée derrière elle, l'ancienne consigne l'annulerait
     await this.lastCommand?.().catch((e) => this.emit('log', `consigne non rejouée : ${errMsg(e)}`, 'error'));
   }
 
@@ -243,6 +246,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     this.simKey = undefined;
     this.lastCrank = undefined;
     this.lastCrankEventAt = 0;
+    // Sans réponse possible, la commande échoue : laissée en attente, elle bloquerait toutes les suivantes.
+    this.pending?.reject(new Error('liaison coupée avant la réponse'));
     this.pending = undefined;
     this.wahooAcks = undefined;
     this.wahooPending?.resolve(undefined);
@@ -303,6 +308,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     const hr = find(SERVICE.heartRate);
     if (hr) await this.setupHeartRate(hr).catch((e) => this.emit('log', `Cardio ignoré : ${errMsg(e)}`, 'error'));
     else await this.setupRelayedHeartRate(source, find);
+    this.commanded = false;
   }
 
   /**
@@ -648,7 +654,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       const op = payload[0]!;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const response = new Promise<ControlResponse>((resolve, reject) => {
-        this.pending = { op, resolve };
+        this.pending = { op, resolve, reject };
         timer = setTimeout(() => {
           if (this.pending?.op !== op) return;
           this.pending = undefined;
@@ -676,6 +682,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
    */
   private async ensureControl() {
     if (this.hasControl) return;
+    const session = this.controlPoint;
     try {
       await this.command(encodeRequestControl());
     } catch (e) {
@@ -683,6 +690,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       this.emit('log', `Prise de contrôle FTMS sans accord (${errMsg(e)}) : consignes tentées quand même`);
     }
     await this.command(encodeStart()).catch(() => {}); // facultatif selon les appareils
+    if (this.controlPoint !== session) throw new Error('liaison coupée pendant la prise de contrôle');
     this.hasControl = true;
   }
 
@@ -806,6 +814,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       if (this.fecWrite) return this.fecFrames(`ERG ${watts} W`, [fecTargetPower(watts)]);
       await this.ftms(encodeTargetPower(watts));
     };
+    this.commanded = true;
     await apply();
     this.lastCommand = apply;
   }
@@ -841,6 +850,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       }
       await this.ftms(encodeSimulation(p));
     };
+    this.commanded = true;
     await apply();
     this.lastCommand = apply;
   }
