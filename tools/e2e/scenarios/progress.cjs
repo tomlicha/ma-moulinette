@@ -6,6 +6,7 @@
 // tenue gardée), le mur des défis, le bandeau d'un défi réussi en route et sa découverte à la fin. Rien ne dépasse de l'écran.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
+const { ordinaryDay } = require('../days.cjs');
 
 const RIDE_START = 'Démarrer la sortie';
 const RIDE_STOP = 'Arrêter la sortie';
@@ -14,7 +15,7 @@ const RIDE_STOP = 'Arrêter la sortie';
 function seed(now) {
   return [9, 6, 3].map((ago, i) => {
     const startMs = now - ago * 86_400_000;
-    const day = new Date(startMs).toISOString().slice(0, 10);
+    const day = ordinaryDay(new Date(startMs).toISOString().slice(0, 10));
     return {
       v: 1, id: `vieux${i}`, startMs, endMs: startMs + 3_600_000, updatedAt: startMs, day, startMinute: 720,
       movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 60, workKj: 540, load: 60, ftpW: 200, massKg: 75,
@@ -29,6 +30,7 @@ module.exports = async function progress({ browser, url }) {
   // La salle temps réel n'est pas l'affaire de ce scénario : sa connexion est refusée aussitôt.
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
   // Le trainer simulé ne compte pour rien : pour voir des points, ses sorties sont écrites au carnet comme des vraies.
+  await page.addInitScript(`window.__ordinaryDay = ${ordinaryDay}`);
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
@@ -36,7 +38,7 @@ module.exports = async function progress({ browser, url }) {
       if (key.startsWith('mamoulinette.ride.') && String(value).includes('"simulated":true')) {
         const ride = JSON.parse(value);
         // À midi quel que soit le fuseau (pas de « L'aube » surprise), avec la montée qui passe le mont Royal (3 × 60 m avant).
-        kept = JSON.stringify({ ...ride, simulated: false, startMinute: 720, climbM: ride.climbM + 100 });
+        kept = JSON.stringify({ ...ride, simulated: false, day: window.__ordinaryDay(ride.day), startMinute: 720, climbM: ride.climbM + 100 });
       }
       set.call(this, key, kept);
     };
