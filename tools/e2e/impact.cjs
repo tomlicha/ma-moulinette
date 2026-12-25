@@ -177,8 +177,9 @@ const SCENARIOS = {
     'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
   ],
   son: [
-    'src/domain/sound/**', 'src/app/{soundscape,sound-settings}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
+    'src/domain/sound/**', 'src/app/{soundscape,sound-settings,garage-scape}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
     'src/render/riders/others-model.ts', 'src/render/ride-view.ts', 'src/render/world/surroundings.ts', 'src/assets/sounds/**',
+    'src/render/garage/{garage-view,garage-rider,garage-doorway}.ts', 'src/composition/garage-kit.ts', 'src/app/door-world.ts',
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],

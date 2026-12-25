@@ -72,8 +72,10 @@ export function composeTrainer(w: Wiring): void {
     const connected = s === 'connected';
     // Les boutons de connexion sont réglés par renderDevices, plus bas.
     refreshRideBlock(connected);
-    if (s === 'connected') w.rideSession.resume();
-    else {
+    if (s === 'connected') {
+      w.workoutSession.trainerBack(); // avant la sortie : l'ERG de la séance prime sur la pente
+      w.rideSession.resume();
+    } else {
       // Trainer perdu (écran en veille, montre qui prend le relais…) : la sortie est mise en pause, pas détruite, et
       // l'adaptateur retente la connexion tout seul (essais rapprochés, puis attente de son signal).
       w.rideSession.pause();
