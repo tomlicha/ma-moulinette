@@ -14,6 +14,7 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
 - **Discret** : au volume par défaut, environ −28 LUFS à 30 km/h et −19 au passage d'un coureur, pour une musique autour de −14. Tom a comparé avec une version 10 dB plus forte et l'a trouvée trop forte (24 décembre). Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
+- **Pas de bruit blanc** : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
 
 ## Les sons
 
