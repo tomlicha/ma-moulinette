@@ -25,6 +25,7 @@ import type { Surroundings } from '../domain/sound/places';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
+import type { BakedWorld } from './world/baked-city';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
@@ -299,6 +300,8 @@ export class RideView {
       dynamicResolution?: boolean;
       /** Scénarios de bout en bout : ne redessiner la scène que toutes les `drawEveryMs` (voir `DrawPacer`). */
       drawEveryMs?: number;
+      /** Prototype : Montréal précalculé (`world/baked-city.ts`), relu au lieu d'être recalculé. */
+      baked?: BakedWorld;
       /** Décorer le monde pour Noël (`isChristmasSeason`). */
       christmas?: boolean;
       /** Montréal et Mont-Tremblant sous la neige (`isWinterSeason`). */
@@ -341,7 +344,7 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false }, assets, womanAssets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false, baked: opts.baked }, assets, womanAssets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {

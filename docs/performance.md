@@ -611,3 +611,30 @@ Suite de la régression du 24 décembre ci-dessus. En décembre l'application to
 - `inCrossStreet` rejette d'abord par la boîte de la rue (mise en cache par rue) : 38 rues × chaque segment pour chaque objet de Noël coûtait 83 ms. Équivalence avec le calcul complet vérifiée par test.
 - Le jour de course : la boîte des cercles avant le test de chaque arbre.
 - **Reste, non traité** : le monde coûte ≈ 0,9 s de plus qu'au 23/12 (3,1 → 4,0 s sans Noël, Node) parce que Montréal et Mont-Tremblant se construisent même quand on roule ailleurs (`buildCityStreets` ≈ 280 ms, `buildTremblantLife` ≈ 250, `buildCityBuildings` +110, `christmasLayoutSteps` +100). Ne construire une région que si le parcours s'en approche est la piste suivante ; pas fait ici.
+
+## Où va le lancement, et ce que rapporterait un monde précalculé (25 décembre 2026)
+
+Mesure du lancement à chaud (repères `ride:*`, relevés par `ride-bench` dans `marks`), Col des Érables, Noël + hiver, Vite (non minifié), Chrome sans fenêtre, Intel UHD 630. « Téléphone » = processeur ralenti ×4 (`CPU=4`), qualité basse, 915 × 412 : **un substitut, aucun Pixel 9 n'était branché** ; le ×4 reproduit les gels du Pixel (voir `perf-garage-sortie`) mais pas sa vitesse exacte.
+
+| Étape | Ordinateur | Téléphone (×4) |
+|---|---|---|
+| Moteur 3D et plan (`ride:renderer`) | 1,5 s | 4,2 s |
+| **Génération du monde** (`ride:renderer` → `ride:world`) | **3,9 s** (61 % de ce qui suit) | **24–26 s** |
+| Abords du départ (`prime`) | 0,5 s | 2,7 s |
+| **Compilation des shaders** | **1,9 s** | **14–15 s** |
+| Première image | 7,9 s | 47 s |
+
+- Le monde est entièrement calculé à chaque lancement : les maillages instanciés (immeubles, mobilier, décor de Noël, village de Tremblant), les rubans de route et de relief, les textures du sol. Rien n'est précalculé, tout tourne sur le fil principal, par tranches.
+- La compilation des shaders est le second poste (30 %). Le précalcul ne la touche pas : Chrome garde les pipelines d'un lancement à l'autre (à froid, 8 à 16 s ; à chaud, 2 s), le premier lancement après une mise à jour paie donc le prix fort.
+- **Prototype** (`baked-instances.ts`, `baked-city.ts`, `tools/perf/bake-city.test.ts`) : les immeubles et les objets des rues de Montréal (48 591 instances en Noël + hiver) s'écrivent une fois puis se relisent comme des tampons. **Relecture identique bit à bit** (matrices et couleurs de chaque instance). Fichiers : 3,3 Mio + 0,4 Mio bruts, **390 Kio en brotli**. Gain sur la génération du monde seule :
+
+| | Construit | Relu | Gain |
+|---|---|---|---|
+| Node, à froid, Noël + hiver | 4 230 ms | 3 460 ms | −770 ms (−18 %) |
+| Node, à froid, sans saison | 3 190 ms | 2 950 ms | −240 ms (−8 %) |
+| Node, à chaud, Noël + hiver | 3 270 ms | 2 410 ms | −865 ms (−26 %) |
+| Navigateur, ordinateur, génération du monde | 4 090 ms | 3 550 ms | −540 ms (−13 %) |
+| Navigateur, téléphone ×4, génération du monde | 24,5 s | 19,9 s | −4,6 s (−19 %) |
+
+- **Ce que cela laisse espérer** : ces deux familles pèsent ≈ 25 % de la génération. Les autres (village de Tremblant, bords de route, décor de Noël : mêmes maillages instanciés ; rubans de route, relief, eau, montagnes : tampons de géométrie ; textures du sol : 0,5 s) sont du même genre. En précalculant tout, on gagnerait **environ 80 % de la génération, soit ≈ 40 % du lancement** (≈ 3 s sur ordinateur, ≈ 19 s sur téléphone ×4). La compilation des shaders reste.
+- **Coûts** : une variante par saison (hiver, Noël) donc 3 à 4 jeux de fichiers par région ; un test de péremption (reconstruire et comparer au fichier versionné) ; un téléchargement de quelques centaines de Kio par région, une fois. Rien n'est branché dans l'application : `baked` et `capture` ne servent que le banc.

@@ -34,6 +34,7 @@ import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
+import { bakeCityBuildings, bakeCityStreets, inflateCityBuildings, inflateCityStreets, type BakedWorld } from './baked-city';
 import { buildCityStreets } from './city-streets';
 import { buildRaceDay } from './race-day';
 import { buildTremblantLife } from './tremblant-life';
@@ -142,6 +143,10 @@ export interface WorldOptions {
   winter?: boolean;
   /** Flocons qui tombent autour de la caméra, en hiver (`SNOWFLAKES`). */
   snowflakes: number;
+  /** Prototype : Montréal précalculé (`baked-city.ts`), relu au lieu d'être recalculé. */
+  baked?: BakedWorld;
+  /** Prototype : reçoit ce que la construction a calculé, pour l'écrire (`tools/bake/`). */
+  capture?: BakedWorld;
 }
 
 export const WORLD_HIGH: WorldOptions = {
@@ -803,7 +808,11 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const mouths = stretches.length ? cityMouths(layout, stretches) : [];
   places.clearings.push(...crossClearings(layout, mouths));
   // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
-  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter, mouths);
+  const buildingsVariant = opts.winter ? 'winter' : 'plain';
+  const keptClearings = places.clearings.length;
+  const baked = opts.baked?.cityBuildings ? inflateCityBuildings(opts.baked.cityBuildings, buildingsVariant, winter, places.clearings) : undefined;
+  const cityBuildings = baked ?? (yield* buildCityBuildings(layout, places.clearings, winter, mouths));
+  if (opts.capture && !baked) opts.capture.cityBuildings = bakeCityBuildings(cityBuildings, buildingsVariant, places.clearings.slice(keptClearings));
   const footprints = (cityBuildings.userData.footprints ?? []) as CityBuilding[];
   // Les ruelles, entre les immeubles ; on n'y fait rien pousser.
   const alleys = yield* alleySpotsSteps(layout, stretches, mouths, footprints);
@@ -864,7 +873,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
       ]
     : [];
-  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced);
+  const streetsVariant = `${opts.winter ? 'winter' : 'plain'}-${opts.christmas ? 'xmas' : 'plain'}`;
+  const bakedStreets = opts.baked?.cityStreets ? inflateCityStreets(opts.baked.cityStreets, streetsVariant, winter) : undefined;
+  const cityStreets = bakedStreets ?? (yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced));
+  if (opts.capture && !bakedStreets) opts.capture.cityStreets = bakeCityStreets(cityStreets, streetsVariant);
   yield;
   const raceDay = layout.network.edges.has(FINISH_LINE.edge) ? yield* buildRaceDay(layout) : undefined;
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
