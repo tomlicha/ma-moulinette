@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, AFTER_GPU, HEAVY, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -134,6 +134,25 @@ describe('carte fichiers → scénarios e2e', () => {
       fast: ['boot'],
       alone: ['bluetooth', 'montreal', 'hiver'],
     });
+  });
+
+  it('sous WebKit, les scénarios seuls les plus longs ont leur propre job : ensemble ils dépassaient les 60 min', () => {
+    const { include } = buildMatrix(splitSteps(['app', 'cabines', 'route', 'resolution', 'levelup']));
+    const of = (profile: string) => include.filter((j) => j.profile === profile).map((j) => [j.part, j.scenarios, j.out]);
+    expect(of('ipad')).toEqual([
+      ['seuls', 'app route', '.e2e/3d'],
+      ['seuls lourds', 'cabines resolution levelup', '.e2e/3d-lourds'],
+    ]);
+    expect(of('desktop')).toEqual([['seuls', 'app cabines route resolution levelup', '.e2e/3d']]);
+    expect(buildMatrix(splitSteps(['levelup'])).include.filter((j) => j.profile === 'ipad').map((j) => j.part)).toEqual(['seuls lourds']);
+    for (const n of HEAVY) expect([...THREE_D, ...ALONE]).toContain(n);
+  });
+
+  it('tenue se joue seul à la suite de la perte GPU : le job « seuls » approche déjà du délai sur iPad', () => {
+    const { include } = buildMatrix(splitSteps(['boot', 'route', 'tenue', 'gpu']));
+    expect(include.find((j) => j.part === 'seuls').scenarios).toBe('route');
+    expect(include.find((j) => j.part === 'perte GPU')).toMatchObject({ scenarios: 'gpu tenue', workers: 1 });
+    for (const n of AFTER_GPU) expect(ALONE).toContain(n);
   });
 
   it('progress attend 30 s de sortie comptées (le bandeau du défi) : joué seul, sinon il dépasse 3 min à 3 par processeur', () => {

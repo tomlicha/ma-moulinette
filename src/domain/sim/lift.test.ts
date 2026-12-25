@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../course/courses/col-des-erables';
 import { Journey } from './journey';
-import { RoadNetwork, validateNetwork, type EdgeDef } from '../course/network';
+import { RoadNetwork, type EdgeDef } from '../course/network';
+import { validateNetwork } from '../course/network-check';
 import { Ride } from './ride';
 
 /** Une route au sol, un ascenseur de 300 m de haut (20 m de trajet en 40 s), puis une route du ciel. */

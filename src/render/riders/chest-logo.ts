@@ -152,11 +152,11 @@ export class ChestLogo {
     this.wanted = logo;
     if (isSuit(logo)) {
       for (const m of this.meshes) m.visible = false;
-      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'));
+      if (suitReady()) this.suit.apply(logo, !only || only.includes('shorts'), kit.wearer);
       else {
         this.suit.apply(undefined);
         void preloadLogo(logo).then(() => {
-          if (this.wanted === logo) this.apply({ logo }, only);
+          if (this.wanted === logo) this.apply(kit, only);
         });
       }
       return;
@@ -175,7 +175,16 @@ export class ChestLogo {
       return;
     }
     void preloadLogo(logo).then(() => {
-      if (this.wanted === logo) this.apply({ logo });
+      if (this.wanted === logo) this.apply(kit);
     });
+  }
+
+  /** Retire l'écusson ou la combinaison et libère ce qui est à ce personnage (les dessins partagés restent). */
+  dispose(): void {
+    this.wanted = undefined;
+    this.suit.dispose();
+    for (const m of this.meshes) m.removeFromParent();
+    this.meshes.length = 0;
+    this.material.dispose();
   }
 }

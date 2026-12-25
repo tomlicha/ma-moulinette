@@ -91,6 +91,11 @@ const SCENARIOS = {
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride,recap}.ts',
     'src/app/ride-carry-on.ts', 'src/ui/recap/{recap,carry-on-text}.ts',
   ],
+  tenue: [
+    'src/domain/progress/wardrobe/look.ts', 'src/app/look-announcer.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
+    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/infra/net/{world-client,stay-visible,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
+  ],
   passing: [
     'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',
     'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
@@ -150,6 +155,7 @@ const SCENARIOS = {
   ],
   bluetooth: [
     'src/app/{bluetooth-status,connection-reporter,launch-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
+    'src/app/{grade-controller,trainer-controller,workout-session}.ts',
     'src/infra/sensors/ble/**', 'src/infra/telemetry/**', 'src/composition/bluetooth.ts', 'tools/e2e/scenarios/bluefy.cjs',
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
@@ -160,12 +166,16 @@ const SCENARIOS = {
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [
     'src/domain/season/winter.ts', 'src/render/world/{winter,snow-cover,snowfall,terrain,decor,world,ground-wear,city-buildings,real-buildings,real-sites,real-mountains,ski-area}.ts',
     'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
+  ],
+  son: [
+    'src/domain/sound/**', 'src/app/{soundscape,sound-settings}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
+    'src/render/riders/others-model.ts', 'src/render/ride-view.ts', 'src/render/world/surroundings.ts', 'src/assets/sounds/**',
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
@@ -208,7 +218,7 @@ const SCENARIOS = {
 for (const name of Object.keys(SCENARIOS)) SCENARIOS[name].push(`tools/e2e/scenarios/${name}.cjs`);
 
 /** Étapes de e2e.yml : la vue 3D en rendu continu (--out .e2e/3d), et les longs (desktop seulement, nuit et à la demande). */
-const THREE_D = ['app', 'gpu', 'monde', 'cabines', 'pente'];
+const THREE_D = ['app', 'gpu', 'monde', 'cabines', 'son', 'pente'];
 const LONG = ['recap'];
 /**
  * Scénarios qui suivent l'horloge réelle (un groupe créé « en retard » pour arriver à 300 m d'un carrefour, des dépassements
@@ -221,8 +231,20 @@ const LONG = ['recap'];
  * ouvert ; une page figée par les voisins les laisse passer sans les voir.
  * `progress` : son bandeau de défi vient après 30 s de sortie comptées, qui avancent au rythme des images ; sur mac à 3,
  * processeur à 99 %, plus de 3 min deux fois de suite (24 décembre 2026, 831 s).
+ * `tenue` : deux vues 3D (garage et route) et des coureurs à préparer ; à 3 sur iphone13 et ipad, la vue de la route n'était
+ * pas prête au bout de 600 s au premier essai (24 décembre 2026).
  */
-const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress', 'tenue'];
+/**
+ * Joués seuls aussi, mais à la suite de la perte GPU : le job « seuls » durait déjà 47 à 50 min sur iPad (24 décembre 2026),
+ * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
+ */
+const AFTER_GPU = ['tenue'];
+/**
+ * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
+ * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
+ */
+const HEAVY = ['resolution', 'levelup', 'cabines'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -383,8 +405,8 @@ function buildMatrix(steps) {
     { part: 'rapides', names: steps.fast, only: null },
     // `gpu` (4 reconstructions de la vue, ~500 s sous WebKit sans GPU) a son job : il ne retarde pas `app`.
     // La vue 3D en rendu continu et les scénarios de l'horloge réelle : un seul à la fois, la machine pour eux.
-    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? [])], only: null },
-    { part: 'perte GPU', names: steps.threeD.filter((n) => n === 'gpu'), only: null },
+    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? []).filter((n) => !AFTER_GPU.includes(n))], only: null },
+    { part: 'perte GPU', names: [...steps.threeD.filter((n) => n === 'gpu'), ...(steps.alone ?? []).filter((n) => AFTER_GPU.includes(n))], only: null },
     { part: 'récapitulatif', names: steps.long, only: 'desktop' },
   ];
   const include = [];
@@ -392,10 +414,14 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      const job = (part, list, dir) => include.push({ ...p, part, scenarios: list.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${dir}` });
+      const heavy = part === 'seuls' && p.engine === 'webkit' ? names.filter((n) => HEAVY.includes(n)) : [];
+      const rest = names.filter((n) => !heavy.includes(n));
+      if (rest.length) job(part, rest, { rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]);
+      if (heavy.length) job('seuls lourds', heavy, '3d-lourds');
     }
   }
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, HEAVY, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };

@@ -1,4 +1,5 @@
 /** Logique pure des autres coureurs (sans Three.js), pour la tester : voie, et noms qui ne se recouvrent pas. */
+import type { HeardRider } from '../../domain/sound/passers';
 
 /** Voie du coureur : proche de celle du joueur sans la recouvrir, étalée selon sa place pour que deux autres ne se confondent pas. */
 export function laneOf(slot: number, baseM: number): number {
@@ -7,14 +8,17 @@ export function laneOf(slot: number, baseM: number): number {
 
 /** Noms affichés au plus : au-delà, la vue n'est plus qu'un nuage d'étiquettes. */
 export const MAX_TAGS = 6;
-/** Hauteur d'une étiquette et marge entre deux, en pixels CSS. */
+/** Hauteur d'une étiquette, d'une ligne ou de deux, et marge entre deux, en pixels CSS. */
 const TAG_H = 24;
+const TAG_TWO_H = 40;
 const TAG_GAP = 4;
 /** Largeur estimée d'une étiquette : nom, distance et marges. */
 const tagWidth = (name: string) => 64 + name.length * 7.5;
 
 export interface TagBox {
   name: string;
+  /** Une deuxième ligne sous le nom. */
+  doing?: string;
   /** Centre du bas de l'étiquette (le nom se pose au-dessus du coureur), en pixels CSS. */
   x: number;
   y: number;
@@ -31,7 +35,8 @@ export function declutter<T extends TagBox>(tags: readonly T[]): T[] {
     const w = tagWidth(t.name);
     const clash = kept.some((k) => {
       const kw = tagWidth(k.name);
-      return Math.abs(t.x - k.x) < (w + kw) / 2 + TAG_GAP && Math.abs(t.y - k.y) < TAG_H + TAG_GAP;
+      const h = t.doing || k.doing ? TAG_TWO_H : TAG_H;
+      return Math.abs(t.x - k.x) < (w + kw) / 2 + TAG_GAP && Math.abs(t.y - k.y) < h + TAG_GAP;
     });
     if (!clash) kept.push(t);
   }
@@ -59,6 +64,10 @@ export interface Nearby {
   /** Position dans le monde, en m : pour le placer sur la carte de l'encart. */
   x: number;
   z: number;
+  /** La couleur du maillot qu'il a choisi ; absente : celle de sa place. */
+  jerseyColor?: number;
+  /** Faux pour un coureur à pied : on ne le suit pas à vélo. */
+  followable?: false;
 }
 
 export interface NearbyRiders {
@@ -76,7 +85,7 @@ export interface NearbyRiders {
  */
 export function nearby(
   self: { x: number; z: number; heading: number },
-  riders: readonly { slot: number; name: string; x: number; z: number }[],
+  riders: readonly Pick<Nearby, 'slot' | 'name' | 'x' | 'z' | 'jerseyColor' | 'followable'>[],
   ahead = AHEAD_SHOWN,
   behind = BEHIND_SHOWN,
   rangeM = NEARBY_RANGE_M,
@@ -90,12 +99,47 @@ export function nearby(
     const dz = r.z - self.z;
     const dist = Math.hypot(dx, dz);
     if (dist > rangeM) continue;
-    if (dx * fx + dz * fz >= 0) front.push({ slot: r.slot, name: r.name, gapM: dist, x: r.x, z: r.z });
-    else back.push({ slot: r.slot, name: r.name, gapM: -dist, x: r.x, z: r.z });
+    if (dx * fx + dz * fz >= 0) front.push({ ...r, gapM: dist });
+    else back.push({ ...r, gapM: -dist });
   }
   front.sort((a, b) => a.gapM - b.gapM);
   back.sort((a, b) => b.gapM - a.gapM);
   return { ahead: front.slice(0, ahead).reverse(), behind: back.slice(0, behind) };
+}
+
+/** Un coureur sur la route : sa place sur l'axe, son cap, son écart à l'axe (positif à sa gauche) et sa vitesse. */
+export interface OnRoad {
+  x: number;
+  z: number;
+  heading: number;
+  laneM: number;
+  speedMs: number;
+}
+
+/**
+ * Les coureurs, vus du joueur comme l'image les montre : devant ou derrière, à gauche ou à droite, et la vitesse à laquelle
+ * ils avancent par rapport à lui. Le son s'en sert, et laisse de côté les trop lointains (domain/sound/passers.ts).
+ */
+export function heardAround(self: OnRoad, riders: readonly (OnRoad & { slot: number })[]): HeardRider[] {
+  const fx = Math.cos(self.heading);
+  const fz = Math.sin(self.heading);
+  // Le cap croît vers la droite : la gauche de qui regarde (cos, sin) est (sin, −cos).
+  const place = (r: OnRoad) => ({ x: r.x + Math.sin(r.heading) * r.laneM, z: r.z - Math.cos(r.heading) * r.laneM });
+  const me = place(self);
+  const out: HeardRider[] = [];
+  for (const r of riders) {
+    const at = place(r);
+    const dx = at.x - me.x;
+    const dz = at.z - me.z;
+    out.push({
+      slot: r.slot,
+      aheadM: dx * fx + dz * fz,
+      leftM: dx * fz - dz * fx,
+      speedMs: r.speedMs,
+      relativeMs: r.speedMs * Math.cos(r.heading - self.heading) - self.speedMs,
+    });
+  }
+  return out;
 }
 
 /** Écart lisible et stable : par 5 m sous 1 km (pas de chiffres qui clignotent), puis en km. */

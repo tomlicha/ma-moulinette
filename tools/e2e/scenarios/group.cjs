@@ -99,6 +99,7 @@ module.exports = async function group({ playwright, browser, url }) {
     }, 250);
     ws.onMessage((m) => {
       if (typeof m !== 'string') return void sent.push(sentState(m));
+      if (m === 'ping') return;
       const msg = JSON.parse(m);
       heard.push(msg);
       if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));

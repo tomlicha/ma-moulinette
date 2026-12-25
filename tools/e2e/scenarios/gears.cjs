@@ -209,7 +209,8 @@ module.exports = async function gears({ browser, url }) {
   await page.reload();
   await sleep(1500);
   await go('#appareils');
-  await waitFor(() => /Click connecté/.test(document.getElementById('cog-row-click').textContent));
+  // Le texte de la ligne se met à jour même sur un écran caché : sur un runner chargé, l'écran Appareils peut arriver après lui.
+  await waitFor(() => document.getElementById('cog-row').checkVisibility() && /Click connecté/.test(document.getElementById('cog-row-click').textContent), 30_000);
   await steps.mark('après rechargement', { ...garage, rowShown: true, rowTitle: 'Zwift Cog · plateau 40', rowClick: /Click connecté/, shifterHidden: false });
 
   await click('cog-row');

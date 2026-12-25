@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { shoreDistance } from '../../domain/course/network';
+import { shoreDistance } from '../../domain/course/shore';
 import { DEFAULT_RELIEF, forwardOf, ROAD_HALF, ROAD_TRENCH_M, sideOf, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);

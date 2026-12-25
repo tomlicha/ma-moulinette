@@ -123,10 +123,13 @@ module.exports = async function tribike({ browser, url }) {
   await sleep(8000);
   await shot('sortie');
 
+  // Fermée avant la suite : restée sur la Sortie, elle construit et redessine la vue 3D au processeur (runners sans GPU) et
+  // ralentit la page des déblocages, dont les photos des pièces ont alors dépassé leur délai.
+  await page.context().close();
+
   const offers = await unlock(browser, url, profile);
   const failures = [...steps.failures, ...offers.failures];
   if (errors.length || offers.errors.length) failures.push(`erreurs de la page : ${[...errors, ...offers.errors].join(' | ')}`);
-  await page.context().close();
   return { trace: { errors, steps: [...steps.list, ...offers.steps] }, failures };
 };
 
@@ -169,8 +172,11 @@ async function unlock(browser, url, profile) {
     await page.locator('[data-spot="wardrobe"]').click();
     await page.locator('#garage-wardrobe [data-c="choose"]').click();
     await steps.mark('niveau 5 : les deux roues proposées', { offers: (o) => o.includes('roue-batons') && o.includes('roue-pleine'), outfit: '' });
-    // Chaque carte finit par montrer sa pièce (photo du modèle, ou son dessin à défaut).
+    // Chaque carte finit par montrer sa pièce (photo du modèle, ou son dessin à défaut). La durée est écrite au journal :
+    // de quoi voir venir un dépassement du délai.
+    const t0 = Date.now();
     await page.waitForFunction(() => [...document.querySelectorAll('#garage-wardrobe .gw-offer .gw-art')].every((a) => !a.classList.contains('gw-wait') && a.querySelector('img, svg')), null, { timeout: 90_000 });
+    console.log(`    tribike : photos des deux roues en ${Math.round((Date.now() - t0) / 1000)} s`);
     await page.locator('#garage-wardrobe .gw-offer[data-piece="roue-batons"]').click();
     await sleep(1500);
     await steps.mark('essayer ne garde rien', { level5: '', outfit: '' });

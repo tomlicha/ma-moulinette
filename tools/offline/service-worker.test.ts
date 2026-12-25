@@ -20,12 +20,13 @@ const BUNDLE = {
   'assets/barlow-latin-500-normal-x.woff2': 'f',
   'assets/barlow-latin-500-normal-y.woff': 'f',
   'assets/bike-123.glb': 'glb',
+  'assets/birds-9.mp3': 'mp3',
 };
 
 describe('precacheManifest', () => {
   const pub = publicDir({ 'favicon.svg': '<svg/>', 'strava/logo.svg': '<svg/>', _headers: 'x', 'robots.txt': 'x', 'og-image.jpg': 'x', 'confidentialite.html': 'x', 'conditions.html': 'x' });
 
-  it('liste la page, les fichiers du paquet et ceux de public/, sans cartes de sources ni polices .woff', () => {
+  it('liste la page, les fichiers du paquet et ceux de public/, sans cartes de sources, polices .woff ni sons des lieux', () => {
     const { urls } = precacheManifest(BUNDLE, pub);
     expect(urls).toEqual(['/', '/assets/barlow-latin-500-normal-x.woff2', '/assets/bike-123.glb', '/assets/index-abc.js', '/favicon.svg', '/strava/logo.svg']);
   });
