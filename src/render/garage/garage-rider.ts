@@ -140,6 +140,9 @@ function solesOf(avatar: THREE.Group): Sole[] {
   return soles;
 }
 
+/** Un pied se pose à chaque demi-foulée (`solveStridePose` : le gauche à 0, le droit à la moitié). */
+const landed = (from: number, to: number) => Math.floor(from * 2) !== Math.floor(to * 2);
+
 const indexOf = (bones: readonly string[]) => new Set(bones.map((b) => SKELETON.findIndex((s) => s.bone === b)));
 const ARM_INDEX = indexOf(ARM_BONES);
 const HOLD_INDEX = indexOf(HOLD_BONES);
@@ -163,6 +166,8 @@ export class GarageRider {
   private soles: Sole[] = [];
   private readonly tilt = new THREE.Quaternion();
   private readonly euler = new THREE.Euler();
+  /** Force du pas posé pendant la dernière image (0 : aucun) : le son le joue. */
+  footfall = 0;
   private walkPhase = 0;
   private trotPhase = 0;
   private writePhase = 0;
@@ -269,12 +274,14 @@ export class GarageRider {
     if (this.walkW === 0) this.walkPhase = WALK_SHAPE.stance / 2;
     if (this.trotW === 0) this.trotPhase = TROT_SHAPE.stance / 2;
     const moved = f.speed * dtS + (turning ? Math.abs(f.turn) * dtS * TURN_M : 0);
+    const [walkFrom, trotFrom] = [this.walkPhase, this.trotPhase];
     // Des pas raccourcis (l'allure se mêle à la pose debout) reviennent plus souvent.
     this.walkPhase = (this.walkPhase + moved / (STRIDE_M * Math.max(SHORT_STEP, this.walkW))) % 1;
     this.trotPhase = (this.trotPhase + (f.speed * dtS) / TROT_STRIDE_M) % 1;
     this.writePhase = (this.writePhase + dtS * WRITE_HZ) % 1;
     this.walkW = toward(this.walkW, stride);
     this.trotW = toward(this.trotW, trotting ? 1 : 0);
+    this.footfall = Math.max(landed(walkFrom, this.walkPhase) ? this.walkW : 0, landed(trotFrom, this.trotPhase) ? this.trotW : 0);
     this.w.tend = toward(this.w.tend, f.act === 'tend' ? 1 : 0);
     // Au vestiaire ou sa fiche ouverte : il pose et respire ; un essai ne bouge que la tête, jamais les bras.
     const posing = f.act === 'model' || f.act === 'fit';

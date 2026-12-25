@@ -16,6 +16,12 @@ const RIDE_STOP = 'Arrêter la sortie';
  */
 const ORDINARY_DAYS = { '12-25': '12-23', '12-31': '12-30', '02-29': '02-27' };
 
+/**
+ * Le temps qu'un écran peut mettre à répondre. En ancien menu, la vue 3D de la sortie se construit derrière lui : sans GPU, elle
+ * fige la page plus de 20 s sur un runner chargé, en densité 2 (profil mac), alors que l'écran est déjà ouvert.
+ */
+const FROZEN_MS = 60_000;
+
 /** Trois sorties d'avant, vieilles de quelques jours, aux petits meilleurs : la suivante bat des records. */
 function seed(now) {
   return [9, 6, 3].map((ago, i) => {
@@ -252,7 +258,7 @@ module.exports = async function progress({ browser, url }) {
 
   // L'écran Progression : la montée.
   await click('home-rider-open');
-  await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+  await page.waitForSelector('dialog.progress-screen[open]', { timeout: FROZEN_MS });
   await sleep(500);
   await steps.mark('écran Progression', { screen: true, panel: '', markers: (n) => n >= 2, screenOut: '', screenOver: '', screenClipped: '' });
   await capture('ecran');
@@ -295,7 +301,7 @@ module.exports = async function progress({ browser, url }) {
     await sleep(400);
     await steps.mark('Échap ferme la fiche', { riderPanel: false });
     await click('home-rider-open');
-    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: FROZEN_MS });
   } else {
     await until(() => page.evaluate(() => document.getElementById('rider-dialog')?.open === true), 20_000);
     await steps.mark('fiche du coureur par-dessus', { riderOpen: true, screen: true });
@@ -358,7 +364,7 @@ module.exports = async function progress({ browser, url }) {
     await sleep(400);
     await dressing('Échap ferme le vestiaire', { open: false });
     await click('home-rider-open');
-    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: FROZEN_MS });
     await press('dialog.progress-screen [data-p="challenges"]');
     await until(() => page.evaluate(() => {
       const p = document.getElementById('garage-showcase');
@@ -382,12 +388,12 @@ module.exports = async function progress({ browser, url }) {
     await click('home-style-chip');
     await until(() => page.evaluate(() => document.documentElement.dataset.home === 'classic'), 20_000);
     await click('home-rider-open');
-    await page.waitForSelector('dialog.progress-screen[open]', { timeout: 20_000 });
+    await page.waitForSelector('dialog.progress-screen[open]', { timeout: FROZEN_MS });
     await sleep(300);
   }
   // L'ancien écran du vestiaire : un choix attend (s'il n'a pas été pris au garage), la pièce prise est portée et gardée.
   await press('dialog.progress-screen [data-p="outfit"]');
-  await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+  await page.waitForSelector('dialog.closet-screen[open]', { timeout: FROZEN_MS });
   await sleep(1500);
   await closet.mark('vestiaire', { open: true, view: 'outfit', slots: 17, pieces: inGarage ? 3 : 2, toChoose: inGarage ? '' : /à choisir/, outside: '' });
   await capture('vestiaire');
@@ -398,7 +404,7 @@ module.exports = async function progress({ browser, url }) {
   await page.keyboard.press('ArrowLeft');
   await closet.mark('flèche à gauche puis clavier', { turn: '315' });
   // Le coureur se redessine à chaque quart de tour : sans GPU, la page peut rester figée plus que les 5 s du délai ordinaire.
-  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox({ timeout: 60_000 });
+  const mirror = await page.locator('dialog.closet-screen [data-c="stage"]').boundingBox({ timeout: FROZEN_MS });
   const at = { x: mirror.x + mirror.width / 2, y: mirror.y + mirror.height / 3 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -459,7 +465,7 @@ module.exports = async function progress({ browser, url }) {
   const pickSport = (sport) => page.evaluate((sport) => document.querySelector(`#garage-sport [data-sport="${sport}"]`)?.click(), sport);
   const openOutfit = async () => {
     await press('dialog.progress-screen [data-p="outfit"]');
-    await page.waitForSelector('dialog.closet-screen[open]', { timeout: 20_000 });
+    await page.waitForSelector('dialog.closet-screen[open]', { timeout: FROZEN_MS });
     await sleep(800);
   };
   await press('dialog.closet-screen [data-c="back"]');
