@@ -35,6 +35,7 @@ import { composeDoorWorld } from './door-world';
 import { composeWorldMap } from './world-map';
 import { composeGarageRider } from './garage-rider';
 import { figureOf } from '../domain/progress/wardrobe/saved';
+import type { OpenSlot } from '../ui/home/trip-bar-view';
 import type { Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
@@ -48,7 +49,7 @@ const WARDROBE_MAX_MS = 4000;
  * objets en boutons, ses panneaux, le metteur en scène, et ce que la scène 3D (un second morceau, avec three.js) montre :
  * les appareils du coureur, la séance au tableau, le parcours à l'affiche, les connexions sur l'ordinateur, sa tenue.
  */
-export function composeGarageKit(w: Wiring, style: HomeStyle): void {
+export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const section = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
   const home = section.querySelector<HTMLElement>('.home')!;
   const ride = document.querySelector<HTMLElement>('[data-view="sortie"]')!;
@@ -184,13 +185,13 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     attention.follow();
   }
 
-  function pick(spot: GarageSpot): void {
+  /** `opener` : la case de la barre qui mène au même endroit que l'objet ; le focus lui revient. */
+  function pick(spot: GarageSpot, opener: HTMLElement = spots.button(spot)): void {
     // Les flèches de l'affiche changent de parcours sans rien d'autre : ni marche, ni panneau ; pas pendant un départ.
     if (spot === 'posterPrev' || spot === 'posterNext') {
       if (w.departure.phase !== 'idle') return;
       return $(spot === 'posterPrev' ? 'home-course-prev' : 'home-course-next').click();
     }
-    const opener = spots.button(spot);
     if (spot === 'wardrobe') {
       door?.close();
       if (!openDressing(opener)) w.closet?.openScreen('outfit'); // sans la scène : l'ancien écran
@@ -216,7 +217,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       case 'computer':
         return faceComputer(opener);
       case 'board':
-        return $('home-seance-card').click();
+        return w.homeWorkouts.open(opener);
       case 'envelope':
         return newsChip.click();
       case 'rider':
@@ -241,7 +242,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     const live = item === 'trainer' ? w.trainerCtl.name : item === 'hr' ? w.devices.heartRate?.name : w.devices.runDevice(item)?.name;
     return (w.devices.states[item] === 'connected' ? live : undefined) ?? w.devices.known(item)?.name;
   };
-  const gearRows = () => ITEMS.map((item) => ({ item, state: w.devices.states[item], name: deviceName(item) }));
+  /** Connu mais éteint, l'appareil reste « en connexion » sans fin : on peut toujours en ajouter un autre. */
+  const waiting = (item: GarageItem) => (item === 'trainer' ? w.devices.trainerWaiting : item === 'hr' ? w.devices.heartRateWaiting : w.devices.runWaiting(item));
+  const gearRows = () => ITEMS.map((item) => ({ item, state: waiting(item) ? ('disconnected' as const) : w.devices.states[item], name: deviceName(item) }));
   const renderDevices = () => {
     stage.setOwned(owned());
     gear.render(gearRows());
@@ -255,7 +258,6 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     for (const [spot, connected] of [['bike', o.trainer], ['shoes', o.treadmill]] as const) {
       const shown = sportObject(spot, connected);
       spots.setLabel(spot, shown.label, shown.tag);
-      spots.setPinned(spot, shown.pinned);
     }
   }
 
@@ -861,6 +863,14 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   showBoard();
   labelDoor();
   sync();
+
+  // La barre « ta sortie » : chaque case mène où mène son objet.
+  return (slot, from) => {
+    if (!active() || w.departure.phase !== 'idle') return;
+    if (slot === 'course') pick('poster', from);
+    else if (slot === 'workout') pick('board', from);
+    else pick(w.devicesView.sport === 'run' ? 'shoes' : 'bike', from);
+  };
 }
 
 /** La première image est à l'écran : le GPU a fini, puis la page s'est redessinée (sans attendre un onglet caché). */

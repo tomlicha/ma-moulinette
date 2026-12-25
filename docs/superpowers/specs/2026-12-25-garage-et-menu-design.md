@@ -51,7 +51,9 @@ Une case prête porte une coche verte. Celle qui manque est cerclée d’orange,
 | Connexion en cours | « Connexion… » | attend |
 | Prêt | « Rouler » ou « Courir » | le départ actuel, inchangé |
 | Sortie en cours | « Reprendre » (« Rouler » aujourd’hui) | la reprend |
-| Autre blocage (l’appareil ne convient pas) | grisé | la raison s’écrit dans la case de l’appareil |
+| Appareil connu, mais éteint | « Brancher » (case « À allumer ») | ouvre le matériel : la recherche en arrière-plan ne finit jamais, « Connexion… » bloquerait |
+
+Aucun autre blocage n’existe aujourd’hui : seul un appareil absent empêche de partir.
 
 - En course, un capteur de foulée suffit, comme aujourd’hui : la case dit alors « Capteur de foulée · Connecté ».
 - Les flèches ‹ › quittent la barre ; elles restent sur l’affiche.

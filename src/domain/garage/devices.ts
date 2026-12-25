@@ -16,11 +16,10 @@ export function installedItems(states: Record<GarageItem, DeviceState>, known: (
   return { trainer: live('trainer'), hr: live('hr') || known('hr'), treadmill: live('treadmill'), footpod: live('footpod') || known('footpod') };
 }
 
-/** Le bouton du vélo ou des chaussures, qui ouvre leur matériel : son libellé, son étiquette, et si elle reste montrée. */
-export function sportObject(object: 'bike' | 'shoes', connected: boolean): { label: string; tag: string; pinned: boolean } {
-  const name = object === 'bike' ? 'Le vélo' : 'Les chaussures';
-  if (!connected) return { label: `${name} : à brancher`, tag: 'À brancher', pinned: true };
-  return { label: `${name} : ton matériel`, tag: object === 'bike' ? 'Vélo' : 'Course', pinned: false };
+/** Le bouton du vélo ou des chaussures, qui ouvre leur matériel : son libellé et son étiquette (la barre du bas dit déjà quoi brancher). */
+export function sportObject(object: 'bike' | 'shoes', connected: boolean): { label: string; tag: string } {
+  const [name, tag] = object === 'bike' ? ['Le vélo', 'Home trainer'] : ['Les chaussures', 'Tapis'];
+  return { label: `${name} : ${connected ? 'ton matériel' : `${tag.toLowerCase()} à brancher`}`, tag };
 }
 
 /** Le matériel d'un sport, dans l'ordre du panneau : la ceinture cardio sert aux deux. */

@@ -20,12 +20,12 @@ const ORDER: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 
 /** Le panneau du matériel ouvert depuis le vélo ou les chaussures : son surtitre, son titre, ses appareils. */
 export function gearPanel(sport: 'bike' | 'run'): { kicker: string; title: string; items: GarageItem[] } {
-  return sport === 'bike' ? { kicker: 'Le vélo', title: 'Matériel vélo', items: gearOf('bike') } : { kicker: 'Les chaussures', title: 'Matériel course', items: gearOf('run') };
+  return sport === 'bike' ? { kicker: 'À vélo', title: 'Ton home trainer', items: gearOf('bike') } : { kicker: 'En course', title: 'Ton tapis', items: gearOf('run') };
 }
 
 /**
  * Le matériel du garage (docs/design/accueil-garage.md), ouvert en touchant le vélo ou les chaussures : une ligne par
- * appareil du sport, « Ajouter » ou « Installé ». Une Vue : le geste « Ajouter » est signalé tout de suite (la recherche
+ * appareil du sport, « Ajouter » ou « Connecté ». Une Vue : le geste « Ajouter » est signalé tout de suite (la recherche
  * Bluetooth doit s'ouvrir dans le geste).
  */
 export class GarageGearView {
@@ -75,7 +75,7 @@ export class GarageGearView {
       const el = this.rows.get(r.item)!;
       el.row.dataset.state = r.state;
       el.sub.textContent = r.name ?? LABEL[r.item].what;
-      const text = r.state === 'connected' ? 'Installé' : r.state === 'connecting' ? 'Recherche…' : 'Ajouter';
+      const text = r.state === 'connected' ? 'Connecté' : r.state === 'connecting' ? 'Connexion…' : 'Ajouter';
       el.button.textContent = text;
       el.button.setAttribute('aria-label', `${text} : ${LABEL[r.item].name}`);
       el.button.setAttribute('aria-disabled', String(r.state === 'connected' || r.state === 'connecting'));

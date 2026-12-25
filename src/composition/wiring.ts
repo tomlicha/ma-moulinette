@@ -99,6 +99,8 @@ export interface Wiring {
   garageOnline?: DoorOnline;
   /** Le parcours montré à l'accueil vient de changer : l'affiche du garage suit (composition/garage.ts). */
   courseShown?: (course: import('../domain/course/network').CourseDef) => void;
+  /** La barre « ta sortie » du garage (composition/trip-bar.ts) ; `start` : rien n'est branché, elle l'a proposé. */
+  tripBar?: { refresh(): void; start(): boolean };
   /** La séance retenue (ou la sortie libre) vient de changer : le tableau du garage suit (composition/garage.ts). */
   tripChanged?: () => void;
   homeWorkouts: HomeWorkoutsView;

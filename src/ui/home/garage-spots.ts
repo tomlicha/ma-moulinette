@@ -21,7 +21,7 @@ interface SpotSpec {
 /** Du fond vers l'avant : un objet posé devant un autre (l'enveloppe sur le bureau, le personnage) passe dessus. */
 export const SPOTS: Record<GarageSpot, SpotSpec> = {
   wardrobe: { label: 'La penderie : ta tenue', tag: 'Penderie', always: true },
-  board: { label: 'Le tableau : ta séance', tag: 'Séances', always: true },
+  board: { label: 'Le tableau : ta séance', tag: 'Séance', always: true },
   showcase: { label: 'La vitrine : tes défis', tag: 'Vitrine', always: true },
   poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
@@ -29,8 +29,8 @@ export const SPOTS: Record<GarageSpot, SpotSpec> = {
   computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
   door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis', always: true },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
-  shoes: { label: 'Les chaussures de course', tag: 'Course' },
-  bike: { label: 'Le vélo', tag: 'Vélo' },
+  shoes: { label: 'Les chaussures de course', tag: 'Tapis' },
+  bike: { label: 'Le vélo', tag: 'Home trainer' },
   rider: { label: 'Ma fiche de coureur', tag: 'Moi', always: true },
 };
 
@@ -105,13 +105,6 @@ export class GarageSpotsView {
   /** L'étiquette posée plus bas (« Moi », sous la tête, quand les noms des amis ont besoin de la place). */
   setTagLow(spot: GarageSpot, on: boolean): void {
     this.buttons.get(spot)!.toggleAttribute('data-tag-low', on);
-  }
-
-  /** Étiquette montrée en permanence (`on`), ou seulement au survol comme le prévoit l'objet. */
-  setPinned(spot: GarageSpot, on: boolean): void {
-    const b = this.buttons.get(spot)!;
-    if (on || SPOTS[spot].always) b.dataset.tag = 'always';
-    else delete b.dataset.tag;
   }
 
   /** Montre ou cache un objet (la porte, seulement quand on peut rouler avec d'autres). */
