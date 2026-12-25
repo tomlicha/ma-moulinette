@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import {
-  TREMBLANT_MAILBOXES,
   TREMBLANT_OPPOSITE,
   TREMBLANT_POWER,
   TREMBLANT_SPEEDS,
@@ -16,12 +15,12 @@ import { ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 /**
  * Le bord des routes de Mont-Tremblant, relevé dans OpenStreetMap (tools/routes/tremblant-roadside.mjs) : les lignes à
  * haute tension d'Hydro-Québec, la piste du P'tit Train du Nord, les panneaux de vitesse, d'arrêt et les feux, la
- * chaussée d'en face de la 117, les boîtes aux lettres au bout des entrées ; les tranchées de roc de la 117, là où le
- * relief mesuré domine la chaussée ; et le jour de course : cônes et ravitaillements aux trois demi-tours.
+ * chaussée d'en face de la 117 ; les tranchées de roc de la 117, là où le relief mesuré domine la chaussée ; et le jour de
+ * course : cônes et ravitaillements aux trois demi-tours. Les boîtes aux lettres sont posées par `tremblant-countryside.ts`.
  */
 
 /** Route mesurée → route du réseau. */
-const EDGE: Record<string, string> = {
+export const EDGE: Record<string, string> = {
   station: 'tremblant-station',
   ryan: 'tremblant-ryan',
   route117: 'tremblant-117',
@@ -87,8 +86,6 @@ const COLORS = {
   trail: 0xc8b48a,
   asphalt: 0x6e7488,
   line: 0xf2f2ee,
-  post: 0x7a6a58,
-  mailbox: 0x3b3f45,
   rock: 0x8f9298,
   cone: 0xf06a1d,
   table: 0x2f6db5,
@@ -277,25 +274,6 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
     }
   }
   group.add(masts);
-  yield;
-
-  // Boîtes aux lettres au bout des entrées de terrain.
-  const posts = lot(new THREE.BoxGeometry(0.12, 1.1, 0.12).translate(0, 0.55, 0), COLORS.post, TREMBLANT_MAILBOXES.length);
-  const boxes = lot(new THREE.BoxGeometry(0.28, 0.25, 0.5).translate(0, 1.2, 0), COLORS.mailbox, TREMBLANT_MAILBOXES.length);
-  for (const m of TREMBLANT_MAILBOXES) {
-    const e = edgeOf(m.road);
-    const s = Math.min(Math.max(m.s, 5), e.lengthM - 5);
-    const p = e.pointAt(s);
-    const hd = e.headingAt(s);
-    const side = sideOf(hd);
-    const x = p.x + side.x * m.side * (ROAD_HALF + 2.4);
-    const z = p.z + side.z * m.side * (ROAD_HALF + 2.4);
-    dummy.position.set(x, layout.groundY(x, z) - 0.05, z);
-    dummy.rotation.set(0, Math.PI / 2 - hd, 0);
-    put(posts);
-    put(boxes);
-  }
-  group.add(posts, boxes);
   yield;
 
   // Tranchées de roc le long de la voie rapide : là où le relief mesuré, à côté, domine la chaussée.
