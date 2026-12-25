@@ -19,4 +19,10 @@ export interface GroupEvent {
   riders: string[];
   /** J'ai ajouté le créateur à mes amis. */
   friend: boolean;
+  /** On m'y a invité : le nom de qui l'a fait en premier. */
+  invitedBy?: string;
+  /** Les comptes que j'y ai invités. */
+  asked: string[];
+  /** Ceux de mes amis qui y sont inscrits. */
+  going: string[];
 }

@@ -25,6 +25,8 @@ export type EventsFailure = 'signed-out' | 'name' | 'too_many' | 'full' | 'cance
 
 export type EventsResult = { ok: true; events: GroupEvent[] } | { ok: false; reason: EventsFailure };
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
 const REFUSALS: readonly EventsFailure[] = ['too_many', 'full', 'cancelled', 'over', 'started', 'creator', 'unknown_event', 'invalid_event'];
 
 function readEvent(v: unknown): GroupEvent | undefined {
@@ -43,8 +45,11 @@ function readEvent(v: unknown): GroupEvent | undefined {
     visibility: e.visibility,
     cancelled: e.cancelled === true,
     joined: e.joined === true,
-    riders: e.riders.filter((r): r is string => typeof r === 'string'),
+    riders: strings(e.riders),
     friend: e.friend === true,
+    ...(typeof e.invitedBy === 'string' && { invitedBy: e.invitedBy }),
+    asked: strings(e.asked),
+    going: strings(e.going),
   };
 }
 

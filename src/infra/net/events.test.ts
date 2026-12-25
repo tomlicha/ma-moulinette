@@ -11,6 +11,17 @@ describe('/api/events vu de la page', () => {
     expect(r.ok && r.events).toHaveLength(1);
   });
 
+  it('lit les invitations ; une réponse sans ces champs donne des listes vides', async () => {
+    const read = async (over: object) => {
+      const r = await fetchEvents(async () => new Response(JSON.stringify({ events: [{ ...event, ...over }] })));
+      return r.ok ? r.events[0] : undefined;
+    };
+    expect(await read({ invitedBy: 'Marc', asked: ['u-zoe', 7], going: ['u-leo'] })).toMatchObject({ invitedBy: 'Marc', asked: ['u-zoe'], going: ['u-leo'] });
+    const old = await read({});
+    expect(old).toMatchObject({ asked: [], going: [] });
+    expect(old).not.toHaveProperty('invitedBy');
+  });
+
   it('dit pourquoi ça n’a pas marché', async () => {
     expect(await fetchEvents(reply(401, {}))).toEqual({ ok: false, reason: 'signed-out' });
     expect(await fetchEvents(reply(403, { error: 'name_pending' }))).toEqual({ ok: false, reason: 'name' });
