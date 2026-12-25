@@ -16,7 +16,7 @@ import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
-import { poseOnRoad, steerOf } from './riders/road-pose';
+import { CornerLean, poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
 import { bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
 import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
@@ -231,6 +231,7 @@ export class RideView {
   private cameraReady = false;
   private heading = 0;
   private headingReady = false;
+  private readonly cornerLean = new CornerLean();
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
   /** Hauteur dont la route est relevée loin devant (`road-bend.ts`), lissée, en m. */
@@ -457,6 +458,7 @@ export class RideView {
     this.state = { ...this.state, distanceM: 0 };
     this.cameraReady = false;
     this.headingReady = false;
+    this.cornerLean.reset();
     this.bendRiseM = 0;
     this.grounded = this.groundTarget;
   }
@@ -784,8 +786,10 @@ export class RideView {
     const above = ASPHALT_LIFT_M;
     this.bank += (surf.bank - this.bank) * (1 - Math.exp(-dtS * 4));
     const steer = steerOf(this.traffic.selfDrift, this.state.speedKmh / 3.6);
+    // Dans un virage il se couche comme un vrai cycliste ; sur la piste, le dévers le penche déjà, et en cabine il ne roule pas.
+    const lean = this.cornerLean.step(this.heading, this.journey.liftAt(d) || surf.bank ? 0 : this.state.speedKmh / 3.6, dtS);
     // À pied, on s'oriente sans se pencher.
-    poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : steer);
+    poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : { ...steer, leanRad: steer.leanRad + lean });
   }
 
   /** Le couloir habituel sur la route `edgeId` : celui qu'elle impose, sinon à droite de l'axe. */

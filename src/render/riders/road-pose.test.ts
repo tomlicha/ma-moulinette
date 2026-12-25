@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { poseOnRoad, steerOf } from './road-pose';
+import { CornerLean, cornerLean, poseOnRoad, steerOf } from './road-pose';
 
 const deg = (d: number) => (d * Math.PI) / 180;
 
@@ -49,5 +49,33 @@ describe('poseOnRoad', () => {
 
   it('ajoute le dévers de la piste, qui penche aussi à gauche quand il est positif', () => {
     expect(pose(0, 0.3).up.z).toBeCloseTo(-Math.sin(0.3));
+  });
+});
+
+describe('cornerLean', () => {
+  it('se penche comme un vrai cycliste : tan θ = v·ω/g, du côté du virage', () => {
+    // 30 km/h dans un virage à droite de 20 m de rayon (cap croissant) : environ 19° vers la droite (négatif).
+    const v = 30 / 3.6;
+    expect(cornerLean(v / 20, v)).toBeCloseTo(-Math.atan((v * v) / (20 * 9.81)));
+    expect(cornerLean(-v / 20, v)).toBeGreaterThan(0);
+  });
+
+  it('reste droit en ligne droite et à l’arrêt', () => {
+    expect(cornerLean(0, 8)).toBeCloseTo(0);
+    expect(cornerLean(1, 0)).toBeCloseTo(0);
+  });
+
+  it('ne se couche pas au-delà de 28°', () => expect(cornerLean(-2, 12)).toBeCloseTo(deg(28)));
+});
+
+describe('CornerLean', () => {
+  it('entre et sort du virage progressivement', () => {
+    const lean = new CornerLean();
+    lean.step(0, 8, 0.016);
+    const first = lean.step(0.4 * 0.016, 8, 0.016);
+    let last = first;
+    for (let i = 2; i < 120; i++) last = lean.step(0.4 * 0.016 * i, 8, 0.016);
+    expect(Math.abs(first)).toBeLessThan(0.05);
+    expect(last).toBeCloseTo(cornerLean(0.4, 8), 2);
   });
 });
