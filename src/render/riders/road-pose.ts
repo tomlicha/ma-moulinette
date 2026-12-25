@@ -43,16 +43,18 @@ export function poseOnRoad(o: THREE.Object3D, at: { x: number; y: number; z: num
 
 const GRAVITY = 9.81;
 /** Au plus : au-delà, on ne pédale plus sans toucher le sol du pied intérieur, en rad. */
-const CORNER_LEAN_MAX_RAD = (28 * Math.PI) / 180;
+const CORNER_LEAN_MAX_RAD = (18 * Math.PI) / 180;
+/** Part de l'équilibre réel qu'on montre : la caméra reste droite, l'angle entier paraît exagéré. */
+const CORNER_LEAN_SHOWN = 0.6;
 /** Raideur avec laquelle on se couche et on se relève, en 1/s. */
 const CORNER_LEAN_RATE = 6;
 
 /**
- * Inclinaison d'un cycliste qui vire : l'équilibre entre son poids et la force centrifuge (tan θ = v·ω / g).
+ * Inclinaison d'un cycliste qui vire : l'équilibre entre son poids et la force centrifuge (tan θ = v·ω / g), montré en partie.
  * `turnRadS` : vitesse de rotation du cap, positive vers la droite. Le résultat est positif vers la gauche.
  */
 export function cornerLean(turnRadS: number, speedMs: number): number {
-  return clamp(-Math.atan((speedMs * turnRadS) / GRAVITY), CORNER_LEAN_MAX_RAD);
+  return clamp(-CORNER_LEAN_SHOWN * Math.atan((speedMs * turnRadS) / GRAVITY), CORNER_LEAN_MAX_RAD);
 }
 
 /** L'inclinaison d'un coureur dans les virages, image après image, d'après la rotation de son cap. */

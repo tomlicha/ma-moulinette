@@ -53,10 +53,10 @@ describe('poseOnRoad', () => {
 });
 
 describe('cornerLean', () => {
-  it('se penche comme un vrai cycliste : tan θ = v·ω/g, du côté du virage', () => {
-    // 30 km/h dans un virage à droite de 20 m de rayon (cap croissant) : environ 19° vers la droite (négatif).
+  it('se penche du côté du virage, aux 60 % de l’équilibre réel (tan θ = v·ω/g)', () => {
+    // 30 km/h dans un virage à droite de 20 m de rayon (cap croissant) : environ 12° vers la droite (négatif).
     const v = 30 / 3.6;
-    expect(cornerLean(v / 20, v)).toBeCloseTo(-Math.atan((v * v) / (20 * 9.81)));
+    expect(cornerLean(v / 20, v)).toBeCloseTo(-0.6 * Math.atan((v * v) / (20 * 9.81)));
     expect(cornerLean(-v / 20, v)).toBeGreaterThan(0);
   });
 
@@ -65,7 +65,7 @@ describe('cornerLean', () => {
     expect(cornerLean(1, 0)).toBeCloseTo(0);
   });
 
-  it('ne se couche pas au-delà de 28°', () => expect(cornerLean(-2, 12)).toBeCloseTo(deg(28)));
+  it('ne se couche pas au-delà de 18°', () => expect(cornerLean(-2, 12)).toBeCloseTo(deg(18)));
 });
 
 describe('CornerLean', () => {
