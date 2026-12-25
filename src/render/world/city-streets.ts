@@ -38,11 +38,13 @@ export function* buildCityStreets(
   mouths: readonly Mouth[] = [],
   alleys: readonly Alley[] = [],
   storefronts: readonly Storefront[] = [],
+  reserved: readonly { x: number; z: number; r: number }[] = [],
 ): Steps<THREE.Group> {
   const group = new THREE.Group();
   const clear = outsideBuildings(buildings);
-  // Ni devant le débouché d'une rue (et à quelques mètres de lui), ni en travers d'une ruelle.
-  const open = (x: number, z: number, r: number) => clear(x, z, r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
+  // Ni dans la fête d'un jour de course (`reserved`), ni devant le débouché d'une rue (et à quelques mètres de lui), ni en
+  // travers d'une ruelle.
+  const open = (x: number, z: number, r: number) => clear(x, z, r) && !reserved.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
   // Les terrasses d'abord : le mobilier de la rue leur laisse la place.
   const terraces = terraceItems(layout, storefronts, (x, z) => clear(x, z, 0.3) && !inCrossStreet(mouths, x, z, 1.8) && !inAlley(layout, alleys, x, z, 1.8), (x, z) => winter?.at(x, z) ?? 0);
   const parts = new Map<StreetPart, StreetPlacement[]>();

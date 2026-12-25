@@ -97,8 +97,9 @@ export const COL_DES_ERABLES_DEF: NetworkDef = {
     { kind: 'arch', edge: 'vallee-romanche', s: 8, text: 'ALPE D’HUEZ · 21 VIRAGES' },
     { kind: 'arch', edge: 'tremblant-liaison', s: 8, text: 'MONT-TREMBLANT · 70.3' },
     { kind: 'arch', edge: 'montreal-liaison', s: 8, text: 'MONTRÉAL · MONT ROYAL' },
-    // La ligne d'arrivée du Grand Prix, avenue du Parc : l'arche est juste après elle, au départ de chaque tour.
-    { kind: 'arch', edge: 'montreal-parc', s: 6, text: 'ARRIVÉE · GRAND PRIX' },
+    // La ligne d'arrivée du Grand Prix, avenue du Parc, juste après le départ de chaque tour : assez loin du coude du
+    // nœud pour qu'on la lise en arrivant (`race-day-layout.ts`).
+    { kind: 'arch', edge: 'montreal-parc', s: 22, text: 'ARRIVÉE · GRAND PRIX' },
     { kind: 'fence', edge: 'descente', from: 300, to: 1500 },
     // Les érables roux qui donnent son nom au col : du pied de la montée à la limite des arbres.
     { kind: 'grove', edge: 'col', from: 120, to: 3700, species: 'maple' },

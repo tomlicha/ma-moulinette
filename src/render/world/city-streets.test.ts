@@ -6,6 +6,7 @@ import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
 import { alleySpots, cityMouths, inCrossStreet } from './cross-streets';
 import { buildCityStreets } from './city-streets';
+import { raceClearings } from './race-day-layout';
 import { cityStreetStretches } from './street-stretches';
 import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
@@ -109,5 +110,21 @@ describe('les rues en hiver', () => {
 
   it('ne laissent pas la neige ternir les engins', () => {
     for (const part of ['plow', 'chenillette']) expect((mesh(part).material as THREE.Material).userData.snow, part).toBeUndefined();
+  });
+});
+
+describe('les rues le jour de course', () => {
+  it('n’ont ni voiture, ni mobilier, ni engin de neige dans la zone de la fête', () => {
+    const reserved = raceClearings(layout, 9);
+    const winter = WinterMask.of(layout, true);
+    const raced = drain(buildCityStreets(layout, footprints, winter, [], [], [], [], reserved));
+    for (const mesh of raced.children as THREE.InstancedMesh[]) {
+      for (const { centre } of placed(mesh)) {
+        expect(reserved.some((c) => Math.hypot(c.x - centre.x, c.z - centre.z) < 8), `${mesh.name} en ${centre.x.toFixed(0)}, ${centre.z.toFixed(0)}`).toBe(false);
+      }
+    }
+    const bare = drain(buildCityStreets(layout, footprints, winter));
+    const total = (g: THREE.Group) => (g.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
+    expect(total(raced)).toBeLessThan(total(bare));
   });
 });
