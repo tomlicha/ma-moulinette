@@ -12,12 +12,15 @@ module.exports = async function son({ browser, url }) {
   await page.addInitScript(() => {
     window.__moulinetteDoorOnSoftware = true;
     window.__garageHeard = { hits: [], city: 0 };
-    setInterval(() => {
+    // À chaque image : sur un runner chargé, deux images se suivent sans laisser passer un minuteur, et le bruit serait manqué.
+    const note = () => {
+      requestAnimationFrame(note);
       const g = globalThis.__moulinetteSound?.().garage;
       if (!g) return;
       for (const h of g.garage.hits) if (!window.__garageHeard.hits.includes(h.sound)) window.__garageHeard.hits.push(h.sound);
       window.__garageHeard.city = Math.max(window.__garageHeard.city, g.places.city.level);
-    }, 30);
+    };
+    requestAnimationFrame(note);
   });
   await page.reload({ waitUntil: 'load' });
   await sleep(1500);
