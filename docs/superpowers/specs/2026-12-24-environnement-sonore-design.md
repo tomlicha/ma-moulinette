@@ -20,7 +20,7 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 | Étape | Son | Règle |
 |---|---|---|
 | **1** | Le pneu | Monte et s'éclaircit avec la vitesse. Change selon le sol : asphalte, route de campagne plus granuleuse, béton de la piste, pavés, route déneigée (plus mate), Route arc-en-ciel (lisse). Muet à l'arrêt, en cabine et à pied |
-| **1** | L'air | Croît avec le carré de la vitesse, s'adoucit dans une roue (aspiration), respire en rafales lentes |
+| **1** | L'air | Croît avec le carré de la vitesse, s'adoucit dans une roue (aspiration), respire en rafales lentes. **À peine perceptible** : baissé de 14 dB à la demande de Tom (25 décembre), il passe sous le pneu même à 65 km/h |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
 | plus tard | Sommet, vélodrome, Route arc-en-ciel et cabines | Muets pour l'instant |
