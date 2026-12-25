@@ -62,6 +62,8 @@ export interface DoorSign {
   riders: string[];
   /** Qui m'invite, tant que je n'ai pas répondu. */
   from?: string;
+  /** L'enseigne lue d'une traite (son nom accessible). */
+  label: string;
 }
 
 /** Initiales montrées sur l'enseigne ; au-delà, « +2 ». */
@@ -78,11 +80,11 @@ export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign
   const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
   if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
   const from = e.joined ? undefined : e.invitedBy;
-  return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
+  const sign = { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
+  return { ...sign, label: signLabel(sign) };
 }
 
-/** L'enseigne lue d'une traite (son nom accessible). */
-export const signLabel = (s: DoorSign): string =>
+const signLabel = (s: Omit<DoorSign, 'label'>): string =>
   s.open ? `Salle ouverte · Rejoindre : ${s.name}` : `${s.from === undefined ? '' : `${s.from} t’invite · `}${s.when} · ${s.time} ${s.name}`;
 
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */

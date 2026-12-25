@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText, signLabel } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -86,7 +86,7 @@ describe('les mots de l’enseigne', () => {
 
   it('sépare le jour, l’heure et la séance', () => {
     const now = at(12);
-    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'] });
+    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'], label: 'Demain · 18:30 Sweet spot' });
     expect(signContent(named(), false, now).when).toBe('Aujourd’hui');
     expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).when).toBe('Sam. 26');
   });
@@ -100,9 +100,9 @@ describe('les mots de l’enseigne', () => {
   it('se lit d’une phrase, qui invite en tête', () => {
     const now = at(12);
     const tomorrow = { startAt: at(18, 30, 24) };
-    expect(signLabel(signContent(named({ ...tomorrow, invitedBy: 'Léa' }), false, now))).toBe('Léa t’invite · Demain · 18:30 Sweet spot');
-    expect(signLabel(signContent(named(tomorrow), false, now))).toBe('Demain · 18:30 Sweet spot');
-    expect(signLabel(signContent(named(), true, at(18, 25)))).toBe('Salle ouverte · Rejoindre : Sweet spot');
+    expect(signContent(named({ ...tomorrow, invitedBy: 'Léa' }), false, now).label).toBe('Léa t’invite · Demain · 18:30 Sweet spot');
+    expect(signContent(named(tomorrow), false, now).label).toBe('Demain · 18:30 Sweet spot');
+    expect(signContent(named(), true, at(18, 25)).label).toBe('Salle ouverte · Rejoindre : Sweet spot');
   });
 
   it('les refus d’une invitation se disent', () => {

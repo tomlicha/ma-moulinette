@@ -1,6 +1,6 @@
 import './garage-door.css';
 import type { DoorState } from '../../app/garage-door';
-import { signLabel, type DoorSign } from '../calendar/calendar-model';
+import type { DoorSign } from '../calendar/calendar-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import { placeNames, placeSignBox, shortName, type Rect } from '../../domain/garage/name-places';
 import type { SpotRect } from './garage-spots';
@@ -99,7 +99,7 @@ export class GarageVisitorsView {
     this.when.textContent = s.when;
     this.time.textContent = s.time;
     this.what.textContent = s.open ? 'Rejoindre ▸' : s.name;
-    this.board.setAttribute('aria-label', signLabel(s));
+    this.board.setAttribute('aria-label', s.label);
     this.riders.replaceChildren(
       ...s.riders.map((text) => Object.assign(document.createElement('span'), { textContent: text })),
     );

@@ -21,7 +21,23 @@
       // navigateur ou le service worker ; ou page index.html reçue à la place du fichier, le temps d'un déploiement), on
       // oublie service worker et caches, on refait télécharger le fichier fautif (la copie du navigateur est « immutable »
       // pour un an : un simple rechargement la garderait), puis on recharge, une seule fois par minute.
+      // Une page rechargée ou quittée pendant ses import() ne manque de rien : Safari les coupe et les dit en échec, avant même
+      // `pagehide`. On attend donc un peu avant d'agir, et un départ en cours (`beforeunload`, muet sur iPhone) l'emporte.
       (function () {
+        var LEAVE_MS = 10000, WAIT_MS = 2000;
+        var left = -Infinity, timer = 0, missing = '';
+        function leave() {
+          left = Date.now(); // daté, pour qu'un départ annulé ne désarme pas la reprise
+          clearTimeout(timer);
+          timer = 0;
+        }
+        addEventListener('beforeunload', leave);
+        addEventListener('pagehide', leave);
+        function suspect(url) {
+          if (Date.now() - left < LEAVE_MS) return;
+          missing = url || missing;
+          timer = timer || setTimeout(function () { timer = 0; recover(missing); }, WAIT_MS);
+        }
         function recover(url) {
           try {
             var last = +sessionStorage.getItem('mm-recover') || 0;
@@ -40,15 +56,15 @@
         }
         addEventListener('error', function (e) {
           var t = e.target;
-          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) recover(t.src);
+          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) suspect(t.src);
         }, true);
         addEventListener('vite:preloadError', function (e) {
-          recover(assetIn(e && e.payload && e.payload.message));
+          suspect(assetIn(e && e.payload && e.payload.message));
         });
         // import() sans dépendances à précharger : aucun élément <script>, aucun vite:preloadError, seulement ce rejet.
         addEventListener('unhandledrejection', function (e) {
           var message = String((e.reason && e.reason.message) || e.reason || '');
-          if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) recover(assetIn(message));
+          if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) suspect(assetIn(message));
         });
       })();
     </script>
@@ -576,10 +592,25 @@
             <div id="garage-spots" class="garage-spots" role="group" aria-label="Les objets du garage"></div>
             <div id="garage-visitors" class="garage-visitors-host"></div>
             <div class="home-trip">
-              <!-- Vélo ou course à pied, au-dessus de « Rouler » ; il suit aussi l'appareil qu'on connecte (app/sport-follower.ts). -->
+              <!-- Vélo ou course à pied, à gauche de la barre ; il suit aussi l'appareil qu'on connecte (app/sport-follower.ts). -->
               <div id="home-sport" class="home-sport sport-pick" role="group" aria-label="Sport">
                 <button type="button" data-sport="bike" aria-pressed="true" aria-label="Vélo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="4"/><circle cx="18.5" cy="16.5" r="4"/><path d="M5.5 16.5L9 9h7l2.5 7.5M9 9l3.5 7.5L16 9M8 6.5h3M16 9l-1-3h2.5"/></svg><span>Vélo</span></button>
                 <button type="button" data-sport="run" aria-pressed="false" aria-label="Course à pied"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="M6 11l3.5-3 4 1 2 3.5 3.5 1M12.5 9.5L10 14l4 3v5M10 14l-2 4H4"/></svg><span>Course</span></button>
+              </div>
+              <!-- Au garage : les trois cases de la sortie (ui/home/trip-bar-view.ts) ; en ancien menu, la ligne « Ta sortie » plus bas. -->
+              <div class="trip-slots">
+                <button id="trip-course" class="trip-slot" type="button" aria-haspopup="dialog" data-ready>
+                  <span class="trip-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l6-9 4 5 3-4 5 8z"/></svg><span data-t></span><svg class="trip-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <b data-t></b><span class="trip-sub" data-t></span>
+                </button>
+                <button id="trip-workout" class="trip-slot" type="button" aria-haspopup="dialog" data-ready>
+                  <span class="trip-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-5M9 19V6M14 19v-8M19 19V9"/></svg><span data-t></span><svg class="trip-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <b data-t></b><span class="trip-sub" data-t></span>
+                </button>
+                <button id="trip-device" class="trip-slot" type="button" aria-haspopup="dialog">
+                  <span class="trip-lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span data-t></span><svg class="trip-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+                  <b data-t></b><span class="trip-sub" data-t></span>
+                </button>
               </div>
               <div class="home-course-nav" role="group" aria-label="Parcours">
                 <button id="home-course-prev" type="button" aria-label="Parcours précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -595,7 +626,7 @@
               <p id="departure-line" class="departure-line" role="status" hidden></p>
               <button id="departure-cancel" class="departure-cancel" type="button" hidden>Annuler</button>
               <button id="home-ride" class="home-ride" type="button" disabled>
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><span id="home-ride-label">Rouler</span><span id="home-ride-departing" hidden>Départ…</span>
+                <svg class="ride-play" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg><svg class="ride-plug" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg><span id="home-ride-label">Rouler</span><span id="home-ride-departing" hidden>Départ…</span>
               </button>
             </div>
           </section>
@@ -619,7 +650,7 @@
           <!-- Le matériel du vélo ou de la course, ouvert en touchant le vélo ou les chaussures (ui/home/garage-gear-view.ts). -->
           <aside id="garage-gear" class="garage-panel" data-side="right" aria-labelledby="garage-gear-title">
             <header class="garage-panel-head">
-              <div><span id="garage-gear-kicker" class="home-kicker">Le vélo</span><h2 id="garage-gear-title">Matériel vélo</h2></div>
+              <div><span id="garage-gear-kicker" class="home-kicker">À vélo</span><h2 id="garage-gear-title">Ton home trainer</h2></div>
               <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </header>
             <p class="garage-panel-hint">Choisis un appareil : tu vas l’installer pendant que la recherche Bluetooth s’ouvre.</p>

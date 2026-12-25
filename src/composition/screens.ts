@@ -18,13 +18,14 @@ export function composeScreens(w: Wiring): void {
   const home = new HomeView(WORLDS, w.prefs, () => w.rideSession.active || w.runActive(), {
     courseSelected: (course) => {
       w.courseShown?.(course);
+      if (courseUiReady) w.tripBar?.refresh();
       if (w.rideSession.active || w.runActive()) return;
       w.journey.setCourse(course.id);
       w.syncViewWorld(); // un parcours d'un autre monde : la vue 3D se refait pour lui
       if (courseUiReady) w.hud.refreshRoute();
     },
     // Du garage à la route (composition/departure.ts) ; un second toucher pendant le départ ne relance rien.
-    startRide: () => w.departure.start(),
+    startRide: () => w.tripBar?.start() || w.departure.start(),
     resumeRide: () => router.go('sortie'),
   }, w.winter);
   w.home = home;
