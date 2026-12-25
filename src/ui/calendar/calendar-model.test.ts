@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, startError, timeText } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -71,5 +71,40 @@ describe('la saisie d’un rendez-vous', () => {
   it('propose le prochain quart d’heure, une heure plus tard', () => {
     expect(defaultStart(at(12, 7))).toEqual({ date: '2026-12-23', time: '13:15' });
     expect(defaultStart(at(23, 30))).toEqual({ date: '2026-12-24', time: '00:30' });
+  });
+});
+
+describe('les mots de l’enseigne', () => {
+  const named = (over: Partial<GroupEvent> = {}) => event({ workout: { name: 'Sweet spot' } as GroupEvent['workout'], riders: ['Léa Martin', 'tom'], ...over });
+
+  it('sépare le jour, l’heure et la séance', () => {
+    const now = at(12);
+    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'] });
+    expect(signContent(named(), false, now).when).toBe('Aujourd’hui');
+    expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).when).toBe('Sam. 26');
+  });
+
+  it('salle ouverte : elle le dit', () => {
+    expect(signContent(named(), true, at(18, 25))).toMatchObject({ open: true, when: 'Ouverte', time: '18:30', name: 'Sweet spot' });
+  });
+
+  it('montre les initiales de quatre inscrits, puis le reste', () => {
+    expect(initials('Léa Martin')).toBe('LM');
+    expect(initials('tom')).toBe('T');
+    expect(initials('  ')).toBe('?');
+    expect(signContent(named({ riders: ['A', 'B', 'C', 'D', 'E', 'F'] }), false, at(12)).riders).toEqual(['A', 'B', 'C', 'D', '+2']);
+  });
+});
+
+describe('les écrans du panneau', () => {
+  it('par la porte : les amis d’abord, les rendez-vous à part, la programmation derrière eux', () => {
+    expect(panelScreen({ friends: true, listing: false, planning: false })).toEqual({ screen: 'friends', title: 'Avec les amis', back: false });
+    expect(panelScreen({ friends: true, listing: true, planning: false })).toEqual({ screen: 'list', title: 'Rendez-vous', back: true });
+    expect(panelScreen({ friends: true, listing: true, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
+  });
+
+  it('par la pastille « Calendrier » : « À venir », sans écran des amis', () => {
+    expect(panelScreen({ friends: false, listing: false, planning: false })).toEqual({ screen: 'list', title: 'À venir', back: false });
+    expect(panelScreen({ friends: false, listing: false, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
   });
 });

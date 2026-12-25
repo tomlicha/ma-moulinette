@@ -48,13 +48,13 @@ src/
 │  ├─ group/          règles du suivi (écart, aide, décrochage) et point de groupe (allure commune d'une séance de groupe)
 │  ├─ whatsnew/       catalogue des nouveautés et sélection de ce qu'on présente
 │  ├─ garage/         le garage de l’accueil : plan de la pièce, metteur en scène des gestes du personnage (docs/design/accueil-garage.md)
-│  ├─ sound/          ce qu'on entend en roulant : sol, niveaux, coureurs proches, lieux
+│  ├─ sound/          ce qu'on entend, en roulant (sol, niveaux, coureurs proches, lieux) et au garage
 │  ├─ course/         réseau routier, parcours, vélodrome, données des parcours (courses/)
 │  └─ workout/        modèle de séance, lecture .zwo/.erg/.mrc, runner, zones, blocs, bibliothèques
 ├─ infra/
 │  ├─ offline/        le service worker vu de l'application (AppUpdater) : version en attente, activation, purge
 │  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
-│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pneu, de l'air, des coureurs et des lieux
+│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pneu, de l'air, des coureurs, des lieux et du garage
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
 │  ├─ sync/           synchronisation avec le compte
@@ -100,6 +100,7 @@ Les classes de `app/` ont chacune une seule raison de changer :
 | `WorkoutSession` | la séance choisie et son déroulement ; la consigne ERG qu'elle impose | la sortie (l'appelant démarre l'une avec l'autre), l'export, le récapitulatif |
 | `RideKeeper` | la sortie en cours tenue pour le carnet : une mesure par seconde, écritures en route et à la fin ([carnet](design/carnet.md)) | d'où viennent les mesures, où le carnet est gardé |
 | `Soundscape` | le son de la sortie : quand on entend quelque chose, et quoi ([environnement sonore](superpowers/specs/2026-12-24-environnement-sonore-design.md)) | comment le son se fabrique (`infra/audio/`), l'écran, les réglages gardés (`SoundSettings`) |
+| `GarageScape` | le son du garage : quand on y entend quelque chose, le dehors qui entre puis s'efface | ce qui fait du bruit (`GarageEar`, `domain/sound/garage-mix.ts`), comment il se fabrique |
 | `RunSession` | une course à pied virtuelle : départ, pas de 100 ms qui fait avancer le coureur avec ce que disent le tapis et le capteur de foulée, zone d'allure, arrêt | l'écran, la vue 3D (ils s'abonnent à `tick`), d'où viennent les mesures (`reading` injecté) |
 
 Ces classes se parlent par **événements typés** (`shared/util/typed-emitter.ts`) : `RideSession` publie `started`, `tick`, `paused`, `resumed`, `stopped` ; `TrainerController` publie `state` et `erg` ; `WorkoutSession` publie `state`, `changed`, `started`, `stepped`, `completing`, `ended` ; `DeviceManager` publie `changed`, `heartRateState`, `recall`, `launchSettled` ; `RideViewLoader` publie `progress`, `ready`, `lost`, `retrying`, `unavailable` ; `RideExport` publie `changed`, `resumed` ; `EditorSession` publie `opened`, `changed`, `focused`. Les écouteurs sont appelés dans l'ordre d'abonnement, de façon synchrone : l'ordre des effets reste lisible. `composition/` y branche la vue 3D, la salle, l'export, le récapitulatif et les boutons.

@@ -234,6 +234,22 @@ Mêmes conditions (WebGL2 **logiciel**), avant → après. Distances comptées d
 
 - Dans le budget fixé (+60 000 triangles, +10 appels). Six maillages au plus, dessinés à moins de 220 m, sans ombre portée. Le placement prend environ 0,12 s à la construction de la vue, par petites tranches (11 ms au plus, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
 
+## Mont-Tremblant : les bâtiments (25 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec la rue vivante → avec les façades. Points pris près des maisons, caméra posée au bord de la route.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 59 300 m (rue Saint-Jovite) | 1,909 → 1,951 millions | 170 → 178 |
+| 59 560 m | 1,962 → 2,005 millions | 154 → 162 |
+| Commerces de Saint-Jovite, de face | 1,623 → 1,669 millions | 123 → 131 |
+| Grand bâtiment à toit plat | 1,830 → 1,871 millions | 168 → 176 |
+| Maison du chemin Duplessis | 1,894 → 1,898 millions | 158 → 163 |
+| Station | 1,955 → 1,974 millions | 257 → 264 |
+| Saint-Jovite, l'hiver | 1,616 → 1,661 millions | 120 → 128 |
+
+- Dans le budget fixé (+60 000 triangles, +10 appels). Les détails et les pignons sont sept lots et un, dessinés à moins de 220 m, sans ombre portée ; les recouper par cases de terrain coûtait jusqu'à +76 appels. La construction prend environ 0,1 à 0,2 s de plus, par tranches d'environ 5 ms une fois le code chaud (24 ms pour la première, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.
@@ -587,15 +603,6 @@ La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en 
 
 `ShadowRelief` gagne un palier avant le retrait. **Allégées** après quinze secondes (hors lancement, cadence déjà à 30) dont plus d'un quart des images au-delà de 40 ms, quelle que soit la résolution : les autres coureurs ne projettent plus d'ombre (`OthersLayer.setShadows`) et la carte d'ombre est divisée par deux (l'ombre du cycliste redevient douce : 6,8 cm par texel sur téléphone). **Retirées** ensuite comme avant (une minute au plancher de résolution). Pas de retour en arrière pendant une sortie ; l'allègement n'est pas retenu d'un lancement à l'autre.
 
-## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
-
-**Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.
-
-- **Cause** : `alleySpots` (`render/world/cross-streets.ts`) essaie un point tous les 2 m de chaque rue, des deux côtés, d'un seul bloc, et calculait d'abord les 12 points de la ruelle puis leurs `nearestRoad` et `groundY` pour presque tous (132 000 et 66 000 appels) avant de regarder si des immeubles bouchaient le passage. **1 106 ms d'un bloc** sous Node, à 1,8 s de la construction du monde.
-- **Correction** : `alleySpotsSteps` (un `yield` tous les 16 essais) et des contrôles du moins cher au plus cher : immeubles sur les 12 points, murs de part et d'autre, puis seulement le sol, les rues transversales et `nearestRoad` sur les rares candidats (768 et 384 appels). **1 106 → 50 ms, mêmes 32 ruelles** aux mêmes places (empreinte dans `cross-streets.test.ts`). Plus longue tranche de la construction du monde : 1 152 → 56 ms (`WORLD_STEPS='15 christmas'`).
-- **Navigateur**, A/B alterné, tâches longues du lancement : 1 200 à 1 500 ms → 140 à 410 ms.
-- **Leçon** : un parcours ajouté pour un seul itinéraire se paie au lancement des autres tant que le monde est commun. Après toute PR qui ajoute du calcul dans `buildWorldSteps`, lancer `WORLD_STEPS='15 christmas' npx vitest run tools/perf/world-steps.test.ts` : aucune tranche au-dessus de 50 ms.
-
 ## Les rues de Montréal et le décor de Noël en tranches (25 décembre 2026)
 
 Suite de la régression du 24 décembre ci-dessus. En décembre l'application tourne avec **Noël et l'hiver** : le banc de la sortie doit s'y mettre (`christmas&hiver` dans la requête), sinon il rate les plus gros blocs. `WORLD_STEPS='30 christmas winter'`, Node, ordinateur, tranches de plus de 30 ms de `buildWorldSteps` :
@@ -693,3 +700,12 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
 | Téléphone ×4, première image | 46,1 s | 38,4 s | −17 % |
 
 Les chiffres de la section précédente ont été pris un autre jour, sur un processeur dans un autre état : comparer `calculé` à `précalculé` à l'intérieur de chaque tableau, pas d'un tableau à l'autre. Téléphone = ×4, aucun Pixel 9 mesuré. **Reste** : décor de Noël, tampons de géométrie (rubans de route, relief, eau, montagnes), textures d'usure du sol (0,5 s) ; les shaders (14 s sur ×4) restent le premier poste.
+
+## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
+
+**Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.
+
+- **Cause** : `alleySpots` (`render/world/cross-streets.ts`) essaie un point tous les 2 m de chaque rue, des deux côtés, d'un seul bloc, et calculait d'abord les 12 points de la ruelle puis leurs `nearestRoad` et `groundY` pour presque tous (132 000 et 66 000 appels) avant de regarder si des immeubles bouchaient le passage. **1 106 ms d'un bloc** sous Node, à 1,8 s de la construction du monde.
+- **Correction** : `alleySpotsSteps` (un `yield` tous les 16 essais) et des contrôles du moins cher au plus cher : immeubles sur les 12 points, murs de part et d'autre, puis seulement le sol, les rues transversales et `nearestRoad` sur les rares candidats (768 et 384 appels). **1 106 → 50 ms, mêmes 32 ruelles** aux mêmes places (empreinte dans `cross-streets.test.ts`). Plus longue tranche de la construction du monde : 1 152 → 56 ms (`WORLD_STEPS='15 christmas'`).
+- **Navigateur**, A/B alterné, tâches longues du lancement : 1 200 à 1 500 ms → 140 à 410 ms.
+- **Leçon** : un parcours ajouté pour un seul itinéraire se paie au lancement des autres tant que le monde est commun. Après toute PR qui ajoute du calcul dans `buildWorldSteps`, lancer `WORLD_STEPS='15 christmas' npx vitest run tools/perf/world-steps.test.ts` : aucune tranche au-dessus de 50 ms.

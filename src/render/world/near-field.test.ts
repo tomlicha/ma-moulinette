@@ -46,6 +46,17 @@ describe('splitByCell', () => {
 });
 
 describe('NearField', () => {
+  it('laisse entiers les lots que d’autres tiennent près du cycliste (`userData.nearby`)', () => {
+    const root = new THREE.Group();
+    const details = lot([10, 600]);
+    details.userData.nearby = true;
+    root.add(details);
+    const field = new NearField();
+    field.adopt(root, 100);
+    expect(root.children).toEqual([details]);
+    expect(field.size).toBe(0);
+  });
+
   it('ne montre que ce qui est à portée, par objet ou par parent', () => {
     const root = new THREE.Group();
     root.add(lot([0, 1000]));

@@ -22,6 +22,8 @@ export interface DoorState {
   connected: boolean;
   shown: readonly Visitor[];
   more: number;
+  /** Tous mes amis en ligne, au-delà de ceux qu'on voit : les tuiles du panneau. */
+  friends: readonly Visitor[];
   notice?: string;
 }
 
@@ -30,8 +32,10 @@ export interface DoorClock {
   clearTimer(id: unknown): void;
 }
 
-/** Tant que la liste est ouverte, on redemande qui est là. */
+/** Tant que la porte est ouverte, on redemande qui est là. */
 export const DOOR_REFRESH_MS = 5000;
+/** Au garage, porte fermée : les noms dehors restent à peu près justes. */
+export const DOOR_REST_MS = 30_000;
 
 /**
  * Après une arrivée ou un départ, la porte redemande qui est là, ce délai après : la salle n'en traite qu'une demande par
@@ -40,21 +44,19 @@ export const DOOR_REFRESH_MS = 5000;
 export const DOOR_ROSTER_MS = 1200;
 
 /**
- * La porte du garage (docs/design/accueil-garage.md) : elle publie les amis qu'on voit dehors ; sa liste ouverte, elle
- * redemande qui est là, et un ami touché se rejoint (ou dit pourquoi pas). La liste de la salle date de sa dernière
- * réponse : qui est parti depuis n'est plus dehors, et une arrivée, ou un départ qui la concerne, garage à l'écran et
- * panneau « En ligne » fermé, la redemande.
+ * La porte du garage (docs/design/accueil-garage.md) : elle publie mes amis en ligne ; ouverte (le panneau « Avec les
+ * amis »), elle redemande qui est là, et un ami qu'on veut rejoindre se rejoint (ou elle dit pourquoi pas). La liste de la
+ * salle date de sa dernière réponse : qui est parti depuis n'est plus dehors, et une arrivée, ou un départ qui la concerne,
+ * garage à l'écran et panneau « En ligne » fermé, la redemande.
  */
 export class GarageDoor {
   private opened = false;
+  /** `undefined` tant que personne n'a dit si le garage est à l'écran. */
+  private visible: boolean | undefined;
   private notice: string | undefined;
   private timer: unknown;
   private rosterTimer: unknown;
-  /** Le garage est à l'écran (`look` puis `away`). */
-  private watching = false;
-  private shown: readonly Visitor[] = [];
-  /** Amis qui attendent une place dehors. */
-  private more = 0;
+  private last: DoorState = { open: false, connected: false, friends: [], shown: [], more: 0 };
 
   constructor(
     private readonly online: DoorOnline,
@@ -65,32 +67,38 @@ export class GarageDoor {
     online.onRoster((left) => this.roster(left));
   }
 
-  get open(): boolean {
+  get isOpen(): boolean {
     return this.opened;
+  }
+
+  /** Ce qu'elle a publié en dernier. */
+  get state(): DoorState {
+    return this.last;
   }
 
   /** Les amis dehors à cet instant, sans ceux que la salle ne connaît plus. */
   outside(): readonly Visitor[] {
-    return this.shown.filter((r) => this.online.here(r.slot));
+    return this.last.shown.filter((r) => this.online.here(r.slot));
   }
 
-  /** Un coup d'œil dehors : une seule demande, sans minuterie (les amis visibles dès l'accueil). */
-  look(): void {
-    this.watching = true;
-    this.online.refresh();
+  /**
+   * Le garage est à l'écran (ou ne l'est plus) : à l'écran, les amis dehors se redemandent ; caché, plus rien ne se demande
+   * mais la porte reste comme elle était (un onglet quitté ne perd pas ce qu'on remplissait). Quitter l'accueil la ferme.
+   */
+  setVisible(on: boolean): void {
+    if (on === this.visible) return;
+    this.visible = on;
+    if (!on) {
+      if (this.rosterTimer !== undefined) this.clock.clearTimer(this.rosterTimer);
+      this.rosterTimer = undefined;
+      return this.arm();
+    }
+    this.ask();
     this.publish();
   }
 
-  /** Le garage quitte l'écran : la liste se ferme, plus rien n'est demandé. */
-  away(): void {
-    this.watching = false;
-    if (this.rosterTimer !== undefined) this.clock.clearTimer(this.rosterTimer);
-    this.rosterTimer = undefined;
-    this.close();
-  }
-
-  toggle(): void {
-    if (this.opened) return this.close();
+  open(): void {
+    if (this.opened) return;
     this.opened = true;
     this.notice = undefined;
     this.ask();
@@ -100,13 +108,12 @@ export class GarageDoor {
   close(): void {
     if (!this.opened) return;
     this.opened = false;
-    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
-    this.timer = undefined;
+    this.arm();
     this.publish();
   }
 
-  /** Un ami touché. */
-  pick(slot: number): void {
+  /** « Rejoindre », sur la tuile d'un ami. */
+  join(slot: number): void {
     const r = this.present().find((v) => v.slot === slot);
     if (!r) return;
     const why = !r.riding ? `${r.name} ne roule pas pour le moment.` : !r.open ? `${r.name} n’accepte pas d’être rejoint.` : this.online.blockReason();
@@ -120,14 +127,22 @@ export class GarageDoor {
 
   private ask(): void {
     this.online.refresh();
-    this.timer = this.clock.setTimer(() => this.ask(), DOOR_REFRESH_MS);
+    this.arm();
+  }
+
+  /** La prochaine demande : vite porte ouverte, de temps en temps au garage, jamais ailleurs. */
+  private arm(): void {
+    if (this.timer !== undefined) this.clock.clearTimer(this.timer);
+    this.timer = undefined;
+    const ms = this.visible === false ? 0 : this.opened ? DOOR_REFRESH_MS : this.visible ? DOOR_REST_MS : 0;
+    if (ms) this.timer = this.clock.setTimer(() => this.ask(), ms);
   }
 
   private roster(left: boolean): void {
     // Un départ ne compte que s'il est de ceux qu'on montre, ou s'il peut libérer une place à un ami qui attend.
-    const concerned = !left || this.more > 0 || this.shown.some((r) => !this.online.here(r.slot));
+    const concerned = !left || this.last.more > 0 || this.last.shown.some((r) => !this.online.here(r.slot));
     this.publish();
-    if (!concerned || !this.watching || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
+    if (!concerned || !this.visible || this.rosterTimer !== undefined) return; // toute une rafale pour une seule demande
     this.askLater(false);
   }
 
@@ -150,9 +165,8 @@ export class GarageDoor {
 
   private publish(): void {
     const connected = this.online.connected();
-    const { shown, more } = pickVisitors(connected ? this.present() : []);
-    this.shown = shown;
-    this.more = more;
-    this.show({ open: this.opened, connected, shown, more, notice: this.notice });
+    const { friends, shown, more } = pickVisitors(connected ? this.present() : []);
+    this.last = { open: this.opened, connected, friends, shown, more, notice: this.notice };
+    this.show(this.last);
   }
 }
