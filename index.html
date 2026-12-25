@@ -554,6 +554,14 @@
             </div>
             <!-- Le garage ou l’ancien menu (docs/design/accueil-garage.md) : ui/home/home-style-view.ts. -->
             <button id="home-style-chip" class="home-chip home-style-chip" type="button" aria-label="Revenir à l’ancien menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Ancien menu</span></button>
+            <!-- Le menu du garage (ui/home/garage-menu-view.ts) : caché jusqu’à ce que le garage soit chargé, et en ancien menu. -->
+            <nav id="garage-menu" class="garage-menu" aria-label="Menu" hidden>
+              <button type="button" data-menu="friends" aria-label="Amis"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.4c2 .8 3.5 2.9 3.5 5.6"/></svg><span>Amis</span><i aria-hidden="true"></i></button>
+              <button type="button" data-menu="challenges" aria-label="Défis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4c0 3 1.2 4.5 3.3 4.8M17 6h3c0 3-1.2 4.5-3.3 4.8M12 14v3M8.5 20h7M10 17h4"/></svg><span>Défis</span><i aria-hidden="true"></i></button>
+              <button type="button" data-menu="outfit" aria-label="Tenue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4L4 6.5l1.5 4L8 9.5V20h8V9.5l2.5 1L20 6.5 15.5 4c-.6 1.5-1.9 2.3-3.5 2.3S9.1 5.5 8.5 4z"/></svg><span>Tenue</span><i aria-hidden="true"></i></button>
+              <button type="button" data-menu="me" aria-label="Moi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.6-4 3.7-6.3 7.5-6.3s6.9 2.3 7.5 6.3"/></svg><span>Moi</span><i aria-hidden="true"></i></button>
+              <button type="button" data-menu="settings" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span><i aria-hidden="true"></i></button>
+            </nav>
           </header>
 
           <!-- Le garage du coureur (docs/design/accueil-garage.md) : la scène 3D occupe tout l'écran ; on touche ses objets
@@ -639,6 +647,19 @@
             <div id="garage-gear-list" class="garage-locker-list"></div>
             <a class="garage-panel-more" href="#appareils">Tous les réglages des appareils</a>
           </aside>
+          <!-- « Réglages » du menu (ui/home/garage-menu-view.ts). -->
+          <aside id="garage-settings" class="garage-panel" data-side="right" aria-labelledby="garage-settings-title">
+            <header class="garage-panel-head">
+              <div><h2 id="garage-settings-title">Réglages</h2></div>
+              <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <div class="garage-settings-rows">
+              <button type="button" data-row="accounts"><span><b>Comptes reliés</b><small>Strava, intervals.icu, Garmin…</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button type="button" data-row="devices"><span><b>Appareils</b><small>home trainer, cardio, tapis</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button type="button" data-row="news"><span><b>Nouveautés</b><small>ce qui a changé</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+              <button type="button" data-row="classic"><span><b>Ancien menu</b><small>revenir à l’accueil d’avant</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+          </aside>
           <!-- Le vestiaire : la caméra vient au personnage, la scène reste claire (ui/home/garage-wardrobe-view.ts). -->
           <aside id="garage-wardrobe" class="garage-panel garage-wardrobe" data-side="right" data-scrimless aria-labelledby="garage-wardrobe-title">
             <header class="garage-panel-head">
@@ -651,6 +672,8 @@
           <aside id="garage-rider" class="garage-panel garage-rider" data-side="right" data-scrimless aria-labelledby="garage-rider-title">
             <header class="garage-panel-head">
               <div><span id="garage-rider-kicker" class="home-kicker">Cycliste</span><h2 id="garage-rider-title">Ma fiche</h2></div>
+              <!-- Mon niveau : ouvre la progression. Caché tant que le carnet n’est pas lu. -->
+              <button id="garage-rider-level" class="gr-level" type="button" aria-haspopup="dialog" hidden><span><b></b><small></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
               <button class="garage-panel-close" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             </header>
             <div id="garage-rider-body" class="gr-body"></div>

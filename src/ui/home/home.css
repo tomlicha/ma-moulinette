@@ -184,7 +184,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .home > .home-top > * { pointer-events: auto; }
 :where(:root:not([data-home=classic])) .home-brand { background: rgb(255 250 242 / .9); }
 :where(:root:not([data-home=classic])) .home-chips { display: flex; flex: none; gap: 10px; margin-inline: auto; }
-:where(:root:not([data-home=classic])) .home .home-chips { margin-inline: auto 0; }
+:where(:root:not([data-home=classic])) .home .home-chips { margin-inline: 0 auto; }
 /* Sur l'accueil, la scène porte les nouveautés (l'enveloppe), les autres en ligne (la porte) et les appareils (le placard). */
 :where(:root:not([data-home=classic])) .home .chip-news, :where(:root:not([data-home=classic])) .home .chip-online, :where(:root:not([data-home=classic])) .home .chip-devices { display: none; }
 :where(:root:not([data-home=classic])) .home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
@@ -196,6 +196,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='ok'] i { background: #2B8A3E; box-shadow: 0 0 0 3px rgb(43 138 62 / .2); }
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='busy'] i { background: #C2257A; }
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='error'] i { background: #C92A2A; }
+/* La fiche et le niveau sont au menu du garage (« Moi »), l'ancien menu dans ses réglages : seul un garage en panne le montre ici. */
+:where(:root:not([data-home=classic])) .home .chip-rider, :root:not([data-home=classic]) .home:not([data-garage='failed']) .home-style-chip { display: none; }
 :where(:root:not([data-home=classic])) .chip-rider { padding: 0 18px 0 6px; white-space: nowrap; flex: none; }
 :where(:root:not([data-home=classic])) .chip-rider img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #E2E4E7; }
 
@@ -223,7 +225,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) button.garage-spot:hover { border-color: rgb(255 255 255 / .85); background: rgb(255 255 255 / .1); }
 :where(:root:not([data-home=classic])) button.garage-spot:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; border-color: #fff; }
 :where(:root:not([data-home=classic])) .garage-spot-tag { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; padding: 3px 10px; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem/1.3 Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
-:where(:root:not([data-home=classic])) .garage-spot[data-tag='always'] .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:hover .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:focus-visible .garage-spot-tag { opacity: 1; }
+:where(:root:not([data-home=classic])) .garage-spot:hover .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:focus-visible .garage-spot-tag { opacity: 1; }
 /* L'étiquette d'un objet bas (vélo, tapis) se pose dessous, celle d'un objet haut dessus. */
 :where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 :where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
@@ -408,14 +410,12 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 }
 
 /*
- * Téléphone en paysage (iPhone 13 844 × 390, Pixel 9 915 × 412) : la même scène ; la barre du bas plus basse, la marque
- * sans fond. Les panneaux vont bord à bord, sur toute la hauteur, sans coins arrondis, en dehors des zones sûres.
+ * Téléphone en paysage (iPhone 13 844 × 390, Pixel 9 915 × 412) : la même scène ; la barre du bas plus basse, la marque et le
+ * menu alignés sur elle. Les panneaux vont bord à bord, sur toute la hauteur, sans coins arrondis, en dehors des zones sûres.
  */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  :where(:root:not([data-home=classic])) .home > .home-top { padding: 8px 12px; }
-  :where(:root:not([data-home=classic])) .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
-  :where(:root:not([data-home=classic])) .chip-devices, :where(:root:not([data-home=classic])) .chip-rider span { display: none; }
-  :where(:root:not([data-home=classic])) .home-chips { margin-inline: auto 0; }
+  :where(:root:not([data-home=classic])) .home > .home-top { padding: 8px max(44px, env(safe-area-inset-right)) 8px max(44px, env(safe-area-inset-left)); }
+  :where(:root:not([data-home=classic])) .chip-rider span { display: none; }
   :where(:root:not([data-home=classic])) .chip-rider { width: 48px; height: 48px; padding: 0; justify-content: center; border: 2px solid #fff; }
   :where(:root:not([data-home=classic])) .chip-rider img { width: 100%; height: 100%; border: 0; }
   /* La barre sur toute la largeur, entre les encoches : elle couvre les chaussures, que la case « Tapis » remplace. */
@@ -669,7 +669,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 }
 
 /* L'ancien menu n'a rien du garage : ni scène, ni objets, ni ses panneaux. */
-:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
+:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, .garage-menu, #garage-settings, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
 :root:where([data-home=classic]) .home .garage-computer-account { display: contents; }
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */

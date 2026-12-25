@@ -89,7 +89,9 @@ module.exports = async function progress({ browser, url }) {
                 })
                 .map((el) => `${box.className.split(' ')[0]} > ${el.tagName.toLowerCase()}.${el.className} « ${el.textContent.trim().slice(0, 30)} »`),
         );
-      const chip = document.getElementById('home-rider-open');
+      // Le niveau se lit sur l'entrée « Moi » du menu du garage ; la pastille du coureur, elle, reste à l'ancien menu.
+      const me = document.querySelector('#garage-menu:not([hidden]) [data-menu="me"]');
+      const chip = me && document.documentElement.dataset.home !== 'classic' ? me : document.getElementById('home-rider-open');
       const screen = document.querySelector('dialog.progress-screen');
       const p = (k) => screen?.querySelector(`[data-p="${k}"]`);
       const recap = [...document.querySelectorAll('dialog.recap')].find((d) => d.open);
@@ -99,7 +101,7 @@ module.exports = async function progress({ browser, url }) {
       return {
         label,
         wide: innerWidth >= 1100,
-        chip: chip?.getAttribute('aria-label') ?? null,
+        chip: document.getElementById('home-rider-open')?.getAttribute('aria-label') ?? null,
         chipInView: home ? inView(chip) : null,
         // La pastille ne recouvre ni la marque ni le compte.
         chipClear: home
@@ -111,7 +113,7 @@ module.exports = async function progress({ browser, url }) {
                 return a.right <= b.left + 0.5 || a.left >= b.right - 0.5 || a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5;
               })
           : null,
-        chipShows: home ? (shown(chip.querySelector('.lv-badge')) ? 'jeton' : shown(chip.querySelector('.lv-line')) ? 'ligne' : 'rien') : null,
+        chipShows: home ? (shown(chip.querySelector('.lv-badge, i')) ? 'jeton' : shown(chip.querySelector('.lv-line')) ? 'ligne' : 'rien') : null,
         screen: screen?.open ?? false,
         rides: p('rides')?.children.length ?? 0,
         records: screen?.open ? [...p('records').querySelectorAll('td')].filter((td) => / W$/.test(td.textContent)).length : null,
@@ -240,11 +242,12 @@ module.exports = async function progress({ browser, url }) {
   const banner = new Steps(async (label) => ({ label, ...(bannerSeen ?? (await page.evaluate(() => window.__measureBanner()))) }));
   const capture = (name) => screenshot(page, path.join(ROOT, '.e2e', `progress-${name}-${profile}.png`));
 
-  // L'accueil : le niveau sur la pastille du coureur (la progression se charge à part).
+  // L'accueil : le niveau sur « Moi », au menu du garage (la progression se charge à part).
   await page.waitForSelector('#home-rider-open.chip-level[aria-label^="Ma progression"]', { state: 'attached', timeout: 60_000 });
+  await page.waitForSelector('#garage-menu:not([hidden])', { state: 'attached', timeout: 60_000 });
   await sleep(500);
   const home = await steps.mark('accueil : niveau sur la pastille', { chip: /^Ma progression : niveau \d+/, chipInView: true, chipClear: true });
-  if (home.chipShows === 'rien') steps.fail('accueil : la pastille ne montre aucun niveau');
+  if (home.chipShows === 'rien') steps.fail('accueil : « Moi » ne montre aucun niveau');
   await capture('accueil');
 
   // L'écran Progression : la montée.
@@ -549,6 +552,7 @@ module.exports = async function progress({ browser, url }) {
   // De retour à l'accueil, la pastille a suivi.
   await page.reload();
   await page.waitForSelector('#home-rider-open.chip-level[aria-label^="Ma progression"]', { state: 'attached', timeout: 60_000 });
+  await page.waitForSelector('#garage-menu:not([hidden])', { state: 'attached', timeout: 60_000 });
   await page.evaluate(() => (location.hash = '#accueil'));
   await sleep(500);
   await steps.mark('accueil après la sortie', { chipInView: true, chipClear: true, chip: (label) => label !== home.chip });

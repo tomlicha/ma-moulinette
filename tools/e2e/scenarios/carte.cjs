@@ -170,7 +170,7 @@ module.exports = async function carte({ browser, url }) {
   // L'ancien menu : sa carte détaillée reste ouverte quand on revient à l'onglet.
   await page.evaluate(() => (location.hash = '#accueil'));
   await sleep(600);
-  await page.locator('#home-style-chip').click();
+  await page.evaluate(() => document.getElementById('home-style-chip').click()); // au garage : « Réglages », « Ancien menu » (garage.cjs)
   await sleep(600);
   await page.evaluate(() => document.getElementById('course-map').click());
   await sleep(400);

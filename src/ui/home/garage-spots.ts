@@ -13,25 +13,24 @@ export interface SpotRect {
 
 interface SpotSpec {
   label: string;
-  /** Étiquette courte, montrée au survol, ou toujours pour les objets qui ouvrent un panneau. */
+  /** Étiquette courte, montrée au survol et au clavier : le mot du menu et de la barre. */
   tag: string;
-  always?: boolean;
 }
 
 /** Du fond vers l'avant : un objet posé devant un autre (l'enveloppe sur le bureau, le personnage) passe dessus. */
 export const SPOTS: Record<GarageSpot, SpotSpec> = {
-  wardrobe: { label: 'La penderie : ta tenue', tag: 'Penderie', always: true },
-  board: { label: 'Le tableau : ta séance', tag: 'Séance', always: true },
-  showcase: { label: 'La vitrine : tes défis', tag: 'Vitrine', always: true },
-  poster: { label: 'L’affiche : les parcours', tag: 'Parcours', always: true },
+  wardrobe: { label: 'La penderie : ta tenue', tag: 'Tenue' },
+  board: { label: 'Le tableau : ta séance', tag: 'Séance' },
+  showcase: { label: 'La vitrine : tes défis', tag: 'Défis' },
+  poster: { label: 'L’affiche : les parcours', tag: 'Parcours' },
   posterPrev: { label: 'Parcours précédent', tag: 'Précédent' },
   posterNext: { label: 'Parcours suivant', tag: 'Suivant' },
-  computer: { label: 'L’ordinateur : tes connexions', tag: 'Connexions', always: true },
-  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis', always: true },
+  computer: { label: 'L’ordinateur : tes comptes reliés', tag: 'Comptes reliés' },
+  door: { label: 'La porte du garage : rouler avec d’autres', tag: 'Amis' },
   envelope: { label: 'Nouveautés', tag: 'Nouveautés' },
   shoes: { label: 'Les chaussures de course', tag: 'Tapis' },
   bike: { label: 'Le vélo', tag: 'Home trainer' },
-  rider: { label: 'Ma fiche de coureur', tag: 'Moi', always: true },
+  rider: { label: 'Ma fiche de coureur', tag: 'Moi' },
 };
 
 /** Taille minimale d'une cible tactile, en px. */
@@ -60,7 +59,6 @@ export class GarageSpotsView {
       b.type = 'button';
       b.className = 'garage-spot';
       b.dataset.spot = id;
-      if (spec.always) b.dataset.tag = 'always';
       b.setAttribute('aria-label', spec.label);
       const tag = document.createElement('span');
       tag.className = 'garage-spot-tag';
