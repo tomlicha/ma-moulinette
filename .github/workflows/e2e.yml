@@ -3,31 +3,32 @@ on:
   workflow_dispatch:
 jobs:
   diag:
-    name: diag (${{ matrix.app }}, ${{ matrix.charge }})
+    name: diag (même machine, ${{ matrix.quoi }})
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        app: [claude/garage-menu, main]
-        charge: [suite, lent]
+        quoi: [resolution, levelup]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
-      - run: |
-          git config --global --add safe.directory "$PWD"
-          git fetch --depth 1 origin ${{ matrix.app }}
-          git checkout FETCH_HEAD -- src index.html
       - run: npm ci
       - run: npm i --no-save playwright@1.65.2
-      - if: matrix.charge == 'suite'
-        run: npm run e2e -- app monde son pente finish group online --profile ipad --workers 1
-      - if: matrix.charge == 'lent'
-        run: |
-          for i in 1 2 3; do node -e "for(;;);" & done
-          npm run e2e -- online --profile ipad --workers 1 || true
-          npm run e2e -- online --profile ipad --workers 1
+      - run: |
+          grep -m1 "model name" /proc/cpuinfo
+          git config --global --add safe.directory "$PWD"
+          git fetch --depth 1 origin claude/garage-menu:refs/diag/menu
+          git fetch --depth 1 origin "$MAIN_SHA:refs/diag/main"
+          for v in main menu main menu; do
+            echo "DIAG ===== $v"
+            git rm -rq --cached src index.html; rm -rf src index.html
+            git checkout refs/diag/$v -- src index.html
+            timeout 1500 npm run e2e -- ${{ matrix.quoi }} --profile ipad --workers 1 || true
+          done
+        env:
+          MAIN_SHA: bbdb8fa8747e2dd4c43fa6a5791bb18dade3a27c

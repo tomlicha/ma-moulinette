@@ -119,8 +119,12 @@ module.exports = async function levelup({ browser, url }) {
     }
     /** La fête à l'écran, son apparition finie. */
     async function party() {
-      await page.waitForSelector('#hud .hud-party:not([hidden])', { state: 'attached', timeout: 180_000 });
+      const since = Date.now(); let on = true;
+      (async () => { while (on) { console.log('DIAG ' + Math.round((Date.now() - since) / 1000) + ' s ' + (await page.evaluate(async () => { let n = 0; const t = performance.now(); while (performance.now() - t < 3000) { await new Promise(requestAnimationFrame); n++; } return JSON.stringify({ ips: +(n / ((performance.now() - t) / 1000)).toFixed(2), hud: document.querySelector('#hud .hud-left')?.innerText.replace(/\s+/g, ' '), bar: document.querySelector('#hud .hud-level')?.innerText.replace(/\s+/g, ' '), voile: [...document.querySelectorAll('[data-view="sortie"] [class*=loading], [data-view="sortie"] [class*=prep]')].map((e) => e.className + ':' + e.hidden).join(), carrefour: document.querySelector('#hud [data-h="junction"]')?.hidden }); }).catch((e) => e.message.split('\n')[0]))); await sleep(12000); } })();
+      try {
+      await page.waitForSelector('#hud .hud-party:not([hidden])', { state: 'attached', timeout: 420_000 });
       await sleep(500);
+      } finally { on = false; console.log('DIAG fête après ' + Math.round((Date.now() - since) / 1000) + ' s'); }
     }
     const hidden = () => page.evaluate(() => document.querySelector('#hud .hud-party').hidden);
 
