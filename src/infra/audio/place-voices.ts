@@ -1,8 +1,11 @@
 import { PLACES, type Place, type PlaceMix, type PlaceVoice } from '../../domain/sound/places';
 import { seamless } from './seamless';
 
-/** Niveau de chaque lieu à son plein, réglé à la mesure (tools/audio/preview.cjs) : un fond, sous le pneu. */
-const LEVELS: Record<Place, number> = { birds: 0.9, woods: 1.2, city: 1.3, water: 1.5 };
+/**
+ * Niveau de chaque lieu à son plein, réglé à la mesure (tools/audio/preview.cjs). Le vent dans les arbres et la rumeur de la
+ * ville sont des souffles continus : plus bas que les oiseaux, sinon ils font un bruit blanc.
+ */
+const LEVELS: Record<Place, number> = { birds: 0.9, woods: 0.4, city: 0.65, water: 0.95 };
 /** Un lieu s'installe et s'efface doucement (constante de temps, en s). */
 const GLIDE_S = 1.2;
 /** Fondu qui ferme la boucle, et bouts laissés de côté (le MP3 y ajoute du silence), en s. */

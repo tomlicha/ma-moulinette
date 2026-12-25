@@ -40,6 +40,7 @@ const IGNORED = [
 
 const SCENARIOS = {
   boot: ['src/composition/**', 'src/ui/home/**', 'src/app/settings-store.ts'],
+  reprise: ['index.html', 'src/infra/offline/**'],
   autostart: ['src/app/{auto-start,ride-session,workout-session,trainer-controller}.ts', 'src/domain/workout/runner.ts'],
   app: [
     'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager,settings-store}.ts',
@@ -168,8 +169,8 @@ const SCENARIOS = {
     'src/composition/{world-map,garage-kit}.ts',
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{tremblant-*,nearby-instances,street-parts,part-shapes}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
+  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{tremblant-*,road-signs,real-buildings,near-field,nearby-instances,storefront-parts,street-parts,part-shapes}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,road-signs,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [

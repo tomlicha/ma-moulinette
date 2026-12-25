@@ -308,7 +308,12 @@ module.exports = async function group({ playwright, browser, url }) {
   const stop = sent.at(-1);
   clearInterval(timer);
   timer = setInterval(() => socket.send(snapshot({ slot: 2, edgeRank: stop.edgeRank, forward: stop.forward, sM: stop.sM, speedMs: 0, tMs: Date.now() - t0 })), 250);
-  await waitFor(() => document.querySelector('.leader-beacon')?.hidden === false, 30000);
+  // L'écart de la liste doit avoir bougé aussi : après une capture qui fige la page, la position de Lucie date, et un chevron
+  // paraît un instant alors qu'elle est encore à côté de nous.
+  await waitFor(() => {
+    const row = [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent));
+    return document.querySelector('.leader-beacon')?.hidden === false && row?.querySelector('.rn-gap')?.textContent !== '0 m';
+  }, 30000);
   await sleep(700); // le chevron glisse jusqu'à sa place, les panneaux sont remesurés
   const away = await leader();
   await steps.mark('séance de groupe : meneur séparé, un chevron le montre hors des panneaux', () => {

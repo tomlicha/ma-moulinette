@@ -9,8 +9,9 @@ import {
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld, type Edge } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
-import { sign } from './places';
-import { ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
+import { speedFaceMaterial, speedPlateGeometries, stopLineGeometry, stopSignGeometry } from './road-signs';
+import { streetGeometry } from './street-parts';
+import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
 /**
  * Le bord des routes de Mont-Tremblant, relevé dans OpenStreetMap (tools/routes/tremblant-roadside.mjs) : les lignes à
@@ -31,8 +32,12 @@ const TOWER_M = 28;
 const WIRE_SPREAD_M = 5.5;
 const TRAIL_HALF_M = 1.8;
 const TRAIL_LIFT_M = 0.25;
-/** Panneaux : distance à l'axe, en m. */
-const SIGN_LAT_M = ROAD_HALF + 2.2;
+/** Panneaux : distance à l'axe, en m. En deçà des poteaux électriques et des lampadaires (5,3 m) : aucun ne les masque. */
+const SIGN_LAT_M = ROAD_HALF + 1.2;
+/** Le mât d'un feu, plus loin : sa potence rejoint la chaussée. */
+const LIGHT_LAT_M = ROAD_HALF + 2.2;
+/** La ligne d'arrêt juste au-dessus du revêtement, en m. */
+const STOP_LINE_LIFT_M = 0.09;
 /** Les blocs des tranchées de roc : centre au sol, hauteur de la paroi, lacet et dévers. */
 function tremblantCuts(layout: WorldLayout) {
   const cuts: { x: number; z: number; height: number; yaw: number; tilt: number }[] = [];
@@ -89,7 +94,6 @@ const COLORS = {
   rock: 0x8f9298,
   cone: 0xf06a1d,
   table: 0x2f6db5,
-  pole: 0x6e7480,
 };
 
 type Pt = [number, number];
@@ -237,43 +241,97 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
   }
   yield;
 
-  // Panneaux : limites de vitesse dans chaque sens, arrêts et feux.
-  const masts = lot(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6).translate(0, 1.2, 0), COLORS.pole, 2 * (TREMBLANT_SPEEDS.length + TREMBLANT_STOPS.length));
-  const standAt = (e: Edge, s: number, forward: boolean, lines: string[], w: number, h: number, bg: number, ink: string) => {
+  // Panneaux : limites de vitesse dans chaque sens, arrêts et feux. Chacun est tourné vers qui arrive, à sa droite.
+  const prev = new Map<string, number>();
+  const speeds: { kmh: number; e: Edge; s: number; forward: boolean }[] = [];
+  for (const v of TREMBLANT_SPEEDS) {
+    const e = edgeOf(v.road);
+    const s = Math.min(Math.max(v.s, 30), e.lengthM - 30);
+    speeds.push({ kmh: v.kmh, e, s, forward: true });
+    const before = prev.get(v.road);
+    if (before) speeds.push({ kmh: before, e, s, forward: false });
+    prev.set(v.road, v.kmh);
+  }
+  const stand = (m: THREE.InstancedMesh, e: Edge, s: number, forward: boolean) => {
     const p = e.pointAt(s);
     const hd = e.headingAt(s);
     const side = sideOf(hd);
     const lat = (forward ? -1 : 1) * SIGN_LAT_M;
     const x = p.x + side.x * lat;
     const z = p.z + side.z * lat;
-    const y = layout.groundY(x, z);
-    dummy.position.set(x, y - 0.1, z);
-    dummy.rotation.set(0, 0, 0);
-    put(masts);
-    const panel = sign(lines, w, h, bg, ink);
-    panel.position.set(x, y + 2.2, z);
-    panel.rotation.y = Math.PI / 2 - hd + (forward ? Math.PI : 0) + Math.PI;
-    group.add(panel);
+    const ahead = forwardOf(hd);
+    const way = forward ? -1 : 1;
+    dummy.position.set(x, layout.groundY(x, z) - 0.1, z);
+    // La face (+x) regarde à contresens.
+    dummy.rotation.set(0, Math.atan2(-ahead.z * way, ahead.x * way), 0);
+    put(m);
   };
-  const prev = new Map<string, number>();
-  for (const v of TREMBLANT_SPEEDS) {
-    const e = edgeOf(v.road);
-    const s = Math.min(Math.max(v.s, 30), e.lengthM - 30);
-    standAt(e, s, true, ['VITESSE', 'MAXIMUM', String(v.kmh)], 0.75, 1.0, 0xffffff, '#111111');
-    const before = prev.get(v.road);
-    if (before) standAt(e, s, false, ['VITESSE', 'MAXIMUM', String(before)], 0.75, 1.0, 0xffffff, '#111111');
-    prev.set(v.road, v.kmh);
+  const painted = (geo: THREE.BufferGeometry, count: number) => {
+    const m = lot(geo, 0xffffff, count);
+    (m.material as THREE.MeshStandardNodeMaterial).vertexColors = true;
+    return m;
+  };
+
+  const plate = speedPlateGeometries();
+  const backs = painted(plate.back, speeds.length);
+  group.add(backs);
+  for (const kmh of new Set(speeds.map((v) => v.kmh))) {
+    const same = speeds.filter((v) => v.kmh === kmh);
+    const faces = new THREE.InstancedMesh(plate.face, speedFaceMaterial(kmh), same.length);
+    faces.name = `speed-${kmh}`;
+    faces.count = 0;
+    faces.receiveShadow = true;
+    faces.frustumCulled = false;
+    for (const v of same) {
+      stand(faces, v.e, v.s, v.forward);
+      stand(backs, v.e, v.s, v.forward);
+    }
+    group.add(faces);
   }
-  for (const st of TREMBLANT_STOPS) {
-    const e = edgeOf(st.road);
-    const s = Math.min(Math.max(st.s, 10), e.lengthM - 10);
-    if (st.kind === 'stop') {
-      for (const fwd of [true, false]) standAt(e, s, fwd, ['ARRÊT'], 0.8, 0.8, 0xc8102e, '#ffffff');
-    } else {
-      for (const fwd of [true, false]) standAt(e, s, fwd, ['●', '●', '●'], 0.45, 1.1, 0x23262b, '#e8b923');
+
+  const stopsOf = (kind: 'stop' | 'lights') =>
+    TREMBLANT_STOPS.filter((st) => st.kind === kind).map((st) => {
+      const e = edgeOf(st.road);
+      return { e, s: Math.min(Math.max(st.s, 10), e.lengthM - 10) };
+    });
+  const halts = stopsOf('stop');
+  const stopSigns = painted(stopSignGeometry(), 2 * halts.length);
+  stopSigns.name = 'stop-signs';
+  // La ligne barre la voie de qui s'arrête, à la hauteur de son panneau.
+  const stopLines = painted(stopLineGeometry(ROAD_HALF - 0.5), 2 * halts.length);
+  stopLines.name = 'stop-lines';
+  stopLines.castShadow = false;
+  for (const { e, s } of halts) {
+    for (const forward of [true, false]) {
+      stand(stopSigns, e, s, forward);
+      const p = e.pointAt(s);
+      const hd = e.headingAt(s);
+      const side = sideOf(hd);
+      const lat = ((forward ? -1 : 1) * ROAD_HALF) / 2;
+      dummy.position.set(p.x + side.x * lat, layout.y(e.altitudeAt(s), p.x, p.z) + STOP_LINE_LIFT_M, p.z + side.z * lat);
+      dummy.rotation.set(0, -hd, 0);
+      put(stopLines);
     }
   }
-  group.add(masts);
+
+  // Les feux : la potence jaune de Montréal, au-dessus de la chaussée.
+  const signals = stopsOf('lights');
+  const lights = painted(streetGeometry('light'), 2 * signals.length);
+  lights.name = 'traffic-lights';
+  for (const { e, s } of signals) {
+    for (const forward of [true, false]) {
+      const p = e.pointAt(s);
+      const side = sideOf(e.headingAt(s));
+      const way = forward ? -1 : 1;
+      const x = p.x + side.x * way * LIGHT_LAT_M;
+      const z = p.z + side.z * way * LIGHT_LAT_M;
+      dummy.position.set(x, layout.groundY(x, z) - 0.1, z);
+      // Son bras (+x) vers l'axe de la route.
+      dummy.rotation.set(0, Math.atan2(side.z * way, -side.x * way), 0);
+      put(lights);
+    }
+  }
+  group.add(stopSigns, stopLines, lights);
   yield;
 
   // Tranchées de roc le long de la voie rapide : là où le relief mesuré, à côté, domine la chaussée.

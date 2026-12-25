@@ -3,7 +3,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { alleySpots, cityMouths, crossClearings, inCrossStreet, inMouth, openSpans } from './cross-streets';
+import { alleySpots, alleySpotsSteps, cityMouths, crossClearings, inCrossStreet, inMouth, openSpans, type Alley } from './cross-streets';
 import { cityStreetStretches, inStreet } from './street-stretches';
 import { sideOf, WorldLayout } from './world-layout';
 
@@ -85,5 +85,27 @@ describe('les ruelles inventées', () => {
       }
     }
     for (const a of alleys) for (const b of alleys) if (a !== b && a.edge === b.edge && a.side === b.side) expect(Math.abs(a.s - b.s)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('restent les mêmes qu’avant le découpage en étapes, et se cherchent par petites tranches', () => {
+    // Les immeubles tels que le monde les pose : les rues transversales connaissent leurs débouchés.
+    const placed = drain(buildCityBuildings(layout, crossClearings(layout, mouths), undefined, mouths)).userData.footprints as CityBuilding[];
+    const steps = alleySpotsSteps(layout, stretches, mouths, placed);
+    let yields = 0;
+    let found: Alley[];
+    for (;;) {
+      const r = steps.next();
+      if (r.done) {
+        found = r.value;
+        break;
+      }
+      yields++;
+    }
+    // D'un seul bloc, la recherche figeait la page 1,1 s au lancement, sur tous les parcours.
+    expect(yields).toBeGreaterThan(300);
+    expect(found.length).toBe(32);
+    let hash = 0;
+    for (const ch of found.map((a) => `${a.edge}:${a.side}:${a.s}`).join('|')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    expect(hash).toBe(105181145);
   });
 });
