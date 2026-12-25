@@ -7,7 +7,8 @@ import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAva
 import { showBikeOptions } from '../core/bike-options';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
-import { compileRest } from '../core/precompile';
+import { compileRest, compileUnseen } from '../core/precompile';
+import { overFrames } from '../core/over-frames';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
 import type { Kit } from '../core/region-material';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
@@ -26,7 +27,7 @@ import { DOOR_RATE, Doorway, type PortalState } from './garage-doorway';
 import { GarageOutside, type OutsideFriend } from './garage-outside';
 import { GarageRider, type GarageBike } from './garage-rider';
 import { GarageShoes } from './garage-shoes';
-import { Runner } from '../riders/runner';
+import { runnerSteps } from '../riders/runner';
 import { buildGarageRoom, SKY, WARDROBE_REST, type GarageRoom } from './garage-room';
 import { boardCanvasSize, drawBoard, drawPoster, drawScreen, makeCanvas, type BoardPage, type MiniScreen, type PosterContent } from './garage-textures';
 
@@ -91,6 +92,8 @@ export class GarageView {
   private friendTri?: Promise<void>;
   private friendTriSource?: THREE.Group;
   private friendRunnerSource?: THREE.Group;
+  /** Un dessin d'ami est prêt à paraître : la scène est à redessiner. */
+  onChange?: () => void;
   /** Le rideau de la porte, levé au repos. */
   private readonly doorway = new Doorway();
   private posterPop = 1;
@@ -137,7 +140,7 @@ export class GarageView {
     this.bikes = new Map([['road', bikeModel]]);
     this.mountBike(bikeModel);
 
-    this.outside = new GarageOutside();
+    this.outside = new GarageOutside(undefined, undefined, (o) => this.prepareFriend(o));
     this.outside.group.visible = true;
     this.scene.add(this.outside.group);
     this.room.setDoor(this.doorway.lift);
@@ -386,10 +389,9 @@ export class GarageView {
       .then(async (avatar) => {
         if (this.disposed) return disposeTree(avatar);
         this.friendRunnerSource = avatar;
-        const sample = new Runner(avatar);
-        await this.renderer.compileAsync(sample.group, this.camera, this.scene).catch(() => {});
-        sample.dispose();
-        if (!this.disposed) this.outside.setRunners(avatar);
+        // L'écusson et les poses du modèle, une étape par image : d'un bloc, le premier coureur figeait la page.
+        await overFrames(runnerSteps(avatar));
+        if (!this.disposed) await this.outside.setRunners(avatar);
       })
       .catch((e: unknown) => {
         this.friendRunner = undefined; // le prochain ami à pied réessaie
@@ -404,12 +406,21 @@ export class GarageView {
       .then((bike) => {
         if (this.disposed) return disposeTree(bike);
         this.friendTriSource = bike;
-        this.outside.setTriBike(bike);
+        return this.outside.setTriBike(bike);
       })
       .catch((e: unknown) => {
         this.friendTri = undefined; // le prochain habillage réessaie
         console.warn('garage : vélo des amis indisponible', e);
       }));
+  }
+
+  /** Compile un coureur d'ami ou son dessin avant qu'il paraisse. En rendu logiciel, rien n'est compilé d'avance (`warm`). */
+  private async prepareFriend(object: THREE.Object3D): Promise<void> {
+    try {
+      if (!this.slow && !this.disposed) await compileUnseen(this.renderer, object, this.camera, this.scene);
+    } finally {
+      this.onChange?.();
+    }
   }
 
   /** Les amis montrés dehors (scénarios de bout en bout). */
@@ -719,6 +730,7 @@ export class GarageView {
   /** Rend tout : géométries, matières, textures, canevas peints, modèles, et le moteur avec son contexte graphique. */
   dispose(): void {
     this.disposed = true;
+    this.outside.dispose(); // les combinaisons en cours de construction s'arrêtent
     disposeTree(this.scene);
     for (const model of this.bikes.values()) disposeTree(model);
     if (this.friendAvatar) disposeTree(this.friendAvatar);

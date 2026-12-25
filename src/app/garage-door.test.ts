@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { VISITOR_PLACES } from '../domain/garage/layout';
 import type { Visitor } from '../domain/garage/visitors';
-import { GarageDoor, type DoorState } from './garage-door';
+import { WorldClient } from '../infra/net/world-client';
+import { DOOR_ROSTER_MS, GarageDoor, type DoorState } from './garage-door';
 
 const lea: Visitor = { slot: 4, name: 'Léa', friend: true, riding: true, open: true };
 
 function setup(block?: string) {
   let riders: Visitor[] = [];
   let changed: () => void = () => {};
-  let timer: (() => void) | undefined;
+  let roster: (left: boolean) => void = () => {};
+  let panel = false;
+  const gone = new Set<number>();
+  const timers = new Map<number, { cb: () => void; ms: number }>();
+  let ids = 0;
   let asked = 0;
   const joined: number[] = [];
   const states: DoorState[] = [];
@@ -17,13 +24,45 @@ function setup(block?: string) {
       riders: () => riders,
       refresh: () => asked++,
       onChange: (cb) => (changed = cb),
+      here: (slot) => !gone.has(slot),
+      onRoster: (cb) => (roster = cb),
+      panelOpen: () => panel,
       blockReason: () => block,
       join: (slot) => joined.push(slot),
     },
-    { setTimer: (cb) => (timer = cb), clearTimer: () => (timer = undefined) },
+    {
+      setTimer: (cb, ms) => {
+        timers.set(++ids, { cb, ms });
+        return ids;
+      },
+      clearTimer: (id) => void timers.delete(id as number),
+    },
     (s) => states.push(s),
   );
-  return { door, states, joined, asked: () => asked, tick: () => timer?.(), waiting: () => !!timer, answer: (r: Visitor[]) => ((riders = r), changed()) };
+  /** Fait sonner les minuteries en attente. */
+  const tick = () => {
+    for (const [id, t] of [...timers]) {
+      timers.delete(id);
+      t.cb();
+    }
+  };
+  return {
+    door,
+    states,
+    joined,
+    asked: () => asked,
+    tick,
+    waiting: () => timers.size > 0,
+    delays: () => [...timers.values()].map((t) => t.ms),
+    answer: (r: Visitor[]) => ((riders = r), changed()),
+    /** Des coureurs partent (la salle ne les connaît plus) ou, sans numéro, quelqu'un arrive. */
+    roster: (...left: number[]) => {
+      for (const slot of left) gone.add(slot);
+      roster(left.length > 0);
+    },
+    /** Le panneau « En ligne » s'ouvre ou se ferme. */
+    panel: (open: boolean) => (panel = open),
+  };
 }
 
 describe('GarageDoor', () => {
@@ -78,5 +117,156 @@ describe('GarageDoor', () => {
     idle.door.pick(4);
     expect(idle.joined).toEqual([]);
     expect(idle.states.at(-1)!.notice).toBe('Léa ne roule pas pour le moment.');
+  });
+});
+
+describe('GarageDoor : arrivées et départs dans la salle', () => {
+  const marc: Visitor = { slot: 5, name: 'Marc', friend: true, riding: true, open: true };
+
+  it('un ami parti n’est plus dehors, même liste fermée et avant toute réponse de la salle', () => {
+    const s = setup();
+    s.door.look();
+    s.answer([lea, marc]);
+    s.roster(4);
+    expect(s.states.at(-1)!.shown).toEqual([marc]);
+    expect(s.door.outside()).toEqual([marc]);
+  });
+
+  it('il ne se rejoint plus', () => {
+    const s = setup();
+    s.answer([lea]);
+    s.door.toggle();
+    s.roster(4);
+    s.door.pick(4);
+    expect(s.joined).toEqual([]);
+  });
+
+  it('garage à l’écran : une arrivée ou un départ redemande qui est là, une seule fois pour toute une rafale', () => {
+    const s = setup();
+    s.door.look();
+    s.answer([lea]);
+    const before = s.asked();
+    s.roster();
+    s.roster(4);
+    s.roster();
+    expect(s.asked()).toBe(before); // pas tout de suite : la salle ne traite qu’une demande par seconde
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+    expect(DOOR_ROSTER_MS).toBeGreaterThan(1000);
+    s.tick();
+    expect(s.asked()).toBe(before + 1);
+    s.roster();
+    s.tick();
+    expect(s.asked()).toBe(before + 2);
+  });
+
+  it('garage quitté : plus de demande, et la liste se ferme', () => {
+    const s = setup();
+    s.door.look();
+    s.door.toggle();
+    s.roster();
+    s.door.away();
+    expect(s.door.open).toBe(false);
+    expect(s.waiting()).toBe(false);
+    s.roster();
+    expect(s.waiting()).toBe(false);
+  });
+
+  it('fermer la liste, garage à l’écran, n’arrête pas de redemander', () => {
+    const s = setup();
+    s.door.look();
+    s.door.toggle();
+    s.door.close();
+    s.roster();
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+  });
+
+  it('panneau « En ligne » ouvert : rien n’est demandé, pour ne pas écraser sa recherche ; fermé, la porte rattrape', () => {
+    const s = setup();
+    s.door.look();
+    const before = s.asked();
+    s.panel(true);
+    s.roster();
+    s.tick();
+    s.tick();
+    expect(s.asked()).toBe(before);
+    s.panel(false);
+    s.tick(); // la salle ignorerait une demande à moins d'une seconde de la dernière du panneau : encore un tour
+    expect(s.asked()).toBe(before);
+    s.tick();
+    expect(s.asked()).toBe(before + 1);
+    expect(s.waiting()).toBe(false);
+  });
+
+  it('un départ qui ne concerne pas la porte ne redemande rien ; une arrivée, si', () => {
+    const s = setup();
+    s.door.look();
+    s.answer([lea, { ...marc, friend: false }]);
+    s.roster(5);
+    expect(s.waiting()).toBe(false);
+    s.roster();
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+  });
+
+  it('des amis attendent faute de place : tout départ redemande qui est là', () => {
+    const s = setup();
+    s.door.look();
+    s.answer(Array.from({ length: VISITOR_PLACES.length + 1 }, (_, k) => ({ ...lea, slot: 10 + k })));
+    expect(s.states.at(-1)!.more).toBe(1);
+    s.roster(99);
+    expect(s.delays()).toEqual([DOOR_ROSTER_MS]);
+  });
+
+  it('un ami à pied qui quitte la salle n’est pas redessiné en cycliste, puis revient à son retour', () => {
+    let socket!: { onmessage: ((ev: MessageEvent) => unknown) | null };
+    const world = new WorldClient(COL_DES_ERABLES, {
+      url: 'ws://test',
+      now: () => 0,
+      createSocket: () => {
+        const made = { binaryType: 'arraybuffer' as BinaryType, readyState: 1, onopen: null, onclose: null, onmessage: null, onerror: null, send: () => {}, close: () => {} };
+        socket = made;
+        return made;
+      },
+    });
+    const hear = (msg: object) => socket.onmessage!({ data: JSON.stringify(msg) } as MessageEvent);
+    let riders: Visitor[] = [lea];
+    let answered = () => {};
+    let roster: (left: boolean) => void = () => {};
+    let ask: (() => void) | undefined;
+    world.onRoster = (event) => roster(event === 'leave');
+    const door = new GarageDoor(
+      {
+        connected: () => world.status === 'online',
+        riders: () => riders,
+        refresh: () => answered(),
+        onChange: (cb) => (answered = cb),
+        here: (slot) => world.has(slot),
+        onRoster: (cb) => (roster = cb),
+        panelOpen: () => false,
+        blockReason: () => undefined,
+        join: () => {},
+      },
+      { setTimer: (cb) => (ask = cb), clearTimer: () => (ask = undefined) },
+      () => {},
+    );
+    /** Ce que la page dessine dehors (composition/garage-kit.ts). */
+    const drawn = () => door.outside().map((v) => ({ slot: v.slot, sport: world.lookOf(v.slot).sport }));
+    const seen: ReturnType<typeof drawn>[] = [];
+    world.onLook = () => seen.push(drawn());
+    world.connect();
+    hear({ type: 'welcome', slot: 1, members: [{ slot: 4, name: 'Léa', look: { sport: 'run', outfit: {}, activity: 'free' } }] });
+    door.look();
+    expect(drawn()).toEqual([{ slot: 4, sport: 'run' }]);
+
+    seen.length = 0;
+    hear({ type: 'leave', slot: 4 }); // son allure est oubliée avant que le départ soit annoncé
+    expect(seen).toEqual([[]]);
+    expect(drawn()).toEqual([]);
+
+    // Elle revient, sous un autre numéro : la porte redemande qui est là.
+    riders = [{ ...lea, slot: 7 }];
+    hear({ type: 'join', slot: 7, name: 'Léa' });
+    hear({ type: 'look', slot: 7, sport: 'run', outfit: {}, activity: 'free' });
+    ask!();
+    expect(drawn()).toEqual([{ slot: 7, sport: 'run' }]);
   });
 });
