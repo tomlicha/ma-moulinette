@@ -15,7 +15,7 @@ function camera() {
 
 const marker = () => new LeaderMarker(new LeaderCrown(new THREE.Texture()), new LeaderSight());
 const lucie = (x: number): RemoteRiderView => ({
-  slot: 2, name: 'Lucie', d: 0, point: { x, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure: 'm',
+  slot: 2, name: 'Lucie', d: 0, point: { x, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure: 'm', sport: 'bike', outfit: {}, activity: 'free',
 });
 /** Lucie dessinée, la tête à 1,5 m à l’aplomb de `x`. */
 const drawnAt = (x: number) => ({ headOf: (_slot: number, out: THREE.Vector3) => out.set(x, 1.5, 0) });

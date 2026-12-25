@@ -241,3 +241,48 @@ describe('les devantures et les murales changent la façade', () => {
     expect(m!.sy).toBeLessThan(16);
   });
 });
+
+describe('l’hiver sur les façades', () => {
+  const block = [b(), b({ x: 40 }), b({ x: 80 }), b({ x: 120 }), b({ x: 160 }), b({ x: 200 }), b({ x: 240 }), b({ x: 280 })];
+  const near = { ...flatSite, distToRoad: (_x: number, z: number) => Math.abs(z - 16) };
+  const all = (snowy: boolean) => block.flatMap((o) => partsOf(o, { ...near, snowy }));
+
+  it('n’ajoute rien hors saison', () => {
+    expect(of(all(false), 'lights')).toEqual([]);
+    expect(of(all(false), 'snowman')).toEqual([]);
+    expect(all(true).filter((p) => p.part !== 'lights' && p.part !== 'snowman')).toEqual(all(false));
+  });
+
+  it('pend des guirlandes à une partie des balcons, sur leur garde-corps', () => {
+    const list = all(true);
+    const balconies = of(list, 'balcony');
+    const onBalcony = of(list, 'lights').filter((l) => l.sx === 1);
+    expect(onBalcony.length).toBeGreaterThan(balconies.length * 0.2);
+    expect(onBalcony.length).toBeLessThan(balconies.length * 0.8);
+    for (const l of onBalcony) {
+      const home = balconies.find((p) => Math.abs(p.x - l.x) < 0.01);
+      expect(home).toBeDefined();
+      expect(l.y).toBeCloseTo(home!.y + 0.93, 2);
+      expect(l.z).toBeCloseTo(home!.z + 0.82, 2);
+    }
+  });
+
+  it('en tend aussi au-dessus de quelques portes, plus courtes', () => {
+    const list = of(all(true), 'lights').filter((l) => l.sx < 1);
+    expect(list.length).toBeGreaterThan(0);
+    for (const l of list) expect(l.y).toBeCloseTo(2.55, 2);
+  });
+
+  it('plante un bonhomme dans quelques jardins, hors de l’allée de la porte', () => {
+    const list = all(true);
+    const men = of(list, 'snowman');
+    expect(men.length).toBeGreaterThan(0);
+    expect(men.length).toBeLessThan(of(list, 'lawn').length / 2);
+    for (const m of men) {
+      const lawn = of(list, 'lawn').find((l) => Math.abs(m.x - l.x) < l.sx / 2 && m.z > l.z && m.z < l.z + l.sz);
+      expect(lawn).toBeDefined();
+      // L'allée est au quart gauche du jardin : le bonhomme est à droite.
+      expect(m.x).toBeGreaterThan(lawn!.x);
+    }
+  });
+});

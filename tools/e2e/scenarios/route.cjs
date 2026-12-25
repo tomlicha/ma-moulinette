@@ -63,7 +63,7 @@ module.exports = async function route({ playwright, browser, url }) {
     const send = (m) => ws.send(JSON.stringify(m));
     send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: 'Tom L.' }, { slot: 2, name: 'Lucie' }] });
     ws.onMessage(async (raw) => {
-      if (typeof raw !== 'string') return;
+      if (typeof raw !== 'string' || raw === 'ping') return;
       const msg = JSON.parse(raw);
       heard.push(msg);
       if (msg.type === 'time') send({ type: 'time', c: msg.c, s: Date.now() });

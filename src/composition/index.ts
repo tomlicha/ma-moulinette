@@ -11,6 +11,7 @@ import { composeLastRide } from './last-ride';
 import { composeLaunch } from './launch';
 import { composeOnline } from './online';
 import { composePlatform } from './platform';
+import { composePresence } from './presence';
 import { composeProgress } from './progress';
 import { composeRecap } from './recap';
 import { composeRide } from './ride';
@@ -59,6 +60,7 @@ function composeModules(): void {
   composeDeparture(w); // « Rouler » : du garage à la route, le calque blanc, la ligne d'attente
   composeCalendar(w); // le calendrier des séances de groupe (chargé à part)
   composeWardrobe(w); // la tenue choisie, sur le coureur et son portrait ; sa source rejoint la synchronisation d'account
+  composePresence(w); // ce que les autres voient de moi : tenue, sport, activité, place à l'arrêt
   composeWhatsNew(w); // la carte et le journal des nouveautés ; leurs repères rejoignent la synchronisation d'account
   composeUpdate(w); // la pastille « Mettre à jour » et la recherche de nouvelles versions
   composeGarage(w); // le garage 3D de l'accueil : appareils, tableau, affiche, ordinateur (chargé à part)

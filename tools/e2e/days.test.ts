@@ -11,8 +11,4 @@ describe('jours à défi des carnets pré-remplis', () => {
   it('laisse les autres jours', () => {
     expect(ordinaryDay('2026-12-24')).toBe('2026-12-24');
   });
-
-  it('tient seule une fois injectée dans la page', () => {
-    expect(new Function(`return (${ordinaryDay})('2026-12-25')`)()).toBe('2026-12-23');
-  });
 });

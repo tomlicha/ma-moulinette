@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, AFTER_GPU, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -134,6 +134,13 @@ describe('carte fichiers → scénarios e2e', () => {
       fast: ['boot'],
       alone: ['bluetooth', 'montreal', 'hiver'],
     });
+  });
+
+  it('tenue se joue seul à la suite de la perte GPU : le job « seuls » approche déjà du délai sur iPad', () => {
+    const { include } = buildMatrix(splitSteps(['boot', 'route', 'tenue', 'gpu']));
+    expect(include.find((j) => j.part === 'seuls').scenarios).toBe('route');
+    expect(include.find((j) => j.part === 'perte GPU')).toMatchObject({ scenarios: 'gpu tenue', workers: 1 });
+    for (const n of AFTER_GPU) expect(ALONE).toContain(n);
   });
 
   it('progress attend 30 s de sortie comptées (le bandeau du défi) : joué seul, sinon il dépasse 3 min à 3 par processeur', () => {

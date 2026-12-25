@@ -1,4 +1,5 @@
 import type { Journey } from '../domain/sim/journey';
+import { isParked, type Activity, type LookSport } from '../domain/progress/wardrobe/look';
 import { ClimbCounter } from '../domain/sim/climb-counter';
 import { draftFrom } from '../domain/sim/draft';
 import { DEFAULT_RIDER } from '../domain/sim/physics';
@@ -15,6 +16,9 @@ export interface NearbyRider {
   point: { x: number; z: number; heading: number };
   speedMs: number;
   riding: boolean;
+  /** À pied ou garé, il n'abrite pas (absents : un cycliste). */
+  sport?: LookSport;
+  activity?: Activity;
 }
 
 /** Ce que la sortie publie à chaque pas : où en est le cycliste, avec les mesures qui l'ont fait avancer. */
@@ -262,7 +266,8 @@ export class RideSession extends TypedEmitter<{
 
   /** Aspiration derrière les coureurs que la salle montre : recalculée à chaque pas, avec la position du coureur local. */
   private updateDraft(ride: Ride): void {
-    const others = this.deps.riders();
+    // Ni un coureur à pied ni un coureur garé au bord de la route n'abritent.
+    const others = this.deps.riders().filter((r) => r.sport !== 'run' && !isParked({ activity: r.activity ?? 'free', riding: r.riding }));
     if (others.length === 0) {
       this.draftReduction = 0;
       ride.setDraft(0);

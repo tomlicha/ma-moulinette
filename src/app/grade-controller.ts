@@ -52,6 +52,8 @@ export class GradeController {
   private throttle = new GradeThrottle();
   private readonly slew = new GradeSlew();
   private erg = false;
+  /** Consignes ERG parties dont le trainer n'a pas encore accusé réception. */
+  private ergWrites = 0;
 
   /** ERG engagé : la consigne de puissance prime, l'envoi de la pente du parcours est suspendu. */
   get ergActive(): boolean {
@@ -61,6 +63,19 @@ export class GradeController {
   setErgActive(on: boolean): void {
     this.erg = on;
     if (!on) this.throttle.reset(); // en sortie, la prochaine mise à jour renvoie la pente du parcours
+  }
+
+  /**
+   * Une consigne ERG part : aucune pente du parcours tant qu'elle n'est pas acquittée ou refusée. Envoyée pendant ce
+   * temps, la pente passerait derrière elle dans la file du trainer et le sortirait de l'ERG, sans que rien ne la renvoie.
+   */
+  async holdWhile(ergWrite: Promise<void>): Promise<void> {
+    this.ergWrites++;
+    try {
+      await ergWrite;
+    } finally {
+      this.ergWrites--;
+    }
   }
 
   /** Active ou coupe les vitesses virtuelles : le prochain pas renvoie la pente sans attendre, pour que le changement se sente. */
@@ -105,7 +120,7 @@ export class GradeController {
         )
       : course;
     const gradePct = round2(this.slew.next(target, u.nowMs));
-    if (!u.canSimulate || this.erg || !this.throttle.shouldSend(gradePct, u.nowMs)) return undefined;
+    if (!u.canSimulate || this.erg || this.ergWrites > 0 || !this.throttle.shouldSend(gradePct, u.nowMs)) return undefined;
     this.throttle.markSent(gradePct, u.nowMs);
     return { gradePct, massKg: u.rider.massKg, ...model, ...(native ? { gearRatio: u.gearing.virtualRatio } : {}) };
   }

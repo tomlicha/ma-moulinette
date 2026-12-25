@@ -263,6 +263,22 @@ describe('RideSession', () => {
       vi.advanceTimersByTime(300);
       expect(session.draft).toBeGreaterThan(0.2);
     });
+
+    it.each([
+      ['un coureur à pied', { sport: 'run' as const, activity: 'run' as const, riding: true }],
+      ['un coureur garé', { sport: 'bike' as const, activity: 'idle' as const, riding: false }],
+    ])('%s juste devant ne donne rien', (_, other) => {
+      const { session, readings, journey } = setup({
+        riders: () => {
+          const me = journey.pointAt(session.snapshot?.distanceM ?? 0);
+          return [{ point: { x: me.x + 2 * Math.cos(me.heading), z: me.z + 2 * Math.sin(me.heading), heading: me.heading }, speedMs: 3, ...other }];
+        },
+      });
+      readings.record({ powerW: 250 });
+      session.start(80, COURSE);
+      vi.advanceTimersByTime(300);
+      expect(session.draft).toBe(0);
+    });
   });
 
   describe('suivi', () => {

@@ -35,6 +35,8 @@ import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
 import { buildCityStreets } from './city-streets';
+import { buildRaceDay } from './race-day';
+import { FINISH_LINE, raceClearings } from './race-day-layout';
 import type { Storefront } from './storefronts';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
 import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpots, cityMouths, crossClearings, inCrossStreet, openSpans, type Alley, type Mouth } from './cross-streets';
@@ -176,6 +178,8 @@ const GRAVEL = 0x9a8f7e;
 const EARTH = 0x7a6248;
 /** Rayon de la placette ronde d'un bout de route (demi-tour, pied d'ascenseur), en m. */
 const JUNCTION_RADIUS_M = 12;
+/** Rayon gardé libre le long de l'arrivée de Montréal un jour de course, depuis l'axe, en m. */
+const RACE_CLEAR_M = 13;
 
 type Keep = (e: Edge, i: number, s0: number, s1: number) => boolean;
 
@@ -826,6 +830,16 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     xmas.gifts = xmas.gifts.filter(open);
     xmas.garlands = xmas.garlands.filter((g) => open(g.a) && open(g.b));
   }
+  // Le jour de course, à l'arrivée de Montréal : ni décor de Noël, ni rue garnie, ni arbre dans la fête.
+  const raced = raceClearings(layout, RACE_CLEAR_M);
+  if (xmas) {
+    const calm = (t: { x: number; z: number }) => !raced.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < c.r);
+    xmas.trees = xmas.trees.filter(calm);
+    xmas.canes = xmas.canes.filter(calm);
+    xmas.snowmen = xmas.snowmen.filter(calm);
+    xmas.gifts = xmas.gifts.filter(calm);
+    xmas.garlands = xmas.garlands.filter((g) => calm(g.a) && calm(g.b));
+  }
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
   // Les voitures garées et le mobilier des rues, autour du cycliste seulement : ils laissent la place au décor de Noël.
   const festive = xmas
@@ -836,10 +850,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
       ]
     : [];
-  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[]);
+  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced);
+  yield;
+  const raceDay = layout.network.edges.has(FINISH_LINE.edge) ? yield* buildRaceDay(layout) : undefined;
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
-  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...tremblantCutClearings(layout)], winter);
+  const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...raced, ...tremblantCutClearings(layout)], winter);
   yield;
   const road = yield* buildRoad(layout, winter, mouths, alleys);
   yield;
@@ -883,6 +899,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // multipliaient, alors que ses triangles pèsent peu. Au loin, `GroundedInstances` retire ce qui n'a pas de sol dessiné.
   yield;
   group.add(plane, water, places.group, realSites, realBuildings, cityBuildings, cityStreets, roadside, bridges, skiArea, tremblantRoadside, skyRoad.group, cableCar.group);
+  if (raceDay) group.add(raceDay.group);
   const christmas = xmas ? yield* buildChristmas(xmas) : undefined;
   if (christmas) group.add(christmas.group);
   // Les flocons, seulement s'il y a de l'hiver dans ce monde.
@@ -967,10 +984,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       houses.update(terrain);
       decor.prime(x, z);
       christmas?.update(x, z);
+      raceDay?.update(x, z);
     },
     *primeSteps(x, z, nearOnly = false) {
       // Avant la précompilation des shaders : sinon elle prépare le décor de Noël de tout le réseau.
       christmas?.update(x, z);
+      raceDay?.update(x, z);
       near.update(x, z);
       details.update(x, z);
       parked.update(x, z);
@@ -1005,6 +1024,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
       skyRoad.update(dtS, rideSpeed, cabinPose, rider);
       cableCar.update(dtS, cabinPose?.cable ? cabinPose : undefined, rider);
       if (rider) christmas?.update(rider.x, rider.z);
+      if (rider) raceDay?.update(rider.x, rider.z);
     },
     placeCabins(rider) {
       skyRoad.update(0, 0, undefined, rider);

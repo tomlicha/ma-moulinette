@@ -91,6 +91,11 @@ const SCENARIOS = {
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride,recap}.ts',
     'src/app/ride-carry-on.ts', 'src/ui/recap/{recap,carry-on-text}.ts',
   ],
+  tenue: [
+    'src/domain/progress/wardrobe/look.ts', 'src/app/look-announcer.ts', 'src/composition/{presence,presence-kit,run,ride,online,garage-kit,wardrobe}.ts',
+    'src/render/riders/{others,others-model,rider-kit,rider,runner,chest-logo,suit-print}.ts', 'src/render/garage/{garage-outside,garage-view}.ts',
+    'src/infra/net/{world-client,stay-visible,group-protocol,protocol}.ts', 'src/ui/ride/{rider-tags,near-riders}.ts', 'src/ui/home/garage-visitors-view.ts',
+  ],
   passing: [
     'src/domain/sim/{passing,lane-fit,lane-motion}.ts', 'src/render/{ride-view.ts,core/chase-lane.ts,riders/{traffic,others,others-model,road-pose}.ts}',
     'src/infra/net/{world-client,protocol,interpolation}.ts', 'src/composition/{hud,online}.ts',
@@ -150,6 +155,7 @@ const SCENARIOS = {
   ],
   bluetooth: [
     'src/app/{bluetooth-status,connection-reporter,launch-reporter,power-loss-diagnostics,cog-diagnostics,drop-diagnostics}.ts', 'src/ui/devices/bluetooth-*.ts',
+    'src/app/{grade-controller,trainer-controller,workout-session}.ts',
     'src/infra/sensors/ble/**', 'src/infra/telemetry/**', 'src/composition/bluetooth.ts', 'tools/e2e/scenarios/bluefy.cjs',
   ],
   bluefy: ['src/infra/sensors/ble/**', 'src/composition/{bluetooth,browser-gate}.ts', 'src/infra/native/**'],
@@ -160,7 +166,7 @@ const SCENARIOS = {
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
   tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [
@@ -225,8 +231,15 @@ const LONG = ['recap'];
  * ouvert ; une page figée par les voisins les laisse passer sans les voir.
  * `progress` : son bandeau de défi vient après 30 s de sortie comptées, qui avancent au rythme des images ; sur mac à 3,
  * processeur à 99 %, plus de 3 min deux fois de suite (24 décembre 2026, 831 s).
+ * `tenue` : deux vues 3D (garage et route) et des coureurs à préparer ; à 3 sur iphone13 et ipad, la vue de la route n'était
+ * pas prête au bout de 600 s au premier essai (24 décembre 2026).
  */
-const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress'];
+const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'bluetooth', 'montreal', 'hiver', 'levelup', 'progress', 'tenue'];
+/**
+ * Joués seuls aussi, mais à la suite de la perte GPU : le job « seuls » durait déjà 47 à 50 min sur iPad (24 décembre 2026),
+ * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
+ */
+const AFTER_GPU = ['tenue'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -387,8 +400,8 @@ function buildMatrix(steps) {
     { part: 'rapides', names: steps.fast, only: null },
     // `gpu` (4 reconstructions de la vue, ~500 s sous WebKit sans GPU) a son job : il ne retarde pas `app`.
     // La vue 3D en rendu continu et les scénarios de l'horloge réelle : un seul à la fois, la machine pour eux.
-    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? [])], only: null },
-    { part: 'perte GPU', names: steps.threeD.filter((n) => n === 'gpu'), only: null },
+    { part: 'seuls', names: [...steps.threeD.filter((n) => n !== 'gpu'), ...(steps.alone ?? []).filter((n) => !AFTER_GPU.includes(n))], only: null },
+    { part: 'perte GPU', names: [...steps.threeD.filter((n) => n === 'gpu'), ...(steps.alone ?? []).filter((n) => AFTER_GPU.includes(n))], only: null },
     { part: 'récapitulatif', names: steps.long, only: 'desktop' },
   ];
   const include = [];
@@ -402,4 +415,4 @@ function buildMatrix(steps) {
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };

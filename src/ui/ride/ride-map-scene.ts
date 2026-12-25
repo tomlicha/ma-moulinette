@@ -19,6 +19,7 @@ export const BRANCH_M = 300;
 
 export interface MapRider extends Pt {
   slot: number;
+  jerseyColor?: number;
 }
 
 export interface MapOption {
@@ -81,7 +82,7 @@ export function junctionScene(journey: Journey, p: PendingJunction): MapJunction
  */
 export function buildScene(journey: Journey, distanceM: number, nearby: NearbyRiders | undefined, junction?: MapJunction): MapScene {
   const here = journey.pointAt(distanceM);
-  const riders = nearby ? [...nearby.ahead, ...nearby.behind].map((r) => ({ x: r.x, z: r.z, slot: r.slot })) : [];
+  const riders = nearby ? [...nearby.ahead, ...nearby.behind].map((r) => ({ x: r.x, z: r.z, slot: r.slot, jerseyColor: r.jerseyColor })) : [];
   return {
     self: { x: here.x, z: here.z, heading: here.heading },
     behind: along(journey, distanceM - BEHIND_M, distanceM),
