@@ -37,5 +37,6 @@
   "schedule": 9,
   "boot": 7,
   "runcalib": 4,
-  "noel": 3
+  "noel": 3,
+  "reprise": 40
 }
