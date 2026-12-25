@@ -82,7 +82,7 @@ const SCENARIOS = {
     'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
   ],
   calendar: [
-    'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,garage-kit,group,online-kit}.ts', 'src/app/{events-book,group-session}.ts',
+    'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,garage-kit,group,online-kit}.ts', 'src/app/{events-book,group-session,invite-flow}.ts',
     'src/domain/group/{calendar,ics}.ts', 'src/infra/net/{events,events-protocol,world-client,group-protocol,protocol}.ts',
     'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
     'src/app/today-choice.ts', 'src/domain/workout/today-choice.ts', 'src/composition/{workout,today-kit,recap}.ts',
