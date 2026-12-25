@@ -55,7 +55,7 @@ export class GarageVisitorsView {
   render(s: DoorState): void {
     this.names.replaceChildren(
       ...s.shown.map((v) => {
-        // Le prénom seul, et « ▸ » s'il roule : trois noms tiennent côte à côte sur un téléphone.
+        // Le prénom seul, « ▸ » s’il roule et, dessous, ce qu’il fait : trois noms tiennent côte à côte sur un téléphone.
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'garage-visitor';
