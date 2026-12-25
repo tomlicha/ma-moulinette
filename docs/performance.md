@@ -291,6 +291,13 @@ Pixel 9 réel et relevés des téléphones ([détail, méthode et limites](audit
 - **Garage** : à l’écran en 2,3 s (1,2 s au retour), puis **environ 47 s d’à-coups** (gels jusqu’à 1,9 s) pendant que le monde se construit derrière, à chaque visite, avant que la porte s’ouvre. C’est le premier axe à traiter.
 - **Mesurer sur téléphone** : noter la température et la fréquence autorisée des cœurs, et regarder une photo du vrai écran.
 
+## Montagnes d'une seule matière (25 décembre 2026)
+
+Le relief lointain, les massifs mesurés et la chaîne inventée partagent une matière Lambert à une couleur par facette (`far-relief.ts`) ; le pré perd son bruit au pixel (`meadowRelief`) et fond vers cette couleur entre 250 et 700 m. Mesures et limites : [audit du 25 décembre](audit/2026-12-25/montagnes-coherentes.md).
+
+- **En roulant : mêmes triangles, un appel de dessin de moins** qu'avant.
+- **Une matière à préparer sans la montrer** se pose sur un maillage nul qui se cache après son premier dessin (`Terrain.warmGround`) : elle ne coûte plus d'appel ensuite.
+
 ## Ce qui reste à faire, par gain attendu
 
 0. **Le départ du garage** reste à 31 images par seconde sur Intel : quand la caméra avance, les deux scènes se dessinent en entier.

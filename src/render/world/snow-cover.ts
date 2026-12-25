@@ -28,7 +28,7 @@ export const ROOF_SNOW: SnowCover = { flat: [0.7, 0.92] };
  * pas les nœuds tenus par une fonction. `snowKey`, propriété propre du matériau, entre dans cette clé : deux neiges
  * différentes n'ont jamais le même programme.
  */
-export function coverWithSnow(material: THREE.MeshStandardNodeMaterial, mask: WinterMask, o: SnowCover = {}): void {
+export function coverWithSnow(material: THREE.NodeMaterial, mask: WinterMask, o: SnowCover = {}): void {
   if (!mask.active || material.userData.snow === true) return;
   const [from, to] = o.flat ?? [0.55, 0.85];
   const up = normalWorld.y;
