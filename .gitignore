@@ -11,4 +11,4 @@ dist
 .vscode/
 .e2e/
 wrangler.app.preview.toml
-tools/perf/baked/
+src/assets/baked/

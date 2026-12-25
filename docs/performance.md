@@ -626,7 +626,7 @@ Mesure du lancement à chaud (repères `ride:*`, relevés par `ride-bench` dans 
 
 - Le monde est entièrement calculé à chaque lancement : les maillages instanciés (immeubles, mobilier, décor de Noël, village de Tremblant), les rubans de route et de relief, les textures du sol. Rien n'est précalculé, tout tourne sur le fil principal, par tranches.
 - La compilation des shaders est le second poste (30 %). Le précalcul ne la touche pas : Chrome garde les pipelines d'un lancement à l'autre (à froid, 8 à 16 s ; à chaud, 2 s), le premier lancement après une mise à jour paie donc le prix fort.
-- **Prototype** (`baked-instances.ts`, `baked-city.ts`, `tools/perf/bake-city.test.ts`) : les immeubles et les objets des rues de Montréal (48 591 instances en Noël + hiver) s'écrivent une fois puis se relisent comme des tampons. **Relecture identique bit à bit** (matrices et couleurs de chaque instance). Fichiers : 3,3 Mio + 0,4 Mio bruts, **390 Kio en brotli**. Gain sur la génération du monde seule :
+- **Prototype** (`baked-instances.ts`, `baked-city.ts`) : les immeubles et les objets des rues de Montréal (48 591 instances en Noël + hiver) s'écrivent une fois puis se relisent comme des tampons. **Relecture identique bit à bit** (matrices et couleurs de chaque instance). Fichiers : 3,3 Mio + 0,4 Mio bruts, **390 Kio en brotli**. Gain sur la génération du monde seule :
 
 | | Construit | Relu | Gain |
 |---|---|---|---|
@@ -637,4 +637,28 @@ Mesure du lancement à chaud (repères `ride:*`, relevés par `ride-bench` dans 
 | Navigateur, téléphone ×4, génération du monde | 24,5 s | 19,9 s | −4,6 s (−19 %) |
 
 - **Ce que cela laisse espérer** : ces deux familles pèsent ≈ 25 % de la génération. Les autres (village de Tremblant, bords de route, décor de Noël : mêmes maillages instanciés ; rubans de route, relief, eau, montagnes : tampons de géométrie ; textures du sol : 0,5 s) sont du même genre. En précalculant tout, on gagnerait **environ 80 % de la génération, soit ≈ 40 % du lancement** (≈ 3 s sur ordinateur, ≈ 19 s sur téléphone ×4). La compilation des shaders reste.
-- **Coûts** : une variante par saison (hiver, Noël) donc 3 à 4 jeux de fichiers par région ; un test de péremption (reconstruire et comparer au fichier versionné) ; un téléchargement de quelques centaines de Kio par région, une fois. Rien n'est branché dans l'application : `baked` et `capture` ne servent que le banc.
+- **Coûts** : une variante par saison (hiver, Noël) donc 3 à 4 jeux de fichiers par région ; un test de péremption (reconstruire et comparer au fichier versionné) ; un téléchargement de quelques centaines de Kio par région, une fois. Le prototype est maintenant branché, voir la section suivante.
+
+## Le monde précalculé au build : Montréal et Tremblant (25 décembre 2026)
+
+Le prototype ci-dessus est devenu l'infrastructure de l'application. Ce qui est précalculé aujourd'hui : **les immeubles et les rues de Montréal, et la vie du village de Tremblant** (`LifeSpot`). Le reste du monde se calcule comme avant.
+
+- **Où ça se fabrique** : `npm run build` appelle `npm run bake` (`tools/bake/`, ≈ 20 s) avant `vite build`. Pour chaque variante de saison (`plain-plain`, `winter-plain`, `winter-xmas` ; `plain-xmas` n'existe pas dans l'application et se calcule), il construit le monde avec `capture`, regroupe les tampons (`baked-world.ts`, format `BKW1`), compresse en gzip et écrit `src/assets/baked/<variante>-<clé>.bin` (ignoré par git). Poids : 554 Ko, 663 Ko et 631 Ko.
+- **La clé** (`__BAKE_KEY__`, `vite.config.ts`) est un hachage du code de `src/render`, `src/domain`, `src/shared` (tests exclus) et de la version de three. Le nom du fichier la contient : un fichier ne peut donc jamais être relu par un code qui ne l'a pas produit, et un changement de code l'invalide tout seul. Pas de test de péremption à tenir.
+- **Au lancement** (`RideView.create`) : le fichier de la variante demandée se télécharge en parallèle du relief (`fetch` + `DecompressionStream`), puis `buildWorldSteps` relit les tampons au lieu de recalculer. **Au moindre échec** (serveur de développement, build sans bake, réseau, fichier absent) : `loadBakedWorld` rend `{}` et le monde se calcule, comme avant. Rien n'est jamais bloquant.
+- **Identité** : `baked-world.test.ts` reconstruit chaque famille depuis les tampons (hiver + Noël) et la compare bit à bit à la version calculée : matrices, couleurs, emprises, façades, clairières de Tremblant.
+
+Mesure (navigateur, Col des Érables, Noël + hiver, mode développement, 4 passages, `&nobaked` pour la référence) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 080 ms | 3 017 ms | −26 % |
+| Ordinateur, première image | 10,8 s | 9,7 s | −1,1 s (−10 %) |
+| Téléphone ×4, génération du monde | 26,9 s | 18,9 s | −30 % |
+| Téléphone ×4, tâches longues | 6,6 s | 5,5 s | −17 % |
+| Téléphone ×4, première image | 50,4 s | 40,1 s | −10,3 s (−20 %) |
+| Téléphone ×4, compilation des shaders | 14,1 s | 13,7 s | inchangée |
+
+Substitut de téléphone, aucun Pixel 9 mesuré. Les tâches longues de l'ordinateur ne bougent pas (368 → 356 ms) : elles étaient déjà réglées par les tranches des PR précédentes.
+
+**Reste à précalculer**, par poids décroissant : bords de route (≈ 90 ms), vrais bâtiments et sites de Tremblant, domaine skiable, plan et décor de Noël, puis les tampons de géométrie (rubans de route, relief, eau, montagnes) et les textures d'usure du sol (0,5 s). Chaque famille s'ajoute dans `BakedWorld` et dans un test d'identité ; l'infrastructure ne change plus. **Limite connue** : les builds de Cloudflare Workers Builds qui n'exécuteraient pas `npm run build` serviraient sans fichiers précalculés (le repli joue, aucune erreur).

@@ -51,10 +51,8 @@ if (params.has('hud')) {
   document.body.append(root);
   new RideHud(root, journey, { flat: params.get('hud') === 'flat' });
 }
-// `baked=<variante>` : Montréal précalculé (écrit par `bake-city.test.ts`), relu au lieu d'être recalculé.
-const bakedVariant = params.get('baked');
-const bakedFile = async (name: string) => (await fetch(new URL(`./baked/montreal-${bakedVariant}-${name}.bin`, location.href))).arrayBuffer();
-const baked = bakedVariant ? { cityBuildings: await bakedFile('buildings'), cityStreets: await bakedFile('streets') } : undefined;
+// `nobaked` : le monde se calcule même si un fichier précalculé existe (`npm run bake`), pour comparer.
+const baked = params.has('nobaked') ? {} : undefined;
 const view = await RideView.create(canvas, journey, {
   baked,
   quality: params.get('quality') === 'low' ? 'low' : 'high',

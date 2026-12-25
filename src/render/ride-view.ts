@@ -25,7 +25,7 @@ import type { Surroundings } from '../domain/sound/places';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
-import type { BakedWorld } from './world/baked-city';
+import { bakedVariant, loadBakedWorld, type BakedWorld } from './world/baked-world';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
@@ -300,7 +300,7 @@ export class RideView {
       dynamicResolution?: boolean;
       /** Scénarios de bout en bout : ne redessiner la scène que toutes les `drawEveryMs` (voir `DrawPacer`). */
       drawEveryMs?: number;
-      /** Prototype : Montréal précalculé (`world/baked-city.ts`), relu au lieu d'être recalculé. */
+      /** Le monde précalculé de la saison ; sans lui, la vue charge celui de la saison si l'application en a un (`{}` : le calculer). */
       baked?: BakedWorld;
       /** Décorer le monde pour Noël (`isChristmasSeason`). */
       christmas?: boolean;
@@ -317,6 +317,8 @@ export class RideView {
     // Parts de chaque étape dans l'attente totale, d'après les mesures (docs/audit/2026-11-16/mesure-demarrage.md).
     const progress = opts.onProgress ?? (() => {});
     progress(0, 'Relief du parcours');
+    // Le monde précalculé de la saison arrive pendant que le plan se calcule ; sans lui, le monde se calcule.
+    const bakedLoading = opts.baked ? Promise.resolve(opts.baked) : loadBakedWorld(bakedVariant(opts.winter ?? false, opts.christmas ?? false));
     // Le moteur et les modèles arrivent pendant que le monde se construit.
     const ready = Promise.all([
       createRenderer(canvas, opts.forceWebGL).then((r) => (performance.mark('ride:gpu'), r)),
@@ -344,7 +346,7 @@ export class RideView {
     };
     progress(0.31, 'Routes, villages et décor');
     const scene = new THREE.Scene();
-    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false, baked: opts.baked }, assets, womanAssets));
+    const world = await background.run(buildWorldSteps(layout, scene, { ...(quality === 'high' ? WORLD_HIGH : WORLD_LOW), christmas: opts.christmas ?? false, winter: opts.winter ?? false, baked: await bakedLoading }, assets, womanAssets));
     performance.mark('ride:world');
     progress(0.44, 'Abords du départ');
     view = new RideView(renderer, backend, canvas, journey, quality, opts.dynamicResolution ?? true, assets, scene, layout, world, {

@@ -33,6 +33,20 @@ function riderPortraitKey(): string {
 }
 
 /**
+ * La clé du monde précalculé (`src/render/world/baked-world.ts`) : l'empreinte de tout le code dont dépend ce que le monde
+ * décide, et de three.js. Un fichier précalculé par un autre code porte une autre clé et n'est jamais relu.
+ */
+function bakeKey(): string {
+  const hash = createHash('sha256');
+  const sources = readdirSync('src', { recursive: true, encoding: 'utf8' })
+    .map((f) => f.replaceAll('\\', '/'))
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && /^(render|domain|shared)\//.test(f))
+    .sort();
+  for (const f of [...sources.map((f) => `src/${f}`), 'node_modules/three/package.json']) hash.update(f).update(readFileSync(f));
+  return hash.digest('hex').slice(0, 12);
+}
+
+/**
  * Récepteur de journaux du serveur de dev : les rapports de l'application arrivent dans `.logs/reports.jsonl`.
  * Pour les recevoir à distance, voir `tools/log-server.ts`.
  */
@@ -75,7 +89,7 @@ function siteUrl(env: Record<string, string>): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  define: { __RIDER_PORTRAIT_KEY__: JSON.stringify(riderPortraitKey()) },
+  define: { __RIDER_PORTRAIT_KEY__: JSON.stringify(riderPortraitKey()), __BAKE_KEY__: JSON.stringify(bakeKey()) },
   plugins: [
     logReceiver(loadEnv(mode, process.cwd(), ['LOG_'])),
     siteUrl(loadEnv(mode, process.cwd(), ['SITE_'])),

@@ -1,0 +1,76 @@
+import * as THREE from 'three/webgpu';
+import { describe, expect, it } from 'vitest';
+import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
+import { drain } from '../../shared/util/background';
+import { bakeSpots, inflateSpots } from './baked-spots';
+import { bakedVariant, packBaked, unpackBaked, type BakedWorld } from './baked-world';
+import { buildWorldSteps, WORLD_HIGH } from './world';
+import { WorldLayout } from './world-layout';
+
+const instanced = (root: THREE.Object3D, prefixes: string[]): THREE.InstancedMesh[] => {
+  const found: THREE.InstancedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.InstancedMesh).isInstancedMesh && prefixes.some((p) => o.name.startsWith(p))) found.push(o as THREE.InstancedMesh);
+  });
+  return found.sort((a, b) => a.name.localeCompare(b.name));
+};
+const same = (a: ArrayLike<number>, b: ArrayLike<number>, n: number) => Buffer.from((a as Float32Array).buffer, (a as Float32Array).byteOffset, n * 4).equals(Buffer.from((b as Float32Array).buffer, (b as Float32Array).byteOffset, n * 4));
+
+describe('le monde précalculé', () => {
+  it('nomme les variantes de saison', () => {
+    expect(bakedVariant(false, false)).toBe('plain-plain');
+    expect(bakedVariant(true, true)).toBe('winter-xmas');
+  });
+
+  it('se range et se relit tel quel', () => {
+    const world: BakedWorld = { cityBuildings: new Uint8Array([1, 2, 3, 4, 5]).buffer, tremblantLife: new Uint8Array([9, 8]).buffer };
+    const back = unpackBaked(packBaked(world));
+    expect(Object.keys(back).sort()).toEqual(['cityBuildings', 'tremblantLife']);
+    expect([...new Uint8Array(back.cityBuildings!)]).toEqual([1, 2, 3, 4, 5]);
+    expect([...new Uint8Array(back.tremblantLife!)]).toEqual([9, 8]);
+  });
+
+  it('relit les emplacements de Mont-Tremblant exactement', () => {
+    const spots = [
+      { part: 'bush', x: 12345.678901234, y: 201.5, z: -98765.4321, yaw: 1.2345678901, color: 0xabcdef },
+      { part: 'canoes', x: -1, y: 0, z: 2, yaw: -3.14159, color: 0x010203 },
+      { part: 'bush', x: 0.1, y: 0.2, z: 0.3, yaw: 0.4, color: 0xffffff },
+    ] as const;
+    expect(inflateSpots(bakeSpots(spots))).toEqual(spots);
+    expect(inflateSpots(bakeSpots([]))).toEqual([]);
+  });
+
+  it('donne au lancement le même monde que le calcul, bit à bit (hiver et Noël)', { timeout: 180_000 }, () => {
+    const layout = drain(WorldLayout.build(COL_DES_ERABLES));
+    const opts = { ...WORLD_HIGH, winter: true, christmas: true };
+    const capture: BakedWorld = {};
+    const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture }));
+    expect(Object.keys(capture).sort()).toEqual(['cityBuildings', 'cityStreets', 'tremblantLife']);
+
+    // Par le fichier, comme à l'application : rangé, relu.
+    const baked = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, baked: unpackBaked(packBaked(capture)) }));
+
+    let compared = 0;
+    const prefixes = ['city-', 'street-', 'tremblant-'];
+    const a = instanced(built.group, prefixes);
+    const b = instanced(baked.group, prefixes);
+    expect(a.length).toBeGreaterThan(20);
+    expect(b.map((m) => `${m.name}:${m.count}`)).toEqual(a.map((m) => `${m.name}:${m.count}`));
+    for (const [i, m] of a.entries()) {
+      expect(same(b[i]!.instanceMatrix.array, m.instanceMatrix.array, m.count * 16), `${m.name} matrices`).toBe(true);
+      expect(same(b[i]!.instanceColor!.array, m.instanceColor!.array, m.count * 3), `${m.name} couleurs`).toBe(true);
+      compared += m.count;
+    }
+    expect(compared).toBeGreaterThan(40_000);
+    // Ce que ces familles imposent au reste du monde : les emprises du décor.
+    const clearings = (w: typeof built) => {
+      let found: unknown;
+      w.group.traverse((o) => {
+        if (!found && o.children.length && o.children.every((c) => c.name.startsWith('tremblant-')) && Array.isArray(o.userData.clearings)) found = o.userData.clearings;
+      });
+      return found as { x: number }[] | undefined;
+    };
+    expect(clearings(built)?.length).toBeGreaterThan(50);
+    expect(clearings(baked)).toEqual(clearings(built));
+  });
+});
