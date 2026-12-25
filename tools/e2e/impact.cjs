@@ -240,6 +240,11 @@ const ALONE = ['route', 'group', 'online', 'passing', 'finish', 'resolution', 'b
  * sur 60 permises ; celui de la perte GPU, 35 min au plus. Un job de plus par appareil dépasserait les machines du compte.
  */
 const AFTER_GPU = ['tenue'];
+/**
+ * Sous WebKit, le job « seuls » durait 40 à 60 min, et plus avec un seul second essai (25 décembre 2026) : ces trois-là, les plus
+ * longs (construction de la vue 3D sans carte graphique), y ont leur propre job, joué en parallèle.
+ */
+const HEAVY = ['resolution', 'levelup', 'cabines'];
 
 /** Glob → RegExp : `**` traverse les dossiers, `*` et `?` non ; `{a,b}` = alternative ; `!(x)` = tout nom sauf x. */
 function globToRegExp(glob) {
@@ -409,10 +414,14 @@ function buildMatrix(steps) {
     if (!names.length) continue;
     for (const p of CI_PROFILES) {
       if (only && p.profile !== only) continue;
-      include.push({ ...p, part, scenarios: names.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${{ rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]}` });
+      const job = (part, list, dir) => include.push({ ...p, part, scenarios: list.join(' '), workers: part === 'rapides' ? RAPIDES_WORKERS : 1, out: `.e2e/${dir}` });
+      const heavy = part === 'seuls' && p.engine === 'webkit' ? names.filter((n) => HEAVY.includes(n)) : [];
+      const rest = names.filter((n) => !heavy.includes(n));
+      if (rest.length) job(part, rest, { rapides: 'last', seuls: '3d', 'perte GPU': 'gpu', 'récapitulatif': 'long' }[part]);
+      if (heavy.length) job('seuls lourds', heavy, '3d-lourds');
     }
   }
   return { include };
 }
 
-module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
+module.exports = { SCENARIOS, CORE, IGNORED, SMOKE, THREE_D, LONG, ALONE, AFTER_GPU, HEAVY, CI_PROFILES, globToRegExp, packageMatters, changedBlocks, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS };
