@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockText } from './block-letters';
 import type { StreetPart } from './street-layout';
+import { chenillette, plow, snowbank } from './winter-parts';
 
 /**
  * La forme de chaque objet de la rue (`street-layout.ts`, `junction-items.ts`) : `+z` sa longueur, `+x` sa face (vers
@@ -9,8 +10,8 @@ import type { StreetPart } from './street-layout';
  * seuls (leur instance est blanche).
  */
 
-/** Ce qui porte une ombre : les voitures seules, qu'elle pose au sol ; chaque autre sorte serait un dessin de plus. */
-export const STREET_SHADOWS: ReadonlySet<StreetPart> = new Set<StreetPart>(['sedan', 'hatch', 'suv']);
+/** Ce qui porte une ombre : les voitures et la déneigeuse, qu'elle pose au sol ; chaque autre sorte serait un dessin de plus. */
+export const STREET_SHADOWS: ReadonlySet<StreetPart> = new Set<StreetPart>(['sedan', 'hatch', 'suv', 'plow']);
 
 const WHITE = 0xffffff;
 /** Très sombre : la couleur de la caisse (l'instance) teinte aussi le verre, qui doit rester du verre. */
@@ -276,6 +277,9 @@ const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   bush,
   signs,
   terrace,
+  snowbank,
+  plow,
+  chenillette,
 };
 
 export function streetGeometry(part: StreetPart): THREE.BufferGeometry {

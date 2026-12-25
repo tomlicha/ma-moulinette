@@ -5,6 +5,7 @@ import type { PartName } from './city-layout';
 import { muralGeometry } from './mural-parts';
 import { box, paint, pane } from './part-shapes';
 import { shopfront } from './storefront-parts';
+import { lights, snowman } from './winter-parts';
 
 /**
  * La forme de chaque pièce de `city-layout.ts`. Les sommets blancs prennent la couleur de l'instance (le mur, la porte,
@@ -12,7 +13,7 @@ import { shopfront } from './storefront-parts';
  */
 
 /** Ce qui ne se lit que de près : dessiné autour du cycliste seulement (`NearbyInstances`). */
-export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony', 'lawn', 'fence', 'hedge']);
+export const DETAIL_PARTS: ReadonlySet<PartName> = new Set<PartName>(['door', 'stair', 'balcony', 'lawn', 'fence', 'hedge', 'lights', 'snowman']);
 
 const WHITE = 0xffffff;
 const FRAME = 0xe9e4da;
@@ -109,6 +110,8 @@ const SHAPES: Record<PartName, () => THREE.BufferGeometry[]> = {
   mural1: () => muralGeometry(1),
   mural2: () => muralGeometry(2),
   mural3: () => muralGeometry(3),
+  lights,
+  snowman,
 };
 
 export function partGeometry(part: PartName): THREE.BufferGeometry {

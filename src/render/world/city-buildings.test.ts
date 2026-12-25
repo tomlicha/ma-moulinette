@@ -5,6 +5,7 @@ import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
 import { cityMouths, crossClearings } from './cross-streets';
 import { SIDEWALK_OUT_M } from './street-layout';
+import { WinterMask } from './winter';
 import { cityStreetStretches } from './street-stretches';
 import { ROAD_HALF, WorldLayout } from './world-layout';
 
@@ -96,5 +97,24 @@ describe('les jardins de la ville', () => {
         for (const c of footprint(mesh, i)) expect(layout.nearestRoad(c.x, c.z).dist, `${part} ${i}`).toBeGreaterThan(SIDEWALK_OUT_M - 0.3);
       }
     }
+  });
+});
+
+describe('les immeubles en hiver', () => {
+  const winter = WinterMask.of(layout, true);
+  const snowed = drain(buildCityBuildings(layout, [], winter));
+
+  it('pendent des guirlandes qui brillent, et plantent des bonshommes', () => {
+    const mesh = (part: string) => snowed.getObjectByName(`city-${part}`) as THREE.InstancedMesh;
+    expect(mesh('lights').count).toBeGreaterThan(50);
+    expect(mesh('snowman').count).toBeGreaterThan(10);
+    expect((mesh('lights').material as THREE.MeshStandardNodeMaterial).emissiveNode).toBeTruthy();
+    // La neige ne se pose pas sur les ampoules.
+    expect((mesh('lights').material as THREE.Material).userData.snow).toBeUndefined();
+  });
+
+  it('n’en ont aucun hors saison', () => {
+    expect(group.getObjectByName('city-lights')).toBeUndefined();
+    expect(group.getObjectByName('city-snowman')).toBeUndefined();
   });
 });
