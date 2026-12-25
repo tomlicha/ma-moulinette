@@ -73,10 +73,10 @@
 .cal-hint { margin: 0; color: var(--muted); font-size: 14px; }
 .cal-error { margin: 0; color: var(--err); font-weight: 700; }
 
-/* « Salle ouverte · 18:30 » : le coin libre en bas à gauche de l'accueil, comme la pastille du départ (departure-pill.css). */
+/* « Salle ouverte · 18:30 » : à gauche, au-dessus de la barre « ta sortie » de l'accueil, comme la pastille du départ (departure-pill.css). */
 #calendar-room { display: contents; }
 .cal-room {
-  position: fixed; z-index: 45; box-sizing: border-box; left: max(20px, env(safe-area-inset-left)); bottom: max(32px, env(safe-area-inset-bottom));
+  position: fixed; z-index: 45; box-sizing: border-box; left: max(20px, env(safe-area-inset-left)); bottom: 144px;
   display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 18px; border: 1px solid rgb(90 60 30 / .18); border-radius: 999px;
   background: rgb(255 251 246 / .96); color: #14171A; box-shadow: 0 8px 24px rgb(80 50 20 / .22); font: 700 1rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer;
 }
@@ -101,6 +101,9 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   :root:where([data-home=classic]) .home .calendar-label { display: none; }
 }
 
+/* Fenêtre étroite : la barre « ta sortie » est sur deux lignes. */
+@media (max-width: 700px) and (min-height: 601px) { .cal-room { bottom: 182px; } }
+
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .cal-panel { width: 540px; }
@@ -120,7 +123,7 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   .cal-foot { flex-wrap: nowrap; gap: 8px; padding: 6px max(48px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 24px; }
   .cal-foot .cal-btn { flex: 1 1 auto; padding: 0 10px; font-size: 14px; }
   .cal-day + .cal-day { margin-top: 10px; }
-  .cal-room { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
+  .cal-room { bottom: 102px; height: 44px; }
   html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }
   /* Ancien menu : avec une pastille de plus, l'en-tête déborde sur le titre du monde ; il descend sous elle. */
   html[data-home='classic'] .home-world-txt { top: 70px; }

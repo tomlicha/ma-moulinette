@@ -10,10 +10,10 @@ describe('les appareils dans le garage', () => {
   });
 
   it('le vélo et les chaussures ouvrent leur matériel, ou disent quoi brancher', () => {
-    expect(sportObject('bike', false)).toEqual({ label: 'Le vélo : à brancher', tag: 'À brancher', pinned: true });
-    expect(sportObject('bike', true)).toEqual({ label: 'Le vélo : ton matériel', tag: 'Vélo', pinned: false });
-    expect(sportObject('shoes', true)).toEqual({ label: 'Les chaussures : ton matériel', tag: 'Course', pinned: false });
-    expect(sportObject('shoes', false)).toEqual({ label: 'Les chaussures : à brancher', tag: 'À brancher', pinned: true });
+    expect(sportObject('bike', false)).toEqual({ label: 'Le vélo : home trainer à brancher', tag: 'Home trainer' });
+    expect(sportObject('bike', true)).toEqual({ label: 'Le vélo : ton matériel', tag: 'Home trainer' });
+    expect(sportObject('shoes', true)).toEqual({ label: 'Les chaussures : ton matériel', tag: 'Tapis' });
+    expect(sportObject('shoes', false)).toEqual({ label: 'Les chaussures : tapis à brancher', tag: 'Tapis' });
   });
 
   it('le matériel du vélo et celui de la course', () => {
