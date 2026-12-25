@@ -20,6 +20,8 @@ describe('/api/events vu de la page', () => {
     const old = await read({});
     expect(old).toMatchObject({ asked: [], going: [] });
     expect(old).not.toHaveProperty('invitedBy');
+    expect(old).not.toHaveProperty('declined');
+    expect(await read({ declined: true })).toMatchObject({ declined: true });
   });
 
   it('dit pourquoi ça n’a pas marché', async () => {

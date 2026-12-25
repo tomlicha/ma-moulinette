@@ -155,7 +155,8 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   async function act(action: EventAction, id: string): Promise<void> {
     panel.notice('');
     if (action === 'enter') return enter(id);
-    const result = await book.change(action === 'join' ? { join: id } : action === 'leave' ? { leave: id } : { cancel: id });
+    const changes = { join: { join: id }, leave: { leave: id }, cancel: { cancel: id }, decline: { decline: id } };
+    const result = await book.change(changes[action]);
     if (!result.ok) return panel.notice(failureText(result.reason));
     // La salle d'attente d'un rendez-vous annulé se ferme pour ceux qui y sont.
     if (action === 'cancel') w.group.eventCancelled(id);

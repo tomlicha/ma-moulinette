@@ -28,7 +28,7 @@ export function timeText(ms: number): string {
 export const ridersText = (riders: readonly string[]): string => `${riders.length} inscrit${riders.length > 1 ? 's' : ''}`;
 
 /** `enter` : rejoindre la salle ; `join` : « J'y serai » ; `leave` : « Je n'y serai plus » ; `cancel` : annuler le sien. */
-export type EventAction = 'enter' | 'join' | 'leave' | 'cancel';
+export type EventAction = 'enter' | 'join' | 'leave' | 'cancel' | 'decline';
 
 /** Ce qu'on peut faire d'un rendez-vous maintenant, le geste principal d'abord. */
 export function eventActions(e: GroupEvent, now: number): EventAction[] {
@@ -39,6 +39,7 @@ export function eventActions(e: GroupEvent, now: number): EventAction[] {
   else if (!e.joined) actions.push('join');
   else if (!e.mine) actions.push('leave');
   if (e.mine && now < e.startAt) actions.push('cancel');
+  if (!e.joined && e.invitedBy !== undefined) actions.push('decline');
   return actions;
 }
 

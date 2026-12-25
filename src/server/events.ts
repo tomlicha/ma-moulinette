@@ -5,10 +5,11 @@
  *   GET  /api/events                 → { events } : ceux que je vois, à venir ou en cours
  *   POST /api/events { create: { workout, courseId, startAt, visibility, ftpW, massKg } }
  *   POST /api/events { join: id } · { leave: id } · { cancel: id }   → { events }
- *   POST /api/events { invite: { id, userId } }                      → { events }
+ *   POST /api/events { invite: { id, userId } } · { decline: id }    → { events }
  *
  * Inviter : un ami qu'on a ajouté, à un rendez-vous pas fini ; trente fois au plus par rendez-vous. L'invité lit `invitedBy` ;
- * quand il s'en désinscrit, l'invitation est oubliée. Pas de notification : il la voit en ouvrant l'application.
+ * quand il s'en désinscrit, l'invitation est oubliée. « Non merci » (`decline`) la refuse : il lit `declined`, plus `invitedBy`,
+ * et qui invite n'en sait rien. Pas de notification : il la voit en ouvrant l'application.
  *
  * « Visible par mes amis » : le créateur et ceux qu'il a ajoutés. Un rendez-vous annulé reste montré « Annulé » à ses inscrits
  * jusqu'à son heure. La FTP et la masse du créateur ne sortent jamais dans la liste.
@@ -44,9 +45,11 @@ export interface StoredEvent {
   asked?: string[];
   /** Les amis du lecteur qui y sont inscrits. */
   going?: string[];
+  /** Le lecteur a répondu « Non merci » : `invitedBy` n'est alors pas rempli. */
+  declined?: boolean;
 }
 
-export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders' | 'friend' | 'invitedBy' | 'asked' | 'going'>;
+export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders' | 'friend' | 'invitedBy' | 'asked' | 'going' | 'declined'>;
 
 export interface EventStore {
   /** Ce que `userId` voit, à venir ou en cours, le plus proche d'abord. */
@@ -59,8 +62,10 @@ export interface EventStore {
   create(e: NewEvent, now: number): Promise<void>;
   /** Inscrit `userId` s'il reste de la place (`max` inscrits) ; `false` sinon. Sans effet s'il l'est déjà. */
   join(id: string, userId: string, max: number, now: number): Promise<boolean>;
-  /** Désinscrit `userId`, et oublie les invitations qu'il avait reçues pour ce rendez-vous. */
+  /** Désinscrit `userId`, et oublie les invitations qu'il avait reçues ou envoyées pour ce rendez-vous. */
   leave(id: string, userId: string): Promise<void>;
+  /** `userId` dit « Non merci » à ce rendez-vous ; un « J’y serai » ensuite l'efface. */
+  decline(id: string, userId: string, now: number): Promise<void>;
   /** `friendId` est un ami que `userId` a ajouté, dont le nom est validé. */
   hasFriend(userId: string, friendId: string): Promise<boolean>;
   /** `inviterId` invite `userId` ; `false` s'il a déjà fait `max` invitations à ce rendez-vous. Sans effet s'il l'a déjà invité. */
@@ -95,6 +100,7 @@ const wire = (e: StoredEvent, userId: string): GroupEvent => ({
   riders: e.riders.map((r) => r.name),
   friend: e.friend ?? false,
   ...(e.invitedBy !== undefined && { invitedBy: e.invitedBy }),
+  ...(e.declined && { declined: true }),
   asked: e.asked ?? [],
   going: e.going ?? [],
 });
@@ -145,7 +151,7 @@ export function createEvents(accounts: Accounts, store: EventStore, now: () => n
       return undefined;
     }
     if (body.invite !== undefined) return invite(user, body.invite);
-    const id = body.join ?? body.leave ?? body.cancel;
+    const id = body.join ?? body.leave ?? body.cancel ?? body.decline;
     if (!isEventId(id)) return json({ error: 'invalid_request' }, 400);
     const e = await store.find(id, user.id);
     if (!e) return json({ error: 'unknown_event' }, 404);
@@ -153,6 +159,9 @@ export function createEvents(accounts: Accounts, store: EventStore, now: () => n
       if (e.cancelled) return json({ error: 'cancelled' }, 409);
       if (roomWindow(e, t) === 'over') return json({ error: 'over' }, 409);
       if (!(await store.join(id, user.id, MAX_REGISTERED, t))) return json({ error: 'full' }, 409);
+    } else if (body.decline !== undefined) {
+      // Inscrit, on ne refuse pas : on se désinscrit.
+      if (!e.riders.some((r) => r.id === user.id)) await store.decline(id, user.id, t);
     } else if (body.leave !== undefined) {
       if (e.creatorId === user.id) return json({ error: 'creator' }, 409);
       await store.leave(id, user.id);

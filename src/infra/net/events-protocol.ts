@@ -25,4 +25,6 @@ export interface GroupEvent {
   asked: string[];
   /** Ceux de mes amis qui y sont inscrits. */
   going: string[];
+  /** J'ai répondu « Non merci » : ni « t’invite » ni enseigne. */
+  declined?: boolean;
 }

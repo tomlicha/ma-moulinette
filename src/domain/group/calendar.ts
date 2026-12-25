@@ -57,10 +57,10 @@ export function invitable<E extends Dated & { mine: boolean; visibility: EventVi
 /**
  * Le rendez-vous que l'enseigne de la porte annonce, parmi ceux où je suis inscrit ou invité, ou créés par un ami : la salle
  * ouverte d'un des miens (`open`), sinon le mien du jour, sinon une invitation qui attend ma réponse, sinon le plus proche à
- * venir. Celui d'un ami déjà parti sans moi ne passe que s'il n'y a rien d'autre.
+ * venir. Celui d'un ami déjà parti sans moi ne passe que s'il n'y a rien d'autre ; un refusé (« Non merci ») n'y passe pas.
  */
-export function signEvent<E extends Dated & { friend: boolean; invitedBy?: string | undefined }>(events: readonly E[], now: number): { event: E; open: boolean } | undefined {
-  const mine = events.filter((e) => !e.cancelled && notOver(e, now) && (e.joined || e.friend || e.invitedBy !== undefined)).sort((a, b) => a.startAt - b.startAt);
+export function signEvent<E extends Dated & { friend: boolean; invitedBy?: string | undefined; declined?: boolean | undefined }>(events: readonly E[], now: number): { event: E; open: boolean } | undefined {
+  const mine = events.filter((e) => !e.cancelled && notOver(e, now) && (e.joined || (!e.declined && (e.friend || e.invitedBy !== undefined)))).sort((a, b) => a.startAt - b.startAt);
   const open = mine.find((e) => e.joined && roomWindow(e, now) === 'open');
   const today = localDay(now);
   const event =

@@ -98,6 +98,12 @@ describe('les invitations', () => {
     expect(signEvent(events, now)).toMatchObject({ event: { id: 'invite' } });
   });
 
+  it('un rendez-vous refusé quitte l’enseigne, même créé par un ami', () => {
+    const events = [{ ...invite('refuse', at(24, 9)), friend: true, declined: true }, invite('moi', at(25, 9), { joined: true })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'moi' } });
+    expect(signEvent(events.slice(0, 1), now)).toBeUndefined();
+  });
+
   it('mon rendez-vous du jour reste devant une invitation', () => {
     const events = [invite('ce-soir', at(23, 19), { joined: true }), invite('invite', at(23, 18), { invitedBy: 'Marc' })];
     expect(signEvent(events, now)).toMatchObject({ event: { id: 'ce-soir' } });

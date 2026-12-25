@@ -20,6 +20,7 @@ interface Row {
   cancelled_at: number | null;
   friend: number;
   invited_by: string | null;
+  declined: number;
 }
 
 /** Ce qui regarde `?1` : les siens, ceux de tout le monde et ceux de qui l'a ajouté en ami ; un annulé, seulement s'il y est inscrit. */
@@ -34,10 +35,11 @@ const SELECT = `SELECT e.id, e.creator_id, u.display_name AS creator_name, e.wor
   e.visibility, e.ftp_w, e.mass_kg, e.cancelled_at,
   EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ?1 AND f.friend_id = e.creator_id) AS friend,
   (SELECT inv.display_name FROM event_invites i JOIN users inv ON inv.id = i.inviter_id
-    WHERE i.event_id = e.id AND i.user_id = ?1 AND inv.name_confirmed = 1 ORDER BY i.invited_at, i.rowid LIMIT 1) AS invited_by
+    WHERE i.event_id = e.id AND i.user_id = ?1 AND inv.name_confirmed = 1 ORDER BY i.invited_at, i.rowid LIMIT 1) AS invited_by,
+  EXISTS (SELECT 1 FROM event_declines d WHERE d.event_id = e.id AND d.user_id = ?1) AS declined
   FROM events e JOIN users u ON u.id = e.creator_id`;
 
-/** Rendez-vous en D1 (migrations 0023 et 0024). */
+/** Rendez-vous en D1 (migrations 0023 à 0025). */
 export function createD1EventStore(db: D1Database): EventStore {
   const all = async <T>(sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all<T>()).results;
   const run = (sql: string, ...values: unknown[]) => db.prepare(sql).bind(...values).run();
@@ -70,7 +72,7 @@ export function createD1EventStore(db: D1Database): EventStore {
       massKg: r.mass_kg,
       cancelled: r.cancelled_at !== null,
       friend: !!r.friend,
-      ...(r.invited_by !== null && { invitedBy: r.invited_by }),
+      ...(r.declined ? { declined: true } : r.invited_by !== null && { invitedBy: r.invited_by }),
       asked: asked.filter((x) => x.event_id === r.id).map((x) => x.user_id),
       going: riders.filter((x) => x.event_id === r.id && friends.has(x.id)).map((x) => x.id),
       riders: riders.filter((x) => x.event_id === r.id).map(({ id, name }) => ({ id, name })),
@@ -106,7 +108,13 @@ export function createD1EventStore(db: D1Database): EventStore {
         now,
         max,
       );
-      return (await all('SELECT 1 FROM event_riders WHERE event_id = ? AND user_id = ?', id, userId)).length > 0;
+      const joined = (await all('SELECT 1 FROM event_riders WHERE event_id = ? AND user_id = ?', id, userId)).length > 0;
+      // « J’y serai » après « Non merci » : le refus n'a plus lieu d'être.
+      if (joined) await run('DELETE FROM event_declines WHERE event_id = ? AND user_id = ?', id, userId);
+      return joined;
+    },
+    async decline(id, userId, now) {
+      await run('INSERT OR IGNORE INTO event_declines (event_id, user_id, declined_at) VALUES (?, ?, ?)', id, userId, now);
     },
     async leave(id, userId) {
       await db.batch([

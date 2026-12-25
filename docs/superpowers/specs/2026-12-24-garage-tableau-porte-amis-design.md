@@ -60,7 +60,7 @@ Toucher le nom d'un ami ouvre le panneau, il ne le rejoint pas directement : un 
 
 « Inviter » propose mes rendez-vous à venir, ou d'en programmer un. L'ami invité voit sur son enseigne « Tom t'invite · Demain 18:30 » et répond « J'y serai ». Sans notification, il ne le voit qu'en ouvrant l'application. On n'invite que ses amis (ceux qu'on a ajoutés). Tout inscrit peut inviter à un rendez-vous public ; à un rendez-vous « mes amis », seul son créateur, pour que l'invité puisse le voir.
 
-Décidé à la construction : une personne envoie au plus 30 invitations par rendez-vous ; se désinscrire efface l'invitation reçue (elle ne revient pas à la porte) ; il n'y a pas de bouton pour refuser. L'enseigne annonce, dans cet ordre : la salle ouverte d'un des miens, mon rendez-vous du jour, une invitation sans réponse, le plus proche. La liste se relit d'elle-même chaque minute à l'accueil : une invitation arrive sans rien toucher.
+Décidé à la construction : une personne envoie au plus 30 invitations par rendez-vous ; se désinscrire efface l'invitation reçue (elle ne revient pas à la porte) ; « Non merci », sur la ligne du rendez-vous, refuse (demande de Tom) : plus de « t'invite » ni d'enseigne pour ce rendez-vous, qui que ce soit qui y invite, sans prévenir qui invite ; « J'y serai » reste possible. L'enseigne annonce, dans cet ordre : la salle ouverte d'un des miens, mon rendez-vous du jour, une invitation sans réponse, le plus proche. La liste se relit d'elle-même chaque minute à l'accueil : une invitation arrive sans rien toucher.
 
 ### Cas particuliers
 

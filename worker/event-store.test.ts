@@ -14,7 +14,7 @@ const workout: Workout = { name: 'Sweet spot', steps: [{ kind: 'steady', duratio
 function setup() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  for (const m of ['0003_accounts.sql', '0007_friends.sql', '0023_group_events.sql', '0024_event_invites.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
+  for (const m of ['0003_accounts.sql', '0007_friends.sql', '0023_group_events.sql', '0024_event_invites.sql', '0025_event_declines.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
   const addUser = (id: string, name: string, confirmed = 1) => db.prepare('INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES (?, ?, ?, 0)').run(id, name, confirmed);
   addUser('tom', 'Tom');
   addUser('lea', 'Léa');
@@ -48,6 +48,9 @@ function setup() {
     call(user, { create: { workout, courseId: 'col', startAt: now + 2 * 3600_000, visibility: 'all', ftpW: 250, massKg: 80, ...over } });
   return { db, store, call, create, addUser, at: (t: number) => (now = t), room: createRoomEvents(store, () => now) };
 }
+
+/** `a` ajoute `b` à ses amis (à sens unique). */
+const befriend = (db: DatabaseSync, a: string, b: string) => db.prepare('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, 0)').run(a, b);
 
 describe('rendez-vous : programmer', () => {
   it('inscrit le créateur d’office et ne donne ni sa FTP ni sa masse', async () => {
@@ -173,8 +176,6 @@ describe('rendez-vous : ce que la salle en lit', () => {
 });
 
 describe('rendez-vous : inviter un ami', () => {
-  /** `a` ajoute `b` à ses amis (à sens unique). */
-  const befriend = (db: DatabaseSync, a: string, b: string) => db.prepare('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, 0)').run(a, b);
   const invite = (userId: string, id = 'ev1') => ({ invite: { id, userId } });
 
   it('le créateur invite un ami : l’invité lit qui l’invite, le créateur lit qui il a invité', async () => {
@@ -309,5 +310,51 @@ describe('rendez-vous : inviter un ami', () => {
       }),
     };
     expect(await createD1EventStore(limited).listFor('lea', NOW)).toHaveLength(101);
+  });
+});
+
+describe('rendez-vous : « Non merci »', () => {
+  const invite = (userId: string, id = 'ev1') => ({ invite: { id, userId } });
+  const table = async () => {
+    const t = setup();
+    befriend(t.db, 'tom', 'zoe');
+    befriend(t.db, 'lea', 'zoe');
+    await t.create('tom');
+    await t.call('lea', { join: 'ev1' });
+    await t.call('tom', invite('zoe'));
+    return t;
+  };
+
+  it('l’invitation ne se lit plus, et qui invite n’en sait rien', async () => {
+    const { call } = await table();
+    const [mine] = (await call('zoe', { decline: 'ev1' })).body.events;
+    expect(mine).toMatchObject({ declined: true, joined: false });
+    expect(mine).not.toHaveProperty('invitedBy');
+    expect((await call('tom')).body.events[0]).toMatchObject({ asked: ['zoe'] });
+    expect((await call('tom')).body.events[0]).not.toHaveProperty('declined');
+  });
+
+  it('le refus vaut pour le rendez-vous : ni relance, ni invitation d’un autre', async () => {
+    const { call } = await table();
+    await call('zoe', { decline: 'ev1' });
+    expect((await call('tom', invite('zoe'))).status).toBe(200);
+    expect((await call('lea', invite('zoe'))).status).toBe(200);
+    expect((await call('zoe')).body.events[0]).not.toHaveProperty('invitedBy');
+  });
+
+  it('« J’y serai » reste possible et efface le refus', async () => {
+    const { call, db } = await table();
+    await call('zoe', { decline: 'ev1' });
+    const [joined] = (await call('zoe', { join: 'ev1' })).body.events;
+    expect(joined).toMatchObject({ joined: true });
+    expect(joined).not.toHaveProperty('declined');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_declines').get()).toEqual({ n: 0 });
+  });
+
+  it('un inscrit ne refuse pas, et un rendez-vous inconnu est refusé', async () => {
+    const { call, db } = await table();
+    expect((await call('lea', { decline: 'ev1' })).status).toBe(200);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_declines').get()).toEqual({ n: 0 });
+    expect((await call('zoe', { decline: 'nope' })).status).toBe(404);
   });
 });

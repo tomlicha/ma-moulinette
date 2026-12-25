@@ -19,7 +19,7 @@ export interface NewEventFields {
   massKg: number;
 }
 
-export type EventChange = { create: NewEventFields } | { join: string } | { leave: string } | { cancel: string } | { invite: { id: string; userId: string } };
+export type EventChange = { create: NewEventFields } | { join: string } | { leave: string } | { cancel: string } | { decline: string } | { invite: { id: string; userId: string } };
 
 export type EventsFailure = 'signed-out' | 'name' | 'too_many' | 'full' | 'cancelled' | 'over' | 'started' | 'creator' | 'unknown_event' | 'invalid_event' | 'not_allowed' | 'not_friend' | 'invites_full' | 'unavailable';
 
@@ -48,6 +48,7 @@ function readEvent(v: unknown): GroupEvent | undefined {
     riders: strings(e.riders),
     friend: e.friend === true,
     ...(typeof e.invitedBy === 'string' && { invitedBy: e.invitedBy }),
+    ...(e.declined === true && { declined: true }),
     asked: strings(e.asked),
     going: strings(e.going),
   };

@@ -41,6 +41,12 @@ describe('les boutons d’un rendez-vous', () => {
     expect(eventActions(event({ joined: true, mine: true }), at(18, 40))).toEqual(['enter']);
   });
 
+  it('invité : répondre oui, ou « Non merci », salle ouverte comprise ; plus après « J’y serai »', () => {
+    expect(eventActions(event({ invitedBy: 'Marc' }), noon)).toEqual(['join', 'decline']);
+    expect(eventActions(event({ invitedBy: 'Marc' }), at(18, 21))).toEqual(['enter', 'decline']);
+    expect(eventActions(event({ invitedBy: 'Marc', joined: true }), noon)).toEqual(['leave']);
+  });
+
   it('annulé ou fini : plus rien à faire', () => {
     expect(eventActions(event({ cancelled: true, joined: true }), noon)).toEqual([]);
     expect(eventActions(event(), at(20))).toEqual([]);

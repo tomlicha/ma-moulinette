@@ -33,8 +33,13 @@ module.exports = async function calendar({ browser, url }) {
     if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
     const invited = body.invite && events.find((x) => x.id === body.invite.id);
     if (invited) invited.asked = [...(invited.asked ?? []), body.invite.userId];
+    const declined = body.decline && events.find((x) => x.id === body.decline);
+    if (declined) {
+      declined.declined = true;
+      delete declined.invitedBy;
+    }
     const e = events.find((x) => x.id === (body.join ?? body.leave ?? body.cancel));
-    if (body.join) Object.assign(e, { joined: true, riders: [...e.riders, USER.displayName] });
+    if (body.join) Object.assign(e, { joined: true, declined: false, riders: [...e.riders, USER.displayName] });
     if (body.leave) Object.assign(e, { joined: false, riders: e.riders.filter((r) => r !== USER.displayName) });
     if (body.cancel) e.cancelled = true;
   };
@@ -465,9 +470,25 @@ module.exports = async function calendar({ browser, url }) {
   await sleep(400);
   await steps.mark('invité : la ligne le dit', (s) => {
     const e = s.events['e-marc'];
-    if (s.title !== 'Rendez-vous' || !e?.text.includes(`${INVITER} t’invite`) || e.actions.join() !== 'join') return `titre = ${s.title}, ligne = ${e?.text} ${e?.actions}`;
+    if (s.title !== 'Rendez-vous' || !e?.text.includes(`${INVITER} t’invite`) || e.actions.join() !== 'join,decline') return `titre = ${s.title}, ligne = ${e?.text} ${e?.actions}`;
     return fits(s);
   });
+  await shot(page, '8-invite');
+  await rowAction('e-marc', 'decline');
+  await waitFor(page, () => !document.querySelector('#calendar-panel [data-event="e-marc"] [data-action="decline"]'));
+  await steps.mark('« Non merci » : plus d’invitation, « J’y serai » reste', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ decline: 'e-marc' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    const e = s.events['e-marc'];
+    if (/t’invite/.test(e.text) || e.actions.join() !== 'join') return `ligne = ${e.text} ${e.actions}`;
+  });
+  if (ready) {
+    await tap('#calendar-panel [data-c="close"]');
+    await sleep(800);
+    await steps.mark('refusé : plus d’enseigne', (s) => (s.sign === null ? undefined : `enseigne = ${s.sign}`));
+    await openDoor();
+    await tap('#calendar-panel [data-c="rendezvous"]');
+    await waitFor(page, () => !!document.querySelector('#calendar-panel [data-event="e-marc"]'));
+  }
   await rowAction('e-marc', 'join');
   await rowText('e-marc', /Tu y es/);
   await steps.mark('« J’y serai » : l’invitation est répondue', (s) => {

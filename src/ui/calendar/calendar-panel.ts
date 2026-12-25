@@ -68,7 +68,7 @@ export interface PlanForm {
   max: string;
 }
 
-const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler' };
+const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler', decline: 'Non merci' };
 
 // Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
 const TEMPLATE = `
