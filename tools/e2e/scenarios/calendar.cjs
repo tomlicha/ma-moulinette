@@ -398,7 +398,8 @@ module.exports = async function calendar({ browser, url }) {
   ({ context, page } = await open(true));
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
   await openDoor();
-  await waitFor(page, () => !!document.querySelector('#calendar-panel .cal-friend button'));
+  // La tuile de la salle (place 2) : en dev, des amis factices tiennent la porte le temps de s'y relier.
+  await waitFor(page, () => !!document.querySelector('#calendar-panel .cal-friend[data-slot="2"] button'));
   await sleep(400); // le panneau glisse depuis la droite
   await steps.mark('ami en ligne : « Inviter » sur sa tuile', (s) => (s.mates === 'Zoé:Inviter' ? fits(s) : `tuiles = ${s.mates}`));
   await tap('#calendar-panel .cal-friend button');
@@ -440,11 +441,15 @@ module.exports = async function calendar({ browser, url }) {
   // --- Invité : la porte dit par qui, un toucher mène à la réponse ---
   const INVITER = 'Maximilienne de Beauregard-Lapointe'; // un nom long : l'enseigne le coupe
   online = [];
-  events.splice(0, events.length, { ...base, id: 'e-marc', name: INVITER, friend: true, invitedBy: INVITER, startAt: inDays(1, 18, 30), riders: [INVITER] });
+  const invitation = { ...base, id: 'e-marc', name: INVITER, friend: true, invitedBy: INVITER, startAt: inDays(1, 18, 30), riders: [INVITER] };
+  events.splice(0, events.length); // l'invitation n'est pas encore partie
   ({ context, page } = await open(true));
   await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await sleep(1000); // la première lecture : sans invitation
+  events.push(invitation);
   if (ready) {
-    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'));
+    // Sans rien toucher : la liste se relit d'elle-même chaque minute.
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'), 120_000);
     await sleep(800);
     await steps.mark('enseigne : qui invite, dans l’écran, hors de l’en-tête', (s) =>
       s.sign === `${INVITER} t’invite · Demain · 18:30 Sweet spot` && s.signFits && s.signClear ? undefined : `enseigne = ${s.sign}, dans l’écran : ${s.signFits}, dégagée : ${s.signClear}`,

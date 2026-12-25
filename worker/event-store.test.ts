@@ -206,6 +206,19 @@ describe('rendez-vous : inviter un ami', () => {
     expect((await call('zoe')).body.events[0]).toMatchObject({ id: 'ev1', invitedBy: 'Léa' });
   });
 
+  it('qui se désinscrit reprend ses invitations : plus de « t’invite » de sa part', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'lea', 'zoe');
+    befriend(db, 'tom', 'zoe');
+    await create('tom');
+    await call('lea', { join: 'ev1' });
+    await call('lea', invite('zoe'));
+    await call('tom', invite('zoe'));
+    await call('lea', { leave: 'ev1' });
+    expect((await call('zoe')).body.events[0]).toMatchObject({ invitedBy: 'Tom' });
+    expect(db.prepare('SELECT inviter_id FROM event_invites').all()).toEqual([{ inviter_id: 'tom' }]);
+  });
+
   it('on n’invite que ses amis, et pas soi-même', async () => {
     const { db, create, call, addUser } = setup();
     befriend(db, 'lea', 'tom'); // elle m'a ajouté, pas moi

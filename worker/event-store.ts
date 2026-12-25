@@ -111,7 +111,8 @@ export function createD1EventStore(db: D1Database): EventStore {
     async leave(id, userId) {
       await db.batch([
         db.prepare('DELETE FROM event_riders WHERE event_id = ? AND user_id = ?').bind(id, userId),
-        db.prepare('DELETE FROM event_invites WHERE event_id = ? AND user_id = ?').bind(id, userId),
+        // Celle qu'on m'avait faite, et celles que j'avais envoyées : je n'y serai plus.
+        db.prepare('DELETE FROM event_invites WHERE event_id = ?1 AND (user_id = ?2 OR inviter_id = ?2)').bind(id, userId),
       ]);
     },
     async hasFriend(userId, friendId) {

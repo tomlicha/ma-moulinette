@@ -15,8 +15,12 @@ export class EventsBook extends TypedEmitter<{ changed: [] }> {
   private list: readonly GroupEvent[] = [];
   private state: EventsStatus = 'unknown';
   private read = false;
+  private askedAt = -Infinity;
 
-  constructor(private readonly api: EventsApi) {
+  constructor(
+    private readonly api: EventsApi,
+    private readonly now: () => number = Date.now,
+  ) {
     super();
   }
 
@@ -34,8 +38,15 @@ export class EventsBook extends TypedEmitter<{ changed: [] }> {
   }
 
   async load(): Promise<void> {
+    this.askedAt = this.now();
     this.take(await this.api.list());
     this.emit('changed');
+  }
+
+  /** Relit si la dernière lecture a `maxAgeMs` ou plus : une invitation arrive sans rien toucher. Sans compte, rien à relire. */
+  async refresh(maxAgeMs: number): Promise<void> {
+    if (this.state === 'signed-out' || this.state === 'name' || this.now() - this.askedAt < maxAgeMs) return;
+    await this.load();
   }
 
   async change(change: EventChange): Promise<{ ok: true } | { ok: false; reason: EventsFailure }> {

@@ -17,6 +17,8 @@ import type { FriendsAtDoor, Wiring } from './wiring';
 
 /** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
 const TICK_MS = 15_000;
+/** À l'accueil, la liste se relit à ce rythme : une invitation reçue arrive à l'enseigne sans rien toucher. */
+const REREAD_MS = 60_000;
 
 export interface CalendarKit {
   /** Ouvre « À venir », la liste relue. */
@@ -264,11 +266,13 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     render();
     showPill();
     changed(); // l'enseigne et le point de la porte suivent l'heure aussi
+    if (atHome()) void book.refresh(REREAD_MS);
   }, TICK_MS);
   // L'accueil revient (ou l'onglet) : la liste se relit, d'autres ont pu s'inscrire ou annuler.
   const home = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
+  const atHome = () => !home.hidden && !document.hidden;
   const back = () => {
-    if (!home.hidden && !document.hidden) void book.load();
+    if (atHome()) void book.load();
   };
   new MutationObserver(back).observe(home, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('visibilitychange', back);

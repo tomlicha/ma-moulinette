@@ -90,6 +90,19 @@ describe('les invitations', () => {
     expect(signEvent([invite('invite', at(24, 9), { invitedBy: 'Marc' })], now)).toMatchObject({ event: { id: 'invite' }, open: false });
   });
 
+  it.each([
+    ['d’un ami, sans moi', invite('autre', at(24, 9))],
+    ['où je suis inscrit, un autre jour', invite('autre', at(24, 9), { joined: true })],
+  ])('une invitation sans réponse passe devant un rendez-vous plus proche %s', (_, other) => {
+    const events = [{ ...other, friend: true }, invite('invite', at(25, 9), { invitedBy: 'Marc' })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'invite' } });
+  });
+
+  it('mon rendez-vous du jour reste devant une invitation', () => {
+    const events = [invite('ce-soir', at(23, 19), { joined: true }), invite('invite', at(23, 18), { invitedBy: 'Marc' })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'ce-soir' } });
+  });
+
   it('on invite à ses rendez-vous et aux publics rejoints, pas fini ni annulé, le plus proche d’abord', () => {
     const events = [
       invite('public', at(26, 9), { joined: true }),
