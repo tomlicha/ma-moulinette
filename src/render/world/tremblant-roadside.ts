@@ -9,6 +9,7 @@ import {
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld, type Edge } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
+import { readRibbons } from './baked-ribbons';
 import { sign } from './places';
 import { ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
@@ -112,9 +113,28 @@ function resample(line: Pt[], step: number): Pt[] {
 
 const solid = (hex: number) => new THREE.MeshStandardNodeMaterial({ color: hex, roughness: 0.85 });
 
-export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group> {
+/** Un ruban de sol : double face, légèrement avancé pour ne pas scintiller sur le relief. */
+function ribbonMesh(g: THREE.BufferGeometry, hex: number): THREE.Mesh {
+  const mat = solid(hex);
+  mat.side = THREE.DoubleSide;
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -1;
+  mat.polygonOffsetUnits = -1;
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/**
+ * Les bords de route de Mont-Tremblant. `baked` : les rubans de la chaussée d'en face précalculés (`baked-ribbons.ts`),
+ * qui coûtent presque tout ; sans eux, ils se calculent. Les rubans faits se retrouvent dans `group.userData.ribbons`.
+ */
+export function* buildTremblantRoadside(layout: WorldLayout, baked?: ArrayBuffer): Steps<THREE.Group> {
   const group = new THREE.Group();
+  const ribbons: { name: string; geometry: THREE.BufferGeometry }[] = [];
+  group.userData.ribbons = ribbons;
   if (!layout.network.edges.has('tremblant-station')) return group;
+  const saved = baked ? readRibbons(baked) : undefined;
   const edgeOf = (road: string) => layout.network.edges.get(EDGE[road]!)!;
   const dummy = new THREE.Object3D();
   dummy.rotation.order = 'YXZ';
@@ -165,13 +185,13 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
-    const mat = solid(hex);
-    mat.side = THREE.DoubleSide;
-    mat.polygonOffset = true;
-    mat.polygonOffsetFactor = -1;
-    mat.polygonOffsetUnits = -1;
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.receiveShadow = true;
+    return ribbonMesh(g, hex);
+  };
+  /** Un ruban de la chaussée d'en face : relu du fichier s'il y est, calculé sinon. */
+  const ribbon = function* (name: string, hex: number, build: () => Steps<THREE.Mesh>): Steps<THREE.Mesh> {
+    const geometry = saved?.get(name);
+    const mesh = geometry ? ribbonMesh(geometry, hex) : yield* build();
+    ribbons.push({ name, geometry: mesh.geometry });
     return mesh;
   };
 
@@ -217,23 +237,27 @@ export function* buildTremblantRoadside(layout: WorldLayout): Steps<THREE.Group>
   // La chaussée d'en face de la 117 : asphalte et lignes de rive.
   const opposite = TREMBLANT_OPPOSITE.map((o) => ({ line: toWorld(o.line), half: (o.lanes * 3.6) / 2 + 0.5 }));
   // Un seul maillage pour l'asphalte, un seul pour les lignes de rive.
-  const edges: Pt[][] = [];
-  for (const o of opposite) {
-    for (const side of [-1, 1]) {
-      edges.push(
-        resample(o.line, 10).map(([x, z], i, pts): Pt => {
-          const a = pts[Math.max(0, i - 1)]!;
-          const b = pts[Math.min(pts.length - 1, i + 1)]!;
-          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-          return [x - ((b[1] - a[1]) / len) * (o.half - 0.6) * side, z + ((b[0] - a[0]) / len) * (o.half - 0.6) * side];
-        }),
-      );
-    }
-  }
   if (opposite.length) {
     // Toutes les chaussées d'en face ont deux voies : une seule demi-largeur.
-    group.add(yield* drape(opposite.map((o) => o.line), opposite[0]!.half, 0.12, COLORS.asphalt));
-    group.add(yield* drape(edges, 0.08, 0.16, COLORS.line));
+    group.add(yield* ribbon('asphalt', COLORS.asphalt, () => drape(opposite.map((o) => o.line), opposite[0]!.half, 0.12, COLORS.asphalt)));
+    group.add(
+      yield* ribbon('lines', COLORS.line, () => {
+        const edges: Pt[][] = [];
+        for (const o of opposite) {
+          for (const side of [-1, 1]) {
+            edges.push(
+              resample(o.line, 10).map(([x, z], i, pts): Pt => {
+                const a = pts[Math.max(0, i - 1)]!;
+                const b = pts[Math.min(pts.length - 1, i + 1)]!;
+                const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+                return [x - ((b[1] - a[1]) / len) * (o.half - 0.6) * side, z + ((b[0] - a[0]) / len) * (o.half - 0.6) * side];
+              }),
+            );
+          }
+        }
+        return drape(edges, 0.08, 0.16, COLORS.line);
+      }),
+    );
   }
   yield;
 

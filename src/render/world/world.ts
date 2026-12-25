@@ -47,6 +47,8 @@ import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpotsSteps, cityMouths, crossClearing
 import { cityStreetStretches } from './street-stretches';
 import { CURB_OUT_M, PARKING_OUT_M, SIDEWALK_LIFT_M, SIDEWALK_OUT_M } from './street-layout';
 import { buildRealBuildings } from './real-buildings';
+import { bakeRibbons } from './baked-ribbons';
+import { bakeRoadside } from './baked-roadside';
 import { buildRoadside } from './roadside';
 import { buildSkiArea } from './ski-area';
 import { coverWithSnow } from './snow-cover';
@@ -917,10 +919,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   plane.renderOrder = GROUND_PLANE_RENDER_ORDER;
   const water = yield* buildWaterSteps(layout, tones, winter);
   yield;
-  const roadside = yield* buildRoadside(layout);
+  const roadside = yield* buildRoadside(layout, opts.baked?.roadside);
+  if (opts.capture && !opts.baked?.roadside) opts.capture.roadside = bakeRoadside(roadside);
   const bridges = yield* buildBridges(layout);
   const skiArea = yield* buildSkiArea(layout, winter);
-  const tremblantRoadside = yield* buildTremblantRoadside(layout);
+  const tremblantRoadside = yield* buildTremblantRoadside(layout, opts.baked?.tremblantRoadside);
+  if (opts.capture && !opts.baked?.tremblantRoadside) opts.capture.tremblantRoadside = bakeRibbons(tremblantRoadside.userData.ribbons);
   yield;
   // Le mobilier fixe ne se dessine qu'autour du cycliste : le petit jusqu'à la lisière du décor, les maisons, pylônes,
   // ponts et repères jusqu'à celle du relief détaillé (`NearField`).

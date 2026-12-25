@@ -16,6 +16,8 @@ export interface BakedWorld {
   cityBuildings?: ArrayBuffer;
   cityStreets?: ArrayBuffer;
   tremblantLife?: ArrayBuffer;
+  roadside?: ArrayBuffer;
+  tremblantRoadside?: ArrayBuffer;
 }
 
 declare const __BAKE_KEY__: string;

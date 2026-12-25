@@ -662,3 +662,34 @@ Mesure (navigateur, Col des Érables, Noël + hiver, mode développement, 4 pass
 Substitut de téléphone, aucun Pixel 9 mesuré. Les tâches longues de l'ordinateur ne bougent pas (368 → 356 ms) : elles étaient déjà réglées par les tranches des PR précédentes.
 
 **Reste à précalculer**, par poids décroissant : bords de route (≈ 90 ms), vrais bâtiments et sites de Tremblant, domaine skiable, plan et décor de Noël, puis les tampons de géométrie (rubans de route, relief, eau, montagnes) et les textures d'usure du sol (0,5 s). Chaque famille s'ajoute dans `BakedWorld` et dans un test d'identité ; l'infrastructure ne change plus. **Limite connue** : les builds de Cloudflare Workers Builds qui n'exécuteraient pas `npm run build` serviraient sans fichiers précalculés (le repli joue, aucune erreur).
+
+## Les bords de route et la chaussée d'en face de Tremblant précalculés (25 décembre 2026)
+
+Deux familles de plus dans `BakedWorld` (`roadside`, `tremblantRoadside`), sans toucher à l'infrastructure ci-dessus. Mesuré d'abord, par morceau de `buildWorldSteps` (Node, à chaud, Col des Érables) :
+
+| Morceau | Coût | Décision |
+|---|---|---|
+| `buildRoadside` (piquets, bornes, parapets, glissières, poteaux, lampadaires, panneaux) | **223 à 310 ms** : mobilier des tronçons 170, parapets 50 à 80, panneaux de pente 15 à 30, piquets 5 | précalculé : 28 400 instances |
+| `buildTremblantRoadside` | 83 à 104 ms, dont **72 à 79** pour les deux rubans de la chaussée d'en face de la 117 (un `groundY` par sommet) | précalculé : les deux rubans |
+| Domaine skiable | 16 à 21 ms | laissé : trop petit pour le poids du fichier |
+| Vraies maisons de Tremblant | 17 à 30 ms | laissé |
+| Vrais sites (églises, croix) | 5 à 12 ms | laissé |
+| Ponts | 1 à 2 ms | laissé |
+
+- **Bords de route** : `RoadsideLots` (`roadside-lots.ts`) fabrique chaque lot d'instances (piquets, bornes, blocs de parapet, poteaux et lisses de glissière, poteaux de bois, lampadaires). Relu, un lot reçoit ses matrices et ses couleurs du fichier et les boucles qui calculent leur place ne tournent pas (`replaying`). Les panneaux de pente, les mâts et les panneaux verts, peu nombreux, se calculent toujours. Le calcul du bord de route passe de 223 – 310 ms à **17 – 20 ms**.
+- **Tremblant** : `baked-ribbons.ts` écrit les sommets, les normales et les indices des deux rubans (asphalte, lignes de rive) ; relus, ils évitent les 72 – 79 ms de relief cherché sommet par sommet. Les pylônes, panneaux, tranchées de roc et cônes (15 ms en tout) se calculent.
+- **Identité** : `baked-world.test.ts` compare bit à bit chaque lot de bord de route (matrices et couleurs), les sommets, normales et indices des rubans, et le nombre d'objets de tout le monde.
+- **Format** : les matrices et les couleurs de chaque maillage sont triées par plan d'octets (`BKI2`) avant le gzip : −9 % de poids, sans perte.
+- **Poids** : le bord de route ajoute ≈ 1 Mo : 1,59 Mo (sans saison), 1,66 Mo (hiver) et 1,65 Mo (hiver et Noël) en gzip, contre 0,55 à 0,66 Mo. Le fichier se charge en parallèle du relief et du moteur 3D et se garde en cache. Le bord de route ne dépend pas de la saison : il est écrit dans chaque variante, à ≈ 1 Mo chacune.
+
+Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 058 ms | 2 747 ms | −32 % |
+| Ordinateur, première image | 10,5 s | 9,3 s | −1,2 s |
+| Téléphone ×4, génération du monde | 24,5 s | 17,0 s | −31 % |
+| Téléphone ×4, tâches longues | 6,0 s | 5,3 s | −13 % |
+| Téléphone ×4, première image | 46,1 s | 38,4 s | −17 % |
+
+Les chiffres de la section précédente ont été pris un autre jour, sur un processeur dans un autre état : comparer `calculé` à `précalculé` à l'intérieur de chaque tableau, pas d'un tableau à l'autre. Téléphone = ×4, aucun Pixel 9 mesuré. **Reste** : décor de Noël, tampons de géométrie (rubans de route, relief, eau, montagnes), textures d'usure du sol (0,5 s) ; les shaders (14 s sur ×4) restent le premier poste.
