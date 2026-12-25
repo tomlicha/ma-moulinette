@@ -1,4 +1,4 @@
-import { roomWindow } from '../../shared/protocol/events';
+import { roomWindow, type EventVisibility } from '../../shared/protocol/events';
 import { localDay } from '../workout/plan-return';
 
 /** Une séance prévue du coureur, telle que le calendrier la montre : sans heure, à son jour (« AAAA-MM-JJ »). */
@@ -49,13 +49,18 @@ export function joinedToday(events: readonly Dated[], now: number): boolean {
   return events.some((e) => e.joined && !e.cancelled && notOver(e, now) && localDay(e.startAt) <= today);
 }
 
+/** Les rendez-vous où je peux inviter : les miens, et les publics où je suis inscrit ; le plus proche d'abord. */
+export function invitable<E extends Dated & { mine: boolean; visibility: EventVisibility }>(events: readonly E[], now: number): E[] {
+  return events.filter((e) => !e.cancelled && notOver(e, now) && (e.mine || (e.joined && e.visibility === 'all'))).sort((a, b) => a.startAt - b.startAt);
+}
+
 /**
- * Le rendez-vous que l'enseigne de la porte annonce : parmi ceux où je suis inscrit ou créés par un ami, la salle ouverte d'un
- * des miens d'abord (`open`), sinon le plus proche à venir. Celui d'un ami déjà parti sans moi ne passe que s'il n'y a rien
- * d'autre.
+ * Le rendez-vous que l'enseigne de la porte annonce : parmi ceux où je suis inscrit ou invité, ou créés par un ami, la salle
+ * ouverte d'un des miens d'abord (`open`), sinon le plus proche à venir. Celui d'un ami déjà parti sans moi ne passe que s'il
+ * n'y a rien d'autre.
  */
-export function signEvent<E extends Dated & { friend: boolean }>(events: readonly E[], now: number): { event: E; open: boolean } | undefined {
-  const mine = events.filter((e) => !e.cancelled && notOver(e, now) && (e.joined || e.friend)).sort((a, b) => a.startAt - b.startAt);
+export function signEvent<E extends Dated & { friend: boolean; invitedBy?: string | undefined }>(events: readonly E[], now: number): { event: E; open: boolean } | undefined {
+  const mine = events.filter((e) => !e.cancelled && notOver(e, now) && (e.joined || e.friend || e.invitedBy !== undefined)).sort((a, b) => a.startAt - b.startAt);
   const open = mine.find((e) => e.joined && roomWindow(e, now) === 'open');
   const event = open ?? mine.find((e) => e.joined || e.startAt > now) ?? mine[0];
   return event && { event, open: !!open };

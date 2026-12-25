@@ -19,15 +19,15 @@ export interface NewEventFields {
   massKg: number;
 }
 
-export type EventChange = { create: NewEventFields } | { join: string } | { leave: string } | { cancel: string };
+export type EventChange = { create: NewEventFields } | { join: string } | { leave: string } | { cancel: string } | { invite: { id: string; userId: string } };
 
-export type EventsFailure = 'signed-out' | 'name' | 'too_many' | 'full' | 'cancelled' | 'over' | 'started' | 'creator' | 'unknown_event' | 'invalid_event' | 'unavailable';
+export type EventsFailure = 'signed-out' | 'name' | 'too_many' | 'full' | 'cancelled' | 'over' | 'started' | 'creator' | 'unknown_event' | 'invalid_event' | 'not_allowed' | 'not_friend' | 'invites_full' | 'unavailable';
 
 export type EventsResult = { ok: true; events: GroupEvent[] } | { ok: false; reason: EventsFailure };
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-const REFUSALS: readonly EventsFailure[] = ['too_many', 'full', 'cancelled', 'over', 'started', 'creator', 'unknown_event', 'invalid_event'];
+const REFUSALS: readonly EventsFailure[] = ['too_many', 'full', 'cancelled', 'over', 'started', 'creator', 'unknown_event', 'invalid_event', 'not_allowed', 'not_friend', 'invites_full'];
 
 function readEvent(v: unknown): GroupEvent | undefined {
   const e = v as Record<string, unknown>;
@@ -72,6 +72,6 @@ async function call(f: Fetch, init: RequestInit): Promise<EventsResult> {
 /** Les rendez-vous que je vois. */
 export const fetchEvents = (f: Fetch = fetch): Promise<EventsResult> => call(f, {});
 
-/** Programmer, s'inscrire, se désinscrire ou annuler ; rend la liste à jour. */
+/** Programmer, s'inscrire, se désinscrire, annuler ou inviter ; rend la liste à jour. */
 export const changeEvents = (change: EventChange, f: Fetch = fetch): Promise<EventsResult> =>
   call(f, { method: 'POST', headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1' }, body: JSON.stringify(change) });

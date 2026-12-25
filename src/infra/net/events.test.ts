@@ -31,6 +31,13 @@ describe('/api/events vu de la page', () => {
     expect(await fetchEvents(vi.fn(async () => Promise.reject(new Error('réseau'))))).toEqual({ ok: false, reason: 'unavailable' });
   });
 
+  it('envoie une invitation et rend les refus qui lui sont propres', async () => {
+    const f = reply(403, { error: 'not_allowed' });
+    expect(await changeEvents({ invite: { id: 'ev1', userId: 'u-zoe' } }, f)).toEqual({ ok: false, reason: 'not_allowed' });
+    expect(f).toHaveBeenCalledWith('/api/events', expect.objectContaining({ body: '{"invite":{"id":"ev1","userId":"u-zoe"}}' }));
+    for (const reason of ['not_friend', 'invites_full'] as const) expect(await changeEvents({ join: 'ev1' }, reply(409, { error: reason }))).toEqual({ ok: false, reason });
+  });
+
   it('envoie l’en-tête anti-CSRF avec un changement', async () => {
     const f = reply(200, { events: [] });
     await changeEvents({ cancel: 'ev1' }, f);

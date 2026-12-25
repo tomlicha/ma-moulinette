@@ -84,6 +84,18 @@ describe('les mots de l’enseigne', () => {
     expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).when).toBe('Sam. 26');
   });
 
+  it('une invitation sans réponse dit qui invite ; une fois inscrit, plus', () => {
+    expect(signContent(named({ invitedBy: 'Léa' }), false, at(12)).from).toBe('Léa');
+    expect(signContent(named({ invitedBy: 'Léa', joined: true }), false, at(12))).not.toHaveProperty('from');
+    expect(signContent(named(), false, at(12))).not.toHaveProperty('from');
+  });
+
+  it('les refus d’une invitation se disent', () => {
+    expect(failureText('not_allowed')).toBe('Tu ne peux pas inviter à ce rendez-vous.');
+    expect(failureText('not_friend')).toBe('Tu ne peux inviter que tes amis.');
+    expect(failureText('invites_full')).toBe('Tu as déjà envoyé 30 invitations pour ce rendez-vous.');
+  });
+
   it('salle ouverte : elle le dit', () => {
     expect(signContent(named(), true, at(18, 25))).toMatchObject({ open: true, when: 'Ouverte', time: '18:30', name: 'Sweet spot' });
   });

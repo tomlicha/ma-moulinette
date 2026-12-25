@@ -2,7 +2,7 @@ import { localDay } from '../../domain/workout/plan-return';
 import { weekDate } from '../../domain/workout/today-choice';
 import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
+import { MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
 
 /** Les mots et les choix du calendrier (docs/superpowers/specs/2026-12-23-calendrier-design.md), sans DOM. */
 
@@ -58,6 +58,8 @@ export interface DoorSign {
   name: string;
   /** Les initiales des inscrits, les premiers. */
   riders: string[];
+  /** Qui m'invite, tant que je n'ai pas répondu. */
+  from?: string;
 }
 
 /** Initiales montrées sur l'enseigne ; au-delà, « +2 ». */
@@ -73,7 +75,8 @@ export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign
   const short = label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
   const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
   if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
-  return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders };
+  const from = e.joined ? undefined : e.invitedBy;
+  return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
 }
 
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */
@@ -119,6 +122,12 @@ export function failureText(reason: EventsFailure): string {
       return 'Ce rendez-vous n’a pas pu être programmé : vérifie l’heure et la séance.';
     case 'creator':
       return 'C’est ton rendez-vous : annule-le plutôt.';
+    case 'not_allowed':
+      return 'Tu ne peux pas inviter à ce rendez-vous.';
+    case 'not_friend':
+      return 'Tu ne peux inviter que tes amis.';
+    case 'invites_full':
+      return `Tu as déjà envoyé ${MAX_INVITED} invitations pour ce rendez-vous.`;
     default:
       return 'Impossible de joindre le serveur : réessaie dans un instant.';
   }
