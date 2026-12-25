@@ -16,7 +16,7 @@ module.exports = async function montreal({ browser, url }) {
   await sleep(1500);
 
   const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
-  // Sur téléphone couché, les vignettes sont masquées : on feuillette avec ›, jusqu'au parcours voulu.
+  // Au garage, les vignettes sont masquées : on feuillette avec ›, jusqu'au parcours voulu.
   const pick = (course) =>
     page.evaluate((c) => {
       const thumb = document.querySelector(`.course-thumb[data-course="${c}"]`);
@@ -31,10 +31,10 @@ module.exports = async function montreal({ browser, url }) {
         const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
         const thumb = document.querySelector(`.course-thumb[data-course="${MONTREAL}"]`);
         thumb?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        // Ce qu'on touche pour choisir : la vignette de Montréal, ou sur téléphone les deux flèches ‹ ›.
+        // Ce qu'on touche pour choisir : la vignette de Montréal, ou au garage la case « Parcours » de la barre, qui ouvre la carte.
         const targets = thumb?.getClientRects().length
           ? [thumb]
-          : [document.getElementById('home-course-prev'), document.getElementById('home-course-next')];
+          : [document.getElementById('trip-course')];
         const rects = targets.map((e) => e?.getBoundingClientRect());
         return {
           label,

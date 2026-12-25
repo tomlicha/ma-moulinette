@@ -189,7 +189,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .home .chip-news, :where(:root:not([data-home=classic])) .home .chip-online, :where(:root:not([data-home=classic])) .home .chip-devices { display: none; }
 :where(:root:not([data-home=classic])) .home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
 :where(:root:not([data-home=classic])) .home-chip:hover { background: #FBF6EF; }
-:where(:root:not([data-home=classic])) .home-chip:focus-visible, :where(:root:not([data-home=classic])) .course-thumb:focus-visible, :where(:root:not([data-home=classic])) .home-wo-list :focus-visible, :where(:root:not([data-home=classic])) .home-wo-filters :focus-visible, :where(:root:not([data-home=classic])) .home-course-nav button:focus-visible, :where(:root:not([data-home=classic])) .garage-panel :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+:where(:root:not([data-home=classic])) .home-chip:focus-visible, :where(:root:not([data-home=classic])) .course-thumb:focus-visible, :where(:root:not([data-home=classic])) .home-wo-list :focus-visible, :where(:root:not([data-home=classic])) .home-wo-filters :focus-visible, :where(:root:not([data-home=classic])) .garage-panel :focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
 :where(:root:not([data-home=classic])) .chip-devices[data-any='false'] { border: 2px dashed var(--btn-line); }
 :where(:root:not([data-home=classic])) .dev-pill { display: inline-flex; align-items: center; gap: 7px; }
 :where(:root:not([data-home=classic])) .dev-pill i { width: 10px; height: 10px; border-radius: 50%; background: #8B8478; }
@@ -228,39 +228,35 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 :where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-spot-tag { transition: none; } }
-/* La porte ouverte : le bandeau entre la marque et la fiche, les noms des amis au-dessus d'eux. */
-:where(:root:not([data-home=classic])) .garage-door-bar { position: absolute; z-index: 3; top: max(14px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 8px; max-width: min(440px, 100% - 440px); min-width: 280px; padding: 4px 4px 4px 16px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
-:where(:root:not([data-home=classic])) .garage-door-bar[hidden], :where(:root:not([data-home=classic])) .garage-visitors[hidden] { display: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar p { flex: 1; margin: 0; font: 600 .85rem/1.25 Barlow, system-ui, sans-serif; color: var(--fg); }
-:where(:root:not([data-home=classic])) .garage-door-bar button { min-height: 44px; margin: 0; padding: 0 14px; border-radius: 999px; font: 600 .85rem Barlow, system-ui, sans-serif; white-space: nowrap; }
-:where(:root:not([data-home=classic])) .garage-door-bar button[hidden] { display: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar .garage-door-close { min-width: 44px; padding: 0; background: #f4ede3; color: var(--fg); box-shadow: none; }
-:where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
-:where(:root:not([data-home=classic])) .garage-door-bar { pointer-events: auto; }
-:where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
-:where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; min-height: 44px; min-width: 44px; margin: 0; padding: 0 8px; border: 0; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
-:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] { background: var(--accent); }
-:where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 4px; font-size: .72rem; opacity: .85; }
-:where(:root:not([data-home=classic])) button.garage-visitor small.garage-visitor-doing { display: block; margin: 0; font-weight: 500; }
-:where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 /* Sans 3D : les objets deviennent une rangée de boutons au milieu de l'écran. */
-:where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spots { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; padding: 80px 24px 110px; box-sizing: border-box; height: 100%; }
+:where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spots { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px; padding: 80px 24px 150px; box-sizing: border-box; height: 100%; }
 :where(:root:not([data-home=classic])) .home[data-garage='failed'] button.garage-spot:not([hidden]) { position: static; display: inline-flex !important; align-items: center; width: auto !important; height: 48px !important; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
 :where(:root:not([data-home=classic])) .home[data-garage='failed'] .garage-spot-tag { position: static; translate: none; opacity: 1; padding: 0; background: none; color: var(--fg); font-size: 1rem; }
 
-/* « Ta sortie » et « Rouler », en bas au centre : le parcours se change par ‹ ›, l'affiche les montre tous. */
-:where(:root:not([data-home=classic])) .home-trip { position: absolute; z-index: 5; left: 50%; bottom: 18px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 6px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); }
-:where(:root:not([data-home=classic])) .home-course-nav { display: flex; align-items: center; gap: 4px; min-width: 0; }
-:where(:root:not([data-home=classic])) .home-course-nav > button { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--fg); display: grid; place-items: center; cursor: pointer; }
-:where(:root:not([data-home=classic])) .home-course-nav > button:hover { background: rgb(90 60 30 / .08); }
-:where(:root:not([data-home=classic])) .home-course-nav svg, :where(:root:not([data-home=classic])) .garage-panel-close svg, :where(:root:not([data-home=classic])) .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-:where(:root:not([data-home=classic])) .home-course-mid { display: none; }
-:where(:root:not([data-home=classic])) .home-trip-txt { display: flex; flex-direction: column; min-width: 0; width: clamp(180px, 28vw, 360px); }
-:where(:root:not([data-home=classic])) .home-trip-txt .home-kicker { font-size: .75rem; }
-:where(:root:not([data-home=classic])) .home-trip-txt b { font-size: 1.2rem; line-height: 1.2; }
-:where(:root:not([data-home=classic])) .home-trip-txt span:last-child { color: var(--muted); font-size: .95rem; }
-:where(:root:not([data-home=classic])) .home-trip-txt b, :where(:root:not([data-home=classic])) .home-trip-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(:root:not([data-home=classic])) .home-trip .home-ride { flex: none; height: 56px; padding: 0 30px 0 22px; border-radius: 999px; font-size: 1.55rem; font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif; box-shadow: 0 8px 20px rgb(194 65 12 / .35); }
+/* « Ta sortie », en bas : le sport, trois cases (parcours, séance, appareil), et le bouton qui dit la prochaine étape. */
+:where(:root:not([data-home=classic])) .home-trip { position: absolute; z-index: 5; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: 24px; max-width: 980px; margin: 0 auto; height: 108px; box-sizing: border-box; display: flex; gap: 6px; padding: 6px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); }
+:where(:root:not([data-home=classic])) .home-course-nav { display: none; }
+:where(:root:not([data-home=classic])) .garage-panel-close svg, :where(:root:not([data-home=classic])) .home-seances-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.trip-slots { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+:root[data-home=classic] .trip-slots, .home-ride:not([data-act=connect], [data-act=wait]) .ride-plug, .home-ride:is([data-act=connect], [data-act=wait]) .ride-play { display: none; }
+button.trip-slot { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 6px 16px; border: 2px solid transparent; background: #F8F3EB; color: var(--fg); font-weight: 600; text-align: left; }
+button.trip-slot:hover { background: #F0E9DE; }
+button.trip-slot:not([data-ready]) { border-color: var(--accent); background: #FFF4EC; }
+button.trip-slot:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
+.trip-slot > *, .trip-lab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-lab { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
+.trip-slot:not([data-ready]) .trip-lab { color: var(--accent); }
+.trip-lab svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trip-lab .trip-ok { color: var(--ok); stroke-width: 3; }
+.trip-slot:not([data-ready]) .trip-ok { display: none; }
+.trip-slot b { font-size: 1.15rem; line-height: 1.3; }
+.trip-sub { color: var(--muted); font-size: .9rem; }
+:where(:root:not([data-home=classic])) .home-trip .home-ride { flex: none; min-width: 190px; height: auto; justify-content: center; padding: 0 22px; border-radius: 16px; font: 700 1.9rem/1 'Barlow Condensed', Barlow, system-ui, sans-serif; box-shadow: none; }
+button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
+/* On regarde le personnage de près, ou l'on part : la barre lui laisse la place. */
+:where(:root:not([data-home=classic])) .home:has(:is(#garage-wardrobe, #garage-showcase)[data-open]) .home-trip { visibility: hidden; }
+.home-trip:has(.home-ride[data-departing]) .trip-slots { display: none; }
+:where(:root:not([data-home=classic])) .home-trip:has(.home-ride[data-departing]) { width: max-content; }
 
 /* Les panneaux : ils glissent depuis un bord, la scène reste visible, assombrie. */
 :where(:root:not([data-home=classic])) .garage-scrim, :where(:root:not([data-home=classic])) .home-seances-scrim { position: fixed; z-index: 55; inset: 0; display: block; background: rgb(20 23 26 / .4); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
@@ -403,7 +399,11 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 /* Fenêtre étroite (portable réduit, tablette en portrait) : la barre du bas se resserre. */
 @media (max-width: 700px) and (not ((pointer: coarse) and (orientation: landscape) and (max-height: 600px))) {
-  :where(:root:not([data-home=classic])) .home-trip-txt { width: clamp(120px, 40vw, 220px); }
+  :where(:root:not([data-home=classic])) .home-trip { flex-wrap: wrap; height: auto; bottom: 16px; }
+  :where(:root:not([data-home=classic])) .home-trip .home-ride { width: 100%; height: 52px; }
+  .trip-slots { min-height: 84px; }
+  button.trip-slot { padding: 6px 8px; }
+  .trip-lab > svg:first-child { display: none; }
   :where(:root:not([data-home=classic])) .course-thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -418,12 +418,14 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
   :where(:root:not([data-home=classic])) .home-chips { margin-inline: auto 0; }
   :where(:root:not([data-home=classic])) .chip-rider { width: 48px; height: 48px; padding: 0; justify-content: center; border: 2px solid #fff; }
   :where(:root:not([data-home=classic])) .chip-rider img { width: 100%; height: 100%; border: 0; }
-  /* La barre à droite et resserrée : elle ne couvre pas les chaussures, au premier plan à gauche. */
-  :where(:root:not([data-home=classic])) .home-trip { left: auto; right: 12px; translate: none; bottom: 10px; padding: 5px 5px 5px 4px; gap: 6px; }
-  :where(:root:not([data-home=classic])) .home-trip-txt { width: clamp(150px, 34vw, 340px); }
-  :where(:root:not([data-home=classic])) .home-trip-txt b { font-size: 1.05rem; }
-  :where(:root:not([data-home=classic])) .home-trip-txt span:last-child { font-size: .85rem; }
-  :where(:root:not([data-home=classic])) .home-trip .home-ride { height: 50px; padding: 0 24px 0 18px; font-size: 1.45rem; }
+  /* La barre sur toute la largeur, entre les encoches : elle couvre les chaussures, que la case « Tapis » remplace. */
+  :where(:root:not([data-home=classic])) .home-trip { left: max(44px, env(safe-area-inset-left)); right: max(44px, env(safe-area-inset-right)); bottom: 12px; height: 80px; }
+  :where(:root:not([data-home=classic])) .home-trip .home-ride { min-width: 138px; padding: 0 14px; gap: 8px; font-size: 1.55rem; }
+  button.trip-slot { padding: 3px 10px; }
+  .trip-lab, .trip-sub { font-size: .8rem; }
+  .trip-lab svg { width: 15px; height: 15px; }
+  .trip-slot b { font-size: .95rem; }
+  :where(:root:not([data-home=classic])) .home:not([data-garage='failed']) .garage-spot[data-spot='shoes'] { visibility: hidden; }
   :where(:root:not([data-home=classic])) .garage-spot-tag { font-size: .72rem; padding: 2px 8px; }
 
   :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances { top: 0; bottom: 0; width: min(var(--panel-w), 100vw); border-radius: 0; padding: 10px 14px 10px 18px; gap: 8px; }
@@ -672,6 +674,9 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */
 .home .home-style-chip { flex: none; }
+.home .home-sound { flex: none; width: 48px; padding: 0; justify-content: center; }
+.home-sound svg { width: 22px; height: 22px; }
+.home-sound[aria-checked=true] .sound-off, .home-sound[aria-checked=false] .sound-on, :root[data-home=classic] .home-sound { display: none; }
 .home-style-chip svg { width: 22px; height: 22px; }
 /* Dans l'ancien menu, dont l'en-tête est plein, et sur un écran étroit ou un téléphone : le signe seul. */
 :root:where([data-home=classic]) .home .home-style-chip { width: 48px; padding: 0; justify-content: center; }
@@ -728,29 +733,20 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 }
 
 /* Le départ vers la route : ligne d'attente, « Annuler » et lumière du dehors. */
-/* --- Vélo ou course à pied : une glissière posée au-dessus de la barre « Ta sortie » (garage seulement) --- */
+/* --- Vélo ou course à pied : une glissière debout, à gauche de la barre (garage seulement) --- */
 .home-sport { display: none; }
-:where(:root:not([data-home=classic])) .home-sport:not([hidden]) { position: absolute; isolation: isolate; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: #fff; box-shadow: var(--shadow-card); pointer-events: auto; }
-.home-sport::before { content: ''; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: #14171A; transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
-.home-sport:has([data-sport='run'][aria-pressed='true'])::before { translate: 100% 0; }
-.home-sport button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); font: 700 1.02rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s; }
+:where(:root:not([data-home=classic])) .home-sport { position: relative; isolation: isolate; flex: none; display: grid; grid-template-rows: 1fr 1fr; width: 48px; border-radius: 14px; background: #F0E9DE; }
+.home-sport::before { content: ''; position: absolute; z-index: -1; inset: 0 0 50%; border-radius: 14px; background: #14171A; transition: translate .28s cubic-bezier(.34, 1.25, .64, 1); }
+.home-sport:has([data-sport='run'][aria-pressed='true'])::before { translate: 0 100%; }
+.home-sport button { display: grid; place-items: center; padding: 0; background: none; color: var(--muted); transition: color .2s; }
 .home-sport button[aria-pressed='true'] { color: #fff; }
-.home-sport button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Toucher la glissière, où que ce soit, passe à l'autre sport : une seule grande cible. */
+.home-sport button[aria-pressed='false']::after { content: ''; position: absolute; inset: 0; }
+.home-sport button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .home-sport svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-/* En sortie ou en course (la masse est alors verrouillée : RiderInputs.lockMass), on ne change plus de sport. */
-:root:has(#mass:read-only) .home-sport { visibility: hidden; }
-/* Au départ, la ligne d'attente et « Annuler » prennent sa place. */
-.home-trip:has(.home-ride[data-departing], .departure-line:not([hidden])) .home-sport { visibility: hidden; }
-/* Téléphone : les deux icônes seules, à gauche de la barre, pour ne couvrir ni le coureur ni le vélo. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  :where(:root:not([data-home=classic])) .home-sport:not([hidden]) { left: 8px; translate: none; bottom: calc(100% + 6px); padding: 3px; }
-  .home-sport::before { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); }
-  /* Petit à l'œil ; la zone de toucher dépasse le dessin (44 px de haut). */
-  .home-sport button { position: relative; width: 42px; min-height: 34px; height: 34px; padding: 0; }
-  .home-sport button::after { content: ''; position: absolute; inset: -5px 0; }
-  .home-sport svg { width: 19px; height: 19px; }
-  .home-sport span { display: none; }
-}
+.home-sport span { display: none; }
+/* En sortie ou en course (la masse est alors verrouillée : RiderInputs.lockMass), et au départ, on ne change plus de sport. */
+:root:has(#mass:read-only) .home-sport, .home-trip:has(.home-ride[data-departing]) .home-sport { display: none; }
 @media (prefers-reduced-motion: reduce) { .home-sport::before, .home-sport button { transition: none; } }
 
 .home-trip .departure-line, .home-trip .departure-cancel { position: absolute; left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); }

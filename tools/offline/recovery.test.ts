@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Le script de reprise tel qu'il est dans index.html (le premier <script> sans type). */
 const SCRIPT = /<script>([\s\S]*?)<\/script>/.exec(readFileSync(new URL('../../index.html', import.meta.url), 'utf8'))![1]!;
@@ -29,7 +29,12 @@ function run(opts: { lastRecovery?: number; fetch?: (url: string, init: { cache:
   return { listeners, log };
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 0));
+/** La reprise attend un peu avant d'agir : le temps de savoir si la page s'en va. */
+const settle = () => vi.advanceTimersByTimeAsync(2500);
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+const SAFARI = { reason: new TypeError('Importing a module script failed.') };
 const CHUNK = 'https://app.test/assets/garage-AbCd1234.js';
 
 describe('index.html : reprise quand un fichier de l’application n’est pas un script', () => {
@@ -100,5 +105,42 @@ describe('index.html : reprise quand un fichier de l’application n’est pas u
     listeners.error!({ target: { tagName: 'SCRIPT', src: CHUNK } });
     await settle();
     expect(log.at(-1)).toBe('rechargé');
+  });
+
+  // Ordre relevé sous WebKit (scénario e2e `reprise`) : beforeunload, les imports coupés, pagehide.
+  it('page rechargée pendant ses import() : Safari les dit en échec, rien ne manque', async () => {
+    const { listeners, log } = run();
+    listeners.beforeunload!({});
+    listeners.unhandledrejection!(SAFARI);
+    listeners.unhandledrejection!(SAFARI);
+    await settle();
+    expect(log).toEqual([]);
+  });
+
+  it('iPhone, sans beforeunload : la page partie juste après l’échec l’explique aussi', async () => {
+    const { listeners, log } = run();
+    listeners.unhandledrejection!(SAFARI);
+    await vi.advanceTimersByTimeAsync(500);
+    listeners.pagehide!({});
+    await settle(); // revenue par le bouton « Précédent », la page reprend ses minuteurs
+    expect(log).toEqual([]);
+  });
+
+  it('un départ annulé (« Rester sur la page ») ne désarme pas la reprise pour la suite', async () => {
+    const { listeners, log } = run();
+    listeners.beforeunload!({});
+    await vi.advanceTimersByTimeAsync(11_000);
+    listeners.unhandledrejection!(SAFARI);
+    await settle();
+    expect(log.at(-1)).toBe('rechargé');
+  });
+
+  it('plusieurs échecs à la suite : une seule reprise, avec l’adresse dès que l’un la donne', async () => {
+    const { listeners, log } = run();
+    listeners.unhandledrejection!(SAFARI);
+    listeners.error!({ target: { tagName: 'SCRIPT', src: CHUNK } });
+    await settle();
+    expect(log.filter((l) => l === 'rechargé')).toHaveLength(1);
+    expect(log).toContain(`re-téléchargé (reload) : ${CHUNK}`);
   });
 });

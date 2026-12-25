@@ -1,4 +1,5 @@
 import { crossStreets, type CityBuilding, type CrossStreet } from '../../domain/course/courses/montreal-city';
+import { drain, type Steps } from '../../shared/util/background';
 import { SIDEWALK_OUT_M } from './street-layout';
 import { inStreet, type StreetStretch } from './street-stretches';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
@@ -30,6 +31,8 @@ export const ALLEY_HALF_M = 1.75;
 export const ALLEY_REACH_M = 25;
 /** Deux ruelles d'un même côté au moins à cette distance, en m. */
 const ALLEY_EVERY_M = 150;
+/** Essais de ruelle entre deux `yield` : de quoi tenir sous la milliseconde sur un téléphone lent. */
+const ALLEY_TRIES_PER_STEP = 16;
 /** Maille de la grille des immeubles, en m. */
 const CELL_M = 64;
 
@@ -175,14 +178,20 @@ export function outsideBuildings(buildings: readonly CityBuilding[]): (x: number
     });
 }
 
-/** Les ruelles : là où un passage libre et plat s'enfonce entre deux immeubles, pas trop près d'une rue. */
-export function alleySpots(layout: WorldLayout, stretches: readonly StreetStretch[], mouths: readonly Mouth[], buildings: readonly CityBuilding[]): Alley[] {
+/**
+ * Les ruelles : là où un passage libre et plat s'enfonce entre deux immeubles, pas trop près d'une rue. Par étapes : on
+ * essaie un point tous les 2 m de chaque rue, ce qui, d'un bloc, figeait la page plus d'une seconde au lancement.
+ */
+export function* alleySpotsSteps(layout: WorldLayout, stretches: readonly StreetStretch[], mouths: readonly Mouth[], buildings: readonly CityBuilding[]): Steps<Alley[]> {
   const clear = outsideBuildings(buildings);
   const out: Alley[] = [];
+  const gap = ALLEY_HALF_M + 0.15;
   for (const t of stretches) {
     const e = layout.network.edges.get(t.edge)!;
     for (const side of [1, -1] as const) {
+      let tried = 0;
       for (let s = t.from + 6; s <= t.to - 6; s += 2) {
+        if (++tried % ALLEY_TRIES_PER_STEP === 0) yield;
         if (out.some((a) => a.edge === t.edge && a.side === side && Math.abs(a.s - s) < ALLEY_EVERY_M)) continue;
         if (inMouth(mouths, t.edge, side, s, 10)) continue;
         const at = (along: number, lat: number) => {
@@ -190,16 +199,27 @@ export function alleySpots(layout: WorldLayout, stretches: readonly StreetStretc
           const across = sideOf(e.headingAt(s + along));
           return { x: p.x + across.x * side * lat, z: p.z + across.z * side * lat };
         };
-        const road = layout.y(e.altitudeAt(s), e.pointAt(s).x, e.pointAt(s).z);
-        const open = Array.from({ length: 12 }, (_, k) => at(0, SIDEWALK_OUT_M + 0.4 + k * 1.5)).every(
-          (p) => clear(p.x, p.z, ALLEY_HALF_M + 0.15) && layout.nearestRoad(p.x, p.z).dist >= 7 && !inCrossStreet(mouths, p.x, p.z, 2) && Math.abs(layout.groundY(p.x, p.z) - road) < 0.8,
-        );
-        if (!open) continue;
-        // Entre deux immeubles : un mur de part et d'autre.
-        const walled = [-6, 6].every((along) => [12, 15, 18, 21].some((lat) => !clear(at(along, lat).x, at(along, lat).z, 0.5)));
-        if (walled) out.push({ edge: t.edge, side, s });
+        // Le passage doit être libre sur 17 m depuis le trottoir, entre deux immeubles (un mur de part et d'autre). Les
+        // contrôles se font du moins cher au plus cher : presque tous les points tombent sur les premiers.
+        const origin = e.pointAt(s);
+        const across = sideOf(e.headingAt(s));
+        const lane: { x: number; z: number }[] = [];
+        for (let k = 0; k < 12; k++) {
+          const lat = SIDEWALK_OUT_M + 0.4 + k * 1.5;
+          lane.push({ x: origin.x + across.x * side * lat, z: origin.z + across.z * side * lat });
+        }
+        if (!lane.every((p) => clear(p.x, p.z, gap))) continue;
+        if (![-6, 6].every((along) => [12, 15, 18, 21].some((lat) => !clear(at(along, lat).x, at(along, lat).z, 0.5)))) continue;
+        const road = layout.y(e.altitudeAt(s), origin.x, origin.z);
+        if (!lane.every((p) => !inCrossStreet(mouths, p.x, p.z, 2) && Math.abs(layout.groundY(p.x, p.z) - road) < 0.8 && layout.nearestRoad(p.x, p.z).dist >= 7)) continue;
+        out.push({ edge: t.edge, side, s });
       }
     }
   }
   return out;
+}
+
+/** Les ruelles, d'un bloc (tests, outils) : voir `alleySpotsSteps`. */
+export function alleySpots(layout: WorldLayout, stretches: readonly StreetStretch[], mouths: readonly Mouth[], buildings: readonly CityBuilding[]): Alley[] {
+  return drain(alleySpotsSteps(layout, stretches, mouths, buildings));
 }

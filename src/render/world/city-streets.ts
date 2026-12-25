@@ -25,7 +25,7 @@ const CORNER_CLEAR_M = ROAD_HALF + 0.1;
 /** Objets filtrés ou posés entre deux `yield`. */
 const ITEMS_PER_STEP = 64;
 /** Ce que la neige ne recouvre pas : la neige elle-même, et les engins qui l'enlèvent. */
-const NO_SNOW: ReadonlySet<StreetPart> = new Set<StreetPart>(['snowbank', 'plow', 'chenillette']);
+const NO_SNOW: ReadonlySet<StreetPart> = new Set<StreetPart>(['snowbank', 'plow', 'chenillette', 'stopline']);
 
 /**
  * Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés ; `taken` : ce qui

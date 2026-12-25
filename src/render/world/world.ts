@@ -40,7 +40,7 @@ import { buildTremblantLife } from './tremblant-life';
 import { FINISH_LINE, raceClearings } from './race-day-layout';
 import type { Storefront } from './storefronts';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
-import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpots, cityMouths, crossClearings, inCrossStreet, openSpans, type Alley, type Mouth } from './cross-streets';
+import { ALLEY_HALF_M, ALLEY_REACH_M, alleySpotsSteps, cityMouths, crossClearings, inCrossStreet, openSpans, type Alley, type Mouth } from './cross-streets';
 import { cityStreetStretches } from './street-stretches';
 import { CURB_OUT_M, PARKING_OUT_M, SIDEWALK_LIFT_M, SIDEWALK_OUT_M } from './street-layout';
 import { buildRealBuildings } from './real-buildings';
@@ -806,7 +806,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter, mouths);
   const footprints = (cityBuildings.userData.footprints ?? []) as CityBuilding[];
   // Les ruelles, entre les immeubles ; on n'y fait rien pousser.
-  const alleys = alleySpots(layout, stretches, mouths, footprints);
+  const alleys = yield* alleySpotsSteps(layout, stretches, mouths, footprints);
   for (const a of alleys) {
     const e = layout.network.edges.get(a.edge)!;
     const p = e.pointAt(a.s);

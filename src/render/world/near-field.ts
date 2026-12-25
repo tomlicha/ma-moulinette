@@ -54,6 +54,8 @@ export class NearField {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
     for (const mesh of meshes) {
+      // `NearbyInstances` recompacte ces lots lui-même : les recouper l'en priverait.
+      if (mesh.userData.nearby) continue;
       yield;
       const reach = reachOf(mesh, reachM);
       if ((mesh as THREE.InstancedMesh).isInstancedMesh) {

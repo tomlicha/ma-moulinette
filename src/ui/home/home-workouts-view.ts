@@ -62,6 +62,7 @@ export class HomeWorkoutsView {
   private filter: CategoryFilter = 'all';
   private startReason: string | BlockReason | undefined;
   private readonly startButtons: HTMLButtonElement[] = [];
+  private opener: HTMLElement | undefined;
 
   constructor(private readonly actions: HomeWorkoutsActions) {
     this.filters.replaceChildren(
@@ -108,10 +109,20 @@ export class HomeWorkoutsView {
     for (const b of this.startButtons) setBlocked(b, reason);
   }
 
+  /** Ouvre « Ta séance » ; à la fermeture, le focus revient à `opener`. */
+  open(opener: HTMLElement): void {
+    this.opener = opener;
+    this.openPanel(true);
+    byId('home-seances-close').focus({ preventScroll: true });
+  }
+
   private openPanel(open: boolean): void {
     this.panel.toggleAttribute('data-open', open);
     this.scrim.toggleAttribute('data-open', open);
     this.card.setAttribute('aria-expanded', String(open));
+    if (open) return;
+    this.opener?.focus({ preventScroll: true });
+    this.opener = undefined;
   }
 
   private render(): void {

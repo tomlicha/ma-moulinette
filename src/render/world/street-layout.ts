@@ -23,7 +23,7 @@ const PARKED = 0.52;
 
 export type StreetPart = 'sedan' | 'hatch' | 'suv' | 'bixi' | 'shelter' | 'bench' | 'hydrant' | 'mailbox' | 'cones' | 'steam'
   // Aux carrefours et dans les ruelles (`junction-items.ts`).
-  | 'light' | 'stop' | 'barrier' | 'woodfence' | 'shed' | 'bush'
+  | 'light' | 'stop' | 'stopline' | 'barrier' | 'woodfence' | 'shed' | 'bush'
   // Les signatures de Montréal : panneaux empilés le long du trottoir, terrasses devant les cafés (`terraces.ts`).
   | 'signs' | 'terrace'
   // L'hiver (`winter-street.ts`).
@@ -54,7 +54,7 @@ const CAR_COLORS = [0xd9433b, 0x2f6fd0, 0xf2f2ee, 0x3c424c, 0xb9c0c8, 0x2f9a78, 
 /** La couleur d'instance ne change rien : les teintes sont portées par les sommets. */
 const PLAIN = 0xffffff;
 /** Demi-encombrement de chaque objet, pour la place qu'il lui faut, en m. */
-export const RADIUS: Record<StreetPart, number> = { sedan: 1.1, hatch: 1.1, suv: 1.1, bixi: 2.5, shelter: 1.2, bench: 0.8, hydrant: 0.4, mailbox: 0.6, cones: 1.1, steam: 0.8, light: 0.3, stop: 0.3, barrier: 1.1, woodfence: 1.2, shed: 1.8, bush: 0.4, signs: 0.3, terrace: 1.2, snowbank: 0.5, plow: 4.6, chenillette: 1.4 };
+export const RADIUS: Record<StreetPart, number> = { sedan: 1.1, hatch: 1.1, suv: 1.1, bixi: 2.5, shelter: 1.2, bench: 0.8, hydrant: 0.4, mailbox: 0.6, cones: 1.1, steam: 0.8, light: 0.3, stop: 0.3, stopline: 1.3, barrier: 1.1, woodfence: 1.2, shed: 1.8, bush: 0.4, signs: 0.3, terrace: 1.2, snowbank: 0.5, plow: 4.6, chenillette: 1.4 };
 
 /**
  * Un objet à l'abscisse `s` du côté `side` (1 ou -1), à `lat` de l'axe et `lift` au-dessus de la chaussée, incliné comme
