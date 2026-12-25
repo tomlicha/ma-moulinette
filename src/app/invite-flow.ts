@@ -55,13 +55,14 @@ export class InviteFlow {
     return this.invite(eventId, this.who);
   }
 
-  /** Programme un rendez-vous puis y invite ; refusée seule, l'invitation laisse le rendez-vous pris. */
+  /** Programme un rendez-vous, puis y invite la personne choisie ; refusée seule, l'invitation laisse le rendez-vous pris. */
   async create(fields: NewEventFields): Promise<{ ok: true; invited: InviteResult } | { ok: false; reason: EventsFailure }> {
     // La personne choisie au départ : le panneau peut se fermer pendant l'envoi.
     const guest = this.who;
     const before = new Set(this.book.events.map((e) => e.id));
     const created = await this.book.change({ create: fields });
     if (!created.ok) return created;
+    if (!guest) return { ok: true, invited: { ok: true } };
     const fresh = this.book.events.find((e) => e.mine && !before.has(e.id));
     return { ok: true, invited: fresh ? await this.invite(fresh.id, guest) : { ok: false, reason: 'unknown_event' } };
   }

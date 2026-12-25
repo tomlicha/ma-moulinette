@@ -1,5 +1,6 @@
 import { localDay } from '../../domain/workout/plan-return';
 import { weekDate } from '../../domain/workout/today-choice';
+import type { InviteChoice, InviteState } from '../../app/invite-flow';
 import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import { MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
@@ -133,9 +134,39 @@ export function failureText(reason: EventsFailure): string {
   }
 }
 
-/** Les écrans du panneau : les amis (par la porte), les rendez-vous, la programmation. Chacun a son titre ; « Retour » remonte d'un cran. */
-export function panelScreen(at: { friends: boolean; listing: boolean; planning: boolean }): { screen: 'friends' | 'list' | 'form'; title: string; back: boolean } {
+/** Une ligne de l'écran « Inviter » : un rendez-vous, et ce qu'on peut y faire pour la personne choisie. */
+export interface InviteRow {
+  id: string;
+  /** « Demain · 18:30 ». */
+  when: string;
+  name: string;
+  course: string;
+  label: string;
+  disabled: boolean;
+  aria: string;
+}
+
+const INVITE_LABEL: Record<InviteState, string> = { ask: 'Inviter', asked: '✓ Invitation envoyée', going: '✓ Y sera déjà', full: 'Complet' };
+
+export function inviteRows(choices: readonly InviteChoice[], guest: string, today: string, courseName: (id: string) => string): InviteRow[] {
+  return choices.map(({ event: e, state }) => {
+    const when = `${dayLabel(localDay(e.startAt), today)} · ${timeText(e.startAt)}`;
+    const label = INVITE_LABEL[state];
+    const what = `${e.workout.name}, ${when}`;
+    return { id: e.id, when, name: e.workout.name, course: courseName(e.courseId), label, disabled: state !== 'ask', aria: state === 'ask' ? `Inviter ${guest} : ${what}` : `${label.replace('✓ ', '')} : ${what}` };
+  });
+}
+
+/** Le rendez-vous programmé depuis « Inviter » est pris, mais l'invitation a été refusée. */
+export const inviteMissedText = (reason: EventsFailure): string => `Rendez-vous programmé, mais pas l’invitation : ${failureText(reason)}`;
+
+/**
+ * Les écrans du panneau : les amis (par la porte), « Inviter », les rendez-vous, la programmation. Chacun a son titre ;
+ * « Retour » remonte d'un cran.
+ */
+export function panelScreen(at: { friends: boolean; listing: boolean; planning: boolean; inviting?: string | undefined }): { screen: 'friends' | 'invite' | 'list' | 'form'; title: string; back: boolean } {
   if (at.planning) return { screen: 'form', title: 'Programmer une séance', back: true };
+  if (at.inviting !== undefined) return { screen: 'invite', title: `Inviter ${at.inviting}`, back: true };
   if (!at.friends) return { screen: 'list', title: 'À venir', back: false };
   if (at.listing) return { screen: 'list', title: 'Rendez-vous', back: true };
   return { screen: 'friends', title: 'Avec les amis', back: false };

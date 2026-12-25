@@ -62,6 +62,13 @@ describe('inviter un ami', () => {
     expect(book.change.mock.calls.map((c) => c[0])).toEqual([{ create: fields }, { invite: { id: 'neuf', userId: 'u-zoe' } }]);
   });
 
+  it('sans personne choisie, programme seulement', async () => {
+    const { book, flow } = setup();
+    book.change.mockResolvedValue({ ok: true }); // aucun nouveau rendez-vous lu : rien à signaler
+    expect(await flow.create(fields)).toEqual({ ok: true, invited: { ok: true } });
+    expect(book.change).toHaveBeenCalledTimes(1);
+  });
+
   it('programmation refusée : pas d’invitation', async () => {
     const { book, flow } = setup();
     flow.start(ZOE);
