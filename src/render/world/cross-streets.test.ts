@@ -103,9 +103,10 @@ describe('les ruelles inventées', () => {
     }
     // D'un seul bloc, la recherche figeait la page 1,1 s au lancement, sur tous les parcours.
     expect(yields).toBeGreaterThan(300);
-    expect(found.length).toBe(32);
+    // 32 avant que les virages secs soient arrondis : le tracé a un peu changé, trois ruelles n'y trouvent plus leur place.
+    expect(found.length).toBe(29);
     let hash = 0;
     for (const ch of found.map((a) => `${a.edge}:${a.side}:${a.s}`).join('|')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    expect(hash).toBe(105181145);
+    expect(hash).toBe(846916485);
   });
 });
