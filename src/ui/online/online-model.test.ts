@@ -36,6 +36,10 @@ describe('la liste « En ligne »', () => {
     expect(riderStatus({ riding: true, open: true })).toBe('en sortie');
     expect(riderStatus({ riding: true, open: false })).toBe('en sortie · amis seulement');
     expect(riderStatus({ riding: false, open: true })).toBe('en ligne');
+    expect(riderStatus({ riding: true, open: true, activity: 'workout' })).toBe('En séance');
+    expect(riderStatus({ riding: true, open: false, activity: 'free' })).toBe('Sortie libre · amis seulement');
+    expect(riderStatus({ riding: false, open: true, activity: 'run' })).toBe('Course');
+    expect(riderStatus({ riding: false, open: true, activity: 'idle' })).toBe('À l’arrêt');
     expect(ridersTitle(0, 0)).toBe('En ligne');
     expect(ridersTitle(12, 12)).toBe('En ligne · 12');
     expect(ridersTitle(30, 128)).toBe('En ligne · 30 sur 128');

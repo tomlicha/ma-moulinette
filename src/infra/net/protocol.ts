@@ -21,8 +21,9 @@ import type { NetPosition } from '../../domain/course/track';
  * 3 : les amis (`friends`, et `uid`, `friend`, `open` dans `who`). Un ancien client est invité à recharger la page.
  * 4 : le départ d'un groupe peut être avancé (`groupStartNow`, `groupTime`) et s'annonce aux amis (`groupInvite`).
  * 5 : les rendez-vous du calendrier (`groupOpen`, `eventCancelled`, `GroupState.eventId`).
+ * 6 : l'allure (`look` : sport, tenue, activité) ; une course à pied envoie sa position.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /**
  * Gestion d'intérêt : au-delà de `INTEREST_K + 1` coureurs, la salle n'envoie à chacun que ses `INTEREST_K` plus proches

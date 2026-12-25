@@ -7,7 +7,12 @@ import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type Region
  * Les couleurs d'une tenue, zone par zone, et les formes portées : le modèle de lunettes (absent : le grand écran), le
  * vélo (absent : celui de route) et ses options.
  */
-export type Kit = Partial<Record<RegionName, Partial<Finish>>> & Shape & { logo?: Logo };
+export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
+  Shape & {
+    logo?: Logo;
+    /** Le nom au dos de la combinaison, pour un autre coureur ; absent : le mien (`wearer-name.ts`). */
+    wearer?: string;
+  };
 
 /** Zones des lunettes qui suivent la couleur choisie pour celles du grand écran. */
 export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };

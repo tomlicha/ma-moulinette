@@ -4,6 +4,7 @@
  * leur sur le réseau : ni retard, ni gigue, ni à-coups.
  */
 import type { JourneyPoint } from '../../domain/course/track';
+import { DEFAULT_LOOK } from '../../domain/progress/wardrobe/look';
 import { DRIFT_DISTANCE_M } from '../../domain/group/drift';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 
@@ -37,6 +38,9 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
     powerW: 0,
     riding: speedMs > 0.3,
     figure: i % 3 === 1 ? 'f' : 'm', // un tiers de femmes : le peloton les montre aussi
+    sport: 'bike',
+    outfit: DEFAULT_LOOK.outfit,
+    activity: 'group',
   }));
 }
 

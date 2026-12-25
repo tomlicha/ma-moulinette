@@ -6,6 +6,7 @@ import type { RiderAssets } from '../core/assets';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { Figure } from '../../shared/figure';
 import { SKELETON } from './rider-pose';
+import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
 
 // `tags` ne lit ni les modèles ni le relief : des coquilles suffisent.
 const layer = new OthersLayer({} as never, {} as never, -1.6);
@@ -78,7 +79,7 @@ function riderAssets(marker: string): RiderAssets {
 
 const flat = { surfaceAt: (_x: number, _z: number, s: unknown) => s, roadY: (_e: string, y: number) => y } as never;
 const remote = (slot: number, figure: Figure): RemoteRiderView => ({
-  slot, name: `C${slot}`, d: 0, point: { x: 10, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure,
+  slot, name: `C${slot}`, d: 0, point: { x: 10, y: 0, z: 0, heading: 0, edgeId: 'e' }, gradePct: 0, speedMs: 5, cadenceRpm: 80, powerW: 150, riding: true, figure, sport: 'bike', outfit: {}, activity: 'free',
 });
 const has = (root: THREE.Object3D, name: string) => !!root.getObjectByName(name);
 
@@ -232,5 +233,132 @@ describe('OthersLayer.setShadows', () => {
     others.place(0.1, [remote(1, 'm'), remote(2, 'm')], new THREE.Vector3());
     expect(others.count).toBe(2);
     expect(casting(others)).toEqual([]);
+  });
+});
+
+/** Le personnage à pied réduit à ses os. */
+function runnerModel(): THREE.Group {
+  const avatar = new THREE.Group();
+  for (const b of SKELETON) avatar.add(Object.assign(new THREE.Object3D(), { name: b.bone }));
+  avatar.add(Object.assign(new THREE.Object3D(), { name: 'à pied' }));
+  return avatar;
+}
+
+describe('OthersLayer : à pied, à vélo, garé', () => {
+  const self = new THREE.Vector3();
+  const onFoot = (slot: number): RemoteRiderView => ({ ...remote(slot, 'm'), sport: 'run', activity: 'run', speedMs: 3, cadenceRpm: 170 });
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+  const make = (loadRunner: (f: Figure) => Promise<THREE.Group>, prepare?: (o: THREE.Object3D) => Promise<unknown>) =>
+    new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => Promise.reject(new Error('complet seulement')), loadRunner, prepare);
+  const bike = (l: OthersLayer) => l.group.children.map((g) => has(g, BIKE_NODE.crankset));
+
+  it('dessine un coureur à pied sans vélo, une fois son modèle chargé et préparé', async () => {
+    let prepared = 0;
+    const layer = make(() => Promise.resolve(runnerModel()), () => Promise.resolve(prepared++));
+    expect(layer.place(0.016, [onFoot(1)], self)).toEqual([]); // il attend son modèle plutôt que de paraître à vélo
+    await settle();
+    expect(layer.place(0.016, [onFoot(1)], self)).toHaveLength(1);
+    expect(prepared).toBe(1);
+    expect(bike(layer)).toEqual([false]);
+  });
+
+  it('passe du vélo à la course et retour avec un seul corps', async () => {
+    const layer = make(() => Promise.resolve(runnerModel()));
+    layer.place(0.016, [remote(1, 'm')], self);
+    layer.place(0.016, [onFoot(1)], self); // le modèle se charge : il reste à vélo
+    expect(bike(layer)).toEqual([true]);
+    await settle();
+    layer.place(0.016, [onFoot(1)], self);
+    expect(bike(layer)).toEqual([false]);
+    layer.place(0.016, [remote(1, 'm')], self);
+    expect(bike(layer)).toEqual([true]);
+  });
+
+  it('sans le modèle à pied, le dessine à vélo et ne le redemande pas', async () => {
+    let asked = 0;
+    const layer = make(() => (asked++, Promise.reject(new Error('hors ligne'))));
+    layer.place(0.016, [onFoot(1)], self);
+    await settle();
+    layer.place(0.016, [onFoot(1)], self);
+    layer.place(0.016, [onFoot(1)], self);
+    expect(bike(layer)).toEqual([true]);
+    expect(asked).toBe(1);
+  });
+
+  it('ne demande le modèle à pied que s’il y a un coureur à pied', () => {
+    let asked = 0;
+    make(() => (asked++, Promise.resolve(runnerModel()))).place(0.016, [remote(1, 'm')], self);
+    expect(asked).toBe(0);
+  });
+
+  it('porte sa couleur et son nom, et se repeint quand sa tenue change sans être recréé', () => {
+    const layer = make(() => Promise.resolve(runnerModel()));
+    layer.place(0.016, [remote(1, 'm')], self);
+    const body = layer.group.children[0]!;
+    layer.place(0.016, [{ ...remote(1, 'm'), outfit: { jersey: 'jersey-corail' } }], self);
+    expect(layer.group.children[0]).toBe(body);
+    expect(layer.state()).toEqual([{ slot: 1, sport: 'bike', prints: true, wearer: 'C1', jersey: paintsOf({ jersey: 'jersey-corail' }).jersey!.color }]);
+  });
+
+  it('range un coureur garé au bord droit de la route, après tous les autres', () => {
+    const layer = make(() => Promise.resolve(runnerModel()));
+    const parked = (slot: number): RemoteRiderView => ({ ...remote(slot, 'm'), riding: false, speedMs: 0, activity: 'idle' });
+    const placed = layer.place(0.016, [parked(1), remote(2, 'm')], self);
+    expect(placed.map((p) => p.slot)).toEqual([2, 1]);
+    expect(placed[1]!.z).toBeGreaterThan(placed[0]!.z + 1); // cap vers +x : la droite est +z
+    const many = Array.from({ length: 16 }, (_, i) => remote(i + 3, 'm'));
+    expect(layer.place(0.016, [parked(1), ...many], self).map((p) => p.slot)).not.toContain(1);
+  });
+
+  it('dit son activité sous son nom', () => {
+    const layer = make(() => Promise.resolve(runnerModel()));
+    const tags = layer.tags([{ ...at(1, 20), activity: 'workout' }], camera(), 1000, 500);
+    expect(tags[0]!.doing).toBe('En séance');
+  });
+});
+
+describe('OthersLayer : le vélo choisi', () => {
+  const self = new THREE.Vector3();
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+  };
+  const triBike = () => {
+    const { bike } = riderAssets('vélo');
+    bike.add(Object.assign(new THREE.Object3D(), { name: 'contre-la-montre' }), Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearDisc }));
+    return bike;
+  };
+  const tri = (slot: number, outfit: Record<string, string> = {}): RemoteRiderView => ({ ...remote(slot, 'm'), outfit: { bike: 'velo-triathlon', ...outfit } });
+  const make = (loadBike: () => Promise<THREE.Group>) =>
+    new OthersLayer(riderAssets('homme'), flat, -1.6, undefined, () => Promise.reject(new Error('complet seulement')), undefined, undefined, loadBike);
+  const onTri = (l: OthersLayer) => l.group.children.map((g) => has(g, 'contre-la-montre'));
+
+  it('monte son vélo de triathlon et ses options une fois chargé, sans recréer le coureur', async () => {
+    const layer = make(() => Promise.resolve(triBike()));
+    layer.place(0.016, [tri(1, { wheel: 'roue-pleine' })], self);
+    expect(onTri(layer)).toEqual([false]); // en attendant, le vélo de route
+    const body = layer.group.children[0]!;
+    await settle();
+    layer.place(0.016, [tri(1, { wheel: 'roue-pleine' })], self);
+    expect(onTri(layer)).toEqual([true]);
+    expect(layer.group.children[0]).toBe(body);
+    expect(body.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(true);
+    layer.place(0.016, [tri(1)], self);
+    expect(body.getObjectByName(BIKE_NODE.rearDisc)!.visible).toBe(false);
+    layer.place(0.016, [remote(1, 'm')], self);
+    expect(onTri(layer)).toEqual([false]);
+  });
+
+  it('ne charge ce vélo que si quelqu’un le porte, et une seule fois même s’il manque', async () => {
+    let asked = 0;
+    const layer = make(() => (asked++, Promise.reject(new Error('hors ligne'))));
+    layer.place(0.016, [remote(1, 'm')], self);
+    expect(asked).toBe(0);
+    layer.place(0.016, [tri(1)], self);
+    await settle();
+    layer.place(0.016, [tri(1)], self);
+    expect(asked).toBe(1);
+    expect(onTri(layer)).toEqual([false]);
   });
 });

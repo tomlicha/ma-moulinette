@@ -8,14 +8,17 @@ export function laneOf(slot: number, baseM: number): number {
 
 /** Noms affichés au plus : au-delà, la vue n'est plus qu'un nuage d'étiquettes. */
 export const MAX_TAGS = 6;
-/** Hauteur d'une étiquette et marge entre deux, en pixels CSS. */
+/** Hauteur d'une étiquette, d'une ligne ou de deux, et marge entre deux, en pixels CSS. */
 const TAG_H = 24;
+const TAG_TWO_H = 40;
 const TAG_GAP = 4;
 /** Largeur estimée d'une étiquette : nom, distance et marges. */
 const tagWidth = (name: string) => 64 + name.length * 7.5;
 
 export interface TagBox {
   name: string;
+  /** Une deuxième ligne sous le nom. */
+  doing?: string;
   /** Centre du bas de l'étiquette (le nom se pose au-dessus du coureur), en pixels CSS. */
   x: number;
   y: number;
@@ -32,7 +35,8 @@ export function declutter<T extends TagBox>(tags: readonly T[]): T[] {
     const w = tagWidth(t.name);
     const clash = kept.some((k) => {
       const kw = tagWidth(k.name);
-      return Math.abs(t.x - k.x) < (w + kw) / 2 + TAG_GAP && Math.abs(t.y - k.y) < TAG_H + TAG_GAP;
+      const h = t.doing || k.doing ? TAG_TWO_H : TAG_H;
+      return Math.abs(t.x - k.x) < (w + kw) / 2 + TAG_GAP && Math.abs(t.y - k.y) < h + TAG_GAP;
     });
     if (!clash) kept.push(t);
   }
@@ -60,6 +64,10 @@ export interface Nearby {
   /** Position dans le monde, en m : pour le placer sur la carte de l'encart. */
   x: number;
   z: number;
+  /** La couleur du maillot qu'il a choisi ; absente : celle de sa place. */
+  jerseyColor?: number;
+  /** Faux pour un coureur à pied : on ne le suit pas à vélo. */
+  followable?: false;
 }
 
 export interface NearbyRiders {
@@ -77,7 +85,7 @@ export interface NearbyRiders {
  */
 export function nearby(
   self: { x: number; z: number; heading: number },
-  riders: readonly { slot: number; name: string; x: number; z: number }[],
+  riders: readonly Pick<Nearby, 'slot' | 'name' | 'x' | 'z' | 'jerseyColor' | 'followable'>[],
   ahead = AHEAD_SHOWN,
   behind = BEHIND_SHOWN,
   rangeM = NEARBY_RANGE_M,
@@ -91,8 +99,8 @@ export function nearby(
     const dz = r.z - self.z;
     const dist = Math.hypot(dx, dz);
     if (dist > rangeM) continue;
-    if (dx * fx + dz * fz >= 0) front.push({ slot: r.slot, name: r.name, gapM: dist, x: r.x, z: r.z });
-    else back.push({ slot: r.slot, name: r.name, gapM: -dist, x: r.x, z: r.z });
+    if (dx * fx + dz * fz >= 0) front.push({ ...r, gapM: dist });
+    else back.push({ ...r, gapM: -dist });
   }
   front.sort((a, b) => a.gapM - b.gapM);
   back.sort((a, b) => b.gapM - a.gapM);
