@@ -140,6 +140,7 @@ export function composeWorkout(w: Wiring): void {
     const run = sport() === 'run';
     w.home?.setWorkoutLine(wo ? `${todayKit?.lead() ?? 'avec '}${wo.name} · ${min} min${wo.sport === 'run' ? '' : ' en ERG'}` : run ? 'course libre, sans consigne' : 'sortie libre, sans consigne');
     w.tripChanged?.();
+    w.tripBar?.refresh();
   }
 
   /** Les séances que l'on peut choisir (les nôtres, puis les modèles livrés), présentées pour la FTP du coureur. */

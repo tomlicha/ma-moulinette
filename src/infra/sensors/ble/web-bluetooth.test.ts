@@ -110,6 +110,67 @@ describe('WebBluetoothTrainer, reconnexion', () => {
     expect(cp.writes.slice(-3)).toEqual([[0x00], [0x07], [0x05, 200, 0]]);
   });
 
+  it('une coupure avant l’accusé de réception ne bloque pas les commandes suivantes', async () => {
+    const { device, cp } = ftmsDevice();
+    install(device);
+    const { t, states } = trainer();
+    await t.connect();
+    await t.setTargetPower(200);
+
+    const write = cp.writeValueWithResponse;
+    cp.writeValueWithResponse = async (data) => void cp.writes.push([...data]); // écrite, jamais acquittée
+    const lost = t.setTargetPower(220);
+    lost.catch(() => {});
+    await vi.waitFor(() => expect(cp.writes.at(-1)).toEqual([0x05, 220, 0]));
+    cp.writeValueWithResponse = write;
+    device.drop();
+
+    await expect(lost).rejects.toThrow('liaison coupée');
+    await vi.waitFor(() => expect(states.at(-1)).toBe('connected'));
+    // la dernière consigne acquittée est rejouée ; celle qui a échoué, son auteur le sait et la renvoie
+    await vi.waitFor(() => expect(cp.writes.slice(-3)).toEqual([[0x00], [0x07], [0x05, 200, 0]]));
+    await t.setTargetPower(240);
+    expect(cp.writes.at(-1)).toEqual([0x05, 240, 0]);
+  });
+
+  it('ne rejoue pas l’ancienne consigne derrière une nouvelle, partie dès la reconnexion', async () => {
+    const { device, cp } = ftmsDevice();
+    install(device);
+    const { t } = trainer();
+    await t.connect();
+    await t.setSimulation({ gradePct: 4 });
+    let sent: Promise<void> | undefined;
+    t.on('state', (s) => void (s === 'connected' && (sent = t.setTargetPower(200))));
+    cp.writes.length = 0;
+    device.drop();
+
+    await vi.waitFor(() => expect(sent).toBeDefined());
+    await sent;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cp.writes.map((w) => w[0])).toEqual([0x00, 0x07, 0x05]);
+  });
+
+  it('une coupure pendant la prise de contrôle : il est repris à la reconnexion', async () => {
+    const { device, cp } = ftmsDevice();
+    install(device);
+    const { t, states } = trainer();
+    await t.connect();
+    const write = cp.writeValueWithResponse;
+    cp.writeValueWithResponse = async (data) => void cp.writes.push([...data]);
+    const lost = t.setTargetPower(200);
+    lost.catch(() => {});
+    await vi.waitFor(() => expect(cp.writes.at(-1)).toEqual([0x00]));
+    cp.writeValueWithResponse = write;
+    device.drop();
+
+    await expect(lost).rejects.toThrow();
+    await vi.waitFor(() => expect(states.at(-1)).toBe('connected'));
+    await t.setTargetPower(240);
+    expect(cp.writes.slice(-3)).not.toContainEqual([0x05, 200, 0]);
+    expect(cp.writes.filter((w) => w[0] === 0x00).length).toBeGreaterThan(1);
+    expect(cp.writes.at(-1)).toEqual([0x05, 240, 0]);
+  });
+
   it("une coupure pendant la première connexion ne signale pas d'échec : la reconnexion aboutit seule", async () => {
     const { device } = ftmsDevice();
     const gattConnect = device.gatt.connect;

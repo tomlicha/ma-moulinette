@@ -71,6 +71,18 @@ describe('rendez-vous : programmer', () => {
     expect((await create('new')).status).toBe(403);
   });
 
+  it('dit si le créateur est de mes amis', async () => {
+    const { create, call, db } = setup();
+    await create('lea');
+    const friend = async (who: string) => (await call(who)).body.events[0].friend;
+    expect(await friend('tom')).toBe(false);
+    db.prepare("INSERT INTO friends (user_id, friend_id, created_at) VALUES ('lea', 'tom', 0)").run(); // elle m'a ajouté, pas moi
+    expect(await friend('tom')).toBe(false);
+    db.prepare("INSERT INTO friends (user_id, friend_id, created_at) VALUES ('tom', 'lea', 0)").run();
+    expect(await friend('tom')).toBe(true);
+    expect(await friend('lea')).toBe(false);
+  });
+
   it(`limite à ${MAX_UPCOMING} rendez-vous à venir par coureur`, async () => {
     const { create } = setup();
     for (let i = 0; i < MAX_UPCOMING; i++) expect((await create('tom')).status).toBe(200);

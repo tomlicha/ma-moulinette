@@ -406,6 +406,27 @@ describe('WorkoutSession', () => {
       expect(trainer.setTargetPower).toHaveBeenCalledTimes(2);
     });
 
+    it('trainer reconnecté : la consigne repart aussitôt, avant la pente du parcours', async () => {
+      const { session, trainer } = setup();
+      session.select(workout());
+      session.start();
+      await flush();
+      trainer.connected = false;
+      trainer.ergActive = false;
+      vi.advanceTimersByTime(5000);
+      trainer.setTargetPower.mockClear();
+      trainer.connected = true;
+      session.trainerBack();
+      expect(trainer.setTargetPower).toHaveBeenCalledTimes(1);
+    });
+
+    it('trainer reconnecté sans séance en cours : rien ne part', () => {
+      const { session, trainer } = setup();
+      session.select(workout());
+      session.trainerBack();
+      expect(trainer.setTargetPower).not.toHaveBeenCalled();
+    });
+
     it('reprend l\'ERG de lui-même s\'il a été relâché ailleurs', async () => {
       const { session, trainer } = setup();
       session.select(workout());

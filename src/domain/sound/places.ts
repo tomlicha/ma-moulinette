@@ -31,6 +31,13 @@ const CITY_HUSH = 0.7;
 /** Le vent dans les bois passe derrière les oiseaux ; sans eux (la neige, la nuit), il a toute la place. */
 const WOODS_BEHIND = 0.5;
 
+/** Les mêmes lieux, entendus de plus loin (`share` de 0 à 1). */
+export function fainter(mix: PlaceMix, share: number): PlaceMix {
+  const out = {} as PlaceMix;
+  for (const p of PLACES) out[p] = { level: mix[p].level * share, pan: mix[p].pan };
+  return out;
+}
+
 /** Ce qu'on entend des lieux. Sans `around` (la vue 3D n'est pas encore là), rien. */
 export function placeMix(around: Surroundings | undefined, ground: Ground): PlaceMix {
   const here = around && !APART.includes(ground) ? around : undefined;

@@ -17,4 +17,6 @@ export interface GroupEvent {
   joined: boolean;
   /** Les noms des inscrits, le créateur compris. */
   riders: string[];
+  /** J'ai ajouté le créateur à mes amis. */
+  friend: boolean;
 }

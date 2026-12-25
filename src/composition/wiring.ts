@@ -1,5 +1,6 @@
 import type { AutoStart } from '../app/auto-start';
-import type { DoorOnline } from '../app/garage-door';
+import type { DoorSign } from '../ui/calendar/calendar-model';
+import type { DoorOnline, DoorState } from '../app/garage-door';
 import type { DepartureStage } from '../app/garage-departure';
 import type { Departure } from './departure';
 import type { ChaseStart } from '../render/core/ride-feel';
@@ -53,6 +54,17 @@ import type { setupRiderProfile } from '../ui/devices/rider-profile';
 import type { setupRouter } from '../ui/shared/router';
 import type { setupTelemetry } from '../infra/telemetry/wiring';
 
+/** La porte du garage vue par le panneau « Avec les amis » (composition/garage-kit.ts la tient, calendar-kit.ts l'affiche). */
+export interface FriendsAtDoor {
+  state(): DoorState;
+  onChange(cb: () => void): () => void;
+  join(slot: number): void;
+  /** « Tous les coureurs » : le panneau « Rouler avec d'autres ». */
+  everyone(): void;
+  /** Le panneau s'est fermé : la porte aussi. */
+  closed(): void;
+}
+
 /**
  * Ce que les modules de composition se passent : chacun crée ses objets, les range ici, et lit ceux des autres.
  * L'objet est rempli module après module (voir index.ts) ; un module ne lit tout de suite que ce que les modules
@@ -63,8 +75,8 @@ export interface Wiring {
   accountSettled: Promise<void>;
   autoStart: AutoStart;
   blockLibrary: BlockLibrary;
-  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir ; ai-je un rendez-vous aujourd'hui. */
-  calendar: { open(): void; today(): boolean; onChange(cb: () => void): void };
+  /** Le calendrier des séances de groupe (composition/calendar.ts) : l'ouvrir, seul ou avec les amis ; l'enseigne de la porte ; y entrer. */
+  calendar: { open(): void; openWithFriends(f: FriendsAtDoor, rendezvous?: boolean): void; today(): boolean; sign(): DoorSign | undefined; enter(id: string): void; onChange(cb: () => void): void };
   /** Les séances qu'on peut choisir : les miennes et les modèles (composition/workout.ts). */
   catalog: WorkoutCatalog;
   /** Une séance choisie par le cycliste (`\'\'` : la sortie libre) : son choix tient jusqu'au lendemain. */
@@ -93,12 +105,16 @@ export interface Wiring {
   departureStage?: DepartureStage & { setChase(pose: ChaseStart | undefined): void };
   /** La porte du garage ouverte sur le monde ; posée par garage-kit.ts. */
   doorWorld?: import('../app/door-world').DoorWorld;
+  /** Une image du garage vient d'être dessinée : ce qui s'y entend (posé par sound-kit.ts, appelé par garage-kit.ts). */
+  garageHeard?: (frame: import('../domain/garage/director').GarageFrame, seen: { lift: number; world: boolean; footfall: number }) => void;
   /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
   garageGate: import('../shared/util/gate').Gate;
   /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */
   garageOnline?: DoorOnline;
   /** Le parcours montré à l'accueil vient de changer : l'affiche du garage suit (composition/garage.ts). */
   courseShown?: (course: import('../domain/course/network').CourseDef) => void;
+  /** La barre « ta sortie » du garage (composition/trip-bar.ts) ; `start` : rien n'est branché, elle l'a proposé. */
+  tripBar?: { refresh(): void; start(): boolean };
   /** La séance retenue (ou la sortie libre) vient de changer : le tableau du garage suit (composition/garage.ts). */
   tripChanged?: () => void;
   homeWorkouts: HomeWorkoutsView;

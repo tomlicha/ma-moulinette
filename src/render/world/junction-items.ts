@@ -13,6 +13,8 @@ import { sideOf, type WorldLayout } from './world-layout';
 const BARRIER_LAT_M = 8.2;
 /** La voiture qui attend : son milieu, derrière la barrière, en m le long de la rue. */
 const WAIT_M = 5.5;
+/** La ligne d'arrêt, à cette distance de la barrière, avant le nez de la voiture qui attend, en m. */
+const STOP_LINE_PAST_M = 1.2;
 const BARRIER_M = 2.3;
 const FENCE_M = 2.4;
 const PLAIN = 0xffffff;
@@ -55,9 +57,13 @@ export function junctionItems(layout: WorldLayout, mouths: readonly Mouth[]): St
         }
       }
       if (m.arm.stop && !m.arm.signals) {
-        const x = at.x - dz * (half + 0.7);
-        const z = at.z + dx * (half + 0.7);
-        if (layout.nearestRoad(x, z).dist > 6.5 && !inCrossStreet(mouths, x, z, 0)) put('stop', x, z, facing(dx, dz), SIDEWALK_LIFT_M);
+        // À droite de qui arrive vers le circuit, la face tournée vers lui ; la ligne barre sa voie, derrière la barrière.
+        const x = at.x + dz * (half + 0.7);
+        const z = at.z - dx * (half + 0.7);
+        if (layout.nearestRoad(x, z).dist > 6.5 && !inCrossStreet(mouths, x, z, 0)) {
+          put('stop', x, z, facing(dx, dz), SIDEWALK_LIFT_M);
+          put('stopline', at.x + dx * STOP_LINE_PAST_M + dz * half * 0.5, at.z + dz * STOP_LINE_PAST_M - dx * half * 0.5, facing(dx, dz), 0.09);
+        }
       }
     }
     // Un feu par carrefour et par côté, sur le trottoir du circuit, juste avant la rue.

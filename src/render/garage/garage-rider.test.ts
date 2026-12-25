@@ -107,6 +107,24 @@ describe('le personnage du garage au départ', () => {
     expect(r.crankAngle).toBe(STRADDLE_CRANK);
   });
 
+  it('chaque pied qui se pose s’annonce une fois : deux par foulée en marchant, aucun à l’arrêt ni en selle', () => {
+    const steps = (s: number, at: GarageFrame) => {
+      const r = rider();
+      let n = 0;
+      for (let t = 0; t < s; t += 1 / 60) {
+        r.animate(1 / 60, at);
+        if (r.footfall > 0) n++;
+      }
+      return n;
+    };
+    const walk = steps(10, frame({ act: 'push', speed: 1.15, exitDoor: false }));
+    expect(walk / 10).toBeGreaterThan(1.2); // un marcheur : environ deux pas par seconde
+    expect(walk / 10).toBeLessThan(2.6);
+    expect(steps(10, frame({ speed: 1.8 }))).toBeGreaterThan(12); // au trot, des pas plus longs
+    expect(steps(10, frame())).toBe(0);
+    expect(steps(10, ridden({ act: 'ride', speed: 3 }))).toBe(0);
+  });
+
   it('il enjambe pose par pose, la jambe droite en l’air à mi-chemin, et n’est assis qu’à la fin', () => {
     const r = rider();
     const seat = () => (r as unknown as { seatW: number }).seatW;

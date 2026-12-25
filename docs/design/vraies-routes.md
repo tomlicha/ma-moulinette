@@ -195,6 +195,14 @@ Rendu (`ski-area.ts`) : chaque piste est un ruban d'herbe pâle posé 1,6 m au-d
 
 Rendu (`real-buildings.ts`) : murs de bardage clair (blanc, crème, gris perle, jaune paille, bleu pâle, bois), toit de tôle à deux pans, faîte le long du grand côté, débord de 0,5 m, rouge, vert, gris, bleu ou tôle claire (tiré du lieu quand OSM ne dit rien, plus souvent gris ou rouge) ; dalle grise pour un toit plat. Les murs descendent sous le point le plus bas de l'emprise. Pas de bâtiment sur l'emprise d'un lieu (l'église de Saint-Jovite, la chapelle) ; le décor ne plante rien sur la leur.
 
+### Les façades
+
+Demande de Tom (25 décembre 2026). Spec : [2026-12-25-tremblant-batiments-design.md](../superpowers/specs/2026-12-25-tremblant-batiments-design.md). Les emprises, les hauteurs et les toits restent ceux relevés ; **les façades sont inventées**.
+
+- Les pans de toit descendent jusqu'à l'égout du débord et se posent sur les murs ; les pignons sont de la couleur des murs.
+- `tremblant-facades.ts` place les pièces : fenêtres à volets, planches de coin, soubassement ; pour les maisons, galerie face à la route, cheminée, lucarnes sur les grands toits ; sur les rues de village (façade à 22 m au plus, `tremblant-frontage.ts`), devantures et allée (sous la neige l'hiver).
+- `tremblant-facade-parts.ts` les dessine (les devantures sont celles de Montréal). Un lot par sorte, tenu à moins de 220 m par `NearbyInstances` ; `NearField` ne les recoupe pas.
+
 ### Ce qui se pose sur le sol dessiné
 
 Le terrain se dessine en trois finesses : 4 m près du cycliste, 16 m plus loin ou à l'écart des routes, et au-delà du rayon construit un relief lointain de 96 m, posé plus bas. Les maisons de Mont-Tremblant ne s'affichent que là où un morceau de terrain est construit (`grounded-instances.ts`) et leurs murs descendent sous le maillage de 16 m ; arbres et rochers se plantent d'après ce maillage (`coarse-ground.ts`), et aucun arbre au bord d'un lac là où il passe sous l'eau.

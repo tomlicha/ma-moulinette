@@ -18,15 +18,17 @@
 }
 #group-departure > * { position: fixed; z-index: 50; box-sizing: border-box; font-family: Barlow, system-ui, sans-serif; }
 
-/* L'accueil : le coin libre en bas à gauche, à hauteur de « Rouler ». */
+/* L'accueil : à gauche, juste au-dessus de la barre « ta sortie » (home.css). */
 .gd-pill {
-  left: max(20px, env(safe-area-inset-left)); bottom: max(32px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
+  left: max(20px, env(safe-area-inset-left)); bottom: 144px; display: flex; align-items: center; gap: 10px;
   height: 48px; padding: 0 18px; border: 1px solid var(--gd-edge); border-radius: 999px; background: var(--gd-glass-strong); color: var(--gd-fg);
   box-shadow: var(--gd-shadow); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .gd-pill:focus-visible, .gd-invite button:focus-visible { outline: 3px solid var(--gd-fg); outline-offset: 2px; }
 .gd-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gd-accent); animation: gd-beat 1s ease-in-out infinite; }
 @keyframes gd-beat { 50% { opacity: .35; } }
+/* Fenêtre étroite : la barre est sur deux lignes. */
+@media (max-width: 700px) and (min-height: 601px) { .gd-pill { bottom: 182px; } }
 /* L'ancien menu n'a pas ce coin libre : dans le ciel de la carte du parcours. */
 html[data-home='classic'] body:has(section[data-view='accueil']:not([hidden])) .gd-pill { left: 52px; bottom: auto; top: 102px; }
 /* Les écrans Appareils et Séances ne la montrent pas. */
@@ -64,7 +66,7 @@ body:has(section[data-view='sortie']:not([hidden]) .ride-start-prompt:not([hidde
 
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  .gd-pill { bottom: max(12px, env(safe-area-inset-bottom)); height: 44px; }
+  .gd-pill { bottom: 102px; height: 44px; }
   /* Au-dessus de la carte « Séance ». */
   html[data-home='classic'] body:has(section[data-view='accueil']:not([hidden])) .gd-pill { left: 12px; top: auto; bottom: 102px; }
   body:has(section[data-view='sortie']:not([hidden])) .gd-pill { top: 6px; right: 52px; height: 40px; } /* 6 px du bord, comme toute la colonne (sortie.css) */
