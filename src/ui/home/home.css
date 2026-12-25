@@ -246,6 +246,8 @@ button.trip-slot:hover { background: #F0E9DE; }
 button.trip-slot:not([data-ready]) { border-color: var(--accent); background: #FFF4EC; }
 button.trip-slot:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
 .trip-slot > *, .trip-lab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Safari perd le clic d'un bouton dont le texte touché est réécrit pendant l'appui : le bouton le reçoit lui-même. */
+:is(.trip-slot, .home-ride) > * { pointer-events: none; }
 .trip-lab { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
 .trip-slot:not([data-ready]) .trip-lab { color: var(--accent); }
 .trip-lab svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
