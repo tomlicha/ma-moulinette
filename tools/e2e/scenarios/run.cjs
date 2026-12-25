@@ -302,14 +302,14 @@ module.exports = async function run({ browser, url }) {
   await page.evaluate(() => document.querySelector('#recap [data-r="finish"]')?.click());
   await sleep(500);
 
-  // 7. Sans tapis, « Rouler » est bloqué : la course avance avec lui.
+  // 7. Sans tapis, la course ne part pas : le grand bouton propose de le brancher.
   await go('#appareils');
   await sleep(400);
   await click('disconnect-treadmill');
   await waitFor(async () => (await text('state-treadmill')) === 'Non connecté');
   await go('#accueil');
   await sleep(400);
-  await steps.mark('sans tapis : « Rouler » bloqué', { treadmill: 'Non connecté', homeRideBlocked: true });
+  await steps.mark('sans tapis : « Brancher »', { treadmill: 'Non connecté', homeRideBlocked: false, homeRide: 'Brancher' });
 
   // 8. Retour au vélo : le HUD reparle de puissance.
   await go('#appareils');
@@ -321,7 +321,7 @@ module.exports = async function run({ browser, url }) {
   await go('#sortie');
   await waitFor(async () => (await hudText('powerLab')) === 'Puissance 3 s', 30_000);
   await steps.mark('retour au vélo', {
-    homeRide: 'Rouler',
+    homeRide: 'Brancher',
     homeKicker: 'Ta sortie', powerLab: 'Puissance 3 s', powerUnit: 'W', cadUnit: 'rpm', dot: 'Home trainer', rideToggle: 'Démarrer la sortie' });
 
   const failures = [...steps.failures];

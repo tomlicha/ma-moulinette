@@ -13,9 +13,9 @@ export interface Visitor {
   activity?: Activity;
 }
 
-/** Ceux qu'on voit derrière la porte (mes amis, ceux qui roulent d'abord) et combien d'autres amis n'y tiennent pas. */
-export function pickVisitors<T extends Visitor>(riders: readonly T[]): { shown: T[]; more: number } {
+/** Mes amis en ligne (ceux qui roulent d'abord), ceux qu'on voit derrière la porte, et combien n'y tiennent pas. */
+export function pickVisitors<T extends Visitor>(riders: readonly T[]): { friends: T[]; shown: T[]; more: number } {
   const friends = riders.filter((r) => r.friend).sort((a, b) => Number(b.riding) - Number(a.riding));
   const shown = friends.slice(0, VISITOR_PLACES.length);
-  return { shown, more: friends.length - shown.length };
+  return { friends, shown, more: friends.length - shown.length };
 }

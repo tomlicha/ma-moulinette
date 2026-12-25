@@ -31,9 +31,11 @@ export interface StoredEvent {
   massKg: number;
   cancelled: boolean;
   riders: { id: string; name: string }[];
+  /** Le créateur est quelqu'un que le lecteur a ajouté (rempli à la lecture). */
+  friend?: boolean;
 }
 
-export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders'>;
+export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders' | 'friend'>;
 
 export interface EventStore {
   /** Ce que `userId` voit, à venir ou en cours, le plus proche d'abord. */
@@ -75,6 +77,7 @@ const wire = (e: StoredEvent, userId: string): GroupEvent => ({
   cancelled: e.cancelled,
   joined: e.riders.some((r) => r.id === userId),
   riders: e.riders.map((r) => r.name),
+  friend: e.friend ?? false,
 });
 
 const inRange = (v: unknown, [min, max]: readonly [number, number]): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;

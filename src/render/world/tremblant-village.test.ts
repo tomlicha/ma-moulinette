@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
+import { placedBuildings } from './real-buildings';
 import { TremblantGround } from './tremblant-spots';
 import { tremblantVillage } from './tremblant-village';
 import { WorldLayout } from './world-layout';
@@ -47,6 +48,18 @@ describe('la rue des villages de Tremblant', () => {
     expect(terraces.filter((p) => nearTown(p.x, p.z).edge === 'tremblant-station').length).toBeGreaterThanOrEqual(3);
     expect(terraces.filter((p) => nearTown(p.x, p.z).edge === 'tremblant-jovite').length).toBeGreaterThanOrEqual(5);
     for (const p of terraces) expect(nearTown(p.x, p.z).d).toBeGreaterThan(6);
+  });
+
+  it('laisse aux auvents la place entre la terrasse et le mur', () => {
+    const terraces = summer.filter((p) => p.part === 'terrace');
+    for (const p of terraces) {
+      for (const b of placedBuildings()) {
+        const u = (p.x - b.x) * Math.cos(b.angle) + (p.z - b.z) * Math.sin(b.angle);
+        const v = (p.z - b.z) * Math.cos(b.angle) - (p.x - b.x) * Math.sin(b.angle);
+        const toWall = Math.hypot(Math.max(0, Math.abs(u) - b.w / 2), Math.max(0, Math.abs(v) - b.d / 2));
+        expect(toWall).toBeGreaterThan(1.1);
+      }
+    }
   });
 
   it('change avec la saison : vélos et fleurs l’été, skis et sapins l’hiver, terrasses rentrées', () => {

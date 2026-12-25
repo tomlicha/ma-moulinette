@@ -32,39 +32,6 @@ const DEPTH_M: Record<LifePart, number> = { bush: 0.3, firpot: 0.3, terrace: 0.8
 /** Au-delà, le bas-côté asphalté ou le trottoir d'une ville s'arrête, en m. */
 const PAVED_OUT_M = 4.5;
 
-/** L'abscisse de `e` la plus proche de (x, z) entre `from` et `to`, et à quelle distance. */
-export function nearestOn(e: Edge, x: number, z: number, from: number, to: number): { s: number; d: number } {
-  let best = { s: from, d: Infinity };
-  for (let s = from; s <= to; s += 4) {
-    const p = e.pointAt(s);
-    const d = Math.hypot(p.x - x, p.z - z);
-    if (d < best.d) best = { s, d };
-  }
-  return best;
-}
-
-/** De quel côté de la route se trouve (x, z) en `s` : le `side` de `TremblantGround.put`. */
-export function sideToward(e: Edge, s: number, x: number, z: number): 1 | -1 {
-  const p = e.pointAt(s);
-  const across = sideOf(e.headingAt(s));
-  return (x - p.x) * across.x + (z - p.z) * across.z >= 0 ? 1 : -1;
-}
-
-/** La distance de l'axe de `e` (entre `from` et `to`) au mur le plus proche de `b`, en m. */
-export function frontM(b: PlacedBuilding, e: Edge, from: number, to: number): number {
-  const c = Math.cos(b.angle);
-  const s = Math.sin(b.angle);
-  let best = Infinity;
-  for (const u of [-0.5, -0.25, 0, 0.25, 0.5])
-    for (const v of [-0.5, -0.25, 0, 0.25, 0.5]) {
-      if (Math.abs(u) !== 0.5 && Math.abs(v) !== 0.5) continue; // le tour seulement
-      const x = b.x + c * u * b.w - s * v * b.d;
-      const z = b.z + s * u * b.w + c * v * b.d;
-      best = Math.min(best, nearestOn(e, x, z, from, to).d);
-    }
-  return best;
-}
-
 /** (x, z) est-il dans l'emprise de `b`, élargie de `by` ? */
 function inside(b: PlacedBuilding, x: number, z: number, by: number): boolean {
   const c = Math.cos(b.angle);

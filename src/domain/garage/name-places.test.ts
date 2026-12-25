@@ -41,6 +41,23 @@ describe.each(WIDTHS)('noms derrière la porte, écran de %i px', (width) => {
     expect(places[0]).toMatchObject({ y: 68 });
   });
 
+  it('les noms évitent l’enseigne', () => {
+    const sign = { x: width * 0.6 - 90, y: 80, w: 180, h: 60 };
+    const { places } = placeNames([wish(width * 0.6 - 50, 130), wish(width * 0.6, 130), wish(width * 0.6 + 50, 130)], { ...o, avoid: [sign] });
+    const out = places.map((p) => p!);
+    clear([sign, ...out]);
+    for (const p of out) expect(p.y).toBeGreaterThanOrEqual(68);
+  });
+
+  it('« Moi » reste à sa place quand le descendre ne libérerait rien', () => {
+    // L'enseigne prend tout le haut : les noms passent dessous avec ou sans « Moi », qu'il ne faut alors pas recouvrir.
+    const sign = { x: width * 0.6 - 120, y: 68, w: 240, h: 50 };
+    const me = { x: width * 0.6 - 60, y: 126, w: 130, h: 19 };
+    const { places, meLow } = placeNames([wish(width * 0.6, 125)], { ...o, me, avoid: [sign] });
+    expect(meLow).toBe(false);
+    clear([sign, me, places[0]!]);
+  });
+
   it('garde dans l’écran un nom près d’un bord', () => {
     const { places } = placeNames([wish(10, 170), wish(width - 5, 170)], o);
     for (const p of places) {
