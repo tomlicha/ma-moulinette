@@ -8,11 +8,13 @@
 :where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
-:where(:root:not([data-home=classic])) .garage-visitor-pill { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; min-height: 28px; padding: 0 10px; border-radius: 14px; background: rgb(20 23 26 / .82); }
+:where(:root:not([data-home=classic])) .garage-visitor-pill { display: block; box-sizing: border-box; min-height: 28px; padding: 5px 10px; border-radius: 14px; background: rgb(20 23 26 / .82); line-height: 18px; text-align: center; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] .garage-visitor-pill { background: var(--accent); }
-:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='false'] .garage-visitor-pill::before { content: ''; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #51CF66; }
+:where(:root:not([data-home=classic])) button.garage-visitor[data-riding='false'] .garage-visitor-pill::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #51CF66; }
 :where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 4px; font-size: .72rem; opacity: .85; }
-:where(:root:not([data-home=classic])) button.garage-visitor small.garage-visitor-doing { flex-basis: 100%; margin: 0 0 3px; line-height: 1; font-weight: 500; text-align: center; }
+:where(:root:not([data-home=classic])) button.garage-visitor small.garage-visitor-doing { display: block; margin: 0; font-size: .64rem; font-weight: 500; line-height: 12px; }
+/* Sur un téléphone, trois pastilles à deux lignes tiennent côte à côte : moins de marge. */
+@media (max-height: 500px) { :where(:root:not([data-home=classic])) .garage-visitor-pill { padding: 0 7px; } }
 /* La porte dit déjà ce qu'elle est : son étiquette « Amis » s'efface devant l'enseigne et les noms. */
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][data-busy] .garage-spot-tag { opacity: 0; }
 /* L'enseigne du prochain rendez-vous : une plaque sombre pendue au rideau par deux cordons, le jour sur un carton. */
@@ -44,7 +46,7 @@
 /* Salle ouverte : toute l'enseigne passe à l'orange. */
 :where(:root:not([data-home=classic])) button.garage-sign[data-open='true'] { background: var(--accent); }
 :where(:root:not([data-home=classic])) button.garage-sign[data-open='true'] .garage-sign-riders span { border-color: var(--accent); background: #20242B; }
-:where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+:where(:root:not([data-home=classic])) .garage-visitor-name { display: inline-block; max-width: 70px; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
 
 /* ---------- iPhone en paysage (844 × 390, plein écran) ---------- */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
