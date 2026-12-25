@@ -42,10 +42,35 @@ module.exports = async function reprise({ browser, url }) {
     return { context, page, slow, seen };
   }
 
-  // 1. Rechargée pendant qu'un module se charge.
+  /**
+   * L'import part d'un vrai script de la page : lancé par `page.evaluate`, WebKit ne signale pas son rejet (constaté sur
+   * iphone13 : ni `unhandledrejection`, ni reprise pour un fichier absent).
+   */
+  const importInPage = (page, path) => page.evaluate((path) => {
+    const script = document.createElement('script');
+    script.textContent = `void import(${JSON.stringify(path)});`;
+    document.head.append(script);
+  }, path);
+
+  // 1. Rechargée dès « load », quand l'application demande encore des centaines de modules.
   {
     const { context, page, slow, seen } = await open();
-    await page.evaluate(() => void import('/e2e-lent.js'));
+    trace.startup = [];
+    for (let i = 0; i < 4; i++) {
+      // Le premier passage part d'une page calme ; les suivants, d'une page qui vient d'arriver.
+      slow.page = i === 0 ? 0 : SLOW_PAGE_MS;
+      trace.startup.push(await page.reload({ waitUntil: 'load' }).then(() => 'ok', (e) => e.message.split('\n')[0]));
+    }
+    await sleep(3000);
+    trace.startup.push(await seen());
+    if (trace.startup.slice(0, 4).some((r) => r !== 'ok') || trace.startup[4].recovered) failures.push(`rechargée en plein démarrage : ${JSON.stringify(trace.startup)}`);
+    await context.close();
+  }
+
+  // 2. Rechargée pendant qu'un module se charge.
+  {
+    const { context, page, slow, seen } = await open();
+    await importInPage(page, '/e2e-lent.js');
     await sleep(300);
     slow.page = SLOW_PAGE_MS;
     const cut = await page.reload().then(() => '', (e) => e.message.split('\n')[0]);
@@ -56,11 +81,11 @@ module.exports = async function reprise({ browser, url }) {
     await context.close();
   }
 
-  // 2. Un fichier manque pour de vrai : la reprise recharge la page, une seule fois.
+  // 3. Un fichier manque pour de vrai : la reprise recharge la page, une seule fois.
   {
     const { context, page, seen } = await open();
     const reloaded = page.waitForEvent('load', { timeout: 30_000 }).then(() => true, () => false);
-    await page.evaluate(() => void import('/e2e-absent.js'));
+    await importInPage(page, '/e2e-absent.js');
     const back = await reloaded;
     await sleep(1000);
     trace.missing = { back, ...(await seen()) };
