@@ -17,6 +17,19 @@ module.exports = async function online({ playwright, browser, url }) {
     viewport: { width: 844, height: 390 },
     screen: { width: 844, height: 390 },
   });
+  // DIAGNOSTIC (branche jetable)
+  await context.addInitScript(() => {
+    const t0 = performance.now(); const log = (window.__diag = []);
+    const say = (...a) => log.push(Math.round(performance.now() - t0) + ' ' + a.join(' '));
+    const n = (e) => (e && e.nodeType === 1 ? e.tagName + '#' + e.id + '.' + (e.getAttribute('class') ?? '') + (e.dataset?.o ? '[' + e.dataset.o + ']' : '') : String(e));
+    const P = HTMLDialogElement.prototype;
+    for (const k of ['showModal', 'show', 'close']) { const f = P[k]; P[k] = function (...a) { say(k, n(this), 'open=' + this.open, new Error().stack.split('\n').slice(1, 7).map((l) => l.replace(/http:..127.0.0.1:\d+/, '')).join(' < ')); try { return f.apply(this, a); } catch (e) { say('LEVE', e); throw e; } }; }
+    for (const k of ['mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown']) addEventListener(k, (e) => say(k, n(e.target), e.clientX + ',' + e.clientY, 'vrai=' + e.isTrusted), true);
+    for (const k of ['close', 'cancel']) document.addEventListener(k, (e) => say('evt ' + k, n(e.target)), true);
+    addEventListener('hashchange', () => say('hash', location.hash));
+    addEventListener('error', (e) => say('ERREUR', e.message)); addEventListener('unhandledrejection', (e) => say('REJET', e.reason));
+    let last = performance.now(); setInterval(() => { const t = performance.now(); if (t - last > 800) say('fige', Math.round(t - last)); last = t; }, 100);
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const errors = [];
@@ -135,7 +148,7 @@ module.exports = async function online({ playwright, browser, url }) {
   // Large : un runner sans GPU se fige plusieurs secondes ; l'attente rend la main dès que l'état est là.
   // Un clic ne rend la main qu'une fois la page dégelée : la première image de la route, dessinée sans GPU en haute densité, la
   // fige jusqu'à 25 s sur les runners les plus lents, davantage avec la route qui se cabre.
-  const CLICK_MS = 120_000;
+  const CLICK_MS = 30_000;
   const waitFor = async (fn, ms = 30_000) => {
     const t = Date.now();
     while (Date.now() - t < ms) {
@@ -322,8 +335,12 @@ module.exports = async function online({ playwright, browser, url }) {
   });
 
   // La pastille ouvre la salle d'attente sans quitter ni arrêter la sortie.
+  await page.evaluate(() => window.__diag.push('--- je touche la pastille'));
   await page.click('#group-pill', { timeout: CLICK_MS });
+  await page.evaluate(() => window.__diag.push('--- toucher rendu'));
   await waitFor(() => document.getElementById('online-panel').open && document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length === 2 && document.querySelector('[data-o="warmup"]').hidden);
+  console.log('DIAG ' + JSON.stringify(await page.evaluate(() => { const p = document.getElementById('online-panel'); const r = p.getBoundingClientRect(); const pill = document.getElementById('group-pill').getBoundingClientRect(); return { open: p.open, display: getComputedStyle(p).display, rect: [r.x, r.y, r.width, r.height], pill: [pill.x, pill.y, pill.width, pill.height], pedals: document.querySelectorAll('[data-o="lobby-members"] .op-pedals').length, warmupHidden: document.querySelector('[data-o="warmup"]').hidden, lobbyHidden: document.querySelector('[data-o="lobby"]').hidden, nowHidden: document.querySelector('[data-o="now"]').hidden, actif: document.activeElement?.id || document.activeElement?.tagName }; })));
+  console.log('DIAG journal\n' + (await page.evaluate(() => window.__diag.join('\n'))));
   await steps.mark('pastille touchée : la salle d’attente, sans arrêter la sortie', (s) => {
     if (!s.panelOpen || s.lobbyHidden !== false) return 'la salle d’attente n’est pas ouverte';
     if (s.hash !== '#sortie' || s.rideLabel !== 'Arrêter la sortie') return `écran = ${s.hash}, bouton = ${s.rideLabel}`;

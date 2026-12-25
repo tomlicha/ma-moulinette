@@ -1,105 +1,26 @@
-# Scénarios de bout en bout (tools/e2e/) : l'application pilotée dans un vrai navigateur contre le serveur de dev, trainer simulé.
-# Chaque fonctionnalité se teste sur cinq appareils (CLAUDE.md, tools/e2e/README.md) : un job par profil et par étape (rapides, seuls = vue 3D et horloge réelle, perte GPU, récapitulatif), tous en parallèle.
-#   desktop, mac, pixel9 : Chromium    iphone13, ipad : WebKit (le moteur de Safari ; le focus des boutons y diffère de Chromium)
-# - À chaque pull request : SEULEMENT les scénarios que les fichiers changés touchent (tools/e2e/impact.cjs : carte
-#   fichier → scénarios, choisie par le job `select`). Un changement de cœur (composition, outillage e2e, ce workflow,
-#   dépendances) les rejoue tous ; un changement sans effet visible (docs, tests unitaires, nouveautés) n'en joue aucun.
-#   Un fichier de src/ que la carte ne désigne pas joue la fumée (boot, autostart).
-# - Sur main, chaque nuit et à la demande : TOUS les scénarios, y compris le récapitulatif (desktop seulement : il n'a pas
-#   encore été mesuré sur les quatre autres profils). C'est le filet de ce que la carte aurait laissé passer.
-# Les scénarios de l'horloge réelle ou d'une vue lourde (liste ALONE d'impact.cjs) se jouent SEULS, avec la vue 3D (job « seuls », ou à la suite de la perte GPU : liste AFTER_GPU).
-# Sous WebKit, les plus longs de ces scénarios ont leur propre job (« seuls lourds », liste HEAVY).
-# Dans un job « rapides », 3 scénarios tournent à la fois (`--workers`, impact.cjs RAPIDES_WORKERS) contre le même serveur de dev : le runner
-#   a 4 cœurs et la 3D se dessine par le processeur ; à 3 il est occupé à plus de 90 %, à 5 les gestes dépassent leurs délais.
-# Playwright n'est pas une dépendance du projet : installé ici sans modifier package.json.
 name: E2E
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
-
-concurrency:
-  group: e2e-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  # Quels scénarios jouer ? Pull request : ceux que le diff touche. Autre événement : tous.
-  select:
+  diag:
+    name: diag (${{ matrix.app }})
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      fast: ${{ steps.pick.outputs.fast }}
-      three_d: ${{ steps.pick.outputs.three_d }}
-      long: ${{ steps.pick.outputs.long }}
-      any: ${{ steps.pick.outputs.any }}
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0 # le diff contre la base de la pull request
-      - id: pick
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node tools/e2e/select.cjs --base "${{ github.event.pull_request.base.sha }}"
-          else
-            node tools/e2e/select.cjs --all
-          fi
-
-  e2e:
-    name: e2e (${{ matrix.profile }}, ${{ matrix.part }})
-    needs: select
-    if: needs.select.outputs.any == 'true' # rien à jouer : jobs ignorés (compte comme réussi pour la protection de branche)
-    runs-on: ubuntu-latest
-    # Image officielle de Playwright : navigateurs et dépendances système déjà installés. `playwright install --with-deps`
-    # tirait 140 Mo de paquets apt pour WebKit (4 à 5 min, 26 min un jour de miroir lent) ; l'image se tire en quelques secondes.
-    # La version de l'image et celle du paquet npm (PLAYWRIGHT_VERSION, plus bas) doivent être les mêmes.
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
-    timeout-minutes: 60
-    env:
-      PLAYWRIGHT_VERSION: 1.65.2
+    timeout-minutes: 25
     strategy:
-      fail-fast: false # un appareil en échec ne cache pas les résultats des autres
-      # Un job par appareil ET par étape (rapides, vue 3D, perte GPU, récapitulatif), en parallèle : la matrice vient de `select`
-      # (impact.cjs, buildMatrix) et ne contient que ce qu'il y a à jouer. La vue 3D, sans GPU, est l'étape la plus lente
-      # (surtout sous WebKit) : elle ne retarde plus les scénarios rapides.
-      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+      fail-fast: false
+      matrix:
+        app: [claude/garage-menu, claude/garage-et-menu, main]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
+        with: { node-version: 22, cache: npm }
+      - run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch --depth 1 origin ${{ matrix.app }}
+          git checkout FETCH_HEAD -- src index.html
       - run: npm ci
-      - run: npm i --no-save playwright@${{ env.PLAYWRIGHT_VERSION }}
-      - name: Scénarios (${{ matrix.part }})
-        run: npm run e2e -- ${{ matrix.scenarios }} --profile ${{ matrix.profile }} --workers ${{ matrix.workers }} --out ${{ matrix.out }}
-      - name: Traces
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-traces-${{ matrix.profile }}-${{ matrix.part }}
-          path: .e2e/
-          if-no-files-found: ignore
-          include-hidden-files: true # .e2e/ est un dossier caché
-
-  # La vérification exigée pour fusionner dans main (règle « main : tests obligatoires » du dépôt). Les jobs `e2e` changent
-  # d'une pull request à l'autre (seulement les scénarios touchés) : on ne peut pas exiger leurs noms. Ce job, lui, existe
-  # toujours, attend la matrice entière et échoue si un appareil a échoué ou a été annulé ; rien à jouer compte comme réussi.
-  result:
-    name: e2e (résultat)
-    needs: [select, e2e]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Tous les appareils ont réussi
-        run: |
-          echo "select : ${{ needs.select.result }}, e2e : ${{ needs.e2e.result }}"
-          [ "${{ needs.select.result }}" = success ] || exit 1
-          case "${{ needs.e2e.result }}" in success|skipped) ;; *) exit 1 ;; esac
+      - run: npm i --no-save playwright@1.65.2
+      - run: npm run e2e -- online --profile ipad --workers 1
