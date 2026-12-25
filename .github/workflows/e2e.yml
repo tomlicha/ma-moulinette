@@ -3,32 +3,12 @@ on:
   workflow_dispatch:
 jobs:
   diag:
-    name: diag (même machine, ${{ matrix.quoi }})
+    name: diag (clic)
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        quoi: [resolution, levelup]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npm i --no-save playwright@1.65.2
-      - run: |
-          grep -m1 "model name" /proc/cpuinfo
-          git config --global --add safe.directory "$PWD"
-          git fetch --depth 1 origin claude/garage-menu:refs/diag/menu
-          git fetch --depth 1 origin "$MAIN_SHA:refs/diag/main"
-          for v in main menu main menu; do
-            echo "DIAG ===== $v"
-            git rm -rq --cached src index.html; rm -rf src index.html
-            git checkout refs/diag/$v -- src index.html
-            timeout 1500 npm run e2e -- ${{ matrix.quoi }} --profile ipad --workers 1 || true
-          done
-        env:
-          MAIN_SHA: bbdb8fa8747e2dd4c43fa6a5791bb18dade3a27c
+      - run: mkdir /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.65.2 && cp "$GITHUB_WORKSPACE/tools/e2e/clic.cjs" . && node clic.cjs
