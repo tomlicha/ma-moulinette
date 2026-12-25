@@ -657,6 +657,9 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */
 .home .home-style-chip { flex: none; }
+.home .home-sound { flex: none; width: 48px; padding: 0; justify-content: center; }
+.home-sound svg { width: 22px; height: 22px; }
+.home-sound[aria-checked=true] .sound-off, .home-sound[aria-checked=false] .sound-on, :root[data-home=classic] .home-sound { display: none; }
 .home-style-chip svg { width: 22px; height: 22px; }
 /* Dans l'ancien menu, dont l'en-tête est plein, et sur un écran étroit ou un téléphone : le signe seul. */
 :root:where([data-home=classic]) .home .home-style-chip { width: 48px; padding: 0; justify-content: center; }

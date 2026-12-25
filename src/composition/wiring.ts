@@ -105,6 +105,8 @@ export interface Wiring {
   departureStage?: DepartureStage & { setChase(pose: ChaseStart | undefined): void };
   /** La porte du garage ouverte sur le monde ; posée par garage-kit.ts. */
   doorWorld?: import('../app/door-world').DoorWorld;
+  /** Une image du garage vient d'être dessinée : ce qui s'y entend (posé par sound-kit.ts, appelé par garage-kit.ts). */
+  garageHeard?: (frame: import('../domain/garage/director').GarageFrame, seen: { lift: number; world: boolean; footfall: number }) => void;
   /** Ouvert quand le garage est à l'écran (ou n'y sera pas) : le portrait et la vue 3D de la sortie l'attendent. */
   garageGate: import('../shared/util/gate').Gate;
   /** Les coureurs en ligne, pour la porte du garage (composition/online.ts). */
