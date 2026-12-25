@@ -407,6 +407,8 @@ export class OthersLayer {
         const steer = steerOf(parked ? 0 : (driftOf?.(r.slot) ?? 0), r.speedMs);
         const lean = s.cornerLean.step(s.heading, parked || !r.riding || surf.bank ? 0 : r.speedMs, dtS);
         poseOnRoad(s.body.group, { x, y: y + 0.04, z }, s.heading, rise, surf.bank, { ...steer, leanRad: steer.leanRad + lean });
+        // Des autres, on ne connaît pas la route à venir : la tête suit leur inclinaison.
+        s.body.gaze.step(1.5 * lean, lean, dtS);
         s.body.animate(dtS, r.riding ? r.cadenceRpm : 0, r.speedMs, false, parked ? 1 : 0);
       } else {
         // Un coureur reste debout : ni pente ni dévers sur son corps.

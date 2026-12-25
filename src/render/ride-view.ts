@@ -16,6 +16,7 @@ import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
+import { lookYaw } from './riders/head-look';
 import { CornerLean, poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
 import { bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
@@ -459,6 +460,7 @@ export class RideView {
     this.cameraReady = false;
     this.headingReady = false;
     this.cornerLean.reset();
+    this.rider.gaze.reset();
     this.bendRiseM = 0;
     this.grounded = this.groundTarget;
   }
@@ -788,6 +790,8 @@ export class RideView {
     const steer = steerOf(this.traffic.selfDrift, this.state.speedKmh / 3.6);
     // Dans un virage il se couche comme un vrai cycliste ; sur la piste, le dévers le penche déjà, et en cabine il ne roule pas.
     const lean = this.cornerLean.step(this.heading, this.journey.liftAt(d) || surf.bank ? 0 : this.state.speedKmh / 3.6, dtS);
+    // Il regarde la sortie du virage avant d'y être : ce que la route tourne sur les 10 prochains mètres.
+    this.rider.gaze.step(this.journey.liftAt(d) ? 0 : lookYaw(wrapPi(this.journey.pointAt(d + 10).heading - pt.heading)), lean, dtS);
     // À pied, on s'oriente sans se pencher.
     poseOnRoad(group, { x: this.p.x, y: this.p.y + above, z: this.p.z }, this.heading, rise, this.bank, running ? { ...steer, leanRad: 0 } : { ...steer, leanRad: steer.leanRad + lean });
   }

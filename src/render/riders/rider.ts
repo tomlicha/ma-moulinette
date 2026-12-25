@@ -6,6 +6,7 @@ import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
+import { HeadLook } from './head-look';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
 /** Poses précalculées par tour de pédale : 5° d'écart, interpolées entre deux échantillons. */
@@ -100,6 +101,8 @@ export class Rider {
   /** Vélo et avatar : penché autour de la ligne de contact des pneus, sans toucher au placement de `group`. */
   private readonly rig = new THREE.Group();
   private crank = Math.PI / 2;
+  /** Où il regarde dans les virages. */
+  readonly gaze = new HeadLook();
   /** Part de danseuse, 0 assis à 1 debout sur les pédales. */
   private stand = 0;
   private standTable: PoseTable | null = null;
@@ -300,6 +303,7 @@ export class Rider {
       if (down) this.qa.slerp(this.qc.fromArray(down.quats, i * 4), this.grounded);
       this.bones[i]!.quaternion.copy(this.qa);
     }
+    this.gaze.apply(this.bones);
     const r0 = k0 * 3;
     const r1 = k1 * 3;
     const { roots } = this.table;
