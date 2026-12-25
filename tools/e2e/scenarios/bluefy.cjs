@@ -66,7 +66,7 @@ function fakeBluefy() {
       stream = setInterval(() => c.emit([0x44, 0x00, 0xb8, 0x0b, 0xb4, 0x00, record.watts, 0x00]), 250);
     },
   });
-  const controlPoint = new Char(0x2ad9, { onWrite: (b, c) => setTimeout(() => c.emit([0x80, b[0], 0x01]), 20) });
+  const controlPoint = new Char(0x2ad9, { onWrite: (b, c) => setTimeout(() => c.emit([0x80, b[0], 0x01]), record.ackMs ?? 20) });
   const feature = new Char(0x2acc, { read: [0, 0, 0, 0, 0x08, 0x20, 0, 0] }); // ERG + SIM
   const services = [
     new Service(0x1826, [feature, bikeData, controlPoint]),
