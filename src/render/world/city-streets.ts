@@ -6,11 +6,11 @@ import { alleyItems, junctionItems } from './junction-items';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
 import type { Storefront } from './storefronts';
 import { STREET_SHADOWS, streetGeometry } from './street-parts';
-import { RADIUS, streetItems, type StreetPart, type StreetPlacement } from './street-layout';
+import { RADIUS, streetItemsSteps, type StreetPart, type StreetPlacement } from './street-layout';
 import { cityStreetStretches } from './street-stretches';
 import { terraceItems } from './terraces';
 import type { WinterMask } from './winter';
-import { winterItems } from './winter-street';
+import { winterItemsSteps } from './winter-street';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
 
 /**
@@ -22,6 +22,8 @@ import { ROAD_HALF, type WorldLayout } from './world-layout';
 const AXIS_CLEAR_M = 4.4;
 /** Aucun coin d'un objet plus près que cela d'un axe : au creux d'un virage, ses bouts mordraient sur la chaussée. */
 const CORNER_CLEAR_M = ROAD_HALF + 0.1;
+/** Objets filtrés ou posés entre deux `yield`. */
+const ITEMS_PER_STEP = 64;
 /** Ce que la neige ne recouvre pas : la neige elle-même, et les engins qui l'enlèvent. */
 const NO_SNOW: ReadonlySet<StreetPart> = new Set<StreetPart>(['snowbank', 'plow', 'chenillette']);
 
@@ -67,11 +69,11 @@ export function* buildCityStreets(
       },
     };
     // L'hiver d'abord : les voitures et le mobilier laissent la place aux engins.
-    const cold = winter?.active ? winterItems(street, open, (x, z) => winter.at(x, z)) : [];
+    const cold = winter?.active ? yield* winterItemsSteps(street, open, (x, z) => winter.at(x, z)) : [];
     const engines = cold.filter((c) => c.part !== 'snowbank');
     const free = (x: number, z: number, r: number) =>
       open(x, z, r) && !terraces.some((t) => Math.hypot(t.x - x, t.z - z) < r + 1.4) && !engines.some((c) => Math.hypot(c.x - x, c.z - z) < r + RADIUS[c.part]);
-    for (const item of [...cold, ...streetItems(street, free)]) add(item);
+    for (const item of [...cold, ...(yield* streetItemsSteps(street, free))]) add(item);
   }
   yield;
   const crossing = new Map<StreetPart, StreetPlacement[]>();
@@ -97,7 +99,9 @@ export function* buildCityStreets(
     };
     const local = new THREE.Matrix4();
     // Le filtre des coins et du décor ne vaut que pour la rue : un feu tend sa potence au-dessus de la chaussée.
-    const along = items.filter((p) => {
+    const along: StreetPlacement[] = [];
+    for (const [n, p] of items.entries()) {
+      if (n % ITEMS_PER_STEP === 0) yield;
       stand(p);
       local.copy(dummy.matrix).invert();
       const occupied = taken.some((t) => {
@@ -105,12 +109,13 @@ export function* buildCityStreets(
         corner.set(t.x, p.y, t.z).applyMatrix4(local);
         return corner.x > min.x - t.r && corner.x < max.x + t.r && corner.z > min.z - t.r && corner.z < max.z + t.r;
       });
-      if (occupied) return false;
-      return [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]].every(([x, z]) => {
+      if (occupied) continue;
+      const roomy = [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]].every(([x, z]) => {
         corner.set(x!, 0, z!).applyMatrix4(dummy.matrix);
         return layout.nearestRoad(corner.x, corner.z).dist >= CORNER_CLEAR_M;
       });
-    });
+      if (roomy) along.push(p);
+    }
     const placed = [...along, ...(crossing.get(part) ?? [])];
     const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75 });
     if (winter && !NO_SNOW.has(part)) coverWithSnow(material, winter, ROOF_SNOW);
@@ -121,6 +126,7 @@ export function* buildCityStreets(
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     for (const [i, p] of placed.entries()) {
+      if (i % ITEMS_PER_STEP === ITEMS_PER_STEP - 1) yield;
       stand(p);
       mesh.setMatrixAt(i, dummy.matrix);
       mesh.setColorAt(i, color.setHex(p.color));

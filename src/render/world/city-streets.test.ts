@@ -4,7 +4,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { alleySpots, cityMouths, inCrossStreet } from './cross-streets';
+import { alleySpots, cityMouths, crossClearings, inCrossStreet } from './cross-streets';
 import { buildCityStreets } from './city-streets';
 import { raceClearings } from './race-day-layout';
 import { cityStreetStretches } from './street-stretches';
@@ -126,5 +126,32 @@ describe('les rues le jour de course', () => {
     const bare = drain(buildCityStreets(layout, footprints, winter));
     const total = (g: THREE.Group) => (g.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
     expect(total(raced)).toBeLessThan(total(bare));
+  });
+
+  it('se garnissent par petites tranches, en hiver comme à la belle saison, au même résultat qu’un seul bloc', () => {
+    // D'un seul bloc, un tronçon d'hiver figeait la page 100 à 330 ms au lancement de tous les parcours.
+    const stretches = cityStreetStretches(layout);
+    const mouths = cityMouths(layout, stretches);
+    const placedBuildings = drain(buildCityBuildings(layout, crossClearings(layout, mouths), undefined, mouths)).userData.footprints as CityBuilding[];
+    const alleys = alleySpots(layout, stretches, mouths, placedBuildings);
+    const taken = Array.from({ length: 300 }, (_, i) => ({ x: placedBuildings[(i * 3) % placedBuildings.length]!.x + 7, z: placedBuildings[(i * 3) % placedBuildings.length]!.z + 3, r: 1 }));
+    const expected = { plain: 3789351576, winter: 1271598819 };
+    for (const [mode, winter] of [['plain', undefined], ['winter', WinterMask.of(layout, true)]] as const) {
+      const steps = buildCityStreets(layout, placedBuildings, winter, taken, mouths, alleys, [], raceClearings(layout, 60));
+      let yields = 0;
+      let built: THREE.Group;
+      for (;;) {
+        const r = steps.next();
+        if (r.done) {
+          built = r.value;
+          break;
+        }
+        yields++;
+      }
+      expect(yields, mode).toBeGreaterThan(mode === 'winter' ? 1000 : 500);
+      let hash = 0;
+      for (const m of built.children as THREE.InstancedMesh[]) for (const v of m.instanceMatrix.array) hash = (hash * 31 + Math.round(v * 1000)) >>> 0;
+      expect(hash, mode).toBe(expected[mode]);
+    }
   });
 });

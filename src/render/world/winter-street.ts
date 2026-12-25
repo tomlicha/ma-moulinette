@@ -1,5 +1,6 @@
+import { drain, type Steps } from '../../shared/util/background';
 import { hash } from './building-parts';
-import { PARKING_LIFT_M, placeOnStreet, SIDEWALK_LIFT_M, SLOT_M, type Street, type StreetPlacement } from './street-layout';
+import { PARKING_LIFT_M, placeOnStreet, SIDEWALK_LIFT_M, SLOT_M, SLOTS_PER_STEP, type Street, type StreetPlacement } from './street-layout';
 
 /**
  * Ce que l'hiver ajoute à la rue des tronçons de ville : des règles seules. Des bancs de neige le long de la bordure,
@@ -18,11 +19,16 @@ const PLAIN = 0xffffff;
 const FOOTPRINT = { snowbank: { half: 0.4, reach: SLOT_M / 2 }, plow: { half: 1.1, reach: 2.2 }, chenillette: { half: 0.6, reach: 0.7 } } as const;
 
 /** `free(x, z, r)` : la place est-elle libre ? `snow(x, z)` : la part d'hiver. */
-export function winterItems(
+export function winterItems(street: Street, free: (x: number, z: number, r: number) => boolean, snow: (x: number, z: number) => number = () => 1): StreetPlacement[] {
+  return drain(winterItemsSteps(street, free, snow));
+}
+
+/** Les mêmes, par tranches : l'hiver multiplie les essais, ce qui figeait la page d'un bloc au lancement. */
+export function* winterItemsSteps(
   street: Street,
   free: (x: number, z: number, r: number) => boolean,
   snow: (x: number, z: number) => number = () => 1,
-): StreetPlacement[] {
+): Steps<StreetPlacement[]> {
   const out: StreetPlacement[] = [];
   const slots = Math.floor((street.to - street.from) / SLOT_M);
   for (const side of [1, -1]) {
@@ -44,6 +50,7 @@ export function winterItems(
       out.push(item);
     };
     for (let k = 0; k < slots; k++) {
+      if (k % SLOTS_PER_STEP === 0) yield;
       const s = street.from + (k + 0.5) * SLOT_M;
       const at = k + shift;
       if (at % 97 === 11) put('plow', s, PLOW_LAT_M, PARKING_LIFT_M);

@@ -1,3 +1,4 @@
+import { drain, type Steps } from '../../shared/util/background';
 import { hash } from './building-parts';
 
 /**
@@ -68,8 +69,16 @@ export function placeOnStreet(street: Street, part: StreetPart, s: number, side:
   return { part, x: p.x + Math.sin(h) * lat * side, y: street.heightAt(s) + lift, z: p.z - Math.cos(h) * lat * side, yaw: Math.PI / 2 - h + (side === -1 ? 0 : Math.PI), pitch: -Math.atan(rise * forward), color };
 }
 
-/** Les objets d'un tronçon de rue. `free` : la place est-elle libre (ni immeuble, ni autre chaussée) ? */
+/** Emplacements essayés entre deux `yield` : de quoi garder chaque tranche sous quelques ms, même en hiver. */
+export const SLOTS_PER_STEP = 4;
+
+/** Les objets d'un tronçon de rue, d'un bloc (tests, outils). */
 export function streetItems(street: Street, free: (x: number, z: number, r: number) => boolean): StreetPlacement[] {
+  return drain(streetItemsSteps(street, free));
+}
+
+/** Les objets d'un tronçon de rue, par tranches. `free` : la place est-elle libre (ni immeuble, ni autre chaussée) ? */
+export function* streetItemsSteps(street: Street, free: (x: number, z: number, r: number) => boolean): Steps<StreetPlacement[]> {
   const out: StreetPlacement[] = [];
   const slots = Math.floor((street.to - street.from) / SLOT_M);
   for (const side of [1, -1]) {
@@ -83,6 +92,7 @@ export function streetItems(street: Street, free: (x: number, z: number, r: numb
       if (free(item.x, item.z, RADIUS[part])) out.push(item);
     };
     for (let k = 0; k < slots; k++) {
+      if (k % SLOTS_PER_STEP === 0) yield;
       const s = street.from + (k + 0.5) * SLOT_M;
       const r = hash(s * 0.37 + side * 11.3, s * 0.11 - side * 3.1);
       const stop = [k - 1, k, k + 1].some((n) => n >= 0 && n < slots && (shelterAt(n) || bixiAt(n)));
