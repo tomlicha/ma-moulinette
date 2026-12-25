@@ -21,7 +21,23 @@
       // navigateur ou le service worker ; ou page index.html reçue à la place du fichier, le temps d'un déploiement), on
       // oublie service worker et caches, on refait télécharger le fichier fautif (la copie du navigateur est « immutable »
       // pour un an : un simple rechargement la garderait), puis on recharge, une seule fois par minute.
+      // Une page rechargée ou quittée pendant ses import() ne manque de rien : Safari les coupe et les dit en échec, avant même
+      // `pagehide`. On attend donc un peu avant d'agir, et un départ en cours (`beforeunload`, muet sur iPhone) l'emporte.
       (function () {
+        var LEAVE_MS = 10000, WAIT_MS = 2000;
+        var left = -Infinity, timer = 0, missing = '';
+        function leave() {
+          left = Date.now(); // daté, pour qu'un départ annulé ne désarme pas la reprise
+          clearTimeout(timer);
+          timer = 0;
+        }
+        addEventListener('beforeunload', leave);
+        addEventListener('pagehide', leave);
+        function suspect(url) {
+          if (Date.now() - left < LEAVE_MS) return;
+          missing = url || missing;
+          timer = timer || setTimeout(function () { timer = 0; recover(missing); }, WAIT_MS);
+        }
         function recover(url) {
           try {
             var last = +sessionStorage.getItem('mm-recover') || 0;
@@ -40,15 +56,15 @@
         }
         addEventListener('error', function (e) {
           var t = e.target;
-          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) recover(t.src);
+          if (t && t.tagName === 'SCRIPT' && /\/assets\//.test(t.src || '')) suspect(t.src);
         }, true);
         addEventListener('vite:preloadError', function (e) {
-          recover(assetIn(e && e.payload && e.payload.message));
+          suspect(assetIn(e && e.payload && e.payload.message));
         });
         // import() sans dépendances à précharger : aucun élément <script>, aucun vite:preloadError, seulement ce rejet.
         addEventListener('unhandledrejection', function (e) {
           var message = String((e.reason && e.reason.message) || e.reason || '');
-          if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) recover(assetIn(message));
+          if (/dynamically imported module|Importing a module script failed|module script/i.test(message)) suspect(assetIn(message));
         });
       })();
     </script>

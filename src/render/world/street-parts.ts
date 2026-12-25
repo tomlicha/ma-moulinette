@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockText } from './block-letters';
 import type { StreetPart } from './street-layout';
 import { chenillette, plow, snowbank } from './winter-parts';
+import { stopLineGeometry, stopSignGeometry } from './road-signs';
 
 /**
  * La forme de chaque objet de la rue (`street-layout.ts`, `junction-items.ts`) : `+z` sa longueur, `+x` sa face (vers
@@ -178,15 +179,8 @@ export function letters(text: string, cell: number, x: number, top: number, face
   return cells.map(([col, row]) => paint(new THREE.PlaneGeometry(cell, cell).rotateY((face * Math.PI) / 2).translate(face * x, top - row * cell, face * ((width - 1) / 2 - col) * cell), hex));
 }
 
-const CELL = 0.035;
-
-/** Le panneau « ARRÊT » du Québec : un octogone rouge bordé de blanc, lisible des deux côtés. */
-function stop(): THREE.BufferGeometry[] {
-  const octagon = (r: number, t: number, hex: number) => paint(new THREE.CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8).rotateZ(Math.PI / 2).translate(0, 2.55, 0), hex);
-  const parts = [post(0.05, 2.2, 0, 0, 0, STEEL, 6), octagon(0.46, 0.04, BAND), octagon(0.42, 0.06, STOP_RED)];
-  for (const face of [1, -1]) parts.push(...letters('ARRÊT', CELL, 0.032, 2.65, face));
-  return parts;
-}
+/** Une voie d'une rue transversale, en m. */
+const STOP_LINE_LENGTH_M = 2.6;
 
 /** La barrière métallique d'une course. */
 function barrier(): THREE.BufferGeometry[] {
@@ -270,7 +264,8 @@ const SHAPES: Record<StreetPart, () => THREE.BufferGeometry[]> = {
   cones,
   steam,
   light,
-  stop,
+  stop: () => [stopSignGeometry()],
+  stopline: () => [stopLineGeometry(STOP_LINE_LENGTH_M)],
   barrier,
   woodfence,
   shed,
