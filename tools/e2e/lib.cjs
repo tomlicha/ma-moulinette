@@ -57,6 +57,7 @@ async function newContext(browser, { fullRender = false, ...options } = {}) {
   context.newPage = async (...args) => {
     const page = await newPage(...args);
     page.setDefaultNavigationTimeout(60_000);
+    if (browser.browserType().name() === 'webkit') settleBeforeReload(page);
     // Plusieurs scénarios à la fois se partagent les processeurs du runner (`run.cjs --workers`) : un geste y prend plus de temps.
     // Les délais par défaut que les scénarios règlent (5 s) sont élargis d'autant ; ceux qu'ils passent à un appel restent les leurs.
     const factor = Number(process.env.E2E_TIMEOUT_FACTOR) || 1;
@@ -77,6 +78,25 @@ async function newContext(browser, { fullRender = false, ...options } = {}) {
     });
   }
   return context;
+}
+
+/**
+ * Sous WebKit, `page.reload()` attend que la page ait fini de charger ses modules. L'application en demande encore des centaines
+ * après « load » (serveur de dev) ; les couper là finissait parfois en « Frame load interrupted ». Si cela arrive encore, le
+ * message dit si la reprise d'index.html (`mm-recover`) a rechargé la page de son côté.
+ */
+function settleBeforeReload(page) {
+  const reload = page.reload.bind(page);
+  page.reload = async (options) => {
+    // Une page qui ne se tait jamais (sortie en cours) est rechargée quand même.
+    await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+    try {
+      return await reload(options);
+    } catch (e) {
+      const recovered = await page.evaluate(() => sessionStorage.getItem('mm-recover')).catch(() => 'illisible');
+      throw new Error(`${e.message}\n(reprise d'index.html : ${recovered ?? 'non déclenchée'})`, { cause: e });
+    }
+  };
 }
 
 /** Playwright n'est pas une dépendance du projet (voir README.md) : on le charge à la demande. */
