@@ -3,6 +3,6 @@ import type { CatalogEntry } from '../entries';
 export default {
   kind: 'improved',
   title: 'Des côtes plus raides',
-  text: 'Au Col des Érables, les côtes et les descentes sont plus marquées, et ton regard reste presque droit.',
+  text: 'Les côtes du Col des Érables se voient mieux, et la route ne bouge plus devant toi.',
   icon: 'route',
 } satisfies CatalogEntry;
