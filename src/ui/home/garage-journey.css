@@ -17,6 +17,8 @@
 /* Posé sur la dalle vue de près (`--screen-*`, composition/garage-kit.ts) : la taille logique, mise à l'échelle. */
 #garage-computer[data-placed] .journey-screen { position: fixed; left: var(--screen-x); top: var(--screen-y); width: var(--screen-w); height: var(--screen-h); }
 #garage-computer[data-placed] .journey-fit { width: 1000px; height: 606px; transform: scale(var(--screen-scale)); transform-origin: 0 0; }
+/* La croix garde à l'écran la taille de celle des autres panneaux, 44 px, même quand la dalle est réduite. */
+#garage-computer[data-placed] button.garage-panel-close { width: calc(44px / var(--screen-scale)); height: calc(44px / var(--screen-scale)); }
 /* La dalle trop petite (téléphone, petite fenêtre) : en plein. */
 #garage-computer[data-flat] .journey-screen { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 
