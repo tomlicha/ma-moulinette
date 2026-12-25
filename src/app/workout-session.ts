@@ -292,6 +292,14 @@ export class WorkoutSession extends TypedEmitter<{
     this.tick();
   }
 
+  /**
+   * Le trainer vient de se (re)connecter : la séance lui redonne sa consigne sans attendre son pas suivant. Sinon la pente du
+   * parcours, renvoyée elle aussi à la reconnexion, partirait avant elle.
+   */
+  trainerBack(): void {
+    if (!this.isRun) this.tick();
+  }
+
   /** Un pas : avance la séance (si elle compte du temps) et règle l'ERG. Public pour les tests. */
   tick(): void {
     const runner = this.current;

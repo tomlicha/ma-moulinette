@@ -59,6 +59,19 @@ describe('les objets des carrefours', () => {
       expect(inCrossStreet(mouths, s.x, s.z, -0.1)).toBe(false);
     }
   });
+
+  it('plantent l’ARRÊT à droite de qui arrive vers le circuit, avec sa ligne d’arrêt sur sa voie', () => {
+    const stops = of(items, 'stop');
+    const lines = of(items, 'stopline');
+    expect(lines.length).toBeGreaterThan(3);
+    for (const s of stops) {
+      // La face (+x) regarde qui arrive : la droite de qui arrive est `(-sin yaw, -cos yaw)`.
+      const line = lines.find((l) => Math.hypot(l.x - s.x, l.z - s.z) < 9);
+      if (!line) continue;
+      const right = -(s.x - line.x) * Math.sin(s.yaw) - (s.z - line.z) * Math.cos(s.yaw);
+      expect(right).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('les objets des ruelles', () => {

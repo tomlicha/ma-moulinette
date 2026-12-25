@@ -40,6 +40,7 @@ const IGNORED = [
 
 const SCENARIOS = {
   boot: ['src/composition/**', 'src/ui/home/**', 'src/app/settings-store.ts'],
+  reprise: ['index.html', 'src/infra/offline/**'],
   autostart: ['src/app/{auto-start,ride-session,workout-session,trainer-controller}.ts', 'src/domain/workout/runner.ts'],
   app: [
     'src/app/{ride-session,workout-session,trainer-controller,manual-control,grade-controller,sensor-readings,ride-export,recap-sender,device-manager,settings-store}.ts',
@@ -59,6 +60,7 @@ const SCENARIOS = {
     'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
     'src/composition/{garage,garage-kit,garage-rider,departure,departure-kit,account,devices,workout,wardrobe,rider}.ts', 'src/app/{device-manager,garage-rider-sheet}.ts', 'tools/assets/{avatar,build}.ts',
     'src/app/today-choice.ts', 'src/composition/today-kit.ts', 'src/domain/workout/{today-choice,schedule,schedule-labels}.ts',
+    'src/app/garage-door.ts', 'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,online}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
@@ -85,6 +87,7 @@ const SCENARIOS = {
     'src/domain/group/{calendar,ics}.ts', 'src/infra/net/{events,events-protocol,world-client,group-protocol,protocol}.ts',
     'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
     'src/app/today-choice.ts', 'src/domain/workout/today-choice.ts', 'src/composition/{workout,today-kit,recap}.ts',
+    'src/app/garage-door.ts', 'src/ui/home/{garage-visitors-view.ts,garage-door.css}', 'src/composition/online.ts',
   ],
   online: [
     'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',
@@ -166,8 +169,8 @@ const SCENARIOS = {
     'src/composition/{world-map,garage-kit}.ts',
   ],
   alpe: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts'],
-  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{tremblant-*,nearby-instances,street-parts,part-shapes}.ts'],
-  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
+  tremblant: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{tremblant-*,road-signs,nearby-instances,street-parts,part-shapes}.ts'],
+  montreal: ['src/domain/course/**', 'src/ui/home/{course-*,home-course-art}.ts', 'src/render/world/{city-*,road-signs,nearby-instances,street-*,winter-{street,parts},race-day*,crowd,cross-*,junction-items,storefront*,terraces,mural-parts,block-letters,part-shapes}.ts'],
   noel: ['src/render/world/{christmas,christmas-layout,fairy-lights,world-layout}.ts'],
   monde: ['src/render/world/{decor,terrain,world,vegetation}.ts', 'src/render/core/{palette,ambiance,renderer,geometry-utils}.ts', 'src/render/ride-view.ts', 'src/composition/ride.ts'],
   hiver: [
@@ -175,8 +178,9 @@ const SCENARIOS = {
     'src/render/ride-view.ts', 'src/composition/{ride,platform,screens}.ts', 'src/ui/home/{home-view,course-selection}.ts', 'src/domain/course/courses/{montreal,tremblant}.ts',
   ],
   son: [
-    'src/domain/sound/**', 'src/app/{soundscape,sound-settings}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
+    'src/domain/sound/**', 'src/app/{soundscape,sound-settings,garage-scape}.ts', 'src/infra/audio/**', 'src/composition/{sound,sound-kit}.ts', 'src/ui/ride/{sound-view,ride-menu}.ts',
     'src/render/riders/others-model.ts', 'src/render/ride-view.ts', 'src/render/world/surroundings.ts', 'src/assets/sounds/**',
+    'src/render/garage/{garage-view,garage-rider,garage-doorway}.ts', 'src/composition/garage-kit.ts', 'src/app/door-world.ts',
   ],
   journey: ['src/ui/home/garage-journey*', 'src/ui/account/{account-chip,connection-rows,integration-events}.ts', 'src/composition/{garage-kit,account}.ts'],
   news: ['src/ui/whatsnew/**', 'src/app/{whats-new,whats-new-marks}.ts', 'src/composition/{whatsnew,whatsnew-ready}.ts', 'src/domain/whatsnew/{entries,unseen}.ts'],
