@@ -133,6 +133,23 @@ describe('WebBluetoothTrainer, reconnexion', () => {
     expect(cp.writes.at(-1)).toEqual([0x05, 240, 0]);
   });
 
+  it('ne rejoue pas l’ancienne consigne derrière une nouvelle, partie dès la reconnexion', async () => {
+    const { device, cp } = ftmsDevice();
+    install(device);
+    const { t } = trainer();
+    await t.connect();
+    await t.setSimulation({ gradePct: 4 });
+    let sent: Promise<void> | undefined;
+    t.on('state', (s) => void (s === 'connected' && (sent = t.setTargetPower(200))));
+    cp.writes.length = 0;
+    device.drop();
+
+    await vi.waitFor(() => expect(sent).toBeDefined());
+    await sent;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cp.writes.map((w) => w[0])).toEqual([0x00, 0x07, 0x05]);
+  });
+
   it('une coupure pendant la prise de contrôle : il est repris à la reconnexion', async () => {
     const { device, cp } = ftmsDevice();
     install(device);

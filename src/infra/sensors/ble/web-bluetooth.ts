@@ -176,6 +176,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   private simKey?: string;
   /** Dernière consigne ERG ou SIM, rejouée après une reconnexion. */
   private lastCommand?: () => Promise<void>;
+  /** Une consigne a été demandée depuis cette connexion : elle remplace celle qu'on rejouerait. */
+  private commanded = false;
 
   /**
    * Écritures BLE refusées par la pile (commande précédente pas terminée, sur les KICKR notamment) : nouvel essai,
@@ -230,6 +232,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   }
 
   protected override async afterReconnect() {
+    if (this.commanded) return; // rejouée derrière elle, l'ancienne consigne l'annulerait
     await this.lastCommand?.().catch((e) => this.emit('log', `consigne non rejouée : ${errMsg(e)}`, 'error'));
   }
 
@@ -305,6 +308,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     const hr = find(SERVICE.heartRate);
     if (hr) await this.setupHeartRate(hr).catch((e) => this.emit('log', `Cardio ignoré : ${errMsg(e)}`, 'error'));
     else await this.setupRelayedHeartRate(source, find);
+    this.commanded = false;
   }
 
   /**
@@ -810,6 +814,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       if (this.fecWrite) return this.fecFrames(`ERG ${watts} W`, [fecTargetPower(watts)]);
       await this.ftms(encodeTargetPower(watts));
     };
+    this.commanded = true;
     await apply();
     this.lastCommand = apply;
   }
@@ -845,6 +850,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       }
       await this.ftms(encodeSimulation(p));
     };
+    this.commanded = true;
     await apply();
     this.lastCommand = apply;
   }
