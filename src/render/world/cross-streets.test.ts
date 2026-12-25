@@ -3,9 +3,43 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { alleySpots, alleySpotsSteps, cityMouths, crossClearings, inCrossStreet, inMouth, openSpans, type Alley } from './cross-streets';
-import { cityStreetStretches, inStreet } from './street-stretches';
+import { ALLEY_HALF_M, alleySpots, alleySpotsSteps, cityMouths, crossClearings, inCrossStreet, inMouth, openSpans, outsideBuildings, type Alley } from './cross-streets';
+import { SIDEWALK_OUT_M } from './street-layout';
+import { cityStreetStretches, inStreet, type StreetStretch } from './street-stretches';
 import { sideOf, WorldLayout } from './world-layout';
+
+/**
+ * Les ruelles comme elles se cherchaient avant d'être découpées en étapes (et rendues moins chères) : un point tous les
+ * 2 m, les douze points de la ruelle calculés d'abord. Lente (plus d'une seconde), elle ne sert qu'à vérifier que la
+ * recherche rapide trouve exactement les mêmes.
+ */
+function referenceAlleys(stretches: readonly StreetStretch[], buildings: CityBuilding[]): Alley[] {
+  const mouthsOf = cityMouths(layout, stretches);
+  const clear = outsideBuildings(buildings);
+  const out: Alley[] = [];
+  for (const t of stretches) {
+    const e = layout.network.edges.get(t.edge)!;
+    for (const side of [1, -1] as const) {
+      for (let s = t.from + 6; s <= t.to - 6; s += 2) {
+        if (out.some((a) => a.edge === t.edge && a.side === side && Math.abs(a.s - s) < 150)) continue;
+        if (inMouth(mouthsOf, t.edge, side, s, 10)) continue;
+        const at = (along: number, lat: number) => {
+          const p = e.pointAt(s + along);
+          const across = sideOf(e.headingAt(s + along));
+          return { x: p.x + across.x * side * lat, z: p.z + across.z * side * lat };
+        };
+        const road = layout.y(e.altitudeAt(s), e.pointAt(s).x, e.pointAt(s).z);
+        const open = Array.from({ length: 12 }, (_, k) => at(0, SIDEWALK_OUT_M + 0.4 + k * 1.5)).every(
+          (p) => clear(p.x, p.z, ALLEY_HALF_M + 0.15) && layout.nearestRoad(p.x, p.z).dist >= 7 && !inCrossStreet(mouthsOf, p.x, p.z, 2) && Math.abs(layout.groundY(p.x, p.z) - road) < 0.8,
+        );
+        if (!open) continue;
+        const walled = [-6, 6].every((along) => [12, 15, 18, 21].some((lat) => !clear(at(along, lat).x, at(along, lat).z, 0.5)));
+        if (walled) out.push({ edge: t.edge, side, s });
+      }
+    }
+  }
+  return out;
+}
 
 const layout = new WorldLayout(COL_DES_ERABLES);
 const stretches = cityStreetStretches(layout);
@@ -103,9 +137,7 @@ describe('les ruelles inventées', () => {
     }
     // D'un seul bloc, la recherche figeait la page 1,1 s au lancement, sur tous les parcours.
     expect(yields).toBeGreaterThan(300);
-    expect(found.length).toBe(32);
-    let hash = 0;
-    for (const ch of found.map((a) => `${a.edge}:${a.side}:${a.s}`).join('|')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    expect(hash).toBe(105181145);
+    expect(found.length).toBeGreaterThan(3);
+    expect(found).toEqual(referenceAlleys(stretches, placed));
   });
 });
