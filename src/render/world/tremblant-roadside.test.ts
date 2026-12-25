@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
-import { TREMBLANT_POWER, TREMBLANT_SPEEDS, TREMBLANT_TRAIL } from '../../domain/course/courses/tremblant-roadside-data';
+import { TREMBLANT_POWER, TREMBLANT_SPEEDS, TREMBLANT_STOPS, TREMBLANT_TRAIL } from '../../domain/course/courses/tremblant-roadside-data';
 import { drain } from '../../shared/util/background';
 import { Decor, DECOR_HIGH } from './decor';
 import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roadside';
@@ -28,7 +28,17 @@ describe('bord des routes de Mont-Tremblant', () => {
     expect(counts).toContain(72);
     expect(counts).toContain(6);
     // Peu d'objets à dessiner : les panneaux, plus une poignée de maillages.
-    expect(group.children.length).toBeLessThan(2 * TREMBLANT_SPEEDS.length + 40 + 20);
+    expect(group.children.length).toBeLessThan(30);
+  });
+
+  it('plante à chaque arrêt un panneau et sa ligne par sens, aux feux une potence, et une face par limite de vitesse', () => {
+    const group = drain(buildTremblantRoadside(layout));
+    const count = (name: string) => (group.getObjectByName(name) as THREE.InstancedMesh).count;
+    const halts = TREMBLANT_STOPS.filter((s) => s.kind === 'stop').length;
+    expect(count('stop-signs')).toBe(2 * halts);
+    expect(count('stop-lines')).toBe(2 * halts);
+    expect(count('traffic-lights')).toBe(2 * (TREMBLANT_STOPS.length - halts));
+    for (const v of TREMBLANT_SPEEDS) expect(count(`speed-${v.kmh}`)).toBeGreaterThan(0);
   });
 
   it('ne laisse pousser aucun arbre dans les tranchées de roc de la voie rapide', () => {
