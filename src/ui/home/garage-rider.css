@@ -1,11 +1,11 @@
 /* La fiche du coureur au garage (ui/home/garage-rider-view.ts) : chargée avec sa Vue, pas au lancement. */
-:where(:root:not([data-home=classic])) .garage-rider { --panel-w: clamp(380px, 34vw, 480px); }
 /* Celle du coureur, longue, se pose à droite de sa tête : au-dessus, elle couvrirait « Séances » sur un téléphone. */
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'] .garage-spot-tag { left: calc(100% - 6px); bottom: auto; top: 4px; translate: none; }
 /* Les noms des amis ont besoin de la place : « Moi » descend sous la tête. */
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'][data-tag-low] .garage-spot-tag { top: max(38px, 22%); }
 /* La fiche ouverte, la barre « Rouler » et les étiquettes des objets se taisent. */
 :where(:root:not([data-home=classic])) .home[data-rider-sheet] :is(.home-trip, .garage-spots) { visibility: hidden; }
+#garage-rider-title { white-space: nowrap; }
 /* Mon niveau, en tête de la fiche. */
 .gr-level { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 4px 8px 4px 14px; border: 0; border-radius: 14px; background: #FDF3D7; box-shadow: none; color: var(--fg); font: 600 .8rem/1.2 Barlow, system-ui, sans-serif; text-align: left; }
 .gr-level[hidden] { display: none; }
@@ -50,7 +50,6 @@
 .gr-body [data-zone='z4'] { --zone: #E8B020; }
 .gr-body [data-zone='z5'] { --zone: #EF7B22; }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  :where(:root:not([data-home=classic])) .garage-rider { --panel-w: 50vw; }
   .gr-body { gap: 6px; }
   .gr-pane { gap: 4px; }
   .gr-wkg b { font-size: 1.5rem; }

@@ -286,9 +286,9 @@ module.exports = async function progress({ browser, url }) {
   await until(() => page.evaluate(() => !!document.querySelector('.home')?.dataset.garage), 60_000);
   const inGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   await press('dialog.progress-screen [data-p="rider"]');
-  console.log(`  « Ma fiche » : ${inGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
+  console.log(`  « Ta fiche » : ${inGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
   if (inGarage) {
-    // Au garage, « Ma fiche » ferme la Progression et ouvre le panneau du coureur.
+    // Au garage, « Ta fiche » ferme la Progression et ouvre le panneau du coureur.
     await until(() => page.evaluate(() => document.getElementById('garage-rider')?.hasAttribute('data-open') === true), 20_000);
     await steps.mark('fiche du coureur au garage', { riderPanel: true, riderOpen: false, screen: false });
     await page.keyboard.press('Escape');
@@ -370,10 +370,10 @@ module.exports = async function progress({ browser, url }) {
     const showcase = await page.evaluate(() => ({
       progress: !!document.querySelector('dialog.progress-screen[open]'),
       closetOpen: !!document.querySelector('dialog.closet-screen[open]'),
-      title: document.getElementById('garage-showcase-title').textContent,
+      count: document.getElementById('garage-showcase-kicker').textContent,
       places: document.querySelectorAll('#garage-places .gs-place').length,
     }));
-    if (showcase.progress || showcase.closetOpen || showcase.title !== '0 sur 22' || showcase.places !== 22) steps.fail(`« Défis » : vitrine du garage ${JSON.stringify(showcase)}`);
+    if (showcase.progress || showcase.closetOpen || showcase.count !== '0 sur 22' || showcase.places !== 22) steps.fail(`« Défis » : vitrine du garage ${JSON.stringify(showcase)}`);
     await capture('garage-vitrine');
     await page.keyboard.press('Escape');
     await sleep(400);
