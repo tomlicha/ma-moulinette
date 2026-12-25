@@ -18,7 +18,6 @@ import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
 import { poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
-import { BEND_GRADE_AHEAD_M, BEND_GRADE_BEHIND_M, bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
 import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
 import type { HeardRider } from '../domain/sound/passers';
 import type { Surroundings } from '../domain/sound/places';
@@ -133,8 +132,6 @@ const wrapPi = (a: number) => {
   return x - Math.PI;
 };
 
-installRoadBend();
-
 /** Le modèle à pied d'un autre coureur : son écusson et ses poses se calculent une étape par image, la vue à l'écran. */
 async function loadRunnerInSteps(figure: Character): Promise<THREE.Group> {
   const avatar = await loadRunnerAvatar(figure);
@@ -233,8 +230,6 @@ export class RideView {
   private headingReady = false;
   private standing: StandingState = SEATED_STATE;
   private fov = FOV_BASE;
-  /** Hauteur dont la route est relevée loin devant (`road-bend.ts`), lissée, en m. */
-  private bendRiseM = 0;
   /** Ce qui a servi à construire le monde, repris dans les mesures (`RenderStats`). */
   private drawn_ = { quality: 'high' as Quality, christmas: false, winter: false };
 
@@ -457,7 +452,6 @@ export class RideView {
     this.state = { ...this.state, distanceM: 0 };
     this.cameraReady = false;
     this.headingReady = false;
-    this.bendRiseM = 0;
     this.grounded = this.groundTarget;
   }
 
@@ -526,7 +520,6 @@ export class RideView {
     this.world.setRide(r.speedMs, undefined);
     this.world.update(dt, this.p);
     const c = f.camera;
-    setBend(this.camera, 0); // le garage et le monde qu'il montre se superposent : aucune déformation
     this.camera.position.set(c.position.x, c.position.y, c.position.z);
     this.camera.lookAt(c.target.x, c.target.y, c.target.z);
     if (Math.abs(this.camera.fov - c.fovDeg) > 1e-6 || this.camera.near !== c.near) {
@@ -814,7 +807,6 @@ export class RideView {
    * Caméra de poursuite : 4,4 m derrière, 1,85 m au-dessus, et le regard posé sur la route 14 m devant. Ce regard monte
    * avec la route (`lookHeight`) : en côte la vue se redresse, l'horizon descend à l'écran et la route se dresse devant ;
    * en descente elle plonge. Le champ de vision se resserre en côte et s'élargit en descente et à grande vitesse.
-   * La pente, elle, se voit parce que la route se cabre à l'image (`bend`).
    */
   private follow(dtS: number) {
     // La caméra reste dans l'axe de la route : seul le coureur se balance, sinon l'image paraît ballotter. En cabine,
@@ -857,9 +849,7 @@ export class RideView {
     );
     this.camera.lookAt(this.look);
 
-    const grade = this.journey.gradeAt(this.dist);
-    this.bend(dtS);
-    const target = fovFor(grade, this.state.speedKmh);
+    const target = fovFor(this.journey.gradeAt(this.dist), this.state.speedKmh);
     this.fov += (target - this.fov) * (1 - Math.exp(-dtS * 1.5));
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {
       this.camera.fov = this.fov;
@@ -867,17 +857,6 @@ export class RideView {
     }
     this.sky.position.copy(this.camera.position);
     this.world.weather(this.camera.position, this.mood);
-  }
-
-  /** La route se cabre avec la pente ; la hauteur est aussi écrite sur le canevas (`data-bend`, en m) pour les scénarios de bout en bout. */
-  private bend(dtS: number) {
-    const half = (BEND_GRADE_BEHIND_M + BEND_GRADE_AHEAD_M) / 2;
-    const gradePct = this.journey.gradeAt(this.dist + half - BEND_GRADE_BEHIND_M, half);
-    const target = bendTarget(gradePct, this.dist, (d) => this.journey.liftAt(d) !== undefined);
-    this.bendRiseM = bendStep(this.bendRiseM, target, dtS);
-    setBend(this.camera, this.bendRiseM);
-    const shown = String(Math.round(this.bendRiseM));
-    if (this.canvas.dataset.bend !== shown) this.canvas.dataset.bend = shown;
   }
 
   /** L'hiver à l'image : la saison est-elle là, et neige-t-il autour de la caméra (scénarios de bout en bout) ? */

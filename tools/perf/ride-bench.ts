@@ -10,7 +10,7 @@
  * qu'une fois tous les programmes graphiques préparés), `gpu` (à l'arrêt en `from`, temps de chaque passe et des plus
  * gros dessins sur la puce graphique, voir `gpu-passes.ts`), `ablate` (ce que coûte
  * chaque partie du monde, masquée tour à tour, au lieu de la mesure ordinaire), `draws` (appels de dessin, triangles et
- * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `pose` (sans mesure : vue à l'arrêt, posée par `__goto(m)`), `hitches` (pour chaque image de
+ * instances d'une image par partie du monde et par passe, et tampons renvoyés au GPU), `hitches` (pour chaque image de
  * plus de 100 ms pendant `seconds`, les fonctions du moteur où le temps est passé).
  */
 import * as THREE from 'three/webgpu';
@@ -18,7 +18,6 @@ import { Journey } from '../../src/domain/sim/journey';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { RideView, type RenderStats } from '../../src/render/ride-view';
 import { setVirtualRiders } from '../../src/render/riders/group-formation';
-import { BEND_GRADE_AHEAD_M, BEND_GRADE_BEHIND_M, bendTarget } from '../../src/render/core/road-bend';
 import { RideHud } from '../../src/ui/ride/hud';
 import { measureGpuPasses } from './gpu-passes';
 
@@ -103,31 +102,6 @@ const ride = (dtS: number) => {
 };
 ride(0);
 await view.firstFrame;
-// `pose` : pas de mesure, la vue reste à l'arrêt là où `__goto(m)` la pose (scénario `pente`).
-if (params.has('pose')) {
-  const hold = () => {
-    ride(0);
-    requestAnimationFrame(hold);
-  };
-  hold();
-  Object.assign(window, {
-    __goto(m: number) {
-      for (let x = d; x <= m; x += 10) steer(x);
-      d = m;
-      steer(d);
-      const inner = view as unknown as { shownDistance: { distanceM: number }; cameraReady: boolean; headingReady: boolean };
-      inner.shownDistance.distanceM = d;
-      inner.cameraReady = false;
-      inner.headingReady = false;
-      // La route ne se cabre que lentement : après un saut, on la pose d'emblée, sinon le scénario attend des minutes.
-      const half = (BEND_GRADE_BEHIND_M + BEND_GRADE_AHEAD_M) / 2;
-      const grade = journey.gradeAt(d + half - BEND_GRADE_BEHIND_M, half);
-      (view as unknown as { bendRiseM: number }).bendRiseM = bendTarget(grade, d, (x) => journey.liftAt(x) !== undefined);
-    },
-    __ready: true,
-  });
-  await new Promise(() => {});
-}
 const mark = (n: string) => performance.getEntriesByName(n)[0]?.startTime ?? NaN;
 const startup = {
   firstFrameMs: Math.round(performance.now()),
