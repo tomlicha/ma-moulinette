@@ -36,7 +36,7 @@ import { composeWorldMap } from './world-map';
 import { composeGarageRider } from './garage-rider';
 import { figureOf } from '../domain/progress/wardrobe/saved';
 import type { OpenSlot } from '../ui/home/trip-bar-view';
-import type { Wiring } from './wiring';
+import type { FriendsAtDoor, Wiring } from './wiring';
 
 const ITEMS: readonly GarageItem[] = ['trainer', 'hr', 'treadmill', 'footpod'];
 /** La première image n'est jamais attendue plus longtemps. */
@@ -97,36 +97,51 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const gear = new GarageGearView($('garage-gear-list'), { kicker: $('garage-gear-kicker'), title: $('garage-gear-title') }, (item) => add(item));
 
   const placeAll = (v: GarageView) => {
-    spots.place(v.rects());
+    const rects = v.rects();
+    spots.place(rects);
     spots.setTagLow('rider', false); // mesurée à sa place habituelle
-    spots.setTagLow('rider', visitors.place(v.visitorRects(), spots.tagRect('rider')));
+    spots.setTagLow('rider', visitors.place(v.visitorRects(), rects.door, spots.tagRect('rider')));
+    spots.setBusy('door', !!w.calendar.sign() || !!doorState?.shown.length);
     placeComputer();
   };
 
-  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre la liste ---
+  // --- La porte : levée sur la route, les amis dehors ; la toucher ouvre « Avec les amis » ---
   let doorState: DoorState | undefined;
+  const doorListeners = new Set<() => void>();
   const door = w.garageOnline
     ? new GarageDoor(w.garageOnline, { setTimer: (cb, ms) => setTimeout(cb, ms), clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) }, showDoor)
     : undefined;
-  const visitors = new GarageVisitorsView($('garage-visitors'), {
-    pick: (slot) => door?.pick(slot),
-    list: () => onlineChip.click(),
-    events: () => {
-      closeDoor();
-      w.calendar.open();
+  const visitors = new GarageVisitorsView($('garage-visitors'), home.querySelector<HTMLElement>('.home-top')!, {
+    open: () => openDoor(),
+    sign: (s) => {
+      openDoor(true); // l'enseigne annonce un rendez-vous : droit à eux
+      // Salle ouverte : la toucher entre ; un refus se lit dans le panneau qui vient de s'ouvrir.
+      if (s.open) w.calendar.enter(s.id);
     },
-    close: () => closeDoor(),
   });
+  const friendsAtDoor: FriendsAtDoor = {
+    state: () => door!.state,
+    onChange: (cb) => {
+      doorListeners.add(cb);
+      return () => doorListeners.delete(cb);
+    },
+    join: (slot) => door?.join(slot),
+    everyone: () => {
+      closeDoor();
+      onlineChip.click();
+    },
+    closed: () => closeDoor(),
+  };
   function showDoor(s: DoorState): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
     visitors.render(withActivity(s));
-    labelDoor();
     spots.button('door').setAttribute('aria-expanded', String(s.open));
     if (view) seeFriends(view, s);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
+    doorListeners.forEach((cb) => cb());
   }
   /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée : qui est parti n'est plus dehors. */
   function withActivity(s: DoorState): DoorState {
@@ -154,17 +169,20 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   /** Le point et le nom de la porte : un rendez-vous du jour se voit sans l'ouvrir. */
   function labelDoor(): void {
     const soon = w.calendar.today();
-    const text = doorState?.open ? 'fermer la liste' : soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres';
     spots.setDot('door', soon);
-    spots.setLabel('door', `La porte du garage : ${text}`, 'Amis');
+    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`, 'Amis');
+  }
+  function openDoor(rendezvous = false): void {
+    // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
+    if (!door || w.departure.phase !== 'idle') return;
+    door.open();
+    stage.visit('door');
+    w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
   function closeDoor(): void {
     door?.close();
     spots.button('door').focus({ preventScroll: true });
   }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && door?.open && !document.querySelector('dialog[open], .garage-panel[data-open]')) closeDoor();
-  });
 
   // --- Les objets touchés ---
   // Le personnage va voir l'objet et y reste tant que ce qu'il a ouvert l'est.
@@ -202,11 +220,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
       return;
     }
-    if (spot === 'door') {
-      door?.toggle();
-      if (door?.open) stage.visit('door');
-      return;
-    }
+    if (spot === 'door') return openDoor();
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
@@ -308,9 +322,14 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   };
   w.tripChanged = showBoard;
 
-  // --- La porte : le point d'un rendez-vous du jour ---
+  // --- La porte : le point d'un rendez-vous du jour, l'enseigne du prochain ---
+  const showSign = () => {
+    visitors.setSign(w.calendar.sign());
+    if (view) placeAll(view);
+  };
   w.calendar.onChange(() => {
     labelDoor();
+    showSign();
     stage.redraw();
   });
 
@@ -776,6 +795,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       showScreen();
       showChips();
       labelDoor();
+      showSign();
       dress();
       rack();
       w.garageSport?.();
@@ -831,13 +851,12 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
 
   // --- Accueil affiché ou non : on ne dessine que s'il se voit ; en sortie et en ancien menu, la scène sort de la mémoire ---
   const active = () => !style.classic && !section.hidden && document.visibilityState === 'visible';
-  /** Le garage est affiché : à chaque fois qu'il le redevient, un coup d'œil dehors. */
-  let looking = false;
   const sync = () => {
-    if (active() && !looking) door?.look();
-    looking = active();
+    // Au garage, les noms dehors se redemandent de temps en temps ; ailleurs ou onglet caché, plus rien ne se demande.
+    door?.setVisible(active());
+    // Accueil quitté : la porte se ferme, son panneau avec. Un onglet caché ne ferme rien.
+    if (style.classic || section.hidden) door?.close();
     if (!active()) {
-      door?.away();
       dressing.close();
       showcase.close();
       sheet.close();

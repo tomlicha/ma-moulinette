@@ -107,6 +107,11 @@ export class GarageSpotsView {
     this.buttons.get(spot)!.toggleAttribute('data-tag-low', on);
   }
 
+  /** Autre chose s'affiche sur l'objet (l'enseigne, les noms) : son étiquette s'efface. */
+  setBusy(spot: GarageSpot, on: boolean): void {
+    this.buttons.get(spot)!.toggleAttribute('data-busy', on);
+  }
+
   /** Montre ou cache un objet (la porte, seulement quand on peut rouler avec d'autres). */
   setShown(spot: GarageSpot, shown: boolean): void {
     this.buttons.get(spot)!.hidden = !shown;
