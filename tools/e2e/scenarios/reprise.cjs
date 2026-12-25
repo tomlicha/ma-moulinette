@@ -5,6 +5,9 @@
 // celui en cours (« Frame load interrupted »).
 const { newContext, sleep } = require('../lib.cjs');
 
+/** Des modules que l'application importe à la demande au démarrage, sans rattraper leur échec : c'est la reprise qui le juge. */
+const KITS = /\/src\/(ui\/editor\/workout-editor|composition\/departure-kit)\.ts/;
+
 /** Le temps que met la page rechargée à arriver : c'est pendant ce temps que l'ancienne vit encore. */
 const SLOW_PAGE_MS = 1500;
 
@@ -12,8 +15,12 @@ module.exports = async function reprise({ browser, url }) {
   const failures = [];
   const trace = {};
 
-  /** Une page démarrée, qui note dans l'ordre ce qui lui arrive ; `slow.page` retarde sa prochaine arrivée. */
-  async function open() {
+  /**
+   * Une page démarrée, qui note dans l'ordre ce qui lui arrive ; `slow.page` retarde sa prochaine arrivée. `kits` : les modules
+   * de KITS n'arrivent pas (`'slow'`) ou manquent (`'absent'`). Un import lancé par le scénario ne conviendrait pas : WebKit ne
+   * signale pas son rejet (constaté sur iphone13).
+   */
+  async function open(kits) {
     const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     const slow = { page: 0 };
@@ -23,11 +30,13 @@ module.exports = async function reprise({ browser, url }) {
       await sleep(slow.page);
       await r.continue().catch(() => {}); // la page a pu être fermée entre-temps
     });
-    await page.route('**/e2e-lent.js', async (r) => {
-      await sleep(20_000);
-      await r.abort().catch(() => {});
-    });
-    await page.route('**/e2e-absent.js', (r) => r.fulfill({ status: 404, contentType: 'text/html', body: '' }));
+    if (kits) {
+      await page.route(KITS, async (r) => {
+        if (kits === 'absent') return r.fulfill({ status: 404, contentType: 'text/html', body: '' });
+        await sleep(20_000);
+        await r.abort().catch(() => {});
+      });
+    }
     await page.addInitScript(() => {
       const note = (what) => sessionStorage.setItem('e2e-notes', `${sessionStorage.getItem('e2e-notes') ?? ''}${what} ; `);
       note('page');
@@ -36,22 +45,10 @@ module.exports = async function reprise({ browser, url }) {
       addEventListener('unhandledrejection', (e) => note(`rejet : ${e.reason?.message ?? e.reason}`), true);
     });
     await page.goto(url, { waitUntil: 'load' });
-    // Le démarrage a fini de charger ses modules : seul celui du scénario est en route.
-    await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {});
+    if (!kits) await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {});
     const seen = () => page.evaluate(() => ({ recovered: sessionStorage.getItem('mm-recover') !== null, notes: sessionStorage.getItem('e2e-notes') }));
     return { context, page, slow, seen };
   }
-
-  /**
-   * L'import part d'un module de la page, comme ceux de l'application : lancé pendant `page.evaluate`, WebKit ne signale pas son
-   * rejet (constaté sur iphone13 : ni `unhandledrejection`, ni reprise pour un fichier absent).
-   */
-  const importInPage = (page, path) => page.evaluate((path) => {
-    const script = document.createElement('script');
-    script.type = 'module';
-    script.textContent = `void import(${JSON.stringify(path)});`;
-    document.head.append(script);
-  }, path);
 
   /** Le rechargement brut de Playwright, sans l'attente que lib.cjs peut lui ajouter : c'est le chargement coupé qu'on teste. */
   const reloadNow = (page) => Object.getPrototypeOf(page).reload.call(page, { waitUntil: 'load' });
@@ -73,9 +70,8 @@ module.exports = async function reprise({ browser, url }) {
 
   // 2. Rechargée pendant qu'un module se charge.
   {
-    const { context, page, slow, seen } = await open();
-    await importInPage(page, '/e2e-lent.js');
-    await sleep(300);
+    const { context, page, slow, seen } = await open('slow');
+    await sleep(1500);
     slow.page = SLOW_PAGE_MS;
     const cut = await reloadNow(page).then(() => '', (e) => e.message.split('\n')[0]);
     await sleep(3000);
@@ -85,15 +81,15 @@ module.exports = async function reprise({ browser, url }) {
     await context.close();
   }
 
-  // 3. Un fichier manque pour de vrai : la reprise recharge la page, une seule fois.
+  // 3. Des fichiers manquent pour de vrai, et manquent encore ensuite : la reprise recharge la page, une seule fois.
   {
-    const { context, page, seen } = await open();
-    const reloaded = page.waitForEvent('load', { timeout: 30_000 }).then(() => true, () => false);
-    await importInPage(page, '/e2e-absent.js');
-    const back = await reloaded;
-    await sleep(1000);
-    trace.missing = { back, ...(await seen()) };
-    if (!back || !trace.missing.recovered) failures.push(`fichier absent : pas de reprise (${trace.missing.notes})`);
+    const { context, page, seen } = await open('absent');
+    await page.waitForFunction(() => sessionStorage.getItem('mm-recover') !== null, null, { timeout: 30_000 }).catch(() => {});
+    await sleep(8000);
+    const s = await seen();
+    const pages = s.notes.split(' ; ').filter((n) => n === 'page').length;
+    trace.missing = { pages, ...s };
+    if (!s.recovered || pages !== 2) failures.push(`fichiers absents : ${pages} page(s) vue(s), 2 attendues (${s.notes})`);
     await context.close();
   }
 
