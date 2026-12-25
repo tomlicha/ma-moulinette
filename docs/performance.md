@@ -210,6 +210,21 @@ Mêmes conditions (WebGL2 **logiciel**), avec l'hiver dans les rues → avec le 
 
 - Dans le budget fixé (+80 000 triangles, +16 appels près de la ligne ; rien au-delà de 450 m). En hiver avec Noël, le même point descend (2,546 → 2,445 millions) : rues et décor sont retirés de la zone. **Le temps d'image n'a pas été mesuré**, et le public s'anime à chaque image.
 
+## Mont-Tremblant : la rue vivante (25 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avant → après. Distances comptées depuis le départ.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 60 m (station) | 1,924 → 1,936 millions | 180 → 183 |
+| 1 100 m (bas de la montée Ryan) | 1,793 → 1,802 millions | 133 → 136 |
+| 3 000 m (montée Ryan) | 2,242 → 2,242 millions | 190 → 188 |
+| 59 100 m (rue de Saint-Jovite) | 1,884 → 1,894 millions | 163 → 166 |
+| 75 000 m (chemin Duplessis) | 2,245 → 2,245 millions | 106 → 106 |
+| 60 m, l'hiver | 1,912 → 1,919 millions | 178 → 180 |
+
+- Dans le budget fixé (+60 000 triangles, +10 appels). Six maillages au plus, dessinés à moins de 220 m, sans ombre portée. Le placement prend environ 0,12 s à la construction de la vue, par petites tranches (11 ms au plus, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.
