@@ -80,6 +80,26 @@ describe('compileUnseen', () => {
     expect(seen).toEqual([true, true, false]);
     expect([mesh.visible, group.visible, mesh.frustumCulled]).toEqual([false, false, true]);
   });
+
+  it('met aussi dans le champ tout ce qui pend sous l’objet, puis rend à chacun son réglage', () => {
+    // Un coureur préparé est un groupe : three.js teste chacun de ses maillages contre la caméra, pas le groupe.
+    const near = sign(1);
+    const wheel = sign(2);
+    const never = sign(3);
+    never.frustumCulled = false;
+    near.add(wheel);
+    const rider = new THREE.Group().add(near, never);
+    let seen: boolean[] = [];
+    const renderer: Compiler = {
+      compileAsync: () => {
+        seen = [near.frustumCulled, wheel.frustumCulled, never.frustumCulled];
+        return new Promise(() => {});
+      },
+    };
+    void compileUnseen(renderer, rider, new THREE.PerspectiveCamera(), sceneOf());
+    expect(seen).toEqual([false, false, false]);
+    expect([near.frustumCulled, wheel.frustumCulled, never.frustumCulled]).toEqual([true, true, false]);
+  });
 });
 
 describe('compileRest', () => {

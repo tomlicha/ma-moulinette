@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu';
 import { VISITOR_PLACES } from '../../domain/garage/layout';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
+import { unveilBikeOptions } from '../core/bike-options';
 import { mergeStatic } from '../core/merge-static';
 import type { Kit } from '../core/region-material';
 import type { LookSport } from '../../domain/progress/wardrobe/look';
 import type { Wardrobe } from '../../domain/progress/wardrobe/saved';
 import { paintsOf } from '../../domain/progress/wardrobe/wardrobe';
-import { preloadLogo } from '../riders/chest-logo';
+import { preloadLogo, type Prepare } from '../riders/chest-logo';
 import { kitOfRider } from '../riders/rider-kit';
 import { Runner } from '../riders/runner';
 import { Rider } from '../riders/rider';
@@ -54,6 +55,7 @@ export interface OutsideRider {
   /** Change de vélo (route, triathlon). */
   setBike?(bike: THREE.Group): void;
   animate(dtS: number, cadenceRpm: number, speedMs: number, standing?: boolean, grounded?: number): void;
+  dispose?(): void;
 }
 
 /** Ce que le dehors demande à un coureur à pied (`riders/runner.ts`). */
@@ -61,6 +63,7 @@ export interface OutsideRunner {
   group: THREE.Group;
   material: { paint(kit: Kit): void };
   animate(dtS: number, cadenceSpm: number, gait: 'stand' | 'walk' | 'run', speedMs: number): void;
+  dispose?(): void;
 }
 
 /** Ce qui occupe une place : son cycliste, et son coureur à pied quand son modèle est là. */
@@ -221,14 +224,22 @@ export class GarageOutside {
   /** Le décor peint (ciel, pelouse, route, montagnes), effacé quand le vrai monde est derrière la porte. */
   private readonly decor = new THREE.Group();
   private readonly places: Place[];
+  /** Les corps d'essai, compilés d'avance et jamais montrés : libérés, le moteur oublierait leurs programmes. */
+  private readonly rehearsed: (OutsideRider | OutsideRunner)[] = [];
+  /** Le modèle des amis, une fois donné, et le vélo de triathlon arrivé avant lui. */
+  private avatar?: THREE.Group;
+  private waitingTri?: () => void;
+  private disposed = false;
   private friends: readonly OutsideFriend[] = [];
   /** Où en est leur sortie, de 0 (à leur place) à `EXIT_S` (partis). */
   private exit = 0;
   private leaving = false;
 
+  /** `prepare` : compile l'écusson ou la combinaison d'un ami avant qu'ils paraissent ; sans lui, tout est fait d'un bloc. */
   constructor(
-    private readonly makeRider: (assets: RiderAssets) => OutsideRider = (assets) => new Rider(assets),
-    private readonly makeRunner: (avatar: THREE.Group) => OutsideRunner = (avatar) => new Runner(avatar),
+    private readonly makeRider: (assets: RiderAssets, prepare?: Prepare) => OutsideRider = (assets, prepare) => new Rider(assets, undefined, prepare),
+    private readonly makeRunner: (avatar: THREE.Group, prepare?: Prepare) => OutsideRunner = (avatar, prepare) => new Runner(avatar, undefined, prepare),
+    private readonly prepare?: Prepare,
   ) {
     this.sky = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), new THREE.MeshBasicMaterial({ color: SKY }));
     this.sky.position.set(2, 6, -16);
@@ -255,29 +266,71 @@ export class GarageOutside {
   /** Le modèle des amis est là : leurs places reçoivent leur cycliste. */
   setRiders(assets: RiderAssets): void {
     this.roadBike = assets.bike;
+    this.avatar = assets.avatar;
     for (const p of this.places) {
-      const rider = (p.rider = this.makeRider(assets));
+      const rider = (p.rider = this.makeRider(assets, this.prepare));
       rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
       noShadow(rider.group);
       p.root.add(rider.group);
     }
     this.setFriends(this.friends);
+    this.waitingTri?.();
+    this.waitingTri = undefined;
   }
 
-  /** Le vélo de triathlon est là (chargé au premier ami qui l'a choisi). */
-  setTriBike(bike: THREE.Group): void {
-    this.triBike = bike;
-    this.setFriends(this.friends);
+  /** Le vélo de triathlon est là (chargé au premier ami qui l'a choisi) : ses porteurs le montent une fois compilé. */
+  setTriBike(bike: THREE.Group): Promise<void> {
+    const avatar = this.avatar;
+    // Il se compile avec le modèle des amis (`setRiders`) : la réponse, échec compris, attend jusque-là.
+    if (this.prepare && !avatar) return new Promise((done, failed) => (this.waitingTri = () => void this.setTriBike(bike).then(done, failed)));
+    const sample = () => {
+      const rider = this.makeRider({ bike, avatar: avatar! });
+      unveilBikeOptions(rider.group);
+      rider.group.getObjectByName(BIKE_NODE.rearWheel)!.visible = true;
+      return rider;
+    };
+    return this.compiled(sample, () => {
+      this.triBike = bike;
+      this.setFriends(this.friends);
+    });
   }
 
-  /** Le modèle à pied est là (chargé au premier ami qui court) : ses places reçoivent leur coureur. */
-  setRunners(avatar: THREE.Group): void {
+  /** Le modèle à pied est là (chargé au premier ami qui court) : ses places reçoivent leur coureur, une fois compilé. */
+  setRunners(avatar: THREE.Group): Promise<void> {
+    return this.compiled(
+      () => this.makeRunner(avatar),
+      () => {
+        for (const p of this.places) {
+          const runner = (p.runner = this.makeRunner(avatar, this.prepare));
+          noShadow(runner.group);
+          p.root.add(runner.group);
+        }
+        this.setFriends(this.friends);
+      },
+    );
+  }
+
+  /**
+   * Compile un corps d'essai, sans ombre comme les amis (le programme en dépend), puis `install`. Sans préparation, ou
+   * détruit entre-temps : tout de suite, ou pas du tout.
+   */
+  private async compiled(makeSample: () => OutsideRider | OutsideRunner, install: () => void): Promise<void> {
+    if (!this.prepare) return install();
+    const sample = makeSample(); // un modèle incomplet échoue ici : la promesse le dit, l'appelant réessaie
+    this.rehearsed.push(sample);
+    noShadow(sample.group);
+    await this.prepare(sample.group).catch((e: unknown) => console.warn('garage : préparation d’un ami impossible', e)); // il compilera à sa première image
+    if (!this.disposed) install();
+  }
+
+  /** Libère les coureurs et leurs dessins, et arrête les combinaisons en construction : le garage est détruit. */
+  dispose(): void {
+    this.disposed = true;
+    for (const sample of this.rehearsed.splice(0)) sample.dispose?.();
     for (const p of this.places) {
-      const runner = (p.runner = this.makeRunner(avatar));
-      noShadow(runner.group);
-      p.root.add(runner.group);
+      p.rider?.dispose?.();
+      p.runner?.dispose?.();
     }
-    this.setFriends(this.friends);
   }
 
   /** Le dehors vu par la porte, de son jour (0) vers le blanc chaud du calque de départ (1) ; les amis ne changent pas. */

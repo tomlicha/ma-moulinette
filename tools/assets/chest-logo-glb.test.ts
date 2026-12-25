@@ -41,7 +41,11 @@ async function figure(name: string) {
   root.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
   new ChestLogo(root, {} as never);
-  const logo = root.children.find((o) => o !== mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh;
+  // L'écusson est posé sous un groupe (`ChestLogo` cache d'un coup tous ses dessins), pas directement près du corps.
+  let logo!: THREE.SkinnedMesh;
+  root.traverse((o) => {
+    if (o !== mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) logo = o as THREE.SkinnedMesh;
+  });
   const bone = (n: string) => bones.find((b) => b.name === n)!;
   return { root, body: mesh, logo, bone };
 }

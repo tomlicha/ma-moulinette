@@ -127,9 +127,9 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
   }
-  /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée. */
+  /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée : qui est parti n'est plus dehors. */
   function withActivity(s: DoorState): DoorState {
-    return { ...s, shown: s.shown.map((v) => ({ ...v, ...(w.world.lookOf(v.slot) !== DEFAULT_LOOK && { activity: w.world.lookOf(v.slot).activity }) })) };
+    return { ...s, shown: (door?.outside() ?? []).map((v) => ({ ...v, ...(w.world.lookOf(v.slot) !== DEFAULT_LOOK && { activity: w.world.lookOf(v.slot).activity }) })) };
   }
   /** Les amis derrière la porte, dans leur tenue, à vélo ou à pied. */
   function seeFriends(v: GarageView, s: DoorState): void {
@@ -759,6 +759,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     attach: async (v) => {
       view = v;
       live = liveDoor(v.slow, forced);
+      v.onChange = () => view === v && stage.redraw(); // le dessin d'un ami vient de paraître
       w.doorWorld = live ? doorWorld : undefined; // sans lui, le départ attend le monde et passe par le blanc
       if (live) v.shutDoor(); // le monde n'est pas encore montré
       const resize = () => {
@@ -834,7 +835,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
     if (active() && !looking) door?.look();
     looking = active();
     if (!active()) {
-      door?.close();
+      door?.away();
       dressing.close();
       showcase.close();
       sheet.close();

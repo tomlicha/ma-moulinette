@@ -4,7 +4,7 @@ import { BIKE_NODE } from '../core/asset-contract';
 import type { RiderAssets } from '../core/assets';
 import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
-import { ChestLogo } from './chest-logo';
+import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
@@ -117,6 +117,8 @@ export class Rider {
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
   private logo?: ChestLogo;
+  /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
+  private prints = true;
   /** Projette une ombre (`castShadows`). */
   private casting = true;
   private table!: PoseTable;
@@ -125,7 +127,12 @@ export class Rider {
   private readonly qb = new THREE.Quaternion();
   private readonly qc = new THREE.Quaternion();
 
-  constructor(assets: RiderAssets, kit?: Kit) {
+  /** `prepare` : l'écusson ou la combinaison attendent d'être compilés pour paraître (un autre coureur, en pleine sortie). */
+  constructor(
+    assets: RiderAssets,
+    kit?: Kit,
+    private readonly prepare?: Prepare,
+  ) {
     this.material = new RegionMaterial(kit);
     this.group.add(this.rig);
     this.mount(assets.bike);
@@ -174,8 +181,8 @@ export class Rider {
 
   /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
   setAvatar(source: THREE.Group): void {
-    this.rig.remove(this.avatar);
     this.logo?.dispose();
+    this.rig.remove(this.avatar);
     this.attach(source);
     this.pose();
   }
@@ -189,7 +196,8 @@ export class Rider {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    this.logo = new ChestLogo(avatar, this.material, this.material.worn);
+    this.logo = new ChestLogo(avatar, this.material, this.material.worn, this.prepare);
+    this.logo.show(this.prints);
     this.avatar = avatar;
   }
 
@@ -210,6 +218,17 @@ export class Rider {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
     });
+  }
+
+  /** L'écusson ou la combinaison se voient (état de développement, scénarios de bout en bout). */
+  get printVisible(): boolean {
+    return !!this.logo?.visible;
+  }
+
+  /** Cache ou remontre l'écusson et la combinaison, sans les refaire. */
+  showPrints(shown: boolean): void {
+    this.prints = shown;
+    this.logo?.show(shown);
   }
 
   /** Libère ce qui n'est qu'à ce coureur : sa matière et ses impressions. */

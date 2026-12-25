@@ -1,8 +1,11 @@
 'use strict';
 // Ce que les autres voient (docs/design/salle.md, « Tenue et activité ») : compte connecté, salle simulée. Deux amis, Léa à
-// vélo en maillot corail et Marc à pied, et Zoé arrêtée. Derrière la porte du garage : leur forme et leur activité ; sur la
-// route : leur tenue à leur nom, Marc à pied, l'activité sous les noms, Zoé rangée sans place dans l'encart ; la page, elle,
-// reste visible à l'arrêt et annonce son sport et son activité. Captures dans `.e2e/tenue-<profil>-*.png`.
+// vélo en maillot corail et Marc à pied en combinaison, Zoé arrêtée, et deux inconnus, Paul à vélo et Nina à pied, plus loin
+// que Marc. Derrière la porte du garage : la forme et l'activité des amis ; sur la route : leur tenue à leur nom, Marc à
+// pied, sa combinaison vraiment à l'écran, Nina au modèle allégé (au-delà des trois plus proches), l'activité sous les
+// noms, Zoé rangée sans place dans l'encart ; la page, elle,
+// reste visible à l'arrêt et annonce son sport et son activité. Entre les deux, Marc quitte la salle (il n'est plus dehors,
+// ni redessiné à vélo) puis revient, liste de la porte fermée. Captures dans `.e2e/tenue-<profil>-*.png`.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot, activeProfile } = require('../lib.cjs');
@@ -12,10 +15,12 @@ const METHODS = { strava: true, dev: false };
 const CORAIL = 0xff6b5a;
 const LOOKS = {
   2: { sport: 'bike', outfit: { jersey: 'jersey-corail' }, activity: 'free' },
-  3: { sport: 'run', outfit: {}, activity: 'run' },
+  3: { sport: 'run', outfit: { jersey: 'combinaison-france' }, activity: 'run' },
   4: { sport: 'bike', outfit: {}, activity: 'idle' },
+  5: { sport: 'bike', outfit: {}, activity: 'free' },
+  6: { sport: 'run', outfit: {}, activity: 'run' },
 };
-const NAMES = { 2: 'Léa', 3: 'Marc', 4: 'Zoé' };
+const NAMES = { 2: 'Léa', 3: 'Marc', 4: 'Zoé', 5: 'Paul', 6: 'Nina' };
 
 module.exports = async function tenue({ playwright, browser, url }) {
   const context = await newContext(browser, {
@@ -42,11 +47,14 @@ module.exports = async function tenue({ playwright, browser, url }) {
   });
   const toRoadS = (d) => (start.forward ? d : start.lengthM - d);
 
-  // La salle simulée : les trois coureurs restent sur place (devant le départ), Zoé n'est pas en sortie.
+  // La salle simulée : les coureurs restent sur place (devant le départ), Zoé n'est pas en sortie. Les arrêtés passant après
+  // les autres, Nina, quatrième de ceux qui roulent, est au-delà des trois plus proches.
   const RIDERS = [
     { slot: 2, aheadM: 9, speedMs: 3, cadence: 88, riding: true },
     { slot: 3, aheadM: 16, speedMs: 3, cadence: 170, riding: true },
     { slot: 4, aheadM: 6, speedMs: 0, cadence: 0, riding: false },
+    { slot: 5, aheadM: 12, speedMs: 3, cadence: 85, riding: true },
+    { slot: 6, aheadM: 20, speedMs: 3, cadence: 165, riding: true },
   ];
   const heard = [];
   let positions = 0;
@@ -54,14 +62,18 @@ module.exports = async function tenue({ playwright, browser, url }) {
   let running = 0;
   const t0 = Date.now();
   let timer;
+  // Qui est parti de la salle (Marc, un moment), et de quoi le dire à la page.
+  const gone = new Set();
+  let say;
   await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
-    const send = (m) => ws.send(JSON.stringify(m));
+    const send = (say = (m) => ws.send(JSON.stringify(m)));
     send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: 'Tom L.' }, ...RIDERS.map(({ slot }) => ({ slot, name: NAMES[slot], look: LOOKS[slot] }))] });
     timer = setInterval(() => {
-      const buf = Buffer.alloc(2 + RIDERS.length * 20);
+      const present = RIDERS.filter((r) => !gone.has(r.slot));
+      const buf = Buffer.alloc(2 + present.length * 20);
       buf[0] = 0x81;
-      buf[1] = RIDERS.length;
-      RIDERS.forEach((r, i) => {
+      buf[1] = present.length;
+      present.forEach((r, i) => {
         const at = 2 + i * 20;
         buf.writeUInt16LE(r.slot, at);
         buf[at + 2] = (start.forward ? 1 : 0) | (r.riding ? 8 : 0);
@@ -90,7 +102,7 @@ module.exports = async function tenue({ playwright, browser, url }) {
       if (msg.type === 'who') {
         send({
           type: 'who',
-          riders: [2, 3].map((slot) => ({ slot, name: NAMES[slot], uid: slot === 2 ? 'u-lea' : 'u-marc', open: true, friend: false, riding: slot === 2, activity: LOOKS[slot].activity })),
+          riders: [2, 3].filter((slot) => !gone.has(slot)).map((slot) => ({ slot, name: NAMES[slot], uid: slot === 2 ? 'u-lea' : 'u-marc', open: true, friend: false, riding: slot === 2, activity: LOOKS[slot].activity })),
           groups: [],
           total: 2,
         });
@@ -157,6 +169,19 @@ module.exports = async function tenue({ playwright, browser, url }) {
   await shot('porte');
   await page.keyboard.press('Escape');
 
+  // Marc quitte la salle, liste fermée : il n'est plus dehors. À son retour, la page redemande d'elle-même qui est là.
+  const behind = () => page.evaluate(() => JSON.stringify(globalThis.__moulinetteFriends?.() ?? []));
+  const asked = () => heard.filter((m) => m.type === 'who').length;
+  gone.add(3);
+  say({ type: 'leave', slot: 3 });
+  if (!(await waitFor(async () => (await behind()) === '[{"slot":2,"shown":"bike"}]'))) steps.fail(`Marc parti, dehors : ${await behind()}`);
+  const before3 = asked();
+  gone.delete(3);
+  say({ type: 'join', slot: 3, name: NAMES[3] });
+  say({ type: 'look', slot: 3, ...LOOKS[3] });
+  if (!(await waitFor(async () => asked() > before3, 30_000))) steps.fail('au retour de Marc, la page ne redemande pas qui est là');
+  if (!(await waitFor(async () => (await behind()) === '[{"slot":2,"shown":"bike"},{"slot":3,"shown":"run"}]'))) steps.fail(`Marc revenu, dehors : ${await behind()}`);
+
   // Sur la route, sans rouler : chacun dans sa tenue, à son nom.
   await page.evaluate(() => (location.hash = '#sortie'));
   // Sans carte graphique, WebKit met plusieurs minutes à construire la vue, puis à préparer le coureur à pied (chargé et
@@ -170,17 +195,27 @@ module.exports = async function tenue({ playwright, browser, url }) {
   }
   console.log(`  vue 3D en ${took()}`);
   since = Date.now();
-  if (!(await inPage(() => (globalThis.__moulinetteOthers?.() ?? []).some((o) => o.sport === 'run'), 300_000))) {
+  if (!(await inPage(() => (globalThis.__moulinetteOthers?.() ?? []).some((o) => o.slot === 3 && o.sport === 'run'), 300_000))) {
     const loaded = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('runner')).length);
     steps.fail(`Marc n’est pas à pied sur la route ${took()} après la vue (modèle à pied demandé ${loaded} fois)`);
   }
   console.log(`  Marc à pied ${took()} après la vue`);
+  // Sa combinaison se construit une étape par image puis se compile ; le modèle allégé de Nina se prépare de même.
+  since = Date.now();
+  const dressed = () => {
+    const others = globalThis.__moulinetteOthers?.() ?? [];
+    return others.some((o) => o.slot === 3 && o.prints) && others.some((o) => o.slot === 6 && o.sport === 'run' && o.light);
+  };
+  if (!(await inPage(dressed, 300_000))) steps.fail(`combinaison ou modèle allégé absents ${took()} plus tard : ${await page.evaluate(() => JSON.stringify(globalThis.__moulinetteOthers?.() ?? []))}`);
+  console.log(`  combinaison et modèle allégé ${took()} plus tard`);
   await inPage(() => [...document.querySelectorAll('.rider-tag-doing')].some((n) => n.textContent));
   await steps.mark('sur la route', (s) => {
-    const [lea, marc, zoe] = s.others;
-    if (s.others.length !== 3) return `coureurs dessinés : ${JSON.stringify(s.others)}`;
+    const [lea, marc, zoe, paul, nina] = s.others;
+    if (s.others.length !== 5) return `coureurs dessinés : ${JSON.stringify(s.others)}`;
     if (lea.sport !== 'bike' || lea.jersey !== CORAIL || lea.wearer !== 'Léa') return `Léa : ${JSON.stringify(lea)}`;
-    if (marc.sport !== 'run' || marc.wearer !== 'Marc') return `Marc : ${JSON.stringify(marc)}`;
+    if (marc.sport !== 'run' || marc.wearer !== 'Marc' || !marc.prints || marc.light) return `Marc : ${JSON.stringify(marc)}`;
+    if (paul.sport !== 'bike' || paul.wearer !== 'Paul') return `Paul : ${JSON.stringify(paul)}`;
+    if (nina.sport !== 'run' || nina.wearer !== 'Nina' || !nina.light || nina.prints) return `Nina : ${JSON.stringify(nina)}`;
     if (zoe.sport !== 'bike' || zoe.wearer !== 'Zoé') return `Zoé : ${JSON.stringify(zoe)}`;
     if (!s.doing.length || !s.doing.every((d) => ['Sortie libre', 'Course', 'À l’arrêt'].includes(d))) return `activités : ${s.doing}`;
     if (s.nearby.includes('Zoé')) return 'Zoé, arrêtée, est dans l’encart';
