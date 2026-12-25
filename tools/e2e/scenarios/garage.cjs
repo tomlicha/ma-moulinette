@@ -161,13 +161,14 @@ module.exports = async function garage({ browser, url }) {
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
         hash: location.hash,
         visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
-        visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-door-bar')].filter(vis).every((b) => inScreen(b)),
-        // Aucun nom sur un autre, ni sur « Moi ».
+        visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-sign')].filter(vis).every((b) => inScreen(b)),
+        // Aucun nom sur un autre, ni sur « Moi », ni sur l'enseigne.
         visitorsClear: (() => {
-          const boxes = [...document.querySelectorAll('.garage-visitor, [data-spot="rider"] .garage-spot-tag')].filter(vis).map((e) => e.getBoundingClientRect());
+          const boxes = [...document.querySelectorAll('.garage-visitor, .garage-sign, [data-spot="rider"] .garage-spot-tag')].filter(vis).map((e) => e.getBoundingClientRect());
           return boxes.every((a, i) => boxes.slice(i + 1).every((b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5));
         })(),
-        doorEvents: vis(document.querySelector('.garage-door-events')) && inScreen(document.querySelector('.garage-door-events')),
+        // « Avec les amis » : une tuile par ami, « ▸ » quand on peut le rejoindre.
+        mates: [...document.querySelectorAll('#calendar-panel[open] .cal-friend')].map((t) => t.querySelector('.cal-friend-name').textContent + (t.querySelector('button') ? '▸' : '')).join(','),
         // La vitrine des défis : le compte au titre, la place choisie, et ses places posées dans l'écran.
         showcaseTitle: document.getElementById('garage-showcase-title').textContent,
         showcaseCard: document.querySelector('#garage-showcase-body .gs-name')?.textContent ?? '',
@@ -191,6 +192,16 @@ module.exports = async function garage({ browser, url }) {
     return ['garage', 'bike'].filter((n) => names.filter((x) => x === n).length > 1);
   });
   if (twice.length) steps.fail(`modèle téléchargé deux fois : ${twice.join(', ')}`);
+
+  // Au repos, sans rien toucher : les amis dehors (factices en développement) sont nommés à la porte.
+  const scene = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  if (scene) {
+    await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
+    await sleep(800);
+    await steps.mark('les amis nommés à la porte', (s) =>
+      s.visitors === 'Léa▸Sortie libre,Marc▸En séance,ZoéÀ l’arrêt' && s.visitorsFit && s.visitorsClear ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}`,
+    );
+  }
 
   // L'affiche : la carte des parcours (scénario `carte`) ; on en choisit un autre, le focus revient à l'affiche.
   const openMap = async () => {
@@ -362,7 +373,7 @@ module.exports = async function garage({ browser, url }) {
   } else {
     await panelSettled('garage-wardrobe');
     await waitFor(() => { const f = globalThis.__moulinetteGarage?.frame; return f?.act === 'model'; }, undefined, 30_000);
-    await steps.mark('vestiaire ouvert', { open: 'garage-wardrobe', panelFits: true, wardrobeFits: true, scrim: false, dressed: true, slotOn: 'jersey' });
+    await steps.mark('vestiaire ouvert', { visitors: '', open: 'garage-wardrobe', panelFits: true, wardrobeFits: true, scrim: false, dressed: true, slotOn: 'jersey' });
     // Les cases montrent les vraies pièces, photographiées seules d'après les modèles.
     await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')), undefined, 60_000);
     await steps.mark('vestiaire : photos des pièces', { tilesDone: true, photos: (n) => n >= 8 });
@@ -487,19 +498,25 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(300);
 
-  // La porte, levée : la toucher nomme les amis dehors (factices en développement), leurs noms tiennent dans l'écran sans se
-  // recouvrir ; « Rendez-vous » mène au calendrier ; un ami qui roule se rejoint ; Échap ferme la liste et rend le focus à la porte.
+  // La porte touchée : « Avec les amis », une tuile par ami, « Rejoindre » pour ceux qui roulent ; Échap ferme et rend le
+  // focus à la porte. Un nom touché ouvre le même panneau, sans lancer de départ.
   await tap('door');
-  await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
-  await sleep(800);
-  await steps.mark('porte ouverte', (s) =>
-    s.visitors === 'Léa▸Sortie libre,Marc▸En séance,ZoéÀ l’arrêt' && s.visitorsFit && s.visitorsClear && s.doorEvents
-      ? undefined
-      : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}, « Rendez-vous » : ${s.doorEvents}`,
-  );
+  await waitFor(() => document.querySelectorAll('#calendar-panel[open] .cal-friend').length === 3, undefined, 30_000);
+  await sleep(400);
+  await steps.mark('porte touchée : « Avec les amis »', (s) => (s.mates === 'Léa▸,Marc▸,Zoé' && s.dialog === 'calendar-panel' ? undefined : `tuiles : ${s.mates}, fenêtre : ${s.dialog}`));
+  await screenshot(page, path.join(ROOT, '.e2e', `garage-porte-${activeProfile()?.name ?? 'desktop'}.png`));
   await page.keyboard.press('Escape');
   await sleep(400);
-  await steps.mark('liste fermée', { visitors: '', focus: 'door' });
+  await steps.mark('panneau fermé', { dialog: '', focus: 'door' });
+  if (scene) {
+    await page.locator('.garage-visitor').first().click();
+    await waitFor(() => !!document.querySelector('#calendar-panel[open] .cal-friend'));
+    const phase = await page.evaluate(() => globalThis.__moulinetteDeparture?.phase ?? 'idle');
+    if (phase !== 'idle') steps.fail(`un nom touché a lancé un départ : ${phase}`);
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    await steps.mark('nom touché : le panneau, puis fermé', { dialog: '', focus: 'door' });
+  }
 
   // « Annuler » pendant l'attente : tout dans un seul evaluate (le relais ne peut pas partir entre le toucher et l'annulation,
   // même si le trainer simulé pédale en continu). Rien ne part, même 1,5 s après.
@@ -510,11 +527,12 @@ module.exports = async function garage({ browser, url }) {
     const title = document.getElementById('home-title').textContent;
     document.querySelector('[data-spot="posterNext"]').click();
     const kept = document.getElementById('home-title').textContent === title;
-    const during = { departing: ride.hasAttribute('data-departing'), label: document.getElementById('home-ride-departing').textContent.trim(), cancel: !document.getElementById('departure-cancel').hidden };
+    const during = { names: getComputedStyle(document.querySelector('.garage-visitors-host')).visibility, departing: ride.hasAttribute('data-departing'), label: document.getElementById('home-ride-departing').textContent.trim(), cancel: !document.getElementById('departure-cancel').hidden };
     document.getElementById('departure-cancel').click();
     return { kept, during, after: { departing: ride.hasAttribute('data-departing'), disabled: ride.disabled, label: document.getElementById('home-ride-label').textContent.trim(), labelHidden: document.getElementById('home-ride-label').hidden, cancelHidden: document.getElementById('departure-cancel').hidden, phase: globalThis.__moulinetteDeparture?.phase ?? null } };
   });
   if (!cancelled.during.departing || !/Départ/.test(cancelled.during.label) || !cancelled.during.cancel) steps.fail(`annuler : barre pendant l'attente ${JSON.stringify(cancelled.during)}`);
+  if (cancelled.during.names !== 'hidden') steps.fail('départ : les noms et l’enseigne flottent encore');
   if (!cancelled.kept) steps.fail('départ : la flèche de l’affiche a changé le parcours');
   const af = cancelled.after;
   if (af.departing || af.disabled || af.labelHidden || af.label !== 'Rouler' || !af.cancelHidden || (af.phase !== null && af.phase !== 'idle')) steps.fail(`annuler : barre non remise à zéro ${JSON.stringify(af)}`);

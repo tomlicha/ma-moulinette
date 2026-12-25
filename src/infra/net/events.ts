@@ -44,6 +44,7 @@ function readEvent(v: unknown): GroupEvent | undefined {
     cancelled: e.cancelled === true,
     joined: e.joined === true,
     riders: e.riders.filter((r): r is string => typeof r === 'string'),
+    friend: e.friend === true,
   };
 }
 

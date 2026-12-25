@@ -22,7 +22,7 @@ Voir ce qui est prévu et s'y retrouver à plusieurs. Aujourd'hui une séance de
 
 ## Ce qu'on voit
 
-> Depuis le 24 décembre, le calendrier n'est plus au mur du garage : la porte y mène, et la séance du jour est au tableau ([spec](2026-12-24-garage-tableau-porte-amis-design.md)). Le paragraphe qui suit décrit la première version.
+> Depuis le 24 décembre, le calendrier n'est plus au mur du garage : la porte ouvre « Avec les amis », d'où « Rendez-vous » mène à leur liste (sans mes séances), son enseigne annonce le prochain et la salle ouverte, et la séance du jour est au tableau ([spec](2026-12-24-garage-tableau-porte-amis-design.md)). « À venir », avec mes séances, reste derrière la pastille « Calendrier » (ancien menu, sans 3D). La programmation a son propre écran dans le panneau. Le paragraphe qui suit décrit la première version.
 
 **Au garage**, un calendrier accroché au mur, près du tableau. Il porte la date du prochain rendez-vous où je suis inscrit ou de ma prochaine séance. Une pastille : quelque chose aujourd'hui. Le toucher y amène le personnage et ouvre le panneau « À venir ». En « Ancien menu » ou sans scène 3D, un bouton ouvre le même panneau.
 

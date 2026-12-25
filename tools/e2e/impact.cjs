@@ -59,6 +59,7 @@ const SCENARIOS = {
     'src/render/core/{assets,renderer,region-material,merge-static,garage-preload,precompile,release}.ts', 'src/assets/garage.glb', 'src/ui/home/**', 'src/ui/account/account-chip.ts',
     'src/composition/{garage,garage-kit,garage-rider,departure,departure-kit,account,devices,workout,wardrobe,rider}.ts', 'src/app/{device-manager,garage-rider-sheet}.ts', 'tools/assets/{avatar,build}.ts',
     'src/app/today-choice.ts', 'src/composition/today-kit.ts', 'src/domain/workout/{today-choice,schedule,schedule-labels}.ts',
+    'src/app/garage-door.ts', 'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,online}.ts',
   ],
   gears: [
     'src/app/{virtual-gearbox,shift-controllers}.ts', 'src/infra/sensors/{zwift-click,shifter-registry}.ts', 'src/ui/ride/{gears-view,click-lost-view}.ts',
@@ -85,6 +86,7 @@ const SCENARIOS = {
     'src/domain/group/{calendar,ics}.ts', 'src/infra/net/{events,events-protocol,world-client,group-protocol,protocol}.ts',
     'src/domain/garage/**', 'src/render/garage/{garage-room,garage-view,garage-textures}.ts', 'src/ui/home/garage-spots.ts',
     'src/app/today-choice.ts', 'src/domain/workout/today-choice.ts', 'src/composition/{workout,today-kit,recap}.ts',
+    'src/app/garage-door.ts', 'src/ui/home/{garage-visitors-view.ts,garage-door.css}', 'src/composition/online.ts',
   ],
   online: [
     'src/app/{group-session,group-departure,warm-up,friends-list,ride-session}.ts', 'src/domain/group/**', 'src/ui/online/**',

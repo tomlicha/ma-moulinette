@@ -14,6 +14,7 @@ export type EventsStatus = 'unknown' | 'ok' | 'signed-out' | 'name' | 'unavailab
 export class EventsBook extends TypedEmitter<{ changed: [] }> {
   private list: readonly GroupEvent[] = [];
   private state: EventsStatus = 'unknown';
+  private read = false;
 
   constructor(private readonly api: EventsApi) {
     super();
@@ -25,6 +26,11 @@ export class EventsBook extends TypedEmitter<{ changed: [] }> {
 
   get status(): EventsStatus {
     return this.state;
+  }
+
+  /** De quoi programmer : la liste lue, ou un serveur muet après l'avoir lue (le formulaire reste, l'envoi dira l'échec). */
+  get canPlan(): boolean {
+    return this.state === 'ok' || (this.state === 'unavailable' && this.read);
   }
 
   async load(): Promise<void> {
@@ -48,11 +54,13 @@ export class EventsBook extends TypedEmitter<{ changed: [] }> {
     if (result.ok) {
       this.list = result.events;
       this.state = 'ok';
+      this.read = true;
       return;
     }
     if (result.reason === 'signed-out' || result.reason === 'name') {
       this.list = [];
       this.state = result.reason;
+      this.read = false;
     } else {
       this.state = 'unavailable';
     }
