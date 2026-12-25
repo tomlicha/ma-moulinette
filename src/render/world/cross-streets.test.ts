@@ -54,6 +54,34 @@ describe('les débouchés des rues transversales', () => {
     for (const c of clear) expect(layout.nearestRoad(c.x, c.z).dist).toBeGreaterThan(c.r);
   });
 
+  it('répondent comme le calcul complet : la boîte de chaque rue ne fait que gagner du temps', () => {
+    // Pour chaque rue, des points sur son tracé, tout autour et loin d'elle, à deux marges.
+    const reference = (x: number, z: number, margin: number) =>
+      mouths.some(({ arm }) =>
+        arm.pts.some((b, i) => {
+          const p = arm.pts[i - 1];
+          if (!p) return false;
+          const ex = b.x - p.x;
+          const ez = b.z - p.z;
+          const t = Math.min(1, Math.max(0, ((x - p.x) * ex + (z - p.z) * ez) / (ex * ex + ez * ez || 1)));
+          return Math.hypot(x - p.x - ex * t, z - p.z - ez * t) < arm.width / 2 + margin;
+        }),
+      );
+    let inside = 0;
+    for (const { arm } of mouths) {
+      for (const q of arm.pts) {
+        for (const [dx, dz] of [[0, 0], [3, 0], [-3, 2], [0, 9], [14, -14], [60, 60], [200, 0]] as const) {
+          for (const margin of [0.5, 2.5]) {
+            const got = inCrossStreet(mouths, q.x + dx, q.z + dz, margin);
+            expect(got, `${q.x + dx} ${q.z + dz} ${margin}`).toBe(reference(q.x + dx, q.z + dz, margin));
+            if (got) inside++;
+          }
+        }
+      }
+    }
+    expect(inside).toBeGreaterThan(100);
+  });
+
   it('enlèvent ce qui se recouvre dans les bandes du bord de la route', () => {
     expect(openSpans(0, 100, [{ from: 10, to: 20 }, { from: 15, to: 30 }, { from: 95, to: 120 }])).toEqual([[0, 10], [30, 95]]);
     expect(openSpans(0, 100, [])).toEqual([[0, 100]]);

@@ -4,7 +4,7 @@ import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { buildCityBuildings } from './city-buildings';
-import { alleySpots, cityMouths, inCrossStreet } from './cross-streets';
+import { alleySpots, cityMouths, crossClearings, inCrossStreet } from './cross-streets';
 import { buildCityStreets } from './city-streets';
 import { raceClearings } from './race-day-layout';
 import { cityStreetStretches } from './street-stretches';
@@ -126,5 +126,34 @@ describe('les rues le jour de course', () => {
     const bare = drain(buildCityStreets(layout, footprints, winter));
     const total = (g: THREE.Group) => (g.children as THREE.InstancedMesh[]).reduce((n, m) => n + m.count, 0);
     expect(total(raced)).toBeLessThan(total(bare));
+  });
+
+  it('se garnissent par petites tranches, en hiver comme à la belle saison, et toujours de la même façon', () => {
+    // D'un seul bloc, un tronçon d'hiver figeait la page 100 à 330 ms au lancement de tous les parcours.
+    const stretches = cityStreetStretches(layout);
+    const mouths = cityMouths(layout, stretches);
+    const placedBuildings = drain(buildCityBuildings(layout, crossClearings(layout, mouths), undefined, mouths)).userData.footprints as CityBuilding[];
+    const alleys = alleySpots(layout, stretches, mouths, placedBuildings);
+    const taken = Array.from({ length: 300 }, (_, i) => ({ x: placedBuildings[(i * 3) % placedBuildings.length]!.x + 7, z: placedBuildings[(i * 3) % placedBuildings.length]!.z + 3, r: 1 }));
+    for (const [mode, winter] of [['plain', undefined], ['winter', WinterMask.of(layout, true)]] as const) {
+      const steps = buildCityStreets(layout, placedBuildings, winter, taken, mouths, alleys, [], raceClearings(layout, 60));
+      let yields = 0;
+      let built: THREE.Group;
+      for (;;) {
+        const r = steps.next();
+        if (r.done) {
+          built = r.value;
+          break;
+        }
+        yields++;
+      }
+      // Une tranche tous les quelques emplacements : des centaines de pauses, pas une par tronçon.
+      expect(yields, mode).toBeGreaterThan(mode === 'winter' ? 1000 : 500);
+      const fingerprint = (g: THREE.Group) => (g.children as THREE.InstancedMesh[]).map((m) => `${m.name}:${m.count}:${Array.from(m.instanceMatrix.array).reduce((h: number, v: number) => (h * 31 + Math.round(v * 1000)) >>> 0, 0)}`);
+      expect(built.children.length, mode).toBeGreaterThan(8);
+      // Le contenu ne dépend que des données : une seconde construction donne exactement la même.
+      const again = drain(buildCityStreets(layout, placedBuildings, winter, taken, mouths, alleys, [], raceClearings(layout, 60)));
+      expect(fingerprint(again), mode).toEqual(fingerprint(built));
+    }
   });
 });
