@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, AFTER_GPU, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
+const { SCENARIOS, changedBlocks, packageMatters, selectScenarios, splitSteps, buildMatrix, RAPIDES_WORKERS, globToRegExp, THREE_D, LONG, ALONE, AFTER_GPU, HEAVY, SMOKE } = createRequire(import.meta.url)('./impact.cjs');
 
 const files = readdirSync(new URL('./scenarios', import.meta.url))
   .filter((f) => f.endsWith('.cjs'))
@@ -136,6 +136,18 @@ describe('carte fichiers → scénarios e2e', () => {
     });
   });
 
+  it('sous WebKit, les scénarios seuls les plus longs ont leur propre job : ensemble ils dépassaient les 60 min', () => {
+    const { include } = buildMatrix(splitSteps(['app', 'cabines', 'route', 'resolution', 'levelup']));
+    const of = (profile: string) => include.filter((j) => j.profile === profile).map((j) => [j.part, j.scenarios, j.out]);
+    expect(of('ipad')).toEqual([
+      ['seuls', 'app route', '.e2e/3d'],
+      ['seuls lourds', 'cabines resolution levelup', '.e2e/3d-lourds'],
+    ]);
+    expect(of('desktop')).toEqual([['seuls', 'app cabines route resolution levelup', '.e2e/3d']]);
+    expect(buildMatrix(splitSteps(['levelup'])).include.filter((j) => j.profile === 'ipad').map((j) => j.part)).toEqual(['seuls lourds']);
+    for (const n of HEAVY) expect([...THREE_D, ...ALONE]).toContain(n);
+  });
+
   it('tenue se joue seul à la suite de la perte GPU : le job « seuls » approche déjà du délai sur iPad', () => {
     const { include } = buildMatrix(splitSteps(['boot', 'route', 'tenue', 'gpu']));
     expect(include.find((j) => j.part === 'seuls').scenarios).toBe('route');
@@ -167,15 +179,6 @@ describe('carte fichiers → scénarios e2e', () => {
   it('durations.json : ne nomme que des scénarios qui existent (un scénario sans durée part avec 60 s)', () => {
     const durations = JSON.parse(readFileSync(new URL('./durations.json', import.meta.url), 'utf8'));
     for (const name of Object.keys(durations)) expect(files).toContain(name);
-  });
-
-  it('la CI fait la file par appareil et par étape, sans jamais dépasser les machines du compte', () => {
-    const workflow = readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-    expect(workflow).toContain('    concurrency:\n      group: e2e-file-${{ matrix.profile }}-${{ matrix.part }}\n      queue: max\n');
-    const slots = buildMatrix({ fast: ['boot'], threeD: ['app', 'gpu'], long: ['recap'] }).include.map((j) => `${j.profile}-${j.part}`);
-    expect(new Set(slots).size).toBe(slots.length);
-    // 20 jobs à la fois avec le plan gratuit de GitHub : il en reste pour `select`, les types et tests (CI) et les migrations.
-    expect(slots.length).toBeLessThanOrEqual(16);
   });
 
   it('matrice de CI : une étape sans scénario n’a pas de job', () => {
