@@ -18,7 +18,7 @@ import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
 import { poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
-import { bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
+import { BEND_GRADE_AHEAD_M, BEND_GRADE_BEHIND_M, bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
 import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
 import type { HeardRider } from '../domain/sound/passers';
 import type { Surroundings } from '../domain/sound/places';
@@ -858,7 +858,7 @@ export class RideView {
     this.camera.lookAt(this.look);
 
     const grade = this.journey.gradeAt(this.dist);
-    this.bend(grade, dtS);
+    this.bend(dtS);
     const target = fovFor(grade, this.state.speedKmh);
     this.fov += (target - this.fov) * (1 - Math.exp(-dtS * 1.5));
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {
@@ -870,7 +870,9 @@ export class RideView {
   }
 
   /** La route se cabre avec la pente ; la hauteur est aussi écrite sur le canevas (`data-bend`, en m) pour les scénarios de bout en bout. */
-  private bend(gradePct: number, dtS: number) {
+  private bend(dtS: number) {
+    const half = (BEND_GRADE_BEHIND_M + BEND_GRADE_AHEAD_M) / 2;
+    const gradePct = this.journey.gradeAt(this.dist + half - BEND_GRADE_BEHIND_M, half);
     const target = bendTarget(gradePct, this.dist, (d) => this.journey.liftAt(d) !== undefined);
     this.bendRiseM = bendStep(this.bendRiseM, target, dtS);
     setBend(this.camera, this.bendRiseM);

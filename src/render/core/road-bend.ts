@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { cameraProjectionMatrix, positionView, renderGroup, smoothstep as smoothstepNode, uniform, vec4 } from 'three/tsl';
-import { smoothstep } from './noise';
+import { cameraProjectionMatrix, positionView, renderGroup, uniform, vec4 } from 'three/tsl';
 
 /**
  * La route qui se cabre : à la projection seulement, ce qui est loin devant est relevé en côte et abaissé en descente.
@@ -9,34 +8,57 @@ import { smoothstep } from './noise';
  * (docs/superpowers/specs/2026-12-24-route-qui-se-cabre-design.md)
  */
 
-/** Pente ajoutée à l'image, en multiple de la pente annoncée (réglage « fort » choisi sur maquette). */
-export const BEND_GAIN = 2.4;
-/** Profondeurs devant la caméra où la déformation commence, puis atteint sa hauteur, en m. */
+/** Pente ajoutée à l'image, en multiple de la pente annoncée. */
+export const BEND_GAIN = 2;
+/**
+ * Profil de la pente ajoutée selon la profondeur devant la caméra, en m : nulle jusqu'à `FROM`, elle s'établit jusqu'à
+ * `KNEE`, reste la même jusqu'à `CREST`, puis s'efface jusqu'à `TO`. Une pente droite, et non une rampe courte suivie de
+ * plat : celle-là faisait une bosse (en descente, un creux) que la route traversait en ondulant sous le coureur.
+ */
 export const BEND_FROM_M = 7;
-export const BEND_TO_M = 95;
+export const BEND_KNEE_M = 60;
+export const BEND_CREST_M = 200;
+export const BEND_TO_M = 300;
 /** Au-delà, la route ne se cabre pas davantage. */
 export const BEND_MAX_GRADE_PCT = 12;
 /** Raideur avec laquelle la déformation rejoint sa cible, en 1/s. */
-const BEND_RATE = 1.5;
-/** Marge derrière le cycliste et pas d'échantillonnage pour chercher une cabine, en m. */
+const BEND_RATE = 0.5;
+/** La pente ajoutée ne change pas plus vite que cela, par seconde : plus vite, on voit la route pomper. */
+export const BEND_MAX_SLOPE_RATE = 0.012;
+/** La pente lue pour la route : de `BEHIND` derrière le cycliste à `AHEAD` devant, pour ne pas suivre chaque bosse. */
+export const BEND_GRADE_BEHIND_M = 50;
+export const BEND_GRADE_AHEAD_M = 200;
+/** Marge derrière le cycliste, portée devant et pas d'échantillonnage pour chercher une cabine, en m. */
 const LIFT_BEHIND_M = 30;
+const LIFT_AHEAD_M = 200;
 const LIFT_STEP_M = 10;
+
+/** Longueurs des raccords au pied et au sommet de la pente ajoutée. */
+const EASE_IN_M = BEND_KNEE_M - BEND_FROM_M;
+const EASE_OUT_M = BEND_TO_M - BEND_CREST_M;
+/** Hauteur pleine, par unité de pente ajoutée, en m. */
+const RUN_M = EASE_IN_M / 2 + (BEND_CREST_M - BEND_KNEE_M) + EASE_OUT_M / 2;
 
 /** Hauteur à ajouter loin devant (m) au cycliste en `distanceM` : nulle dans une cabine et à son approche. */
 export function bendTarget(gradePct: number, distanceM: number, onLift: (distanceM: number) => boolean): number {
-  for (let o = -LIFT_BEHIND_M; o <= BEND_TO_M; o += LIFT_STEP_M) if (onLift(distanceM + o)) return 0;
+  for (let o = -LIFT_BEHIND_M; o <= LIFT_AHEAD_M; o += LIFT_STEP_M) if (onLift(distanceM + o)) return 0;
   const grade = Math.min(BEND_MAX_GRADE_PCT, Math.max(-BEND_MAX_GRADE_PCT, gradePct));
-  // La pente la plus forte d'un `smoothstep` vaut 1,5 fois sa moyenne : 1,2 donne une rampe proche de la pente voulue.
-  return ((BEND_GAIN * grade) / 100) * ((BEND_TO_M - BEND_FROM_M) / 1.2);
+  return ((BEND_GAIN * grade) / 100) * RUN_M;
 }
 
 export function bendStep(currentM: number, targetM: number, dtS: number): number {
-  return currentM + (targetM - currentM) * (1 - Math.exp(-dtS * BEND_RATE));
+  const max = BEND_MAX_SLOPE_RATE * RUN_M * dtS;
+  return currentM + Math.min(max, Math.max(-max, (targetM - currentM) * (1 - Math.exp(-dtS * BEND_RATE))));
 }
+
+const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
 
 /** Hauteur ajoutée à la profondeur `depthM` devant la caméra, quand la hauteur pleine vaut `riseM`. */
 export function bendAt(depthM: number, riseM: number): number {
-  return smoothstep(BEND_FROM_M, BEND_TO_M, depthM) * riseM;
+  const foot = clamp(depthM - BEND_FROM_M, EASE_IN_M);
+  const straight = clamp(depthM - BEND_KNEE_M, BEND_CREST_M - BEND_KNEE_M);
+  const top = clamp(depthM - BEND_CREST_M, EASE_OUT_M);
+  return ((foot * foot) / (2 * EASE_IN_M) + straight + top - (top * top) / (2 * EASE_OUT_M)) * (riseM / RUN_M);
 }
 
 const riseOf = (camera: THREE.Camera): number => (camera.userData.bendRiseM as number | undefined) ?? 0;
@@ -61,7 +83,13 @@ export function installRoadBend(): void {
   const rise = uniform(0)
     .setGroup(renderGroup)
     .onRenderUpdate(({ camera }) => (camera ? riseOf(camera) : 0));
-  const lifted = positionView.y.add(smoothstepNode(BEND_FROM_M, BEND_TO_M, positionView.z.negate()).mul(rise));
+  // Le même profil que `bendAt`, pour la carte graphique.
+  const depth = positionView.z.negate();
+  const foot = depth.sub(BEND_FROM_M).clamp(0, EASE_IN_M);
+  const straight = depth.sub(BEND_KNEE_M).clamp(0, BEND_CREST_M - BEND_KNEE_M);
+  const top = depth.sub(BEND_CREST_M).clamp(0, EASE_OUT_M);
+  const run = foot.mul(foot).div(2 * EASE_IN_M).add(straight).add(top).sub(top.mul(top).div(2 * EASE_OUT_M));
+  const lifted = positionView.y.add(run.mul(rise.div(RUN_M)));
   const projected = cameraProjectionMatrix.mul(vec4(positionView.x, lifted, positionView.z, 1));
   const material = THREE.NodeMaterial.prototype as unknown as { setupModelViewProjection: () => unknown };
   material.setupModelViewProjection = () => projected;

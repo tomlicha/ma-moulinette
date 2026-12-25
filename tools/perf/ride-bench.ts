@@ -18,6 +18,7 @@ import { Journey } from '../../src/domain/sim/journey';
 import { WORLDS } from '../../src/domain/course/courses/worlds';
 import { RideView, type RenderStats } from '../../src/render/ride-view';
 import { setVirtualRiders } from '../../src/render/riders/group-formation';
+import { BEND_GRADE_AHEAD_M, BEND_GRADE_BEHIND_M, bendTarget } from '../../src/render/core/road-bend';
 import { RideHud } from '../../src/ui/ride/hud';
 import { measureGpuPasses } from './gpu-passes';
 
@@ -118,6 +119,10 @@ if (params.has('pose')) {
       inner.shownDistance.distanceM = d;
       inner.cameraReady = false;
       inner.headingReady = false;
+      // La route ne se cabre que lentement : après un saut, on la pose d'emblée, sinon le scénario attend des minutes.
+      const half = (BEND_GRADE_BEHIND_M + BEND_GRADE_AHEAD_M) / 2;
+      const grade = journey.gradeAt(d + half - BEND_GRADE_BEHIND_M, half);
+      (view as unknown as { bendRiseM: number }).bendRiseM = bendTarget(grade, d, (x) => journey.liftAt(x) !== undefined);
     },
     __ready: true,
   });

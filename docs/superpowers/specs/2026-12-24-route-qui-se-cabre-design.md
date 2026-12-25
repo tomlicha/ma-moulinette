@@ -22,8 +22,13 @@ décor monte avec elle et seul l'horizon bouge un peu. Le cycliste doit voir la 
 
 ## Ce qui est fait
 
-- Loin devant la caméra, la hauteur dessinée gagne `2,4 × pente annoncée` de pente en plus, entre 7 et 95 m de
-  profondeur, puis garde cette hauteur. Pente plafonnée à 12 %. La hauteur suit sa cible en douceur.
+- Devant la caméra, la route dessinée gagne `2 × pente annoncée` de pente en plus : elle s'établit de 7 à 60 m de
+  profondeur, reste droite jusqu'à 200 m, s'efface à 300 m. Pente plafonnée à 12 %.
+- La pente lue va de 50 m derrière à 200 m devant le cycliste, et la pente ajoutée ne change pas de plus de 1,2 point
+  par seconde.
+- Retour de Tom (25 décembre) : la première version (rampe de 7 à 95 m puis plat, hauteur qui suivait la pente sous les
+  roues) faisait onduler la route sous le coureur. La rampe courte dessinait une bosse, et un creux en descente ; la
+  hauteur pompait jusqu'à 3 m/s sur les parcours vallonnés.
 - Tous les matériaux à nœuds passent par la même projection ; la hauteur est portée par la caméra, donc les ombres, le
   garage et les portraits ne sont pas déformés.
 - Les noms des coureurs et la recherche du meneur suivent la même déformation.
