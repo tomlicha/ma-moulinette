@@ -775,6 +775,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   w.openGarageShowcase = (id) => openShowcase(spots.button('showcase'), id);
   // Les boutons des places suivent la caméra qui monte vers la vitrine.
   frameHooks.add(placePlaces);
+  // Le son du garage (sound-kit.ts), s'il est chargé, écoute chaque image.
+  frameHooks.add(() => {
+    if (view && stage.frame) w.garageHeard?.(stage.frame, view.heard);
+  });
   // Les flèches passent d'une place à l'autre, d'où que vienne le clavier (les boutons des places s'en chargent eux-mêmes).
   document.addEventListener('keydown', (e) => {
     if (!showcase.isOpen || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;

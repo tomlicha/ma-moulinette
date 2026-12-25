@@ -552,6 +552,8 @@
                 <img id="home-rider-avatar" alt="" width="36" height="36" /><span id="home-rider-summary"></span>
               </button>
             </div>
+            <!-- Le son, là où le garage en fait (docs/superpowers/specs/2026-12-24-environnement-sonore-design.md) : ui/ride/sound-view.ts. -->
+            <button id="home-sound" class="home-chip home-sound" type="button" role="switch" aria-checked="true" aria-label="Son" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
             <!-- Le garage ou l’ancien menu (docs/design/accueil-garage.md) : ui/home/home-style-view.ts. -->
             <button id="home-style-chip" class="home-chip home-style-chip" type="button" aria-label="Revenir à l’ancien menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Ancien menu</span></button>
             <!-- Le menu du garage (ui/home/garage-menu-view.ts) : caché jusqu’à ce que le garage soit chargé, et en ancien menu. -->
@@ -909,7 +911,7 @@
 
               <section class="rm-sec" aria-labelledby="rm-sound-t">
                 <h3 id="rm-sound-t">Son</h3>
-                <label class="rm-switch"><span>Bruits de la route <small>le pneu, l’air, les coureurs, les lieux</small></span><input id="sound-toggle" type="checkbox" role="switch" checked /></label>
+                <label class="rm-switch"><span>Bruits d’ambiance <small>la route, les coureurs, les lieux, le garage</small></span><input id="sound-toggle" type="checkbox" role="switch" checked /></label>
                 <label class="rm-switch"><span>Volume <small id="sound-out">60 %</small></span>
                   <input id="sound-volume" type="range" min="0" max="100" step="5" value="60" /></label>
               </section>

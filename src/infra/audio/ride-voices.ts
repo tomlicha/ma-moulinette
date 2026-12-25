@@ -5,9 +5,9 @@ import { knockLoop, pinkLoop, seeded } from './noise';
 
 /**
  * Niveau de chaque son à son plein. Réglés à l'écoute et à la mesure (tools/audio/preview.cjs) pour vivre sous une musique :
- * un coureur qui passe est le plus présent, l'air et le pneu font un fond.
+ * un coureur qui passe est le plus présent, le pneu fait un fond, et l'air se devine à peine (Tom, 25 décembre 2026).
  */
-const LEVELS = { tyre: 1.5, grain: 1.4, cobbles: 5, air: 1.2, passer: 3.1, passerGrain: 1.6 } as const;
+const LEVELS = { tyre: 1.5, grain: 1.4, cobbles: 5, air: 0.24, passer: 3.1, passerGrain: 1.6 } as const;
 /** Lissage des changements, en s : l'état arrive dix fois par seconde. */
 const GLIDE_S = 0.1;
 const LOOP_S = 5;
