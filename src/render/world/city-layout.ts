@@ -14,7 +14,9 @@ import { ROAD_HALF } from './world-layout';
  */
 
 export type BuildingKind = 'house' | 'plex' | 'block';
-export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'lawn' | 'fence' | 'hedge' | ShopPart | MuralPart;
+export type PartName = 'wall' | 'trim' | 'windows' | 'gable' | 'door' | 'stair' | 'balcony' | 'lawn' | 'fence' | 'hedge' | ShopPart | MuralPart
+  // L'hiver (`winter-parts.ts`).
+  | 'lights' | 'snowman';
 export type ShopPart = 'shopDepanneur' | 'shopCafe' | 'shopResto';
 const SHOP_PARTS: Record<ShopKind, ShopPart> = { depanneur: 'shopDepanneur', cafe: 'shopCafe', resto: 'shopResto' };
 /** Les dessins des murales (`city-parts.ts`). */
@@ -45,6 +47,8 @@ export interface Site {
   /** Distance d'un point à l'axe de la route la plus proche, en m. */
   distToRoad(x: number, z: number): number;
   dressing?: Dressing;
+  /** L'hiver est là : guirlandes et bonshommes de neige. */
+  snowy?: boolean;
 }
 
 /**
@@ -81,6 +85,10 @@ const GARDEN_MAX_M = 6;
 const GARDEN_STEP_M = 0.3;
 /** Étage à partir duquel le dernier a un balcon. */
 const BALCONY_FLOORS = 3;
+/** En hiver, la part des balcons, des portes et des jardins qu'on décore. */
+const LIT_BALCONIES = 0.5;
+const LIT_DOORS = 0.15;
+const SNOWMEN = 0.2;
 
 /** Couleurs relevées, dans l'ordre des codes du fichier de données : brique rouge, pierre grise, béton, brique jaune. */
 const SURVEYED = [0xc57457, 0xc2beb5, 0xd0d0cc, 0xe0c07c];
@@ -219,7 +227,17 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
   const middle = front.at(0, front.depth / 2);
   const stairs = kind === 'plex' && floors >= 2 && site.distToRoad(middle.x, middle.z) >= STAIR_CLEAR_M;
   const iron = pick(IRONS, seed);
+  /** Le balcon du dernier étage d'un logement, et en hiver la guirlande de son garde-corps. */
+  const balcony = (along: number, y: number, r: number) => {
+    put('balcony', front.at(along, front.depth / 2), y, front.yaw, 1, 1, 1, iron);
+    if (site.snowy && r < LIT_BALCONIES) put('lights', front.at(along, front.depth / 2 + 0.82), y + 0.93, front.yaw, 1, 1, 1, PLAIN);
+  };
+  /** Une guirlande au-dessus d'une porte, parfois. */
+  const lintel = (along: number, ground: number, r: number) => {
+    if (site.snowy && r < LIT_DOORS) put('lights', front.at(along, front.depth / 2 + 0.16), ground + 2.55, front.yaw, 0.6, 1, 1, PLAIN);
+  };
   if (kind !== 'plex') {
+    if (kind === 'house' && !shopped(street, -1.5, 1.5)) lintel(0, grounds[0]!, hash(b.z, b.x * 2.9));
     if (!shopped(street, -1.5, 1.5)) {
       door(0, grounds[0]!, kind === 'block' ? ENTRANCE_SCALE : 1, seed);
       if (kind === 'block') put('trim', front.at(0, front.depth / 2 + 0.55), grounds[0]! + 2.9, front.yaw, 4, 0.2, 1.1, AWNING);
@@ -230,7 +248,7 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       const ground = grounds[i]!;
       // Un logement devenu commerce : ni porte, ni escalier au rez-de-chaussée.
       if (shopped(street, centre - bayM / 2, centre + bayM / 2)) {
-        if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, iron);
+        if (floors >= BALCONY_FLOORS) balcony(centre + bayM / 4, ground + (floors - 1) * floorM, hash(b.x * 3.3 + i, b.z));
         continue;
       }
       door(centre - bayM / 4, ground, 1, hash(b.x + i, b.z));
@@ -238,7 +256,8 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
         put('stair', front.at(centre - bayM / 4, front.depth / 2), ground, front.yaw, 1, floorM, 1, iron);
         door(centre - bayM / 4, ground + floorM, 1, hash(b.z + i, b.x));
       }
-      if (floors >= BALCONY_FLOORS) put('balcony', front.at(centre + bayM / 4, front.depth / 2), ground + (floors - 1) * floorM, front.yaw, 1, 1, 1, iron);
+      if (floors >= BALCONY_FLOORS) balcony(centre + bayM / 4, ground + (floors - 1) * floorM, hash(b.x * 3.3 + i, b.z));
+      lintel(centre - bayM / 4, ground, hash(b.z * 2.9 + i, b.x));
     }
   }
 
@@ -263,6 +282,8 @@ export function partsOf(b: CityBuilding, site: Site): Placement[] {
       if (deep < GARDEN_MIN_M) continue;
       put('lawn', front.at(centre, front.depth / 2), grounds[i]!, front.yaw, bayM, 1, deep, PLAIN);
       put(fence, front.at(centre, front.depth / 2 + deep), grounds[i]!, front.yaw, bayM, 1, 1, PLAIN);
+      // Le bonhomme de neige, près de la clôture, à côté de l'escalier.
+      if (site.snowy && deep >= 1.9 && hash(b.x * 0.53 + i, b.z) < SNOWMEN) put('snowman', front.at(centre + bayM / 4, front.depth / 2 + deep - 0.7), grounds[i]!, front.yaw, 1, 1, 1, PLAIN);
     }
   }
 

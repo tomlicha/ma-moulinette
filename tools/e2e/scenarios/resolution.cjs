@@ -46,8 +46,17 @@ module.exports = async function resolution({ browser, url }) {
     return false;
   }
 
-  // Sans GPU, construire la vue prend des minutes sous WebKit (voir gpu.cjs).
-  if (!(await waitFor(ready, 300_000))) return { trace: { errors }, failures: ['la vue 3D ne s’est pas construite'] };
+  // Sans GPU, construire la vue prend des minutes sous WebKit : jusqu'à 298 s mesurées sur iPad en CI, et la limite d'alors
+  // (300 s) a été dépassée sur `main`. D'où la marge, et la durée écrite au journal.
+  const BUILD_MS = 600_000;
+  async function built(label) {
+    const t0 = Date.now();
+    const ok = await waitFor(ready, BUILD_MS);
+    if (ok) console.log(`    resolution : vue ${label} prête en ${Math.round((Date.now() - t0) / 1000)} s`);
+    return ok;
+  }
+
+  if (!(await built('au lancement'))) return { trace: { errors }, failures: [`la vue 3D ne s’est pas construite en ${BUILD_MS / 1000} s`] };
   await sleep(1000);
   const start = await ratio();
 
@@ -80,7 +89,7 @@ module.exports = async function resolution({ browser, url }) {
   await page.reload();
   // Un rechargement revient à l’accueil : sans rouvrir la sortie, l’écran de chargement ne s’efface jamais.
   await page.evaluate(() => (location.hash = '#sortie'));
-  if (!(await waitFor(ready, 300_000))) failures.push('après rechargement : la vue 3D ne s’est pas construite');
+  if (!(await built('après rechargement'))) failures.push(`après rechargement : la vue 3D ne s’est pas construite en ${BUILD_MS / 1000} s`);
   else if (!(await waitFor(dropped, 10_000))) failures.push('après rechargement : les ombres ne sont pas restées retirées');
 
   if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);

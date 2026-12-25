@@ -6,10 +6,11 @@ import { alleyItems, junctionItems } from './junction-items';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
 import type { Storefront } from './storefronts';
 import { STREET_SHADOWS, streetGeometry } from './street-parts';
-import { streetItems, type StreetPart, type StreetPlacement } from './street-layout';
+import { RADIUS, streetItems, type StreetPart, type StreetPlacement } from './street-layout';
 import { cityStreetStretches } from './street-stretches';
 import { terraceItems } from './terraces';
 import type { WinterMask } from './winter';
+import { winterItems } from './winter-street';
 import { ROAD_HALF, type WorldLayout } from './world-layout';
 
 /**
@@ -21,6 +22,8 @@ import { ROAD_HALF, type WorldLayout } from './world-layout';
 const AXIS_CLEAR_M = 4.4;
 /** Aucun coin d'un objet plus près que cela d'un axe : au creux d'un virage, ses bouts mordraient sur la chaussée. */
 const CORNER_CLEAR_M = ROAD_HALF + 0.1;
+/** Ce que la neige ne recouvre pas : la neige elle-même, et les engins qui l'enlèvent. */
+const NO_SNOW: ReadonlySet<StreetPart> = new Set<StreetPart>(['snowbank', 'plow', 'chenillette']);
 
 /**
  * Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés ; `taken` : ce qui
@@ -35,15 +38,21 @@ export function* buildCityStreets(
   mouths: readonly Mouth[] = [],
   alleys: readonly Alley[] = [],
   storefronts: readonly Storefront[] = [],
+  reserved: readonly { x: number; z: number; r: number }[] = [],
 ): Steps<THREE.Group> {
   const group = new THREE.Group();
   const clear = outsideBuildings(buildings);
-  // Ni devant le débouché d'une rue (et à quelques mètres de lui), ni en travers d'une ruelle.
-  const open = (x: number, z: number, r: number) => clear(x, z, r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
+  // Ni dans la fête d'un jour de course (`reserved`), ni devant le débouché d'une rue (et à quelques mètres de lui), ni en
+  // travers d'une ruelle.
+  const open = (x: number, z: number, r: number) => clear(x, z, r) && !reserved.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r) && layout.nearestRoad(x, z).dist >= AXIS_CLEAR_M && !inCrossStreet(mouths, x, z, r + 2.5) && !inAlley(layout, alleys, x, z, r + 0.5);
   // Les terrasses d'abord : le mobilier de la rue leur laisse la place.
   const terraces = terraceItems(layout, storefronts, (x, z) => clear(x, z, 0.3) && !inCrossStreet(mouths, x, z, 1.8) && !inAlley(layout, alleys, x, z, 1.8), (x, z) => winter?.at(x, z) ?? 0);
-  const free = (x: number, z: number, r: number) => open(x, z, r) && !terraces.some((t) => Math.hypot(t.x - x, t.z - z) < r + 1.4);
   const parts = new Map<StreetPart, StreetPlacement[]>();
+  const add = (item: StreetPlacement) => {
+    let same = parts.get(item.part);
+    if (!same) parts.set(item.part, (same = []));
+    same.push(item);
+  };
   for (const { edge, from, to } of cityStreetStretches(layout)) {
     yield;
     const e = layout.network.edges.get(edge)!;
@@ -57,11 +66,12 @@ export function* buildCityStreets(
         return layout.y(e.altitudeAt(s), p.x, p.z);
       },
     };
-    for (const item of streetItems(street, free)) {
-      let same = parts.get(item.part);
-      if (!same) parts.set(item.part, (same = []));
-      same.push(item);
-    }
+    // L'hiver d'abord : les voitures et le mobilier laissent la place aux engins.
+    const cold = winter?.active ? winterItems(street, open, (x, z) => winter.at(x, z)) : [];
+    const engines = cold.filter((c) => c.part !== 'snowbank');
+    const free = (x: number, z: number, r: number) =>
+      open(x, z, r) && !terraces.some((t) => Math.hypot(t.x - x, t.z - z) < r + 1.4) && !engines.some((c) => Math.hypot(c.x - x, c.z - z) < r + RADIUS[c.part]);
+    for (const item of [...cold, ...streetItems(street, free)]) add(item);
   }
   yield;
   const crossing = new Map<StreetPart, StreetPlacement[]>();
@@ -103,7 +113,7 @@ export function* buildCityStreets(
     });
     const placed = [...along, ...(crossing.get(part) ?? [])];
     const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75 });
-    if (winter) coverWithSnow(material, winter, ROOF_SNOW);
+    if (winter && !NO_SNOW.has(part)) coverWithSnow(material, winter, ROOF_SNOW);
     const mesh = new THREE.InstancedMesh(geometry, material, placed.length);
     mesh.name = `street-${part}`;
     mesh.userData.nearby = true;

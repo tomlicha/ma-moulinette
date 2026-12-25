@@ -23,6 +23,8 @@ interface Row {
   /** « Suivre » : absent sur la ligne du joueur. */
   follow?: HTMLButtonElement;
   slot?: number;
+  dot?: HTMLElement;
+  color?: string;
 }
 
 /**
@@ -69,6 +71,9 @@ export class NearRiders {
         return;
       }
       if (row.name.textContent !== l.name) row.name.textContent = l.name;
+      const color = dotColor(l.slot, l.jerseyColor);
+      if (row.dot && row.color !== color) row.dot.style.background = row.color = color;
+      if (row.follow) row.follow.dataset.off = l.followable === false ? '1' : '';
       this.markFollowed(row);
       const g = formatGap(l.gapM);
       if (row.gap.textContent !== g) row.gap.textContent = g;
@@ -91,7 +96,7 @@ export class NearRiders {
   private markFollowed(row: Row): void {
     if (!row.follow) return;
     const on = row.slot === this.followed;
-    row.follow.hidden = on || !this.followEnabled;
+    row.follow.hidden = on || !this.followEnabled || row.follow.dataset.off === '1';
     row.el.classList.toggle('rn-followed', on);
   }
 
@@ -120,19 +125,20 @@ export class NearRiders {
         this.rows.push({ el, name, gap });
         return el;
       }
-      dot.style.background = dotColor(l.slot);
+      dot.style.background = dotColor(l.slot, l.jerseyColor);
       const follow = document.createElement('button');
       follow.type = 'button';
       follow.className = 'rn-follow';
       follow.title = 'Rejoindre et suivre';
       follow.setAttribute('aria-label', `Rejoindre et suivre ${l.name}`);
       follow.innerHTML = CATCH_UP_ICON; // gabarit statique, aucune donnée du joueur
+      follow.dataset.off = l.followable === false ? '1' : '';
       follow.addEventListener('click', (e) => {
         e.stopPropagation(); // pas de bascule Liste / Carte
         this.onFollow?.(l.slot, name.textContent ?? l.name);
       });
       el.append(dot, name, gap, follow);
-      const row: Row = { el, name, gap, follow, slot: l.slot };
+      const row: Row = { el, name, gap, follow, slot: l.slot, dot };
       this.rows.push(row);
       this.markFollowed(row);
       return el;

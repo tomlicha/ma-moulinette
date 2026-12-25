@@ -7,7 +7,6 @@
 // La date est fixée (`NOW`) : des défis du calendrier (Noël, la Saint-Sylvestre, l'aube) changeraient les points.
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, waitForRender, Steps } = require('../lib.cjs');
-const { ordinaryDay } = require('../days.cjs');
 
 const NOW = Date.parse('2026-10-14T12:00:00Z');
 const RIDE_STOP = 'Arrêter la sortie';
@@ -22,7 +21,7 @@ const MESSAGE = 'Mouline à 95 tours et garde les épaules relâchées jusqu’�
 function seed() {
   return [9, 6, 3].map((ago, i) => {
     const startMs = NOW - ago * 86_400_000;
-    const day = ordinaryDay(new Date(startMs).toISOString().slice(0, 10));
+    const day = new Date(startMs).toISOString().slice(0, 10);
     return {
       v: 1, id: `vieux${i}`, startMs, endMs: startMs + 1_800_000, updatedAt: startMs, day, startMinute: 720,
       movingS: 1800, pedalingS: 1750, distanceM: 14_000, climbM: 0, workKj: 270, load: 30, ftpW: 200, massKg: 75,

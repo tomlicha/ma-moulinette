@@ -42,7 +42,7 @@ describe('les pièces des façades', () => {
   });
 
   it('ne dessinent de près que portes, escaliers, balcons et jardins', () => {
-    expect([...DETAIL_PARTS].sort()).toEqual(['balcony', 'door', 'fence', 'hedge', 'lawn', 'stair']);
+    expect([...DETAIL_PARTS].sort()).toEqual(['balcony', 'door', 'fence', 'hedge', 'lawn', 'lights', 'snowman', 'stair']);
   });
 });
 
@@ -110,5 +110,28 @@ describe('les devantures et les murales', () => {
   it('les quatre murales diffèrent', () => {
     const colors = PAINTED.map((p) => Array.from(partGeometry(p).getAttribute('color').array.slice(0, 3)).join());
     expect(new Set(colors).size).toBe(4);
+  });
+});
+
+describe('les pièces de l’hiver', () => {
+  it('une guirlande : des ampoules de plusieurs couleurs, sur 2,4 m, juste devant son accroche', () => {
+    const { min, max } = box('lights');
+    expect(max.x - min.x).toBeCloseTo(2.4, 0);
+    expect(max.y).toBeLessThanOrEqual(0.08);
+    expect(min.y).toBeGreaterThanOrEqual(-0.35);
+    expect(max.z - min.z).toBeLessThanOrEqual(0.15);
+    const color = partGeometry('lights').getAttribute('color');
+    const seen = new Set(Array.from({ length: color.count }, (_, i) => `${color.getX(i).toFixed(2)},${color.getY(i).toFixed(2)},${color.getZ(i).toFixed(2)}`));
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+    expect(tris('lights')).toBeLessThanOrEqual(120);
+  });
+
+  it('un bonhomme de neige à hauteur d’homme, dans un mètre de jardin', () => {
+    const { min, max } = box('snowman');
+    expect(min.y).toBeCloseTo(0, 1);
+    expect(max.y).toBeGreaterThan(1.3);
+    expect(max.y).toBeLessThanOrEqual(1.9);
+    expect(Math.max(max.x - min.x, max.z - min.z)).toBeLessThanOrEqual(1.2);
+    expect(tris('snowman')).toBeLessThanOrEqual(300);
   });
 });

@@ -1,3 +1,4 @@
+import { DEFAULT_LOOK } from '../domain/progress/wardrobe/look';
 import { GarageAttention } from '../app/garage-attention';
 import { GarageDressing } from '../app/garage-dressing';
 import { GarageShowcase, type ShowcaseState } from '../app/garage-showcase';
@@ -118,14 +119,37 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
   function showDoor(s: DoorState): void {
     const wasOpen = !!doorState?.open;
     doorState = s;
-    visitors.render(s);
+    visitors.render(withActivity(s));
     labelDoor();
     spots.button('door').setAttribute('aria-expanded', String(s.open));
-    view?.setFriends(s.shown);
+    if (view) seeFriends(view, s);
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
   }
+  /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée. */
+  function withActivity(s: DoorState): DoorState {
+    return { ...s, shown: s.shown.map((v) => ({ ...v, ...(w.world.lookOf(v.slot) !== DEFAULT_LOOK && { activity: w.world.lookOf(v.slot).activity }) })) };
+  }
+  /** Les amis derrière la porte, dans leur tenue, à vélo ou à pied. */
+  function seeFriends(v: GarageView, s: DoorState): void {
+    const friends = withActivity(s).shown.map((f) => {
+      const { sport, outfit } = w.world.lookOf(f.slot);
+      return { slot: f.slot, riding: f.riding, name: f.name, sport, outfit, running: f.activity === 'run' };
+    });
+    void v.setFriends(friends).then(() => view === v && stage.redraw());
+    // Scénario tools/e2e/scenarios/tenue.cjs : qui se voit derrière la porte, à vélo ou à pied.
+    if (import.meta.env.DEV) (globalThis as { __moulinetteFriends?: () => unknown }).__moulinetteFriends = () => view?.friendsState();
+  }
+  w.world.onLook = () => {
+    if (!doorState) return;
+    visitors.render(withActivity(doorState));
+    if (view) {
+      seeFriends(view, doorState);
+      stage.redraw();
+      placeAll(view);
+    }
+  };
   /** Le point et le nom de la porte : un rendez-vous du jour se voit sans l'ouvrir. */
   function labelDoor(): void {
     const soon = w.calendar.today();
@@ -756,7 +780,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): void {
       dress();
       rack();
       w.garageSport?.();
-      v.setFriends(doorState?.shown ?? []);
+      if (doorState) seeFriends(v, doorState);
       loading.reach('paint');
       await v.prepare((ratio) => loading.within(ratio));
       if (view !== v) return; // libérée entre-temps

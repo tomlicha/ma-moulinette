@@ -1,3 +1,4 @@
+import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import type { GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
 
 /** Les délais proposés pour créer une séance de groupe : le temps de se réunir. */
@@ -67,7 +68,10 @@ export interface JoinBlocks {
 export const joinBlock = (g: Pick<GroupSummary, 't0'>, serverNowMs: number, b: JoinBlocks): string | undefined => b.group ?? (g.t0 <= serverNowMs ? b.started : undefined);
 
 /** Ce que dit la ligne d'un coureur de la liste « En ligne ». */
-export const riderStatus = (r: Pick<OnlineRider, 'riding' | 'open'>): string => (r.riding ? (r.open ? 'en sortie' : 'en sortie · amis seulement') : 'en ligne');
+export const riderStatus = (r: Pick<OnlineRider, 'riding' | 'open' | 'activity'>): string => {
+  const doing = r.activity ? ACTIVITY_LABEL[r.activity] : r.riding ? 'en sortie' : 'en ligne';
+  return r.riding && !r.open ? `${doing} · amis seulement` : doing;
+};
 
 /** Pourquoi un ami n'a pas pu être ajouté ou retiré. */
 export function friendErrorText(reason: string): string {

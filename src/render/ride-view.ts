@@ -11,6 +11,7 @@ import type { Kit } from './core/region-material';
 import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
+import { isParked } from '../domain/progress/wardrobe/look';
 import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
@@ -250,7 +251,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerAvatar, (o) => this.renderer.compileAsync(o, this.camera, this.scene), loadBike);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -518,7 +519,7 @@ export class RideView {
     if (running) this.runner!.animate(dt, r.cadenceRpm, r.speedMs > 0.3 ? 'run' : 'stand', r.speedMs);
     else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
-    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders.filter((r) => !isParked(r)));
     this.traffic.holdSelf();
     this.others.place(dt, riders, this.p, lanes.others, undefined, (slot) => this.traffic.driftOf(slot));
     this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
@@ -648,6 +649,11 @@ export class RideView {
     this.runKit = run;
     this.runner?.material.paint(run);
     this.pacer.invalidate();
+  }
+
+  /** Ce que portent les autres coureurs dessinés (scénarios de bout en bout). */
+  othersState() {
+    return this.others.state();
   }
 
   /** Le vélo de la tenue (route, triathlon) : il se charge s'il manque ; le précédent reste monté d'ici là. */
@@ -943,7 +949,7 @@ export class RideView {
     const lift = this.journey.liftAt(this.dist);
     this.shownDistance.step(now, dt, lift ? lift.lengthM / lift.durationS : speedMs);
     const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
-    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders.filter((r) => !isParked(r)));
     // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.
     this.setLane(lanes.self + this.laneOf(this.journey.pointAt(this.dist).edgeId) - LANE_M);
     this.place(this.dist, dt);
@@ -963,7 +969,14 @@ export class RideView {
     const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot, (slot) => this.traffic.driftOf(slot));
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
-      this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z }))));
+      // L'encart montre avec qui rouler : les garés au bord de la route n'y sont pas.
+      const around = riders.filter((r) => !isParked(r));
+      this.onNearby(
+        nearby(
+          { x: this.p.x, z: this.p.z, heading: this.heading },
+          around.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z, jerseyColor: r.jerseyColor, ...(r.sport === 'run' && { followable: false as const }) })),
+        ),
+      );
     }
     if (this.onTraffic && now - this.lastTraffic >= TRAFFIC_EVERY_MS) {
       this.lastTraffic = now;

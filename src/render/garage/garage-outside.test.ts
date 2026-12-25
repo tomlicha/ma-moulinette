@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { BIKE_NODE } from '../core/asset-contract';
 import type { Kit } from '../core/region-material';
+import { kitOfRider } from '../riders/rider-kit';
 import { GarageOutside, WARM_WHITE, type OutsideRider } from './garage-outside';
 
 function fake() {
@@ -139,5 +140,90 @@ describe('les amis au départ : ils laissent la place', () => {
     play(t.outside, false, 1);
     expect(t.x()).toEqual(t.home);
     expect(t.outside.moving).toBe(false);
+  });
+});
+
+describe('les amis à pied et leur tenue', () => {
+  function both() {
+    const bikes: { group: THREE.Group; kits: Kit[] }[] = [];
+    const feet: { group: THREE.Group; kits: Kit[]; posed: unknown[] }[] = [];
+    const make = <T extends { group: THREE.Group; kits: Kit[]; posed: unknown[] }>(into: T[]) => {
+      const group = new THREE.Group();
+      const rear = new THREE.Object3D();
+      rear.name = BIKE_NODE.rearWheel;
+      group.add(rear);
+      const one = { group, kits: [] as Kit[], posed: [] as unknown[], material: { paint: (k: Kit) => one.kits.push(k) }, animate: (...args: unknown[]) => void (one.posed = args) };
+      into.push(one as never);
+      return one;
+    };
+    const outside = new GarageOutside(
+      () => make(bikes as { group: THREE.Group; kits: Kit[]; posed: unknown[] }[]),
+      () => make(feet),
+    );
+    outside.setRiders({} as never);
+    return { outside, bikes, feet };
+  }
+  const lea = { slot: 1, name: 'Léa', riding: false, sport: 'run' as const, running: true };
+
+  it('un ami à pied paraît sans vélo, en foulée s’il court, debout sinon', () => {
+    const { outside, bikes, feet } = both();
+    outside.setFriends([lea]);
+    outside.setRunners({} as never);
+    expect(feet[0]!.group.visible).toBe(true);
+    expect(bikes[0]!.group.visible).toBe(false);
+    expect(outside.state()).toEqual([{ slot: 1, shown: 'run' }]);
+    expect(feet[0]!.posed[2]).toBe('run');
+    outside.setFriends([{ ...lea, running: false }]);
+    expect(feet[0]!.posed[2]).toBe('stand');
+    outside.setFriends([{ ...lea, sport: 'bike' }]);
+    expect(feet[0]!.group.visible).toBe(false);
+    expect(bikes[0]!.group.visible).toBe(true);
+  });
+
+  it('tant que le modèle à pied n’est pas là, l’ami reste à vélo', () => {
+    const { outside, bikes } = both();
+    outside.setFriends([lea]);
+    expect(bikes[0]!.group.visible).toBe(true);
+  });
+
+  it('au départ il sort en courant', () => {
+    const { outside, feet } = both();
+    outside.setRunners({} as never);
+    outside.setFriends([{ ...lea, running: false }]);
+    outside.step(true, 0.5);
+    expect(feet[0]!.posed[2]).toBe('run');
+  });
+
+  it('chacun porte sa tenue, à son nom, et se repeint quand elle change', () => {
+    const { outside, bikes } = both();
+    const marc = { slot: 2, name: 'Marc', riding: true, sport: 'bike' as const, outfit: { jersey: 'jersey-corail' } };
+    outside.setFriends([marc]);
+    outside.setFriends([marc]);
+    expect(bikes[0]!.kits).toEqual([kitOfRider(marc, true)]);
+    outside.setFriends([{ ...marc, outfit: {} }]);
+    expect(bikes[0]!.kits).toHaveLength(2);
+    expect(bikes[0]!.kits[1]!.wearer).toBe('Marc');
+  });
+});
+
+describe('le vélo de triathlon d’un ami', () => {
+  it('monte le sien quand le modèle est là, et le rend à la place suivante', () => {
+    const mounted: unknown[] = [];
+    const road = new THREE.Group();
+    const tri = new THREE.Group();
+    const outside = new GarageOutside(() => ({
+      group: new THREE.Group().add(Object.assign(new THREE.Object3D(), { name: BIKE_NODE.rearWheel })) as THREE.Group,
+      material: { paint: () => {} },
+      setBike: (bike: THREE.Group) => void mounted.push(bike === tri ? 'tri' : 'route'),
+      animate: () => {},
+    }));
+    outside.setRiders({ bike: road } as never);
+    const lea = { slot: 1, name: 'Léa', riding: true, outfit: { bike: 'velo-triathlon' } };
+    outside.setFriends([lea]);
+    expect(mounted.at(-1)).toBe('route');
+    outside.setTriBike(tri);
+    expect(mounted.at(-1)).toBe('tri');
+    outside.setFriends([{ slot: 2, name: 'Marc', riding: true }]);
+    expect(mounted.at(-1)).toBe('route');
   });
 });
