@@ -25,6 +25,8 @@
   box-shadow: var(--gd-shadow); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .gd-pill:focus-visible, .gd-invite button:focus-visible { outline: 3px solid var(--gd-fg); outline-offset: 2px; }
+/* Le texte est réécrit chaque seconde : touché lui-même, Safari perd le clic quand il change entre l'appui et le relâché. */
+.gd-pill > * { pointer-events: none; }
 .gd-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--gd-accent); animation: gd-beat 1s ease-in-out infinite; }
 @keyframes gd-beat { 50% { opacity: .35; } }
 /* Fenêtre étroite : la barre est sur deux lignes. */

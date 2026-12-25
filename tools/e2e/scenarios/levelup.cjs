@@ -1,7 +1,7 @@
 'use strict';
 // La barre de niveau du HUD et la fête d'un passage de niveau (docs/design/hud.md), carnet pré-rempli et trainer simulé qui
 // compte (__moulinetteSimulatedCounts, serveur de dev seulement) : la barre avant le départ, le niveau 2 passé en route au
-// premier record, la carte et ses trois pièces sans rien recouvrir, devant un carrefour, rendue après un bandeau de défi,
+// premier point, la carte et ses trois pièces sans rien recouvrir, devant un carrefour, rendue après un bandeau de défi,
 // une seule fois ; hors de l'écran de la sortie, elle attend ; sans animations, la carte seule ; l'arrêt l'emporte ; en
 // séance, rien ne recouvre le message ; en course à pied, pas de barre.
 // La date est fixée (`NOW`) : des défis du calendrier (Noël, la Saint-Sylvestre, l'aube) changeraient les points.
@@ -15,17 +15,20 @@ const RIDE_STOP = 'Arrêter la sortie';
 // a mis plus de 15 s à démarrer et la fête plus de 3 s à se retirer. Les attentes finissent dès que c'est fait.
 const START_MS = 90_000;
 const RETIRE_MS = 20_000;
-const LIBRARY = [{ id: 'longue', name: 'longue', updatedAt: 1, blocks: [{ type: 'steady', durationS: 900, power: 0.6 }] }];
+const LIBRARY = [{ id: 'longue', name: 'longue', updatedAt: 1, blocks: [{ type: 'steady', durationS: 900, power: 0.75 }] }];
 const MESSAGE = 'Mouline à 95 tours et garde les épaules relâchées jusqu’à la fin du bloc, puis récupère tranquillement avant le suivant.';
 
-/** Trois sorties de quelques jours, 90 points en tout, aux petits meilleurs : la suivante bat le record sur 5 s (+25). */
+/**
+ * Trois sorties de quelques jours, 99 points en tout : le premier point d'effort de la suivante, vers 35 s comptées, passe le
+ * niveau 2. Pas un record : ses cinq secondes d'affilée n'existent pas quand un runner sans GPU met plus de 2 s par image.
+ */
 function seed() {
   return [9, 6, 3].map((ago, i) => {
     const startMs = NOW - ago * 86_400_000;
     const day = ordinaryDay(new Date(startMs).toISOString().slice(0, 10));
     return {
       v: 1, id: `vieux${i}`, startMs, endMs: startMs + 1_800_000, updatedAt: startMs, day, startMinute: 720,
-      movingS: 1800, pedalingS: 1750, distanceM: 14_000, climbM: 0, workKj: 270, load: 30, ftpW: 200, massKg: 75,
+      movingS: 1800, pedalingS: 1750, distanceM: 14_000, climbM: 0, workKj: 270, load: 33, ftpW: 200, massKg: 75,
       best: { s5: 20, s60: 15, s300: 10, s1200: 5 }, maxSpeedKmh: 42, spinS: 0, togetherS: 0, courseId: 'col', roads: [], workouts: [], simulated: false,
     };
   });
@@ -135,7 +138,7 @@ module.exports = async function levelup({ browser, url }) {
     await go('#sortie');
     await page.waitForSelector('#hud .hud-level', { state: 'attached', timeout: 30_000 });
     await sleep(500);
-    await steps.mark('avant le départ', { bar: 'Niv. 1 | Niv. 2 | 10 pts', barFits: true, playing: false, canvas: false });
+    await steps.mark('avant le départ', { bar: 'Niv. 1 | Niv. 2 | 1 pt', barFits: true, playing: false, canvas: false });
     await ride();
     await party();
     await steps.mark('niveau 2 passé en route', { party: 'Niveau 2 !', note: 'À choisir à l’arrivée', pieces: 3, inView: true, cut: false, over: '', canvas: true, veil: 'rgba(0, 0, 0, 0)', bar: /^Niv\. 2 \| Niv\. 3/ });
@@ -172,7 +175,7 @@ module.exports = async function levelup({ browser, url }) {
     await ride();
     // Parti sur l'accueil avant le passage : la fête attend le retour à la sortie.
     await go('#accueil');
-    if (!(await until(() => page.evaluate(() => document.querySelector('#hud [data-lv="from"]')?.textContent === 'Niv. 2'), 120_000))) steps.fail('le niveau 2 ne passe pas');
+    if (!(await until(() => page.evaluate(() => document.querySelector('#hud [data-lv="from"]')?.textContent === 'Niv. 2'), 180_000))) steps.fail('le niveau 2 ne passe pas');
     await sleep(2500);
     await steps.mark('hors de l’écran de la sortie : pas de fête', { playing: false });
     await go('#sortie');
