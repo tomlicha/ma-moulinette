@@ -309,11 +309,15 @@ module.exports = async function group({ playwright, browser, url }) {
   clearInterval(timer);
   timer = setInterval(() => socket.send(snapshot({ slot: 2, edgeRank: stop.edgeRank, forward: stop.forward, sM: stop.sM, speedMs: 0, tMs: Date.now() - t0 })), 250);
   // L'écart de la liste doit avoir bougé aussi : après une capture qui fige la page, la position de Lucie date, et un chevron
-  // paraît un instant alors qu'elle est encore à côté de nous.
-  await waitFor(() => {
-    const row = [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent));
-    return document.querySelector('.leader-beacon')?.hidden === false && row?.querySelector('.rn-gap')?.textContent !== '0 m';
-  }, 30000);
+  // paraît un instant alors qu'elle est encore à côté de nous. La liste peut mentir en même temps que lui : on n'en croit que ce
+  // qui tient huit relevés de suite (un gel de la page n'en compte qu'un).
+  for (let held = 0, t = Date.now(); held < 8 && Date.now() - t < 60000; await sleep(150)) {
+    const apart = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent));
+      return document.querySelector('.leader-beacon')?.hidden === false && row?.querySelector('.rn-gap')?.textContent !== '0 m';
+    });
+    held = apart ? held + 1 : 0;
+  }
   await sleep(700); // le chevron glisse jusqu'à sa place, les panneaux sont remesurés
   const away = await leader();
   await steps.mark('séance de groupe : meneur séparé, un chevron le montre hors des panneaux', () => {
