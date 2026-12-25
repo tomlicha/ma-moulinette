@@ -157,7 +157,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
   protected readonly fallbackName = 'Trainer inconnu';
 
   private controlPoint?: BluetoothRemoteGATTCharacteristic;
-  private pending?: { op: number; resolve: (r: ControlResponse) => void };
+  private pending?: { op: number; resolve: (r: ControlResponse) => void; reject: (e: Error) => void };
   private queue: Promise<unknown> = Promise.resolve();
   private lastCrank?: CyclingPowerFrame['crank'];
   private lastCrankEventAt = 0;
@@ -243,6 +243,8 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
     this.simKey = undefined;
     this.lastCrank = undefined;
     this.lastCrankEventAt = 0;
+    // Sans réponse possible, la commande échoue : laissée en attente, elle bloquerait toutes les suivantes.
+    this.pending?.reject(new Error('liaison coupée avant la réponse'));
     this.pending = undefined;
     this.wahooAcks = undefined;
     this.wahooPending?.resolve(undefined);
@@ -648,7 +650,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       const op = payload[0]!;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const response = new Promise<ControlResponse>((resolve, reject) => {
-        this.pending = { op, resolve };
+        this.pending = { op, resolve, reject };
         timer = setTimeout(() => {
           if (this.pending?.op !== op) return;
           this.pending = undefined;
@@ -676,6 +678,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
    */
   private async ensureControl() {
     if (this.hasControl) return;
+    const session = this.controlPoint;
     try {
       await this.command(encodeRequestControl());
     } catch (e) {
@@ -683,6 +686,7 @@ export class WebBluetoothTrainer extends GattDevice implements TrainerAdapter {
       this.emit('log', `Prise de contrôle FTMS sans accord (${errMsg(e)}) : consignes tentées quand même`);
     }
     await this.command(encodeStart()).catch(() => {}); // facultatif selon les appareils
+    if (this.controlPoint !== session) throw new Error('liaison coupée pendant la prise de contrôle');
     this.hasControl = true;
   }
 
