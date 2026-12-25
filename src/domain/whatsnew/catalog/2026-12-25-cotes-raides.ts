@@ -2,7 +2,7 @@ import type { CatalogEntry } from '../entries';
 
 export default {
   kind: 'improved',
-  title: 'Des côtes plus raides',
-  text: 'Au Col, les côtes se voient mieux, et la route ne bouge plus.',
+  title: 'Côtes plus raides',
+  text: 'Les côtes se voient mieux, la route reste stable.',
   icon: 'route',
 } satisfies CatalogEntry;
