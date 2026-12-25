@@ -12,8 +12,8 @@ describe('spotBox', () => {
 });
 
 describe('SPOTS', () => {
-  it('la penderie remplace le placard : elle ouvre la tenue, son étiquette toujours montrée', () => {
-    expect(SPOTS.wardrobe).toEqual({ label: 'La penderie : ta tenue', tag: 'Penderie', always: true });
+  it('la penderie remplace le placard : elle ouvre la tenue, son étiquette dit « Tenue »', () => {
+    expect(SPOTS.wardrobe).toEqual({ label: 'La penderie : ta tenue', tag: 'Tenue' });
     expect(Object.keys(SPOTS)).not.toContain('locker');
   });
 });

@@ -93,7 +93,7 @@ Cinq entrées, une icône **et** un mot, toujours visibles à droite :
 ## Cas particuliers
 
 - **Pendant le chargement de la scène** : la barre est utilisable tout de suite, le menu dès que le garage est chargé.
-- **Sans scène 3D** : la barre et le menu remplacent la rangée de boutons de repli. Tout reste atteignable.
+- **Sans scène 3D** : la rangée de boutons de repli reste, avec les mots du menu ; sans elle, l’écran serait vide. Tout reste atteignable. Si le garage lui-même ne se charge pas, la pastille « Ancien menu » revient en haut.
 - **Sans compte** : tout est là ; « Amis » dit de relier son compte, comme la porte.
 - **Ancien menu** : rien ne change.
 - **Fenêtre étroite** : la barre passe sur deux lignes, le bouton en dessous ; les mots du menu restent.
@@ -108,7 +108,7 @@ Cinq entrées, une icône **et** un mot, toujours visibles à droite :
 ## Lots (une PR chacun)
 
 1. **La barre** : cases, coches, bouton « Brancher ». Part de `main`.
-2. **Le menu** : cinq entrées, Réglages, étiquettes retirées. Après la fusion de la PR 300.
+2. **Le menu** : cinq entrées, Réglages, étiquettes retirées. Construit sur la PR 300 et le lot 1.
 3. **Les panneaux** : titres, croix et largeurs.
 
 Tom essaie chaque lot sur son aperçu avant le suivant ; ses remarques passent d’abord.
