@@ -1,4 +1,5 @@
 import type { DoorState } from '../../app/garage-door';
+import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import { placeNames, shortName, type Rect } from '../../domain/garage/name-places';
 import type { SpotRect } from './garage-spots';
 
@@ -55,7 +56,7 @@ export class GarageVisitorsView {
     this.list.textContent = s.more ? `Tout le monde (+${s.more})` : 'Tout le monde';
     this.names.replaceChildren(
       ...s.shown.map((v) => {
-        // Le prénom seul, et « ▸ » s'il roule : trois noms tiennent côte à côte sur un téléphone.
+        // Le prénom seul, « ▸ » s'il roule et, dessous, ce qu'il fait : trois noms tiennent côte à côte sur un téléphone.
         const b = button('garage-visitor', '', () => this.actions.pick(v.slot));
         b.dataset.riding = String(v.riding);
         const name = document.createElement('span');
@@ -67,7 +68,14 @@ export class GarageVisitorsView {
           join.textContent = '▸';
           b.append(join);
         }
-        b.setAttribute('aria-label', v.riding ? `${v.name}, en sortie : rejoindre` : `${v.name}, en ligne`);
+        const doing = v.activity && ACTIVITY_LABEL[v.activity];
+        if (doing) {
+          const line = document.createElement('small');
+          line.className = 'garage-visitor-doing';
+          line.textContent = doing;
+          b.append(line);
+        }
+        b.setAttribute('aria-label', v.riding ? `${v.name}, ${doing?.toLowerCase() ?? 'en sortie'} : rejoindre` : `${v.name}, ${doing?.toLowerCase() ?? 'en ligne'}`);
         b.style.display = 'none';
         return b;
       }),

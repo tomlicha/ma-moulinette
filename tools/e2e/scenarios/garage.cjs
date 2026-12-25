@@ -289,7 +289,8 @@ module.exports = async function garage({ browser, url }) {
     await sleep(1500);
     const drawnZoomed = await page.evaluate(() => window.__worldDraws);
     if (drawnZoomed !== 0) steps.fail(`vitrine ouverte : la route a été redessinée ${drawnZoomed} fois derrière la porte (aucune attendue)`);
-    // La caméra a bougé : l'image suit la porte.
+    // La caméra a bougé : l'image suit la porte (à la première image du garage, lente à venir sur un poste chargé).
+    await waitFor(() => !document.querySelector('.ride-underlay') || !!document.getElementById('view').style.transform);
     if ((await page.evaluate(() => !!document.querySelector('.ride-underlay') && !document.getElementById('view').style.transform)) === true) steps.fail('vitrine ouverte : l’image derrière la porte n’a pas suivi la caméra');
     await page.locator('#garage-showcase .gs-step[aria-label="Défi précédent"]').click();
     await sleep(300);
@@ -445,8 +446,9 @@ module.exports = async function garage({ browser, url }) {
   await sleep(400);
 
   // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au repos, son étiquette la résume.
-  await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
+  // D'abord la caméra revenue de l'ordinateur : en chemin, les étiquettes se croisent.
   await waitFor(() => !globalThis.__moulinetteGarage?.frame || (globalThis.__moulinetteGarage.frame.atHome && !globalThis.__moulinetteGarage.frame.busy), undefined, 30_000);
+  await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
   await tap('rider');
   const sheetInGarage = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
   console.log(`  fiche du coureur : ${sheetInGarage ? 'au garage' : 'fenêtre (sans scène)'}`);
@@ -491,7 +493,7 @@ module.exports = async function garage({ browser, url }) {
   await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
   await sleep(800);
   await steps.mark('porte ouverte', (s) =>
-    s.visitors === 'Léa▸,Marc▸,Zoé' && s.visitorsFit && s.visitorsClear && s.doorEvents
+    s.visitors === 'Léa▸Sortie libre,Marc▸En séance,ZoéÀ l’arrêt' && s.visitorsFit && s.visitorsClear && s.doorEvents
       ? undefined
       : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}, « Rendez-vous » : ${s.doorEvents}`,
   );

@@ -18,7 +18,7 @@ export function belowPanel(x: number, y: number, panel: { left: number; right: n
  * `textContent`, jamais comme HTML.
  */
 export class RiderTags {
-  private readonly items = new Map<number, { el: HTMLElement; name: HTMLElement; dist: HTMLElement }>();
+  private readonly items = new Map<number, { el: HTMLElement; name: HTMLElement; dist: HTMLElement; doing: HTMLElement }>();
   private panel: { left: number; right: number; bottom: number } | undefined;
   private measuredAt = -Infinity;
 
@@ -36,13 +36,17 @@ export class RiderTags {
         name.className = 'rider-tag-name';
         const dist = document.createElement('span');
         dist.className = 'rider-tag-dist';
-        el.append(name, dist);
+        const doing = document.createElement('span');
+        doing.className = 'rider-tag-doing';
+        el.append(name, dist, doing);
         this.host.append(el);
-        this.items.set(t.slot, (it = { el, name, dist }));
+        this.items.set(t.slot, (it = { el, name, dist, doing }));
       }
       if (it.name.textContent !== t.name) it.name.textContent = t.name;
       const m = `${Math.round(t.distanceM / 5) * 5} m`;
       if (it.dist.textContent !== m) it.dist.textContent = m;
+      if (it.doing.textContent !== (t.doing ?? '')) it.doing.textContent = t.doing ?? '';
+      it.el.classList.toggle('doing', !!t.doing);
       it.el.classList.toggle('far', !t.leader && t.distanceM > FAR_M);
       it.el.classList.toggle('leader', !!t.leader);
       const y = t.leader ? belowPanel(t.x, t.y, this.powerPanel()) : t.y;

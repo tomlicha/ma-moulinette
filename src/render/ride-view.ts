@@ -11,6 +11,7 @@ import type { Kit } from './core/region-material';
 import { Runner } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
+import { isParked } from '../domain/progress/wardrobe/look';
 import { inFormation } from './riders/group-formation';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
@@ -18,13 +19,17 @@ import { Traffic } from './riders/traffic';
 import { poseOnRoad, steerOf } from './riders/road-pose';
 import { chaseLane } from './core/chase-lane';
 import { bendStep, bendTarget, installRoadBend, setBend } from './core/road-bend';
-import { nearby, type NearbyRiders } from './riders/others-model';
+import { heardAround, nearby, type NearbyRiders } from './riders/others-model';
+import type { HeardRider } from '../domain/sound/passers';
+import type { Surroundings } from '../domain/sound/places';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
+import { SurroundingsProbe } from './world/surroundings';
+import { WinterMask } from './world/winter';
 import { CHASE_BACK_M, CHASE_UP_M, chaseStart, fovFor, FOV_BASE, LOOK_AHEAD_M, lookHeight, SEATED_STATE, standingStep, type ChaseStart, type StandingState } from './core/ride-feel';
 import { upcomingGates } from '../domain/workout/gate';
 import type { WorkoutRunner, WorkoutState } from '../domain/workout/runner';
@@ -95,6 +100,10 @@ export interface RenderStats {
 
 /** Calcul des coureurs proches, en ms. */
 const NEARBY_EVERY_MS = 250;
+/** Place des coureurs pour le son, en ms : au rythme de la sortie. */
+const TRAFFIC_EVERY_MS = 100;
+/** Ce qui entoure le joueur, pour le son, en ms : le pays change lentement. */
+const SURROUNDINGS_EVERY_MS = 500;
 const FRAME_WINDOW = 240;
 const STATS_EVERY_MS = 500;
 /** Lancement de la sortie : le décor se prépare encore, une baisse de netteté n'est pas retenue (voir `graceMs`). */
@@ -159,6 +168,13 @@ export class RideView {
   /** Coureurs proches devant et derrière le joueur, quatre fois par seconde. */
   onNearby?: (n: NearbyRiders) => void;
   private lastNearby = 0;
+  /** Les autres coureurs, là où l'image les montre, dix fois par seconde. */
+  onTraffic?: (riders: HeardRider[]) => void;
+  private lastTraffic = 0;
+  /** Ce qui entoure le joueur (forêt, ville, eau), pour le son, deux fois par seconde. */
+  onSurroundings?: (around: Surroundings) => void;
+  private lastSurroundings = 0;
+  private probe?: SurroundingsProbe;
   private lost?: GpuLoss;
   /** Reste du relief et du décor, complété en tâche de fond après la première image ; arrêté avec la vue. */
   private readonly fill = new Background();
@@ -234,7 +250,7 @@ export class RideView {
     this.sky = world.sky;
     this.world = world;
     this.gates = new IntervalGates(journey, this.layout);
-    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets);
+    this.others = new OthersLayer(assets, layout, LANE_M, loadRiderAssets, undefined, loadRunnerAvatar, (o) => this.renderer.compileAsync(o, this.camera, this.scene), loadBike);
     this.scene.add(this.rider.group, this.others.group, this.gates.group, this.leader.object);
     const pixelRatio = pixelRatioFor(quality, window.devicePixelRatio);
     renderer.setPixelRatio(pixelRatio);
@@ -490,7 +506,7 @@ export class RideView {
     if (running) this.runner!.animate(dt, r.cadenceRpm, r.speedMs > 0.3 ? 'run' : 'stand', r.speedMs);
     else this.rider.animate(dt, r.cadenceRpm, r.speedMs, false, (this.grounded = r.grounded));
     const riders = this.othersSource();
-    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders);
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(0), speedMs: 0 }, riders.filter((r) => !isParked(r)));
     this.traffic.holdSelf();
     this.others.place(dt, riders, this.p, lanes.others, undefined, (slot) => this.traffic.driftOf(slot));
     this.leader.object.visible = false; // pas de meneur à signaler hors de la sortie
@@ -620,6 +636,11 @@ export class RideView {
     this.runKit = run;
     this.runner?.material.paint(run);
     this.pacer.invalidate();
+  }
+
+  /** Ce que portent les autres coureurs dessinés (scénarios de bout en bout). */
+  othersState() {
+    return this.others.state();
   }
 
   /** Le vélo de la tenue (route, triathlon) : il se charge s'il manque ; le précédent reste monté d'ici là. */
@@ -915,7 +936,7 @@ export class RideView {
     const lift = this.journey.liftAt(this.dist);
     this.shownDistance.step(now, dt, lift ? lift.lengthM / lift.durationS : speedMs);
     const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
-    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders);
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders.filter((r) => !isParked(r)));
     // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.
     this.setLane(lanes.self + this.laneOf(this.journey.pointAt(this.dist).edgeId) - LANE_M);
     this.place(this.dist, dt);
@@ -935,7 +956,26 @@ export class RideView {
     const others = this.others.place(dt, riders, this.p, lanes.others, leaderSlot, (slot) => this.traffic.driftOf(slot));
     if (this.onNearby && now - this.lastNearby >= NEARBY_EVERY_MS) {
       this.lastNearby = now;
-      this.onNearby(nearby({ x: this.p.x, z: this.p.z, heading: this.heading }, riders.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z }))));
+      // L'encart montre avec qui rouler : les garés au bord de la route n'y sont pas.
+      const around = riders.filter((r) => !isParked(r));
+      this.onNearby(
+        nearby(
+          { x: this.p.x, z: this.p.z, heading: this.heading },
+          around.map((r) => ({ slot: r.slot, name: r.name, x: r.point.x, z: r.point.z, jerseyColor: r.jerseyColor, ...(r.sport === 'run' && { followable: false as const }) })),
+        ),
+      );
+    }
+    if (this.onTraffic && now - this.lastTraffic >= TRAFFIC_EVERY_MS) {
+      this.lastTraffic = now;
+      const me = this.journey.pointAt(this.dist);
+      const around = riders.map((r) => ({ slot: r.slot, x: r.point.x, z: r.point.z, heading: r.point.heading, laneM: lanes.others.get(r.slot) ?? LANE_M, speedMs: r.riding ? r.speedMs : 0 }));
+      this.onTraffic(heardAround({ x: me.x, z: me.z, heading: me.heading, laneM: lanes.self, speedMs }, around));
+    }
+    if (this.onSurroundings && now - this.lastSurroundings >= SURROUNDINGS_EVERY_MS) {
+      this.lastSurroundings = now;
+      const me = this.journey.pointAt(this.dist);
+      this.probe ??= new SurroundingsProbe(this.layout, WinterMask.of(this.layout, this.drawn_.winter));
+      this.onSurroundings(this.probe.at(me.x, me.z, me.y, me.heading, this.mood === 'night'));
     }
     // L'ambiance suit le parcours, qui peut changer sur l'accueil pendant que la vue tourne.
     const mood = this.journey.course?.ambiance ?? 'day';

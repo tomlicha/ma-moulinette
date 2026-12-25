@@ -8,3 +8,5 @@ export const CLOSE_OUTDATED = 4001;
 export const CLOSE_NAME_PENDING = 4002;
 /** Code de fermeture sans session valide : il faut se connecter. */
 export const CLOSE_SIGNED_OUT = 4003;
+/** Code de fermeture d'une connexion qui ne donne plus signe de vie ; la page, si elle vit encore, se reconnecte. */
+export const CLOSE_SILENT = 4004;

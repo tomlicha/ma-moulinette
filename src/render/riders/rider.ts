@@ -116,6 +116,7 @@ export class Rider {
   private pedalR!: THREE.Object3D;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
+  private logo?: ChestLogo;
   /** Projette une ombre (`castShadows`). */
   private casting = true;
   private table!: PoseTable;
@@ -174,6 +175,7 @@ export class Rider {
   /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
   setAvatar(source: THREE.Group): void {
     this.rig.remove(this.avatar);
+    this.logo?.dispose();
     this.attach(source);
     this.pose();
   }
@@ -187,7 +189,7 @@ export class Rider {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(avatar, this.material, this.material.worn);
+    this.logo = new ChestLogo(avatar, this.material, this.material.worn);
     this.avatar = avatar;
   }
 
@@ -208,6 +210,12 @@ export class Rider {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.castShadow = on && !mesh.userData.noShadow;
     });
+  }
+
+  /** Libère ce qui n'est qu'à ce coureur : sa matière et ses impressions. */
+  dispose(): void {
+    this.logo?.dispose();
+    this.material.dispose();
   }
 
   /** Fait tourner pédalier et roues : `cadenceRpm` en tours par minute, `speedMs` en m/s ; `grounded` : pied à terre. */

@@ -93,6 +93,8 @@ export class SuitPrint {
   private backTexture?: THREE.CanvasTexture;
   private readonly sources: THREE.SkinnedMesh[];
   private unsubscribe?: () => void;
+  /** Le nom d'un autre coureur ; absent : le mien, suivi. */
+  private wearer?: string;
 
   constructor(sources: THREE.SkinnedMesh[]) {
     this.sources = sources;
@@ -102,15 +104,15 @@ export class SuitPrint {
    * Montre la combinaison de ce pays, ou la retire (`undefined`). Les dessins ne se préparent que lorsqu'on la porte.
    * `legs` : le cuissard est dessiné (la photo du seul maillot ne montre pas le recouvrement de ses côtés).
    */
-  apply(suit: SuitLogo | undefined, legs = true): void {
-    if (suit !== this.shown) {
-      this.shown = suit;
-      this.unsubscribe?.();
-      this.unsubscribe = undefined;
+  apply(suit: SuitLogo | undefined, legs = true, wearer?: string): void {
+    const renamed = wearer !== this.wearer;
+    this.wearer = wearer;
+    if (suit !== this.shown || (renamed && suit)) {
       this.dispose();
+      this.shown = suit;
       if (suit && typeof document !== 'undefined') {
         this.build();
-        this.unsubscribe = wearerName.subscribe(() => this.drawBack());
+        if (wearer === undefined) this.unsubscribe = wearerName.subscribe(() => this.drawBack());
       }
     }
     for (const m of this.legMeshes) m.visible = legs;
@@ -119,7 +121,7 @@ export class SuitPrint {
   private drawBack(): void {
     if (!this.shown || !this.back || !this.backTexture) return;
     const ctx = this.back.getContext('2d')!;
-    SUIT_ART[this.shown].back(ctx, logoImage, wearerName.get());
+    SUIT_ART[this.shown].back(ctx, logoImage, this.wearer ?? wearerName.get());
     this.backTexture.needsUpdate = true;
   }
 
@@ -230,8 +232,11 @@ export class SuitPrint {
     });
   }
 
-  /** Retire les dessins du personnage et libère leurs textures (la combinaison change de pays). */
-  private dispose(): void {
+  /** Retire les dessins du personnage, libère leurs textures et cesse de suivre mon nom. */
+  dispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    this.shown = undefined;
     for (const m of this.meshes) m.removeFromParent();
     for (const m of this.materials) {
       m.map?.dispose();

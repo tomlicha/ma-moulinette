@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from './courses/col-des-erables';
 import { Journey } from '../sim/journey';
-import { validateNetwork } from './network';
+import { validateNetwork } from './network-check';
 import { FINISH_S, GATE_S, LANE_U, U_TOP, VELODROME } from './velodrome-track';
 
 /** Roule de `from` à `to` par pas de 10 m ; `pick` choisit (par identifiant de route) au carrefour annoncé. Renvoie les routes validées. */

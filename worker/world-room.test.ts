@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Member } from '../src/server/room.ts';
+import { WORLDS } from '../src/domain/course/courses/worlds.ts';
+import { StateCodec } from '../src/infra/net/protocol.ts';
+import { TICK_MS, type Member } from '../src/server/room.ts';
 import { FRIENDS_PREFIX, GROUP_NEXT_KEY, GROUP_PREFIX, WorldRoom, type CfWebSocket, type DurableObjectStateLike } from './world-room.ts';
 
 /** Une connexion factice : elle garde ce qu'on lui envoie, et son coureur en pièce jointe, comme celle de Cloudflare. */
@@ -186,5 +188,46 @@ describe('WorldRoom : un compte connecté ailleurs', () => {
     await second.ready();
     say(second.room, tom, { type: 'who' });
     expect((tom.last('who') as { riders: { name: string }[] }).riders.map((r) => r.name)).toEqual(['Richard']);
+  });
+});
+
+describe('WorldRoom : à l’arrêt, l’objet peut s’endormir', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('une place à l’arrêt ne laisse aucune minuterie, et reste avec la connexion', async () => {
+    const lea = new FakeSocket({ slot: 1, userId: 'u1', name: 'Léa' });
+    const { room, ready } = boot(fakeStorage(), [lea]);
+    await ready();
+    const codec = new StateCodec(WORLDS);
+    const edgeId = [...WORLDS.edges.keys()][0]!;
+    room.webSocketMessage(lea, codec.encodeState({ pos: { edgeId, forward: true, s: 10 }, tMs: 0, speedMs: 0, powerW: 0, cadenceRpm: 0, riding: false }));
+    vi.advanceTimersByTime(TICK_MS);
+    expect(vi.getTimerCount()).toBe(0);
+    expect((lea.deserializeAttachment() as Member).parked).toHaveLength(18);
+  });
+
+  it('demande à Cloudflare de répondre au « ping » sans réveiller l’objet', () => {
+    vi.stubGlobal(
+      'WebSocketRequestResponsePair',
+      class {
+        constructor(
+          readonly request: string,
+          readonly response: string,
+        ) {}
+      },
+    );
+    const pairs: unknown[] = [];
+    new WorldRoom({
+      acceptWebSocket: () => undefined,
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: (p) => void pairs.push(p),
+      storage: fakeStorage(),
+      blockConcurrencyWhile: (cb) => cb(),
+    });
+    expect(pairs).toEqual([{ request: 'ping', response: 'pong' }]);
   });
 });

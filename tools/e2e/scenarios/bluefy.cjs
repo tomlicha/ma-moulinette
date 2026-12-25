@@ -66,7 +66,7 @@ function fakeBluefy() {
       stream = setInterval(() => c.emit([0x44, 0x00, 0xb8, 0x0b, 0xb4, 0x00, record.watts, 0x00]), 250);
     },
   });
-  const controlPoint = new Char(0x2ad9, { onWrite: (b, c) => setTimeout(() => c.emit([0x80, b[0], 0x01]), 20) });
+  const controlPoint = new Char(0x2ad9, { onWrite: (b, c) => setTimeout(() => c.emit([0x80, b[0], 0x01]), record.ackMs ?? 20) });
   const feature = new Char(0x2acc, { read: [0, 0, 0, 0, 0x08, 0x20, 0, 0] }); // ERG + SIM
   const services = [
     new Service(0x1826, [feature, bikeData, controlPoint]),
@@ -179,7 +179,8 @@ async function bluefy({ playwright, browser, url }) {
   if (dim[0] !== false) steps.fail(`écran : Bluefy n’a pas été prié de le garder allumé (${JSON.stringify(dim)})`);
 
   // La recherche refusée par un simple code : une phrase et un guide, pas « 2 ».
-  await page.evaluate(() => ((location.hash = '#appareils'), (window.__bluefy.refuse = 2)));
+  await page.evaluate(() => (window.__bluefy.refuse = 2));
+  await lib.goToView(page, 'appareils');
   await sleep(300);
   await click('connect-ble');
   await waitFor(() => page.evaluate(() => !!document.querySelector('#bt-alert[open]')));

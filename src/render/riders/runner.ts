@@ -56,6 +56,9 @@ export class Runner {
   /** Les deux bras sur le buste, et leur place dans le modèle : la course les en écarte un peu. */
   private shoulders: { bone: THREE.Object3D; rest: THREE.Vector3 }[] = [];
   private avatar = new THREE.Group();
+  private logo?: ChestLogo;
+  /** Projette une ombre (`castShadows`). */
+  private casting = true;
   private readonly tables: Tables;
   private phase = 0;
   /** Part de course face à la marche (0 : marche, 1 : course) et part d'arrêt, lissées. */
@@ -82,6 +85,7 @@ export class Runner {
   /** Prend un autre personnage (modèle du même squelette), sur place : même groupe, même tenue, même foulée. */
   setAvatar(source: THREE.Group): void {
     this.group.remove(this.avatar);
+    this.logo?.dispose();
     this.attach(source);
     this.pose();
   }
@@ -92,7 +96,7 @@ export class Runner {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.material = this.material;
-      mesh.castShadow = true;
+      mesh.castShadow = this.casting;
       mesh.receiveShadow = true;
       // Bras et jambes balancent loin de la pose de liaison : la boîte d'origine ne les contient pas toujours.
       mesh.frustumCulled = false;
@@ -104,7 +108,7 @@ export class Runner {
       if (!o) throw new Error(`modèle incomplet : ${b.bone} absent`);
       return o;
     });
-    new ChestLogo(avatar, this.material, this.material.worn);
+    this.logo = new ChestLogo(avatar, this.material, this.material.worn);
     this.shoulders = SHOULDERS.map((s) => {
       const bone = this.bones[SKELETON.findIndex((b) => b.bone === `upperarm_${s}`)]!;
       return { bone, rest: bone.position.clone() };
@@ -112,6 +116,20 @@ export class Runner {
     // La main se rapproche du coude : la peau de l'avant-bras suit, sur ce coureur seul.
     for (const name of ['hand_l', 'hand_r']) this.bones[SKELETON.findIndex((b) => b.bone === name)]!.position.multiplyScalar(FOREARM_SCALE);
     this.avatar = avatar;
+  }
+
+  /** Donne ou retire son ombre portée. */
+  castShadows(on: boolean): void {
+    this.casting = on;
+    this.avatar.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) mesh.castShadow = on;
+    });
+  }
+
+  dispose(): void {
+    this.logo?.dispose();
+    this.material.dispose();
   }
 
   /** Fait avancer la foulée : `cadenceSpm` en pas par minute, `gait` l'allure du moment (arrêt, marche, course),

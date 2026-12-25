@@ -10,7 +10,7 @@ La boucle de 6 km (une montée à 5 %, sa descente, sur un cercle) ne donnait ni
 
 - **`RoadNetwork`** ([`src/domain/course/network.ts`](../../src/domain/course/network.ts)) : des nœuds (carrefours) et des routes. Une route est une courbe en plan (x vers l'est, z vers le sud, en m) et un profil d'altitude lisse (interpolation monotone) ; les altitudes d'extrémité sont celles des nœuds, donc le réseau est continu par construction. Les 20 derniers mètres de chaque extrémité sont plats : la pente envoyée au trainer ne saute pas à un carrefour.
 - **`Journey`** ([`src/domain/sim/journey.ts`](../../src/domain/sim/journey.ts)) : les routes réellement empruntées, mises bout à bout. Pour la simulation c'est un parcours à distance monotone (`altitudeAt`, `gradeAt`), exactement ce que `Ride`, l'export FIT et le récapitulatif consomment : rien d'autre n'a changé côté simulation. L'interface commune est `Course` ([`src/domain/course/course.ts`](../../src/domain/course/course.ts)), que remplit aussi l'ancienne `Route`.
-- **`validateNetwork`** : le contrôle de cohérence exigé par les tests. Pente maximale 10 % (plafond du KICKR ROLLR), aucun cul-de-sac, routes non voisines éloignées d'au moins 60 m, au moins 35° entre deux routes d'un carrefour, route d'au moins 150 m.
+- **`validateNetwork`** ([`network-check.ts`](../../src/domain/course/network-check.ts)) : le contrôle de cohérence exigé par les tests. Pente maximale 10 % (plafond du KICKR ROLLR), aucun cul-de-sac, routes non voisines éloignées d'au moins 60 m, au moins 35° entre deux routes d'un carrefour, route d'au moins 150 m.
 
 ### Le monde des Érables et ses deux parcours
 
