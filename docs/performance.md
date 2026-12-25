@@ -234,6 +234,22 @@ Mêmes conditions (WebGL2 **logiciel**), avant → après. Distances comptées d
 
 - Dans le budget fixé (+60 000 triangles, +10 appels). Six maillages au plus, dessinés à moins de 220 m, sans ombre portée. Le placement prend environ 0,12 s à la construction de la vue, par petites tranches (11 ms au plus, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
 
+## Mont-Tremblant : les bâtiments (25 décembre 2026)
+
+Mêmes conditions (WebGL2 **logiciel**), avec la rue vivante → avec les façades. Points pris près des maisons, caméra posée au bord de la route.
+
+| Point | Triangles | Appels de dessin |
+|---|---|---|
+| 59 300 m (rue Saint-Jovite) | 1,909 → 1,951 millions | 170 → 178 |
+| 59 560 m | 1,962 → 2,005 millions | 154 → 162 |
+| Commerces de Saint-Jovite, de face | 1,623 → 1,669 millions | 123 → 131 |
+| Grand bâtiment à toit plat | 1,830 → 1,871 millions | 168 → 176 |
+| Maison du chemin Duplessis | 1,894 → 1,898 millions | 158 → 163 |
+| Station | 1,955 → 1,974 millions | 257 → 264 |
+| Saint-Jovite, l'hiver | 1,616 → 1,661 millions | 120 → 128 |
+
+- Dans le budget fixé (+60 000 triangles, +10 appels). Les détails et les pignons sont sept lots et un, dessinés à moins de 220 m, sans ombre portée ; les recouper par cases de terrain coûtait jusqu'à +76 appels. La construction prend environ 0,1 à 0,2 s de plus, par tranches d'environ 5 ms une fois le code chaud (24 ms pour la première, sur le poste de développement). **Le temps d'image n'a pas été mesuré**, ni rien sur un téléphone.
+
 ## Sol moins uni (18 décembre 2026)
 
 Matière peinte au chargement sur la route, le bas-côté et les prés, plus cailloux, touffes et feuilles mortes au bord des routes. Banc de la sortie, Intel UHD 630, WebGPU, 1280 × 800, `christmas`, serveur de dev, `origin/main` → avec le sol, médiane de 3 passages de 25 s, sans autre mesure ni calcul sur la machine.

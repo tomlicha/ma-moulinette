@@ -4,7 +4,8 @@ import type { Steps } from '../../shared/util/background';
 import { hash } from './building-parts';
 import { placedBuildings } from './real-buildings';
 import { EDGE } from './tremblant-roadside';
-import { frontM, nearestOn, sideToward, type TremblantGround } from './tremblant-spots';
+import { frontM, nearestOn, sideToward } from './tremblant-frontage';
+import type { TremblantGround } from './tremblant-spots';
 import { ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
 /**

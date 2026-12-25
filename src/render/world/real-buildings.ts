@@ -3,26 +3,30 @@ import { BUILDING_FIELDS, TREMBLANT_BUILDINGS } from '../../domain/course/course
 import { TREMBLANT_REGION } from '../../domain/course/courses/tremblant';
 import { regionToWorld } from '../../domain/course/network';
 import type { Steps } from '../../shared/util/background';
-import { gableGeometry, hash } from './building-parts';
+import { hash } from './building-parts';
 import { CoarseGround } from './coarse-ground';
 import { coverWithSnow, ROOF_SNOW } from './snow-cover';
+import { FACADE_MESHES, facadeGeometry, meshOf, pignonGeometry, roofGeometry, type FacadeMesh } from './tremblant-facade-parts';
+import { facadesOf, roofHeight, type Facade } from './tremblant-facades';
+import { nearestOn, townFrontage } from './tremblant-frontage';
 import type { WinterMask } from './winter';
 import type { WorldLayout } from './world-layout';
 
 /**
  * Les maisons et les commerces au bord des routes de Mont-Tremblant, à leur vraie place et à leur vraie taille (relevés
  * dans OpenStreetMap, tools/routes/tremblant-buildings.mjs) : des murs de bardage clair, un toit de tôle à deux pans,
- * rouge, vert, gris ou bleu comme dans les Laurentides, ou plat pour les grands commerces.
+ * rouge, vert, gris ou bleu comme dans les Laurentides, ou plat pour les grands commerces. Leurs façades sont inventées
+ * (`tremblant-facades.ts`) et ne se dessinent que de près.
  */
 
 /** Débord du toit sur les murs, de chaque côté, en m. */
 const EAVES_M = 0.5;
-/** Hauteur d'un toit à deux pans, en fraction de la largeur sous le faîte, bornée, en m. */
-const ROOF_PITCH = 0.38;
-const ROOF_MIN_M = 1.4;
-const ROOF_MAX_M = 5;
 /** Les murs descendent sous le sol le plus bas de l'emprise (un terrain en pente), en m. */
 const FOOTING_M = 0.5;
+/** Bâtiments posés entre deux pauses : la tranche reste courte. */
+const PER_SLICE = 8;
+/** Et les pièces de façade rangées entre deux pauses. */
+const PIECES_PER_SLICE = 1500;
 
 /** Bardages : blanc, crème, gris perle, jaune paille, bleu pâle, bois. */
 const WALLS = [0xf1efe8, 0xe9dfc8, 0xd9dcdc, 0xe8d9a8, 0xc9d6df, 0xb08a62];
@@ -66,27 +70,33 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
     const r = Math.hypot(b.w, b.d) / 2;
     return !taken.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < c.r + r * 0.6);
   });
-  const mat = () => {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
+  const snowed = (m: THREE.MeshStandardNodeMaterial) => {
     if (winter) coverWithSnow(m, winter, ROOF_SNOW); // les toits et les pans des chalets sous la neige, en hiver
     return m;
   };
-  const lot = (geo: THREE.BufferGeometry, count: number) => {
-    const m = new THREE.InstancedMesh(geo, mat(), Math.max(1, count));
+  const lot = (name: string, geo: THREE.BufferGeometry, count: number, material: THREE.MeshStandardNodeMaterialParameters = {}) => {
+    const m = new THREE.InstancedMesh(geo, snowed(new THREE.MeshStandardNodeMaterial({ roughness: 0.85, ...material })), Math.max(1, count));
+    m.name = `tremblant-${name}`;
     m.castShadow = true;
     m.receiveShadow = true;
     m.frustumCulled = false;
     m.count = 0;
     return m;
   };
-  const walls = lot(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), list.length);
-  const gables = lot(gableGeometry(), list.length);
-  const slabs = lot(new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), list.length);
+  const walls = lot('walls', new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), list.length);
+  // Les pans se voient aussi d'en dessous, au débord.
+  const roofs = lot('roofs', roofGeometry(), list.length, { side: THREE.DoubleSide });
+  // Les pignons, cachés de loin sous le débord, ne se dessinent que près : un seul lot, sans ombres.
+  const gables = lot('gables', pignonGeometry(), list.length);
+  gables.userData.nearby = true;
+  gables.castShadow = false;
+  const slabs = lot('slabs', new THREE.BoxGeometry(1, 0.5, 1).translate(0, 0.25, 0), list.length);
+  const details = new Map<FacadeMesh, Facade[]>(FACADE_MESHES.map((m) => [m, []]));
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const coarse = new CoarseGround(layout);
   for (const [k, b] of list.entries()) {
-    if (k % 60 === 0) yield;
+    if (k % PER_SLICE === 0) yield;
     const c = Math.cos(b.angle);
     const s = Math.sin(b.angle);
     // Sous le plus bas des deux sols : le relief exact, et le maillage grossier qui le remplace au loin.
@@ -103,7 +113,8 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
     dummy.scale.set(b.w, top - base, b.d);
     dummy.updateMatrix();
     walls.setMatrixAt(walls.count, dummy.matrix);
-    walls.setColorAt(walls.count++, color.setHex(b.flat ? WALLS[2 + Math.floor(r * 2)]! : WALLS[Math.floor(r * WALLS.length)]!));
+    const wallHex = b.flat ? WALLS[2 + Math.floor(r * 2)]! : WALLS[Math.floor(r * WALLS.length)]!;
+    walls.setColorAt(walls.count++, color.setHex(wallHex));
     const roofHex = ROOFS[b.roof >= 0 ? b.roof : ROOF_DRAW[Math.floor(hash(b.z, b.x) * ROOF_DRAW.length)]!]!;
     if (b.flat) {
       dummy.position.set(b.x, top, b.z);
@@ -115,15 +126,48 @@ export function* buildRealBuildings(layout: WorldLayout, clearings: { x: number;
       // Le faîte le long du grand côté.
       const along = b.w >= b.d;
       const span = along ? b.d : b.w;
-      dummy.position.set(b.x, top, b.z);
+      const length = along ? b.w : b.d;
+      const height = roofHeight(span);
+      // Le pan descend sous le haut du mur, jusqu'à l'égout du débord : aucun jour entre eux.
+      const drop = (height * EAVES_M) / (span / 2);
       dummy.rotation.set(0, -b.angle + (along ? 0 : Math.PI / 2), 0);
-      dummy.scale.set((along ? b.w : b.d) + 2 * EAVES_M, Math.min(ROOF_MAX_M, Math.max(ROOF_MIN_M, span * ROOF_PITCH)), span + 2 * EAVES_M);
+      dummy.position.set(b.x, top - drop, b.z);
+      dummy.scale.set(length + 2 * EAVES_M, height + drop, span + 2 * EAVES_M);
+      dummy.updateMatrix();
+      roofs.setMatrixAt(roofs.count, dummy.matrix);
+      roofs.setColorAt(roofs.count++, color.setHex(roofHex));
+      dummy.position.set(b.x, top, b.z);
+      dummy.scale.set(length, height, span);
       dummy.updateMatrix();
       gables.setMatrixAt(gables.count, dummy.matrix);
-      gables.setColorAt(gables.count++, color.setHex(roofHex));
+      gables.setColorAt(gables.count++, color.setHex(wallHex));
     }
+    // Une rue de village devant : la façade lui fait face, et porte des commerces.
+    const facing = townFrontage(layout, b);
+    const roadDist = facing
+      ? (x: number, z: number) => nearestOn(facing.e, x, z, Math.max(facing.from, facing.s - 60), Math.min(facing.to, facing.s + 60)).d
+      : (x: number, z: number) => layout.nearestRoad(x, z).dist;
+    for (const f of facadesOf(b, { groundAt: (x, z) => layout.groundY(x, z), base, roadDist, shop: !!facing, snowy: (winter?.at(b.x, b.z) ?? 0) > 0.5, roofHex, wallHex })) details.get(meshOf(f.part))!.push(f);
     clearings.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 + 1.5 });
   }
-  for (const m of [walls, gables, slabs]) if (m.count) group.add(m);
+  for (const m of [walls, roofs, gables, slabs]) if (m.count) group.add(m);
+  for (const [name, placed] of details) {
+    yield;
+    if (!placed.length) continue;
+    const mesh = lot(`bldg-${name}`, facadeGeometry(name), placed.length, { vertexColors: true });
+    mesh.userData.nearby = true; // dessiné seulement autour du cycliste (`NearbyInstances`)
+    mesh.castShadow = false;
+    for (const [i, f] of placed.entries()) {
+      if (i % PIECES_PER_SLICE === PIECES_PER_SLICE - 1) yield;
+      dummy.position.set(f.x, f.y, f.z);
+      dummy.rotation.set(0, f.yaw, 0);
+      dummy.scale.set(f.sx, f.sy, f.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, color.setHex(f.color));
+    }
+    mesh.count = placed.length;
+    group.add(mesh);
+  }
   return group;
 }
