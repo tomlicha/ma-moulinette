@@ -43,14 +43,18 @@ module.exports = async function reprise({ browser, url }) {
   }
 
   /**
-   * L'import part d'un vrai script de la page : lancé par `page.evaluate`, WebKit ne signale pas son rejet (constaté sur
-   * iphone13 : ni `unhandledrejection`, ni reprise pour un fichier absent).
+   * L'import part d'un module de la page, comme ceux de l'application : lancé pendant `page.evaluate`, WebKit ne signale pas son
+   * rejet (constaté sur iphone13 : ni `unhandledrejection`, ni reprise pour un fichier absent).
    */
   const importInPage = (page, path) => page.evaluate((path) => {
     const script = document.createElement('script');
+    script.type = 'module';
     script.textContent = `void import(${JSON.stringify(path)});`;
     document.head.append(script);
   }, path);
+
+  /** Le rechargement brut de Playwright, sans l'attente que lib.cjs peut lui ajouter : c'est le chargement coupé qu'on teste. */
+  const reloadNow = (page) => Object.getPrototypeOf(page).reload.call(page, { waitUntil: 'load' });
 
   // 1. Rechargée dès « load », quand l'application demande encore des centaines de modules.
   {
@@ -59,7 +63,7 @@ module.exports = async function reprise({ browser, url }) {
     for (let i = 0; i < 4; i++) {
       // Le premier passage part d'une page calme ; les suivants, d'une page qui vient d'arriver.
       slow.page = i === 0 ? 0 : SLOW_PAGE_MS;
-      trace.startup.push(await page.reload({ waitUntil: 'load' }).then(() => 'ok', (e) => e.message.split('\n')[0]));
+      trace.startup.push(await reloadNow(page).then(() => 'ok', (e) => e.message.split('\n')[0]));
     }
     await sleep(3000);
     trace.startup.push(await seen());
@@ -73,7 +77,7 @@ module.exports = async function reprise({ browser, url }) {
     await importInPage(page, '/e2e-lent.js');
     await sleep(300);
     slow.page = SLOW_PAGE_MS;
-    const cut = await page.reload().then(() => '', (e) => e.message.split('\n')[0]);
+    const cut = await reloadNow(page).then(() => '', (e) => e.message.split('\n')[0]);
     await sleep(3000);
     trace.reload = { cut, ...(await seen()) };
     if (cut) failures.push(`rechargement coupé : ${cut} (${trace.reload.notes})`);
