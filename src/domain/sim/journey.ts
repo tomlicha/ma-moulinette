@@ -250,7 +250,8 @@ export class Journey implements Course {
 
   /**
    * Routes parcourues de bout en bout à `distanceM`, dans l'ordre : « > » dans leur sens de définition, « < » à contresens,
-   * puis leur id. Une route prise en cours (coureur rejoint) n'en est pas, ni celles d'avant le point où l'on a rejoint. Le carnet des sorties les garde.
+   * puis leur id. Le carnet des sorties les garde. Une route prise en cours (coureur rejoint) n'en est pas, ni celles
+   * d'avant le point où l'on a rejoint.
    */
   riddenRoads(distanceM: number): string[] {
     const roads: string[] = [];
