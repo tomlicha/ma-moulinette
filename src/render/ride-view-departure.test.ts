@@ -19,7 +19,7 @@ function view(everyMs: number) {
     },
     cancelled: 0,
     showFigure: noop,
-    camera: { near: 1, fov: 50, userData: {}, position: { set: noop }, lookAt: noop, updateProjectionMatrix: noop, updateMatrixWorld: noop },
+    camera: { near: 1, fov: 50, position: { set: noop }, lookAt: noop, updateProjectionMatrix: noop, updateMatrixWorld: noop },
     scene: {},
     sky: { position: { copy: noop } },
     p: { x: 0, y: 0, z: 0, set: noop },

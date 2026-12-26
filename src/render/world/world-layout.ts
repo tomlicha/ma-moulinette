@@ -13,9 +13,9 @@ export const ROAD_HALF = 3.5;
 export const ASPHALT_LIFT_M = 0.04;
 /**
  * Relief exagéré : toute altitude est multipliée par ce facteur à l'image (route, terrain, décor), pas dans la physique.
- * Un 6 % réel se voit comme un 10 %.
+ * Un 6 % réel se voit comme un 15 %.
  */
-export const DEFAULT_RELIEF = 1.6;
+export const DEFAULT_RELIEF = 2.5;
 /** Au-delà de cette distance à la route, elle n'influence plus le sol, en m. */
 export const ROAD_INFLUENCE_M = 160;
 /** La ville est pleine jusqu'à cet écart à la route, puis tombe à 0 à la portée de la route (`ROAD_INFLUENCE_M`), en m. */
