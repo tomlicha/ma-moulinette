@@ -27,6 +27,8 @@ export class SensorHub extends Emitter {
   private latest: Partial<Record<Field, { v: number; t: number }>> = {};
   private hr?: { bpm: number; t: number };
   private command?: { label: string; at: number };
+  private cadence?: () => number | undefined;
+  private trainerLive = false;
   private relaying = false;
   private readonly relayListeners: (() => void)[] = [];
 
@@ -58,9 +60,12 @@ export class SensorHub extends Emitter {
   attachTrainer(t: TrainerAdapter) {
     this.trainer = t;
     this.latest = {};
+    this.trainerLive = false;
     this.setRelaying(false);
     t.on('state', (state) => {
-      if (this.trainer !== t || state === 'connected') return;
+      if (this.trainer !== t) return;
+      this.trainerLive = state === 'connected';
+      if (this.trainerLive) return;
       delete this.latest.heartRateBpm;
       this.setRelaying(false);
     });
@@ -88,12 +93,26 @@ export class SensorHub extends Emitter {
     src.on('raw', (s, d) => this.emit('raw', s, d));
   }
 
+  /**
+   * Le capteur de cadence du coureur (app/cadence-link.ts) : tant que `read` rend une valeur, elle remplace celle du
+   * trainer. Rend de quoi publier une nouvelle mesure. Sans trainer connecté, rien n'en sort : on ne roule pas avec un
+   * capteur seul, et il ne doit rien enregistrer.
+   */
+  attachCadence(read: () => number | undefined): (t: number) => void {
+    this.cadence = read;
+    return (t) => {
+      if (this.trainerLive) this.publish(t);
+    };
+  }
+
   private publish(t: number) {
     const merged: Measurement = { t };
     for (const k of FIELDS) {
       const e = this.latest[k];
       if (e && t - e.t <= TRAINER_FRESH_MS) merged[k] = e.v;
     }
+    const rpm = this.trainerLive ? this.cadence?.() : undefined;
+    if (rpm !== undefined) merged.cadenceRpm = rpm;
     if (this.hr && t - this.hr.t <= HR_FRESH_MS) merged.heartRateBpm = this.hr.bpm;
     this.emit('measurement', merged);
   }

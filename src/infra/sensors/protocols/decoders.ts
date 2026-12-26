@@ -52,6 +52,14 @@ export function decodeCyclingPower(b: Uint8Array): CyclingPowerFrame {
   return frame;
 }
 
+/** CSC Measurement (0x2A5B) : seules les données de manivelle nous intéressent (bit1) ; la roue (bit0) les précède. */
+export function decodeCsc(b: Uint8Array): { crank?: NonNullable<CyclingPowerFrame['crank']> } {
+  const r = new Reader(b);
+  const flags = r.u8();
+  if (flags & 0x01) r.skip(6); // roue : tours (u32) + temps (u16)
+  return flags & 0x02 ? { crank: { revs: r.u16(), time1024: r.u16() } } : {};
+}
+
 /** Cadence à partir de deux trames successives de manivelle (compteurs 16 bits, temps en 1/1024 s). */
 export function cadenceFromCrank(
   prev: NonNullable<CyclingPowerFrame['crank']>,

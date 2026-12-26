@@ -15,6 +15,7 @@ const KNOWN = [
   { role: 'hr', id: 'h1', name: 'TICKR 4A1C', lastConnectedAt: 1 },
   { role: 'treadmill', id: 'r1', name: 'WalkingPad R2', lastConnectedAt: 1 },
   { role: 'footpod', id: 'f1', name: 'Stryd', lastConnectedAt: 1 },
+  { role: 'cadence', id: 'c1', name: 'Wahoo CADENCE 1A2B', lastConnectedAt: 1 },
 ];
 
 module.exports = async function devices({ browser, url }) {
@@ -80,6 +81,11 @@ module.exports = async function devices({ browser, url }) {
         connectHr: shown('connect-hr') ? t('connect-hr') : null,
         simShown: shown('connect-sim'),
         disconnectShown: shown('disconnect'),
+        cadenceAddShown: shown('cadence-add'),
+        cadenceRow: shown('cadence-row') ? t('cadence-row-state') : null,
+        cadenceOpen: el('cadence-dialog')?.open ?? false,
+        cadenceRpm: t('cadence-rpm'),
+        cadenceForgetShown: shown('forget-cadence'),
         forgetShown: shown('forget-trainer'),
         protocolShown: shown('trainer-protocol'),
         modes: t('caps'),
@@ -124,6 +130,9 @@ module.exports = async function devices({ browser, url }) {
 
   await sleep(1500);
   await openGarage();
+  // Le capteur de cadence est chargé après le garage : on attend son lien, puis sa ligne.
+  const shown = (id) => page.evaluate((id) => !!document.getElementById(id)?.checkVisibility(), id);
+  await waitFor(() => shown('cadence-add'), 20_000);
   await steps.mark('premier lancement', {
     ...layout,
     kicker: /premier lancement/,
@@ -138,8 +147,27 @@ module.exports = async function devices({ browser, url }) {
     simShown: true,
     disconnectShown: false,
     protocolShown: false,
+    cadenceAddShown: true,
+    cadenceRow: null,
   });
   await shot('vide');
+
+  // Capteur de cadence, facultatif : le lien ouvre sa fenêtre ; le simulé donne 92 tr/min, repris sur l'affiche du trainer.
+  await click('cadence-add');
+  await sleep(300);
+  await steps.mark('capteur de cadence : fenêtre', { cadenceOpen: true, cadenceRpm: '–' });
+  await click('connect-cadence-sim');
+  await waitFor(async () => (await text('cadence-rpm')) === '92');
+  await steps.mark('capteur de cadence simulé branché', { cadenceRpm: '92' });
+  await shot('cadence-fenetre');
+  await page.evaluate(() => document.querySelector('#cadence-dialog [data-close]').click());
+  await sleep(200);
+  await steps.mark('capteur de cadence : ligne du trainer', { ...layout, cadenceOpen: false, cadenceAddShown: false, cadenceRow: '92 tr/min' });
+  await shot('cadence-ligne');
+  await click('disconnect-cadence');
+  // Le simulé n'est pas mémorisé : le lien revient.
+  await waitFor(async () => (await text('cadence-rpm')) === '–');
+  await steps.mark('capteur de cadence débranché', { cadenceAddShown: true, cadenceRow: null });
 
   // L'aide : le lien sous le titre (ordinateur, iPad) ou le « ? » de l'en-tête (téléphone).
   const phone = steps.last.phone;
@@ -233,7 +261,9 @@ module.exports = async function devices({ browser, url }) {
   await page.reload({ waitUntil: 'load' });
   await sleep(2000);
   await openGarage();
+  await waitFor(() => shown('cadence-row'), 20_000);
   await steps.mark('appareils connus, éteints', {
+    cadenceRow: 'Non connecté',
     ...layout,
     title: 'Ton garage',
     trainerLook: 'known',
@@ -243,11 +273,22 @@ module.exports = async function devices({ browser, url }) {
     connectBle: 'Reconnecter',
     connectHr: 'Reconnecter',
     forgetShown: true,
+    cadenceAddShown: false,
     // Sur téléphone, le pilotage ne s'affiche qu'une fois le trainer branché : la hauteur manque.
     protocolShown: !phone,
     trainerHint: (v) => typeof v === 'string' && v.length > 0,
   });
   await shot('connus');
+
+  // Capteur connu, oublié depuis sa fenêtre : le lien revient.
+  await click('cadence-row');
+  await sleep(300);
+  await steps.mark('capteur de cadence connu', { cadenceOpen: true, cadenceForgetShown: true });
+  await click('forget-cadence');
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#cadence-dialog [data-close]').click());
+  await sleep(200);
+  await steps.mark('capteur de cadence oublié', { ...layout, cadenceAddShown: true, cadenceRow: null });
 
   await pickSport('run');
   await sleep(300);

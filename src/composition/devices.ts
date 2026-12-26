@@ -112,6 +112,9 @@ export function composeDevices(w: Wiring): void {
   });
   w.devicesView = devicesView;
 
+  // Le capteur de cadence, facultatif, est chargé à part, le garage d'abord : le lancement ne le paie pas.
+  void w.garageGate.opened.then(() => import('./cadence')).then((m) => m.createCadence(w));
+
   devicesView.setForcedProtocol(w.settings.trainerProtocol());
   devicesView.setSport(w.settings.sport());
 

@@ -36,6 +36,9 @@ export type RecallStatus =
   | { kind: 'permissions-lost' }
   | { kind: 'reconnecting'; names: string[] };
 
+/** Les rôles que ce gestionnaire suit ; le capteur de cadence a le sien (`CadenceLink`). */
+export type ManagedRole = Exclude<DeviceRole, 'cadence'>;
+
 /** Les appareils de la course à pied : le tapis et le capteur de foulée. */
 export type RunRole = 'treadmill' | 'footpod';
 export const RUN_ROLES: readonly RunRole[] = ['treadmill', 'footpod'];
@@ -98,7 +101,7 @@ export class DeviceManager extends TypedEmitter<{
    */
   launchSettled: [];
 }> {
-  private readonly roleStates: Record<DeviceRole, ConnectionState> = {
+  private readonly roleStates: Record<ManagedRole, ConnectionState> = {
     trainer: 'disconnected',
     hr: 'disconnected',
     treadmill: 'disconnected',
@@ -107,7 +110,7 @@ export class DeviceManager extends TypedEmitter<{
   private hr?: HeartRateMonitor & BleDevice;
   private readonly run: Partial<Record<RunRole, RunDevice>> = {};
   /** Appareils que l'application tente de retrouver seule au lancement ; vide une fois cette phase terminée. */
-  private readonly launchPending = new Set<DeviceRole>();
+  private readonly launchPending = new Set<ManagedRole>();
   private readonly bluetooth: BluetoothAccess;
 
   constructor(private readonly deps: DeviceManagerDeps) {
@@ -130,7 +133,7 @@ export class DeviceManager extends TypedEmitter<{
   }
 
   /** État de connexion de chaque rôle. */
-  get states(): Readonly<Record<DeviceRole, ConnectionState>> {
+  get states(): Readonly<Record<ManagedRole, ConnectionState>> {
     return this.roleStates;
   }
 
@@ -217,7 +220,8 @@ export class DeviceManager extends TypedEmitter<{
    */
   async reconnectKnown(): Promise<void> {
     const { log } = this.deps;
-    const known = this.deps.registry.list();
+    // Le capteur de cadence se retrouve tout seul (composition/cadence.ts) : endormi, il ne doit pas retarder le lancement.
+    const known = this.deps.registry.list().filter((k) => k.role !== 'cadence');
     this.emit('changed');
     if (!this.bluetooth.available()) return;
     if (!known.length) return this.emit('recall', { kind: 'first-use' });
@@ -242,7 +246,7 @@ export class DeviceManager extends TypedEmitter<{
     }
     if (!found.size) return this.emit('recall', { kind: 'permissions-lost' });
     log(`lancement : ${[...found.values()].map((d) => d.name ?? 'appareil').join(', ')} retrouvé(s) sans clic, connexion en cours`);
-    for (const role of found.keys()) this.launchPending.add(role);
+    for (const role of found.keys()) this.launchPending.add(role as ManagedRole);
     const trainerDevice = found.get('trainer');
     if (trainerDevice) {
       const trainer = this.deps.createBleTrainer();
