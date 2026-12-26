@@ -41,7 +41,7 @@ Captures d'un prototype jetable : le vrai garage 3D, avec l'écran élargi et le
 ![Sans compte](captures/ordinateur/4-sans-compte.jpg)
 ![Téléphone couché](captures/ordinateur/5-telephone.jpg)
 
-- **En haut** : « Où vont tes données », la pastille du nom (avec l'état de la route : point vert, « en ligne ») et la croix.
+- **En haut** : « Tes comptes reliés », la pastille du nom (avec l'état de la route : point vert, « en ligne ») et la croix.
 - **Cartes** : logo dans une tuile, nom, ce qu'il apporte. Reliée : blanche, bord vert, coche. Pas reliée : en retrait, bouton « Relier » en contour.
 - **Au centre** : la roue de la Moulinette et le nombre de services reliés (« Relie ton carnet d'entraînement » si aucun carnet ne l'est). Une pointe verte dit le sens.
 - **En bas** : « Changer de nom », « Mes données », « Dernière sortie · date, durée » s’il y en a une de sauvegardée (même sans les comptes), « Compatible with Strava » ; sans compte, la ligne légale actuelle reste sous le bouton Strava (précisé au plan).

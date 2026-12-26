@@ -101,6 +101,12 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   :root:where([data-home=classic]) .home .calendar-label { display: none; }
 }
 
+/* Au garage, la même carte et la même croix que les autres panneaux (ui/home/home.css) ; plus large, pour ses lignes. */
+:where(:root:not([data-home=classic])) .cal-panel { height: calc(100% - 32px); margin: 16px; width: min(560px, calc(100% - 32px)); border-radius: var(--radius-card); overflow: hidden; box-shadow: 0 18px 48px rgb(0 0 0 / .25); }
+:where(:root:not([data-home=classic])) .cal-head { padding: 20px 20px 12px 22px; }
+:where(:root:not([data-home=classic])) .cal-title { font-size: 2rem; line-height: 1.05; }
+:where(:root:not([data-home=classic])) .cal-close { border: 0; background: rgb(90 60 30 / .08); }
+
 /* Fenêtre étroite : la barre « ta sortie » est sur deux lignes. */
 @media (max-width: 700px) and (min-height: 601px) { .cal-room { bottom: 182px; } }
 
@@ -127,4 +133,8 @@ body:has(:is(.garage-panel, .home-seances)[data-open]) .cal-room { display: none
   html[data-home='classic'] .cal-room { left: 12px; top: auto; bottom: 102px; }
   /* Ancien menu : avec une pastille de plus, l'en-tête déborde sur le titre du monde ; il descend sous elle. */
   html[data-home='classic'] .home-world-txt { top: 70px; }
+  :where(:root:not([data-home=classic])) .cal-panel { width: 540px; height: 100%; margin: 0; border-radius: 0; }
+  :where(:root:not([data-home=classic])) .cal-head { padding: 10px max(14px, env(safe-area-inset-right)) 4px 24px; }
+  :where(:root:not([data-home=classic])) .cal-title { font-size: 1.7rem; }
+  :where(:root:not([data-home=classic])) .cal-close { background: rgb(90 60 30 / .08); }
 }

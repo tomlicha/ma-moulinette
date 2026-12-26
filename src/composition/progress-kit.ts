@@ -65,7 +65,7 @@ export function createProgressKit(w: Wiring) {
   };
   const closet = setupClosetScreen({
     ...access,
-    // « Ma tenue » des défis : au garage, la Progression ouverte dessous se ferme aussi.
+    // « Ta tenue » des défis : au garage, la Progression ouverte dessous se ferme aussi.
     openOutfit: () => {
       if (!w.openGarageWardrobe?.()) return false;
       screen.hide();
@@ -116,7 +116,7 @@ export function createProgressKit(w: Wiring) {
   const chip = new LevelChip($('home-rider-open'));
   const screen = setupProgressScreen({
     openRider: () => (w.openGarageRider?.() ? screen.hide() : w.riderProfile.open()),
-    // « Ma fiche », « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
+    // « Ta fiche », « Vestiaire » et « Défis » : au garage s'il est là (penderie, vitrine), la Progression se ferme ; sinon l'ancien écran.
     openCloset: (tab) => ((tab === 'outfit' ? w.openGarageWardrobe?.() : w.openGarageShowcase?.()) ? screen.hide() : closet.show(tab)),
     choose(level, pieceId) {
       take(level, pieceId);

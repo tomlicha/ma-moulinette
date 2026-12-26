@@ -80,6 +80,8 @@ module.exports = async function garage({ browser, url }) {
       const open = [...document.querySelectorAll('.garage-panel[data-open], .home-seances[data-open]')].map((e) => e.id);
       const panel = open.length ? document.getElementById(open[0]) : null;
       const stage = globalThis.__moulinetteGarage;
+      const sidePanel = document.querySelector('dialog[open] .cal-panel, .garage-panel[data-open], .home-seances[data-open]');
+      const head = sidePanel?.querySelector('.cal-head, .garage-panel-head, .home-seances-head');
       return {
         label,
         garage: document.querySelector('.home').dataset.garage,
@@ -161,6 +163,24 @@ module.exports = async function garage({ browser, url }) {
         slotsReady: [...document.querySelectorAll('.trip-slot')].map((e) => e.hasAttribute('data-ready')).join(','),
         slotsFit: [...document.querySelectorAll('.trip-slot, #home-ride')].every((e) => vis(e) && inScreen(e) && Math.min(e.offsetWidth, e.offsetHeight) >= 44),
         tripCut: [...document.querySelectorAll('.trip-slot [data-t]')].some((e) => e.scrollWidth > e.clientWidth + 1),
+        // Le menu du haut : ses entrées, assez grandes pour un doigt, dans l'écran, sans toucher la marque ; aucune étiquette au repos.
+        menu: vis(document.getElementById('garage-menu')) ? [...document.querySelectorAll('#garage-menu [data-menu]')].map((b) => b.dataset.menu).join(',') : '',
+        menuNames: [...document.querySelectorAll('#garage-menu [data-menu]')].map((b) => b.getAttribute('aria-label')).join(' ; '),
+        menuFits: [...document.querySelectorAll('#garage-menu [data-menu]')].every((b) => {
+          const r = b.getBoundingClientRect();
+          const brand = document.querySelector('.home > .home-top .home-brand').getBoundingClientRect();
+          return vis(b) && inScreen(b) && Math.min(r.width, r.height) >= 44 && b.scrollWidth <= b.clientWidth + 1 && (r.left >= brand.right || r.top >= brand.bottom);
+        }),
+        tagsShown: [...document.querySelectorAll('.garage-spot-tag')].filter((t) => vis(t) && getComputedStyle(t).opacity !== '0' && !t.parentElement.matches(':hover, :focus-visible')).length,
+        menuFocus: document.activeElement?.dataset?.menu ?? '',
+        // Le panneau de droite ouvert : son titre, sa largeur, et sa croix (depuis la droite, depuis le haut, taille).
+        panelTitle: head?.querySelector('h2').textContent ?? '',
+        panelWidth: head ? Math.round(sidePanel.getBoundingClientRect().width) : 0,
+        cross: (() => {
+          const r = head?.querySelector('.cal-close, .garage-panel-close, .home-seances-close').getBoundingClientRect();
+          return r ? [innerWidth - r.right, r.top, r.width].map(Math.round).join(',') : '';
+        })(),
+        oldChips: ['home-style-chip', 'home-rider-open'].filter((id) => vis(document.getElementById(id))).join(','),
         rideBlocked: document.getElementById('home-ride').getAttribute('aria-disabled') === 'true',
         attached: stage?.attached ?? null,
         dialog: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.className).join(','),
@@ -175,7 +195,7 @@ module.exports = async function garage({ browser, url }) {
         // « Avec les amis » : une tuile par ami, « ▸ » quand on peut le rejoindre.
         mates: [...document.querySelectorAll('#calendar-panel[open] .cal-friend')].map((t) => t.querySelector('.cal-friend-name').textContent + (t.querySelector('button') ? '▸' : '')).join(','),
         // La vitrine des défis : le compte au titre, la place choisie, et ses places posées dans l'écran.
-        showcaseTitle: document.getElementById('garage-showcase-title').textContent,
+        showcaseCount: document.getElementById('garage-showcase-kicker').textContent,
         showcaseCard: document.querySelector('#garage-showcase-body .gs-name')?.textContent ?? '',
         places: [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => vis(b) && inScreen(b)).length,
         placeOn: document.querySelector('#garage-places .gs-place[aria-pressed="true"]')?.dataset.defi ?? '',
@@ -216,6 +236,53 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(400);
   await steps.mark('case « Parcours » refermée', { dialog: '', focus: 'trip-course' });
+
+  // Le menu du haut : chaque entrée ouvre ce qu'ouvre son objet, puis reprend le focus.
+  const scene3d = await page.evaluate(() => document.querySelector('.home').dataset.garage === 'ready');
+  await steps.mark('menu au repos', { menu: 'friends,challenges,outfit,me,settings', menuNames: /^Amis.* ; Défis ; Tenue.* ; Moi.* ; Réglages/, menuFits: true, oldChips: '', ...(scene3d ? { tagsShown: 0 } : {}) });
+  const entry = async (name, opened, expected) => {
+    await page.locator(`[data-menu="${name}"]`).click();
+    await opened();
+    await steps.mark(`menu : ${name}`, expected);
+    await page.keyboard.press('Escape');
+    await waitFor(() => !document.querySelector('.garage-panel[data-open], dialog[open]'));
+    await sleep(400);
+    await steps.mark(`menu : ${name}, refermé`, { open: '', dialog: '', menuFocus: name });
+  };
+  await entry('friends', () => waitFor(() => !!document.querySelector('#calendar-panel[open]') && document.querySelector('.cal-panel').getAnimations().length === 0, undefined, 30_000), { dialog: /calendar-panel/ });
+  if (scene3d) {
+    await entry('challenges', () => panelSettled('garage-showcase'), { open: 'garage-showcase', menu: '' });
+    await entry('outfit', () => panelSettled('garage-wardrobe'), { open: 'garage-wardrobe', menu: '' });
+    await entry('me', () => panelSettled('garage-rider'), { open: 'garage-rider', menu: '', riderFits: true });
+    // Le niveau, en tête de la fiche, mène à la progression.
+    await waitFor(() => /^Niveau \d+/.test(document.querySelector('#garage-rider-level b').textContent), undefined, 30_000);
+    await page.locator('[data-menu="me"]').click();
+    await panelSettled('garage-rider');
+    await page.locator('#garage-rider-level').click();
+    await waitFor(() => !!document.querySelector('.progress-screen[open]'), undefined, 30_000);
+    await steps.mark('niveau : la progression', { open: '', dialog: /progress-screen/ });
+    await page.keyboard.press('Escape');
+    await sleep(400);
+  }
+  await entry('settings', () => panelSettled('garage-settings'), { open: 'garage-settings', menu: '', panelFits: true });
+  // Les panneaux de droite se ressemblent : le titre dit la fonction, la croix ne bouge pas, une même largeur (les amis, plus large).
+  const looks = ['friends', ...(scene3d ? ['challenges', 'outfit', 'me'] : []), 'settings'].map((name) => ({ name, ...steps.byLabel(`menu : ${name}`) }));
+  const titles = { friends: 'Avec les amis', challenges: 'Tes défis', outfit: 'Ta tenue', me: 'Ta fiche', settings: 'Réglages' };
+  const settings = looks.at(-1);
+  for (const l of looks) {
+    if (l.panelTitle !== titles[l.name]) steps.fail(`${l.name} : titre « ${l.panelTitle} »`);
+    if (l.cross !== settings.cross) steps.fail(`${l.name} : croix en ${l.cross}, attendue en ${settings.cross}`);
+    if (l.name !== 'friends' && l.panelWidth !== settings.panelWidth) steps.fail(`${l.name} : large de ${l.panelWidth}, attendu ${settings.panelWidth}`);
+  }
+  // « Comptes reliés » : l'écran de l'ordinateur prend la place du panneau ; le focus revient à « Réglages ».
+  await page.locator('[data-menu="settings"]').click();
+  await panelSettled('garage-settings');
+  await page.locator('[data-row="accounts"]').click();
+  await waitFor(() => !!document.querySelector('#garage-computer[data-arrived]'), undefined, 30_000);
+  await steps.mark('réglages : comptes reliés', { open: 'garage-computer' });
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await steps.mark('comptes reliés refermés', { open: '', menuFocus: 'settings' });
   await waitFor(() => !globalThis.__moulinetteGarage?.frame || (globalThis.__moulinetteGarage.frame.atHome && !globalThis.__moulinetteGarage.frame.busy), undefined, 30_000);
 
   // Les modèles demandés d'avance servent au chargeur : chacun n'est téléchargé qu'une fois, sur chaque moteur.
@@ -323,7 +390,7 @@ module.exports = async function garage({ browser, url }) {
     await panelSettled('garage-showcase');
     await waitFor(() => [...document.querySelectorAll('#garage-places .gs-place')].filter((b) => !b.hidden).length === 22, undefined, 30_000);
     await sleep(800);
-    await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseTitle: '1 sur 22', places: 22, placesShown: true, stepsFit: 'true,true' });
+    await steps.mark('vitrine ouverte', { open: 'garage-showcase', panelFits: true, scrim: false, dialog: '', showcaseCount: '1 sur 22', places: 22, placesShown: true, stepsFit: 'true,true' });
     // Caméra de près : rien n'est redessiné derrière la porte, même quand le garage bouge (la place change, la vitrine s'éclaire).
     await page.locator('#garage-showcase .gs-step[aria-label="Défi suivant"]').click();
     await sleep(200);
@@ -497,7 +564,7 @@ module.exports = async function garage({ browser, url }) {
   await page.keyboard.press('Escape');
   await sleep(400);
 
-  // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au repos, son étiquette la résume.
+  // Le personnage ouvre sa fiche dans le garage (sans scène 3D : la fenêtre « Mon coureur ») ; au survol, son étiquette la résume.
   // D'abord la caméra revenue de l'ordinateur : en chemin, les étiquettes se croisent.
   await waitFor(() => !globalThis.__moulinetteGarage?.frame || (globalThis.__moulinetteGarage.frame.atHome && !globalThis.__moulinetteGarage.frame.busy), undefined, 30_000);
   await steps.mark('étiquette du coureur', { riderTag: /^Moi · \d+ W · \d+,\d\d W\/kg$/, tagClear: true });
@@ -705,7 +772,7 @@ module.exports = async function garage({ browser, url }) {
       const kit = performance.getEntriesByType('resource').filter((e) => /garage-(kit|view)/.test(e.name)).length;
       return {
         missing: need.filter((sel) => !seen(sel)).join(','),
-        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading', '#garage-gear', '#garage-wardrobe', '#garage-showcase', '.garage-places', '#garage-computer'].filter((sel) => seen(sel)).join(','),
+        garageLeft: ['.garage-canvas', '.garage-spots', '.garage-loading', '#garage-menu', '#garage-settings', '#garage-gear', '#garage-wardrobe', '#garage-showcase', '.garage-places', '#garage-computer'].filter((sel) => seen(sel)).join(','),
         scene: !!document.querySelector('.home').dataset.garage || !!globalThis.__moulinetteGarage?.attached,
         noScroll: document.scrollingElement.scrollHeight <= innerHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
         kit,
@@ -716,7 +783,9 @@ module.exports = async function garage({ browser, url }) {
     const wrong = Object.entries({ missing: '', garageLeft: '', scene: false, noScroll: true, ...more }).filter(([k, v]) => s[k] !== v);
     if (wrong.length) steps.fail(`${label} : ${wrong.map(([k]) => `${k} = ${s[k]}`).join(', ')}`);
   };
-  await page.locator('#home-style-chip').click();
+  await page.locator('[data-menu="settings"]').click();
+  await panelSettled('garage-settings');
+  await page.locator('[data-row="classic"]').click();
   await sleep(600);
   await expectClassic('ancien menu');
   // Ancien menu : pas de scène, donc pas de trajet ; « Rouler » attend le monde, puis le blanc et la sortie. La sortie en cours est arrêtée d'abord.

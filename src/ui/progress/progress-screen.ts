@@ -45,7 +45,7 @@ const TEMPLATE = `
     <div class="cb-nav" data-p="nav">
       <button type="button" data-p="outfit">Vestiaire<i class="pg-count" data-p="count" hidden></i></button>
       <button type="button" data-p="challenges">Défis</button>
-      <button type="button" data-p="rider">Ma fiche<span data-p="brief"></span></button>
+      <button type="button" data-p="rider">Ta fiche<span data-p="brief"></span></button>
     </div>
     <section class="cb-level" data-p="level">
       <div class="cb-name"><b data-p="number"></b><div><span>Niveau</span><i data-p="stage"></i><small data-p="total"></small></div></div>

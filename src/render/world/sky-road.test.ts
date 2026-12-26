@@ -52,5 +52,5 @@ describe('buildSkyRoadSteps', () => {
   });
 });
 
-/** Relevé avant la découpe en tranches, repris quand l'Arche a commencé au bord de la Gare (23 décembre 2026). */
-const EXPECTED = { count: 237672, prints: ['c78a1c07', 'be1a7d4e', 'cf51949d', '608c9945', '746dcda2'] };
+/** Relevé avant la découpe en tranches, repris quand l'Arche a commencé au bord de la Gare (23 décembre 2026), puis avec le relief à 2,5 (essai du 25). */
+const EXPECTED = { count: 237672, prints: ['66726d33', '309952c1', 'cf51949d', '608c9945', '746dcda2'] };

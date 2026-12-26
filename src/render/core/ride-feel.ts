@@ -12,7 +12,7 @@ export const FEEL_GRADE_PCT = 10;
 /** Distance du point visé devant le cycliste, en m. */
 export const LOOK_AHEAD_M = 14;
 /** Part de la montée du point visé que la caméra suit : 0 = regard horizontal, 1 = regard le long de la route. */
-export const LOOK_FOLLOW = 0.7;
+export const LOOK_FOLLOW = 0.15;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
