@@ -81,6 +81,7 @@ const SCENARIOS = {
     'src/app/{group-session,group-departure,warm-up,follow-session,friends-list}.ts', 'src/domain/group/**', 'src/ui/online/**', 'src/ui/ride/{follow-view,near-riders,rider-tags}.ts',
     'src/infra/net/{world-client,group-protocol,protocol,friends,interpolation}.ts', 'src/composition/{group,online,online-kit,group-ride-kit,ride}.ts',
     'src/app/ride-session.ts', 'src/domain/sim/ride.ts', 'src/composition/virtual-riders.ts', 'src/render/riders/group-formation.ts',
+    'src/render/core/chase-pack.ts', 'src/render/ride-view.ts', 'src/render/riders/leader-marker.ts',
   ],
   calendar: [
     'src/ui/calendar/**', 'src/composition/{calendar,calendar-kit,garage-kit,group,online-kit}.ts', 'src/app/{events-book,group-session,invite-flow}.ts',

@@ -40,3 +40,12 @@ describe('Traffic', () => {
     expect(traffic.update(0.05, { point: at(0), speedMs: 0 }, [remote(2, 0, 0), remote(7, 0, 0)]).self).toBeCloseTo(-1.6, 1);
   });
 });
+
+describe('Traffic en peloton', () => {
+  it('ma place dans le peloton déplace ma voie', () => {
+    const traffic = new Traffic(-1.6);
+    let self = 0;
+    for (let i = 0; i < 100; i++) self = traffic.update(0.05, { point: at(0), speedMs: 8, sideM: 0.6 }, []).self;
+    expect(self).toBeCloseTo(-1, 1);
+  });
+});

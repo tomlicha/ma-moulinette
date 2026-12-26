@@ -114,6 +114,12 @@ export function composeOnline(w: Wiring): void {
 
   // La vue place les membres du groupe autour de moi (render/riders/group-formation.ts).
   w.leaderSlot = () => groups.markedLeaderSlot;
+  // Les relais et le serré du peloton se règlent sur la séance du groupe (domain/group/pack.ts, chargé avec la vue).
+  w.packInfo = () => {
+    const g = groups.group;
+    const selfRank = g && groups.running ? g.members.findIndex((m) => m.slot === w.world.slot) : -1;
+    return g && selfRank >= 0 ? { elapsedS: groups.elapsedS(), selfRank, selfSlot: w.world.slot!, workout: g.workout, ftpW: g.ftpW } : undefined;
+  };
   const here = w.ridersHere;
   w.ridersHere = () => here().map((r) => ({ ...r, groupRank: groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1 }));
 

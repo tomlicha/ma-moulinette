@@ -34,6 +34,16 @@ export class LaneMotion {
     return this.speed;
   }
 
+  /** Suit `targetM` telle quelle (elle glisse déjà), sans dépasser la vitesse en travers d'un coureur. */
+  follow(dtS: number, targetM: number): void {
+    const most = MOVE_MAX_MS * dtS;
+    const step = Math.max(-most, Math.min(most, targetM - this.offset));
+    this.offset += step;
+    this.speed = dtS > 0 ? step / dtS : 0;
+    this.held = this.eased = this.offset;
+    this.returningS = 0;
+  }
+
   /** Avance de `dtS` secondes vers `targetM` ; `restM` : sa place quand il ne double personne. */
   step(dtS: number, targetM: number, restM: number): void {
     // Un retour se rapproche de sa place sans la franchir : aller de l'autre côté, c'est faire de la place, tout de suite.

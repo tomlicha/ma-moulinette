@@ -47,6 +47,7 @@ import type { WorkoutSession } from '../app/workout-session';
 import type { RemoteRiderView, WorldClient } from '../infra/net/world-client';
 import type { KeyValueStore } from '../shared/util/key-value-store';
 import type { Quality } from '../render/core/quality';
+import type { PackInfo } from '../render/riders/group-formation';
 import type { LazyWorkoutEditor } from '../ui/editor/lazy-editor';
 import type { setupRecap } from '../ui/recap/recap';
 import type { setupRideMenu } from '../ui/ride/ride-menu';
@@ -216,6 +217,8 @@ export interface Wiring {
   ridersHere: () => RemoteRiderView[];
   /** Le meneur de la séance de groupe à repérer dans la vue (`composition/online.ts`) ; `undefined` : personne. */
   leaderSlot: () => number | undefined;
+  /** La séance de groupe qui roule, pour le peloton de la vue ; `undefined` hors groupe. */
+  packInfo: () => PackInfo | undefined;
   riderInputs: RiderInputs;
   riderProfile: ReturnType<typeof setupRiderProfile>;
   /** Masse, FTP, allure ou sport ont pu changer : l'étiquette du coureur au garage et sa fiche suivent. */

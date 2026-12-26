@@ -12,7 +12,8 @@ import { Runner, runnerSteps } from './riders/runner';
 import type { Gait } from '../domain/run/energetics';
 import { OthersLayer, type RiderTag } from './riders/others';
 import { isParked } from '../domain/progress/wardrobe/look';
-import { inFormation } from './riders/group-formation';
+import { GroupFormation, type PackInfo } from './riders/group-formation';
+import { chasePull, PACK_BACK_M, PACK_UP_M } from './core/chase-pack';
 import { LeaderMarker } from './riders/leader-marker';
 import type { LeaderBeacon } from './riders/leader-sight';
 import { Traffic } from './riders/traffic';
@@ -208,6 +209,10 @@ export class RideView {
   private cameraLane = LANE_M;
   private othersSource: () => readonly RemoteRiderView[] = () => [];
   private leaderSource: () => number | undefined = () => undefined;
+  private packSource: () => PackInfo | undefined = () => undefined;
+  private readonly formation = new GroupFormation();
+  /** Part du recul de la caméra en peloton (`chase-pack`), 0 à 1. */
+  private packPull = 0;
   private readonly leader = new LeaderMarker();
   private readonly sky: THREE.Mesh;
   private readonly world: World;
@@ -703,6 +708,11 @@ export class RideView {
     this.leaderSource = source;
   }
 
+  /** La séance de groupe qui roule, pour placer le peloton : appelée à chaque image ; `undefined` : hors groupe. */
+  setPack(source: () => PackInfo | undefined) {
+    this.packSource = source;
+  }
+
   /** Portes des paliers de séance à venir, vide hors séance. */
   setGates(
     { state, runner, paused }: { state?: WorkoutState; runner?: WorkoutRunner; paused: boolean },
@@ -830,7 +840,7 @@ export class RideView {
   }
 
   /**
-   * Caméra de poursuite : 4,4 m derrière, 1,85 m au-dessus, et le regard posé sur la route 14 m devant. Ce regard monte
+   * Caméra de poursuite : 4,4 m derrière, 1,85 m au-dessus (un peu plus en peloton, `chase-pack`), et le regard posé sur la route 14 m devant. Ce regard monte
    * avec la route (`lookHeight`) : en côte la vue se redresse, l'horizon descend à l'écran et la route se dresse devant ;
    * en descente elle plonge. Le champ de vision se resserre en côte et s'élargit en descente et à grande vitesse.
    */
@@ -843,13 +853,18 @@ export class RideView {
     const orbit = cabin && lift ? k * cabin.orbitRad * Math.sin(lift.progress * 2 * Math.PI) : 0;
     const f = forwardOf(this.heading + orbit);
     this.fwd.set(f.x, 0, f.z);
-    const back = CHASE_BACK_M + (cabin?.backM ?? 0) * k;
+    const chaseBackM = CHASE_BACK_M + PACK_BACK_M * this.packPull;
+    // Écrit sur le canevas (au décimètre, hors cabine) : les scénarios de bout en bout le lisent.
+    const chase = chaseBackM.toFixed(1);
+    if (this.canvas.dataset.chase !== chase) this.canvas.dataset.chase = chase;
+    const back = chaseBackM + (cabin?.backM ?? 0) * k;
     // Elle ne suit le coureur qui change de ligne qu'avec retard et à moitié (`chaseLane`).
     this.cameraLane = chaseLane(this.cameraLane, this.lane, this.laneOf(this.journey.pointAt(this.dist).edgeId), dtS);
     const side = sideOf(this.heading);
     const cx = this.p.x + side.x * (this.cameraLane - this.lane);
     const cz = this.p.z + side.z * (this.cameraLane - this.lane);
-    this.camTarget.set(cx - this.fwd.x * back, this.p.y + CHASE_UP_M + (cabin?.upM ?? 0) * k, cz - this.fwd.z * back);
+    const up = CHASE_UP_M + PACK_UP_M * this.packPull + (cabin?.upM ?? 0) * k;
+    this.camTarget.set(cx - this.fwd.x * back, this.p.y + up, cz - this.fwd.z * back);
     if (!this.cameraReady) {
       this.camera.position.copy(this.camTarget);
       this.cameraReady = true;
@@ -955,8 +970,11 @@ export class RideView {
     // Dans l'ascenseur, la distance avance au pas de la cabine, pas à la vitesse des jambes (voir `Ride`).
     const lift = this.journey.liftAt(this.dist);
     this.shownDistance.step(now, dt, lift ? lift.lengthM / lift.durationS : speedMs);
-    const riders = inFormation(this.othersSource(), this.dist, speedMs, (d) => this.journey.pointAt(d));
-    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs }, riders.filter((r) => !isParked(r)));
+    const me = { dist: this.dist, speedMs, powerW: this.state.powerW };
+    const pack = this.formation.update(dt, this.othersSource(), me, this.packSource(), (d) => this.journey.pointAt(d));
+    const riders = pack.riders;
+    this.packPull = chasePull(this.packPull, pack.behind, dt);
+    const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs, sideM: pack.selfSideM }, riders.filter((r) => !isParked(r)));
     // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.
     this.setLane(lanes.self + this.laneOf(this.journey.pointAt(this.dist).edgeId) - LANE_M);
     this.place(this.dist, dt);
