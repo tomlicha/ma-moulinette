@@ -3,7 +3,8 @@
 // simulée où Lucie roule devant. Le coureur la suit depuis l'encart (« Suivre »), voit l'écart, est suivi à son tour par Marc
 // et le renvoie, arrête, puis apprend que le coureur suivi est parti. Le réglage « me rejoindre » part à la salle.
 // Puis une séance de groupe : ce que l'appareil envoie à la salle (distance, heure, vitesse) doit concorder, sans quoi les
-// autres voient ce coureur avancer par à-coups.
+// autres voient ce coureur avancer par à-coups. Enfin une balade, créée depuis le panneau « En ligne » : chacun dit sa
+// distance, et distancé par Lucie on est aidé.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, waitForRender, screenshot } = require('../lib.cjs');
@@ -103,6 +104,12 @@ module.exports = async function group({ playwright, browser, url }) {
       const msg = JSON.parse(m);
       heard.push(msg);
       if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));
+      // Comme la salle : une balade créée ouvre son groupe, Lucie dedans ; départ dans une seconde.
+      if (msg.type === 'groupCreate' && msg.workout.freeRide) {
+        const members = [{ slot: 1, name: 'Tom L.' }, { slot: 2, name: 'Lucie' }];
+        const group = { id: 'b1', name: 'Balade de Tom L.', workout: msg.workout, courseId: msg.courseId, t0: Date.now() + 1000, members, ftpW: msg.ftpW, massKg: msg.massKg, leader: 1, routes: [] };
+        ws.send(JSON.stringify({ type: 'groupState', group }));
+      }
       // Comme la salle : la place annoncée est redite à tout le groupe, soi compris.
       if (msg.type === 'groupZone') ws.send(JSON.stringify({ type: 'groupZone', slot: 1, zone: msg.zone }));
       if (msg.type === 'follow' && msg.slot === 2) {
@@ -412,6 +419,45 @@ module.exports = async function group({ playwright, browser, url }) {
   await steps.mark('seul de nouveau : la caméra revient', () => (back ? undefined : `caméra à ${backAt} m`));
   await click('ride-toggle');
   clearInterval(timer);
+
+  // Balade de groupe : créée depuis le panneau « En ligne », sans séance ni ERG ; Lucie reste 80 m devant.
+  await sleep(500);
+  await page.evaluate(() => document.getElementById('recap')?.close());
+  await click('home-online-chip');
+  await waitFor(() => document.querySelector('[data-o="create"]')?.disabled === false && !!document.querySelector('[data-o="workout"] option[value="balade:1800"]'));
+  await page.evaluate(() => {
+    const e = document.querySelector('[data-o="workout"]');
+    e.value = 'balade:1800';
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+    document.querySelector('[data-o="create"]')?.click();
+  });
+  timer = setInterval(() => {
+    const mine = last('groupDistance')?.distanceM ?? 0;
+    socket.send(JSON.stringify({ type: 'groupDistance', slot: 2, distanceM: mine + 80, pedalling: true }));
+  }, 500);
+  await waitFor(() => /Balade · 2 · .*Aide \+/.test(document.getElementById('crowd')?.textContent ?? ''), 30_000);
+  await steps.mark('balade : distancé, je suis aidé et la pastille le dit', (s) => {
+    const created = last('groupCreate');
+    if (created?.workout?.freeRide !== true) return `groupCreate = ${JSON.stringify(created)}`;
+    if (!/Balade · 2 · −\d+ m · Aide \+\d+ %/.test(s.crowd ?? '')) return `pastille = ${s.crowd}`;
+    const said = last('groupDistance');
+    if (!(said?.distanceM > 0) || said.pedalling !== true) return `la salle a reçu : ${JSON.stringify(said)}`;
+  });
+  await page.evaluate(() => document.getElementById('online-panel')?.close());
+  await redraw();
+  await shot('11-balade');
+  await click('home-online-chip');
+  await waitFor(() => document.querySelector('[data-o="lobby"]')?.hidden === false);
+  const left = heard.filter((m) => m.type === 'groupLeave').length;
+  await page.evaluate(() => document.querySelector('[data-o="leave"]')?.click());
+  await waitFor(() => !/Balade/.test(document.getElementById('crowd')?.textContent ?? ''));
+  await steps.mark('balade quittée : la pastille redit la salle', (s) => {
+    if (/Balade/.test(s.crowd ?? '')) return `pastille = ${s.crowd}`;
+    if (heard.filter((m) => m.type === 'groupLeave').length !== left + 1) return 'la salle n’a pas reçu « groupLeave »';
+  });
+  clearInterval(timer);
+  await page.evaluate(() => document.getElementById('online-panel')?.close());
+  await click('ride-toggle');
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.
   const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));
   if (real.length) steps.fail(`erreurs de la page : ${real.slice(0, 3).join(' | ')}`);

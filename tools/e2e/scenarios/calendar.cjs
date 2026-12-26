@@ -426,11 +426,16 @@ module.exports = async function calendar({ browser, url }) {
   await page.fill('#calendar-panel [data-c="date"]', day);
   await page.fill('#calendar-panel [data-c="time"]', '19:00');
   await page.selectOption('#calendar-panel [data-c="course"]', 'col');
+  // Une balade : en tête de la liste, et l'aide du formulaire dit comment on roulera.
+  await page.selectOption('#calendar-panel [data-c="workout"]', 'balade:3600');
+  const hint = await page.textContent('#calendar-panel [data-c="hint"]');
+  if (!/ceux de derrière sont aidés/.test(hint ?? '')) steps.fail(`aide du formulaire = ${hint}`);
   await tap('#calendar-panel [data-c="submit"]');
   await waitFor(page, () => !!document.querySelector('#calendar-panel [data-invite="e-new"] button:disabled'));
   await sleep(300);
-  await steps.mark('programmé depuis « Inviter » : invité dans la foulée', (s) => {
+  await steps.mark('balade programmée depuis « Inviter » : invité dans la foulée', (s) => {
     const [create, invite] = posts.slice(planned);
+    if (create?.create?.workout?.freeRide !== true) return `envoi = ${JSON.stringify(create)}`;
     if (!create?.create || JSON.stringify(invite) !== JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } })) return `envois = ${JSON.stringify(posts.slice(planned))}`;
     if (s.title !== 'Inviter Zoé' || !s.invites.includes('e-new:✓ Invitation envoyée')) return `titre = ${s.title}, lignes = ${s.invites}`;
     return fits(s);
