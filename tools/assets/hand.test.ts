@@ -1,12 +1,13 @@
-import { Vector3 } from 'three';
+import { Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, SKELETON, solvePose, solveTorsoAngle, type Pose } from '../../src/render/riders/rider-pose.ts';
 import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { BIKE_FIT, HOOD_X, hoodDistance } from './bike.ts';
-import { addHand, clipForearm } from './hand.ts';
+import { armTube } from './avatar.ts';
+import { addHand, clipForearm, wristAcross, type HandGrip } from './hand.ts';
 import { MeshBuilder } from './mesh.ts';
-import type { Shape } from './sdf.ts';
+import { Body, Tube, type Shape } from './sdf.ts';
 
 const boneIndex = (name: string) => SKELETON.findIndex((b) => b.bone === name);
 const v = (p: { x: number; y: number; z: number }) => new Vector3(p.x, p.y, p.z);
@@ -127,5 +128,59 @@ describe('raccord au poignet', () => {
     const w = v(pose.joints.wrist_l);
     expect(arm.sdf(w.x, w.y, w.z)).toBeLessThan(0);
     expect(clipped.sdf(w.x, w.y, w.z)).toBeGreaterThan(0);
+  });
+});
+
+describe('gant sans relief : la même surface sert de main nue', async () => {
+  const pose = solveBindPose();
+  const gloved = new MeshBuilder();
+  const bare = new MeshBuilder();
+  await addHand(gloved, pose, 'l', 1, boneIndex, forearm(pose), { glove: true, grip: 'relaxed' });
+  await addHand(bare, pose, 'l', 1, boneIndex, forearm(pose), { glove: false, grip: 'relaxed' });
+
+  it('la paume et les doigts gantés ne sont pas épaissis : au vestiaire, « Mains nues » ne montre aucun rebord', () => {
+    const verts = points(bare);
+    const tris = Array.from({ length: bare.indices.length / 3 }, (_, i) => new Triangle(...([0, 1, 2].map((k) => verts[bare.indices[i * 3 + k]!]!) as [Vector3, Vector3, Vector3])));
+    const near = new Vector3();
+    const ps = points(gloved);
+    const gaps = ps
+      .filter((_, i) => gloved.regions[i] === REGION.glove)
+      .map((p) => Math.min(...tris.map((t) => t.closestPointToPoint(p, near).distanceTo(p))))
+      .sort((a, b) => a - b);
+    expect(gaps[Math.floor(gaps.length / 2)]!).toBeLessThan(0.0003);
+  });
+});
+
+describe('manchette du bras', () => {
+  it('pas de bourrelet au poignet du cycliste : la peau file droit de l’avant-bras à la main', () => {
+    const pose = solveBindPose();
+    const gloved = armTube(pose, 'l', 1, false);
+    const nude = armTube(pose, 'l', 1, true);
+    for (let s = 0.4; s < 0.65; s += 0.002) for (let th = 0; th < 6.2; th += 0.7) expect(gloved.radius(s, th)).toBeCloseTo(nude.radius(s, th), 6);
+  });
+});
+
+describe('poignet dans le plan de la main', () => {
+  const half = (arm: Shape, from: Vector3, dir: Vector3) => {
+    let r = 0;
+    while (r < 0.06 && arm.sdf(from.x + dir.x * r, from.y + dir.y * r, from.z + dir.z * r) < 0) r += 0.0002;
+    return r;
+  };
+  const cases: [HandGrip, Pose][] = [['relaxed', solveBindPose()], ['hood', solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT))]];
+
+  it.each(cases)('au poignet, l’avant-bras est plus large en travers de la main qu’épais (%s)', (grip, pose) => {
+    const tube = new Tube(armTube(pose, 'l', 1, false, undefined, grip));
+    const arm = new Body([tube], ([d]) => d!);
+    const wrist = v(pose.joints.wrist_l);
+    const along = wrist.clone().sub(v(pose.joints.elbow_l)).normalize();
+    const at = wrist.clone().addScaledVector(along, -0.02);
+    const across = wristAcross(pose, 'l', 1, grip);
+    across.addScaledVector(along, -across.dot(along)).normalize();
+    const thick = along.clone().cross(across).normalize();
+    const width = half(arm, at, across) + half(arm, at, across.clone().negate());
+    const depth = half(arm, at, thick) + half(arm, at, thick.clone().negate());
+    expect(width / depth).toBeGreaterThan(1.25);
+    expect(width).toBeLessThan(0.062);
+    expect(depth).toBeGreaterThan(0.036);
   });
 });
