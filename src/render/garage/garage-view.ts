@@ -7,6 +7,7 @@ import { loadGarageAssets, loadGarageAvatar, loadGarageBike, loadGarageFriendAva
 import { showBikeOptions } from '../core/bike-options';
 import type { Figure as Character } from '../../shared/figure';
 import type { ScreenRect } from '../core/canvas-clip';
+import { compileOverlapped } from '../core/pipeline-compiler';
 import { compileRest, compileUnseen } from '../core/precompile';
 import { overFrames } from '../core/over-frames';
 import { placeFaces, type Showcase } from '../../domain/garage/showcase';
@@ -701,7 +702,7 @@ export class GarageView {
    */
   async prepare(onProgress?: (ratio: number) => void): Promise<void> {
     const progressed = (e: ProgressEvent) => onProgress?.(e.loaded / Math.max(1, e.total));
-    await this.renderer.compileAsync(this.scene, this.camera, null, progressed).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
+    await compileOverlapped(this.renderer, () => this.renderer.compileAsync(this.scene, this.camera, null, progressed)).catch((e: unknown) => console.warn('garage : précompilation impossible', e));
   }
 
   /**
