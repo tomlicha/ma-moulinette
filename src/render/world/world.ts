@@ -22,13 +22,15 @@ import { JUNCTION_REACH_M } from './junction-shape';
 import { groundJunctions, junctionLines, junctionPad } from './junctions';
 import { buildMarie } from './marie';
 import { buildRichard } from './richard';
-import { fbm, mulberry32, smoothstep, valueNoise } from '../core/noise';
+import { mulberry32 } from '../core/noise';
 import { PALETTE } from '../core/palette';
 import { buildHairpinSigns, hairpinSigns } from './hairpin-signs';
 import { buildPlaces } from './places';
 import { buildCableCar, type CabinPose } from './cable-car';
 import { buildCosmicSky } from './cabins/cosmic-sky';
 import { cosmicVeil } from './cabins/ride-envelope';
+import { farReliefMaterial } from './far-relief';
+import { buildInventedMountainsSteps, horizonRadius } from './invented-mountains';
 import { buildRealMountainsSteps, realMountainsReach } from './real-mountains';
 import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
@@ -53,7 +55,6 @@ import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roads
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
-import { forestCover } from './vegetation';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
 
 /**
@@ -604,94 +605,10 @@ const MILKY_WAY = new THREE.Vector3(0.35, 0.45, 0.82).normalize();
 const SUN_DISC_COS = Math.cos((2.2 * Math.PI) / 180);
 /** Portée des ombres portées autour de la caméra, en m. */
 const SHADOW_RANGE_M = 80;
-/**
- * Rayon du pied des montagnes dans la direction `a` (rad), depuis le centre du réseau : un rectangle arrondi qui suit
- * la boîte du réseau à `FAR_MARGIN_M` près. Un cercle laisserait les montagnes deux fois plus loin sur les petits côtés.
- */
-function horizonRadius(layout: WorldLayout, a: number): number {
-  const b = layout.home;
-  const hx = (b.maxX - b.minX) / 2 + FAR_MARGIN_M + 150;
-  const hz = (b.maxZ - b.minZ) / 2 + FAR_MARGIN_M + 150;
-  return Math.pow(Math.pow(Math.abs(Math.cos(a)) / hx, 4) + Math.pow(Math.abs(Math.sin(a)) / hz, 4), -0.25);
-}
-
 /** Dérive des nuages autour du centre du réseau, en rad/s : 8 m/s à 3 km du centre. */
 const CLOUD_DRIFT_RAD_S = 0.0027;
-/** Profondeur de la chaîne, du pied aux derniers sommets, en m. */
-const MOUNTAIN_DEPTH_M = 3200;
 /** Part de blanc dans la brume au cœur de l'hiver (Montréal, Mont-Tremblant). */
 const WINTER_HAZE = 0.3;
-
-/** Altitude de la limite des neiges sur la chaîne, en m. */
-const SNOW_LINE_M = 880;
-
-/**
- * Chaîne de montagnes autour du réseau, à facettes nettes, en deux plans : des contreforts boisés, puis des sommets
- * découpés et enneigés. Elle ferme l'horizon que le relief proche (qui retombe à plat à `FAR_MARGIN_M` des routes)
- * laisserait plat.
- */
-function* buildMountainsSteps(layout: WorldLayout, segments: number, winter: WinterMask): Steps<THREE.Mesh> {
-  const { x: cx, z: cz } = layout.center;
-  const rings = 26;
-  const pos = new Float32Array(segments * (rings + 1) * 3);
-  const col = new Float32Array(segments * (rings + 1) * 3);
-  const c = new THREE.Color();
-  const bump = (t: number, a: number, b: number) => (t <= a || t >= b ? 0 : Math.pow(Math.sin((Math.PI * (t - a)) / (b - a)), 1.4));
-  for (let i = 0; i < segments; i++) {
-    if (i % 8 === 7) yield;
-    const a = (i / segments) * Math.PI * 2;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const r0 = horizonRadius(layout, a);
-    // Grands massifs (basse fréquence) découpés en sommets et en cols (haute fréquence, en crêtes).
-    const massif = 620 + 900 * smoothstep(-0.5, 0.4, fbm(ca * 2.2 + 7, sa * 2.2 + 3, 4));
-    const crest = 0.55 + 0.65 * Math.pow(1 - Math.abs(fbm(ca * 9 + 2, sa * 9 + 5, 2)), 2);
-    const peak = massif * crest;
-    const foot = 230 + 190 * (0.5 + 0.5 * fbm(ca * 5 + 1, sa * 5 + 9, 3));
-    // La ligne de crête n'est pas un cercle : elle avance et recule d'un massif à l'autre.
-    const crestAt = 0.26 + 0.1 * fbm(ca * 3 + 11, sa * 3 + 4, 2);
-    for (let j = 0; j <= rings; j++) {
-      const t = j / rings;
-      const r = r0 + MOUNTAIN_DEPTH_M * t;
-      const x = cx + r * ca;
-      const z = cz + r * sa;
-      const detail = 0.82 + 0.36 * fbm(x * 0.004, z * 0.004, 3);
-      const h = (foot * bump(t, -0.05, 0.46) + peak * bump(t, crestAt, 1)) * detail;
-      const k = (i * (rings + 1) + j) * 3;
-      pos[k] = x;
-      // Elle s'efface devant la montagne mesurée d'une région réelle, qui prend sa place.
-      pos[k + 1] = h * (1 - layout.realWeight(x, z)) - 2;
-      pos[k + 2] = z;
-      const snowLine = SNOW_LINE_M + 90 * valueNoise(x * 0.004, z * 0.004);
-      c.copy(PALETTE.mountainGrass).lerp(PALETTE.forestFloor, 0.75 * forestCover(x, z) * (1 - smoothstep(280, 520, h)));
-      c.lerp(PALETTE.mountainRock, smoothstep(0.42 * snowLine, 0.8 * snowLine, h));
-      c.lerp(PALETTE.snow, smoothstep(snowLine - 40, snowLine + 40, h));
-      col.set([c.r, c.g, c.b], k);
-    }
-  }
-  yield;
-  const idx: number[] = [];
-  for (let i = 0; i < segments; i++) {
-    const i2 = (i + 1) % segments;
-    for (let j = 0; j < rings; j++) {
-      const a = i * (rings + 1) + j;
-      const b = i2 * (rings + 1) + j;
-      idx.push(a, b, a + 1, b, b + 1, a + 1); // normales vers le haut
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setIndex(idx);
-  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 1 });
-  // Vue de Montréal ou de Mont-Tremblant en hiver, la chaîne est blanche elle aussi, jusqu'en bas.
-  coverWithSnow(mat, winter, { flat: [0.3, 0.6] });
-  yield;
-  const m = new THREE.Mesh(faceted(g), mat);
-  m.receiveShadow = false;
-  m.frustumCulled = false;
-  return m;
-}
 
 /**
  * Nuages : grappes de boules lisses aplaties. `count` nuages moyens au-dessus du pays, et moitié autant de gros cumulus
@@ -884,8 +801,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   yield;
   // La chaîne inventée autour du pays inventé ; du côté d'une région réelle, ses vraies montagnes, d'après son relief mesuré.
   const mountains = new THREE.Group();
-  mountains.add(yield* buildMountainsSteps(layout, opts.mountainSegments, winter));
-  for (const region of layout.regions) if (region.terrain.length) mountains.add(yield* buildRealMountainsSteps(layout, region, winter));
+  const farRelief = farReliefMaterial(winter);
+  mountains.add(yield* buildInventedMountainsSteps(layout, opts.mountainSegments, farRelief));
+  for (const region of layout.regions) if (region.terrain.length) mountains.add(yield* buildRealMountainsSteps(layout, region, farRelief));
   yield;
   const cableCar = buildCableCar(layout);
   yield;

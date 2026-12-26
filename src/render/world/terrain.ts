@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { attribute, color, float, mix, normalFlat, step, vec3 } from 'three/tsl';
+import { attribute, color, float, length, mix, normalFlat, positionView, smoothstep as fade, step, vec3 } from 'three/tsl';
 import { drain, type Steps } from '../../shared/util/background';
 import { fbm, smoothstep } from '../core/noise';
-import { cliffGround, cloudShade, distantFacets, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
+import { cliffGround, cloudShade, distantFacets, FACET_FADE_M, meadowBase, meadowRelief, rockFreeNy, WALL_MARK_MIN } from '../core/shade';
 import { PALETTE } from '../core/palette';
 import type Node from 'three/src/nodes/core/Node.js';
+import { FAR_COLOR, farReliefMaterial, farTone } from './far-relief';
 import { meadowWear, snowTexture, turfShare } from './ground-wear';
+import { mountainTone } from './mountain-tone';
 import { coverWithSnow } from './snow-cover';
 import type { WinterMask } from './winter';
 import { groupByRockSteps, wallVerticesSteps } from './rock-walls';
@@ -22,6 +24,8 @@ export const FAR_CELL_M = 16;
 const BACKDROP_CELL_M = 96;
 /** Le relief lointain est posé plus bas que les morceaux, pour ne jamais scintiller avec eux, en m. */
 const BACKDROP_DROP_M = 5;
+/** Le maillage d'un triangle nul qui tient le pré et la roche prêts avant la première image. */
+export const WARM_GROUND = 'préparation du sol';
 /** Jupe sous les bords d'un morceau : elle cache les fissures entre deux mailles différentes, en m. */
 const SKIRT_M = 6;
 /**
@@ -43,6 +47,7 @@ export const chunkKey = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096)
 
 const scratch: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 const tint = new THREE.Color();
+const distant = new THREE.Color();
 const water: WaterHit = { sd: Infinity, level: 0, beach: 0 };
 const litter: RoadHit = { dist: Infinity, alt: 0, edge: -1, s: 0 };
 
@@ -74,18 +79,21 @@ const FOREST_TINT = 0.6;
 /**
  * Couleur du sol : prairie, sol de forêt, rocaille en altitude, roche sur les pentes raides (`ny` : normale verticale).
  * Dans une vraie montagne, la roche n'est pas peinte ici mais par le matériau, pixel par pixel (`cliffRock`).
+ * `far` reçoit la couleur du même point vu de loin (`mountainTone`), avec le trottoir et la grève.
  */
-function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, out: Float32Array, k: number): number {
+function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: number, farNy: number, out: Float32Array, far: Float32Array, k: number): number {
   // Prairie par grandes plaques claires et sombres, et de l'herbe sèche par endroits.
   tint.copy(PALETTE.grassDark).lerp(PALETTE.grassLight, smoothstep(-0.4, 0.4, fbm(x * 0.008, z * 0.008)));
   tint.lerp(PALETTE.grassDry, 0.3 * smoothstep(0.15, 0.6, fbm(x * 0.0031 + 40, z * 0.0031 - 17, 2)));
   const alt = layout.ecoAlt(layout.altitudeOf(y, x, z), x, z); // étage de végétation
   const wild = layout.realWeight(x, z);
-  const trees = forestCover(x, z, wild) * treelineFactor(alt);
+  const woods = forestCover(x, z, wild);
+  const trees = woods * treelineFactor(alt);
+  mountainTone({ x, z, eco: alt, ny: farNy, woods, wild, fall: layout.fallAt(x, z) }, distant);
   // Dans une vraie montagne, la forêt tient les versants raides : son sol y est plus sombre, sans herbe sèche.
   tint.lerp(PALETTE.forestFloor, (FOREST_TINT + 0.12 * wild) * trees);
   const scree = smoothstep(240, 330, alt + 20 * fbm(x * 0.01, z * 0.01));
-  tint.lerp(PALETTE.scree, 0.85 * scree);
+  tint.lerp(PALETTE.alpage, 0.85 * scree); // l'herbe rase des alpages, la même que sur les versants vus de loin
   const rock = rockiness(ny) * (1 - wild);
   tint.lerp(PALETTE.cliff, rock);
   let urban = 0;
@@ -98,14 +106,23 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
   // En ville, le sol est un trottoir, pas un pré (`WorldLayout.urbanAt`).
   if (layout.hasCity && layout.roadDistanceAt(x, z) < URBAN_GONE_M) {
     urban = layout.urbanAt(layout.nearestRoad(x, z, litter));
-    if (urban > 0) tint.lerp(PALETTE.pavement, 0.95 * urban);
+    if (urban > 0) {
+      tint.lerp(PALETTE.pavement, 0.95 * urban);
+      distant.lerp(PALETTE.pavement, 0.95 * urban);
+    }
     lastGround.urban = urban;
     lastGround.roadDist = litter.dist;
   }
   // Autour d'un lac : une grève de sable, puis le fond sous la surface.
   const sd = layout.waterAt(x, z, water).sd;
   const shore = sd < 16 ? 1 - smoothstep(0.3 * water.beach, 1.15 * water.beach, sd) : 0;
-  if (sd < 16) tint.lerp(PALETTE.sand, 0.8 * shore).lerp(PALETTE.lakeBed, 1 - smoothstep(-6, 2, sd));
+  if (sd < 16) {
+    tint.lerp(PALETTE.sand, 0.8 * shore).lerp(PALETTE.lakeBed, 1 - smoothstep(-6, 2, sd));
+    distant.lerp(PALETTE.sand, 0.8 * shore).lerp(PALETTE.lakeBed, 1 - smoothstep(-6, 2, sd));
+  }
+  far[k] = distant.r;
+  far[k + 1] = distant.g;
+  far[k + 2] = distant.b;
   // Le sable du bas-côté est une bande posée sur la route (`world.ts`) : un bord net, qu'une maille de 4 m ne donnerait pas.
   out[k] = tint.r;
   out[k + 1] = tint.g;
@@ -132,6 +149,8 @@ function* gridMeshSteps(
   sample: (x: number, z: number) => number = (x, z) => layout.groundY(x, z, scratch),
   /** En hiver : la part du sol qui garde la neige, par sommet (attribut `snowBed`). */
   winter = false,
+  /** Le relief lointain, qui n'est jamais vu de près : la seule couleur vue de loin, sans le détail du sol. */
+  farOnly = false,
 ): Steps<THREE.BufferGeometry> {
   const sx = w / nx;
   const sz = h / nz;
@@ -156,14 +175,13 @@ function* gridMeshSteps(
   const pos = new Float32Array(total * 3);
   const nor = new Float32Array(total * 3);
   const col = new Float32Array(total * 3);
+  const far = new Float32Array(total * 3);
   const wild = new Float32Array(total);
   const cut = new Float32Array(total);
   const turf = new Float32Array(total); // part de pré (`turfShare`)
   const bed = winter ? new Float32Array(total) : undefined; // part qui garde la neige (`snowBed`)
-  // Grand modelé des prés, par sommet (`meadowBase`) ; trop lent pour qu'on voie l'interpolation, sauf entre les
-  // mailles de 96 m du relief lointain : laissé à 0, le matériau le calcule alors au pixel.
+  // Grand modelé des prés, par sommet (`meadowBase`) : trop lent pour qu'on voie l'interpolation.
   const meadow = new Float32Array(total * 4);
-  const bakeMeadow = sx <= FAR_CELL_M && sz <= FAR_CELL_M;
   for (let b = 0; b <= nz; b++) {
     yield;
     for (let a = 0; a <= nx; a++) {
@@ -182,17 +200,17 @@ function* gridMeshSteps(
       nor[v * 3] = nxv;
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
-      turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, col, v * 3);
+      turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, 1 / len, col, far, v * 3);
       if (bed) bed[v] = snowBed(turf[v]!, x, z);
       wild[v] = layout.realWeight(x, z);
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
-      if (bakeMeadow) meadowBase(x, y, z, meadow, v * 4);
+      if (!farOnly) meadowBase(x, y, z, meadow, v * 4);
     }
   }
 
   // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
   const wall = new Float32Array(total);
-  wall.set(yield* wallVerticesSteps(pos, nx, nz, cut));
+  if (!farOnly) wall.set(yield* wallVerticesSteps(pos, nx, nz, cut));
 
   // L'index à sa taille exacte, écrit tel quel : des centaines de milliers de nombres poussés dans un tableau, puis recopiés,
   // coûtaient une dizaine de ms d'une traite au relief lointain.
@@ -224,6 +242,7 @@ function* gridMeshSteps(
       pos[s * 3 + 2] = pos[v * 3 + 2]!;
       nor.set([nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!], s * 3);
       col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
+      far.set([far[v * 3]!, far[v * 3 + 1]!, far[v * 3 + 2]!], s * 3);
       wild[s] = wild[v]!;
       turf[s] = turf[v]!;
       if (bed) bed[s] = bed[v]!;
@@ -244,11 +263,14 @@ function* gridMeshSteps(
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
-  g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
-  g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
-  g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
+  g.setAttribute(FAR_COLOR, new THREE.BufferAttribute(far, 3));
+  if (!farOnly) {
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('wild', new THREE.BufferAttribute(wild, 1));
+    g.setAttribute('wall', new THREE.BufferAttribute(wall, 1));
+    g.setAttribute('meadow', new THREE.BufferAttribute(meadow, 4));
+    g.setAttribute('turf', new THREE.BufferAttribute(turf, 1));
+  }
   if (bed) g.setAttribute('snowBed', new THREE.BufferAttribute(bed, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.boundingSphere = boundingSphereOf(pos);
@@ -314,8 +336,9 @@ const MOVE_STEP_M = 16;
  * des morceaux de 128 m se construisent autour du cycliste : maille de 4 m le long des routes et près de lui (là où on
  * regarde), 16 m ailleurs.
  *
- * Morceaux et relief lointain ne prennent le matériau à roche que sur les triangles qui peuvent en montrer, les parois
- * et les pentes raides des vraies montagnes (`groupByRock`) ; le reste a le même pré sans elle. Ses bruits se calculent à
+ * Le relief lointain a la matière commune de l'horizon (`far-relief.ts`) : couleur par sommet, sans détail au pixel.
+ * Les morceaux ne prennent le matériau à roche que sur les triangles qui peuvent en montrer, les parois et les pentes
+ * raides des vraies montagnes (`groupByRock`) ; le reste a le même pré sans elle. Ses bruits se calculent à
  * chaque pixel, même là où il n'en sort aucune roche : sur un GPU intégré, ils coûtaient la moitié de l'image à
  * Mont-Tremblant et à l'Alpe d'Huez.
  *
@@ -361,7 +384,12 @@ export class Terrain {
     const tone = mix(attribute('color', 'vec3'), color(PALETTE.grassDry), relief.dry).mul(relief.shade);
     // La matière du pré (brins, terre, trèfle, fleurs), lue dans sa tuile peinte.
     const meadow = meadowWear(tone, attribute('turf', 'float'));
-    const ground = cliffGround(meadow, wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, {
+    // Au loin, le détail du pré s'efface devant la couleur vue de loin, là même où le relief passe aux facettes : passé
+    // `FACET_FADE_M.to`, un morceau est peint comme le relief lointain qui prend la suite au bord du rayon construit. La
+    // roche des parois, elle, reste dessinée par-dessus à toute distance (ses bancs se fondent d'eux-mêmes).
+    const distantShare = fade(FACET_FADE_M.from, FACET_FADE_M.to, length(positionView));
+    const grass = mix(meadow, farTone(), distantShare);
+    const ground = cliffGround(grass, wild, attribute('wall', 'float'), CLIFF_NORMAL_Y, {
       dark: PALETTE.cliffDark,
       mid: PALETTE.cliff,
       light: PALETTE.cliffLight,
@@ -370,7 +398,7 @@ export class Terrain {
     this.rockMaterial.colorNode = vec3(ground.xyz.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.rockMaterial.normalNode = distantFacets(mix(relief.normal, normalFlat, step(0.5, ground.w))) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
     // Le même pré sans la roche : exactement ce que rend le matériau à roche là où elle est nulle.
-    this.meadowMaterial.colorNode = vec3(meadow.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
+    this.meadowMaterial.colorNode = vec3(grass.mul(cloudShade())) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
     this.meadowMaterial.normalNode = distantFacets(relief.normal) as unknown as NonNullable<THREE.MeshStandardNodeMaterial['normalNode']>;
     // En hiver (Montréal, Mont-Tremblant) : de la neige tassée sur le pré à plat et par plaques en ville (`snowBed`) ;
     // ni sur les trottoirs, ni sur la grève, ni sur la roche des parois.
@@ -403,14 +431,35 @@ export class Terrain {
       for (const dx of [-half, 0, half]) for (const dz of [-half, 0, half]) m = Math.min(m, layout.groundY(x + dx, z + dz, scratch));
       return m;
     };
-    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, this.winter?.active ?? false);
-    const far = yield* this.groundMeshSteps(geometry);
+    const winter = this.winter?.active ?? false;
+    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, winter, true);
+    const snow = winter ? { flat: [CLIFF_NORMAL_Y, 0.8] as const, amount: attribute('snowBed', 'float') as unknown as Node<'float'> } : undefined;
+    const far = new THREE.Mesh(geometry, farReliefMaterial(this.winter, snow));
     far.renderOrder = BACKDROP_RENDER_ORDER;
-    // Toujours dessiné, même hors du champ : les shaders précompilés avant la première image sont ceux de ce que la
-    // caméra voit, et ses versants les plus raides portent le matériau à roche. Sans eux, la première paroi compilerait
-    // le sien en pleine sortie (2 s figées sur un GPU intégré). Ses pixels hors du champ ne coûtent rien.
     far.frustumCulled = false;
-    this.group.add(far);
+    this.group.add(far, this.warmGround());
+  }
+
+  /**
+   * Le pré et la roche, prêts avant la première image : les shaders précompilés sont ceux de ce qui se dessine, et sans
+   * une paroi au départ, la première rencontrée compilerait le sien en pleine sortie (2 s figées sur un GPU intégré).
+   * Un triangle nul par matière, avec les attributs d'un morceau : rien à colorier.
+   */
+  private warmGround(): THREE.Mesh {
+    const geometry = drain(gridMeshSteps(this.layout, 0, 0, FAR_CELL_M, FAR_CELL_M, 1, 1, 0, false, () => 0, this.winter?.active ?? false));
+    geometry.setIndex([0, 0, 0, 0, 0, 0]);
+    geometry.addGroup(0, 3, 0);
+    geometry.addGroup(3, 3, 1);
+    const mesh = new THREE.Mesh(geometry, [this.meadowMaterial, this.rockMaterial]);
+    mesh.name = WARM_GROUND;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = BACKDROP_RENDER_ORDER;
+    // Une fois dessiné, ses programmes sont construits : il ne coûte plus d'appel de dessin.
+    mesh.onAfterRender = () => {
+      mesh.visible = false;
+    };
+    return mesh;
   }
 
   /** Un maillage du sol : le pré, et le matériau à roche sur les seuls triangles qui peuvent en montrer. */

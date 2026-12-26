@@ -8,7 +8,7 @@
  * - `vise=x,y,z` (avec `yaw=0`) : gros plan d'un point du vélo, vu à `tour` degrés, à `dist` m.
  * - `velo=tri` : tous les coureurs sur le vélo de triathlon, couchés sur les prolongateurs ; `bare=1` : le vélo seul.
  * - `shot=marie` : Marie dans le vrai décor, vue de près (`yaw`, `zoom`) ; `shot=richard` : Richard et son escalier (`t` : secondes d'animation avant la capture) ; `shot=marie-chase` : vue de poursuite à son approche.
- * - `noel=1` : le décor de Noël aux carrefours.
+ * - `noel=1` : le décor de Noël aux carrefours ; `hiver=1` : le décor d'hiver.
  * - `shot=ride` : vue de poursuite sur le réseau, à `d` m du départ (défaut 0). `route=col,descente` force les choix de
  *   carrefour dans l'ordre (identifiants de routes) ; `relief` règle l'exagération du relief (1 = réel, défaut 1,6).
  *   `course=rive` choisit le parcours (`col` par défaut ; `alpe-dhuez` part du Bourg-d'Oisans). `shot=map` : le réseau vu du dessus (lignes de route), pour juger le tracé.
@@ -183,7 +183,7 @@ if (shot === 'head') {
   // Le monde du parcours `course` (les Érables par défaut) : la vue n'en dessine qu'un, comme l'application.
   const net = WORLDS.worldOf(params.get('course') ?? undefined);
   const layout = new WorldLayout(net, num('relief', DEFAULT_RELIEF));
-  world = buildWorld(layout, scene, { ...(params.get('quality') === 'low' ? WORLD_LOW : WORLD_HIGH), christmas: params.get('noel') === '1' }, assets);
+  world = buildWorld(layout, scene, { ...(params.get('quality') === 'low' ? WORLD_LOW : WORLD_HIGH), christmas: params.get('noel') === '1', winter: params.get('hiver') === '1' }, assets);
   const marieSpot = COL_DES_ERABLES.landmarks.find((l) => l.kind === 'marie')!;
   const richardSpot = COL_DES_ERABLES.landmarks.find((l) => l.kind === 'richard')!;
   const up = (v: number) => new THREE.Vector3(0, v, 0);
