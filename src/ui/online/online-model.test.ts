@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace } from './online-model';
+import { baladeLine, countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -53,10 +53,19 @@ describe('la pastille et les raisons de départ', () => {
   });
   it('explique tout sauf ce que le coureur a voulu', () => {
     expect(leftText('manual', 'x')).toBe('');
-    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
+    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run', 'ended']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
     expect(leftText('run', 'x')).toBe('Départ manqué : une course à pied était en cours.');
     expect(leftText('over', 'Séance de Léa')).toContain('Séance de Léa');
   });
+
+describe('la ligne de la balade', () => {
+  it('seul, avec le gros du groupe, aidé, devant', () => {
+    expect(baladeLine(1, undefined, 0)).toBe('Balade · 1');
+    expect(baladeLine(4, -20, 0)).toBe('Balade · 4 · −20 m');
+    expect(baladeLine(4, -60, 0.2)).toBe('Balade · 4 · −60 m · Aide +20 %');
+    expect(baladeLine(4, 60, 0)).toBe('Balade · 4 · +60 m');
+  });
+});
 
 describe('friendErrorText', () => {
   it("dit pourquoi un ami n'a pas pu être ajouté", () => {

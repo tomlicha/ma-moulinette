@@ -9,6 +9,7 @@ import { friendErrorText, groupPill, inviteAllowed, leftNoticePlace, leftText } 
 import { setupOnlinePanel, type CreatePlan, type LobbyLive } from '../ui/online/online-panel';
 import { followEndText } from '../ui/ride/follow-view';
 import { byId as $ } from '../ui/shared/dom';
+import { createBaladeKit } from './balade-kit';
 import { createGroupRideKit } from './group-ride-kit';
 import type { Wiring } from './wiring';
 
@@ -152,6 +153,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
 
   /** La séance partie : départ, recalage, dérive. */
   const departure = createGroupRideKit(w, pace, () => panel.close());
+  const balade = createBaladeKit(w, departure);
 
   groups.on('online', showList);
   friends.on('changed', showList);
@@ -164,7 +166,8 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     const line = g ? `${g.id}, ${g.members.length} membre(s), ${groups.isLeader ? 'créateur' : 'invité'}` : '';
     if (line !== loggedGroup && (loggedGroup = line)) w.log(`séance de groupe : ${line}, départ dans ${Math.round(-groups.elapsedMs() / 1000)} s`);
     refresh();
-    w.crowd.setGroupLine(g && groups.running ? groupPill(g.members.length) : undefined);
+    // En balade, la pastille est tenue par balade-kit.ts.
+    if (!groups.running || groups.formed) w.crowd.setGroupLine(g && groups.formed ? groupPill(g.members.length) : undefined);
   };
   groups.on('changed', onGroup);
 
@@ -210,6 +213,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     },
     depart: (plan) => {
       if (groups.group?.id !== plan.id) return; // quitté le temps du chargement
+      if (plan.workout.freeRide) return balade.start(plan);
       const out = departure.depart(plan);
       if (!out.ok) return groups.leave(out.reason);
       before = out.before;

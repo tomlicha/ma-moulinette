@@ -45,6 +45,8 @@ export interface GroupRouting {
   choiceFor(legIndex: number): number | undefined;
   /** Ce coureur choisit pour le groupe. */
   readonly decides: boolean;
+  /** Balade : personne ne choisit, le parcours l'emporte pour tous. */
+  readonly fixed?: boolean;
   /** Ce coureur vient de toucher une option : à diffuser au groupe (elle ne s'applique qu'à son retour, comme pour les autres). */
   decide(legIndex: number, index: number): void;
 }
@@ -65,7 +67,7 @@ export interface PendingJunction {
   /** Rang de la route à choisir dans le trajet : de quoi désigner ce carrefour auprès du groupe. */
   legIndex: number;
   /** Séance de groupe seulement : qui choisit, et si le choix est encore ouvert. */
-  group?: { decides: boolean; closed: boolean };
+  group?: { decides: boolean; closed: boolean; fixed?: boolean };
 }
 
 const wrapPi = (a: number) => {
@@ -220,7 +222,7 @@ export class Journey implements Course {
       options,
       selected: wanted !== undefined && wanted >= 0 && wanted < options.length ? wanted : this.defaultFor(last, options),
       legIndex,
-      ...(this.routing ? { group: { decides: this.routing.decides, closed: atM - distanceM <= DECIDE_CLOSE_M } } : {}),
+      ...(this.routing ? { group: { decides: this.routing.decides, closed: atM - distanceM <= DECIDE_CLOSE_M, ...(this.routing.fixed && { fixed: true }) } } : {}),
     };
   }
 

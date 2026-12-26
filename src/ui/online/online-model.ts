@@ -1,3 +1,4 @@
+import { formatGap } from '../../render/riders/others-model';
 import { ACTIVITY_LABEL } from '../../domain/progress/wardrobe/look';
 import type { GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
 
@@ -96,6 +97,12 @@ export function ridersTitle(shown: number, total: number): string {
 /** « Séance de groupe · 6 coureurs » : la pastille de la sortie pendant la séance. */
 export const groupPill = (count: number): string => `Séance de groupe · ${people(count)}`;
 
+/** La pastille pendant une balade : combien on est, mon écart au gros du groupe (négatif derrière) et l'aide reçue. */
+export function baladeLine(count: number, gapM: number | undefined, help: number): string {
+  const gap = gapM === undefined ? '' : ` · ${formatGap(gapM)}`;
+  return `Balade · ${count}${gap}${help > 0 ? ` · Aide +${Math.round(help * 100)} %` : ''}`;
+}
+
 /** La phrase qui explique pourquoi on n'est plus dans le groupe ; vide quand c'est le coureur qui l'a voulu. */
 export function leftText(reason: string, name: string): string {
   switch (reason) {
@@ -105,6 +112,8 @@ export function leftText(reason: string, name: string): string {
       return 'Tu ne pédalais plus : tu as quitté le groupe.';
     case 'offline':
       return 'Connexion perdue : tu as quitté le groupe.';
+    case 'ended':
+      return 'La balade est finie : continue à ton rythme.';
     case 'over':
       return name ? `${name} est terminée.` : 'Cette séance est terminée.';
     case 'full':
