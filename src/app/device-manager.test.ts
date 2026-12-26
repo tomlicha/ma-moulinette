@@ -34,7 +34,7 @@ const memory = (): KeyValueStore => {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
 };
 
-function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr?: FakeBle[]; runs?: FakeBle[]; cadence?: FakeBle[] } = {}) {
+function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr?: FakeBle[]; runs?: FakeBle[] } = {}) {
   const stateListeners: StateFn[] = [];
   const trainerState = { device: undefined as FakeBle | undefined };
   const trainer = {
@@ -54,7 +54,6 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   const relayListeners: (() => void)[] = [];
   const hub = {
     attachHeartRate: vi.fn(),
-    attachCadence: vi.fn(),
     trainerRelaysHeartRate: false,
     onHeartRateRelay: (fn: () => void) => relayListeners.push(fn),
   };
@@ -67,7 +66,6 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   const bles = over.ble ?? [new FakeBle('KICKR', 'id-kickr')];
   const hrs = over.hr ?? [new FakeBle('HRM', 'id-hrm')];
   const runs = over.runs ?? [];
-  const cadences = over.cadence ?? [new FakeBle('CAD', 'id-cad')];
   const runSensors = { attachTreadmill: vi.fn(), attachFootpod: vi.fn() };
   const bluetooth: BluetoothAccess = {
     available: () => true,
@@ -75,14 +73,15 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
     recall: async () => new Map(),
     ...over.bluetooth,
   };
+  const recallCadence = vi.fn();
   const manager = new DeviceManager({
+    recallCadence,
     hub: hub as unknown as SensorHub,
     trainer: trainer as unknown as DeviceTrainer,
     registry,
     log,
     createBleTrainer: () => bles.shift()! as never,
     createHeartRateMonitor: () => hrs.shift()! as never,
-    createCadenceSensor: () => cadences.shift()! as never,
     createRunDevice: async () => {
       const d = runs.shift();
       if (!d) throw new Error('course à pied non proposée');
@@ -98,7 +97,7 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   manager.on('recall', (s) => recalls.push(s));
   manager.on('launchSettled', settled);
   const trainerStates = (s: ConnectionState) => stateListeners.forEach((fn) => fn(s));
-  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled, runSensors };
+  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled, runSensors, recallCadence };
 }
 
 const device = (name: string) => ({ name }) as BluetoothDevice;
@@ -106,7 +105,7 @@ const device = (name: string) => ({ name }) as BluetoothDevice;
 describe('DeviceManager', () => {
   it('part sans appareil connecté', () => {
     const { manager } = setup();
-    expect(manager.states).toEqual({ trainer: 'disconnected', hr: 'disconnected', treadmill: 'disconnected', footpod: 'disconnected', cadence: 'disconnected' });
+    expect(manager.states).toEqual({ trainer: 'disconnected', hr: 'disconnected', treadmill: 'disconnected', footpod: 'disconnected' });
     expect(manager.heartRate).toBeUndefined();
     expect(manager.known('trainer')).toBeUndefined();
   });
@@ -430,46 +429,16 @@ describe('DeviceManager : course à pied', () => {
 });
 
 describe('DeviceManager : capteur de cadence', () => {
-  it('le branche au hub, le retient une fois connecté et lâche l’ancien', async () => {
-    const first = new FakeBle('CAD', 'id-cad');
-    const second = new FakeBle('CAD 2', 'id-cad2');
-    const { manager, hub } = setup({ cadence: [first, second] });
-    await manager.connectCadence();
-    expect(hub.attachCadence).toHaveBeenCalledWith(first);
-    first.setState('connected');
-    expect(manager.states.cadence).toBe('connected');
-    expect(manager.known('cadence')).toMatchObject({ id: 'id-cad', name: 'CAD' });
-    await manager.connectCadence();
-    expect(first.disconnect).toHaveBeenCalled();
-    first.setState('error');
-    expect(manager.states.cadence).toBe('connected'); // l'ancien ne parle plus
-  });
-
-  it('branche un capteur simulé sans le retenir', () => {
-    const { manager, hub } = setup();
-    const sim = new FakeBle('Capteur simulé');
-    manager.attachCadence(sim as never);
-    expect(hub.attachCadence).toHaveBeenCalledWith(sim);
-    sim.setState('connected');
-    expect(manager.cadence?.name).toBe('Capteur simulé');
-    expect(manager.known('cadence')).toBeUndefined();
-    manager.disconnectCadence();
-    expect(sim.disconnect).toHaveBeenCalled();
-  });
-
-  it('au lancement, un capteur endormi ne retarde pas la sortie', async () => {
-    const cad = new FakeBle('CAD', 'id-cad');
+  it('au lancement, le remet à son gestionnaire sans que la sortie l’attende', async () => {
     const trainer = new FakeBle('KICKR', 'id-kickr');
     const s = setup({
-      cadence: [cad],
       ble: [trainer],
       bluetooth: { recall: async () => new Map<DeviceRole, BluetoothDevice>([['trainer', device('KICKR')], ['cadence', device('CAD')]]) },
     });
     s.registry.remember('trainer', { id: 'id-kickr', name: 'KICKR' });
     s.registry.remember('cadence', { id: 'id-cad', name: 'CAD' });
     await s.manager.reconnectKnown();
-    expect(cad.connectDevice).toHaveBeenCalledWith(expect.anything(), true);
-    cad.setState('connecting');
+    expect(s.recallCadence).toHaveBeenCalledWith(expect.objectContaining({ name: 'CAD' }));
     s.trainerStates('connected');
     expect(s.settled).toHaveBeenCalledTimes(1);
   });
