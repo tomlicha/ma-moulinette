@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import { LATENT_LOT } from '../core/precompile';
 
 /**
  * Des instances posées sur le relief exact, partout dans le monde : seules celles dont le sol est dessiné s'affichent.
@@ -10,6 +11,7 @@ export class GroundedInstances {
   private seen = -1;
 
   constructor(meshes: readonly THREE.InstancedMesh[]) {
+    for (const mesh of meshes) mesh.userData[LATENT_LOT] = true;
     this.lots = meshes.map((mesh) => ({
       mesh,
       count: mesh.count,
@@ -31,6 +33,7 @@ export class GroundedInstances {
         n++;
       }
       mesh.count = n;
+      mesh.visible = n > 0; // un lot vide ne se dessine pas, ni ne se prépare au lancement (`compileLatentLots` s'en charge ensuite)
       mesh.instanceMatrix.needsUpdate = true;
       if (colors) mesh.instanceColor!.needsUpdate = true;
     }

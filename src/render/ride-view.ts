@@ -40,7 +40,7 @@ import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { compileOverlapped } from './core/pipeline-compiler';
-import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
+import { boundsSteps, compileLatentLots, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
 import { overFrames } from './core/over-frames';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
@@ -598,6 +598,8 @@ export class RideView {
     const alive = () => !this.disposed && !this.lost;
     await compileRest(this.renderer, this.scene, this.camera, alive);
     performance.mark('ride:rest');
+    // Les lots du décor proche, vides à cet endroit du monde, que le lancement n'a pas préparés.
+    await compileLatentLots(this.renderer, this.scene, this.camera, alive);
     // Puis, tant que la vue vit, les lots d'instances (le décor de Noël) devant le cycliste, un à la fois.
     await compileNearbyLots(this.renderer, this.scene, this.camera, alive);
   }
