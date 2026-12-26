@@ -7,7 +7,7 @@ const store = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
-const riding = { speedMs: 9, pedalling: true, ground: 'asphalt' as const };
+const riding = { speedMs: 9, cadenceRpm: 85, ground: 'asphalt' as const };
 const passer = { slot: 4, aheadM: -2, leftM: 1.2, speedMs: 11, relativeMs: 2 };
 
 describe('Soundscape', () => {
@@ -55,7 +55,7 @@ describe('Soundscape', () => {
 
   it('à l’arrêt, on entend encore un coureur qui passe', () => {
     scape.traffic([passer]);
-    scape.step({ ...riding, speedMs: 0 });
+    scape.step({ ...riding, speedMs: 0, cadenceRpm: 0 });
     expect(last!.ride.pedal).toBe(0);
     expect(last!.passers[0]!.level).toBeGreaterThan(0);
   });

@@ -2,31 +2,43 @@ import { describe, expect, it } from 'vitest';
 import type { Ground } from './ground';
 import { rideMix } from './ride-mix';
 
-const at = (kmh: number, o: { ground?: Ground; pedalling?: boolean; onFoot?: boolean } = {}) =>
-  rideMix({ speedMs: kmh / 3.6, pedalling: true, ground: 'asphalt', ...o });
+const at = (kmh: number, o: { ground?: Ground; cadenceRpm?: number; powerW?: number; onFoot?: boolean } = {}) =>
+  rideMix({ speedMs: kmh / 3.6, cadenceRpm: 85, ground: 'asphalt', ...o });
 const levels = (m: ReturnType<typeof rideMix>) => [m.pedal, m.cobbles];
 
 describe('rideMix', () => {
-  it('silence à l’arrêt, et pour une vitesse absurde', () => {
+  it('jambes arrêtées et vélo arrêté, ou mesure absurde : silence', () => {
     for (const v of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(levels(rideMix({ speedMs: v, pedalling: true, ground: 'cobbles' }))).toEqual([0, 0]);
+      expect(levels(rideMix({ speedMs: v, cadenceRpm: 0, ground: 'cobbles' }))).toEqual([0, 0]);
     }
+    for (const cadenceRpm of [0, 5, -3, Number.NaN, Number.POSITIVE_INFINITY]) expect(at(30, { cadenceRpm }).pedal).toBe(0);
   });
 
-  it('le pédalage monte et s’éclaircit avec la vitesse, à son plein dès 30 km/h', () => {
-    const [slow, mid, full] = [at(10), at(20), at(30)] as const;
-    for (const k of ['pedal', 'pedalRate'] as const) {
-      expect(mid[k]).toBeGreaterThan(slow[k]);
-      expect(full[k]).toBeGreaterThan(mid[k]);
-    }
-    expect([full.pedal, full.pedalRate]).toEqual([1, 1]);
-    expect(levels(at(60))).toEqual(levels(full));
+  it('le pédalage suit les jambes : il défile et bat avec la cadence', () => {
+    const [slow, mid, fast] = [at(30, { cadenceRpm: 50 }), at(30, { cadenceRpm: 85 }), at(30, { cadenceRpm: 110 })] as const;
+    for (const k of ['pedal', 'pedalRate', 'strokeHz'] as const) expect(mid[k]).toBeGreaterThan(slow[k]);
+    for (const k of ['pedalRate', 'strokeHz'] as const) expect(fast[k]).toBeGreaterThan(mid[k]);
+    expect(mid.pedalRate).toBe(1);
+    // Deux poussées par tour de pédalier : 90 tr/min battent 3 fois par seconde.
+    expect(at(30, { cadenceRpm: 90 }).strokeHz).toBe(3);
   });
 
-  it('sans pédaler, plus de pédalage : les pavés sonnent encore', () => {
-    const free = at(30, { pedalling: false, ground: 'cobbles' });
+  it('la vitesse n’y change rien : à cadence égale, même pédalage à 8 comme à 45 km/h', () => {
+    const [a, b] = [at(8), at(45)] as const;
+    expect([a.pedal, a.pedalRate, a.strokeHz]).toEqual([b.pedal, b.pedalRate, b.strokeHz]);
+  });
+
+  it('roue libre : la cadence à zéro coupe le pédalage, même si le trainer dit encore des watts', () => {
+    const free = at(30, { cadenceRpm: 0, powerW: 120, ground: 'cobbles' });
     expect(free.pedal).toBe(0);
     expect(free.cobbles).toBeGreaterThan(0.5);
+  });
+
+  it('sans capteur de cadence, les watts disent qu’il pédale, à une cadence courante', () => {
+    const power = rideMix({ speedMs: 8, powerW: 150, ground: 'asphalt' });
+    expect(power.pedal).toBeGreaterThan(0.5);
+    expect(power.strokeHz).toBeCloseTo(80 / 30);
+    expect(rideMix({ speedMs: 8, powerW: 0, ground: 'asphalt' }).pedal).toBe(0);
   });
 
   it('les pavés ne sonnent que sur les pavés', () => {
@@ -39,9 +51,12 @@ describe('rideMix', () => {
     expect(levels(at(14, { onFoot: true, ground: 'cobbles' }))).toEqual([0, 0]);
   });
 
-  it('jamais au-dessus de 1, sur aucun sol, à 100 km/h', () => {
+  it('jamais au-dessus de 1, sur aucun sol, à 100 km/h et à 200 tr/min', () => {
     for (const ground of ['asphalt', 'rough', 'concrete', 'cobbles', 'snowy', 'sky'] as const) {
-      for (const l of levels(at(100, { ground }))) expect(l).toBeLessThanOrEqual(1);
+      const m = at(100, { ground, cadenceRpm: 200 });
+      for (const l of levels(m)) expect(l).toBeLessThanOrEqual(1);
+      expect(m.pedalRate).toBeLessThanOrEqual(1.4);
+      expect(m.strokeHz).toBeLessThanOrEqual(6);
     }
   });
 });

@@ -41,6 +41,7 @@ module.exports = async function son({ browser, url }) {
       sounding: !!s.frame,
       pedal: (s.frame?.ride.pedal ?? 0) > 0,
       recorded: s.pedal,
+      stroke: Math.round((s.frame?.ride.strokeHz ?? 0) * 10) / 10,
       voices: s.frame ? s.frame.passers.filter(Boolean).length : 0,
       city: s.frame?.places.city.level ?? 0,
       birds: s.frame?.places.birds.level ?? 0,
@@ -101,9 +102,10 @@ module.exports = async function son({ browser, url }) {
   await click('ride-toggle');
   await go('#sortie');
   // Comme les lieux : le WebKit de la CI ne sait pas forcément décoder un MP3.
-  const pedalling = (s) => s.pedal && (!chromium || (s.recorded && s.state === 'running'));
+  // Le trainer simulé tourne les jambes à 83-87 tr/min : deux poussées par tour, soit 2,8 à 2,9 par seconde.
+  const pedalling = (s) => s.pedal && s.stroke >= 2.7 && s.stroke <= 2.9 && (!chromium || (s.recorded && s.state === 'running'));
   seen = await until(pedalling, 60_000);
-  await steps.mark('en roulant : on s’entend pédaler', (s) => (pedalling(s) ? undefined : JSON.stringify(s)));
+  await steps.mark('en roulant : on s’entend pédaler, au rythme de la cadence', (s) => (pedalling(s) ? undefined : JSON.stringify(s)));
 
   // L'enregistrement se télécharge en arrivant en ville ; le WebKit de la CI ne sait pas forcément décoder un MP3.
   const inCity = (s) => s.city > 0.5 && (!chromium || s.ready?.includes('city'));

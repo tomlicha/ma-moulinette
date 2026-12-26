@@ -21,7 +21,7 @@ Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 
 | Étape | Son | Règle |
 |---|---|---|
-| **1** | Le pédalage | Un enregistrement de vrai vélo, très léger. Monte et s'éclaircit avec la vitesse, à son plein dès 30 km/h. Muet à l'arrêt, en roue libre (ni cadence ni puissance), en cabine et à pied |
+| **1** | Le pédalage | Un enregistrement de vrai vélo, très léger. Il suit les jambes (Tom, 26 décembre : « les bruits ne sont pas corrélés au pédalage ») : il défile avec la cadence et bat à chaque poussée, deux par tour ; la vitesse n'y change rien. Muet dès que la cadence tombe à zéro (sous 15 tr/min), en cabine et à pied ; sans capteur de cadence, les watts disent qu'il pédale, à 80 tr/min |
 | **1** | Les pavés | Calculés, sur les pavés seulement |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |

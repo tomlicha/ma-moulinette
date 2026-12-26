@@ -89,7 +89,7 @@ async function render(what) {
       kmh = from + (to - from) * Math.min(1, u / (dur * 0.7));
       const speedMs = kmh / 3.6;
       const heard = riders.map((r, k) => ({ slot: k + spans.length * 10, aheadM: r.from + r.rel * u, leftM: r.left, speedMs: Math.abs(speedMs + r.rel), relativeMs: r.rel }));
-      const ride = rideMix({ speedMs, pedalling: !!pedals, ground });
+      const ride = rideMix({ speedMs, cadenceRpm: pedals ? 85 : 0, ground });
       voices.apply({ ride, passers: passers.update(heard) }, t + u);
       pedal.apply(ride, t + u);
       land.apply(placeMix(around, ground), t + u);

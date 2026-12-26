@@ -82,9 +82,9 @@ export function wireSound(w: Wiring): void {
   };
   for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(gesture, unlock, { capture: true, passive: true });
 
-  w.rideSession.on('tick', ({ snapshot: s, cadenceRpm, powerW }) =>
-    // Un trainer sans capteur de cadence dit la puissance : l'une ou l'autre suffit à savoir qu'il pédale.
-    scape.step({ speedMs: s.speedKmh / 3.6, pedalling: cadenceRpm > 0 || powerW > 0, ground: groundAt(w.journey, s.distanceM, w.winter) }),
+  w.rideSession.on('tick', ({ snapshot: s, powerW }) =>
+    // La cadence telle que le capteur la dit, absente sans capteur : les watts disent alors qu'il pédale.
+    scape.step({ speedMs: s.speedKmh / 3.6, cadenceRpm: w.readings.liveCadenceRpm(), powerW, ground: groundAt(w.journey, s.distanceM, w.winter) }),
   );
   w.rideSession.on('paused', () => scape.silence());
   w.rideSession.on('stopped', () => scape.silence());
@@ -92,7 +92,7 @@ export function wireSound(w: Wiring): void {
   let running = false;
   setInterval(() => {
     const run = w.runLive()?.frame.snapshot;
-    if (run) scape.step({ speedMs: run.speedKmh / 3.6, pedalling: false, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
+    if (run) scape.step({ speedMs: run.speedKmh / 3.6, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
     else if (running) scape.silence();
     running = !!run;
   }, 100);
