@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AutoStart } from '../app/auto-start';
 import type { GroupPlan } from '../app/group-session';
 import type { RidePacing } from '../domain/group/group-pace';
-import type { Workout } from '../domain/workout/model';
+import type { PackZone } from '../domain/group/effort-zone';
+import type { Workout, WorkoutStep } from '../domain/workout/model';
+import type { PackInfo } from '../render/riders/group-formation';
 import { createGroupRideKit } from './group-ride-kit';
 import type { Wiring } from './wiring';
 
@@ -55,5 +57,58 @@ describe('la bascule branchée sur la page', () => {
     workoutSession.select(solo);
     autoStart.onMeasurement({ powerW: 150 });
     expect(startWorkout).not.toHaveBeenCalled();
+  });
+});
+
+/** Une séance de groupe qui roule : FTP 200, palier à 100 %, et une salle qui retient la place qu'on lui dit. */
+function ticking() {
+  let nowMs = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+  const self: { slot: number; name: string; zone?: PackZone } = { slot: 1, name: 'Léa' };
+  const handlers: Record<string, (e: unknown) => void> = {};
+  const w = {
+    group: { on: () => {}, elapsedS: () => 0, running: true, update: () => {}, members: () => [self] },
+    world: { slot: 1, zoneGroup: vi.fn((zone: PackZone) => void (self.zone = zone)) },
+    rideSession: { on: (name: string, fn: (e: unknown) => void) => void (handlers[name] = fn) },
+    workoutSession: {
+      workout: { name: 'x', steps: [], messages: [], warnings: [] } as Workout,
+      state: { done: false, stepElapsedS: 100, step: { kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 1, to: 1 } } } as { done: boolean; stepElapsedS: number; step: WorkoutStep } | undefined,
+      runner: { ftpW: 200 },
+    },
+    ridersHere: () => [],
+    journey: { pointAt: () => ({ x: 0, y: 0, z: 0, heading: 0, edgeId: 'e' }) },
+    packInfo: () => ({ elapsedS: 0, selfRank: 0, selfSlot: 1, workout: { name: 'x', steps: [], messages: [], warnings: [] } as Workout, ftpW: 250 }) as PackInfo | undefined,
+  };
+  createGroupRideKit(w as unknown as Wiring, () => ({}) as RidePacing, () => {});
+  const tick = (seconds: number, powerW: number) => {
+    for (let i = 0; i < seconds; i++) {
+      nowMs += 1000;
+      handlers.tick!({ snapshot: { distanceM: 0 }, powerW });
+    }
+  };
+  return { tick, w, self };
+}
+
+describe('ma place dans le peloton, annoncée au groupe', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('quand elle change, redite si la salle l’a oubliée, retirée à la fin de la séance', () => {
+    const { tick, w, self } = ticking();
+    tick(20, 210);
+    expect(w.world.zoneGroup.mock.calls).toEqual([['front']]);
+    expect(w.packInfo()?.selfZone).toBe('front');
+    self.zone = undefined; // recalage : la salle a oublié
+    tick(2, 210);
+    expect(w.world.zoneGroup.mock.calls).toEqual([['front'], ['front']]);
+    w.workoutSession.state!.done = true;
+    tick(2, 210);
+    expect(w.world.zoneGroup.mock.calls.at(-1)).toEqual(['pack']);
+  });
+
+  it('en course à pied, on reste dedans', () => {
+    const { tick, w } = ticking();
+    w.workoutSession.workout = { ...w.workoutSession.workout, sport: 'run' };
+    tick(20, 400);
+    expect(w.world.zoneGroup).not.toHaveBeenCalled();
   });
 });

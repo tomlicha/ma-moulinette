@@ -83,6 +83,15 @@ describe('GroupFormation', () => {
     expect(out.behind).toBe(true);
   });
 
+  it('devant de mon propre effort, ou derrière un membre qui l’est', () => {
+    const mine = new GroupFormation().update(0.05, [rider(2, me, 0), rider(3, me, 2)], self, info({ selfZone: 'front' }), pointAt);
+    expect(mine.selfZone).toBe('front');
+    for (const r of mine.riders) expect(r.point.x).toBeLessThanOrEqual(me);
+    const theirs = new GroupFormation().update(0.05, [rider(2, me, 1, { zone: 'front' })], self, info({ selfRank: 0 }), pointAt);
+    expect(theirs.riders[0]!.point.x).toBeGreaterThan(me);
+    expect(new GroupFormation().update(0.05, [], self, undefined, pointAt).selfZone).toBeUndefined();
+  });
+
   it('hors groupe et sans coureurs virtuels, ne touche à rien', () => {
     const riders = [rider(2, me - 5)];
     const out = new GroupFormation().update(0.05, riders, self, undefined, pointAt);

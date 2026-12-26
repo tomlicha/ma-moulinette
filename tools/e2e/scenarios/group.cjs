@@ -103,6 +103,8 @@ module.exports = async function group({ playwright, browser, url }) {
       const msg = JSON.parse(m);
       heard.push(msg);
       if (msg.type === 'time') ws.send(JSON.stringify({ type: 'time', c: msg.c, s: Date.now() }));
+      // Comme la salle : la place annoncée est redite à tout le groupe, soi compris.
+      if (msg.type === 'groupZone') ws.send(JSON.stringify({ type: 'groupZone', slot: 1, zone: msg.zone }));
       if (msg.type === 'follow' && msg.slot === 2) {
         ws.send(JSON.stringify({ type: 'followStart', slot: 2, name: 'Lucie', pos: { edgeId: start.edgeId, forward: start.forward, s: toRoadS(lucieS(Date.now() - t0)) } }));
       }
@@ -304,6 +306,30 @@ module.exports = async function group({ playwright, browser, url }) {
   );
   await redraw();
   await shot('7-meneur-en-vue');
+
+  // Mes jambes me placent : au-dessus de la consigne, je passe devant ; revenu dessus, je rentre dedans. Le trainer simulé
+  // suit l'ERG : monter l'intensité de 6 %, c'est pousser 6 % de plus que la séance écrite.
+  const inZone = async (zone) => {
+    const t = Date.now();
+    const shown = () => page.evaluate(() => document.querySelector('canvas[data-zone]')?.dataset.zone ?? null);
+    while (((await shown()) !== zone || last('groupZone')?.zone !== zone) && Date.now() - t < 120_000) await sleep(500);
+    return { shown: await shown(), heard: last('groupZone')?.zone ?? null };
+  };
+  const intensity = async (id) => {
+    for (let i = 0; i < 6; i++) await click(id);
+  };
+  await intensity('wo-harder');
+  const front = await inZone('front');
+  await steps.mark('séance de groupe : au-dessus de la consigne, je passe devant', () =>
+    front.shown === 'front' && front.heard === 'front' ? undefined : `place : ${JSON.stringify(front)}`,
+  );
+  await redraw();
+  await shot('7b-devant');
+  await intensity('wo-easier');
+  const again = await inZone('pack');
+  await steps.mark('séance de groupe : revenu à la consigne, je rentre dans le peloton', () =>
+    again.shown === 'pack' && again.heard === 'pack' ? undefined : `place : ${JSON.stringify(again)}`,
+  );
 
   // Lucie s'arrête là : au-delà de 30 m elle n'est plus dessinée à côté de nous, le chevron la montre derrière.
   const stop = sent.at(-1);

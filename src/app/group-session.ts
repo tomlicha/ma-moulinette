@@ -250,6 +250,11 @@ export class GroupSession extends TypedEmitter<{
         this.current = { ...this.current, members: msg.members, leader: msg.leader };
         this.emit('changed', this.current);
         return;
+      case 'groupZone':
+        if (!this.current) return;
+        // La vue lit les membres à chaque image : rien à redessiner dans la salle d'attente.
+        this.current = { ...this.current, members: this.current.members.map((m) => (m.slot === msg.slot ? { ...m, zone: msg.zone } : m)) };
+        return;
       case 'groupRoute':
         if (!this.current) return;
         this.routeChoices.set(msg.leg, msg.index);

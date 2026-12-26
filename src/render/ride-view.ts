@@ -823,6 +823,13 @@ export class RideView {
     return this.layout.network.edges.get(edgeId)?.def.laneM ?? LANE_M;
   }
 
+  /** De même pour ma place dans le peloton d'une séance de groupe (`data-zone`). */
+  private showZone(zone: string | undefined) {
+    if (this.canvas.dataset.zone === zone) return;
+    if (zone) this.canvas.dataset.zone = zone;
+    else delete this.canvas.dataset.zone;
+  }
+
   /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
   private setLane(lane: number) {
     this.lane = lane;
@@ -974,6 +981,7 @@ export class RideView {
     const me = { dist: this.dist, speedMs, powerW: this.state.powerW };
     const pack = this.formation.update(dt, this.othersSource(), me, this.packSource(), (d) => this.journey.pointAt(d));
     const riders = pack.riders;
+    this.showZone(pack.selfZone);
     this.packPull = chasePull(this.packPull, pack.behind, dt);
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs, sideM: pack.selfSideM }, riders.filter((r) => !isParked(r)));
     // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.

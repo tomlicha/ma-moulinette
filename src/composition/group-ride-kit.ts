@@ -1,7 +1,11 @@
-/** La séance de groupe une fois partie : la bascule à l'heure, la dérive et le recalage (docs/design/groupe.md). Chargé à part (composition/online-kit.ts). */
+/**
+ * La séance de groupe une fois partie : la bascule à l'heure, la dérive et le recalage, ma place dans le peloton selon mon
+ * effort (docs/design/groupe.md). Chargé à part (composition/online-kit.ts).
+ */
 import { GroupDeparture } from '../app/group-departure';
 import type { GroupPlan } from '../app/group-session';
 import { GroupDrift } from '../domain/group/drift';
+import { EffortZone, referenceW } from '../domain/group/effort-zone';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Wiring } from './wiring';
 
@@ -9,6 +13,14 @@ import type { Wiring } from './wiring';
 export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePacing, closePanel: () => void): GroupDeparture {
   const groups = w.group;
   const drift = new GroupDrift();
+  const effort = new EffortZone();
+  let saidMs = -Infinity;
+  // La vue place mon coureur d'après mon effort dès qu'il change, sans attendre l'aller et retour par la salle.
+  const packInfo = w.packInfo;
+  w.packInfo = () => {
+    const info = packInfo?.();
+    return info && { ...info, selfZone: effort.zone };
+  };
 
   const departure = new GroupDeparture({
     trainerConnected: () => w.trainerCtl.connected,
@@ -53,19 +65,34 @@ export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePac
   w.rideSession.on('started', () => {
     lastMs = performance.now();
     drift.reset();
+    effort.reset();
   });
   w.rideSession.on('tick', ({ snapshot, powerW }) => {
     const now = performance.now();
     const dtS = Math.min(1, (now - lastMs) / 1000);
     lastMs = now;
-    if (!groups.running) return;
+    if (!groups.running) return effort.reset();
     groups.update(dtS, powerW);
+    place(now, dtS, powerW);
     // Les autres membres qui roulent et que la salle nous montre : on doit être avec eux.
     // Leurs positions reçues, pas leurs places à l'écran : c'est elles qui disent si l'on s'est écarté.
     const seen = w.ridersHere().filter((r) => r.riding && r.groupRank! >= 0);
     const p = w.journey.pointAt(snapshot.distanceM);
     if (drift.update(dtS, p, seen.map((r) => r.point), groups.members().length - 1)) groups.resync();
   });
+
+  /** Ma place selon l'écart à la consigne ; le groupe l'apprend quand elle n'est pas celle qu'il me connaît. */
+  function place(nowMs: number, dtS: number, powerW: number): void {
+    const state = w.workoutSession.state;
+    const ftpW = w.workoutSession.runner?.ftpW;
+    // En course à pied, la consigne est une allure : rien à comparer à des watts.
+    if (!state || state.done || !ftpW || w.workoutSession.workout?.sport === 'run') effort.reset();
+    else effort.update(dtS, powerW, referenceW(state.step, state.stepElapsedS, ftpW, powerW), state.stepElapsedS);
+    const me = groups.members().find((m) => m.slot === w.world.slot);
+    if (!me || effort.zone === (me.zone ?? 'pack') || nowMs - saidMs < 1000) return;
+    saidMs = nowMs;
+    w.world.zoneGroup(effort.zone);
+  }
 
   return departure;
 }
