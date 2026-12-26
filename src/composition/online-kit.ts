@@ -1,7 +1,7 @@
 /** Rouler avec d'autres, une fois qu'on y touche : le panneau, la salle d'attente, le départ et la séance de groupe. Chargé à part (composition/online.ts). */
 import type { FriendsList } from '../app/friends-list';
 import type { GroupInvite, GroupLeaveReason, GroupPlan } from '../app/group-session';
-import type { RidePacing } from '../domain/group/group-pace';
+import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState, OnlineRider } from '../infra/net/group-protocol';
 import { setupDeparturePill } from '../ui/online/departure-pill';
@@ -20,9 +20,7 @@ export interface OnlineKitDeps {
   /** Pourquoi on ne peut pas rejoindre un coureur. */
   riderBlock(): string | undefined;
   trainerBlock(): string | undefined;
-  // Fournis par le lancement, qui les a déjà : les importer d'ici éclaterait ses modules en fichiers de plus (budget).
-  /** Le rythme d'un groupe. */
-  pace(plan: GroupPlan): RidePacing;
+  // Fourni par le lancement, qui l'a déjà : l'importer d'ici éclaterait ses modules en fichiers de plus (budget).
   /** Le profil d'une séance, à ma FTP. */
   profile(workout: Workout): SVGElement;
 }
@@ -38,8 +36,10 @@ export interface OnlineKit {
   notice(text: string): void;
 }
 
-export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, trainerBlock, pace, profile }: OnlineKitDeps): OnlineKit {
+export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, trainerBlock, profile }: OnlineKitDeps): OnlineKit {
   const groups = w.group;
+  /** Le rythme d'un groupe. */
+  const pace = (plan: GroupPlan) => new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
   const courseName = (id: string) => w.journey.network.course(id)?.name ?? id;
 
   /** Une séance de groupe pilote le trainer : sans ERG, on le dit et on n'y entre pas. */

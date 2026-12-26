@@ -9,7 +9,7 @@ import { EffortZone, referenceW } from '../domain/group/effort-zone';
 import type { RidePacing } from '../domain/group/group-pace';
 import type { Wiring } from './wiring';
 
-/** `pace` : le rythme d'un groupe. Fourni par l'appelant : l'importer d'ici éclaterait des modules du lancement en fichiers de plus. */
+/** `pace` : le rythme d'un groupe, fourni par l'appelant (online-kit.ts). */
 export function createGroupRideKit(w: Wiring, pace: (plan: GroupPlan) => RidePacing, closePanel: () => void): GroupDeparture {
   const groups = w.group;
   const drift = new GroupDrift();

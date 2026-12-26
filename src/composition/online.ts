@@ -1,7 +1,6 @@
 import { FriendsList } from '../app/friends-list';
-import { GroupSession, type GroupPlan } from '../app/group-session';
+import { GroupSession } from '../app/group-session';
 import { changeFriend, fetchFriends } from '../infra/net/friends';
-import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { OnlineRider } from '../infra/net/group-protocol';
 import { workoutCard } from '../ui/home/home-workouts-model';
@@ -66,11 +65,10 @@ export function composeOnline(w: Wiring): void {
    */
   let kit: OnlineKit | undefined;
   let loading: Promise<OnlineKit> | undefined;
-  const pace = (plan: GroupPlan) => new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
   const profile = (workout: Workout) => profileSvg(workoutCard('', workout, w.readFtp()), true);
   const loadKit = () =>
     (loading ??= import('./online-kit').then(
-      (m) => (kit = m.createOnlineKit(w, { friends, withFriends, riderBlock, trainerBlock: () => trainerBlock(w), pace, profile })),
+      (m) => (kit = m.createOnlineKit(w, { friends, withFriends, riderBlock, trainerBlock: () => trainerBlock(w), profile })),
       (e: unknown) => {
         loading = undefined;
         throw e;
