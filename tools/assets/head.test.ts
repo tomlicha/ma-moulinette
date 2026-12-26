@@ -7,7 +7,7 @@ import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
-import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairPoints, headFrame, headSdf, helmet, helmetCover, skinPaint, skinSdf, toLocal } from './head.ts';
+import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, skinPaint, skinSdf, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
 import { nearestOnMesh } from './mesh-sdf.ts';
@@ -152,7 +152,7 @@ describe.each([
         }
     });
 
-  for (const [name, gear] of [['casque', helmet], ['casquette', (x: number, y: number, z: number) => cap(x, y, z, f)]] as const)
+  for (const [name, gear] of [['casque', hairCover], ['casquette', (x: number, y: number, z: number) => cap(x, y, z, f)]] as const)
     it(`${name} : les cheveux couverts se rabattent sous la coque, sans entrer dans la tête`, () => {
       const free = hairPoints(f);
       const worn = hairPoints(f, gear);
