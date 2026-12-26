@@ -60,7 +60,7 @@ import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roads
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
 import { GROUND_PLANE_RENDER_ORDER, Terrain, type SampledGrid } from './terrain';
-import { RoadSamples } from './road-samples';
+import { bandCuts, RoadSamples } from './road-samples';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
 
 /**
@@ -226,13 +226,17 @@ export function* ribbonSteps(
       if (!drawn || !keep(e, i, s0, s1)) continue;
       // Le vélodrome dessine lui-même sa piste et sa route d'accès.
       if (samples.underVelodrome(e, (s0 + s1) / 2)) continue;
-      const base = pos.length / 3;
-      for (const s of [s0, s1]) {
-        const p = samples.at(e, s);
-        pos.push(p.x + p.sideX * latA, p.y + liftAt(latA), p.z + p.sideZ * latA, p.x + p.sideX * latB, p.y + liftAt(latB), p.z + p.sideZ * latB);
+      const plain = layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined;
+      const cuts = bandCuts(e, s0, s1);
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const base = pos.length / 3;
+        for (const s of [cuts[k]!, cuts[k + 1]!]) {
+          const p = samples.at(e, s);
+          pos.push(p.x + p.sideX * latA, p.y + liftAt(latA), p.z + p.sideZ * latA, p.x + p.sideX * latB, p.y + liftAt(latB), p.z + p.sideZ * latB);
+        }
+        road.push(...roadCoords(latA, latB, cuts[k]!, cuts[k + 1]!, plain));
+        idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
       }
-      road.push(...roadCoords(latA, latB, s0, s1, layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined));
-      idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
     if (!idx.length) continue;
     const g = new THREE.BufferGeometry();

@@ -4,6 +4,7 @@
  * nœuds, donc le réseau est continu par construction. Les 20 derniers mètres de chaque extrémité sont plats :
  * la pente envoyée au trainer ne saute pas au passage d'un carrefour.
  */
+import { cumulative, fairCurve } from './fair-curve';
 import { roundBends } from './round-bends';
 import { VelodromeSite, type VelodromeDef } from './velodrome-track';
 
@@ -304,6 +305,8 @@ export const FLAT_END_M = 20;
 const SAMPLE_M = 3;
 /** Rayon sous lequel un virage de route est élargi, en m : celui d'une épingle de montagne. */
 const MIN_BEND_RADIUS_M = 12;
+/** Écart admis au tracé relevé pour qu'un virage se prenne d'un seul mouvement, en m (voir `fairCurve`). */
+const BEND_TOLERANCE_M = 1;
 
 type Pt = readonly [number, number];
 
@@ -395,19 +398,14 @@ export class Edge {
     const pts = def.path ?? smoothCurve([[from.x, from.z], ...def.plan, [to.x, to.z]]);
     // Les coudes s'arrondissent à l'image, mais la route garde la longueur du tracé relevé, répartie également : profil et
     // repères restent sur la route, et le cycliste ne ralentit pas à l'écran dans un virage élargi.
-    const drawn = def.path ? pts : roundBends(pts, MIN_BEND_RADIUS_M);
-    let total = 0;
-    let along = 0;
-    for (let i = 0; i < pts.length; i++) {
-      if (i > 0) {
-        total += dist(pts[i - 1]!, pts[i]!);
-        along += dist(drawn[i - 1]!, drawn[i]!);
-      }
-      this.xs.push(drawn[i]![0]);
-      this.zs.push(drawn[i]![1]);
-      this.cum.push(along);
-    }
-    for (let i = 0; i < this.cum.length; i++) this.cum[i] = (this.cum[i]! * total) / along;
+    const drawn = def.path ? pts : fairCurve(roundBends(pts, MIN_BEND_RADIUS_M), BEND_TOLERANCE_M);
+    const total = cumulative(pts).at(-1)!;
+    const along = cumulative(drawn);
+    drawn.forEach(([x, z], i) => {
+      this.xs.push(x);
+      this.zs.push(z);
+      this.cum.push((along[i]! * total) / along.at(-1)!);
+    });
     this.lengthM = total;
     this.buildProfile();
   }
