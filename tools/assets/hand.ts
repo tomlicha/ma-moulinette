@@ -37,7 +37,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** Pas de la grille d'extraction : un doigt fait environ 8 cases de large. */
 const CELL = 0.0025;
-const TRIANGLES = 3300;
+const TRIANGLES = 3220;
 /** Plan de coupe en travers de l'avant-bras, en m devant le poignet (négatif : avant lui) : en deçà, c'est l'avant-bras du corps, au-delà la main. */
 const WRIST_CUT = -0.03;
 /** La main commence 12 mm en deçà de ce plan, cachée dans l'avant-bras : les deux maillages se recouvrent, sans fente où l'on verrait le jour. */
@@ -83,7 +83,9 @@ export function handFrame(pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
   const back = up.addScaledVector(d, -up.dot(d)).normalize();
   const lat = back.clone().cross(d).normalize();
   if (lat.dot(out) < 0) lat.negate();
-  return { wr, kn, d, back, lat };
+  // Le raccord se fait en travers de l'avant-bras, pas de la main : sinon une marche s'y voit quand le poignet plie.
+  const along = wr.clone().sub(vec(pose.joints[`elbow_${s}`])).normalize();
+  return { wr, kn, d, back, lat, along };
 }
 
 /**
@@ -91,7 +93,7 @@ export function handFrame(pose: Pose, s: 'l' | 'r', mirror: 1 | -1) {
  * sans que les deux maillages se recouvrent.
  */
 export function clipForearm(arm: Shape, pose: Pose, s: 'l' | 'r', mirror: 1 | -1): Shape {
-  const { wr, d } = handFrame(pose, s, mirror);
+  const { wr, along: d } = handFrame(pose, s, mirror);
   return {
     sdf: (x, y, z) => {
       const u = (x - wr.x) * d.x + (y - wr.y) * d.y + (z - wr.z) * d.z;
@@ -107,7 +109,7 @@ export function clipForearm(arm: Shape, pose: Pose, s: 'l' | 'r', mirror: 1 | -1
  * maillage dense, que la simplification aplatirait de quelques millimètres (de quoi creuser une marche).
  */
 export function atWristSeam(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): (p: Vector3) => boolean {
-  const { wr, d } = handFrame(pose, s, mirror);
+  const { wr, along: d } = handFrame(pose, s, mirror);
   return (p) => {
     const u = (p.x - wr.x) * d.x + (p.y - wr.y) * d.y + (p.z - wr.z) * d.z;
     return u > SEAM_FROM && u < SEAM_TO && p.distanceToSquared(wr) < 0.08 * 0.08;
@@ -120,7 +122,7 @@ export function atWristSeam(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): (p: Vecto
  * l'avant-bras suivrait en partie les jambes au lieu de bouger avec la main qui le recouvre.
  */
 export function forearmOwnership(pose: Pose, s: 'l' | 'r', mirror: 1 | -1): (p: Vector3) => number {
-  const { wr, d } = handFrame(pose, s, mirror);
+  const { wr, along: d } = handFrame(pose, s, mirror);
   return (p) => {
     if (p.distanceToSquared(wr) > 0.1 * 0.1) return 0;
     const u = (p.x - wr.x) * d.x + (p.y - wr.y) * d.y + (p.z - wr.z) * d.z;
@@ -322,7 +324,7 @@ const HOOD: HandPose = {
   roll: 1.05,
   fingers: [
     { splay: -0.05, flex: [1.1, 1.35, 0.85] },
-    { splay: -0.01, flex: [1.15, 1.35, 0.85] },
+    { splay: -0.01, flex: [1.15, 1.35, 0.95] },
     { splay: 0.04, flex: [1.2, 1.35, 0.85] },
     { splay: 0.1, flex: [1.25, 1.35, 0.85] },
   ],
@@ -525,7 +527,7 @@ export async function addHand(
   opts: HandOptions,
 ): Promise<HandPlacement> {
   const skin: Skin = { joints: [bone(`hand_${s}`)], weights: [1] };
-  const { wr, d, back, lat } = handFrame(pose, s, mirror);
+  const { wr, d, back, lat, along } = handFrame(pose, s, mirror);
   const built = opts.grip === 'hood' ? onHood(wr, d, back, lat, mirror) : poseHand(Frame.wrist(wr, d, back, lat, RELAXED.dev, RELAXED.flex, RELAXED.roll), RELAXED);
   const f = built.frame;
   const glove = opts.glove;
@@ -549,7 +551,7 @@ export async function addHand(
   );
   const hypothenar = pad(f.at(0.048, -0.006, 0.027), [f.F, f.B, f.W], [0.036, 0.011, 0.0095], skin, glove);
   // L'avant-bras du corps finit au poignet : la main reprend sa surface (`bury`), qui se fond dans la paume.
-  const u0 = (x: number, y: number, z: number) => (x - wr.x) * d.x + (y - wr.y) * d.y + (z - wr.z) * d.z;
+  const u0 = (x: number, y: number, z: number) => (x - wr.x) * along.x + (y - wr.y) * along.y + (z - wr.z) * along.z;
   const wrist: Shape = {
     sdf: (x, y, z) => arm.sdf(x, y, z) + bury(u0(x, y, z)),
     regionAt: (p) => (glove && u0(p.x, p.y, p.z) > CUFF ? REGION.glove : REGION.skin),
@@ -576,7 +578,7 @@ export async function addHand(
   const min = new Vector3(Infinity, Infinity, Infinity);
   const max = new Vector3(-Infinity, -Infinity, -Infinity);
   for (const c of [...built.fingers, built.thumb]) for (const p of c.pts) { min.min(p); max.max(p); }
-  for (const p of [wr.clone().addScaledVector(d, HAND_START), f.at(MCP, 0, -0.04), f.at(MCP, 0, 0.04)]) { min.min(p); max.max(p); }
+  for (const p of [wr.clone().addScaledVector(along, HAND_START), f.at(MCP, 0, -0.04), f.at(MCP, 0, 0.04)]) { min.min(p); max.max(p); }
   min.subScalar(0.03);
   max.addScalar(0.03);
   const dense = polygonize(body, min, max, CELL);

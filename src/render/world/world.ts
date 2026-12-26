@@ -36,6 +36,8 @@ import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
+import { inflateChristmas } from './baked-christmas';
+import { inflateTerrain } from './baked-terrain';
 import { inflateCityBuildings, inflateCityStreets } from './baked-city';
 import type { BakedWorld, BakeSink } from './baked-world';
 import { inflateSpots } from './baked-spots';
@@ -57,7 +59,8 @@ import { WinterMask } from './winter';
 import { buildTremblantRoadside, tremblantCutClearings } from './tremblant-roadside';
 import { NearField } from './near-field';
 import { buildSkyRoadSteps } from './sky-road';
-import { GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
+import { GROUND_PLANE_RENDER_ORDER, Terrain, type SampledGrid } from './terrain';
+import { RoadSamples } from './road-samples';
 import { ASPHALT_LIFT_M, FAR_MARGIN_M, ROAD_HALF, sideOf, type WaterHit, type WorldLayout } from './world-layout';
 
 /**
@@ -204,6 +207,8 @@ export function* ribbonSteps(
   stepM: number,
   keep: Keep = () => true,
   span: (e: Edge) => { from: number; to: number } | { from: number; to: number }[] = (e) => ({ from: 0, to: e.lengthM }),
+  /** Les points de l'axe déjà calculés : partagés entre les bandes d'un même réseau. */
+  samples: RoadSamples = new RoadSamples(layout),
 ): Steps<THREE.BufferGeometry> {
   const parts: THREE.BufferGeometry[] = [];
   const liftAt = typeof lift === 'number' ? () => lift : lift;
@@ -220,14 +225,11 @@ export function* ribbonSteps(
       const s1 = from + ((i + 1) * (to - from)) / n;
       if (!drawn || !keep(e, i, s0, s1)) continue;
       // Le vélodrome dessine lui-même sa piste et sa route d'accès.
-      const mid = e.pointAt((s0 + s1) / 2);
-      if (layout.underVelodrome(mid.x, mid.z)) continue;
+      if (samples.underVelodrome(e, (s0 + s1) / 2)) continue;
       const base = pos.length / 3;
       for (const s of [s0, s1]) {
-        const p = e.pointAt(s);
-        const side = sideOf(e.headingAt(s));
-        const y = layout.y(e.altitudeAt(s), p.x, p.z);
-        pos.push(p.x + side.x * latA, y + liftAt(latA), p.z + side.z * latA, p.x + side.x * latB, y + liftAt(latB), p.z + side.z * latB);
+        const p = samples.at(e, s);
+        pos.push(p.x + p.sideX * latA, p.y + liftAt(latA), p.z + p.sideZ * latA, p.x + p.sideX * latB, p.y + liftAt(latB), p.z + p.sideZ * latB);
       }
       road.push(...roadCoords(latA, latB, s0, s1, layout.network.characterAt(e.id, (s0 + s1) / 2) === undefined));
       idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
@@ -246,6 +248,7 @@ export function* ribbonSteps(
 /** La route par étapes : une bande (chaussée, bas-côté, ligne) à la fois. */
 function* buildRoad(layout: WorldLayout, winter: WinterMask, mouths: readonly Mouth[], alleys: readonly Alley[]): Steps<THREE.Group> {
   const out = new THREE.Group();
+  const samples = new RoadSamples(layout);
   const asphaltMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92 });
   type Paint = NonNullable<THREE.MeshStandardNodeMaterial['colorNode']>;
   asphaltMat.colorNode = asphaltWear() as unknown as Paint;
@@ -257,7 +260,7 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask, mouths: readonly Mo
   const shaped = junctionList.filter((j) => !j.node.turnaround && j.arms.length >= 2);
   const cuts = new Map(shaped.flatMap((j) => j.arms.map((a) => [`${a.edge.id}@${j.node.id}`, Math.min(JUNCTION_REACH_M, a.edge.lengthM / 2)] as const)));
   const between = (e: Edge) => ({ from: cuts.get(`${e.id}@${e.from.id}`) ?? 0, to: e.lengthM - (cuts.get(`${e.id}@${e.to.id}`) ?? 0) });
-  const asphalt = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF, ROAD_HALF, ASPHALT_LIFT_M, 4, undefined, between), asphaltMat);
+  const asphalt = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF, ROAD_HALF, ASPHALT_LIFT_M, 4, undefined, between, samples), asphaltMat);
   asphalt.receiveShadow = true;
   out.add(asphalt);
   yield;
@@ -303,7 +306,7 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask, mouths: readonly Mo
   for (const sh of shoulders) {
     const inner = sh.in ?? ROAD_HALF - 0.2;
     for (const [a, b] of [[-sh.out, -inner], [inner, sh.out]] as const) {
-      const geo = yield* ribbonSteps(layout, a, b, sh.lift, 4, sh.keep, sh.spans?.(a < 0 ? -1 : 1) ?? between);
+      const geo = yield* ribbonSteps(layout, a, b, sh.lift, 4, sh.keep, sh.spans?.(a < 0 ? -1 : 1) ?? between, samples);
       if (!geo.getAttribute('position')) continue;
       const shoulder = new THREE.Mesh(geo, sh.mat);
       shoulder.receiveShadow = true;
@@ -355,11 +358,11 @@ function* buildRoad(layout: WorldLayout, winter: WinterMask, mouths: readonly Mo
   // Ni ligne de rive en ville (le trottoir borde la chaussée) ni à la campagne.
   const edged: Keep = (e, i, s0, s1) => inside(e, i, s0, s1) && !['town', 'country'].includes(character(e, s0, s1) ?? '');
   yield;
-  const dashes = new THREE.Mesh(yield* ribbonSteps(layout, -0.08, 0.08, 0.06, 3, (e, i, s0, s1) => i % 3 === 0 && inside(e, i, s0, s1)), yellow);
+  const dashes = new THREE.Mesh(yield* ribbonSteps(layout, -0.08, 0.08, 0.06, 3, (e, i, s0, s1) => i % 3 === 0 && inside(e, i, s0, s1), undefined, samples), yellow);
   yield;
-  const edgeL = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, edged), white);
+  const edgeL = new THREE.Mesh(yield* ribbonSteps(layout, -ROAD_HALF + 0.25, -ROAD_HALF + 0.4, 0.06, 4, edged, undefined, samples), white);
   yield;
-  const edgeR = new THREE.Mesh(yield* ribbonSteps(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, edged), white);
+  const edgeR = new THREE.Mesh(yield* ribbonSteps(layout, ROAD_HALF - 0.4, ROAD_HALF - 0.25, 0.06, 4, edged, undefined, samples), white);
   const zebras = crosswalks(layout, mouths);
   if (zebras.getAttribute('position').count) {
     const painted = new THREE.Mesh(zebras, white);
@@ -714,7 +717,9 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const tones = createTones(DAY);
   const clouds = yield* buildCloudsSteps(layout, opts.clouds, tones);
   yield;
-  const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter);
+  const bakedTerrain = opts.baked?.terrain ? inflateTerrain(opts.baked.terrain) : undefined;
+  const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter, bakedTerrain);
+  if (!bakedTerrain) opts.capture?.terrain(terrain.backdropGrid as SampledGrid);
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
   const realSites = yield* buildRealSites(layout, places.clearings, winter);
@@ -754,8 +759,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Ni arbre ni rocher contre le panneau d'un virage numéroté.
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
-  const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
-  if (xmas && mouths.length) {
+  // Précalculé, il l'est déjà débarrassé des rues transversales et de la fête du jour de course : ces deux tris n'ont pas lieu.
+  const bakedXmas = opts.christmas && opts.baked?.christmas ? inflateChristmas(opts.baked.christmas) : undefined;
+  const xmas = opts.christmas ? (bakedXmas ?? (yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]))) : undefined;
+  if (xmas && !bakedXmas && mouths.length) {
     // Aucun décor de Noël au milieu d'une rue transversale.
     const open = (t: { x: number; z: number }) => !inCrossStreet(mouths, t.x, t.z, 0.5);
     xmas.canes = xmas.canes.filter(open);
@@ -768,7 +775,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   }
   // Le jour de course, à l'arrivée de Montréal : ni décor de Noël, ni rue garnie, ni arbre dans la fête.
   const raced = raceClearings(layout, RACE_CLEAR_M);
-  if (xmas) {
+  if (xmas && !bakedXmas) {
     // La boîte des cercles d'abord : presque tous les arbres du réseau en sont loin.
     const box = raced.reduce((b, c) => ({ x0: Math.min(b.x0, c.x - c.r), x1: Math.max(b.x1, c.x + c.r), z0: Math.min(b.z0, c.z - c.r), z1: Math.max(b.z1, c.z + c.r) }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
     const calm = (t: { x: number; z: number }) => t.x < box.x0 || t.x > box.x1 || t.z < box.z0 || t.z > box.z1 || !raced.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < c.r);
@@ -780,6 +787,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     xmas.gifts = xmas.gifts.filter(calm);
     xmas.garlands = xmas.garlands.filter((g) => calm(g.a) && calm(g.b));
     yield;
+    opts.capture?.christmas(xmas);
   }
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
   // Les voitures garées et le mobilier des rues, autour du cycliste seulement : ils laissent la place au décor de Noël.
