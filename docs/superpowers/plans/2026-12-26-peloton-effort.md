@@ -31,7 +31,7 @@
 
 ---
 
-### Tâche 1 : la place selon l'effort
+### Task 1 : la place selon l'effort
 
 **Fichiers :** créer `src/domain/group/effort-zone.ts` et `effort-zone.test.ts`.
 
@@ -108,7 +108,7 @@ it('consigne nulle : rien à comparer ; reset revient dedans', () => {
 
 ---
 
-### Tâche 2 : trois places dans le peloton
+### Task 2 : trois places dans le peloton
 
 **Fichiers :** modifier `src/domain/group/pack.ts`, `pack.test.ts`.
 
@@ -177,7 +177,7 @@ it('un changement de place se fait sans traverser personne', () => {
 
 ---
 
-### Tâche 3 : la place circule dans le groupe
+### Task 3 : la place circule dans le groupe
 
 **Fichiers :** modifier `src/infra/net/group-protocol.ts`, `src/infra/net/world-client.ts`, `src/server/room.ts`, `src/app/group-session.ts` et leurs tests (`group-protocol.test.ts`, `room-group.test.ts`, `group-session.test.ts`).
 
@@ -243,7 +243,7 @@ it('retient la place de chacun, sans redessiner la salle d’attente', () => {
 
 ---
 
-### Tâche 4 : à l'écran, de bout en bout
+### Task 4 : à l'écran, de bout en bout
 
 **Fichiers :** modifier `src/render/riders/group-formation.ts`, `group-formation.test.ts`, `pack-traffic.test.ts`, `src/render/ride-view.ts`, `src/infra/net/world-client.ts` (`RemoteRiderView.zone?`), `src/composition/online.ts`, `group-ride-kit.ts`, `group-ride-kit.test.ts`, `tools/e2e/scenarios/group.cjs`, `tools/e2e/README.md`, `docs/design/groupe.md` ; créer `src/domain/whatsnew/catalog/2026-12-26-tes-jambes-te-placent.ts`.
 
