@@ -786,6 +786,32 @@ Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/
 
 **Reste** : moins de lots au lancement (fusionner en un seul maillage statique les petits lots d'une même matière, ceux de quelques instances), ou une version de three.js qui ne lie plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie). Aucun Pixel 9 mesuré.
 
+## L'eau, les montagnes réelles et la route du ciel accélérées (26 décembre 2026)
+
+Les trois restes de la section précédente, mesurés un à un (Node, à chaud, Col des Érables, 4 passages), puis accélérés **sans rien changer au monde** : le monde entier (9 475 objets, été simple et hiver + Noël) a été haché sur la branche d'avant et sur celle-ci, attributs, index et matrices : **aucune différence**.
+
+| Morceau | Avant | Après | Ce qui coûtait |
+|---|---|---|---|
+| Route du ciel | 118 ms | **42 ms** | `ribbonGeometry` rappelait `section(i)` (point de la route, cap, hauteur) pour chacun des 36 sommets d'un pas : 36 fois le même calcul |
+| Montagnes réelles | 100 ms | **44 ms** | la grille couvre toute la région, dont la part sous le relief proche : plus de la moitié de ses 62 600 sommets (position, pente, couleur : 1 µs chacun) n'allaient dans aucun triangle (48 000 triangles gardés) |
+| Eau | 96 ms | **80 ms** | 144 000 mesures de distance à la rive, chacune sur tous les côtés du contour |
+
+- **Route du ciel** : chaque coupe du ruban est calculée une fois et sert aux deux pas qui la bordent ; les sommets s'écrivent directement dans des tableaux de taille connue au lieu de s'empiler dans des listes. `ribbonGeometry` se compare, sommet par sommet, à l'ancien calcul (`sky-road.test.ts`, copie de l'ancien dans le test).
+- **Montagnes réelles** : on choisit d'abord les mailles gardées, puis on ne place et ne colore que les sommets qu'elles citent ; le coin d'une maille se place dans le monde une fois pour ses quatre mailles. Le maillage est identique à l'ancien (comparé bit à bit sur les trois régions, été et hiver) ; `real-mountains.test.ts` vérifie qu'aucun sommet ne reste à l'origine ni sans couleur, ce que donnerait un sommet oublié.
+- **Eau** : `ShoreLine` (`domain/course/shore.ts`) prépare les côtés d'un contour une fois (différences, longueur, boîte) ; pour chaque point, il part du côté qui était le plus proche du point précédent et ignore les côtés dont la boîte est plus loin, avec une marge pour les arrondis. Même distance au bit près que `shoreDistance` (`shore.test.ts`). `waterAt` sert aussi au relief et au sol : ils en profitent. Les normales d'une surface plane à hauteur constante valent toutes (0, 1, 0) : on les écrit au lieu de les calculer (15 ms ; `world-water.test.ts` les compare à `computeVertexNormals`).
+
+**Mesure** (navigateur, Col, Noël + hiver, mode développement, 4 passages, branche d'avant contre cette branche, dans la même session) , génération du monde du **monde précalculé** (le cas de production) :
+
+| | Avant | Après |
+|---|---|---|
+| Ordinateur | 2 210 ms | 2 109 ms (−5 %) |
+| Téléphone ×4 | 13,7 s | 12,4 s (−9 %) |
+| Téléphone ×4, monde calculé | ≈ 24,8 s | 24,4 s |
+
+Les trois morceaux pèsent peu à l'échelle du monde : le gain tient dans la fourchette de bruit du navigateur (il se lit mieux dans la mesure par instruction du tableau du haut). Le premier passage du téléphone ×4 « avant, calculé » (51,7 s, shaders 28 s) est écarté : la machine était chargée, ses shaders ont mis deux fois leur temps habituel. La première image ne bouge pas (34,6 s contre 34,5 s). Aucun Pixel 9 mesuré.
+
+**Reste** : les 80 ms de l'eau sont surtout la distance à la rive des points loin du bord (on pourrait les écarter sans les mesurer, la distance étant 1-lipschitzienne : ≈ 30 ms), l'ascenseur du ciel (15 ms de matières), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.
