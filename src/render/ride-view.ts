@@ -37,6 +37,7 @@ import type { Surface } from '../domain/course/velodrome-track';
 import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
+import { compileOverlapped } from './core/pipeline-compiler';
 import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
 import { overFrames } from './core/over-frames';
 import { renderInChunks } from './core/first-render';
@@ -363,7 +364,7 @@ export class RideView {
     world.placeCabins(view.p); // sinon les cabines, encore toutes visibles, se prépareraient de l'autre bout du monde
     await background.run(boundsSteps(scene)); // les sphères englobantes que `compileAsync` calculerait d'un bloc
     const compiled = (e: ProgressEvent) => progress(0.6 + (0.3 * e.loaded) / Math.max(1, e.total), 'Lumières et matériaux');
-    await renderer.compileAsync(scene, view.camera, null, compiled).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
+    await compileOverlapped(renderer, () => renderer.compileAsync(scene, view.camera, null, compiled)).catch((e: unknown) => console.warn('rendu 3D : précompilation des shaders impossible', e));
     performance.mark('ride:compile');
     if (lostEarly) {
       view.dispose();
