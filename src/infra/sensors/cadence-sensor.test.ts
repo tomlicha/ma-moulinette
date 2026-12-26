@@ -30,7 +30,8 @@ async function connected(features?: number) {
     now += after;
     measurement.emit(0x02, revs & 0xff, revs >> 8, time & 0xff, time >> 8);
   };
-  return { sensor, out, crank };
+  const wheel = () => measurement.emit(0x01, 1, 0, 0, 0, 0, 0);
+  return { sensor, out, crank, wheel };
 }
 
 describe('CadenceSensor', () => {
@@ -58,12 +59,31 @@ describe('CadenceSensor', () => {
     expect(out.map((m) => m.cadenceRpm)).toEqual([0]);
   });
 
-  it('signale un capteur réglé en vitesse seule, sans inventer de cadence', async () => {
+  it('signale un capteur annoncé en vitesse seule', async () => {
+    const { sensor } = await connected(0x01);
+    expect(sensor.speedOnly).toBe(true);
+  });
+
+  it('sans CSC Feature, trois trames de roue seule le disent en vitesse seule, et il le signale', async () => {
+    const { sensor, out, wheel } = await connected();
+    const states: string[] = [];
+    sensor.on('state', (s) => states.push(s));
+    wheel();
+    wheel();
+    expect(sensor.speedOnly).toBe(false);
+    wheel();
+    wheel();
+    expect(sensor.speedOnly).toBe(true);
+    expect(states).toEqual(['connected']);
+    expect(out).toEqual([]);
+  });
+
+  it('des données de manivelle l’emportent sur ce qu’annonce CSC Feature', async () => {
     const { sensor, out, crank } = await connected(0x01);
     crank(10, 1024);
     crank(11, 1792);
-    expect(sensor.speedOnly).toBe(true);
-    expect(out).toEqual([]);
+    expect(sensor.speedOnly).toBe(false);
+    expect(out.map((m) => m.cadenceRpm)).toEqual([80]);
   });
 
   it('sans CSC Feature, le capteur est pris pour un capteur de cadence', async () => {

@@ -99,7 +99,7 @@ export function composeTrainer(w: Wiring): void {
 
   w.hub.on('raw', (src, data) => {
     // Les trames brutes servent à documenter chaque modèle de trainer ; on ne journalise pas tout le flux.
-    if (src !== 'Indoor Bike Data' && src !== 'Heart Rate' && src !== 'Cycling Power' && src !== 'FE-C' && src !== 'Zwift Data') w.log(`${src} : ${hex(data)}`);
+    if (src !== 'Indoor Bike Data' && src !== 'Heart Rate' && src !== 'Cycling Power' && src !== 'FE-C' && src !== 'Zwift Data' && src !== 'CSC') w.log(`${src} : ${hex(data)}`);
   });
 
   w.hub.on('measurement', (m) => {

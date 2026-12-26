@@ -1,6 +1,6 @@
 import { CadenceSensor } from '../infra/sensors/cadence-sensor';
 import type { DeviceRegistry, KnownDevice } from '../infra/sensors/device-registry';
-import type { SensorHub } from '../infra/sensors/hub';
+import { TRAINER_FRESH_MS, type SensorHub } from '../infra/sensors/hub';
 import type { ConnectionState } from '../infra/sensors/types';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 import type { RunDevice } from './device-manager';
@@ -27,11 +27,12 @@ const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export class CadenceLink extends TypedEmitter<{
   changed: [];
   /** Une mesure du capteur, telle qu'il la dit (pas celle du trainer). */
-  cadence: [rpm: number];
+  cadence: [rpm: number | undefined];
 }> {
   state: ConnectionState = 'disconnected';
   private device?: CadenceDevice;
   private lastRpm?: number;
+  private silence?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly deps: CadenceLinkDeps) {
     super();
@@ -106,16 +107,26 @@ export class CadenceLink extends TypedEmitter<{
     if (previous && previous !== device) void previous.disconnect(); // l'ancien ne doit pas se reconnecter dans notre dos
     this.device = device;
     this.lastRpm = undefined;
+    clearTimeout(this.silence);
     hub.attachCadence(device);
     device.on('measurement', (m) => {
       if (this.device !== device || m.cadenceRpm === undefined) return;
       this.lastRpm = m.cadenceRpm;
       this.emit('cadence', m.cadenceRpm);
+      // Liaison ouverte mais plus de trames : comme le hub, on cesse de croire la dernière.
+      clearTimeout(this.silence);
+      this.silence = setTimeout(() => {
+        this.lastRpm = undefined;
+        this.emit('cadence', undefined);
+      }, TRAINER_FRESH_MS);
     });
     device.on('state', (state, detail) => {
       if (this.device !== device) return; // ancien capteur, remplacé
       this.state = state;
-      if (state !== 'connected') this.lastRpm = undefined;
+      if (state !== 'connected') {
+        clearTimeout(this.silence);
+        this.lastRpm = undefined;
+      }
       log(`capteur de cadence : ${state}${detail ? ` (${detail})` : ''}`);
       if (state === 'connected' && device.deviceId) registry.remember('cadence', { id: device.deviceId, name: device.name });
       this.emit('changed');

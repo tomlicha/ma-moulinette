@@ -29,6 +29,7 @@ export class SensorHub extends Emitter {
   private command?: { label: string; at: number };
   private cadenceSensor?: MeasurementSource;
   private cadence?: { rpm: number; t: number };
+  private trainerLive = false;
   private relaying = false;
   private readonly relayListeners: (() => void)[] = [];
 
@@ -60,9 +61,12 @@ export class SensorHub extends Emitter {
   attachTrainer(t: TrainerAdapter) {
     this.trainer = t;
     this.latest = {};
+    this.trainerLive = false;
     this.setRelaying(false);
     t.on('state', (state) => {
-      if (this.trainer !== t || state === 'connected') return;
+      if (this.trainer !== t) return;
+      this.trainerLive = state === 'connected';
+      if (this.trainerLive) return;
       delete this.latest.heartRateBpm;
       this.setRelaying(false);
     });
@@ -90,7 +94,10 @@ export class SensorHub extends Emitter {
     src.on('raw', (s, d) => this.emit('raw', s, d));
   }
 
-  /** Le capteur de cadence du coureur : tant qu'il parle, sa cadence remplace celle du trainer. */
+  /**
+   * Le capteur de cadence du coureur : tant qu'il parle, sa cadence remplace celle du trainer. Sans trainer connecté, rien
+   * n'en est publié : on ne roule pas avec un capteur seul, et il ne doit rien enregistrer.
+   */
   attachCadence(src: MeasurementSource) {
     this.cadenceSensor = src;
     this.cadence = undefined;
@@ -100,7 +107,7 @@ export class SensorHub extends Emitter {
     src.on('measurement', (m) => {
       if (this.cadenceSensor !== src || m.cadenceRpm === undefined) return; // ancien capteur remplacé : ignoré
       this.cadence = { rpm: m.cadenceRpm, t: m.t };
-      this.publish(m.t);
+      if (this.trainerLive) this.publish(m.t);
     });
     src.on('log', (l, level) => this.emit('log', l, level));
     src.on('raw', (s, d) => this.emit('raw', s, d));
@@ -112,7 +119,7 @@ export class SensorHub extends Emitter {
       const e = this.latest[k];
       if (e && t - e.t <= TRAINER_FRESH_MS) merged[k] = e.v;
     }
-    if (this.cadence && t - this.cadence.t <= TRAINER_FRESH_MS) merged.cadenceRpm = this.cadence.rpm;
+    if (this.trainerLive && this.cadence && t - this.cadence.t <= TRAINER_FRESH_MS) merged.cadenceRpm = this.cadence.rpm;
     if (this.hr && t - this.hr.t <= HR_FRESH_MS) merged.heartRateBpm = this.hr.bpm;
     this.emit('measurement', merged);
   }

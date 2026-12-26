@@ -202,6 +202,7 @@ describe('SensorHub et capteur de cadence', () => {
     const sensor = new FakeTrainer();
     hub.attachTrainer(trainer);
     hub.attachCadence(sensor);
+    trainer.say('connected');
     const out: (number | undefined)[] = [];
     hub.on('measurement', (m) => out.push(m.cadenceRpm));
     return { hub, trainer, sensor, out };
@@ -235,6 +236,13 @@ describe('SensorHub et capteur de cadence', () => {
   it('un capteur remplacé ne parle plus', () => {
     const { hub, sensor, out } = setup();
     hub.attachCadence(new FakeTrainer());
+    sensor.send({ t: 100, cadenceRpm: 92 });
+    expect(out).toEqual([]);
+  });
+
+  it('sans trainer connecté, il ne publie rien : ni sortie ni enregistrement', () => {
+    const { trainer, sensor, out } = setup();
+    trainer.say('disconnected');
     sensor.send({ t: 100, cadenceRpm: 92 });
     expect(out).toEqual([]);
   });

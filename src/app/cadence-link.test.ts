@@ -79,7 +79,7 @@ describe('CadenceLink', () => {
   it('publie sa cadence, et l’oublie quand il se déconnecte', async () => {
     const sensor = new FakeSensor('CAD', 'id-cad');
     const { link } = setup([sensor]);
-    const heard: number[] = [];
+    const heard: (number | undefined)[] = [];
     link.on('cadence', (rpm) => heard.push(rpm));
     await link.connect();
     sensor.setState('connected');
@@ -101,5 +101,20 @@ describe('CadenceLink', () => {
     expect(sensor.disconnect).toHaveBeenCalled();
     expect(link.known).toBeUndefined();
     expect(changed).toHaveBeenCalled();
+  });
+
+  it('un capteur connecté qui se tait ne laisse pas sa dernière cadence affichée', async () => {
+    vi.useFakeTimers();
+    const sensor = new FakeSensor('CAD', 'id-cad');
+    const { link } = setup([sensor]);
+    const heard: (number | undefined)[] = [];
+    link.on('cadence', (rpm) => heard.push(rpm));
+    await link.connect();
+    sensor.setState('connected');
+    sensor.measure(88);
+    vi.advanceTimersByTime(3001);
+    expect(link.rpm).toBeUndefined();
+    expect(heard).toEqual([88, undefined]);
+    vi.useRealTimers();
   });
 });
