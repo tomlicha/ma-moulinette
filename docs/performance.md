@@ -701,6 +701,26 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
 
 Les chiffres de la section précédente ont été pris un autre jour, sur un processeur dans un autre état : comparer `calculé` à `précalculé` à l'intérieur de chaque tableau, pas d'un tableau à l'autre. Téléphone = ×4, aucun Pixel 9 mesuré. **Reste** : décor de Noël, tampons de géométrie (rubans de route, relief, eau, montagnes), textures d'usure du sol (0,5 s) ; les shaders (14 s sur ×4) restent le premier poste.
 
+## Le décor de Noël précalculé (26 décembre 2026)
+
+Une famille de plus (`christmas` dans `BakedWorld`), seulement dans la variante `winter-xmas` : `christmasLayoutSteps` (67 à 110 ms) puis les deux tris qui écartent les rues transversales et la fête du jour de course. On écrit **le résultat des tris** : 2 445 sapins, 4 465 sucres d'orge, 628 bonshommes de neige, 974 cadeaux et 943 guirlandes (`baked-christmas.ts`, f64 tels que calculés, plans d'octets avant le gzip) ; relus, ni le calcul des places ni les tris ne tournent.
+
+- **Laissé tel quel** : `buildChristmas` (82 ms au total) : les formes (sapin, guirlandes) et les matrices par case se répartissent en onze morceaux de 1 à 27 ms, sans gros poste ; écrire ses 10 000 matrices coûterait plus de poids que de temps.
+- **Poids** : le fichier `winter-xmas` passe de 1,65 à 1,97 Mo (+ 314 Ko) ; les deux autres variantes ne changent pas.
+- **Identité** : `baked-world.test.ts` relit le décor tel quel (`toEqual`) et compare, dans l'ordre, **tous** les maillages instanciés du monde (matrices, nombre) entre le calcul et le fichier, décor de Noël compris : plus de 60 000 instances.
+
+Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 087 ms | 2 550 ms | −38 % |
+| Ordinateur, première image | 10,6 s | 8,8 s | −1,8 s |
+| Téléphone ×4, génération du monde | 25,4 s | 16,2 s | −36 % |
+| Téléphone ×4, tâches longues | 6,2 s | 5,3 s | −15 % |
+| Téléphone ×4, première image | 48,0 s | 37,9 s | −21 % |
+
+Comme plus haut : comparer `calculé` à `précalculé` dans un même tableau. Aucun Pixel 9 mesuré. **Reste** : les tampons de géométrie (rubans de route, relief, eau, montagnes), les textures d'usure du sol (0,5 s) et le dessin du décor de Noël (82 ms) ; les shaders (14 s sur ×4) restent le premier poste.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.

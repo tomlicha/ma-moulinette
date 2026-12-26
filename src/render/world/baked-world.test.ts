@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { bakeSpots, inflateSpots } from './baked-spots';
+import { bakeChristmas, inflateChristmas } from './baked-christmas';
+import { christmasLayout } from './christmas-layout';
 import { bakeSink } from './baked-writer';
 import { bakedVariant, packBaked, unpackBaked, type BakedWorld } from './baked-world';
 import { buildWorldSteps, WORLD_HIGH } from './world';
@@ -31,6 +33,16 @@ describe('le monde précalculé', () => {
     expect([...new Uint8Array(back.tremblantLife!)]).toEqual([9, 8]);
   });
 
+  it('relit le décor de Noël exactement', () => {
+    const layout = drain(WorldLayout.build(COL_DES_ERABLES));
+    const xmas = christmasLayout(layout, []);
+    expect(xmas.trees.length).toBeGreaterThan(1000);
+    expect(xmas.garlands.length).toBeGreaterThan(100);
+    expect(inflateChristmas(bakeChristmas(xmas))).toEqual(xmas);
+    const empty = { trees: [], canes: [], snowmen: [], gifts: [], garlands: [] };
+    expect(inflateChristmas(bakeChristmas(empty))).toEqual(empty);
+  });
+
   it('relit les emplacements de Mont-Tremblant exactement', () => {
     const spots = [
       { part: 'bush', x: 12345.678901234, y: 201.5, z: -98765.4321, yaw: 1.2345678901, color: 0xabcdef },
@@ -46,7 +58,7 @@ describe('le monde précalculé', () => {
     const opts = { ...WORLD_HIGH, winter: true, christmas: true };
     const capture: BakedWorld = {};
     const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture: bakeSink(capture) }));
-    expect(Object.keys(capture).sort()).toEqual(['cityBuildings', 'cityStreets', 'roadside', 'tremblantLife', 'tremblantRoadside']);
+    expect(Object.keys(capture).sort()).toEqual(['christmas', 'cityBuildings', 'cityStreets', 'roadside', 'tremblantLife', 'tremblantRoadside']);
 
     // Par le fichier, comme à l'application : rangé, relu.
     const baked = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, baked: unpackBaked(packBaked(capture)) }));
@@ -72,6 +84,23 @@ describe('le monde précalculé', () => {
       return n;
     };
     expect(objects(baked)).toBe(objects(built));
+    // Tout le monde, dans l'ordre : chaque maillage instancié (le décor de Noël compris) a les mêmes instances.
+    const every = (w: typeof built) => {
+      const list: THREE.InstancedMesh[] = [];
+      w.group.traverse((o) => {
+        if ((o as THREE.InstancedMesh).isInstancedMesh) list.push(o as THREE.InstancedMesh);
+      });
+      return list;
+    };
+    const all = every(built);
+    const allBaked = every(baked);
+    expect(allBaked.length).toBe(all.length);
+    expect(all.length).toBeGreaterThan(100);
+    for (const [i, m] of all.entries()) {
+      expect(allBaked[i]!.count, `maillage ${i}`).toBe(m.count);
+      expect(same(allBaked[i]!.instanceMatrix.array, m.instanceMatrix.array, m.count * 16), `maillage ${i} ${m.name}`).toBe(true);
+    }
+    expect(all.reduce((n, m) => n + m.count, 0)).toBeGreaterThan(60_000);
     // La chaussée d'en face de la 117 : mêmes sommets, mêmes normales, mêmes indices.
     const ribbons = (w: typeof built) => {
       let found: { name: string; geometry: THREE.BufferGeometry }[] = [];
