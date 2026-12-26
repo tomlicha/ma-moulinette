@@ -100,7 +100,7 @@ export function composeOnline(w: Wiring): void {
   if (import.meta.env.DEV) {
     const real = w.garageOnline;
     const doing = ['free', 'workout', 'idle'] as const;
-    const demo = ['Léa', 'Marc', 'Zoé'].map((name, k) => ({ slot: 9001 + k, name, friend: true, riding: k < 2, open: true, activity: doing[k]! }));
+    const demo = ['Léa', 'Marc', 'Zoé'].map((name, k) => ({ slot: 9001 + k, name, uid: `demo-${k + 1}`, friend: true, riding: k < 2, open: true, activity: doing[k]! }));
     w.garageOnline = {
       ...real,
       connected: () => true,

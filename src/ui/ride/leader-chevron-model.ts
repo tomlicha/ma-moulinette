@@ -90,7 +90,11 @@ export function placeChevron(bearingDeg: number, width: number, height: number, 
   return onRay(obstacles) ?? nearest() ?? onRay([]) ?? { x: midX, y: height / 2, labelX: midX, labelY: height / 2 - LABEL_DY };
 }
 
-/** L'angle équivalent à `toDeg` le plus proche de `fromDeg` : une rotation animée prend ainsi le plus court. */
+/**
+ * L'angle équivalent à `toDeg` le plus proche de `fromDeg` : une rotation animée prend ainsi le plus court. Un cap qui n'est
+ * pas un nombre laisse l'angle tel quel : gardé, il rendrait tous les suivants illisibles et le chevron resterait dans le coin.
+ */
 export function turnTo(fromDeg: number, toDeg: number): number {
+  if (!Number.isFinite(toDeg)) return fromDeg;
   return fromDeg + ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
 }

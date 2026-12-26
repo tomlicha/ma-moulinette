@@ -1,5 +1,6 @@
 /** Le calendrier, une fois chargé : les rendez-vous, le panneau « À venir » et la salle ouverte signalée à l'accueil (composition/calendar.ts). */
 import { EventsBook } from '../app/events-book';
+import { InviteFlow } from '../app/invite-flow';
 import { calendarDays, joinedToday, signEvent, type PlannedSession } from '../domain/group/calendar';
 import { icsOf } from '../domain/group/ics';
 import { localDay } from '../domain/workout/plan-return';
@@ -7,7 +8,7 @@ import { plannedDay } from '../domain/workout/schedule';
 import { changeEvents, fetchEvents } from '../infra/net/events';
 import { MAX_AHEAD_MS, MIN_AHEAD_MS } from '../shared/protocol/events';
 import type { DoorSign, EventAction } from '../ui/calendar/calendar-model';
-import { defaultStart, failureText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
+import { defaultStart, failureText, inviteMissedText, parseStart, roomOpen, signContent, startError } from '../ui/calendar/calendar-model';
 import { setupCalendarPanel, type CalendarActions } from '../ui/calendar/calendar-panel';
 import { setupCalendarChip } from '../ui/calendar/calendar-chip';
 import { leftText } from '../ui/online/online-model';
@@ -16,6 +17,8 @@ import type { FriendsAtDoor, Wiring } from './wiring';
 
 /** Les heures tournent même sans réseau : « Rejoindre la salle » et la pastille apparaissent d'elles-mêmes. */
 const TICK_MS = 15_000;
+/** À l'accueil, la liste se relit à ce rythme : une invitation reçue arrive à l'enseigne sans rien toucher. */
+const REREAD_MS = 60_000;
 
 export interface CalendarKit {
   /** Ouvre « À venir », la liste relue. */
@@ -32,6 +35,7 @@ export interface CalendarKit {
 
 export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   const book = new EventsBook({ list: () => fetchEvents(), change: (c) => changeEvents(c) });
+  const invites = new InviteFlow(book);
   const courseName = (id: string) => w.journey.network.course(id)?.name ?? id;
   const eventOf = (id: string) => book.events.find((e) => e.id === id);
 
@@ -70,9 +74,20 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     create: (form) => void create(form),
     join: (slot) => friends?.join(slot),
     everyone: () => friends?.everyone(),
+    invite: (guest) => {
+      invites.start(guest);
+      render();
+    },
+    send: (id) => void sendInvite(id),
+    leaveInvite: () => {
+      invites.stop();
+      render();
+    },
     closed: () => {
       // L'évènement arrive après coup : un panneau déjà rouvert ne compte pas.
-      if (!panel.isOpen) leaveFriends()?.closed();
+      if (panel.isOpen) return;
+      invites.stop();
+      leaveFriends()?.closed();
     },
   });
 
@@ -90,6 +105,7 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   function openWithFriends(f: FriendsAtDoor, rendezvous = false): void {
     if (!f.state().open) return; // refermée pendant le chargement
     leaveFriends();
+    invites.stop();
     friends = f;
     panel.showList(rendezvous);
     unwatch = f.onChange(() => {
@@ -107,20 +123,27 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     if (error) return panel.formError(error);
     const workout = w.catalog.resolve(form.workoutValue);
     if (!workout) return panel.formError('Choisis une séance.');
-    const result = await book.change({
-      create: {
-        // Les bornes du serveur (domain/workout/wire.ts) : un nom ou une description trop longs ne refusent pas le rendez-vous.
-        workout: { ...workout, name: workout.name.slice(0, 80), ...(workout.description && { description: workout.description.slice(0, 400) }) },
-        courseId: form.courseId,
-        startAt: startAt!,
-        visibility: form.visibility,
-        // Comme un groupe créé sur le moment : le groupe roulera à l'allure de son créateur.
-        ftpW: w.readFtp(),
-        massKg: w.riderInputs.rideMassKg,
-      },
-    });
-    if (result.ok) panel.formDone();
-    else panel.formError(failureText(result.reason));
+    const fields = {
+      // Les bornes du serveur (domain/workout/wire.ts) : un nom ou une description trop longs ne refusent pas le rendez-vous.
+      workout: { ...workout, name: workout.name.slice(0, 80), ...(workout.description && { description: workout.description.slice(0, 400) }) },
+      courseId: form.courseId,
+      startAt: startAt!,
+      visibility: form.visibility,
+      // Comme un groupe créé sur le moment : le groupe roulera à l'allure de son créateur.
+      ftpW: w.readFtp(),
+      massKg: w.riderInputs.rideMassKg,
+    };
+    // Programmé depuis « Inviter » : la personne y est invitée dans la foulée.
+    const result = await invites.create(fields);
+    if (!result.ok) return panel.formError(failureText(result.reason));
+    panel.formDone();
+    if (!result.invited.ok) panel.notice(inviteMissedText(result.invited.reason));
+  }
+
+  async function sendInvite(id: string): Promise<void> {
+    panel.notice('');
+    const result = await invites.send(id);
+    if (!result.ok) panel.notice(failureText(result.reason));
   }
 
   /** Dit dans le panneau, en l'ouvrant s'il le faut (la pastille « Salle ouverte »). */
@@ -132,7 +155,8 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
   async function act(action: EventAction, id: string): Promise<void> {
     panel.notice('');
     if (action === 'enter') return enter(id);
-    const result = await book.change(action === 'join' ? { join: id } : action === 'leave' ? { leave: id } : { cancel: id });
+    const changes = { join: { join: id }, leave: { leave: id }, cancel: { cancel: id }, decline: { decline: id } };
+    const result = await book.change(changes[action]);
     if (!result.ok) return panel.notice(failureText(result.reason));
     // La salle d'attente d'un rendez-vous annulé se ferme pour ceux qui y sont.
     if (action === 'cancel') w.group.eventCancelled(id);
@@ -213,8 +237,10 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     if (!panel.isOpen) return;
     const now = Date.now();
     const door = friends?.state();
+    const guest = door && book.canPlan ? invites.guest : undefined;
     panel.render({
-      friends: door && { connected: door.connected, list: door.friends, notice: door.notice },
+      friends: door && { connected: door.connected, list: door.friends, notice: door.notice, canInvite: book.canPlan },
+      invite: guest && { name: guest.name, choices: invites.choices(now) },
       days: calendarDays(book.events, door ? [] : sessions(), now),
       now,
       today: localDay(now),
@@ -241,11 +267,13 @@ export function createCalendarKit(w: Wiring, changed: () => void): CalendarKit {
     render();
     showPill();
     changed(); // l'enseigne et le point de la porte suivent l'heure aussi
+    if (atHome()) void book.refresh(REREAD_MS);
   }, TICK_MS);
   // L'accueil revient (ou l'onglet) : la liste se relit, d'autres ont pu s'inscrire ou annuler.
   const home = document.querySelector<HTMLElement>('[data-view="accueil"]')!;
+  const atHome = () => !home.hidden && !document.hidden;
   const back = () => {
-    if (!home.hidden && !document.hidden) void book.load();
+    if (atHome()) void book.load();
   };
   new MutationObserver(back).observe(home, { attributes: true, attributeFilter: ['hidden'] });
   document.addEventListener('visibilitychange', back);

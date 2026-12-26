@@ -1,8 +1,9 @@
 import { localDay } from '../../domain/workout/plan-return';
 import { weekDate } from '../../domain/workout/today-choice';
+import type { InviteChoice, InviteState } from '../../app/invite-flow';
 import type { EventsFailure } from '../../infra/net/events';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
+import { MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow } from '../../shared/protocol/events';
 
 /** Les mots et les choix du calendrier (docs/superpowers/specs/2026-12-23-calendrier-design.md), sans DOM. */
 
@@ -27,7 +28,7 @@ export function timeText(ms: number): string {
 export const ridersText = (riders: readonly string[]): string => `${riders.length} inscrit${riders.length > 1 ? 's' : ''}`;
 
 /** `enter` : rejoindre la salle ; `join` : « J'y serai » ; `leave` : « Je n'y serai plus » ; `cancel` : annuler le sien. */
-export type EventAction = 'enter' | 'join' | 'leave' | 'cancel';
+export type EventAction = 'enter' | 'join' | 'leave' | 'cancel' | 'decline';
 
 /** Ce qu'on peut faire d'un rendez-vous maintenant, le geste principal d'abord. */
 export function eventActions(e: GroupEvent, now: number): EventAction[] {
@@ -38,6 +39,7 @@ export function eventActions(e: GroupEvent, now: number): EventAction[] {
   else if (!e.joined) actions.push('join');
   else if (!e.mine) actions.push('leave');
   if (e.mine && now < e.startAt) actions.push('cancel');
+  if (!e.joined && e.invitedBy !== undefined) actions.push('decline');
   return actions;
 }
 
@@ -58,6 +60,10 @@ export interface DoorSign {
   name: string;
   /** Les initiales des inscrits, les premiers. */
   riders: string[];
+  /** Qui m'invite, tant que je n'ai pas répondu. */
+  from?: string;
+  /** L'enseigne lue d'une traite (son nom accessible). */
+  label: string;
 }
 
 /** Initiales montrées sur l'enseigne ; au-delà, « +2 ». */
@@ -73,8 +79,13 @@ export function signContent(e: GroupEvent, open: boolean, now: number): DoorSign
   const short = label === 'Aujourd’hui' || label === 'Demain' ? label : capital(weekDate(day));
   const riders = e.riders.slice(0, SIGN_RIDERS).map(initials);
   if (e.riders.length > SIGN_RIDERS) riders.push(`+${e.riders.length - SIGN_RIDERS}`);
-  return { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders };
+  const from = e.joined ? undefined : e.invitedBy;
+  const sign = { id: e.id, open, when: open ? 'Ouverte' : short, time: timeText(e.startAt), name: e.workout.name, riders, ...(from !== undefined && { from }) };
+  return { ...sign, label: signLabel(sign) };
 }
+
+const signLabel = (s: Omit<DoorSign, 'label'>): string =>
+  s.open ? `Salle ouverte · Rejoindre : ${s.name}` : `${s.from === undefined ? '' : `${s.from} t’invite · `}${s.when} · ${s.time} ${s.name}`;
 
 /** La date et l'heure saisies, dans le fuseau du coureur ; `undefined` si l'une manque. */
 export function parseStart(date: string, time: string): number | undefined {
@@ -119,14 +130,50 @@ export function failureText(reason: EventsFailure): string {
       return 'Ce rendez-vous n’a pas pu être programmé : vérifie l’heure et la séance.';
     case 'creator':
       return 'C’est ton rendez-vous : annule-le plutôt.';
+    case 'not_allowed':
+      return 'Tu ne peux pas inviter à ce rendez-vous.';
+    case 'not_friend':
+      return 'Tu ne peux inviter que tes amis.';
+    case 'invites_full':
+      return `Tu as déjà envoyé ${MAX_INVITED} invitations pour ce rendez-vous.`;
     default:
       return 'Impossible de joindre le serveur : réessaie dans un instant.';
   }
 }
 
-/** Les écrans du panneau : les amis (par la porte), les rendez-vous, la programmation. Chacun a son titre ; « Retour » remonte d'un cran. */
-export function panelScreen(at: { friends: boolean; listing: boolean; planning: boolean }): { screen: 'friends' | 'list' | 'form'; title: string; back: boolean } {
+/** Une ligne de l'écran « Inviter » : un rendez-vous, et ce qu'on peut y faire pour la personne choisie. */
+export interface InviteRow {
+  id: string;
+  /** « Demain · 18:30 ». */
+  when: string;
+  name: string;
+  course: string;
+  label: string;
+  disabled: boolean;
+  aria: string;
+}
+
+const INVITE_LABEL: Record<InviteState, string> = { ask: 'Inviter', asked: '✓ Invitation envoyée', going: '✓ Y sera déjà', full: 'Complet' };
+
+export function inviteRows(choices: readonly InviteChoice[], guest: string, today: string, courseName: (id: string) => string): InviteRow[] {
+  return choices.map(({ event: e, state }) => {
+    const when = `${dayLabel(localDay(e.startAt), today)} · ${timeText(e.startAt)}`;
+    const label = INVITE_LABEL[state];
+    const what = `${e.workout.name}, ${when}`;
+    return { id: e.id, when, name: e.workout.name, course: courseName(e.courseId), label, disabled: state !== 'ask', aria: state === 'ask' ? `Inviter ${guest} : ${what}` : `${label.replace('✓ ', '')} : ${what}` };
+  });
+}
+
+/** Le rendez-vous programmé depuis « Inviter » est pris, mais l'invitation a été refusée. */
+export const inviteMissedText = (reason: EventsFailure): string => `Rendez-vous programmé, mais pas l’invitation : ${failureText(reason)}`;
+
+/**
+ * Les écrans du panneau : les amis (par la porte), « Inviter », les rendez-vous, la programmation. Chacun a son titre ;
+ * « Retour » remonte d'un cran.
+ */
+export function panelScreen(at: { friends: boolean; listing: boolean; planning: boolean; inviting?: string | undefined }): { screen: 'friends' | 'invite' | 'list' | 'form'; title: string; back: boolean } {
   if (at.planning) return { screen: 'form', title: 'Programmer une séance', back: true };
+  if (at.inviting !== undefined) return { screen: 'invite', title: `Inviter ${at.inviting}`, back: true };
   if (!at.friends) return { screen: 'list', title: 'À venir', back: false };
   if (at.listing) return { screen: 'list', title: 'Rendez-vous', back: true };
   return { screen: 'friends', title: 'Avec les amis', back: false };

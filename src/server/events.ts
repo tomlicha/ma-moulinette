@@ -5,6 +5,11 @@
  *   GET  /api/events                 → { events } : ceux que je vois, à venir ou en cours
  *   POST /api/events { create: { workout, courseId, startAt, visibility, ftpW, massKg } }
  *   POST /api/events { join: id } · { leave: id } · { cancel: id }   → { events }
+ *   POST /api/events { invite: { id, userId } } · { decline: id }    → { events }
+ *
+ * Inviter : un ami qu'on a ajouté, à un rendez-vous pas fini ; trente fois au plus par rendez-vous. L'invité lit `invitedBy` ;
+ * quand il s'en désinscrit, l'invitation est oubliée. « Non merci » (`decline`) la refuse : il lit `declined`, plus `invitedBy`,
+ * et qui invite n'en sait rien. Pas de notification : il la voit en ouvrant l'application.
  *
  * « Visible par mes amis » : le créateur et ceux qu'il a ajoutés. Un rendez-vous annulé reste montré « Annulé » à ses inscrits
  * jusqu'à son heure. La FTP et la masse du créateur ne sortent jamais dans la liste.
@@ -14,7 +19,8 @@ import { totalDurationS } from '../domain/workout/model';
 import { readWireWorkout } from '../domain/workout/wire';
 import { GROUP_FTP_RANGE_W, GROUP_MASS_RANGE_KG, MAX_COURSE_ID_CHARS, MAX_CREATE_CHARS } from '../infra/net/group-protocol';
 import type { GroupEvent } from '../infra/net/events-protocol';
-import { EVENTS_PATH, isEventId, isVisibility, MAX_AHEAD_MS, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow, type EventVisibility } from '../shared/protocol/events';
+import { EVENTS_PATH, isEventId, isVisibility, MAX_AHEAD_MS, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, roomWindow, type EventVisibility } from '../shared/protocol/events';
+import { isAccountId } from '../shared/protocol/friends';
 import type { User } from '../shared/protocol/user';
 
 /** Un rendez-vous tel qu'il est rangé, avec le nom de son créateur et de ses inscrits (ceux qui ont validé leur nom). */
@@ -31,11 +37,19 @@ export interface StoredEvent {
   massKg: number;
   cancelled: boolean;
   riders: { id: string; name: string }[];
-  /** Le créateur est quelqu'un que le lecteur a ajouté (rempli à la lecture). */
+  /** Le créateur est quelqu'un que le lecteur a ajouté (rempli à la lecture, comme les trois suivants). */
   friend?: boolean;
+  /** Le nom de qui a invité le lecteur, le premier. */
+  invitedBy?: string;
+  /** Les comptes que le lecteur a invités. */
+  asked?: string[];
+  /** Les amis du lecteur qui y sont inscrits. */
+  going?: string[];
+  /** Le lecteur a répondu « Non merci » : `invitedBy` n'est alors pas rempli. */
+  declined?: boolean;
 }
 
-export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders' | 'friend'>;
+export type NewEvent = Omit<StoredEvent, 'creatorName' | 'cancelled' | 'riders' | 'friend' | 'invitedBy' | 'asked' | 'going' | 'declined'>;
 
 export interface EventStore {
   /** Ce que `userId` voit, à venir ou en cours, le plus proche d'abord. */
@@ -48,7 +62,14 @@ export interface EventStore {
   create(e: NewEvent, now: number): Promise<void>;
   /** Inscrit `userId` s'il reste de la place (`max` inscrits) ; `false` sinon. Sans effet s'il l'est déjà. */
   join(id: string, userId: string, max: number, now: number): Promise<boolean>;
+  /** Désinscrit `userId`, et oublie les invitations qu'il avait reçues ou envoyées pour ce rendez-vous. */
   leave(id: string, userId: string): Promise<void>;
+  /** `userId` dit « Non merci » à ce rendez-vous ; un « J’y serai » ensuite l'efface. */
+  decline(id: string, userId: string, now: number): Promise<void>;
+  /** `friendId` est un ami que `userId` a ajouté, dont le nom est validé. */
+  hasFriend(userId: string, friendId: string): Promise<boolean>;
+  /** `inviterId` invite `userId` ; `false` s'il a déjà fait `max` invitations à ce rendez-vous. Sans effet s'il l'a déjà invité. */
+  invite(id: string, userId: string, inviterId: string, max: number, now: number): Promise<boolean>;
   cancel(id: string, now: number): Promise<void>;
   /** Le créateur et ceux qu'il a ajoutés en amis : qui entre à un rendez-vous « amis ». */
   allowedFor(creatorId: string): Promise<string[]>;
@@ -78,6 +99,10 @@ const wire = (e: StoredEvent, userId: string): GroupEvent => ({
   joined: e.riders.some((r) => r.id === userId),
   riders: e.riders.map((r) => r.name),
   friend: e.friend ?? false,
+  ...(e.invitedBy !== undefined && { invitedBy: e.invitedBy }),
+  ...(e.declined && { declined: true }),
+  asked: e.asked ?? [],
+  going: e.going ?? [],
 });
 
 const inRange = (v: unknown, [min, max]: readonly [number, number]): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -95,6 +120,27 @@ function readNew(v: unknown, now: number): Omit<NewEvent, 'id' | 'creatorId'> | 
 }
 
 export function createEvents(accounts: Accounts, store: EventStore, now: () => number = () => Date.now(), newId: () => string = () => crypto.randomUUID()) {
+  /**
+   * « Inviter » : ses amis seulement. Tout inscrit invite à un rendez-vous public ; à un rendez-vous « mes amis », seul son
+   * créateur, pour que l'invité puisse le voir.
+   */
+  async function invite(user: User, asked: unknown): Promise<Response | undefined> {
+    const { id, userId } = (asked ?? {}) as Record<string, unknown>;
+    if (!isEventId(id) || !isAccountId(userId) || userId === user.id) return json({ error: 'invalid_request' }, 400);
+    const t = now();
+    const e = await store.find(id, user.id);
+    if (!e) return json({ error: 'unknown_event' }, 404);
+    if (e.cancelled) return json({ error: 'cancelled' }, 409);
+    if (roomWindow(e, t) === 'over') return json({ error: 'over' }, 409);
+    const joined = (who: string) => e.riders.some((r) => r.id === who);
+    if (e.creatorId !== user.id && !(e.visibility === 'all' && joined(user.id))) return json({ error: 'not_allowed' }, 403);
+    if (!(await store.hasFriend(user.id, userId))) return json({ error: 'not_friend' }, 409);
+    if (joined(userId)) return undefined; // déjà de la partie : rien à ranger
+    if (e.riders.length >= MAX_REGISTERED) return json({ error: 'full' }, 409);
+    if (!(await store.invite(id, userId, user.id, MAX_INVITED, t))) return json({ error: 'invites_full' }, 409);
+    return undefined;
+  }
+
   async function act(user: User, body: Record<string, unknown>): Promise<Response | undefined> {
     const t = now();
     if (body.create !== undefined) {
@@ -104,7 +150,8 @@ export function createEvents(accounts: Accounts, store: EventStore, now: () => n
       await store.create({ ...fields, id: newId(), creatorId: user.id }, t);
       return undefined;
     }
-    const id = body.join ?? body.leave ?? body.cancel;
+    if (body.invite !== undefined) return invite(user, body.invite);
+    const id = body.join ?? body.leave ?? body.cancel ?? body.decline;
     if (!isEventId(id)) return json({ error: 'invalid_request' }, 400);
     const e = await store.find(id, user.id);
     if (!e) return json({ error: 'unknown_event' }, 404);
@@ -112,6 +159,9 @@ export function createEvents(accounts: Accounts, store: EventStore, now: () => n
       if (e.cancelled) return json({ error: 'cancelled' }, 409);
       if (roomWindow(e, t) === 'over') return json({ error: 'over' }, 409);
       if (!(await store.join(id, user.id, MAX_REGISTERED, t))) return json({ error: 'full' }, 409);
+    } else if (body.decline !== undefined) {
+      // Inscrit, on ne refuse pas : on se désinscrit.
+      if (!e.riders.some((r) => r.id === user.id)) await store.decline(id, user.id, t);
     } else if (body.leave !== undefined) {
       if (e.creatorId === user.id) return json({ error: 'creator' }, 409);
       await store.leave(id, user.id);

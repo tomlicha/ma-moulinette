@@ -77,3 +77,38 @@ describe('mes rendez-vous', () => {
     expect(api.list).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('relire la liste sans rien toucher (une invitation arrive)', () => {
+  const clocked = (answer: EventsResult = ok(event())) => {
+    let now = 1000;
+    const api = { list: vi.fn(async () => answer), change: vi.fn(async (): Promise<EventsResult> => answer) };
+    return { api, book: new EventsBook(api, () => now), wait: (ms: number) => (now += ms) };
+  };
+
+  it('relit quand la dernière lecture a vieilli, pas avant', async () => {
+    const { api, book, wait } = clocked();
+    await book.load();
+    wait(59_000);
+    await book.refresh(60_000);
+    expect(api.list).toHaveBeenCalledTimes(1);
+    wait(1000);
+    await book.refresh(60_000);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('réessaie après un serveur muet', async () => {
+    const { api, book, wait } = clocked({ ok: false, reason: 'unavailable' });
+    await book.load();
+    wait(60_000);
+    await book.refresh(60_000);
+    expect(api.list).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['signed-out', 'name'] as const)('n’insiste pas sans compte utilisable (%s)', async (reason) => {
+    const { api, book, wait } = clocked({ ok: false, reason });
+    await book.load();
+    wait(600_000);
+    await book.refresh(60_000);
+    expect(api.list).toHaveBeenCalledTimes(1);
+  });
+});

@@ -3,8 +3,9 @@
 // et salle simulés : au garage, la séance du jour au tableau, l'enseigne « Salle ouverte » pendue à la porte, le panneau
 // « Avec les amis » ouvert par la porte, les rendez-vous sur leur écran (sans mes séances), « J'y serai » et son retrait, l'agenda (.ics),
 // programmer sur son propre écran (heure refusée, puis acceptée), annuler le sien en deux touches, la salle d'attente (bloquée
-// sans trainer, rejointe par l'enseigne), « À venir » par la pastille de l'ancien menu, l'enseigne du prochain rendez-vous et
-// le choix de la séance gardés après un rechargement, et le visiteur sans compte.
+// sans trainer, rejointe par l'enseigne), « À venir » par la pastille de l'ancien menu, l'invitation d'un ami en ligne (et celle
+// qu'on reçoit, annoncée à la porte), l'enseigne du prochain rendez-vous et le choix de la séance gardés après un
+// rechargement, et le visiteur sans compte.
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, sleep, Steps, newContext, watchErrors, screenshot } = require('../lib.cjs');
@@ -27,10 +28,18 @@ module.exports = async function calendar({ browser, url }) {
     { ...base, id: 'e-lea', name: 'Léa', friend: true, startAt: inDays(2, 18, 30), riders: ['Léa'] },
   ];
   const posts = [];
+  let online = []; // mes amis en ligne : la liste du compte et la réponse de la salle
   const apply = (body) => {
     if (body.create) events.push({ ...base, ...body.create, id: 'e-new', name: USER.displayName, mine: true, joined: true, riders: [USER.displayName] });
+    const invited = body.invite && events.find((x) => x.id === body.invite.id);
+    if (invited) invited.asked = [...(invited.asked ?? []), body.invite.userId];
+    const declined = body.decline && events.find((x) => x.id === body.decline);
+    if (declined) {
+      declined.declined = true;
+      delete declined.invitedBy;
+    }
     const e = events.find((x) => x.id === (body.join ?? body.leave ?? body.cancel));
-    if (body.join) Object.assign(e, { joined: true, riders: [...e.riders, USER.displayName] });
+    if (body.join) Object.assign(e, { joined: true, declined: false, riders: [...e.riders, USER.displayName] });
     if (body.leave) Object.assign(e, { joined: false, riders: e.riders.filter((r) => r !== USER.displayName) });
     if (body.cancel) e.cancelled = true;
   };
@@ -42,7 +51,7 @@ module.exports = async function calendar({ browser, url }) {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     const json = (body, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (name === 'me') return json({ user: signedIn ? USER : null, methods: METHODS });
-    if (name === 'friends') return json({ friends: [] });
+    if (name === 'friends') return json({ friends: online.map((r) => ({ id: r.uid, name: r.name })) });
     if (name !== 'events') return json({}, 404);
     // Sans session, l'adresse refuse : la console du navigateur le note, ce n'est pas une erreur de l'application.
     if (!signedIn) return json({ error: 'unauthorized' }, 401);
@@ -73,13 +82,13 @@ module.exports = async function calendar({ browser, url }) {
     await page.route('**/api/**', fakeServer(signedIn));
     await page.routeWebSocket(/\/api\/world\/ws/, (ws) => {
       const send = (m) => ws.send(JSON.stringify(m));
-      send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }] });
+      send({ type: 'welcome', slot: 1, members: [{ slot: 1, name: USER.displayName }, ...online.map(({ slot, name }) => ({ slot, name }))] });
       ws.onMessage((raw) => {
         if (typeof raw !== 'string' || raw === 'ping') return;
         const msg = JSON.parse(raw);
         heard.push(msg);
         if (msg.type === 'time') send({ type: 'time', c: msg.c, s: Date.now() });
-        if (msg.type === 'who') send({ type: 'who', riders: [], groups: [], total: 0 });
+        if (msg.type === 'who') send({ type: 'who', riders: online, groups: [], total: online.length });
         if (msg.type === 'groupOpen') {
           // Comme la salle : elle lit le rendez-vous en base et ouvre son groupe, départ à l'heure dite.
           const e = events.find((x) => x.id === msg.eventId);
@@ -136,6 +145,20 @@ module.exports = async function calendar({ browser, url }) {
           const r = rect(s);
           return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         })(),
+        // L'enseigne ne passe pas sous les pastilles de l'en-tête.
+        signClear: (() => {
+          const s = document.querySelector('.garage-sign');
+          if (!shown(s)) return true;
+          const a = rect(s);
+          return [...document.querySelectorAll('[data-view="accueil"] .home-top > *, [data-view="accueil"] .home-chips > *')].filter(shown).every((n) => {
+            const b = rect(n);
+            return a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+          });
+        })(),
+        // « Avec les amis » : une tuile par ami, avec ce qu'elle propose.
+        mates: [...panel.querySelectorAll('.cal-friend')].map((t) => `${text(t.querySelector('.cal-friend-name'))}:${text(t.querySelector('button'))}`).join(),
+        // « Inviter » : une ligne par rendez-vous, avec ce que dit son bouton.
+        invites: [...panel.querySelectorAll('[data-invite]')].map((r) => `${r.dataset.invite}:${text(r.querySelector('button'))}`).join(),
         title: text(q('#cal-title')),
         listShown: !!q('[data-c="days"]') && !q('[data-c="days"]').hidden,
         // Le bouton « Rendez-vous » de l'écran des amis : son texte, ou `null` ailleurs.
@@ -372,6 +395,112 @@ module.exports = async function calendar({ browser, url }) {
     if (s.title !== 'À venir' || !/Endurance 1 h.*Rouler/.test(s.sessions[0] ?? '')) return `titre = ${s.title}, séances = ${s.sessions}`;
     return fits(s);
   });
+  await context.close();
+
+  // --- Inviter un ami en ligne : à un rendez-vous pris, puis en en programmant un ---
+  events.splice(0, events.length, { ...base, id: 'e-open', name: 'Léa', joined: true, startAt: Date.now() + 5 * 60_000, riders: ['Léa', USER.displayName] });
+  online = [{ slot: 2, name: 'Zoé', uid: 'u-zoe', friend: true, riding: false, open: true }];
+  ({ context, page } = await open(true));
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await openDoor();
+  // La tuile de la salle (place 2) : en dev, des amis factices tiennent la porte le temps de s'y relier.
+  await waitFor(page, () => !!document.querySelector('#calendar-panel .cal-friend[data-slot="2"] button'));
+  await sleep(400); // le panneau glisse depuis la droite
+  await steps.mark('ami en ligne : « Inviter » sur sa tuile', (s) => (s.mates === 'Zoé:Inviter' ? fits(s) : `tuiles = ${s.mates}`));
+  await tap('#calendar-panel .cal-friend button');
+  await sleep(300);
+  await steps.mark('« Inviter Zoé » : le rendez-vous pris est proposé', (s) => {
+    if (s.title !== 'Inviter Zoé' || s.invites !== 'e-open:Inviter' || !s.canPlan) return `titre = ${s.title}, lignes = ${s.invites}, programmer = ${s.canPlan}`;
+    return fits(s);
+  });
+  await tap('#calendar-panel [data-invite="e-open"] button');
+  await waitFor(page, () => !!document.querySelector('#calendar-panel [data-invite="e-open"] button:disabled'));
+  await steps.mark('invitation envoyée', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ invite: { id: 'e-open', userId: 'u-zoe' } })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    if (s.invites !== 'e-open:✓ Invitation envoyée') return `lignes = ${s.invites}`;
+  });
+
+  // « Programmer » depuis cet écran : le rendez-vous, puis l'invitation.
+  const planned = posts.length;
+  await tap('#calendar-panel [data-c="plan"]');
+  await page.fill('#calendar-panel [data-c="date"]', day);
+  await page.fill('#calendar-panel [data-c="time"]', '19:00');
+  await page.selectOption('#calendar-panel [data-c="course"]', 'col');
+  await tap('#calendar-panel [data-c="submit"]');
+  await waitFor(page, () => !!document.querySelector('#calendar-panel [data-invite="e-new"] button:disabled'));
+  await sleep(300);
+  await steps.mark('programmé depuis « Inviter » : invité dans la foulée', (s) => {
+    const [create, invite] = posts.slice(planned);
+    if (!create?.create || JSON.stringify(invite) !== JSON.stringify({ invite: { id: 'e-new', userId: 'u-zoe' } })) return `envois = ${JSON.stringify(posts.slice(planned))}`;
+    if (s.title !== 'Inviter Zoé' || !s.invites.includes('e-new:✓ Invitation envoyée')) return `titre = ${s.title}, lignes = ${s.invites}`;
+    return fits(s);
+  });
+  await shot(page, '7-inviter');
+  await tap('#calendar-panel [data-c="close"]');
+  await waitFor(page, () => !document.getElementById('calendar-panel').open);
+  await openDoor();
+  await sleep(400);
+  await steps.mark('refermé puis rouvert : les amis, pas l’invitation en cours', { title: 'Avec les amis', open: true });
+  await context.close();
+
+  // --- Invité : la porte dit par qui, un toucher mène à la réponse ---
+  const INVITER = 'Maximilienne de Beauregard-Lapointe'; // un nom long : l'enseigne le coupe
+  online = [];
+  const invitation = { ...base, id: 'e-marc', name: INVITER, friend: true, invitedBy: INVITER, startAt: inDays(1, 18, 30), riders: [INVITER] };
+  events.splice(0, events.length); // l'invitation n'est pas encore partie
+  ({ context, page } = await open(true));
+  await waitFor(page, () => !!document.querySelector('[data-view="accueil"] .home')?.dataset.garage, 150_000);
+  await sleep(1000); // la première lecture : sans invitation
+  events.push(invitation);
+  if (ready) {
+    // Sans rien toucher : la liste se relit d'elle-même chaque minute.
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'), 120_000);
+    await sleep(800);
+    await steps.mark('enseigne : qui invite, dans l’écran, hors de l’en-tête', (s) =>
+      s.sign === `${INVITER} t’invite · Demain · 18:30 Sweet spot` && s.signFits && s.signClear ? undefined : `enseigne = ${s.sign}, dans l’écran : ${s.signFits}, dégagée : ${s.signClear}`,
+    );
+    await shot(page, '8-invitation');
+    await tap('.garage-sign');
+    await waitFor(page, () => !!document.getElementById('calendar-panel').open);
+  } else {
+    await openDoor();
+    await tap('#calendar-panel [data-c="rendezvous"]');
+  }
+  await waitFor(page, () => !!document.querySelector('#calendar-panel [data-event="e-marc"]'));
+  await sleep(400);
+  await steps.mark('invité : la ligne le dit', (s) => {
+    const e = s.events['e-marc'];
+    if (s.title !== 'Rendez-vous' || !e?.text.includes(`${INVITER} t’invite`) || e.actions.join() !== 'join,decline') return `titre = ${s.title}, ligne = ${e?.text} ${e?.actions}`;
+    return fits(s);
+  });
+  await shot(page, '8-invite');
+  await rowAction('e-marc', 'decline');
+  await waitFor(page, () => !document.querySelector('#calendar-panel [data-event="e-marc"] [data-action="decline"]'));
+  await steps.mark('« Non merci » : plus d’invitation, « J’y serai » reste', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ decline: 'e-marc' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    const e = s.events['e-marc'];
+    if (/t’invite/.test(e.text) || e.actions.join() !== 'join') return `ligne = ${e.text} ${e.actions}`;
+  });
+  if (ready) {
+    await tap('#calendar-panel [data-c="close"]');
+    await sleep(800);
+    await steps.mark('refusé : plus d’enseigne', (s) => (s.sign === null ? undefined : `enseigne = ${s.sign}`));
+    await openDoor();
+    await tap('#calendar-panel [data-c="rendezvous"]');
+    await waitFor(page, () => !!document.querySelector('#calendar-panel [data-event="e-marc"]'));
+  }
+  await rowAction('e-marc', 'join');
+  await rowText('e-marc', /Tu y es/);
+  await steps.mark('« J’y serai » : l’invitation est répondue', (s) => {
+    if (JSON.stringify(posts.at(-1)) !== JSON.stringify({ join: 'e-marc' })) return `envoi = ${JSON.stringify(posts.at(-1))}`;
+    if (/t’invite/.test(s.events['e-marc'].text)) return `ligne = ${s.events['e-marc'].text}`;
+  });
+  if (ready) {
+    await tap('#calendar-panel [data-c="close"]');
+    await waitFor(page, () => !!document.querySelector('.garage-sign:not([hidden])'));
+    await sleep(800);
+    await steps.mark('l’enseigne ne dit plus « t’invite »', (s) => (s.sign === 'Demain · 18:30 Sweet spot' && s.signClear ? undefined : `enseigne = ${s.sign}, dégagée : ${s.signClear}`));
+  }
   await context.close();
 
   // --- Le choix fait à la main tient après un rechargement ---

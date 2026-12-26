@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { localDay } from '../../domain/workout/plan-return';
 import type { GroupEvent } from '../../infra/net/events-protocol';
-import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen } from './calendar-model';
+import { dayLabel, defaultStart, eventActions, failureText, parseStart, ridersText, roomOpen, initials, signContent, startError, timeText, panelScreen, inviteRows, inviteMissedText } from './calendar-model';
 
 const at = (h: number, m = 0, day = 23) => new Date(2026, 11, day, h, m).getTime();
 const event = (over: Partial<GroupEvent> = {}) =>
@@ -38,6 +39,12 @@ describe('les boutons d’un rendez-vous', () => {
     expect(eventActions(event(), at(18, 21))).toEqual(['enter']);
     expect(eventActions(event({ joined: true, mine: true }), at(18, 21))).toEqual(['enter', 'cancel']);
     expect(eventActions(event({ joined: true, mine: true }), at(18, 40))).toEqual(['enter']);
+  });
+
+  it('invité : répondre oui, ou « Non merci », salle ouverte comprise ; plus après « J’y serai »', () => {
+    expect(eventActions(event({ invitedBy: 'Marc' }), noon)).toEqual(['join', 'decline']);
+    expect(eventActions(event({ invitedBy: 'Marc' }), at(18, 21))).toEqual(['enter', 'decline']);
+    expect(eventActions(event({ invitedBy: 'Marc', joined: true }), noon)).toEqual(['leave']);
   });
 
   it('annulé ou fini : plus rien à faire', () => {
@@ -79,9 +86,29 @@ describe('les mots de l’enseigne', () => {
 
   it('sépare le jour, l’heure et la séance', () => {
     const now = at(12);
-    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'] });
+    expect(signContent(named({ startAt: at(18, 30, 24) }), false, now)).toEqual({ id: 'ev1', open: false, when: 'Demain', time: '18:30', name: 'Sweet spot', riders: ['LM', 'T'], label: 'Demain · 18:30 Sweet spot' });
     expect(signContent(named(), false, now).when).toBe('Aujourd’hui');
     expect(signContent(named({ startAt: at(18, 30, 26) }), false, now).when).toBe('Sam. 26');
+  });
+
+  it('une invitation sans réponse dit qui invite ; une fois inscrit, plus', () => {
+    expect(signContent(named({ invitedBy: 'Léa' }), false, at(12)).from).toBe('Léa');
+    expect(signContent(named({ invitedBy: 'Léa', joined: true }), false, at(12))).not.toHaveProperty('from');
+    expect(signContent(named(), false, at(12))).not.toHaveProperty('from');
+  });
+
+  it('se lit d’une phrase, qui invite en tête', () => {
+    const now = at(12);
+    const tomorrow = { startAt: at(18, 30, 24) };
+    expect(signContent(named({ ...tomorrow, invitedBy: 'Léa' }), false, now).label).toBe('Léa t’invite · Demain · 18:30 Sweet spot');
+    expect(signContent(named(tomorrow), false, now).label).toBe('Demain · 18:30 Sweet spot');
+    expect(signContent(named(), true, at(18, 25)).label).toBe('Salle ouverte · Rejoindre : Sweet spot');
+  });
+
+  it('les refus d’une invitation se disent', () => {
+    expect(failureText('not_allowed')).toBe('Tu ne peux pas inviter à ce rendez-vous.');
+    expect(failureText('not_friend')).toBe('Tu ne peux inviter que tes amis.');
+    expect(failureText('invites_full')).toBe('Tu as déjà envoyé 30 invitations pour ce rendez-vous.');
   });
 
   it('salle ouverte : elle le dit', () => {
@@ -103,8 +130,34 @@ describe('les écrans du panneau', () => {
     expect(panelScreen({ friends: true, listing: true, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
   });
 
+  it('« Inviter » a son écran, et la programmation revient à lui', () => {
+    const at = { friends: true, listing: false, planning: false, inviting: 'Zoé' };
+    expect(panelScreen(at)).toEqual({ screen: 'invite', title: 'Inviter Zoé', back: true });
+    expect(panelScreen({ ...at, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
+  });
+
   it('par la pastille « Calendrier » : « À venir », sans écran des amis', () => {
     expect(panelScreen({ friends: false, listing: false, planning: false })).toEqual({ screen: 'list', title: 'À venir', back: false });
     expect(panelScreen({ friends: false, listing: false, planning: true })).toEqual({ screen: 'form', title: 'Programmer une séance', back: true });
+  });
+});
+
+describe('les lignes d’« Inviter »', () => {
+  const now = at(12);
+  const choice = (state: 'ask' | 'asked' | 'going' | 'full') => ({ state, event: event({ id: state, startAt: at(18, 30, 24), courseId: 'col', workout: { name: 'Sweet spot' } as GroupEvent['workout'] }) });
+  const rows = inviteRows([choice('ask'), choice('asked'), choice('going'), choice('full')], 'Zoé', localDay(now), () => 'Col des Érables');
+
+  it('disent le rendez-vous, et ce qu’on peut faire pour la personne invitée', () => {
+    expect(rows.map((r) => [r.id, r.label, r.disabled])).toEqual([
+      ['ask', 'Inviter', false],
+      ['asked', '✓ Invitation envoyée', true],
+      ['going', '✓ Y sera déjà', true],
+      ['full', 'Complet', true],
+    ]);
+    expect(rows[0]).toMatchObject({ when: 'Demain · 18:30', name: 'Sweet spot', course: 'Col des Érables', aria: 'Inviter Zoé : Sweet spot, Demain · 18:30' });
+  });
+
+  it('dit que seule l’invitation a manqué', () => {
+    expect(inviteMissedText('not_friend')).toBe('Rendez-vous programmé, mais pas l’invitation : Tu ne peux inviter que tes amis.');
   });
 });

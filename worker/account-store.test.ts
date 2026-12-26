@@ -23,7 +23,7 @@ function open(names = all()): { db: DatabaseSync; d1: D1Database } {
 const tables = (db: DatabaseSync) =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name);
 const columns = (db: DatabaseSync, table: string) => db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; type: string; notnull: number }[];
-const ACCOUNT_COLUMNS = ['user_id', 'friend_id', 'creator_id'];
+const ACCOUNT_COLUMNS = ['user_id', 'friend_id', 'creator_id', 'inviter_id'];
 
 describe('effacement d’un compte dans D1', () => {
   it('chaque table qui parle d’un compte le référence avec ON DELETE CASCADE', () => {
@@ -49,7 +49,7 @@ describe('effacement d’un compte dans D1', () => {
       if (table === 'identities') continue; // déjà écrite par createUser
       for (const user of [gone, kept]) {
         const cols = columns(db, table);
-        const values = cols.map((c) => (c.name === 'user_id' || c.name === 'creator_id' ? user.id : c.name === 'event_id' ? `events-${user.id}` : c.name === 'friend_id' ? (user === gone ? kept.id : gone.id) : /INT|REAL/i.test(c.type) ? 1 : `${table}-${user.id}`));
+        const values = cols.map((c) => (c.name === 'user_id' || c.name === 'creator_id' || c.name === 'inviter_id' ? user.id : c.name === 'event_id' ? `events-${user.id}` : c.name === 'friend_id' ? (user === gone ? kept.id : gone.id) : /INT|REAL/i.test(c.type) ? 1 : `${table}-${user.id}`));
         db.prepare(`INSERT INTO ${table} (${cols.map((c) => c.name).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...values);
       }
     }
