@@ -758,6 +758,29 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calcul�
 
 Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
 
+## Les shaders : où va la compilation du lancement (26 décembre 2026)
+
+Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/run-bench.mjs` : modules WGSL et pipelines demandés au GPU, et leur durée) :
+
+- **73 pipelines** de rendu (57 `MeshStandardNodeMaterial`, 12 `MeshBasicNodeMaterial`), 138 modules, 1,4 Mo de WGSL.
+- `compileAsync` les crée **un par un** : il attend chaque pipeline avant de construire le shader de l'objet suivant (`inflightMax = 1`). À froid (premier lancement, ou cache de Chrome vidé), un pipeline coûte 115 ms en médiane (jusqu'à 870) : **8,4 s de file d'attente, processeur de la page inactif**. À chaud (cache du GPU rempli), 2 ms chacun.
+- **À chaud, le temps est du JavaScript** : sur le profil du téléphone ×4, la fenêtre de `compileAsync` (14,2 s) est occupée à 94 % par le constructeur de nœuds de three.js (`NodeBuilder.buildAsync` : `setup`, `analyze`, `generate` du WGSL, 12,2 s). 269 objets passent, **154 états de nœuds** sont construits (10 à 17 ms chacun sur ordinateur) pour 71 pipelines : three.js r186 ajoute l'identité d'un `InstancedMesh` à la clé de l'état (`RenderObject.getMaterialCacheKey`), chaque lot reconstruit donc un état dont le WGSL est identique à celui d'un autre (le pipeline, lui, est partagé par son texte). Partager l'état entre lots n'est pas possible : il porte les attributs d'instance de chaque maillage.
+
+**Retenu : créer les pipelines en recouvrement** (`render/core/pipeline-compiler.ts`, `compileOverlapped`). `compileAsync` fait son travail (WGSL de chaque objet, tranche par tranche) mais n'attend plus chaque pipeline : jusqu'à 8 se créent pendant que le suivant se construit, et l'appel ne rend la main qu'une fois tous prêts. Cela passe par `renderer._pipelines.getForRender` (privé, three.js r186) ; s'il n'existe plus, retour à `compileAsync` seul. Utilisé au lancement de la sortie (`RideView.create`) et à la préparation du garage ; pas dans `compileRest`, qui compile un objet à la fois en tâche de fond.
+
+| Col, Noël + hiver, `compileMs` | En file | En recouvrement |
+|---|---|---|
+| Ordinateur, **à froid** | 9,1 s | **3,1 s** (−66 %) |
+| Ordinateur, à chaud | 2,0 s | 1,8 s |
+| Téléphone ×4, **à froid** | 21,4 s | **15,2 s** (−29 %) |
+| Téléphone ×4, à chaud | 14,1 s | 13,8 s |
+
+À froid, la première image de l'ordinateur passe de 15,1 à 8,9 s. À chaud il n'y a presque rien à gagner : le JavaScript est le plafond. Aucun pipeline ne se compile plus tard (`blockingPipelines` vide), le rendu est inchangé. Les erreurs de réseau que la page journalise en développement sont les mêmes sans ce changement.
+
+**Essayé, sans effet** : créer un pipeline minuscule dès que le moteur existe, pour payer d'avance l'initialisation du compilateur du GPU (0,9 à 1,6 s sur le premier pipeline) : le premier vrai pipeline coûte autant ; retiré.
+
+**Reste** : les 12 s de JavaScript du constructeur de WGSL sur ×4, soit environ 150 constructions d'état qui produisent 71 programmes. Pistes : moins de lots d'instances au lancement (ceux qui ne sont pas dans la première image se préparent déjà en tâche de fond), une version de three.js qui n'ajoute plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie), ou un cache du WGSL construit entre deux lancements. Aucun Pixel 9 mesuré.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.
