@@ -117,13 +117,13 @@ export function composeOnline(w: Wiring): void {
   // Les relais et le serré du peloton se règlent sur la séance du groupe (domain/group/pack.ts, chargé avec la vue).
   w.packInfo = () => {
     const g = groups.group;
-    const selfRank = g && groups.running ? g.members.findIndex((m) => m.slot === w.world.slot) : -1;
+    const selfRank = g && groups.formed ? g.members.findIndex((m) => m.slot === w.world.slot) : -1;
     return g && selfRank >= 0 ? { elapsedS: groups.elapsedS(), selfRank, selfSlot: w.world.slot!, workout: g.workout, ftpW: g.ftpW } : undefined;
   };
   const here = w.ridersHere;
   w.ridersHere = () =>
     here().map((r) => {
-      const groupRank = groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1;
+      const groupRank = groups.formed ? groups.members().findIndex((m) => m.slot === r.slot) : -1;
       return { ...r, groupRank, zone: groups.members()[groupRank]?.zone };
     });
 

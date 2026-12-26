@@ -60,11 +60,11 @@ export const RESUME_WAIT_MS = 9.5 * 60_000;
 
 /**
  * Pourquoi on n'est plus dans le groupe. `missed` et `run` : le départ est venu sans que le trainer soit prêt, ou pendant une
- * course à pied.
+ * course à pied. `ended` : la balade a duré son temps.
  */
-export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'run' | 'offline' | GroupClosedReason;
+export type GroupLeaveReason = 'manual' | 'self-stopped' | 'missed' | 'run' | 'ended' | 'offline' | GroupClosedReason;
 /** Quitter pour ces raisons-là vient de nous : la salle doit le savoir. Les autres, c'est elle qui l'a dit (ou la connexion est perdue). */
-const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'run'];
+const OURS: readonly GroupLeaveReason[] = ['manual', 'self-stopped', 'missed', 'run', 'ended'];
 
 export interface GroupSessionDeps {
   world: GroupWorld;
@@ -135,6 +135,11 @@ export class GroupSession extends TypedEmitter<{
   /** La séance de groupe a démarré chez nous : on roule avec elle. */
   get running(): boolean {
     return this.current !== undefined && this.started;
+  }
+
+  /** La séance roule : les membres se suivent en peloton. Une balade, elle, laisse chacun à sa vraie place. */
+  get formed(): boolean {
+    return this.running && !this.current!.workout.freeRide;
   }
 
   /** Dans un groupe, pas encore parti : on attend le départ. */
@@ -279,9 +284,9 @@ export class GroupSession extends TypedEmitter<{
     }
   }
 
-  /** À chaque pas de la sortie en groupe : sans pédaler pendant `GROUP_IDLE_LEAVE_S`, on sort du groupe. */
+  /** À chaque pas de la séance de groupe : sans pédaler pendant `GROUP_IDLE_LEAVE_S`, on sort du groupe (pas d'une balade). */
   update(dtS: number, powerW: number): void {
-    if (!this.running) return;
+    if (!this.formed) return;
     this.idleS = powerW <= IDLE_POWER_W ? this.idleS + dtS : 0;
     if (this.idleS >= GROUP_IDLE_LEAVE_S) this.leave('self-stopped');
   }
@@ -315,7 +320,7 @@ export class GroupSession extends TypedEmitter<{
   /** Le numéro du meneur à repérer dans la vue : seulement quand la séance roule, et jamais moi. */
   get markedLeaderSlot(): number | undefined {
     const me = this.deps.selfSlot?.();
-    return this.running && me !== undefined && this.current!.leader !== me ? this.current!.leader : undefined;
+    return this.formed && me !== undefined && this.current!.leader !== me ? this.current!.leader : undefined;
   }
 
   /** Le choix du créateur pour la route numéro `leg` ; `undefined` : pas encore décidé. */

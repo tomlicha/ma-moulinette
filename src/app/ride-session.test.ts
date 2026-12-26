@@ -6,7 +6,7 @@ import { GradeController } from './grade-controller';
 import { RideSession, type NearbyRider, type RideFrame, type RideTrainer } from './ride-session';
 import { SensorReadings } from './sensor-readings';
 
-function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number; flat?: () => boolean } = {}) {
+function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assist?: () => number; flat?: () => boolean; boost?: () => number } = {}) {
   const journey = new Journey(COL_DES_ERABLES);
   const readings = new SensorReadings();
   const grade = new GradeController();
@@ -27,6 +27,7 @@ function setup(over: { riders?: () => NearbyRider[]; canSimulate?: boolean; assi
     riders: over.riders ?? (() => []),
     ...(over.assist ? { assist: over.assist } : {}),
     ...(over.flat ? { flat: over.flat } : {}),
+    ...(over.boost ? { boost: over.boost } : {}),
   });
   return { session, journey, readings, grade, trainer };
 }
@@ -556,5 +557,69 @@ describe('RideSession', () => {
       expect(session.snapshot!.distanceM).toBe(d);
       expect(moved).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('RideSession en balade', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const pedal = (s: ReturnType<typeof setup>, powerW: number, seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      s.readings.record({ powerW, cadenceRpm: 90 });
+      vi.advanceTimersByTime(1000);
+    }
+  };
+  const frames = (s: ReturnType<typeof setup>) => {
+    const out: RideFrame[] = [];
+    s.session.on('tick', (f) => out.push(f));
+    return out;
+  };
+
+  it('l’aide multiplie la puissance simulée, pas la puissance publiée', () => {
+    const run = (powerW: number, boost?: number) => {
+      const s = setup(boost ? { boost: () => boost } : {});
+      const seen = frames(s);
+      s.session.start(80, COURSE);
+      pedal(s, powerW, 10);
+      const distanceM = s.session.snapshot!.distanceM;
+      s.session.stop();
+      return { distanceM, powerW: seen.at(-1)!.powerW };
+    };
+    const helped = run(200, 1.5);
+    expect(helped.distanceM).toBeCloseTo(run(300).distanceM, 5);
+    expect(helped.powerW).toBe(200);
+  });
+
+  it('repart de la ligne sans rythme imposé ; la distance enregistrée continue', () => {
+    const s = setup();
+    const seen = frames(s);
+    s.session.start(80, COURSE);
+    pedal(s, 250, 20);
+    const before = seen.at(-1)!.recordedM;
+    const relocated = vi.fn();
+    s.session.on('relocated', relocated);
+    s.session.joinCourse(COURSE, 72, 0);
+    expect(relocated).toHaveBeenCalled();
+    expect(s.session.paced).toBe(false);
+    expect(s.session.rider?.massKg).toBe(72);
+    expect(s.session.snapshot?.distanceM).toBe(0);
+    pedal(s, 250, 1);
+    expect(seen.at(-1)!.recordedM).toBeGreaterThan(before);
+    expect(seen.at(-1)!.recordedM).toBeLessThan(before + 20);
+  });
+
+  it('rejoint en route : l’enregistrement ne compte que ce qu’on a roulé', () => {
+    const s = setup();
+    const seen = frames(s);
+    s.session.start(80, COURSE, undefined, undefined, 0, 800);
+    expect(s.session.snapshot?.distanceM).toBe(800);
+    pedal(s, 250, 1);
+    expect(seen.at(-1)!.recordedM).toBeLessThan(20);
+    const before = seen.at(-1)!.recordedM;
+    s.session.joinCourse(COURSE, 80, 2000);
+    pedal(s, 250, 1);
+    expect(s.session.snapshot!.distanceM).toBeGreaterThan(2000);
+    expect(seen.at(-1)!.recordedM).toBeLessThan(before + 20);
   });
 });
