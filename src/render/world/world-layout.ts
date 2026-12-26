@@ -1,5 +1,5 @@
 import { layeredHeightAt, type Heightmap } from '../../domain/course/heightmap';
-import { shoreDistance } from '../../domain/course/shore';
+import { ShoreLine } from '../../domain/course/shore';
 import { regionToLocal, type Edge, type Fade, type RealRegion, type RoadNetwork, type WaterDef } from '../../domain/course/network';
 import type { Surface, VelodromeSite } from '../../domain/course/velodrome-track';
 import { drain, type Steps } from '../../shared/util/background';
@@ -365,7 +365,7 @@ export class WorldLayout {
   /** Voisinage de chaque case déjà interrogée (voir `around`). */
   private readonly neighbourhood = new Map<number, Int32Array>();
 
-  private readonly waters: { def: WaterDef; minX: number; maxX: number; minZ: number; maxZ: number }[];
+  private readonly waters: { def: WaterDef; line: ShoreLine; minX: number; maxX: number; minZ: number; maxZ: number }[];
   private readonly waterScratch: WaterHit = { sd: Infinity, level: 0, beach: 0 };
 
   /** Affecté en fin de `heavySteps`, après les passes de flou. */
@@ -417,6 +417,7 @@ export class WorldLayout {
     this.hasCity = this.city.some(Boolean);
     this.waters = network.water.map((def) => ({
       def,
+      line: new ShoreLine(def.shore),
       minX: Math.min(...def.shore.map((p) => p[0])) - WATER_REACH_M,
       maxX: Math.max(...def.shore.map((p) => p[0])) + WATER_REACH_M,
       minZ: Math.min(...def.shore.map((p) => p[1])) - WATER_REACH_M,
@@ -846,7 +847,7 @@ export class WorldLayout {
       if (x < w.minX || x > w.maxX || z < w.minZ || z > w.maxZ) continue;
       const canal = w.def.kind === 'canal';
       const river = w.def.kind === 'river';
-      const sd = shoreDistance(w.def.shore, x, z) + (canal || river ? 0 : SHORE_WOBBLE_M * fbm(x * 0.03, z * 0.03, 2));
+      const sd = w.line.distance(x, z) + (canal || river ? 0 : SHORE_WOBBLE_M * fbm(x * 0.03, z * 0.03, 2));
       if (sd < out.sd && sd < WATER_REACH_M) {
         out.sd = sd;
         out.level = w.def.level;

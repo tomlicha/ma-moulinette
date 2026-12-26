@@ -71,7 +71,7 @@ function ribbonMaterial(tones: Tones, phase: ReturnType<typeof makePhase>): THRE
 }
 
 /** Une coupe du ruban au pas `i` : son axe à l'image, son cap, et son abscisse pour la lumière qui court. */
-type Section = (i: number) => { x: number; y: number; z: number; heading: number; s: number };
+export type Section = (i: number) => { x: number; y: number; z: number; heading: number; s: number };
 
 /** La part d'une route du ciel que son ruban couvre, de `from` à `to`. */
 function* edgeRibbon(layout: WorldLayout, e: Edge, { from, to }: { from: number; to: number }): Steps<THREE.BufferGeometry> {
@@ -149,46 +149,62 @@ function tongueGeometry(layout: WorldLayout, arm: Arm): THREE.BufferGeometry {
 const STEPS_PER_SLICE = 8;
 
 /** Un ruban de `n` pas : six bandes dessus, les deux bords, le dessous. */
-function* ribbonGeometry(n: number, section: Section): Steps<THREE.BufferGeometry> {
-  const pos: number[] = [];
-  const col: number[] = [];
-  const glowK: number[] = [];
-  const along: number[] = [];
+export function* ribbonGeometry(n: number, section: Section): Steps<THREE.BufferGeometry> {
+  // Par pas : une bande par couleur, deux bords et le dessous, soit (6 + 2 + 1) quads de 6 sommets.
+  const verts = n * (BANDS.length + 3) * 6;
+  const pos = new Float32Array(verts * 3);
+  const col = new Float32Array(verts * 3);
+  const glowK = new Float32Array(verts);
+  const along = new Float32Array(verts);
+  let v = 0;
   const c = new THREE.Color();
-  const at = (i: number, lat: number, drop = 0): [number, number, number] => {
+  /** Une coupe : son axe, la perpendiculaire au cap, son abscisse. Chaque coupe sert aux deux pas qui la bordent. */
+  const cut = (i: number) => {
     const p = section(i);
     const side = sideOf(p.heading);
-    return [p.x + side.x * lat, p.y - drop, p.z + side.z * lat];
+    return { x: p.x, y: p.y, z: p.z, sx: side.x, sz: side.z, s: p.s };
   };
-  const quad = (a: number[], b: number[], cc: number[], d: number[], hex: THREE.Color, k: number, s0: number, s1: number) => {
-    // a, b au début du pas ; cc, d à la fin ; deux triangles, faces vers le haut pour le dessus.
-    for (const [v, s] of [[a, s0], [cc, s1], [b, s0], [b, s0], [cc, s1], [d, s1]] as const) {
-      pos.push(v[0]!, v[1]!, v[2]!);
-      col.push(hex.r, hex.g, hex.b);
-      glowK.push(k);
-      along.push(s);
-    }
+  type Cut = ReturnType<typeof cut>;
+  /** Un quad entre deux coupes ; chaque bord est un décalage latéral et une chute. Deux triangles, faces vers le haut pour le dessus. */
+  const quad = (c0: Cut, c1: Cut, latA: number, dropA: number, latB: number, dropB: number, hex: THREE.Color, k: number) => {
+    const emit = (cc: Cut, lat: number, drop: number) => {
+      pos[v * 3] = cc.x + cc.sx * lat;
+      pos[v * 3 + 1] = cc.y - drop;
+      pos[v * 3 + 2] = cc.z + cc.sz * lat;
+      col[v * 3] = hex.r;
+      col[v * 3 + 1] = hex.g;
+      col[v * 3 + 2] = hex.b;
+      glowK[v] = k;
+      along[v] = cc.s;
+      v++;
+    };
+    emit(c0, latA, dropA);
+    emit(c1, latA, dropA);
+    emit(c0, latB, dropB);
+    emit(c0, latB, dropB);
+    emit(c1, latA, dropA);
+    emit(c1, latB, dropB);
   };
   const w = (2 * HALF_M) / BANDS.length;
+  let a = cut(0);
   for (let i = 0; i < n; i++) {
     if (i % STEPS_PER_SLICE === STEPS_PER_SLICE - 1) yield;
-    const s0 = section(i).s;
-    const s1 = section(i + 1).s;
+    const b = cut(i + 1);
     // Dessus : du bord droit (lat négatif) au bord gauche, la dernière bande (violet) à droite.
-    BANDS.forEach((hex, b) => {
-      const lo = -HALF_M + (BANDS.length - 1 - b) * w;
-      const hi = lo + w;
-      quad(at(i, lo), at(i, hi), at(i + 1, lo), at(i + 1, hi), c.setHex(hex), 1, s0, s1);
+    BANDS.forEach((hex, band) => {
+      const lo = -HALF_M + (BANDS.length - 1 - band) * w;
+      quad(a, b, lo, 0, lo + w, 0, c.setHex(hex), 1);
     });
     // Bords lumineux et dessous sombre.
-    for (const lat of [-HALF_M, HALF_M]) quad(at(i, lat), at(i, lat, THICK_M), at(i + 1, lat), at(i + 1, lat, THICK_M), RIM, 1.2, s0, s1);
-    quad(at(i, HALF_M, THICK_M), at(i, -HALF_M, THICK_M), at(i + 1, HALF_M, THICK_M), at(i + 1, -HALF_M, THICK_M), UNDER, 0.06, s0, s1);
+    for (const lat of [-HALF_M, HALF_M]) quad(a, b, lat, 0, lat, THICK_M, RIM, 1.2);
+    quad(a, b, HALF_M, THICK_M, -HALF_M, THICK_M, UNDER, 0.06);
+    a = b;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('glowK', new THREE.Float32BufferAttribute(glowK, 1));
-  g.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('glowK', new THREE.BufferAttribute(glowK, 1));
+  g.setAttribute('along', new THREE.BufferAttribute(along, 1));
   g.computeVertexNormals();
   return g;
 }
