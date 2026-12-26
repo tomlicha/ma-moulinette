@@ -6,6 +6,9 @@ export interface RideMix {
   pedal: number;
   pedalRate: number;
   strokeHz: number;
+  /** La roue libre, jambes arrêtées et vélo lancé : niveau, et vitesse à laquelle elle défile. */
+  freewheel: number;
+  freewheelRate: number;
   /** Les pavés ; `rollRate` : vitesse à laquelle ils défilent (1 à 8 m/s). */
   cobbles: number;
   rollRate: number;
@@ -29,6 +32,9 @@ const TURNING_RPM = 15;
 /** La cadence où l'enregistrement défile à sa vitesse, et celle au-delà de laquelle il ne monte plus. */
 const NATURAL_RPM = 85;
 const MAX_RPM = 180;
+/** La roue libre : muette au pas, pleine et à sa vitesse à 8 m/s (29 km/h). */
+const ROLLING_MS = 1;
+const FREEWHEEL_MS = 8;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -39,7 +45,7 @@ function legs(s: RideSoundState): number {
   return Number.isFinite(rpm) && rpm >= TURNING_RPM ? Math.min(MAX_RPM, rpm) : 0;
 }
 
-/** Ce qu'on entend de soi. Le pédalage suit les jambes, les pavés la vitesse. En cabine ou à pied : rien. */
+/** Ce qu'on entend de soi. Le pédalage suit les jambes, la roue libre et les pavés la vitesse. En cabine ou à pied : rien. */
 export function rideMix(s: RideSoundState): RideMix {
   const riding = s.ground !== 'cabin' && !s.onFoot;
   const v = riding && Number.isFinite(s.speedMs) ? Math.max(0, s.speedMs) : 0;
@@ -48,6 +54,8 @@ export function rideMix(s: RideSoundState): RideMix {
     pedal: rpm ? 0.7 + 0.3 * clamp01(rpm / 90) : 0,
     pedalRate: clamp(0.5 + (0.5 * rpm) / NATURAL_RPM, 0.7, 1.4),
     strokeHz: rpm / 30,
+    freewheel: !rpm && v >= ROLLING_MS ? Math.sqrt(clamp01(v / FREEWHEEL_MS)) : 0,
+    freewheelRate: clamp(v / FREEWHEEL_MS, 0.6, 1.4),
     cobbles: s.ground === 'cobbles' ? Math.sqrt(clamp01(v / COBBLES_FULL_MS)) : 0,
     rollRate: clamp(v / 8, 0.1, 2.5),
   };

@@ -31,7 +31,8 @@ son footstep05.ogg 0 0.22 "$semelle" 3.3
 son footstep06.ogg 0 0.22 "$semelle" 3.8
 son footstep09.ogg 0 0.22 "$semelle" 4.3
 son footstep05.ogg 0 0.22 "$semelle" 4.8
-son metalLatch.ogg 0 0.26 'highpass=f=200,lowpass=f=6000' 5.3
+# Le clic des chaussures, sourd : Tom ne le trouvait « pas assez sourd » (26 décembre 2026).
+son metalLatch.ogg 0 0.26 'highpass=f=70,lowpass=f=900,lowpass=f=900,afade=t=in:d=0.012' 5.3
 inputs=(); for i in $(seq 0 $((n - 1))); do inputs+=(-i "$raw/placed$i.wav"); done
 ffmpeg -v error -y "${inputs[@]}" -map_metadata -1 -fflags +bitexact -filter_complex "amix=inputs=$n:normalize=0,apad=pad_dur=0.2" -ac 1 -ar 32000 -b:a 64k "$out/garage.mp3"
 ls -l "$out/garage.mp3"

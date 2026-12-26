@@ -5,9 +5,9 @@ import { knockLoop, pinkLoop, seeded } from './noise';
 
 /**
  * Niveau de chaque son à son plein. Réglés à l'écoute et à la mesure (tools/audio/preview.cjs) : tout doit rester un fond
- * diffus et délicat (Tom, 26 décembre 2026). Un coureur qui passe se remarque, sans jaillir.
+ * diffus et délicat (Tom, 26 décembre 2026). Un coureur qui passe s'entend à peine plus que le reste (« bien trop intense »).
  */
-const LEVELS = { cobbles: 0.6, passer: 0.45 } as const;
+const LEVELS = { cobbles: 0.6, passer: 0.11 } as const;
 /** Lissage des changements, en s : l'état arrive dix fois par seconde. */
 const GLIDE_S = 0.1;
 const LOOP_S = 5;
@@ -21,7 +21,7 @@ interface Passer {
 
 /**
  * Les voix de la route calculées en direct : le graphe Web Audio des pavés et des coureurs, branché sur `out`. Une seule
- * responsabilité : faire sonner une `SoundFrame`. Le pédalage, lui, est enregistré (`PedalVoice`). Marche aussi dans un
+ * responsabilité : faire sonner une `SoundFrame`. Le pédalage et la roue libre, eux, sont enregistrés (`PedalVoice`, `FreewheelVoice`). Marche aussi dans un
  * contexte hors ligne (tools/audio/preview.cjs).
  */
 export class RideVoices {
