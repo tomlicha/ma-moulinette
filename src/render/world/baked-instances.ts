@@ -14,22 +14,29 @@ import * as THREE from 'three/webgpu';
 const MAGIC = 0x32494b42; // « BKI2 »
 
 /**
- * Range les octets d'un bloc de `count` éléments de `stride` flottants par plan : d'abord le premier octet du premier
- * flottant de chaque élément, puis son deuxième octet… Des valeurs voisines (une rangée de poteaux) partagent leurs octets
- * de poids fort : le gzip, qui ne voit que des suites, les compacte bien mieux. Une permutation : rien ne se perd.
+ * Range les octets d'un bloc de `count` éléments de `stride` octets par plan : d'abord le premier octet de chaque élément,
+ * puis le deuxième… Des valeurs voisines (une rangée de poteaux) partagent leurs octets de poids fort : le gzip, qui ne voit
+ * que des suites, les compacte bien mieux. Une permutation : rien ne se perd.
  */
-function shuffle(source: Float32Array, count: number, stride: number): Uint8Array {
-  const from = new Uint8Array(source.buffer, source.byteOffset, count * stride * 4);
-  const out = new Uint8Array(count * stride * 4);
-  for (let i = 0; i < count; i++) for (let k = 0; k < stride * 4; k++) out[k * count + i] = from[i * stride * 4 + k]!;
+export function shuffleBytes(from: Uint8Array, count: number, stride: number): Uint8Array {
+  const out = new Uint8Array(count * stride);
+  for (let i = 0; i < count; i++) for (let k = 0; k < stride; k++) out[k * count + i] = from[i * stride + k]!;
   return out;
 }
 
-function unshuffle(planes: Uint8Array, count: number, stride: number): Float32Array {
-  const out = new Float32Array(count * stride);
-  const to = new Uint8Array(out.buffer);
-  for (let i = 0; i < count; i++) for (let k = 0; k < stride * 4; k++) to[i * stride * 4 + k] = planes[k * count + i]!;
+export function unshuffleBytes(planes: Uint8Array, count: number, stride: number): Uint8Array {
+  const out = new Uint8Array(count * stride);
+  for (let i = 0; i < count; i++) for (let k = 0; k < stride; k++) out[i * stride + k] = planes[k * count + i]!;
   return out;
+}
+
+function shuffle(source: Float32Array, count: number, stride: number): Uint8Array {
+  return shuffleBytes(new Uint8Array(source.buffer, source.byteOffset, count * stride * 4), count, stride * 4);
+}
+
+function unshuffle(planes: Uint8Array, count: number, stride: number): Float32Array {
+  const bytes = unshuffleBytes(planes, count, stride * 4);
+  return new Float32Array(bytes.buffer, 0, count * stride);
 }
 
 interface Header {
