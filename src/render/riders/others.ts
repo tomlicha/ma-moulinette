@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { bendView } from '../core/road-bend';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import type { RiderAssets } from '../core/assets';
 import { Rider } from './rider';
@@ -461,7 +460,7 @@ export class OthersLayer {
       // hors de [−1, 1], pour un point derrière la caméra (un coureur qu'on vient de dépasser).
       this.tmp.set(p.x, lead ? leader!.topY : p.y + TAG_HEIGHT_M, p.z).applyMatrix4(camera.matrixWorldInverse);
       if (this.tmp.z > -NEAR_TAG_M) continue;
-      bendView(this.tmp, camera).applyMatrix4(camera.projectionMatrix);
+      this.tmp.applyMatrix4(camera.projectionMatrix);
       if (Math.abs(this.tmp.x) > 1.05 || Math.abs(this.tmp.y) > 1.05) continue;
       const tag: RiderTag = {
         slot: p.slot,

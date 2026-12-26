@@ -22,7 +22,7 @@ export class GarageWardrobeView {
 
   render(s: DressState): void {
     const p = wardrobePanel(s);
-    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? 'Ma tenue' : p.level;
+    this.heading.kicker.textContent = s.mode === 'choice' && p.offers ? 'Ta tenue' : p.level;
     this.heading.title.textContent = p.title;
     const toggles = el('div', 'gw-toggles');
     toggles.append(

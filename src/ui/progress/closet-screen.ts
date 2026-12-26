@@ -6,7 +6,7 @@ import type { Figure } from '../../shared/figure';
 import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
 /**
- * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ma tenue » (l'atelier : les
+ * Le vestiaire et les défis (docs/design/defis.md), ouverts depuis la progression : « Ta tenue » (l'atelier : les
  * emplacements, le coureur, les pièces), le choix de la pièce d'un niveau, et le mur des défis. Une boîte de dialogue
  * plein écran, sans défilement. La Vue affiche et signale les gestes ; les règles sont dans domain/progress.
  */
@@ -28,7 +28,7 @@ export interface ClosetDeps {
   choose: (level: number, pieceId: string) => void;
   /** Porter l'autre personnage. */
   chooseFigure: (figure: Figure) => void;
-  /** « Ma tenue » au garage : vrai si le garage a ouvert son vestiaire (l'écran se ferme alors). */
+  /** « Ta tenue » au garage : vrai si le garage a ouvert son vestiaire (l'écran se ferme alors). */
   openOutfit?: () => boolean;
   /** Le coureur en 3D sur ce canevas ; rejette si l'appareil ne peut pas le dessiner. */
   stage: (canvas: HTMLCanvasElement, outfit: ClosetContent['outfit'], sport: WardrobeSport, figure: Figure) => Promise<ClosetStage>;
@@ -42,7 +42,7 @@ const TEMPLATE = `
     <h2 id="cl-title" data-c="title"></h2>
     <div class="cl-figure" role="group" aria-label="Personnage" data-c="figure"></div>
     <div class="cl-tabs">
-      <button type="button" class="cl-pill" data-c="tabOutfit">Ma tenue</button>
+      <button type="button" class="cl-pill" data-c="tabOutfit">Ta tenue</button>
       <button type="button" class="cl-pill" data-c="tabChallenges"></button>
     </div>
   </header>

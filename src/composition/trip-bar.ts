@@ -50,3 +50,12 @@ export function composeTripBar(w: Wiring, classic: () => boolean, open: OpenSlot
     },
   };
 }
+
+/** Le garage n'a pas pu se charger : les séances ont leur panneau, les appareils leur écran, les parcours défilent. */
+export function openWithoutGarage(w: Wiring): OpenSlot {
+  return (slot, from) => {
+    if (slot === 'device') w.router.go('appareils');
+    else if (slot === 'workout') w.homeWorkouts.open(from);
+    else document.getElementById('home-course-next')?.click();
+  };
+}
