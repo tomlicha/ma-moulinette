@@ -10,6 +10,21 @@ export interface RoadSample {
   y: number;
 }
 
+/** Rotation au plus d'une facette de chaussée, en rad, et morceaux au plus d'une bande. */
+const FACET_TURN_RAD = (5 * Math.PI) / 180;
+const FACETS_MAX = 4;
+
+/**
+ * Les abscisses où couper la bande de `s0` à `s1` : ses deux bouts en ligne droite, davantage en virage serré, pour que
+ * le bord de la chaussée reste rond.
+ */
+export function bandCuts(e: Edge, s0: number, s1: number): number[] {
+  const turn = e.smoothHeadingAt(s1) - e.smoothHeadingAt(s0);
+  const angle = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+  const n = Math.min(FACETS_MAX, Math.max(1, Math.ceil(angle / FACET_TURN_RAD)));
+  return Array.from({ length: n + 1 }, (_, k) => (k === n ? s1 : s0 + (k * (s1 - s0)) / n));
+}
+
 /**
  * Les points de l'axe des routes, retenus. Chaussée, bas-côtés, lignes, bordures : une vingtaine de bandes suivent les
  * mêmes routes aux mêmes abscisses, et chacune recalculait la place, le cap et la hauteur de chaque point. Ils ne sont
@@ -27,7 +42,8 @@ export class RoadSamples {
     let sample = byS.get(s);
     if (!sample) {
       const p = e.pointAt(s);
-      const side = sideOf(e.headingAt(s));
+      // Cap continu : avec celui du segment, les bords d’un virage serré partent en dents de scie.
+      const side = sideOf(e.smoothHeadingAt(s));
       sample = { x: p.x, z: p.z, sideX: side.x, sideZ: side.z, y: this.layout.y(e.altitudeAt(s), p.x, p.z) };
       byS.set(s, sample);
     }

@@ -199,7 +199,8 @@ export class WorkoutSession extends TypedEmitter<{
   private onMotion(moving: boolean, source: boolean, silent: boolean): void {
     const run = this.isRun;
     if (this.waitingForPedaling) {
-      if (!moving) return;
+      // Sans trainer (un capteur de cadence peut parler seul), le chronomètre attend encore.
+      if (!moving || !source) return;
       this.waitingForPedaling = false;
       this.lastTickMs = this.clock();
       this.startClock();

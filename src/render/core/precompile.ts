@@ -156,6 +156,48 @@ export function compileUnseen(renderer: Compiler, object: THREE.Object3D, camera
   }
 }
 
+/**
+ * Marque (dans `userData`) les lots d'instances qui se vident quand le cycliste s'éloigne et se remplissent à son approche
+ * (`NearbyInstances`, `GroundedInstances`) : tant qu'ils sont vides, ils sont cachés, et le lancement ne les prépare pas.
+ */
+export const LATENT_LOT = 'latentLot';
+
+/**
+ * Prépare, tant que `alive` le permet, les lots latents encore vides et cachés, un à la fois : le lancement les construisait
+ * tous (53 lots, 0,5 s sur ordinateur et le quadruple sur un téléphone) alors qu'aucun n'est dessiné. Un lot déjà montré
+ * l'a été par son premier dessin, et n'a plus rien à préparer.
+ */
+export async function compileLatentLots(
+  renderer: Compiler,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  alive: () => boolean,
+  options: { wait?: () => Promise<void>; background?: Background } = {},
+): Promise<void> {
+  const wait = options.wait ?? (() => new Promise<void>((resolve) => setTimeout(resolve, GAP_MS)));
+  const background = options.background ?? new Background();
+  for (const lot of await background.run(latentLotSteps(scene))) {
+    await wait();
+    if (!alive()) return;
+    if (lot.visible) continue; // il s'est rempli entre-temps : il a eu son premier dessin
+    await compileUnseen(renderer, lot, camera, scene).catch((e: unknown) => console.warn('rendu 3D : précompilation différée impossible', e));
+  }
+}
+
+/** Les lots latents cachés de la scène, par tranches comme `instancedSteps`. */
+function* latentLotSteps(root: THREE.Object3D): Steps<THREE.Object3D[]> {
+  const lots: THREE.Object3D[] = [];
+  const stack: THREE.Object3D[] = [root];
+  let seen = 0;
+  while (stack.length) {
+    const d = stack.pop() as Drawable;
+    if (d.isInstancedMesh && !d.visible && d.userData[LATENT_LOT]) lots.push(d);
+    for (const child of d.children) stack.push(child);
+    if (++seen % NODES_PER_SLICE === 0) yield;
+  }
+  return lots;
+}
+
 /** Objets de la scène parcourus entre deux pauses du relevé des lots : une fraction de ms, même sur un téléphone. */
 const NODES_PER_SLICE = 1024;
 

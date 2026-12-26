@@ -5,6 +5,7 @@ import {
   decodeFtmsFeature,
   decodeHeartRate,
   decodeIndoorBikeData,
+  decodeCsc,
 } from './decoders';
 import { decodeResponse, encodeSimulation, encodeTargetPower } from './control-point';
 import { wahooGrade, wahooSimMode, wahooSimulation, wahooTargetPower } from './wahoo';
@@ -102,5 +103,19 @@ describe('Wahoo propriétaire', () => {
     // 72 kg = 7200 = 0x1c20
     const [mode] = wahooSimulation({ gradePct: 0, massKg: 72 });
     expect([...mode!].slice(0, 3)).toEqual([0x43, 0x20, 0x1c]);
+  });
+});
+
+describe('decodeCsc', () => {
+  it('lit les données de manivelle', () => {
+    expect(decodeCsc(Uint8Array.from([0x02, 10, 0, 0, 4]))).toEqual({ crank: { revs: 10, time1024: 1024 } });
+  });
+
+  it('saute les données de roue qui précèdent', () => {
+    expect(decodeCsc(Uint8Array.from([0x03, 1, 0, 0, 0, 0, 0, 10, 0, 0, 4]))).toEqual({ crank: { revs: 10, time1024: 1024 } });
+  });
+
+  it('ne rend rien pour un capteur de roue seul', () => {
+    expect(decodeCsc(Uint8Array.from([0x01, 1, 0, 0, 0, 0, 0]))).toEqual({});
   });
 });

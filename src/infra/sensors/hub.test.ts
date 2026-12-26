@@ -14,6 +14,7 @@ class FakeTrainer extends Emitter implements TrainerAdapter {
   async setTargetPower(w: number) { this.targets.push(w); }
   async setSimulation(_: SimulationParams) {}
   send(m: Measurement) { this.emit('measurement', m); }
+  say(s: 'connected' | 'disconnected') { this.emit('state', s); }
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -191,5 +192,48 @@ describe('HeartRateMonitor sans pouls', () => {
     hr.emit(0x00, 0);
     hr.emit(0x00, 128);
     expect(bpm).toEqual([128]);
+  });
+});
+
+describe('SensorHub et capteur de cadence', () => {
+  function setup() {
+    const hub = new SensorHub();
+    const trainer = new FakeTrainer();
+    hub.attachTrainer(trainer);
+    const sensor: { rpm?: number } = {};
+    const announce = hub.attachCadence(() => sensor.rpm);
+    const say = (t: number, rpm: number) => {
+      sensor.rpm = rpm;
+      announce(t);
+    };
+    trainer.say('connected');
+    const out: (number | undefined)[] = [];
+    hub.on('measurement', (m) => out.push(m.cadenceRpm));
+    return { trainer, sensor, say, out };
+  }
+
+  it('sa cadence prime sur celle du trainer, même à 0', () => {
+    const { trainer, say, out } = setup();
+    trainer.send({ t: 100, cadenceRpm: 70 });
+    say(200, 92);
+    trainer.send({ t: 300, cadenceRpm: 71 });
+    say(400, 0);
+    trainer.send({ t: 500, cadenceRpm: 72 });
+    expect(out).toEqual([70, 92, 92, 0, 0]);
+  });
+
+  it('retombe sur la cadence du trainer quand le capteur n’a plus rien à dire', () => {
+    const { trainer, sensor, say, out } = setup();
+    say(100, 92);
+    sensor.rpm = undefined;
+    trainer.send({ t: 200, cadenceRpm: 71 });
+    expect(out.at(-1)).toBe(71);
+  });
+
+  it('sans trainer connecté, il ne publie rien : ni sortie ni enregistrement', () => {
+    const { trainer, say, out } = setup();
+    trainer.say('disconnected');
+    say(100, 92);
+    expect(out).toEqual([]);
   });
 });

@@ -23,6 +23,8 @@ export const CHAR = {
   machineStatus: 0x2ada,
   supportedPowerRange: 0x2ad8,
   cyclingPowerMeasurement: 0x2a63,
+  cscMeasurement: 0x2a5b,
+  cscFeature: 0x2a5c,
   heartRateMeasurement: 0x2a37,
   // Device Information : le numéro de série (0x2A25) est bloqué par Chrome, on ne le lit pas.
   manufacturerName: 0x2a29,

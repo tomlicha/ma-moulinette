@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Target, Workout } from '../workout/model';
+import type { PackZone } from './effort-zone';
 import { BEHIND_CLEAR_M, formationEffort, Pack, PACK_ALONG_MS, PACK_SIDE_MS, packEffort, packTargets, RELAY_S, type PackPlace, type PackRider } from './pack';
 
 const r = (ids: number[], idle: number[] = []): PackRider[] => ids.map((id) => ({ id, rank: id, idle: idle.includes(id) }));
@@ -167,4 +168,76 @@ describe('packEffort', () => {
     expect(packEffort(workout, 250, 130)).toBeCloseTo(1);
     expect(packEffort(workout, 250, 999)).toBeCloseTo(0.6);
   });
+});
+
+describe('devant, dedans, derrière', () => {
+  const z = (zones: PackZone[]): PackRider[] => zones.map((zone, id) => ({ id, rank: id, idle: false, zone }));
+
+  it('tout le monde à la même place : le peloton d’aujourd’hui', () => {
+    for (const zone of ['front', 'back'] as const) {
+      expect(rounded(packTargets(z([zone, zone, zone, zone]), settled(1), 0.75))).toEqual(rounded(packTargets(r([0, 1, 2, 3]), settled(1), 0.75)));
+    }
+  });
+
+  it('devant passe devant, derrière ferme la marche, avant les arrêtés', () => {
+    const p = packTargets([...z(['pack', 'front', 'back', 'pack']), { id: 4, rank: 4, idle: true }], 0, 0.75);
+    const along = (id: number) => p.get(id)!.alongM;
+    expect(along(1)).toBeGreaterThan(Math.max(along(0), along(3)));
+    expect(Math.min(along(0), along(3))).toBeGreaterThan(along(2));
+    expect(along(2)).toBeGreaterThan(along(4));
+  });
+
+  it('devant, on se relaie entre soi ; derrière, on ne se relaie pas', () => {
+    const at = (k: number) => packTargets(z(['front', 'front', 'pack', 'pack', 'back', 'back']), settled(k), 1);
+    const lead = (k: number) => [...at(k)].sort((a, b) => b[1].alongM - a[1].alongM)[0]![0];
+    expect([lead(0), lead(1), lead(2)]).toEqual([0, 1, 0]);
+    expect(at(1).get(4)).toEqual(at(0).get(4));
+  });
+
+  it('les trois places ne se chevauchent jamais, de 2 à 16 coureurs', () => {
+    const names = ['front', 'pack', 'back'] as const;
+    for (let n = 2; n <= 16; n++)
+      for (let seed = 0; seed < 3; seed++)
+        for (const effort of [0.6, 0.75, 1])
+          for (let k = 0; k < 4; k++) expect(overlaps(packTargets(z(range(n).map((i) => names[(i * 7 + seed) % 3]!)), settled(k), effort))).toEqual([]);
+  });
+
+  it('un seul qui change de place ne rebat pas les autres, même tard dans la sortie', () => {
+    for (const n of [6, 8, 12])
+      for (const effort of [0.75, 1])
+        for (let k = 0; k < 2 * n; k++)
+          for (const zone of ['front', 'back'] as const) {
+            const before = packTargets(z(range(n).map(() => 'pack')), settled(k), effort);
+            const after = packTargets(z(range(n).map((i) => (i === n - 1 ? zone : 'pack'))), settled(k), effort);
+            const moved = range(n - 1).filter((i) => Math.abs(after.get(i)!.alongM - before.get(i)!.alongM) > 3.3);
+            expect(moved, `${n} coureurs à ${effort}, relais ${k}, un ${zone}`).toEqual([]);
+          }
+  });
+
+  // Pendant un changement de place, deux silhouettes peuvent se frôler, pas plus longtemps que lorsqu'on s'arrête.
+  it('un changement de place ne laisse personne dans la roue d’un autre', () => {
+    const names = ['front', 'pack', 'back'] as const;
+    let worst = 0;
+    for (const n of [2, 3, 4, 6, 8, 12])
+      for (const effort of [0.6, 0.75, 1])
+        for (let self = 0; self < Math.min(n, 4); self++)
+          for (let seed = 0; seed < 6; seed++) {
+            const startS = [0, 610, 1790][seed % 3]!; // les relais tournent avec l'horloge : tôt comme tard
+            const pack = new Pack();
+            const held = new Map<string, number>();
+            for (let f = 0; f < 29 * 30; f++) {
+              const t = f / 30;
+              const zone = (i: number): PackZone => (t < 8 || t >= 18 ? 'pack' : seed < 3 ? names[(i * 7 + seed) % 3]! : i === (seed - 3) % n ? (seed % 2 ? 'front' : 'back') : 'pack');
+              const places = [...pack.update(1 / 30, z(range(n).map(zone)), self, startS + t, effort)].filter(([, p]) => p.alongM >= -3.3);
+              for (const [i, [a, p]] of places.entries())
+                for (const [b, q] of places.slice(i + 1)) {
+                  const over = Math.abs(p.alongM - q.alongM) < 1.6 && Math.abs(p.sideM - q.sideM) < 0.45;
+                  const s = over ? (held.get(`${a}/${b}`) ?? 0) + 1 / 30 : 0;
+                  held.set(`${a}/${b}`, s);
+                  worst = Math.max(worst, s);
+                }
+            }
+          }
+    expect(worst).toBeLessThan(2);
+  }, 60_000);
 });
