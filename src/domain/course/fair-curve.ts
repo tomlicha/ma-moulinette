@@ -8,45 +8,35 @@ type Pt = readonly [number, number];
 
 /** Pas du tracé rendu, en m. */
 const STEP_M = 2;
-/** Ondulations de courbure plus courtes que cela, en m, effacées (tant que la tolérance le permet). */
-const WAVE_M = 90;
+/**
+ * Poids de la courbure face à la fidélité au tracé : (90 m / (2π × `STEP_M`))⁶, qui efface les ondulations de courbure de
+ * moins de 90 m (tant que la tolérance le permet).
+ */
+const LAMBDA = 1.35e5;
 /** Poids d'un point tenu en place (les bouts). */
 const PINNED = 1e9;
-/** Passes au plus, et raffermissement d'un point trop écarté à chaque passe. */
-const MAX_PASSES = 24;
+/** Raffermissement d'un point trop écarté, à chaque passe : il finit par revenir dans la tolérance. */
 const STIFFEN = 2.5;
 
-/** `pts` rééchantillonné tous les `stepM` environ, les deux bouts compris. */
-function resample(pts: readonly Pt[], stepM: number): Pt[] {
+/** La distance parcourue le long de `pts`, à chacun d'eux. */
+export function cumulative(pts: readonly Pt[]): number[] {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
-  const length = cum[cum.length - 1]!;
-  const n = Math.max(1, Math.round(length / stepM));
-  const out: Pt[] = [pts[0]!];
-  let k = 0;
-  for (let i = 1; i < n; i++) {
-    const s = (i / n) * length;
-    while (cum[k + 1]! < s) k++;
-    const span = cum[k + 1]! - cum[k]!;
-    const t = span > 0 ? (s - cum[k]!) / span : 0;
-    out.push([pts[k]![0] + (pts[k + 1]![0] - pts[k]![0]) * t, pts[k]![1] + (pts[k + 1]![1] - pts[k]![1]) * t]);
-  }
-  out.push(pts[pts.length - 1]!);
-  return out;
+  return cum;
 }
 
 /**
  * La suite `x` la plus proche de `x0` (chaque point pesant `w`) dont les différences troisièmes, la variation de la
- * courbure, sont les plus petites : système bande symétrique `(W + λ DᵀD) x = W x0`, résolu par Cholesky.
+ * courbure, sont les plus petites : système bande symétrique `(W + LAMBDA DᵀD) x = W x0`, résolu par Cholesky.
  */
-function solve(x0: readonly number[], w: readonly number[], lambda: number): number[] {
+function solve(x0: readonly number[], w: readonly number[]): number[] {
   const n = x0.length;
-  // `a[d][i]` : le terme (i + d, i) de la matrice, puis de son facteur.
-  const a = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-  for (let i = 0; i < n; i++) a[0]![i] = w[i]!;
   const d3 = [-1, 3, -3, 1];
+  // `a[d][i]` : le terme (i + d, i) de la matrice, puis de son facteur.
+  const a = d3.map(() => new Float64Array(n));
+  a[0]!.set(w);
   for (let r = 0; r + 3 < n; r++) {
-    for (let p = 0; p < 4; p++) for (let q = 0; q <= p; q++) a[p - q]![r + q]! += lambda * d3[p]! * d3[q]!;
+    for (let p = 0; p < 4; p++) for (let q = 0; q <= p; q++) a[p - q]![r + q]! += LAMBDA * d3[p]! * d3[q]!;
   }
   for (let j = 0; j < n; j++) {
     for (let k = Math.max(0, j - 3); k < j; k++) a[0]![j]! -= a[j - k]![k]! ** 2;
@@ -69,28 +59,32 @@ function solve(x0: readonly number[], w: readonly number[], lambda: number): num
 }
 
 export function fairCurve(pts: readonly Pt[], toleranceM: number): Pt[] {
-  const base = resample(pts, STEP_M);
-  const n = base.length;
-  if (n < 6) return base;
-  const lambda = (WAVE_M / (2 * Math.PI * STEP_M)) ** 6;
+  // Le tracé rééchantillonné tous les `STEP_M` environ, les deux bouts compris.
+  const cum = cumulative(pts);
+  const length = cum.at(-1)!;
+  const n = Math.round(length / STEP_M);
+  let k = 0;
+  const base = Array.from({ length: n + 1 }, (_, i): Pt => {
+    const s = (i / n) * length;
+    while (cum[k + 1]! < s) k++;
+    const t = (s - cum[k]!) / (cum[k + 1]! - cum[k]! || 1);
+    return [pts[k]![0] + (pts[k + 1]![0] - pts[k]![0]) * t, pts[k]![1] + (pts[k + 1]![1] - pts[k]![1]) * t];
+  });
   // Les bouts tenus : les deux premiers points fixent la place et le cap.
-  const w = base.map((_, i) => (i < 2 || i > n - 3 ? PINNED : 1));
-  // Résolu en écarts au premier point : les coordonnées d'un monde sont grandes, leurs différences troisièmes petites.
-  const [ox, oz] = base[0]!;
-  const x0 = base.map((p) => p[0] - ox);
-  const z0 = base.map((p) => p[1] - oz);
-  let x = x0;
-  let z = z0;
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
-    x = solve(x0, w, lambda);
-    z = solve(z0, w, lambda);
+  const held = (i: number) => i < 2 || i > n - 2;
+  const w = base.map((_, i) => (held(i) ? PINNED : 1));
+  for (;;) {
+    const x = solve(base.map((p) => p[0]), w);
+    const z = solve(base.map((p) => p[1]), w);
     let strayed = false;
-    for (let i = 2; i < n - 2; i++) {
-      if (Math.hypot(x[i]! - x0[i]!, z[i]! - z0[i]!) <= toleranceM) continue;
-      strayed = true;
-      for (let j = Math.max(2, i - 2); j <= Math.min(n - 3, i + 2); j++) w[j]! *= j === i ? STIFFEN : Math.sqrt(STIFFEN);
-    }
-    if (!strayed) break;
+    const out = base.map((p, i): Pt => {
+      if (held(i)) return p;
+      if (Math.hypot(x[i]! - p[0], z[i]! - p[1]) > toleranceM) {
+        strayed = true;
+        for (let j = i - 2; j <= i + 2; j++) w[j]! *= STIFFEN;
+      }
+      return [x[i]!, z[i]!];
+    });
+    if (!strayed) return out;
   }
-  return base.map((_, i): Pt => (i < 2 || i > n - 3 ? base[i]! : [x[i]! + ox, z[i]! + oz]));
 }
