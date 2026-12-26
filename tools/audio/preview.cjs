@@ -70,10 +70,13 @@ async function render(what) {
   const parts = what === 'lieux' ? places : road;
   const total = parts.reduce((a, p) => a + p[1], 0) + 1;
   const { ctx, master } = open(total);
-  const voices = new RideVoices(ctx, master);
-  const pedal = new PedalVoice(ctx, master, fetchPedal, console.log);
+  const { RideBus } = await import('/src/infra/audio/ride-bus.ts');
+  const bus = new RideBus(ctx, master);
+  bus.apply({}, 0);
+  const voices = new RideVoices(ctx, bus.input);
+  const pedal = new PedalVoice(ctx, bus.input, fetchPedal, console.log);
   await pedal.load();
-  const land = new PlaceVoices(ctx, master, fetchPlace, console.log);
+  const land = new PlaceVoices(ctx, bus.input, fetchPlace, console.log);
   if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
   const spans = [];

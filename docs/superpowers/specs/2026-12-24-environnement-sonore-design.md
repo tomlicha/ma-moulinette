@@ -13,7 +13,8 @@ Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 - **Ce qui apporte une information passe devant** : un coureur qui arrive, le sol qui change. Un bruit constant s'efface.
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
-- **Un fond diffus et délicat** (Tom, 26 décembre) : rien ne ressort ni ne claque. Au volume par défaut, aucune crête au-dessus de −20 dB, un coureur qui passe vers −25, le pédalage sous les lieux. Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
+- **Un fond diffus et délicat** (Tom, 26 décembre) : rien ne ressort ni ne claque. Le pédalage reste sous les lieux. Ces sons étaient ensuite trop faibles : en sortie, pédalage, pavés, coureurs et lieux sont remontés ensemble de 9,5 dB (`RideBus`), sans changer leur équilibre ; le garage ne change pas. Un limiteur empêche toute saturation.
+- **Aucun choc dans une boucle** (Tom, 26 décembre : un « clong » sourd revenait). Un claquement de la prise revenait à chaque tour du pédalage ; la boucle est refaite de deux passages réguliers, et `tools/audio/pedal.sh` échoue si une tranche jaillit du fond.
 - **Pas de bruit blanc** (le pneu et l'air d'alors, retirés depuis) : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
 
 ## Les sons
