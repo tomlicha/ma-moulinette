@@ -8,7 +8,7 @@
 :where(:root:not([data-home=classic])) .garage-visitors-host, :where(:root:not([data-home=classic])) .garage-visitors { position: absolute; inset: 0; pointer-events: none; }
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='door'][aria-expanded='true'] .garage-spot-tag { opacity: 0; }
 :where(:root:not([data-home=classic])) button.garage-visitor { position: absolute; translate: -50% -100%; display: flex; align-items: flex-end; justify-content: center; box-sizing: border-box; min-height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; background: none; color: #fff; font: 600 .8rem Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: auto; box-shadow: none; }
-:where(:root:not([data-home=classic])) .garage-visitor-pill { display: block; box-sizing: border-box; min-height: 28px; padding: 5px 10px; border-radius: 14px; background: rgb(20 23 26 / .82); line-height: 18px; text-align: center; }
+:where(:root:not([data-home=classic])) .garage-visitor-pill { display: block; align-content: center; box-sizing: border-box; min-height: 28px; padding: 5px 10px; border-radius: 14px; background: rgb(20 23 26 / .82); line-height: 18px; text-align: center; }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='true'] .garage-visitor-pill { background: var(--accent); }
 :where(:root:not([data-home=classic])) button.garage-visitor[data-riding='false'] .garage-visitor-pill::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #51CF66; }
 :where(:root:not([data-home=classic])) button.garage-visitor small { margin-left: 4px; font-size: .72rem; opacity: .85; }

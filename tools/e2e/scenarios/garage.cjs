@@ -178,6 +178,14 @@ module.exports = async function garage({ browser, url }) {
         hash: location.hash,
         visitors: [...document.querySelectorAll('.garage-visitor')].filter(vis).map((b) => b.textContent).join(','),
         visitorsFit: [...document.querySelectorAll('.garage-visitor, .garage-sign')].filter(vis).every((b) => inScreen(b)),
+        // Le texte de chaque étiquette est au milieu d'elle (à 2 px près), pas collé en haut.
+        namesCentred: [...document.querySelectorAll('.garage-visitor-pill')].filter(vis).every((p) => {
+          const r = document.createRange();
+          r.selectNodeContents(p);
+          const t = r.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          return Math.abs(t.top + t.bottom - b.top - b.bottom) <= 4;
+        }),
         // Aucun nom sur un autre, ni sur « Moi », ni sur l'enseigne.
         visitorsClear: (() => {
           const boxes = [...document.querySelectorAll('.garage-visitor, .garage-sign, [data-spot="rider"] .garage-spot-tag')].filter(vis).map((e) => e.getBoundingClientRect());
@@ -281,7 +289,7 @@ module.exports = async function garage({ browser, url }) {
     await waitFor(() => document.querySelectorAll('.garage-visitor').length === 3 && [...document.querySelectorAll('.garage-visitor')].every((b) => b.offsetWidth > 0), undefined, 30_000);
     await sleep(800);
     await steps.mark('les amis nommés à la porte', (s) =>
-      s.visitors === 'Léa▸Sortie libre,Marc▸En séance,ZoéÀ l’arrêt' && s.visitorsFit && s.visitorsClear ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}`,
+      s.visitors === 'Léa▸Sortie libre,Marc▸En séance,ZoéÀ l’arrêt' && s.visitorsFit && s.visitorsClear && s.namesCentred ? undefined : `amis : ${s.visitors}, dans l’écran : ${s.visitorsFit}, sans recouvrement : ${s.visitorsClear}, centrés : ${s.namesCentred}`,
     );
   }
 
