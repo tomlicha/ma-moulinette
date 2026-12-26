@@ -144,6 +144,8 @@ button.garage-help-link { min-height: 44px; padding: 0 4px; background: none; bo
   .garage-head .home-kicker { display: none; }
   /* La ligne d'état tient trop de place : seuls les liens du Cog et du capteur de cadence restent, en petites pastilles sous le sélecteur de sport. */
   .garage-status > :not(#cog-declare, #cadence-add) { display: none; }
+  /* L'une sous l'autre : côte à côte, elles couvriraient le compte, en haut à droite. */
+  .garage .garage-status { flex-direction: column; align-items: center; gap: 6px; }
   .garage-status :is(#cog-declare, #cadence-add) { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); font-size: .875rem; text-decoration: none; }
   .garage-title { display: flex; align-items: center; height: 44px; padding: 0 18px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); font-size: 1.375rem; white-space: nowrap; }
   .garage-posters { height: 100%; grid-template-columns: 1fr 1fr; justify-content: stretch; gap: 2px; }

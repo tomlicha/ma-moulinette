@@ -72,9 +72,6 @@ export class CadenceView {
     this.sim.hidden = live || !m.simulator;
     this.disconnect.hidden = !live && !m.waiting;
     this.forget.hidden = !m.known || live;
-    byId('cadence-note').textContent = m.speedOnly
-      ? 'Ce capteur est réglé en mode vitesse : il ne donne pas la cadence.'
-      : 'Tourne les pédales pour réveiller le capteur.';
     this.showRpm(m.rpm);
   }
 
@@ -84,6 +81,12 @@ export class CadenceView {
     if (!m) return;
     m.rpm = rpm;
     const summary = cadenceSummary(m);
+    // La consigne s'efface dès que la cadence arrive.
+    byId('cadence-note').textContent = m.speedOnly
+      ? 'Ce capteur est réglé en mode vitesse : il ne donne pas la cadence.'
+      : m.state === 'connected' && rpm !== undefined
+        ? ''
+        : 'Tourne les pédales pour réveiller le capteur.';
     const tone = m.state === 'connected' ? 'live' : m.waiting || m.state === 'connecting' ? 'wait' : '';
     byId('cadence-rpm').textContent = m.state === 'connected' && rpm !== undefined ? String(Math.round(rpm)) : '–';
     for (const [id, text] of [['cadence-row-state', summary], ['cadence-pill', m.state === 'connected' ? 'Connecté' : summary]] as const) {
