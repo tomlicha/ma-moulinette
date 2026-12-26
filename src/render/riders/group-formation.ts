@@ -7,7 +7,7 @@ import type { JourneyPoint } from '../../domain/course/track';
 import { DEFAULT_LOOK } from '../../domain/progress/wardrobe/look';
 import { DRIFT_DISTANCE_M } from '../../domain/group/drift';
 import { IDLE_POWER_W } from '../../domain/group/follow';
-import { Pack, packEffort, type PackRider } from '../../domain/group/pack';
+import { formationEffort, Pack, type PackRider } from '../../domain/group/pack';
 import type { Workout } from '../../domain/workout/model';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 import { clearOfCamera, IN_FRAME_M } from '../core/chase-pack';
@@ -18,6 +18,8 @@ export interface PackInfo {
   elapsedS: number;
   /** Mon rang d'arrivée parmi les membres. */
   selfRank: number;
+  /** Mon numéro dans la salle : il ne change pas quand un autre quitte le groupe, contrairement aux rangs. */
+  selfSlot: number;
   workout: Workout;
   /** La FTP du groupe : celle dont la séance donne l'allure. */
   ftpW: number;
@@ -77,7 +79,7 @@ export class GroupFormation {
   private readonly stillS = new Map<number, number>();
   private grouped = false;
   private virtualS = 0;
-  private effort?: { workout: Workout; second: number; value: number };
+  private effort?: { workout: Workout; minute: number; value: number };
 
   /**
    * `riders` avec les membres du groupe (`groupRank` de 0 ou plus) replacés autour de moi, qui suis à `self.dist` sur mon
@@ -95,19 +97,20 @@ export class GroupFormation {
       this.forget();
       return { riders, selfSideM: 0, behind: false };
     }
-    // D'une séance de groupe aux seuls coureurs virtuels, les rangs ne veulent plus dire la même chose.
+    // D'une séance de groupe aux seuls coureurs virtuels, les numéros ne veulent plus dire la même chose.
     if (this.grouped !== !!info) this.forget();
     this.grouped = !!info;
     const me = pointAt(self.dist);
-    const selfId = info ? info.selfRank : -1;
-    const members = info ? Math.max(selfId, ...riders.map((r) => r.groupRank ?? -1)) + 1 : 0;
+    const selfId = info ? info.selfSlot : -1;
+    const selfRank = info ? info.selfRank : -1;
+    const members = info ? Math.max(selfRank, ...riders.map((r) => r.groupRank ?? -1)) + 1 : 0;
     const all = [...riders, ...virtualRiders(members, self.speedMs, me)];
     const inPack = all.filter(
       (r) => r.groupRank !== undefined && r.groupRank >= 0 && Math.hypot(r.point.x - me.x, r.point.z - me.z) <= DRIFT_DISTANCE_M,
     );
 
-    const packed: PackRider[] = [{ id: selfId, idle: this.idle(selfId, self.powerW <= IDLE_POWER_W, dtS) }];
-    for (const r of inPack) packed.push({ id: r.groupRank!, idle: this.idle(r.groupRank!, !r.riding || r.powerW <= IDLE_POWER_W, dtS) });
+    const packed: PackRider[] = [{ id: selfId, rank: selfRank, idle: this.idle(selfId, self.powerW <= IDLE_POWER_W, dtS) }];
+    for (const r of inPack) packed.push({ id: r.slot, rank: r.groupRank!, idle: this.idle(r.slot, !r.riding || r.powerW <= IDLE_POWER_W, dtS) });
 
     this.virtualS += dtS;
     const elapsedS = info ? info.elapsedS : this.virtualS;
@@ -117,7 +120,7 @@ export class GroupFormation {
     const own = new Set(inPack);
     const placed = all.map((r) => {
       if (!own.has(r)) return r;
-      const { alongM, sideM } = places.get(r.groupRank!)!;
+      const { alongM, sideM } = places.get(r.slot)!;
       behind ||= alongM < -BEHIND_M && alongM >= -IN_FRAME_M;
       // Ma vitesse, pas la sienne propre : un écart déclencherait les dépassements, qui déferaient les places.
       return { ...r, point: along(pointAt, self.dist + clearOfCamera(alongM)), speedMs: self.speedMs, sideM, inPack: true as const };
@@ -138,11 +141,11 @@ export class GroupFormation {
     return forS >= IDLE_AFTER_S;
   }
 
-  /** L'effort de la séance, relu une fois par seconde de groupe et non à chaque image. */
+  /** L'effort qui règle le peloton, relu une fois par minute de groupe et non à chaque image. */
   private effortOf({ workout, ftpW, elapsedS }: PackInfo): number {
-    const second = Math.floor(elapsedS);
-    if (this.effort?.workout !== workout || this.effort.second !== second) {
-      this.effort = { workout, second, value: packEffort(workout, ftpW, second) };
+    const minute = Math.floor(Math.max(0, elapsedS) / 60);
+    if (this.effort?.workout !== workout || this.effort.minute !== minute) {
+      this.effort = { workout, minute, value: formationEffort(workout, ftpW, elapsedS) };
     }
     return this.effort.value;
   }

@@ -27,6 +27,7 @@ La séance de groupe paraît figée : les autres sont sur une grille fixe, toujo
 - Un membre que le réseau montre à plus de 30 m reste où il est, comme aujourd'hui.
 - Hors séance de groupe lancée, rien ne change.
 - **Réglé à la réalisation :** la caméra ne montre que le premier rang de derrière (jusqu'à 3,3 m) ; les rangs suivants sont placés dans son dos, sans quoi leurs casques venaient en gros plan au bas de l'image.
+- **Réglé après relecture :** le peloton suit la consigne moyenne de la minute en cours (pas celle de l'instant), un relais se fait en plusieurs temps (environ 6 s), et les coureurs du peloton ne passent pas par la logique des dépassements.
 
 ## Façons de faire envisagées
 

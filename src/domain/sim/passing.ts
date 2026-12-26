@@ -44,6 +44,11 @@ export interface PassingRider {
   speedMs: number;
   /** Place du coureur quand il ne double personne, en m. */
   baseM: number;
+  /**
+   * Placé par le peloton d'une séance de groupe (domain/group/pack.ts), qui règle déjà qui est où et à quel rythme : entre
+   * eux pas de dépassement, et chacun est à sa place sans délai.
+   */
+  pack?: boolean;
 }
 
 const wrapPi = (a: number) => {
@@ -91,6 +96,7 @@ export class PassingPlanner {
       const target = targets.get(r.id)!;
       let motion = this.motions.get(r.id);
       if (!motion) this.motions.set(r.id, (motion = new LaneMotion(target))); // un nouveau venu paraît à sa place
+      else if (r.pack && !this.involved(r.id)) motion.follow(dtS, target);
       else motion.step(dtS, target, r.baseM);
       this.offsets.set(r.id, motion.offsetM);
     }
@@ -124,6 +130,7 @@ export class PassingPlanner {
         const along = alongOf(a, b);
         const closing = a.speedMs - b.speedMs;
         const over =
+          (a.pack && b.pack) ||
           along === undefined ||
           along < -CLEAR_M ||
           along > leadM(closing, CROWDED_LEAD_S) + CLEAR_M || // retombé loin derrière : il reprend la roue
@@ -138,7 +145,7 @@ export class PassingPlanner {
     for (const a of riders) {
       for (const b of riders) {
         const closing = a.speedMs - b.speedMs;
-        if (a === b || closing <= CLOSING_START_MS || this.linked(a.id, b.id)) continue;
+        if (a === b || (a.pack && b.pack) || closing <= CLOSING_START_MS || this.linked(a.id, b.id)) continue;
         const along = alongOf(a, b);
         const leadS = this.passing.has(b.id) ? CROWDED_LEAD_S : PASS_LEAD_S;
         if (along !== undefined && along > -OVERLAP_M && along <= leadM(closing, leadS)) this.link(a.id, b.id);
@@ -151,12 +158,17 @@ export class PassingPlanner {
     const targets = fitLanes(base, this.passing);
     for (const a of riders) {
       for (const b of riders) {
-        if (a === b || Math.abs(targets.get(a.id)! - targets.get(b.id)!) >= SHOULDER_M || this.linked(a.id, b.id)) continue;
+        if (a === b || (a.pack && b.pack) || Math.abs(targets.get(a.id)! - targets.get(b.id)!) >= SHOULDER_M || this.linked(a.id, b.id)) continue;
         const along = alongOf(a, b);
         if (along === undefined || Math.abs(along) >= OVERLAP_M) continue;
         if ((along > 0 || (along === 0 && a.id > b.id)) && !this.passes(b.id, a.id)) this.link(a.id, b.id);
       }
     }
+  }
+
+  /** Double quelqu'un, ou se fait doubler. */
+  private involved(id: number) {
+    return this.passing.has(id) || [...this.passing.values()].some((set) => set.has(id));
   }
 
   private linked(a: number, b: number) {

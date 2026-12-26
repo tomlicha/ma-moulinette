@@ -27,8 +27,10 @@ export class Traffic {
   }
 
   update(dtS: number, self: { point: JourneyPoint; speedMs: number; sideM?: number }, riders: readonly RemoteRiderView[]): Lanes {
-    const all: PassingRider[] = [toPassing(SELF, self.point, self.speedMs, this.laneM + (self.sideM ?? 0))];
-    for (const r of riders) all.push(toPassing(r.slot, r.point, r.speedMs, r.sideM === undefined ? laneOf(r.slot, this.laneM) : this.laneM + r.sideM));
+    // Du peloton moi aussi dès que quelqu'un y est placé avec moi : entre eux, on ne se double pas (domain/sim/passing.ts).
+    const packed = riders.some((r) => r.inPack);
+    const all: PassingRider[] = [toPassing(SELF, self.point, self.speedMs, this.laneM + (self.sideM ?? 0), packed)];
+    for (const r of riders) all.push(toPassing(r.slot, r.point, r.speedMs, r.sideM === undefined ? laneOf(r.slot, this.laneM) : this.laneM + r.sideM, !!r.inPack));
     const offsets = this.planner.update(dtS, all);
     return { self: offsets.get(SELF)!, others: offsets };
   }
@@ -43,6 +45,6 @@ export class Traffic {
   }
 }
 
-const toPassing = (id: number, p: JourneyPoint, speedMs: number, baseM: number): PassingRider => ({
-  id, x: p.x, y: p.y, z: p.z, heading: p.heading, speedMs, baseM,
+const toPassing = (id: number, p: JourneyPoint, speedMs: number, baseM: number, pack: boolean): PassingRider => ({
+  id, x: p.x, y: p.y, z: p.z, heading: p.heading, speedMs, baseM, pack,
 });

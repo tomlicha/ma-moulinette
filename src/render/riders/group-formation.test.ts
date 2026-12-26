@@ -11,7 +11,7 @@ const rider = (slot: number, d: number, groupRank?: number, over: Partial<Remote
   ...over,
 });
 const workout: Workout = { name: 'x', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [], warnings: [] };
-const info = (over: Partial<PackInfo> = {}): PackInfo => ({ elapsedS: 0, selfRank: 1, workout, ftpW: 250, ...over });
+const info = (over: Partial<PackInfo> = {}): PackInfo => ({ elapsedS: 0, selfRank: 1, selfSlot: 1, workout, ftpW: 250, ...over });
 const self = { dist: me, speedMs: 6, powerW: 180 };
 
 describe('GroupFormation', () => {
@@ -48,6 +48,19 @@ describe('GroupFormation', () => {
   it('au départ, ceux de derrière sont derrière la ligne, pas sur moi', () => {
     const out = new GroupFormation().update(0.05, [rider(2, 0, 1)], { ...self, dist: 0 }, info({ selfRank: 0 }), pointAt);
     expect(out.riders[0]!.point.x).toBeCloseTo(-2.6);
+  });
+
+  it('un départ change les rangs sans faire sauter personne', () => {
+    for (const elapsed of [0, 45]) {
+      const formation = new GroupFormation();
+      const five = [rider(10, me, 0), rider(11, me, 1), rider(12, me, 2), rider(13, me, 3)];
+      let out = formation.update(0.05, five, self, info({ selfRank: 4, selfSlot: 1, elapsedS: elapsed }), pointAt);
+      const before = new Map(out.riders.map((r) => [r.slot, r.point.x]));
+      // Le numéro 11 s'en va : les rangs suivants reculent d'un cran, comme dans la liste des membres.
+      const four = [rider(10, me, 0), rider(12, me, 1), rider(13, me, 2)];
+      out = formation.update(0.05, four, self, info({ selfRank: 3, selfSlot: 1, elapsedS: elapsed + 0.05 }), pointAt);
+      for (const r of out.riders) expect(Math.abs(r.point.x - before.get(r.slot)!), `numéro ${r.slot} à ${elapsed} s`).toBeLessThan(1);
+    }
   });
 
   it('laisse où le réseau les montre un membre loin de moi et un coureur hors du groupe', () => {
