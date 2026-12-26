@@ -779,7 +779,12 @@ Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/
 
 **Essayé, sans effet** : créer un pipeline minuscule dès que le moteur existe, pour payer d'avance l'initialisation du compilateur du GPU (0,9 à 1,6 s sur le premier pipeline) : le premier vrai pipeline coûte autant ; retiré.
 
-**Reste** : les 12 s de JavaScript du constructeur de WGSL sur ×4, soit environ 150 constructions d'état qui produisent 71 programmes. Pistes : moins de lots d'instances au lancement (ceux qui ne sont pas dans la première image se préparent déjà en tâche de fond), une version de three.js qui n'ajoute plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie), ou un cache du WGSL construit entre deux lancements. Aucun Pixel 9 mesuré.
+**Le cache du WGSL entre deux lancements ne tient pas** :
+- Ce que `NodeBuilder` produit n'est pas que du texte : l'état construit porte les nœuds eux-mêmes (uniformes mis à jour à chaque image, attributs, liaisons, observateur de matière). Rejouer le WGSL sans rejouer `setup` et `analyze` laisserait un état sans nœuds ; au mieux on saute `generate`, soit un quart de la construction (≈ 3 s sur 12 en ×4), pour un format qui lie les noms de variables aux identifiants de nœuds.
+- **Où va le temps** (relevé par type d'objet, ordinateur, à chaud) : 152 constructions, dont **117 pour des lots d'instances (1,12 s sur 1,47 s)**, 32 pour des maillages simples (0,32 s), 3 pour le coureur. Chaque `InstancedMesh` construit son propre état parce que sa matrice d'instances est un nœud lié à ses données (`buffer(instanceMatrix.array)` ou des attributs entrelacés, `nodes/accessors/Instance.js`) : en partager un entre deux lots ferait dessiner l'un avec les matrices de l'autre.
+- **Reporter les lots après la première image ne supprime pas ce coût, il le déplace** : lots masqués pendant `compileAsync`, la compilation tombe de 1,9 à 0,6 s, mais la première image arrive aussi tard (8,2 à 9,5 s) : le premier rendu construit alors leurs états.
+
+**Reste** : moins de lots au lancement (fusionner en un seul maillage statique les petits lots d'une même matière, ceux de quelques instances), ou une version de three.js qui ne lie plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie). Aucun Pixel 9 mesuré.
 
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
