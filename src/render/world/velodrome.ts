@@ -83,7 +83,7 @@ function ribbon(rows: V[][]): THREE.BufferGeometry {
  * `creaseDeg`. Le sol du vélodrome (maillage à facettes, deux triangles par bande) montrait sinon une bande d'ombrage
  * à chaque pas du maillage ; les vraies arêtes (piste relevée contre la bordure plate, talus) restent nettes.
  */
-function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps {
+export function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps {
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const tris = pos.count / 3;
   const face = new Float32Array(tris * 3);
@@ -98,25 +98,34 @@ function* softenNormalsSteps(g: THREE.BufferGeometry, creaseDeg: number): Steps 
     b.cross(c); // longueur = 2 × aire : les grandes faces pèsent plus
     face.set([b.x, b.y, b.z], t * 3);
   }
-  const key = (i: number) => `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
-  const at = new Map<string, number[]>();
+  // Les sommets au même endroit (au millimètre), regroupés par une clé numérique : une chaîne par sommet coûtait ≈ 20 µs.
+  const qx = new Int32Array(pos.count);
+  const qy = new Int32Array(pos.count);
+  const qz = new Int32Array(pos.count);
+  const buckets = new Map<number, number[]>();
   for (let i = 0; i < pos.count; i++) {
-    if (i % 512 === 511) yield;
-    const kk = key(i);
-    const list = at.get(kk);
-    if (list) list.push((i / 3) | 0);
-    else at.set(kk, [(i / 3) | 0]);
+    if (i % 2048 === 2047) yield;
+    qx[i] = Math.round(pos.getX(i) * 1000);
+    qy[i] = Math.round(pos.getY(i) * 1000);
+    qz[i] = Math.round(pos.getZ(i) * 1000);
+    const h = Math.imul(qx[i]!, 73856093) ^ Math.imul(qy[i]!, 19349663) ^ Math.imul(qz[i]!, 83492791);
+    const list = buckets.get(h);
+    if (list) list.push(i);
+    else buckets.set(h, [i]);
   }
   const cos = Math.cos((creaseDeg * Math.PI) / 180);
   const out = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
-    if (i % 256 === 255) yield; // chaque sommet : une clé en chaîne et une recherche (≈ 20 µs sur ordinateur)
+    if (i % 1024 === 1023) yield;
     const own = (i / 3) | 0;
     const ol = Math.hypot(face[own * 3]!, face[own * 3 + 1]!, face[own * 3 + 2]!) || 1;
     let x = 0;
     let y = 0;
     let z = 0;
-    for (const t of at.get(key(i))!) {
+    const h = Math.imul(qx[i]!, 73856093) ^ Math.imul(qy[i]!, 19349663) ^ Math.imul(qz[i]!, 83492791);
+    for (const j of buckets.get(h)!) {
+      if (qx[j] !== qx[i] || qy[j] !== qy[i] || qz[j] !== qz[i]) continue; // une collision de clé, pas le même point
+      const t = (j / 3) | 0;
       const tl = Math.hypot(face[t * 3]!, face[t * 3 + 1]!, face[t * 3 + 2]!) || 1;
       const d = (face[t * 3]! * face[own * 3]! + face[t * 3 + 1]! * face[own * 3 + 1]! + face[t * 3 + 2]! * face[own * 3 + 2]!) / (tl * ol);
       if (d >= cos) {

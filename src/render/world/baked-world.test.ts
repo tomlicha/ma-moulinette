@@ -58,7 +58,7 @@ describe('le monde précalculé', () => {
     const opts = { ...WORLD_HIGH, winter: true, christmas: true };
     const capture: BakedWorld = {};
     const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture: bakeSink(capture) }));
-    expect(Object.keys(capture).sort()).toEqual(['christmas', 'cityBuildings', 'cityStreets', 'roadside', 'tremblantLife', 'tremblantRoadside']);
+    expect(Object.keys(capture).sort()).toEqual(['christmas', 'cityBuildings', 'cityStreets', 'roadside', 'terrain', 'tremblantLife', 'tremblantRoadside']);
 
     // Par le fichier, comme à l'application : rangé, relu.
     const baked = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, baked: unpackBaked(packBaked(capture)) }));
@@ -84,6 +84,22 @@ describe('le monde précalculé', () => {
       return n;
     };
     expect(objects(baked)).toBe(objects(built));
+    // Le relief lointain : mêmes sommets, mêmes normales, mêmes couleurs.
+    const backdrop = (w: typeof built) => {
+      let mesh: THREE.Mesh | undefined;
+      w.group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!mesh && m.isMesh && m.frustumCulled === false && m.geometry.getAttribute('position')?.count > 50_000) mesh = m;
+      });
+      return mesh!;
+    };
+    const far = backdrop(built);
+    const farBaked = backdrop(baked);
+    expect(far).toBeDefined();
+    for (const name of Object.keys(far.geometry.attributes)) {
+      const a = far.geometry.getAttribute(name).array;
+      expect(same(farBaked.geometry.getAttribute(name).array, a, a.length), `relief lointain ${name}`).toBe(true);
+    }
     // Tout le monde, dans l'ordre : chaque maillage instancié (le décor de Noël compris) a les mêmes instances.
     const every = (w: typeof built) => {
       const list: THREE.InstancedMesh[] = [];
