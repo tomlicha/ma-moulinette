@@ -108,3 +108,13 @@ describe('WorldClient : ceux qui sont à l’arrêt', () => {
     expect(client.riders()).toEqual([]);
   });
 });
+
+describe('WorldClient : la distance de la balade', () => {
+  it('la dit à la salle', () => {
+    const { client, sockets } = setup();
+    sockets.at(-1)!.hear({ type: 'welcome', slot: 1, members: [] });
+    client.sayDistance(420, true);
+    const said = sockets.at(-1)?.sent.filter((d): d is string => typeof d === 'string' && d !== 'ping').map((d) => JSON.parse(d));
+    expect(said).toContainEqual({ type: 'groupDistance', distanceM: 420, pedalling: true });
+  });
+});

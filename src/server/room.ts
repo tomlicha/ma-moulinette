@@ -390,6 +390,15 @@ export class Room {
         for (const member of this.groups.members(id)) this.tell(member.slot, { type: 'groupZone', slot: m.slot, zone: msg.zone });
         return;
       }
+      case 'groupDistance': {
+        // Rien n'est rangé : chacun la redit chaque seconde.
+        const id = this.groups.groupOf(m.slot);
+        if (id === undefined || !this.groups.isFreeRide(m.slot)) return;
+        for (const member of this.groups.members(id)) {
+          if (member.slot !== m.slot) this.tell(member.slot, { type: 'groupDistance', slot: m.slot, distanceM: msg.distanceM, pedalling: msg.pedalling });
+        }
+        return;
+      }
       case 'groupRoute': {
         // Le créateur du groupe choisit la route : tous les membres, lui compris, l'appliquent à son retour.
         const id = this.groups.route(m.slot, msg.leg, msg.index);

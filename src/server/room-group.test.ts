@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
+import { baladeWorkout } from '../domain/group/balade';
 import type { Workout } from '../domain/workout/model';
 import { StateCodec, type RiderState } from '../infra/net/protocol';
 import { AWAY_GRACE_MS, MAX_GROUPS, MAX_MEMBERS, MAX_START_IN_S, MIN_START_IN_S } from './groups';
@@ -469,5 +470,35 @@ describe('Room : la place dans le peloton', () => {
     send(0, { type: 'groupZone', zone: 'back' });
     expect(saved.at(-1)).toMatchObject({ slot: slots[0], zone: 'back' });
     expect(room).toBeDefined();
+  });
+});
+
+describe('Room : la distance dans une balade', () => {
+  const create = (w: Workout) => {
+    const s = setup();
+    s.send(0, { type: 'groupCreate', workout: w, courseId: 'col', startInS: 60, ftpW: 250, massKg: 75 });
+    const id = s.conns[0]!.last('groupState')!.group.id;
+    s.send(1, { type: 'groupJoin', id });
+    return s;
+  };
+
+  it('va aux autres membres, pas à l’envoyeur ni hors du groupe', () => {
+    const { conns, slots, send } = create(baladeWorkout(3600));
+    expect(conns[0]!.last('groupState')!.group.name).toBe('Balade de Tom');
+    send(1, { type: 'groupDistance', distanceM: 420, pedalling: true });
+    expect(conns[0]!.last('groupDistance')).toEqual({ type: 'groupDistance', slot: slots[1], distanceM: 420, pedalling: true });
+    expect(conns[1]!.count('groupDistance')).toBe(0);
+    expect(conns[2]!.count('groupDistance')).toBe(0);
+    send(3, { type: 'groupDistance', distanceM: 10, pedalling: true }); // hors groupe
+    expect(conns[0]!.count('groupDistance')).toBe(1);
+    send(2, { type: 'who' });
+    expect(conns[2]!.last('who')!.groups[0]).toMatchObject({ workoutName: 'Balade libre', freeRide: true });
+  });
+
+  it('ne circule pas en séance de groupe', () => {
+    const { conns, send } = create(workout);
+    send(1, { type: 'groupDistance', distanceM: 420, pedalling: true });
+    expect(conns[0]!.count('groupDistance')).toBe(0);
+    expect(conns[0]!.last('groupState')!.group.name).toBe('Séance de Tom');
   });
 });

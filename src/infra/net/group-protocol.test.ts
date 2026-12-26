@@ -86,3 +86,23 @@ it('la place dans le peloton, dans les deux sens', () => {
   const read = parseServerMessage({ type: 'groupMembers', id: 'g1', leader: 1, members });
   expect(read?.type === 'groupMembers' && read.members).toStrictEqual([{ slot: 1, name: 'Léa', zone: 'front' }, { slot: 2, name: 'Tom' }, { slot: 3, name: 'Zoé' }]);
 });
+
+it('la distance parcourue dans une balade, dans les deux sens', () => {
+  const said = { type: 'groupDistance', distanceM: 1234.5, pedalling: true } as const;
+  expect(parseClientMessage(JSON.stringify(said))).toEqual(said);
+  for (const bad of [{ distanceM: -1 }, { distanceM: 1_000_001 }, { distanceM: 'loin' }, { pedalling: 1 }]) {
+    expect(parseClientMessage(JSON.stringify({ ...said, ...bad }))).toBeUndefined();
+  }
+  expect(parseServerMessage({ ...said, slot: 3 })).toEqual({ ...said, slot: 3 });
+  expect(parseServerMessage({ ...said })).toBeUndefined();
+});
+
+it('un groupe de balade se reconnaît dans la liste', () => {
+  const g = { id: 'g1', name: 'Balade de Tom', workoutName: 'Balade libre', courseId: 'col', t0: 5000, durationS: 3600, count: 2 };
+  const read = (x: object) => {
+    const m = parseServerMessage({ type: 'who', riders: [], groups: [x], total: 0 });
+    return m?.type === 'who' ? m.groups[0] : undefined;
+  };
+  expect(read({ ...g, freeRide: true })).toStrictEqual({ ...g, freeRide: true });
+  expect(read(g)).toStrictEqual(g);
+});
