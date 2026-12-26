@@ -1,6 +1,6 @@
 # La balade de groupe : rouler à plusieurs sans séance
 
-26 décembre 2026. Taille : projet. **À approuver.** Fonctions voisines : [groupe.md](../../design/groupe.md) (séance de groupe et suivi), [calendrier](2026-12-23-calendrier-design.md).
+26 décembre 2026. Taille : projet. **Approuvée par Tom le 26 décembre 2026.** Fonctions voisines : [groupe.md](../../design/groupe.md) (séance de groupe et suivi), [calendrier](2026-12-23-calendrier-design.md).
 Lot **C** des trois demandés par Tom, après [A, un peloton qui vit](2026-12-26-peloton-vivant-design.md) et [B, tes jambes te placent](2026-12-26-peloton-effort-design.md).
 
 ## Intention
