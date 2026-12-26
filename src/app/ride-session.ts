@@ -136,6 +136,7 @@ export class RideSession extends TypedEmitter<{
     this.pacing = pacing;
     this.deps.journey.setCourse(courseId); // repart du départ du parcours choisi, sans choix de carrefour en mémoire
     if (behind) this.deps.journey.placeAt(behind);
+    if (atM > 0) this.deps.journey.joinAt(atM);
     this.ride = new Ride(this.deps.journey, pacing?.rider ?? { ...DEFAULT_RIDER, massKg }, atM);
     this.last = this.ride.snapshot();
     this.pausedFlag = false;
@@ -195,6 +196,7 @@ export class RideSession extends TypedEmitter<{
     this.pacing = undefined;
     this.recordedBaseM = this.lastRecordedM - atM;
     this.deps.journey.setCourse(courseId);
+    this.deps.journey.joinAt(atM);
     this.ride = new Ride(this.deps.journey, { ...DEFAULT_RIDER, massKg }, atM);
     this.last = this.ride.snapshot();
     this.draftReduction = 0;

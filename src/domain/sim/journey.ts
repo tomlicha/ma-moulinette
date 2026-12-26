@@ -93,6 +93,8 @@ export class Journey implements Course {
   private lastRemainingM = Infinity;
 
   private courseDef: CourseDef | undefined;
+  /** Où l'on a pris le trajet en route (balade rejointe), en m : les routes d'avant ne sont pas les siennes. */
+  private joinedAtM = 0;
 
   /** `courseId` : le parcours à suivre (le premier du réseau par défaut) ; un réseau sans parcours va tout droit. */
   constructor(readonly network: RoadNetwork, courseId?: string) {
@@ -134,6 +136,12 @@ export class Journey implements Course {
     this.tentative = [];
     this.choice = undefined;
     this.exitTrack = false;
+    this.joinedAtM = 0;
+  }
+
+  /** On prend le trajet à `distanceM` de son départ : à appeler après `setCourse`. */
+  joinAt(distanceM: number): void {
+    this.joinedAtM = distanceM;
   }
 
   /**
@@ -242,13 +250,13 @@ export class Journey implements Course {
 
   /**
    * Routes parcourues de bout en bout à `distanceM`, dans l'ordre : « > » dans leur sens de définition, « < » à contresens,
-   * puis leur id. Une route prise en cours (coureur rejoint) n'en est pas. Le carnet des sorties les garde.
+   * puis leur id. Une route prise en cours (coureur rejoint) n'en est pas, ni celles d'avant le point où l'on a rejoint. Le carnet des sorties les garde.
    */
   riddenRoads(distanceM: number): string[] {
     const roads: string[] = [];
     for (const leg of this.committed) {
       if (leg.startM + leg.lengthM > distanceM) break;
-      if (leg.startM >= 0) roads.push(`${leg.forward ? '>' : '<'}${leg.edge.id}`);
+      if (leg.startM >= this.joinedAtM) roads.push(`${leg.forward ? '>' : '<'}${leg.edge.id}`);
     }
     return roads;
   }

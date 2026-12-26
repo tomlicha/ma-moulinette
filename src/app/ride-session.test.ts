@@ -623,3 +623,25 @@ describe('RideSession en balade', () => {
     expect(seen.at(-1)!.recordedM).toBeLessThan(before + 20);
   });
 });
+
+describe('RideSession : les routes d’une balade rejointe en route', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('ne sont pas créditées : seules celles parcourues après le point d’arrivée comptent', () => {
+    const s = setup();
+    const pedal = () => {
+      s.readings.record({ powerW: 250, cadenceRpm: 90 });
+      vi.advanceTimersByTime(1000);
+    };
+    s.session.start(80, COURSE, undefined, undefined, 0, 5000);
+    pedal();
+    expect(s.journey.riddenRoads(s.session.snapshot!.distanceM)).toEqual([]);
+    s.session.joinCourse(COURSE, 80, 8000);
+    pedal();
+    expect(s.journey.riddenRoads(s.session.snapshot!.distanceM)).toEqual([]);
+    s.session.joinCourse(COURSE, 80, 0); // de la ligne : tout compte
+    s.journey.update(20_000);
+    expect(s.journey.riddenRoads(20_000).length).toBeGreaterThan(0);
+  });
+});

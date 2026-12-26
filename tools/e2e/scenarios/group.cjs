@@ -446,17 +446,17 @@ module.exports = async function group({ playwright, browser, url }) {
   await page.evaluate(() => document.getElementById('online-panel')?.close());
   await redraw();
   await shot('11-balade');
-  await click('home-online-chip');
-  await waitFor(() => document.querySelector('[data-o="lobby"]')?.hidden === false);
   const left = heard.filter((m) => m.type === 'groupLeave').length;
-  await page.evaluate(() => document.querySelector('[data-o="leave"]')?.click());
+  // « Quitter la balade » se touche là où l'on roule : dans le menu de la sortie.
+  await page.click('#ride-menu-open');
+  await page.click('#balade-leave');
   await waitFor(() => !/Balade/.test(document.getElementById('crowd')?.textContent ?? ''));
   await steps.mark('balade quittée : la pastille redit la salle', (s) => {
     if (/Balade/.test(s.crowd ?? '')) return `pastille = ${s.crowd}`;
     if (heard.filter((m) => m.type === 'groupLeave').length !== left + 1) return 'la salle n’a pas reçu « groupLeave »';
   });
   clearInterval(timer);
-  await page.evaluate(() => document.getElementById('online-panel')?.close());
+  await page.evaluate(() => document.getElementById('ride-menu')?.close());
   await click('ride-toggle');
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.
   const real = errors.filter((e) => !/Failed to load resource|WebSocket connection/.test(e));

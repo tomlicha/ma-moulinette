@@ -76,9 +76,10 @@ Ajoutée le 26 décembre 2026 ([spec](../superpowers/specs/2026-12-26-balade-de-
 - **Aucun rythme imposé** : au départ, la sortie repart sur le parcours et chacun avance avec ses watts, son poids, la pente et l'aspiration. Les autres sont à leur vraie place ; ni relais, ni places dans le peloton, ni recalage, ni sortie pour arrêt de pédalage.
 - **L'élastique** ([`domain/group/elastic.ts`](../../src/domain/group/elastic.ts)) : le gros du groupe est la distance médiane de ceux qui pédalent (à deux, celui de devant). Derrière lui, les watts sont multipliés **dans la simulation seule** : rien jusqu'à 30 m, +50 % à 100 m et au-delà ; à deux, plus rien au-delà de 150 m. Devant, ni frein ni bonus.
 - **Ce qui circule** : chacun dit sa distance depuis le départ une fois par seconde (`groupDistance`, que la salle relaie sans rien garder) ; une distance vieille de 10 s ne compte plus ([`app/balade-ride.ts`](../../src/app/balade-ride.ts)).
-- **Arriver en retard** : on est placé avec le gros du groupe ; la distance enregistrée ne compte que ce qu'on a roulé.
+- **Arriver en retard** : on écoute les autres (1,5 s après le premier, 3 s au plus) puis on est placé avec le gros du groupe ; la distance enregistrée ne compte que ce qu'on a roulé.
 - **Aux carrefours**, personne ne choisit : le parcours, sinon le tout droit.
-- **Fin** au bout de la durée choisie ; lancer une séance ou « Quitter le groupe » en sort aussi. La sortie continue en solo.
+- **Fin** au bout de la durée choisie ; lancer une séance, « Quitter la balade » (menu de la sortie) ou « Quitter le groupe » (salle d'attente) en sort aussi. La sortie continue en solo.
+- Pour le carnet, c'est rouler à plusieurs, avec les membres pour compagnons ([`app/ride-company.ts`](../../src/app/ride-company.ts)) ; arrivé en route, les routes d'avant ne comptent pas.
 - Pas de suivi pendant une balade. La pastille dit « Balade · 4 · −60 m · Aide +20 % ».
 
 ## 2. Sortie libre : rejoindre quelqu'un

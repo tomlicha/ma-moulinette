@@ -52,6 +52,11 @@ export class BaladeRide {
     return mates.length ? Math.max(...mates.map((m) => m.distanceM)) : undefined;
   }
 
+  /** Tous les autres membres m'ont dit où ils sont. */
+  heardAll(): boolean {
+    return this.mates().length >= this.deps.members().filter((m) => m.slot !== this.deps.selfSlot()).length;
+  }
+
   reset(): void {
     this.heard.clear();
     this.saidMs = -Infinity;

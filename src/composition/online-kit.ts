@@ -151,7 +151,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
 
   /** La séance partie : départ, recalage, dérive. */
   const departure = createGroupRideKit(w, pace, () => panel.close());
-  const balade = createBaladeKit(w, departure);
+  const balade = createBaladeKit(w, departure, $<HTMLButtonElement>('balade-leave'));
 
   groups.on('online', showList);
   friends.on('changed', showList);

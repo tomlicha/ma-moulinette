@@ -12,9 +12,21 @@ import type { Wiring } from './wiring';
 export const LATE_S = 15;
 /** En retard, on attend au plus ce temps qu'un membre dise où il est, en ms. */
 export const JOIN_WAIT_MS = 3000;
+/** Après la première distance reçue, le temps laissé aux autres pour dire la leur (chacun parle une fois par seconde), en ms. */
+export const SETTLE_MS = 1500;
 const JOIN_POLL_MS = 250;
 
-export function createBaladeKit(w: Wiring, departure: Pick<GroupDeparture, 'departBalade' | 'departing'>): { start(plan: GroupPlan): void } {
+/** Le bouton « Quitter la balade », dans le menu de la sortie. */
+interface LeaveButton {
+  hidden: HTMLElement['hidden'];
+  addEventListener(type: 'click', listener: () => void): void;
+}
+
+export function createBaladeKit(
+  w: Wiring,
+  departure: Pick<GroupDeparture, 'departBalade' | 'departing'>,
+  leaveButton: LeaveButton,
+): { start(plan: GroupPlan): void } {
   const groups = w.group;
   const balade = new BaladeRide({
     now: () => performance.now(),
@@ -34,6 +46,7 @@ export function createBaladeKit(w: Wiring, departure: Pick<GroupDeparture, 'depa
     balade.reset();
     if (!current) return;
     current = undefined;
+    leaveButton.hidden = true;
     help = 0;
     line = '';
     w.boost = undefined;
@@ -47,6 +60,9 @@ export function createBaladeKit(w: Wiring, departure: Pick<GroupDeparture, 'depa
     if (msg.type === 'groupDistance') balade.hear(msg.slot, msg.distanceM, msg.pedalling);
   };
   groups.on('left', stop);
+  leaveButton.addEventListener('click', () => {
+    if (current) groups.leave('manual');
+  });
   w.workoutSession.on('started', () => {
     if (current && !departure.departing) groups.leave('manual');
   });
@@ -67,6 +83,7 @@ export function createBaladeKit(w: Wiring, departure: Pick<GroupDeparture, 'depa
     w.boost = () => 1 + help;
     // Pas de suivi en balade : c'est l'élastique qui tient le groupe.
     w.ridePanel.setFollowEnabled(false);
+    leaveButton.hidden = false;
     show(baladeLine(groups.members().length, undefined, 0));
     w.log(`balade de groupe : ${plan.name}, départ à ${Math.round(atM)} m`);
   }
@@ -75,10 +92,15 @@ export function createBaladeKit(w: Wiring, departure: Pick<GroupDeparture, 'depa
     start(plan) {
       if (groups.elapsedS() <= LATE_S) return go(plan, 0);
       const since = performance.now();
+      let firstMs: number | undefined;
       const wait = () => {
         if (groups.group?.id !== plan.id) return; // quitté pendant l'attente
+        const now = performance.now();
         const atM = balade.joinAt();
-        if (atM === undefined && performance.now() - since < JOIN_WAIT_MS) return void setTimeout(wait, JOIN_POLL_MS);
+        if (atM !== undefined) firstMs ??= now;
+        // Le premier qui parle n'est pas le gros du groupe : on laisse aux autres le temps de dire où ils sont.
+        const settled = balade.heardAll() || (firstMs !== undefined && now - firstMs >= SETTLE_MS);
+        if (!settled && now - since < JOIN_WAIT_MS) return void setTimeout(wait, JOIN_POLL_MS);
         go(plan, atM ?? 0);
       };
       wait();
