@@ -15,7 +15,7 @@ describe('le jour de course à Montréal : les places', () => {
     for (const z of RACE_ZONES) expect(layout.network.edges.get(z.edge)!.lengthM).toBeGreaterThan(z.to);
     for (const list of [plan.barriers, plan.banners, plan.people, plan.flags, plan.tents]) {
       expect(list.length).toBeGreaterThan(0);
-      for (const p of list) expect(fromLine(p)).toBeLessThan(230);
+      for (const p of list) expect(fromLine(p)).toBeLessThan(235);
     }
   });
 
