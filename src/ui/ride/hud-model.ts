@@ -183,6 +183,14 @@ export function profileWindow(
   return { line, area: `${line} L${width} ${height} L0 ${height} Z`, x, y, startM, endM: startM + spanM };
 }
 
+/** En séance, écart à la cible en dessous duquel le repère de la barre de zones ne bouge pas, en W. */
+const MARK_DEAD_BAND_W = 3;
+
+/** Puissance où placer le repère de la barre de zones : calé sur la cible tant que l'écart est infime, pour qu'il ne tremble pas. */
+export function markPowerW(powerW: number, targetW: number | undefined): number {
+  return targetW !== undefined && Math.abs(powerW - targetW) < MARK_DEAD_BAND_W ? targetW : powerW;
+}
+
 /** « Z3 · Tempo » pour une puissance et une FTP données. */
 export function zoneLabel(powerW: number, ftpW: number): { id: string; label: string } {
   const id = zoneOf(powerW / ftpW);

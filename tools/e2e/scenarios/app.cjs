@@ -82,6 +82,16 @@ module.exports = async function app({ browser, url }) {
           ].filter(Boolean);
           return wrong.length ? wrong.join(', ') : 'en haut à droite du W';
         })(),
+        // Le repère de la barre de zones : au milieu de la bande (la cible) sous 3 W d'écart.
+        woMark: (() => {
+          const q = (s) => document.querySelector(`#hud ${s}`);
+          const [mark, band, delta] = [q('.hud-zbar .mark'), q('.hud-zbar .band'), q('[data-h="delta"]')];
+          if (!band?.getClientRects().length) return null;
+          const gap = Number(delta.textContent.replace('−', '-'));
+          if (!(Math.abs(gap) < 3)) return 'suit la puissance';
+          const center = parseFloat(band.style.left) + parseFloat(band.style.width) / 2;
+          return Math.abs(parseFloat(mark.style.left) - center) < 0.01 ? 'calé sur la cible' : `à côté de la cible (écart ${gap} W)`;
+        })(),
         rideQuickHidden: h('ride-quick'),
         massReadOnly: document.getElementById('mass')?.readOnly,
         caps: t('caps'),
@@ -194,7 +204,7 @@ module.exports = async function app({ browser, url }) {
   await sleep(500);
   for (const key of ['+', '+', '-']) await page.keyboard.press(key);
   await sleep(200);
-  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–) km\/h$/, woSpeedPlace: 'en haut à droite du W', woAverage: /^moy\. \d+ W$/, woAveragePlace: 'sous les chiffres' });
+  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–) km\/h$/, woSpeedPlace: 'en haut à droite du W', woAverage: /^moy\. \d+ W$/, woAveragePlace: 'sous les chiffres', woMark: /^(calé sur la cible|suit la puissance)$/ });
   await page.keyboard.press('Space');
   await sleep(300);
   await steps.mark('clavier Espace : pause', { woPause: 'Reprendre' });
