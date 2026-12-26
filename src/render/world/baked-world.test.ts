@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { bakeSpots, inflateSpots } from './baked-spots';
+import { bakeSink } from './baked-writer';
 import { bakedVariant, packBaked, unpackBaked, type BakedWorld } from './baked-world';
 import { buildWorldSteps, WORLD_HIGH } from './world';
 import { WorldLayout } from './world-layout';
@@ -44,24 +45,49 @@ describe('le monde précalculé', () => {
     const layout = drain(WorldLayout.build(COL_DES_ERABLES));
     const opts = { ...WORLD_HIGH, winter: true, christmas: true };
     const capture: BakedWorld = {};
-    const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture }));
-    expect(Object.keys(capture).sort()).toEqual(['cityBuildings', 'cityStreets', 'tremblantLife']);
+    const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture: bakeSink(capture) }));
+    expect(Object.keys(capture).sort()).toEqual(['cityBuildings', 'cityStreets', 'roadside', 'tremblantLife', 'tremblantRoadside']);
 
     // Par le fichier, comme à l'application : rangé, relu.
     const baked = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, baked: unpackBaked(packBaked(capture)) }));
 
     let compared = 0;
-    const prefixes = ['city-', 'street-', 'tremblant-'];
+    const prefixes = ['city-', 'street-', 'tremblant-', 'roadside-'];
     const a = instanced(built.group, prefixes);
     const b = instanced(baked.group, prefixes);
     expect(a.length).toBeGreaterThan(20);
     expect(b.map((m) => `${m.name}:${m.count}`)).toEqual(a.map((m) => `${m.name}:${m.count}`));
     for (const [i, m] of a.entries()) {
       expect(same(b[i]!.instanceMatrix.array, m.instanceMatrix.array, m.count * 16), `${m.name} matrices`).toBe(true);
-      expect(same(b[i]!.instanceColor!.array, m.instanceColor!.array, m.count * 3), `${m.name} couleurs`).toBe(true);
+      expect(!!b[i]!.instanceColor, `${m.name} couleurs présentes`).toBe(!!m.instanceColor);
+      if (m.instanceColor) expect(same(b[i]!.instanceColor!.array, m.instanceColor.array, m.count * 3), `${m.name} couleurs`).toBe(true);
       compared += m.count;
     }
     expect(compared).toBeGreaterThan(40_000);
+    // Le mobilier de bord de route : ses lots, et les panneaux et poteaux que le fichier ne porte pas, sont les mêmes.
+    expect(a.filter((m) => m.name.startsWith('roadside-')).reduce((n, m) => n + m.count, 0)).toBeGreaterThan(1000);
+    const objects = (w: typeof built) => {
+      let n = 0;
+      w.group.traverse(() => n++);
+      return n;
+    };
+    expect(objects(baked)).toBe(objects(built));
+    // La chaussée d'en face de la 117 : mêmes sommets, mêmes normales, mêmes indices.
+    const ribbons = (w: typeof built) => {
+      let found: { name: string; geometry: THREE.BufferGeometry }[] = [];
+      w.group.traverse((o) => {
+        if (Array.isArray(o.userData.ribbons)) found = o.userData.ribbons;
+      });
+      return found;
+    };
+    expect(ribbons(built).map((r) => r.name)).toEqual(['asphalt', 'lines']);
+    expect(ribbons(baked).map((r) => r.name)).toEqual(['asphalt', 'lines']);
+    for (const [i, r] of ribbons(built).entries()) {
+      const o = ribbons(baked)[i]!.geometry;
+      expect(o.getAttribute('position').count, r.name).toBeGreaterThan(500);
+      for (const k of ['position', 'normal']) expect(same(o.getAttribute(k).array, r.geometry.getAttribute(k).array, r.geometry.getAttribute(k).array.length), `${r.name} ${k}`).toBe(true);
+      expect([...o.getIndex()!.array]).toEqual([...r.geometry.getIndex()!.array]);
+    }
     // Ce que ces familles imposent au reste du monde : les emprises du décor.
     const clearings = (w: typeof built) => {
       let found: unknown;

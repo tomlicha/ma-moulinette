@@ -11,11 +11,28 @@
  * un bourrage à 4 octets, puis les sections. L'ensemble est compressé en gzip (le serveur ne compresse pas ce type de fichier).
  */
 
+import type * as THREE from 'three/webgpu';
+import type { LifeSpot } from './tremblant-spots';
+
 /** Les sections connues : chacune est le format de sa famille (voir `baked-city.ts`, `baked-spots.ts`). */
 export interface BakedWorld {
   cityBuildings?: ArrayBuffer;
   cityStreets?: ArrayBuffer;
   tremblantLife?: ArrayBuffer;
+  roadside?: ArrayBuffer;
+  tremblantRoadside?: ArrayBuffer;
+}
+
+/**
+ * Là où le monde écrit ce qu'il décide, quand on le lui demande (`WorldOptions.capture`) : une fonction par famille,
+ * fournie par `baked-writer.ts`. L'application n'en passe aucune : le code qui écrit ne fait pas partie de ce qu'elle livre.
+ */
+export interface BakeSink {
+  cityBuildings(group: THREE.Group, added: { x: number; z: number; r: number }[]): void;
+  cityStreets(group: THREE.Group): void;
+  tremblantLife(spots: readonly LifeSpot[]): void;
+  roadside(group: THREE.Group): void;
+  tremblantRoadside(group: THREE.Group): void;
 }
 
 declare const __BAKE_KEY__: string;

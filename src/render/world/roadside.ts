@@ -8,6 +8,7 @@ import { cityMouths, inMouth } from './cross-streets';
 import { cityStreetStretches, inStreet } from './street-stretches';
 import { gradeSign } from './grade-sign';
 import { sign } from './places';
+import { RoadsideLots } from './roadside-lots';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from './world-layout';
 
 /**
@@ -62,15 +63,6 @@ function colored(parts: [THREE.BufferGeometry, number][]): THREE.BufferGeometry 
   )!;
 }
 
-function lot(geo: THREE.BufferGeometry, count: number, shadows: boolean): THREE.InstancedMesh {
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.8 }), Math.max(1, count));
-  m.castShadow = shadows;
-  m.receiveShadow = true;
-  m.frustumCulled = false;
-  m.count = 0;
-  return m;
-}
-
 /** Un tronçon de parapet : de `from` à `to` sur la route, du côté `side` (+1 à gauche dans le sens de la route). */
 interface Wall {
   from: number;
@@ -78,9 +70,14 @@ interface Wall {
   side: 1 | -1;
 }
 
-/** Le bord des routes par étapes, une route (ou un carrefour) à la fois. */
-export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
+/**
+ * Le bord des routes par étapes, une route (ou un carrefour) à la fois. `baked` : les instances précalculées des lots
+ * (`baked-roadside.ts`) ; sans elles, tout se calcule. Les lots se retrouvent dans `group.userData.lots`.
+ */
+export function* buildRoadside(layout: WorldLayout, baked?: ArrayBuffer): Steps<THREE.Group> {
   const group = new THREE.Group();
+  const lots = new RoadsideLots(baked);
+  group.userData.lots = lots.made;
   const dummy = new THREE.Object3D();
   // La piste d'un vélodrome n'a ni piquets, ni bornes, ni parapets : elle a son mur.
   const edges = layout.edges.filter((e) => e.def.surface !== 'track');
@@ -93,7 +90,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
   // Parapets : à l'extérieur de chaque virage serré, là où l'on sortirait de la route. Une route qui tourne à droite a
   // son extérieur à gauche.
   const walls = new Map<string, Wall[]>();
-  for (const e of edges) {
+  for (const e of lots.replaying ? [] : edges) {
     walls.set(
       e.id,
       bends(e)
@@ -106,7 +103,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     );
   }
   // Les rues de Montréal ont leur bordure et leurs voitures garées : ni parapet, ni borne sur la chaussée.
-  const streets = cityStreetStretches(layout);
+  const streets = lots.replaying ? [] : cityStreetStretches(layout);
   const mouths = cityMouths(layout, streets);
   const walled = (id: string, s: number, side: number) => walls.get(id)!.some((w) => w.side === side && s >= w.from - 2 && s <= w.to + 2);
 
@@ -120,8 +117,8 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     [new THREE.BoxGeometry(0.5, 0.5, 0.3).translate(0, 0.25, 0), COLORS.stone],
     [new THREE.CylinderGeometry(0.25, 0.25, 0.3, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.5, 0), COLORS.cap],
   ]);
-  const posts = lot(postGeo, edges.reduce((n, e) => n + 2 * (Math.floor(e.lengthM / POST_EVERY_M) + 1), 0), false);
-  const stones = lot(stoneGeo, edges.reduce((n, e) => n + Math.floor(e.lengthM / STONE_EVERY_M) + 1, 0), true);
+  const posts = lots.lot('posts', postGeo, edges.reduce((n, e) => n + 2 * (Math.floor(e.lengthM / POST_EVERY_M) + 1), 0), false);
+  const stones = lots.lot('stones', stoneGeo, edges.reduce((n, e) => n + Math.floor(e.lengthM / STONE_EVERY_M) + 1, 0), true);
   const put = (mesh: THREE.InstancedMesh, e: (typeof edges)[number], s: number, lat: number) => {
     if (inVelodrome(e, s)) return;
     const p = e.pointAt(s);
@@ -133,7 +130,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
   };
   const character = (e: (typeof edges)[number], s: number) => layout.network.characterAt(e.id, s);
-  for (const e of edges) {
+  for (const e of lots.replaying ? [] : edges) {
     yield;
     for (let s = JUNCTION_CLEAR_M, n = 0; s <= e.lengthM - JUNCTION_CLEAR_M; s += POST_EVERY_M) {
       if (++n % STEPS_PER_SLICE === 0) yield; // une grande route : on rend la main en chemin
@@ -153,9 +150,9 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
     [new THREE.BoxGeometry(2.15, 0.12, 0.56).translate(0, 0.68, 0), COLORS.coping],
   ]);
   const blockCount = [...walls.values()].reduce((n, list) => n + list.reduce((k, w) => k + Math.floor((w.to - w.from) / WALL_STEP_M) + 1, 0), 0);
-  const blocks = lot(blockGeo, blockCount, true);
+  const blocks = lots.lot('blocks', blockGeo, blockCount, true);
   const shade = new THREE.Color();
-  for (const e of edges) {
+  for (const e of lots.replaying ? [] : edges) {
     yield;
     let laid = 0;
     for (const w of walls.get(e.id)!) {
@@ -185,7 +182,7 @@ export function* buildRoadside(layout: WorldLayout): Steps<THREE.Group> {
   }
   if (blocks.count) group.add(blocks);
 
-  group.add(yield* buildStretchFurniture(layout, edges, dummy));
+  group.add(yield* buildStretchFurniture(layout, edges, dummy, lots));
 
   const pole = new THREE.MeshStandardNodeMaterial({ color: COLORS.pole, roughness: 0.6 });
 
@@ -274,7 +271,7 @@ type Stretch = Extract<Landmark, { kind: 'stretch' }>;
  * Le mobilier des vraies routes qui changent d'allure (`stretch`) : glissières et panneaux verts sur une voie rapide et
  * ses bretelles, poteaux et lampadaires en ville.
  */
-function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE.Object3D): Steps<THREE.Group> {
+function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE.Object3D, lots: RoadsideLots): Steps<THREE.Group> {
   const group = new THREE.Group();
   const stretches = layout.network.landmarks.filter((l): l is Stretch => l.kind === 'stretch' && edges.some((e) => e.id === l.edge));
   if (!stretches.length) return group;
@@ -321,10 +318,10 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
   // Glissières des deux côtés : un poteau tous les 4 m, une lisse de 4 m (le long de z, étirée par instance).
   const guarded = stretches.filter((l) => l.character === 'highway' || l.character === 'ramp');
   // Sur un pont, le parapet tient lieu de glissière.
-  const guardSpots = guarded.flatMap((l) => spots(l, GUARD_STEP_M).filter((s) => !onBridge(layout, l.edge, s) && !onBridge(layout, l.edge, s + GUARD_STEP_M)).map((s) => ({ e: edgeOf(l.edge), s })));
-  if (guardSpots.length) {
-    const posts = lot(colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
-    const rails = lot(colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);
+  const guardSpots = lots.replaying ? [] : guarded.flatMap((l) => spots(l, GUARD_STEP_M).filter((s) => !onBridge(layout, l.edge, s) && !onBridge(layout, l.edge, s + GUARD_STEP_M)).map((s) => ({ e: edgeOf(l.edge), s })));
+  if (lots.replaying ? lots.has('guard-posts') : guardSpots.length) {
+    const posts = lots.lot('guard-posts', colored([[new THREE.BoxGeometry(0.14, 0.75, 0.14).translate(0, 0.37, 0), FURNITURE.railPost]]), 2 * guardSpots.length, false);
+    const rails = lots.lot('guard-rails', colored([[new THREE.BoxGeometry(0.06, 0.32, 1).translate(0.08, 0.6, 0), FURNITURE.rail]]), 2 * guardSpots.length, false);
     for (const [k, { e, s }] of guardSpots.entries()) {
       if (k % 150 === 0) yield; // quatre pas par tour de boucle : ≈ 25 µs chacun, 6 ms par tranche
       for (const side of [1, -1]) {
@@ -385,14 +382,15 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
 
   // En ville : poteaux de bois à droite, lampadaires à gauche.
   const towns = stretches.filter((l) => l.character === 'town');
-  const streets = cityStreetStretches(layout);
+  const streets = lots.replaying ? [] : cityStreetStretches(layout);
   // Aucun poteau ni lampadaire au milieu d'une rue transversale (le poteau à droite, le lampadaire à gauche).
   const mouths = cityMouths(layout, streets);
-  const poleSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, -1, s, 1));
-  const lampSpots = towns.flatMap((l) => spots(l, POLE_EVERY_M, POLE_EVERY_M / 2).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, 1, s, 1));
-  if (poleSpots.length || lampSpots.length) {
+  const poleSpots = (lots.replaying ? [] : towns).flatMap((l) => spots(l, POLE_EVERY_M).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, -1, s, 1));
+  const lampSpots = (lots.replaying ? [] : towns).flatMap((l) => spots(l, POLE_EVERY_M, POLE_EVERY_M / 2).map((s) => ({ e: edgeOf(l.edge), s }))).filter(({ e, s }) => !inMouth(mouths, e.id, 1, s, 1));
+  if (lots.replaying ? lots.has('wood-poles') || lots.has('lamps') : poleSpots.length || lampSpots.length) {
     yield;
-    const woodPole = lot(
+    const woodPole = lots.lot(
+      'wood-poles',
       colored([
         [new THREE.CylinderGeometry(0.13, 0.16, 9, 7).translate(0, 4.5, 0), FURNITURE.woodPole],
         [new THREE.BoxGeometry(0.12, 0.12, 1.8).translate(0, 8.4, 0), FURNITURE.woodPole],
@@ -400,7 +398,8 @@ function* buildStretchFurniture(layout: WorldLayout, edges: Edge[], dummy: THREE
       poleSpots.length,
       true,
     );
-    const lamp = lot(
+    const lamp = lots.lot(
+      'lamps',
       colored([
         [new THREE.CylinderGeometry(0.07, 0.1, 7, 7).translate(0, 3.5, 0), FURNITURE.lamp],
         [new THREE.BoxGeometry(1.6, 0.08, 0.08).translate(-0.8, 7, 0), FURNITURE.lamp],
