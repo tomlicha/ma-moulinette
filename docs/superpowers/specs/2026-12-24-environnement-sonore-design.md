@@ -4,7 +4,7 @@ Demande de Tom, 24 décembre 2026 : « travailler sur l'environnement sonore de 
 
 ## But
 
-Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit où l'on est.
+Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 
 **Hypothèse de tout le mixage (Tom) : la plupart des cyclistes écoutent déjà quelque chose** (musique, podcast, vidéo). Il n'y a donc **qu'un seul mixage**, fait pour vivre sous une musique, et **aucun réglage « avec ma musique »**.
 
@@ -14,20 +14,28 @@ Se sentir dehors : la route sous le pneu, l'air, ceux qui doublent, l'endroit o�
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
 - **Discret** : au volume par défaut, environ −28 LUFS à 30 km/h et −19 au passage d'un coureur, pour une musique autour de −14. Tom a comparé avec une version 10 dB plus forte et l'a trouvée trop forte (24 décembre). Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
-- **Pas de bruit blanc** : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
+- **Pas de bruit blanc** (le pneu et l'air d'alors, retirés depuis) : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
 
 ## Les sons
 
 | Étape | Son | Règle |
 |---|---|---|
-| **1** | Le pneu | Monte et s'éclaircit avec la vitesse. Change selon le sol : asphalte, route de campagne plus granuleuse, béton de la piste, pavés, route déneigée (plus mate), Route arc-en-ciel (lisse). Muet à l'arrêt, en cabine et à pied |
-| **1** | L'air | Croît avec le carré de la vitesse, s'adoucit dans une roue (aspiration), respire en rafales lentes. **À peine perceptible** : baissé de 14 dB à la demande de Tom (25 décembre), il passe sous le pneu même à 65 km/h |
+| **1** | Le pédalage | Un enregistrement de vrai vélo, très léger. Monte et s'éclaircit avec la vitesse, à son plein dès 30 km/h. Muet à l'arrêt, en roue libre (ni cadence ni puissance), en cabine et à pied |
+| **1** | Les pavés | Calculés, sur les pavés seulement |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
 | plus tard | Sommet, vélodrome, Route arc-en-ciel et cabines | Muets pour l'instant |
 | **3** | Le garage | Voir « Le garage » plus bas. Porte, pas, vélo décroché, le dehors qui entre |
 
 Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même jour couvre l'étape 1.
+
+## Le pédalage (26 décembre 2026)
+
+Jusque-là, seul sur la route, on entendait un pneu, un grain et un vent **calculés** (bruit filtré et petits éclats semés au hasard). Tom : « les sons ne sont pas naturels », et le plus gênant était celui-là, pris pour un bruit mécanique de pédalage. Trois remplacements tirés d'enregistrements lui ont été donnés à écouter ; il a choisi le pédalage réel, « mais très léger ».
+
+- Le pneu, le grain et le vent calculés sont retirés. Le sol ne s'entend donc plus qu'aux pavés, et l'aspiration ne s'entend plus.
+- La seule règle qui tombe : « pas de chaîne ni de roue libre du joueur ».
+- Le niveau : 12 dB sous l'extrait écouté, environ −48 dB à 30 km/h au volume par défaut (l'ancien son de route : −42).
 
 ## Les lieux (étape 2)
 
@@ -58,11 +66,11 @@ Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même 
 - **Réglages** dans le menu de la sortie, section « Son » : un interrupteur et un volume (60 % au départ), gardés sur l'appareil.
 - **Le son ne casse jamais la sortie** : sans Web Audio, ou s'il échoue, on roule sans son.
 - **Le premier geste débloque le son** (règle des navigateurs). Avant lui, silence, sans message.
-- **Pas de chaîne ni de roue libre du joueur** : son home trainer les fait déjà en vrai.
+- **Pas de roue libre du joueur** : son home trainer la fait déjà en vrai. Le pédalage, lui, s'entend, très léger.
 
 ## Approches
 
-1. **Pneu, air et coureurs calculés en direct ; lieux enregistrés** (retenue). Le calcul suit la vitesse sans boucle audible et ne pèse rien à télécharger ; un oiseau ou une foule calculés sonneraient faux.
+1. **Pneu, air et coureurs calculés en direct ; lieux enregistrés** (retenue au départ). Le calcul suit la vitesse sans boucle audible et ne pèse rien à télécharger ; un oiseau ou une foule calculés sonneraient faux. Depuis le 26 décembre, le son du joueur est enregistré lui aussi : calculé, il sonnait faux.
 2. Tout enregistré : plus naturel à vitesse fixe, mais il faut des boucles par vitesse et par sol, plusieurs Mo, et les raccords s'entendent.
 3. Tout calculé : rien à télécharger, mais les lieux sonneraient synthétiques.
 

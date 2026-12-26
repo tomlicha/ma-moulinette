@@ -4,7 +4,8 @@ import { Soundscape } from '../app/soundscape';
 import { groundAt } from '../domain/sound/ground';
 import { placeMix } from '../domain/sound/places';
 import { GarageVoices } from '../infra/audio/garage-voices';
-import { fetchGarage, fetchPlace } from '../infra/audio/place-recordings';
+import { PedalVoice } from '../infra/audio/pedal-voice';
+import { fetchGarage, fetchPedal, fetchPlace } from '../infra/audio/place-recordings';
 import { PlaceVoices } from '../infra/audio/place-voices';
 import { RideVoices } from '../infra/audio/ride-voices';
 import { openAudioContext, WebAudioOutput } from '../infra/audio/web-audio-output';
@@ -15,15 +16,18 @@ import type { Wiring } from './wiring';
 export function wireSound(w: Wiring): void {
   const settings = new SoundSettings(w.prefs);
   let places: PlaceVoices | undefined;
+  let pedals: PedalVoice | undefined;
   const output = new WebAudioOutput({
     open: openAudioContext,
     voices: (ctx, out) => {
       const ride = new RideVoices(ctx, out);
+      const pedal = (pedals = new PedalVoice(ctx, out, fetchPedal, w.log));
       const land = (places = new PlaceVoices(ctx, out, fetchPlace, w.log));
       const garage = new GarageVoices(ctx, out, fetchGarage, w.log);
       return {
         apply: (frame) => {
           ride.apply(frame);
+          pedal.apply(frame.ride);
           land.apply(frame.places);
           garage.apply(frame.garage);
         },
@@ -65,8 +69,9 @@ export function wireSound(w: Wiring): void {
   };
   for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(gesture, unlock, { capture: true, passive: true });
 
-  w.rideSession.on('tick', ({ snapshot: s }) =>
-    scape.step({ speedMs: s.speedKmh / 3.6, draft: w.rideSession.draft, ground: groundAt(w.journey, s.distanceM, w.winter) }),
+  w.rideSession.on('tick', ({ snapshot: s, cadenceRpm, powerW }) =>
+    // Un trainer sans capteur de cadence dit la puissance : l'une ou l'autre suffit à savoir qu'il pédale.
+    scape.step({ speedMs: s.speedKmh / 3.6, pedalling: cadenceRpm > 0 || powerW > 0, ground: groundAt(w.journey, s.distanceM, w.winter) }),
   );
   w.rideSession.on('paused', () => scape.silence());
   w.rideSession.on('stopped', () => scape.silence());
@@ -74,7 +79,7 @@ export function wireSound(w: Wiring): void {
   let running = false;
   setInterval(() => {
     const run = w.runLive()?.frame.snapshot;
-    if (run) scape.step({ speedMs: run.speedKmh / 3.6, draft: 0, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
+    if (run) scape.step({ speedMs: run.speedKmh / 3.6, pedalling: false, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
     else if (running) scape.silence();
     running = !!run;
   }, 100);
@@ -104,5 +109,5 @@ export function wireSound(w: Wiring): void {
   w.rideViews.on('ready', listen);
 
   // Scénarios tools/e2e/scenarios/{son,garage}.cjs : ce qui sonne (`undefined` : silence), en développement seulement.
-  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing, garage: garage.playing, places: places?.ready ?? [] });
+  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing, garage: garage.playing, places: places?.ready ?? [], pedal: pedals?.ready ?? false });
 }

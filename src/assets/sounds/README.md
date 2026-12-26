@@ -11,6 +11,10 @@ Quatre boucles, jouées par `src/infra/audio/place-voices.ts`. Tous les enregist
 | `water.mp3` | Des vaguelettes sur une rive (la Vistule) | [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds), OpenGameArt |
 | `woods.mp3` | Le vent dans les bois | [TedEllis binaural wind sounds birds woods](https://freesound.org/s/447408/), Yarmonics, Freesound |
 
+## Le pédalage
+
+`pedal.mp3`, la boucle qu'on entend en pédalant (`src/infra/audio/pedal-voice.ts`), **CC0 1.0** aussi ; `tools/audio/pedal.sh` le refait. D'après [Bicycle Pedalling Rolling Braking_01](https://freesound.org/s/719482/), Rudmer_Rotteveel, Freesound.
+
 ## Le garage
 
 `garage.mp3` réunit sept bruits brefs, chacun à sa place (`GARAGE_PARTS`, `src/infra/audio/garage-voices.ts`). Tous **CC0 1.0** aussi ; `tools/audio/garage.sh` le refait.
