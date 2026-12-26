@@ -13,7 +13,7 @@ Quatre boucles, jouées par `src/infra/audio/place-voices.ts`. Tous les enregist
 
 ## Le pédalage
 
-`pedal.mp3`, la boucle qu'on entend en pédalant (`src/infra/audio/pedal-voice.ts`), **CC0 1.0** aussi ; `tools/audio/pedal.sh` le refait. D'après [Bicycle Pedalling Rolling Braking_01](https://freesound.org/s/719482/), Rudmer_Rotteveel, Freesound : deux passages réguliers, sans les chocs du reste de la prise (le script le vérifie).
+`pedal.mp3`, la boucle qu'on entend en pédalant (`src/infra/audio/pedal-voice.ts`), **CC0 1.0** aussi ; `tools/audio/pedal.sh` le refait. D'après [BIKE_CHAIN_WHEEL_SPINNING](https://freesound.org/s/441101/), cribbler, Freesound : 10 s d'une chaîne qui tourne, affinées en un murmure (`tools/audio/flatten.cjs`).
 
 ## Le garage
 
