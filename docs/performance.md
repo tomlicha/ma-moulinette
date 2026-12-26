@@ -758,6 +758,24 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calcul�
 
 Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
 
+## Le lancement en production sur un vrai Pixel 9 (26 décembre 2026)
+
+Le banc compilé comme l'application (`BENCH_OUT=… npx vite build -c tools/perf/vite.bench.config.ts`, puis `vite preview` ; code minifié, monde précalculé, three.js à part), sur le Pixel 9 par USB (`ANDROID=1`), Col Noël + hiver, `quality=low`, 923 × 411, WebGL2, main du 26/12 avec #342 et #346. Six passages de suite ; le téléphone chauffe (33,7 → 37 °C).
+
+| Passage (téléphone froid → chaud) | 1er (cache vide) | 2e | 3e | 4e | 5e | 6e |
+|---|---|---|---|---|---|---|
+| Première image | 24,4 s | 24,9 s | 25,3 s | 34,9 s | 39,2 s | 37,6 s |
+| dont `compileMs` | 3,8 s | 3,5 s | 3,9 s | 5,7 s | 5,8 s | 5,5 s |
+| Tâches longues du lancement | 4,4 s | 4,8 s | 4,7 s | 6,7 s | 8,8 s | 7,3 s |
+
+Chronologie du premier passage (ms depuis la navigation) : GPU prêt 1 768 → mise en page 4 831 → **monde construit 15 983 (11,2 s)** → préparation du terrain et du décor proches 20 283 (4,3 s) → shaders 24 128 (3,8 s) → première image 24 380. `ride:rest` (tous les programmes préparés en tâche de fond) arrive 13 à 16 s plus tard. En roulant : 56 à 58 i/s à froid, 50 à 54 i/s à chaud (plafond de l'écran à 60 ; 95e centile 33 ms à chaud).
+
+Constats :
+- **Le serveur de dev doublait le lancement** (51 s mesurés plus haut contre 24 s en production).
+- **Le monde reste le premier poste du lancement, même précalculé : 11 s sur 24**, puis le terrain et le décor proches (4 s) et les shaders (4 s). Les prochains gains se jouent là.
+- **La chauffe pèse plus que n'importe quel réglage** : +50 % de lancement entre le premier et le quatrième passage de suite.
+- Mesuré sur le réseau local (USB) : le téléchargement de ~12 Mo (monde précalculé, three.js, modèles) n'est pas compté.
+
 ## Le décor de Noël : un lot par sorte d'objet, pas par case (26 décembre 2026)
 
 Recensement du Col (Noël + hiver) : **6 209 lots d'instances, dont 5 700 de 16 instances ou moins**. Presque tous sont ceux de Noël : le décor était rangé par cases de 300 m, une par sorte d'objet (sapin, cadeau, bonhomme, sucre d'orge, poteau, et cordon, ampoules et halo des deux guirlandes), soit onze lots par case et 2 à 6 instances chacun. À chacun son état de nœuds (three.js y met l'identité du lot) et son appel de dessin, pour tous les passages d'ombre.
