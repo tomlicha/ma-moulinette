@@ -1,6 +1,7 @@
 import { CadenceSensor } from '../infra/sensors/cadence-sensor';
 import type { DeviceRegistry, KnownDevice } from '../infra/sensors/device-registry';
 import { TRAINER_FRESH_MS, type SensorHub } from '../infra/sensors/hub';
+import type { LogLevel } from '../shared/util/log';
 import type { ConnectionState } from '../infra/sensors/types';
 import { TypedEmitter } from '../shared/util/typed-emitter';
 import type { RunDevice } from './device-manager';
@@ -14,7 +15,7 @@ export interface CadenceDevice extends RunDevice {
 export interface CadenceLinkDeps {
   hub: Pick<SensorHub, 'attachCadence'>;
   registry: Pick<DeviceRegistry, 'get' | 'remember' | 'forget'>;
-  log: (message: string) => void;
+  log: (message: string, level?: LogLevel) => void;
   createSensor?: () => CadenceDevice;
 }
 
@@ -33,9 +34,12 @@ export class CadenceLink extends TypedEmitter<{
   private device?: CadenceDevice;
   private lastRpm?: number;
   private silence?: ReturnType<typeof setTimeout>;
+  /** Dit au hub qu'une mesure est arrivée. */
+  private readonly announce: (t: number) => void;
 
   constructor(private readonly deps: CadenceLinkDeps) {
     super();
+    this.announce = deps.hub.attachCadence(() => this.rpm);
   }
 
   get name(): string | undefined {
@@ -102,17 +106,18 @@ export class CadenceLink extends TypedEmitter<{
 
   /** Le nouveau capteur : l'ancien est lâché, ses mesures vont au hub, son état à l'écran. */
   private use(device: CadenceDevice): CadenceDevice {
-    const { hub, registry, log } = this.deps;
+    const { registry, log } = this.deps;
     const previous = this.device;
     if (previous && previous !== device) void previous.disconnect(); // l'ancien ne doit pas se reconnecter dans notre dos
     this.device = device;
     this.lastRpm = undefined;
     clearTimeout(this.silence);
-    hub.attachCadence(device);
+    device.on('log', log);
     device.on('measurement', (m) => {
       if (this.device !== device || m.cadenceRpm === undefined) return;
       this.lastRpm = m.cadenceRpm;
       this.emit('cadence', m.cadenceRpm);
+      this.announce(m.t);
       // Liaison ouverte mais plus de trames : comme le hub, on cesse de croire la dernière.
       clearTimeout(this.silence);
       this.silence = setTimeout(() => {

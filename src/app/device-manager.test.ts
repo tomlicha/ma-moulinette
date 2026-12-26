@@ -73,9 +73,7 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
     recall: async () => new Map(),
     ...over.bluetooth,
   };
-  const recallCadence = vi.fn();
   const manager = new DeviceManager({
-    recallCadence,
     hub: hub as unknown as SensorHub,
     trainer: trainer as unknown as DeviceTrainer,
     registry,
@@ -97,7 +95,7 @@ function setup(over: { bluetooth?: Partial<BluetoothAccess>; ble?: FakeBle[]; hr
   manager.on('recall', (s) => recalls.push(s));
   manager.on('launchSettled', settled);
   const trainerStates = (s: ConnectionState) => stateListeners.forEach((fn) => fn(s));
-  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled, runSensors, recallCadence };
+  return { manager, trainer, trainerState, trainerStates, relay, hub, log, registry, changed, recalls, settled, runSensors };
 }
 
 const device = (name: string) => ({ name }) as BluetoothDevice;
@@ -429,16 +427,14 @@ describe('DeviceManager : course à pied', () => {
 });
 
 describe('DeviceManager : capteur de cadence', () => {
-  it('au lancement, le remet à son gestionnaire sans que la sortie l’attende', async () => {
+  it('au lancement, le laisse à son gestionnaire : ni recherché ici, ni attendu', async () => {
     const trainer = new FakeBle('KICKR', 'id-kickr');
-    const s = setup({
-      ble: [trainer],
-      bluetooth: { recall: async () => new Map<DeviceRole, BluetoothDevice>([['trainer', device('KICKR')], ['cadence', device('CAD')]]) },
-    });
+    const recall = vi.fn(async (_known: { role: DeviceRole }[]) => new Map<DeviceRole, BluetoothDevice>([['trainer', device('KICKR')]]));
+    const s = setup({ ble: [trainer], bluetooth: { recall } });
     s.registry.remember('trainer', { id: 'id-kickr', name: 'KICKR' });
     s.registry.remember('cadence', { id: 'id-cad', name: 'CAD' });
     await s.manager.reconnectKnown();
-    expect(s.recallCadence).toHaveBeenCalledWith(expect.objectContaining({ name: 'CAD' }));
+    expect(recall.mock.calls[0]![0].map((k) => k.role)).toEqual(['trainer']);
     s.trainerStates('connected');
     expect(s.settled).toHaveBeenCalledTimes(1);
   });

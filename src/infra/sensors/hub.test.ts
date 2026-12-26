@@ -199,51 +199,41 @@ describe('SensorHub et capteur de cadence', () => {
   function setup() {
     const hub = new SensorHub();
     const trainer = new FakeTrainer();
-    const sensor = new FakeTrainer();
     hub.attachTrainer(trainer);
-    hub.attachCadence(sensor);
+    const sensor: { rpm?: number } = {};
+    const announce = hub.attachCadence(() => sensor.rpm);
+    const say = (t: number, rpm: number) => {
+      sensor.rpm = rpm;
+      announce(t);
+    };
     trainer.say('connected');
     const out: (number | undefined)[] = [];
     hub.on('measurement', (m) => out.push(m.cadenceRpm));
-    return { hub, trainer, sensor, out };
+    return { trainer, sensor, say, out };
   }
 
   it('sa cadence prime sur celle du trainer, même à 0', () => {
-    const { trainer, sensor, out } = setup();
+    const { trainer, say, out } = setup();
     trainer.send({ t: 100, cadenceRpm: 70 });
-    sensor.send({ t: 200, cadenceRpm: 92 });
+    say(200, 92);
     trainer.send({ t: 300, cadenceRpm: 71 });
-    sensor.send({ t: 400, cadenceRpm: 0 });
+    say(400, 0);
     trainer.send({ t: 500, cadenceRpm: 72 });
     expect(out).toEqual([70, 92, 92, 0, 0]);
   });
 
-  it('retombe sur la cadence du trainer quand le capteur se tait', () => {
-    const { trainer, sensor, out } = setup();
-    sensor.send({ t: 0, cadenceRpm: 92 });
-    trainer.send({ t: 3001, cadenceRpm: 71 });
-    expect(out.at(-1)).toBe(71);
-  });
-
-  it('oublie sa cadence dès qu’il se déconnecte', () => {
-    const { trainer, sensor, out } = setup();
-    sensor.send({ t: 100, cadenceRpm: 92 });
-    sensor.say('disconnected');
+  it('retombe sur la cadence du trainer quand le capteur n’a plus rien à dire', () => {
+    const { trainer, sensor, say, out } = setup();
+    say(100, 92);
+    sensor.rpm = undefined;
     trainer.send({ t: 200, cadenceRpm: 71 });
     expect(out.at(-1)).toBe(71);
   });
 
-  it('un capteur remplacé ne parle plus', () => {
-    const { hub, sensor, out } = setup();
-    hub.attachCadence(new FakeTrainer());
-    sensor.send({ t: 100, cadenceRpm: 92 });
-    expect(out).toEqual([]);
-  });
-
   it('sans trainer connecté, il ne publie rien : ni sortie ni enregistrement', () => {
-    const { trainer, sensor, out } = setup();
+    const { trainer, say, out } = setup();
     trainer.say('disconnected');
-    sensor.send({ t: 100, cadenceRpm: 92 });
+    say(100, 92);
     expect(out).toEqual([]);
   });
 });

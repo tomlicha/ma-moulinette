@@ -20,7 +20,7 @@ class FakeSensor {
     for (const fn of this.states) fn(s);
   }
   measure(cadenceRpm: number) {
-    for (const fn of this.heard) fn({ cadenceRpm });
+    for (const fn of this.heard) fn({ t: 0, cadenceRpm } as never);
   }
 }
 
@@ -30,22 +30,23 @@ const memory = (): KeyValueStore => {
 };
 
 function setup(sensors: FakeSensor[] = [new FakeSensor('CAD', 'id-cad')]) {
-  const hub = { attachCadence: vi.fn() };
+  const announce = vi.fn();
+  let read: () => number | undefined = () => undefined;
+  const hub = { attachCadence: vi.fn((r: () => number | undefined) => ((read = r), announce)) };
   const registry = new DeviceRegistry(memory());
   const link = new CadenceLink({ hub, registry, log: vi.fn(), createSensor: () => sensors.shift()! as unknown as CadenceDevice });
   const changed = vi.fn();
   link.on('changed', changed);
-  return { link, hub, registry, changed };
+  return { link, hub, registry, changed, announce, read: () => read() };
 }
 
 describe('CadenceLink', () => {
   it('branche le capteur au hub, le retient une fois connecté et lâche l’ancien', async () => {
     const first = new FakeSensor('CAD', 'id-cad');
     const second = new FakeSensor('CAD 2', 'id-cad2');
-    const { link, hub, changed } = setup([first, second]);
+    const { link, changed } = setup([first, second]);
     await link.connect('CAD');
     expect(first.connect).toHaveBeenCalledWith('CAD');
-    expect(hub.attachCadence).toHaveBeenCalledWith(first);
     first.setState('connected');
     expect(link.state).toBe('connected');
     expect(link.known).toMatchObject({ role: 'cadence', id: 'id-cad', name: 'CAD' });
@@ -65,15 +66,29 @@ describe('CadenceLink', () => {
   });
 
   it('branche un capteur simulé sans le retenir', () => {
-    const { link, hub } = setup();
+    const { link } = setup();
     const sim = new FakeSensor('Capteur simulé');
     link.attach(sim as unknown as CadenceDevice);
-    expect(hub.attachCadence).toHaveBeenCalledWith(sim);
     sim.setState('connected');
     expect(link.name).toBe('Capteur simulé');
     expect(link.known).toBeUndefined();
     link.disconnect();
     expect(sim.disconnect).toHaveBeenCalled();
+  });
+
+  it('donne sa cadence au hub et le prévient à chaque mesure ; remplacé, il se tait', async () => {
+    const first = new FakeSensor('CAD', 'id-cad');
+    const second = new FakeSensor('CAD 2', 'id-cad2');
+    const { link, announce, read } = setup([first, second]);
+    await link.connect();
+    first.setState('connected');
+    first.measure(88);
+    expect(read()).toBe(88);
+    expect(announce).toHaveBeenCalledTimes(1);
+    await link.connect();
+    first.measure(70);
+    expect(read()).toBeUndefined();
+    expect(announce).toHaveBeenCalledTimes(1);
   });
 
   it('publie sa cadence, et l’oublie quand il se déconnecte', async () => {

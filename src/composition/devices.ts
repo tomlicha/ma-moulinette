@@ -31,18 +31,11 @@ export function composeDevices(w: Wiring): void {
   // micro-tâche, avant la moindre mesure.
   const attachLater = (attach: (s: RunSensors) => void) => void w.runSensors().then(attach);
 
-  /** Le capteur de cadence, facultatif, chargé à part (`cadence.ts`) : le lancement ne le paie pas. */
-  const registry = new DeviceRegistry();
-  let cadence: { render(): void } | undefined;
-  let cadenceLoading: Promise<import('./cadence').Cadence> | undefined;
-  const loadCadence = () => (cadenceLoading ??= import('./cadence').then((m) => (cadence = m.createCadence(w, registry))));
-
   /** Les appareils : trainer, ceinture cardio, tapis et capteur de foulée, ceux qu'on connaît, leur reconnexion au lancement. */
   const devices = new DeviceManager({
     hub: w.hub,
     trainer: w.trainerCtl,
-    registry,
-    recallCadence: (device) => void loadCadence().then((c) => c.recall(device)),
+    registry: new DeviceRegistry(),
     log: w.log,
     createBleTrainer: w.newBleTrainer,
     runSensors: {
@@ -119,7 +112,8 @@ export function composeDevices(w: Wiring): void {
   });
   w.devicesView = devicesView;
 
-  void w.garageGate.opened.then(loadCadence); // le garage d'abord
+  // Le capteur de cadence, facultatif, est chargé à part, le garage d'abord : le lancement ne le paie pas.
+  void w.garageGate.opened.then(() => import('./cadence')).then((m) => m.createCadence(w));
 
   devicesView.setForcedProtocol(w.settings.trainerProtocol());
   devicesView.setSport(w.settings.sport());
@@ -159,7 +153,6 @@ export function composeDevices(w: Wiring): void {
       },
       bluetooth: { available: webBluetoothAvailable(), hint: noBluetoothHint(browserUa()) },
     });
-    cadence?.render();
     w.rideMenu.setAlert(states.trainer !== 'connected');
   }
 

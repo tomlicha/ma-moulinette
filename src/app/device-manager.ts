@@ -68,8 +68,6 @@ export interface DeviceManagerDeps {
   /** Un trainer Bluetooth neuf (le protocole de pilotage imposé par le coureur est appliqué par l'appelant). */
   createBleTrainer: () => TrainerAdapter & BleDevice;
   createHeartRateMonitor?: () => HeartRateMonitor & BleDevice;
-  /** Le capteur de cadence connu, retrouvé au lancement : son gestionnaire (`CadenceLink`) est chargé à part. */
-  recallCadence?: (device: BluetoothDevice) => void;
   /** Les mesures du tapis et du capteur de foulée, fusionnées pour la course. */
   runSensors?: Pick<RunSensors, 'attachTreadmill' | 'attachFootpod'>;
   /**
@@ -222,7 +220,8 @@ export class DeviceManager extends TypedEmitter<{
    */
   async reconnectKnown(): Promise<void> {
     const { log } = this.deps;
-    const known = this.deps.registry.list();
+    // Le capteur de cadence se retrouve tout seul (composition/cadence.ts) : endormi, il ne doit pas retarder le lancement.
+    const known = this.deps.registry.list().filter((k) => k.role !== 'cadence');
     this.emit('changed');
     if (!this.bluetooth.available()) return;
     if (!known.length) return this.emit('recall', { kind: 'first-use' });
@@ -247,10 +246,7 @@ export class DeviceManager extends TypedEmitter<{
     }
     if (!found.size) return this.emit('recall', { kind: 'permissions-lost' });
     log(`lancement : ${[...found.values()].map((d) => d.name ?? 'appareil').join(', ')} retrouvé(s) sans clic, connexion en cours`);
-    // Un capteur de cadence dort tant que les pédales ne tournent pas : le lancement ne l'attend pas.
-    for (const role of found.keys()) if (role !== 'cadence') this.launchPending.add(role);
-    const cadenceDevice = found.get('cadence');
-    if (cadenceDevice) this.deps.recallCadence?.(cadenceDevice);
+    for (const role of found.keys()) this.launchPending.add(role as ManagedRole);
     const trainerDevice = found.get('trainer');
     if (trainerDevice) {
       const trainer = this.deps.createBleTrainer();
