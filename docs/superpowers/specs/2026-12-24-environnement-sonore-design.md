@@ -37,6 +37,8 @@ Jusque-là, seul sur la route, on entendait un pneu, un grain et un vent **calcu
 - La seule règle qui tombe : « pas de chaîne ni de roue libre du joueur ».
 - Le niveau : 12 dB sous l'extrait écouté, environ −48 dB à 30 km/h au volume par défaut (l'ancien son de route : −42).
 
+Après écoute du mix complet, le même jour : « le vent est trop présent ». Le vent dans les arbres et la rumeur de la ville, qui porte elle aussi du vent, baissent encore de 10 dB.
+
 ## Les lieux (étape 2)
 
 **On entend ce qu'on voit** : la vue 3D lit la carte qui sème les arbres, les immeubles, les lacs et la neige (`SurroundingsProbe`), deux fois par seconde.

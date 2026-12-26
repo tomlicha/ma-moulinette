@@ -3,9 +3,9 @@ import { seamless } from './seamless';
 
 /**
  * Niveau de chaque lieu à son plein, réglé à la mesure (tools/audio/preview.cjs). Le vent dans les arbres et la rumeur de la
- * ville sont des souffles continus : plus bas que les oiseaux, sinon ils font un bruit blanc.
+ * ville sont des souffles continus : bien plus bas que les oiseaux, sinon le vent prend toute la place (Tom, 26 décembre 2026).
  */
-const LEVELS: Record<Place, number> = { birds: 0.9, woods: 0.4, city: 0.65, water: 0.95 };
+const LEVELS: Record<Place, number> = { birds: 0.9, woods: 0.13, city: 0.2, water: 0.95 };
 /** Un lieu s'installe et s'efface doucement (constante de temps, en s). */
 const GLIDE_S = 1.2;
 /** Fondu qui ferme la boucle, et bouts laissés de côté (le MP3 y ajoute du silence), en s. */
