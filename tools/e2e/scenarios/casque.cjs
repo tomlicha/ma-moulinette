@@ -1,0 +1,120 @@
+'use strict';
+// Le modèle de casque au vestiaire du garage : l'emplacement « Modèle de casque » propose l'aéro d'origine et le grimpeur
+// ajouré (à tous). Vérifie que les cases tiennent dans le panneau (cibles de 44 px, sans défilement), que la coque à part
+// n'est pas chargée au lancement, qu'elle l'est quand on la porte, que le choix est gardé après un rechargement, qu'on
+// part avec (trainer simulé) et que la course à pied ne propose pas de modèle. Captures `.e2e/casque-<profil>-*.png`.
+const path = require('node:path');
+const { ROOT, openPage, sleep, screenshot, activeProfile, Steps } = require('../lib.cjs');
+
+module.exports = async function casque({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  page.setDefaultTimeout(60_000);
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
+  let shells = 0;
+  page.on('request', (r) => {
+    // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
+    if (!r.url().includes('?import') && /\/helmet-climb(?:-[\w-]+)?\.glb/.test(r.url())) shells++;
+  });
+  const home = () => page.waitForFunction(() => document.querySelector('[data-view="accueil"] .home')?.dataset.garage, null, { timeout: 60_000 });
+  await home();
+  await sleep(800);
+
+  const waitFor = async (fn, ms = 60_000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await page.evaluate(fn)) return true;
+      await sleep(150);
+    }
+    return false;
+  };
+
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const vis = (el) => !!el && el.checkVisibility() && el.getBoundingClientRect().width > 0;
+      const panel = document.getElementById('garage-wardrobe');
+      const body = document.getElementById('garage-wardrobe-body');
+      const targets = [...body.querySelectorAll('button.gw-slot, button.gw-piece')].filter(vis);
+      const outfit = JSON.parse(localStorage.getItem('mamoulinette.wardrobe') ?? '{"outfit":{}}').outfit;
+      return {
+        label,
+        garage: document.querySelector('.home').dataset.garage,
+        open: panel.hasAttribute('data-open'),
+        fits: body.scrollHeight <= body.clientHeight + 1 && document.scrollingElement.scrollWidth <= innerWidth + 1,
+        // Sur un téléphone couché, les icônes d'emplacement sont volontairement basses (36 px, `home.css`).
+        small: targets.filter((e) => Math.min(e.getBoundingClientRect().width, e.getBoundingClientRect().height) < (e.classList.contains('gw-slot') && innerHeight < 500 ? 35.5 : 43.5)).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
+        clipped: targets.filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1).map((e) => e.dataset.slot ?? e.dataset.piece).join(','),
+        slots: [...body.querySelectorAll('.gw-slot')].filter(vis).map((e) => e.dataset.slot).join(','),
+        pieces: [...body.querySelectorAll('.gw-piece')].filter(vis).map((e) => e.dataset.piece).join(','),
+        photos: [...body.querySelectorAll('.gw-art')].every((a) => !a.classList.contains('gw-wait') && !!a.querySelector('img, svg')),
+        outfit: Object.entries(outfit).sort().map(([k, v]) => `${k}:${v}`).join(','),
+      };
+    }, label),
+  );
+
+  const slot = (id) => page.locator(`#garage-wardrobe .gw-slot[data-slot="${id}"]`).click();
+  const piece = (id) => page.locator(`#garage-wardrobe .gw-piece[data-piece="${id}"]`).click();
+  const settled = async () => {
+    await waitFor(() => [...document.querySelectorAll('#garage-wardrobe .gw-art')].every((a) => !a.classList.contains('gw-wait')));
+    await sleep(600);
+  };
+  const open = async () => {
+    await page.locator('[data-spot="wardrobe"]').click();
+    await waitFor(() => document.getElementById('garage-wardrobe').hasAttribute('data-open') && document.getElementById('garage-wardrobe').getAnimations().length === 0);
+    await settled();
+  };
+
+  if ((await page.evaluate(() => document.querySelector('.home').dataset.garage)) !== 'ready') {
+    console.log('  garage sans scène : le panneau du vestiaire n’existe pas, rien à vérifier');
+    await page.context().close();
+    return { trace: { errors, steps: [] }, failures: [] };
+  }
+
+  await open();
+  await steps.mark('tenue : neuf emplacements', { open: true, fits: true, small: '', clipped: '', slots: 'jersey,shorts,helmet,helmetmodel,glasses,lens,shoe,sock,glove' });
+  if (shells) steps.fail('la coque du casque grimpeur est chargée avant qu’on la demande');
+
+  await slot('helmetmodel');
+  await settled();
+  await steps.mark('les deux casques', { pieces: 'origine,casque-grimpeur', photos: true, fits: true, small: '', clipped: '' });
+  await piece('casque-grimpeur');
+  await settled();
+  await sleep(1500);
+  await steps.mark('grimpeur porté', { outfit: 'helmetmodel:casque-grimpeur', photos: true, fits: true });
+  await shot('grimpeur');
+  if (!shells) steps.fail('la coque du casque grimpeur n’a pas été chargée');
+
+  await page.reload({ waitUntil: 'load' });
+  await home();
+  await sleep(2500);
+  await steps.mark('gardé après un rechargement', { outfit: 'helmetmodel:casque-grimpeur', open: false });
+  await shot('garage');
+
+  // On part avec : trainer simulé, sortie libre.
+  await page.evaluate(() => document.getElementById('connect-sim')?.click());
+  await sleep(1500);
+  await page.evaluate(() => (location.hash = '#sortie'));
+  await sleep(8000);
+  await shot('sortie');
+  await page.evaluate(() => (location.hash = '#accueil'));
+  await home();
+  await sleep(2000);
+
+  await open();
+  await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="run"]').click();
+  await settled();
+  await steps.mark('en course à pied, pas de modèle de casque', { slots: 'jersey,shorts,helmet,glasses,lens,shoe,sock', fits: true });
+  await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
+  await settled();
+  await slot('helmetmodel');
+  await piece('origine');
+  await settled();
+  await sleep(1000);
+  await steps.mark('retour à l’aéro', { outfit: '' });
+  await shot('aero');
+
+  await page.context().close();
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  return { trace: { errors, steps: steps.list }, failures };
+};

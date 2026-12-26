@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, int, mix, normalView, normalWorld, positionLocal, positionViewDirection, reflectVector, smoothstep, uniform, uniformArray, vec3 } from 'three/tsl';
 import type { Logo, Shape } from '../../domain/progress/wardrobe/pieces';
-import { DEFAULT_FINISH, GLASSES_REGIONS, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
+import { DEFAULT_FINISH, GLASSES_REGIONS, REGION, REGION_NAMES, type Finish, type RegionName } from './asset-contract';
 
 /**
  * Les couleurs d'une tenue, zone par zone, et les formes portées : le modèle de lunettes (absent : le grand écran), le
@@ -14,8 +14,8 @@ export type Kit = Partial<Record<RegionName, Partial<Finish>>> &
     wearer?: string;
   };
 
-/** Zones des lunettes qui suivent la couleur choisie pour celles du grand écran. */
-export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear' };
+/** Zones qui suivent la couleur choisie pour une autre : les lunettes pour le grand écran, les autres coques pour le casque. */
+export const FOLLOWS: Partial<Record<RegionName, RegionName>> = { lensHalf: 'lens', lensRound: 'lens', eyewearHalf: 'eyewear', shell: 'helmet', shellAlt: 'helmetAlt' };
 
 /**
  * Pour chaque zone, 1 si elle se dessine, 0 si elle appartient à une paire de lunettes qu'on ne porte pas, ou si
@@ -79,6 +79,8 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
   private readonly regionShown: number[];
   /** Prévenu à chaque repeinte (avec les zones seules dessinées, le cas échéant) : l'écusson du maillot suit la tenue (`ChestLogo`). */
   onPaint?: (kit: Kit, only?: readonly RegionName[]) => void;
+  /** Prévenu à chaque repeinte : la coque d'un autre modèle de casque suit la tenue (`HelmetSwap`). */
+  onShape?: (kit: Kit) => void;
   private kit: Kit = {};
 
   /** La dernière tenue peinte : un personnage qui change de modèle la remet sur le nouveau (écusson compris). */
@@ -99,6 +101,17 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     });
     shownOf(kit, only).forEach((s, i) => (this.regionShown[i] = s));
     this.onPaint?.(kit, only);
+    this.onShape?.(kit);
+  }
+
+  /** Cache des zones jusqu'à la prochaine repeinte : la coque d'origine sous celle d'un autre modèle. */
+  hide(regions: readonly RegionName[]): void {
+    for (const name of regions) this.regionShown[REGION[name]] = 0;
+  }
+
+  /** Les zones dessinées en ce moment, 1 ou 0, dans l'ordre des zones. */
+  get shown(): readonly number[] {
+    return this.regionShown;
   }
 
   constructor(kit: Kit = {}) {

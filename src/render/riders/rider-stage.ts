@@ -3,6 +3,7 @@ import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { showBikeOptions } from '../core/bike-options';
 import type { Kit } from '../core/region-material';
 import { createRenderer } from '../core/renderer';
+import { loadHelmet } from '../core/helmet-assets';
 import { preloadLogo } from './chest-logo';
 import { loadPosedFigure, type PosedFigure } from './posed-figure';
 import type { Figure } from '../../shared/figure';
@@ -110,6 +111,8 @@ export async function createRiderStage(canvas: HTMLCanvasElement, kit: Kit = {},
       draw();
       // L'écusson peut arriver après ce dessin : on redessine dès qu'il est chargé.
       if (next.logo) void preloadLogo(next.logo).then(draw);
+      // Un autre casque aussi ; sans lui, l'aéro reste dessiné.
+      if (next.helmetModel && next.helmetModel !== 'aero') void loadHelmet(next.helmetModel).then(draw, () => {});
       void swap(shown, next).catch(() => {}); // le vélo d'avant reste montré
     },
     turn(degrees) {

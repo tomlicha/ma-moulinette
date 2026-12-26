@@ -33,6 +33,9 @@ export interface Framing {
 
 const GLASSES: readonly RegionName[] = ['lens', 'eyewear', 'lensHalf', 'eyewearHalf', 'lensRound', 'eyewearRound'];
 
+/** La coque d'origine et les autres, avec les sangles. */
+const HELMET: readonly RegionName[] = ['helmet', 'helmetAlt', 'liner', 'helmetLiner', 'shell', 'shellAlt', 'shellCore'];
+
 const UPPER = [BONE.pelvis, BONE.spine, BONE.chest, BONE.neck, BONE.upperArmL, BONE.forearmL, BONE.upperArmR, BONE.forearmR];
 
 /** Les zones du modèle de vélo entier : une roue ou un bidon les mêlent, le nœud du cadrage les isole. */
@@ -43,7 +46,8 @@ type Own = Pick<Framing, 'regions' | 'view' | 'bones' | 'under' | 'within' | 'st
 const OWN: Record<Slot, Own> = {
   jersey: { regions: ['jersey', 'jerseyAlt', 'jerseyAccent'], figure: 'run', view: [0.35, 0.12, 1], bones: UPPER },
   shorts: { regions: ['shorts', 'shortsBand'], figure: 'run', view: [0.3, 0.1, 1] },
-  helmet: { regions: ['helmet', 'helmetAlt', 'liner'], figure: 'sport', view: [0.7, 0.35, 1] },
+  helmet: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
+  helmetmodel: { regions: HELMET, figure: 'sport', view: [0.7, 0.35, 1] },
   glasses: { regions: GLASSES, figure: 'sport', view: [0.45, 0.1, 1] },
   lens: { regions: GLASSES, figure: 'sport', view: [0.3, 0.05, 1] },
   // Toute la chaussure du pied droit : ses accents au maillot, son contrefort, ses câbles et molettes.
@@ -84,6 +88,7 @@ export function pieceKit(kit: Kit, f: Framing): Kit {
     if (followed) keys.add(followed);
     if (r === 'runUpper') keys.add('shoe').add('jersey');
     if (GLASSES.includes(r)) keys.add('glasses');
+    if (r === 'shell') keys.add('helmetModel');
   }
   if (f.logo) keys.add('logo');
   if (f.figure === 'bike') keys.add('bike').add('batons').add('disc').add('frontBottle').add('rearBottle');

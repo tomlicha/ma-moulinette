@@ -50,7 +50,7 @@ describe('choisir et porter', () => {
   });
 
   it('donne d’office une paire de gants gris, jamais proposée à un niveau', () => {
-    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'cuissard-blanc', 'chaussettes-vertes', 'combinaison-dynamos', 'sans-lunettes', 'velo-triathlon']);
+    expect(ownedPieces(EMPTY_WARDROBE, []).map((p) => p.id)).toEqual(['gants-gris', 'cuissard-blanc', 'chaussettes-vertes', 'combinaison-dynamos', 'sans-lunettes', 'casque-grimpeur', 'velo-triathlon']);
     for (let n = 2; n <= 60; n++) expect(offerAt(EMPTY_WARDROBE, n).map((p) => p.id)).not.toContain('gants-gris');
     const w = wear(EMPTY_WARDROBE, [], 'glove', 'gants-gris', 'bike');
     expect(w.outfit.glove).toBe('gants-gris');
@@ -269,5 +269,18 @@ describe('le vélo de triathlon et ses options', () => {
   it('retirer une option garde le vélo', () => {
     const w = wear(EMPTY_WARDROBE, owned, 'wheel', 'roue-pleine', 'bike');
     expect(wear(w, owned, 'wheel', undefined, 'bike').outfit).toEqual({ bike: 'velo-triathlon' });
+  });
+});
+
+describe('les modèles de casque', () => {
+  it('le grimpeur est donné à tous ; le porter change la forme, pas la couleur', () => {
+    const w = wear(EMPTY_WARDROBE, [], 'helmetmodel', 'casque-grimpeur', 'bike');
+    expect(paintsOf(w.outfit)).toEqual({ helmetModel: 'climb' });
+  });
+
+  it('sans choix, l’aéro d’origine ; la course à pied garde sa casquette', () => {
+    expect(paintsOf(EMPTY_WARDROBE.outfit).helmetModel).toBeUndefined();
+    expect(slotsOf('run')).not.toContain('helmetmodel');
+    expect(wear(EMPTY_WARDROBE, [], 'helmetmodel', 'casque-grimpeur', 'run').outfit.helmetmodel).toBe('casque-grimpeur');
   });
 });
