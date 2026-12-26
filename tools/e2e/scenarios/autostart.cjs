@@ -132,6 +132,8 @@ async function plannedToday({ browser, url }) {
         woStartHidden: document.getElementById('wo-start')?.hidden ?? null,
         woName: t('wo-name'),
         sessionStarts: (t('log') ?? '').split('premier coup de pédale : démarrage de la séance').length - 1,
+        // Ce qui a précédé une relance inattendue : « séance choisie » (un choix réarme) ou rien (un passage d'écran réarme).
+        journal: (t('log') ?? '').split('\n').filter(Boolean).slice(-14),
       };
     }, label),
   );
@@ -164,6 +166,7 @@ async function plannedToday({ browser, url }) {
   await until(() => document.getElementById('wo-start')?.hidden === true);
   await steps.mark('revenir sur la Sortie la relance au premier coup de pédale', { ride: RIDE_STOP, sessionStarts: 2 });
 
+  if (steps.failures.length) console.log(`  (autostart, journal de la page) ${steps.list.at(-1)?.journal?.join(' | ')}`);
   if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
   await page.context().close();
   return { steps: steps.list, failures: steps.failures };
