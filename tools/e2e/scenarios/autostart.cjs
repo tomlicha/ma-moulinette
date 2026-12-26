@@ -25,6 +25,12 @@ module.exports = async function autostart({ browser, url }) {
     }
   }
 
+  /** Attend qu'un élément soit caché. */
+  async function waitHidden(id, ms = 15_000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms && !(await page.evaluate((id) => document.getElementById(id)?.hidden === true, id))) await sleep(100);
+  }
+
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
@@ -85,7 +91,8 @@ module.exports = async function autostart({ browser, url }) {
   });
   await sleep(300);
   await go('#sortie');
-  await sleep(1500);
+  // La sortie roule déjà : seul le bouton de la séance dit qu'elle est partie, plus ou moins vite selon la charge de la CI.
+  await waitHidden('wo-start');
   await steps.mark('séance choisie en sortie libre puis démarrée', { ride: RIDE_STOP, woStartHidden: true });
 
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
