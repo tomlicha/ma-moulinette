@@ -13,6 +13,8 @@ describe('PedalVoice', () => {
   let rate: { value: number };
   let beat: { value: number };
   let oscillators: number;
+  let modulated: unknown[];
+  let tone: { frequency: { value: number }; Q: { value: number }; type: string };
   let started: number;
   let voice: PedalVoice;
   let logs: string[];
@@ -25,7 +27,9 @@ describe('PedalVoice', () => {
     };
     [gain, rate, beat, oscillators] = [param(), param(), param(), 0];
     let gains = 0;
-    const node = (extra: object) => ({ connect: (n: unknown) => n, ...extra });
+    modulated = [];
+    tone = { frequency: param(), Q: param(), type: '' };
+    const node = (extra: object) => ({ connect: (n: unknown) => (modulated.push(n), n), ...extra });
     const buffer = (length: number) => ({ numberOfChannels: 2, sampleRate: 100, length, getChannelData: () => new Float32Array(length), copyToChannel: () => {} });
     const fake = {
       currentTime: 0,
@@ -34,6 +38,7 @@ describe('PedalVoice', () => {
       createBufferSource: () => node({ start: () => void started++, playbackRate: rate }),
       // Le premier gain est celui du niveau ; les deux suivants font le battement.
       createGain: () => node({ gain: gains++ % 3 === 0 ? gain : param() }),
+      createBiquadFilter: () => Object.assign(tone, node({})),
       createOscillator: () => (oscillators++, node({ frequency: beat, start: () => {} })),
     };
     ctx = fake;
@@ -78,6 +83,13 @@ describe('PedalVoice', () => {
     expect(beat.value).toBe(2);
     voice.apply(still);
     expect(beat.value).toBe(2);
+  });
+
+  it('la chaîne s’éclaircit à chaque poussée : le battement agit aussi sur le filtre', async () => {
+    voice.apply(riding);
+    await settle();
+    expect(tone.type).toBe('lowpass');
+    expect(modulated).toContain(tone.frequency);
   });
 
   it('hors ligne, il reste muet et se redemande plus tard', async () => {
