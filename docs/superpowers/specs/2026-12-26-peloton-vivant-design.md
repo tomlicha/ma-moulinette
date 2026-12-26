@@ -26,6 +26,7 @@ La séance de groupe paraît figée : les autres sont sur une grille fixe, toujo
 - Aucun saut : arrivée, départ, relais et changement de bloc se font en glissant.
 - Un membre que le réseau montre à plus de 30 m reste où il est, comme aujourd'hui.
 - Hors séance de groupe lancée, rien ne change.
+- **Réglé à la réalisation :** la caméra ne montre que le premier rang de derrière (jusqu'à 3,3 m) ; les rangs suivants sont placés dans son dos, sans quoi leurs casques venaient en gros plan au bas de l'image.
 
 ## Façons de faire envisagées
 

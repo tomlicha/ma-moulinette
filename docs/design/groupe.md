@@ -31,7 +31,11 @@ Ce qui manque : la notion de **groupe** côté serveur, une **horloge commune**,
 Chacun roule **en ERG sur son propre palier** : 80 % de la FTP de Lucie, c'est 200 W pour elle et 280 W pour Marc à 350 de FTP. Les deux fournissent le même **effort relatif**. Le groupe avance donc au même rythme **par construction** : sa vitesse est celle du **créateur du groupe** (sa FTP et sa masse, fixées à la création : décision de Tom du 20 novembre 2026, « allure du groupe, distance et vitesse calées sur le leader ») qui roulerait à ce même pourcentage, sur la pente du moment.
 
 - La **puissance réelle** de chacun reste mesurée, affichée et exportée dans son FIT. Elle **n'influe pas** sur la position.
-- Chacun voit les autres **dans le même peloton** : mêmes positions, avec un léger décalage latéral et longitudinal par rang d'arrivée, pour ne pas se superposer.
+- Chacun voit les autres **dans le même peloton**, et les places y bougent (26 décembre 2026, [spec](../superpowers/specs/2026-12-26-peloton-vivant-design.md), [`domain/group/pack.ts`](../../src/domain/group/pack.ts)) :
+  - **relais** toutes les 30 s, réglés sur l'horloge du groupe, le joueur compris ; à deux de front on remonte à gauche et la tête redescend par la droite, en file la tête s'écarte et redescend à la queue ;
+  - **selon le bloc** : deux de front et serré en récupération (jusqu'à 65 % de la FTP), deux de front au tempo, en file au-delà de 90 % (deux files au-delà de 12) ; à deux, côte à côte en récupération et en relais dès qu'on appuie ;
+  - **arrêt** : après 3 s sans pédaler, un coureur glisse à l'arrière, hors des relais.
+  Ce n'est qu'un placement à l'image : la physique, la distance et le réseau ne changent pas. Quand quelqu'un roule juste derrière, la caméra recule et monte un peu ([`chase-pack.ts`](../../src/render/core/chase-pack.ts)) ; seul le premier rang de derrière est montré, les suivants sont placés dans le dos de la caméra pour qu'aucun casque ne vienne en gros plan.
 - Le **trainer** reçoit la pente comme d'habitude (ERG engagé : la pente est sans effet, voir `parcours-reseau`). Rien ne change pour le matériel.
 
 ### Comment chaque client connaît la position du groupe
@@ -247,7 +251,7 @@ Le meneur (`leader` du groupe : le créateur, ou le plus ancien membre qui reste
 
 - **Dans la vue 3D** : une couronne néon orange, vide, flotte au-dessus de sa tête et grandit avec la distance ([`leader-crown.ts`](../../src/render/riders/leader-crown.ts)). Son nom porte un médaillon à couronne, passe avant les autres et ne disparaît pas avec la distance ; il reste sous le panneau de puissance.
 - **Hors champ** (derrière, sur le côté, ou trop loin pour être dessiné) : un seul chevron au bord de l'écran montre sa direction, avec son nom et la distance ([`leader-sight.ts`](../../src/render/riders/leader-sight.ts), [`leader-chevron-model.ts`](../../src/ui/ride/leader-chevron-model.ts)). Il évite les panneaux, et ne clignote pas quand le meneur longe le bord.
-- **Rare en pratique** : à moins de 30 m, les membres du groupe sont dessinés côte à côte (`group-formation.ts`) ; le chevron sert surtout quand le meneur s'est arrêté ou a décroché.
+- **Rare en pratique** : à moins de 30 m, les membres du groupe sont dessinés dans le peloton (`group-formation.ts`), et même passé derrière dans un relais le meneur n'a pas de chevron ; il sert surtout quand le meneur a décroché.
 - Tests : `leader-crown`, `leader-sight`, `leader-marker`, `leader-chevron-model`, `others.test.ts`, `group-session.test.ts`, et le scénario `npm run e2e -- group`.
 
 ### Allure du créateur (20 novembre 2026)

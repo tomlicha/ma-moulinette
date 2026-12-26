@@ -10,6 +10,7 @@ import { IDLE_POWER_W } from '../../domain/group/follow';
 import { Pack, packEffort, type PackRider } from '../../domain/group/pack';
 import type { Workout } from '../../domain/workout/model';
 import type { RemoteRiderView } from '../../infra/net/world-client';
+import { clearOfCamera, IN_FRAME_M } from '../core/chase-pack';
 
 /** Ce que la vue sait de la séance de groupe qui roule. */
 export interface PackInfo {
@@ -32,9 +33,8 @@ export interface Formation {
 
 /** Sans pédaler ce temps, on glisse à l'arrière ; une roue libre plus courte ne change rien, en s. */
 const IDLE_AFTER_S = 3;
-/** « Derrière » pour la caméra : entre ces deux avances, en m. */
-const BEHIND_FAR_M = -8;
-const BEHIND_NEAR_M = -0.5;
+/** Plus loin derrière que cela, un coureur fait reculer la caméra (s'il reste dans son champ : `IN_FRAME_M`), en m. */
+const BEHIND_M = 0.5;
 /** Numéros des coureurs virtuels : loin de ceux que la salle donne en pratique. */
 const VIRTUAL_SLOT = 60_000;
 /** Hors groupe, les coureurs virtuels roulent au tempo. */
@@ -118,9 +118,9 @@ export class GroupFormation {
     const placed = all.map((r) => {
       if (!own.has(r)) return r;
       const { alongM, sideM } = places.get(r.groupRank!)!;
-      behind ||= alongM < BEHIND_NEAR_M && alongM > BEHIND_FAR_M;
+      behind ||= alongM < -BEHIND_M && alongM >= -IN_FRAME_M;
       // Ma vitesse, pas la sienne propre : un écart déclencherait les dépassements, qui déferaient les places.
-      return { ...r, point: along(pointAt, self.dist + alongM), speedMs: self.speedMs, sideM, inPack: true as const };
+      return { ...r, point: along(pointAt, self.dist + clearOfCamera(alongM)), speedMs: self.speedMs, sideM, inPack: true as const };
     });
     return { riders: placed, selfSideM: places.get(selfId)!.sideM, behind };
   }

@@ -36,6 +36,15 @@ describe('GroupFormation', () => {
     expect(out.behind).toBe(true);
   });
 
+  it('personne à la place de la caméra : au-delà du premier rang de derrière, on passe dans son dos', () => {
+    // En file à l'effort, je mène : Lucie 3,2 m derrière, Marc au rang suivant.
+    const hard: Workout = { ...workout, steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 1, to: 1 } }] };
+    const out = new GroupFormation().update(0.05, [rider(2, me, 1), rider(3, me, 2)], self, info({ selfRank: 0, workout: hard }), pointAt);
+    expect(out.riders[0]!.point.x).toBeCloseTo(me - 3.2);
+    expect(out.riders[1]!.point.x).toBeLessThan(me - 8);
+    expect(out.behind).toBe(true);
+  });
+
   it('au départ, ceux de derrière sont derrière la ligne, pas sur moi', () => {
     const out = new GroupFormation().update(0.05, [rider(2, 0, 1)], { ...self, dist: 0 }, info({ selfRank: 0 }), pointAt);
     expect(out.riders[0]!.point.x).toBeCloseTo(-2.6);

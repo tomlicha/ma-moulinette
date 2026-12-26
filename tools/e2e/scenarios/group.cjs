@@ -225,7 +225,8 @@ module.exports = async function group({ playwright, browser, url }) {
 
   await click('ride-toggle');
 
-  // Séance de groupe : la salle nous met dans un groupe qui part dans une seconde.
+  // Séance de groupe : la salle nous met dans un groupe qui part dans une seconde. Palier de récupération : à deux, on y roule
+  // côte à côte, sans relais (domain/group/pack.ts), et Lucie reste à la même place tout le scénario.
   await sleep(500);
   socket.send(
     JSON.stringify({
@@ -233,7 +234,7 @@ module.exports = async function group({ playwright, browser, url }) {
       group: {
         id: 'g1',
         name: 'Groupe de Lucie',
-        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.7, to: 0.7 } }], messages: [{ atS: 0, text: 'Message de séance (test)', durationS: 600 }] },
+        workout: { name: 'Palier', steps: [{ kind: 'steady', durationS: 600, target: { kind: 'ftp', from: 0.6, to: 0.6 } }], messages: [{ atS: 0, text: 'Message de séance (test)', durationS: 600 }] },
         courseId: 'erables',
         t0: Date.now() + 1000,
         members: [{ slot: 2, name: 'Lucie' }, { slot: 1, name: 'Tom L.' }],
@@ -359,6 +360,30 @@ module.exports = async function group({ playwright, browser, url }) {
   const hidden = await page.evaluate(() => document.getElementById('virtual-row')?.hidden);
   await steps.mark('trois coureurs virtuels rejoignent la séance', () => (!hidden && count === 3 ? undefined : `${count} virtuel(s) dans l'encart, réglage caché : ${hidden}`));
   await shot('6-virtuels');
+
+  // À quatre, le peloton tient sur deux rangs et tourne toutes les 30 s : quand du monde passe derrière, la caméra recule
+  // (`data-chase` sur le canevas, en m).
+  const chaseIs = (min, max) => page.evaluate(([min, max]) => {
+    const v = Number(document.querySelector('canvas[data-chase]')?.dataset.chase);
+    return v >= min && v <= max;
+  }, [min, max]);
+  const until = async (fn, ms) => {
+    for (const t = Date.now(); Date.now() - t < ms; await sleep(150)) if (await fn()) return true;
+    return false;
+  };
+  const chase = () => page.evaluate(() => document.querySelector('canvas[data-chase]')?.dataset.chase ?? null);
+  const pulled = await until(() => chaseIs(5.5, 6), 120_000);
+  const pulledAt = await chase();
+  await steps.mark('peloton : la caméra recule quand du monde est derrière', () => (pulled ? undefined : `caméra à ${pulledAt} m`));
+  await shot('10-peloton-recul');
+  await page.evaluate(() => {
+    const e = document.getElementById('virtual');
+    e.value = '0';
+    e.dispatchEvent(new Event('input'));
+  });
+  const back = await until(() => chaseIs(4.4, 4.4), 60_000);
+  const backAt = await chase();
+  await steps.mark('seul de nouveau : la caméra revient', () => (back ? undefined : `caméra à ${backAt} m`));
   await click('ride-toggle');
   clearInterval(timer);
   // Bruit attendu : la synchronisation du compte (404 de la maquette) et la première connexion, avant la salle simulée.
