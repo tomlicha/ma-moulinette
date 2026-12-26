@@ -758,6 +758,28 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calcul�
 
 Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
 
+## Le décor de Noël : un lot par sorte d'objet, pas par case (26 décembre 2026)
+
+Recensement du Col (Noël + hiver) : **6 209 lots d'instances, dont 5 700 de 16 instances ou moins**. Presque tous sont ceux de Noël : le décor était rangé par cases de 300 m, une par sorte d'objet (sapin, cadeau, bonhomme, sucre d'orge, poteau, et cordon, ampoules et halo des deux guirlandes), soit onze lots par case et 2 à 6 instances chacun. À chacun son état de nœuds (three.js y met l'identité du lot) et son appel de dessin, pour tous les passages d'ombre.
+
+Banc (Col, Noël ou hiver seul, 8 km/h, téléphone ×4 `quality=low`) : l'hiver seul ne coûte presque rien (151 appels de dessin, 17,7 ms par image au 50e centile) ; **Noël seul ajoute 64 appels et fait passer le processeur de 28 à 41 ms par image** (image au 50e centile 17,7 → 44,7 ms).
+
+**Retenu** : `buildChristmas` fait **un lot par sorte d'objet pour tout le réseau**, dont `NearbyInstances` ne garde que les instances à portée du cycliste (650 m ; 250 m pour halos et cordons de sapins, comme avant), recompactées en tête du lot tous les 20 m. Plus de lot par case, donc plus de sphère englobante par case : les lots ne sont plus écartés du champ (`frustumCulled = false`), et ce qui est derrière le cycliste est dessiné (ses sommets seulement).
+
+| Col, Noël + hiver, 8 km/h (médiane de 4) | Cases (main) | Un lot par sorte |
+|---|---|---|
+| Appels de dessin, ordinateur | 221 | **174** |
+| Appels de dessin, téléphone ×4 | 215 | **166** |
+| Triangles, ordinateur / téléphone ×4 | 2,58 M / 2,00 M | 2,80 M / 2,22 M (+9 à +11 %) |
+| Téléphone ×4, image au 50e centile | 45,2 ms | **36,2 ms** (−20 %) |
+| Téléphone ×4, image au 95e centile | 62,8 ms | **52,4 ms** (−17 %) |
+| Téléphone ×4, images par seconde | 21,3 | **29,4** |
+| Ordinateur, image au 50e centile | 17,1 ms | 17,2 ms (plafonné par l'écran) |
+| Lancement, `compileMs` ordinateur / téléphone ×4 | 1,88 s / 14,1 s | **1,53 s / 11,5 s** (−18 %) |
+| Première image, ordinateur / téléphone ×4 | 8,0 s / 48,1 s | 7,5 s / 45,5 s |
+
+Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est plus écarté par case) ; sur un GPU lent plutôt que sur un processeur lent, le gain serait donc moindre. À surveiller sur un vrai téléphone.
+
 ## Les shaders : où va la compilation du lancement (26 décembre 2026)
 
 Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/run-bench.mjs` : modules WGSL et pipelines demandés au GPU, et leur durée) :

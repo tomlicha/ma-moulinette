@@ -1,3 +1,4 @@
+import type * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
@@ -36,11 +37,28 @@ describe('décor de Noël', () => {
 describe('dessin du décor de Noël', () => {
   it('une fois placé, ne dessine que les abords du cycliste', () => {
     const { group, update } = drain(buildChristmas(places));
-    const drawn = () => group.children.filter((c) => c.visible).reduce((n, c) => n + c.children.length, 0);
+    const drawn = () => group.children.reduce((n, c) => n + ((c as THREE.InstancedMesh).count ?? 0), 0);
     const all = drawn();
     const at = places.trees[0]!;
     update(at.x, at.z);
     expect(drawn()).toBeGreaterThan(0);
     expect(drawn()).toBeLessThan(all / 8);
+  });
+
+  it('un lot par sorte d’objet pour tout le réseau, et jamais écarté du champ : seules les instances proches restent', () => {
+    const { group } = drain(buildChristmas(places));
+    expect(group.children.length).toBeLessThanOrEqual(12);
+    for (const c of group.children) expect(c.frustumCulled).toBe(false);
+  });
+
+  it('suit le cycliste : ce qui était loin revient quand il s’en approche', () => {
+    const { group, update } = drain(buildChristmas(places));
+    const drawn = () => group.children.reduce((n, c) => n + (c as THREE.InstancedMesh).count, 0);
+    const [a, b] = [places.trees[0]!, places.trees[places.trees.length - 1]!];
+    update(a.x, a.z);
+    const near = drawn();
+    update(b.x, b.z);
+    update(a.x, a.z);
+    expect(drawn()).toBe(near);
   });
 });

@@ -4,6 +4,7 @@ import { mulberry32 } from '../core/noise';
 import { gifts } from './christmas-gifts';
 import { POLE_LAT_M, type ChristmasLayout, type Spot } from './christmas-layout';
 import { BULBS, fairyBulbsSteps, fairyMaterials, firRopeSteps } from './fairy-lights';
+import { NearbyInstances } from './nearby-instances';
 import { Kit } from './places';
 
 /**
@@ -35,8 +36,7 @@ const GARLAND_TOP_M = 5.4;
 const GARLAND_SAG_M = 1;
 /** Au-delà, halos et cordons des sapins ne se voient plus : on les épargne à la carte graphique, en m. */
 const HALO_VISIBLE_M = 250;
-/** Côté d'une case, et distance au-delà de laquelle elle n'est plus dessinée, en m. */
-const CELL_M = 300;
+/** Distance au-delà de laquelle une instance n'est plus dessinée, en m. */
 const VISIBLE_M = 650;
 
 const TIERS = [
@@ -131,54 +131,38 @@ function* treeLights(rand: () => number): Steps<LightsShape> {
   return { rope, ...(yield* fairyBulbsSteps(spots, 0.13, 0.3, 0)) };
 }
 
-/** Les places rangées par case. */
-function cells<T>(items: readonly T[], at: (item: T) => Spot): Map<string, T[]> {
-  const out = new Map<string, T[]>();
-  for (const item of items) {
-    const p = at(item);
-    const key = `${Math.floor(p.x / CELL_M)},${Math.floor(p.z / CELL_M)}`;
-    const list = out.get(key);
-    if (list) list.push(item);
-    else out.set(key, [item]);
-  }
-  return out;
-}
-
 export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
   const group = new THREE.Group();
-  const parts: { x: number; z: number; group: THREE.Group }[] = [];
-  const byKey = new Map<string, THREE.Group>();
-  const cellGroup = (key: string): THREE.Group => {
-    let g = byKey.get(key);
-    if (!g) {
-      g = new THREE.Group();
-      byKey.set(key, g);
-      group.add(g);
-      const [i, j] = key.split(',').map(Number) as [number, number];
-      parts.push({ x: (i + 0.5) * CELL_M, z: (j + 0.5) * CELL_M, group: g });
-    }
-    return g;
-  };
+  /** Les lots (un par sorte d'objet pour tout le réseau), recompactés autour du cycliste : un appel de dessin par sorte. */
+  const near: THREE.InstancedMesh[] = [];
+  const closeUp: THREE.InstancedMesh[] = [];
 
   const solid = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 });
   const dummy = new THREE.Object3D();
+  /** Un lot d'instances de `geo`, une à chaque place. */
+  const lot = (geo: THREE.BufferGeometry, material: THREE.Material, spots: readonly Spot[], scaled = true): THREE.InstancedMesh | undefined => {
+    if (spots.length === 0) return undefined;
+    const mesh = new THREE.InstancedMesh(geo, material, spots.length);
+    spots.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.yaw, 0);
+      dummy.scale.setScalar(scaled ? s.scale : 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.frustumCulled = false; // `NearbyInstances` ne garde que les instances proches : la sphère de tout le lot ne dit rien
+    group.add(mesh);
+    return mesh;
+  };
   /** Une instance de `geo` à chaque place. */
   const scatter = function* (geo: THREE.BufferGeometry, spots: readonly Spot[], shadows: boolean, scaled = true): Steps {
-    for (const [key, list] of cells(spots, (s) => s)) {
-      const mesh = new THREE.InstancedMesh(geo, solid, list.length);
-      list.forEach((s, i) => {
-        dummy.position.set(s.x, s.y, s.z);
-        dummy.rotation.set(0, s.yaw, 0);
-        dummy.scale.setScalar(scaled ? s.scale : 1);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-      });
+    const mesh = lot(geo, solid, spots, scaled);
+    if (mesh) {
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
-      mesh.computeBoundingSphere();
-      cellGroup(key).add(mesh);
-      yield; // une case à la fois : des milliers d'instances en tout
+      near.push(mesh);
     }
+    yield;
   };
   const geometry = (k: Kit) => k.mesh().geometry;
   const treeGeo = geometry(tree(mulberry32(2512)));
@@ -199,32 +183,16 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
 
   const lights = fairyMaterials();
   yield;
-  /** Les halos (et les cordons enroulés aux sapins), avec leur case : masqués de loin. */
-  const details: { x: number; z: number; mesh: THREE.InstancedMesh }[] = [];
-  /** Une instance de la guirlande `geo` à chaque place, rangée par case. */
+  /** Une instance de la guirlande `shape` à chaque place : les halos (et les cordons des sapins) ne se voient que de près. */
   const hang = function* (shape: LightsShape, spots: readonly Spot[], fineRope: boolean): Steps {
-    for (const [key, list] of cells(spots, (s) => s)) {
-      const add = (geo: THREE.BufferGeometry, material: THREE.Material) => {
-        const mesh = new THREE.InstancedMesh(geo, material, list.length);
-        list.forEach((s, i) => {
-          dummy.position.set(s.x, s.y, s.z);
-          dummy.rotation.set(0, s.yaw, 0);
-          dummy.scale.setScalar(s.scale);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
-        });
-        mesh.computeBoundingSphere();
-        cellGroup(key).add(mesh);
-        return mesh;
-      };
-      const rope = add(shape.rope, lights.rope);
-      add(shape.core, lights.core);
-      const halo = add(shape.halo, lights.halo);
-      halo.renderOrder = 2;
-      const [i, j] = key.split(',').map(Number) as [number, number];
-      for (const mesh of fineRope ? [halo, rope] : [halo]) details.push({ x: (i + 0.5) * CELL_M, z: (j + 0.5) * CELL_M, mesh });
-      yield;
-    }
+    const rope = lot(shape.rope, lights.rope, spots);
+    const core = lot(shape.core, lights.core, spots);
+    const halo = lot(shape.halo, lights.halo, spots);
+    if (halo) halo.renderOrder = 2;
+    for (const mesh of rope && fineRope ? [halo, rope] : [halo]) if (mesh) closeUp.push(mesh);
+    if (rope && !fineRope) near.push(rope);
+    if (core) near.push(core);
+    yield;
   };
   const treeLightsShape = yield* treeLights(mulberry32(2612));
   yield;
@@ -238,9 +206,11 @@ export function* buildChristmas(places: ChristmasLayout): Steps<Christmas> {
   );
   yield;
 
+  const far = new NearbyInstances(near, VISIBLE_M);
+  const close = new NearbyInstances(closeUp, HALO_VISIBLE_M);
   const update = (x: number, z: number) => {
-    for (const p of parts) p.group.visible = Math.hypot(p.x - x, p.z - z) < VISIBLE_M + CELL_M * 0.7;
-    for (const h of details) h.mesh.visible = Math.hypot(h.x - x, h.z - z) < HALO_VISIBLE_M + CELL_M * 0.7;
+    far.update(x, z);
+    close.update(x, z);
   };
   return { group, update };
 }
