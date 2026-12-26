@@ -34,6 +34,7 @@ import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
+import { inflateChristmas } from './baked-christmas';
 import { inflateCityBuildings, inflateCityStreets } from './baked-city';
 import type { BakedWorld, BakeSink } from './baked-world';
 import { inflateSpots } from './baked-spots';
@@ -837,8 +838,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   // Ni arbre ni rocher contre le panneau d'un virage numéroté.
   const signSpots = hairpinSigns(layout).map((h) => ({ x: h.x, z: h.z, r: 2.5 }));
   // Le décor de Noël évite les bâtiments et les abords des routes du ciel ; la végétation, elle, ne pousse pas autour de ses sapins de carrefour.
-  const xmas = opts.christmas ? yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]) : undefined;
-  if (xmas && mouths.length) {
+  // Précalculé, il l'est déjà débarrassé des rues transversales et de la fête du jour de course : ces deux tris n'ont pas lieu.
+  const bakedXmas = opts.christmas && opts.baked?.christmas ? inflateChristmas(opts.baked.christmas) : undefined;
+  const xmas = opts.christmas ? (bakedXmas ?? (yield* christmasLayoutSteps(layout, [...places.clearings, ...skyRoad.clearings]))) : undefined;
+  if (xmas && !bakedXmas && mouths.length) {
     // Aucun décor de Noël au milieu d'une rue transversale.
     const open = (t: { x: number; z: number }) => !inCrossStreet(mouths, t.x, t.z, 0.5);
     xmas.canes = xmas.canes.filter(open);
@@ -851,7 +854,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   }
   // Le jour de course, à l'arrivée de Montréal : ni décor de Noël, ni rue garnie, ni arbre dans la fête.
   const raced = raceClearings(layout, RACE_CLEAR_M);
-  if (xmas) {
+  if (xmas && !bakedXmas) {
     // La boîte des cercles d'abord : presque tous les arbres du réseau en sont loin.
     const box = raced.reduce((b, c) => ({ x0: Math.min(b.x0, c.x - c.r), x1: Math.max(b.x1, c.x + c.r), z0: Math.min(b.z0, c.z - c.r), z1: Math.max(b.z1, c.z + c.r) }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
     const calm = (t: { x: number; z: number }) => t.x < box.x0 || t.x > box.x1 || t.z < box.z0 || t.z > box.z1 || !raced.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < c.r);
@@ -863,6 +866,7 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
     xmas.gifts = xmas.gifts.filter(calm);
     xmas.garlands = xmas.garlands.filter((g) => calm(g.a) && calm(g.b));
     yield;
+    opts.capture?.christmas(xmas);
   }
   const treeSpots = xmas ? xmas.trees.filter((t) => t.scale === 1.5).map((t) => ({ x: t.x, z: t.z, r: 6 })) : [];
   // Les voitures garées et le mobilier des rues, autour du cycliste seulement : ils laissent la place au décor de Noël.
