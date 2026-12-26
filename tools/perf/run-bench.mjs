@@ -80,10 +80,47 @@ try {
   // `CPU=3` : processeur de la page ralenti 3 fois, pour imiter une machine plus faible.
   if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
   await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR ?? 1), mobile: false });
+  // `SPY=1` : compte les programmes que la page demande au GPU (modules WGSL, pipelines) et leur durée de création.
+  if (process.env.SPY) {
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const s = (window.__spy = { modules: 0, wgslBytes: 0, render: 0, compute: 0, asyncDone: [], inflightMax: 0, labels: {}, sync: 0, syncMs: 0 });
+        let inflight = 0;
+        const P = GPUDevice.prototype;
+        const csm = P.createShaderModule;
+        const sizes = new WeakMap();
+        s.slow = [];
+        P.createShaderModule = function (d) { s.modules++; s.wgslBytes += (d.code || '').length; const m = csm.call(this, d); sizes.set(m, (d.code || '').length); return m; };
+        for (const name of ['createRenderPipelineAsync', 'createComputePipelineAsync']) {
+          const o = P[name];
+          P[name] = function (d) {
+            s[name.includes('Render') ? 'render' : 'compute']++;
+            const t = performance.now();
+            const order = s.render + s.compute;
+            inflight++; s.inflightMax = Math.max(s.inflightMax, inflight);
+            const k = (d.label || '').replace(/[0-9]+/g, '#').slice(0, 40);
+            s.labels[k] = (s.labels[k] || 0) + 1;
+            const kb = Math.round(((sizes.get(d.vertex && d.vertex.module) || 0) + (sizes.get(d.fragment && d.fragment.module) || 0)) / 1024);
+            return o.call(this, d).finally(() => { inflight--; const ms = Math.round(performance.now() - t); s.asyncDone.push(ms); s.slow.push([ms, kb, d.label]); (s.firsts ??= {})[order] = [Math.round(t), ms, kb]; });
+          };
+        }
+        for (const name of ['createRenderPipeline', 'createComputePipeline']) {
+          const o = P[name];
+          P[name] = function (d) { const t = performance.now(); const r = o.call(this, d); s.sync++; s.syncMs += performance.now() - t; return r; };
+        }
+      })();`,
+    });
+  }
   for (let r = 0; r < Number(repeats); r++) {
     await send('Page.navigate', { url: `http://localhost:${PORT}/tools/perf/${process.env.PAGE ?? 'ride-bench'}.html?${query}` });
     const t0 = Date.now();
-    let profiled = !process.env.PROFILE;
+    // `PROFILE_START=1` : le profil couvre le lancement (de la navigation à `rolling`), au lieu de 8 s de route.
+    if (process.env.PROFILE_START) {
+      await send('Profiler.enable');
+      await send('Profiler.setSamplingInterval', { interval: 500 });
+      await send('Profiler.start');
+    }
+    let profiled = !(process.env.PROFILE || process.env.PROFILE_START);
     for (;;) {
       await sleep(profiled ? 500 : 100);
       if (!profiled) {
@@ -96,11 +133,14 @@ try {
         if (t === 'rolling') {
           // `PROFILE=1` : profil du processeur pendant 8 s de route, temps propre par fonction.
           profiled = true;
-          await send('Profiler.enable');
-          await send('Profiler.setSamplingInterval', { interval: 200 });
-          await send('Profiler.start');
-          await sleep(8000);
+          if (!process.env.PROFILE_START) {
+            await send('Profiler.enable');
+            await send('Profiler.setSamplingInterval', { interval: 200 });
+            await send('Profiler.start');
+            await sleep(8000);
+          }
           const { profile } = await send('Profiler.stop');
+          if (process.env.PROFILE_OUT) writeFileSync(process.env.PROFILE_OUT, JSON.stringify(profile));
           const self = new Map();
           const byId = new Map(profile.nodes.map((n) => [n.id, n]));
           const dt = profile.timeDeltas;
@@ -141,6 +181,15 @@ try {
       if (Date.now() - t0 > 600_000) throw new Error(`le banc n'a pas fini : ${errors.join(' | ')}`);
     }
     const res = await evaluate(send, 'window.__bench');
+    if (process.env.SPY) {
+      const spy = await evaluate(send, 'JSON.stringify(window.__spy)');
+      const s = JSON.parse(spy);
+      const d = s.asyncDone.sort((a, b) => a - b);
+      console.log('SPY', JSON.stringify({ modules: s.modules, wgslKB: Math.round(s.wgslBytes / 1024), render: s.render, compute: s.compute, sync: s.sync, syncMs: Math.round(s.syncMs), inflightMax: s.inflightMax, asyncMed: d[d.length >> 1], asyncP90: d[Math.floor(d.length * 0.9)], asyncMax: d[d.length - 1], asyncSum: d.reduce((a, b) => a + b, 0) }));
+      console.log('SPYFIRST', JSON.stringify(Object.entries(s.firsts).slice(0, 5)));
+      console.log('SPYSLOW', JSON.stringify(s.slow.sort((a, b) => b[0] - a[0]).slice(0, 8)));
+      console.log('SPYLABELS', JSON.stringify(Object.entries(s.labels).sort((a, b) => b[1] - a[1]).slice(0, 12)));
+    }
     // `SHOT=fichier.png` : l'image de la fin du passage, pour vérifier ce que l'on mesure.
     if (process.env.SHOT) {
       const { data } = await send('Page.captureScreenshot', { format: 'png' });

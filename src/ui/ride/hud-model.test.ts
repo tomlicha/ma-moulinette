@@ -15,6 +15,7 @@ import {
   turnArrow,
   upcoming,
   zoneLabel,
+  markPowerW,
   paceOnZoneBar,
   runCue,
   runStepLeft,
@@ -334,5 +335,20 @@ describe('séance de course', () => {
     expect(paceGapS(undefined, 3.5)).toBeUndefined();
     expect(paceOf(3.5)).toBe('4:46');
     expect(kmh(3.5)).toBe('12,6 km/h');
+  });
+});
+
+describe('markPowerW : le repère de la barre de zones', () => {
+  it('reste sur la cible tant que l’écart est de moins de 3 W', () => {
+    expect([147, 148, 149, 150, 151].map((p) => markPowerW(p, 149))).toEqual([149, 149, 149, 149, 149]);
+  });
+
+  it('suit la puissance à partir de 3 W d’écart', () => {
+    expect(markPowerW(146, 149)).toBe(146);
+    expect(markPowerW(152, 149)).toBe(152);
+  });
+
+  it('suit la puissance sans cible unique', () => {
+    expect(markPowerW(148, undefined)).toBe(148);
   });
 });
