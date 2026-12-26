@@ -313,7 +313,8 @@ module.exports = async function group({ playwright, browser, url }) {
   await waitFor(() => {
     const row = [...document.querySelectorAll('.rn-row')].find((r) => /Lucie/.test(r.textContent));
     return document.querySelector('.leader-beacon')?.hidden === false && row?.querySelector('.rn-gap')?.textContent !== '0 m';
-  }, 30000);
+    // Il faut 30 m d'avance sur elle, et une page de CI peut rester figée plus de 20 s d'affilée.
+  }, 90_000);
   await sleep(700); // le chevron glisse jusqu'à sa place, les panneaux sont remesurés
   const away = await leader();
   await steps.mark('séance de groupe : meneur séparé, un chevron le montre hors des panneaux', () => {
