@@ -778,7 +778,20 @@ Banc (Col, Noël ou hiver seul, 8 km/h, téléphone ×4 `quality=low`) : l'hiver
 | Lancement, `compileMs` ordinateur / téléphone ×4 | 1,88 s / 14,1 s | **1,53 s / 11,5 s** (−18 %) |
 | Première image, ordinateur / téléphone ×4 | 8,0 s / 48,1 s | 7,5 s / 45,5 s |
 
-Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est plus écarté par case) ; sur un GPU lent plutôt que sur un processeur lent, le gain serait donc moindre. À surveiller sur un vrai téléphone.
+Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est plus écarté par case).
+
+**Sur un vrai Pixel 9** (Chrome 159, serveur de dev par USB, 923 × 411, `quality=low`, Col Noël + hiver, 8 km/h, `ANDROID=1` dans `tools/perf/run-bench.mjs`, trois tours en alternance, médiane de 8 passages) :
+
+| | main | Un lot par sorte |
+|---|---|---|
+| Appels de dessin | 235 | **181** |
+| Triangles | 2,10 M | 2,28 M (+8,5 %) |
+| Processeur par image, 50e / 95e centile | 18,2 / 29,5 ms | **13,9 / 26,2 ms** (−24 % / −11 %) |
+| Images par seconde | 47,5 | **53,3** |
+| Shaders du lancement (`compileMs`) | 6,35 s | **5,21 s** (−18 %) |
+| Première image | 54,1 s | 51,5 s |
+
+Le gain du substitut ×4 (−20 % d'image) se confirme, en processeur (−24 %). La carte graphique du Pixel 9 n'est pas limitante : les triangles en plus ne coûtent rien. **Le téléphone chauffe** (29 → 37 °C en une demi-heure, gros cœur de 3,1 à 1,7–2 GHz, 57 → 44 i/s sur la même version) : les tours alternent les deux versions pour répartir la chauffe, mais les valeurs absolues d'un tour à l'autre ne se comparent pas. Le Pixel 9 tient les 60 i/s à froid ; son lancement reste le point faible (10 s de tâches longues, première image à plus de 50 s avec le serveur de dev).
 
 ## Les shaders : où va la compilation du lancement (26 décembre 2026)
 
