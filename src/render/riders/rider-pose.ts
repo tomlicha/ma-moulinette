@@ -211,11 +211,15 @@ const CHEST_EXTRA = -9 * DEG;
 /** Cou tendu vers l'avant et tête presque droite : le regard reste sur la route. */
 const NECK_ANGLE = 38 * DEG;
 const HEAD_ANGLE = 74 * DEG;
-/** Coudes nettement fléchis : 90 % de la longueur des bras entre épaule et poignet, le buste plus couché. */
-const REACH = 0.9;
+/** Coudes souples : 94 % de la longueur des bras entre épaule et poignet, l'avant-bras descend vers la main sans casser le poignet. */
+const REACH = 0.94;
+/** Coudes rentrés, presque à l'aplomb des épaules, comme sur les cocottes en vrai : ce qu'ils s'écartent en se pliant. */
+const ELBOW_OUT = 0.08;
+/** Vers où se plie le coude d'un bras sur sa cocotte. */
+export const elbowPole = (side: 1 | -1): V3 => v3(side * ELBOW_OUT, -0.5, -0.8);
 
 /**
- * Attitude du coureur. Assis, le tronc reste immobile. En danseuse, le bassin se lève de la selle, les bras se tendent
+ * Attitude du coureur. Assis, le bassin roule à peine à chaque coup de pédale et les épaules compensent. En danseuse, le bassin se lève de la selle, les bras se tendent
  * et le bassin bascule vers la jambe qui pousse, les épaules compensant un peu en sens inverse (nul à l'angle de
  * référence, manivelles à l'horizontale, où le modèle est lié au squelette).
  */
@@ -228,7 +232,7 @@ export interface Stance {
   pelvisRock: number;
   chestRock: number;
 }
-export const SEATED: Stance = { lift: 0, reach: REACH, pelvisRock: 0, chestRock: 0 };
+export const SEATED: Stance = { lift: 0, reach: REACH, pelvisRock: 2.5 * DEG, chestRock: -1.5 * DEG };
 export const STANDING: Stance = { lift: 0.04, reach: 0.97, pelvisRock: 5 * DEG, chestRock: -3 * DEG };
 
 const dirAt = (angle: number) => v3(0, Math.sin(angle), Math.cos(angle));
@@ -237,14 +241,14 @@ const LEFT = v3(1, 0, 0);
 const leftRolled = (roll: number) => v3(Math.cos(roll), Math.sin(roll), 0);
 
 /** Vers où vont les phalanges sur une cocotte : la main un peu plongeante. */
-export const HOOD_DIR: V3 = v3(0, Math.sin(-0.3), Math.cos(-0.3));
+export const HOOD_DIR: V3 = v3(0, Math.sin(-0.225), Math.cos(-0.225));
 
 /**
  * Prise des cocottes : poignet en arrière, au-dessus et en dehors du point d'appui, la main un peu plongeante. La paume
  * se pose derrière le bec et les doigts passent sous la cocotte (la main est modelée pour, `tools/assets/hand.ts`).
  */
 function handTargets(hood: V3, side: 1 | -1): { wrist: V3; knuckle: V3 } {
-  const wrist = offset(hood, [v3(side, 0, 0), 0.027], [v3(0, 1, 0), 0.042], [v3(0, 0, 1), -0.04]);
+  const wrist = offset(hood, [v3(side, 0, 0), 0.027], [v3(0, 1, 0), 0.039], [v3(0, 0, 1), -0.0445]);
   return { wrist, knuckle: offset(wrist, [HOOD_DIR, 0.1]) };
 }
 
@@ -378,7 +382,7 @@ function armOf(fit: BikeFit, stance: Stance, body: Body, sh: V3, side: 1 | -1): 
     return { elbow, hand: { wrist, knuckle: offset(wrist, [y, body.hand]) }, left: x };
   }
   const hand = handTargets(side === 1 ? fit.hoodL : fit.hoodR, side);
-  const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, v3(side * 0.55, -0.15, -0.8));
+  const elbow = twoBone(sh, hand.wrist, body.upperArm, body.forearm, elbowPole(side));
   if (shape === 'hood') return { elbow, hand, left: LEFT };
   // Une autre forme de main se tourne comme celle du cycliste sur sa cocotte.
   const { x, y } = turnedHand(shape, side, sub(hand.knuckle, hand.wrist));

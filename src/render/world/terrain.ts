@@ -135,6 +135,12 @@ function groundColor(layout: WorldLayout, x: number, z: number, y: number, ny: n
  * (différences centrées, une rangée de plus de chaque côté) : aucune couture d'éclairage entre deux morceaux.
  * Par étapes, une rangée de sommets à la fois.
  */
+/** Les hauteurs d'une grille de sol et ses talus entre deux lacets, par sommet (marge comprise) : ce que l'échantillonnage coûte. */
+export interface SampledGrid {
+  heights: Float32Array;
+  between: Uint8Array;
+}
+
 function* gridMeshSteps(
   layout: WorldLayout,
   x0: number,
@@ -151,6 +157,8 @@ function* gridMeshSteps(
   winter = false,
   /** Le relief lointain, qui n'est jamais vu de près : la seule couleur vue de loin, sans le détail du sol. */
   farOnly = false,
+  /** Les hauteurs déjà échantillonnées (relues d'un fichier) ; vide, elle reçoit celles que cette grille calcule. */
+  memo?: Partial<SampledGrid>,
 ): Steps<THREE.BufferGeometry> {
   const sx = w / nx;
   const sz = h / nz;
@@ -158,13 +166,22 @@ function* gridMeshSteps(
   const heights = new Float32Array(cols * (nz + 3));
   /** Talus entre deux branches de lacet, par sommet (voir `wallVertices`). */
   const between = new Uint8Array(cols * (nz + 3));
-  for (let b = -1; b <= nz + 1; b++) {
-    yield;
-    for (let a = -1; a <= nx + 1; a++) {
-      const i = (b + 1) * cols + (a + 1);
-      scratch.between = false;
-      heights[i] = sample(x0 + a * sx, z0 + b * sz) - drop;
-      between[i] = scratch.between ? 1 : 0;
+  if (memo?.heights?.length === heights.length && memo.between?.length === between.length) {
+    heights.set(memo.heights);
+    between.set(memo.between);
+  } else {
+    for (let b = -1; b <= nz + 1; b++) {
+      yield;
+      for (let a = -1; a <= nx + 1; a++) {
+        const i = (b + 1) * cols + (a + 1);
+        scratch.between = false;
+        heights[i] = sample(x0 + a * sx, z0 + b * sz) - drop;
+        between[i] = scratch.between ? 1 : 0;
+      }
+    }
+    if (memo) {
+      memo.heights = heights.slice();
+      memo.between = between.slice();
     }
   }
   const at = (a: number, b: number) => heights[(b + 1) * cols + (a + 1)]!;
@@ -360,6 +377,8 @@ export class Terrain {
   private lastX = Infinity;
   private lastZ = Infinity;
   private pending = true;
+  /** Les hauteurs du relief lointain, échantillonnées ou relues : ce que le précalcul écrit (`baked-terrain.ts`). */
+  readonly backdropGrid: Partial<SampledGrid> = {};
   /** Change à chaque morceau posé ou retiré : ce qui suit le sol dessiné sait quand se remettre à jour. */
   revision = 0;
 
@@ -369,8 +388,9 @@ export class Terrain {
   }
 
   /** Le relief, construit par étapes (le relief lointain, une rangée à la fois) : à dérouler avec `Background.run`. */
-  static *build(layout: WorldLayout, radiusM = TERRAIN_RADIUS_M, winter?: WinterMask): Steps<Terrain> {
+  static *build(layout: WorldLayout, radiusM = TERRAIN_RADIUS_M, winter?: WinterMask, known?: SampledGrid): Steps<Terrain> {
     const terrain = new Terrain(layout, radiusM, winter);
+    if (known) Object.assign(terrain.backdropGrid, known);
     yield* terrain.backdropSteps();
     return terrain;
   }
@@ -432,7 +452,7 @@ export class Terrain {
       return m;
     };
     const winter = this.winter?.active ?? false;
-    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, winter, true);
+    const geometry = yield* gridMeshSteps(layout, b.minX - pad, b.minZ - pad, w, h, nx, nz, BACKDROP_DROP_M, false, lowest, winter, true, this.backdropGrid);
     const snow = winter ? { flat: [CLIFF_NORMAL_Y, 0.8] as const, amount: attribute('snowBed', 'float') as unknown as Node<'float'> } : undefined;
     const far = new THREE.Mesh(geometry, farReliefMaterial(this.winter, snow));
     far.renderOrder = BACKDROP_RENDER_ORDER;
