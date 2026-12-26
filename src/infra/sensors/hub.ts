@@ -27,6 +27,8 @@ export class SensorHub extends Emitter {
   private latest: Partial<Record<Field, { v: number; t: number }>> = {};
   private hr?: { bpm: number; t: number };
   private command?: { label: string; at: number };
+  private cadenceSensor?: MeasurementSource;
+  private cadence?: { rpm: number; t: number };
   private relaying = false;
   private readonly relayListeners: (() => void)[] = [];
 
@@ -88,12 +90,29 @@ export class SensorHub extends Emitter {
     src.on('raw', (s, d) => this.emit('raw', s, d));
   }
 
+  /** Le capteur de cadence du coureur : tant qu'il parle, sa cadence remplace celle du trainer. */
+  attachCadence(src: MeasurementSource) {
+    this.cadenceSensor = src;
+    this.cadence = undefined;
+    src.on('state', (state) => {
+      if (this.cadenceSensor === src && state !== 'connected') this.cadence = undefined;
+    });
+    src.on('measurement', (m) => {
+      if (this.cadenceSensor !== src || m.cadenceRpm === undefined) return; // ancien capteur remplacé : ignoré
+      this.cadence = { rpm: m.cadenceRpm, t: m.t };
+      this.publish(m.t);
+    });
+    src.on('log', (l, level) => this.emit('log', l, level));
+    src.on('raw', (s, d) => this.emit('raw', s, d));
+  }
+
   private publish(t: number) {
     const merged: Measurement = { t };
     for (const k of FIELDS) {
       const e = this.latest[k];
       if (e && t - e.t <= TRAINER_FRESH_MS) merged[k] = e.v;
     }
+    if (this.cadence && t - this.cadence.t <= TRAINER_FRESH_MS) merged.cadenceRpm = this.cadence.rpm;
     if (this.hr && t - this.hr.t <= HR_FRESH_MS) merged.heartRateBpm = this.hr.bpm;
     this.emit('measurement', merged);
   }

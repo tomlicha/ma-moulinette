@@ -14,6 +14,7 @@ class FakeTrainer extends Emitter implements TrainerAdapter {
   async setTargetPower(w: number) { this.targets.push(w); }
   async setSimulation(_: SimulationParams) {}
   send(m: Measurement) { this.emit('measurement', m); }
+  say(s: 'connected' | 'disconnected') { this.emit('state', s); }
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -191,5 +192,50 @@ describe('HeartRateMonitor sans pouls', () => {
     hr.emit(0x00, 0);
     hr.emit(0x00, 128);
     expect(bpm).toEqual([128]);
+  });
+});
+
+describe('SensorHub et capteur de cadence', () => {
+  function setup() {
+    const hub = new SensorHub();
+    const trainer = new FakeTrainer();
+    const sensor = new FakeTrainer();
+    hub.attachTrainer(trainer);
+    hub.attachCadence(sensor);
+    const out: (number | undefined)[] = [];
+    hub.on('measurement', (m) => out.push(m.cadenceRpm));
+    return { hub, trainer, sensor, out };
+  }
+
+  it('sa cadence prime sur celle du trainer, même à 0', () => {
+    const { trainer, sensor, out } = setup();
+    trainer.send({ t: 100, cadenceRpm: 70 });
+    sensor.send({ t: 200, cadenceRpm: 92 });
+    trainer.send({ t: 300, cadenceRpm: 71 });
+    sensor.send({ t: 400, cadenceRpm: 0 });
+    trainer.send({ t: 500, cadenceRpm: 72 });
+    expect(out).toEqual([70, 92, 92, 0, 0]);
+  });
+
+  it('retombe sur la cadence du trainer quand le capteur se tait', () => {
+    const { trainer, sensor, out } = setup();
+    sensor.send({ t: 0, cadenceRpm: 92 });
+    trainer.send({ t: 3001, cadenceRpm: 71 });
+    expect(out.at(-1)).toBe(71);
+  });
+
+  it('oublie sa cadence dès qu’il se déconnecte', () => {
+    const { trainer, sensor, out } = setup();
+    sensor.send({ t: 100, cadenceRpm: 92 });
+    sensor.say('disconnected');
+    trainer.send({ t: 200, cadenceRpm: 71 });
+    expect(out.at(-1)).toBe(71);
+  });
+
+  it('un capteur remplacé ne parle plus', () => {
+    const { hub, sensor, out } = setup();
+    hub.attachCadence(new FakeTrainer());
+    sensor.send({ t: 100, cadenceRpm: 92 });
+    expect(out).toEqual([]);
   });
 });
