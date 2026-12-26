@@ -65,4 +65,7 @@ Forme du message réseau ; découpage des classes ; espacement exact entre les t
 
 - **Changer de place** : ceux qui descendent bougent d'abord, ceux qui remontent ensuite ; chacun passe par le côté de sa file. Sans cela, des coureurs restaient superposés plusieurs secondes.
 - **« Des vélos se traversent »** : pendant un changement de place, deux silhouettes peuvent encore se frôler, moins de 2 s (un coureur qui s'arrête en superpose déjà 1,6 s). Les relais restent sous 0,4 s.
+- **Pendant un changement de place**, on remonte et on redescend à 4 m/s au lieu de 2 : on ne traîne pas au milieu des autres, ni dans la roue du cycliste.
+- **Relais et changement de place** : la rotation tourne sur tout le groupe, puis chacun reste à sa place. Un seul qui change ne rebat pas les autres (avec un compte par place, comme au plan, tout le peloton se remélangeait plus on roulait).
+- **Roue libre** : moins de 3 s sans pédaler ne compte pas dans la moyenne, comme pour l'arrêt. Sans cela, 1 s suffisait à passer derrière.
 - **Course à pied** : la consigne est une allure, on reste dedans.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutStep } from '../workout/model';
 import { EffortZone, referenceW } from './effort-zone';
+import { IDLE_POWER_W } from './follow';
 
 const step = (from: number, to = from, over: object = {}): WorkoutStep =>
   ({ kind: 'steady', durationS: 100, target: { kind: 'ftp', from, to }, ...over }) as WorkoutStep;
@@ -36,6 +37,14 @@ describe('EffortZone', () => {
     expect(run(z, 15, 188)).toBe('back');
     expect(run(z, 15, 192)).toBe('back');
     expect(run(z, 15, 195)).toBe('pack');
+  });
+
+  it('une roue libre de moins de 3 s ne change rien ; plus longue, elle compte', () => {
+    const z = new EffortZone();
+    run(z, 30, 200);
+    expect(run(z, 3, IDLE_POWER_W)).toBe('pack');
+    expect(run(z, 15, 200)).toBe('pack');
+    expect(run(z, 5, 0)).toBe('back');
   });
 
   it('les 5 premières secondes d’un bloc ne comptent pas', () => {

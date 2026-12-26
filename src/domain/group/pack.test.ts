@@ -202,6 +202,18 @@ describe('devant, dedans, derrière', () => {
           for (let k = 0; k < 4; k++) expect(overlaps(packTargets(z(range(n).map((i) => names[(i * 7 + seed) % 3]!)), settled(k), effort))).toEqual([]);
   });
 
+  it('un seul qui change de place ne rebat pas les autres, même tard dans la sortie', () => {
+    for (const n of [6, 8, 12])
+      for (const effort of [0.75, 1])
+        for (let k = 0; k < 2 * n; k++)
+          for (const zone of ['front', 'back'] as const) {
+            const before = packTargets(z(range(n).map(() => 'pack')), settled(k), effort);
+            const after = packTargets(z(range(n).map((i) => (i === n - 1 ? zone : 'pack'))), settled(k), effort);
+            const moved = range(n - 1).filter((i) => Math.abs(after.get(i)!.alongM - before.get(i)!.alongM) > 3.3);
+            expect(moved, `${n} coureurs à ${effort}, relais ${k}, un ${zone}`).toEqual([]);
+          }
+  });
+
   // Pendant un changement de place, deux silhouettes peuvent se frôler, pas plus longtemps que lorsqu'on s'arrête.
   it('un changement de place ne laisse personne dans la roue d’un autre', () => {
     const names = ['front', 'pack', 'back'] as const;
@@ -210,12 +222,13 @@ describe('devant, dedans, derrière', () => {
       for (const effort of [0.6, 0.75, 1])
         for (let self = 0; self < Math.min(n, 4); self++)
           for (let seed = 0; seed < 6; seed++) {
+            const startS = [0, 610, 1790][seed % 3]!; // les relais tournent avec l'horloge : tôt comme tard
             const pack = new Pack();
             const held = new Map<string, number>();
             for (let f = 0; f < 29 * 30; f++) {
               const t = f / 30;
               const zone = (i: number): PackZone => (t < 8 || t >= 18 ? 'pack' : seed < 3 ? names[(i * 7 + seed) % 3]! : i === (seed - 3) % n ? (seed % 2 ? 'front' : 'back') : 'pack');
-              const places = [...pack.update(1 / 30, z(range(n).map(zone)), self, t, effort)].filter(([, p]) => p.alongM >= -3.3);
+              const places = [...pack.update(1 / 30, z(range(n).map(zone)), self, startS + t, effort)].filter(([, p]) => p.alongM >= -3.3);
               for (const [i, [a, p]] of places.entries())
                 for (const [b, q] of places.slice(i + 1)) {
                   const over = Math.abs(p.alongM - q.alongM) < 1.6 && Math.abs(p.sideM - q.sideM) < 0.45;

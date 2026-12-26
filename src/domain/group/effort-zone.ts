@@ -9,6 +9,10 @@ export type PackZone = 'front' | 'pack' | 'back';
 /** La moyenne porte sur ces secondes retenues ; les premières d'un bloc ne le sont pas, le temps que tout s'aligne. */
 const WINDOW_S = 15;
 const SETTLE_S = 5;
+/** Une roue libre plus courte que cela ne compte pas, en s. */
+const COAST_S = 3;
+/** Sous cette puissance on est en roue libre : `IDLE_POWER_W` de follow.ts, recopié pour ne pas découper le lancement. */
+const COAST_POWER_W = 5;
 /** Parts de la consigne : on entre à une valeur, on ne sort qu'à une autre, pour ne pas aller et venir. */
 const FRONT_IN = 1.03;
 const FRONT_OUT = 1.01;
@@ -38,6 +42,7 @@ interface Sample {
 export class EffortZone {
   private samples: Sample[] = [];
   private current: PackZone = 'pack';
+  private coastS = 0;
 
   get zone(): PackZone {
     return this.current;
@@ -45,7 +50,9 @@ export class EffortZone {
 
   /** Ajoute `dtS` secondes à `powerW` watts face à `refW`, à `stepElapsedS` du début du bloc, et rend la place. */
   update(dtS: number, powerW: number, refW: number, stepElapsedS: number): PackZone {
-    if (stepElapsedS < SETTLE_S || refW <= 0 || dtS <= 0) return this.current;
+    this.coastS = powerW <= COAST_POWER_W ? this.coastS + dtS : 0;
+    const briefCoast = this.coastS > 0 && this.coastS <= COAST_S + EPS;
+    if (briefCoast || stepElapsedS < SETTLE_S || refW <= 0 || dtS <= 0) return this.current;
     this.samples.push({ dtS, powerJ: powerW * dtS, refJ: refW * dtS });
     let total = this.samples.reduce((sum, s) => sum + s.dtS, 0);
     while (total - this.samples[0]!.dtS >= WINDOW_S - EPS) total -= this.samples.shift()!.dtS;
@@ -58,6 +65,7 @@ export class EffortZone {
   }
 
   reset(): void {
+    this.coastS = 0;
     this.samples = [];
     this.current = 'pack';
   }

@@ -49,6 +49,8 @@ const BEHIND_M = 0.5;
 const LENGTH_M = 1.8;
 const SHOULDER_M = 0.8;
 /** Pendant un changement de place : de si près, on ne garde pas moins que cet écart en travers, en m. */
+/** Vitesse en long tant que des places changent : on ne traîne pas au milieu des autres, en m/s. */
+const SHUFFLE_ALONG_MS = 4;
 const NEAR_M = 2.4;
 const APART_M = 0.5;
 
@@ -137,17 +139,16 @@ export function packTargets(riders: readonly PackRider[], elapsedS: number, effo
   const zoneOf = (r: PackRider) => (mixed && !r.idle ? (r.zone ?? 'pack') : 'pack');
   let rows = 0;
   for (const zone of ZONES) {
-    // La rotation compte aussi les arrêtés : un arrêt ne rebat pas les places des autres.
-    const members = sorted.filter((r) => zoneOf(r) === zone);
-    const count = members.filter((r) => !r.idle).length;
+    const count = sorted.filter((r) => !r.idle && zoneOf(r) === zone).length;
     if (!count) continue;
     const own = Math.ceil(count / abreast);
     const places = loop(count, abreast, gap).map((p) => ({ alongM: p.alongM - rows * gap, sideM: p.sideM }));
     // Derrière, on ne se relaie pas.
     const turn = zone !== 'back' && own > 1 ? Math.floor(Math.max(0, elapsedS) / RELAY_S) : 0;
+    // La rotation tourne sur tout le groupe, puis on garde sa place : un arrêt ou un changement de place ne rebat pas les autres.
     const order = (k: number) => {
-      const from = k % members.length;
-      return [...members.slice(from), ...members.slice(0, from)].filter((r) => !r.idle).map((r) => r.id);
+      const from = k % sorted.length;
+      return [...sorted.slice(from), ...sorted.slice(0, from)].filter((r) => !r.idle && zoneOf(r) === zone).map((r) => r.id);
     };
     const before = new Map(order(Math.max(0, turn - 1)).map((id, k) => [id, places[k]!]));
     const sinceS = elapsedS - turn * RELAY_S;
@@ -166,7 +167,7 @@ interface Wanted {
   sideM: number;
   fromM: number;
   toM: number;
-  /** Il double : il garde son côté, même derrière soi, le temps de passer. */
+  /** Il double par le côté de sa file. */
   passing: boolean;
 }
 
@@ -180,7 +181,9 @@ function clearView(places: ReadonlyMap<number, Wanted>, selfId: number): void {
   // En file (dans l'axe de la voie), on se range à droite : la gauche est à la tête qui redescend.
   const away = mine.sideM > -0.2 ? -1 : 1;
   const beside = mine.sideM + away * BEHIND_CLEAR_M;
-  const others = [...places].filter(([id, place]) => id !== selfId && !place.passing).map(([, place]) => place);
+  // Qui double garde son côté, sauf s'il est dans ma file : là il se range comme les autres.
+  const aside = (p: Wanted) => p.passing && Math.abs(p.sideM - mine.sideM) >= BEHIND_CLEAR_M - 1e-9;
+  const others = [...places].filter(([id, place]) => id !== selfId && !aside(place)).map(([, place]) => place);
   const behind = (p: Wanted) => Math.min(p.fromM, p.toM) < -BEHIND_M;
   const moved = new Set(others.filter((p) => behind(p) && Math.abs(p.sideM - mine.sideM) < BEHIND_CLEAR_M - 1e-9));
   for (const p of moved) p.sideM = beside;
@@ -244,7 +247,7 @@ export class Pack {
     for (const [id, target] of targets) {
       // Un nouveau venu part d'à côté de soi ; au tout premier appel, chacun est déjà à sa place.
       const from = this.at.get(id)?.alongM ?? (first ? target.alongM : (selfBefore ?? target.alongM));
-      const now = glide(from, target.alongM, PACK_ALONG_MS);
+      const now = glide(from, target.alongM, this.shuffling ? SHUFFLE_ALONG_MS : PACK_ALONG_MS);
       along.set(id, now);
       // Qui a plus d'une rangée à faire double par le côté de sa file, et y reste jusqu'à sa place.
       const left = Math.abs(target.alongM - now);

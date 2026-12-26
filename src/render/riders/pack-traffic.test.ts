@@ -21,7 +21,7 @@ const changing = (t: number) => (t >= 40 && t < 60) || (t >= 80 && t < 105);
  * Fait rouler `n` membres (moi de rang `self`) et relève, au pire, combien de temps d'affilée dure chaque défaut : hors
  * des changements de place (`overlapS`, `hiddenS`), et sur toute la sortie (`changeOverlapS`, `changeHiddenS`).
  */
-function ride(n: number, self: number, ftp: number, zones?: typeof zoneAt) {
+function ride(n: number, self: number, ftp: number, zones?: typeof zoneAt, startS = 0) {
   const formation = new GroupFormation();
   const traffic = new Traffic(-1.6);
   const w = workout(ftp);
@@ -33,7 +33,7 @@ function ride(n: number, self: number, ftp: number, zones?: typeof zoneAt) {
   let dist = 500;
   for (let t = 0; t < 130; t += DT) {
     const riders = Array.from({ length: n }, (_, i) => i).filter((i) => i !== self).map((i) => member(i + 1, dist, i, zones?.(t, i)));
-    const out = formation.update(DT, riders, { dist, speedMs: 8, powerW: 200 }, { elapsedS: t, selfRank: self, selfSlot: self + 1, workout: w, ftpW: 250, selfZone: zones?.(t, self) }, pointAt);
+    const out = formation.update(DT, riders, { dist, speedMs: 8, powerW: 200 }, { elapsedS: startS + t, selfRank: self, selfSlot: self + 1, workout: w, ftpW: 250, selfZone: zones?.(t, self) }, pointAt);
     const lanes = traffic.update(DT, { point: pointAt(dist), speedMs: 8, sideM: out.selfSideM }, out.riders);
     const all = [{ id: 0, along: 0, lane: lanes.self }, ...out.riders.map((r) => ({ id: r.slot, along: r.point.x - dist, lane: lanes.others.get(r.slot)! }))];
     const seen = new Set<string>();
@@ -82,17 +82,20 @@ describe('le peloton tel qu’il est dessiné', () => {
 });
 
 describe('le peloton dessiné, chacun à sa place selon son effort', () => {
-  for (const n of [3, 4, 8, 16]) {
-    for (const ftp of [0.75, 1]) {
+  // Les relais tournent avec l'horloge du groupe : on change de place au départ, mais aussi bien plus tard.
+  for (const n of [3, 4, 6, 8, 12, 16]) {
+    for (const ftp of [0.6, 0.75, 1]) {
       it(`${n} coureurs à ${ftp} : les relais restent propres, les changements de place brefs`, () => {
-        for (const self of [0, 1, n - 1]) {
-          const out = ride(n, self, ftp, zoneAt);
-          expect(out.overlapS, `moi de rang ${self} : superposés ${out.overlapS.toFixed(2)} s`).toBeLessThan(0.4);
-          expect(out.hiddenS, `moi de rang ${self} : masqué ${out.hiddenS.toFixed(2)} s`).toBeLessThan(1);
-          expect(out.changeOverlapS, `moi de rang ${self} : superposés en changeant ${out.changeOverlapS.toFixed(2)} s`).toBeLessThan(2);
-          expect(out.changeHiddenS, `moi de rang ${self} : masqué en changeant ${out.changeHiddenS.toFixed(2)} s`).toBeLessThan(2);
-        }
-      });
+        for (const startS of [0, 610, 1790])
+          for (const self of [0, 1, n - 1]) {
+            const out = ride(n, self, ftp, zoneAt, startS);
+            const who = `moi de rang ${self}, départ à ${startS} s`;
+            expect(out.overlapS, `${who} : superposés ${out.overlapS.toFixed(2)} s`).toBeLessThan(0.4);
+            expect(out.hiddenS, `${who} : masqué ${out.hiddenS.toFixed(2)} s`).toBeLessThan(1);
+            expect(out.changeOverlapS, `${who} : superposés en changeant ${out.changeOverlapS.toFixed(2)} s`).toBeLessThan(2);
+            expect(out.changeHiddenS, `${who} : masqué en changeant ${out.changeHiddenS.toFixed(2)} s`).toBeLessThan(2);
+          }
+      }, 30_000);
     }
   }
 });
