@@ -46,3 +46,7 @@ La séance de groupe paraît figée : les autres sont sur une grille fixe, toujo
 ## Laissé à la réalisation
 
 Durée des relais, vitesse de glissement, écarts selon l'intensité, recul exact de la caméra (réglés à l'œil) ; découpage des classes.
+
+## Suite : exigences déjà notées pour les autres lots
+
+- **Lot C, balade libre en groupe** (demande de Tom, 26 décembre 2026) : chacun a sa propre dynamique en fonction de son effort ; on ne rejoue pas le point commun du groupe. À concevoir et faire approuver avant de coder.
