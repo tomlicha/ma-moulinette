@@ -60,6 +60,7 @@ export function composeHud(w: Wiring): void {
     v.setActive(w.router.current() === 'sortie');
     v.setOthers(() => w.ridersHere());
     v.setLeader(() => w.leaderSlot());
+    v.setPack(() => w.packInfo());
     v.onTags = (tags) => {
       riderTags.set(tags);
       if (tags[0]?.leader) void loadChevron(); // le nom du meneur, toujours en tête, attend son habillage

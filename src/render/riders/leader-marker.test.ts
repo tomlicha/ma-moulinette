@@ -46,4 +46,12 @@ describe('LeaderMarker', () => {
     expect(m.object.visible).toBe(false);
     expect(m.update(0, undefined, [lucie(20)], drawnAt(20), new THREE.Vector3(), camera())).toEqual({});
   });
+
+  it('dans le peloton, derrière moi, aucun chevron ne le cherche', () => {
+    const m = marker();
+    const out = m.update(0, 2, [{ ...lucie(-5), inPack: true }], notDrawn, new THREE.Vector3(), camera());
+    expect(out.beacon).toBeUndefined();
+    // Sorti du peloton, loin derrière : le chevron revient.
+    expect(m.update(0, 2, [lucie(-300)], notDrawn, new THREE.Vector3(), camera()).beacon).toBeDefined();
+  });
 });
