@@ -51,7 +51,10 @@ if (params.has('hud')) {
   document.body.append(root);
   new RideHud(root, journey, { flat: params.get('hud') === 'flat' });
 }
+// `nobaked` : le monde se calcule même si un fichier précalculé existe (`npm run bake`), pour comparer.
+const baked = params.has('nobaked') ? {} : undefined;
 const view = await RideView.create(canvas, journey, {
+  baked,
   quality: params.get('quality') === 'low' ? 'low' : 'high',
   forceWebGL: params.has('webgl'),
   christmas: params.has('christmas'),
@@ -370,6 +373,8 @@ const pct = (v: number[], p: number) => {
 (window as unknown as { __bench: unknown }).__bench = {
   backend: view.backend,
   ...startup,
+  // Les repères du lancement (ms depuis l'ouverture de la page) : où va le temps avant la première image.
+  marks: Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)])),
   distanceM: Math.round(d - from),
   frames: frames.length,
   fps: Math.round((1000 / mean(frames)) * 10) / 10,

@@ -36,9 +36,12 @@ import { buildRealSites } from './real-sites';
 import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
+import { inflateCityBuildings, inflateCityStreets } from './baked-city';
+import type { BakedWorld, BakeSink } from './baked-world';
+import { inflateSpots } from './baked-spots';
 import { buildCityStreets } from './city-streets';
 import { buildRaceDay } from './race-day';
-import { buildTremblantLife } from './tremblant-life';
+import { tremblantLifeGroup, tremblantLifeSpots } from './tremblant-life';
 import { FINISH_LINE, raceClearings } from './race-day-layout';
 import type { Storefront } from './storefronts';
 import { alleyLanes, crossAsphalt, crossSidewalks, crosswalks } from './cross-ground';
@@ -143,6 +146,10 @@ export interface WorldOptions {
   winter?: boolean;
   /** Flocons qui tombent autour de la caméra, en hiver (`SNOWFLAKES`). */
   snowflakes: number;
+  /** Le monde précalculé de la saison (`baked-world.ts`), relu au lieu d'être recalculé ; ce qui y manque se calcule. */
+  baked?: BakedWorld;
+  /** Reçoit ce que la construction a calculé, pour l'écrire (`npm run bake`). Une famille relue n'y figure pas. */
+  capture?: BakeSink;
 }
 
 export const WORLD_HIGH: WorldOptions = {
@@ -720,7 +727,10 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const mouths = stretches.length ? cityMouths(layout, stretches) : [];
   places.clearings.push(...crossClearings(layout, mouths));
   // Les immeubles du circuit de Montréal (OpenStreetMap), hors de l'emprise des lieux et des maisons déjà posés.
-  const cityBuildings = yield* buildCityBuildings(layout, places.clearings, winter, mouths);
+  const keptClearings = places.clearings.length;
+  const baked = opts.baked?.cityBuildings ? inflateCityBuildings(opts.baked.cityBuildings, winter, places.clearings) : undefined;
+  const cityBuildings = baked ?? (yield* buildCityBuildings(layout, places.clearings, winter, mouths));
+  if (!baked) opts.capture?.cityBuildings(cityBuildings, places.clearings.slice(keptClearings));
   const footprints = (cityBuildings.userData.footprints ?? []) as CityBuilding[];
   // Les ruelles, entre les immeubles ; on n'y fait rien pousser.
   const alleys = yield* alleySpotsSteps(layout, stretches, mouths, footprints);
@@ -781,13 +791,17 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
         ...xmas.garlands.flatMap((g) => [g.a, g.b]).map((t) => ({ x: t.x, z: t.z, r: 0.2 })),
       ]
     : [];
-  const cityStreets = yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced);
+  const bakedStreets = opts.baked?.cityStreets ? inflateCityStreets(opts.baked.cityStreets, winter) : undefined;
+  const cityStreets = bakedStreets ?? (yield* buildCityStreets(layout, footprints, winter, festive, mouths, alleys, (cityBuildings.userData.storefronts ?? []) as Storefront[], raced));
+  if (!bakedStreets) opts.capture?.cityStreets(cityStreets);
   yield;
   const raceDay = layout.network.edges.has(FINISH_LINE.edge) ? yield* buildRaceDay(layout) : undefined;
   const parked = new NearbyInstances(cityStreets.children as THREE.InstancedMesh[], STREET_REACH_M);
   yield;
   // Les villages et les bords de route de Mont-Tremblant : ils laissent la place aux lieux et au décor de Noël.
-  const tremblantLife = yield* buildTremblantLife(layout, winter, [...landmarkSpots, ...festive, ...treeSpots]);
+  const lifeSpots = opts.baked?.tremblantLife ? inflateSpots(opts.baked.tremblantLife) : yield* tremblantLifeSpots(layout, winter, [...landmarkSpots, ...festive, ...treeSpots]);
+  if (!opts.baked?.tremblantLife) opts.capture?.tremblantLife(lifeSpots);
+  const tremblantLife = yield* tremblantLifeGroup(lifeSpots, winter);
   const village = new NearbyInstances(tremblantLife.children as THREE.InstancedMesh[], DETAIL_REACH_M);
   yield;
   const decor = new Decor(layout, opts.decor, opts.decorRadiusM, SHADOW_RANGE_M, [...places.clearings, ...skyRoad.clearings, ...turnarounds, ...signSpots, ...treeSpots, ...raced, ...tremblantCutClearings(layout), ...(tremblantLife.userData.clearings as { x: number; z: number; r: number }[])], winter);
@@ -821,10 +835,12 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   plane.renderOrder = GROUND_PLANE_RENDER_ORDER;
   const water = yield* buildWaterSteps(layout, tones, winter);
   yield;
-  const roadside = yield* buildRoadside(layout);
+  const roadside = yield* buildRoadside(layout, opts.baked?.roadside);
+  if (!opts.baked?.roadside) opts.capture?.roadside(roadside);
   const bridges = yield* buildBridges(layout);
   const skiArea = yield* buildSkiArea(layout, winter);
-  const tremblantRoadside = yield* buildTremblantRoadside(layout);
+  const tremblantRoadside = yield* buildTremblantRoadside(layout, opts.baked?.tremblantRoadside);
+  if (!opts.baked?.tremblantRoadside) opts.capture?.tremblantRoadside(tremblantRoadside);
   yield;
   // Le mobilier fixe ne se dessine qu'autour du cycliste : le petit jusqu'à la lisière du décor, les maisons, pylônes,
   // ponts et repères jusqu'à celle du relief détaillé (`NearField`).

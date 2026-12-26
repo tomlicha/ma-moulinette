@@ -37,6 +37,21 @@ const CASTS: ReadonlySet<PartName> = new Set<PartName>(['wall', 'gable', 'stair'
 /** Part de leur propre couleur que rendent les peintures et les vitrines : à l'ombre, elles restaient éteintes. */
 const GLOW: Partial<Record<PartName, number>> = { mural0: 0.4, mural1: 0.4, mural2: 0.4, mural3: 0.4, shopDepanneur: 0.2, shopCafe: 0.2, shopResto: 0.2, lights: 0.9 };
 
+/** Le maillage instancié d'une sorte de pièce, vide : celui de la construction comme celui des maillages précalculés. */
+export function cityMesh(part: PartName, count: number, winter?: WinterMask): THREE.InstancedMesh {
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 });
+  if (winter && part !== 'lights') coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, pas les ampoules
+  const glow = GLOW[part];
+  if (glow) material.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
+  const mesh = new THREE.InstancedMesh(partGeometry(part), material, count);
+  mesh.name = `city-${part}`;
+  mesh.userData.nearby = DETAIL_PARTS.has(part);
+  mesh.castShadow = CASTS.has(part);
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /**
  * Les immeubles par étapes. `clearings` : les emprises déjà prises (on n'y bâtit pas) ; reçoit celle de chaque immeuble.
  * `mouths` : les rues transversales, dont les coins prennent les dépanneurs et les murales.
@@ -93,16 +108,7 @@ export function* buildCityBuildings(layout: WorldLayout, clearings: { x: number;
   const color = new THREE.Color();
   for (const [part, placed] of parts) {
     yield;
-    const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 });
-    if (winter && part !== 'lights') coverWithSnow(material, winter, ROOF_SNOW); // les toits plats sous la neige, pas les ampoules
-    const glow = GLOW[part];
-    if (glow) material.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(glow);
-    const mesh = new THREE.InstancedMesh(partGeometry(part), material, placed.length);
-    mesh.name = `city-${part}`;
-    mesh.userData.nearby = DETAIL_PARTS.has(part);
-    mesh.castShadow = CASTS.has(part);
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    const mesh = cityMesh(part, placed.length, winter);
     for (const [i, p] of placed.entries()) {
       dummy.position.set(p.x, p.y, p.z);
       dummy.rotation.set(0, p.yaw, 0);

@@ -18,16 +18,21 @@ const TREE_MARGIN_M = 1.6;
 /** Sur le trottoir, où aucun arbre ne pousse de toute façon. */
 const ON_SIDEWALK: ReadonlySet<LifePart> = new Set<LifePart>(['bush', 'firpot']);
 
-export function* buildTremblantLife(layout: WorldLayout, winter?: WinterMask, taken: readonly Circle[] = []): Steps<THREE.Group> {
-  const group = new THREE.Group();
-  group.userData.clearings = [] as Circle[];
-  if (!layout.network.edges.has('tremblant-station')) return group;
+/** Les emplacements, ce qui coûte : où se posent les objets du village et du bord des routes (précalculables). */
+export function* tremblantLifeSpots(layout: WorldLayout, winter?: WinterMask, taken: readonly Circle[] = []): Steps<LifeSpot[]> {
+  if (!layout.network.edges.has('tremblant-station')) return [];
   const ground = new TremblantGround(layout, taken);
   yield* tremblantVillage(ground, layout, (x, z) => winter?.at(x, z) ?? 0);
   yield* tremblantCountryside(ground, layout);
+  return ground.spots;
+}
 
+/** Les maillages instanciés d'après les emplacements, un par sorte, et les emprises où le décor ne plante rien. */
+export function* tremblantLifeGroup(spots: readonly LifeSpot[], winter?: WinterMask): Steps<THREE.Group> {
+  const group = new THREE.Group();
+  group.userData.clearings = [] as Circle[];
   const byPart = new Map<LifePart, LifeSpot[]>();
-  for (const spot of ground.spots) {
+  for (const spot of spots) {
     const list = byPart.get(spot.part);
     if (list) list.push(spot);
     else byPart.set(spot.part, [spot]);
@@ -51,6 +56,10 @@ export function* buildTremblantLife(layout: WorldLayout, winter?: WinterMask, ta
     });
     group.add(mesh);
   }
-  group.userData.clearings = ground.spots.filter((s) => !ON_SIDEWALK.has(s.part)).map((s) => ({ x: s.x, z: s.z, r: LIFE_RADIUS[s.part] + TREE_MARGIN_M }));
+  group.userData.clearings = spots.filter((s) => !ON_SIDEWALK.has(s.part)).map((s) => ({ x: s.x, z: s.z, r: LIFE_RADIUS[s.part] + TREE_MARGIN_M }));
   return group;
+}
+
+export function* buildTremblantLife(layout: WorldLayout, winter?: WinterMask, taken: readonly Circle[] = []): Steps<THREE.Group> {
+  return yield* tremblantLifeGroup(yield* tremblantLifeSpots(layout, winter, taken), winter);
 }

@@ -27,6 +27,19 @@ const ITEMS_PER_STEP = 64;
 /** Ce que la neige ne recouvre pas : la neige elle-même, et les engins qui l'enlèvent. */
 const NO_SNOW: ReadonlySet<StreetPart> = new Set<StreetPart>(['snowbank', 'plow', 'chenillette', 'stopline']);
 
+/** Le maillage instancié d'une sorte d'objet de rue, vide : celui de la construction comme celui des maillages précalculés. */
+export function streetMesh(part: StreetPart, count: number, winter?: WinterMask): THREE.InstancedMesh {
+  const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75 });
+  if (winter && !NO_SNOW.has(part)) coverWithSnow(material, winter, ROOF_SNOW);
+  const mesh = new THREE.InstancedMesh(streetGeometry(part), material, count);
+  mesh.name = `street-${part}`;
+  mesh.userData.nearby = true;
+  mesh.castShadow = STREET_SHADOWS.has(part);
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 /**
  * Les rues par étapes, un tronçon puis une sorte d'objet à la fois. `buildings` : les immeubles posés ; `taken` : ce qui
  * y est déjà planté (le décor de Noël) ; `mouths`, `alleys` : les rues transversales et les ruelles ; `storefronts` : les
@@ -117,14 +130,7 @@ export function* buildCityStreets(
       if (roomy) along.push(p);
     }
     const placed = [...along, ...(crossing.get(part) ?? [])];
-    const material = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.75 });
-    if (winter && !NO_SNOW.has(part)) coverWithSnow(material, winter, ROOF_SNOW);
-    const mesh = new THREE.InstancedMesh(geometry, material, placed.length);
-    mesh.name = `street-${part}`;
-    mesh.userData.nearby = true;
-    mesh.castShadow = STREET_SHADOWS.has(part);
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    const mesh = streetMesh(part, placed.length, winter);
     for (const [i, p] of placed.entries()) {
       if (i % ITEMS_PER_STEP === ITEMS_PER_STEP - 1) yield;
       stand(p);

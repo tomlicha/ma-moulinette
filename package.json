@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node tools/ci/wrangler-redirect.mjs",
+    "build": "tsc --noEmit && node tools/bake/run.mjs && vite build && node tools/ci/wrangler-redirect.mjs",
+    "bake": "node tools/bake/run.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "deploy:app": "npm run build && npx wrangler deploy -c wrangler.app.toml",
