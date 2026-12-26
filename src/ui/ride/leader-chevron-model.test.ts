@@ -78,4 +78,10 @@ describe('turnTo', () => {
     expect(turnTo(-170, 170)).toBe(-190);
     expect(turnTo(725, 0)).toBe(720);
   });
+
+  it('garde son angle quand le cap n’est pas un nombre : une image ratée ne bloque pas le chevron pour toute la sortie', () => {
+    const after = turnTo(180, NaN);
+    expect(after).toBe(180);
+    expect(turnTo(after, 10)).toBe(10);
+  });
 });
