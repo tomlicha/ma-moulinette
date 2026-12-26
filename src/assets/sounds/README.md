@@ -23,5 +23,5 @@ Quatre boucles, jouées par `src/infra/audio/place-voices.ts`. Tous les enregist
 |---|---|
 | Le rideau qui défile, puis touche le sol | [Old elevator door](https://opengameart.org/content/old-elevator-door), OpenGameArt |
 | Le vélo décroché de son support | [Mechanical sounds](https://opengameart.org/content/mechanical-sounds) (`lightclunk1`), OpenGameArt |
-| Quatre pas | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (`footstep00`, `01`, `07`, `08`), Kenney |
+| Quatre pas, semelles souples | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (`footstep05`, `06`, `09`), Kenney |
 | La chaussure qui se clipse à la pédale | Le même paquet (`metalLatch`), Kenney |
