@@ -29,4 +29,4 @@ Deux boucles **CC0 1.0** aussi ; `tools/audio/pedal.sh` les refait (les à-coups
 | Le rideau qui défile, puis touche le sol | [Old elevator door](https://opengameart.org/content/old-elevator-door), OpenGameArt |
 | Le vélo décroché de son support | [Mechanical sounds](https://opengameart.org/content/mechanical-sounds) (`lightclunk1`), OpenGameArt |
 | Quatre pas, semelles souples | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (`footstep05`, `06`, `09`), Kenney |
-| La chaussure qui se clipse à la pédale | Le même paquet (`metalLatch`), Kenney |
+| La chaussure qui se clipse à la pédale | [SmallSuitcaseLock](https://freesound.org/s/824115/), derjuli, Freesound, façonné par `tools/audio/clack.cjs` |
