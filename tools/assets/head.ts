@@ -312,15 +312,15 @@ export function hairPoints(f: FaceShape = M, gear?: Sdf): V3[] {
  */
 const HELMET_C: V3 = [0, 0.042, -0.018];
 /** Demi-largeur, demi-hauteur, demi-longueurs vers l'avant et vers l'arrière. */
-const HELMET_R = { x: 0.098, y: 0.0985, front: 0.138, back: 0.166 };
+const HELMET_R = { x: 0.098, y: 0.0985, front: 0.147, back: 0.138 };
 /** Exposant de la super-ellipse : 2 pour une ellipse, plus pour des épaules de coque marquées. */
 const HELMET_N = 2.3;
 /** Pan arrière : la coque est coupée par un plan incliné, le bas file plus loin que le haut. */
-const TAIL_Z = -0.154;
+const TAIL_Z = -0.128;
 const tailZ = (y: number) => TAIL_Z + 0.3 * (y - 0.03);
 
 function shell(x: number, y: number, z: number) {
-  const rear = smooth(-0.01, -0.16, z); // 0 jusqu'aux oreilles, 1 au bout de la queue
+  const rear = smooth(-0.01, -0.135, z); // 0 jusqu'aux oreilles, 1 au bout de la queue
   const width = HELMET_R.x * (1 - 0.17 * rear) * (1 - 0.07 * smooth(0.04, 0.13, z));
   const height = HELMET_R.y * (1 - 0.27 * rear);
   const lz = z - HELMET_C[2];
@@ -394,7 +394,7 @@ function ridges(x: number, y: number, z: number) {
   for (const line of RIDGE_LINES) near = Math.min(near, toPolyline(p, line));
   const k = Math.max(0, 1 - near / RIDGE_W);
   // Elles naissent et meurent à fleur de coque : au front comme à la queue, pas de bosse.
-  return RIDGE_H * k * k * smooth(0.11, 0.05, z) * smooth(-0.165, -0.1, z);
+  return RIDGE_H * k * k * smooth(0.11, 0.05, z) * smooth(-0.14, -0.085, z);
 }
 
 /** Ouvertures en lame : des points de la coque (direction, rayon) d'avant en arrière, effilées aux bouts. */
@@ -445,7 +445,7 @@ function vents(x: number, y: number, z: number) {
 /** Ce que le casque couvre : sa coque, ouvertures comprises (les cheveux ne sortent pas par elles). */
 export function helmetCover(x: number, y: number, z: number): number {
   let d = shell(x, y, z) - ridges(x, y, z);
-  d = smax(d, tailZ(y) - z, 0.009); // pan arrière
+  d = smax(d, tailZ(y) - z, 0.022); // pan arrière, arrondi
   const foam = smooth(-FOAM(z) - 0.0018, -FOAM(z) + 0.0018, rimCut(y, z));
   return smax(d + FOAM_STEP * foam, rimCut(y, z), 0.004);
 }
@@ -456,12 +456,12 @@ export const helmet = (x: number, y: number, z: number): number => {
 };
 
 /** Les cheveux se tassent sous le fond des ouvertures, pas seulement sous la surface. */
-const hairCover = (x: number, y: number, z: number) => helmetCover(x, y, z) + VENT_DEPTH + 0.0015 - UNDER_GEAR;
+export const hairCover = (x: number, y: number, z: number) => helmetCover(x, y, z) + VENT_DEPTH + 0.0015 - UNDER_GEAR;
 
 /** Zone de couleur : ouvertures et mousse sombres, bas des flancs et de la queue de la seconde couleur. */
 const ALT_LINE = keys([
-  [-0.17, 0.029],
-  [-0.12, 0.029],
+  [-0.14, 0.029],
+  [-0.105, 0.029],
   [-0.06, 0.04],
   [0.0, 0.03],
   [0.05, 0.026],
