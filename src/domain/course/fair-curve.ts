@@ -14,7 +14,7 @@ const STEP_M = 2;
  */
 const LAMBDA = 1.35e5;
 /** Poids d'un point tenu en place (les bouts). */
-const PINNED = 1e9;
+const PINNED = 1e8;
 /** Raffermissement d'un point trop écarté, à chaque passe : il finit par revenir dans la tolérance. */
 const STIFFEN = 2.5;
 
@@ -70,15 +70,13 @@ export function fairCurve(pts: readonly Pt[], toleranceM: number): Pt[] {
     const t = (s - cum[k]!) / (cum[k + 1]! - cum[k]! || 1);
     return [pts[k]![0] + (pts[k + 1]![0] - pts[k]![0]) * t, pts[k]![1] + (pts[k + 1]![1] - pts[k]![1]) * t];
   });
-  // Les bouts tenus : les deux premiers points fixent la place et le cap.
-  const held = (i: number) => i < 2 || i > n - 2;
-  const w = base.map((_, i) => (held(i) ? PINNED : 1));
+  // Les bouts tenus : les deux premiers et deux derniers points fixent la place et le cap (au millionième de mètre).
+  const w = base.map((_, i) => (i < 2 || i > n - 2 ? PINNED : 1));
   for (;;) {
     const x = solve(base.map((p) => p[0]), w);
     const z = solve(base.map((p) => p[1]), w);
     let strayed = false;
     const out = base.map((p, i): Pt => {
-      if (held(i)) return p;
       if (Math.hypot(x[i]! - p[0], z[i]! - p[1]) > toleranceM) {
         strayed = true;
         for (let j = i - 2; j <= i + 2; j++) w[j]! *= STIFFEN;

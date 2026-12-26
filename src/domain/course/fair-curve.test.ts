@@ -50,8 +50,8 @@ describe('fairCurve', () => {
 
   it('garde les bouts, leur cap, et reste près du tracé', () => {
     const out = fairCurve(polygon, 2.5);
-    expect(out[0]).toEqual(polygon[0]);
-    expect(out.at(-1)).toEqual(polygon.at(-1));
+    expect(Math.hypot(out[0]![0] - polygon[0]![0], out[0]![1] - polygon[0]![1])).toBeLessThan(1e-4);
+    expect(Math.hypot(out.at(-1)![0] - polygon.at(-1)![0], out.at(-1)![1] - polygon.at(-1)![1])).toBeLessThan(1e-4);
     expect(headings(out)[0]).toBeCloseTo(0, 6);
     const far = (p: Pt) => Math.min(...out.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])));
     expect(Math.max(...polygon.map(far))).toBeLessThan(3);

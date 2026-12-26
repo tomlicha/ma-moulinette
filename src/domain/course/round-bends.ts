@@ -14,25 +14,19 @@ const MAX_PASSES = 300;
 
 const dist = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-/** Les rangs des points à `SPAN_M` en amont et en aval du point `i`. */
-function span(pts: readonly Pt[], i: number): { a: number; b: number; lengthM: number } {
+/** Rayon du virage au point `i`, mesuré sur les points à `SPAN_M` de part et d'autre (`Infinity` en ligne droite). */
+export function bendRadius(pts: readonly Pt[], i: number): number {
   let a = i;
   let b = i;
   let back = 0;
   let ahead = 0;
   while (a > 0 && back < SPAN_M) back += dist(pts[a]!, pts[--a]!);
   while (b < pts.length - 1 && ahead < SPAN_M) ahead += dist(pts[b]!, pts[++b]!);
-  return { a, b, lengthM: back + ahead };
-}
-
-/** Rayon du virage au point `i`, mesuré sur les points à `SPAN_M` de part et d'autre (`Infinity` en ligne droite). */
-export function bendRadius(pts: readonly Pt[], i: number): number {
-  const { a, b, lengthM } = span(pts, i);
   if (a === i || b === i) return Infinity;
   const [p, q, r] = [pts[a]!, pts[i]!, pts[b]!];
   const turn = Math.atan2(r[1] - q[1], r[0] - q[0]) - Math.atan2(q[1] - p[1], q[0] - p[0]);
-  const angle = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-  return angle > 1e-9 ? lengthM / 2 / angle : Infinity;
+  // Sans rotation, la division par zéro donne bien `Infinity`.
+  return (back + ahead) / 2 / Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
 }
 
 export function roundBends(pts: readonly Pt[], minRadiusM: number): Pt[] {
