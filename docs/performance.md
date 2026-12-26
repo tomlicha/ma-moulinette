@@ -758,6 +758,34 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calcul�
 
 Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
 
+## Les shaders : où va la compilation du lancement (26 décembre 2026)
+
+Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/run-bench.mjs` : modules WGSL et pipelines demandés au GPU, et leur durée) :
+
+- **73 pipelines** de rendu (57 `MeshStandardNodeMaterial`, 12 `MeshBasicNodeMaterial`), 138 modules, 1,4 Mo de WGSL.
+- `compileAsync` les crée **un par un** : il attend chaque pipeline avant de construire le shader de l'objet suivant (`inflightMax = 1`). À froid (premier lancement, ou cache de Chrome vidé), un pipeline coûte 115 ms en médiane (jusqu'à 870) : **8,4 s de file d'attente, processeur de la page inactif**. À chaud (cache du GPU rempli), 2 ms chacun.
+- **À chaud, le temps est du JavaScript** : sur le profil du téléphone ×4, la fenêtre de `compileAsync` (14,2 s) est occupée à 94 % par le constructeur de nœuds de three.js (`NodeBuilder.buildAsync` : `setup`, `analyze`, `generate` du WGSL, 12,2 s). 269 objets passent, **154 états de nœuds** sont construits (10 à 17 ms chacun sur ordinateur) pour 71 pipelines : three.js r186 ajoute l'identité d'un `InstancedMesh` à la clé de l'état (`RenderObject.getMaterialCacheKey`), chaque lot reconstruit donc un état dont le WGSL est identique à celui d'un autre (le pipeline, lui, est partagé par son texte). Partager l'état entre lots n'est pas possible : il porte les attributs d'instance de chaque maillage.
+
+**Retenu : créer les pipelines en recouvrement** (`render/core/pipeline-compiler.ts`, `compileOverlapped`). `compileAsync` fait son travail (WGSL de chaque objet, tranche par tranche) mais n'attend plus chaque pipeline : jusqu'à 8 se créent pendant que le suivant se construit, et l'appel ne rend la main qu'une fois tous prêts. Cela passe par `renderer._pipelines.getForRender` (privé, three.js r186) ; s'il n'existe plus, retour à `compileAsync` seul. Utilisé au lancement de la sortie (`RideView.create`) et à la préparation du garage ; pas dans `compileRest`, qui compile un objet à la fois en tâche de fond.
+
+| Col, Noël + hiver, `compileMs` | En file | En recouvrement |
+|---|---|---|
+| Ordinateur, **à froid** | 9,1 s | **3,1 s** (−66 %) |
+| Ordinateur, à chaud | 2,0 s | 1,8 s |
+| Téléphone ×4, **à froid** | 21,4 s | **15,2 s** (−29 %) |
+| Téléphone ×4, à chaud | 14,1 s | 13,8 s |
+
+À froid, la première image de l'ordinateur passe de 15,1 à 8,9 s. À chaud il n'y a presque rien à gagner : le JavaScript est le plafond. Aucun pipeline ne se compile plus tard (`blockingPipelines` vide), le rendu est inchangé. Les erreurs de réseau que la page journalise en développement sont les mêmes sans ce changement.
+
+**Essayé, sans effet** : créer un pipeline minuscule dès que le moteur existe, pour payer d'avance l'initialisation du compilateur du GPU (0,9 à 1,6 s sur le premier pipeline) : le premier vrai pipeline coûte autant ; retiré.
+
+**Le cache du WGSL entre deux lancements ne tient pas** :
+- Ce que `NodeBuilder` produit n'est pas que du texte : l'état construit porte les nœuds eux-mêmes (uniformes mis à jour à chaque image, attributs, liaisons, observateur de matière). Rejouer le WGSL sans rejouer `setup` et `analyze` laisserait un état sans nœuds ; au mieux on saute `generate`, soit un quart de la construction (≈ 3 s sur 12 en ×4), pour un format qui lie les noms de variables aux identifiants de nœuds.
+- **Où va le temps** (relevé par type d'objet, ordinateur, à chaud) : 152 constructions, dont **117 pour des lots d'instances (1,12 s sur 1,47 s)**, 32 pour des maillages simples (0,32 s), 3 pour le coureur. Chaque `InstancedMesh` construit son propre état parce que sa matrice d'instances est un nœud lié à ses données (`buffer(instanceMatrix.array)` ou des attributs entrelacés, `nodes/accessors/Instance.js`) : en partager un entre deux lots ferait dessiner l'un avec les matrices de l'autre.
+- **Reporter les lots après la première image ne supprime pas ce coût, il le déplace** : lots masqués pendant `compileAsync`, la compilation tombe de 1,9 à 0,6 s, mais la première image arrive aussi tard (8,2 à 9,5 s) : le premier rendu construit alors leurs états.
+
+**Reste** : moins de lots au lancement (fusionner en un seul maillage statique les petits lots d'une même matière, ceux de quelques instances), ou une version de three.js qui ne lie plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie). Aucun Pixel 9 mesuré.
+
 ## L'eau, les montagnes réelles et la route du ciel accélérées (26 décembre 2026)
 
 Les trois restes de la section précédente, mesurés un à un (Node, à chaud, Col des Érables, 4 passages), puis accélérés **sans rien changer au monde** : le monde entier (9 475 objets, été simple et hiver + Noël) a été haché sur la branche d'avant et sur celle-ci, attributs, index et matrices : **aucune différence**.
