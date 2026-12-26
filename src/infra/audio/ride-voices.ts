@@ -4,10 +4,10 @@ import type { SoundFrame } from '../../domain/sound/sound-frame';
 import { knockLoop, pinkLoop, seeded } from './noise';
 
 /**
- * Niveau de chaque son à son plein. Réglés à l'écoute et à la mesure (tools/audio/preview.cjs) pour vivre sous une musique :
- * un coureur qui passe est le plus présent.
+ * Niveau de chaque son à son plein. Réglés à l'écoute et à la mesure (tools/audio/preview.cjs) : tout doit rester un fond
+ * diffus et délicat (Tom, 26 décembre 2026). Un coureur qui passe se remarque, sans jaillir.
  */
-const LEVELS = { cobbles: 5, passer: 3.1, passerGrain: 1.6 } as const;
+const LEVELS = { cobbles: 0.6, passer: 0.45 } as const;
 /** Lissage des changements, en s : l'état arrive dix fois par seconde. */
 const GLIDE_S = 0.1;
 const LOOP_S = 5;
@@ -15,8 +15,6 @@ const LOOP_S = 5;
 interface Passer {
   hissBand: BiquadFilterNode;
   hiss: GainNode;
-  whirr: GainNode;
-  whirrSource: AudioBufferSourceNode;
   shade: BiquadFilterNode;
   pan: StereoPannerNode;
 }
@@ -38,7 +36,6 @@ export class RideVoices {
     const n = Math.floor(LOOP_S * ctx.sampleRate);
     const rand = seeded(2026);
     const mono = this.buffer(pinkLoop(n, rand));
-    const grit = this.buffer(knockLoop(n, ctx.sampleRate, { everyS: 0.006, jitter: 3, decayS: 0.0012 }, rand));
     // Un pavé tous les 14 cm environ à 8 m/s ; très irréguliers, sinon leur cadence ferait une note.
     const stones = this.buffer(knockLoop(n, ctx.sampleRate, { everyS: 0.0175, jitter: 1.6, decayS: 0.007 }, rand));
 
@@ -46,7 +43,7 @@ export class RideVoices {
     this.cobbles = this.gain();
     this.cobblesSource.connect(this.filter('lowpass', 750, 0.3)).connect(this.cobbles).connect(out);
 
-    this.passers = Array.from({ length: VOICES }, (_, i) => this.passer(mono, grit, ((i + 1) * LOOP_S) / (VOICES + 1), out));
+    this.passers = Array.from({ length: VOICES }, (_, i) => this.passer(mono, ((i + 1) * LOOP_S) / (VOICES + 1), out));
   }
 
   /** Va vers cette image sonore, en douceur, à partir de `at` (l'instant présent par défaut). */
@@ -64,27 +61,22 @@ export class RideVoices {
   private applyPasser(p: Passer, v: PasserVoice | undefined, at: number): void {
     const to = glide(at);
     to(p.hiss.gain, v ? v.level * LEVELS.passer : 0);
-    to(p.whirr.gain, v ? v.level * LEVELS.passerGrain : 0);
     if (!v) return; // il s'éteint là où il était
     const roll = Math.min(1, v.speedMs / 14);
-    to(p.hissBand.frequency, 1000 + 1100 * roll);
-    to(p.whirrSource.playbackRate, Math.min(2.5, Math.max(0.3, v.speedMs / 7)));
-    to(p.shade.frequency, 1200 + 7000 * v.clarity ** 3);
+    to(p.hissBand.frequency, 650 + 550 * roll);
+    to(p.shade.frequency, 800 + 2200 * v.clarity ** 3);
     to(p.pan.pan, v.pan);
   }
 
-  private passer(noise: AudioBuffer, grit: AudioBuffer, offsetS: number, out: AudioNode): Passer {
-    const hissBand = this.filter('bandpass', 1500, 0.8);
+  /** Un souffle large et sourd : on sait qu'il est là et de quel côté, sans grain ni mécanique. */
+  private passer(noise: AudioBuffer, offsetS: number, out: AudioNode): Passer {
+    const hissBand = this.filter('bandpass', 900, 0.5);
     const hiss = this.gain();
-    const whirr = this.gain();
-    const shade = this.filter('lowpass', 6000, 0.3);
+    const shade = this.filter('lowpass', 3000, 0.3);
     const pan = this.ctx.createStereoPanner();
     this.loop(noise, offsetS).connect(hissBand).connect(hiss).connect(shade);
-    // Sa transmission : un grain fin et clair, ce qui dit « un vélo » plutôt que « du vent ».
-    const whirrSource = this.loop(grit, offsetS);
-    whirrSource.connect(this.filter('bandpass', 3000, 1.1)).connect(whirr).connect(shade);
     shade.connect(pan).connect(out);
-    return { hissBand, hiss, whirr, whirrSource, shade, pan };
+    return { hissBand, hiss, shade, pan };
   }
 
   private buffer(...channels: Float32Array[]): AudioBuffer {

@@ -10,8 +10,8 @@ export const GARAGE_PARTS: Record<'roll' | GarageSound, readonly (readonly [numb
   step: [[3.3, 0.35], [3.8, 0.35], [4.3, 0.35], [4.8, 0.35]],
 };
 
-/** Niveau de chaque son à son plein, réglé à la mesure (tools/audio/preview.cjs … garage) : présents, sous une musique. */
-const LEVELS: Record<'roll' | GarageSound, number> = { roll: 0.85, thud: 1.1, unhook: 1.3, step: 0.75 };
+/** Niveau de chaque son à son plein, réglé à la mesure (tools/audio/preview.cjs … garage) : discrets, rien ne claque. */
+const LEVELS: Record<'roll' | GarageSound, number> = { roll: 0.34, thud: 0.4, unhook: 0.45, step: 0.4 };
 /** Le rideau se tait de lui-même ce temps après la dernière image qui l'a vu bouger : une image manquée ne l'éteint pas, un écran quitté si. */
 const ROLL_HOLD_S = 0.18;
 const ROLL_FADE_S = 0.03;

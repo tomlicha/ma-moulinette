@@ -2,7 +2,7 @@ import type { RideMix } from '../../domain/sound/ride-mix';
 import { seamless } from './seamless';
 
 /** Niveau du pédalage à son plein : très léger (Tom, 26 décembre 2026), réglé à la mesure (tools/audio/preview.cjs). */
-const LEVEL = 0.4;
+const LEVEL = 0.2;
 /** Lissage des changements, en s : l'état arrive dix fois par seconde. */
 const GLIDE_S = 0.15;
 /** Fondu qui ferme la boucle, et bouts laissés de côté (le MP3 y ajoute du silence), en s. */

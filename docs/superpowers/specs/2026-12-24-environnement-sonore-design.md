@@ -13,7 +13,7 @@ Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 - **Ce qui apporte une information passe devant** : un coureur qui arrive, le sol qui change. Un bruit constant s'efface.
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
-- **Discret** : au volume par défaut, environ −28 LUFS à 30 km/h et −19 au passage d'un coureur, pour une musique autour de −14. Tom a comparé avec une version 10 dB plus forte et l'a trouvée trop forte (24 décembre). Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
+- **Un fond diffus et délicat** (Tom, 26 décembre) : rien ne ressort ni ne claque. Au volume par défaut, aucune crête au-dessus de −20 dB, un coureur qui passe vers −25, le pédalage sous les lieux. Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
 - **Pas de bruit blanc** (le pneu et l'air d'alors, retirés depuis) : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
 
 ## Les sons
@@ -39,6 +39,13 @@ Jusque-là, seul sur la route, on entendait un pneu, un grain et un vent **calcu
 
 Après écoute du mix complet, le même jour : « le vent est trop présent ». Le vent dans les arbres et la rumeur de la ville, qui porte elle aussi du vent, baissent encore de 10 dB.
 
+Puis : « le bruit mécanique est trop important », un bruit « bien trop fort » au passage d'un coureur, les vaguelettes « horribles » : « ce doit être un bruit de fond diffus, délicat ». Tout ce qui ressortait est adouci :
+
+- Un coureur qui passe : 15 à 17 dB de moins, un souffle large et sourd ; son grain de transmission est retiré.
+- Les vaguelettes : −13 dB. Les oiseaux : −6. Les pavés : −18.
+- Le pédalage : −6 dB, et ses claquements aigus filtrés (au-dessus de 4 kHz).
+- Le garage (porte, vélo décroché, pas) : −6 à −9 dB.
+
 ## Les lieux (étape 2)
 
 **On entend ce qu'on voit** : la vue 3D lit la carte qui sème les arbres, les immeubles, les lacs et la neige (`SurroundingsProbe`), deux fois par seconde.
@@ -58,7 +65,7 @@ Après écoute du mix complet, le même jour : « le vent est trop présent ». 
 - **Le vélo décroché** de son support, au départ.
 - **Le dehors** entre avec la porte : les lieux de l'étape 2, ceux du départ du parcours choisi, à moitié de leur niveau. Ils prennent toute leur place quand il sort, et restent jusqu'à ce que la sortie sonne à son tour. Sans la vraie route derrière la porte (décor peint), pas de dehors.
 - **Au calme, le silence revient** : 12 s sans mouvement, et le dehors s'efface. L'accueil peut rester ouvert longtemps ; un bruit constant n'y apprend rien.
-- Au volume par défaut : un pas vers −32 dB, le rideau −28, le choc au sol −23.
+- Au volume par défaut, depuis le 26 décembre : 6 à 9 dB sous les premiers réglages.
 - **Un interrupteur au garage** (le haut-parleur de l'en-tête), le même que celui du menu de la sortie : on coupe un son là où il se fait. L'ancien menu, muet, ne l'a pas.
 - Un seul fichier CC0 de 42 Ko, téléchargé au premier bruit. Mouvements réduits ou appareil qui peine : rien ne marche, donc aucun pas ; la porte s'ouvre d'un coup.
 
