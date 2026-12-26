@@ -14,7 +14,7 @@ import type { BikeModel } from '../../domain/progress/wardrobe/bike-model';
 import { nextGait } from '../../domain/run/stride';
 import { declutter, laneOf } from './others-model';
 import { forwardOf, ROAD_HALF, sideOf, type WorldLayout } from '../world/world-layout';
-import { poseOnRoad, steerOf } from './road-pose';
+import { CornerLean, poseOnRoad, steerOf } from './road-pose';
 import type { Surface } from '../../domain/course/velodrome-track';
 import type { Figure } from '../../shared/figure';
 
@@ -90,6 +90,8 @@ interface Shown extends Dressed {
   sport: LookSport;
   figure: Figure;
   heading: number;
+  /** Son inclinaison dans les virages. */
+  cornerLean: CornerLean;
   ready: boolean;
   light: boolean;
   /** Parmi les plus proches : complet, et le reste tant qu'il ne recule pas au-delà de `KEEP_DETAIL`. */
@@ -364,7 +366,7 @@ export class OthersLayer {
         // Le pédalage ou la foulée continuent d'un modèle à l'autre.
         if (body instanceof Rider && previous?.body instanceof Rider) body.setCrank(previous.body.crankAngle);
         if (body instanceof Runner && previous?.body instanceof Runner) body.resume(previous.body);
-        s = { ...dressed, parked, sport, figure, bike, heading: previous?.heading ?? r.point.heading, ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
+        s = { ...dressed, parked, sport, figure, bike, heading: previous?.heading ?? r.point.heading, cornerLean: previous?.cornerLean ?? new CornerLean(), ready: !!previous, light, close, gait: previous?.gait ?? 'stand' };
         this.shown.set(r.slot, s);
         this.group.add(body.group);
         if (parked) this.trimParked();
@@ -401,7 +403,11 @@ export class OthersLayer {
       const y = ground + surf.lift;
       if (s.body instanceof Rider) {
         const rise = this.layout.roadY(r.point.edgeId, r.point.y + (2 * r.gradePct) / 100, r.point.x, r.point.z) - ground; // montée sur 2 m, relief exagéré compris
-        poseOnRoad(s.body.group, { x, y: y + 0.04, z }, s.heading, rise, surf.bank, steerOf(parked ? 0 : (driftOf?.(r.slot) ?? 0), r.speedMs));
+        const steer = steerOf(parked ? 0 : (driftOf?.(r.slot) ?? 0), r.speedMs);
+        const lean = s.cornerLean.step(s.heading, parked || !r.riding || surf.bank ? 0 : r.speedMs, dtS);
+        poseOnRoad(s.body.group, { x, y: y + 0.04, z }, s.heading, rise, surf.bank, { ...steer, leanRad: steer.leanRad + lean });
+        // Des autres, on ne connaît pas la route à venir : la tête suit leur inclinaison.
+        s.body.gaze.step(1.5 * lean, lean, dtS);
         s.body.animate(dtS, r.riding ? r.cadenceRpm : 0, r.speedMs, false, parked ? 1 : 0);
       } else {
         // Un coureur reste debout : ni pente ni dévers sur son corps.

@@ -2,6 +2,14 @@ import type { Edge } from './network';
 
 /** Rayon de l'arc qui arrondit le coin d'un carrefour, en m : de part et d'autre du nœud. */
 export const CORNER_M = 12;
+/** Le même pour un coin serré (plus qu'un angle droit), pris plus large : sous les 20 m plats de toute extrémité. */
+export const SHARP_CORNER_M = 18;
+
+/** Demi-longueur de l'arc d'un coin qui fait tourner de `turnRad` : de `CORNER_M` (angle droit) à `SHARP_CORNER_M` (130°). */
+export function cornerReach(turnRad: number): number {
+  const t = Math.min(1, Math.max(0, (Math.abs(turnRad) - Math.PI / 2) / ((40 * Math.PI) / 180)));
+  return CORNER_M + (SHARP_CORNER_M - CORNER_M) * t;
+}
 
 export interface JourneyPoint {
   x: number;
@@ -150,18 +158,26 @@ export function trackPoint(legAt: (d: number) => Leg, d: number, firstM = 0, las
   const toEnd = leg.startM + leg.lengthM - d;
   // Le nœud qu'on vient de passer, ou celui qu'on approche : `boundary` est sa distance sur le trajet.
   let boundary: number | undefined;
-  if (leg.startM > firstM && toStart < CORNER_M) boundary = leg.startM;
-  else if (toEnd < CORNER_M && leg.startM + leg.lengthM < lastM) boundary = leg.startM + leg.lengthM;
+  if (leg.startM > firstM && toStart < SHARP_CORNER_M) boundary = leg.startM;
+  else if (toEnd < SHARP_CORNER_M && leg.startM + leg.lengthM < lastM) boundary = leg.startM + leg.lengthM;
   if (boundary === undefined) return rawPoint(legAt, d);
   // Pas d'arc autour d'un ascenseur : la plateforme ne bouge pas, le cycliste y tourne sur place en montant.
   const other = legAt(boundary === leg.startM ? boundary - 1e-3 : boundary + 1e-3);
   if (leg.edge.isLift || other.edge.isLift) return rawPoint(legAt, d);
-  if (other.edge === leg.edge && other.forward !== leg.forward) return uTurnPoint(legAt, leg, boundary, d);
+  const away = Math.abs(d - boundary);
+  if (other.edge === leg.edge && other.forward !== leg.forward) return away < CORNER_M ? uTurnPoint(legAt, leg, boundary, d) : rawPoint(legAt, d);
 
-  const a = rawPoint(legAt, boundary - CORNER_M);
+  // L'angle du coin se lit hors de l'arc le plus large : il ne change pas d'un point à l'autre de l'arc. Une route du
+  // ciel garde le coin court, que son rendu dessine (`sky-corners.ts`).
+  const sky = leg.edge.def.surface === 'sky' || other.edge.def.surface === 'sky';
+  const turn = wrapPi(rawPoint(legAt, boundary + SHARP_CORNER_M).heading - rawPoint(legAt, boundary - SHARP_CORNER_M).heading);
+  const reach = sky ? CORNER_M : cornerReach(turn);
+  if (away >= reach) return rawPoint(legAt, d);
+
+  const a = rawPoint(legAt, boundary - reach);
   const c = rawPoint(legAt, boundary);
-  const b = rawPoint(legAt, boundary + CORNER_M);
-  const t = (d - (boundary - CORNER_M)) / (2 * CORNER_M);
+  const b = rawPoint(legAt, boundary + reach);
+  const t = (d - (boundary - reach)) / (2 * reach);
   const u = 1 - t;
   const x = u * u * a.x + 2 * u * t * c.x + t * t * b.x;
   const z = u * u * a.z + 2 * u * t * c.z + t * t * b.z;

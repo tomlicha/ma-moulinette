@@ -7,7 +7,7 @@
  * Aucun import de three.js : le calcul se teste seul.
  */
 import { BIKE_AHEAD_M, BIKE_SIDE_M, mountShift } from '../../domain/garage/director';
-import { add, aimBasis, DEFAULT_BODY, HOOD_DIR, hoodWrist, normalize, dist, dot, footPitch, offset, scale, solvePose, solveTorsoAngle, sub, turnedHand, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
+import { add, aimBasis, DEFAULT_BODY, elbowPole, HOOD_DIR, hoodWrist, normalize, dist, dot, footPitch, offset, scale, solvePose, solveTorsoAngle, sub, turnedHand, twoBone, v3, type BikeFit, type Body, type Pose, type V3 } from './rider-pose';
 import { solveStandPose } from './run-pose';
 
 export type Side = 'l' | 'r';
@@ -268,7 +268,7 @@ export function solveMountPose(fit: BikeFit, k: number, body: Body = DEFAULT_BOD
 
   // Les mains ne quittent pas les cocottes.
   for (const [s, hood] of [['l', fit.hoodL], ['r', fit.hoodR]] as const) {
-    const pole = mix(v3(sgn(s) * 0.7, -0.3, -0.6), v3(sgn(s) * 0.55, -0.15, -0.8), lean);
+    const pole = mix(v3(sgn(s) * 0.7, -0.3, -0.6), elbowPole(sgn(s) === 1 ? 1 : -1), lean);
     const hand = mix(normalize(HOLD_DIR), HOOD_DIR, lean);
     pose = onHood(withArm(pose, s, add(origin, leaned(gripAt(hood), mountLean(k))), pole, hand, body), s, fit, hand, body);
   }

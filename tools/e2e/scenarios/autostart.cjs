@@ -25,6 +25,12 @@ module.exports = async function autostart({ browser, url }) {
     }
   }
 
+  /** Attend qu'un élément soit caché. */
+  async function waitHidden(id, ms = 15_000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms && !(await page.evaluate((id) => document.getElementById(id)?.hidden === true, id))) await sleep(100);
+  }
+
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const t = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
@@ -85,7 +91,8 @@ module.exports = async function autostart({ browser, url }) {
   });
   await sleep(300);
   await go('#sortie');
-  await sleep(1500);
+  // La sortie roule déjà : seul le bouton de la séance dit qu'elle est partie, plus ou moins vite selon la charge de la CI.
+  await waitHidden('wo-start');
   await steps.mark('séance choisie en sortie libre puis démarrée', { ride: RIDE_STOP, woStartHidden: true });
 
   const raw = await page.evaluate(() => document.getElementById('log')?.textContent ?? '');
@@ -125,6 +132,8 @@ async function plannedToday({ browser, url }) {
         woStartHidden: document.getElementById('wo-start')?.hidden ?? null,
         woName: t('wo-name'),
         sessionStarts: (t('log') ?? '').split('premier coup de pédale : démarrage de la séance').length - 1,
+        // Ce qui a précédé une relance inattendue : « séance choisie » (un choix réarme) ou rien (un passage d'écran réarme).
+        journal: (t('log') ?? '').split('\n').filter(Boolean).slice(-14),
       };
     }, label),
   );
@@ -157,6 +166,7 @@ async function plannedToday({ browser, url }) {
   await until(() => document.getElementById('wo-start')?.hidden === true);
   await steps.mark('revenir sur la Sortie la relance au premier coup de pédale', { ride: RIDE_STOP, sessionStarts: 2 });
 
+  if (steps.failures.length) console.log(`  (autostart, journal de la page) ${steps.list.at(-1)?.journal?.join(' | ')}`);
   if (errors.length) steps.fail(`erreurs de la page (séance du jour) : ${errors.join(' | ')}`);
   await page.context().close();
   return { steps: steps.list, failures: steps.failures };
