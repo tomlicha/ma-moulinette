@@ -661,7 +661,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         if (panels.open === 'rider') panels.close();
       },
     },
-    tag: (text) => spots.setLabel('rider', 'Ma fiche de coureur', text),
+    tag: (text) => spots.setLabel('rider', 'Ta fiche de coureur', text),
   });
   let riderOpener: HTMLElement | undefined;
   /** Ouvre la fiche si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */
@@ -720,7 +720,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const loadShowcaseView = () =>
     (showcaseViewLoading ??= import('../ui/home/garage-showcase-view').then(
       (m) =>
-        (showcaseView = new m.GarageShowcaseView($('garage-showcase-body'), { kicker: $('garage-showcase-kicker'), title: $('garage-showcase-title') }, placesHost, {
+        (showcaseView = new m.GarageShowcaseView($('garage-showcase-body'), $('garage-showcase-kicker'), placesHost, {
           select: (i) => showcase.select(i),
           step: (k) => showcase.step(k),
         })),

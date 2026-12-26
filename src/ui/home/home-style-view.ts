@@ -17,7 +17,6 @@ export function setupHomeStyle(toggle: () => void): (classic: boolean) => void {
   const header = button.parentElement!;
   const computer = $('garage-journey-body');
   const seances = $('home-seances-title');
-  const board = seances.previousElementSibling as HTMLElement;
   button.addEventListener('click', toggle);
   let shown = false; // la page est écrite pour le garage
 
@@ -27,7 +26,6 @@ export function setupHomeStyle(toggle: () => void): (classic: boolean) => void {
     button.setAttribute('aria-label', classic ? 'Revenir au garage' : 'Revenir à l’ancien menu');
     if (classic === shown) return;
     shown = classic;
-    board.hidden = classic;
     seances.classList.toggle('home-kicker', classic);
     seances.textContent = classic ? 'Séances' : 'Ta séance';
     if (classic) {

@@ -56,7 +56,7 @@ export function wardrobePanel(s: DressState): WardrobePanel {
   };
   const dressed = (x: Slot, id: string | undefined): Paints => paintsOf(outfitWith(c.outfit, x, id === undefined ? undefined : pieceById(id)));
   return {
-    title: choosing ? `Niveau ${c.pending!.level}` : 'Ma tenue',
+    title: choosing ? `Niveau ${c.pending!.level}` : 'Ta tenue',
     level: `Niveau ${c.level.level}`,
     figures: figureChoices(c.figure),
     sports: SPORTS.map(([sport, label]) => ({ sport, label, pressed: sport === c.sport })),

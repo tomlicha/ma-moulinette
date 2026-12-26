@@ -40,7 +40,7 @@ export class GarageShowcaseView {
 
   constructor(
     body: HTMLElement,
-    private readonly heading: { kicker: HTMLElement; title: HTMLElement },
+    private readonly count: HTMLElement,
     private readonly placesHost: HTMLElement,
     private readonly signals: ShowcaseSignals,
   ) {
@@ -66,8 +66,7 @@ export class GarageShowcaseView {
 
   render(s: ShowcaseState): void {
     const p = showcasePanel(s);
-    this.heading.kicker.textContent = p.kicker;
-    this.heading.title.textContent = p.title;
+    this.count.textContent = p.count;
     const card = node('div', `gs-card gs-${p.card.kind}`);
     card.append(node('b', 'gs-name', p.card.title), node('p', 'gs-line', p.card.line));
     if (p.card.progress) {

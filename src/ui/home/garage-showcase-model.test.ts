@@ -10,10 +10,8 @@ const states = [
 ];
 
 describe('le panneau de la vitrine', () => {
-  it('« Défis », et le compte des réussis', () => {
-    const p = showcasePanel({ states, selected: 0 });
-    expect(p.kicker).toBe('Défis');
-    expect(p.title).toBe('1 sur 3');
+  it('le compte des réussis, au-dessus du titre « Tes défis » (index.html)', () => {
+    expect(showcasePanel({ states, selected: 0 }).count).toBe('1 sur 3');
   });
 
   it('une place réussie : son nom, sa date, la pièce gagnée et ses points', () => {
