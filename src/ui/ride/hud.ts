@@ -26,6 +26,7 @@ import {
   signed,
   upcoming,
   paceOnZoneBar,
+  markPowerW,
   zoneLabel,
   kmh,
   paceGapS,
@@ -398,7 +399,8 @@ export class RideHud {
       const live = p === undefined ? undefined : zoneLabel(p, i.ftpW);
       this.zone('zone', live?.id ?? '', live?.label ?? '–');
       this.text('pctFtp', p === undefined ? '–' : String(Math.round((p / i.ftpW) * 100)));
-      this.mark.style.left = this.pct(p ?? 0, i.ftpW);
+      const target = i.workout && !i.workout.state.targetRangeW ? i.workout.state.targetW : undefined;
+      this.mark.style.left = this.pct(markPowerW(p ?? 0, target), i.ftpW);
     }
 
     // Gauche et bas : sortie libre.
