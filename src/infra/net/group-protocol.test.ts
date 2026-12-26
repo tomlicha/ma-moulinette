@@ -106,3 +106,9 @@ it('un groupe de balade se reconnaît dans la liste', () => {
   expect(read({ ...g, freeRide: true })).toStrictEqual({ ...g, freeRide: true });
   expect(read(g)).toStrictEqual(g);
 });
+
+it('une invitation à une balade le dit', () => {
+  const invite = { type: 'groupInvite', id: 'g1', name: 'Léa', workoutName: 'Balade libre', t0: 5 };
+  expect(parseServerMessage({ ...invite, freeRide: true })).toStrictEqual({ ...invite, freeRide: true });
+  expect(parseServerMessage(invite)).toStrictEqual(invite);
+});

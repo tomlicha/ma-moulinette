@@ -440,6 +440,13 @@ describe('Room : partir maintenant et invitation', () => {
     expect(conns[2]!.count('groupInvite')).toBe(0);
     expect(conns[0]!.count('groupInvite')).toBe(0);
   });
+
+  it('une invitation à une balade le dit', () => {
+    const { conns, send } = setup();
+    send(1, { type: 'friends', ids: ['u0'] });
+    send(0, { type: 'groupCreate', workout: baladeWorkout(3600), courseId: 'col', startInS: 300, ftpW: 250, massKg: 75 });
+    expect(conns[1]!.last('groupInvite')).toMatchObject({ workoutName: 'Balade libre', freeRide: true });
+  });
 });
 
 describe('Room : la place dans le peloton', () => {

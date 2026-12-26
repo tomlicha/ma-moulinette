@@ -5,7 +5,7 @@ import type { CalendarDay, PlannedSession } from '../../domain/group/calendar';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import type { EventVisibility } from '../../shared/protocol/events';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
-import { dayLabel, eventActions, inviteRows, panelScreen, ridersText, timeText, type EventAction } from './calendar-model';
+import { dayLabel, eventActions, inviteRows, panelScreen, ridersText, timeText, type EventAction, planHint } from './calendar-model';
 import { renderInvites } from './invite-view';
 
 /**
@@ -100,7 +100,7 @@ const TEMPLATE = `
         <label class="cal-field"><span>Parcours</span><select data-c="course"></select></label>
       </div>
       <label class="cal-field"><span>Visible par</span><select data-c="visibility"><option value="all">Tout le monde</option><option value="friends">Mes amis</option></select></label>
-      <p class="cal-hint">La salle ouvre 10 minutes avant. Le groupe roule à ton allure (ta FTP et ton poids d’aujourd’hui).</p>
+      <p class="cal-hint" data-c="hint"></p>
       <p class="cal-error" data-c="error" role="alert" hidden></p>
       <button class="cal-btn" type="submit" data-c="submit">Programmer</button>
     </form>
@@ -135,6 +135,8 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   const date = c<HTMLInputElement>('date');
   const time = c<HTMLInputElement>('time');
   const workout = c<HTMLSelectElement>('workout');
+  const showHint = () => (c('hint').textContent = planHint(workout.value));
+  workout.addEventListener('change', showHint);
   const course = c<HTMLSelectElement>('course');
   const visibility = c<HTMLSelectElement>('visibility');
   const foot = c('foot');
@@ -406,6 +408,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     /** Ouvre le formulaire, prérempli. */
     showForm(p: PlanForm): void {
       fill(workout, p.workouts, p.workoutValue);
+      showHint();
       fill(
         course,
         p.courses.map((x) => ({ value: x.id, label: x.name })),

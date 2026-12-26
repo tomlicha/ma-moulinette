@@ -38,7 +38,7 @@
  *   { type: 'groupRoute', leg, index }          le choix du créateur, à appliquer par tous quand leur trajet valide cette route
  *   { type: 'groupClosed', id, reason }        le groupe n'existe plus pour nous (refusé, plein, fini, vide)
  *   { type: 'groupTime', id, t0 }              le départ de notre groupe a changé
- *   { type: 'groupInvite', id, name, workoutName, t0 }   un coureur que j'ai ajouté en ami (`name`) ouvre une séance
+ *   { type: 'groupInvite', id, name, workoutName, t0, freeRide? }   un coureur que j'ai ajouté en ami (`name`) ouvre une séance
  */
 import type { PackZone } from '../../domain/group/effort-zone';
 import type { NetPosition } from '../../domain/course/track';
@@ -158,7 +158,7 @@ export type ServerGroupMessage =
   | { type: 'groupDistance'; slot: number; distanceM: number; pedalling: boolean }
   | { type: 'groupClosed'; id: string; reason: GroupClosedReason }
   | { type: 'groupTime'; id: string; t0: number }
-  | { type: 'groupInvite'; id: string; name: string; workoutName: string; t0: number };
+  | { type: 'groupInvite'; id: string; name: string; workoutName: string; t0: number; freeRide?: true };
 
 /** Taille maximale d'un petit ordre du client : tout le reste est rejeté. */
 const MAX_TEXT_CHARS = 256;
@@ -346,7 +346,7 @@ export function parseServerMessage(m: Record<string, unknown>): ServerGroupMessa
       return isId(m.id, MAX_ID_CHARS) && isFiniteNumber(m.t0) ? { type: 'groupTime', id: m.id, t0: m.t0 } : undefined;
     case 'groupInvite':
       return isId(m.id, MAX_ID_CHARS) && typeof m.name === 'string' && typeof m.workoutName === 'string' && isFiniteNumber(m.t0)
-        ? { type: 'groupInvite', id: m.id, name: m.name, workoutName: m.workoutName, t0: m.t0 }
+        ? { type: 'groupInvite', id: m.id, name: m.name, workoutName: m.workoutName, t0: m.t0, ...(m.freeRide === true && { freeRide: true as const }) }
         : undefined;
     case 'groupClosed':
       return isId(m.id, MAX_ID_CHARS) && CLOSED_REASONS.includes(m.reason as GroupClosedReason)

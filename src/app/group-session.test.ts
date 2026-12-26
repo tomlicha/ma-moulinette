@@ -533,3 +533,11 @@ describe('GroupSession en balade', () => {
     expect(world.leaveGroup).toHaveBeenCalled();
   });
 });
+
+it('une invitation à une balade le dit', () => {
+  const { session } = setup();
+  const invite = vi.fn();
+  session.on('invite', invite);
+  session.handle({ type: 'groupInvite', id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
+  expect(invite).toHaveBeenCalledWith({ id: 'g9', name: 'Léa', workoutName: 'Balade libre', t0: 5, freeRide: true });
+});

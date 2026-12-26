@@ -19,6 +19,9 @@ export const baladeWorkout = (durationS: number): Workout => ({
   warnings: [],
 });
 
+/** Les balades, en tête de la liste « Séance ». */
+export const BALADE_CHOICES = BALADE_DURATIONS_S.map((s) => ({ value: baladeValue(s), label: `${BALADE_NAME} · ${{ 1800: '30 min', 3600: '1 h', 5400: '1 h 30', 7200: '2 h' }[s]}` }));
+
 /** La balade choisie dans la liste ; `undefined` si la valeur désigne une séance. */
 export function baladeFromValue(value: string): Workout | undefined {
   const durationS = BALADE_DURATIONS_S.find((s) => baladeValue(s) === value);

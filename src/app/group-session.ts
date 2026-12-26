@@ -34,6 +34,7 @@ export interface GroupInvite {
   name: string;
   workoutName: string;
   t0: number;
+  freeRide?: true;
 }
 
 /** Qui est en ligne et quels groupes existent, d'après la dernière réponse de la salle. */
@@ -275,7 +276,7 @@ export class GroupSession extends TypedEmitter<{
       case 'groupInvite':
         if (this.current || this.invited.has(msg.id)) return;
         this.invited.add(msg.id);
-        this.emit('invite', { id: msg.id, name: msg.name, workoutName: msg.workoutName, t0: msg.t0 });
+        this.emit('invite', { id: msg.id, name: msg.name, workoutName: msg.workoutName, t0: msg.t0, ...(msg.freeRide && { freeRide: true }) });
         return;
       case 'groupClosed':
         if (this.current?.id === msg.id) this.leave(msg.reason);

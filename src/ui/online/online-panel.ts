@@ -2,7 +2,7 @@ import './online.css';
 import type { Workout } from '../../domain/workout/model';
 import type { GroupMember, GroupState, GroupSummary, OnlineRider } from '../../infra/net/group-protocol';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
-import { FINAL_COUNT_MS, START_DELAYS, countdownText, createPick, durationText, groupLine, joinBlock, riderStatus, ridersTitle, type JoinBlocks } from './online-model';
+import { FINAL_COUNT_MS, START_DELAYS, countdownText, createPick, durationText, groupLine, joinBlock, lobbyRule, riderStatus, ridersTitle, type JoinBlocks } from './online-model';
 
 /**
  * « Rouler avec d'autres » (docs/design/groupe.md) : un panneau qui glisse depuis la droite, ouvert depuis l'accueil ou, en
@@ -216,9 +216,7 @@ export function setupOnlinePanel(
     o('lobby-sub').textContent = `${g.workout.name} · ${durationText(totalS)} · ${env.courseName(g.courseId)}`;
     renderProfile(g);
     renderMembers(g);
-    const leader = g.members.find((m) => m.slot === g.leader)?.name;
-    const who = live.leading ? 'Tu choisis' : leader ? `${leader} choisit` : '';
-    o('lobby-leader').textContent = who ? `${who} la route à chaque carrefour ; les autres suivent. Le groupe roule à l’allure de son créateur.` : '';
+    o('lobby-leader').textContent = lobbyRule(g.workout.freeRide === true, live.leading, g.members.find((m) => m.slot === g.leader)?.name);
     o('warmup').hidden = live.active;
     renderCountdown();
   }
@@ -226,7 +224,8 @@ export function setupOnlinePanel(
   function renderProfile(g: GroupState) {
     if (g.id === shownProfile) return;
     shownProfile = g.id;
-    o('lobby-profile').replaceChildren(env.profile(g.workout));
+    // Une balade n'a pas de profil : rien à suivre.
+    o('lobby-profile').replaceChildren(...(g.workout.freeRide ? [] : [env.profile(g.workout)]));
   }
 
   function renderMembers(g: GroupState) {

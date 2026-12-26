@@ -31,6 +31,13 @@ export function createPick(values: readonly string[], picked: string | undefined
 
 const people = (n: number) => `${n} coureur${n > 1 ? 's' : ''}`;
 
+/** La règle dite dans la salle d'attente : qui choisit la route (`leading` : moi ; `leader` : le créateur), ou celle d'une balade. */
+export function lobbyRule(freeRide: boolean, leading: boolean, leader: string | undefined): string {
+  if (freeRide) return 'Chacun roule avec ses watts ; ceux de derrière sont aidés.';
+  const who = leading ? 'Tu choisis' : leader ? `${leader} choisit` : '';
+  return who ? `${who} la route à chaque carrefour ; les autres suivent. Le groupe roule à l’allure de son créateur.` : '';
+}
+
 /** La ligne d'un groupe dans la liste : séance, parcours, durée, départ, nombre de coureurs. */
 export function groupLine(g: GroupSummary, serverNowMs: number, courseName: string): string {
   const wait = g.t0 - serverNowMs;
@@ -50,7 +57,7 @@ export const FINAL_COUNT_MS = 10_000;
 /** Le grand décompte, de 10 à 1 ; `undefined` avant et après. */
 export const finalCount = (waitMs: number): number | undefined => (waitMs > 0 && waitMs <= FINAL_COUNT_MS ? Math.ceil(waitMs / 1000) : undefined);
 
-export const inviteText = (name: string): string => `${name} ouvre une séance`;
+export const inviteText = (name: string, freeRide?: true): string => `${name} ouvre une ${freeRide ? 'balade' : 'séance'}`;
 
 /** Une invitation n'interrompt ni une séance ni un groupe. */
 export const inviteAllowed = (s: { inGroup: boolean; workoutRunning: boolean }): boolean => !s.inGroup && !s.workoutRunning;

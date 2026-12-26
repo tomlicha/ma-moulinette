@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { totalDurationS } from '../workout/model';
-import { BALADE_DURATIONS_S, baladeFromValue, baladeValue, baladeWorkout } from './balade';
+import { BALADE_CHOICES, BALADE_DURATIONS_S, baladeFromValue, baladeValue, baladeWorkout } from './balade';
 
 describe('balade', () => {
   it('est une séance d’un seul bloc libre, marquée « balade »', () => {
@@ -17,4 +17,13 @@ describe('balade', () => {
     expect(baladeFromValue('balade:12')).toBeUndefined();
     expect(baladeFromValue('sample:3600')).toBeUndefined();
   });
+});
+
+it('les choix de la liste « Séance » : quatre durées', () => {
+  expect(BALADE_CHOICES).toEqual([
+    { value: 'balade:1800', label: 'Balade libre · 30 min' },
+    { value: 'balade:3600', label: 'Balade libre · 1 h' },
+    { value: 'balade:5400', label: 'Balade libre · 1 h 30' },
+    { value: 'balade:7200', label: 'Balade libre · 2 h' },
+  ]);
 });
