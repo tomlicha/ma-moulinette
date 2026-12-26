@@ -3,8 +3,10 @@ import { seamless } from './seamless';
 
 /** Niveau du pédalage à son plein : très léger (Tom, 26 décembre 2026), réglé à la mesure (tools/audio/preview.cjs). */
 const LEVEL = 0.25;
-/** Ce que chaque poussée ajoute : le niveau bat entre `1 - 2 × DEPTH` et 1, au rythme des jambes. */
-const DEPTH = 0.3;
+/** Chaque poussée se sent sans pomper : le niveau bat à peine (≈ 2 dB), et la chaîne s'éclaircit quand elle tire. */
+const DEPTH = 0.1;
+const TONE_HZ = 2800;
+const BRIGHTEN_HZ = 1200;
 /** Lissage des changements, en s : l'état arrive dix fois par seconde. Les jambes arrêtées, le son s'arrête plus vite. */
 const GLIDE_S = 0.15;
 const STOP_S = 0.08;
@@ -77,7 +79,14 @@ export class PedalVoice {
     const beat = ctx.createOscillator();
     beat.frequency.value = 80 / 30; // sinon 440 Hz jusqu'au premier réglage
     beat.connect(depth).connect(swing.gain);
-    source.connect(gain).connect(swing).connect(this.out);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = TONE_HZ;
+    tone.Q.value = 0.4;
+    const bright = ctx.createGain();
+    bright.gain.value = BRIGHTEN_HZ;
+    beat.connect(bright).connect(tone.frequency);
+    source.connect(gain).connect(swing).connect(tone).connect(this.out);
     beat.start();
     source.start();
     return { source, gain, beat };
