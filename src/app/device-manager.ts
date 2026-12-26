@@ -1,4 +1,5 @@
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
+import { CadenceSensor } from '../infra/sensors/cadence-sensor';
 import { HeartRateMonitor } from '../infra/sensors/heart-rate-monitor';
 import type { MeasurementSource, SensorHub } from '../infra/sensors/hub';
 import type { RunSensors } from '../infra/sensors/run-sensors';
@@ -54,6 +55,12 @@ export interface RunDevice extends MeasurementSource {
   disconnect(): Promise<void>;
 }
 
+/** Un capteur de cadence, Bluetooth (`CadenceSensor`) ou simulé. */
+export interface CadenceDevice extends RunDevice {
+  /** Il ne mesure que la roue : pas de cadence à attendre. */
+  readonly speedOnly?: boolean;
+}
+
 /** La part du `TrainerController` dont le gestionnaire a besoin. */
 export type DeviceTrainer = Pick<TrainerController, 'on' | 'attach' | 'connect' | 'device' | 'name'>;
 
@@ -65,6 +72,7 @@ export interface DeviceManagerDeps {
   /** Un trainer Bluetooth neuf (le protocole de pilotage imposé par le coureur est appliqué par l'appelant). */
   createBleTrainer: () => TrainerAdapter & BleDevice;
   createHeartRateMonitor?: () => HeartRateMonitor & BleDevice;
+  createCadenceSensor?: () => CadenceDevice;
   /** Les mesures du tapis et du capteur de foulée, fusionnées pour la course. */
   runSensors?: Pick<RunSensors, 'attachTreadmill' | 'attachFootpod'>;
   /**
@@ -80,7 +88,7 @@ const RUN_LABEL: Record<RunRole, string> = { treadmill: 'tapis', footpod: 'capte
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * Les appareils du coureur : le trainer, la ceinture cardio, le tapis et le capteur de foulée, ceux qu'on connaît déjà,
+ * Les appareils du coureur : le trainer, la ceinture cardio, le capteur de cadence, le tapis et le capteur de foulée, ceux qu'on connaît déjà,
  * et leur reconnexion au lancement.
  *
  * Une seule responsabilité : savoir quels appareils sont connectés (par rôle), retenir ceux qui l'ont été et les
@@ -103,7 +111,9 @@ export class DeviceManager extends TypedEmitter<{
     hr: 'disconnected',
     treadmill: 'disconnected',
     footpod: 'disconnected',
+    cadence: 'disconnected',
   };
+  private cadenceDevice?: CadenceDevice;
   private hr?: HeartRateMonitor & BleDevice;
   private readonly run: Partial<Record<RunRole, RunDevice>> = {};
   /** Appareils que l'application tente de retrouver seule au lancement ; vide une fois cette phase terminée. */
@@ -211,6 +221,35 @@ export class DeviceManager extends TypedEmitter<{
     void this.hr?.disconnect();
   }
 
+  /** Le capteur de cadence branché (ou attendu), s'il y en a un. */
+  get cadence(): CadenceDevice | undefined {
+    return this.cadenceDevice;
+  }
+
+  get cadenceWaiting(): boolean {
+    return !!this.cadenceDevice?.waitingForDevice;
+  }
+
+  /** Cherche un capteur de cadence ; `nameHint` limite le sélecteur à l'appareil connu. */
+  async connectCadence(nameHint?: string): Promise<void> {
+    try {
+      await this.useCadence(this.newCadenceSensor()).connect(nameHint);
+    } catch (e) {
+      this.deps.log(`échec capteur de cadence : ${reason(e)}`);
+    }
+  }
+
+  /** Branche un capteur déjà construit (le simulé du développement). */
+  attachCadence(device: CadenceDevice): void {
+    this.useCadence(device)
+      .connect()
+      .catch((e) => this.deps.log(`échec capteur de cadence : ${reason(e)}`));
+  }
+
+  disconnectCadence(): void {
+    void this.cadenceDevice?.disconnect();
+  }
+
   /**
    * Retrouve les appareils connus sans clic (reconnexion du lancement). Le déroulement est publié sous forme de
    * `recall` ; quand le trainer et les autres appareils ont abouti, `launchSettled`.
@@ -242,7 +281,8 @@ export class DeviceManager extends TypedEmitter<{
     }
     if (!found.size) return this.emit('recall', { kind: 'permissions-lost' });
     log(`lancement : ${[...found.values()].map((d) => d.name ?? 'appareil').join(', ')} retrouvé(s) sans clic, connexion en cours`);
-    for (const role of found.keys()) this.launchPending.add(role);
+    // Un capteur de cadence dort tant que les pédales ne tournent pas : le lancement ne l'attend pas.
+    for (const role of found.keys()) if (role !== 'cadence') this.launchPending.add(role);
     const trainerDevice = found.get('trainer');
     if (trainerDevice) {
       const trainer = this.deps.createBleTrainer();
@@ -251,6 +291,8 @@ export class DeviceManager extends TypedEmitter<{
     }
     const hrDevice = found.get('hr');
     if (hrDevice) void this.newHeartRateMonitor().connectDevice(hrDevice, true);
+    const cadenceDevice = found.get('cadence');
+    if (cadenceDevice) void this.useCadence(this.newCadenceSensor()).connectDevice?.(cadenceDevice, true);
     for (const role of RUN_ROLES) {
       const d = found.get(role);
       if (!d) continue;
@@ -281,6 +323,27 @@ export class DeviceManager extends TypedEmitter<{
       this.maybeSettleLaunch();
     });
     return monitor;
+  }
+
+  private newCadenceSensor(): CadenceDevice {
+    return this.deps.createCadenceSensor?.() ?? new CadenceSensor();
+  }
+
+  /** Le nouveau capteur : l'ancien est lâché, ses mesures vont au hub, son état à l'écran. */
+  private useCadence(device: CadenceDevice): CadenceDevice {
+    const { hub, registry, log } = this.deps;
+    const previous = this.cadenceDevice;
+    if (previous && previous !== device) void previous.disconnect(); // l'ancien ne doit pas se reconnecter dans notre dos
+    this.cadenceDevice = device;
+    hub.attachCadence(device);
+    device.on('state', (state, detail) => {
+      if (this.cadenceDevice !== device) return; // ancien capteur, remplacé
+      this.roleStates.cadence = state;
+      log(`capteur de cadence : ${state}${detail ? ` (${detail})` : ''}`);
+      if (state === 'connected' && device.deviceId) registry.remember('cadence', { id: device.deviceId, name: device.name });
+      this.emit('changed');
+    });
+    return device;
   }
 
   private async newRunDevice(role: RunRole): Promise<RunDevice> {

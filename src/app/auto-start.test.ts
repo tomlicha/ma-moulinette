@@ -43,6 +43,14 @@ describe('AutoStart', () => {
     expect(log).toHaveBeenCalledWith('premier coup de pédale : démarrage de la sortie');
   });
 
+  it('un capteur de cadence sans trainer connecté ne démarre aucune sortie', () => {
+    const { auto, startRide, startWorkout } = setup({ connected: false });
+    auto.arm();
+    auto.onMeasurement({ cadenceRpm: 92 });
+    expect(startRide).not.toHaveBeenCalled();
+    expect(startWorkout).not.toHaveBeenCalled();
+  });
+
   it('la cadence seule suffit', () => {
     const { auto, startRide } = setup();
     auto.arm();
