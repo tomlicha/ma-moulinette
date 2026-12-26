@@ -14,6 +14,8 @@ export const OPEN_BEFORE_MS = 10 * 60_000;
 export const MAX_UPCOMING = 10;
 /** Inscrits au plus, la taille d'un groupe. */
 export const MAX_REGISTERED = 30;
+/** Invitations au plus d'un même coureur à un même rendez-vous. */
+export const MAX_INVITED = 30;
 
 export type EventVisibility = 'all' | 'friends';
 export const isVisibility = (v: unknown): v is EventVisibility => v === 'all' || v === 'friends';

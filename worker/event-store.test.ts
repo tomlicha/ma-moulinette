@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import type { Workout } from '../src/domain/workout/model';
 import { createEvents, createRoomEvents } from '../src/server/events.ts';
-import { EVENTS_PATH, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, OPEN_BEFORE_MS } from '../src/shared/protocol/events.ts';
+import { EVENTS_PATH, MAX_INVITED, MAX_REGISTERED, MAX_UPCOMING, MIN_AHEAD_MS, OPEN_BEFORE_MS } from '../src/shared/protocol/events.ts';
 import type { D1Database } from './d1-store.ts';
 import { createD1EventStore } from './event-store.ts';
 import { sqliteD1 } from './fake-d1.ts';
@@ -14,7 +14,7 @@ const workout: Workout = { name: 'Sweet spot', steps: [{ kind: 'steady', duratio
 function setup() {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  for (const m of ['0003_accounts.sql', '0007_friends.sql', '0023_group_events.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
+  for (const m of ['0003_accounts.sql', '0007_friends.sql', '0023_group_events.sql', '0024_event_invites.sql', '0025_event_declines.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
   const addUser = (id: string, name: string, confirmed = 1) => db.prepare('INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES (?, ?, ?, 0)').run(id, name, confirmed);
   addUser('tom', 'Tom');
   addUser('lea', 'Léa');
@@ -48,6 +48,9 @@ function setup() {
     call(user, { create: { workout, courseId: 'col', startAt: now + 2 * 3600_000, visibility: 'all', ftpW: 250, massKg: 80, ...over } });
   return { db, store, call, create, addUser, at: (t: number) => (now = t), room: createRoomEvents(store, () => now) };
 }
+
+/** `a` ajoute `b` à ses amis (à sens unique). */
+const befriend = (db: DatabaseSync, a: string, b: string) => db.prepare('INSERT INTO friends (user_id, friend_id, created_at) VALUES (?, ?, 0)').run(a, b);
 
 describe('rendez-vous : programmer', () => {
   it('inscrit le créateur d’office et ne donne ni sa FTP ni sa masse', async () => {
@@ -169,5 +172,189 @@ describe('rendez-vous : ce que la salle en lit', () => {
     expect(await room('nope', 'lea')).toEqual({ ok: false, reason: 'unknown' });
     expect(await room('ev1', 'zoe')).toEqual({ ok: false, reason: 'unknown' });
     expect(await room('ev1', 'lea')).toMatchObject({ ok: true, event: { allowed: ['tom', 'lea'] } });
+  });
+});
+
+describe('rendez-vous : inviter un ami', () => {
+  const invite = (userId: string, id = 'ev1') => ({ invite: { id, userId } });
+
+  it('le créateur invite un ami : l’invité lit qui l’invite, le créateur lit qui il a invité', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'tom', 'lea');
+    await create('tom');
+    expect((await call('lea')).body.events[0]).toMatchObject({ asked: [], going: [] });
+    expect((await call('tom', invite('lea'))).body.events[0]).toMatchObject({ asked: ['lea'] });
+    expect((await call('tom', invite('lea'))).status).toBe(200); // deux envois, une seule invitation
+    expect((await call('tom')).body.events[0].asked).toEqual(['lea']);
+    const [seen] = (await call('lea')).body.events;
+    expect(seen).toMatchObject({ invitedBy: 'Tom', joined: false, asked: [] });
+    expect((await call('zoe')).body.events[0]).not.toHaveProperty('invitedBy');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_invites').get()).toEqual({ n: 1 });
+  });
+
+  it('un inscrit invite à un rendez-vous public, pas à un « mes amis » ; un non-inscrit n’invite pas', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'lea', 'zoe');
+    befriend(db, 'tom', 'lea');
+    await create('tom');
+    await create('tom', { visibility: 'friends' });
+    expect((await call('lea', invite('zoe'))).body).toEqual({ error: 'not_allowed' });
+    await call('lea', { join: 'ev1' });
+    await call('lea', { join: 'ev2' });
+    expect((await call('lea', invite('zoe'))).status).toBe(200);
+    const res = await call('lea', invite('zoe', 'ev2'));
+    expect([res.status, res.body]).toEqual([403, { error: 'not_allowed' }]);
+    expect((await call('zoe')).body.events[0]).toMatchObject({ id: 'ev1', invitedBy: 'Léa' });
+  });
+
+  it('qui se désinscrit reprend ses invitations : plus de « t’invite » de sa part', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'lea', 'zoe');
+    befriend(db, 'tom', 'zoe');
+    await create('tom');
+    await call('lea', { join: 'ev1' });
+    await call('lea', invite('zoe'));
+    await call('tom', invite('zoe'));
+    await call('lea', { leave: 'ev1' });
+    expect((await call('zoe')).body.events[0]).toMatchObject({ invitedBy: 'Tom' });
+    expect(db.prepare('SELECT inviter_id FROM event_invites').all()).toEqual([{ inviter_id: 'tom' }]);
+  });
+
+  it('on n’invite que ses amis, et pas soi-même', async () => {
+    const { db, create, call, addUser } = setup();
+    befriend(db, 'lea', 'tom'); // elle m'a ajouté, pas moi
+    addUser('new', 'Nouveau', 0);
+    befriend(db, 'tom', 'new'); // ami sans nom validé
+    await create('tom');
+    for (const who of ['lea', 'new', 'inconnu']) expect((await call('tom', invite(who))).body).toEqual({ error: 'not_friend' });
+    expect((await call('tom', invite('tom'))).status).toBe(400);
+    expect((await call('tom', { invite: { id: 'ev1' } })).status).toBe(400);
+    expect((await call('tom', invite('lea', 'ailleurs'))).body).toEqual({ error: 'unknown_event' });
+  });
+
+  it('un ami invité à un rendez-vous « mes amis » le voit', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'tom', 'lea');
+    await create('tom', { visibility: 'friends' });
+    await call('tom', invite('lea'));
+    expect((await call('lea')).body.events[0]).toMatchObject({ visibility: 'friends', invitedBy: 'Tom' });
+  });
+
+  it('annulé, terminé ou complet : refusé', async () => {
+    const { db, create, call, at, addUser } = setup();
+    befriend(db, 'tom', 'lea');
+    await create('tom');
+    await create('tom');
+    await create('tom');
+    await call('tom', { cancel: 'ev1' });
+    expect((await call('tom', invite('lea'))).body).toEqual({ error: 'cancelled' });
+    for (let i = 1; i < MAX_REGISTERED; i++) {
+      addUser(`r${i}`, `R${i}`);
+      await call(`r${i}`, { join: 'ev2' });
+    }
+    expect((await call('tom', invite('lea', 'ev2'))).body).toEqual({ error: 'full' });
+    at(NOW + 3 * 3600_000 + 1);
+    expect((await call('tom', invite('lea', 'ev3'))).body).toEqual({ error: 'over' });
+  });
+
+  it(`refuse la ${MAX_INVITED + 1}e invitation d’un même coureur, pas celle d’un autre`, async () => {
+    const { db, create, call, addUser } = setup();
+    await create('tom');
+    for (let i = 0; i <= MAX_INVITED; i++) {
+      addUser(`a${i}`, `A${i}`);
+      befriend(db, 'tom', `a${i}`);
+    }
+    for (let i = 0; i < MAX_INVITED; i++) expect((await call('tom', invite(`a${i}`))).status).toBe(200);
+    const res = await call('tom', invite(`a${MAX_INVITED}`));
+    expect([res.status, res.body]).toEqual([409, { error: 'invites_full' }]);
+    expect((await call('tom', invite('a0'))).status).toBe(200); // déjà invité : rien de neuf
+    befriend(db, 'lea', 'zoe');
+    await call('lea', { join: 'ev1' });
+    expect((await call('lea', invite('zoe'))).status).toBe(200);
+  });
+
+  it('dit lesquels de mes amis y sont inscrits, et eux seuls ; les inviter ne range rien', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'tom', 'lea');
+    await create('tom');
+    await call('lea', { join: 'ev1' });
+    await call('zoe', { join: 'ev1' });
+    expect((await call('tom')).body.events[0].going).toEqual(['lea']);
+    expect((await call('tom', invite('lea'))).status).toBe(200);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_invites').get()).toEqual({ n: 0 });
+  });
+
+  it('partir efface l’invitation', async () => {
+    const { db, create, call } = setup();
+    befriend(db, 'tom', 'lea');
+    await create('tom');
+    await call('tom', invite('lea'));
+    await call('lea', { join: 'ev1' });
+    expect((await call('lea', { leave: 'ev1' })).body.events[0]).not.toHaveProperty('invitedBy');
+    expect((await call('tom')).body.events[0].asked).toEqual([]);
+  });
+
+  it('plus de 100 rendez-vous : aucune requête ne lie plus de 100 paramètres', async () => {
+    const { db } = setup();
+    const put = db.prepare('INSERT INTO events (id, creator_id, workout, course_id, start_at, duration_s, visibility, ftp_w, mass_kg, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    for (let i = 0; i < 101; i++) put.run(`e${i}`, 'tom', JSON.stringify(workout), 'col', NOW + 3600_000 + i, 3600, 'all', 250, 80, 0);
+    const real = sqliteD1(db);
+    // Comme D1 : au-delà de 100 paramètres liés, la requête est refusée.
+    const limited: D1Database = {
+      ...real,
+      prepare: (sql) => ({
+        bind: (...values) => {
+          if (values.length > 100) throw new Error(`${values.length} paramètres liés`);
+          return real.prepare(sql).bind(...values);
+        },
+      }),
+    };
+    expect(await createD1EventStore(limited).listFor('lea', NOW)).toHaveLength(101);
+  });
+});
+
+describe('rendez-vous : « Non merci »', () => {
+  const invite = (userId: string, id = 'ev1') => ({ invite: { id, userId } });
+  const table = async () => {
+    const t = setup();
+    befriend(t.db, 'tom', 'zoe');
+    befriend(t.db, 'lea', 'zoe');
+    await t.create('tom');
+    await t.call('lea', { join: 'ev1' });
+    await t.call('tom', invite('zoe'));
+    return t;
+  };
+
+  it('l’invitation ne se lit plus, et qui invite n’en sait rien', async () => {
+    const { call } = await table();
+    const [mine] = (await call('zoe', { decline: 'ev1' })).body.events;
+    expect(mine).toMatchObject({ declined: true, joined: false });
+    expect(mine).not.toHaveProperty('invitedBy');
+    expect((await call('tom')).body.events[0]).toMatchObject({ asked: ['zoe'] });
+    expect((await call('tom')).body.events[0]).not.toHaveProperty('declined');
+  });
+
+  it('le refus vaut pour le rendez-vous : ni relance, ni invitation d’un autre', async () => {
+    const { call } = await table();
+    await call('zoe', { decline: 'ev1' });
+    expect((await call('tom', invite('zoe'))).status).toBe(200);
+    expect((await call('lea', invite('zoe'))).status).toBe(200);
+    expect((await call('zoe')).body.events[0]).not.toHaveProperty('invitedBy');
+  });
+
+  it('« J’y serai » reste possible et efface le refus', async () => {
+    const { call, db } = await table();
+    await call('zoe', { decline: 'ev1' });
+    const [joined] = (await call('zoe', { join: 'ev1' })).body.events;
+    expect(joined).toMatchObject({ joined: true });
+    expect(joined).not.toHaveProperty('declined');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_declines').get()).toEqual({ n: 0 });
+  });
+
+  it('un inscrit ne refuse pas, et un rendez-vous inconnu est refusé', async () => {
+    const { call, db } = await table();
+    expect((await call('lea', { decline: 'ev1' })).status).toBe(200);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM event_declines').get()).toEqual({ n: 0 });
+    expect((await call('zoe', { decline: 'nope' })).status).toBe(404);
   });
 });

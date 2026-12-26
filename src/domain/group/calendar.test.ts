@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDays, joinedToday, signEvent, type PlannedSession } from './calendar';
+import { calendarDays, invitable, joinedToday, signEvent, type PlannedSession } from './calendar';
 
 /** Un instant à l'heure locale du coureur (le calendrier se range par jour local). */
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m).getTime();
@@ -76,5 +76,48 @@ describe('le rendez-vous de l’enseigne', () => {
 
   it('la salle ouverte d’un ami sans moi reste un rendez-vous ordinaire', () => {
     expect(signEvent([dated('ami', at(23, 12, 5), { friend: true })], now)).toMatchObject({ event: { id: 'ami' }, open: false });
+  });
+});
+
+describe('les invitations', () => {
+  const now = at(23, 12);
+  const invite = (id: string, startAt: number, over: { mine?: boolean; joined?: boolean; cancelled?: boolean; visibility?: 'all' | 'friends'; invitedBy?: string } = {}) => ({
+    ...{ id, startAt, durationS: 3600, joined: false, cancelled: false, friend: false, mine: false, visibility: 'all' as 'all' | 'friends' },
+    ...over,
+  });
+
+  it('l’enseigne retient une invitation d’un coureur que je n’ai pas ajouté', () => {
+    expect(signEvent([invite('invite', at(24, 9), { invitedBy: 'Marc' })], now)).toMatchObject({ event: { id: 'invite' }, open: false });
+  });
+
+  it.each([
+    ['d’un ami, sans moi', invite('autre', at(24, 9))],
+    ['où je suis inscrit, un autre jour', invite('autre', at(24, 9), { joined: true })],
+  ])('une invitation sans réponse passe devant un rendez-vous plus proche %s', (_, other) => {
+    const events = [{ ...other, friend: true }, invite('invite', at(25, 9), { invitedBy: 'Marc' })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'invite' } });
+  });
+
+  it('un rendez-vous refusé quitte l’enseigne, même créé par un ami', () => {
+    const events = [{ ...invite('refuse', at(24, 9)), friend: true, declined: true }, invite('moi', at(25, 9), { joined: true })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'moi' } });
+    expect(signEvent(events.slice(0, 1), now)).toBeUndefined();
+  });
+
+  it('mon rendez-vous du jour reste devant une invitation', () => {
+    const events = [invite('ce-soir', at(23, 19), { joined: true }), invite('invite', at(23, 18), { invitedBy: 'Marc' })];
+    expect(signEvent(events, now)).toMatchObject({ event: { id: 'ce-soir' } });
+  });
+
+  it('on invite à ses rendez-vous et aux publics rejoints, pas fini ni annulé, le plus proche d’abord', () => {
+    const events = [
+      invite('public', at(26, 9), { joined: true }),
+      invite('mien', at(24, 9), { mine: true, joined: true, visibility: 'friends' }),
+      invite('entre-amis', at(24, 9), { joined: true, visibility: 'friends' }),
+      invite('pas-rejoint', at(24, 9)),
+      invite('annule', at(24, 9), { mine: true, joined: true, cancelled: true }),
+      invite('fini', at(23, 9), { mine: true, joined: true }),
+    ];
+    expect(invitable(events, now).map((e) => e.id)).toEqual(['mien', 'public']);
   });
 });

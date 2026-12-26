@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { drain } from '../../shared/util/background';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { Journey } from '../../domain/sim/journey';
-import { BACKDROP_RENDER_ORDER, GROUND_PLANE_RENDER_ORDER, Terrain } from './terrain';
+import { FAR_COLOR } from './far-relief';
+import { BACKDROP_RENDER_ORDER, GROUND_PLANE_RENDER_ORDER, Terrain, WARM_GROUND } from './terrain';
 import { WinterMask } from './winter';
 import { WorldLayout } from './world-layout';
 
@@ -31,14 +32,15 @@ describe('matériau à roche', () => {
   const layout = new WorldLayout(COL_DES_ERABLES);
   const terrain = drain(Terrain.build(layout, 200));
   const backdrop = terrain.group.children[0] as THREE.Mesh;
-  const [meadow, rock] = backdrop.material as THREE.Material[];
+  const warm = terrain.group.getObjectByName(WARM_GROUND) as THREE.Mesh;
+  const [meadow, rock] = warm.material as THREE.Material[];
   /** Les morceaux posés autour du point à `m` mètres du départ du parcours `course`. */
   const chunksAt = (course: string, m: number) => {
     const journey = new Journey(layout.network, course);
     for (let x = 0; x <= m; x += 10) journey.update(x);
     const p = journey.pointAt(m);
     terrain.prime(p.x, p.z);
-    return (terrain.group.children as THREE.Mesh[]).filter((c) => c !== backdrop);
+    return (terrain.group.children as THREE.Mesh[]).filter((c) => c !== backdrop && c !== warm);
   };
   const triangles = (meshes: THREE.Mesh[], material: THREE.Material) =>
     meshes.reduce((n, m) => {
@@ -46,13 +48,33 @@ describe('matériau à roche', () => {
       return n + m.geometry.groups.filter((g) => (m.material as THREE.Material[])[g.materialIndex!] === material).reduce((s, g) => s + g.count / 3, 0);
     }, 0);
 
-  it('est compilé avant la première image : le relief lointain le porte et se dessine toujours', () => {
-    expect(rock).toBeDefined();
-    expect(backdrop.frustumCulled).toBe(false);
-    expect(backdrop.geometry.groups).toHaveLength(2);
-    expect(triangles([backdrop], rock!)).toBeGreaterThan(0);
-    // Il ne reste qu'aux versants les plus raides : presque tout le relief lointain s'en passe.
-    expect(triangles([backdrop], rock!)).toBeLessThan(0.1 * triangles([backdrop], meadow!));
+  it('est compilé avant la première image : un triangle nul, toujours dessiné, porte le pré et la roche', () => {
+    expect(warm.frustumCulled).toBe(false);
+    expect(warm.geometry.groups).toHaveLength(2);
+    expect([...warm.geometry.getIndex()!.array].every((v) => v === 0)).toBe(true);
+    expect(triangles([warm], rock!)).toBe(1);
+    expect(triangles([warm], meadow!)).toBe(1);
+    expect(rock).not.toBe(meadow);
+  });
+
+  it('disparaît après la première image : rien de plus à dessiner en roulant', () => {
+    const mesh = drain(Terrain.build(layout, 200)).group.getObjectByName(WARM_GROUND) as THREE.Mesh;
+    expect(mesh.visible).toBe(true);
+    (mesh.onAfterRender as () => void)();
+    expect(mesh.visible).toBe(false);
+  });
+
+  it('ne sert pas au relief lointain, qui a la matière commune de l’horizon et la couleur vue de loin', () => {
+    expect(backdrop.material).not.toBe(rock);
+    expect(backdrop.material).not.toBe(meadow);
+    expect((backdrop.material as THREE.MeshLambertNodeMaterial).isMeshLambertNodeMaterial).toBe(true);
+    expect(backdrop.geometry.getAttribute(FAR_COLOR)).toBeDefined();
+    expect(Object.keys(backdrop.geometry.attributes).sort()).toEqual([FAR_COLOR, 'normal', 'position']);
+    expect(backdrop.receiveShadow).toBe(false);
+  });
+
+  it('donne aux morceaux la même couleur vue de loin, pour s’y fondre au bord du rayon construit', () => {
+    for (const c of chunksAt('col', 100)) expect(c.geometry.getAttribute(FAR_COLOR)).toBeDefined();
   });
 
   it('ne sert pas dans le pays inventé', () => {
@@ -111,7 +133,11 @@ describe('part de pré du sol', () => {
 
 describe('hiver', () => {
   const layout = new WorldLayout(COL_DES_ERABLES);
-  const materials = (t: Terrain) => (t.group.children[0] as THREE.Mesh).material as THREE.Material[];
+  /** Le pré, la roche (tenus par le triangle de préparation) et la matière du relief lointain. */
+  const materials = (t: Terrain) => [
+    ...((t.group.getObjectByName(WARM_GROUND) as THREE.Mesh).material as THREE.Material[]),
+    (t.group.children[0] as THREE.Mesh).material as THREE.Material,
+  ];
 
   it('couvre le pré et la roche de neige quand l’hiver est là', () => {
     const terrain = drain(Terrain.build(layout, 200, WinterMask.of(layout, true)));

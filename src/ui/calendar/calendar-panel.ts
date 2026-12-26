@@ -1,16 +1,19 @@
 import './calendar.css';
+import type { Guest, InviteChoice } from '../../app/invite-flow';
 import type { Visitor } from '../../domain/garage/visitors';
 import type { CalendarDay, PlannedSession } from '../../domain/group/calendar';
 import type { GroupEvent } from '../../infra/net/events-protocol';
 import type { EventVisibility } from '../../shared/protocol/events';
 import { ICON_CLOSE } from '../whatsnew/whats-new-art';
-import { dayLabel, eventActions, panelScreen, ridersText, timeText, type EventAction } from './calendar-model';
+import { dayLabel, eventActions, inviteRows, panelScreen, ridersText, timeText, type EventAction } from './calendar-model';
+import { renderInvites } from './invite-view';
 
 /**
  * Le panneau du calendrier. « À venir » (la pastille « Calendrier ») : jour par jour, mes séances prévues puis les rendez-vous
  * de groupe, et de quoi en programmer un. « Avec les amis » (la porte du garage) : mes amis en ligne et « Tous les coureurs » ;
- * « Rendez-vous » mène à son propre écran (les rendez-vous, sans mes séances). La programmation a aussi le sien. Il affiche et
- * signale des intentions : `app/events-book.ts`, `app/garage-door.ts` et `composition/calendar-kit.ts` décident.
+ * « Rendez-vous » mène à son propre écran (les rendez-vous, sans mes séances), « Inviter », sur la tuile d'un ami, au sien.
+ * La programmation a aussi le sien. Il affiche et signale des intentions : `app/events-book.ts`, `app/garage-door.ts`,
+ * `app/invite-flow.ts` et `composition/calendar-kit.ts` décident.
  */
 
 export interface CalendarActions {
@@ -27,6 +30,12 @@ export interface CalendarActions {
   join(slot: number): void;
   /** « Tous les coureurs ». */
   everyone(): void;
+  /** « Inviter », sur la tuile d'un ami. */
+  invite(guest: Guest): void;
+  /** « Inviter », sur la ligne d'un rendez-vous. */
+  send(eventId: string): void;
+  /** « Retour » depuis « Inviter ». */
+  leaveInvite(): void;
   /** Le panneau s'est fermé (croix, voile, Échap). */
   closed(): void;
 }
@@ -42,7 +51,9 @@ export interface CalendarView {
   /** Un compte avec un nom validé : on peut programmer. */
   canPlan: boolean;
   /** Présent : le panneau est « Avec les amis ». */
-  friends?: { connected: boolean; list: readonly Visitor[]; notice?: string | undefined } | undefined;
+  friends?: { connected: boolean; list: readonly Visitor[]; notice?: string | undefined; canInvite: boolean } | undefined;
+  /** Présent : on invite quelqu'un. */
+  invite?: { name: string; choices: readonly InviteChoice[] } | undefined;
 }
 
 export interface PlanForm {
@@ -57,7 +68,7 @@ export interface PlanForm {
   max: string;
 }
 
-const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler' };
+const ACTION_LABEL: Record<EventAction, string> = { enter: 'Rejoindre la salle', join: 'J’y serai', leave: 'Je n’y serai plus', cancel: 'Annuler', decline: 'Non merci' };
 
 // Gabarit statique : aucune donnée n'y est écrite, le contenu passe par textContent.
 const TEMPLATE = `
@@ -74,6 +85,7 @@ const TEMPLATE = `
       <ul class="cal-friends" data-c="friends" aria-label="Mes amis en ligne"></ul>
       <p class="cal-notice" data-c="refusal" role="status" hidden></p>
     </section>
+    <section data-c="invite" hidden></section>
     <p class="cal-note" data-c="note" hidden></p>
     <div data-c="days"></div>
     <p class="cal-empty" data-c="empty">Rien de prévu pour l’instant.</p>
@@ -136,6 +148,10 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
   let last: CalendarView | undefined;
   /** Par la porte : on est sur l'écran des rendez-vous, et non celui des amis. */
   let listing = false;
+  /** La tuile d'où l'on invite : le focus y revient. */
+  let invitingFrom: number | undefined;
+  /** Les lignes d'« Inviter » montrées. */
+  let invites = '';
 
   function eventRow(e: GroupEvent, view: CalendarView): HTMLElement {
     const row = el('li', 'cal-item');
@@ -148,6 +164,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     if (e.riders.length > 1) txt.append(el('p', 'cal-sub cal-riders', e.riders.join(', ')));
     if (e.cancelled) txt.append(el('p', 'cal-tag cal-cancelled', 'Annulé'));
     else if (e.joined) txt.append(el('p', 'cal-tag', '✓ Tu y es'));
+    else if (e.invitedBy !== undefined) txt.append(el('p', 'cal-tag cal-invited', `${e.invitedBy} t’invite`));
     row.append(txt);
 
     const buttons = el('div', 'cal-actions');
@@ -187,7 +204,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     return row;
   }
 
-  function friendTile(v: Visitor): HTMLElement {
+  function friendTile(v: Visitor, canInvite: boolean): HTMLElement {
     const tile = el('li', 'cal-friend');
     tile.dataset.slot = String(v.slot);
     tile.dataset.riding = String(v.riding);
@@ -196,6 +213,17 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
       const join = button('cal-btn', 'Rejoindre', () => actions.join(v.slot));
       join.setAttribute('aria-label', `Rejoindre ${v.name}`);
       tile.append(join);
+    } else if (canInvite && v.uid) {
+      const uid = v.uid;
+      const invite = button('cal-btn cal-btn-quiet', 'Inviter', () => {
+        invitingFrom = v.slot;
+        c('notice').hidden = true;
+        actions.invite({ uid, name: v.name });
+        c('scroll').scrollTop = 0;
+        c('back').focus();
+      });
+      invite.setAttribute('aria-label', `Inviter ${v.name}`);
+      tile.append(invite);
     }
     return tile;
   }
@@ -209,30 +237,46 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     const refusal = c('refusal');
     refusal.textContent = with_.notice ?? '';
     refusal.hidden = !with_.notice;
-    const key = JSON.stringify(with_.list.map((v) => [v.slot, v.name, v.riding]));
+    const key = JSON.stringify([with_.canInvite, with_.list.map((v) => [v.slot, v.name, v.riding, v.uid])]);
     if (key === mates) return;
     mates = key;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-slot]')?.dataset.slot;
-    friends.replaceChildren(...with_.list.map(friendTile));
+    friends.replaceChildren(...with_.list.map((v) => friendTile(v, with_.canInvite)));
     if (focused) friends.querySelector<HTMLElement>(`[data-slot="${CSS.escape(focused)}"] button`)?.focus();
   }
 
-  const at = () => panelScreen({ friends: !!last?.friends, listing, planning: !form.hidden });
+  /** L'écran « Inviter » : on ne refait les lignes que si elles changent. */
+  function refreshInvite(view: CalendarView): void {
+    const host = c('invite');
+    if (!view.invite) {
+      invites = '';
+      return host.replaceChildren();
+    }
+    const rows = inviteRows(view.invite.choices, view.invite.name, view.today, view.courseName);
+    const key = JSON.stringify([view.invite.name, rows]);
+    if (key === invites) return;
+    invites = key;
+    renderInvites(host, rows, (id) => actions.send(id));
+  }
 
-  /** Un seul écran à la fois : les amis, les rendez-vous ou la programmation. */
+  const at = () => panelScreen({ friends: !!last?.friends, listing, planning: !form.hidden, inviting: last?.invite?.name });
+
+  /** Un seul écran à la fois : les amis, « Inviter », les rendez-vous ou la programmation. */
   function screen(view: CalendarView): void {
     const { screen: on, title, back } = at();
     const withFriends = !!view.friends;
     c('title').textContent = title;
     c('back').hidden = !back;
     c('mates').hidden = on !== 'friends';
+    c('invite').hidden = on !== 'invite';
+    const plans = on === 'list' || on === 'invite';
     const note = c('note');
     note.textContent = view.note;
     note.hidden = on !== 'list' || !view.note;
     c('days').hidden = on !== 'list';
     c('empty').hidden = on !== 'list' || view.days.length > 0;
-    // Le pied, par la porte : « Rendez-vous » et « Tous les coureurs » chez les amis ; « Programmer » sous les rendez-vous.
-    foot.hidden = !withFriends || on === 'form' || (on === 'list' && !view.canPlan);
+    // Le pied, par la porte : « Rendez-vous » et « Tous les coureurs » chez les amis ; « Programmer » ailleurs.
+    foot.hidden = !withFriends || on === 'form' || (plans && !view.canPlan);
     const count = view.days.reduce((n, d) => n + d.events.length, 0);
     const meet = c('rendezvous');
     meet.textContent = count ? `Rendez-vous · ${count}` : 'Rendez-vous';
@@ -241,7 +285,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     planBtn.textContent = withFriends ? '+ Programmer une séance à plusieurs' : '+ Programmer une séance de groupe';
     if (withFriends && planBtn.parentElement !== foot) foot.prepend(planBtn);
     if (!withFriends && planBtn.parentElement === foot) form.before(planBtn);
-    planBtn.hidden = on !== 'list' || !view.canPlan;
+    planBtn.hidden = !plans || !view.canPlan;
   }
 
   /** La programmation se referme : les rendez-vous reviennent. */
@@ -258,11 +302,16 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     c('scroll').scrollTop = 0;
   }
 
-  /** « Retour » et Échap : de la programmation aux rendez-vous, des rendez-vous aux amis ; le focus suit. */
+  /** « Retour » et Échap : de la programmation à l'écran d'avant, de « Inviter » ou des rendez-vous aux amis ; le focus suit. */
   function goBack(): void {
     if (!form.hidden) {
       closeForm();
       return planBtn.focus();
+    }
+    if (last?.invite) {
+      c('notice').hidden = true;
+      actions.leaveInvite();
+      return friends.querySelector<HTMLElement>(`[data-slot="${invitingFrom}"] button`)?.focus();
     }
     go(false);
     c('rendezvous').focus();
@@ -272,6 +321,7 @@ export function setupCalendarPanel(dialog: HTMLDialogElement, actions: CalendarA
     const view = last;
     if (!view) return;
     refreshMates(view.friends);
+    refreshInvite(view);
     if (!view.canPlan) form.hidden = true;
     screen(view);
     // Les gestes dépendent de l'heure : la clé les porte, pas l'instant.

@@ -43,9 +43,9 @@ export const PALETTE = {
   wood: new THREE.Color(0xc4965c),
   gantry: new THREE.Color(0x0e1726),
   accent: '#5BE3C9',
-  mountainGrass: new THREE.Color(0x7cbc58),
-  /** Roche des montagnes de l'horizon, bleutée par la distance. */
-  mountainRock: new THREE.Color(0x8797a6),
+  /** Sur les versants vus de loin (`mountain-tone.ts`) : les bois pris dans leur masse, et l'herbe rase des alpages. */
+  canopy: new THREE.Color(0x3f8f52),
+  alpage: new THREE.Color(0x94b065),
   /** Rocaille des alpages, au-dessus de la limite des arbres. */
   scree: new THREE.Color(0xa7aa8c),
   cloudTop: new THREE.Color(0xffffff),

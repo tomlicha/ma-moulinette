@@ -39,8 +39,8 @@ module.exports = async function son({ browser, url }) {
       loaded: true,
       state: s.state,
       sounding: !!s.frame,
-      tyre: (s.frame?.ride.tyre ?? 0) > 0,
-      air: (s.frame?.ride.air ?? 0) > 0,
+      pedal: (s.frame?.ride.pedal ?? 0) > 0,
+      recorded: s.pedal,
       voices: s.frame ? s.frame.passers.filter(Boolean).length : 0,
       city: s.frame?.places.city.level ?? 0,
       birds: s.frame?.places.birds.level ?? 0,
@@ -100,8 +100,10 @@ module.exports = async function son({ browser, url }) {
 
   await click('ride-toggle');
   await go('#sortie');
-  seen = await until((s) => s.tyre && s.air && (!chromium || s.state === 'running'));
-  await steps.mark('en roulant : le pneu et l’air', (s) => (s.tyre && s.air && (!chromium || s.state === 'running') ? undefined : JSON.stringify(s)));
+  // Comme les lieux : le WebKit de la CI ne sait pas forcément décoder un MP3.
+  const pedalling = (s) => s.pedal && (!chromium || (s.recorded && s.state === 'running'));
+  seen = await until(pedalling, 60_000);
+  await steps.mark('en roulant : on s’entend pédaler', (s) => (pedalling(s) ? undefined : JSON.stringify(s)));
 
   // L'enregistrement se télécharge en arrivant en ville ; le WebKit de la CI ne sait pas forcément décoder un MP3.
   const inCity = (s) => s.city > 0.5 && (!chromium || s.ready?.includes('city'));
@@ -113,7 +115,7 @@ module.exports = async function son({ browser, url }) {
   await steps.mark('un peloton : trois voix, pas une de plus', { voices: 3 });
   await set('virtual', '0');
   seen = await until((s) => s.voices === 0);
-  await steps.mark('le peloton parti, ses voix aussi', { voices: 0, tyre: true });
+  await steps.mark('le peloton parti, ses voix aussi', { voices: 0, pedal: true });
 
   await click('ride-menu-open');
   await page.evaluate(() => document.getElementById('sound-toggle').scrollIntoView({ block: 'center' }));
@@ -127,7 +129,7 @@ module.exports = async function son({ browser, url }) {
   seen = await until((s) => !s.sounding);
   await steps.mark('coupé dans le menu', { sounding: false, on: false, garageOn: false, volume: '30 %', locked: true });
   await click('sound-toggle');
-  seen = await until((s) => s.tyre);
+  seen = await until((s) => s.pedal);
   await steps.mark('rallumé', { sounding: true, on: true, locked: false });
   await click('ride-menu-close');
 

@@ -54,7 +54,7 @@ src/
 ├─ infra/
 │  ├─ offline/        le service worker vu de l'application (AppUpdater) : version en attente, activation, purge
 │  ├─ sensors/        hub, simulateurs, registre d'appareils ; course : Treadmill, Footpod, RunSensors ; ble/ (Web Bluetooth, natif) ; protocols/ (FTMS, Wahoo, FE-C, Zwift, RSC, WalkingPad)
-│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pneu, de l'air, des coureurs, des lieux et du garage
+│  ├─ audio/          le son en Web Audio : contexte du navigateur, voix du pédalage, des pavés, des coureurs, des lieux et du garage
 │  ├─ net/            client de la salle temps réel, protocole binaire, compte
 │  ├─ export/         enregistrement, fichier FIT, Strava
 │  ├─ sync/           synchronisation avec le compte

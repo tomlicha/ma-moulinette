@@ -5,6 +5,8 @@ import { VISITOR_PLACES } from './layout';
 export interface Visitor {
   slot: number;
   name: string;
+  /** Son compte : de quoi l'inviter. */
+  uid?: string;
   friend: boolean;
   riding: boolean;
   /** Son réglage me laisse le rejoindre. */

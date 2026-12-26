@@ -2,6 +2,7 @@ import type { Place } from '../../domain/sound/places';
 import birds from '../../assets/sounds/birds.mp3';
 import city from '../../assets/sounds/city.mp3';
 import garage from '../../assets/sounds/garage.mp3';
+import pedal from '../../assets/sounds/pedal.mp3';
 import water from '../../assets/sounds/water.mp3';
 import woods from '../../assets/sounds/woods.mp3';
 
@@ -12,6 +13,9 @@ export const fetchPlace = (place: Place): Promise<ArrayBuffer> => fetchSound(URL
 
 /** Les bruits du garage, tous dans le même fichier (`GARAGE_PARTS`). */
 export const fetchGarage = (): Promise<ArrayBuffer> => fetchSound(garage);
+
+/** Le pédalage du joueur (`PedalVoice`). */
+export const fetchPedal = (): Promise<ArrayBuffer> => fetchSound(pedal);
 
 async function fetchSound(url: string): Promise<ArrayBuffer> {
   const res = await fetch(url);
