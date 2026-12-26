@@ -1,6 +1,6 @@
 # Séance de groupe : un peloton qui vit
 
-26 décembre 2026. Taille : petite. **À approuver.** Fonction actuelle : [groupe.md](../../design/groupe.md).
+26 décembre 2026. Taille : petite. **Approuvée par Tom le 26 décembre 2026.** Fonction actuelle : [groupe.md](../../design/groupe.md).
 Premier de trois lots demandés par Tom : **A** un peloton qui vit (ce document), **B** tes jambes te placent, **C** la balade de groupe sans séance. B et C ont leur propre conception.
 
 ## Intention
