@@ -134,7 +134,7 @@ module.exports = async function online({ playwright, browser, url }) {
   };
   // Large : un runner sans GPU se fige plusieurs secondes ; l'attente rend la main dès que l'état est là.
   // Un clic ne rend la main qu'une fois la page dégelée : la première image de la route, dessinée sans GPU en haute densité, la
-  // fige jusqu'à 25 s sur les runners les plus lents, davantage avec la route qui se cabre.
+  // fige jusqu'à 25 s sur les runners les plus lents.
   const CLICK_MS = 120_000;
   const waitFor = async (fn, ms = 30_000) => {
     const t = Date.now();

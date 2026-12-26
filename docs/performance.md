@@ -603,6 +603,22 @@ La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en 
 
 `ShadowRelief` gagne un palier avant le retrait. **Allégées** après quinze secondes (hors lancement, cadence déjà à 30) dont plus d'un quart des images au-delà de 40 ms, quelle que soit la résolution : les autres coureurs ne projettent plus d'ombre (`OthersLayer.setShadows`) et la carte d'ombre est divisée par deux (l'ombre du cycliste redevient douce : 6,8 cm par texel sur téléphone). **Retirées** ensuite comme avant (une minute au plancher de résolution). Pas de retour en arrière pendant une sortie ; l'allègement n'est pas retenu d'un lancement à l'autre.
 
+## Les rues de Montréal et le décor de Noël en tranches (25 décembre 2026)
+
+Suite de la régression du 24 décembre ci-dessus. En décembre l'application tourne avec **Noël et l'hiver** : le banc de la sortie doit s'y mettre (`christmas&hiver` dans la requête), sinon il rate les plus gros blocs. `WORLD_STEPS='30 christmas winter'`, Node, ordinateur, tranches de plus de 30 ms de `buildWorldSteps` :
+
+| Tranche | Avant | Après |
+|---|---|---|
+| `buildCityStreets`, un tronçon d'hiver (voitures, mobilier, bancs de neige) | 330 · 155 · 132 · 118 · 51 · 50 ms | ≤ 9 ms |
+| Décor de Noël filtré contre les rues transversales (`inCrossStreet`) puis contre la fête du jour de course | 83 + 22 ms d'un bloc | ≤ 10 ms |
+| Sol des rues transversales (`buildRoad`) | 63 ms | ≈ 30 ms (deux maillages, une tranche chacun) |
+| **Plus longue tranche du monde** (avec la PR des ruelles) | **1 344 ms** | **34 à 52 ms** |
+
+- `streetItemsSteps` et `winterItemsSteps` : un `yield` tous les 4 emplacements ; le filtre des coins et la pose des instances de chaque sorte : tous les 64 objets. Résultat **identique** (empreinte de toutes les matrices d'instances, avec et sans hiver, dans `city-streets.test.ts`).
+- `inCrossStreet` rejette d'abord par la boîte de la rue (mise en cache par rue) : 38 rues × chaque segment pour chaque objet de Noël coûtait 83 ms. Équivalence avec le calcul complet vérifiée par test.
+- Le jour de course : la boîte des cercles avant le test de chaque arbre.
+- **Reste, non traité** : le monde coûte ≈ 0,9 s de plus qu'au 23/12 (3,1 → 4,0 s sans Noël, Node) parce que Montréal et Mont-Tremblant se construisent même quand on roule ailleurs (`buildCityStreets` ≈ 280 ms, `buildTremblantLife` ≈ 250, `buildCityBuildings` +110, `christmasLayoutSteps` +100). Ne construire une région que si le parcours s'en approche est la piste suivante ; pas fait ici.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.

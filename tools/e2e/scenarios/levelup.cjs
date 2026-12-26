@@ -15,6 +15,8 @@ const RIDE_STOP = 'Arrêter la sortie';
 // a mis plus de 15 s à démarrer et la fête plus de 3 s à se retirer. Les attentes finissent dès que c'est fait.
 const START_MS = 90_000;
 const RETIRE_MS = 20_000;
+// La fête attend que la vue 3D soit là. Sans GPU, sous WebKit, sa construction a pris jusqu'à 351 s en CI : même marge que resolution.cjs.
+const BUILD_MS = 600_000;
 const LIBRARY = [{ id: 'longue', name: 'longue', updatedAt: 1, blocks: [{ type: 'steady', durationS: 900, power: 0.6 }] }];
 const MESSAGE = 'Mouline à 95 tours et garde les épaules relâchées jusqu’à la fin du bloc, puis récupère tranquillement avant le suivant.';
 
@@ -103,7 +105,7 @@ module.exports = async function levelup({ browser, url }) {
     const go = (hash) => page.evaluate((hash) => (location.hash = hash), hash);
     /** Attend la vue 3D (elle couvre le HUD tant qu'elle se prépare), branche le trainer simulé et roule. */
     async function ride(workout) {
-      await waitForRender(page);
+      if (!(await waitForRender(page, BUILD_MS))) steps.fail(`${label} : la vue 3D n’est pas prête après ${BUILD_MS / 1000} s`);
       await click('#connect-sim');
       await until(() => page.evaluate(() => document.getElementById('state')?.textContent?.trim() === 'Connecté'), 10_000);
       if (workout) {

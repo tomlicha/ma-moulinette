@@ -33,8 +33,8 @@ module.exports = async function reprise({ browser, url }) {
     if (kits) {
       await page.route(KITS, async (r) => {
         if (kits === 'absent') return r.fulfill({ status: 404, contentType: 'text/html', body: '' });
-        await sleep(20_000);
-        await r.abort().catch(() => {});
+        // Retenu sans réponse jusqu'à la fermeture du contexte : abandonné après un délai, il pouvait, sur un runner lent,
+        // échouer une fois la page rechargée arrivée, et déclencher la reprise à tort.
       });
     }
     await page.addInitScript(() => {

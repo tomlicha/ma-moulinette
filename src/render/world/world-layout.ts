@@ -13,9 +13,14 @@ export const ROAD_HALF = 3.5;
 export const ASPHALT_LIFT_M = 0.04;
 /**
  * Relief exagéré : toute altitude est multipliée par ce facteur à l'image (route, terrain, décor), pas dans la physique.
- * Un 6 % réel se voit comme un 10 %.
+ * Un 6 % réel se voit comme un 15 %.
  */
-export const DEFAULT_RELIEF = 1.6;
+export const DEFAULT_RELIEF = 2.5;
+/**
+ * Le même, plus mesuré, pour des régions au vrai relief (par identifiant ; les autres gardent le leur). L'Alpe reste à 1 :
+ * déjà raide, et le sol y mordrait sur la chaussée dans les lacets.
+ */
+export const REAL_RELIEF: Readonly<Record<string, number>> = { montreal: 1.6, tremblant: 1.6 };
 /** Au-delà de cette distance à la route, elle n'influence plus le sol, en m. */
 export const ROAD_INFLUENCE_M = 160;
 /** La ville est pleine jusqu'à cet écart à la route, puis tombe à 0 à la portée de la route (`ROAD_INFLUENCE_M`), en m. */
@@ -649,13 +654,17 @@ export class WorldLayout {
     return along * (1 - smoothstep(URBAN_FULL_M, URBAN_GONE_M, hit.dist));
   }
 
-  /** Exagération du relief à l'image en (x, z) : celle du pays inventé, 1 dans une région réelle. */
+  /** Exagération du relief à l'image en (x, z) : celle du pays inventé, fondue vers celle de la région réelle (`REAL_RELIEF`). */
   reliefAt(x: number, z: number): number {
     if (!this.regions.length) return this.relief;
     // Part du pays inventé : 1 loin des régions, 0 dans l'une d'elles.
     let invented = 1;
-    for (const { def } of this.regions) invented = Math.min(invented, WorldLayout.inventedRelief(def, x, z));
-    return 1 + (this.relief - 1) * invented;
+    let real = 1;
+    for (const { def } of this.regions) {
+      const k = WorldLayout.inventedRelief(def, x, z);
+      if (k < invented) [invented, real] = [k, REAL_RELIEF[def.id] ?? 1];
+    }
+    return real + (this.relief - real) * invented;
   }
 
   /** Hauteur à l'image d'une altitude du monde, en (x, z). */

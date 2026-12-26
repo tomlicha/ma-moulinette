@@ -6,6 +6,14 @@
 :where(:root:not([data-home=classic])) .garage-spot[data-spot='rider'][data-tag-low] .garage-spot-tag { top: max(38px, 22%); }
 /* La fiche ouverte, la barre « Rouler » et les étiquettes des objets se taisent. */
 :where(:root:not([data-home=classic])) .home[data-rider-sheet] :is(.home-trip, .garage-spots) { visibility: hidden; }
+/* Mon niveau, en tête de la fiche. */
+.gr-level { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 4px 8px 4px 14px; border: 0; border-radius: 14px; background: #FDF3D7; box-shadow: none; color: var(--fg); font: 600 .8rem/1.2 Barlow, system-ui, sans-serif; text-align: left; }
+.gr-level[hidden] { display: none; }
+.gr-level:hover { background: #F8E8BC; }
+.gr-level b, .gr-level small { display: block; }
+.gr-level b { font-size: .95rem; }
+.gr-level small { color: var(--muted); font-size: .75rem; }
+.gr-level svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .gr-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .gr-body [hidden] { display: none !important; }
 .gr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
