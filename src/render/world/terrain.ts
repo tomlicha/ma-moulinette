@@ -23,7 +23,7 @@ export const FAR_CELL_M = 16;
 /** Maille du relief lointain, qui couvre tout le réseau, en m. */
 const BACKDROP_CELL_M = 96;
 /** Le relief lointain est posé plus bas que les morceaux, pour ne jamais scintiller avec eux, en m. */
-const BACKDROP_DROP_M = 3;
+const BACKDROP_DROP_M = 5;
 /** Le maillage d'un triangle nul qui tient le pré et la roche prêts avant la première image. */
 export const WARM_GROUND = 'préparation du sol';
 /** Jupe sous les bords d'un morceau : elle cache les fissures entre deux mailles différentes, en m. */

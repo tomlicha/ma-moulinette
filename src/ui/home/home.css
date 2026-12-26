@@ -184,7 +184,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .home > .home-top > * { pointer-events: auto; }
 :where(:root:not([data-home=classic])) .home-brand { background: rgb(255 250 242 / .9); }
 :where(:root:not([data-home=classic])) .home-chips { display: flex; flex: none; gap: 10px; margin-inline: auto; }
-:where(:root:not([data-home=classic])) .home .home-chips { margin-inline: auto 0; }
+:where(:root:not([data-home=classic])) .home .home-chips { margin-inline: 0 auto; }
 /* Sur l'accueil, la scène porte les nouveautés (l'enveloppe), les autres en ligne (la porte) et les appareils (le placard). */
 :where(:root:not([data-home=classic])) .home .chip-news, :where(:root:not([data-home=classic])) .home .chip-online, :where(:root:not([data-home=classic])) .home .chip-devices { display: none; }
 :where(:root:not([data-home=classic])) .home-chip { display: inline-flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; box-sizing: border-box; border-radius: 999px; background: #fff; color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--shadow-card); font: 600 1rem Barlow, system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
@@ -196,6 +196,8 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='ok'] i { background: #2B8A3E; box-shadow: 0 0 0 3px rgb(43 138 62 / .2); }
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='busy'] i { background: #C2257A; }
 :where(:root:not([data-home=classic])) .dev-pill[data-tone='error'] i { background: #C92A2A; }
+/* La fiche et le niveau sont au menu du garage (« Moi »), l'ancien menu dans ses réglages : seul un garage en panne le montre ici. */
+:where(:root:not([data-home=classic])) .home .chip-rider, :root:not([data-home=classic]) .home:not([data-garage='failed']) .home-style-chip { display: none; }
 :where(:root:not([data-home=classic])) .chip-rider { padding: 0 18px 0 6px; white-space: nowrap; flex: none; }
 :where(:root:not([data-home=classic])) .chip-rider img { width: 36px; height: 36px; flex: none; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #E2E4E7; }
 
@@ -223,7 +225,7 @@ button.home-ride { display: flex; align-items: center; gap: 12px; height: 56px; 
 :where(:root:not([data-home=classic])) button.garage-spot:hover { border-color: rgb(255 255 255 / .85); background: rgb(255 255 255 / .1); }
 :where(:root:not([data-home=classic])) button.garage-spot:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; border-color: #fff; }
 :where(:root:not([data-home=classic])) .garage-spot-tag { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; padding: 3px 10px; border-radius: 999px; background: rgb(20 23 26 / .82); color: #fff; font: 600 .8rem/1.3 Barlow, system-ui, sans-serif; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
-:where(:root:not([data-home=classic])) .garage-spot[data-tag='always'] .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:hover .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:focus-visible .garage-spot-tag { opacity: 1; }
+:where(:root:not([data-home=classic])) .garage-spot:hover .garage-spot-tag, :where(:root:not([data-home=classic])) .garage-spot:focus-visible .garage-spot-tag { opacity: 1; }
 /* L'étiquette d'un objet bas (vélo, tapis) se pose dessous, celle d'un objet haut dessus. */
 :where(:root:not([data-home=classic])) .garage-spot[data-tag-at='inside'] .garage-spot-tag { bottom: auto; top: 6px; }
 :where(:root:not([data-home=classic])) .garage-spot[data-dot]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; background: var(--accent); }
@@ -244,6 +246,8 @@ button.trip-slot:hover { background: #F0E9DE; }
 button.trip-slot:not([data-ready]) { border-color: var(--accent); background: #FFF4EC; }
 button.trip-slot:focus-visible { outline: 3px solid var(--fg); outline-offset: 1px; }
 .trip-slot > *, .trip-lab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Safari perd le clic d'un bouton dont le texte touché est réécrit pendant l'appui : le bouton le reçoit lui-même. */
+:is(.trip-slot, .home-ride) > * { pointer-events: none; }
 .trip-lab { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
 .trip-slot:not([data-ready]) .trip-lab { color: var(--accent); }
 .trip-lab svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -262,7 +266,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) .garage-scrim, :where(:root:not([data-home=classic])) .home-seances-scrim { position: fixed; z-index: 55; inset: 0; display: block; background: rgb(20 23 26 / .4); opacity: 0; pointer-events: none; transition: opacity .25s ease; }
 :where(:root:not([data-home=classic])) .garage-scrim[data-open], :where(:root:not([data-home=classic])) .home-seances-scrim[data-open] { opacity: 1; pointer-events: auto; }
 :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances {
-  --panel-w: 440px;
+  --panel-w: clamp(380px, 34vw, 480px); /* une même largeur ; sur téléphone, la moitié de l'écran, l'autre reste au personnage */
   position: fixed; z-index: 60; top: 16px; bottom: 16px; width: min(var(--panel-w), calc(100vw - 32px)); box-sizing: border-box;
   display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 18px 22px; overflow: hidden;
   border-radius: var(--radius-card); background: #fff; color: var(--fg); box-shadow: 0 18px 48px rgb(0 0 0 / .25);
@@ -273,7 +277,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-open] { transform: none; visibility: visible; transition: transform .28s ease; }
 @media (prefers-reduced-motion: reduce) { :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances, :where(:root:not([data-home=classic])) .garage-scrim, :where(:root:not([data-home=classic])) .home-seances-scrim { transition: none !important; } }
 :where(:root:not([data-home=classic])) .garage-panel-head, :where(:root:not([data-home=classic])) .home-seances-head { display: flex; align-items: flex-start; gap: 12px; }
-:where(:root:not([data-home=classic])) .garage-panel-head > div:first-child, :where(:root:not([data-home=classic])) .home-seances-head > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+:where(:root:not([data-home=classic])) .garage-panel-head > div:first-child, :where(:root:not([data-home=classic])) .home-seances-head > div:first-child { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 :where(:root:not([data-home=classic])) .garage-panel h2, :where(:root:not([data-home=classic])) .home-seances-head h2 { margin: 0; font: 700 2rem/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--fg); }
 :where(:root:not([data-home=classic])) button.garage-panel-close, :where(:root:not([data-home=classic])) button.home-seances-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(90 60 30 / .08); color: var(--fg); box-shadow: none; cursor: pointer; }
 :where(:root:not([data-home=classic])) .garage-panel-hint { margin: 0; color: var(--muted); line-height: 1.35; }
@@ -307,7 +311,6 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) .locker-row[data-state='connecting'] button { background: #8B8478; }
 
 /* Le vestiaire : la caméra est sur le personnage, le panneau prend un tiers ; rien ne défile. */
-:where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: clamp(380px, 34vw, 480px); }
 :where(:root:not([data-home=classic])) .garage-dress-catcher { position: fixed; z-index: 52; inset: 0; touch-action: none; cursor: grab; }
 :where(:root:not([data-home=classic])) .garage-dress-catcher[hidden] { display: none; }
 :where(:root:not([data-home=classic])) .garage-spots[inert] { opacity: 0; } /* au vestiaire, les étiquettes des objets s'effacent */
@@ -360,7 +363,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) .home[data-computer] :is(.home-top, .home-trip, .garage-spots, .garage-visitors-host) { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; }
 
 /* Le tableau : les séances, une colonne, la choisie dépliée. */
-:where(:root:not([data-home=classic])) .home-seances { --panel-w: 480px; gap: 10px; }
+:where(:root:not([data-home=classic])) .home-seances { gap: 10px; }
 :where(:root:not([data-home=classic])) .home-seances-head { align-items: center; }
 :where(:root:not([data-home=classic])) .home-create { color: var(--accent); font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
 :where(:root:not([data-home=classic])) .home-wo-detailpane, :where(:root:not([data-home=classic])) .home-seance-card, :where(:root:not([data-home=classic])) .home-devices-card { display: none; }
@@ -408,14 +411,12 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 }
 
 /*
- * Téléphone en paysage (iPhone 13 844 × 390, Pixel 9 915 × 412) : la même scène ; la barre du bas plus basse, la marque
- * sans fond. Les panneaux vont bord à bord, sur toute la hauteur, sans coins arrondis, en dehors des zones sûres.
+ * Téléphone en paysage (iPhone 13 844 × 390, Pixel 9 915 × 412) : la même scène ; la barre du bas plus basse, la marque et le
+ * menu alignés sur elle. Les panneaux vont bord à bord, sur toute la hauteur, sans coins arrondis, en dehors des zones sûres.
  */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
-  :where(:root:not([data-home=classic])) .home > .home-top { padding: 8px 12px; }
-  :where(:root:not([data-home=classic])) .home-brand { background: none; border: 0; box-shadow: none; backdrop-filter: none; padding: 0 0 0 4px; }
-  :where(:root:not([data-home=classic])) .chip-devices, :where(:root:not([data-home=classic])) .chip-rider span { display: none; }
-  :where(:root:not([data-home=classic])) .home-chips { margin-inline: auto 0; }
+  :where(:root:not([data-home=classic])) .home > .home-top { padding: 8px max(44px, env(safe-area-inset-right)) 8px max(44px, env(safe-area-inset-left)); }
+  :where(:root:not([data-home=classic])) .chip-rider span { display: none; }
   :where(:root:not([data-home=classic])) .chip-rider { width: 48px; height: 48px; padding: 0; justify-content: center; border: 2px solid #fff; }
   :where(:root:not([data-home=classic])) .chip-rider img { width: 100%; height: 100%; border: 0; }
   /* La barre sur toute la largeur, entre les encoches : elle couvre les chaussures, que la case « Tapis » remplace. */
@@ -428,7 +429,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
   :where(:root:not([data-home=classic])) .home:not([data-garage='failed']) .garage-spot[data-spot='shoes'] { visibility: hidden; }
   :where(:root:not([data-home=classic])) .garage-spot-tag { font-size: .72rem; padding: 2px 8px; }
 
-  :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances { top: 0; bottom: 0; width: min(var(--panel-w), 100vw); border-radius: 0; padding: 10px 14px 10px 18px; gap: 8px; }
+  :where(:root:not([data-home=classic])) .garage-panel, :where(:root:not([data-home=classic])) .home-seances { --panel-w: 50vw; top: 0; bottom: 0; width: var(--panel-w); border-radius: 0; padding: 10px 14px 10px 18px; gap: 8px; }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='left'] { left: 0; padding-left: max(18px, env(safe-area-inset-left)); transform: translateX(-100%); }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-side='right'] { right: 0; padding-right: max(14px, env(safe-area-inset-right)); transform: translateX(100%); }
   :where(:root:not([data-home=classic])) :is(.garage-panel, .home-seances)[data-open] { transform: none; }
@@ -439,8 +440,6 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
   :where(:root:not([data-home=classic])) #garage-gear .garage-panel-hint { display: none; }
   :where(:root:not([data-home=classic])) .garage-locker-list { gap: 6px; }
   :where(:root:not([data-home=classic])) .locker-row { padding: 4px 6px 4px 12px; }
-  /* Le vestiaire : la moitié gauche reste au personnage. */
-  :where(:root:not([data-home=classic])) .garage-wardrobe { --panel-w: 50vw; }
   /* Tout tient sur 390 px : icônes d'emplacement plus basses, cases qui se partagent la hauteur restante. */
   :where(:root:not([data-home=classic])) .gw-body { gap: 5px; }
   :where(:root:not([data-home=classic])) .gw-switch button { min-height: 30px; padding: 0 10px; font-size: .85rem; }
@@ -669,7 +668,7 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 }
 
 /* L'ancien menu n'a rien du garage : ni scène, ni objets, ni ses panneaux. */
-:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
+:root:where([data-home=classic]) .home :is(.garage-canvas, .garage-loading, .garage-spots, .garage-visitors-host, .garage-scrim, .garage-menu, #garage-settings, #garage-gear, #garage-wardrobe, #garage-showcase, #garage-rider, .garage-places, #garage-computer, .home-courses .garage-panel-head) { display: none; }
 :root:where([data-home=classic]) .home .garage-computer-account { display: contents; }
 
 /* Le bouton qui passe d'un accueil à l'autre ; sur téléphone, son signe seul. */

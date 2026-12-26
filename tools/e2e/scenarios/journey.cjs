@@ -103,7 +103,7 @@ module.exports = async function journey({ browser, url }) {
   const card = (side, id) => page.locator(`#garage-computer [data-side="${side}"][data-service="${id}"]`);
   const cardState = (side, id, state) => waitFor(([side, id, state]) => document.querySelector(`#garage-computer [data-side="${side}"][data-service="${id}"]`)?.dataset.state === state, [side, id, state]);
   /** Ce que tout écran du trajet doit tenir, dans tous ses états. */
-  const sound = { open: true, title: 'Où vont tes données', small: '', outside: '', overlaps: '', scrolls: false };
+  const sound = { open: true, title: 'Tes comptes reliés', small: '', outside: '', overlaps: '', scrolls: false };
   const EIGHT = ['from:intervals', 'from:trainingpeaks', 'from:final-surge', 'from:nolio', 'to:strava', 'to:intervals', 'to:garmin', 'to:nolio'];
   const states = (on) => EIGHT.map((c) => `${c}:${on.includes(c) ? 'on' : 'off'}`).join(',');
 

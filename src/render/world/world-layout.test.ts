@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { shoreDistance } from '../../domain/course/shore';
-import { DEFAULT_RELIEF, forwardOf, ROAD_HALF, ROAD_TRENCH_M, sideOf, WorldLayout } from './world-layout';
+import { DEFAULT_RELIEF, forwardOf, REAL_RELIEF, ROAD_HALF, ROAD_TRENCH_M, sideOf, WorldLayout } from './world-layout';
 
 const layout = new WorldLayout(COL_DES_ERABLES);
 /**
@@ -89,7 +89,7 @@ describe('WorldLayout', () => {
     expect(layout.realWeight(3200, 0)).toBe(0);
     expect(layout.reliefAt(3200, 0)).toBe(DEFAULT_RELIEF);
     expect(layout.realWeight(6000, 0)).toBe(1);
-    expect(layout.reliefAt(6000, 0)).toBe(1);
+    expect(layout.reliefAt(6000, 0)).toBe(REAL_RELIEF.tremblant);
     expect(layout.home.maxX).toBeLessThan(5000);
     expect(layout.regionAt(-3000, 0)?.def.id).toBe('alpe-dhuez');
     expect(layout.regionAt(9000, 0)?.def.id).toBe('tremblant');
@@ -123,7 +123,7 @@ describe('WorldLayout', () => {
     expect(layout.realWeight(rive.x, rive.z)).toBe(0);
     expect(layout.reliefAt(rive.x, rive.z)).toBe(DEFAULT_RELIEF);
     expect(layout.regionAt(1500, 6000)?.def.id).toBe('montreal');
-    expect(layout.reliefAt(1500, 6000)).toBe(1);
+    expect(layout.reliefAt(1500, 6000)).toBe(REAL_RELIEF.montreal);
     // Mont-Tremblant à l'est et l'Alpe à l'ouest gardent leur relief, même au sud.
     expect(layout.regionAt(6000, 6000)?.def.id).toBe('tremblant');
     expect(layout.regionAt(-3000, 6000)?.def.id).toBe('alpe-dhuez');

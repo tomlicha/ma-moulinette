@@ -11,8 +11,8 @@ export interface PlaceButton {
 }
 
 export interface ShowcasePanel {
-  kicker: 'Défis';
-  title: string;
+  /** Les réussis sur le total, au-dessus du titre. */
+  count: string;
   card: ChallengeCard;
   places: PlaceButton[];
 }
@@ -21,8 +21,7 @@ export interface ShowcasePanel {
 export function showcasePanel(s: ShowcaseState): ShowcasePanel {
   const kinds = showcaseOf(s.states).places;
   return {
-    kicker: 'Défis',
-    title: doneCount(s.states),
+    count: doneCount(s.states),
     card: challengeCard(s.states[s.selected]!),
     places: s.states.map((st, i) => ({
       id: st.challenge.id,

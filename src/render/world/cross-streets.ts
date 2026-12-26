@@ -69,10 +69,29 @@ export function inMouth(mouths: readonly Mouth[], edge: string, side: 1 | -1, s:
   return mouths.some((m) => m.edge === edge && m.side === side && s >= m.from - margin && s <= m.to + margin);
 }
 
+/** La boîte qui contient une rue transversale : un point plus loin que sa demi-largeur de cette boîte n'est pas dessus. */
+const armBoxes = new WeakMap<CrossStreet, { x0: number; x1: number; z0: number; z1: number }>();
+function boxOf(arm: CrossStreet) {
+  let box = armBoxes.get(arm);
+  if (!box) {
+    box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    for (const p of arm.pts) {
+      box.x0 = Math.min(box.x0, p.x);
+      box.x1 = Math.max(box.x1, p.x);
+      box.z0 = Math.min(box.z0, p.z);
+      box.z1 = Math.max(box.z1, p.z);
+    }
+    armBoxes.set(arm, box);
+  }
+  return box;
+}
+
 /** (x, z) est-il sur la chaussée d'une rue transversale, élargie de `margin` ? */
 export function inCrossStreet(mouths: readonly Mouth[], x: number, z: number, margin: number): boolean {
   return mouths.some(({ arm }) => {
     const reach = arm.width / 2 + margin;
+    const box = boxOf(arm);
+    if (x < box.x0 - reach || x > box.x1 + reach || z < box.z0 - reach || z > box.z1 + reach) return false;
     return arm.pts.some((b, i) => {
       const a = arm.pts[i - 1];
       if (!a) return false;

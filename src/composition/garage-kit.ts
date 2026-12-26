@@ -26,7 +26,10 @@ import { GarageGearView } from '../ui/home/garage-gear-view';
 import { miniScreen, readJourney, screenFit } from '../ui/home/garage-journey-model';
 import { GarageJourneyView } from '../ui/home/garage-journey-view';
 import { GarageWardrobeView } from '../ui/home/garage-wardrobe-view';
+import { MENU_SPOTS } from '../ui/home/garage-menu-model';
+import { GarageMenuView } from '../ui/home/garage-menu-view';
 import { GaragePanelsView } from '../ui/home/garage-panels';
+import { toNext } from '../ui/progress/progress-text';
 import { GarageSpotsView, type GarageSpot } from '../ui/home/garage-spots';
 import { GarageVisitorsView } from '../ui/home/garage-visitors-view';
 import { byId as $ } from '../ui/shared/dom';
@@ -60,6 +63,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const newsChip = $('home-news-chip');
   const onlineChip = $('home-online-chip');
   const computer = $('garage-computer-account');
+  const levelRow = $('garage-rider-level');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let view: GarageView | undefined;
 
@@ -141,6 +145,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     stage.redraw();
     if (view) placeAll(view);
     if (wasOpen && !s.open) stage.leave();
+    showMenu();
     doorListeners.forEach((cb) => cb());
   }
   /** Ce que la salle dit de chacun en direct vaut mieux que la dernière liste demandée : qui est parti n'est plus dehors. */
@@ -170,18 +175,21 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   function labelDoor(): void {
     const soon = w.calendar.today();
     spots.setDot('door', soon);
-    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`, 'Amis');
+    spots.setLabel('door', `La porte du garage : ${soon ? 'un rendez-vous aujourd’hui' : 'rouler avec d’autres'}`);
+    showMenu();
   }
-  function openDoor(rendezvous = false): void {
+  let doorOpener: HTMLElement | undefined;
+  function openDoor(rendezvous = false, opener?: HTMLElement): void {
     // Pendant un départ, un panneau par-dessus cacherait « Annuler ».
     if (!door || w.departure.phase !== 'idle') return;
+    doorOpener = opener;
     door.open();
     stage.visit('door');
     w.calendar.openWithFriends(friendsAtDoor, rendezvous);
   }
   function closeDoor(): void {
     door?.close();
-    spots.button('door').focus({ preventScroll: true });
+    (doorOpener ?? spots.button('door')).focus({ preventScroll: true });
   }
 
   // --- Les objets touchés ---
@@ -203,7 +211,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     attention.follow();
   }
 
-  /** `opener` : la case de la barre qui mène au même endroit que l'objet ; le focus lui revient. */
+  /** `opener` : la case de la barre ou l'entrée du menu qui mène au même endroit que l'objet ; le focus lui revient. */
   function pick(spot: GarageSpot, opener: HTMLElement = spots.button(spot)): void {
     // Les flèches de l'affiche changent de parcours sans rien d'autre : ni marche, ni panneau ; pas pendant un départ.
     if (spot === 'posterPrev' || spot === 'posterNext') {
@@ -220,7 +228,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
       if (!openShowcase(opener)) w.challenges?.open(); // sans la scène : l'ancien écran
       return;
     }
-    if (spot === 'door') return openDoor();
+    if (spot === 'door') return openDoor(false, opener);
     door?.close();
     // La fiche du coureur, c'est lui : il ne bouge pas.
     // L'affiche ouvre la carte plein cadre : il serait caché en y allant.
@@ -236,7 +244,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         return newsChip.click();
       case 'rider':
         // La pastille, elle, ouvre la progression. Sans la scène : la fenêtre ; pendant un départ : rien.
-        if (!openRider() && w.departure.phase === 'idle') w.riderProfile.open();
+        if (!openRider(opener) && w.departure.phase === 'idle') w.riderProfile.open();
         return;
       case 'bike':
       case 'shoes':
@@ -246,6 +254,41 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         return panels.show('gear', opener);
     }
   }
+
+  // --- Le menu du haut : chaque entrée mène où mène son objet ---
+  const menu = new GarageMenuView($('garage-menu'), $('garage-settings'), {
+    entry: (entry, from) => {
+      if (!active() || w.departure.phase !== 'idle') return;
+      if (entry !== 'settings') return pick(MENU_SPOTS[entry], from);
+      door?.close();
+      panels.show('settings', from);
+    },
+    row: (row) => {
+      if (row === 'accounts') return pick('computer', menu.button('settings')); // l'écran prend la place du panneau
+      panels.close();
+      if (row === 'devices') w.router.go('appareils');
+      else $(row === 'news' ? 'home-news-chip' : 'home-style-chip').click();
+    },
+  });
+  /** Les signes du menu, et mon niveau en tête de ma fiche (il ouvre la progression). */
+  function showMenu(): void {
+    const mine = w.closet?.content();
+    menu.render({
+      riding: doorState?.friends.filter((f) => f.riding).length ?? 0,
+      rendezvous: w.calendar.today(),
+      piece: !!mine?.pending,
+      level: mine?.level.level,
+      news: spots.button('envelope').hasAttribute('data-dot'),
+    });
+    levelRow.hidden = !mine;
+    if (!mine) return;
+    levelRow.querySelector('b')!.textContent = `Niveau ${mine.level.level}`;
+    levelRow.querySelector('small')!.textContent = toNext(mine.level);
+  }
+  levelRow.addEventListener('click', () => {
+    sheet.close();
+    $('home-rider-open').click();
+  });
 
   // --- Les appareils : ce qui est installé, le matériel du vélo et des chaussures, « Ajouter » ---
   /** L'objet qui a ouvert le matériel : le personnage y installe l'appareil. */
@@ -353,6 +396,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     showcase.refresh();
     rack();
     dressing.refresh();
+    showMenu();
   };
 
   // --- L'affiche : le parcours retenu ---
@@ -450,6 +494,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     const unread = newsChip.dataset.unread !== undefined && newsChip.dataset.unread !== '0' && newsChip.dataset.unread !== '';
     spots.setDot('envelope', unread);
     view?.setNews(unread && panels.open !== 'computer');
+    showMenu();
   };
   new MutationObserver(showChips).observe(newsChip, { attributes: true, attributeFilter: ['data-unread'] });
 
@@ -474,7 +519,10 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     });
   };
   w.wardrobe.on('changed', rack);
-  w.wardrobe.on('changed', () => dressing.refresh());
+  w.wardrobe.on('changed', () => {
+    dressing.refresh();
+    showMenu();
+  });
 
   /** La part gauche de la scène que le panneau laisse libre. */
   const freeShareBeside = (panel: HTMLElement) => {
@@ -601,7 +649,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
     },
     panel: {
       show: () => {
-        if (panels.open !== 'rider') panels.show('rider', spots.button('rider'));
+        if (panels.open !== 'rider') panels.show('rider', riderOpener ?? spots.button('rider'));
         home.dataset.riderSheet = '';
         spotsHost.inert = true;
         catcher.hidden = false;
@@ -613,18 +661,20 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
         if (panels.open === 'rider') panels.close();
       },
     },
-    tag: (text) => spots.setLabel('rider', 'Ma fiche de coureur', text),
+    tag: (text) => spots.setLabel('rider', 'Ta fiche de coureur', text),
   });
+  let riderOpener: HTMLElement | undefined;
   /** Ouvre la fiche si le garage est là ; faux sinon (scène pas prête, accueil caché, départ). */
-  function openRider(): boolean {
+  function openRider(opener?: HTMLElement): boolean {
     if (!view || home.dataset.garage !== 'ready' || !active() || w.departure.phase !== 'idle') return false;
     door?.close();
     dressing.close(); // un seul à la fois
     showcase.close();
+    riderOpener = opener;
     sheet.open();
     return true;
   }
-  w.openGarageRider = openRider;
+  w.openGarageRider = () => openRider();
   // Glisser sur la scène le tourne ; un toucher bref hors de ce qu'on regarde ferme.
   const gesture = new DressGesture();
   // Ce que la caméra cadre : de près, sur le vélo, le personnage à côté couvrirait la moitié de l'écran.
@@ -670,7 +720,7 @@ export function composeGarageKit(w: Wiring, style: HomeStyle): OpenSlot {
   const loadShowcaseView = () =>
     (showcaseViewLoading ??= import('../ui/home/garage-showcase-view').then(
       (m) =>
-        (showcaseView = new m.GarageShowcaseView($('garage-showcase-body'), { kicker: $('garage-showcase-kicker'), title: $('garage-showcase-title') }, placesHost, {
+        (showcaseView = new m.GarageShowcaseView($('garage-showcase-body'), $('garage-showcase-kicker'), placesHost, {
           select: (i) => showcase.select(i),
           step: (k) => showcase.step(k),
         })),

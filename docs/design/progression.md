@@ -15,7 +15,7 @@ Référence du calcul et des écrans, deuxième morceau du lot 1 ([motivation.md
 
 ### Accueil (E)
 
-La pastille du coureur porte un **anneau** autour du portrait : la part parcourue du niveau. Elle **ouvre la progression** ; « Ma fiche », en haut de la progression, la ferme et ouvre la fiche du coureur au garage (on peut aussi toucher le personnage) ; en ancien menu ou sans scène, c'est la fenêtre « Mon coureur ».
+La pastille du coureur porte un **anneau** autour du portrait : la part parcourue du niveau. Elle **ouvre la progression** ; « Ta fiche », en haut de la progression, la ferme et ouvre la fiche du coureur au garage (on peut aussi toucher le personnage) ; en ancien menu ou sans scène, c'est la fenêtre « Mon coureur ».
 
 | Taille | La pastille montre |
 |---|---|
@@ -39,7 +39,7 @@ Boîte de dialogue plein écran, **sans défilement** : un paysage, et ce qu'il 
 
 Décor par étape : **la plaine** (niveaux 1 à 9), **les cols** (10 à 29), **au-dessus des nuages** (30 et plus, route arc-en-ciel). Il ne suit pas le thème clair ou sombre.
 
-Petit écran (moins de 1 000 px de large ou 760 de haut) : mêmes éléments, plus petits ; les panneaux prennent tout l'écran. « Vestiaire », « Défis » et « Ma fiche » sont en tête. L'écran se ferme par la flèche, par Échap (qui ferme d'abord un panneau ouvert), ou quand l'écran change (départ au pédalage).
+Petit écran (moins de 1 000 px de large ou 760 de haut) : mêmes éléments, plus petits ; les panneaux prennent tout l'écran. « Vestiaire », « Défis » et « Ta fiche » sont en tête. L'écran se ferme par la flèche, par Échap (qui ferme d'abord un panneau ouvert), ou quand l'écran change (départ au pédalage).
 
 ### Pendant la sortie
 

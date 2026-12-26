@@ -19,9 +19,9 @@ const content = (over: Partial<ClosetContent> = {}): ClosetContent => ({
 const state = (over: Partial<DressState> = {}): DressState => ({ mode: 'outfit', slot: 'jersey', page: 0, trying: undefined, content: content(), ...over });
 
 describe('wardrobePanel : ce que montre le panneau du vestiaire', () => {
-  it('en tête : Ma tenue, le niveau, Homme / Femme et Vélo / Course', () => {
+  it('en tête : Ta tenue, le niveau, Homme / Femme et Vélo / Course', () => {
     const p = wardrobePanel(state());
-    expect(p.title).toBe('Ma tenue');
+    expect(p.title).toBe('Ta tenue');
     expect(p.level).toBe('Niveau 4');
     expect(p.figures.map((f) => [f.label, f.pressed])).toEqual([['Homme', true], ['Femme', false]]);
     expect(p.sports.map((s) => [s.label, s.pressed])).toEqual([['Vélo', true], ['Course', false]]);
