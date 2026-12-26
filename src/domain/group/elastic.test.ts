@@ -48,7 +48,7 @@ describe('helpFor : l’aide', () => {
 });
 
 describe('l’élastique sur la route', () => {
-  const climb: Course = { name: 'côte à 6 %', lengthM: 1e6, gradeAt: () => 6, altitudeAt: (d: number) => d * 0.06 };
+  const climb: Course = { name: 'côte à 6 %', gradeAt: () => 6, altitudeAt: (d: number) => d * 0.06 };
   const rider = { ...DEFAULT_RIDER, massKg: 78 };
   /** L'écart, après 20 min en côte à 6 %, entre un coureur à 210 W et un second à `weakW`. */
   const gapAfter = (weakW: number) => {
