@@ -1,6 +1,6 @@
 # Séance de groupe : tes jambes te placent
 
-26 décembre 2026. Taille : petite. **À approuver.** Fonction actuelle : [groupe.md](../../design/groupe.md).
+26 décembre 2026. Taille : petite. **Approuvée par Tom le 26 décembre 2026.** Fonction actuelle : [groupe.md](../../design/groupe.md).
 Lot **B** des trois demandés par Tom, après [A, un peloton qui vit](2026-12-26-peloton-vivant-design.md) ; C, la balade de groupe, aura sa propre conception.
 
 ## Intention
