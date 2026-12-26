@@ -111,5 +111,5 @@ describe('ribbonGeometry', () => {
   });
 });
 
-/** Relevé avant la découpe en tranches, repris quand l'Arche a commencé au bord de la Gare (23 décembre 2026), puis avec le relief à 2,5 (essai du 25). */
-const EXPECTED = { count: 237672, prints: ['66726d33', '309952c1', 'cf51949d', '608c9945', '746dcda2'] };
+/** Relevé avant la découpe en tranches, repris quand l'Arche a commencé au bord de la Gare (23 décembre 2026), puis avec le relief à 2,5 (essai du 25) et les virages lissés (26). */
+const EXPECTED = { count: 237672, prints: ['fbd84f0e', '934affc9', 'cf51949d', '608c9945', '746dcda2'] };

@@ -425,3 +425,17 @@ describe('DeviceManager : course à pied', () => {
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/échec tapis/));
   });
 });
+
+describe('DeviceManager : capteur de cadence', () => {
+  it('au lancement, le laisse à son gestionnaire : ni recherché ici, ni attendu', async () => {
+    const trainer = new FakeBle('KICKR', 'id-kickr');
+    const recall = vi.fn(async (_known: { role: DeviceRole }[]) => new Map<DeviceRole, BluetoothDevice>([['trainer', device('KICKR')]]));
+    const s = setup({ ble: [trainer], bluetooth: { recall } });
+    s.registry.remember('trainer', { id: 'id-kickr', name: 'KICKR' });
+    s.registry.remember('cadence', { id: 'id-cad', name: 'CAD' });
+    await s.manager.reconnectKnown();
+    expect(recall.mock.calls[0]![0].map((k) => k.role)).toEqual(['trainer']);
+    s.trainerStates('connected');
+    expect(s.settled).toHaveBeenCalledTimes(1);
+  });
+});

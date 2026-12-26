@@ -808,6 +808,21 @@ Mesure (Col, Noël + hiver, serveur de développement, `SPY=1` dans `tools/perf/
 
 **Reste** : moins de lots au lancement (fusionner en un seul maillage statique les petits lots d'une même matière, ceux de quelques instances), ou une version de three.js qui ne lie plus l'identité du lot à la clé (le TODO de `RenderObject` y renvoie). Aucun Pixel 9 mesuré.
 
+## Les lots du décor proche, vides au départ, ne se préparent plus au lancement (26 décembre 2026)
+
+Sur les 122 lots d'instances que le lancement construit, **53 sont vides** (`count === 0`) : les rues, le mobilier et les villages de Mont-Tremblant, que `NearbyInstances` et `GroundedInstances` ne remplissent qu'à l'approche du cycliste. Ils ne se dessinent pas, mais three.js leur construisait quand même leur état de nœuds (475 ms sur ordinateur, près de 2 s sur le téléphone ×4).
+
+**Retenu** : un lot vide est caché (`mesh.visible = n > 0`, dans les deux classes), et le lancement l'ignore. Après la première image, `compileLatentLots` (`render/core/precompile.ts`, lancée par `RideView.compileTheRest` avant `compileNearbyLots`) les prépare un à un, 30 ms entre deux, comme le reste du décor : un lot qui se remplit plus tard ne fige pas la sortie. Un lot montré entre-temps est sauté : son premier dessin l'a préparé. Les lots sont repérés par `userData.latentLot`.
+
+| Col, Noël + hiver, à chaud (médiane de 6) | #336 seule | Avec les lots latents |
+|---|---|---|
+| Ordinateur, `compileMs` | 1,82 s | **1,30 s** (−29 %) |
+| Ordinateur, première image | 8,5 s | 9,9 s (dans le bruit : 9,5 à 12,9 s d'un passage à l'autre sur les deux arbres) |
+| Téléphone ×4, `compileMs` | 13,9 s | **9,9 s** (−29 %) |
+| Téléphone ×4, première image | 48,2 s | **43,3 s** (−10 %) |
+
+La différence avec l'essai précédent (tous les lots masqués pendant la compilation, première image inchangée) : ici les lots cachés ne sont pas dessinés à la première image, puisque vides, donc rien n'est reporté sur elle. Une première mesure lancée deux fois à la fois a été jetée ; celle-ci est unique.
+
 ## L'eau, les montagnes réelles et la route du ciel accélérées (26 décembre 2026)
 
 Les trois restes de la section précédente, mesurés un à un (Node, à chaud, Col des Érables, 4 passages), puis accélérés **sans rien changer au monde** : le monde entier (9 475 objets, été simple et hiver + Noël) a été haché sur la branche d'avant et sur celle-ci, attributs, index et matrices : **aucune différence**.

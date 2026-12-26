@@ -1,0 +1,7 @@
+/* Le capteur de cadence : sa ligne et sa fenêtre reprennent celles du Zwift Cog (cog.css) ; ici, la cadence en direct. */
+.garage button#cadence-add[hidden] { display: none; }
+.cadence-live { margin: 0; text-align: center; color: var(--muted); font-weight: 600; }
+.cadence-live output { color: var(--fg); font: 700 4rem/1 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .cadence-live output { font-size: 2.75rem; }
+}

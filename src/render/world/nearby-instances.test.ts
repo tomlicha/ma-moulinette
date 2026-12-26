@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { LATENT_LOT } from '../core/precompile';
 import { NearbyInstances } from './nearby-instances';
 
 /** Trois instances en x = 0, 100 et 1 000, de couleurs distinctes. */
@@ -20,6 +21,18 @@ const at = (mesh: THREE.InstancedMesh, i: number) => {
 };
 
 describe('les détails dessinés autour du cycliste', () => {
+  it('cache un lot vide, marqué latent pour qu’il soit préparé plus tard, et le remontre dès qu’une instance est à portée', () => {
+    const mesh = lot();
+    const near = new NearbyInstances([mesh], 50);
+    expect(mesh.userData[LATENT_LOT]).toBe(true);
+    near.update(5000, 5000);
+    expect(mesh.count).toBe(0);
+    expect(mesh.visible).toBe(false);
+    near.update(0, 0);
+    expect(mesh.count).toBe(1);
+    expect(mesh.visible).toBe(true);
+  });
+
   it('ne garde que les instances à portée, avec leur couleur, et ne perd rien', () => {
     const mesh = lot();
     const near = new NearbyInstances([mesh], 220);

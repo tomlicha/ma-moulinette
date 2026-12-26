@@ -40,7 +40,7 @@ import { clipCanvas, type ScreenRect } from './core/canvas-clip';
 import { DrawPacer } from './core/draw-pacer';
 import { minPixelRatioFor, pixelRatioFor, type Quality } from './core/quality';
 import { compileOverlapped } from './core/pipeline-compiler';
-import { boundsSteps, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
+import { boundsSteps, compileLatentLots, compileNearbyLots, compileRest, compileUnseen } from './core/precompile';
 import { overFrames } from './core/over-frames';
 import { renderInChunks } from './core/first-render';
 import { renderWithSingleMatrixPass } from './core/single-matrix-pass';
@@ -598,6 +598,8 @@ export class RideView {
     const alive = () => !this.disposed && !this.lost;
     await compileRest(this.renderer, this.scene, this.camera, alive);
     performance.mark('ride:rest');
+    // Les lots du décor proche, vides à cet endroit du monde, que le lancement n'a pas préparés.
+    await compileLatentLots(this.renderer, this.scene, this.camera, alive);
     // Puis, tant que la vue vit, les lots d'instances (le décor de Noël) devant le cycliste, un à la fois.
     await compileNearbyLots(this.renderer, this.scene, this.camera, alive);
   }
@@ -823,6 +825,13 @@ export class RideView {
     return this.layout.network.edges.get(edgeId)?.def.laneM ?? LANE_M;
   }
 
+  /** De même pour ma place dans le peloton d'une séance de groupe (`data-zone`). */
+  private showZone(zone: string | undefined) {
+    if (this.canvas.dataset.zone === zone) return;
+    if (zone) this.canvas.dataset.zone = zone;
+    else delete this.canvas.dataset.zone;
+  }
+
   /** La place du joueur est aussi écrite sur le canevas (`data-lane`, au décimètre) : les scénarios de bout en bout la lisent. */
   private setLane(lane: number) {
     this.lane = lane;
@@ -974,6 +983,7 @@ export class RideView {
     const me = { dist: this.dist, speedMs, powerW: this.state.powerW };
     const pack = this.formation.update(dt, this.othersSource(), me, this.packSource(), (d) => this.journey.pointAt(d));
     const riders = pack.riders;
+    this.showZone(pack.selfZone);
     this.packPull = chasePull(this.packPull, pack.behind, dt);
     const lanes = this.traffic.update(dt, { point: this.journey.pointAt(this.dist), speedMs, sideM: pack.selfSideM }, riders.filter((r) => !isParked(r)));
     // Le trafic raisonne autour du couloir habituel : sur la piste d'athlétisme, on reste sur la ligne de course.

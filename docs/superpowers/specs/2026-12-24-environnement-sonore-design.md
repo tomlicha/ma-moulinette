@@ -64,7 +64,7 @@ Puis : « le bruit mécanique est trop important », un bruit « bien trop fort 
 **Un bruit y répond toujours à un mouvement qu'on voit**, image par image :
 
 - **La porte** : le rideau grince tant qu'il bouge, cogne au sol, s'arrête plus doucement en haut.
-- **Les pas** : un par pied posé, de son côté de la pièce, plus légers quand il piétine. Quatre enregistrements qui ne se suivent jamais deux fois.
+- **Les pas** : un par pied posé, de son côté de la pièce, plus légers quand il piétine. Quatre enregistrements qui ne se suivent jamais deux fois. Des semelles souples, à peine perceptibles (Tom, 26 décembre : trop de talon, puis « trop bruyants ») : sans aigus, attaque fondue, 14 dB sous les premiers pas.
 - **Le vélo décroché** de son support, au départ.
 - **Les chaussures qui se clipsent** (Tom, 26 décembre) : un pied quand la jambe passée par-dessus la selle se pose sur sa pédale, l'autre quand il part.
 - **Le dehors** entre avec la porte : les lieux de l'étape 2, ceux du départ du parcours choisi, à moitié de leur niveau. Ils prennent toute leur place quand il sort, et restent jusqu'à ce que la sortie sonne à son tour. Sans la vraie route derrière la porte (décor peint), pas de dehors.

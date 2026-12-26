@@ -61,6 +61,14 @@ describe('WorkoutSession', () => {
     expect(session.workout).toBe(w);
   });
 
+  it('un capteur de cadence sans trainer connecté ne lance pas le chronomètre', () => {
+    const { session, log } = setup({ connected: false });
+    session.select(workout());
+    session.start(undefined, true);
+    session.onMeasurement({ cadenceRpm: 92 });
+    expect(log).not.toHaveBeenCalledWith('premier coup de pédale : chronomètre de la séance démarré');
+  });
+
   describe('pause automatique à 0 W', () => {
     /** Séance en cours, chrono lancé par un premier coup de pédale. */
     function riding() {
