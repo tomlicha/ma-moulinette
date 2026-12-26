@@ -90,24 +90,41 @@ describe('shortName', () => {
 });
 
 describe('l’enseigne', () => {
-  // iPhone 13 : la porte sous les pastilles de l'en-tête, qui commencent à 652 px et finissent à 60 px.
+  // iPhone 13 : la porte sous l'en-tête ; la marque à gauche, des pastilles à droite, et de la place entre les deux.
   const door = { x: 416, y: 7, w: 270, h: 240 };
-  const o = { width: 844, namesTop: 84, chips: { left: 652, bottom: 60 } };
+  const brand = { x: 44, y: 13, w: 169, h: 40 };
+  const chips = { x: 652, y: 12, w: 148, h: 48 };
+  const o = { width: 844, namesTop: 84, header: [brand, chips] };
+  // Le menu du garage : le son puis le menu, qui ne laissent que 171 px à côté de la marque.
+  const menu = [brand, { x: 384, y: 9, w: 48, h: 48 }, { x: 448, y: 8, w: 352, h: 50 }];
+  const hits = (r: Rect, others: readonly Rect[]) => others.filter((b) => overlap(r, b));
 
   it('s’écarte des pastilles de l’en-tête quand elle est à leur hauteur', () => {
     const r = placeSignBox(door, { w: 250, h: 51 }, o);
-    expect(r.x + r.w).toBeLessThanOrEqual(652 - 8);
-    expect(r).toMatchObject({ y: 13, w: 250, h: 51 });
+    expect(r).toMatchObject({ x: 394, y: 13, w: 250, h: 51 });
+    expect(hits(r, o.header)).toEqual([]);
   });
 
-  it('reste au milieu de la porte quand elle pend sous elles, ou sans elles', () => {
+  it('passe sous l’en-tête quand elle n’y tient pas, au milieu de la porte', () => {
+    const r = placeSignBox(door, { w: 250, h: 51 }, { ...o, header: menu });
+    expect(r).toMatchObject({ x: 426, y: 62 });
+    expect(hits(r, menu)).toEqual([]);
+  });
+
+  it('une petite enseigne tient encore entre la marque et le son', () => {
+    const r = placeSignBox(door, { w: 140, h: 51 }, { ...o, header: menu });
+    expect(r).toMatchObject({ x: 236, y: 13 });
+    expect(hits(r, menu)).toEqual([]);
+  });
+
+  it('reste au milieu de la porte quand elle pend sous l’en-tête, ou sans lui', () => {
     const low = { ...door, y: 102 };
     expect(placeSignBox(low, { w: 250, h: 51 }, { ...o, namesTop: 200 })).toEqual({ x: 426, y: 108, w: 250, h: 51 });
-    expect(placeSignBox(door, { w: 160, h: 51 }, { width: 844, namesTop: 84 }).x).toBe(471);
+    expect(placeSignBox(door, { w: 160, h: 51 }, { width: 844, namesTop: 84, header: [] }).x).toBe(471);
   });
 
   it('remonte au-dessus des noms, et reste dans l’écran', () => {
-    expect(placeSignBox({ ...door, y: 60 }, { w: 200, h: 51 }, { width: 844, namesTop: 100 }).y).toBe(45);
-    expect(placeSignBox({ x: 800, y: -30, w: 80, h: 40 }, { w: 200, h: 51 }, { width: 844, namesTop: 500 })).toMatchObject({ x: 636, y: 8 });
+    expect(placeSignBox({ ...door, y: 60 }, { w: 200, h: 51 }, { width: 844, namesTop: 100, header: [] }).y).toBe(45);
+    expect(placeSignBox({ x: 800, y: -30, w: 80, h: 40 }, { w: 200, h: 51 }, { width: 844, namesTop: 500, header: [] })).toMatchObject({ x: 636, y: 8 });
   });
 });

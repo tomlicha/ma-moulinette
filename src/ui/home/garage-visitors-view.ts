@@ -144,17 +144,17 @@ export class GarageVisitorsView {
     const w = this.board.offsetWidth;
     const h = this.board.offsetHeight;
     if (!w) return undefined; // cachée (chargement, panneau ouvert)
-    const chips = this.chips(width);
-    const place = placeSignBox(door, { w, h }, { width, namesTop, ...(chips && { chips }) });
+    const place = placeSignBox(door, { w, h }, { width, namesTop, header: this.headerBoxes() });
     Object.assign(this.board.style, { left: `${Math.round(place.x)}px`, top: `${Math.round(place.y)}px` });
     return place;
   }
 
-  /** Les pastilles de la moitié droite de l'en-tête, dans le repère des noms. */
-  private chips(width: number): { left: number; bottom: number } | undefined {
+  /** Ce que l'en-tête montre, dans le repère des noms. */
+  private headerBoxes(): Rect[] {
     const origin = this.names.getBoundingClientRect();
-    const boxes = [...this.header.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.left + r.width / 2 > origin.left + width / 2);
-    if (!boxes.length) return undefined;
-    return { left: Math.min(...boxes.map((r) => r.left)) - origin.left, bottom: Math.max(...boxes.map((r) => r.bottom)) - origin.top };
+    return [...this.header.children]
+      .map((c) => c.getBoundingClientRect())
+      .filter((r) => r.width && r.height)
+      .map((r) => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height }));
   }
 }

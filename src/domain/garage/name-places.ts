@@ -42,19 +42,36 @@ export interface SignOptions {
   width: number;
   /** Le haut du plus haut des noms voulus : l'enseigne pend au-dessus. */
   namesTop: number;
-  /** Les pastilles en haut à droite : leur bord gauche et leur bas. */
-  chips?: { left: number; bottom: number };
+  /** Ce que l'en-tête de l'accueil montre : la marque, les pastilles, le menu. */
+  header: readonly Rect[];
 }
 
 /**
- * L'enseigne au milieu du haut de la porte, remontée s'il le faut au-dessus des noms, jusque dans l'en-tête dont le milieu
- * est libre : à la hauteur des pastilles, elle s'écarte d'elles. Toujours dans l'écran.
+ * L'enseigne au milieu du haut de la porte, remontée s'il le faut au-dessus des noms. À la hauteur de l'en-tête, elle se
+ * glisse dans sa plus large place libre ; s'il n'y en a pas assez, elle pend sous lui. Toujours dans l'écran.
  */
 export function placeSignBox(door: Rect, size: { w: number; h: number }, o: SignOptions): Rect {
-  const y = Math.max(SIGN_MARGIN_PX, Math.min(door.y + SIGN_DROP_PX, o.namesTop - size.h - 4));
-  const right = o.chips && y < o.chips.bottom ? o.chips.left : o.width;
-  const x = Math.max(SIGN_MARGIN_PX, Math.min(door.x + door.w / 2 - size.w / 2, right - size.w - SIGN_MARGIN_PX));
+  const bottom = Math.max(0, ...o.header.map((r) => r.y + r.h));
+  let y = Math.max(SIGN_MARGIN_PX, Math.min(door.y + SIGN_DROP_PX, o.namesTop - size.h - 4));
+  let room = { from: 0, to: o.width };
+  if (y < bottom) {
+    const free = widestGap(o.header, o.width);
+    if (free.to - free.from >= size.w + 2 * SIGN_MARGIN_PX) room = free;
+    else y = bottom + 4;
+  }
+  const x = Math.max(room.from + SIGN_MARGIN_PX, Math.min(door.x + door.w / 2 - size.w / 2, room.to - size.w - SIGN_MARGIN_PX));
   return { x, y, ...size };
+}
+
+/** La plus large place libre, en largeur, entre les éléments de l'en-tête et les bords. */
+function widestGap(boxes: readonly Rect[], width: number): { from: number; to: number } {
+  let best = { from: 0, to: 0 };
+  let end = 0;
+  for (const r of [...boxes].sort((a, b) => a.x - b.x).concat({ x: width, y: 0, w: 0, h: 0 })) {
+    if (r.x - end > best.to - best.from) best = { from: end, to: r.x };
+    end = Math.max(end, r.x + r.w);
+  }
+  return best;
 }
 
 export function placeNames(wishes: readonly (NameWish | null)[], o: NameOptions): { places: (Rect | null)[]; meLow: boolean } {
