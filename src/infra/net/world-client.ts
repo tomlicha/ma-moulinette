@@ -56,6 +56,8 @@ export interface RemoteRiderView {
   riding: boolean;
   /** Membre de ma séance de groupe : son rang d'arrivée parmi les autres. La vue le place autour de moi. */
   groupRank?: number;
+  /** Sa place dans le peloton selon son effort ; absente : dedans. */
+  zone?: PackZone;
   /** Écart en travers depuis ma voie, en m : sa place dans le peloton. */
   sideM?: number;
   /** Placé par la vue dans le peloton : il est avec moi, même s'il est derrière. */

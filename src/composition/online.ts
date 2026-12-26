@@ -121,7 +121,11 @@ export function composeOnline(w: Wiring): void {
     return g && selfRank >= 0 ? { elapsedS: groups.elapsedS(), selfRank, selfSlot: w.world.slot!, workout: g.workout, ftpW: g.ftpW } : undefined;
   };
   const here = w.ridersHere;
-  w.ridersHere = () => here().map((r) => ({ ...r, groupRank: groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1 }));
+  w.ridersHere = () =>
+    here().map((r) => {
+      const groupRank = groups.running ? groups.members().findIndex((m) => m.slot === r.slot) : -1;
+      return { ...r, groupRank, zone: groups.members()[groupRank]?.zone };
+    });
 
   // Un choix du créateur est arrivé : le prolongement de la route déjà calculé par défaut n'est plus le bon.
   groups.on('routes', () => w.journey.refreshRouting());

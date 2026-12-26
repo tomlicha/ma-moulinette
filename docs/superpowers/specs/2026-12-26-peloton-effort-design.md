@@ -60,3 +60,9 @@ Chaque appareil décide **sa** place (devant, dedans, derrière) et ne l'annonce
 ## Laissé à la réalisation
 
 Forme du message réseau ; découpage des classes ; espacement exact entre les trois places.
+
+## Réglages faits en route
+
+- **Changer de place** : ceux qui descendent bougent d'abord, ceux qui remontent ensuite ; chacun passe par le côté de sa file. Sans cela, des coureurs restaient superposés plusieurs secondes.
+- **« Des vélos se traversent »** : pendant un changement de place, deux silhouettes peuvent encore se frôler, moins de 2 s (un coureur qui s'arrête en superpose déjà 1,6 s). Les relais restent sous 0,4 s.
+- **Course à pied** : la consigne est une allure, on reste dedans.

@@ -3,6 +3,7 @@
  * même point que moi. On les place à partir de **ma** position, à la place que leur donne le peloton (`domain/group/pack`),
  * sans lire la leur sur le réseau : ni retard, ni gigue, ni à-coups.
  */
+import type { PackZone } from '../../domain/group/effort-zone';
 import type { JourneyPoint } from '../../domain/course/track';
 import { DEFAULT_LOOK } from '../../domain/progress/wardrobe/look';
 import { DRIFT_DISTANCE_M } from '../../domain/group/drift';
@@ -23,6 +24,8 @@ export interface PackInfo {
   workout: Workout;
   /** La FTP du groupe : celle dont la séance donne l'allure. */
   ftpW: number;
+  /** Ma place selon mon effort ; absente : dedans. */
+  selfZone?: PackZone;
 }
 
 export interface Formation {
@@ -31,6 +34,8 @@ export interface Formation {
   selfSideM: number;
   /** Quelqu'un roule juste derrière moi : la caméra recule pour le montrer. */
   behind: boolean;
+  /** Ma place selon mon effort, en séance de groupe. */
+  selfZone?: PackZone;
 }
 
 /** Sans pédaler ce temps, on glisse à l'arrière ; une roue libre plus courte ne change rien, en s. */
@@ -109,8 +114,8 @@ export class GroupFormation {
       (r) => r.groupRank !== undefined && r.groupRank >= 0 && Math.hypot(r.point.x - me.x, r.point.z - me.z) <= DRIFT_DISTANCE_M,
     );
 
-    const packed: PackRider[] = [{ id: selfId, rank: selfRank, idle: this.idle(selfId, self.powerW <= IDLE_POWER_W, dtS) }];
-    for (const r of inPack) packed.push({ id: r.slot, rank: r.groupRank!, idle: this.idle(r.slot, !r.riding || r.powerW <= IDLE_POWER_W, dtS) });
+    const packed: PackRider[] = [{ id: selfId, rank: selfRank, idle: this.idle(selfId, self.powerW <= IDLE_POWER_W, dtS), zone: info?.selfZone }];
+    for (const r of inPack) packed.push({ id: r.slot, rank: r.groupRank!, idle: this.idle(r.slot, !r.riding || r.powerW <= IDLE_POWER_W, dtS), zone: r.zone });
 
     this.virtualS += dtS;
     const elapsedS = info ? info.elapsedS : this.virtualS;
@@ -125,7 +130,7 @@ export class GroupFormation {
       // Ma vitesse, pas la sienne propre : un écart déclencherait les dépassements, qui déferaient les places.
       return { ...r, point: along(pointAt, self.dist + clearOfCamera(alongM)), speedMs: self.speedMs, sideM, inPack: true as const };
     });
-    return { riders: placed, selfSideM: places.get(selfId)!.sideM, behind };
+    return { riders: placed, selfSideM: places.get(selfId)!.sideM, behind, selfZone: info?.selfZone };
   }
 
   private forget(): void {
