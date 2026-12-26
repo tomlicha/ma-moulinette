@@ -721,6 +721,36 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
 
 Comme plus haut : comparer `calculé` à `précalculé` dans un même tableau. Aucun Pixel 9 mesuré. **Reste** : les tampons de géométrie (rubans de route, relief, eau, montagnes), les textures d'usure du sol (0,5 s) et le dessin du décor de Noël (82 ms) ; les shaders (14 s sur ×4) restent le premier poste.
 
+## Les tampons de géométrie : ce qui se précalcule, ce qui ne s'y prête pas (26 décembre 2026)
+
+Mesure par instruction de `buildWorldSteps` (Node, à chaud, Col des Érables, Noël + hiver, précalcul coupé) et volume de géométrie produit :
+
+| Morceau | Coût | Volume produit | Décision |
+|---|---|---|---|
+| Relief lointain (`Terrain.build`) | 370 ms, dont **208 à 383 pour l'échantillonnage des hauteurs** | 72 000 sommets | **précalculé : les hauteurs** |
+| Vélodrome (dans `buildPlaces`) | 281 à 327 ms, dont 144 à 162 pour les normales adoucies | 185 000 sommets, 6,7 Mo | **accéléré** (clé numérique) |
+| Route (`buildRoad`) | 354 à 421 ms, dont ≈ 300 pour 20 bandes | **601 000 sommets, 24,7 Mo** | **accélérée** (points de l'axe partagés) ; pas précalculée |
+| Montagnes réelles | 94 à 128 ms | 306 000 sommets, 12 Mo | laissées |
+| Eau | 103 ms | 185 000 sommets, 6,7 Mo | laissée |
+| Route du ciel | 110 à 135 ms | 58 000 sommets, 2,3 Mo | laissée |
+
+**Pourquoi la géométrie ne s'écrit pas en bloc** : les instances précalculées pèsent 64 octets pour des dizaines de microsecondes de calcul ; un sommet de route pèse ≈ 41 octets pour **0,5 µs** de calcul. La route fait 24,7 Mo bruts : la télécharger, la décompresser et la copier coûterait plus que les 300 ms qu'elle épargne. Quand le volume est grand et le calcul par sommet petit, on **accélère le calcul** au lieu de l'écrire.
+
+- **Relief lointain** : `gridMeshSteps` cherche pour chacun des 72 000 sommets le sol le plus bas autour de lui (neuf lectures du relief près des routes). Les hauteurs (f32, telles que le maillage les garde) et les talus entre deux lacets (u8) s'écrivent (`baked-terrain.ts`, +219 Ko, plans d'octets) ; le reste du maillage (normales, couleurs, parois, pré) se recalcule depuis elles. `baked-world.test.ts` compare bit à bit tous les attributs du maillage.
+- **Vélodrome** : `softenNormalsSteps` formait une chaîne par sommet pour regrouper ceux d'un même point. Une clé numérique (hachage entier, collisions écartées par comparaison des coordonnées au millimètre) donne **exactement les mêmes normales** (`velodrome-normals.test.ts`, comparé à l'ancienne recherche) pour la moitié du temps.
+- **Route** : chaussée, bas-côtés, lignes et bordures (une vingtaine de bandes) refont, pour chaque tronçon de 4 m, la place, le cap et la hauteur du même point de l'axe. `RoadSamples` (`road-samples.ts`) les retient : mêmes sommets (`world-ribbon.test.ts` les compare à l'ancien calcul sur tout le réseau), ≈ 40 ms de moins.
+
+Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calculé contre précalculé) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 076 ms | 2 178 ms | −47 % |
+| Ordinateur, première image | 10,6 s | 8,5 s | −2,1 s |
+| Téléphone ×4, génération du monde | 24,8 s | 13,3 s | −46 % |
+| Téléphone ×4, première image | 46,9 s | 36,3 s | −23 % |
+
+Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.

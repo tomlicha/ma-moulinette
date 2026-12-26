@@ -13,6 +13,7 @@
 
 import type * as THREE from 'three/webgpu';
 import type { ChristmasLayout } from './christmas-layout';
+import type { SampledGrid } from './terrain';
 import type { LifeSpot } from './tremblant-spots';
 
 /** Les sections connues : chacune est le format de sa famille (voir `baked-city.ts`, `baked-spots.ts`). */
@@ -23,6 +24,7 @@ export interface BakedWorld {
   roadside?: ArrayBuffer;
   tremblantRoadside?: ArrayBuffer;
   christmas?: ArrayBuffer;
+  terrain?: ArrayBuffer;
 }
 
 /**
@@ -36,6 +38,7 @@ export interface BakeSink {
   roadside(group: THREE.Group): void;
   tremblantRoadside(group: THREE.Group): void;
   christmas(layout: ChristmasLayout): void;
+  terrain(grid: SampledGrid): void;
 }
 
 declare const __BAKE_KEY__: string;
