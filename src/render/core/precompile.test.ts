@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { color } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { drain } from '../../shared/util/background';
-import { boundsSteps, compileNearbyLots, compileRest, compileUnseen, instancedSteps, programSampleSteps, programSamples, type Compiler } from './precompile';
+import { boundsSteps, compileLatentLots, compileNearbyLots, LATENT_LOT, compileRest, compileUnseen, instancedSteps, programSampleSteps, programSamples, type Compiler } from './precompile';
 
 const origin = new THREE.Vector3();
 
@@ -180,6 +180,57 @@ describe('compileNearbyLots', () => {
     const compileAsync = vi.fn().mockResolvedValue(undefined);
     let left = 2; // la boucle, puis le premier lot
     await compileNearbyLots({ compileAsync }, sceneOf(lot(1), lot(2), lot(3)), camera, () => left-- > 0, { wait, idle: wait });
+    expect(compileAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('compileLatentLots', () => {
+  const material = new THREE.MeshStandardNodeMaterial();
+  const lot = (latent = true, visible = false) => {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, 2);
+    m.count = 0;
+    m.visible = visible;
+    if (latent) m.userData[LATENT_LOT] = true;
+    return m;
+  };
+  const camera = new THREE.PerspectiveCamera();
+  const wait = () => Promise.resolve();
+
+  it('prépare chaque lot latent caché, un à la fois, et le laisse caché', async () => {
+    const [a, b] = [lot(), lot()] as const;
+    const states: boolean[] = [];
+    const compileAsync = vi.fn().mockImplementation((object: THREE.Object3D) => {
+      states.push(object.visible); // montré le temps de l’appel seulement
+      return Promise.resolve();
+    });
+    await compileLatentLots({ compileAsync }, sceneOf(a, b), camera, () => true, { wait });
+    expect(new Set(compileAsync.mock.calls.map((c) => c[0]))).toEqual(new Set([a, b]));
+    expect(states).toEqual([true, true]);
+    expect(a.visible).toBe(false);
+    expect(b.visible).toBe(false);
+  });
+
+  it('ne touche ni aux lots non latents, ni à ceux déjà montrés', async () => {
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    await compileLatentLots({ compileAsync }, sceneOf(lot(false), lot(true, true)), camera, () => true, { wait });
+    expect(compileAsync).not.toHaveBeenCalled();
+  });
+
+  it('saute un lot montré pendant l’attente : son premier dessin l’a déjà préparé', async () => {
+    const lots = [lot(), lot()];
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    await compileLatentLots({ compileAsync }, sceneOf(...lots), camera, () => true, {
+      wait: async () => {
+        for (const m of lots) m.visible = true;
+      },
+    });
+    expect(compileAsync).not.toHaveBeenCalled();
+  });
+
+  it('s’arrête dès que la vue n’est plus là', async () => {
+    const compileAsync = vi.fn().mockResolvedValue(undefined);
+    let left = 1; // le premier lot, puis plus rien
+    await compileLatentLots({ compileAsync }, sceneOf(lot(), lot(), lot()), camera, () => left-- > 0, { wait });
     expect(compileAsync).toHaveBeenCalledTimes(1);
   });
 });

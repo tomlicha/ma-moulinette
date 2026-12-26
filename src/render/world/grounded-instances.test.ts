@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
+import { LATENT_LOT } from '../core/precompile';
 import { GroundedInstances } from './grounded-instances';
 
 function houses(xs: number[]) {
@@ -25,5 +26,19 @@ describe('instances posées sur le sol dessiné', () => {
     ground.revision++;
     grounded.update(ground);
     expect(shown(mesh)).toEqual([10, 2000, 20]);
+  });
+
+  it('cache le lot tant que son sol n’est pas dessiné, marqué latent', () => {
+    const mesh = houses([10, 20]);
+    const grounded = new GroundedInstances([mesh]);
+    expect(mesh.userData[LATENT_LOT]).toBe(true);
+    const ground = { revision: 1, reach: 0, covers(x: number) { return x < this.reach; } };
+    grounded.update(ground);
+    expect(mesh.count).toBe(0);
+    expect(mesh.visible).toBe(false);
+    ground.reach = 100;
+    ground.revision++;
+    grounded.update(ground);
+    expect(mesh.visible).toBe(true);
   });
 });
