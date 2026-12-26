@@ -46,7 +46,7 @@ depuis le début de la route (`src/domain/course/`).
 | Sprint du Canal | sprint | `canal` 100 → 400 | 300 m, plat |
 | Sprint de Saint-Jovite | sprint | `tremblant-jovite` 2390 → 2690 | 300 m, plat |
 | Tour du vélodrome | sprint | un tour de piste depuis la ligne d'arrivée | 503 m, plat |
-| Sprint de l’avenue du Parc | sprint | `montreal-parc`, tronçon à placer | environ 200 m, plat |
+| Sprint Pagnuelo | sprint | `montreal-pagnuelo` 20 → 320 | 300 m, plat |
 | Sprint de la Crête | sprint | `crete` 2200 → 2500 | 300 m, presque plat |
 
 L'Alpe n'a pas de sprint : son parcours n'a pas de plat. Deux segments ne se chevauchent jamais.
@@ -162,5 +162,5 @@ Chaque lot est utilisable seul.
 
 ## Laissé au réalisateur
 
-Position exacte du sprint de l'avenue du Parc, libellés, dessin des arches et des maillots, forme des adresses et des
+Libellés, dessin des arches et des maillots, forme des adresses et des
 messages de salle, cadence du rafraîchissement, réglage des bornes de vraisemblance.
