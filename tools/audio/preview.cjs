@@ -70,10 +70,13 @@ async function render(what) {
   const parts = what === 'lieux' ? places : road;
   const total = parts.reduce((a, p) => a + p[1], 0) + 1;
   const { ctx, master } = open(total);
-  const voices = new RideVoices(ctx, master);
-  const pedal = new PedalVoice(ctx, master, fetchPedal, console.log);
+  const { RideBus } = await import('/src/infra/audio/ride-bus.ts');
+  const bus = new RideBus(ctx, master);
+  bus.apply({}, 0);
+  const voices = new RideVoices(ctx, bus.input);
+  const pedal = new PedalVoice(ctx, bus.input, fetchPedal, console.log);
   await pedal.load();
-  const land = new PlaceVoices(ctx, master, fetchPlace, console.log);
+  const land = new PlaceVoices(ctx, bus.input, fetchPlace, console.log);
   if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
   const spans = [];
@@ -86,7 +89,7 @@ async function render(what) {
       kmh = from + (to - from) * Math.min(1, u / (dur * 0.7));
       const speedMs = kmh / 3.6;
       const heard = riders.map((r, k) => ({ slot: k + spans.length * 10, aheadM: r.from + r.rel * u, leftM: r.left, speedMs: Math.abs(speedMs + r.rel), relativeMs: r.rel }));
-      const ride = rideMix({ speedMs, pedalling: !!pedals, ground });
+      const ride = rideMix({ speedMs, cadenceRpm: pedals ? 85 : 0, ground });
       voices.apply({ ride, passers: passers.update(heard) }, t + u);
       pedal.apply(ride, t + u);
       land.apply(placeMix(around, ground), t + u);

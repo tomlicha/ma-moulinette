@@ -9,6 +9,7 @@ import { GarageVoices } from '../infra/audio/garage-voices';
 import { PedalVoice } from '../infra/audio/pedal-voice';
 import { fetchGarage, fetchPedal, fetchPlace } from '../infra/audio/place-recordings';
 import { PlaceVoices } from '../infra/audio/place-voices';
+import { RideBus } from '../infra/audio/ride-bus';
 import { RideVoices } from '../infra/audio/ride-voices';
 import { openAudioContext, WebAudioOutput } from '../infra/audio/web-audio-output';
 import type { RideView } from '../render/ride-view';
@@ -30,12 +31,14 @@ export function wireSound(w: Wiring): void {
   const output = new WebAudioOutput({
     open: openAudioContext,
     voices: (ctx, out) => {
-      const ride = new RideVoices(ctx, out);
-      const pedal = (pedals = new PedalVoice(ctx, out, fetchPedal, w.log));
-      const land = (places = new PlaceVoices(ctx, out, fetchPlace, w.log));
+      const bus = new RideBus(ctx, out);
+      const ride = new RideVoices(ctx, bus.input);
+      const pedal = (pedals = new PedalVoice(ctx, bus.input, fetchPedal, w.log));
+      const land = (places = new PlaceVoices(ctx, bus.input, fetchPlace, w.log));
       const garage = new GarageVoices(ctx, out, fetchGarage, w.log);
       return {
         apply: (frame) => {
+          bus.apply(frame);
           ride.apply(frame);
           pedal.apply(frame.ride);
           land.apply(frame.places);
@@ -79,9 +82,9 @@ export function wireSound(w: Wiring): void {
   };
   for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(gesture, unlock, { capture: true, passive: true });
 
-  w.rideSession.on('tick', ({ snapshot: s, cadenceRpm, powerW }) =>
-    // Un trainer sans capteur de cadence dit la puissance : l'une ou l'autre suffit à savoir qu'il pédale.
-    scape.step({ speedMs: s.speedKmh / 3.6, pedalling: cadenceRpm > 0 || powerW > 0, ground: groundAt(w.journey, s.distanceM, w.winter) }),
+  w.rideSession.on('tick', ({ snapshot: s, powerW }) =>
+    // La cadence telle que le capteur la dit, absente sans capteur : les watts disent alors qu'il pédale.
+    scape.step({ speedMs: s.speedKmh / 3.6, cadenceRpm: w.readings.liveCadenceRpm(), powerW, ground: groundAt(w.journey, s.distanceM, w.winter) }),
   );
   w.rideSession.on('paused', () => scape.silence());
   w.rideSession.on('stopped', () => scape.silence());
@@ -89,7 +92,7 @@ export function wireSound(w: Wiring): void {
   let running = false;
   setInterval(() => {
     const run = w.runLive()?.frame.snapshot;
-    if (run) scape.step({ speedMs: run.speedKmh / 3.6, pedalling: false, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
+    if (run) scape.step({ speedMs: run.speedKmh / 3.6, ground: groundAt(w.journey, run.distanceM, w.winter), onFoot: true });
     else if (running) scape.silence();
     running = !!run;
   }, 100);

@@ -13,14 +13,15 @@ Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 - **Ce qui apporte une information passe devant** : un coureur qui arrive, le sol qui change. Un bruit constant s'efface.
 - **Rien ne coupe ni ne baisse la musique** d'une autre application. Sur iPhone et iPad, la session audio est demandée en `ambient` quand le navigateur le permet.
 - **Rien de musical** chez nous : pas de note tenue, pas de rythme, pas de mélodie qui jurerait avec un morceau.
-- **Un fond diffus et délicat** (Tom, 26 décembre) : rien ne ressort ni ne claque. Au volume par défaut, aucune crête au-dessus de −20 dB, un coureur qui passe vers −25, le pédalage sous les lieux. Qui veut plus monte le volume ; un limiteur empêche alors toute saturation.
+- **Un fond diffus et délicat** (Tom, 26 décembre) : rien ne ressort ni ne claque. Le pédalage reste sous les lieux. Ces sons étaient ensuite trop faibles : en sortie, pédalage, pavés, coureurs et lieux sont remontés ensemble de 9,5 dB (`RideBus`), sans changer leur équilibre ; le garage ne change pas. Un limiteur empêche toute saturation.
+- **Aucun choc dans une boucle** (Tom, 26 décembre : un « clong » sourd revenait). Un claquement de la prise revenait à chaque tour du pédalage ; la boucle est refaite de deux passages réguliers, et `tools/audio/pedal.sh` échoue si une tranche jaillit du fond.
 - **Pas de bruit blanc** (le pneu et l'air d'alors, retirés depuis) : le lendemain, Tom entendait encore un souffle trop présent. C'était le pneu, 13 dB au-dessus du grain du sol. Les souffles continus sont baissés : le pneu de 12 dB (à hauteur du grain), le vent dans les arbres de 10, la rumeur de la ville de 6, l'eau de 4. Seul à 30 km/h, la route passe de −33 à −42 dB ; un coureur qui passe et les pavés gardent presque leur niveau.
 
 ## Les sons
 
 | Étape | Son | Règle |
 |---|---|---|
-| **1** | Le pédalage | Un enregistrement de vrai vélo, très léger. Monte et s'éclaircit avec la vitesse, à son plein dès 30 km/h. Muet à l'arrêt, en roue libre (ni cadence ni puissance), en cabine et à pied |
+| **1** | Le pédalage | Un enregistrement de vrai vélo, très léger. Il suit les jambes (Tom, 26 décembre : « les bruits ne sont pas corrélés au pédalage ») : il défile avec la cadence et bat à chaque poussée, deux par tour ; la vitesse n'y change rien. Muet dès que la cadence tombe à zéro (sous 15 tr/min), en cabine et à pied ; sans capteur de cadence, les watts disent qu'il pédale, à 80 tr/min |
 | **1** | Les pavés | Calculés, sur les pavés seulement |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
