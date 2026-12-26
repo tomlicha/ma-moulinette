@@ -23,33 +23,53 @@ export function* buildRealMountainsSteps(layout: WorldLayout, real: WorldLayout[
   const pos = new Float32Array(cols * rows * 3);
   const col = new Float32Array(cols * rows * 3);
   const at = (cc: number, r: number) => h.alts[r * cols + cc]!;
-  for (let r = 0; r < rows; r++) {
-    if (r % 8 === 7) yield;
-    for (let cc = 0; cc < cols; cc++) {
-      // La grille est dans les coordonnées de la région : on la place (et la tourne) dans le monde.
-      const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
-      const k = (r * cols + cc) * 3;
-      pos[k] = x;
-      pos[k + 1] = layout.y(Math.max(0, at(cc, r) - region.datumM) * weight(x, z), x, z) - DROP_M;
-      pos[k + 2] = z;
-    }
-  }
+  // Les mailles qu'on garde d'abord : la grille couvre toute la région, dont la part sous le relief proche. Les sommets que
+  // aucun triangle ne cite ne sont ni placés ni colorés (ils restent à zéro, hors de tout triangle).
   const b = layout.bounds;
   const inner = (x: number, z: number) =>
     x > b.minX - FAR_MARGIN_M + cellM && x < b.maxX + FAR_MARGIN_M - cellM && z > b.minZ - FAR_MARGIN_M + cellM && z < b.maxZ + FAR_MARGIN_M - cellM;
+  // Chaque coin de la grille, placé dans le monde une fois : le coin sert à quatre mailles.
+  const worldX = new Float64Array(cols * rows);
+  const worldZ = new Float64Array(cols * rows);
+  const share = new Float64Array(cols * rows);
+  const under = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    if (r % 16 === 15) yield;
+    for (let cc = 0; cc < cols; cc++) {
+      // La grille est dans les coordonnées de la région : on la place (et la tourne) dans le monde.
+      const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
+      const k = r * cols + cc;
+      worldX[k] = x;
+      worldZ[k] = z;
+      share[k] = weight(x, z);
+      under[k] = inner(x, z) ? 1 : 0;
+    }
+  }
   const idx: number[] = [];
+  const used = new Uint8Array(cols * rows);
   for (let r = 0; r < rows - 1; r++) {
     if (r % 8 === 7) yield;
     for (let cc = 0; cc < cols - 1; cc++) {
-      const [x, z] = regionToWorld(region, h.x0 + cc * cellM, h.z0 + r * cellM);
-      const [x2, z2] = regionToWorld(region, h.x0 + (cc + 1) * cellM, h.z0 + (r + 1) * cellM);
-      if (inner(x, z) && inner(x2, z2)) continue; // sous le relief proche (les deux coins opposés de la maille)
-      if (weight(x, z) === 0 && weight(x2, z2) === 0) continue; // côté pays inventé (ou de l'autre région) : rien de celle-ci
-      const v00 = r * cols + cc;
+      const k00 = r * cols + cc;
+      const k11 = k00 + cols + 1;
+      if (under[k00] && under[k11]) continue; // sous le relief proche (les deux coins opposés de la maille)
+      if (share[k00] === 0 && share[k11] === 0) continue; // côté pays inventé (ou de l'autre région) : rien de celle-ci
+      const v00 = k00;
       const v10 = v00 + 1;
       const v01 = v00 + cols;
       const v11 = v01 + 1;
       idx.push(v00, v01, v10, v10, v01, v11); // faces vers le haut
+      used[v00] = used[v10] = used[v01] = used[v11] = 1;
+    }
+  }
+  for (let r = 0; r < rows; r++) {
+    if (r % 8 === 7) yield;
+    for (let cc = 0; cc < cols; cc++) {
+      const v = r * cols + cc;
+      if (!used[v]) continue;
+      pos[v * 3] = worldX[v]!;
+      pos[v * 3 + 1] = layout.y(Math.max(0, at(cc, r) - region.datumM) * share[v]!, worldX[v]!, worldZ[v]!) - DROP_M;
+      pos[v * 3 + 2] = worldZ[v]!;
     }
   }
   const g = new THREE.BufferGeometry();
@@ -63,6 +83,7 @@ export function* buildRealMountainsSteps(layout: WorldLayout, real: WorldLayout[
     if (r % 4 === 3) yield;
     for (let cc = 0; cc < cols; cc++) {
       const v = r * cols + cc;
+      if (!used[v]) continue;
       const x = pos[v * 3]!;
       const z = pos[v * 3 + 2]!;
       const eco = layout.ecoAlt(at(cc, r) - region.datumM, x, z);

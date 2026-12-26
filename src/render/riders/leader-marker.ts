@@ -38,7 +38,8 @@ export class LeaderMarker {
     const head = leader && others.headOf(leader.slot, this.head);
     const topY = this.crown.update(dtS, head, camera.position);
     const at = leader && { name: leader.name, x: head?.x ?? leader.point.x, y: head?.y ?? self.y, z: head?.z ?? leader.point.z };
-    const beacon = this.sight.look(at, head !== undefined, self, camera);
+    // Dans le peloton, même derrière moi, il est avec moi : rien à chercher.
+    const beacon = this.sight.look(leader?.inPack ? undefined : at, head !== undefined, self, camera);
     return {
       ...(leader && topY !== undefined ? { tag: { slot: leader.slot, topY } } : {}),
       ...(beacon ? { beacon } : {}),
