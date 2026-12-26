@@ -62,6 +62,12 @@ describe('GarageVoices', () => {
     expect(offsets.some((o, i) => o === offsets[i - 1])).toBe(false);
   });
 
+  it('le pied qui se clipse après l’autre attend son moment', async () => {
+    await voices.load();
+    voices.apply({ roll: 0, hits: [{ sound: 'clip', level: 1, pan: 0, delayS: 0.25 }], outside: 0 }, 2);
+    expect(started).toEqual([{ at: 2.25, offset: GARAGE_PARTS.clip[0]![0] }]);
+  });
+
   it('contexte en veille (horloge arrêtée) : un seul bruit attend, pas une pile', async () => {
     await voices.load();
     for (let i = 0; i < 5; i++) voices.apply(step);

@@ -17,10 +17,11 @@ Quatre boucles, jouées par `src/infra/audio/place-voices.ts`. Tous les enregist
 
 ## Le garage
 
-`garage.mp3` réunit sept bruits brefs, chacun à sa place (`GARAGE_PARTS`, `src/infra/audio/garage-voices.ts`). Tous **CC0 1.0** aussi ; `tools/audio/garage.sh` le refait.
+`garage.mp3` réunit huit bruits brefs, chacun à sa place (`GARAGE_PARTS`, `src/infra/audio/garage-voices.ts`). Tous **CC0 1.0** aussi ; `tools/audio/garage.sh` le refait.
 
 | Bruit | Enregistrement d'origine |
 |---|---|
 | Le rideau qui défile, puis touche le sol | [Old elevator door](https://opengameart.org/content/old-elevator-door), OpenGameArt |
 | Le vélo décroché de son support | [Mechanical sounds](https://opengameart.org/content/mechanical-sounds) (`lightclunk1`), OpenGameArt |
 | Quatre pas | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) (`footstep00`, `01`, `07`, `08`), Kenney |
+| La chaussure qui se clipse à la pédale | Le même paquet (`metalLatch`), Kenney |

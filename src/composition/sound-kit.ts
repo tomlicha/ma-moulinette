@@ -1,6 +1,8 @@
 import { GarageScape } from '../app/garage-scape';
 import { SoundSettings } from '../app/sound-settings';
 import { Soundscape } from '../app/soundscape';
+import type { GarageFrame } from '../domain/garage/director';
+import type { GarageHeard } from '../domain/sound/garage-mix';
 import { groundAt } from '../domain/sound/ground';
 import { placeMix } from '../domain/sound/places';
 import { GarageVoices } from '../infra/audio/garage-voices';
@@ -12,6 +14,14 @@ import { openAudioContext, WebAudioOutput } from '../infra/audio/web-audio-outpu
 import type { RideView } from '../render/ride-view';
 import { setupSoundView } from '../ui/ride/sound-view';
 import type { Wiring } from './wiring';
+
+/** Ce qu'il fait sur son vélo, au garage. */
+function saddleOf(f: GarageFrame): GarageHeard['saddle'] {
+  if (f.bike.on !== 'ridden') return undefined;
+  if (f.act === 'straddle') return 'mounting';
+  if (f.act === 'wait') return 'astride';
+  return f.act === 'ride' ? 'riding' : undefined;
+}
 
 export function wireSound(w: Wiring): void {
   const settings = new SoundSettings(w.prefs);
@@ -86,7 +96,7 @@ export function wireSound(w: Wiring): void {
 
   // Au garage : ce que l'image montre, et derrière la porte levée, l'endroit d'où l'on part.
   w.garageHeard = (f, seen) =>
-    garage.frame({ lift: seen.lift, footfall: seen.footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase }, () => {
+    garage.frame({ lift: seen.lift, footfall: seen.footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase, saddle: saddleOf(f) }, () => {
       const road = seen.world ? w.rideViews.view : undefined;
       const distanceM = w.runLive()?.frame.snapshot.distanceM ?? (w.rideSession.active ? (w.rideSession.snapshot?.distanceM ?? 0) : 0);
       return road && placeMix(road.surroundingsAt(distanceM), groundAt(w.journey, distanceM, w.winter));

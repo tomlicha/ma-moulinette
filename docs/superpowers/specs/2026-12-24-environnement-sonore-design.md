@@ -63,6 +63,7 @@ Puis : « le bruit mécanique est trop important », un bruit « bien trop fort 
 - **La porte** : le rideau grince tant qu'il bouge, cogne au sol, s'arrête plus doucement en haut.
 - **Les pas** : un par pied posé, de son côté de la pièce, plus légers quand il piétine. Quatre enregistrements qui ne se suivent jamais deux fois.
 - **Le vélo décroché** de son support, au départ.
+- **Les chaussures qui se clipsent** (Tom, 26 décembre) : un pied quand la jambe passée par-dessus la selle se pose sur sa pédale, l'autre quand il part.
 - **Le dehors** entre avec la porte : les lieux de l'étape 2, ceux du départ du parcours choisi, à moitié de leur niveau. Ils prennent toute leur place quand il sort, et restent jusqu'à ce que la sortie sonne à son tour. Sans la vraie route derrière la porte (décor peint), pas de dehors.
 - **Au calme, le silence revient** : 12 s sans mouvement, et le dehors s'efface. L'accueil peut rester ouvert longtemps ; un bruit constant n'y apprend rien.
 - Au volume par défaut, depuis le 26 décembre : 6 à 9 dB sous les premiers réglages.

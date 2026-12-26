@@ -48,4 +48,31 @@ describe('GarageEar', () => {
     expect(at(1, 0)).toBeLessThan(0.6);
     expect(at(1, 1)).toBe(1);
   });
+
+  it('il enfourche : un pied se clipse une fois en selle, l’autre quand il part', () => {
+    const ear = new GarageEar();
+    const clips = (saddle?: GarageHeard['saddle']) => ear.hear({ ...still, saddle }).hits.filter((h) => h.sound === 'clip');
+    expect([clips(), clips('mounting'), clips('mounting')]).toEqual([[], [], []]);
+    expect(clips('astride')).toHaveLength(1);
+    expect(clips('astride')).toEqual([]);
+    const start = clips('riding');
+    expect(start).toHaveLength(1);
+    expect(start[0]!.delayS).toBeGreaterThan(0);
+    expect(clips('riding')).toEqual([]);
+  });
+
+  it('parti sans attendre à la porte : les deux pieds, l’un après l’autre', () => {
+    const ear = new GarageEar();
+    ear.hear({ ...still, saddle: 'mounting' });
+    const hits = ear.hear({ ...still, saddle: 'riding' }).hits;
+    expect(hits.map((h) => [h.sound, h.delayS ?? 0])).toEqual([['clip', 0], ['clip', expect.any(Number)]]);
+    expect(hits[1]!.delayS).toBeGreaterThan(0);
+  });
+
+  it('départ annulé, ou garage rouvert alors qu’il roule : aucun clic', () => {
+    const cancelled = new GarageEar();
+    cancelled.hear({ ...still, saddle: 'mounting' });
+    expect(cancelled.hear(still).hits).toEqual([]);
+    expect(new GarageEar().hear({ ...still, saddle: 'riding' }).hits).toEqual([]);
+  });
 });

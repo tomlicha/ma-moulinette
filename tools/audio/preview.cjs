@@ -134,7 +134,7 @@ async function render(what) {
         const before = far;
         if (f.bike.on !== 'ridden') far += f.speed / 25;
         const footfall = Math.floor(far / 0.62) > Math.floor(before / 0.62) ? 1 : 0;
-        const mix = ear.hear({ lift: door.lift, footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase });
+        const mix = ear.hear({ lift: door.lift, footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase, saddle: f.bike.on !== 'ridden' ? undefined : f.act === 'straddle' ? 'mounting' : f.act === 'wait' ? 'astride' : f.act === 'ride' ? 'riding' : undefined });
         voices.apply(mix, t + i / 25);
         land.apply(fainter(placeMix(forest, 'asphalt'), mix.outside), t + i / 25);
       }
