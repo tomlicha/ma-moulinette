@@ -77,3 +77,12 @@ describe('lancement de groupe', () => {
     expect(parseServerMessage(m)).toBeUndefined();
   });
 });
+
+it('la place dans le peloton, dans les deux sens', () => {
+  expect(parseClientMessage('{"type":"groupZone","zone":"front"}')).toEqual({ type: 'groupZone', zone: 'front' });
+  expect(parseClientMessage('{"type":"groupZone","zone":"ahead"}')).toBeUndefined();
+  expect(parseServerMessage({ type: 'groupZone', slot: 2, zone: 'back' })).toEqual({ type: 'groupZone', slot: 2, zone: 'back' });
+  const members = [{ slot: 1, name: 'Léa', zone: 'front' }, { slot: 2, name: 'Tom', zone: 'ahead' }, { slot: 3, name: 'Zoé' }];
+  const read = parseServerMessage({ type: 'groupMembers', id: 'g1', leader: 1, members });
+  expect(read?.type === 'groupMembers' && read.members).toStrictEqual([{ slot: 1, name: 'Léa', zone: 'front' }, { slot: 2, name: 'Tom' }, { slot: 3, name: 'Zoé' }]);
+});

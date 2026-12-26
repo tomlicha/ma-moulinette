@@ -15,6 +15,7 @@
  * Quand personne ne roule, rien ne part à intervalle : une place à l'arrêt est dite une fois (à tous, puis à chaque
  * arrivant) et gardée avec la connexion, pour que l'objet puisse s'endormir.
  */
+import type { PackZone } from '../domain/group/effort-zone';
 import { CLOSE_NAME_PENDING, CLOSE_OUTDATED, CLOSE_REPLACED, CLOSE_SIGNED_OUT, CLOSE_SILENT } from '../shared/protocol/close-codes';
 import type { RoadNetwork } from '../domain/course/network';
 import type { NetPosition } from '../domain/course/track';
@@ -113,6 +114,8 @@ export interface Member {
   look?: Look;
   /** Les 18 octets de son état à l'arrêt ; absents tant qu'il roule ou n'a rien dit. */
   parked?: Uint8Array;
+  /** Sa place dans le peloton de sa séance de groupe ; absente : dedans. */
+  zone?: PackZone;
 }
 
 interface Live extends Member {
@@ -379,6 +382,14 @@ export class Room {
         return this.afterJoin(m, this.groups.resume(m.userId, msg.id, m.slot, m.name), msg.id);
       case 'groupLeave':
         return this.leaveGroup(m.slot);
+      case 'groupZone': {
+        const id = this.groups.groupOf(m.slot);
+        if (id === undefined || (m.zone ?? 'pack') === msg.zone) return;
+        m.zone = msg.zone;
+        this.save(m);
+        for (const member of this.groups.members(id)) this.tell(member.slot, { type: 'groupZone', slot: m.slot, zone: msg.zone });
+        return;
+      }
       case 'groupRoute': {
         // Le créateur du groupe choisit la route : tous les membres, lui compris, l'appliquent à son retour.
         const id = this.groups.route(m.slot, msg.leg, msg.index);
@@ -406,6 +417,7 @@ export class Room {
       ...(m.figure && { figure: m.figure }),
       ...(m.look && { look: m.look }),
       ...(m.body && !m.riding && { parked: m.body }),
+      ...(m.zone && { zone: m.zone }),
     });
   }
 
@@ -479,6 +491,7 @@ export class Room {
       return;
     }
     const { group, left } = joined;
+    this.forgetZone(m.slot);
     if (left !== undefined) this.announceMembers(left);
     this.tell(m.slot, { type: 'groupState', group: { ...group, members: this.withUids(group.members) } });
     this.announceMembers(group.id, m.slot);
@@ -502,9 +515,17 @@ export class Room {
   /** Les membres d'un groupe avec l'identifiant de leur compte, ceux qui sont encore dans la salle. */
   private withUids(members: GroupMember[]): GroupMember[] {
     return members.map((g) => {
-      const uid = this.members.get(g.slot)?.userId;
-      return uid ? { ...g, uid } : g;
+      const { userId: uid, zone } = this.members.get(g.slot) ?? {};
+      return uid ? { ...g, uid, ...(zone && { zone }) } : g;
     });
+  }
+
+  /** En quittant ou en rejoignant un groupe, on y repart dedans. */
+  private forgetZone(slot: number): void {
+    const m = this.members.get(slot);
+    if (!m?.zone) return;
+    delete m.zone;
+    this.save(m);
   }
 
   /** Ce compte prend un autre groupe : la place qu'il gardait dans l'ancien est rendue tout de suite. */
@@ -513,6 +534,7 @@ export class Room {
   }
 
   private leaveGroup(slot: number): void {
+    this.forgetZone(slot);
     const left = this.groups.leave(slot);
     if (left?.members) this.announceMembers(left.id);
   }

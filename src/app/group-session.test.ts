@@ -489,4 +489,17 @@ describe('GroupSession', () => {
       expect(world.joinGroup).not.toHaveBeenCalled();
     });
   });
+
+  it('retient la place de chacun, sans redessiner la salle d’attente', () => {
+    const { session, state } = setup();
+    session.handle({ type: 'groupState', group: state() });
+    const changed = vi.fn();
+    session.on('changed', changed);
+    const slot = session.members()[0]!.slot;
+    session.handle({ type: 'groupZone', slot, zone: 'front' });
+    expect(session.members()[0]!.zone).toBe('front');
+    session.handle({ type: 'groupZone', slot, zone: 'pack' });
+    expect(session.members()[0]!.zone).toBe('pack');
+    expect(changed).not.toHaveBeenCalled();
+  });
 });

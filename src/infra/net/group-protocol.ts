@@ -19,6 +19,7 @@
  *                                       renvoie `groupState`, ou `groupClosed` « unknown » si la place a été rendue
  *   { type: 'groupRoute', leg, index }   le créateur du groupe choisit la route `index` au carrefour qui précède la route `leg` du trajet
  *   { type: 'groupStartNow' }            le créateur du groupe ramène le départ à dans 10 secondes
+ *   { type: 'groupZone', zone }          ma place dans le peloton selon mon effort (devant, dedans, derrière) a changé
  *   { type: 'groupOpen', eventId }       ouvre (ou rejoint) la salle d'attente d'un rendez-vous ; la salle le lit en base
  *   { type: 'eventCancelled', eventId }  le rendez-vous vient d'être annulé : la salle le vérifie en base et ferme son groupe
  *
@@ -31,11 +32,13 @@
  *   { type: 'time', c, s }                     l'heure du client renvoyée, et celle du serveur (horloge commune)
  *   { type: 'groupState', group }              on est dans ce groupe : séance, parcours, départ, membres
  *   { type: 'groupMembers', id, leader, members }   les membres ont changé (et peut-être le créateur : le plus ancien qui reste)
+ *   { type: 'groupZone', slot, zone }           la place d'un membre dans le peloton (à tout le groupe, lui compris)
  *   { type: 'groupRoute', leg, index }          le choix du créateur, à appliquer par tous quand leur trajet valide cette route
  *   { type: 'groupClosed', id, reason }        le groupe n'existe plus pour nous (refusé, plein, fini, vide)
  *   { type: 'groupTime', id, t0 }              le départ de notre groupe a changé
  *   { type: 'groupInvite', id, name, workoutName, t0 }   un coureur que j'ai ajouté en ami (`name`) ouvre une séance
  */
+import type { PackZone } from '../../domain/group/effort-zone';
 import type { NetPosition } from '../../domain/course/track';
 import type { Workout } from '../../domain/workout/model';
 import { isAccountId, MAX_FRIENDS } from '../../shared/protocol/friends';
@@ -74,6 +77,8 @@ export interface GroupMember {
   name: string;
   /** L'identifiant de son compte (absent s'il a quitté la salle) : de quoi savoir avec qui on a roulé. */
   uid?: string;
+  /** Sa place dans le peloton selon son effort ; absente : dedans. */
+  zone?: PackZone;
 }
 
 /** Ce qu'on sait d'un groupe sans le rejoindre. */
@@ -111,6 +116,9 @@ export interface GroupState {
 const CLOSED_REASONS = ['unknown', 'full', 'invalid', 'over', 'empty', 'early', 'cancelled'] as const;
 export type GroupClosedReason = (typeof CLOSED_REASONS)[number];
 
+const PACK_ZONES: readonly PackZone[] = ['front', 'pack', 'back'];
+const isZone = (v: unknown): v is PackZone => PACK_ZONES.includes(v as PackZone);
+
 export type ClientGroupMessage =
   | { type: 'joinable'; who: JoinableBy }
   | { type: 'follow'; slot: number }
@@ -127,6 +135,7 @@ export type ClientGroupMessage =
   | { type: 'groupResume'; id: string }
   | { type: 'groupRoute'; leg: number; index: number }
   | { type: 'groupStartNow' }
+  | { type: 'groupZone'; zone: PackZone }
   | { type: 'groupOpen'; eventId: string }
   | { type: 'eventCancelled'; eventId: string };
 
@@ -140,6 +149,7 @@ export type ServerGroupMessage =
   | { type: 'groupState'; group: GroupState }
   | { type: 'groupMembers'; id: string; leader: number; members: GroupMember[] }
   | { type: 'groupRoute'; leg: number; index: number }
+  | { type: 'groupZone'; slot: number; zone: PackZone }
   | { type: 'groupClosed'; id: string; reason: GroupClosedReason }
   | { type: 'groupTime'; id: string; t0: number }
   | { type: 'groupInvite'; id: string; name: string; workoutName: string; t0: number };
@@ -216,6 +226,8 @@ export function parseClientMessage(text: string): ClientGroupMessage | undefined
       return { type: 'groupLeave' };
     case 'groupStartNow':
       return { type: 'groupStartNow' };
+    case 'groupZone':
+      return isZone(m.zone) ? { type: 'groupZone', zone: m.zone } : undefined;
     case 'groupOpen':
     case 'eventCancelled':
       return isEventId(m.eventId) ? { type: m.type, eventId: m.eventId } : undefined;
@@ -246,7 +258,7 @@ const readMembers = (v: unknown): GroupMember[] | undefined => {
   const out: GroupMember[] = [];
   for (const x of v as Record<string, unknown>[]) {
     if (!x || !isSlot(x.slot) || typeof x.name !== 'string') return undefined;
-    out.push({ slot: x.slot, name: x.name, ...(isId(x.uid, 64) ? { uid: x.uid } : {}) });
+    out.push({ slot: x.slot, name: x.name, ...(isId(x.uid, 64) ? { uid: x.uid } : {}), ...(isZone(x.zone) && { zone: x.zone }) });
   }
   return out;
 };
@@ -314,6 +326,8 @@ export function parseServerMessage(m: Record<string, unknown>): ServerGroupMessa
     }
     case 'groupRoute':
       return isRoute(m.leg, m.index) ? { type: 'groupRoute', leg: m.leg as number, index: m.index as number } : undefined;
+    case 'groupZone':
+      return isSlot(m.slot) && isZone(m.zone) ? { type: 'groupZone', slot: m.slot, zone: m.zone } : undefined;
     case 'groupTime':
       return isId(m.id, MAX_ID_CHARS) && isFiniteNumber(m.t0) ? { type: 'groupTime', id: m.id, t0: m.t0 } : undefined;
     case 'groupInvite':

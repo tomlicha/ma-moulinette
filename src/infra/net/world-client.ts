@@ -2,6 +2,7 @@
  * Connexion du joueur à la salle temps réel : envoie son état, reçoit celui des autres et les rend affichables
  * (piste reconstruite, course lissée). Sans DOM ni Three.js : la vue 3D et le HUD lisent `riders()`.
  */
+import type { PackZone } from '../../domain/group/effort-zone';
 import type { RoadNetwork } from '../../domain/course/network';
 import { RemoteTrack } from '../../domain/course/remote-track';
 import type { JourneyPoint, NetPosition } from '../../domain/course/track';
@@ -273,6 +274,11 @@ export class WorldClient {
   /** Le créateur du groupe ramène le départ à dans dix secondes. La réponse est `groupTime`, à tout le groupe. */
   startGroupNow(): void {
     this.sendGroup({ type: 'groupStartNow' });
+  }
+
+  /** Ma place dans le peloton a changé ; la salle la redit à tout le groupe (`groupZone`). */
+  zoneGroup(zone: PackZone): void {
+    this.sendGroup({ type: 'groupZone', zone });
   }
 
   /** Le créateur du groupe choisit l'option `index` au carrefour qui précède la route `leg` du trajet. */

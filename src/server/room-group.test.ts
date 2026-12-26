@@ -3,7 +3,7 @@ import { COL_DES_ERABLES } from '../domain/course/courses/col-des-erables';
 import type { Workout } from '../domain/workout/model';
 import { StateCodec, type RiderState } from '../infra/net/protocol';
 import { AWAY_GRACE_MS, MAX_GROUPS, MAX_MEMBERS, MAX_START_IN_S, MIN_START_IN_S } from './groups';
-import { Room, STATE_TTL_MS, WHO_MAX, type Connection } from './room';
+import { Room, STATE_TTL_MS, WHO_MAX, type Connection, type Member } from './room';
 
 const codec = new StateCodec(COL_DES_ERABLES);
 const edge0 = [...COL_DES_ERABLES.edges.keys()][0]!;
@@ -438,5 +438,36 @@ describe('Room : partir maintenant et invitation', () => {
     expect(conns[1]!.last('groupInvite')).toMatchObject({ name: 'Tom', workoutName: 'Sweet spot', t0: now() + 300_000 });
     expect(conns[2]!.count('groupInvite')).toBe(0);
     expect(conns[0]!.count('groupInvite')).toBe(0);
+  });
+});
+
+describe('Room : la place dans le peloton', () => {
+  it('va à tout le groupe, soi compris, et aux retardataires', () => {
+    const { conns, slots, send } = setup();
+    send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 60, ftpW: 250, massKg: 75 });
+    const id = conns[0]!.last('groupState')!.group.id;
+    send(1, { type: 'groupJoin', id });
+    send(1, { type: 'groupZone', zone: 'front' });
+    const said = { type: 'groupZone', slot: slots[1], zone: 'front' };
+    expect(conns[0]!.last('groupZone')).toEqual(said);
+    expect(conns[1]!.last('groupZone')).toEqual(said);
+    send(1, { type: 'groupZone', zone: 'front' }); // inchangée : rien à redire
+    send(3, { type: 'groupZone', zone: 'back' }); // hors groupe
+    expect(conns[0]!.count('groupZone')).toBe(1);
+    send(2, { type: 'groupJoin', id });
+    expect(conns[2]!.last('groupState')!.group.members).toContainEqual(expect.objectContaining({ slot: slots[1], zone: 'front' }));
+    send(1, { type: 'groupLeave' });
+    send(1, { type: 'groupJoin', id });
+    expect(conns[1]!.last('groupState')!.group.members).not.toContainEqual(expect.objectContaining({ zone: 'front' }));
+  });
+
+  it('est gardée avec la connexion, pour le réveil de la salle', () => {
+    const { conns, send, room, slots } = setup();
+    const saved: Member[] = [];
+    (conns[0] as Connection).save = (m) => saved.push(m);
+    send(0, { type: 'groupCreate', workout, courseId: 'col', startInS: 60, ftpW: 250, massKg: 75 });
+    send(0, { type: 'groupZone', zone: 'back' });
+    expect(saved.at(-1)).toMatchObject({ slot: slots[0], zone: 'back' });
+    expect(room).toBeDefined();
   });
 });
