@@ -26,8 +26,8 @@ export class Traffic {
     this.planner.settle(SELF, this.laneM);
   }
 
-  update(dtS: number, self: { point: JourneyPoint; speedMs: number }, riders: readonly RemoteRiderView[]): Lanes {
-    const all: PassingRider[] = [toPassing(SELF, self.point, self.speedMs, this.laneM)];
+  update(dtS: number, self: { point: JourneyPoint; speedMs: number; sideM?: number }, riders: readonly RemoteRiderView[]): Lanes {
+    const all: PassingRider[] = [toPassing(SELF, self.point, self.speedMs, this.laneM + (self.sideM ?? 0))];
     for (const r of riders) all.push(toPassing(r.slot, r.point, r.speedMs, r.sideM === undefined ? laneOf(r.slot, this.laneM) : this.laneM + r.sideM));
     const offsets = this.planner.update(dtS, all);
     return { self: offsets.get(SELF)!, others: offsets };

@@ -1,18 +1,45 @@
 /**
  * Le peloton d'une séance de groupe (docs/design/groupe.md) : tous rejouent la même simulation, ses membres sont donc au
- * même point que moi. On les place à partir de **ma** position, chacun à sa place selon son rang d'arrivée, sans lire la
- * leur sur le réseau : ni retard, ni gigue, ni à-coups.
+ * même point que moi. On les place à partir de **ma** position, à la place que leur donne le peloton (`domain/group/pack`),
+ * sans lire la leur sur le réseau : ni retard, ni gigue, ni à-coups.
  */
 import type { JourneyPoint } from '../../domain/course/track';
 import { DEFAULT_LOOK } from '../../domain/progress/wardrobe/look';
 import { DRIFT_DISTANCE_M } from '../../domain/group/drift';
+import { IDLE_POWER_W } from '../../domain/group/follow';
+import { Pack, packEffort, type PackRider } from '../../domain/group/pack';
+import type { Workout } from '../../domain/workout/model';
 import type { RemoteRiderView } from '../../infra/net/world-client';
 
-/** Une rangée : écart en travers depuis ma voie (positif à gauche) et avance, en m. Personne derrière : la vue reste dégagée. */
-const ROW = [[1, 0.6], [-1, 0.6], [0, 2.6]] as const;
-const ROW_M = 4;
+/** Ce que la vue sait de la séance de groupe qui roule. */
+export interface PackInfo {
+  /** Temps écoulé depuis le départ du groupe, en s : l'horloge des relais. */
+  elapsedS: number;
+  /** Mon rang d'arrivée parmi les membres. */
+  selfRank: number;
+  workout: Workout;
+  /** La FTP du groupe : celle dont la séance donne l'allure. */
+  ftpW: number;
+}
+
+export interface Formation {
+  riders: readonly RemoteRiderView[];
+  /** Ma place en travers, en m depuis ma voie (positif à gauche). */
+  selfSideM: number;
+  /** Quelqu'un roule juste derrière moi : la caméra recule pour le montrer. */
+  behind: boolean;
+}
+
+/** Sans pédaler ce temps, on glisse à l'arrière ; une roue libre plus courte ne change rien, en s. */
+const IDLE_AFTER_S = 3;
+/** « Derrière » pour la caméra : entre ces deux avances, en m. */
+const BEHIND_FAR_M = -8;
+const BEHIND_NEAR_M = -0.5;
 /** Numéros des coureurs virtuels : loin de ceux que la salle donne en pratique. */
 const VIRTUAL_SLOT = 60_000;
+/** Hors groupe, les coureurs virtuels roulent au tempo. */
+const VIRTUAL_EFFORT = 0.75;
+const VIRTUAL_POWER_W = 150;
 
 let virtual = 0;
 
@@ -26,6 +53,7 @@ export function setVirtualRiders(count: number): void {
 
 /** Les coureurs virtuels, à la suite des `members` membres déjà placés. */
 function virtualRiders(members: number, speedMs: number, at: JourneyPoint): RemoteRiderView[] {
+  const riding = speedMs > 0.3;
   return Array.from({ length: virtual }, (_, i) => ({
     slot: VIRTUAL_SLOT + i,
     name: `Virtuel ${i + 1}`,
@@ -34,9 +62,9 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
     point: at,
     gradePct: 0,
     speedMs,
-    cadenceRpm: speedMs > 0.3 ? 76 + ((i * 7) % 18) : 0, // les jambes ne tournent pas à l'unisson
-    powerW: 0,
-    riding: speedMs > 0.3,
+    cadenceRpm: riding ? 76 + ((i * 7) % 18) : 0, // les jambes ne tournent pas à l'unisson
+    powerW: riding ? VIRTUAL_POWER_W : 0,
+    riding,
     figure: i % 3 === 1 ? 'f' : 'm', // un tiers de femmes : le peloton les montre aussi
     sport: 'bike',
     outfit: DEFAULT_LOOK.outfit,
@@ -44,17 +72,85 @@ function virtualRiders(members: number, speedMs: number, at: JourneyPoint): Remo
   }));
 }
 
-/**
- * `riders` avec les membres du groupe (`groupRank` de 0 ou plus) replacés autour de moi, qui suis à `dist` sur mon trajet. Un membre
- * que le réseau montre loin (arrivé en retard, route ratée) reste où il est.
- */
-export function inFormation(riders: readonly RemoteRiderView[], dist: number, speedMs: number, pointAt: (d: number) => JourneyPoint): readonly RemoteRiderView[] {
-  const me = pointAt(dist);
-  const members = Math.max(0, ...riders.map((r) => (r.groupRank ?? -1) + 1));
-  return [...riders, ...virtualRiders(members, speedMs, me)].map((r) => {
-    if (r.groupRank === undefined || r.groupRank < 0 || Math.hypot(r.point.x - me.x, r.point.z - me.z) > DRIFT_DISTANCE_M) return r;
-    const [sideM, aheadM] = ROW[r.groupRank % ROW.length]!;
-    const d = dist + aheadM + Math.floor(r.groupRank / ROW.length) * ROW_M;
-    return { ...r, point: pointAt(d), speedMs, sideM };
-  });
+export class GroupFormation {
+  private pack = new Pack();
+  private readonly stillS = new Map<number, number>();
+  private grouped = false;
+  private virtualS = 0;
+  private effort?: { workout: Workout; second: number; value: number };
+
+  /**
+   * `riders` avec les membres du groupe (`groupRank` de 0 ou plus) replacés autour de moi, qui suis à `self.dist` sur mon
+   * trajet. Un membre que le réseau montre loin (arrivé en retard, route ratée) reste où il est. `info` absent : hors
+   * séance de groupe, seuls les coureurs virtuels forment un peloton avec moi.
+   */
+  update(
+    dtS: number,
+    riders: readonly RemoteRiderView[],
+    self: { dist: number; speedMs: number; powerW: number },
+    info: PackInfo | undefined,
+    pointAt: (d: number) => JourneyPoint,
+  ): Formation {
+    if (!info && !virtual) {
+      this.forget();
+      return { riders, selfSideM: 0, behind: false };
+    }
+    // D'une séance de groupe aux seuls coureurs virtuels, les rangs ne veulent plus dire la même chose.
+    if (this.grouped !== !!info) this.forget();
+    this.grouped = !!info;
+    const me = pointAt(self.dist);
+    const selfId = info ? info.selfRank : -1;
+    const members = info ? Math.max(selfId, ...riders.map((r) => r.groupRank ?? -1)) + 1 : 0;
+    const all = [...riders, ...virtualRiders(members, self.speedMs, me)];
+    const inPack = all.filter(
+      (r) => r.groupRank !== undefined && r.groupRank >= 0 && Math.hypot(r.point.x - me.x, r.point.z - me.z) <= DRIFT_DISTANCE_M,
+    );
+
+    const packed: PackRider[] = [{ id: selfId, idle: this.idle(selfId, self.powerW <= IDLE_POWER_W, dtS) }];
+    for (const r of inPack) packed.push({ id: r.groupRank!, idle: this.idle(r.groupRank!, !r.riding || r.powerW <= IDLE_POWER_W, dtS) });
+
+    this.virtualS += dtS;
+    const elapsedS = info ? info.elapsedS : this.virtualS;
+    const places = this.pack.update(dtS, packed, selfId, elapsedS, info ? this.effortOf(info) : VIRTUAL_EFFORT);
+
+    let behind = false;
+    const own = new Set(inPack);
+    const placed = all.map((r) => {
+      if (!own.has(r)) return r;
+      const { alongM, sideM } = places.get(r.groupRank!)!;
+      behind ||= alongM < BEHIND_NEAR_M && alongM > BEHIND_FAR_M;
+      // Ma vitesse, pas la sienne propre : un écart déclencherait les dépassements, qui déferaient les places.
+      return { ...r, point: along(pointAt, self.dist + alongM), speedMs: self.speedMs, sideM, inPack: true as const };
+    });
+    return { riders: placed, selfSideM: places.get(selfId)!.sideM, behind };
+  }
+
+  private forget(): void {
+    this.pack = new Pack();
+    this.stillS.clear();
+    this.virtualS = 0;
+    this.effort = undefined;
+  }
+
+  private idle(id: number, still: boolean, dtS: number): boolean {
+    const forS = still ? (this.stillS.get(id) ?? 0) + dtS : 0;
+    this.stillS.set(id, forS);
+    return forS >= IDLE_AFTER_S;
+  }
+
+  /** L'effort de la séance, relu une fois par seconde de groupe et non à chaque image. */
+  private effortOf({ workout, ftpW, elapsedS }: PackInfo): number {
+    const second = Math.floor(elapsedS);
+    if (this.effort?.workout !== workout || this.effort.second !== second) {
+      this.effort = { workout, second, value: packEffort(workout, ftpW, second) };
+    }
+    return this.effort.value;
+  }
+}
+
+/** Le point du trajet à `d` ; avant son début (les rangs de derrière au départ), dans le prolongement de la route. */
+function along(pointAt: (d: number) => JourneyPoint, d: number): JourneyPoint {
+  if (d >= 0) return pointAt(d);
+  const start = pointAt(0);
+  return { ...start, x: start.x + d * Math.cos(start.heading), z: start.z + d * Math.sin(start.heading) };
 }

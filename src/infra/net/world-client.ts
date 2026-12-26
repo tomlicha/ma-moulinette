@@ -57,6 +57,8 @@ export interface RemoteRiderView {
   groupRank?: number;
   /** Écart en travers depuis ma voie, en m : sa place dans le peloton. */
   sideM?: number;
+  /** Placé par la vue dans le peloton : il est avec moi, même s'il est derrière. */
+  inPack?: true;
   /** Son personnage (homme, femme). */
   figure: Figure;
   /** À vélo ou à pied, sa tenue de ce sport, et ce qu'il fait. */
