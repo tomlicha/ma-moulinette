@@ -535,7 +535,7 @@ function waterMaterial(tones: Tones, winter: WinterMask): THREE.MeshStandardNode
  * Surface des lacs : une grille plane au niveau de chaque lac, réduite aux mailles qui touchent l'eau. Elle suit la
  * même rive que le terrain (`WorldLayout.waterAt`) et la déborde un peu, pour que son bord soit pris dans la berge.
  */
-function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask): Steps<THREE.Group> {
+export function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask): Steps<THREE.Group> {
   const out = new THREE.Group();
   const hit: WaterHit = { sd: Infinity, level: 0, beach: 0 };
   const mat = waterMaterial(tones, winter);
@@ -589,7 +589,11 @@ function* buildWaterSteps(layout: WorldLayout, tones: Tones, winter: WinterMask)
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1));
     g.setIndex(idx);
-    g.computeVertexNormals();
+    // Une surface plane à hauteur constante, sur une grille alignée : toutes les normales valent exactement (0, 1, 0), ce
+    // que `computeVertexNormals` retrouve en cinquante mille sommets de calcul.
+    const up = new Float32Array(pos.length);
+    for (let i = 1; i < up.length; i += 3) up[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(up, 3));
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;
     out.add(mesh);

@@ -708,6 +708,82 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
 
 Les chiffres de la section précédente ont été pris un autre jour, sur un processeur dans un autre état : comparer `calculé` à `précalculé` à l'intérieur de chaque tableau, pas d'un tableau à l'autre. Téléphone = ×4, aucun Pixel 9 mesuré. **Reste** : décor de Noël, tampons de géométrie (rubans de route, relief, eau, montagnes), textures d'usure du sol (0,5 s) ; les shaders (14 s sur ×4) restent le premier poste.
 
+## Le décor de Noël précalculé (26 décembre 2026)
+
+Une famille de plus (`christmas` dans `BakedWorld`), seulement dans la variante `winter-xmas` : `christmasLayoutSteps` (67 à 110 ms) puis les deux tris qui écartent les rues transversales et la fête du jour de course. On écrit **le résultat des tris** : 2 445 sapins, 4 465 sucres d'orge, 628 bonshommes de neige, 974 cadeaux et 943 guirlandes (`baked-christmas.ts`, f64 tels que calculés, plans d'octets avant le gzip) ; relus, ni le calcul des places ni les tris ne tournent.
+
+- **Laissé tel quel** : `buildChristmas` (82 ms au total) : les formes (sapin, guirlandes) et les matrices par case se répartissent en onze morceaux de 1 à 27 ms, sans gros poste ; écrire ses 10 000 matrices coûterait plus de poids que de temps.
+- **Poids** : le fichier `winter-xmas` passe de 1,65 à 1,97 Mo (+ 314 Ko) ; les deux autres variantes ne changent pas.
+- **Identité** : `baked-world.test.ts` relit le décor tel quel (`toEqual`) et compare, dans l'ordre, **tous** les maillages instanciés du monde (matrices, nombre) entre le calcul et le fichier, décor de Noël compris : plus de 60 000 instances.
+
+Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 087 ms | 2 550 ms | −38 % |
+| Ordinateur, première image | 10,6 s | 8,8 s | −1,8 s |
+| Téléphone ×4, génération du monde | 25,4 s | 16,2 s | −36 % |
+| Téléphone ×4, tâches longues | 6,2 s | 5,3 s | −15 % |
+| Téléphone ×4, première image | 48,0 s | 37,9 s | −21 % |
+
+Comme plus haut : comparer `calculé` à `précalculé` dans un même tableau. Aucun Pixel 9 mesuré. **Reste** : les tampons de géométrie (rubans de route, relief, eau, montagnes), les textures d'usure du sol (0,5 s) et le dessin du décor de Noël (82 ms) ; les shaders (14 s sur ×4) restent le premier poste.
+
+## Les tampons de géométrie : ce qui se précalcule, ce qui ne s'y prête pas (26 décembre 2026)
+
+Mesure par instruction de `buildWorldSteps` (Node, à chaud, Col des Érables, Noël + hiver, précalcul coupé) et volume de géométrie produit :
+
+| Morceau | Coût | Volume produit | Décision |
+|---|---|---|---|
+| Relief lointain (`Terrain.build`) | 370 ms, dont **208 à 383 pour l'échantillonnage des hauteurs** | 72 000 sommets | **précalculé : les hauteurs** |
+| Vélodrome (dans `buildPlaces`) | 281 à 327 ms, dont 144 à 162 pour les normales adoucies | 185 000 sommets, 6,7 Mo | **accéléré** (clé numérique) |
+| Route (`buildRoad`) | 354 à 421 ms, dont ≈ 300 pour 20 bandes | **601 000 sommets, 24,7 Mo** | **accélérée** (points de l'axe partagés) ; pas précalculée |
+| Montagnes réelles | 94 à 128 ms | 306 000 sommets, 12 Mo | laissées |
+| Eau | 103 ms | 185 000 sommets, 6,7 Mo | laissée |
+| Route du ciel | 110 à 135 ms | 58 000 sommets, 2,3 Mo | laissée |
+
+**Pourquoi la géométrie ne s'écrit pas en bloc** : les instances précalculées pèsent 64 octets pour des dizaines de microsecondes de calcul ; un sommet de route pèse ≈ 41 octets pour **0,5 µs** de calcul. La route fait 24,7 Mo bruts : la télécharger, la décompresser et la copier coûterait plus que les 300 ms qu'elle épargne. Quand le volume est grand et le calcul par sommet petit, on **accélère le calcul** au lieu de l'écrire.
+
+- **Relief lointain** : `gridMeshSteps` cherche pour chacun des 72 000 sommets le sol le plus bas autour de lui (neuf lectures du relief près des routes). Les hauteurs (f32, telles que le maillage les garde) et les talus entre deux lacets (u8) s'écrivent (`baked-terrain.ts`, +219 Ko, plans d'octets) ; le reste du maillage (normales, couleurs, parois, pré) se recalcule depuis elles. `baked-world.test.ts` compare bit à bit tous les attributs du maillage.
+- **Vélodrome** : `softenNormalsSteps` formait une chaîne par sommet pour regrouper ceux d'un même point. Une clé numérique (hachage entier, collisions écartées par comparaison des coordonnées au millimètre) donne **exactement les mêmes normales** (`velodrome-normals.test.ts`, comparé à l'ancienne recherche) pour la moitié du temps.
+- **Route** : chaussée, bas-côtés, lignes et bordures (une vingtaine de bandes) refont, pour chaque tronçon de 4 m, la place, le cap et la hauteur du même point de l'axe. `RoadSamples` (`road-samples.ts`) les retient : mêmes sommets (`world-ribbon.test.ts` les compare à l'ancien calcul sur tout le réseau), ≈ 40 ms de moins.
+
+Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calculé contre précalculé) :
+
+| | Calculé | Précalculé | Écart |
+|---|---|---|---|
+| Ordinateur, génération du monde | 4 076 ms | 2 178 ms | −47 % |
+| Ordinateur, première image | 10,6 s | 8,5 s | −2,1 s |
+| Téléphone ×4, génération du monde | 24,8 s | 13,3 s | −46 % |
+| Téléphone ×4, première image | 46,9 s | 36,3 s | −23 % |
+
+Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
+
+## L'eau, les montagnes réelles et la route du ciel accélérées (26 décembre 2026)
+
+Les trois restes de la section précédente, mesurés un à un (Node, à chaud, Col des Érables, 4 passages), puis accélérés **sans rien changer au monde** : le monde entier (9 475 objets, été simple et hiver + Noël) a été haché sur la branche d'avant et sur celle-ci, attributs, index et matrices : **aucune différence**.
+
+| Morceau | Avant | Après | Ce qui coûtait |
+|---|---|---|---|
+| Route du ciel | 118 ms | **42 ms** | `ribbonGeometry` rappelait `section(i)` (point de la route, cap, hauteur) pour chacun des 36 sommets d'un pas : 36 fois le même calcul |
+| Montagnes réelles | 100 ms | **44 ms** | la grille couvre toute la région, dont la part sous le relief proche : plus de la moitié de ses 62 600 sommets (position, pente, couleur : 1 µs chacun) n'allaient dans aucun triangle (48 000 triangles gardés) |
+| Eau | 96 ms | **80 ms** | 144 000 mesures de distance à la rive, chacune sur tous les côtés du contour |
+
+- **Route du ciel** : chaque coupe du ruban est calculée une fois et sert aux deux pas qui la bordent ; les sommets s'écrivent directement dans des tableaux de taille connue au lieu de s'empiler dans des listes. `ribbonGeometry` se compare, sommet par sommet, à l'ancien calcul (`sky-road.test.ts`, copie de l'ancien dans le test).
+- **Montagnes réelles** : on choisit d'abord les mailles gardées, puis on ne place et ne colore que les sommets qu'elles citent ; le coin d'une maille se place dans le monde une fois pour ses quatre mailles. Le maillage est identique à l'ancien (comparé bit à bit sur les trois régions, été et hiver) ; `real-mountains.test.ts` vérifie qu'aucun sommet ne reste à l'origine ni sans couleur, ce que donnerait un sommet oublié.
+- **Eau** : `ShoreLine` (`domain/course/shore.ts`) prépare les côtés d'un contour une fois (différences, longueur, boîte) ; pour chaque point, il part du côté qui était le plus proche du point précédent et ignore les côtés dont la boîte est plus loin, avec une marge pour les arrondis. Même distance au bit près que `shoreDistance` (`shore.test.ts`). `waterAt` sert aussi au relief et au sol : ils en profitent. Les normales d'une surface plane à hauteur constante valent toutes (0, 1, 0) : on les écrit au lieu de les calculer (15 ms ; `world-water.test.ts` les compare à `computeVertexNormals`).
+
+**Mesure** (navigateur, Col, Noël + hiver, mode développement, 4 passages, branche d'avant contre cette branche, dans la même session) , génération du monde du **monde précalculé** (le cas de production) :
+
+| | Avant | Après |
+|---|---|---|
+| Ordinateur | 2 210 ms | 2 109 ms (−5 %) |
+| Téléphone ×4 | 13,7 s | 12,4 s (−9 %) |
+| Téléphone ×4, monde calculé | ≈ 24,8 s | 24,4 s |
+
+Les trois morceaux pèsent peu à l'échelle du monde : le gain tient dans la fourchette de bruit du navigateur (il se lit mieux dans la mesure par instruction du tableau du haut). Le premier passage du téléphone ×4 « avant, calculé » (51,7 s, shaders 28 s) est écarté : la machine était chargée, ses shaders ont mis deux fois leur temps habituel. La première image ne bouge pas (34,6 s contre 34,5 s). Aucun Pixel 9 mesuré.
+
+**Reste** : les 80 ms de l'eau sont surtout la distance à la rive des points loin du bord (on pourrait les écarter sans les mesurer, la distance étant 1-lipschitzienne : ≈ 30 ms), l'ascenseur du ciel (15 ms de matières), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
+
 ## Les ruelles de Montréal ne figent plus le lancement (25 décembre 2026)
 
 **Régression du 24 décembre**, trouvée en mesurant des points de contrôle de `main` un à un (banc de la sortie, Intel UHD 630, 1920 × 960, Vite) puis par bissection : les tâches longues du lancement passent de **≈ 180 ms à ≈ 1 500 ms** entre `83898381` (23/12) et `ae2ef29b` (PR #294, carrefours de Montréal). Le monde est un seul réseau : ce coût tombait sur **tous** les parcours, La Rive et le Col comme Montréal. Les images par seconde en roulant n'avaient pas bougé (Montréal 45 → 60 en une semaine) : le défaut ne se voit qu'au lancement, comme un gel à la fin du chargement.
