@@ -176,12 +176,12 @@ module.exports = async function run({ browser, url }) {
     pctLab: '% du seuil',
     dot: 'Tapis',
   });
-  // Le son (son.cjs le suit à vélo) : en courant, l'air sans le pneu.
+  // Le son (son.cjs le suit à vélo) : en courant, rien de soi, ni pédales ni pavés.
   const sound = () => page.evaluate(() => {
     const ride = globalThis.__moulinetteSound?.()?.frame?.ride;
-    return ride ? (ride.air > 0 && ride.tyre === 0 ? 'air' : JSON.stringify(ride)) : 'silence';
+    return ride ? (ride.pedal === 0 && ride.cobbles === 0 ? 'sans pédales' : JSON.stringify(ride)) : 'silence';
   });
-  if (!(await waitFor(async () => (await sound()) === 'air', 20_000))) steps.fail(`son de la course : ${await sound()}`);
+  if (!(await waitFor(async () => (await sound()) === 'sans pédales', 20_000))) steps.fail(`son de la course : ${await sound()}`);
   await shot('course');
 
   // Le menu de la sortie : le curseur du tapis simulé suit la vitesse réglée et y mène la bande.

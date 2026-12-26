@@ -32,58 +32,63 @@ async function render(what) {
   const { RideVoices } = await import('/src/infra/audio/ride-voices.ts');
   const { createLimiter } = await import('/src/infra/audio/limiter.ts');
   const { rideMix } = await import('/src/domain/sound/ride-mix.ts');
+  const { PedalVoice } = await import('/src/infra/audio/pedal-voice.ts');
   const { PlaceVoices } = await import('/src/infra/audio/place-voices.ts');
-  const { fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
+  const { fetchPedal, fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
   const { PLACES, placeMix } = await import('/src/domain/sound/places.ts');
   const { Passers } = await import('/src/domain/sound/passers.ts');
   const { DEFAULT_VOLUME } = await import('/src/app/sound-settings.ts');
   const RATE = 44100;
-  // [nom, durée (s), vitesse à la fin (km/h), sol, abri, coureurs : { de, à (m), gauche (m), relatif (m/s) }, alentours]
+  // [nom, durée (s), vitesse à la fin (km/h), sol, pédale (0 : roue libre), coureurs : { de, à (m), gauche (m), relatif (m/s) }, alentours]
   const road = [
-    ['élan jusqu’à 30 km/h', 8, 30, 'asphalt', 0],
-    ['30 km/h, seul', 6, 30, 'asphalt', 0],
-    ['un coureur double', 14, 30, 'asphalt', 0, [{ from: -17, left: 1.2, rel: 2.4 }]],
-    ['à côté d’un coureur', 5, 30, 'asphalt', 0, [{ from: 1, left: 1, rel: 0 }]],
-    ['on en double un autre', 12, 30, 'asphalt', 0, [{ from: 17, left: -1.2, rel: -2.8 }]],
-    ['route de campagne', 6, 30, 'rough', 0],
-    ['pavés', 6, 28, 'cobbles', 0],
-    ['piste en béton', 5, 40, 'concrete', 0],
-    ['route déneigée', 5, 30, 'snowy', 0],
-    ['descente à 65 km/h', 9, 65, 'asphalt', 0],
-    ['quelqu’un en face', 5, 65, 'asphalt', 0, [{ from: 60, left: 3.2, rel: -25 }]],
-    ['dans une roue à 40', 7, 40, 'asphalt', 0.35, [{ from: 1.8, left: 0, rel: 0 }]],
+    ['élan jusqu’à 30 km/h', 8, 30, 'asphalt', 1],
+    ['30 km/h, seul', 6, 30, 'asphalt', 1],
+    ['un coureur double', 14, 30, 'asphalt', 1, [{ from: -17, left: 1.2, rel: 2.4 }]],
+    ['à côté d’un coureur', 5, 30, 'asphalt', 1, [{ from: 1, left: 1, rel: 0 }]],
+    ['on en double un autre', 12, 30, 'asphalt', 1, [{ from: 17, left: -1.2, rel: -2.8 }]],
+    ['route de campagne', 6, 30, 'rough', 1],
+    ['pavés', 6, 28, 'cobbles', 1],
+    ['piste en béton', 5, 40, 'concrete', 1],
+    ['route déneigée', 5, 30, 'snowy', 1],
+    ['descente à 65 km/h, roue libre', 9, 65, 'asphalt', 0],
+    ['quelqu’un en face', 5, 65, 'asphalt', 1, [{ from: 60, left: 3.2, rel: -25 }]],
+    ['dans une roue à 40', 7, 40, 'asphalt', 1, [{ from: 1.8, left: 0, rel: 0 }]],
     ['arrêt', 6, 0, 'asphalt', 0],
   ];
   const field = { trees: 0, city: 0, water: 0, waterPan: 0, winter: 0, night: false };
   const forest = { ...field, trees: 1 };
   // Moins d'une minute : un lieu quitté depuis plus longtemps rend sa mémoire (`PlaceVoices`).
   const places = [
-    ['dans les prés', 5, 30, 'asphalt', 0, [], field],
-    ['forêt, arrêté', 9, 0, 'asphalt', 0, [], forest],
-    ['forêt, 30 km/h', 9, 30, 'asphalt', 0, [], forest],
-    ['lac à gauche', 10, 30, 'asphalt', 0, [], { ...field, water: 0.8, waterPan: -0.6 }],
-    ['ville', 11, 30, 'asphalt', 0, [], { ...field, city: 1 }],
-    ['forêt sous la neige', 10, 25, 'snowy', 0, [], { ...forest, winter: 1 }],
+    ['dans les prés', 5, 30, 'asphalt', 1, [], field],
+    ['forêt, arrêté', 9, 0, 'asphalt', 1, [], forest],
+    ['forêt, 30 km/h', 9, 30, 'asphalt', 1, [], forest],
+    ['lac à gauche', 10, 30, 'asphalt', 1, [], { ...field, water: 0.8, waterPan: -0.6 }],
+    ['ville', 11, 30, 'asphalt', 1, [], { ...field, city: 1 }],
+    ['forêt sous la neige', 10, 25, 'snowy', 1, [], { ...forest, winter: 1 }],
   ];
   if (what === 'garage') return garage();
   const parts = what === 'lieux' ? places : road;
   const total = parts.reduce((a, p) => a + p[1], 0) + 1;
   const { ctx, master } = open(total);
   const voices = new RideVoices(ctx, master);
+  const pedal = new PedalVoice(ctx, master, fetchPedal, console.log);
+  await pedal.load();
   const land = new PlaceVoices(ctx, master, fetchPlace, console.log);
   if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
   const spans = [];
   let t = 0;
   let kmh = 0;
-  for (const [name, dur, to, ground, draft, riders = [], around] of parts) {
+  for (const [name, dur, to, ground, pedals, riders = [], around] of parts) {
     const from = kmh;
     for (let i = 0; i < Math.round(dur * 10); i++) {
       const u = i / 10;
       kmh = from + (to - from) * Math.min(1, u / (dur * 0.7));
       const speedMs = kmh / 3.6;
       const heard = riders.map((r, k) => ({ slot: k + spans.length * 10, aheadM: r.from + r.rel * u, leftM: r.left, speedMs: Math.abs(speedMs + r.rel), relativeMs: r.rel }));
-      voices.apply({ ride: rideMix({ speedMs, draft, ground }), passers: passers.update(heard) }, t + u);
+      const ride = rideMix({ speedMs, pedalling: !!pedals, ground });
+      voices.apply({ ride, passers: passers.update(heard) }, t + u);
+      pedal.apply(ride, t + u);
       land.apply(placeMix(around, ground), t + u);
     }
     kmh = to;
@@ -129,7 +134,7 @@ async function render(what) {
         const before = far;
         if (f.bike.on !== 'ridden') far += f.speed / 25;
         const footfall = Math.floor(far / 0.62) > Math.floor(before / 0.62) ? 1 : 0;
-        const mix = ear.hear({ lift: door.lift, footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase });
+        const mix = ear.hear({ lift: door.lift, footfall, x: f.x, unhooking: f.act === 'unhook', leaving: f.chase, saddle: f.bike.on !== 'ridden' ? undefined : f.act === 'straddle' ? 'mounting' : f.act === 'wait' ? 'astride' : f.act === 'ride' ? 'riding' : undefined });
         voices.apply(mix, t + i / 25);
         land.apply(fainter(placeMix(forest, 'asphalt'), mix.outside), t + i / 25);
       }

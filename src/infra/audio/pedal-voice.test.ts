@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PedalVoice } from './pedal-voice';
+
+const settle = () => new Promise((r) => setTimeout(r));
+const still = { pedal: 0, pedalRate: 0.75 };
+const riding = { pedal: 1, pedalRate: 1 };
+
+describe('PedalVoice', () => {
+  let ctx: { currentTime: number };
+  let asked: number;
+  let offline: boolean;
+  let gain: { value: number };
+  let rate: { value: number };
+  let started: number;
+  let voice: PedalVoice;
+  let logs: string[];
+
+  beforeEach(() => {
+    [asked, started, offline, logs] = [0, 0, false, []];
+    const param = () => {
+      const p = { value: 0, setTargetAtTime: (v: number) => void (p.value = v) };
+      return p;
+    };
+    [gain, rate] = [param(), param()];
+    const node = (extra: object) => ({ connect: (n: unknown) => n, ...extra });
+    const buffer = (length: number) => ({ numberOfChannels: 2, sampleRate: 100, length, getChannelData: () => new Float32Array(length), copyToChannel: () => {} });
+    const fake = {
+      currentTime: 0,
+      decodeAudioData: async () => buffer(2000),
+      createBuffer: (_: number, length: number) => buffer(length),
+      createBufferSource: () => node({ start: () => void started++, playbackRate: rate }),
+      createGain: () => node({ gain }),
+    };
+    ctx = fake;
+    voice = new PedalVoice(
+      fake as unknown as BaseAudioContext,
+      {} as AudioNode,
+      async () => {
+        asked++;
+        if (offline) throw new Error('hors ligne');
+        return new ArrayBuffer(0);
+      },
+      (m) => void logs.push(m),
+    );
+  });
+
+  it('ne télécharge qu’au premier coup de pédale, une seule fois', async () => {
+    voice.apply(still);
+    expect(asked).toBe(0);
+    for (let i = 0; i < 5; i++) voice.apply(riding);
+    await settle();
+    voice.apply(riding);
+    expect([asked, started, voice.ready]).toEqual([1, 1, true]);
+  });
+
+  it('suit le niveau et la vitesse du pédalage, très léger, et se tait quand il cesse', async () => {
+    voice.apply(riding);
+    await settle();
+    voice.apply(riding);
+    expect(gain.value).toBeGreaterThan(0);
+    expect(gain.value).toBeLessThan(0.6);
+    expect(rate.value).toBe(1);
+    voice.apply(still);
+    expect(gain.value).toBe(0);
+  });
+
+  it('hors ligne, il reste muet et se redemande plus tard', async () => {
+    offline = true;
+    voice.apply(riding);
+    await settle();
+    voice.apply(riding);
+    expect(asked).toBe(1);
+    expect(logs).toEqual(['pédalage sans son : hors ligne']);
+    offline = false;
+    ctx.currentTime = 61;
+    voice.apply(riding);
+    await settle();
+    expect(voice.ready).toBe(true);
+  });
+});

@@ -16,7 +16,7 @@ export const REST_MS = 12_000;
 /** Le temps qu'il s'efface. */
 export const FADE_MS = 4000;
 
-const STILL = rideMix({ speedMs: 0, draft: 0, ground: 'asphalt' });
+const STILL = rideMix({ speedMs: 0, pedalling: false, ground: 'asphalt' });
 const NOWHERE = placeMix(undefined, 'asphalt');
 
 /**

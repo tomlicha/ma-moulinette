@@ -37,7 +37,7 @@ describe('GarageScape', () => {
     expect(last!.garage!.hits).toHaveLength(1);
     expect(last!.places.birds.level).toBeGreaterThan(0);
     expect(last!.places.birds.level).toBeLessThan(1);
-    expect(last!.ride.tyre).toBe(0);
+    expect(last!.ride.pedal).toBe(0);
   });
 
   it('porte baissée, ou décor peint : pas de dehors', () => {
