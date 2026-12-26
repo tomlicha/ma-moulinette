@@ -135,6 +135,6 @@ describe('les ruelles inventées', () => {
     expect(found.length).toBe(29);
     let hash = 0;
     for (const ch of found.map((a) => `${a.edge}:${a.side}:${a.s}`).join('|')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    expect(hash).toBe(846916485); // relevé avec le relief à 2,5, Montréal à 1,6 et les virages arrondis
+    expect(hash).toBe(1160592941); // relevé avec les virages arrondis puis lissés (`fairCurve`)
   });
 });

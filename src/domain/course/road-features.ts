@@ -31,7 +31,7 @@ const RAMP_GAP_M = 300;
 const RAMP_MIN_M = 250;
 
 /** Rayon en dessous duquel un virage est serré, et longueur minimale d'un tel virage, en m. */
-const BEND_RADIUS_M = 60;
+const BEND_RADIUS_M = 65;
 const BEND_MIN_M = 20;
 
 export function ramps(e: Edge): Ramp[] {
