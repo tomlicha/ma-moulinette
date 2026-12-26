@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COL_DES_ERABLES } from '../../domain/course/courses/col-des-erables';
 import { drain } from '../../shared/util/background';
 import { bakeSpots, inflateSpots } from './baked-spots';
+import { bakeSink } from './baked-writer';
 import { bakedVariant, packBaked, unpackBaked, type BakedWorld } from './baked-world';
 import { buildWorldSteps, WORLD_HIGH } from './world';
 import { WorldLayout } from './world-layout';
@@ -44,7 +45,7 @@ describe('le monde précalculé', () => {
     const layout = drain(WorldLayout.build(COL_DES_ERABLES));
     const opts = { ...WORLD_HIGH, winter: true, christmas: true };
     const capture: BakedWorld = {};
-    const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture }));
+    const built = drain(buildWorldSteps(layout, new THREE.Scene(), { ...opts, capture: bakeSink(capture) }));
     expect(Object.keys(capture).sort()).toEqual(['cityBuildings', 'cityStreets', 'roadside', 'tremblantLife', 'tremblantRoadside']);
 
     // Par le fichier, comme à l'application : rangé, relu.
