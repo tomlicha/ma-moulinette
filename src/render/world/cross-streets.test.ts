@@ -131,10 +131,11 @@ describe('les ruelles inventées', () => {
     }
     // D'un seul bloc, la recherche figeait la page 1,1 s au lancement, sur tous les parcours.
     expect(yields).toBeGreaterThan(300);
-    // 32 avant que les virages secs soient arrondis : le tracé a un peu changé, trois ruelles n'y trouvent plus leur place.
-    expect(found.length).toBe(29);
+    // 32 avant que les virages secs soient arrondis : le tracé a un peu changé, trois ruelles n'y trouvaient plus leur place ; une de plus
+    // depuis que les virages sont lissés (`fairCurve`).
+    expect(found.length).toBe(28);
     let hash = 0;
     for (const ch of found.map((a) => `${a.edge}:${a.side}:${a.s}`).join('|')) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    expect(hash).toBe(846916485); // relevé avec le relief à 2,5, Montréal à 1,6 et les virages arrondis
+    expect(hash).toBe(2473976837); // relevé avec les virages arrondis puis lissés (`fairCurve`)
   });
 });
