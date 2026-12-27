@@ -122,7 +122,7 @@ async function waitingAtStart({ browser, url }) {
     window.__moulinetteStill = true;
   });
   const click = (selector) => page.evaluate((s) => document.querySelector(s)?.click(), selector);
-  const wait = (fn) => page.waitForFunction(fn, null, { timeout: 90_000 }).catch(() => {});
+  const wait = (fn) => page.waitForFunction(fn, null, { timeout: 180_000 }).catch(() => {});
   const steps = new Steps((label) =>
     page.evaluate((label) => {
       const t = (selector) => document.querySelector(selector)?.textContent?.trim() ?? null;

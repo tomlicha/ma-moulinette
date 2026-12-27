@@ -166,7 +166,7 @@ export function composeRide(w: Wiring): void {
     }
     if (!rideSession.active) {
       // Une séance attend le premier coup de pédale : « Démarrer » la lance, au lieu d'une sortie libre qui la perdrait.
-      if (w.departure.launch?.() || (w.autoStart.isArmed && w.autoStart.startChosen())) return;
+      if (w.departure.launch?.() || (w.router.current() === 'sortie' && w.autoStart.isArmed && w.autoStart.startChosen())) return;
       return startRide();
     }
     // Un arrêt manuel termine aussi une séance structurée, sans la déclarer « menée au bout ».
