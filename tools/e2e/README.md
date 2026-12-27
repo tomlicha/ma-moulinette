@@ -7,7 +7,7 @@ Trois parcours pilotés dans un vrai navigateur (Chromium, via Playwright) contr
 
 | Scénario | Ce qu'il couvre | Durée |
 |---|---|---|
-| `boot` | Démarrage de la composition sur ordinateur et iPhone 13 paysage : aucune erreur de la page, accueil affiché, chaque écran s'ouvre. Détecte un module de composition mal ordonné | ~25 s |
+| `boot` | Démarrage de la composition sur ordinateur et iPhone 13 paysage : aucune erreur de la page, accueil affiché, chaque écran s'ouvre, le logo de la barre du haut tient dans sa pastille (accueil et séances). Détecte un module de composition mal ordonné | ~25 s |
 | `reprise` | La reprise d'`index.html` : recharger la page pendant qu'un module se charge ne la déclenche pas (WebKit rejette l'import comme si le fichier manquait) ; un fichier absent la déclenche, une seule fois | ~20 s |
 | `app` | Trainer simulé : connexion, sortie libre, ERG manuel, séance (intensité par 1 %, raccourcis clavier + − Espace, pause, bloc suivant, ERG relâché puis repris), arrêt, récapitulatif, perte du trainer en pleine sortie et reprise | ~2 min |
 | `carte` | Carte des parcours ouverte par l'affiche du garage : pastilles sans chevauchement, entières, de 44 px au moins, sans défilement ; un parcours regardé sans être choisi, « Plan détaillé », « Choisir ce parcours », croix, clavier (Entrée, Échap), portrait sur appareil tactile, fermeture au changement d'écran | ~40 s |

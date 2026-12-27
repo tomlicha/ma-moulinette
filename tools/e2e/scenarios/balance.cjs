@@ -7,6 +7,9 @@
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, goToView, activeProfile, Steps } = require('../lib.cjs');
 
+/** La sortie ouvre la vue 3D : sans carte graphique, à trois scénarios sur le runner, la page reste figée plus de 15 s. */
+const RIDE_MS = 60_000;
+
 const WORKOUT = { id: 'e2e-balance', name: 'Équilibre', updatedAt: 1, blocks: [{ type: 'steady', durationS: 300, power: 0.7 }] };
 
 module.exports = async function balance({ browser, url }) {
@@ -79,7 +82,7 @@ module.exports = async function balance({ browser, url }) {
   await steps.mark('ligne du trainer', { dialogOpen: false, row: 'Capteur de puissance · Dis quelle jambe il mesure' });
 
   // Sur la route, avant le premier coup de pédale du capteur : le côté d'abord, puis l'invite à étalonner.
-  await goToView(page, 'sortie');
+  await goToView(page, 'sortie', RIDE_MS);
   await waitFor(() => shown('meter-card'), 20_000);
   await steps.mark('question du côté', { card: 'Quelle jambe mesure ton capteur ?', cardInside: true, small: '' });
   await shot('cote');
@@ -92,21 +95,17 @@ module.exports = async function balance({ browser, url }) {
   await steps.mark('capteur étalonné', { card: 'Capteur étalonné', cardInside: true });
 
   // Le capteur se met à pédaler : la carte s'efface, puis l'équilibre arrive dans le HUD.
-  await waitFor(async () => /\d/.test((await page.evaluate(() => document.querySelector('.hud-balance .n')?.textContent)) ?? ''), 60_000);
-  await steps.mark('équilibre affiché', { card: null, balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
+  // La valeur s'efface après 5 s sans mesure, et la CI peut figer la page plus longtemps (3D sans carte graphique) : lue
+  // à part après l'avoir attendue, elle avait pu disparaître. `markWhen` garde l'instantané où elle est là.
+  await steps.markWhen('équilibre affiché', { card: null, balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
   await shot('hud');
 
   // En séance programmée aussi : la donnée reste.
   await page.evaluate(() => document.querySelector('[data-wo="lib:e2e-balance"]')?.click());
   await sleep(300);
   await click('wo-start');
-  await goToView(page, 'sortie');
-  await waitFor(async () => (await page.evaluate(() => document.querySelector('.hud')?.dataset.mode)) === 'workout', 30_000);
-  // La valeur s'efface après 5 s sans mesure, et la CI peut figer la page plus longtemps (3D sans carte graphique) : on
-  // attend qu'elle soit là, au lieu de la lire à un instant fixe. Si elle ne revient pas, l'étape échoue.
-  await sleep(2000);
-  await waitFor(async () => /\d/.test((await page.evaluate(() => document.querySelector('.hud-balance .n')?.textContent)) ?? ''), 60_000);
-  await steps.mark('équilibre en séance', { mode: 'workout', balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
+  await goToView(page, 'sortie', RIDE_MS);
+  await steps.markWhen('équilibre en séance', { mode: 'workout', balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
   await shot('seance');
 
   await goToView(page, 'appareils');
@@ -115,7 +114,7 @@ module.exports = async function balance({ browser, url }) {
   await click('disconnect-power');
   await sleep(300);
   await page.evaluate(() => document.querySelector('#power-dialog [data-close]').click());
-  await goToView(page, 'sortie');
+  await goToView(page, 'sortie', RIDE_MS);
   await sleep(500);
   await steps.mark('capteur débranché', { balance: null, card: null });
 
