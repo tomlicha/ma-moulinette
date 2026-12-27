@@ -152,6 +152,7 @@ export function composeWorkout(w: Wiring): void {
       return wo ? [datedCard(workoutCard(c.value, wo, scaleFor(wo.sport, w.readFtp(), thresholdPace())), c.when, c.mark)] : [];
     });
     homeWorkouts.showCards(cards);
+    workoutSession.update(catalog.resolve(homeWorkouts.choice));
     showTripLine();
   }
 

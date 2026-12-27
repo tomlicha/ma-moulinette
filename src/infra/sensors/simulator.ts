@@ -41,7 +41,9 @@ export class SimulatedTrainer extends Emitter implements TrainerAdapter {
       distanceM: Math.round(this.distance),
       heartRateBpm: Math.round(95 + this.power / 4),
     };
-    this.emit('measurement', m);
+    // Scénario tools/e2e/scenarios/autostart.cjs : un cycliste qui n'a pas encore pédalé.
+    const still = import.meta.env.DEV && (globalThis as { __moulinetteStill?: boolean }).__moulinetteStill === true;
+    this.emit('measurement', still ? { ...m, powerW: 0, cadenceRpm: 0, speedKmh: 0 } : m);
   }
 
   async setTargetPower(watts: number): Promise<void> {

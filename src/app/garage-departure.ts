@@ -111,6 +111,19 @@ export class GarageDeparture {
     return this.current;
   }
 
+  /** Ce départ suit un ami : la séance choisie ne partira pas. */
+  get friendRide(): boolean {
+    return this.withFriend;
+  }
+
+  /** Sur la route, un démarrage à la main lance ce qu'on attendait (la séance comprise) ; `false` hors de l'attente. */
+  launch(): boolean {
+    if (this.current !== 'road') return false;
+    this.endWait();
+    this.d.startRide(this.workout);
+    return true;
+  }
+
   /** « Rouler » ; `workout` : « Démarrer la séance », le même trajet. */
   start(workout?: () => void): void {
     if (this.current !== 'idle') return;
