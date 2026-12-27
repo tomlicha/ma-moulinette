@@ -25,6 +25,8 @@ export interface BakedWorld {
   tremblantRoadside?: ArrayBuffer;
   christmas?: ArrayBuffer;
   terrain?: ArrayBuffer;
+  /** Le sol des abords du départ d'une course (`baked-start-terrain.ts`) : un fichier à part par course (`startFileName`). */
+  startTerrain?: ArrayBuffer;
 }
 
 /**
@@ -50,6 +52,11 @@ export function bakedVariant(winter: boolean, christmas: boolean): string {
 
 /** Les variantes que l'on précalcule : celles de l'année (la quatrième n'existe que dans les bancs et se calcule). */
 export const BAKED_VARIANTS = ['plain-plain', 'winter-plain', 'winter-xmas'] as const;
+
+/** Le nom du fichier précalculé des abords du départ d'une course (le sol ne dépend pas de la saison). */
+export function startFileName(courseId: string): string {
+  return `start-${courseId}`;
+}
 
 const MAGIC = 0x31574b42; // « BKW1 »
 

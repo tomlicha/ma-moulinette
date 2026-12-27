@@ -66,8 +66,7 @@ const CITY_SNOW_FULL_M = 18;
 const lastGround = { urban: 0, roadDist: Infinity };
 
 /** Part du sol qui garde la neige, en hiver : le pré (`turf`), et des plaques de neige en ville. */
-function snowBed(turf: number, x: number, z: number): number {
-  const { urban, roadDist } = lastGround;
+function snowBed(turf: number, urban: number, roadDist: number, x: number, z: number): number {
   if (urban <= 0) return turf;
   const patches = smoothstep(-0.4, 0.15, fbm(x * 0.045 + 13, z * 0.045 - 7, 2));
   return turf + (1 - turf) * CITY_SNOW * urban * patches * smoothstep(CITY_SNOW_FROM_M, CITY_SNOW_FULL_M, roadDist);
@@ -141,6 +140,17 @@ export interface SampledGrid {
   between: Uint8Array;
 }
 
+/**
+ * Les floats par sommet de la peinture d'un morceau : couleur (3), couleur lointaine (3), part de pré, roche, grand modelé (4),
+ * puis ce que la neige en ville lit (part de ville, écart à la route).
+ */
+export const PAINT_STRIDE = 14;
+
+/** Un morceau échantillonné : ses hauteurs et sa peinture par sommet, ce que le précalcul du départ écrit (`baked-start-terrain.ts`). */
+export interface ChunkSample extends SampledGrid {
+  paint: Float32Array;
+}
+
 function* gridMeshSteps(
   layout: WorldLayout,
   x0: number,
@@ -157,8 +167,8 @@ function* gridMeshSteps(
   winter = false,
   /** Le relief lointain, qui n'est jamais vu de près : la seule couleur vue de loin, sans le détail du sol. */
   farOnly = false,
-  /** Les hauteurs déjà échantillonnées (relues d'un fichier) ; vide, elle reçoit celles que cette grille calcule. */
-  memo?: Partial<SampledGrid>,
+  /** Les hauteurs déjà échantillonnées (relues d'un fichier) ; vide, elle reçoit celles que cette grille calcule, et la peinture (sauf au relief lointain). */
+  memo?: Partial<ChunkSample>,
 ): Steps<THREE.BufferGeometry> {
   const sx = w / nx;
   const sz = h / nz;
@@ -199,6 +209,9 @@ function* gridMeshSteps(
   const bed = winter ? new Float32Array(total) : undefined; // part qui garde la neige (`snowBed`)
   // Grand modelé des prés, par sommet (`meadowBase`) : trop lent pour qu'on voie l'interpolation.
   const meadow = new Float32Array(total * 4);
+  // La peinture relue (couleurs, pré, roche, grand modelé), ou celle que cette grille calcule pour la rendre.
+  const painted = !farOnly && memo?.paint?.length === vertCount * PAINT_STRIDE ? memo.paint : undefined;
+  const paintOut = !farOnly && memo && !painted ? new Float32Array(vertCount * PAINT_STRIDE) : undefined;
   for (let b = 0; b <= nz; b++) {
     yield;
     for (let a = 0; a <= nx; a++) {
@@ -217,13 +230,35 @@ function* gridMeshSteps(
       nor[v * 3] = nxv;
       nor[v * 3 + 1] = 1 / len;
       nor[v * 3 + 2] = nzv;
-      turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, 1 / len, col, far, v * 3);
-      if (bed) bed[v] = snowBed(turf[v]!, x, z);
-      wild[v] = layout.realWeight(x, z);
+      if (painted) {
+        const k = v * PAINT_STRIDE;
+        col.set(painted.subarray(k, k + 3), v * 3);
+        far.set(painted.subarray(k + 3, k + 6), v * 3);
+        turf[v] = painted[k + 6]!;
+        wild[v] = painted[k + 7]!;
+        meadow.set(painted.subarray(k + 8, k + 12), v * 4);
+        if (bed) bed[v] = snowBed(turf[v]!, painted[k + 12]!, painted[k + 13]!, x, z);
+      } else {
+        turf[v] = groundColor(layout, x, z, y + drop, drop > 0 ? 1 : 1 / len, 1 / len, col, far, v * 3);
+        wild[v] = layout.realWeight(x, z);
+        if (!farOnly) meadowBase(x, y, z, meadow, v * 4);
+        if (paintOut) {
+          const k = v * PAINT_STRIDE;
+          paintOut.set(col.subarray(v * 3, v * 3 + 3), k);
+          paintOut.set(far.subarray(v * 3, v * 3 + 3), k + 3);
+          paintOut[k + 6] = turf[v]!;
+          paintOut[k + 7] = wild[v]!;
+          paintOut.set(meadow.subarray(v * 4, v * 4 + 4), k + 8);
+          paintOut[k + 12] = lastGround.urban;
+          paintOut[k + 13] = lastGround.urban > 0 ? lastGround.roadDist : 0;
+        }
+        if (bed) bed[v] = snowBed(turf[v]!, lastGround.urban, lastGround.roadDist, x, z);
+      }
       cut[v] = between[(b + 1) * cols + (a + 1)]!;
-      if (!farOnly) meadowBase(x, y, z, meadow, v * 4);
     }
   }
+
+  if (paintOut) memo!.paint = paintOut;
 
   // Parois de roche franche, par sommet (voir `wallVertices`) ; la jupe reprend la valeur de son sommet.
   const wall = new Float32Array(total);
@@ -379,6 +414,9 @@ export class Terrain {
   private pending = true;
   /** Les hauteurs du relief lointain, échantillonnées ou relues : ce que le précalcul écrit (`baked-terrain.ts`). */
   readonly backdropGrid: Partial<SampledGrid> = {};
+  /** Les morceaux échantillonnés d'avance (relus d'un fichier : `useSamples`), ou ceux que le précalcul note (`recordSamples`). */
+  private samples?: Map<number, Partial<ChunkSample>>;
+  private recording = false;
   /** Change à chaque morceau posé ou retiré : ce qui suit le sol dessiné sait quand se remettre à jour. */
   revision = 0;
 
@@ -508,11 +546,28 @@ export class Terrain {
     return c;
   }
 
+  /** Les morceaux déjà échantillonnés (le départ d'une course, relu d'un fichier) : ils ne se recalculent pas. Chacun sert une fois. */
+  useSamples(samples: ReadonlyMap<number, ChunkSample>) {
+    this.samples = new Map(samples);
+  }
+
+  /** Note, pour le précalcul, ce que chaque morceau construit a échantillonné ; la carte rendue se remplit à la construction. */
+  recordSamples(): Map<number, ChunkSample> {
+    this.recording = true;
+    this.samples = new Map();
+    return this.samples as Map<number, ChunkSample>;
+  }
+
   private *build(i: number, j: number, fine: boolean): Steps<Chunk> {
     const x0 = i * CHUNK_M;
     const z0 = j * CHUNK_M;
     const n = CHUNK_M / (fine ? NEAR_CELL_M : FAR_CELL_M);
-    const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true, undefined, this.winter?.active ?? false);
+    const sampleKey = chunkKey(i, j) * 2 + (fine ? 1 : 0);
+    const known = this.samples?.get(sampleKey);
+    const memo = known ?? (this.recording ? {} : undefined);
+    const geometry = yield* gridMeshSteps(this.layout, x0, z0, CHUNK_M, CHUNK_M, n, n, 0, true, undefined, this.winter?.active ?? false, false, memo);
+    if (known && !this.recording) this.samples!.delete(sampleKey);
+    else if (memo && !known) this.samples!.set(sampleKey, memo);
     const mesh = this.groundMesh(geometry);
     return { mesh, fine };
   }

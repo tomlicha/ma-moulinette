@@ -37,6 +37,7 @@ import { buildBridges } from './bridges';
 import type { CityBuilding } from '../../domain/course/courses/montreal-city';
 import { buildCityBuildings } from './city-buildings';
 import { inflateChristmas } from './baked-christmas';
+import { inflateStartTerrain } from './baked-start-terrain';
 import { inflateTerrain } from './baked-terrain';
 import { inflateCityBuildings, inflateCityStreets } from './baked-city';
 import type { BakedWorld, BakeSink } from './baked-world';
@@ -127,7 +128,7 @@ export interface World {
  * la route et ses deux virages devant soi. Au-delà, le relief lointain grossier tient lieu de sol le temps que les
  * morceaux arrivent, en une ou deux secondes.
  */
-const NEAR_TERRAIN_M = 400;
+export const NEAR_TERRAIN_M = 400;
 const NEAR_DECOR_M = 300;
 
 export interface WorldOptions {
@@ -728,6 +729,8 @@ export function* buildWorldSteps(layout: WorldLayout, scene: THREE.Scene, opts: 
   const bakedTerrain = opts.baked?.terrain ? inflateTerrain(opts.baked.terrain) : undefined;
   const terrain = yield* Terrain.build(layout, opts.terrainRadiusM, winter, bakedTerrain);
   if (!bakedTerrain) opts.capture?.terrain(terrain.backdropGrid as SampledGrid);
+  // Les abords du départ, échantillonnés à la compilation (`baked-start-terrain.ts`) : le lancement ne les recalcule pas.
+  if (opts.baked?.startTerrain) terrain.useSamples(inflateStartTerrain(opts.baked.startTerrain));
   const places = yield* buildPlaces(layout);
   // Les lieux réels au bord des vraies routes (églises, croix, université…), relevés dans OpenStreetMap.
   const realSites = yield* buildRealSites(layout, places.clearings, winter);
