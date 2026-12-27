@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { REGION } from '../../src/render/core/asset-contract.ts';
 import { FIGURE } from './figure.ts';
 import { hairCover, hairPoints } from './head.ts';
 import { AERO, CHRONO, CLIMB, helmetShell } from './helmet.ts';
@@ -25,10 +24,20 @@ describe('les autres coques de casque', () => {
     });
   }
 
-  it('le chrono a sa visière devant les yeux, et rien de tel derrière la tête', () => {
-    const front = Array.from({ length: 200 }, (_, i) => 0.2 - i * 0.001).filter((z) => z > 0).some((z) => chrono.region(0, -0.02, z) === REGION.visor);
-    expect(front).toBe(true);
-    expect(chrono.region(0, -0.02, -0.15)).not.toBe(REGION.visor);
+  it('la visière du chrono est une feuille de 2 mm, comme un verre de lunettes, des yeux jusqu’aux oreilles', () => {
+    const { points } = chrono.visor!;
+    const half = points.length / 2; // la face de devant, puis la face de derrière, sommet pour sommet
+    const gaps = points.slice(0, half).map((p, i) => Math.hypot(...p.map((v, k) => v - points[half + i]![k]!)));
+    expect(Math.max(...gaps)).toBeLessThan(0.0021);
+    expect(Math.min(...gaps)).toBeGreaterThan(0.0019);
+    expect(Math.max(...points.map((p) => p[2]))).toBeGreaterThan(0.13);
+    expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(-0.12);
+  });
+
+  it('derrière la visière, la coque est vide : rien d’épais devant le visage', () => {
+    for (const [x, y, z] of [[0, -0.01, 0.13], [0, -0.01, 0.1], [0.085, -0.03, 0.02], [0.08, -0.02, 0.06]] as const) {
+      expect(chrono.solid(x, y, z)).toBeGreaterThan(0);
+    }
   });
 
   // Autour d'un axe transversal au milieu de la coque : 0° vers le haut, positif vers l'avant.

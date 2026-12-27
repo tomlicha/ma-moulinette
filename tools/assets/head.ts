@@ -583,12 +583,15 @@ const HELMET_TRIANGLES = 10000;
 export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
   const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
-  const first = b.positions.length / 3;
   const triangles = await extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
-  // Peinte après la simplification : une peinture qu'elle devrait préserver froissait la coque autour.
-  if (shell.paint) {
-    while (b.paint.length < first * 3) b.paint.push(0);
-    for (let i = first * 3; i < b.positions.length; i += 3) b.paint.splice(i, 3, ...shell.paint(...toLocal(F, b.positions[i]!, b.positions[i + 1]!, b.positions[i + 2]!), b.regions[i / 3]!));
+  if (shell.visor) {
+    // Une feuille trop mince pour le champ de distance : ses sommets sont posés tels quels.
+    const { points, normals, paint, tris } = shell.visor;
+    const dir = (n: V3) => F.left.clone().multiplyScalar(n[0]).addScaledVector(F.axis, n[1]).addScaledVector(F.face, n[2]).normalize();
+    b.addMesh(
+      points.map((p, i) => ({ p: toWorld(F, p), n: dir(normals[i]!), region: REGION.visor, skin, paint: paint[i] })),
+      tris,
+    );
   }
   return triangles;
 }

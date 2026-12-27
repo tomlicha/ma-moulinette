@@ -21,6 +21,7 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 
 - Le modèle et la couleur sont deux emplacements du vestiaire : toutes les couleurs vont sur tous les modèles. Le panneau les réunit sous une entrée « Casque » à deux volets (Couleur, Modèle), comme « Lunettes » (Modèle, Verres) (demande de Tom).
 - Un casque à grande visière (le chrono) prend la teinte des verres et remplace les lunettes.
+- La visière est mince comme un verre de lunettes (2 mm) : une feuille posée sur la coque, jamais un volume taillé dedans. Vaut pour les prochains casques à visière.
 - Les casques de chrono (4, 5, 8) vont avec le vélo de triathlon, comme la roue pleine (`needs`).
 - Tous les modèles sont disponibles sans niveau à atteindre.
 - Seul le casque porté est chargé : les embarquer tous dans chaque coureur, comme les lunettes, coûterait environ 10 000 triangles par modèle.
