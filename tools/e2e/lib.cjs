@@ -143,9 +143,9 @@ async function waitForRender(page, ms = 150_000) {
  * Va à un écran de l'application, et attend qu'il soit affiché : `hashchange` arrive plus tard, et sur un poste chargé un
  * délai fixe laisse passer un clic avant lui (l'écran Appareils relit alors la radio et efface l'explication attendue).
  */
-async function goToView(page, view) {
+async function goToView(page, view, timeout = 15_000) {
   await page.evaluate((v) => (location.hash = '#' + v), view);
-  await page.waitForFunction((v) => document.querySelector(`[data-view="${v}"]`)?.hidden === false, view, { timeout: 15_000 });
+  await page.waitForFunction((v) => document.querySelector(`[data-view="${v}"]`)?.hidden === false, view, { timeout });
 }
 
 /** Une capture d'écran jointe aux traces : jamais une raison de faire échouer un scénario (le rendu logiciel d'un runner peut en dépasser le délai). */
@@ -245,11 +245,25 @@ class Steps {
     this.failures.push(message);
   }
 
-  async mark(label, expect) {
+  /**
+   * Comme `mark`, mais reprend l'instantané jusqu'à ce qu'il remplisse l'attente (un objet), `ms` au plus : pour une valeur
+   * qui peut s'effacer entre deux lectures (page figée par la 3D). L'instantané vérifié est celui qui l'a remplie.
+   */
+  async markWhen(label, expect, ms = 60_000) {
+    const end = Date.now() + ms;
+    let snap = await this.snapshot(label);
+    while (unmet(label, snap, expect).length && Date.now() < end) {
+      await sleep(200);
+      snap = await this.snapshot(label);
+    }
+    return this.mark(label, expect, snap);
+  }
+
+  async mark(label, expect, taken) {
     const previous = this.last;
     let snap;
     try {
-      snap = await this.snapshot(label);
+      snap = taken ?? (await this.snapshot(label));
     } catch (e) {
       // Une page qui plante (WebKit sur un runner chargé) ne dit pas où : on nomme les deux étapes entre lesquelles elle est tombée.
       e.message = `entre « ${previous?.label ?? 'le début'} » et « ${label} » : ${e.message}`;
@@ -262,13 +276,18 @@ class Steps {
       if (problem) this.fail(`« ${label} » : ${problem}`);
       return snap;
     }
-    for (const [key, want] of Object.entries(expect)) {
-      const got = snap[key];
-      const ok = want instanceof RegExp ? typeof got === 'string' && want.test(got) : typeof want === 'function' ? want(got) : got === want;
-      if (!ok) this.fail(`« ${label} » : ${key} = ${JSON.stringify(got)}, attendu ${want instanceof RegExp ? want : typeof want === 'function' ? 'une valeur acceptée' : JSON.stringify(want)}`);
-    }
+    for (const message of unmet(label, snap, expect)) this.fail(message);
     return snap;
   }
+}
+
+/** Les attentes `{ champ: valeur | RegExp | (valeur) => booléen }` qu'un instantané ne remplit pas, une phrase chacune. */
+function unmet(label, snap, expect) {
+  return Object.entries(expect).flatMap(([key, want]) => {
+    const got = snap[key];
+    const ok = want instanceof RegExp ? typeof got === 'string' && want.test(got) : typeof want === 'function' ? want(got) : got === want;
+    return ok ? [] : [`« ${label} » : ${key} = ${JSON.stringify(got)}, attendu ${want instanceof RegExp ? want : typeof want === 'function' ? 'une valeur acceptée' : JSON.stringify(want)}`];
+  });
 }
 
 /**
