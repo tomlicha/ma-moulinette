@@ -21,7 +21,8 @@ interface Passer {
 
 /**
  * Les voix de la route calculées en direct : le graphe Web Audio des pavés et des coureurs, branché sur `out`. Une seule
- * responsabilité : faire sonner une `SoundFrame`. Le pédalage et la roue libre, eux, sont enregistrés (`PedalVoice`, `FreewheelVoice`). Marche aussi dans un
+ * responsabilité : faire sonner une `SoundFrame`. Le pédalage et la roue libre, eux, sont enregistrés (`PedalVoice`, `FreewheelVoice`) ; le pneu a sa
+ * voix (`TyreVoice`). Marche aussi dans un
  * contexte hors ligne (tools/audio/preview.cjs).
  */
 export class RideVoices {

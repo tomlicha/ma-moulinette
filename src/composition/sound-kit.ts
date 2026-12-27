@@ -12,6 +12,7 @@ import { fetchFreewheel, fetchGarage, fetchPedal, fetchPlace } from '../infra/au
 import { PlaceVoices } from '../infra/audio/place-voices';
 import { RideBus } from '../infra/audio/ride-bus';
 import { RideVoices } from '../infra/audio/ride-voices';
+import { TyreVoice } from '../infra/audio/tyre-voice';
 import { openAudioContext, WebAudioOutput } from '../infra/audio/web-audio-output';
 import type { RideView } from '../render/ride-view';
 import { setupSoundView } from '../ui/ride/sound-view';
@@ -29,6 +30,7 @@ export function wireSound(w: Wiring): void {
   const settings = new SoundSettings(w.prefs);
   let places: PlaceVoices | undefined;
   let pedals: PedalVoice | undefined;
+  let tyres: TyreVoice | undefined;
   const output = new WebAudioOutput({
     open: openAudioContext,
     voices: (ctx, out) => {
@@ -36,6 +38,7 @@ export function wireSound(w: Wiring): void {
       const ride = new RideVoices(ctx, bus.input);
       const pedal = (pedals = new PedalVoice(ctx, bus.input, fetchPedal, w.log));
       const freewheel = new FreewheelVoice(ctx, bus.input, fetchFreewheel, w.log);
+      const tyre = (tyres = new TyreVoice(ctx, bus.input));
       const land = (places = new PlaceVoices(ctx, bus.input, fetchPlace, w.log));
       const garage = new GarageVoices(ctx, out, fetchGarage, w.log);
       return {
@@ -44,6 +47,7 @@ export function wireSound(w: Wiring): void {
           ride.apply(frame);
           pedal.apply(frame.ride);
           freewheel.apply(frame.ride);
+          tyre.apply(frame.ride);
           land.apply(frame.places);
           garage.apply(frame.garage);
         },
@@ -125,5 +129,5 @@ export function wireSound(w: Wiring): void {
   w.rideViews.on('ready', listen);
 
   // Scénarios tools/e2e/scenarios/{son,garage}.cjs : ce qui sonne (`undefined` : silence), en développement seulement.
-  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing, garage: garage.playing, places: places?.ready ?? [], pedal: pedals?.ready ?? false });
+  if (import.meta.env.DEV) (globalThis as { __moulinetteSound?: () => unknown }).__moulinetteSound = () => ({ state: output.state, frame: scape.playing, garage: garage.playing, places: places?.ready ?? [], pedal: pedals?.ready ?? false, tyre: tyres?.ready ?? false });
 }

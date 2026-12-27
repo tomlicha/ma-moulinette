@@ -35,6 +35,7 @@ async function render(what) {
   const { PedalVoice } = await import('/src/infra/audio/pedal-voice.ts');
   const { PlaceVoices } = await import('/src/infra/audio/place-voices.ts');
   const { FreewheelVoice } = await import('/src/infra/audio/freewheel-voice.ts');
+  const { TyreVoice } = await import('/src/infra/audio/tyre-voice.ts');
   const { fetchFreewheel, fetchPedal, fetchPlace } = await import('/src/infra/audio/place-recordings.ts');
   const { PLACES, placeMix } = await import('/src/domain/sound/places.ts');
   const { Passers } = await import('/src/domain/sound/passers.ts');
@@ -79,6 +80,7 @@ async function render(what) {
   await pedal.load();
   const freewheel = new FreewheelVoice(ctx, bus.input, fetchFreewheel, console.log);
   await freewheel.load();
+  const tyre = new TyreVoice(ctx, bus.input);
   const land = new PlaceVoices(ctx, bus.input, fetchPlace, console.log);
   if (what === 'lieux') await Promise.all(PLACES.map((p) => land.load(p)));
   const passers = new Passers();
@@ -96,6 +98,7 @@ async function render(what) {
       voices.apply({ ride, passers: passers.update(heard) }, t + u);
       pedal.apply(ride, t + u);
       freewheel.apply(ride, t + u);
+      tyre.apply(ride, t + u);
       land.apply(placeMix(around, ground), t + u);
     }
     kmh = to;
