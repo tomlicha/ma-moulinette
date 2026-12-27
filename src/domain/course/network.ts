@@ -364,13 +364,34 @@ function segmentOf(xs: number[], v: number): number {
   return lo;
 }
 
+/** Le tracé en plan tel qu'on le roule : ses points, et l'abscisse de chacun. */
+interface Drawn {
+  xs: number[];
+  zs: number[];
+  cum: number[];
+}
+
+/**
+ * Lisse le tracé `pts` d'une route. Les coudes s'arrondissent à l'image, mais la route garde la longueur du tracé relevé
+ * (`lengthM`), répartie également : profil et repères restent sur la route, et le cycliste ne ralentit pas à l'écran dans
+ * un virage élargi. Un tracé imposé (`exact`) est suivi tel quel.
+ */
+function draw(pts: readonly Pt[], exact: boolean, lengthM: number): Drawn {
+  const drawn = exact ? pts : fairCurve(roundBends(pts, MIN_BEND_RADIUS_M), BEND_TOLERANCE_M);
+  const along = cumulative(drawn);
+  return { xs: drawn.map(([x]) => x), zs: drawn.map(([, z]) => z), cum: along.map((a) => (a * lengthM) / along.at(-1)!) };
+}
+
 export class Edge {
   readonly id: string;
   readonly name: string;
   readonly lengthM: number;
-  private readonly xs: number[] = [];
-  private readonly zs: number[] = [];
-  private readonly cum: number[] = [];
+  /**
+   * Le lissage coûte des centaines de ms sur tout le réseau : chaque route ne le paie qu'à sa première utilisation. Le
+   * Worker de l'application construit le réseau à son démarrage, que Cloudflare limite à une seconde de CPU.
+   */
+  private readonly trace: () => Drawn;
+  private drawnCache?: Drawn;
   private readonly knotS: number[] = [];
   private readonly knotY: number[] = [];
   private readonly knotD: number[] = [];
@@ -386,9 +407,7 @@ export class Edge {
       if (!def.lift || def.lift.lengthM <= 0 || def.lift.durationS <= 0) throw new Error(`ascenseur ${def.id} : longueur et durée requises`);
       if (!def.lift.cable && dist([from.x, from.z], [to.x, to.z]) > 0.01) throw new Error(`ascenseur ${def.id} : le haut n'est pas au-dessus du bas`);
       this.lengthM = def.lift.lengthM;
-      this.xs.push(from.x, to.x);
-      this.zs.push(from.z, to.z);
-      this.cum.push(0, this.lengthM);
+      this.trace = () => ({ xs: [from.x, to.x], zs: [from.z, to.z], cum: [0, this.lengthM] });
       return;
     }
     if (def.path) {
@@ -396,18 +415,14 @@ export class Edge {
       if (dist(a, [from.x, from.z]) > 0.01 || dist(b, [to.x, to.z]) > 0.01) throw new Error(`arête ${def.id} : le tracé ne part pas de ${from.id} ou n'arrive pas à ${to.id}`);
     }
     const pts = def.path ?? smoothCurve([[from.x, from.z], ...def.plan, [to.x, to.z]]);
-    // Les coudes s'arrondissent à l'image, mais la route garde la longueur du tracé relevé, répartie également : profil et
-    // repères restent sur la route, et le cycliste ne ralentit pas à l'écran dans un virage élargi.
-    const drawn = def.path ? pts : fairCurve(roundBends(pts, MIN_BEND_RADIUS_M), BEND_TOLERANCE_M);
     const total = cumulative(pts).at(-1)!;
-    const along = cumulative(drawn);
-    drawn.forEach(([x, z], i) => {
-      this.xs.push(x);
-      this.zs.push(z);
-      this.cum.push((along[i]! * total) / along.at(-1)!);
-    });
+    this.trace = () => draw(pts, !!def.path, total);
     this.lengthM = total;
     this.buildProfile();
+  }
+
+  private get drawn(): Drawn {
+    return (this.drawnCache ??= this.trace());
   }
 
   private buildProfile() {
@@ -511,12 +526,13 @@ export class Edge {
       return { x: this.from.x + (this.to.x - this.from.x) * u, z: this.from.z + (this.to.z - this.from.z) * u };
     }
     const x = Math.min(Math.max(s, 0), this.lengthM);
-    const k = segmentOf(this.cum, x);
-    const span = this.cum[k + 1]! - this.cum[k]!;
-    const t = span > 0 ? (x - this.cum[k]!) / span : 0;
+    const { xs, zs, cum } = this.drawn;
+    const k = segmentOf(cum, x);
+    const span = cum[k + 1]! - cum[k]!;
+    const t = span > 0 ? (x - cum[k]!) / span : 0;
     return {
-      x: this.xs[k]! + (this.xs[k + 1]! - this.xs[k]!) * t,
-      z: this.zs[k]! + (this.zs[k + 1]! - this.zs[k]!) * t,
+      x: xs[k]! + (xs[k + 1]! - xs[k]!) * t,
+      z: zs[k]! + (zs[k + 1]! - zs[k]!) * t,
     };
   }
 
@@ -524,8 +540,9 @@ export class Edge {
   headingAt(s: number): number {
     if (this.isLift) return this.liftHeadingAt(s);
     const x = Math.min(Math.max(s, 0), this.lengthM);
-    const k = segmentOf(this.cum, x);
-    return Math.atan2(this.zs[k + 1]! - this.zs[k]!, this.xs[k + 1]! - this.xs[k]!);
+    const { xs, zs, cum } = this.drawn;
+    const k = segmentOf(cum, x);
+    return Math.atan2(zs[k + 1]! - zs[k]!, xs[k + 1]! - xs[k]!);
   }
 
   /**
@@ -536,11 +553,12 @@ export class Edge {
   smoothHeadingAt(s: number): number {
     if (this.isLift) return this.liftHeadingAt(s);
     const x = Math.min(Math.max(s, 0), this.lengthM);
-    const k = segmentOf(this.cum, x);
-    const seg = (i: number) => Math.atan2(this.zs[i + 1]! - this.zs[i]!, this.xs[i + 1]! - this.xs[i]!);
-    const mid = (i: number) => (this.cum[i]! + this.cum[i + 1]!) / 2;
+    const { xs, zs, cum } = this.drawn;
+    const k = segmentOf(cum, x);
+    const seg = (i: number) => Math.atan2(zs[i + 1]! - zs[i]!, xs[i + 1]! - xs[i]!);
+    const mid = (i: number) => (cum[i]! + cum[i + 1]!) / 2;
     const j = x < mid(k) ? k - 1 : k + 1;
-    if (j < 0 || j > this.cum.length - 2) return seg(k);
+    if (j < 0 || j > cum.length - 2) return seg(k);
     const t = (x - mid(k)) / (mid(j) - mid(k));
     let d = (seg(j) - seg(k)) % (2 * Math.PI);
     if (d > Math.PI) d -= 2 * Math.PI;

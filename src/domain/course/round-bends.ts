@@ -32,7 +32,7 @@ export function bendRadius(pts: readonly Pt[], i: number): number {
 export function roundBends(pts: readonly Pt[], minRadiusM: number): Pt[] {
   const out = [...pts];
   const last = out.length - 1;
-  // Seuls les points qui peuvent avoir changé sont remesurés : le tracé s'arrondit au chargement du jeu.
+  // Seuls les points qui peuvent avoir changé sont remesurés : le tracé s'arrondit en jeu, à la première utilisation de la route.
   let check: Iterable<number> = out.keys();
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const moving = new Set<number>();
