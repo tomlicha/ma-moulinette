@@ -25,7 +25,7 @@ function crosses(o: P, e: P, a: P, b: P, c: P) {
 }
 
 /** Casque, sangles et casquette : ce que les lunettes ne doivent pas traverser. */
-const HEADGEAR = new Set<number>([REGION.helmet, REGION.helmetAlt, REGION.liner]);
+const HEADGEAR = new Set<number>([REGION.helmet, REGION.helmetAlt, REGION.liner, REGION.helmetLiner]);
 
 describe.each(['avatar', 'garage', 'runner'])('%s.glb : les lunettes passent sans traverser le casque ni ses sangles', async (name) => {
   const io = await createIO();

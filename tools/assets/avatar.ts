@@ -640,6 +640,13 @@ export interface AvatarOptions extends HeadOptions {
   figure?: Figure;
 }
 
+/** Le repère d'un os dans la pose donnée, celui que le modèle lie. */
+export function boneWorld(pose: Pose, def: (typeof SKELETON)[number]) {
+  const B = pose.bases[def.bone];
+  const p = pose.joints[def.from];
+  return new Matrix4().makeBasis(vec(B.x), vec(B.y), vec(B.z)).setPosition(p.x, p.y, p.z);
+}
+
 export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   const torsoAngle = solveTorsoAngle(BIKE_FIT);
   const pose = opts.runner || opts.standing ? solveBindPose() : solvePose(BIKE_FIT, BIND_CRANK, torsoAngle);
@@ -666,10 +673,8 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
   scene.addChild(root);
 
   const worlds: Matrix4[] = [];
-  const nodes = SKELETON.map((def, i) => {
-    const B = pose.bases[def.bone];
-    const p = pose.joints[def.from];
-    const world = new Matrix4().makeBasis(vec(B.x), vec(B.y), vec(B.z)).setPosition(p.x, p.y, p.z);
+  const nodes = SKELETON.map((def) => {
+    const world = boneWorld(pose, def);
     worlds.push(world);
     const parentWorld = def.parent ? worlds[BONE_INDEX[def.parent]!]! : new Matrix4();
     const local = parentWorld.clone().invert().multiply(world);
@@ -677,9 +682,7 @@ export async function buildAvatar(out: string, opts: AvatarOptions = {}) {
     const q = new Quaternion();
     const sc = new Vector3();
     local.decompose(t, q, sc);
-    const node = doc.createNode(def.bone).setTranslation([t.x, t.y, t.z]).setRotation([q.x, q.y, q.z, q.w]);
-    void i;
-    return node;
+    return doc.createNode(def.bone).setTranslation([t.x, t.y, t.z]).setRotation([q.x, q.y, q.z, q.w]);
   });
   SKELETON.forEach((def, i) => (def.parent ? nodes[BONE_INDEX[def.parent]!]! : root).addChild(nodes[i]!));
 

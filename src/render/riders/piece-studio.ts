@@ -2,10 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import type { Figure } from '../../shared/figure';
 import { REGION } from '../core/asset-contract';
-import { finishesOf, shownOf, type Kit } from '../core/region-material';
+import { finishesOf, type Kit } from '../core/region-material';
 import { showBikeOptions } from '../core/bike-options';
 import { releasable } from '../core/release';
 import { createRenderer } from '../core/renderer';
+import { loadHelmet } from '../core/helmet-assets';
 import { preloadLogo } from './chest-logo';
 import { sockGeometry } from './generic-sock';
 import { shotPose, sphereOf, type Framing } from './piece-framing';
@@ -114,10 +115,12 @@ export class PieceStudio {
   private async onFigure(framing: Framing, kit: Kit): Promise<THREE.Sphere> {
     const posed = await this.figureFor(framing.figure, kit.bike);
     if (kit.logo) await preloadLogo(kit.logo);
+    if (kit.helmetModel && kit.helmetModel !== 'aero') await loadHelmet(kit.helmetModel);
     posed.material.paint(kit, framing.regions);
     showBikeOptions(posed.group, kit);
     this.solo(posed.group);
-    return isolate(posed, shownOf(kit, framing.regions), framing);
+    // Les zones de la matière, pas celles de la tenue : la coque d'origine est cachée sous celle d'un autre modèle.
+    return isolate(posed, posed.material.shown, framing);
   }
 
   /** La forme générique (la chaussette), à la finition de sa zone dans la tenue. */

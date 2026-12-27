@@ -109,6 +109,13 @@ export const REGION = {
   eyewearHalf: 32,
   lensRound: 33,
   eyewearRound: 34,
+  /** Les parties noires du casque d'origine : elles se cachent avec lui quand un autre modèle est porté. */
+  helmetLiner: 35,
+  /** La coque d'un autre modèle de casque, chargée à part : elle suit `helmet` et `helmetAlt`. */
+  shell: 36,
+  shellAlt: 37,
+  /** Ses traverses intérieures, vues par les ouvertures. */
+  shellCore: 38,
 } as const;
 
 export type RegionName = keyof typeof REGION;
@@ -149,6 +156,10 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   helmet: f(0xf4f4f0, 0.3),
   helmetAlt: f(0x5be3c9, 0.3),
   liner: f(0x111214, 0.8),
+  helmetLiner: f(0x111214, 0.8),
+  shell: f(0xf4f4f0, 0.3),
+  shellAlt: f(0x5be3c9, 0.3),
+  shellCore: f(0x565e68, 0.75),
   lens: f(0xff8a3c, 0.08, 0.6),
   eyewear: f(0x111214, 0.3),
   frame: f(0x5be3c9, 0.22, 0.15),
