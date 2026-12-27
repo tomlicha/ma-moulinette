@@ -22,7 +22,7 @@ export function createSegmentsKit(w: Wiring): void {
   const screen = new SegmentScreen();
   let view: SegmentView | undefined;
   // Demandé d'ici : le bandeau et sa feuille de style ne pèsent pas sur le lancement.
-  void import('../ui/ride/segment-view').then((m) => (view = new m.SegmentView($('hud')))).catch(() => {});
+  void import('../ui/ride/segment-view').then((m) => (view = new m.SegmentView($('hud'), $('near')))).catch(() => {});
 
   let nowMs = 0;
   session.on('events', (events) => screen.events(events, nowMs));

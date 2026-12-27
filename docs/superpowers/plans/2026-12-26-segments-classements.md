@@ -310,7 +310,8 @@ CREATE INDEX IF NOT EXISTS segment_efforts_recent ON segment_efforts (at_ms);
 ```ts
 export const SEGMENTS_PATH = '/api/segments';
 export const EFFORTS_PATH = '/api/segments/efforts';
-// GET ?ids=a,b : classements, avec les passages du seul premier de `day` et de `all` ; sans ids : tous, sans passages.
+// GET ?ids=a : 50 au plus du jour, tous avec leurs passages (place en direct), et le premier de `all` ; sans ids : tous,
+// 10 au plus, sans passages.
 export interface SegmentsResponse { me: string; boards: SegmentBoard[] }
 export interface EffortsResponse { accepted: { id: string; dayRank: number; allRank: number }[]; rejected: string[] }
 export interface SegmentStore {
@@ -347,10 +348,11 @@ jette ceux d'un autre compte.
 export type RecordIcon = 'jersey-polka' | 'jersey-green' | 'cup';
 export interface GapEntry { icons: RecordIcon[]; name: string; delta: string; tone: 'ahead' | 'behind' | 'even' }
 export function gapEntries(segment: Segment, board: SegmentBoard, me: string, atM: number, elapsedMs: number): GapEntry[] | 'first';
-export interface BoardRow { rank: number; name: string; time: string; me: boolean }
-export function boardRows(board: SegmentBoard, me: string, size: 3 | 5): BoardRow[];
-// RidePanel : remplace la liste des proches tant qu'il y a des lignes.
-setSegmentBoard(rows: BoardRow[] | undefined): void;
+export interface BoardRow { rank: number; name: string; delta: string; me: boolean }
+// Place en direct (Tom, 2026-12-27) : rang = 1 + coureurs des 24 h passés plus tôt à `atM` (du général si les 24 h sont
+// vides) ; sa ligne et ses voisins, avec l'écart au même endroit. Avant le premier passage : l'ordre des temps finaux.
+export function liveRows(segment: Segment, records: readonly SegmentRecord[], me: string, atM: number, elapsedMs: number, size: 3 | 5): BoardRow[];
+// Le bandeau du segment (encart de droite) porte ces lignes sous le chrono ; la liste des proches revient après.
 ```
 
 Les références sont prises au départ et gardées jusqu'à l'arrivée. L'annonce gagne une ligne par record
@@ -360,7 +362,7 @@ validé et trainer réel (ou `__moulinetteSimulatedCounts` en développement) ; 
 - [ ] Tests de `gapEntries` : deux détenteurs → `[{icons:['jersey-polka'], name:'Marie C', delta:'−4 s', tone:'ahead'},
   {icons:['cup'], name:'Paul D', delta:'+12 s', tone:'behind'}]` ; même effort → une entrée aux deux icônes ; même
   coureur, deux efforts → deux entrées ; soi-même → `Toi` ; rien dans les 24 h → la coupe seule ; rien → `'first'`
-  (affiche « Premier temps à poser »). `boardRows` : sa ligne toujours présente.
+  (affiche « Premier temps à poser »). `liveRows` : sa ligne toujours présente, rang qui change au passage d'un coureur.
 - [ ] Échec, implémentation, succès.
 - [ ] Scénario `segments` : serveur simulé par `page.route('**/api/segments**')` avec « Marie C » et « Paul D » ;
   contrôler les noms, les signes, le top à 5 lignes (3 sur téléphone), l'effort reçu par le faux serveur.

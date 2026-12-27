@@ -1,7 +1,8 @@
 'use strict';
 // Les segments chronométrés (docs/design/segments.md) au vélodrome, trainer simulé : l'annonce 250 m avant la ligne, « C'est
-// parti ! », le chrono, puis le temps du premier tour sous le chrono du suivant ; le bandeau dans l'écran, sous la puissance
-// sans la recouvrir, rien sous 12 px ; les repères sur la carte ; aucune erreur de page. Suit l'horloge réelle (deux tours).
+// parti ! », le chrono, puis le temps du premier tour sous le chrono du suivant ; le bandeau dans l'écran
+// — sur le côté droit, jamais au milieu —, rien sous 12 px ; les repères sur la carte (ordinateur, tablette) ; aucune erreur
+// de page. Au carrefour (simulé : le vélodrome n'en a pas), le chrono reste à l'écran. Suit l'horloge réelle (deux tours).
 const path = require('node:path');
 const { ROOT, openPage, sleep, screenshot, activeProfile, waitForRender, Steps } = require('../lib.cjs');
 
@@ -22,30 +23,32 @@ module.exports = async function segments({ browser, url }) {
   await page.evaluate(() => {
     window.__segments = [];
     new MutationObserver(() => {
-      const panel = document.querySelector('#hud .hud-segment');
+      const panel = document.querySelector('#near .ride-segment');
       if (!panel || panel.hidden) return;
       const line = `${panel.dataset.tone} : ${[...panel.querySelectorAll('strong, p')].map((e) => e.textContent).join(' | ')}`;
       if (window.__segments.at(-1) !== line) window.__segments.push(line);
-    }).observe(document.getElementById('hud'), { subtree: true, childList: true, attributes: true });
+    }).observe(document.getElementById('near'), { subtree: true, childList: true, attributes: true });
   });
 
   const steps = new Steps((step) =>
     page.evaluate((step) => {
       const q = (s) => document.querySelector(s);
-      const panel = q('#hud .hud-segment');
+      const panel = q('#near .ride-segment');
       const shown = !!panel && !panel.hidden && panel.getClientRects().length > 0;
       const r = shown ? panel.getBoundingClientRect() : undefined;
-      const power = q('#hud [data-h="power"]').getBoundingClientRect();
-      // La taille réelle des textes : celle de la feuille, à l'échelle de la scène. Le titre caché sur téléphone ne compte pas.
+      const center = q('#hud .hud-center').getBoundingClientRect();
+      // La taille réelle des textes : celle de la feuille, à l'échelle de l'encart.
       const scale = r ? r.width / panel.offsetWidth : 0;
       const sizes = r ? [...panel.querySelectorAll('strong, p')].filter((e) => e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize) * scale) : [];
       return {
         label: step,
         seen: window.__segments.join(' / '),
         inView: r ? r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 : null,
-        underPower: r ? r.top >= power.bottom : null,
+        // Sur le côté droit, sans toucher au bloc central.
+        aside: r ? r.left > innerWidth / 2 && r.left >= center.right - 1 : null,
         smallest: sizes.length ? Math.round(Math.min(...sizes) * 10) / 10 : null,
-        mapMarks: document.querySelectorAll('#near [data-mark]').length,
+        // Sur téléphone, le segment prend la place de la carte : pas de repères à y chercher.
+        mapMarks: matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches ? null : document.querySelectorAll('#near [data-mark]').length,
       };
     }, step),
   );
@@ -69,13 +72,31 @@ module.exports = async function segments({ browser, url }) {
   if (!(await until(async () => (await toggle()) === RIDE_STOP, START_MS))) steps.fail('la sortie ne démarre pas');
 
   if (!(await until(() => seen(/^approach : Tour du vélodrome · 503 m \| Départ dans \d+ m$/), LAP_MS))) steps.fail('le tour ne s’annonce pas');
-  await steps.mark('annonce avant la ligne', { inView: true, underPower: true, smallest: (px) => px >= 12, mapMarks: (n) => n >= 1 });
+  await steps.mark('annonce avant la ligne', { inView: true, aside: true, smallest: (px) => px >= 12, mapMarks: (n) => n === null || n >= 1 });
   await capture('annonce');
 
   if (!(await until(() => seen(/^go : C’est parti !/), LAP_MS))) steps.fail('pas de « C’est parti ! » à la ligne');
   if (!(await until(() => seen(/^running : Tour du vélodrome \| [\d:,]+( s)? \| Arrivée dans \d+ m/), 30_000))) steps.fail('pas de chrono');
-  await steps.mark('en plein tour', { inView: true, underPower: true, smallest: (px) => px >= 12 });
+  await steps.mark('en plein tour', { inView: true, aside: true, smallest: (px) => px >= 12 });
   await capture('chrono');
+
+  // Plusieurs segments finissent juste avant un carrefour : son panneau et son nom ne doivent jamais cacher le temps. Forcé
+  // et mesuré d'un seul tenant, avant que la sortie ne les remette.
+  const junction = await page.evaluate(() => {
+    const name = document.querySelector('#near .rn-junction');
+    const panel = document.querySelector('#hud [data-h="junction"]');
+    const was = [name.hidden, panel.hidden, name.textContent];
+    name.hidden = panel.hidden = false;
+    name.textContent = 'Le Moulin · 210 m';
+    const out = {
+      time: document.querySelector('#near .ride-segment p').getClientRects().length > 0,
+      cardAboveBottom: document.getElementById('near').getBoundingClientRect().bottom <= document.querySelector('#hud .hud-bottom').getBoundingClientRect().top,
+    };
+    [name.hidden, panel.hidden, name.textContent] = was;
+    return out;
+  });
+  if (!junction.time) steps.fail('au carrefour, le chrono du segment disparaît');
+  if (!junction.cardAboveBottom) steps.fail('au carrefour, l’encart descend sur le bandeau du bas');
 
   if (!(await until(() => seen(/\| Tour du vélodrome : [\d:,]+( s)?$/), LAP_MS))) steps.fail('pas de temps au tour suivant');
   await capture('temps');

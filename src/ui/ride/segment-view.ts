@@ -1,6 +1,7 @@
 /**
- * Le segment sur le HUD : un bandeau sous la puissance et les repères de départ et d'arrivée sur le profil du bas. Ne fait
- * qu'afficher (segment-model.ts décide). Chargé avec le kit des segments, pas au lancement.
+ * Le segment à l'écran : son bandeau dans l'encart de droite (le milieu reste à la route) et les repères de départ et
+ * d'arrivée sur le profil du bas. Ne fait qu'afficher (segment-model.ts décide). Chargé avec le kit des segments, pas au
+ * lancement.
  */
 import type { ProfileMark } from './segment-marks';
 import type { SegmentBanner } from './segment-model';
@@ -16,14 +17,15 @@ export class SegmentView {
   private readonly profile: SVGSVGElement | null;
   private shown = '';
 
-  /** `host` : le HUD (`#hud`). */
-  constructor(host: HTMLElement) {
-    this.panel.className = 'hud-segment';
+  /** `hud` : le HUD (`#hud`), pour son profil ; `card` : l'encart de droite (`#near`). */
+  constructor(hud: HTMLElement, card: HTMLElement) {
+    this.panel.className = 'ride-segment';
     this.panel.setAttribute('role', 'status');
     this.panel.hidden = true;
     this.panel.append(this.title, this.body);
-    host.querySelector('.hud-center')?.append(this.panel); // accroché sous le bloc central, quelle que soit sa hauteur
-    this.profile = host.querySelector('[data-h="routeSvg"]');
+    this.panel.addEventListener('click', (e) => e.stopPropagation()); // l'encart change d'onglet au toucher : pas ici
+    card.prepend(this.panel);
+    this.profile = hud.querySelector('[data-h="routeSvg"]');
     this.profile?.append(this.marks);
   }
 

@@ -13,10 +13,11 @@ dit ce qui est en place.
   600 m. Le vélodrome garde son portique et sa ligne.
 - **Chrono** (`timer.ts`) : annonce 250 m avant, départ lancé en franchissant la ligne, instants interpolés entre deux
   pas, sans aspiration pendant l'effort.
-- **À l'écran** (`src/ui/ride/segment-*`) : sous le bloc central, « Le Mur · 1,3 km · 7,3 % » et « Départ dans 150 m »,
-  « C'est parti ! » 2 s, le temps et « Arrivée dans 400 m », puis le temps final 6 s. Quand le tour suivant est déjà
-  parti (vélodrome), ce temps tient en une ligne sous le chrono. Sur téléphone, le chrono tient sur une rangée. Le
-  carrefour et le bandeau de défi passent devant. Départ et arrivée en losanges sur la carte et le profil.
+- **À l'écran** (`src/ui/ride/segment-*`) : sur le côté droit, en tête de l'encart de la carte (demande de Tom, 2026-12-27 :
+  jamais au milieu), « Le Mur · 1,3 km · 7,3 % » et « Départ dans 150 m », « C'est parti ! » 2 s, le temps et « Arrivée
+  dans 400 m », puis le temps final 6 s. Quand le tour suivant est déjà parti (vélodrome), ce temps tient en une ligne
+  sous le chrono. Sur téléphone, il prend la place de la carte ; au carrefour, la carte revient. Départ et arrivée en
+  losanges sur la carte et le profil.
 
 ## Quand un temps ne compte pas
 
