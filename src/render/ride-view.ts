@@ -26,7 +26,7 @@ import type { Surroundings } from '../domain/sound/places';
 import type { RemoteRiderView } from '../infra/net/world-client';
 import { Background, BackgroundStopped } from '../shared/util/background';
 import { releaseGroundWear } from './world/ground-wear';
-import { bakedVariant, loadBakedWorld, type BakedWorld } from './world/baked-world';
+import { bakedVariant, loadBakedWorld, startFileName, type BakedWorld } from './world/baked-world';
 import { buildWorldSteps, CAMERA_FAR_M, WORLD_HIGH, WORLD_LOW, type World } from './world/world';
 import { ASPHALT_LIFT_M, DEFAULT_RELIEF, forwardOf, sideOf, WorldLayout } from './world/world-layout';
 import { IntervalGates } from './world/interval-gate';
@@ -322,7 +322,13 @@ export class RideView {
     const progress = opts.onProgress ?? (() => {});
     progress(0, 'Relief du parcours');
     // Le monde précalculé de la saison arrive pendant que le plan se calcule ; sans lui, le monde se calcule.
-    const bakedLoading = opts.baked ? Promise.resolve(opts.baked) : loadBakedWorld(bakedVariant(opts.winter ?? false, opts.christmas ?? false));
+    const bakedLoading = opts.baked
+      ? Promise.resolve(opts.baked)
+      : Promise.all([
+          loadBakedWorld(bakedVariant(opts.winter ?? false, opts.christmas ?? false)),
+          // Le sol des abords du départ de la course, s'il est précalculé ; sans lui, il se calcule.
+          journey.course ? loadBakedWorld(startFileName(journey.course.id)) : Promise.resolve({} as BakedWorld),
+        ]).then(([season, start]): BakedWorld => ({ ...season, ...start }));
     // Le moteur et les modèles arrivent pendant que le monde se construit.
     const ready = Promise.all([
       createRenderer(canvas, opts.forceWebGL).then((r) => (performance.mark('ride:gpu'), r)),
