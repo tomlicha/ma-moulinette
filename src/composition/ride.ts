@@ -54,9 +54,6 @@ export function composeRide(w: Wiring): void {
   });
   w.rideSession = rideSession;
 
-  /** Le chrono des segments (docs/design/segments.md), chargé à part (budget) ; hors ligne sans lui, pas de chrono. */
-  void import('./segments-kit').then(({ createSegmentsKit }) => createSegmentsKit(w)).catch(() => {});
-
   /**
    * La vue 3D : construite en tâche de fond dès l'ouverture, refaite après une perte du GPU ou quand le trajet change de
    * monde. L'affichage s'y abonne plus bas.

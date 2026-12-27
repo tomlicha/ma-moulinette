@@ -9,6 +9,10 @@ import { createRidesClient } from '../infra/sync/rides-client';
 import type { Wiring } from './wiring';
 
 export function createRideLogKit(w: Wiring) {
+  // Les chronos des segments (docs/design/segments.md) suivent le carnet : demandés d'ici, ils ne pèsent pas sur le lancement.
+  void import('./segments-kit')
+    .then(({ createSegmentsKit }) => createSegmentsKit(w))
+    .catch((e: unknown) => w.log(`segments indisponibles : ${e instanceof Error ? e.message : String(e)}`));
   const rides = new RideLog(w.prefs, w.log);
   const client = createRidesClient({ rides, log: w.log });
   const keeper = new RideKeeper({ save: (entry) => void rides.put(entry), progressed: (rideId) => w.progressLive(rideId), live: (entry) => w.progressTally(entry) });
