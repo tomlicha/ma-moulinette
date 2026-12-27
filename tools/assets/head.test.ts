@@ -2,15 +2,19 @@
  * Les têtes modelées des deux personnages (heads/) une fois dans le jeu : proportions d'un visage d'adulte, peinture,
  * yeux, coupe sous le casque et la casquette. Tout dans le repère de la tête, en mètres d'une tête réelle.
  */
+import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { BIND_CRANK, solvePose, solveTorsoAngle } from '../../src/render/riders/rider-pose.ts';
+import { solveBindPose } from '../../src/render/riders/run-pose.ts';
+import { neckTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
-import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, skinPaint, skinSdf, toLocal } from './head.ts';
+import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
 import { nearestOnMesh } from './mesh-sdf.ts';
+import { Tube, type Body } from './sdf.ts';
 
 const mm = (v: number) => Math.round(v * 10000) / 10;
 
@@ -212,5 +216,61 @@ describe.each([
 
   it('léger : moins de 1 800 triangles pour les deux', () => {
     expect(b.triangleCount).toBeLessThan(1800);
+  });
+});
+
+/** Distance de l'axe du cou à la peau, à `t` m de la base du cou, vers `deg` degrés (0 devant, 180 à la nuque). */
+function neckRadius(head: Body, base: Vector3, dir: Vector3, front: Vector3, t: number, deg: number) {
+  const th = (deg * Math.PI) / 180;
+  const d = front.clone().multiplyScalar(Math.cos(th)).addScaledVector(new Vector3().crossVectors(front, dir), Math.sin(th));
+  const o = base.clone().addScaledVector(dir, t);
+  const p = new Vector3();
+  const inside = (r: number) => head.sdf(...p.copy(o).addScaledVector(d, r).toArray()) <= 0;
+  let out = 0.16;
+  while (out > 0 && !inside(out)) out -= 0.002;
+  let lo = out;
+  let hi = out + 0.002;
+  for (let i = 0; i < 12; i++) {
+    const m = (lo + hi) / 2;
+    if (inside(m)) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
+
+describe.each([
+  ['homme', FIGURE.m],
+  ['femme', FIGURE.f],
+] as const)('raccord du cou et de la tête : %s', (_name, shape) => {
+  beforeAll(() => void skinSdf(0, 0, 0, shape.face), 240_000);
+
+  // Le cou modelé et le cou du corps se recouvrent à la nuque : leur fusion y posait un bourrelet (Tom : « un espèce de
+  // bourlet »). De profil et de dos, le cou se creuse ou monte droit jusqu'au crâne, sans jamais ressortir.
+  it.each([
+    ['debout', solveBindPose()],
+    ['sur le vélo', solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT))],
+  ] as const)('%s : ni bourrelet ni marche sur les côtés et à la nuque', (_pose, pose) => {
+    const neck = new Tube(neckTube(pose, false, shape.torso));
+    const { head } = neckedHead(pose, neck, undefined, shape.face);
+    const base = neck.spec.points[1]!;
+    const dir = new Vector3(pose.joints.headBase.x, pose.joints.headBase.y, pose.joints.headBase.z).sub(base).normalize();
+    const front = neck.spec.front.clone().addScaledVector(dir, -neck.spec.front.dot(dir)).normalize();
+    const F = headFrame(pose);
+    const side = new Vector3().crossVectors(front, dir);
+    const H = 0.012;
+    for (const deg of [90, 120, 150, 180, 210, 240, 270]) {
+      const r = (t: number) => neckRadius(head, base, dir, front, t, deg);
+      const th = (deg * Math.PI) / 180;
+      const out = front.clone().multiplyScalar(Math.cos(th)).addScaledVector(side, Math.sin(th));
+      let checked = 0;
+      // De sous le col jusque sous les oreilles : plus haut, le crâne ressort, et c'est voulu.
+      for (let t = 0.04; t <= 0.11; t += 0.004) {
+        const skin = base.clone().addScaledVector(dir, t).addScaledVector(out, r(t));
+        if (toLocal(F, skin.x, skin.y, skin.z)[1] > -0.055) break;
+        checked++;
+        expect(mm(r(t) - (r(t - H) + r(t + H)) / 2), `${deg}° à ${mm(t)} mm`).toBeLessThanOrEqual(1);
+      }
+      expect(checked, `${deg}°`).toBeGreaterThan(4);
+    }
   });
 });

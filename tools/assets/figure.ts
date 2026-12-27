@@ -50,6 +50,12 @@ export interface FaceShape {
   /** Couleur des cheveux, pour la queue de cheval (la coupe porte la sienne). */
   hairColour: number;
   ponytail: boolean;
+  /**
+   * Profondeurs (repère de la tête, m) entre lesquelles le passage en douceur du cou à la tête (côtés, nuque) rend la place
+   * à la fusion sous le menton. Trop en avant, la mâchoire se creuse et la jugulaire se tord ; trop en arrière, le côté du
+   * cou garde un relief. Le cou de la femme, plus fin que sa tête modelée, demande de passer plus en avant.
+   */
+  nape: [number, number];
 }
 
 export interface FigureShape {
@@ -75,7 +81,7 @@ const MALE: FigureShape = {
     adamsApple: true,
     cage: TORSO_M,
   },
-  face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false },
+  face: { head: 'm', eye: { x: 0.0323, radius: 0.01364, iris: 0.539, colour: 0x407a86 }, mouth: { y: -0.0616, half: 0.0262, smile: 0.004 }, hairColour: 0x62361e, ponytail: false, nape: [-0.03, 0.02] },
 };
 
 const FEMALE: FigureShape = {
@@ -101,7 +107,7 @@ const FEMALE: FigureShape = {
     cage: TORSO_F,
     arm: 1.09, // bras plus fins que ceux de l'homme (Tom : à 1,2, trop costauds pour une femme)
   },
-  face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true },
+  face: { head: 'f', eye: { x: 0.0329, radius: 0.01452, iris: 0.535, colour: 0x7a502a }, mouth: { y: -0.0536, half: 0.0245, smile: 0.0035 }, hairColour: 0x6c3a1e, ponytail: true, nape: [-0.012, 0.045] },
 };
 
 export const FIGURE: Record<Figure, FigureShape> = { m: MALE, f: FEMALE };

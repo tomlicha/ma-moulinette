@@ -507,15 +507,14 @@ export function neckInHead(F: ReturnType<typeof headFrame>, neck: Tube): (x: num
 }
 
 /**
- * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
- * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
+ * Hauteurs (repère de la tête) entre lesquelles la peau passe du cou du corps à la tête modelée, sur les côtés et à la
+ * nuque. La profondeur où ce passage rend la place à la fusion sous le menton dépend du personnage (`FaceShape.nape`).
  */
-/**
- * `bodyClear` : distance (monde) au corps, que la queue de cheval doit laisser libre.
- */
-export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
+const NAPE = { low: -0.098, high: -0.03 };
+
+/** La peau d'une tête posée sur le cou `neck` (le tube du cou sans le col) : la tête modelée et le cou fondus, en monde. */
+export function neckedHead(pose: Pose, neck: Tube, headSkin: Skin = { joints: [0], weights: [1] }, f: FaceShape = M) {
   const F = headFrame(pose);
-  const f = opts.face ?? M;
   // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
   const neckBase = neck.spec.points[1]!;
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
@@ -525,7 +524,6 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // Le cou entre droit dans le crâne : un coude à la base de la tête ferait sauter la distance d'un tronçon à
   // l'autre, d'où une couture derrière les oreilles.
   const straight = new Tube({ ...neck.spec, points: [neck.spec.points[0]!, neckBase, neckBase.clone().addScaledVector(neckDir, 0.14)] });
-  const headSkin: Skin = { joints: [headBone], weights: [1] };
   const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f), () => REGION.skin, headSkin);
 
   const neckShape: Shape = {
@@ -533,11 +531,35 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     regionAt: () => REGION.skin,
     skinAt: (p) => neck.skinAt(p),
   };
-  // Fusion tête-cou : large à la nuque, serrée sous le menton pour garder l'angle entre la gorge et la mâchoire.
+  // Sous le menton, la tête et le cou se fondent : une fusion serrée garde l'angle entre la gorge et la mâchoire. Sur les
+  // côtés et à la nuque, les deux surfaces se recouvrent presque : les fondre les gonflait de 6 mm, d'où un bourrelet à la coupe du
+  // modèle. Là, on passe en douceur de l'une à l'autre, du cou du corps (en bas) à la tête modelée (au crâne).
+  const model = modelSdf(f);
+  const [back, ahead] = f.nape;
   const head = new Body([headShape, neckShape], ([dh, dn], x, y, z) => {
-    const lz = ((x - F.origin.x) * F.face.x + (y - F.origin.y) * F.face.y + (z - F.origin.z) * F.face.z) / K;
-    return smin(dh!, dn!, 0.024 - 0.016 * smooth(-0.05, 0.015, lz));
+    const [lx, ly, lz] = toLocal(F, x, y, z);
+    const front = smooth(back, ahead, lz);
+    const fused = front > 0 ? smin(dh!, dn!, 0.024 - 0.016 * smooth(-0.05, 0.015, lz)) : 0;
+    const w = smooth(NAPE.low, NAPE.high, ly);
+    // Le modèle sans sa coupe : la coupe arrondie reculerait la surface en plein passage.
+    const morphed = front < 1 ? dn! + (K * model(lx, ly, lz) - dn!) * w : 0;
+    return morphed + (fused - morphed) * front;
   });
+  return { head, headShape, neckShape };
+}
+
+/**
+ * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
+ * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
+ */
+/**
+ * `bodyClear` : distance (monde) au corps, que la queue de cheval doit laisser libre.
+ */
+export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
+  const F = headFrame(pose);
+  const f = opts.face ?? M;
+  const headSkin: Skin = { joints: [headBone], weights: [1] };
+  const { head, headShape, neckShape } = neckedHead(pose, neck, headSkin, f);
   const skinOf = (p: Vector3): Skin => {
     const dh = headShape.sdf(p.x, p.y, p.z);
     const dn = neckShape.sdf(p.x, p.y, p.z);
