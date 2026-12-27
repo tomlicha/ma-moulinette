@@ -526,7 +526,7 @@
                   <span id="power-pill" class="cog-pill" role="status"></span>
                 </div>
                 <p class="cadence-live"><output id="power-watts">–</output> W</p>
-                <label class="power-side" for="power-side">Ton capteur mesure
+                <label class="power-side" for="power-side"><span id="power-side-label">Ton capteur mesure</span>
                   <select id="power-side">
                     <option value="auto">Automatique</option>
                     <option value="left">La jambe gauche seule</option>
@@ -934,13 +934,18 @@
             </button>
           </div>
 
-          <!-- Étalonnage (zéro) du capteur de puissance, proposé avant de pédaler (ui/ride/meter-zero-view.ts). -->
-          <div id="meter-zero" class="meter-zero" role="status" hidden>
-            <b id="meter-zero-title"></b>
-            <span id="meter-zero-text"></span>
-            <div class="meter-zero-actions">
+          <!-- Capteur de puissance : le côté qu'il mesure, puis son zéro, demandés avant de pédaler (ui/ride/meter-card-view.ts). -->
+          <div id="meter-card" class="meter-card" role="status" hidden>
+            <b id="meter-card-title"></b>
+            <span id="meter-card-text"></span>
+            <div id="meter-card-sides" class="meter-card-actions">
+              <button type="button" data-side="left">Gauche</button>
+              <button type="button" data-side="right">Droite</button>
+              <button type="button" data-side="both">Les deux</button>
+            </div>
+            <div class="meter-card-actions">
               <button id="meter-zero-go" type="button">Étalonner</button>
-              <button id="meter-zero-later" type="button">Plus tard</button>
+              <button id="meter-card-later" type="button">Plus tard</button>
             </div>
           </div>
 

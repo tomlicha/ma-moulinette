@@ -1,4 +1,3 @@
-import type { MeterSide } from '../../domain/balance/balance';
 import type { Zeroing } from '../../app/power-meter-link';
 import type { ConnectionState } from '../../infra/sensors/types';
 
@@ -22,11 +21,12 @@ export function powerRow({ trainer, added, summary }: { trainer: boolean; added:
 export const ZERO_HOW = 'Pieds hors des pédales, manivelle du capteur en bas, puis « Étalonner ».';
 
 /** La ligne sous les boutons : où en est le zéro, sinon ce qui manque pour avoir l'équilibre. */
-export function powerNote(m: { state: ConnectionState; side?: MeterSide; canZero: boolean; zeroing: Zeroing }): string {
+export function powerNote(m: { state: ConnectionState; needsSide: boolean; noBalance: boolean; canZero: boolean; zeroing: Zeroing }): string {
   if (m.state !== 'connected') return 'Tourne les pédales pour réveiller le capteur.';
   if (m.zeroing.step === 'running') return 'Étalonnage en cours : ne touche pas au vélo.';
   if (m.zeroing.step === 'done') return `Capteur étalonné${m.zeroing.offset === undefined ? '' : ` (décalage ${m.zeroing.offset})`}.`;
   if (m.zeroing.step === 'failed') return `Étalonnage refusé : ${m.zeroing.message}.`;
-  if (!m.side) return 'Dis quelle jambe il mesure pour voir l’équilibre.';
+  if (m.needsSide) return 'Ton capteur n’envoie pas l’équilibre : dis ce qu’il mesure.';
+  if (m.noBalance) return 'Ce capteur ne dit pas la part de chaque jambe : pas d’équilibre à afficher.';
   return m.canZero ? ZERO_HOW : '';
 }

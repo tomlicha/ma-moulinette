@@ -16,7 +16,7 @@ describe('capteur de puissance : ce que l’écran en dit', () => {
     expect(powerRow({ trainer: false, added: true, summary: 'En attente' })).toEqual({ title: 'Capteur de puissance', detail: 'En attente' });
   });
 
-  const base = { state: 'connected' as const, side: 'left' as const, canZero: true, zeroing: { step: 'none' as const } };
+  const base = { state: 'connected' as const, needsSide: false, noBalance: false, canZero: true, zeroing: { step: 'none' as const } };
 
   it('explique comment étalonner', () => {
     expect(powerNote(base)).toBe(ZERO_HOW);
@@ -28,7 +28,11 @@ describe('capteur de puissance : ce que l’écran en dit', () => {
     expect(powerNote({ ...base, zeroing: { step: 'failed', message: 'le capteur n’a pas répondu' } })).toBe('Étalonnage refusé : le capteur n’a pas répondu.');
   });
 
-  it('demande la jambe quand le capteur ne la dit pas', () => {
-    expect(powerNote({ ...base, side: undefined })).toMatch(/quelle jambe/);
+  it('pose la question avant de parler du zéro', () => {
+    expect(powerNote({ ...base, needsSide: true })).toBe('Ton capteur n’envoie pas l’équilibre : dis ce qu’il mesure.');
+  });
+
+  it('dit qu’il n’y a rien à calculer quand les deux jambes arrivent sans leur part', () => {
+    expect(powerNote({ ...base, noBalance: true })).toBe('Ce capteur ne dit pas la part de chaque jambe : pas d’équilibre à afficher.');
   });
 });

@@ -4,7 +4,8 @@ import { browserUa, noBluetoothHint } from '../infra/sensors/ble/bluetooth-suppo
 import { webBluetoothAvailable } from '../infra/sensors/ble/gatt-device';
 import { SimulatedPowerMeter } from '../infra/sensors/simulated-power-meter';
 import { PowerMeterView } from '../ui/devices/power-meter-view';
-import { MeterZeroView } from '../ui/ride/meter-zero-view';
+import { meterCard } from '../ui/ride/meter-card-model';
+import { MeterCardView } from '../ui/ride/meter-card-view';
 import type { Wiring } from './wiring';
 
 /** Le capteur de puissance, chargé à part (composition/devices.ts) : son lien, sa fenêtre, son étalonnage et la donnée « G / D » du HUD. */
@@ -20,7 +21,11 @@ export function createPowerMeter(w: Wiring): void {
     setSide: (side) => link.setSide(side),
     zero,
   });
-  const card = new MeterZeroView({ zero, dismiss: () => link.dismissZero() });
+  const card = new MeterCardView({
+    setSide: (side) => link.setSide(side),
+    zero,
+    later: () => (link.asksSide ? link.dismissSide() : link.dismissZero()),
+  });
   w.balance = () => link.reading();
 
   function render(): void {
@@ -31,14 +36,15 @@ export function createPowerMeter(w: Wiring): void {
       name: link.name,
       known: link.known,
       watts: link.watts,
-      side: link.side,
       sideSetting: link.sideSetting,
+      needsSide: link.needsSide,
+      noBalance: link.noBalance,
       canZero: link.canZero,
       zeroing: link.zeroing(),
       bluetooth: { available: webBluetoothAvailable(), hint: noBluetoothHint(browserUa()) },
       simulator: w.devicesView.simulator,
     });
-    card.render(link.zeroing());
+    card.render(meterCard({ asksSide: link.asksSide, zeroing: link.zeroing() }));
   }
 
   link.on('changed', render);

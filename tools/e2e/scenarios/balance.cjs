@@ -1,6 +1,7 @@
 'use strict';
 // Équilibre gauche / droite (docs/design/equilibre.md) : le capteur de puissance simulé (manivelle gauche, 48 %) branché en
-// plus du trainer simulé. Lien et fenêtre au garage, invite à étalonner sur la route avant de pédaler, zéro accepté,
+// plus du trainer simulé. Lien et fenêtre au garage ; il n'envoie pas l'équilibre, donc la question du côté (fenêtre et
+// route) ; puis invite à étalonner avant de pédaler, zéro accepté,
 // donnée « G / D » du HUD après quelques secondes de pédalage, puis capteur débranché : la donnée s'en va.
 // Partout : fenêtre et carte dans l'écran, cibles de 44 px. Captures `.e2e/balance-<profil>-*.png`.
 const path = require('node:path');
@@ -34,7 +35,7 @@ module.exports = async function balance({ browser, url }) {
         return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
       };
       const open = el('power-dialog')?.open ?? false;
-      const scope = open ? el('power-dialog') : el('meter-zero');
+      const scope = open ? el('power-dialog') : el('meter-card');
       const small = [...(scope?.querySelectorAll('button, select') ?? [])]
         .filter((e) => e.checkVisibility())
         .filter((e) => e.getBoundingClientRect().height < 43.5)
@@ -46,8 +47,8 @@ module.exports = async function balance({ browser, url }) {
         dialogOpen: open,
         note: t('power-note'),
         side: el('power-side')?.value ?? null,
-        card: el('meter-zero')?.checkVisibility() ? t('meter-zero-title') : null,
-        cardInside: inside(el('meter-zero')),
+        card: el('meter-card')?.checkVisibility() ? t('meter-card-title') : null,
+        cardInside: inside(el('meter-card')),
         small: small.join(', '),
         mode: document.querySelector('.hud')?.dataset.mode ?? null,
         balance: column?.checkVisibility() ? column.querySelector('.n').textContent : null,
@@ -70,20 +71,24 @@ module.exports = async function balance({ browser, url }) {
   await click('power-row');
   await sleep(300);
   await click('connect-power-sim');
-  await waitFor(() => shown('zero-power'));
-  await steps.mark('capteur de puissance simulé branché', { dialogOpen: true, side: 'auto', note: /manivelle du capteur en bas/, small: '' });
+  await waitFor(async () => /dis ce qu’il mesure/.test((await text('power-note')) ?? ''));
+  await steps.mark('capteur de puissance simulé branché', { dialogOpen: true, side: 'auto', note: /dis ce qu’il mesure/, small: '' });
   await shot('fenetre');
   await page.evaluate(() => document.querySelector('#power-dialog [data-close]').click());
   await sleep(200);
-  await steps.mark('ligne du trainer', { dialogOpen: false, row: /^Capteur de puissance · (\d+ W|Connecté)$/ });
+  await steps.mark('ligne du trainer', { dialogOpen: false, row: 'Capteur de puissance · Dis quelle jambe il mesure' });
 
-  // Sur la route, avant le premier coup de pédale du capteur : l'invite à étalonner.
+  // Sur la route, avant le premier coup de pédale du capteur : le côté d'abord, puis l'invite à étalonner.
   await goToView(page, 'sortie');
-  await waitFor(() => shown('meter-zero'), 20_000);
+  await waitFor(() => shown('meter-card'), 20_000);
+  await steps.mark('question du côté', { card: 'Quelle jambe mesure ton capteur ?', cardInside: true, small: '' });
+  await shot('cote');
+  await page.evaluate(() => document.querySelector('#meter-card [data-side="left"]').click());
+  await sleep(300);
   await steps.mark('invite à étalonner', { card: 'Étalonne ton capteur de puissance', cardInside: true, small: '' });
   await shot('invite');
   await click('meter-zero-go');
-  await waitFor(async () => (await text('meter-zero-title')) === 'Capteur étalonné');
+  await waitFor(async () => (await text('meter-card-title')) === 'Capteur étalonné');
   await steps.mark('capteur étalonné', { card: 'Capteur étalonné', cardInside: true });
 
   // Le capteur se met à pédaler : la carte s'efface, puis l'équilibre arrive dans le HUD.

@@ -164,7 +164,7 @@ const SCENARIOS = {
   ],
   balance: [
     'src/domain/balance/**', 'src/app/power-meter-link.ts', 'src/infra/sensors/{power-meter,simulated-power-meter}.ts', 'src/infra/sensors/protocols/decoders.ts',
-    'src/ui/devices/power-meter*', 'src/ui/ride/{meter-zero*,hud*}', 'src/composition/power-meter.ts',
+    'src/ui/devices/power-meter*', 'src/ui/ride/{meter-card*,hud*}', 'src/composition/power-meter.ts',
   ],
   devices: [
     'src/ui/devices/**', 'src/app/{device-manager,settings-store}.ts', 'src/infra/sensors/**', 'src/domain/devices/**', 'src/composition/devices.ts',

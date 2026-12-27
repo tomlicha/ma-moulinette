@@ -17,12 +17,16 @@ Avec un capteur de puissance branché **en plus** du home trainer, la sortie aff
   propres aux deux appareils, la valeur d'un capteur d'un seul côté peut être décalée de 1 à 3 points, à peu près
   constants. Les évolutions sont plus fiables que la valeur absolue.
 - Rien n'est affiché en roue libre, sans mesure récente, ou hors de 20 à 80 % (côté mal réglé).
-- Le côté vient de l'équilibre envoyé, sinon de Sensor Location (0x2A5D) ; le coureur peut l'imposer au garage.
+- **Le côté n'est jamais deviné.** Un capteur qui envoie l'équilibre mesure les deux jambes. Sinon l'application demande
+  « jambe gauche, jambe droite ou les deux ? » (fenêtre du garage et carte sur la route) et n'affiche rien avant la
+  réponse : des pédales doubles peuvent se dire « pédale gauche » (Sensor Location 0x2A5D), ce qui donnerait un faux
+  50/50. La réponse est gardée avec ce capteur, pas avec un autre ; le coureur peut la changer au garage.
+- « Les deux » sans équilibre envoyé, ou une étoile de pédalier : rien à afficher, et la fenêtre le dit.
 
 ## Étalonnage
 
 Le zéro du capteur (Cycling Power Control Point, `0x0C`), comme sur un compteur : pieds hors des pédales, manivelle du
-capteur en bas. Proposé sur la route avant de pédaler, et au garage. Il corrige le zéro du capteur, **pas** son écart avec
+capteur en bas. Proposé sur la route avant de pédaler (après la question du côté), et au garage. Il corrige le zéro du capteur, **pas** son écart avec
 le trainer. Le spindown du trainer reste dans l'application de son fabricant.
 
 Le calibrage à une jambe (qui mesurerait cet écart) a été écarté : trop pénible à l'usage.
@@ -30,5 +34,5 @@ Le calibrage à une jambe (qui mesurerait cet écart) a été écarté : trop p�
 ## Non vérifié sur matériel
 
 Tout est essayé avec des capteurs simulés et des trames écrites à la main. À confirmer : la réponse au zéro de vrais
-capteurs, le sens de l'équilibre quand le capteur annonce une référence « inconnue » (lu comme la gauche), et les valeurs
-de Sensor Location.
+capteurs, le sens de l'équilibre quand le capteur annonce une référence « inconnue » (lu comme la gauche), et la valeur
+de Sensor Location pour une étoile de pédalier.

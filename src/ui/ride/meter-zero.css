@@ -1,9 +1,0 @@
-/* Étalonnage du capteur de puissance : une carte au milieu de la route, au-dessus de l'invite à pédaler. */
-.meter-zero { position: absolute; z-index: 4; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(360px, 80%); padding: 14px 18px; border: 1px solid var(--rg-edge); border-radius: 16px; background: var(--rg-glass-strong); color: var(--rg-fg); box-shadow: var(--rg-shadow); font: 600 15px/1.3 Barlow, system-ui, sans-serif; text-align: center; }
-.meter-zero[hidden], .ride:has(.hud[data-sport='run']) .meter-zero { display: none; }
-.meter-zero b { font-size: 18px; }
-.meter-zero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.meter-zero button { min-height: 44px; padding: 0 18px; border: 1px solid var(--rg-edge); border-radius: 12px; background: var(--rg-glass); color: var(--rg-fg); font: 700 15px Barlow, system-ui, sans-serif; cursor: pointer; }
-.meter-zero button:focus-visible { outline: 3px solid var(--rg-fg); outline-offset: 2px; }
-.meter-zero button[hidden] { display: none; }
-.meter-zero #meter-zero-go { border-color: transparent; background: var(--rg-accent); color: var(--rg-on-accent); }

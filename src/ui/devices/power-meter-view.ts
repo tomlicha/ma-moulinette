@@ -2,7 +2,6 @@ import './cog.css';
 import './cadence.css';
 import './power-meter.css';
 import type { SideSetting, Zeroing } from '../../app/power-meter-link';
-import type { MeterSide } from '../../domain/balance/balance';
 import type { KnownDevice } from '../../infra/sensors/device-registry';
 import type { ConnectionState } from '../../infra/sensors/types';
 import { setBlocked } from '../shared/blocked';
@@ -17,8 +16,10 @@ export interface PowerMeterViewModel {
   name?: string;
   known?: KnownDevice;
   watts?: number;
-  side?: MeterSide;
   sideSetting: SideSetting;
+  /** Le capteur n'envoie pas l'équilibre et le coureur n'a pas dit ce qu'il mesure. */
+  needsSide: boolean;
+  noBalance: boolean;
   canZero: boolean;
   zeroing: Zeroing;
   bluetooth: { available: boolean; hint: string };
@@ -83,6 +84,9 @@ export class PowerMeterView {
     this.disconnect.hidden = !live && !m.waiting;
     this.forget.hidden = !m.known || live;
     this.side.value = m.sideSetting;
+    this.side.options[0]!.textContent = m.needsSide ? 'À choisir…' : 'Automatique';
+    byId('power-side-label').textContent = m.needsSide ? 'Que mesure-t-il ?' : 'Ton capteur mesure';
+    this.side.closest('label')!.toggleAttribute('data-ask', m.needsSide);
     byId('power-note').textContent = powerNote(m);
     this.showWatts(m.watts);
   }
@@ -92,7 +96,7 @@ export class PowerMeterView {
     const m = this.model;
     if (!m) return;
     m.watts = watts;
-    const summary = powerSummary(m);
+    const summary = m.needsSide ? 'Dis quelle jambe il mesure' : powerSummary(m);
     setBlocked(this.zero, m.zeroing.step === 'running' ? 'Étalonnage en cours…' : (watts ?? 0) > 0 ? 'Arrête de pédaler pour étalonner.' : undefined);
     const tone = m.state === 'connected' ? 'live' : m.waiting || m.state === 'connecting' ? 'wait' : '';
     byId('power-watts').textContent = m.state === 'connected' && watts !== undefined ? String(Math.round(watts)) : '–';

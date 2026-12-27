@@ -44,9 +44,24 @@ export interface BalanceReading {
 const COMPARED = { windowMs: 30_000, min: 10 };
 const MEASURED = { windowMs: 10_000, min: 3 };
 const KEY = 'mamoulinette.powerMeterSide';
-const SIDES: readonly SideSetting[] = ['auto', 'left', 'right', 'both'];
+const SIDES: readonly MeterSide[] = ['left', 'right', 'both'];
+
+/** La réponse du coureur, gardée avec le capteur dont elle parle. */
+interface Answer {
+  id?: string;
+  side: MeterSide;
+}
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function readAnswer(saved: string | null): Answer | undefined {
+  try {
+    const a = JSON.parse(saved ?? 'null') as Answer | null;
+    return a && SIDES.includes(a.side) ? a : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Le capteur de puissance branché en plus du home trainer : celui qui est là (ou attendu), son côté, sa mise à zéro, et
@@ -59,7 +74,9 @@ export class PowerMeterLink extends TypedEmitter<{
 }> {
   state: ConnectionState = 'disconnected';
   watts?: number;
-  sideSetting: SideSetting;
+  private answer?: Answer;
+  private heard = false;
+  private sideDismissed = false;
   private device?: PowerMeterDevice;
   private silence?: ReturnType<typeof setTimeout>;
   private trainer?: { w: number; t: number };
@@ -72,8 +89,7 @@ export class PowerMeterLink extends TypedEmitter<{
   constructor(private readonly deps: PowerMeterLinkDeps) {
     super();
     this.now = deps.now ?? (() => performance.now());
-    const saved = deps.prefs.getItem(KEY) as SideSetting | null;
-    this.sideSetting = saved && SIDES.includes(saved) ? saved : 'auto';
+    this.answer = readAnswer(deps.prefs.getItem(KEY));
     deps.hub.on('measurement', (m) => {
       if (m.powerW !== undefined) this.trainer = { w: m.powerW, t: m.t };
     });
@@ -99,19 +115,52 @@ export class PowerMeterLink extends TypedEmitter<{
     return this.state === 'connected' && !!this.device?.canZero;
   }
 
-  /** Ce que le capteur mesure : le choix du coureur, sinon ce que le capteur en dit. */
+  private get sensorId(): string | undefined {
+    return this.device?.deviceId ?? this.known?.id;
+  }
+
+  /** La réponse du coureur pour ce capteur ; `auto` tant qu'il n'en a pas donné. */
+  get sideSetting(): SideSetting {
+    return this.answer && this.answer.id === this.sensorId ? this.answer.side : 'auto';
+  }
+
+  /**
+   * Ce que le capteur mesure : la réponse du coureur, sinon « les deux » quand il envoie l'équilibre. On ne le déduit pas
+   * de l'emplacement qu'il annonce : des pédales doubles peuvent se dire « pédale gauche », et donneraient un faux 50/50.
+   */
   get side(): MeterSide | undefined {
     if (this.sideSetting !== 'auto') return this.sideSetting;
-    if (this.hasMeterBalance) return 'both';
-    const at = this.device?.location;
-    return at === 'left' || at === 'right' ? at : undefined;
+    return this.hasMeterBalance ? 'both' : undefined;
+  }
+
+  /** Une mesure est arrivée sans équilibre et le coureur n'a rien dit : il faut lui demander. */
+  get needsSide(): boolean {
+    return this.state === 'connected' && this.heard && this.side === undefined && this.device?.location !== 'spider';
+  }
+
+  /** La question est à poser sur la route (pas encore écartée par « Plus tard »). */
+  get asksSide(): boolean {
+    return this.needsSide && !this.sideDismissed;
+  }
+
+  /** Rien à calculer : le capteur dit mesurer les deux jambes sans envoyer la part de chacune. */
+  get noBalance(): boolean {
+    if (this.state !== 'connected' || !this.heard || this.hasMeterBalance) return false;
+    return this.sideSetting === 'both' || (this.sideSetting === 'auto' && this.device?.location === 'spider');
   }
 
   setSide(side: SideSetting): void {
-    this.sideSetting = side;
-    this.deps.prefs.setItem(KEY, side);
+    this.answer = side === 'auto' ? undefined : { id: this.sensorId, side };
+    if (this.answer) this.deps.prefs.setItem(KEY, JSON.stringify(this.answer));
+    else this.deps.prefs.removeItem(KEY);
     this.clearSamples();
     this.emit('changed');
+  }
+
+  /** « Plus tard » devant la question : la route se dégage, l'invite au zéro avec elle. */
+  dismissSide(): void {
+    this.sideDismissed = true;
+    this.setZero({ step: 'none' });
   }
 
   reading(): BalanceReading | undefined {
@@ -174,7 +223,7 @@ export class PowerMeterLink extends TypedEmitter<{
     if (!known) return;
     this.disconnect();
     this.deps.registry.forget('power');
-    this.sideSetting = 'auto';
+    this.answer = undefined;
     this.deps.prefs.removeItem(KEY);
     this.deps.log(`appareil oublié : ${known.name}`);
     this.emit('changed');
@@ -183,10 +232,12 @@ export class PowerMeterLink extends TypedEmitter<{
   private measure(m: Measurement): void {
     if (m.powerW === undefined) return;
     this.watts = m.powerW;
+    const first = !this.heard;
+    this.heard = true;
     if (m.leftPct !== undefined && !this.hasMeterBalance) {
       this.hasMeterBalance = true;
       this.emit('changed');
-    }
+    } else if (first) this.emit('changed');
     // Le coureur pédale : ce n'est plus le moment du zéro, ni de son compte rendu.
     if (m.powerW > 0 && this.zeroState.step !== 'none' && this.zeroState.step !== 'running') this.setZero({ step: 'none' });
     const side = this.side;
@@ -224,6 +275,8 @@ export class PowerMeterLink extends TypedEmitter<{
     this.device = device;
     this.watts = undefined;
     this.hasMeterBalance = false;
+    this.heard = false;
+    this.sideDismissed = false;
     this.zeroState = { step: 'none' };
     this.clearSamples();
     clearTimeout(this.silence);
@@ -244,6 +297,7 @@ export class PowerMeterLink extends TypedEmitter<{
       if (state !== 'connected') {
         clearTimeout(this.silence);
         this.watts = undefined;
+        this.heard = false;
         this.zeroState = { step: 'none' };
         this.clearSamples();
       } else if (before !== 'connected' && device.canZero) {
