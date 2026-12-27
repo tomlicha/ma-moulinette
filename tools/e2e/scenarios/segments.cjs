@@ -72,6 +72,8 @@ module.exports = async function segments({ browser, url }) {
   if (!(await until(async () => (await toggle()) === RIDE_STOP, START_MS))) steps.fail('la sortie ne démarre pas');
 
   if (!(await until(() => seen(/^approach : Tour du vélodrome · 503 m \| Départ dans \d+ m$/), LAP_MS))) steps.fail('le tour ne s’annonce pas');
+  // La carte se redessine à son rythme (HudPresenter, toutes les 125 ms), après le bandeau : ses repères sont attendus.
+  await until(() => page.evaluate(() => matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 600px)').matches || !!document.querySelector('#near [data-mark]')), 10_000);
   await steps.mark('annonce avant la ligne', { inView: true, aside: true, smallest: (px) => px >= 12, mapMarks: (n) => n === null || n >= 1 });
   await capture('annonce');
 
