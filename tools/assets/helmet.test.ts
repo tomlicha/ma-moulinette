@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FIGURE } from './figure.ts';
-import { hairCover, hairPoints } from './head.ts';
+import { solveBindPose } from '../../src/render/riders/run-pose.ts';
+import { hairCover, hairPoints, headFrame } from './head.ts';
+import { helmetMesh } from './helmet-glb.ts';
 import { REGION } from '../../src/render/core/asset-contract.ts';
 import { AERO, CLIMB, FAIRING, helmetShell } from './helmet.ts';
 
@@ -75,4 +77,29 @@ describe('le casque caréné', () => {
     expect(through(0.018, 0.05)).toBe(true);
     expect(through(-0.018, 0.05)).toBe(true);
   });
+
+  it('a un pan arrière à peine bombé : ni creux à l’œil, ni dôme', () => {
+    const back = (x: number, y: number) => {
+      let z = -0.2;
+      while (z < 0 && shell.cover(x, y, z) > 0) z += 0.00025;
+      return z;
+    };
+    for (const y of [0.03, 0.06]) {
+      expect(back(0.055, y) - back(0, y)).toBeGreaterThan(0.0012);
+      expect(back(0.055, y) - back(0, y)).toBeLessThan(0.004);
+    }
+  });
+
+  it('garde son pan arrière clair : l’ombre des ouvertures n’y bave pas', async () => {
+    const mesh = await helmetMesh(FAIRING);
+    const F = headFrame(solveBindPose());
+    const shade: number[] = [];
+    for (let i = 0; i < mesh.ao.length; i++) {
+      const p = F.origin.clone().fromArray(mesh.positions, i * 3).sub(F.origin);
+      const painted = mesh.regions[i] === REGION.shell || mesh.regions[i] === REGION.shellAlt;
+      if (painted && p.dot(F.face) < -0.095 && p.dot(F.axis) > 0.02) shade.push(mesh.ao[i]!);
+    }
+    expect(shade.length).toBeGreaterThan(200);
+    expect(Math.min(...shade)).toBeGreaterThan(0.9);
+  }, 60_000);
 });

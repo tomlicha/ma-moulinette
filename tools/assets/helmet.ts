@@ -32,8 +32,13 @@ export interface HelmetDesign {
   n: number;
   /** Ce que la coque perd vers l'arrière (largeur, hauteur) et vers le front (largeur), en part. */
   taper: { rearWidth: number; rearHeight: number; frontWidth: number; rearEnd: number };
-  /** Pan arrière : un plan incliné, à `z` (à la hauteur 0,03), arrondi sur `round`. */
-  tail: { z: number; slope: number; round: number };
+  /**
+   * Pan arrière : un plan incliné, à `z` (à la hauteur 0,03), arrondi sur `round`. `bulge` le bombe : de combien il
+   * avance vers les côtés (`x`) et vers le haut et le bas (`y`), au carré de l'écart au milieu.
+   */
+  tail: { z: number; slope: number; round: number; bulge?: { x: number; y: number } };
+  /** Force de l'ombre cuite (0,85 sinon). */
+  shade?: number;
   /** Hauteur du bord selon z, d'avant en arrière, relevé autour de l'oreille. */
   rim: [number, number][];
   /** Hauteur de mousse qui dépasse sous la peinture, selon z. */
@@ -154,7 +159,8 @@ function inOutline(x: number, y: number, line: Point[]) {
 
 export function helmetShell(h: HelmetDesign): Helmet {
   const { centre: C, r: R, n: N, taper } = h;
-  const tailZ = (y: number) => h.tail.z + h.tail.slope * (y - 0.03);
+  const { bulge } = h.tail;
+  const tailZ = (x: number, y: number) => h.tail.z + h.tail.slope * (y - 0.03) + (bulge ? bulge.x * x * x + bulge.y * (y - 0.045) ** 2 : 0);
   const shell: Sdf = (x, y, z) => {
     const rear = smooth(-0.01, taper.rearEnd, z); // 0 jusqu'aux oreilles, 1 au bout de la queue
     const width = R.x * (1 - taper.rearWidth * rear) * (1 - taper.frontWidth * smooth(0.04, 0.13, z));
@@ -218,7 +224,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
 
   const cover: Sdf = (x, y, z) => {
     let d = shell(x, y, z) - ridges(x, y, z) - (h.relief?.(x, y, z) ?? 0);
-    d = smax(d, tailZ(y) - z, h.tail.round); // pan arrière, arrondi
+    d = smax(d, tailZ(x, y) - z, h.tail.round); // pan arrière, arrondi
     const out = smooth(-foam(z) - 0.0018, -foam(z) + 0.0018, rimCut(y, z));
     return smax(d + FOAM_STEP * out, rimCut(y, z), 0.004);
   };
@@ -485,7 +491,10 @@ export const FAIRING: HelmetDesign = {
   r: { x: 0.102, y: 0.103, front: 0.149, back: 0.14 },
   n: 2.25,
   taper: { rearWidth: 0.11, rearHeight: 0.2, frontWidth: 0.07, rearEnd: -0.135 },
-  tail: { z: -0.128, slope: 0.3, round: 0.006 },
+  // Un pan presque plat, à peine bombé : tout à fait plat, il paraît creux.
+  tail: { z: -0.128, slope: 0.3, round: 0.012, bulge: { x: 1, y: 1.3 } },
+  // L'ombre des ouvertures, lissée sur les grands triangles du pan, y dessinait une cuvette.
+  shade: 0.3,
   rim: ROAD_RIM,
   foam: ROAD_FOAM,
   floor: AERO,

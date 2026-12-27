@@ -12,11 +12,17 @@ import { extractShell, headFrame } from './head.ts';
 import { helmetShell, type HelmetDesign } from './helmet.ts';
 import { MeshBuilder } from './mesh.ts';
 
-export async function buildHelmet(out: string, design: HelmetDesign) {
-  const pose = solveBindPose();
+/** La coque maillée, dans le repère de la scène, avec son ombre cuite. */
+export async function helmetMesh(design: HelmetDesign, pose = solveBindPose()) {
   const b = new MeshBuilder();
   await extractShell(b, headFrame(pose), helmetShell(design), { joints: [0], weights: [1] });
-  bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.11 });
+  bakeAo({ mesh: b }, [{ mesh: b }], { radius: 0.11, strength: design.shade });
+  return b;
+}
+
+export async function buildHelmet(out: string, design: HelmetDesign) {
+  const pose = solveBindPose();
+  const b = await helmetMesh(design, pose);
 
   const toBone = boneWorld(pose, SKELETON.find((def) => def.bone === 'head')!).invert();
   const v = new Vector3();
