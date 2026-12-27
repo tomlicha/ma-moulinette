@@ -580,10 +580,17 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
 const HELMET_TRIANGLES = 10000;
 
 /** La coque seule, ajoutée à `b` : celle du modèle, ou une autre écrite à part (`helmet-glb.ts`). */
-export function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
+export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
   const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
-  return extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  const first = b.positions.length / 3;
+  const triangles = await extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  // Peinte après la simplification : une peinture qu'elle devrait préserver froissait la coque autour.
+  if (shell.paint) {
+    while (b.paint.length < first * 3) b.paint.push(0);
+    for (let i = first * 3; i < b.positions.length; i += 3) b.paint.splice(i, 3, ...shell.paint(...toLocal(F, b.positions[i]!, b.positions[i + 1]!, b.positions[i + 2]!)));
+  }
+  return triangles;
 }
 
 /** Serrage arrière : deux brins qui sortent de sous la coque et se rejoignent sur une molette, contre la nuque. */

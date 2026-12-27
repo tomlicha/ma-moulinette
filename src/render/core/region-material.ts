@@ -46,15 +46,15 @@ const RIM_STRENGTH = 0.55;
 const SOFT = { aoFloor: 0.9, aoAmbient: 0.4, fill: 0.34, eyeFill: 0.55, hairFill: 0.22, greying: 0.18 };
 const EYES = new Set<RegionName>(['eyeWhite', 'iris']);
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
-/** La visière d'un casque est fumée : la teinte des verres, assombrie. */
-const VISOR_SMOKE = 0.45;
+/** La visière, miroir sans carte d'environnement : la teinte des verres, moins métallique pour rester vive. */
+const VISOR_METALNESS = 0.2;
+/** La visière, bien plus grande qu'un verre, garde moins de reflet : il la délavait. */
+const VISOR_SHEEN = 0.3;
 /** Reflet des verres : de face, et ce qui s'y ajoute vers les bords. */
 const LENS_SHEEN = { face: 0.45, edge: 0.3 };
 /** Part du liseré gardée sur la peau. */
 const SKIN_RIM = 0.3;
 const LENSES = new Set<RegionName>(['lens', 'lensHalf', 'lensRound', 'visor']);
-
-const dimmed = (color: number, k: number) => (Math.round(((color >> 16) & 255) * k) << 16) | (Math.round(((color >> 8) & 255) * k) << 8) | Math.round((color & 255) * k);
 
 /**
  * La finition de chaque zone pour cette tenue. La tige de la chaussure de running prend les chaussures choisies au
@@ -66,7 +66,7 @@ export function finishesOf(kit: Kit): Finish[] {
     // Mains nues : la zone des gants suit la peau de ce coureur.
     const follows = FOLLOWS[name] ?? (name === 'glove' && !kit.glove ? 'skin' : undefined);
     const finish = { ...DEFAULT_FINISH[name], ...(name === 'runUpper' ? (kit.shoe ?? jersey) : undefined), ...(follows ? kit[follows] : undefined), ...kit[name] };
-    return name === 'visor' ? { ...finish, color: dimmed(finish.color, VISOR_SMOKE) } : finish;
+    return name === 'visor' ? { ...finish, metalness: VISOR_METALNESS } : finish;
   });
 }
 
@@ -168,7 +168,7 @@ export class RegionMaterial extends THREE.MeshStandardNodeMaterial {
     const rim = tint.mul(grazing.mul(skyward).mul(ao).mul(RIM_STRENGTH).mul(mix(float(1), float(SKIN_RIM), onSkin)));
     // Verres : un reflet de Fresnel, plus fort vers les bords et sur les faces tournées vers le ciel, teinté du verre et
     // du ciel : le verre se lit comme un verre, même sans carte d'environnement.
-    const glassy = uniformArray(REGION_NAMES.map((n) => (LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
+    const glassy = uniformArray(REGION_NAMES.map((n) => (n === 'visor' ? VISOR_SHEEN : LENSES.has(n) ? 1 : 0)), 'float').element(region) as unknown as ReturnType<typeof float>;
     const fresnel = float(1).sub(normalView.dot(positionViewDirection).saturate()).pow(2);
     // Le ciel reflété : clair quand le verre renvoie vers le haut, sombre vers le sol ; un dégradé sur toute la largeur.
     const sky = smoothstep(-0.9, 0.5, reflectVector.y);

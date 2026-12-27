@@ -10,9 +10,9 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 |---|---|---|---|
 | 1 | Aéro à arêtes (le casque actuel refait) | route | croquis validé, modélisé |
 | 2 | Grimpeur ajouré | route | modélisé : contours relevés sur les photos d'un casque de montagne (dessus et profil), à la place des triangles du croquis |
-| 3 | Aéro caréné bicolore | route | croquis validé |
+| 3 | Aéro caréné bicolore | route | abandonné (la forme n'a pas plu) |
 | 4 | Chrono à grand écran | contre-la-montre | croquis redessiné d'après une photo de profil, à valider |
-| 5 | Chrono large | contre-la-montre | croquis validé |
+| 5 | Chrono en goutte d'eau (ex « chrono large ») | contre-la-montre | en modélisation : reparti de photos de deux casques de chrono du peloton |
 | 6 | Boudins en cuir | rétro | croquis validé |
 | 7 | Coque 80-90 | rétro | croquis validé |
 | 8 | Chrono 1989 | rétro | croquis validé |
@@ -27,4 +27,6 @@ Le casque unique faisait casque urbain : dôme lisse, trous en gélule, cheveux 
 
 ## Méthode
 
-Pour chaque casque : photos de vrais modèles, puis la boucle du skill `design-iteratif` (modéliser, capturer sous plusieurs angles et à la distance du jeu, corriger), puis l'avant et l'après à Tom. Un casque par PR.
+Partir de vrais modèles, pas d'un croquis : avant de modéliser, réunir des photos sous tous les angles (face, profil, trois quarts, arrière, dessus, porté sur un coureur), relever les silhouettes dessus, puis comparer angle par angle avant de montrer quoi que ce soit (demande de Tom).
+
+Pour chaque casque : ces photos, puis la boucle du skill `design-iteratif` (modéliser, capturer sous plusieurs angles et à la distance du jeu, corriger), puis l'avant et l'après à Tom. Un casque par PR.
