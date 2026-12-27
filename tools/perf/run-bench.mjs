@@ -4,6 +4,7 @@
  *
  *   node tools/perf/run-bench.mjs [requête] [répétitions] [largeur] [hauteur]
  *
+ * `ANDROID=1` : mesure sur le téléphone relié en USB, dans son Chrome (`adb forward tcp:9333 localabstract:chrome_devtools_remote`, `adb reverse tcp:<PORT> tcp:<PORT>`, serveur de dev sur 127.0.0.1) : l'onglet vide du Chrome du téléphone (ouvrez `about:blank` d'abord ; les autres onglets ne sont pas touchés), ni ralentissement du processeur ni taille de fenêtre imposés (`CPU`, largeur et hauteur ignorés).
  * `DPR=1.5` : la densité de pixels d'un écran à 150 % (défaut 1).
  * `PAGE=garage-bench` mesure le garage de l'accueil (`garage-bench.ts`) au lieu de la sortie. `SHOT=fichier.png` enregistre l'image de fin de passage. `CHROME` donne le chemin de Chrome ; `GPU=high` demande le GPU dédié (par défaut, celui que choisit Windows).
  * Écrit une ligne JSON par passage, puis la médiane des passages.
@@ -19,6 +20,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const [query = '', repeats = '3', width = '1280', height = '800'] = process.argv.slice(2);
 
 function launch(profile) {
+  if (process.env.ANDROID) {
+    const endpoint = fetch('http://localhost:9333/json/version').then(async (r) => (await r.json()).webSocketDebuggerUrl);
+    return { child: { kill() {} }, endpoint };
+  }
   const flags = [
     '--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
     '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -45,7 +50,11 @@ function launch(profile) {
 
 async function attach(browserWs) {
   const httpBase = browserWs.replace(/^ws:/, 'http:').replace(/\/devtools\/.*$/, '');
-  const page = (await (await fetch(`${httpBase}/json/list`)).json()).find((t) => t.type === 'page');
+  // Sur le téléphone : l'onglet vide (ou celui du banc, du passage d'avant) qui existe déjà, jamais ceux de la personne, sinon un onglet neuf.
+  const list = async () => (await (await fetch(`${httpBase}/json/list`)).json()).filter((t) => t.type === 'page');
+  const page = process.env.ANDROID
+    ? ((await list()).find((t) => t.url === 'about:blank' || t.url.includes('/tools/perf/')) ?? (await (await fetch(`${httpBase}/json/new?about:blank`, { method: 'PUT' })).json()))
+    : (await list())[0];
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = () => reject(new Error('DevTools refusé')))));
   let id = 0;
@@ -65,7 +74,10 @@ async function attach(browserWs) {
       waiting.set(++id, { resolve, reject });
       ws.send(JSON.stringify({ id, method, params }));
     });
-  return { send, errors, close: () => ws.close() };
+  const close = () => {
+    ws.close();
+  };
+  return { send, errors, close };
 }
 
 const evaluate = async (send, expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
@@ -78,8 +90,8 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   // `CPU=3` : processeur de la page ralenti 3 fois, pour imiter une machine plus faible.
-  if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
-  await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR ?? 1), mobile: false });
+  if (process.env.CPU && !process.env.ANDROID) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
+  if (!process.env.ANDROID) await send('Emulation.setDeviceMetricsOverride', { width: Number(width), height: Number(height), deviceScaleFactor: Number(process.env.DPR ?? 1), mobile: false });
   // `SPY=1` : compte les programmes que la page demande au GPU (modules WGSL, pipelines) et leur durée de création.
   if (process.env.SPY) {
     await send('Page.addScriptToEvaluateOnNewDocument', {
