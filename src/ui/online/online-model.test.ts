@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupSummary } from '../../infra/net/group-protocol';
-import { countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace } from './online-model';
+import { baladeLine, countdownText, createPick, durationText, finalCount, friendErrorText, groupLine, groupPill, inviteAllowed, inviteText, joinBlock, leftText, pillText, ridersTitle, riderStatus, leftNoticePlace, lobbyRule } from './online-model';
 
 const g = (over: Partial<GroupSummary> = {}): GroupSummary => ({ id: 'g1', name: 'Séance de Léa', workoutName: 'Sweet spot', courseId: 'col', t0: 10_000, durationS: 1500, count: 3, ...over });
 
@@ -53,10 +53,19 @@ describe('la pastille et les raisons de départ', () => {
   });
   it('explique tout sauf ce que le coureur a voulu', () => {
     expect(leftText('manual', 'x')).toBe('');
-    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
+    for (const r of ['self-stopped', 'offline', 'over', 'full', 'unknown', 'empty', 'invalid', 'missed', 'run', 'ended']) expect(leftText(r, 'Séance de Léa').length).toBeGreaterThan(10);
     expect(leftText('run', 'x')).toBe('Départ manqué : une course à pied était en cours.');
     expect(leftText('over', 'Séance de Léa')).toContain('Séance de Léa');
   });
+
+describe('la ligne de la balade', () => {
+  it('seul, avec le gros du groupe, aidé, devant', () => {
+    expect(baladeLine(1, undefined, 0)).toBe('Balade · 1');
+    expect(baladeLine(4, -20, 0)).toBe('Balade · 4 · −20 m');
+    expect(baladeLine(4, -60, 0.2)).toBe('Balade · 4 · −60 m · Aide +20 %');
+    expect(baladeLine(4, 60, 0)).toBe('Balade · 4 · +60 m');
+  });
+});
 
 describe('friendErrorText', () => {
   it("dit pourquoi un ami n'a pas pu être ajouté", () => {
@@ -80,6 +89,7 @@ describe('lancement de la séance de groupe', () => {
 
   it('invitation : jamais pendant une séance ni dans un groupe', () => {
     expect(inviteText('Léa')).toBe('Léa ouvre une séance');
+    expect(inviteText('Léa', true)).toBe('Léa ouvre une balade');
     expect(inviteAllowed({ inGroup: false, workoutRunning: false })).toBe(true);
     expect(inviteAllowed({ inGroup: true, workoutRunning: false })).toBe(false);
     expect(inviteAllowed({ inGroup: false, workoutRunning: true })).toBe(false);
@@ -139,5 +149,14 @@ describe('leftNoticePlace : on ne perd pas son groupe sans le savoir', () => {
 
   it('parti de soi-même : rien à dire', () => {
     expect(leftNoticePlace({ ...home, text: leftText('manual', '') })).toBeUndefined();
+  });
+});
+
+describe('la règle dite dans la salle d’attente', () => {
+  it('en séance : qui choisit la route ; en balade : chacun ses watts', () => {
+    expect(lobbyRule(false, true, 'Tom')).toBe('Tu choisis la route à chaque carrefour ; les autres suivent. Le groupe roule à l’allure de son créateur.');
+    expect(lobbyRule(false, false, 'Tom')).toContain('Tom choisit');
+    expect(lobbyRule(false, false, undefined)).toBe('');
+    expect(lobbyRule(true, true, 'Tom')).toBe('Chacun roule avec ses watts ; ceux de derrière sont aidés.');
   });
 });

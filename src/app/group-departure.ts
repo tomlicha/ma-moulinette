@@ -8,7 +8,7 @@ export interface GroupDepartureDeps {
   trainerConnected(): boolean;
   runActive(): boolean;
   workout: Pick<WorkoutSession, 'running' | 'workout' | 'stop' | 'select' | 'start'>;
-  ride: Pick<RideSession, 'active' | 'start' | 'switchToGroup'>;
+  ride: Pick<RideSession, 'active' | 'start' | 'switchToGroup' | 'joinCourse'>;
   stopFollowing(): void;
   massKg(): number;
   /** Distance déjà enregistrée d'une sortie arrêtée et pas encore partie, en m. */
@@ -42,6 +42,27 @@ export class GroupDeparture {
    */
   leaveIfOver(group: Pick<GroupSession, 'running' | 'leave'>): void {
     if (group.running && !this.busy) group.leave('manual');
+  }
+
+  /**
+   * C'est l'heure d'une balade, à `atM` du départ (arrivé en retard : là où est le groupe). Pas de séance ni de rythme :
+   * la sortie, libre, repart sur le parcours. En échec, rien ne bouge (comme `depart`).
+   */
+  departBalade(plan: GroupPlan, atM: number): { ok: true } | { ok: false; reason: 'missed' | 'run' } {
+    const { workout, ride } = this.deps;
+    if (this.deps.runActive()) return { ok: false, reason: 'run' };
+    if (!this.deps.trainerConnected()) return { ok: false, reason: 'missed' };
+    this.busy = true;
+    try {
+      this.deps.stopFollowing();
+      if (workout.running) workout.stop('départ du groupe');
+      this.deps.enterRide();
+      if (ride.active) ride.joinCourse(plan.courseId, this.deps.massKg(), atM);
+      else ride.start(this.deps.massKg(), plan.courseId, undefined, undefined, this.deps.carriedM(), atM);
+      return { ok: true };
+    } finally {
+      this.busy = false;
+    }
   }
 
   /**

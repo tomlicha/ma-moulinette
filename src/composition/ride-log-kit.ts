@@ -1,4 +1,5 @@
 /** Le carnet des sorties : sa tenue pendant la sortie et son envoi au compte. Chargé à part (composition/ride-log.ts). */
+import { rideCompany } from '../app/ride-company';
 import { RideKeeper, type RideMoment } from '../app/ride-keeper';
 import type { RideFrame } from '../app/ride-session';
 import { plannedDay } from '../domain/workout/schedule';
@@ -30,9 +31,7 @@ export function createRideLogKit(w: Wiring) {
       speedKmh: s.speedKmh,
       distanceM: recordedM,
       altitudeM: s.altitudeM,
-      together: w.rideSession.paced || w.follow.state !== undefined,
-      // Les comptes des autres membres du groupe : de quoi dire, après coup, avec qui on a roulé.
-      companions: w.rideSession.paced ? w.group.members().flatMap((m) => (m.uid && m.uid !== w.accountUserId ? [m.uid] : [])) : [],
+      ...rideCompany({ paced: w.rideSession.paced, following: w.follow.state !== undefined, group: w.group, me: w.accountUserId }),
       simulated: w.trainerCtl.device instanceof SimulatedTrainer && !simulatedCounts(),
       roads: () => w.journey.riddenRoads(s.distanceM),
     };

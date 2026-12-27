@@ -46,6 +46,7 @@ export function composeRide(w: Wiring): void {
     ftp: () => w.readFtp(),
     riders: () => w.ridersHere(),
     assist: () => w.follow.assist,
+    boost: () => w.boost?.() ?? 1,
     // Palier en roue libre : le cycliste roule comme à plat, quelle que soit la pente du parcours.
     flat: () => w.workoutSession.state?.step.kind === 'free',
   });

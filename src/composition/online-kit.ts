@@ -1,7 +1,9 @@
 /** Rouler avec d'autres, une fois qu'on y touche : le panneau, la salle d'attente, le départ et la séance de groupe. Chargé à part (composition/online.ts). */
 import type { FriendsList } from '../app/friends-list';
+import { GroupEntry } from '../app/group-entry';
 import type { GroupInvite, GroupLeaveReason, GroupPlan } from '../app/group-session';
-import type { RidePacing } from '../domain/group/group-pace';
+import { BALADE_CHOICES } from '../domain/group/balade';
+import { GroupPace } from '../domain/group/group-pace';
 import type { Workout } from '../domain/workout/model';
 import type { GroupState, OnlineRider } from '../infra/net/group-protocol';
 import { setupDeparturePill } from '../ui/online/departure-pill';
@@ -9,6 +11,7 @@ import { friendErrorText, groupPill, inviteAllowed, leftNoticePlace, leftText } 
 import { setupOnlinePanel, type CreatePlan, type LobbyLive } from '../ui/online/online-panel';
 import { followEndText } from '../ui/ride/follow-view';
 import { byId as $ } from '../ui/shared/dom';
+import { createBaladeKit } from './balade-kit';
 import { createGroupRideKit } from './group-ride-kit';
 import type { Wiring } from './wiring';
 
@@ -19,9 +22,7 @@ export interface OnlineKitDeps {
   /** Pourquoi on ne peut pas rejoindre un coureur. */
   riderBlock(): string | undefined;
   trainerBlock(): string | undefined;
-  // Fournis par le lancement, qui les a déjà : les importer d'ici éclaterait ses modules en fichiers de plus (budget).
-  /** Le rythme d'un groupe. */
-  pace(plan: GroupPlan): RidePacing;
+  // Fourni par le lancement, qui l'a déjà : l'importer d'ici éclaterait ses modules en fichiers de plus (budget).
   /** Le profil d'une séance, à ma FTP. */
   profile(workout: Workout): SVGElement;
 }
@@ -37,18 +38,20 @@ export interface OnlineKit {
   notice(text: string): void;
 }
 
-export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, trainerBlock, pace, profile }: OnlineKitDeps): OnlineKit {
+export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, trainerBlock, profile }: OnlineKitDeps): OnlineKit {
   const groups = w.group;
+  /** Le rythme d'un groupe. */
+  const pace = (plan: GroupPlan) => new GroupPace(plan.workout, () => groups.elapsedMs(), plan.ref);
   const courseName = (id: string) => w.journey.network.course(id)?.name ?? id;
 
-  /** Une séance de groupe pilote le trainer : sans ERG, on le dit et on n'y entre pas. */
-  const ergReady = (): boolean => {
-    panel.notice(w.trainerCtl.canErg ? '' : 'Une séance de groupe pilote ton trainer en ERG : il doit savoir le faire.');
-    return w.trainerCtl.canErg;
-  };
-  const joinGroup = (id: string) => {
-    if (ergReady()) groups.join(id);
-  };
+  const entry = new GroupEntry({
+    canErg: () => w.trainerCtl.canErg,
+    notice: (text) => panel.notice(text),
+    resolve: (value) => w.catalog.resolve(value),
+    groups,
+    ref: () => ({ ftpW: w.readFtp(), massKg: w.riderInputs.rideMassKg }),
+  });
+  const joinGroup = (id: string) => entry.join(id);
 
   const panel = setupOnlinePanel(
     $<HTMLDialogElement>('online-panel'),
@@ -66,11 +69,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
         });
       },
       joinGroup,
-      createGroup: (startInS, workoutValue, courseId) => {
-        const workout = w.catalog.resolve(workoutValue);
-        // Le groupe prend l'allure de son créateur : sa FTP et sa masse du moment fixent la vitesse de tous.
-        if (workout && ergReady()) groups.create(workout, courseId, startInS, { ftpW: w.readFtp(), massKg: w.riderInputs.rideMassKg });
-      },
+      createGroup: (startInS, workoutValue, courseId) => entry.create(startInS, workoutValue, courseId),
       leaveGroup: () => groups.leave('manual'),
       warmUp: () => {
         panel.close();
@@ -114,7 +113,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     const home = w.homeWorkouts.choice;
     // `home` reste proposée même rangée (séance planifiée passée), quand le cycliste l'a choisie pour la refaire.
     const { mine, samples } = w.catalog.choices('ride', home);
-    return { workouts: [...mine, ...samples], courses: w.journey.network.courses.filter((c) => !c.sport), workoutValue: home, courseId: w.home.selectedCourseId() };
+    return { workouts: [...BALADE_CHOICES, ...mine, ...samples], courses: w.journey.network.courses.filter((c) => !c.sport), workoutValue: home, courseId: w.home.selectedCourseId() };
   };
 
   const showList = () => panel.render(withFriends(groups.online.riders), groups.online.groups, groups.online.total);
@@ -152,6 +151,7 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
 
   /** La séance partie : départ, recalage, dérive. */
   const departure = createGroupRideKit(w, pace, () => panel.close());
+  const balade = createBaladeKit(w, departure, $<HTMLButtonElement>('balade-leave'));
 
   groups.on('online', showList);
   friends.on('changed', showList);
@@ -164,7 +164,8 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
     const line = g ? `${g.id}, ${g.members.length} membre(s), ${groups.isLeader ? 'créateur' : 'invité'}` : '';
     if (line !== loggedGroup && (loggedGroup = line)) w.log(`séance de groupe : ${line}, départ dans ${Math.round(-groups.elapsedMs() / 1000)} s`);
     refresh();
-    w.crowd.setGroupLine(g && groups.running ? groupPill(g.members.length) : undefined);
+    // En balade, la pastille est tenue par balade-kit.ts.
+    if (!groups.running || groups.formed) w.crowd.setGroupLine(g && groups.formed ? groupPill(g.members.length) : undefined);
   };
   groups.on('changed', onGroup);
 
@@ -206,10 +207,12 @@ export function createOnlineKit(w: Wiring, { friends, withFriends, riderBlock, t
   return {
     open: openPanel,
     invite: (i) => {
+      entry.invited(i);
       if (canInvite()) pill.invite(i);
     },
     depart: (plan) => {
       if (groups.group?.id !== plan.id) return; // quitté le temps du chargement
+      if (plan.workout.freeRide) return balade.start(plan);
       const out = departure.depart(plan);
       if (!out.ok) return groups.leave(out.reason);
       before = out.before;

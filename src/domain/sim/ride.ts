@@ -40,10 +40,14 @@ export class Ride {
   private draft = 0;
   private flat = false;
 
+  /** `startM` : où l'on part sur le trajet, en m (on rejoint une balade en route). */
   constructor(
     readonly route: Course,
     readonly rider: RiderParams = DEFAULT_RIDER,
-  ) {}
+    startM = 0,
+  ) {
+    this.dist = startM;
+  }
 
   /**
    * Part de la traînée de l'air épargnée par l'aspiration derrière un autre coureur (0 à 1), à rafraîchir quand les autres
