@@ -1,0 +1,30 @@
+/* Le segment sous la puissance (hud.css pour l'échelle et les couleurs). Rien à toucher ; rien sous 16 px de scène. */
+.hud-segment {
+  position: absolute; box-sizing: border-box; top: calc(100% + 8px); left: 50%; translate: -50% 0; width: 400px; max-width: max(100%, 400px);
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 16px; border-radius: 14px; text-align: center;
+  background: var(--hud-panel-flat); border: 1px solid var(--hud-edge); box-shadow: var(--hud-shadow);
+}
+.hud-segment[hidden] { display: none; }
+.hud-segment strong { font-size: 20px; font-weight: 700; }
+.hud-segment p { margin: 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+.hud-segment[data-tone='go'] strong { font-size: 30px; color: var(--hud-accent); }
+.hud-segment[data-tone='running'] p:first-child,
+.hud-segment[data-tone='result'] p:first-child { font-size: 38px; font-weight: 700; line-height: 1.1; }
+/* Le carrefour (qu'on touche) et le bandeau de défi passent devant, quelques secondes ; le message de séance reste au-dessus. */
+.hud-stage:has(.hud-junction:not([hidden]), .hud-challenge:not([hidden])) .hud-segment { display: none; }
+.hud-stage:has(.hud-message:not([hidden])) .hud-segment { top: calc(100% + 84px); }
+/* Téléphone : la largeur du bloc central. */
+.hud.compact .hud-segment { width: 100%; max-width: none; padding: 6px 10px; }
+.hud.compact .hud-segment strong { font-size: 17px; }
+.hud.compact .hud-segment p { font-size: 16px; }
+.hud.compact .hud-segment[data-tone='go'] strong { font-size: 26px; }
+.hud.compact .hud-segment[data-tone='result'] p:first-child { font-size: 30px; }
+/* En plein effort, une seule rangée (temps, arrivée) : la route et le cycliste restent visibles. */
+.hud.compact .hud-segment[data-tone='running'] { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 10px; }
+.hud.compact .hud-segment[data-tone='running'] strong { display: none; }
+.hud.compact .hud-segment[data-tone='running'] div { display: contents; }
+.hud.compact .hud-segment[data-tone='running'] p:first-child { font-size: 26px; }
+/* Sur le profil, les mêmes losanges que sur la carte : blanc au départ, noir à l'arrivée. */
+.seg-mark { stroke-width: 1.6; }
+.seg-mark.depart { fill: #FFFFFF; stroke: #14171A; }
+.seg-mark.arrivee { fill: #14171A; stroke: #FFFFFF; }
