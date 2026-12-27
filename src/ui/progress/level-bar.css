@@ -10,11 +10,8 @@
 .hud[data-sport='run'] .hud-level { display: none; }
 .hud:not([data-sport='run']):has(.hud-level) :is(.hud-message, .hud-junction, .hud-challenge) { margin-top: 29px; }
 
-/* Téléphone couché : le bloc central est une grille, la barre en prend la première rangée. */
-.hud.compact .hud-level { grid-column: 1 / -1; grid-row: 1; gap: 8px; }
+/* Téléphone couché : la barre se resserre. */
+.hud.compact .hud-level { gap: 8px; }
 .hud.compact:not([data-sport='run']):has(.hud-level) :is(.hud-message, .hud-junction, .hud-challenge) { margin-top: 24px; }
-.hud.compact:not([data-sport='run']):has(.hud-level) :is(.hud-power-main, .hud-side) { grid-row: 2; }
-.hud.compact:not([data-sport='run']):has(.hud-level) .hud-metrics { grid-row: 3; }
-.hud.compact:not([data-sport='run']):has(.hud-level) .hud-zbar { grid-row: 4; }
 
 @media (prefers-reduced-motion: reduce) { .hl-track i { transition: none; } }

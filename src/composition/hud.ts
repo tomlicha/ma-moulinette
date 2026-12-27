@@ -50,6 +50,7 @@ export function composeHud(w: Wiring): void {
       w.rideControls.showPending(!!name);
       return name;
     },
+    balance: () => w.balance?.(),
   });
 
   w.renderHud = () => presenter.render();

@@ -50,6 +50,12 @@ export function createMemoryAccountStore(now: () => number = () => Date.now()): 
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
     },
+    async renewSession(tokenHash, validAt, expiresAt) {
+      const s = sessions.get(tokenHash);
+      if (!s || s.expiresAt <= validAt) return false;
+      sessions.set(tokenHash, { ...s, expiresAt });
+      return true;
+    },
     async userCreatedAt(userId) {
       return users.has(userId) ? created.get(userId) : undefined;
     },

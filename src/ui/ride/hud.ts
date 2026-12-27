@@ -49,6 +49,8 @@ export interface HudInput {
   heartRateZone?: string;
   cadenceRpm?: number;
   speedKmh?: number;
+  /** Équilibre des jambes : présent dès qu'un capteur de puissance est connecté, `leftPct` quand il est sûr. */
+  balance?: { leftPct?: number };
   /** Puissance moyenne depuis le début de la séance. */
   averagePowerW?: number;
   ftpW: number;
@@ -143,27 +145,30 @@ const TEMPLATE = `
 
   <section class="hud-p hud-center">
     <div class="hud-power">
-      <div class="col hud-power-main">
-        <span class="lab" data-h="powerLab">Puissance 3 s</span>
-        <span style="display:flex; align-items:baseline; gap:4px"><span class="n" data-h="power">–</span><span class="hud-unit"><span class="hud-wo-speed" data-when="workout"><span data-h="woSpeed">–</span> km/h</span><span class="unit" data-h="powerUnit">W</span></span></span>
+      <div class="hud-top">
+        <span class="hud-big">
+          <span class="n hud-power-main" data-h="power">–</span><span class="unit" data-h="powerUnit">W</span>
+          <span class="hud-goal" data-when="workout"><i aria-hidden="true">→</i><span class="n hud-zfg" data-h="target">–</span><span class="u" data-h="targetUnit">W</span></span>
+        </span>
+        <span class="hud-tags">
+          <span class="hud-pill" data-h="zone" data-when="not-workout">–</span>
+          <span class="hud-pill" data-h="woZone" data-when="workout">–</span><span class="hud-chip" data-h="woChip" data-when="workout">ERG</span>
+        </span>
+      </div>
+      <div class="hud-sub lab">
+        <span class="hud-power-lab" data-h="powerLab">Puissance 3 s</span>
         <span class="hud-wo-avg" data-when="workout">moy. <span data-h="woAvg">–</span> W</span>
+        <span data-when="not-workout"><span data-h="pctFtp">–</span> <span data-h="pctLab">% de la FTP</span></span>
+        <span class="hud-wo-line" data-when="workout"><span>écart <span data-h="delta">–</span> <span data-h="deltaUnit">W</span></span><span data-h="range"></span></span>
       </div>
-      <div class="divider"></div>
-      <div class="hud-metrics">
-        <div class="col" data-when="workout"><span class="lab">Cible</span><span class="n hud-zfg" style="font-weight:700" data-h="target">–</span><span class="u" data-h="targetUnit">W</span></div>
-        <div class="col"><span class="lab">FC</span><span class="n" data-h="hr">–</span><span class="u" data-h="hrUnit">bpm</span></div>
-        <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
-        <div class="col" data-when="not-workout"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
-      </div>
+    </div>
+    <div class="hud-metrics">
+      <div class="col"><span class="lab">FC<span data-h="hrZone"></span></span><span class="n" data-h="hr">–</span><span class="u">bpm</span></div>
+      <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
+      <div class="col hud-speed"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
+      <div class="col hud-balance" data-h="balanceCol" hidden><span class="lab">G / D</span><span class="n" data-h="balance">–</span><span class="u">%</span></div>
     </div>
     <div class="hud-zbar" data-h="zbar"></div>
-    <div class="hud-side">
-      <div class="row lab" data-when="not-workout"><span class="hud-pill" data-h="zone">–</span><span><span data-h="pctFtp">–</span> <span data-h="pctLab">% de la FTP</span></span></div>
-      <div class="row lab" data-when="workout">
-        <span class="hud-wo-line"><span class="hud-pill" data-h="woZone">–</span><span class="hud-chip" data-h="woChip">ERG</span><span>écart <span data-h="delta">–</span> <span data-h="deltaUnit">W</span></span></span>
-        <span data-h="range"></span>
-      </div>
-    </div>
   </section>
 
   <section class="hud-p hud-bottom">
@@ -387,11 +392,13 @@ export class RideHud {
     this.text('pctLab', run ? '% du seuil' : '% de la FTP');
     this.text('dotTrainerLab', run ? 'Tapis' : 'Home trainer');
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
-    this.text('hrUnit', i.heartRateZone ? `bpm · ${i.heartRateZone}` : 'bpm');
+    this.text('hrZone', i.heartRateZone ? ` · ${i.heartRateZone}` : '');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
+    this.node('balanceCol').hidden = !i.balance;
+    const left = i.balance?.leftPct === undefined ? undefined : Math.round(i.balance.leftPct);
+    this.text('balance', left === undefined ? '–' : `${left}/${100 - left}`);
     const speed = i.speedKmh === undefined ? '–' : fmt1(i.speedKmh);
     this.text('speed', speed);
-    this.text('woSpeed', speed);
     this.text('woAvg', i.averagePowerW === undefined ? '–' : String(i.averagePowerW));
     if (run) {
       this.text('power', run.paceSPerKm === undefined ? '–' : formatPace(run.paceSPerKm));
@@ -604,6 +611,7 @@ export class RideHud {
     this.text('target', free ? 'libre' : band ? `${s.targetRangeW!.fromW}–${s.targetRangeW!.toW}` : String(s.targetW));
     this.node('targetUnit').hidden = free;
     this.node('target').dataset.z = free ? '' : z.id;
+    this.node('target').classList.toggle('long', band);
     this.zone('woZone', free && p === undefined ? '' : z.id, free && p === undefined ? '–' : z.label);
     const delta = band && p !== undefined
       ? p < s.targetRangeW!.fromW ? signed(p - s.targetRangeW!.fromW) : p > s.targetRangeW!.toW ? signed(p - s.targetRangeW!.toW) : 'dans la plage'
@@ -659,6 +667,7 @@ export class RideHud {
     this.text('targetUnit', '/km');
     this.node('targetUnit').hidden = free;
     this.node('target').dataset.z = zid;
+    this.node('target').classList.remove('long');
     this.zone('woZone', zid, zname);
     const gap = paceGapS(paceNow, target);
     this.text('delta', gap === undefined ? '–' : signed(gap));

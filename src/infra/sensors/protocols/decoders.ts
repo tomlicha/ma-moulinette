@@ -38,6 +38,8 @@ export function decodeIndoorBikeData(b: Uint8Array): Omit<Measurement, 't'> {
 /** Cycling Power Measurement (0x2A63) : puissance, et cadence si les données de manivelle sont présentes. */
 export interface CyclingPowerFrame {
   powerW: number;
+  /** Part de la jambe gauche, en %, quand le capteur mesure les deux. */
+  leftPct?: number;
   crank?: { revs: number; time1024: number };
 }
 
@@ -45,7 +47,11 @@ export function decodeCyclingPower(b: Uint8Array): CyclingPowerFrame {
   const r = new Reader(b);
   const flags = r.u16();
   const frame: CyclingPowerFrame = { powerW: r.s16() };
-  if (flags & 0x0001) r.skip(1); // équilibre pédales
+  if (flags & 0x0001) {
+    // Demi pour cent, de 0 à 200. La référence annoncée (bit 1) est « gauche » ou « inconnue » : on la lit comme la gauche.
+    const balance = r.u8();
+    if (balance <= 200) frame.leftPct = balance / 2;
+  }
   if (flags & 0x0004) r.skip(2); // couple cumulé
   if (flags & 0x0010) r.skip(6); // roue : tours (u32) + temps (u16)
   if (flags & 0x0020) frame.crank = { revs: r.u16(), time1024: r.u16() };

@@ -36,6 +36,8 @@ export interface HudPresenterContext {
   run?: () => { frame: RunFrame; climbM: number } | undefined;
   /** Un tapis ou un capteur de foulée répond. */
   runDeviceConnected?: () => boolean;
+  /** L'équilibre des jambes, si un capteur de puissance est connecté (composition/power-meter.ts). */
+  balance?: () => { leftPct?: number } | undefined;
   /** La zone cardiaque d'un battement, si le coureur a importé les siennes. */
   hrZone?: (bpm: number, sport: Sport) => string | undefined;
   /** La séance qui attend le premier coup de pédale. */
@@ -82,6 +84,7 @@ export class HudPresenter {
       powerWindowS: short ? SHORT_WINDOW_MS / 1000 : 3,
       ...this.heart('bike'),
       cadenceRpm: readings.liveCadenceRpm(),
+      balance: this.c.balance?.(),
       // Pendant la sortie, la vitesse virtuelle (celle qui fait avancer la vue) ; sinon celle mesurée par le trainer.
       speedKmh: live ? live.speedKmh : readings.speedKmh(),
       averagePowerW: this.c.workoutAverage.averageW,

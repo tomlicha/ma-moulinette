@@ -610,6 +610,25 @@ La première cascade de `SunLight` allait jusqu'à 22 m : sur un téléphone en 
 
 `ShadowRelief` gagne un palier avant le retrait. **Allégées** après quinze secondes (hors lancement, cadence déjà à 30) dont plus d'un quart des images au-delà de 40 ms, quelle que soit la résolution : les autres coureurs ne projettent plus d'ombre (`OthersLayer.setShadows`) et la carte d'ombre est divisée par deux (l'ombre du cycliste redevient douce : 6,8 cm par texel sur téléphone). **Retirées** ensuite comme avant (une minute au plancher de résolution). Pas de retour en arrière pendant une sortie ; l'allègement n'est pas retenu d'un lancement à l'autre.
 
+## Le sol des abords du départ, précalculé par course (26 décembre 2026)
+
+Après le monde précalculé, le plus gros poste restant au lancement d'un Pixel 9 était le sol proche du départ : `terrain.primeSteps` construit une trentaine de morceaux de 128 m (13 à 28 en maille fine de 4 m) avant la première image, soit 4,7 s sur 24 à froid. Chaque sommet appelle `groundColor` (bruits, route la plus proche, lac, ville) et `meadowBase`, et lit le relief neuf fois.
+
+Le départ d'une course est toujours le même : `npm run bake` écrit donc, par course, un fichier `start-<course>-<clé>.bin` (`baked-start-terrain.ts`) avec, pour chaque morceau construit par `primeSteps(x, z, NEAR_TERRAIN_M)`, les hauteurs, les talus et la peinture par sommet (couleur de près et de loin, part de pré, roche, grand modelé, part de ville). Les normales, les parois, l'index et la jupe se recalculent : ils sont rapides. La neige en ville (`snowBed`) lit la part de ville et l'écart à la route, qui sont dans la peinture : le fichier vaut donc pour les trois saisons. `RideView.create` le charge en même temps que le monde de la saison, seulement pour la course lancée ; sans fichier, ou pour un morceau qu'il n'a pas (un départ ailleurs, un morceau en maille différente), le calcul reprend comme avant. `Terrain.useSamples` rend chaque échantillon une seule fois.
+
+Tailles (gzip) : Col et Rive 904 Kio, Arc-en-ciel 762, Alpe d'Huez 702, Montréal 701, Vélodrome et Stade 493, Tremblant 471. Seul celui de la course lancée se télécharge.
+
+Un test (`baked-start-terrain.test.ts`) compare, octet pour octet, tous les attributs de chaque morceau relu avec ceux du calcul, en été et en hiver.
+
+Mesure sur le Pixel 9 réel (paysage vérifié, builds de production, Col, Noël et hiver, 12 passes ABBA sans pause, la chaleur incluse : 34,5 → 37,9 °C, grand cœur de 3,0 à 1,9 GHz), médiane de 6 :
+
+| | avant | après |
+|---|---|---|
+| construction du sol proche (`prime`) | 6,3 s | 1,4 s |
+| première image | 36,2 s | 31,0 s (−14 %) |
+
+À froid (premières passes, 34,5 à 35,6 °C) : première image 26,4 s → 23,5 s, `prime` 4,4 s → 1,0 s. Le monde, les shaders et les tâches longues ne bougent pas. Ce qu'il reste de `prime` est la jointure des morceaux, les parois et le décor proche (`decor.primeSteps`).
+
 ## Les rues de Montréal et le décor de Noël en tranches (25 décembre 2026)
 
 Suite de la régression du 24 décembre ci-dessus. En décembre l'application tourne avec **Noël et l'hiver** : le banc de la sortie doit s'y mettre (`christmas&hiver` dans la requête), sinon il rate les plus gros blocs. `WORLD_STEPS='30 christmas winter'`, Node, ordinateur, tranches de plus de 30 ms de `buildWorldSteps` :
@@ -758,6 +777,44 @@ Mesure (navigateur, Col, Noël + hiver, mode développement, 4 passages, calcul�
 
 Le fichier `winter-xmas` pèse 2,18 Mo, les deux autres 1,81 et 1,88 Mo (gzip). Les accélérations (vélodrome, route) touchent aussi le monde calculé, mais leur effet (≈ 100 à 150 ms) se perd dans le bruit du navigateur ; il se lit dans la mesure par instruction ci-dessus. Aucun Pixel 9 mesuré. **Reste** : eau, montagnes réelles et route du ciel (≈ 350 ms à elles trois, 3 à 12 Mo de géométrie : à accélérer plutôt qu'à écrire), les textures d'usure du sol (0,5 s), et les shaders (14 s sur ×4), premier poste.
 
+## Le lancement en production sur un vrai Pixel 9 (26 décembre 2026)
+
+Le banc compilé comme l'application (`BENCH_OUT=… npx vite build -c tools/perf/vite.bench.config.ts`, puis `vite preview` ; code minifié, monde précalculé, three.js à part), sur le Pixel 9 par USB (`ANDROID=1`), Col Noël + hiver, `quality=low`, 923 × 411, WebGL2, main du 26/12 avec #342 et #346. Six passages de suite ; le téléphone chauffe (33,7 → 37 °C).
+
+| Passage (téléphone froid → chaud) | 1er (cache vide) | 2e | 3e | 4e | 5e | 6e |
+|---|---|---|---|---|---|---|
+| Première image | 24,4 s | 24,9 s | 25,3 s | 34,9 s | 39,2 s | 37,6 s |
+| dont `compileMs` | 3,8 s | 3,5 s | 3,9 s | 5,7 s | 5,8 s | 5,5 s |
+| Tâches longues du lancement | 4,4 s | 4,8 s | 4,7 s | 6,7 s | 8,8 s | 7,3 s |
+
+Chronologie du premier passage (ms depuis la navigation) : GPU prêt 1 768 → mise en page 4 831 → **monde construit 15 983 (11,2 s)** → préparation du terrain et du décor proches 20 283 (4,3 s) → shaders 24 128 (3,8 s) → première image 24 380. `ride:rest` (tous les programmes préparés en tâche de fond) arrive 13 à 16 s plus tard. En roulant : 56 à 58 i/s à froid, 50 à 54 i/s à chaud (plafond de l'écran à 60 ; 95e centile 33 ms à chaud).
+
+Constats :
+- **Le serveur de dev ne change presque rien au lancement** (25 à 26 s mesurés sur le même téléphone, monde précalculé à jour). Les 51 s de l'essai ci-dessus venaient de fichiers précalculés périmés dans les arbres de test (leur clé ne correspondait plus au code : le monde se recalculait en entier). **Avant tout banc de lancement, relancer `npm run bake` dans l'arbre mesuré.**
+- **Le monde reste le premier poste du lancement, même précalculé : 11 s sur 24**, puis le terrain et le décor proches (4 s) et les shaders (4 s). Les prochains gains se jouent là.
+- **La chauffe pèse plus que n'importe quel réglage** : +50 % de lancement entre le premier et le quatrième passage de suite.
+- Mesuré sur le réseau local (USB) : le téléchargement de ~12 Mo (monde précalculé, three.js, modèles) n'est pas compté.
+
+### Ce qui est encore calculé malgré le précalcul (profil du lancement, 26 décembre 2026)
+
+Profil du processeur du lancement entier, Pixel 9 (serveur de dev, monde précalculé à jour), temps propre par fonction : `nearestRoad` 1,7 s, `groundAlt` 1,3 s, `groundColor` 1,2 s, ramasse-miettes 1,1 s, `heavySteps` 0,8–1,1 s, `query` 0,7 s, `fromBufferAttribute` 0,6 s, `valueNoise` 0,6 s, `waterAt` 0,5 s, `scan`, `fade`, `queryNearest`, `computeVertexNormals`, `bendRadius`, `roundBends` de 0,3 à 0,4 s chacun. Qui les appelle (profil ordinateur, mêmes proportions) : **les cases de terrain proches du départ** (`primeSteps` → `updateSteps` → `build` → `gridMeshSteps` → `groundColor` / `groundAlt` → `nearestRoad`) et **la végétation et les bordures** (`sow` → `verge` → `tuftSteps` → `groundY`). Le terrain lointain (`backdropSteps`) et les bâtiments réels ne pèsent presque rien (précalculés). Ce qui reste, c'est donc le terrain et la végétation **autour du point de départ**, recalculés à chaque lancement alors que le départ d'une course ne change pas.
+
+### Les textures du sol dans un worker (26 décembre 2026)
+
+Relevé étape par étape du lancement sur le Pixel 9 (Col Noël + hiver, monde précalculé, téléphone froid, première image à 24,5 s ; chaque étape en ms de la page, `timed` autour des `yield*` de `buildWorldSteps`) : terrain proche du départ 4 730, route 2 200, relief lointain 1 453, **usure du sol (`bakeGroundWear`) 1 414**, décor proche 1 269, **bruit (`bakeNoise`) 956**, lieux 932, bâtiments réels 852, eau 709, montagnes 350, route du ciel 302, Noël 236.
+
+Le bruit et l'usure du sol (2,4 s) ne dépendent ni de la course ni du départ : une fonction pure de `scale` (1 ou 0,5). **Retenu** : `TextureBakeJob` (`world/texture-bake-job.ts`) les fait calculer par un worker (`texture-bake.worker.ts`, 6 Kio, rien d'autre que les peintres purs : `core/noise-bytes.ts`, `ground-paint.ts`) dès que `RideView.create` démarre, pendant le plan du monde ; la vue attend sa réponse après le plan (`textures.settled`), installe les octets (`adoptNoise`, `adoptGroundWear`, transférés sans copie) et le monde trouve `bakeNoise` / `bakeGroundWear` sans rien à faire. Sans worker (tests, vieux navigateur) ou s'il échoue : le monde calcule comme avant. Pas de téléchargement de plus (le précalcul en fichier aurait coûté 1,3 Mo de bruit).
+
+Pixel 9, bundles de production, **à chaud** (38 °C, gros cœur de 1,4 à 2 GHz, passages enchaînés sans attendre le refroidissement, 12 passages en ABBA, médiane de 6) :
+
+| | main | Textures dans un worker |
+|---|---|---|
+| Construction du monde (`ride:world` − `ride:layout`) | 20,6 s | **16,3 s** (−21 %) |
+| Première image | 44,4 s | **40,4 s** (−9 %) |
+| Shaders / tâches longues | 6,2 s / 9,2 s | 6,8 s / 9,2 s (inchangés) |
+
+Le premier passage de main (29 s, avant que le téléphone ne soit au plafond de chauffe) a lancé le tableau à froid : écarté de la médiane, il montre surtout que la chauffe pèse plus (+50 %) que n'importe quelle optimisation de lancement. Chauffé, le gain en secondes est plus grand qu'à froid (4,3 s contre 2,4 s de travail retiré) : le processeur ralenti rend chaque milliseconde de la page plus chère.
+
 ## Le décor de Noël : un lot par sorte d'objet, pas par case (26 décembre 2026)
 
 Recensement du Col (Noël + hiver) : **6 209 lots d'instances, dont 5 700 de 16 instances ou moins**. Presque tous sont ceux de Noël : le décor était rangé par cases de 300 m, une par sorte d'objet (sapin, cadeau, bonhomme, sucre d'orge, poteau, et cordon, ampoules et halo des deux guirlandes), soit onze lots par case et 2 à 6 instances chacun. À chacun son état de nœuds (three.js y met l'identité du lot) et son appel de dessin, pour tous les passages d'ombre.
@@ -778,7 +835,20 @@ Banc (Col, Noël ou hiver seul, 8 km/h, téléphone ×4 `quality=low`) : l'hiver
 | Lancement, `compileMs` ordinateur / téléphone ×4 | 1,88 s / 14,1 s | **1,53 s / 11,5 s** (−18 %) |
 | Première image, ordinateur / téléphone ×4 | 8,0 s / 48,1 s | 7,5 s / 45,5 s |
 
-Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est plus écarté par case) ; sur un GPU lent plutôt que sur un processeur lent, le gain serait donc moindre. À surveiller sur un vrai téléphone.
+Le prix : 9 à 11 % de triangles en plus (ce qui est derrière le cycliste n'est plus écarté par case).
+
+**Sur un vrai Pixel 9** (Chrome 159, serveur de dev par USB, 923 × 411, `quality=low`, Col Noël + hiver, 8 km/h, `ANDROID=1` dans `tools/perf/run-bench.mjs`, trois tours en alternance, médiane de 8 passages) :
+
+| | main | Un lot par sorte |
+|---|---|---|
+| Appels de dessin | 235 | **181** |
+| Triangles | 2,10 M | 2,28 M (+8,5 %) |
+| Processeur par image, 50e / 95e centile | 18,2 / 29,5 ms | **13,9 / 26,2 ms** (−24 % / −11 %) |
+| Images par seconde | 47,5 | **53,3** |
+| Shaders du lancement (`compileMs`) | 6,35 s | **5,21 s** (−18 %) |
+| Première image | 54,1 s | 51,5 s |
+
+Le gain du substitut ×4 (−20 % d'image) se confirme, en processeur (−24 %). La carte graphique du Pixel 9 n'est pas limitante : les triangles en plus ne coûtent rien. **Le téléphone chauffe** (29 → 37 °C en une demi-heure, gros cœur de 3,1 à 1,7–2 GHz, 57 → 44 i/s sur la même version) : les tours alternent les deux versions pour répartir la chauffe, mais les valeurs absolues d'un tour à l'autre ne se comparent pas. Le Pixel 9 tient les 60 i/s à froid ; son lancement reste le point faible (10 s de tâches longues, première image à 24–26 s à froid avec un monde précalculé à jour ; les 51–54 s de ce tableau sont ceux d'un monde recalculé, fichiers précalculés périmés dans ces arbres). Les comparaisons avant / après ci-dessus restent valables : les deux côtés étaient dans le même cas.
 
 ## Les shaders : où va la compilation du lancement (26 décembre 2026)
 

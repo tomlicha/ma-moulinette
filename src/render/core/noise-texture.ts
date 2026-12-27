@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { texture, texture3D, vec2 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import type { Steps } from '../../shared/util/background';
+import { CUBE_PERIOD, CUBE_SIZE, NOISE_PERIOD, NOISE_SIZE, SLICE_Y } from './noise-bytes';
 import { bakeCubeSlices, bakeNoiseRows } from './perlin';
 
 /**
@@ -14,10 +15,6 @@ import { bakeCubeSlices, bakeNoiseRows } from './perlin';
  * plan (x, z) du sol au lieu de l'espace. Le motif se répète toutes les `NOISE_PERIOD` mailles (64 × 45 m pour les
  * bosses des prés, 2,9 km).
  */
-export const NOISE_SIZE = 512;
-export const NOISE_PERIOD = 64;
-/** Plan de coupe du bruit 3D : hors des nœuds de la grille, où un bruit de gradient s'annule. */
-const SLICE_Y = 0.37;
 /** Rangées par étape : 2 à 4 ms chacune (9 ms avec 32, et 29 ms la première fois, avant que le moteur n'ait optimisé le calcul). */
 const ROWS_PER_STEP = 8;
 
@@ -33,8 +30,6 @@ map.colorSpace = THREE.NoColorSpace;
  * Le même bruit en trois dimensions, pour les parois de la roche (une texture de plan n'y varierait pas avec la hauteur) :
  * un octet par texel, quatre texels par maille, 16 mailles de période.
  */
-export const CUBE_SIZE = 64;
-export const CUBE_PERIOD = 16;
 const CUBE_SLICES_PER_STEP = 2;
 const cubeData = new Uint8Array(CUBE_SIZE ** 3);
 const cube = new THREE.Data3DTexture(cubeData, CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
@@ -61,6 +56,22 @@ export function* bakeNoise(): Steps {
   map.needsUpdate = true;
   cube.needsUpdate = true;
 }
+
+/**
+ * Installe le bruit calculé ailleurs (le worker de `world/texture-bake.ts`) : mêmes octets que `bakeNoise`, sans le calcul.
+ * Sans effet si la page l'a déjà.
+ */
+export function adoptNoise(noise: Uint8Array, cubeBytes: Uint8Array): void {
+  if (baked) return;
+  data.set(noise);
+  cubeData.set(cubeBytes);
+  baked = true;
+  map.needsUpdate = true;
+  cube.needsUpdate = true;
+}
+
+/** La texture du plan de bruit (pour les tests). */
+export const noiseMap = () => map;
 
 /**
  * Le bruit au point `xz`, en mailles (comme l'argument de `mx_noise_*`) : `xyz` les trois composantes de

@@ -1,0 +1,13 @@
+/* Le capteur de puissance demande le côté, puis propose le zéro : une carte au milieu de la route, au-dessus de l'invite à pédaler. */
+.meter-card { position: absolute; z-index: 4; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(380px, 92%); padding: 14px 18px; border: 1px solid var(--rg-edge); border-radius: 16px; background: var(--meter-card-bg); color: var(--rg-fg); box-shadow: var(--rg-shadow); font: 600 15px/1.3 Barlow, system-ui, sans-serif; text-align: center; }
+.meter-card { --meter-card-bg: #FFFBF6; }
+@media (prefers-color-scheme: dark) { .meter-card { --meter-card-bg: #181E28; } }
+.meter-card[hidden], .ride:has(.hud[data-sport='run']) .meter-card { display: none; }
+.meter-card b { font-size: 18px; }
+.meter-card-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.meter-card button { min-height: 44px; padding: 0 18px; border: 1px solid var(--rg-edge); border-radius: 12px; background: var(--rg-glass); color: var(--rg-fg); font: 700 15px Barlow, system-ui, sans-serif; cursor: pointer; }
+/* Les trois réponses restent sur une ligne. */
+#meter-card-sides button { padding: 0 14px; }
+.meter-card button:focus-visible { outline: 3px solid var(--rg-fg); outline-offset: 2px; }
+.meter-card button[hidden], .meter-card .meter-card-actions[hidden] { display: none; }
+.meter-card #meter-zero-go { border-color: transparent; background: var(--rg-accent); color: var(--rg-on-accent); }
