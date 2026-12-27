@@ -10,7 +10,7 @@ import { solveBindPose } from '../../src/render/riders/run-pose.ts';
 import { neckTube } from './avatar.ts';
 import { BIKE_FIT } from './bike.ts';
 import { FIGURE, type FaceShape } from './figure.ts';
-import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, toLocal } from './head.ts';
+import { buildEyes, cap, EYE_C, GAZE_UP, gazeFor, hairCover, hairPoints, headFrame, headSdf, helmetCover, neckedHead, skinPaint, skinSdf, strapPaths, toLocal } from './head.ts';
 import { HEADS, type HeadPart } from './heads/heads.ts';
 import { MeshBuilder } from './mesh.ts';
 import { nearestOnMesh } from './mesh-sdf.ts';
@@ -271,6 +271,27 @@ describe.each([
         expect(mm(r(t) - (r(t - H) + r(t + H)) / 2), `${deg}° à ${mm(t)} mm`).toBeLessThanOrEqual(1);
       }
       expect(checked, `${deg}°`).toBeGreaterThan(4);
+    }
+  });
+
+  // Sous la mâchoire, un point visé à mi-chemin du palais partait se poser dans la bouche : la jugulaire était coupée.
+  it.each([
+    ['debout', solveBindPose()],
+    ['sur le vélo', solvePose(BIKE_FIT, BIND_CRANK, solveTorsoAngle(BIKE_FIT))],
+  ] as const)('%s : la jugulaire est d’un seul tenant sous la mâchoire', (_pose, pose) => {
+    const { head } = neckedHead(pose, new Tube(neckTube(pose, false, shape.torso)), undefined, shape.face);
+    const paths = strapPaths(headFrame(pose), head);
+    // Les brins sous la mâchoire, à gauche (2) et à droite (5).
+    for (const branch of [2, 5]) {
+      const pts = paths[branch]!;
+      pts.slice(1).forEach((p, i) => {
+        const from = pts[i]!;
+        expect(mm(from.distanceTo(p)), `brin ${branch}, saut au point ${i + 1}`).toBeLessThan(10);
+        for (let t = 0; t <= 1; t += 0.1) {
+          const q = from.clone().lerp(p, t);
+          expect(mm(head.sdf(q.x, q.y, q.z)), `brin ${branch}, sous la peau avant le point ${i + 1}`).toBeGreaterThan(0.5);
+        }
+      });
     }
   });
 });

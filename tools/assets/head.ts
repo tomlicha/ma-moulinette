@@ -646,16 +646,17 @@ function onSkin(head: Body, F: Frame, l: V3, off: number): Vector3 {
 }
 
 /** Sangles du casque ; renvoie leurs lignes médianes (repère de la tête), que les branches des lunettes enjambent. */
-function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
-  const skin = () => ({ joints: [headBone], weights: [1] });
-  const lines: V3[][] = [];
+/** Le tracé des sangles sur la peau `head` (monde) : de chaque côté, les deux brins de l'oreille et celui sous la mâchoire. */
+export function strapPaths(F: Frame, head: Body): Vector3[][] {
+  const paths: Vector3[][] = [];
   for (const s of [1, -1]) {
     const junction = onSkin(head, F, [s * 0.064, -0.045, -0.004], 0.0025);
     const branches = [
       [onSkin(head, F, [s * 0.075, 0.03, 0.035], 0.003), onSkin(head, F, [s * 0.07, -0.01, 0.02], 0.0025), junction],
       [onSkin(head, F, [s * 0.068, 0.012, -0.068], 0.003), onSkin(head, F, [s * 0.066, -0.022, -0.045], 0.0025), junction],
-      // Sous la mâchoire, le long de son bord, jusqu'à la boucle sous le menton.
-      [junction, ...([[0.046, -0.077, 0.01], [0.03, -0.088, 0.035], [0.013, -0.097, 0.055]] as const).map(([px, py, pz]) => onSkin(head, F, [s * px, py, pz], 0.0025)), onSkin(head, F, [0, -0.1, 0.06], 0.0025)],
+      // Sous la mâchoire, le long de son bord, jusqu'à la boucle sous le menton. Les points sont visés près de la peau du
+      // dessous : la bouche est creuse, et un point à mi-chemin du palais partait s'y poser, coupant la sangle.
+      [junction, ...([[0.046, -0.077, 0.01], [0.03, -0.096, 0.035], [0.013, -0.105, 0.055]] as const).map(([px, py, pz]) => onSkin(head, F, [s * px, py, pz], 0.0025)), onSkin(head, F, [0, -0.108, 0.06], 0.0025)],
     ];
     for (const ctrl of branches) {
       // Points intermédiaires ramenés sur la peau : la sangle épouse les creux (sous la mâchoire).
@@ -669,6 +670,16 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] 
           }
           pts.push(q);
         }
+      paths.push(pts);
+    }
+  }
+  return paths;
+}
+
+function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
+  const skin = () => ({ joints: [headBone], weights: [1] });
+  const lines: V3[][] = [];
+  for (const pts of strapPaths(F, head)) {
       lines.push(pts.map((p) => toLocal(F, p.x, p.y, p.z)));
       b.sweep({
         path: polyline(pts, 0.004),
@@ -681,7 +692,6 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] 
         region: REGION.liner,
         skin,
       });
-    }
   }
   return lines;
 }
