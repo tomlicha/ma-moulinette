@@ -142,6 +142,11 @@ export class WorkoutSession extends TypedEmitter<{
     return true;
   }
 
+  /** La séance choisie a pu changer (plateforme, compte) : la version à jour remplace celle chargée, hors séance. */
+  update(workout: Workout | undefined): void {
+    if (workout && this.chosen && JSON.stringify(workout) !== JSON.stringify(this.chosen)) this.select(workout);
+  }
+
   /**
    * Démarre la séance choisie, avec la FTP du coureur. Sans effet sans séance choisie ou si une séance tourne déjà.
    * `clockS` : séance de groupe, le temps est celui du groupe (secondes depuis son départ) ; on arrive alors au bon palier,

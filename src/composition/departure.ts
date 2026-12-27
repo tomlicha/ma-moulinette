@@ -2,7 +2,7 @@ import type { GarageDeparture } from '../app/garage-departure';
 import type { Wiring } from './wiring';
 
 /** Ce que le reste de l'application demande au départ ; le reste n'existe qu'une fois le relais chargé (rien à arrêter avant). */
-export type Departure = Pick<GarageDeparture, 'phase' | 'start' | 'askFriend'> & Partial<Pick<GarageDeparture, 'cancel' | 'roadOver' | 'leftRoad'>>;
+export type Departure = Pick<GarageDeparture, 'phase' | 'start' | 'askFriend'> & Partial<Pick<GarageDeparture, 'cancel' | 'roadOver' | 'leftRoad' | 'launch' | 'friendRide'>>;
 
 /**
  * « Rouler » : du garage à la route (departure-kit.ts, chargé à part : budget du lancement). Le relais se charge une fois

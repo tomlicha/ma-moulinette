@@ -44,6 +44,13 @@ export class AutoStart {
     this.armed = false;
   }
 
+  /** La séance qui partira au premier coup de pédale ; `waiting` : le départ du garage l'attend sur la route. */
+  pending(waiting = false) {
+    const { rideSession, workoutSession } = this.d;
+    if (!(this.armed || waiting) || rideSession.active || workoutSession.running || this.d.workoutBlocked()) return undefined;
+    return workoutSession.workout;
+  }
+
   get isArmed(): boolean {
     return this.armed;
   }

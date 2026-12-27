@@ -45,6 +45,11 @@ export function composeHud(w: Wiring): void {
     run: () => w.runLive(),
     runDeviceConnected: () => w.runDeviceConnected(),
     hrZone: (bpm, sport) => w.hrZone?.(bpm, sport),
+    pendingWorkout: () => {
+      const name = w.autoStart.pending(w.departure.phase === 'road' && !w.departure.friendRide)?.name;
+      w.rideControls.showPending(!!name);
+      return name;
+    },
   });
 
   w.renderHud = () => presenter.render();
