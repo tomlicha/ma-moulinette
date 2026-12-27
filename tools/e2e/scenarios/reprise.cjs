@@ -8,6 +8,9 @@ const { newContext, sleep } = require('../lib.cjs');
 /** Des modules que l'application importe à la demande au démarrage, sans rattraper leur échec : c'est la reprise qui le juge. */
 const KITS = /\/src\/(ui\/editor\/workout-editor|composition\/departure-kit)\.ts/;
 
+/** Le temps laissé à l'application pour demander un de ces modules : large, un runner de CI est lent. */
+const ASK_MS = 60_000;
+
 /** Le temps que met la page rechargée à arriver : c'est pendant ce temps que l'ancienne vit encore. */
 const SLOW_PAGE_MS = 1500;
 
@@ -19,14 +22,18 @@ module.exports = async function reprise({ browser, url }) {
    * Une page démarrée, qui note dans l'ordre ce qui lui arrive ; `slow.page` retarde sa prochaine arrivée. `kits` : les modules
    * de KITS n'arrivent pas (`'slow'`) ou manquent (`'absent'`). Un import lancé par le scénario ne conviendrait pas : WebKit ne
    * signale pas son rejet (constaté sur iphone13).
+   *
+   * Module retenu, on n'attend pas « load » : WebKit ne l'émet pas tant qu'un import() parti avant lui n'est pas arrivé, et un
+   * runner lent fait partir l'import avant (`goto` et `reload` expiraient). La page est ouverte dès que le module est demandé ;
+   * son « load » est même retenu jusque-là, pour que chaque exécution joue cet ordre. `release()` laisse passer les suivants.
    */
   async function open(kits) {
     const context = await newContext(browser, { viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     const slow = { page: 0 };
-    const asked = [];
-    let firstAsked;
-    const moduleAsked = new Promise((resolve) => (firstAsked = resolve));
+    let holding = kits === 'slow';
+    let asked;
+    const moduleAsked = new Promise((resolve) => (asked = resolve));
     await page.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: null, methods: {} }) }));
     await page.routeWebSocket(/\/api\/world\/ws/, (ws) => ws.close());
     await page.route((u) => u.href === new URL(url).href, async (r) => {
@@ -35,15 +42,14 @@ module.exports = async function reprise({ browser, url }) {
     });
     if (kits) {
       await page.route(KITS, async (r) => {
-        asked.push(new URL(r.request().url()).pathname);
-        firstAsked();
         if (kits === 'absent') return r.fulfill({ status: 404, contentType: 'text/html', body: '' });
+        if (!holding) return r.continue().catch(() => {}); // la page rechargée : « load » doit pouvoir arriver
         // Retenu sans réponse jusqu'à la fermeture du contexte : abandonné après un délai, il pouvait, sur un runner lent,
         // échouer une fois la page rechargée arrivée, et déclencher la reprise à tort.
+        asked(true);
       });
     }
     if (kits === 'slow') {
-      // Diagnostic : « load » n'arrive pas avant qu'un module retenu soit demandé, l'ordre que donne un runner lent.
       await page.route('**/e2e-retient-load', async (r) => {
         await moduleAsked;
         await r.fulfill({ status: 204 }).catch(() => {});
@@ -61,12 +67,12 @@ module.exports = async function reprise({ browser, url }) {
       addEventListener('pagehide', () => note('pagehide'));
       addEventListener('unhandledrejection', (e) => note(`rejet : ${e.reason?.message ?? e.reason}`), true);
     });
-    await page.goto(url, { waitUntil: 'load' }).catch((e) => {
-      throw new Error(`${e.message}\n(modules retenus déjà demandés : ${asked.join(', ') || 'aucun'})`);
-    });
+    await page.goto(url, { waitUntil: kits === 'slow' ? 'domcontentloaded' : 'load' });
+    if (kits === 'slow' && !(await Promise.race([moduleAsked, sleep(ASK_MS)]))) throw new Error('aucun module retenu demandé par la page');
     if (!kits) await page.waitForLoadState('networkidle', { timeout: 60_000 }).catch(() => {});
     const seen = () => page.evaluate(() => ({ recovered: sessionStorage.getItem('mm-recover') !== null, notes: sessionStorage.getItem('e2e-notes') }));
-    return { context, page, slow, seen };
+    const release = () => (holding = false);
+    return { context, page, slow, release, seen };
   }
 
   /** Le rechargement brut de Playwright, sans l'attente que lib.cjs peut lui ajouter : c'est le chargement coupé qu'on teste. */
@@ -89,8 +95,8 @@ module.exports = async function reprise({ browser, url }) {
 
   // 2. Rechargée pendant qu'un module se charge.
   {
-    const { context, page, slow, seen } = await open('slow');
-    await sleep(1500);
+    const { context, page, slow, release, seen } = await open('slow');
+    release();
     slow.page = SLOW_PAGE_MS;
     const cut = await reloadNow(page).then(() => '', (e) => e.message.split('\n')[0]);
     await sleep(3000);
