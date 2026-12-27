@@ -115,6 +115,9 @@ module.exports = async function casque({ browser, url }) {
 
   await page.context().close();
   const failures = [...steps.failures];
-  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  // Le rechargement et le départ interrompent des chargements en cours : WebKit les note sans code de réponse. Une
+  // ressource introuvable, elle, dit son code et reste une erreur.
+  const real = errors.filter((e) => e !== 'console.error: Failed to load resource');
+  if (real.length) failures.push(`erreurs de la page : ${real.join(' | ')}`);
   return { trace: { errors, steps: steps.list }, failures };
 };
