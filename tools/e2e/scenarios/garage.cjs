@@ -35,8 +35,8 @@ module.exports = async function garage({ browser, url }) {
   // Une sortie au carnet, partie à 5 h : le défi « L’aube » est réussi, la vitrine en montre un sur 22.
   await page.evaluate(() => {
     let startMs = Date.now() - 2 * 86_400_000;
-    // Une sortie un 25 décembre réussirait aussi le défi « Lutin » : la veille, alors.
-    if (new Date(startMs).toISOString().slice(5, 10) === '12-25') startMs -= 86_400_000;
+    // Un 25 ou un 31 décembre, un 29 février, la même sortie réussirait un deuxième défi : la veille, alors.
+    if (['12-25', '12-31', '02-29'].includes(new Date(startMs).toISOString().slice(5, 10))) startMs -= 86_400_000;
     const ride = {
       v: 1, id: 'aube1', startMs, endMs: startMs + 3_600_000, updatedAt: startMs, day: new Date(startMs).toISOString().slice(0, 10), startMinute: 300,
       movingS: 3600, pedalingS: 3500, distanceM: 28_000, climbM: 60, workKj: 540, load: 60, ftpW: 200, massKg: 75, best: { s5: 20, s60: 15, s300: 10, s1200: 5 },
