@@ -1,8 +1,8 @@
 'use strict';
 // Le casque au vestiaire du garage : une seule entrée « Casque », avec les volets Couleur et Modèle (l'aéro d'origine, le
-// grimpeur ajouré et le chrono, à tous), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
+// grimpeur ajouré et les deux chronos, à tous), et « Lunettes » avec les volets Modèle et Verres. Vérifie que les cases tiennent
 // dans le panneau (cibles de 44 px, sans défilement), que les coques à part ne sont pas chargées au lancement, qu'elles le
-// sont quand on les porte, que le chrono enfourche le vélo de triathlon, que le choix est gardé après un rechargement,
+// sont quand on les porte, que les chronos enfourchent le vélo de triathlon, que le choix est gardé après un rechargement,
 // qu'on part avec (trainer simulé) et que la course à pied n'a ni modèle ni sous-menu au casque.
 // Captures `.e2e/casque-<profil>-*.png`.
 const path = require('node:path');
@@ -13,7 +13,7 @@ module.exports = async function casque({ browser, url }) {
   page.setDefaultTimeout(60_000);
   const profile = activeProfile()?.name ?? 'desktop';
   const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `casque-${profile}-${name}.png`));
-  const shells = { climb: 0, chrono: 0 };
+  const shells = { climb: 0, chrono: 0, screen: 0 };
   page.on('request', (r) => {
     // Le serveur de dev sert aussi le chemin du fichier comme module (`?import`) : ce n'est pas le modèle.
     const model = !r.url().includes('?import') && /\/helmet-(climb|chrono|screen)(?:-[\w-]+)?\.glb/.exec(r.url())?.[1];
