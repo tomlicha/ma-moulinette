@@ -33,25 +33,27 @@ describe('les autres coques de casque', () => {
     });
   }
 
-  it('le chrono à écran a une visière de 2 mm, bombée comme sur son croquis, qui finit en biais devant l’oreille', () => {
+  it('le chrono à écran a une visière de 2 mm, droite de haut en bas, du front jusque sous le nez', () => {
     const { points } = screen.visor!;
     const half = points.length / 2;
     const gaps = points.slice(0, half).map((p, i) => Math.hypot(...p.map((v, k) => v - points[half + i]![k]!)));
     expect(Math.max(...gaps)).toBeLessThan(0.0021);
-    // Au milieu, elle avance en rond entre son haut et son bas.
+    // La colonne du milieu : une seule droite, sans bombé, de son bas sous le nez à son haut sur le front.
     const column = points.slice(0, half).filter((p) => Math.abs(p[0]) < 1e-6);
     const [a, b] = [column[0]!, column.at(-1)!];
     const [dy, dz] = [b[1] - a[1], b[2] - a[2]];
-    const bulge = Math.max(...column.map(([, y, z]) => Math.abs((y - a[1]) * dz - (z - a[2]) * dy) / Math.hypot(dy, dz)));
-    expect(bulge).toBeGreaterThan(0.006);
-    // Son bord arrière descend vers l’arrière, sans atteindre l’oreille en haut.
-    const rearAt = (low: boolean) => Math.min(...points.filter((p) => (low ? p[1] < -0.05 : p[1] > -0.01)).map((p) => p[2]));
+    for (const [, y, z] of column) expect(Math.abs((y - a[1]) * dz - (z - a[2]) * dy) / Math.hypot(dy, dz)).toBeLessThan(1e-4);
+    expect(b[1]).toBeGreaterThan(0.045); // au-dessus des sourcils
+    expect(a[1]).toBeLessThan(-0.04); // sous le bout du nez
+    expect(a[1]).toBeGreaterThan(-0.062); // au-dessus de la bouche
+    // Son bord arrière descend vers l'arrière et s'arrête devant l'oreille.
+    const rearAt = (low: boolean) => Math.min(...points.filter((p) => (low ? p[1] < -0.05 : p[1] > 0.02)).map((p) => p[2]));
     expect(rearAt(true)).toBeLessThan(rearAt(false) - 0.02);
-    expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(-0.045);
+    expect(Math.min(...points.map((p) => p[2]))).toBeGreaterThan(0.005);
   });
 
   it('le chrono à écran a son cache-oreille et le fond de sa queue noirs', () => {
-    for (const [x, y, z] of [[0.1, -0.05, -0.05], [-0.1, -0.05, -0.05], [0, 0, -0.2]] as const) expect(screen.region(x, y, z)).toBe(REGION.liner);
+    for (const [x, y, z] of [[0.1, -0.04, -0.01], [-0.1, -0.04, -0.01], [0, -0.01, -0.165]] as const) expect(screen.region(x, y, z)).toBe(REGION.liner);
     expect(screen.region(0.1, 0.06, -0.03)).toBe(REGION.shell);
   });
 

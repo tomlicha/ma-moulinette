@@ -34,10 +34,10 @@ export const VISOR_ART = {
     cover: '',
     vents: 'M24 18 L33 16',
   },
-  // Le grand écran : un dôme rond, une queue courte, l'écran bombé et le cache-oreille noir.
+  // Le grand écran : un dôme rond, une queue courte, l'écran droit et le cache-oreille noir.
   screen: {
     shell: 'M4 32 Q7 13 27 10 Q42 11 44 23 Q34 23 28 27 L19 33 Q11 32 4 32 Z',
-    visor: 'M44 23 Q44 33 37 37 L26 36 Q28 30 30 26 Q36 23 44 23 Z',
+    visor: 'M44 23 L40 35 Q39 37 36 37 L26 36 Q28 30 30 26 Q36 23 44 23 Z',
     stripe: 'M8 24 Q14 13 28 12 L30 14 Q17 16 8 24 Z',
     cover: 'M31 25.5 Q28 30 26.5 36 L17 34.5 Q24 28 31 25.5 Z M4 32 Q5 25 8 21 Q10 26 9.5 32 Z',
     vents: 'M34 14 L39 17.5',

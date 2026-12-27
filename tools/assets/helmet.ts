@@ -42,23 +42,23 @@ export interface HelmetDesign {
     bottom: [number, number][];
     /** Visière droite : où commence l'arc de la coque, à l'arrière. */
     from?: number;
-    /**
-     * Visière bombée : elle suit le galbe de la coque au lieu d'être tendue droite, et finit sur ce bord arrière
-     * (z selon y) plutôt qu'en pointe au coin de la coque.
-     */
+    /** Visière coupée en biais : son bord arrière (z selon y), au lieu d'une pointe au coin de la coque. */
     back?: [number, number][];
-    /** De combien la visière bombée avance, à mi-hauteur devant le visage, en plus du galbe de la coque. */
-    bulge?: number;
+    /** Avec `back` : la part de la profondeur de son bord haut que garde son bord bas (moins de 1 : il recule vers le menton). */
+    lean?: number;
   };
+  /** Les attaches noires de l'écran, posées sur chaque flanc à la hauteur `y`, de `from` à `to` (z). */
+  tabs?: { y: number; from: number; to: number; radius: number }[];
   /** Ce qui est noir sur la coque : cache-oreille, fond de la queue. */
   dark?: (x: number, y: number, z: number) => boolean;
   /** Une bande de la seconde couleur au sommet : sa demi-largeur (m) selon z. */
   stripe?: [number, number][];
   /**
    * Une coque tracée d'après ses silhouettes, à la place de l'œuf : selon z, la hauteur de la plus grande largeur
-   * (`waist`), la hauteur au-dessus d'elle (`up`) et la demi-largeur (`half`) ; les sections sont rondes.
+   * (`waist`), la hauteur au-dessus d'elle (`up`) et la demi-largeur (`half`) ; les sections sont rondes. `caps` :
+   * la longueur sur laquelle se ferment l'avant et la queue, pour une coque dont le profil donne lui-même les bouts.
    */
-  loft?: { waist: [number, number][]; up: [number, number][]; half: [number, number][] };
+  loft?: { waist: [number, number][]; up: [number, number][]; half: [number, number][]; caps?: [front: number, tail: number] };
   /** Pan arrière : un plan incliné, à `z` (à la hauteur 0,03), arrondi sur `round`. */
   tail: { z: number; slope: number; round: number };
   /** Hauteur du bord selon z, d'avant en arrière, relevé autour de l'oreille. */
@@ -268,18 +268,38 @@ export function helmetShell(h: HelmetDesign): Helmet {
     for (const line of strutLines) d = Math.min(d, toPolyline([x, y, z], line) - STRUT_R);
     return d;
   };
+  /** Les attaches : de courts bâtonnets au ras de la coque qu'aurait l'écran, donc saillants sur lui. */
+  const tabLines = (h.tabs ?? []).map((t) => {
+    const at = (z: number): V3 => {
+      let lo = 0;
+      let hi = 0.3;
+      for (let i = 0; i < 30; i++) {
+        const x = (lo + hi) / 2;
+        if (cover(x, t.y, z) < 0) lo = x;
+        else hi = x;
+      }
+      return [lo - 0.0015, t.y, z];
+    };
+    return { line: [at(t.from), at(t.to)], radius: t.radius };
+  });
+  const tabs: Sdf = (x, y, z) => {
+    let d = Infinity;
+    for (const t of tabLines) d = Math.min(d, toPolyline([Math.abs(x), y, z], t.line) - t.radius);
+    return d;
+  };
   const solid: Sdf = (x, y, z) => {
     const d = cover(x, y, z);
     const carved = smax(d, -Math.max(vents(x, y, z), -(d + h.ventDepth)), h.soft ?? 0.0012);
     const whole = Math.min(carved, floor(x, y, z), struts(x, y, z));
     // Sous la visière, la coque s'arrête à son arc : il ne reste devant le visage que la visière elle-même.
-    if (visorTop && visorBack) return smax(whole, Math.min(visorTop(z) - y, z - visorBack(y)), 0.0015);
+    if (visorTop && visorBack) return Math.min(smax(whole, Math.min(visorTop(z) - y, z - visorBack(y)), 0.0015), tabs(x, y, z));
     return visorTop && z > h.visor!.from! ? smax(whole, visorTop(z) - y, 0.0015) : whole;
   };
 
   const altLine = keys(h.altLine);
   /** Zone de couleur : ouvertures et mousse sombres, bas des flancs et de la queue de la seconde couleur. */
   const region: Sdf = (x, y, z) => {
+    if (tabs(x, y, z) < 0.0008) return REGION[h.regions.liner];
     if (struts(x, y, z) < 0.0008 && cover(x, y, z) < -0.002) return REGION.shellCore;
     // Le joint sombre qui sépare la visière de la coque, et le dessous de celle-ci.
     if (visorTop && z > (visorBack ? visorBack(y) - VISOR_JOINT : h.visor!.from!) && y < visorTop(z) + VISOR_JOINT) return REGION[h.regions.liner];
@@ -290,7 +310,7 @@ export function helmetShell(h: HelmetDesign): Helmet {
   };
   let visor: Patch | undefined;
   if (visorTop && visorBack) {
-    visor = visorPatch(shell, visorTop, curve(h.visor!.bottom), { back: visorBack, bulge: h.visor!.bulge ?? 0 });
+    visor = visorPatch(shell, visorTop, curve(h.visor!.bottom), { back: visorBack, lean: h.visor!.lean ?? 1 });
   } else if (visorTop) {
     // À l'arrière, son bas remonte tout droit dans le prolongement du bord de la coque : elle finit en pointe au coin,
     // où l'arc de la coque rejoint ce bord.
@@ -512,12 +532,11 @@ export interface Patch {
 }
 
 /**
- * La visière : une feuille enroulée autour de la tête, du bord de la coque (`top(z)`) à `bottom(z)`. Droite de haut en
- * bas et effilée jusqu'à la pointe où les deux se rejoignent (`end`), ou bombée comme la coque et coupée à `back(y)`.
- * Grille (u, t) : u en travers, d'un bout à l'autre par le front ; t du bas vers le haut.
+ * La visière : une feuille enroulée autour de la tête et droite de haut en bas, tendue du bord de la coque (`top(z)`) à
+ * `bottom(z)`. Elle s'effile jusqu'à la pointe où les deux se rejoignent, derrière les oreilles (`end`), ou bien finit
+ * sur le bord en biais `back(y)`. Grille (u, t) : u en travers, d'un bout à l'autre par le front ; t du bas vers le haut.
  */
-function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) => number, rear: { end: number } | { back: (y: number) => number; bulge: number }): Patch {
-  const curved = 'back' in rear;
+function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) => number, rear: { end: number } | { back: (y: number) => number; lean: number }): Patch {
   const ZC = 0.02; // l'axe vertical d'où part la visière
   /** Le point de la coque à l'azimut `phi` (0 devant) et à la hauteur `height(z)` : elle dépend de z, on itère. */
   const onEdge = (phi: number, height: (z: number) => number): V3 => {
@@ -537,15 +556,16 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     }
     return p;
   };
+  /** Le bas de la colonne : sur la coque, ou reculé de `lean` sous son bord haut, aussi large que la coque à cette hauteur. */
+  const foot = (phi: number, b: V3): V3 => {
+    if (!('back' in rear)) return onEdge(phi, bottom);
+    const z = ZC + (b[2] - ZC) * rear.lean;
+    return [onEdge(phi, () => bottom(z))[0], bottom(z), z];
+  };
   /** Hauteur relative `t` : sur la droite qui joint le bas au bord de la coque, prolongée dessous celui-ci. */
   const at = (phi: number, t: number): V3 => {
-    if ('back' in rear) {
-      const p = onEdge(phi, (z) => bottom(z) + (top(z) + VISOR_TUCK - bottom(z)) * t);
-      const f = Math.min(1, Math.max(0, (p[1] - bottom(p[2])) / (top(p[2]) - bottom(p[2]))));
-      const out = rear.bulge * Math.sin(Math.PI * f) * Math.max(0, Math.cos(phi));
-      return [p[0] + out * Math.sin(phi), p[1], p[2] + out * Math.cos(phi)];
-    }
-    const [a, b] = [onEdge(phi, bottom), onEdge(phi, top)];
+    const b = onEdge(phi, top);
+    const a = foot(phi, b);
     const k = t * (1 + VISOR_TUCK / Math.max(VISOR_TUCK, b[1] - a[1]));
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   };
@@ -561,7 +581,7 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     return lo;
   };
   const NU = 72;
-  const NT = curved ? 16 : 10;
+  const NT = 10;
   // Le bord droit s'arrête au même azimut sur toute sa hauteur ; le bord en biais, rangée par rangée.
   const reaches = Array.from({ length: NT + 1 }, (_, j) =>
     'back' in rear
@@ -574,10 +594,7 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
     const [i, j] = [Math.floor(k / (NT + 1)), k % (NT + 1)];
     const across = (di: number) => surface[Math.min(NU, Math.max(0, i + di)) * (NT + 1) + j]!;
     const u = across(1).map((v, c) => v - across(-1)[c]!);
-    // Droite, toute la colonne donne sa pente ; bombée, ses deux voisins.
-    const up = (at: number) => surface[i * (NT + 1) + Math.min(NT, Math.max(0, at))]!;
-    const [low, high] = curved ? [up(j - 1), up(j + 1)] : [up(0), up(NT)];
-    const v = high.map((w, c) => w - low[c]!);
+    const v = surface[i * (NT + 1) + NT]!.map((w, c) => w - surface[i * (NT + 1)]![c]!);
     const n: V3 = [v[1]! * u[2]! - v[2]! * u[1]!, v[2]! * u[0]! - v[0]! * u[2]!, v[0]! * u[1]! - v[1]! * u[0]!];
     const l = Math.hypot(...n) || 1;
     const outward = n[0] * surface[k]![0] + n[2] * (surface[k]![2] - ZC) < 0 ? -l : l;
@@ -585,7 +602,7 @@ function visorPatch(shell: Sdf, top: (z: number) => number, bottom: (z: number) 
   });
   // Vers la pointe, le retrait s'efface : la visière y affleure la coque, sans marche au coin.
   const inset = surface.map((_, k) => {
-    if (curved) return VISOR_INSET;
+    if ('back' in rear) return VISOR_INSET;
     const column = k - (k % (NT + 1));
     const tall = smooth(0.004, 0.022, surface[column + NT]![1] - surface[column]![1]);
     return VISOR_FLUSH + (VISOR_INSET - VISOR_FLUSH) * tall;
@@ -666,6 +683,7 @@ function lofted(loft: NonNullable<HelmetDesign['loft']>, n: number): Sdf {
   const up = curve(loft.up);
   const half = curve(loft.half);
   const [back, front] = [loft.half[0]![0], loft.half.at(-1)![0]];
+  const [capFront, capTail] = loft.caps ?? [CAP_FRONT, CAP_TAIL];
   /** Demi-largeur et hauteur d'une section. */
   const section = (z: number) => ({ w: Math.max(0.01, half(z)), hu: Math.max(0.01, up(z)) });
   /** Moins un : négatif dans la coque. */
@@ -674,7 +692,7 @@ function lofted(loft: NonNullable<HelmetDesign['loft']>, n: number): Sdf {
     const y0 = waist(z);
     // Sous la taille, les flancs descendent presque droit jusqu'au bord, qui les coupe.
     const height = hu + 0.05 * smooth(0, 0.07, y0 - y);
-    const cap = Math.max(0, 1 - (front - z) / CAP_FRONT, 1 - (z - back) / CAP_TAIL);
+    const cap = Math.max(0, 1 - (front - z) / capFront, 1 - (z - back) / capTail);
     // Vu de face, une cloche : les flancs s'évasent un peu vers le bas.
     const flare = 1 + FLARE * smooth(-0.02, 0.07, y0 - y);
     return Math.pow(Math.pow(Math.abs(x) / (w * flare), n) + Math.pow(Math.abs(y - y0) / height, n) + Math.pow(cap, n), 1 / n) - 1;
@@ -729,40 +747,43 @@ export const CHRONO: HelmetDesign = {
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
 };
 
-/** Le cache-oreille noir du chrono à écran, de profil (z, y) : il part de sous l'arc de l'écran et plonge vers l'arrière. */
-const EAR_COVER: Point[] = [[0.035, 0.006], [0.0, 0.004], [-0.033, -0.003], [-0.058, -0.019], [-0.076, -0.042], [-0.089, -0.07], [-0.098, -0.115], [-0.02, -0.12], [0.03, -0.05]];
-/** Le bouclier noir au fond de la queue, vu de derrière (x, y). */
-const TAIL_SHIELD: Point[] = [[0, 0.068], [0.043, 0.062], [0.06, 0.04], [0.056, -0.02], [0.046, -0.07], [0, -0.082], [-0.046, -0.07], [-0.056, -0.02], [-0.06, 0.04], [-0.043, 0.062]];
-
-const [EAR_LINE, SHIELD_LINE] = [closedCurve(EAR_COVER), closedCurve(TAIL_SHIELD)];
+// Le chrono à écran suit point par point le croquis validé par Tom, à l'échelle de la tête : (z, y) de profil,
+// dans le repère de la tête (le croquis, superposé à la tête rendue, divisé par `HEAD_SCALE`).
+/** Sous le bord de la coque, entre l'écran et la queue : le cache-oreille noir. */
+const EAR_COVER: Point[] = [[0.0701, 0.0383], [0.0533, 0.0336], [0.0271, 0.0187], [0.0103, 0.0093], [-0.0047, 0], [-0.0112, -0.0047], [-0.0215, -0.015], [-0.0308, -0.0262], [-0.0393, -0.0383], [-0.0477, -0.0495], [-0.0514, -0.0935], [0.0701, -0.0935]];
+/** Le noir du fond de la queue, qui déborde en liseré sur le profil. */
+const TAIL_BACK: Point[] = [[-0.1336, 0.0505], [-0.1318, 0.0215], [-0.1318, -0.0056], [-0.1341, -0.029], [-0.1374, -0.0505], [-0.1374, -0.0841], [-0.2056, -0.0841], [-0.2056, 0.0505]];
 
 /**
- * Casque de contre-la-montre à grand écran, d'après les photos sous tous les angles d'un casque du peloton : un dôme
- * large et rond, une queue courte coupée haut, un écran bombé qui descend sous le nez, un cache-oreille et le fond de
- * la queue noirs, trois petites fentes au-dessus du front.
+ * Casque de contre-la-montre à grand écran : un dôme rond, une queue qui descend derrière la nuque, un écran droit du
+ * front jusque sous le nez, coupé en biais devant l'oreille, un cache-oreille et le fond de la queue noirs, trois
+ * petites fentes au-dessus du front.
  */
 export const SCREEN: HelmetDesign = {
   centre: [0, 0.042, -0.012],
-  r: { x: 0.11, y: 0.11, front: 0.165, back: 0.2 },
-  n: 2.2,
+  r: { x: 0.11, y: 0.11, front: 0.165, back: 0.16 },
+  n: 2.15,
   taper: { rearWidth: 0, rearHeight: 0, frontWidth: 0, rearEnd: -0.16 },
+  // La ligne du dessus est celle du croquis : waist + up.
   loft: {
-    waist: [[-0.215, -0.036], [-0.17, -0.018], [-0.12, 0.002], [-0.06, 0.014], [0, 0.018], [0.06, 0.018], [0.11, 0.015], [0.162, 0.01]],
-    up: [[-0.215, 0.036], [-0.19, 0.064], [-0.16, 0.088], [-0.12, 0.11], [-0.06, 0.13], [-0.018, 0.137], [0.022, 0.137], [0.06, 0.129], [0.097, 0.116], [0.132, 0.09], [0.162, 0.05]],
-    half: [[-0.215, 0.048], [-0.19, 0.06], [-0.153, 0.08], [-0.116, 0.098], [-0.079, 0.108], [-0.042, 0.114], [-0.005, 0.116], [0.032, 0.113], [0.069, 0.103], [0.106, 0.085], [0.135, 0.065], [0.162, 0.048]],
+    waist: [[-0.1561, -0.0561], [-0.14, -0.038], [-0.11, -0.014], [-0.065, 0.008], [0, 0.022], [0.065, 0.028], [0.17, 0.04]],
+    up: [[-0.1561, 0.0093], [-0.1542, 0.028], [-0.15, 0.0515], [-0.143, 0.0699], [-0.133, 0.0831], [-0.12, 0.0956], [-0.105, 0.1061], [-0.088, 0.1141], [-0.07, 0.1205], [-0.05, 0.1266], [-0.028, 0.1318], [-0.005, 0.1351], [0.02, 0.1357], [0.045, 0.1323], [0.07, 0.1246], [0.095, 0.1116], [0.118, 0.093], [0.137, 0.0713], [0.151, 0.0503], [0.161, 0.03], [0.168, 0.0093]],
+    half: [[-0.1561, 0.0542], [-0.143, 0.0692], [-0.1168, 0.086], [-0.0841, 0.0991], [-0.0467, 0.1065], [0, 0.1093], [0.0374, 0.1075], [0.0748, 0.0991], [0.1121, 0.0888], [0.1402, 0.0776], [0.1701, 0.053]],
+    caps: [0.0112, 0.0093],
   },
-  box: [[-0.14, -0.12, -0.235], [0.14, 0.19, 0.175]],
+  box: [[-0.1308, -0.0935, -0.1729], [0.1308, 0.1776, 0.1869]],
   tail: { z: -0.3, slope: 0, round: 0.01 },
-  rim: [[-0.22, -0.064], [-0.152, -0.072], [-0.114, -0.077], [-0.095, -0.082], [-0.075, -0.091], [-0.035, -0.096], [0, -0.09], [0.05, -0.08], [0.165, -0.06]],
-  foam: [[-0.2, 0.0012], [0.17, 0.0012]],
+  // Le bas de la coque et du cache-oreille (le bourrelet devant l'oreille que `rimCut` ajoute est retranché).
+  rim: [[-0.1869, -0.0542], [-0.1561, -0.0533], [-0.1215, -0.0467], [-0.0841, -0.0467], [-0.0477, -0.0505], [-0.0271, -0.0561], [-0.0056, -0.065], [0.0168, -0.0701], [0.0467, -0.0686], [0.1869, -0.0686]],
+  foam: [[-0.2, 0.0012], [0.2, 0.0012]],
   floor: AERO,
   triangles: 22000,
   blades: [
-    [[-0.19, 0.8, 0.62, 0.0012], [0, 0.81, 0.64, 0.0042], [0.19, 0.8, 0.62, 0.0012]],
-    [[0.36, 0.6, 0.79, 0.0016], [0.43, 0.74, 0.62, 0.0045]],
-    [[-0.36, 0.6, 0.79, 0.0016], [-0.43, 0.74, 0.62, 0.0045]],
-    // La bouche d'évacuation en sourire, au bas du bouclier arrière.
-    [[-0.3, -0.27, -0.91, 0.003], [-0.17, -0.45, -0.91, 0.008], [0, -0.51, -0.91, 0.009], [0.17, -0.45, -0.91, 0.008], [0.3, -0.27, -0.91, 0.003]],
+    [[-0.23, 1, 0.67, 0.0012], [0, 1.01, 0.68, 0.0042], [0.23, 1, 0.67, 0.0012]],
+    [[0.44, 0.87, 0.74, 0.0016], [0.5, 0.66, 0.92, 0.0045]],
+    [[-0.44, 0.87, 0.74, 0.0016], [-0.5, 0.66, 0.92, 0.0045]],
+    // La bouche d'évacuation en sourire, au bas du fond de la queue.
+    [[-0.36, -0.45, -0.82, 0.003], [-0.18, -0.6, -0.88, 0.007], [0, -0.65, -0.9, 0.008], [0.18, -0.6, -0.88, 0.007], [0.36, -0.45, -0.82, 0.003]],
   ],
   panels: [],
   reach: { top: 0, side: () => 0, front: 0, rear: () => 0 },
@@ -770,12 +791,12 @@ export const SCREEN: HelmetDesign = {
   altLine: [[0, -1]],
   altFront: -1,
   visor: {
-    top: [[-0.06, -0.012], [-0.031, -0.002], [0.008, 0.005], [0.047, 0.012], [0.087, 0.018], [0.125, 0.02], [0.165, 0.021]],
-    bottom: [[-0.04, -0.072], [0.05, -0.076], [0.09, -0.071], [0.125, -0.056], [0.165, -0.048]],
-    back: [[-0.095, -0.027], [0.007, 0.028]],
-    bulge: 0.01,
+    top: [[-0.0112, -0.0047], [0.0103, 0.0093], [0.0271, 0.0187], [0.0533, 0.0336], [0.0776, 0.0402], [0.1065, 0.0449], [0.1374, 0.0478], [0.1682, 0.0481]],
+    bottom: [[0.0168, -0.0664], [0.0477, -0.0677], [0.0692, -0.0666], [0.1019, -0.0624], [0.1224, -0.0586], [0.1308, -0.0542], [0.1374, -0.0477]],
+    back: [[-0.0664, 0.0168], [-0.0411, 0.0215], [-0.0159, 0.0299], [0.0093, 0.0402], [0.0336, 0.0533]],
+    lean: 0.8,
   },
-  // Le cache-oreille sur les flancs, et le bouclier noir au fond de la queue.
-  dark: (x, y, z) => (Math.abs(x) > 0.05 && inOutline(z, y, EAR_LINE) < 0) || (z < -0.15 && inOutline(x, y, SHIELD_LINE) < 0),
+  tabs: [{ y: 0.0388, from: 0.1085, to: 0.1215, radius: 0.0035 }, { y: 0.028, from: 0.0628, to: 0.0636, radius: 0.003 }],
+  dark: (x, y, z) => (Math.abs(x) > 0.047 && inOutline(z, y, EAR_COVER) < 0) || inOutline(z, y, TAIL_BACK) < 0,
   regions: { shell: 'shell', alt: 'shellAlt', liner: 'liner' },
 };
