@@ -4,7 +4,8 @@ import type { KeyValueStore } from '../../shared/util/key-value-store';
 
 const KEY = 'mamoulinette.segments.outbox';
 const KEPT = 200;
-const PER_SEND = 20;
+/** Sous la limite de requêtes d'un appel au Worker (server/segments.ts), avec de la marge. */
+const PER_SEND = 10;
 
 type Effort = Omit<EffortUpload, 'ageMs'>;
 interface Waiting {

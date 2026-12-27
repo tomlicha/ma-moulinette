@@ -49,6 +49,15 @@ describe('les records pendant la sortie', () => {
     expect(other.fetched).toEqual(['mur']);
   });
 
+  it('un tour enchaîne : pas de classement demandé au départ, celui d’après l’arrivée suffit, même si rien ne part', async () => {
+    for (const counts of [true, false]) {
+      const s = setup({ counts });
+      s.records.events([finish, { type: 'start', placed }]);
+      await tick();
+      expect(s.fetched).toEqual(['mur']);
+    }
+  });
+
   it('à l’arrivée, envoie le temps, rend les rangs et recharge le classement', async () => {
     const s = setup();
     s.records.events([finish]);

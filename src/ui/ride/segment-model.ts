@@ -78,20 +78,28 @@ export class SegmentScreen {
   private result: (SegmentResult & { untilMs: number }) | undefined;
   private me = '';
   private readonly boards = new Map<string, SegmentBoard>();
-  /** Les références prises au départ, gardées jusqu'à l'arrivée. */
-  private running: { segmentId: string; board: SegmentBoard | undefined } | undefined;
+  /** Les références prises au départ, gardées jusqu'à l'arrivée ; `stale` : le prochain classement reçu les remplace. */
+  private running: { segmentId: string; board: SegmentBoard | undefined; stale: boolean } | undefined;
 
   /** Un classement reçu ; `me` : son identifiant dans ce classement. */
   board(me: string, board: SegmentBoard): void {
     this.me = me;
     this.boards.set(board.segmentId, board);
-    if (this.running?.segmentId === board.segmentId) this.running.board ??= board;
+    const running = this.running;
+    if (running?.segmentId !== board.segmentId || (running.board && !running.stale)) return;
+    running.board = board;
+    running.stale = false;
   }
 
   events(events: readonly SegmentEvent[], nowMs: number): void {
+    let finished: string | undefined;
     for (const e of events) {
-      if (e.type === 'finish') this.result = { segment: e.placed.segment, durationMs: e.effort.durationMs, untilMs: nowMs + RESULT_MS };
-      if (e.type === 'start') this.running = { segmentId: e.placed.segment.id, board: this.boards.get(e.placed.segment.id) };
+      if (e.type === 'finish') {
+        finished = e.placed.segment.id;
+        this.result = { segment: e.placed.segment, durationMs: e.effort.durationMs, untilMs: nowMs + RESULT_MS };
+      }
+      // Un tour enchaîne : le classement gardé date d'avant l'arrivée, celui qu'on recharge le remplacera.
+      if (e.type === 'start') this.running = { segmentId: e.placed.segment.id, board: this.boards.get(e.placed.segment.id), stale: finished === e.placed.segment.id };
     }
   }
 

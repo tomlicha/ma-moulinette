@@ -4,7 +4,7 @@ import { splitCount } from '../domain/segments/timer';
 import { createAccounts, CSRF_HEADER } from './accounts';
 import { createMemoryAccountStore, createMemorySegmentStore } from './memory-store';
 import { EFFORTS_PATH, SEGMENTS_PATH, type EffortsResponse, type SegmentsResponse } from '../infra/net/segments';
-import { createSegments } from './segments';
+import { createSegments, type SegmentStore } from './segments';
 
 const ORIGIN = 'https://moulinette.example';
 const NOW = Date.UTC(2026, 11, 27, 12);
@@ -21,10 +21,10 @@ const effort = (id: string, durationMs: number, ageMs = 0) => ({
   ageMs,
 });
 
-function server() {
+function server(wrap: (s: SegmentStore) => SegmentStore = (s) => s) {
   const store = createMemoryAccountStore();
   const accounts = createAccounts({ store, devLogin: true });
-  const handle = createSegments(accounts, createMemorySegmentStore(store), () => NOW);
+  const handle = createSegments(accounts, wrap(createMemorySegmentStore(store)), () => NOW);
   async function login(name: string): Promise<string> {
     const res = (await accounts.handle(new Request(`${ORIGIN}/api/auth/dev-login`, { method: 'POST', headers: { origin: ORIGIN, [CSRF_HEADER]: '1' }, body: JSON.stringify({ name }) })))!;
     return res.headers.getSetCookie()[0]!.split(';')[0]!;
@@ -70,6 +70,23 @@ describe('routes des segments', () => {
     expect(board.day.map((r) => [r.name, r.durationMs, r.atMs, r.splitsMs?.length])).toEqual([['Léa', 35_000, NOW, count], ['Tom', 40_000, NOW, count]]);
     expect(board.all.map((r) => [r.name, r.durationMs, r.splitsMs?.length])).toEqual([['Léa', 25_000, count]]);
     expect(body.me).toBe(board.day[1]!.userId);
+  });
+
+  it('personne d’autre sur 24 h : le général vient entier, avec les passages, pour la place en direct', async () => {
+    const s = server();
+    const tom = await s.login('Tom');
+    for (const [name, ms] of [['Ana', 30_000], ['Bob', 32_000], ['Cléo', 34_000]] as const) await s.send(await s.login(name), [effort('a', ms, 2 * DAY)]);
+    await s.send(tom, [effort('t', 36_000)]); // ses propres temps du jour n'y changent rien
+    const board = (await s.boards(tom, '?ids=sprint-canal')).body.boards[0]!;
+    expect(board.all.map((r) => [r.name, r.splitsMs?.length])).toEqual([['Ana', count], ['Bob', count], ['Cléo', count], ['Tom', count]]);
+  });
+
+  it('un envoi plein reste sous les 50 requêtes d’un appel au Worker', async () => {
+    let calls = 0;
+    const s = server((store) => Object.fromEntries(Object.entries(store).map(([name, f]) => [name, (...args: never[]) => (calls++, (f as (...a: never[]) => unknown)(...args))])) as unknown as SegmentStore);
+    const tom = await s.login('Tom');
+    expect((await s.send(tom, Array.from({ length: 20 }, (_, i) => effort(`e${i}`, 30_000 + i)))).body.accepted).toHaveLength(20);
+    expect(calls).toBeLessThanOrEqual(41); // le compte des temps, puis pour chacun : l'écrire, et ses deux rangs en une requête
   });
 
   it('sans ids : tous les segments courus, sans passages', async () => {

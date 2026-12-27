@@ -176,17 +176,24 @@ export function createMemoryFriendStore(accounts: { users: Map<string, User> }):
 /** Temps sur les segments en mémoire : pour les tests. Même comportement que le magasin D1 du Worker. */
 export function createMemorySegmentStore(accounts: { users: Map<string, User> }): SegmentStore {
   const rows = new Map<string, SegmentRecord & { segmentId: string }>();
+  const named = (segmentId: string) =>
+    [...rows.values()].flatMap(({ segmentId: id, ...r }) => {
+      const user = accounts.users.get(r.userId);
+      return id === segmentId && user?.nameConfirmed ? [{ ...r, name: user.displayName }] : [];
+    });
   return {
     async put(userId, e, atMs) {
       const key = `${userId}\n${e.id}`;
       if (!rows.has(key)) rows.set(key, { segmentId: e.segmentId, userId, name: '', durationMs: e.durationMs, atMs, splitsMs: [...e.splitsMs] });
     },
     async bests(segmentId, sinceMs, limit) {
-      const named = [...rows.values()].flatMap(({ segmentId: id, ...r }) => {
-        const user = accounts.users.get(r.userId);
-        return id === segmentId && user?.nameConfirmed ? [{ ...r, name: user.displayName }] : [];
-      });
-      return rankRecords(named, sinceMs, limit);
+      return rankRecords(named(segmentId), sinceMs, limit);
+    },
+    async ranks(segmentId, userId, durationMs, atMs, daySinceMs) {
+      // Comme le SQL : les autres coureurs seulement ; à égalité, ceux arrivés avant.
+      const ahead = named(segmentId).filter((r) => r.userId !== userId && (r.durationMs < durationMs || (r.durationMs === durationMs && r.atMs < atMs)));
+      const rank = (sinceMs: number) => 1 + new Set(ahead.filter((r) => r.atMs > sinceMs).map((r) => r.userId)).size;
+      return { day: rank(daySinceMs), all: rank(0) };
     },
     async count(userId) {
       return [...rows.values()].filter((r) => r.userId === userId).length;

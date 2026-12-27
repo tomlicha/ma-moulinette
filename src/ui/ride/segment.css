@@ -37,6 +37,12 @@
   .ride-near:has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map { flex-basis: 0; } /* sans quoi la carte déjà dessinée garde sa hauteur */
   .ride-near:is([data-exit='ready'], [data-exit='armed']):has(.rn-junction:not([hidden])):has(.ride-segment:not([hidden])) .rn-map-box { min-height: 140px; }
 }
+/* Petite fenêtre d'ordinateur (1024 × 640, 1280 × 720) : la carte se tasse pour que l'encart reste au-dessus du bandeau du bas. */
+@media (pointer: fine) and (max-height: 760px) {
+  .ride-near:has(.ride-segment:not([hidden])) .rn-map-box { min-height: 110px; }
+  .ride-near:has(.ride-segment:not([hidden])) .rn-map { flex-basis: 0; }
+  .ride-near[data-tab='map']:has(.ride-segment:not([hidden])) .rn-list-box { display: none; } /* cachée, elle gardait sa hauteur */
+}
 /* Sur le profil, les mêmes losanges que sur la carte : blanc au départ, noir à l'arrivée. */
 .seg-mark { stroke-width: 1.6; }
 .seg-mark.depart { fill: #FFFFFF; stroke: #14171A; }

@@ -36,6 +36,21 @@ export function createD1SegmentStore(db: D1Database): SegmentStore {
       );
       return rows.map((r) => ({ userId: r.user_id, name: r.name, durationMs: r.duration_ms, atMs: r.at_ms, splitsMs: JSON.parse(r.splits) as number[] }));
     },
+    async ranks(segmentId, userId, durationMs, atMs, daySinceMs) {
+      // La borne sur la durée d'abord : l'index ne fait lire que les efforts au moins aussi rapides.
+      const [r] = await all<{ day_n: number; all_n: number }>(
+        `SELECT COUNT(DISTINCT e.user_id) AS all_n, COUNT(DISTINCT CASE WHEN e.at_ms > ? THEN e.user_id END) AS day_n
+         FROM segment_efforts e JOIN users u ON u.id = e.user_id
+         WHERE e.segment_id = ? AND e.duration_ms <= ? AND (e.duration_ms < ? OR e.at_ms < ?) AND e.user_id <> ? AND u.name_confirmed = 1`,
+        daySinceMs,
+        segmentId,
+        durationMs,
+        durationMs,
+        atMs,
+        userId,
+      );
+      return { day: 1 + (r?.day_n ?? 0), all: 1 + (r?.all_n ?? 0) };
+    },
     async count(userId) {
       const [r] = await all<{ n: number }>('SELECT COUNT(*) AS n FROM segment_efforts WHERE user_id = ?', userId);
       return r?.n ?? 0;

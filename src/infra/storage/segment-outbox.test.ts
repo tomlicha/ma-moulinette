@@ -40,7 +40,7 @@ describe('file d’envoi des temps', () => {
     expect(sent.map((e) => e.id)).toEqual(['b']);
   });
 
-  it('envoie par paquets de 20, jette les refusés, garde 200 au plus', async () => {
+  it('envoie par paquets de 10, jette les refusés, garde 200 au plus', async () => {
     const box = new SegmentOutbox(memory());
     for (let i = 0; i < 205; i++) box.add('u1', effort(`e${i}`));
     const batches: number[] = [];
@@ -48,7 +48,7 @@ describe('file d’envoi des temps', () => {
       batches.push(efforts.length);
       return { accepted: [], rejected: efforts.map((e) => e.id) };
     });
-    expect(batches).toEqual(Array(10).fill(20));
+    expect(batches).toEqual(Array(20).fill(10));
     expect(out?.rejected[0]).toBe('e5');
   });
 

@@ -29,11 +29,16 @@ export class SegmentRecords {
   constructor(private readonly deps: SegmentRecordsDeps) {}
 
   events(events: readonly SegmentEvent[]): void {
+    /** Le tour qu'on vient de finir : son classement se recharge après l'envoi, pas la peine de le demander au départ. */
+    let finished: string | undefined;
     for (const e of events) {
       if (e.type === 'announce') void this.load((this.announced = e.placed.segment.id));
-      if (e.type === 'start' && this.announced !== e.placed.segment.id) void this.load(e.placed.segment.id);
+      if (e.type === 'start' && this.announced !== e.placed.segment.id && finished !== e.placed.segment.id) void this.load(e.placed.segment.id);
       if (e.type === 'start' || e.type === 'cancelled') this.announced = undefined;
-      if (e.type === 'finish') void this.finished(e);
+      if (e.type === 'finish') {
+        finished = e.placed.segment.id;
+        void this.finished(e);
+      }
     }
   }
 
@@ -51,6 +56,11 @@ export class SegmentRecords {
   }
 
   private async finished({ effort }: Extract<SegmentEvent, { type: 'finish' }>): Promise<void> {
+    await this.upload(effort);
+    await this.load(effort.segmentId); // le tour suivant et la prochaine annonce partent du classement à jour
+  }
+
+  private async upload(effort: Extract<SegmentEvent, { type: 'finish' }>['effort']): Promise<void> {
     const userId = this.deps.userId();
     if (!userId || !this.deps.counts()) return;
     const id = `${(this.deps.clock ?? Date.now)()}-${effort.segmentId}`;
@@ -60,6 +70,5 @@ export class SegmentRecords {
     const mine = out?.accepted.find((a) => a.id === id);
     if (!mine) return;
     this.deps.ranked(effort.segmentId, mine.dayRank, mine.allRank);
-    await this.load(effort.segmentId); // le tour suivant et la prochaine annonce partent du classement à jour
   }
 }

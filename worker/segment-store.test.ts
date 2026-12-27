@@ -20,7 +20,7 @@ interface Fixture {
 async function d1(): Promise<Fixture> {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  for (const m of ['0003_accounts.sql', '0026_segment_efforts.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
+  for (const m of ['0003_accounts.sql', '0026_segment_efforts.sql', '0027_segment_efforts_day.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
   db.exec("INSERT INTO users (id, display_name, name_confirmed, created_at) VALUES ('u1', 'Tom', 1, 0), ('u2', 'Léa', 1, 0)");
   const base: D1Database = sqliteD1(db);
   return { store: createD1SegmentStore(base), ids: ['u1', 'u2'], erase: async (id) => void db.prepare('DELETE FROM users WHERE id = ?').run(id) };
@@ -52,6 +52,17 @@ for (const [name, make] of [
       expect(await store.count(a)).toBe(2);
     });
 
+    it('compte les rangs d’un temps : un par coureur plus rapide, à égalité le premier arrivé', async () => {
+      const { store, ids: [a, b] } = await make();
+      await store.put(b, effort('e1', 30_000), 1000);
+      await store.put(b, effort('e2', 31_000), 9000);
+      await store.put(a, effort('e1', 30_000), 9000);
+      await store.put(a, effort('e2', 40_000), 9500);
+      expect(await store.ranks('sprint-canal', a, 30_000, 9000, 5000)).toEqual({ day: 1, all: 2 });
+      expect(await store.ranks('sprint-canal', a, 40_000, 9500, 5000)).toEqual({ day: 2, all: 2 });
+      expect(await store.ranks('sprint-canal', a, 29_000, 9000, 0)).toEqual({ day: 1, all: 1 });
+    });
+
     it('la fenêtre exclut ce qui est plus vieux : le meilleur est celui d’après', async () => {
       const { store, ids: [a] } = await make();
       await store.put(a, effort('e1', 30_000), 1000);
@@ -70,3 +81,12 @@ for (const [name, make] of [
     });
   });
 }
+
+describe('magasin des temps sur segments (D1, index)', () => {
+  it('le classement des 24 h ne relit pas tout l’historique du segment', () => {
+    const db = new DatabaseSync(':memory:');
+    for (const m of ['0003_accounts.sql', '0026_segment_efforts.sql', '0027_segment_efforts_day.sql']) db.exec(readFileSync(new URL(`./migrations/${m}`, import.meta.url), 'utf8'));
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT duration_ms FROM segment_efforts WHERE segment_id = ? AND at_ms > ?`).all('sprint-canal', 0) as { detail: string }[];
+    expect(plan.map((p) => p.detail).join(' ')).toContain('segment_efforts_day (segment_id=? AND at_ms>?)');
+  });
+});

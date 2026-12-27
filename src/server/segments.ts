@@ -2,7 +2,7 @@
  * Les temps sur les segments (`/api/segments`) : les classements et les efforts envoyés à l'arrivée. Le serveur date les
  * efforts avec sa propre horloge et ne garde que les plausibles (domain/segments/upload.ts). Protocole : infra/net/segments.ts.
  */
-import { DAY_MS, rankOf, type SegmentBoard, type SegmentRecord } from '../domain/segments/boards';
+import { DAY_MS, type SegmentBoard, type SegmentRecord } from '../domain/segments/boards';
 import { segmentById, SEGMENTS } from '../domain/segments/catalog';
 import { checkEffort, type EffortUpload } from '../domain/segments/upload';
 import { EFFORTS_PATH, SEGMENTS_LIMITS, SEGMENTS_PATH, type EffortsResponse, type SegmentsResponse } from '../infra/net/segments';
@@ -14,6 +14,8 @@ export interface SegmentStore {
   /** Le meilleur temps de chaque coureur après `sinceMs`, du plus rapide au plus lent, avec son nom et ses passages. */
   bests(segmentId: string, sinceMs: number, limit: number): Promise<SegmentRecord[]>;
   count(userId: string): Promise<number>;
+  /** Le rang (1 = premier) d'un temps arrivé à `atMs`, sur les efforts après `daySinceMs` et de toujours, en une requête. */
+  ranks(segmentId: string, userId: string, durationMs: number, atMs: number, daySinceMs: number): Promise<{ day: number; all: number }>;
 }
 
 interface Accounts {
@@ -21,10 +23,9 @@ interface Accounts {
   mutating(req: Request): boolean;
 }
 
-/** Coureurs du jour rendus avec leurs passages, pour la place en direct ; sinon dix. */
-const LIVE_DAY = 50;
+/** Coureurs rendus avec leurs passages, pour la place en direct ; sinon dix. */
+const LIVE = 50;
 const LISTED = 10;
-const EVERYONE = 100_000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -37,8 +38,10 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
     return user.nameConfirmed ? user : json({ error: 'name_pending' }, 403);
   }
 
-  async function board(segmentId: string, live: boolean): Promise<SegmentBoard> {
-    const [day, all] = await Promise.all([store.bests(segmentId, clock() - DAY_MS, live ? LIVE_DAY : LISTED), store.bests(segmentId, 0, live ? 1 : LISTED)]);
+  /** `live` : pour ce coureur, en course. Sans autre coureur sur 24 h, sa place se compte au général : il vient entier. */
+  async function board(segmentId: string, live?: string): Promise<SegmentBoard> {
+    const day = await store.bests(segmentId, clock() - DAY_MS, live ? LIVE : LISTED);
+    const all = await store.bests(segmentId, 0, !live ? LISTED : day.some((r) => r.userId !== live) ? 1 : LIVE);
     const bare = (records: SegmentRecord[]) => (live ? records : records.map(({ splitsMs: _, ...r }) => r));
     return { segmentId, day: bare(day), all: bare(all) };
   }
@@ -50,7 +53,7 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
     const ids = asked === null ? SEGMENTS.map((s) => s.id) : [...new Set(asked.split(','))].filter((id) => segmentById(id));
     const boards: SegmentBoard[] = [];
     for (const id of ids) {
-      const found = await board(id, asked !== null);
+      const found = await board(id, asked === null ? undefined : user.id);
       if (asked !== null || found.all.length) boards.push(found);
     }
     const res: SegmentsResponse = { me: user.id, boards };
@@ -84,8 +87,8 @@ export function createSegments(accounts: Accounts, store: SegmentStore, clock: (
       const atMs = now - effort.ageMs;
       await store.put(user.id, effort, atMs);
       count++;
-      const rank = async (sinceMs: number) => rankOf(await store.bests(effort.segmentId, sinceMs, EVERYONE), user.id, effort.durationMs);
-      res.accepted.push({ id: effort.id, dayRank: atMs > now - DAY_MS ? await rank(now - DAY_MS) : 0, allRank: await rank(0) });
+      const rank = await store.ranks(effort.segmentId, user.id, effort.durationMs, atMs, now - DAY_MS);
+      res.accepted.push({ id: effort.id, dayRank: atMs > now - DAY_MS ? rank.day : 0, allRank: rank.all });
     }
     return json(res);
   }

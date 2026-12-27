@@ -93,6 +93,17 @@ describe('avec les records', () => {
     expect(banner.rows!.map((r) => r.name)).toEqual(['Marie C', 'Toi']);
   });
 
+  it('un tour qui enchaîne prend le classement rechargé après l’arrivée, une fois', () => {
+    const screen = new SegmentScreen();
+    screen.board('me', board);
+    screen.events([start], 0);
+    screen.events([finish, start], 0);
+    screen.board('me', { ...board, day: [record('me', 'Tom', 230_000)] });
+    screen.board('me', { ...board, day: [record('z', 'Zoé', 100_000)] });
+    screen.progress = running();
+    expect(screen.banner(0)!.records!.map((r) => r.name)).toEqual(['Toi', 'Paul D']);
+  });
+
   it('des records arrivés après le départ sont pris quand même', () => {
     const screen = new SegmentScreen();
     screen.events([start], 0);

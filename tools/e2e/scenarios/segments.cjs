@@ -146,6 +146,17 @@ module.exports = async function segments({ browser, url }) {
   if (!junction.time) steps.fail('au carrefour, le chrono du segment disparaît');
   if (!junction.cardAboveBottom) steps.fail('au carrefour, l’encart descend sur le bandeau du bas');
 
+  // Sur ordinateur, les petites fenêtres prises en charge : l'encart avec son classement reste au-dessus du bandeau.
+  const size = page.viewportSize();
+  if (!phone && size.width === 1280) {
+    for (const [width, height] of [[1024, 640], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      const fits = await until(() => page.evaluate(() => document.getElementById('near').getBoundingClientRect().bottom <= document.querySelector('#hud .hud-bottom').getBoundingClientRect().top), 10_000);
+      if (!fits) steps.fail(`en ${width} × ${height}, l’encart descend sur le bandeau du bas`);
+    }
+    await page.setViewportSize(size);
+  }
+
   if (!(await until(() => seen(/\| Précédent : [\d:,]+( s)? · 2e$/), LAP_MS))) steps.fail('pas de temps ni de rang au tour suivant');
   await steps.mark('au tour suivant', { inView: true, aside: true, cardAboveBottom: true, smallest: (px) => px >= 12 });
   await capture('temps');
