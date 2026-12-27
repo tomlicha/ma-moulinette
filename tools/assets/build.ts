@@ -1,13 +1,13 @@
 /**
  * Génère les modèles 3D du projet dans `src/assets/` (fichiers versionnés ; Vite les publie sous un nom à empreinte).
- * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb).
+ * Lancer : `npm run assets` (tous), ou `npm run assets -- runner` (seulement ceux nommés : bike, bike-tri, avatar, runner, garage, shoes, helmet-climb, helmet-chrono).
  */
 import { mkdir } from 'node:fs/promises';
 import { buildAvatar } from './avatar.ts';
 import { buildBike } from './bike.ts';
 import { GlbWriter } from './gltf.ts';
 import { buildHelmet } from './helmet-glb.ts';
-import { CLIMB } from './helmet.ts';
+import { CHRONO, CLIMB } from './helmet.ts';
 import { shoePair } from './running-shoe.ts';
 import { buildTriBike } from './tri-bike.ts';
 
@@ -60,6 +60,10 @@ for (const [name, opts] of [['avatar-f', {}], ['runner-f', { runner: true }], ['
 if (wanted('helmet-climb')) {
   const climb = await buildHelmet(path('helmet-climb.glb'), CLIMB);
   console.log(`helmet-climb.glb ${kb(climb.bytes)}  ${climb.triangles} triangles`);
+}
+if (wanted('helmet-chrono')) {
+  const chrono = await buildHelmet(path('helmet-chrono.glb'), CHRONO);
+  console.log(`helmet-chrono.glb ${kb(chrono.bytes)}  ${chrono.triangles} triangles`);
 }
 
 // La paire de chaussures du paillasson : la chaussure du coureur à pied, posée.

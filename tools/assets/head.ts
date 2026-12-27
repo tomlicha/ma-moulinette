@@ -507,15 +507,14 @@ export function neckInHead(F: ReturnType<typeof headFrame>, neck: Tube): (x: num
 }
 
 /**
- * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
- * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
+ * Hauteurs (repère de la tête) entre lesquelles la peau passe du cou du corps à la tête modelée, sur les côtés et à la
+ * nuque. La profondeur où ce passage rend la place à la fusion sous le menton dépend du personnage (`FaceShape.nape`).
  */
-/**
- * `bodyClear` : distance (monde) au corps, que la queue de cheval doit laisser libre.
- */
-export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
+const NAPE = { low: -0.098, high: -0.03 };
+
+/** La peau d'une tête posée sur le cou `neck` (le tube du cou sans le col) : la tête modelée et le cou fondus, en monde. */
+export function neckedHead(pose: Pose, neck: Tube, headSkin: Skin = { joints: [0], weights: [1] }, f: FaceShape = M) {
   const F = headFrame(pose);
-  const f = opts.face ?? M;
   // Le cou de la tête s'arrête dans le buste, sous le col du maillot.
   const neckBase = neck.spec.points[1]!;
   const neckDir = vec(pose.joints.headBase).sub(neckBase).normalize();
@@ -525,7 +524,6 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
   // Le cou entre droit dans le crâne : un coude à la base de la tête ferait sauter la distance d'un tronçon à
   // l'autre, d'où une couture derrière les oreilles.
   const straight = new Tube({ ...neck.spec, points: [neck.spec.points[0]!, neckBase, neckBase.clone().addScaledVector(neckDir, 0.14)] });
-  const headSkin: Skin = { joints: [headBone], weights: [1] };
   const headShape = localShape(F, (x, y, z) => skinSdf(x, y, z, f), () => REGION.skin, headSkin);
 
   const neckShape: Shape = {
@@ -533,11 +531,35 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
     regionAt: () => REGION.skin,
     skinAt: (p) => neck.skinAt(p),
   };
-  // Fusion tête-cou : large à la nuque, serrée sous le menton pour garder l'angle entre la gorge et la mâchoire.
+  // Sous le menton, la tête et le cou se fondent : une fusion serrée garde l'angle entre la gorge et la mâchoire. Sur les
+  // côtés et à la nuque, les deux surfaces se recouvrent presque : les fondre les gonflait de 6 mm, d'où un bourrelet à la coupe du
+  // modèle. Là, on passe en douceur de l'une à l'autre, du cou du corps (en bas) à la tête modelée (au crâne).
+  const model = modelSdf(f);
+  const [back, ahead] = f.nape;
   const head = new Body([headShape, neckShape], ([dh, dn], x, y, z) => {
-    const lz = ((x - F.origin.x) * F.face.x + (y - F.origin.y) * F.face.y + (z - F.origin.z) * F.face.z) / K;
-    return smin(dh!, dn!, 0.024 - 0.016 * smooth(-0.05, 0.015, lz));
+    const [lx, ly, lz] = toLocal(F, x, y, z);
+    const front = smooth(back, ahead, lz);
+    const fused = front > 0 ? smin(dh!, dn!, 0.024 - 0.016 * smooth(-0.05, 0.015, lz)) : 0;
+    const w = smooth(NAPE.low, NAPE.high, ly);
+    // Le modèle sans sa coupe : la coupe arrondie reculerait la surface en plein passage.
+    const morphed = front < 1 ? dn! + (K * model(lx, ly, lz) - dn!) * w : 0;
+    return morphed + (fused - morphed) * front;
   });
+  return { head, headShape, neckShape };
+}
+
+/**
+ * Tête (avec le cou, fondu sous la mâchoire), casque, sangles et lunettes. `neck` est le tube du cou du corps
+ * sans le col : la tête porte le cou depuis l'intérieur du buste ; le col du maillot couvre le raccord.
+ */
+/**
+ * `bodyClear` : distance (monde) au corps, que la queue de cheval doit laisser libre.
+ */
+export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone: number, opts: HeadOptions = {}, bodyClear?: (p: Vector3) => number) {
+  const F = headFrame(pose);
+  const f = opts.face ?? M;
+  const headSkin: Skin = { joints: [headBone], weights: [1] };
+  const { head, headShape, neckShape } = neckedHead(pose, neck, headSkin, f);
   const skinOf = (p: Vector3): Skin => {
     const dh = headShape.sdf(p.x, p.y, p.z);
     const dn = neckShape.sdf(p.x, p.y, p.z);
@@ -580,9 +602,20 @@ export async function buildHead(b: MeshBuilder, pose: Pose, neck: Tube, headBone
 const HELMET_TRIANGLES = 10000;
 
 /** La coque seule, ajoutée à `b` : celle du modèle, ou une autre écrite à part (`helmet-glb.ts`). */
-export function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
+export async function extractShell(b: MeshBuilder, F: Frame, shell: Helmet, skin: Skin) {
   const body = new Body([localShape(F, shell.solid, shell.region, skin)], ([d]) => d!);
-  return extract(body, F, [-0.12, -0.06, -0.19], [0.12, 0.17, 0.14], 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  const [lo, hi] = shell.box ?? [[-0.12, -0.06, -0.19], [0.12, 0.17, 0.14]];
+  const triangles = await extract(body, F, lo, hi, 0.0016, shell.triangles ?? HELMET_TRIANGLES, 0.003, b, () => skin, 0.5, 0.0016);
+  if (shell.visor) {
+    // Une feuille trop mince pour le champ de distance : ses sommets sont posés tels quels.
+    const { points, normals, paint, tris } = shell.visor;
+    const dir = (n: V3) => F.left.clone().multiplyScalar(n[0]).addScaledVector(F.axis, n[1]).addScaledVector(F.face, n[2]).normalize();
+    b.addMesh(
+      points.map((p, i) => ({ p: toWorld(F, p), n: dir(normals[i]!), region: REGION.visor, skin, paint: paint[i] })),
+      tris,
+    );
+  }
+  return triangles;
 }
 
 /** Serrage arrière : deux brins qui sortent de sous la coque et se rejoignent sur une molette, contre la nuque. */
@@ -624,16 +657,17 @@ function onSkin(head: Body, F: Frame, l: V3, off: number): Vector3 {
 }
 
 /** Sangles du casque ; renvoie leurs lignes médianes (repère de la tête), que les branches des lunettes enjambent. */
-function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
-  const skin = () => ({ joints: [headBone], weights: [1] });
-  const lines: V3[][] = [];
+/** Le tracé des sangles sur la peau `head` (monde) : de chaque côté, les deux brins de l'oreille et celui sous la mâchoire. */
+export function strapPaths(F: Frame, head: Body): Vector3[][] {
+  const paths: Vector3[][] = [];
   for (const s of [1, -1]) {
     const junction = onSkin(head, F, [s * 0.064, -0.045, -0.004], 0.0025);
     const branches = [
       [onSkin(head, F, [s * 0.075, 0.03, 0.035], 0.003), onSkin(head, F, [s * 0.07, -0.01, 0.02], 0.0025), junction],
       [onSkin(head, F, [s * 0.068, 0.012, -0.068], 0.003), onSkin(head, F, [s * 0.066, -0.022, -0.045], 0.0025), junction],
-      // Sous la mâchoire, le long de son bord, jusqu'à la boucle sous le menton.
-      [junction, ...([[0.046, -0.077, 0.01], [0.03, -0.088, 0.035], [0.013, -0.097, 0.055]] as const).map(([px, py, pz]) => onSkin(head, F, [s * px, py, pz], 0.0025)), onSkin(head, F, [0, -0.1, 0.06], 0.0025)],
+      // Sous la mâchoire, le long de son bord, jusqu'à la boucle sous le menton. Les points sont visés près de la peau du
+      // dessous : la bouche est creuse, et un point à mi-chemin du palais partait s'y poser, coupant la sangle.
+      [junction, ...([[0.046, -0.077, 0.01], [0.03, -0.096, 0.035], [0.013, -0.105, 0.055]] as const).map(([px, py, pz]) => onSkin(head, F, [s * px, py, pz], 0.0025)), onSkin(head, F, [0, -0.108, 0.06], 0.0025)],
     ];
     for (const ctrl of branches) {
       // Points intermédiaires ramenés sur la peau : la sangle épouse les creux (sous la mâchoire).
@@ -647,6 +681,16 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] 
           }
           pts.push(q);
         }
+      paths.push(pts);
+    }
+  }
+  return paths;
+}
+
+function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] {
+  const skin = () => ({ joints: [headBone], weights: [1] });
+  const lines: V3[][] = [];
+  for (const pts of strapPaths(F, head)) {
       lines.push(pts.map((p) => toLocal(F, p.x, p.y, p.z)));
       b.sweep({
         path: polyline(pts, 0.004),
@@ -659,7 +703,6 @@ function straps(b: MeshBuilder, F: Frame, head: Body, headBone: number): V3[][] 
         region: REGION.liner,
         skin,
       });
-    }
   }
   return lines;
 }

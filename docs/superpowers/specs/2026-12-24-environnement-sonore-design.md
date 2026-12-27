@@ -25,10 +25,12 @@ Se sentir dehors : son vélo, ceux qui doublent, l'endroit où l'on est.
 |---|---|---|
 | **1** | Le pédalage | Un vrai pédalier, doux mais net, très bas. Il suit les jambes (Tom, 26 décembre : « les bruits ne sont pas corrélés au pédalage ») : il défile avec la cadence et bat à peine à chaque poussée, deux par tour ; la vitesse n'y change rien. Muet dès que la cadence tombe à zéro (sous 15 tr/min), en cabine et à pied ; sans capteur de cadence, les watts disent qu'il pédale, à 80 tr/min |
 | **1** | La roue libre | Le cliquet d'une vraie roue, quand les jambes s'arrêtent et que le vélo roule à plus de 1 m/s ; il défile avec la vitesse. Muet en cabine et à pied |
+| **1** | Le pneu | Voir « Le pneu » plus bas. Il suit la vitesse, que l'on pédale ou non, et ressort au-dessus du pédalage. Muet à l'arrêt et au pas (sous 1 m/s), en cabine et à pied |
 | **1** | Les pavés | Calculés, sur les pavés seulement |
 | **1** | Les autres coureurs | Trois au plus. Entendus à moins de 25 m, du côté où la vue 3D les montre, plus sourds derrière. Celui dont l'écart change s'entend bien plus que celui qui reste à côté |
 | **2** | Ville, forêt, eau | Voir « Les lieux » plus bas. En ville, une rumeur lointaine : aucune voiture proche, puisqu'on n'en voit aucune |
 | plus tard | Sommet, vélodrome, Route arc-en-ciel et cabines | Muets pour l'instant |
+| plus tard | Le pneu sur le gravier | Pour d'éventuels chemins en gravier (Tom, 27 décembre 2026 : « j'aime assez le pneu grain »), plus rapide ou calé sur l'allure. Prise retenue : [freesound 524115](https://freesound.org/s/524115/), CC0, 10 s à partir de 106 s, passe-haut 150 Hz, passe-bas 6 kHz, adoucie par `tools/audio/soften.cjs` |
 | **3** | Le garage | Voir « Le garage » plus bas. Porte, pas, vélo décroché, le dehors qui entre |
 
 Chaque étape est une livraison. Ce document fixe l'ensemble ; le plan du même jour couvre l'étape 1.
@@ -49,6 +51,15 @@ Puis : « le bruit mécanique est trop important », un bruit « bien trop fort 
 - Les vaguelettes : −13 dB. Les oiseaux : −6. Les pavés : −18.
 - Le pédalage : −6 dB, et ses claquements aigus filtrés (au-dessus de 4 kHz).
 - Le garage (porte, vélo décroché, pas) : −6 à −9 dB.
+
+## Le pneu (27 décembre 2026)
+
+Tom : « j'aimerais accentuer celui du pneu, seulement celui-là ». Il avait été retiré la veille ; il revient seul, sans le grain ni le vent d'alors.
+
+- Écoutés et écartés : trois prises de pneu (« un genre de vent »), deux crépitements tirés de chemins de terre (« ne sonne pas du tout comme un pneu »), deux prises sur route (« presque encore un bruit blanc »), une dynamo et un pneu cranté calculé.
+- Retenu : un son **calculé** au même équilibre de fréquences qu'un passage que Tom a désigné dans une vidéo de course (des chiffres seulement, aucun son repris) : autour de 1 kHz, très peu de graves, avec un léger grain (`tyreLoop`, `src/infra/audio/noise.ts`).
+- Il remplace, pour le pneu seul, la règle « pas de bruit blanc ».
+- Il défile avec la vitesse, plein à 30 km/h, environ 9 dB au-dessus du pédalage (`TyreVoice`). Rien à télécharger.
 
 ## Les lieux (étape 2)
 

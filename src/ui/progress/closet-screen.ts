@@ -1,7 +1,7 @@
 import './closet.css';
 import { pieceById, slotsOf, type Slot, type WardrobeSport } from '../../domain/progress/wardrobe/pieces';
 import { ClosetTurn } from './closet-turn';
-import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, originLabel, slotCounts, slotLabel, swatchOf, type ChallengeCard } from './closet-model';
+import { challengeCard, choicesLabel, doneCount, figureChoices, ORIGIN_SWATCH, menuSlotOf, menuSlots, originLabel, slotLabel, subSlots, swatchOf, type ChallengeCard } from './closet-model';
 import type { Figure } from '../../shared/figure';
 import { CLOSET_PER_PAGE, slotPieces, type ClosetContent } from '../../domain/progress/wardrobe/closet-content';
 
@@ -59,6 +59,7 @@ const TEMPLATE = `
     </section>
     <section class="cl-card cl-pieces" aria-labelledby="cl-pieces-title">
       <h3 id="cl-pieces-title" data-c="slotTitle"></h3>
+      <div class="cl-parts" role="group" data-c="parts"></div>
       <div class="cl-grid" data-c="pieces"></div>
       <div class="cl-pager" data-c="pager"><button type="button" data-c="prev" aria-label="Pièces précédentes">‹</button><span data-c="page"></span><button type="button" data-c="next" aria-label="Pièces suivantes">›</button></div>
       <p class="cl-note">Une pièce à chaque niveau. Les défis en cachent d’autres.</p>
@@ -141,13 +142,13 @@ export function setupClosetScreen(deps: ClosetDeps) {
     // L'emplacement regardé n'existe pas toujours dans la tenue de ce sport (un cadre en course) : on revient au maillot.
     if (!slotsOf(c.sport).includes(slot)) slot = 'jersey';
     el('slots').replaceChildren(
-      ...slotCounts(c.owned, c.sport).map((s) => {
+      ...menuSlots(c.owned, c.sport).map((s) => {
         const b = button('cl-slot', () => {
           slot = s.slot;
           page = 0;
           render();
         });
-        b.setAttribute('aria-pressed', String(s.slot === slot));
+        b.setAttribute('aria-pressed', String(s.slot === menuSlotOf(slot)));
         b.dataset.slot = s.slot;
         b.append(node('span', '', s.label), node('small', '', String(s.count)));
         return b;
@@ -156,7 +157,23 @@ export function setupClosetScreen(deps: ClosetDeps) {
     el('level').textContent = `Niveau ${c.level.level}`;
     el('choose').hidden = !c.pending;
     el('choose').textContent = c.pending ? `${choicesLabel(c.pending.count)} ›` : '';
-    el('slotTitle').textContent = slotLabel(slot, c.sport);
+    el('slotTitle').textContent = slotLabel(menuSlotOf(slot), c.sport);
+    const parts = subSlots(slot, c.sport);
+    el('parts').hidden = !parts.length;
+    el('parts').setAttribute('aria-label', el('slotTitle').textContent!);
+    el('parts').replaceChildren(
+      ...parts.map((x) => {
+        const b = button('cl-pill', () => {
+          slot = x.slot;
+          page = 0;
+          render();
+        });
+        b.textContent = x.label;
+        b.dataset.part = x.slot;
+        b.setAttribute('aria-pressed', String(x.pressed));
+        return b;
+      }),
+    );
     const mine = slotPieces(c.owned, slot);
     const pages = Math.ceil(mine.length / PER_PAGE);
     page = Math.min(page, pages - 1);

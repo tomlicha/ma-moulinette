@@ -41,6 +41,7 @@ module.exports = async function son({ browser, url }) {
       sounding: !!s.frame,
       pedal: (s.frame?.ride.pedal ?? 0) > 0,
       recorded: s.pedal,
+      tyre: (s.frame?.ride.tyre ?? 0) > 0 && s.tyre,
       stroke: Math.round((s.frame?.ride.strokeHz ?? 0) * 10) / 10,
       voices: s.frame ? s.frame.passers.filter(Boolean).length : 0,
       city: s.frame?.places.city.level ?? 0,
@@ -106,6 +107,11 @@ module.exports = async function son({ browser, url }) {
   const pedalling = (s) => s.pedal && s.stroke >= 2.7 && s.stroke <= 2.9 && (!chromium || (s.recorded && s.state === 'running'));
   seen = await until(pedalling, 60_000);
   await steps.mark('en roulant : on s’entend pédaler, au rythme de la cadence', (s) => (pedalling(s) ? undefined : JSON.stringify(s)));
+
+  // Le pneu est calculé : sa boucle existe dès le premier tour de roue, sur tous les moteurs.
+  const rolling = (s) => s.tyre;
+  seen = await until(rolling, 30_000);
+  await steps.mark('en roulant : on entend son pneu', (s) => (rolling(s) ? undefined : JSON.stringify(s)));
 
   // L'enregistrement se télécharge en arrivant en ville ; le WebKit de la CI ne sait pas forcément décoder un MP3.
   const inCity = (s) => s.city > 0.5 && (!chromium || s.ready?.includes('city'));

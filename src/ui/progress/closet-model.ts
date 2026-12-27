@@ -81,6 +81,33 @@ export function slotCounts(owned: readonly Piece[], sport: WardrobeSport): { slo
   return slotsOf(sport).map((slot) => ({ slot, label: slotLabel(slot, sport), count: owned.filter((p) => p.slot === slot).length }));
 }
 
+/**
+ * Les emplacements réunis sous une seule entrée, avec un sous-menu : le casque (sa couleur, son modèle) et les lunettes
+ * (leur modèle, leurs verres). Le premier de chaque paire donne son nom et son dessin à l'entrée.
+ */
+const MERGED: readonly (readonly (readonly [Slot, string])[])[] = [
+  [['helmet', 'Couleur'], ['helmetmodel', 'Modèle']],
+  [['glasses', 'Modèle'], ['lens', 'Verres']],
+];
+const mergedWith = (slot: Slot) => MERGED.find((parts) => parts.some(([s]) => s === slot));
+
+/** L'entrée du vestiaire qui montre cet emplacement. */
+export const menuSlotOf = (slot: Slot): Slot => mergedWith(slot)?.[0]?.[0] ?? slot;
+
+/** Les entrées du sport : une par emplacement, les paires réunies n'en font qu'une, qui compte les pièces des deux. */
+export function menuSlots(owned: readonly Piece[], sport: WardrobeSport): { slot: Slot; label: string; count: number }[] {
+  const all = slotCounts(owned, sport);
+  return all
+    .filter((s) => menuSlotOf(s.slot) === s.slot)
+    .map((s) => ({ ...s, count: all.filter((x) => menuSlotOf(x.slot) === s.slot).reduce((n, x) => n + x.count, 0) }));
+}
+
+/** Le sous-menu de l'emplacement regardé ; vide quand il n'y a qu'une partie (la casquette n'a pas de modèle). */
+export function subSlots(slot: Slot, sport: WardrobeSport): { slot: Slot; label: string; pressed: boolean }[] {
+  const parts = (mergedWith(slot) ?? []).filter(([s]) => slotsOf(sport).includes(s));
+  return parts.length < 2 ? [] : parts.map(([s, label]) => ({ slot: s, label, pressed: s === slot }));
+}
+
 export const choicesLabel = (n: number) => (n > 1 ? `${n} pièces à choisir` : '1 pièce à choisir');
 
 export interface ChallengeCard {

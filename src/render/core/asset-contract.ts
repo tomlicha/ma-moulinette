@@ -116,6 +116,8 @@ export const REGION = {
   shellAlt: 37,
   /** Ses traverses intérieures, vues par les ouvertures. */
   shellCore: 38,
+  /** La grande visière d'un casque de contre-la-montre : elle suit la teinte des verres. */
+  visor: 39,
 } as const;
 
 export type RegionName = keyof typeof REGION;
@@ -178,6 +180,7 @@ export const DEFAULT_FINISH: Record<RegionName, Finish> = {
   runUpper: f(0x5be3c9, 0.62),
   runFoam: f(0xf4f4f0, 0.6),
   lensHalf: f(0xff8a3c, 0.08, 0.6),
+  visor: f(0xff8a3c, 0.08, 0.6),
   eyewearHalf: f(0x111214, 0.3),
   lensRound: f(0xff8a3c, 0.08, 0.6),
   /** Monture des rondes : métal doré. */

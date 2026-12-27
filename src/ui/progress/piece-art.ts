@@ -21,6 +21,12 @@ export function glassesArt(model: Glasses): string {
 /** Les longues ouvertures en amande du casque grimpeur, sur le même profil que le casque. */
 export const CLIMB_WINDOWS = '<path d="M11 19 Q20 11.5 34 14 Q22 14.5 11 19 Z M8 26 Q18 15.5 37 19.5 Q22 19.5 8 26 Z M13 28.5 Q18 22.5 26 25.5 Q20 29.5 13 28.5 Z M28 27 Q32 22.5 40 25.5 Q35 27 28 27 Z M38 15.5 Q42 18 42.5 22.5 Q39.5 20 38 15.5 Z"/>';
 
+/** Le casque chrono : une goutte, sa queue vers l'arrière, et la grande visière devant. */
+export const CHRONO_ART = {
+  shell: 'M3 30 Q9 17 27 11 Q43 9 44 24 Q31 22 17 33 Q10 33 3 30 Z',
+  visor: 'M44 24 L43.5 34 L17 33 Q31 22 44 24 Z',
+};
+
 const SHAPE: Record<Exclude<Slot, 'shoe' | 'glasses'>, string> = {
   jersey: '<path d="M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43 L15 21 L11 24 L5 17 Z"/>',
   shorts: '<path d="M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z"/>',
@@ -57,6 +63,7 @@ export function pieceColour(piece: Piece): string {
 function shapeOf(piece: Piece, colour: string): string {
   if (piece.slot === 'shoe') return shoeShape(colour);
   if (piece.slot === 'glasses') return GLASSES_ART[piece.shape?.glasses ?? 'shield'];
+  if (piece.shape?.helmetModel === 'chrono') return `<path d="${CHRONO_ART.shell}"/><path d="${CHRONO_ART.visor}" fill="#14171a" fill-opacity=".55"/>`;
   if (piece.shape?.helmetModel === 'climb') return `${SHAPE.helmet}<g fill="#14171a" stroke="none">${CLIMB_WINDOWS}</g>`;
   return SHAPE[piece.slot];
 }

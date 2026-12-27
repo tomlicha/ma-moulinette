@@ -74,3 +74,27 @@ describe('rideMix', () => {
     }
   });
 });
+
+describe('rideMix, le pneu', () => {
+  it('il suit la vitesse : plus fort et plus aigu quand on va vite, plein à 30 km/h', () => {
+    const [slow, full, fast] = [at(8), at(30), at(60)] as const;
+    expect(slow.tyre).toBeGreaterThan(0);
+    expect(full.tyre).toBeGreaterThan(slow.tyre);
+    expect(full.tyre).toBeCloseTo(1);
+    expect(full.tyreRate).toBeCloseTo(1);
+    expect(fast.tyre).toBe(1);
+    expect(fast.tyreRate).toBeGreaterThan(full.tyreRate);
+    for (const m of [at(4), at(120)]) {
+      expect(m.tyreRate).toBeGreaterThanOrEqual(0.7);
+      expect(m.tyreRate).toBeLessThanOrEqual(1.3);
+    }
+  });
+
+  it('il roule que l’on pédale ou non', () => {
+    expect(at(30, { cadenceRpm: 0 }).tyre).toBe(at(30, { cadenceRpm: 95 }).tyre);
+  });
+
+  it('muet à l’arrêt, au pas, en cabine, à pied et sur une mesure absurde', () => {
+    for (const m of [at(0), at(3), at(30, { ground: 'cabin' }), at(14, { onFoot: true }), at(Number.NaN), at(Number.POSITIVE_INFINITY)]) expect(m.tyre).toBe(0);
+  });
+});

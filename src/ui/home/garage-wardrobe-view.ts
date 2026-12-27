@@ -66,16 +66,16 @@ export class GarageWardrobeView {
       b.append(this.art(x.art, x.slot, x.paints, s));
       slots.append(b);
     }
-    const current = p.slots.find((x) => x.pressed)!;
     const head = el('div', 'gw-slot-head');
-    head.append(el('b', '', p.slotTitle), el('span', '', `${current.count + 1} ${current.count ? 'modèles' : 'modèle'}`));
+    head.append(el('b', '', p.slotTitle), el('span', '', `${p.count + 1} ${p.count ? 'modèles' : 'modèle'}`));
+    if (p.parts) head.append(this.switch(p.slotTitle, p.parts.map((x) => ({ label: x.label, pressed: x.pressed, key: x.slot, act: () => this.signals.slot(x.slot) }))));
     const grid = el('div', 'gw-grid');
     grid.setAttribute('aria-label', p.slotTitle);
     for (const piece of p.pieces) {
-      const b = button('gw-tile gw-piece', () => this.signals.wear(current.slot, piece.id));
+      const b = button('gw-tile gw-piece', () => this.signals.wear(p.slot, piece.id));
       b.dataset.piece = piece.id ?? 'origine';
       b.setAttribute('aria-pressed', String(piece.worn));
-      b.append(this.art(piece.art, current.slot, piece.paints, s), el('span', 'gw-name', piece.name));
+      b.append(this.art(piece.art, p.slot, piece.paints, s), el('span', 'gw-name', piece.name));
       if (piece.badge === 'Défi') b.append(el('small', 'gw-defi', 'Défi'));
       if (piece.worn) b.append(el('i', 'gw-check'));
       grid.append(b);

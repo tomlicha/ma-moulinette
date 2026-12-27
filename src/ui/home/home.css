@@ -321,13 +321,14 @@ button.home-ride[data-act=wait] { cursor: progress; opacity: .7; }
 :where(:root:not([data-home=classic])) .gw-switch button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--muted); font: 600 .95rem Barlow, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: color .2s; }
 :where(:root:not([data-home=classic])) .gw-switch button[aria-pressed='true'] { color: #fff; }
 /* Les emplacements : six icônes par ligne, dessinées à la couleur de ce qu'on porte. */
-:where(:root:not([data-home=classic])) .gw-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+:where(:root:not([data-home=classic])) .gw-slots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 :where(:root:not([data-home=classic])) button.gw-slot { display: block; overflow: hidden; aspect-ratio: 1; min-height: 0; padding: 4px; border: 2px solid transparent; border-radius: 12px; background: #F8F3EB; box-shadow: none; cursor: pointer; transition: border-color .15s, background .15s; }
 :where(:root:not([data-home=classic])) button.gw-slot[aria-pressed='true'] { border-color: var(--accent); background: #fff; }
 :where(:root:not([data-home=classic])) .gw-slot .gw-art { width: 100%; height: 100%; }
 :where(:root:not([data-home=classic])) .gw-slot-head { display: flex; align-items: baseline; gap: 8px; }
 :where(:root:not([data-home=classic])) .gw-slot-head b { font: 700 1.25rem 'Barlow Condensed', system-ui, sans-serif; }
 :where(:root:not([data-home=classic])) .gw-slot-head span { color: var(--muted); font-size: .9rem; }
+:where(:root:not([data-home=classic])) .gw-slot-head .gw-switch { align-self: center; margin-left: auto; }
 /* Les pièces : de grandes cases, la pièce dessinée en couleurs, son nom dessous. */
 :where(:root:not([data-home=classic])) .gw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 150px)); align-content: start; gap: 8px; min-height: 0; }
 :where(:root:not([data-home=classic])) button.gw-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 0; padding: 8px 6px 6px; border: 2px solid transparent; border-radius: 16px; background: radial-gradient(circle at 50% 38%, #fff 0, #F8F3EB 70%); box-shadow: 0 1px 3px rgb(80 50 20 / .12); color: var(--fg); cursor: pointer; transition: border-color .15s, transform .15s; }
