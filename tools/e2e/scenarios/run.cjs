@@ -62,9 +62,9 @@ module.exports = async function run({ browser, url }) {
         cadUnit: h('cadUnit'),
         cadence: h('cad'),
         speed: h('speed'),
-        // La petite vitesse des séances vélo : jamais en course, l'allure est déjà en grand.
+        // La colonne « Vitesse » et la moyenne : en séance, à vélo seulement, l'allure est déjà en grand.
         woAverageShown: !!document.querySelector('#hud .hud-wo-avg')?.getClientRects().length,
-        woSpeedShown: !!document.querySelector('#hud .hud-wo-speed')?.getClientRects().length,
+        woSpeedShown: !!document.querySelector('#hud .hud-speed')?.getClientRects().length,
         zone: h('zone'),
         pctLab: h('pctLab'),
         dot: h('dotTrainerLab'),

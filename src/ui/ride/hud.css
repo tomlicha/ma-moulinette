@@ -105,7 +105,7 @@ html[data-notch='right'] .hud.compact { left: 0; }
  * scène) : celui de gauche dans le coin, les autres à --hud-m du haut ou du bas. Le milieu de l'écran reste à la route.
  */
 .hud-left { left: calc(var(--hud-m) - var(--hud-ox, 0px)); top: calc(var(--hud-m) - var(--hud-oy, 0px)); width: 250px; padding: 14px 16px; gap: 6px; transform-origin: 0 0; }
-.hud-center { left: 340px; top: calc(var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 14px 20px; gap: 10px; transform-origin: 50% 0; }
+.hud-center { left: 370px; top: calc(var(--hud-m) - var(--hud-oy, 0px)); width: 540px; padding: 12px 22px; gap: 8px; transform-origin: 50% 0; }
 .hud-bottom { left: 64px; top: calc(630px - var(--hud-m) + var(--hud-oy, 0px)); width: 1152px; height: 90px; padding: 10px 20px; justify-content: center; transform-origin: 50% 100%; }
 /*
  * Suivi (docs/design/groupe.md) : sous le panneau de gauche (sortie libre : le suivi n'existe pas en séance, où ce panneau est
@@ -126,16 +126,12 @@ html[data-notch='right'] .hud.compact { left: 0; }
 }
 .rf-btn:focus-visible { outline: 2px solid var(--hud-fg); outline-offset: 1px; }
 /* Message de la séance (consigne écrite dans le fichier), sous le panneau central. */
-.hud-message { left: 340px; top: calc(178px + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
+.hud-message { left: 340px; top: calc(208px + var(--hud-m) - var(--hud-oy, 0px)); width: 600px; padding: 12px 20px; transform-origin: 50% 0; background: var(--hud-msg-bg); color: var(--hud-msg-fg); border: 2px solid var(--hud-msg-edge); font-size: 24px; font-weight: 700; text-align: center; }
 
 /* Carrefour : une touche par route, sous le panneau central. Seul élément du HUD qu'on touche, d'où pointer-events. */
-.hud-junction { left: 290px; top: calc(196px + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
+.hud-junction { left: 290px; top: calc(226px + var(--hud-m) - var(--hud-oy, 0px)); width: 700px; padding: 10px 14px 14px; gap: 8px; transform-origin: 50% 0; pointer-events: auto; }
 .hud-junction[hidden] { display: none; }
-.hud-message:not([hidden]) ~ .hud-junction { top: calc(246px + var(--hud-m) - var(--hud-oy, 0px)); }
-/* Séance à vélo : la ligne « moy. » allonge le bloc central d'autant. */
-.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-message { top: calc(208px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-junction { top: calc(226px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud:not(.compact)[data-mode='workout'][data-sport='bike'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(276px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud-message:not([hidden]) ~ .hud-junction { top: calc(276px + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud-junction-head { display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 18px; }
 .hud-junction-head [data-role='dist'] { color: var(--hud-accent); }
 .hud-junction-hint { margin-left: auto; font-weight: 500; font-size: 15px; color: var(--hud-muted); }
@@ -171,31 +167,48 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .hud .col { display: flex; flex-direction: column; }
 .hud .title { font-size: 18px; font-weight: 700; }
-.hud .divider { width: 1px; align-self: stretch; background: var(--hud-divider); }
 
-.hud-wo-line { display: flex; align-items: center; gap: 10px; }
 .hud-grade { font-size: 40px; font-weight: 700; }
 .hud-wo-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
 
-.hud-power { display: flex; align-items: center; gap: 20px; }
-.hud-power-main { min-width: 176px; flex: none; gap: 4px; }
-.hud-power-main .n { font-size: 76px; font-weight: 700; line-height: .92; }
-.hud-power-main .unit { font-size: 24px; font-weight: 600; }
-/* Séance : la vitesse, en petit, en haut à droite du « W ». La colonne prend toute la hauteur des chiffres. */
-.hud-unit { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
-.hud-wo-speed { margin-top: 6px; font-size: 16px; color: var(--hud-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Séance : la moyenne depuis le départ, en petit, sous les chiffres. */
-.hud-wo-avg { font-size: 16px; line-height: 1.1; color: var(--hud-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Course : l'allure est déjà en grand. */
-.hud[data-sport='run'] :is(.hud-wo-speed, .hud-wo-avg) { display: none; }
-.hud-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; flex: 1; min-width: 0; }
-.hud-metrics .n { font-size: 38px; }
-.hud-metrics .col { gap: 2px; }
+/*
+ * Bloc central (« Rangée alignée », 2026-12-27) : la puissance, la cible à côté d'elle et la zone à droite ; une ligne de
+ * détails ; quatre colonnes identiques en sortie libre et en séance ; la barre de zones.
+ */
+.hud-power { display: flex; flex-direction: column; gap: 6px; }
+.hud-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.hud-big { display: flex; flex: none; align-items: baseline; gap: 6px; white-space: nowrap; }
+.hud-big .n.hud-power-main { font-size: 76px; font-weight: 700; line-height: .92; }
+.hud-big .unit { font-size: 24px; font-weight: 600; }
+/* La cible de la séance, à la couleur de sa zone ; son unité est celle de la puissance, à gauche. */
+.hud-goal { display: flex; align-items: baseline; gap: 8px; margin-left: 8px; color: var(--hud-muted); }
+.hud-goal i { font: 700 30px/1 var(--hud-num); font-style: normal; }
+.hud-goal .n { font-size: 44px; font-weight: 700; }
+/* Une cible en plage (« 150–170 ») est longue : en plus petit, et les pastilles passent l'une sous l'autre. */
+.hud-goal .n.long { font-size: 32px; }
+.hud-top:has(.hud-goal .long) .hud-tags { flex-direction: column; align-items: flex-end; }
+.hud .hud-goal .u { display: none; }
+.hud-goal:has(> [data-z='z1']) i { color: var(--hzt1); } .hud-goal:has(> [data-z='z2']) i { color: var(--hzt2); }
+.hud-goal:has(> [data-z='z3']) i { color: var(--hzt3); } .hud-goal:has(> [data-z='z4']) i { color: var(--hzt4); }
+.hud-goal:has(> [data-z='z5']) i { color: var(--hzt5); } .hud-goal:has(> [data-z='z6']) i { color: var(--hzt6); }
+/* Zone et ERG : côte à côte, l'un sous l'autre quand la cible prend la place. */
+.hud-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: flex-start; gap: 6px; min-width: 0; margin-top: 4px; }
+.hud-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hud-wo-line { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; margin-left: auto; }
+.hud-sub > [data-when='not-workout']:last-of-type { margin-left: auto; }
+/* En séance à vélo, la moyenne depuis le départ remplace le nom de la mesure ; à pied, l'allure reste nommée. */
+.hud[data-mode='workout'][data-sport='bike'] .hud-power-lab, .hud[data-sport='run'] .hud-wo-avg { display: none; }
+/* Les mesures : des colonnes égales, au moins aussi larges que leur contenu, séparées d'un filet. Les unités se taisent. */
+.hud-metrics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); column-gap: 8px; padding-top: 8px; border-top: 1px solid var(--hud-divider); }
+.hud-metrics .col { align-items: center; gap: 2px; }
+.hud-metrics .col:not([hidden]) ~ .col { box-shadow: -4px 0 0 -3px var(--hud-divider); }
+.hud-metrics .n { font-size: 38px; white-space: nowrap; }
+.hud-metrics .lab { white-space: nowrap; }
+.hud .hud-metrics .u { display: none; }
 /* Équilibre G / D : une quatrième colonne, seulement avec un capteur de puissance. */
 .hud-metrics > [hidden] { display: none; }
-/* Chaque colonne garde au moins la largeur de son contenu : les libellés ne se chevauchent jamais. */
-.hud-metrics:has(> .hud-balance:not([hidden])) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 8px; }
-.hud-balance .n { white-space: nowrap; }
+/* Séance de course : l'allure est déjà en grand, pas de vitesse en colonne. */
+.hud[data-mode='workout'][data-sport='run'] .hud-speed { display: none; }
 
 .hud-pill { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-ink); background: var(--hud-track); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
 .hud-chip { display: inline-block; font-size: 16px; font-weight: 700; color: var(--hud-on-accent); background: var(--hud-accent); border-radius: 6px; padding: 2px 10px; letter-spacing: .04em; white-space: nowrap; }
@@ -285,40 +298,30 @@ html[data-notch='right'] .hud.compact { left: 0; }
 .hud.compact { --hud-k: 1; --hud-m: 8px; /* panneaux au plus près des bords : sur téléphone, chaque pixel compte */ --hud-bw: calc(1280px + 2 * var(--hud-ox, 0px) - 2 * var(--hud-m)); /* pas de plafond : même bords que les autres panneaux */ }
 /* Presque contre le bord gauche de l'écran (4 px de scène, soit 3 px réels : un filet d'air pour garder les coins arrondis lisibles) ; côté encoche, la zone sûre de .hud garde la distance. */
 .hud.compact .hud-left { width: 256px; padding: 12px 16px; left: calc(4px - var(--hud-ox, 0px)); }
-/*
- * Bloc central étroit, centré au-dessus du cycliste. Rangée 1 : la puissance, et à sa droite la zone (numéro seul), ERG,
- * l'écart et la plage. Rangée 2 : les trois mesures, sans leurs unités. Rangée 3 : la barre de zones.
- */
-.hud.compact .hud-center {
-  left: calc(506px - var(--hud-cx, 0px)); width: 268px; padding: 8px 14px; transform-origin: 50% 0;
-  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center;
-}
-/* Séance à vélo : la vitesse à côté du « W » demande un bloc plus large, toujours centré (506 + 268 / 2 = 640). */
+/* Bloc central étroit, centré au-dessus du cycliste. */
+.hud.compact .hud-center { left: calc(506px - var(--hud-cx, 0px)); width: 268px; padding: 8px 14px; gap: 6px; transform-origin: 50% 0; }
+/* Séance à vélo : la cible à côté de la puissance demande un bloc plus large, toujours centré (506 + 268 / 2 = 640). */
 .hud.compact[data-mode='workout'][data-sport='bike'] .hud-center { left: calc(470px - var(--hud-cx, 0px)); width: 340px; }
 /* Avec l'équilibre G / D (quatre mesures), le bloc s'élargit autant que celui de la séance, toujours centré. */
 .hud.compact .hud-center:has(.hud-balance:not([hidden])) { left: calc(470px - var(--hud-cx, 0px)); width: 340px; }
-.hud.compact .hud-power { display: contents; }
-.hud.compact .hud-power > .divider { display: none; }
-.hud.compact .hud-power-main { grid-column: 1; grid-row: 1; width: auto; }
-/* Le grand chiffre suivi de « W » se passe de son libellé. */
-.hud.compact .hud-power-main > .lab { display: none; }
-.hud.compact .hud-power-main .n { font-size: 58px; }
+.hud.compact .hud-power { gap: 4px; }
+.hud.compact .hud-big { gap: 4px; }
+.hud.compact .hud-big .n.hud-power-main { font-size: 58px; }
+.hud.compact .hud-big .unit { font-size: 20px; }
+.hud.compact .hud-goal { gap: 5px; margin-left: 4px; }
+.hud.compact .hud-goal i { font-size: 24px; }
+.hud.compact .hud-goal .n { font-size: 34px; }
+.hud.compact .hud-goal .n.long { font-size: 26px; }
 /* Course à pied : l'allure (« 6:00 /km ») est plus large qu'une puissance ; le chiffre se resserre pour laisser sa place à la zone. */
-.hud.compact[data-sport='run'] .hud-power-main .n { font-size: 46px; }
-.hud.compact[data-sport='run'] .hud-power-main .unit { font-size: 18px; }
-.hud.compact .hud-side { grid-column: 2; grid-row: 1; min-width: 0; }
-.hud.compact .hud-side .row { flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.1; white-space: nowrap; }
+.hud.compact[data-sport='run'] .hud-big .n.hud-power-main { font-size: 46px; }
+.hud.compact[data-sport='run'] .hud-big .unit { font-size: 18px; }
 /* La zone tient en deux caractères (« Z4 ») : son nom complet reste dans le texte, pour les lecteurs d'écran. */
 .hud.compact .hud-pill[data-short] { font-size: 0; }
 .hud.compact .hud-pill[data-short]::after { content: attr(data-short); font-size: 16px; }
-.hud.compact .hud-wo-line { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 3px 6px; }
-.hud.compact .hud-wo-line > :last-child { grid-column: 1 / -1; }
-.hud.compact .hud-metrics { grid-column: 1 / -1; grid-row: 2; gap: 8px; }
+.hud.compact .hud-metrics { column-gap: 6px; padding-top: 4px; }
 .hud.compact .hud-metrics .n { font-size: 30px; }
 .hud.compact .hud-metrics .lab { line-height: 1.1; }
-.hud.compact .hud-metrics .u { display: none; }
-.hud.compact .hud-zbar { grid-column: 1 / -1; grid-row: 3; }
-.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
+.hud.compact .hud-message { left: calc(440px - var(--hud-cx, 0px)); width: 400px; top: calc(192px + var(--hud-m) - var(--hud-oy, 0px)); font-size: 20px; padding: 8px 16px; }
 /*
  * Carrefour, version téléphone : un bandeau d'une ligne par route, calé comme les autres panneaux. À droite du panneau de
  * gauche et jusqu'au bord de la fenêtre (même marge que le bandeau du bas), sous le panneau central, pour ne pas recouvrir
@@ -329,9 +332,9 @@ html[data-notch='right'] .hud.compact { left: 0; }
  */
 .hud.compact .hud-junction {
   left: calc(var(--hud-m) - var(--hud-ox, 0px) + 264px); right: calc(var(--hud-m) - var(--hud-ox, 0px) + var(--near-clear, 0px) / var(--hud-s, 1)); width: auto;
-  top: calc(172px + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
+  top: calc(192px + var(--hud-m) - var(--hud-oy, 0px)); padding: 5px 6px; gap: 0;
 }
-.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(252px + var(--hud-m) - var(--hud-oy, 0px)); }
+.hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(268px + var(--hud-m) - var(--hud-oy, 0px)); }
 .hud.compact .hud-junction-head {
   position: absolute; top: -13px; right: 14px; padding: 0 10px; border-radius: 999px; background: var(--hud-panel-flat); border: 1px solid var(--hud-edge);
   font-size: 16px; line-height: 22px; white-space: nowrap;
@@ -369,25 +372,20 @@ html[data-notch='right'] .hud.compact { left: 0; }
   .hud.compact .hud-left [data-h='routeName'], .hud.compact .hud-left [data-when='ride'] > .lab { display: none; }
   .hud.compact .hud-left [data-when='workout'] .hud-next { display: none; }
   .hud.compact .hud-left [data-h='stepLeft'] { font-size: 44px !important; }
-  .hud.compact .hud-center { padding: 6px 12px; gap: 2px 12px; }
-  .hud.compact .hud-power-main .n { font-size: 46px; }
-  .hud.compact[data-sport='run'] .hud-power-main .n { font-size: 38px; }
+  .hud.compact .hud-center { padding: 6px 12px; gap: 2px; }
+  .hud.compact .hud-big .n.hud-power-main { font-size: 46px; }
+  .hud.compact[data-sport='run'] .hud-big .n.hud-power-main { font-size: 38px; }
+  /* La ligne de détails s'efface : la barre de zones montre la zone et la plage. */
+  .hud.compact .hud-sub { display: none; }
   .hud.compact .hud-metrics .n { font-size: 26px; }
   .hud.compact .hud-bottom { padding: 6px 18px; }
-  .hud.compact .hud-message { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-junction { top: calc(150px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(220px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message { top: calc(142px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-junction { top: calc(142px + var(--hud-m) - var(--hud-oy, 0px)); }
+  .hud.compact .hud-message:not([hidden]) ~ .hud-junction { top: calc(212px + var(--hud-m) - var(--hud-oy, 0px)); }
 }
 
 /*
- * Téléphone, séance : une colonne de boutons rapides (menu, pause, suivant, ±5 %, 100 %) occupe le bord droit, et le panneau
- * central est plus haut (cible, écart, plage). Le bandeau des directions et le message s'arrêtent donc avant les boutons et
- * passent sous le panneau central. Les valeurs sont celles qu'on mesure dans la page, voir tools/mobile.
+ * Téléphone, séance : une colonne de boutons rapides (menu, pause, suivant, ±5 %, 100 %) occupe le bord droit. Le bandeau
+ * des directions s'arrête donc avant les boutons. Les valeurs sont celles qu'on mesure dans la page, voir tools/mobile.
  */
-.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message { top: calc(184px + var(--hud-m) - var(--hud-oy, 0px)); }
-.hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(260px + var(--hud-m) - var(--hud-oy, 0px)); }
-@media (max-height: 360px) {
-  .hud.compact[data-mode='workout'] .hud-junction, .hud.compact[data-mode='workout'] .hud-message { top: calc(174px + var(--hud-m) - var(--hud-oy, 0px)); }
-  .hud.compact[data-mode='workout'] .hud-message:not([hidden]) ~ .hud-junction { top: calc(249px + var(--hud-m) - var(--hud-oy, 0px)); }
-}
+.hud.compact[data-mode='workout'] .hud-junction { right: calc(var(--hud-m) - var(--hud-ox, 0px) + 72px); }

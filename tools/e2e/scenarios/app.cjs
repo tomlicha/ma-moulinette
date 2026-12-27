@@ -55,32 +55,36 @@ module.exports = async function app({ browser, url }) {
         woStartHidden: h('wo-start'),
         woPause: t('wo-pause'),
         woIntensity: t('wo-intensity'),
-        // La petite vitesse de la séance, telle qu'on la voit (null : pas affichée).
+        // La vitesse de la séance, dans sa colonne, telle qu'on la voit (null : pas affichée).
         woSpeed: (() => {
-          const e = document.querySelector('#hud .hud-wo-speed');
+          const e = document.querySelector('#hud .hud-speed .n');
           return e?.getClientRects().length ? e.textContent.trim() : null;
         })(),
-        // Sa place : en haut à droite du « W », dans le bloc central, avant le trait, même avec des valeurs à rallonge.
-        woSpeedPlace: (() => {
+        // La cible : à côté de la puissance, sans toucher la zone ni sortir du bloc, même avec des valeurs à rallonge.
+        woGoalPlace: (() => {
           const q = (s) => document.querySelector(`#hud ${s}`);
-          const speed = q('.hud-wo-speed');
-          if (!speed?.getClientRects().length) return null;
-          const nodes = [q('[data-h="power"]'), q('[data-h="woSpeed"]')];
+          if (!q('.hud-goal')?.getClientRects().length) return null;
+          const nodes = [q('[data-h="power"]'), q('[data-h="target"]')];
           const before = nodes.map((n) => n.textContent);
           // Mesuré dans le même tour : le HUD n'a pas le temps de réécrire.
           nodes[0].textContent = '1888';
-          nodes[1].textContent = '88,8';
-          const [v, w, n, panel, divider] = [speed, q('[data-h="powerUnit"]'), nodes[0], q('.hud-center'), q('.hud-power > .divider')].map((e) => e.getBoundingClientRect());
-          const overflow = ['.hud-wo-line', '[data-h="range"]'].some((s) => q(s).getBoundingClientRect().right > panel.right + 1);
+          // Une plage, la plus longue des cibles : le HUD la marque « long » (hud.ts).
+          const long = nodes[1].classList.contains('long');
+          nodes[1].textContent = '150–170';
+          nodes[1].classList.add('long');
+          const [goal, unit, tags, panel] = ['.hud-goal', '[data-h="powerUnit"]', '.hud-tags', '.hud-center'].map((s) => q(s).getBoundingClientRect());
+          const inside = ['.hud-sub', '.hud-wo-line', '[data-h="range"]', '.hud-metrics'].every((s) => q(s).getBoundingClientRect().right <= panel.right + 1);
+          const tagRects = [...q('.hud-tags').children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+          const onTags = tagRects.some((t) => t.left < goal.right - 1 && t.right > goal.left + 1 && t.top < goal.bottom - 1 && t.bottom > goal.top + 1);
           nodes.forEach((e, i) => (e.textContent = before[i]));
+          nodes[1].classList.toggle('long', long);
           const wrong = [
-            v.bottom > w.top + 4 && 'pas au-dessus du W',
-            v.left < n.right - 1 && 'sur les chiffres',
-            divider.width > 0 && v.right > divider.left && 'sur le trait',
-            (v.right > panel.right || v.top < panel.top) && 'hors du bloc',
-            overflow && 'écart ou plage hors du bloc',
+            goal.left < unit.right - 1 && 'sur la puissance',
+            onTags && 'sur la zone',
+            (goal.right > panel.right || tags.right > panel.right + 1) && 'hors du bloc',
+            !inside && 'détails ou colonnes hors du bloc',
           ].filter(Boolean);
-          return wrong.length ? wrong.join(', ') : 'en haut à droite du W';
+          return wrong.length ? wrong.join(', ') : 'à côté de la puissance';
         })(),
         // Le repère de la barre de zones : au milieu de la bande (la cible) sous 3 W d'écart.
         woMark: (() => {
@@ -204,7 +208,7 @@ module.exports = async function app({ browser, url }) {
   await sleep(500);
   for (const key of ['+', '+', '-']) await page.keyboard.press(key);
   await sleep(200);
-  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–) km\/h$/, woSpeedPlace: 'en haut à droite du W', woAverage: /^moy\. \d+ W$/, woAveragePlace: 'sous les chiffres', woMark: /^(calé sur la cible|suit la puissance)$/ });
+  await steps.mark('clavier + + -', { woIntensity: '102 %', woSpeed: /^(\d+,\d|–)$/, woGoalPlace: 'à côté de la puissance', woAverage: /^moy\. \d+ W$/, woAveragePlace: 'sous les chiffres', woMark: /^(calé sur la cible|suit la puissance)$/ });
   await page.keyboard.press('Space');
   await sleep(300);
   await steps.mark('clavier Espace : pause', { woPause: 'Reprendre' });
