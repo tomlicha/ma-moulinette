@@ -1,6 +1,6 @@
 import type { Paint, PaintZone, Paints, Piece, Slot } from '../../domain/progress/wardrobe/pieces';
 import { hex, shade } from './climb-color';
-import { GLASSES_ART } from './piece-art';
+import { CLIMB_WINDOWS, GLASSES_ART } from './piece-art';
 import { shoeShape } from './piece-art-shoe';
 
 /**
@@ -35,6 +35,8 @@ const ZONES: Record<Slot, readonly PaintZone[]> = {
   jersey: ['jersey', 'jerseyAlt', 'jerseyAccent'],
   shorts: ['shorts'],
   helmet: ['helmet', 'helmetAlt'],
+  // Le modèle prend la couleur portée.
+  helmetmodel: [],
   glasses: [],
   lens: ['lens'],
   shoe: ['shoe'],
@@ -74,7 +76,7 @@ export function tileArt(slot: Slot, piece: Piece | undefined, around: Paints = {
     );
     return `url(#${id})`;
   };
-  const body = draw(slot, zone, piece);
+  const body = draw(slot, zone, piece, around);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" stroke="${DARK}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${defs.length ? `<defs>${defs.join('')}</defs>` : ''}${body}</svg>`;
 }
 
@@ -82,7 +84,7 @@ const JERSEY = 'M14 8 L22 5 Q24 10 26 5 L34 8 L43 17 L37 24 L33 21 L33 43 L15 43
 const SHORTS = 'M13 8 L35 8 L40 40 L28 41 L24 22 L20 41 L8 40 Z';
 const HELMET = 'M5 31 Q6 11 27 11 Q43 13 44 28 L37 28 L34 34 L28 29 L10 34 Z';
 
-function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefined): string {
+function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefined, around: Paints): string {
   switch (slot) {
     case 'jersey':
       return [
@@ -102,12 +104,18 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       ].join('');
     }
     case 'helmet':
+    case 'helmetmodel': {
+      // La case d'une couleur montre le modèle porté ; celle d'un modèle, le sien.
+      const model = slot === 'helmet' ? around.helmetModel : piece?.shape?.helmetModel;
       return [
         `<path d="${HELMET}" fill="${zone('helmet')}"/>`,
         `<path d="M9 22 Q14 13 27 12.5 Q38 13.5 42 21 L38.5 22.5 Q33 16.5 27 16.5 Q16.5 16.5 12.5 24 Z" fill="${zone('helmetAlt')}"/>`,
-        `<path d="M18 20 L22.5 17.5 M26 17.5 L31 18 M34 19.5 L37 22.5" stroke="${DARK}" stroke-width="2.2"/>`,
+        model === 'climb'
+          ? `<g fill="${DARK}" stroke="none">${CLIMB_WINDOWS}</g>`
+          : `<path d="M18 20 L22.5 17.5 M26 17.5 L31 18 M34 19.5 L37 22.5" stroke="${DARK}" stroke-width="2.2"/>`,
         `<path d="M10 34 L28 29 L34 34" fill="none" stroke="#111214" stroke-width="2"/>`,
       ].join('');
+    }
     case 'glasses': {
       const model = piece?.shape?.glasses ?? 'shield';
       const lens = model === 'none' ? 'none' : zone('lens');
@@ -150,7 +158,7 @@ function draw(slot: Slot, zone: (z: PaintZone) => string, piece: Piece | undefin
       const main = zone('frame');
       const alt = zone('frameAlt');
       const rubber = hex(ORIGIN.rubber.color);
-      if (piece?.shape?.bike !== 'tri') return draw('frame', zone, undefined);
+      if (piece?.shape?.bike !== 'tri') return draw('frame', zone, undefined, around);
       return [
         `<g fill="none" stroke="${rubber}" stroke-width="2.4"><circle cx="11" cy="33" r="8.5"/><circle cx="37" cy="33" r="8.5"/></g>`,
         `<path d="M11 33 L22 33 M11 33 L17.5 19 M33 21 L37 33" fill="none" stroke="${alt}" stroke-width="3"/>`,

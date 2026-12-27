@@ -6,6 +6,7 @@ import { showBikeOptions } from '../core/bike-options';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo, type Prepare } from './chest-logo';
 import { groundedCrank, solveStraddlePose } from './garage-pose';
+import { HelmetSwap } from './helmet-swap';
 import { HeadLook } from './head-look';
 import { footPitch, SKELETON, solvePose, solveTorsoAngle, SEATED, STANDING, type Basis, type BikeFit, type Pose, type Stance } from './rider-pose';
 
@@ -120,6 +121,7 @@ export class Rider {
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
   private logo?: ChestLogo;
+  private helmet?: HelmetSwap;
   /** L'écusson ou la combinaison se montrent (`showPrints`) : un changement de personnage le garde. */
   private prints = true;
   /** Projette une ombre (`castShadows`). */
@@ -185,6 +187,7 @@ export class Rider {
   /** Prend un autre personnage (modèle `avatar` du même squelette), sur place : même groupe, même tenue, même pose. */
   setAvatar(source: THREE.Group): void {
     this.logo?.dispose();
+    this.helmet?.dispose();
     this.rig.remove(this.avatar);
     this.attach(source);
     this.pose();
@@ -201,6 +204,7 @@ export class Rider {
     });
     this.logo = new ChestLogo(avatar, this.material, this.material.worn, this.prepare);
     this.logo.show(this.prints);
+    this.helmet = new HelmetSwap(avatar, this.material, () => this.casting);
     this.avatar = avatar;
   }
 
@@ -237,6 +241,7 @@ export class Rider {
   /** Libère ce qui n'est qu'à ce coureur : sa matière et ses impressions. */
   dispose(): void {
     this.logo?.dispose();
+    this.helmet?.dispose();
     this.material.dispose();
   }
 

@@ -4,6 +4,7 @@ import { BIKE_AHEAD_M, BIKE_SIDE_M, WALK_SPEED, type GarageFrame } from '../../d
 import type { FitGesture } from '../../domain/garage/fit';
 import { RegionMaterial, type Kit } from '../core/region-material';
 import { ChestLogo } from '../riders/chest-logo';
+import { HelmetSwap } from '../riders/helmet-swap';
 import {
   ARM_BONES,
   glanceAt,
@@ -163,6 +164,7 @@ export class GarageRider {
   readonly material: RegionMaterial;
   private bones: THREE.Object3D[] = [];
   private avatar = new THREE.Group();
+  private helmet?: HelmetSwap;
   private soles: Sole[] = [];
   private readonly tilt = new THREE.Quaternion();
   private readonly euler = new THREE.Euler();
@@ -234,6 +236,8 @@ export class GarageRider {
       return o;
     });
     new ChestLogo(avatar, this.material, this.material.worn);
+    this.helmet?.dispose();
+    this.helmet = new HelmetSwap(avatar, this.material);
     this.bones[SKELETON.findIndex((b) => b.bone === 'foot_r')]!.add(this.pod);
     this.avatar = avatar;
     this.soles = solesOf(avatar);

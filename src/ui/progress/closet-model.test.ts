@@ -41,8 +41,8 @@ describe('pièces', () => {
     expect([choicesLabel(1), choicesLabel(3)]).toEqual(['1 pièce à choisir', '3 pièces à choisir']);
   });
 
-  it('à vélo dix-sept emplacements, à pied sept dans l’ordre de la tenue de course', () => {
-    expect(slotCounts([], 'bike')).toHaveLength(17);
+  it('à vélo dix-huit emplacements, à pied sept dans l’ordre de la tenue de course', () => {
+    expect(slotCounts([], 'bike')).toHaveLength(18);
     expect(slotCounts([], 'run').map((s) => s.slot)).toEqual(['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock']);
     expect(slotCounts([pieceById('jersey-corail')!], 'run').find((s) => s.slot === 'jersey')!.count).toBe(1);
   });

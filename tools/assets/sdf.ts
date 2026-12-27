@@ -601,3 +601,31 @@ export function splitRegions(body: Body, positions: Float32Array, indices: Uint3
   }
   return { points: out, indices: tris };
 }
+
+export type V3 = [number, number, number];
+
+/** Segment arrondi de rayon variable (de `ra` en `a` à `rb` en `b`). */
+export function capsule(x: number, y: number, z: number, a: V3, b: V3, ra: number, rb = ra) {
+  const bx = b[0] - a[0];
+  const by = b[1] - a[1];
+  const bz = b[2] - a[2];
+  const px = x - a[0];
+  const py = y - a[1];
+  const pz = z - a[2];
+  const h = Math.min(1, Math.max(0, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz || 1)));
+  return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - (ra + (rb - ra) * h);
+}
+
+/** Distance d'un point à une ligne brisée. */
+export function toPolyline(p: V3, line: V3[]) {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!;
+    const b = line[i]!;
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]] as const;
+    const t = Math.min(1, Math.max(0, (ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2 || 1)));
+    best = Math.min(best, Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t));
+  }
+  return best;
+}

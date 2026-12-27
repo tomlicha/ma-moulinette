@@ -50,6 +50,12 @@ function lighten(full: THREE.BufferGeometry, keep = KEEP, whole?: ReadonlySet<nu
   return light;
 }
 
+/** La géométrie allégée d'une pièce à part (la coque d'un autre casque). */
+export async function lightGeometry(full: THREE.BufferGeometry): Promise<THREE.BufferGeometry> {
+  await MeshoptSimplifier.ready;
+  return lighten(full);
+}
+
 function lightenModel(model: THREE.Group, keep?: number, whole?: ReadonlySet<number>): THREE.Group {
   model.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -122,5 +128,7 @@ export async function lightRiderAssets(full: RiderAssets): Promise<RiderAssets> 
   mergeStill(bike);
   // Le corps seul porte une ombre : celle du vélo coûte autant de dessins et ne se voit pas de loin.
   bike.traverse((o) => (o.userData.noShadow = true));
-  return { bike, avatar: lightenModel(cloneSkinned(full.avatar) as THREE.Group) };
+  const avatar = lightenModel(cloneSkinned(full.avatar) as THREE.Group);
+  avatar.userData.light = true; // ses pièces à part (un autre casque) viennent allégées elles aussi
+  return { bike, avatar };
 }

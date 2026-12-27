@@ -6,12 +6,13 @@
 
 import type { BikeModel } from './bike-model';
 import type { Glasses } from './glasses';
+import type { HelmetModel } from './helmet-model';
 
 /**
  * Le maillot d'abord : une tenue complète est peinte avant les pièces qui la recouvrent (`paintsOf`). Ces noms sont gardés
  * et échangés avec le compte : minuscules, chiffres et tirets seulement, sinon `saved.ts` refuse tout le vestiaire.
  */
-export const SLOTS = ['jersey', 'shorts', 'helmet', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
+export const SLOTS = ['jersey', 'shorts', 'helmet', 'helmetmodel', 'glasses', 'lens', 'shoe', 'sock', 'glove', 'bike', 'frame', 'tape', 'saddle', 'tyre', 'frontwheel', 'wheel', 'frontbottle', 'rearbottle'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Le sport dont on porte la tenue : le vélo a tous les emplacements, la course à pied seulement ses vêtements (mains nues, pas de vélo). */
@@ -44,9 +45,10 @@ export type ZonePaints = Partial<Record<PaintZone, Paint>>;
  */
 export type Logo = 'crest' | 'tri-france' | 'tri-dynamos';
 
-/** La forme que donne une pièce : un modèle de lunettes ou de vélo, une roue à bâtons ou pleine, un bidon de plus. */
+/** La forme que donne une pièce : un modèle de casque, de lunettes ou de vélo, une roue à bâtons ou pleine, un bidon de plus. */
 export interface Shape {
   glasses?: Glasses;
+  helmetModel?: HelmetModel;
   bike?: BikeModel;
   batons?: boolean;
   disc?: boolean;
@@ -72,8 +74,8 @@ export interface Piece {
   needs?: string;
 }
 
-/** Les emplacements dont les pièces de niveau sont des couleurs ; le vélo et ses options n'en ont pas. */
-type ColourSlot = Exclude<Slot, 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
+/** Les emplacements dont les pièces de niveau sont des couleurs ; le modèle de casque, le vélo et ses options n'en ont pas. */
+type ColourSlot = Exclude<Slot, 'helmetmodel' | 'bike' | 'frontwheel' | 'wheel' | 'frontbottle' | 'rearbottle'>;
 
 /** Zone peinte par les pièces de couleur d'un emplacement ; les lunettes n'ont que des pièces de forme (`glasses`). */
 const ZONE: Record<ColourSlot, PaintZone> = { jersey: 'jersey', shorts: 'shorts', helmet: 'helmet', glasses: 'lens', lens: 'lens', shoe: 'shoe', sock: 'sock', glove: 'glove', frame: 'frame', tape: 'tape', saddle: 'saddle', tyre: 'rubber' };
@@ -189,6 +191,8 @@ const BASE: Piece[] = [
   // Enlever ses lunettes n'est pas une récompense.
   glasses('base', 'sans-lunettes', 'Sans lunettes', 'none'),
   // Le vélo de triathlon est un choix de monture, pas un avantage : ses options, elles, se gagnent (`MILESTONE`).
+  // L'autre modèle de casque, à tout le monde : la couleur reste celle de l'emplacement « Casque ».
+  { id: 'casque-grimpeur', slot: 'helmetmodel', name: 'Casque grimpeur', from: 'base', paint: {}, shape: { helmetModel: 'climb' } },
   { id: 'velo-triathlon', slot: 'bike', name: 'Vélo de triathlon', from: 'base', paint: {}, shape: { bike: 'tri' } },
 ];
 

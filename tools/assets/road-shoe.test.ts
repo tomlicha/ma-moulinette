@@ -36,7 +36,7 @@ describe('chaussure de route', () => {
   const b = one();
 
   it('n’emprunte aucune zone des lunettes ni du casque : elle resterait cachée, ou entrerait dans leur photo', () => {
-    const theirs = new Set<number>([REGION.lens, REGION.eyewear, REGION.lensHalf, REGION.eyewearHalf, REGION.lensRound, REGION.eyewearRound, REGION.helmet, REGION.helmetAlt, REGION.liner]);
+    const theirs = new Set<number>([REGION.lens, REGION.eyewear, REGION.lensHalf, REGION.eyewearHalf, REGION.lensRound, REGION.eyewearRound, REGION.helmet, REGION.helmetAlt, REGION.liner, REGION.helmetLiner]);
     expect(b.regions.filter((r) => theirs.has(r))).toEqual([]);
   });
 
