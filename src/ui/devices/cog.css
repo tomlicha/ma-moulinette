@@ -5,6 +5,8 @@
 
 .garage button.cog-row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 14px 6px 10px; border: 0; border-radius: 16px; background: #F8F3EC; color: var(--fg); font-family: Barlow, system-ui, sans-serif; text-align: left; }
 .garage button.cog-row[hidden] { display: none; }
+.sensor-rows { display: flex; flex-direction: column; gap: 8px; }
+.sensor-rows:not(:has(> .cog-row:not([hidden]))) { display: none; }
 .cog-row svg { width: 36px; height: 36px; flex: none; }
 .cog-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .cog-row b { font-size: .95rem; }
@@ -42,6 +44,12 @@
 /* Téléphone en paysage : la ligne se resserre, la fenêtre occupe tout l'écran, bord à bord. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
   .garage button.cog-row { min-height: 48px; padding: 4px 10px 4px 8px; }
+  /* Plusieurs lignes empilées feraient monter la fiche sous les pastilles du haut : elles se rangent côte à côte, sans chevron. */
+  .sensor-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+  .sensor-rows:has(> .cog-row:not([hidden]) ~ .cog-row:not([hidden])) .cog-row i { display: none; }
+  .sensor-rows .cog-row small { white-space: normal; line-height: 1.2; }
+  .sensor-rows:has(> .cog-row:not([hidden]) ~ .cog-row:not([hidden]) ~ .cog-row:not([hidden])) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sensor-rows:has(> .cog-row:not([hidden]) ~ .cog-row:not([hidden]) ~ .cog-row:not([hidden])) svg { display: none; }
   .cog-row svg { width: 30px; height: 30px; }
   .cog-row b { font-size: .875rem; }
   .cog-row small { font-size: .8125rem; }

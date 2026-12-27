@@ -37,7 +37,7 @@ export type RecallStatus =
   | { kind: 'reconnecting'; names: string[] };
 
 /** Les rôles que ce gestionnaire suit ; le capteur de cadence a le sien (`CadenceLink`). */
-export type ManagedRole = Exclude<DeviceRole, 'cadence'>;
+export type ManagedRole = Exclude<DeviceRole, 'cadence' | 'power'>;
 
 /** Les appareils de la course à pied : le tapis et le capteur de foulée. */
 export type RunRole = 'treadmill' | 'footpod';
@@ -220,8 +220,9 @@ export class DeviceManager extends TypedEmitter<{
    */
   async reconnectKnown(): Promise<void> {
     const { log } = this.deps;
-    // Le capteur de cadence se retrouve tout seul (composition/cadence.ts) : endormi, il ne doit pas retarder le lancement.
-    const known = this.deps.registry.list().filter((k) => k.role !== 'cadence');
+    // Les capteurs de cadence et de puissance se retrouvent tout seuls (composition/cadence.ts, power-meter.ts) : endormis,
+    // ils ne doivent pas retarder le lancement.
+    const known = this.deps.registry.list().filter((k) => k.role !== 'cadence' && k.role !== 'power');
     this.emit('changed');
     if (!this.bluetooth.available()) return;
     if (!known.length) return this.emit('recall', { kind: 'first-use' });

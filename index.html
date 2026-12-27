@@ -266,6 +266,8 @@
                   </select>
                 </div>
                 <!-- Zwift Cog déclaré (ui/devices/cog-view.ts) : le plateau et la manette, réglés dans leur fenêtre. -->
+                <!-- Ce qui s'ajoute au trainer : une ligne chacun, côte à côte sur téléphone (cog.css). -->
+                <div class="sensor-rows">
                 <button id="cog-row" class="cog-row" type="button" aria-haspopup="dialog" hidden>
                   <svg viewBox="0 0 40 40" aria-hidden="true"><polygon points="34.8,17.7 37.6,18.6 37.6,21.4 34.8,22.3 34.4,24.3 36.5,26.4 35.3,28.9 32.3,28.5 31.1,30.1 32.1,32.9 29.9,34.7 27.4,33.0 25.6,33.9 25.3,36.9 22.6,37.5 21.0,35.0 19.0,35.0 17.4,37.5 14.7,36.9 14.4,33.9 12.6,33.0 10.1,34.7 7.9,32.9 8.9,30.1 7.7,28.5 4.7,28.9 3.5,26.4 5.6,24.3 5.2,22.3 2.4,21.4 2.4,18.6 5.2,17.7 5.6,15.7 3.5,13.6 4.7,11.1 7.7,11.5 8.9,9.9 7.9,7.1 10.1,5.3 12.6,7.0 14.4,6.1 14.7,3.1 17.4,2.5 19.0,5.0 21.0,5.0 22.6,2.5 25.3,3.1 25.6,6.1 27.4,7.0 29.9,5.3 32.1,7.1 31.1,9.9 32.3,11.5 35.3,11.1 36.5,13.6 34.4,15.7" fill="#14171A" /><circle cx="20" cy="20" r="9.3" fill="#F8F3EC" /><circle cx="20" cy="20" r="3.3" fill="#14171A" /></svg>
                   <span><b id="cog-row-title">Zwift Cog</b><small id="cog-row-click"></small></span><i aria-hidden="true">›</i>
@@ -275,6 +277,12 @@
                   <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="6" fill="#14171A" /><path d="M20 20L31 31" stroke="#14171A" stroke-width="5" stroke-linecap="round" /><rect x="26" y="29" width="11" height="6" rx="3" fill="#FF6A1A" /><path d="M8 24a13 13 0 0 1 17-16" fill="none" stroke="#FF6A1A" stroke-width="3.5" stroke-linecap="round" /></svg>
                   <span><b>Capteur de cadence</b><small id="cadence-row-state"></small></span><i aria-hidden="true">›</i>
                 </button>
+                <!-- Capteur de puissance (ui/devices/power-meter-view.ts) : une invite, puis son état ; tout se règle dans sa fenêtre. -->
+                <button id="power-row" class="cog-row" type="button" aria-haspopup="dialog" hidden>
+                  <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M22 3L9 23h8l-3 14 16-22h-9z" fill="#FF6A1A" stroke="#14171A" stroke-width="2.5" stroke-linejoin="round" /></svg>
+                  <span><b id="power-row-title">Capteur de puissance</b><small id="power-row-state"></small></span><i aria-hidden="true">›</i>
+                </button>
+                </div>
                 <p id="trainer-advice" class="poster-hint"></p>
                 <div class="poster-actions">
                   <button id="connect-ble">Chercher mon trainer</button>
@@ -483,6 +491,59 @@
                 </div>
                 <p id="cadence-note" class="note"></p>
                 <p class="note">Pour un home trainer qui ne mesure pas la cadence. Tant qu'il envoie des mesures, c'est lui qui la donne.</p>
+              </div>
+            </div>
+          </dialog>
+
+          <!-- Capteur de puissance (ui/devices/power-meter-view.ts), facultatif : l'équilibre gauche/droite (docs/design/equilibre.md). -->
+          <dialog id="power-dialog" class="rider-dialog cog-dialog power-dialog" aria-labelledby="power-title">
+            <div class="rider-card">
+              <div class="cog-art">
+                <svg viewBox="0 0 250 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <polygon points="0,200 70,125 130,190 200,105 250,160 250,340 0,340" fill="#6B7AB0" />
+                  <rect y="245" width="250" height="95" fill="#5A679A" />
+                  <ellipse cx="125" cy="300" rx="62" ry="7" fill="#14171A" opacity=".25" />
+                  <!-- Plateau, puis la manivelle en bas avec son capteur (orange) et la pédale : la position pour étalonner. -->
+                  <circle cx="125" cy="138" r="68" fill="none" stroke="#2E3238" stroke-width="9" stroke-dasharray="8 4.2" />
+                  <circle cx="125" cy="138" r="60" fill="none" stroke="#2E3238" stroke-width="8" />
+                  <path d="M125 138L125 78M125 138L182 119M125 138L160 187M125 138L90 187M125 138L68 119" stroke="#2E3238" stroke-width="11" stroke-linecap="round" />
+                  <path d="M108 138L114 262a11 11 0 0 0 22 0L142 138a17 17 0 0 0-34 0z" fill="#E8E4DC" stroke="#14171A" stroke-width="4" stroke-linejoin="round" />
+                  <rect x="112" y="170" width="26" height="48" rx="9" fill="#FF6A1A" stroke="#14171A" stroke-width="4" />
+                  <circle cx="125" cy="182" r="3.5" fill="#F4F1EA" />
+                  <circle cx="125" cy="138" r="11" fill="#8C919A" stroke="#14171A" stroke-width="4" />
+                  <rect x="86" y="256" width="78" height="24" rx="8" fill="#23262C" stroke="#14171A" stroke-width="3" />
+                  <path d="M96 256v-5M112 256v-5M138 256v-5M154 256v-5M96 280v5M112 280v5M138 280v5M154 280v5" stroke="#23262C" stroke-width="5" stroke-linecap="round" />
+                  <circle cx="125" cy="268" r="6" fill="#E8E4DC" />
+                </svg>
+              </div>
+              <div class="cog-body">
+                <div class="cog-head">
+                  <div><span class="home-kicker">Facultatif</span><h2 id="power-title">Capteur de puissance</h2></div>
+                  <button type="button" class="secondary" data-close>Fermer</button>
+                </div>
+                <div class="cog-line">
+                  <span><b id="power-name">Aucun capteur</b></span>
+                  <span id="power-pill" class="cog-pill" role="status"></span>
+                </div>
+                <p class="cadence-live"><output id="power-watts">–</output> W</p>
+                <label class="power-side" for="power-side">Ton capteur mesure
+                  <select id="power-side">
+                    <option value="auto">Automatique</option>
+                    <option value="left">La jambe gauche seule</option>
+                    <option value="right">La jambe droite seule</option>
+                    <option value="both">Les deux jambes</option>
+                  </select>
+                </label>
+                <div class="cog-actions">
+                  <button id="connect-power" type="button">Chercher un capteur</button>
+                  <button id="connect-power-other" type="button" class="secondary" hidden>Autre capteur</button>
+                  <button id="connect-power-sim" type="button" class="secondary" hidden>Capteur simulé</button>
+                  <button id="zero-power" type="button" hidden>Étalonner</button>
+                  <button id="disconnect-power" type="button" class="secondary" hidden>Déconnecter</button>
+                  <button id="forget-power" type="button" class="cog-link" hidden>Oublier</button>
+                </div>
+                <p id="power-note" class="note" role="status"></p>
+                <p class="note">Avec ton home trainer, il donne l’équilibre gauche / droite pendant la sortie. La sortie reste menée par la puissance du trainer, qui se calibre dans l’application de son fabricant.</p>
               </div>
             </div>
           </dialog>
@@ -871,6 +932,16 @@
             <button id="gear-down" type="button" aria-label="Vitesse plus facile">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
             </button>
+          </div>
+
+          <!-- Étalonnage (zéro) du capteur de puissance, proposé avant de pédaler (ui/ride/meter-zero-view.ts). -->
+          <div id="meter-zero" class="meter-zero" role="status" hidden>
+            <b id="meter-zero-title"></b>
+            <span id="meter-zero-text"></span>
+            <div class="meter-zero-actions">
+              <button id="meter-zero-go" type="button">Étalonner</button>
+              <button id="meter-zero-later" type="button">Plus tard</button>
+            </div>
           </div>
 
           <!-- Manette Zwift Click attendue mais muette (ui/ride/click-lost-view.ts) ; elle se règle au garage. -->

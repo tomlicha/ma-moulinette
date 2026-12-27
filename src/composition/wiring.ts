@@ -165,6 +165,8 @@ export interface Wiring {
   heartRate: () => Promise<import('./heart-rate').HeartRate>;
   /** « Z3 » pour ce battement, si le coureur a importé ses zones cardiaques (composition/heart-rate.ts). */
   hrZone?: (bpm: number, sport: 'bike' | 'run') => string | undefined;
+  /** L'équilibre gauche/droite, dès qu'un capteur de puissance est connecté (composition/power-meter.ts, chargé à part). */
+  balance?: () => import('../app/power-meter-link').BalanceReading | undefined;
   quality: Quality;
   /** Saison d'hiver : Montréal et Mont-Tremblant sous la neige (`winterOn`, composition/platform.ts). */
   winter: boolean;

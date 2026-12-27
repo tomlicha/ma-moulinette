@@ -1,0 +1,118 @@
+'use strict';
+// Équilibre gauche / droite (docs/design/equilibre.md) : le capteur de puissance simulé (manivelle gauche, 48 %) branché en
+// plus du trainer simulé. Lien et fenêtre au garage, invite à étalonner sur la route avant de pédaler, zéro accepté,
+// donnée « G / D » du HUD après quelques secondes de pédalage, puis capteur débranché : la donnée s'en va.
+// Partout : fenêtre et carte dans l'écran, cibles de 44 px. Captures `.e2e/balance-<profil>-*.png`.
+const path = require('node:path');
+const { ROOT, openPage, sleep, screenshot, goToView, activeProfile, Steps } = require('../lib.cjs');
+
+const WORKOUT = { id: 'e2e-balance', name: 'Équilibre', updatedAt: 1, blocks: [{ type: 'steady', durationS: 300, power: 0.7 }] };
+
+module.exports = async function balance({ browser, url }) {
+  const { page, errors } = await openPage(browser, { viewport: { width: 1280, height: 800 } }, url);
+  const profile = activeProfile()?.name ?? 'desktop';
+  const shot = (name) => screenshot(page, path.join(ROOT, '.e2e', `balance-${profile}-${name}.png`));
+  const click = (id) => page.evaluate((id) => document.getElementById(id)?.click(), id);
+  const text = (id) => page.evaluate((id) => document.getElementById(id)?.textContent?.trim() ?? null, id);
+  const shown = (id) => page.evaluate((id) => !!document.getElementById(id)?.checkVisibility(), id);
+  const waitFor = async (fn, ms = 8000) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (await fn()) return true;
+      await sleep(200);
+    }
+    return false;
+  };
+
+  const steps = new Steps((label) =>
+    page.evaluate((label) => {
+      const el = (id) => document.getElementById(id);
+      const t = (id) => el(id)?.textContent?.trim() ?? null;
+      const inside = (e) => {
+        if (!e?.checkVisibility()) return null;
+        const b = e.getBoundingClientRect();
+        return b.left >= 0 && b.top >= 0 && b.right <= innerWidth + 0.5 && b.bottom <= innerHeight + 0.5;
+      };
+      const open = el('power-dialog')?.open ?? false;
+      const scope = open ? el('power-dialog') : el('meter-zero');
+      const small = [...(scope?.querySelectorAll('button, select') ?? [])]
+        .filter((e) => e.checkVisibility())
+        .filter((e) => e.getBoundingClientRect().height < 43.5)
+        .map((e) => e.id || e.textContent.trim());
+      const column = document.querySelector('.hud-balance');
+      return {
+        label,
+        row: el('power-row')?.checkVisibility() ? `${t('power-row-title')} · ${t('power-row-state')}` : null,
+        dialogOpen: open,
+        note: t('power-note'),
+        side: el('power-side')?.value ?? null,
+        card: el('meter-zero')?.checkVisibility() ? t('meter-zero-title') : null,
+        cardInside: inside(el('meter-zero')),
+        small: small.join(', '),
+        mode: document.querySelector('.hud')?.dataset.mode ?? null,
+        balance: column?.checkVisibility() ? column.querySelector('.n').textContent : null,
+        balanceInside: inside(column),
+      };
+    }, label),
+  );
+
+  await page.evaluate((w) => localStorage.setItem('mamoulinette.workouts', JSON.stringify([w])), WORKOUT);
+  await page.reload();
+  await sleep(1500);
+  await goToView(page, 'appareils');
+  await steps.mark('garage sans trainer', { row: null });
+  await click('connect-sim');
+  await waitFor(async () => (await text('state')) === 'Connecté');
+  // Le capteur de puissance est chargé après le garage : on attend sa ligne.
+  await waitFor(() => shown('power-row'), 30_000);
+  await steps.mark('invite sur l’affiche du trainer', { row: /^Ajouter un capteur de puissance/ });
+  await shot('garage');
+  await click('power-row');
+  await sleep(300);
+  await click('connect-power-sim');
+  await waitFor(() => shown('zero-power'));
+  await steps.mark('capteur de puissance simulé branché', { dialogOpen: true, side: 'auto', note: /manivelle du capteur en bas/, small: '' });
+  await shot('fenetre');
+  await page.evaluate(() => document.querySelector('#power-dialog [data-close]').click());
+  await sleep(200);
+  await steps.mark('ligne du trainer', { dialogOpen: false, row: /^Capteur de puissance · (\d+ W|Connecté)$/ });
+
+  // Sur la route, avant le premier coup de pédale du capteur : l'invite à étalonner.
+  await goToView(page, 'sortie');
+  await waitFor(() => shown('meter-zero'), 20_000);
+  await steps.mark('invite à étalonner', { card: 'Étalonne ton capteur de puissance', cardInside: true, small: '' });
+  await shot('invite');
+  await click('meter-zero-go');
+  await waitFor(async () => (await text('meter-zero-title')) === 'Capteur étalonné');
+  await steps.mark('capteur étalonné', { card: 'Capteur étalonné', cardInside: true });
+
+  // Le capteur se met à pédaler : la carte s'efface, puis l'équilibre arrive dans le HUD.
+  await waitFor(async () => /\d/.test((await page.evaluate(() => document.querySelector('.hud-balance .n')?.textContent)) ?? ''), 60_000);
+  await steps.mark('équilibre affiché', { card: null, balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
+  await shot('hud');
+
+  // En séance programmée aussi : la donnée reste.
+  await page.evaluate(() => document.querySelector('[data-wo="lib:e2e-balance"]')?.click());
+  await sleep(300);
+  await click('wo-start');
+  await goToView(page, 'sortie');
+  await waitFor(async () => (await page.evaluate(() => document.querySelector('.hud')?.dataset.mode)) === 'workout', 30_000);
+  await sleep(2000);
+  await steps.mark('équilibre en séance', { mode: 'workout', balance: /^(4[5-9]|50)\/5\d$/, balanceInside: true });
+  await shot('seance');
+
+  await goToView(page, 'appareils');
+  await click('power-row');
+  await sleep(300);
+  await click('disconnect-power');
+  await sleep(300);
+  await page.evaluate(() => document.querySelector('#power-dialog [data-close]').click());
+  await goToView(page, 'sortie');
+  await sleep(500);
+  await steps.mark('capteur débranché', { balance: null, card: null });
+
+  const failures = [...steps.failures];
+  if (errors.length) failures.push(`erreurs de la page : ${errors.join(' | ')}`);
+  await page.context().close();
+  return { trace: { errors, steps: steps.list }, failures };
+};

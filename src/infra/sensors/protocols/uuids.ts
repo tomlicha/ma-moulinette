@@ -23,6 +23,8 @@ export const CHAR = {
   machineStatus: 0x2ada,
   supportedPowerRange: 0x2ad8,
   cyclingPowerMeasurement: 0x2a63,
+  sensorLocation: 0x2a5d,
+  cyclingPowerControlPoint: 0x2a66,
   cscMeasurement: 0x2a5b,
   cscFeature: 0x2a5c,
   heartRateMeasurement: 0x2a37,

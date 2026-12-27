@@ -10,6 +10,8 @@ export interface Measurement {
   speedKmh?: number;
   distanceM?: number;
   heartRateBpm?: number;
+  /** Capteur de puissance : part de la jambe gauche, en %, quand il mesure les deux. */
+  leftPct?: number;
   /** Course : inclinaison de la bande du tapis, en %. */
   inclinePct?: number;
   /** Course : pas par minute (deux par foulée), déjà ramenés à des pas quand le capteur compte des foulées. */

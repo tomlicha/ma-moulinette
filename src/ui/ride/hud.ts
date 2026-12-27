@@ -49,6 +49,8 @@ export interface HudInput {
   heartRateZone?: string;
   cadenceRpm?: number;
   speedKmh?: number;
+  /** Équilibre des jambes : présent dès qu'un capteur de puissance est connecté, `leftPct` quand il est sûr. */
+  balance?: { leftPct?: number };
   /** Puissance moyenne depuis le début de la séance. */
   averagePowerW?: number;
   ftpW: number;
@@ -154,6 +156,7 @@ const TEMPLATE = `
         <div class="col"><span class="lab">FC</span><span class="n" data-h="hr">–</span><span class="u" data-h="hrUnit">bpm</span></div>
         <div class="col"><span class="lab">Cadence</span><span class="n" data-h="cad">–</span><span class="u" data-h="cadUnit">rpm</span></div>
         <div class="col" data-when="not-workout"><span class="lab">Vitesse</span><span class="n" data-h="speed">–</span><span class="u">km/h</span></div>
+        <div class="col hud-balance" data-h="balanceCol" hidden><span class="lab">G / D</span><span class="n" data-h="balance">–</span><span class="u">%</span></div>
       </div>
     </div>
     <div class="hud-zbar" data-h="zbar"></div>
@@ -389,6 +392,9 @@ export class RideHud {
     this.text('hr', i.heartRateBpm === undefined ? '–' : String(Math.round(i.heartRateBpm)));
     this.text('hrUnit', i.heartRateZone ? `bpm · ${i.heartRateZone}` : 'bpm');
     this.text('cad', i.cadenceRpm === undefined ? '–' : String(Math.round(i.cadenceRpm)));
+    this.node('balanceCol').hidden = !i.balance;
+    const left = i.balance?.leftPct === undefined ? undefined : Math.round(i.balance.leftPct);
+    this.text('balance', left === undefined ? '–' : `${left}/${100 - left}`);
     const speed = i.speedKmh === undefined ? '–' : fmt1(i.speedKmh);
     this.text('speed', speed);
     this.text('woSpeed', speed);
