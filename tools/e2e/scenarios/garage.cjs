@@ -507,9 +507,11 @@ module.exports = async function garage({ browser, url }) {
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Personnage"] button[data-key="m"]').click();
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="run"]').click();
     await sleep(300);
-    await steps.mark('vestiaire : course', { homeSport: 'run', slotOn: 'jersey', wardrobeFits: true });
+    // Changer de sport réécrit le tableau sur place : il ne quitte pas la penderie.
+    await steps.mark('vestiaire : course', { homeSport: 'run', slotOn: 'jersey', wardrobeFits: true, dressed: true, busy: false });
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Sport"] button[data-key="bike"]').click();
     await sleep(300);
+    await steps.mark('vestiaire : retour au vélo', { homeSport: 'bike', dressed: true, busy: false });
     // Deux sous-menus à vélo : Tenue et Vélo ; le second s'ouvre sur le modèle. Un joueur neuf y a déjà le vélo de triathlon.
     await page.locator('#garage-wardrobe .gw-switch[aria-label="Partie"] button[data-key="bike"]').click();
     await sleep(300);
@@ -598,7 +600,8 @@ module.exports = async function garage({ browser, url }) {
       await steps.mark('roulette fermée, la fiche reste', { dialog: '', open: 'garage-rider' });
     }
     await page.locator('#garage-rider [data-sport="run"]').click();
-    await steps.mark('onglet Course : le garage change de sport', { homeSport: 'run', riderPace: '5:00', riderTag: 'Moi · 5:00 /km', riderFits: true });
+    await sleep(500); // le temps qu'il se mette en route, s'il partait écrire au tableau
+    await steps.mark('onglet Course : le garage change de sport', { homeSport: 'run', riderPace: '5:00', riderTag: 'Moi · 5:00 /km', riderFits: true, atHome: true, busy: false });
     await screenshot(page, path.join(ROOT, '.e2e', `garage-fiche-course-${activeProfile()?.name ?? 'desktop'}.png`));
     await page.locator('#garage-rider [data-sport="bike"]').click();
     await page.keyboard.press('Escape');
